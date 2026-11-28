@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Hide fuel-tank controls in the aircraft editor for electric profiles.
+- Require CRIT-UI-001 acknowledgment before saving a handover file or exporting preparation JSON with unverified data.
 - Verify the envelope chart and results stay fully visible at 320 px without horizontal scrolling.
 - Warn before printing or downloading a Briefing Pack with a low safety factor, with options to continue or revise.
 - Allow a manually pasted current METAR to suggest an unverified runway surface.
