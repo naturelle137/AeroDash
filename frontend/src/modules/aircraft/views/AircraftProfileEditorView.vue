@@ -445,8 +445,11 @@ async function onSave(): Promise<void> {
     // Preserve lookup source quantities during unit correction; raw fuel validation
     // blocks a below-unusable default until the user deliberately corrects it.
     // Fixed-arm tanks retain their existing default promotion.
-    // Hidden tank data on electric profiles is stored untouched.
-    if (changes.loadPoints && !isElectric.value) {
+    // Electric profiles must not carry tank data (schema ELECTRIC_AIRCRAFT_HAS_FUEL_TANK);
+    // the controls are hidden, so drop any residual tank to keep the save valid.
+    if (changes.loadPoints && isElectric.value) {
+      changes.loadPoints = changes.loadPoints.map((lp) => (lp.fuelTank ? { ...lp, fuelTank: null } : lp))
+    } else if (changes.loadPoints) {
       changes.loadPoints = changes.loadPoints.map((lp) =>
         lp.armLookup.length === 0 && lp.fuelTank && lp.fuelTank.unusableFuel > 0 && lp.defaultQuantity < lp.fuelTank.unusableFuel
           ? { ...lp, defaultQuantity: lp.fuelTank.unusableFuel }

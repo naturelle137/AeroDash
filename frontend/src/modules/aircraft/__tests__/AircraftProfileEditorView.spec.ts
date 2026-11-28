@@ -13,7 +13,7 @@ import { createPinia, setActivePinia, defineStore } from 'pinia'
 import { ref, nextTick } from 'vue'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import AircraftProfileEditorView from '../views/AircraftProfileEditorView.vue'
-import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
+import { AircraftProfileSchema, type AircraftProfile } from '@/core/adapters/aircraft.schema'
 
 function makeProfile(overrides: Partial<AircraftProfile> = {}): AircraftProfile {
   return {
@@ -371,7 +371,7 @@ describe('AircraftProfileEditorView — powertrain-gated fuel controls', () => {
     fuelTank: { unusableFuel: 1, permissibleFuelTypes: ['AvGas 100LL' as const], burnSequences: [] },
   }
 
-  it('hides fuel-tank controls for an electric profile and keeps stored tank data on save', async () => {
+  it('hides fuel-tank controls for an electric profile and drops residual tank data so the real schema accepts the save', async () => {
     const profile = makeProfile({
       powertrain: 'electric',
       batteryPack: { usableEnergyKwh: 24.8, reserveFloorKwh: 4 },
@@ -386,7 +386,12 @@ describe('AircraftProfileEditorView — powertrain-gated fuel controls', () => {
     await wrapper.get('input[id$="refDatumDesc"]').setValue('Changed synthetic datum')
     await wrapper.findAll('button').find((b) => b.text() === 'Save Draft')!.trigger('click')
     await flushPromises()
-    expect(updateProfile).toHaveBeenCalledWith(profile.id, expect.objectContaining({ loadPoints: [tank] }))
+    expect(updateProfile).toHaveBeenCalledWith(
+      profile.id,
+      expect.objectContaining({ loadPoints: [{ ...tank, fuelTank: null }] }),
+    )
+    const saved = (updateProfile.mock.calls[0] as unknown as [string, Partial<AircraftProfile>])[1]
+    expect(AircraftProfileSchema.safeParse({ ...profile, ...saved }).success).toBe(true)
   })
 
   it('shows fuel-tank controls for a combustion profile', async () => {
