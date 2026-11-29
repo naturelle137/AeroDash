@@ -49,9 +49,9 @@ const modules: Module[] = [
   {
     id: 'fuel',
     label: 'Fuel & Endurance',
-    description: 'Fuel planning, density correction, reserves',
-    path: '/fuel',
-    soon: true,
+    description: 'Plan fuel and reserves in Flight Preparation',
+    path: '/mass-balance',
+    soon: false,
     icon: 'fe',
   },
   {
@@ -74,7 +74,6 @@ const modules: Module[] = [
 ]
 
 const activeModules = modules.filter((m) => !m.soon)
-const soonModules = modules.filter((m) => m.soon)
 </script>
 
 <template>
@@ -136,6 +135,10 @@ const soonModules = modules.filter((m) => m.soon)
               <path d="M3 21h18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
             </svg>
             <svg v-else-if="mod.icon === 'wx'" width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 15a5 5 0 10-9.5-.5A4 4 0 107 20h11a4 4 0 000-8h-.5" stroke="currentColor" stroke-width="1.5" /></svg>
+            <svg v-else-if="mod.icon === 'fe'" width="28" height="28" viewBox="0 0 24 24" fill="none">
+              <rect x="4" y="3" width="11" height="17" rx="2" stroke="currentColor" stroke-width="1.5" />
+              <path d="M15 8h3a1 1 0 011 1v6a1 1 0 01-1 1h-3M8 8h4M8 12h4M8 16h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
             <svg v-else-if="mod.icon === 'ap'" width="28" height="28" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5" /><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="1.5" /></svg>
             <!-- Fleet icon -->
             <svg v-else-if="mod.icon === 'fleet'" width="28" height="28" viewBox="0 0 24 24" fill="none">
@@ -176,50 +179,6 @@ const soonModules = modules.filter((m) => m.soon)
       </RouterLink>
     </section>
 
-    <!-- ─── Coming soon modules ────────────────────────────────────────────── -->
-    <section class="modules-section" aria-labelledby="soon-heading">
-      <h2 id="soon-heading" class="section-title">
-        Coming Soon
-        <span class="section-title__sub">More modules in active development</span>
-      </h2>
-      <div class="modules-grid modules-grid--soon">
-        <div
-          v-for="mod in soonModules"
-          :key="mod.id"
-          class="module-card module-card--soon"
-          :aria-label="`${mod.label} — coming soon`"
-        >
-          <div class="module-card__icon" aria-hidden="true">
-            <!-- Weather -->
-            <svg v-if="mod.icon === 'wx'" width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <path d="M18 15a5 5 0 10-9.5-.5A4 4 0 107 20h11a4 4 0 000-8h-.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <!-- Fuel -->
-            <svg v-else-if="mod.icon === 'fe'" width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <rect x="4" y="3" width="11" height="17" rx="2" stroke="currentColor" stroke-width="1.5" />
-              <path d="M15 8h3a1 1 0 011 1v6a1 1 0 01-1 1h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-              <path d="M8 8h4M8 12h4M8 16h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-            </svg>
-            <!-- Fleet -->
-            <svg v-else-if="mod.icon === 'fleet'" width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <path d="M21 7.5L10 12l5 3 2 6 4-13.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
-              <path d="M10 12L3 9l3 3-3 3 7-3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
-            </svg>
-            <!-- Airport -->
-            <svg v-else-if="mod.icon === 'ap'" width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5" />
-              <path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-              <ellipse cx="12" cy="12" rx="5" ry="9" stroke="currentColor" stroke-width="1.5" />
-            </svg>
-          </div>
-          <div class="module-card__body">
-            <h3 class="module-card__title">{{ mod.label }}</h3>
-            <p class="module-card__desc">{{ mod.description }}</p>
-          </div>
-          <span class="soon-pill">Soon</span>
-        </div>
-      </div>
-    </section>
 
   </div>
 </template>

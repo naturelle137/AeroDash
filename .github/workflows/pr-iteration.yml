@@ -272,6 +272,7 @@ jobs:
       - name: Push correction & record round
         if: ${{ steps.ctx.outputs.action == 'correct' }}
         env:
+          HEAD_REF: ${{ steps.ctx.outputs.head_ref }}
           GH_TOKEN: ${{ secrets.AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
@@ -288,6 +289,6 @@ jobs:
           # on a clean URL first (same fix as the implementer's push step).
           git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
           gh auth setup-git
-          git push origin "HEAD:${{ steps.ctx.outputs.head_ref }}"
+          git push origin "HEAD:${HEAD_REF}"
           gh pr comment "$PR" --body \
             "<!-- auto-correction:${N} --> 🤖 Correction ${N}/${MAX}: pushed a revision addressing review feedback and/or CI failures. CI + re-review will run automatically; the PR is marked Ready once green and clean. Still a Draft — independent review and P1 safety evidence required (ADR-319)."
