@@ -63,12 +63,13 @@ function offline(): void {
   message.value = 'Offline: METAR retrieval is unavailable.'
 }
 onMounted(() => window.addEventListener('offline', offline))
-onUnmounted(() => { clearTimeout(expiry); window.removeEventListener('offline', offline); emit('observation', null) })
+onUnmounted(() => { clearReport(); window.removeEventListener('offline', offline) })
 
 function clearReport(): void {
   clearTimeout(expiry)
   request++
   report.value = null
+  inputs.currentMetarWind = null
   emit('observation', null)
 }
 
@@ -104,6 +105,8 @@ async function check(): Promise<void> {
     if (!Number.isFinite(time) || time > Date.now() || !rawMatch || rawMatch[1] !== station || Number(rawMatch[2]) !== observed.getUTCDate() || Number(rawMatch[3]) !== observed.getUTCHours() || Number(rawMatch[4]) !== observed.getUTCMinutes()) throw new Error('malformed')
     report.value = { raw: metar.raw, station, time: observed.toISOString(), stale: Date.now() - time > 60 * 60 * 1000 }
     if (!report.value.stale) {
+      const wind = metarValues(metar.raw).wind
+      inputs.currentMetarWind = wind ? { station, time: observed.toISOString(), wind } : null
       const liquid = metarLiquid(metar.raw.slice(rawMatch[0].length).trim())
       emit('observation', liquid === null ? null : { station, time: observed.toISOString(), liquid, heavy: metarHeavyRain(metar.raw.slice(rawMatch[0].length).trim()) === true })
     }
@@ -111,6 +114,7 @@ async function check(): Promise<void> {
     if (!report.value.stale) {
       expiry = setTimeout(() => {
         if (report.value) report.value.stale = true
+        inputs.currentMetarWind = null
         emit('observation', null)
         message.value = 'Outdated observation: verify current weather with an authorised source.'
       }, 60 * 60 * 1000 - (Date.now() - time) + 1)
@@ -178,7 +182,7 @@ async function check(): Promise<void> {
       <p v-if="manualMessage" role="status">{{ manualMessage }}</p>
     </form>
     <p>Liquid precipitation may suggest a runway surface condition; verify the actual runway condition.</p>
-    <p>Values are only replaced when you choose an action. METAR wind direction is true; use a runway heading in the same reference. Gusts are not applied. Verify all values with an authorised source.</p>
+    <p>Weather inputs are only replaced when you choose an action. Current METAR wind is also used for runway components when the saved runway station matches and no wind is entered. METAR wind direction is true; use a runway heading in the same reference. Gusts are not applied. Verify all values with an authorised source.</p>
   </div>
 </template>
 

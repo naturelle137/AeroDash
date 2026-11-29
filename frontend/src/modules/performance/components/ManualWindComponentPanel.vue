@@ -14,13 +14,19 @@ if (!runwayStore.loaded) runwayStore.load()
 // Heading of the saved, current runway as the pilot entered it; never derived from the designator.
 const runwayHeading = computed(() => {
   const runway = runwayStore.current?.record.runway
-  return runway?.heading === undefined ? null : { text: String(runway.heading), label: `${runway.aerodrome} ${runway.designator}` }
+  return runway?.heading === undefined ? null : { text: String(runway.heading), label: `${runway.aerodrome} ${runway.designator}`, aerodrome: runway.aerodrome }
 })
 // The wind fields here are an override; while both are blank the shared Weather wind is used.
-const wind = computed(() => resolveWind({ ...input.value, gustSpeed: input.value.gustSpeed ?? '' }, weather.wind))
+const wind = computed(() => {
+  const entered = resolveWind({ ...input.value, gustSpeed: input.value.gustSpeed ?? '' }, weather.wind)
+  const metar = weather.currentMetarWind
+  if (entered.source !== 'none' || !metar || runwayHeading.value?.aerodrome !== metar.station) return entered
+  return { value: { windDirection: metar.wind.direction, windSpeed: metar.wind.speed, unit: metar.wind.unit, gustSpeed: input.value.gustSpeed ?? '' }, source: 'metar' as const }
+})
 const effective = computed<WindComponentInput>(() => ({ ...wind.value.value, runwayHeading: input.value.runwayHeading.trim() ? input.value.runwayHeading : runwayHeading.value?.text ?? '' }))
 const provenance = computed(() => {
   if (wind.value.source === 'manual') return 'Manual entry here overrides the Weather wind.'
+  if (wind.value.source === 'metar') return `METAR ${weather.currentMetarWind!.station} via wxdecoder.com, observed ${weather.currentMetarWind!.time} (retrieved, unverified).`
   if (wind.value.source === 'none') return 'No wind entered. Enter it here or in Weather.'
   const note = weather.sourceOf('wind')
   return `Wind from Weather (${note ?? 'manual entry'}${note ? '; retrieved, unverified' : ''}).`
@@ -43,7 +49,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
 <template>
   <section class="panel" aria-labelledby="manual-wind-heading">
     <h3 id="manual-wind-heading">Manual wind components</h3>
-    <p><strong>User-entered — advisory only.</strong> Enter the runway heading and the wind you obtained from an
+    <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong> Enter the runway heading and the wind you obtained from an
       official source. Use the same reference (magnetic or true) for both. The runway
       heading is not derived from the designator, and nothing here changes performance results.</p>
     <div class="fields">
@@ -56,19 +62,19 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
       </div>
       <div class="field">
         <label for="wind-direction">Wind from (°, 1–360)</label>
-        <input id="wind-direction" v-model="input.windDirection" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source === 'weather' ? wind.value.windDirection : ''"
+        <input id="wind-direction" v-model="input.windDirection" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source !== 'manual' && wind.source !== 'none' ? wind.value.windDirection : ''"
           :aria-invalid="!!errors.windDirection" :aria-describedby="describedBy('windDirection')" />
         <p v-if="errors.windDirection" id="wind-windDirection-error" class="field-error">{{ errors.windDirection }}</p>
       </div>
       <div class="field value-unit">
         <div class="field">
           <label for="wind-speed">Wind speed</label>
-          <input id="wind-speed" v-model="input.windSpeed" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source === 'weather' ? wind.value.windSpeed : ''"
+          <input id="wind-speed" v-model="input.windSpeed" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source !== 'manual' && wind.source !== 'none' ? wind.value.windSpeed : ''"
             :aria-invalid="!!errors.windSpeed" :aria-describedby="describedBy('windSpeed')" />
         </div>
         <div class="field">
           <label class="sr-only" for="wind-speed-unit">Wind speed unit</label>
-          <select id="wind-speed-unit" v-model="unitModel" :disabled="wind.source === 'weather'" :aria-invalid="!!errors.unit" :aria-describedby="describedBy('unit')">
+          <select id="wind-speed-unit" v-model="unitModel" :disabled="wind.source === 'weather' || wind.source === 'metar'" :aria-invalid="!!errors.unit" :aria-describedby="describedBy('unit')">
             <option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option>
           </select>
         </div>

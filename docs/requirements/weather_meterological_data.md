@@ -42,7 +42,7 @@ The system shall allow the user to manually override any weather-inferred surfac
 
 When a runway is selected, the system shall calculate the Wind Components (Headwind, Tailwind, Crosswind) based on the latest METAR wind data and the selected runway's heading.
 
-**Status:** Approved. Gap: METAR wind must still be copied explicitly. The heading comes from a saved runway entered by the pilot, unless overridden; it is never derived from the designator or an airport dataset. Tests: `frontend/src/core/logic/wind-components.spec.ts`, `frontend/src/modules/performance/components/ManualWindComponentPanel.spec.ts`.
+**Status:** Implemented for a current, eligible METAR at the saved runway aerodrome, when no wind is entered manually or explicitly copied. The METAR is retrieved and unverified. The heading comes from a saved runway entered by the pilot, unless overridden; it is never derived from the designator or an airport dataset. Tests: `frontend/src/core/logic/wind-components.spec.ts`, `frontend/src/modules/performance/components/ManualWindComponentPanel.spec.ts`.
 
 ### REQ-WX-007a: Manual wind components
 
