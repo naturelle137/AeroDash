@@ -80,6 +80,16 @@ describe('ManualWindComponentPanel', () => {
     expect(result(view)).toContain('No wind components')
   })
 
+  it('assesses a pilot-entered gust with matching METAR wind', async () => {
+    saveRunway('09', '92')
+    useWeatherInputsStore().currentMetarWind = { station: 'TEST', time: '2026-11-21T17:00:00Z', wind: { direction: '92', speed: '10', unit: 'kt' } }
+    const view = mount(ManualWindComponentPanel, { props: { windLimits: [{ component: 'MaxGust', value: 20, classification: 'Limit' }] } })
+    await view.get('#wind-gust').setValue('25')
+    expect(result(view)).toContain('Gust headwind25.0 kt')
+    expect(result(view)).toContain('CRITICAL CRIT-WX-001')
+    expect(view.text()).toContain('METAR TEST via wxdecoder.com')
+  })
+
   it('shows headwind and crosswind side with units', async () => {
     const view = mount(ManualWindComponentPanel)
     await enter(view, '270', '330', '20')

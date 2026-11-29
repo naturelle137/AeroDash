@@ -271,3 +271,25 @@ it('accepts only current valid pasted METARs without a network request', async (
   view.unmount()
   vi.useRealTimers()
 })
+
+it('ignores a late response after unmount and preserves the remounted panel observation', async () => {
+  vi.useFakeTimers().setSystemTime(new Date('2026-11-21T17:00:00Z'))
+  let resolveOld!: (value: unknown) => void
+  const oldResponse = new Promise<unknown>(resolve => { resolveOld = resolve })
+  const metar = { raw: 'EDDF 211620Z 17004KT CAVOK', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true }
+  vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(oldResponse).mockResolvedValueOnce({ ok: true, json: async () => ({ metar }) }))
+  const old = mount(WeatherPanel)
+  await old.get('#weather-icao').setValue('EDDF')
+  await old.get('form').trigger('submit')
+  old.unmount()
+  const current = mount(WeatherPanel)
+  await current.get('#weather-icao').setValue('EDDF')
+  await current.get('form').trigger('submit')
+  await flushPromises()
+  expect(useWeatherInputsStore().currentMetarWind?.wind.speed).toBe('4')
+  resolveOld({ ok: true, json: async () => ({ metar: { ...metar, raw: 'EDDF 211620Z VRB04KT CAVOK' } }) })
+  await flushPromises()
+  expect(useWeatherInputsStore().currentMetarWind?.wind.speed).toBe('4')
+  current.unmount()
+  vi.useRealTimers()
+})

@@ -21,7 +21,7 @@ const wind = computed(() => {
   const entered = resolveWind({ ...input.value, gustSpeed: input.value.gustSpeed ?? '' }, weather.wind)
   const metar = weather.currentMetarWind
   if (entered.source !== 'none' || !metar || runwayHeading.value?.aerodrome !== metar.station) return entered
-  return { value: { windDirection: metar.wind.direction, windSpeed: metar.wind.speed, unit: metar.wind.unit, gustSpeed: '' }, source: 'metar' as const }
+  return { value: { windDirection: metar.wind.direction, windSpeed: metar.wind.speed, unit: metar.wind.unit, gustSpeed: input.value.gustSpeed ?? '' }, source: 'metar' as const }
 })
 const effective = computed<WindComponentInput>(() => ({ ...wind.value.value, runwayHeading: input.value.runwayHeading.trim() ? input.value.runwayHeading : runwayHeading.value?.text ?? '' }))
 const provenance = computed(() => {

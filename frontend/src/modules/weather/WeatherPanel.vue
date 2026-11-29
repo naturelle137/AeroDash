@@ -63,7 +63,7 @@ function offline(): void {
   message.value = 'Offline: METAR retrieval is unavailable.'
 }
 onMounted(() => window.addEventListener('offline', offline))
-onUnmounted(() => { inputs.currentMetarWind = null; clearTimeout(expiry); window.removeEventListener('offline', offline); emit('observation', null) })
+onUnmounted(() => { clearReport(); window.removeEventListener('offline', offline) })
 
 function clearReport(): void {
   clearTimeout(expiry)
