@@ -8,7 +8,7 @@ Mandatory tag chains and overlapping process instructions obscured the productâ€
 
 Use stable REQ headings and one independently testable EARS obligation per requirement. Keep calculations, data-source constraints and reference cases in focused architecture/testing documents. Keep future capabilities in requirements and distinguish delivery status in one roadmap.
 
-AGENTS.md is the canonical contributor instruction; CLAUDE.md points to it. Remove tracing registries/tooling, trace-only gates and mandatory attestation/release ceremony. Retain functional/security/P1 tests, hooks, signed commits, product PRs and one independent review under ADR-319.
+AGENTS.md is the canonical contributor instruction; CLAUDE.md points to it. Remove tracing registries/tooling, trace-only gates and mandatory attestation/release ceremony. Retain functional/security/P1 tests, hooks, product PRs and one independent review under ADR-319.
 
 ## Consequences
 
