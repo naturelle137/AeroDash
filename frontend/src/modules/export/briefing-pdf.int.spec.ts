@@ -187,6 +187,8 @@ describe('Briefing Pack PDF download', () => {
     input.wind = { input: entries, result: computeWindComponents(entries) }
     const { text } = await pdfFor(input)
     const wind = text.split('Manual wind components')[1]!.split('Disclaimer')[0]!
+    expect(strip(wind)).toContain(strip('Runway heading: 270°; wind from: 330; speed: 20 kt.'))
+    expect(strip(wind)).toContain(strip('Headwind: 10.0 kt.'))
     expect(strip(wind)).toContain(strip('Crosswind: 17.3 kt from the right. CRITICAL: Crosswind exceeds Limit 10 kt (manual wind).'))
   })
 
