@@ -50,3 +50,28 @@ Then('the narrow briefing layout is reachable', async ({ page, $testInfo }) => {
   }
   await $testInfo.attach(`briefing-${page.viewportSize()!.width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
+
+Then('the {string} layout is fully visible', async ({ page, $testInfo }, screen: string) => {
+  const roots: Record<string, Locator> = {
+    performance: page.locator('.performance-view'),
+    fuel: page.getByRole('region', { name: 'Fuel & Endurance', exact: true }),
+    weather: page.locator('#prep-card-weather'),
+    runway: page.getByRole('form', { name: 'Manual runway', exact: true }),
+    briefing: page.getByRole('dialog', { name: 'Briefing Pack preview' }),
+  }
+  const root = roots[screen]!
+  await expect(root).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  const overflow = await root.evaluate((element) => {
+    const bounds = element.getBoundingClientRect()
+    return [...element.querySelectorAll('*')].filter((child) => {
+      const rect = child.getBoundingClientRect()
+      const style = getComputedStyle(child)
+      return rect.width > 0 && rect.height > 0 && style.visibility === 'visible' &&
+        (rect.left < Math.max(0, bounds.left) - 1 || rect.right > Math.min(innerWidth, bounds.right) + 1)
+    }).map((child) => `${child.tagName}.${child.className}`)
+  })
+  expect(overflow).toEqual([])
+  await root.scrollIntoViewIfNeeded()
+  await $testInfo.attach(`${screen}-${page.viewportSize()!.width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
