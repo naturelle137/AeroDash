@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Keep performance table ranges readable on narrow screens and check calculation layouts at mobile and desktop widths.
 - Keep Briefing Pack actions, name fields and the manual METAR box at least 44 px tall and test touch targets on Fuel, Weather, Airport and Briefing Pack controls.
+- Resolve duplicate weather requirement IDs and record trip burn path requirement status.
 
 - Estimate take-off ground roll on wet grass from FSM 3/75 rows 5a and 5b only after the pilot explicitly confirms damp grass without standing water.
 - Summarize active preparation notifications and unavailable assessments.

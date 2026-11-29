@@ -158,11 +158,11 @@ When the pilot selects a representable UTC flight time, the system shall convert
 
 When a UTC flight time maps to the second occurrence of a repeated local time, the system shall reject it.
 
-### REQ-WX-027: Model gust forecast
+### REQ-WX-060: Model gust forecast
 
 When a global model gust forecast is available for the selected hour, the system shall show the maximum gust for the preceding hour without applying it to calculations.
 
-### REQ-WX-028: Model precipitation probability
+### REQ-WX-061: Model precipitation probability
 
 When a global model precipitation probability is available for the selected hour, the system shall show the probability for the preceding hour without determining runway conditions.
 
@@ -274,7 +274,7 @@ While a METAR value is offered and no applicable forecast value exists for that 
 
 **Status:** Implemented. Test: `frontend/src/modules/weather/WeatherPanel.spec.ts`.
 
-### REQ-WX-025: Derived model altimeter estimate
+### REQ-WX-062: Derived model altimeter estimate
 
 When valid DWD model surface pressure and matching grid elevation are available for the selected hour, the system shall offer their ISA-derived altimeter-setting estimate as an explicitly labelled model value for pilot-selected replacement.
 
