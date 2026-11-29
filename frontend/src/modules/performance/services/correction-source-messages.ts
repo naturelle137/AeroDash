@@ -79,6 +79,7 @@ export function reasonMessage(reason: UnsupportedReason): string {
     case 'condition-mapping-ambiguous': return `${conditionLabel(reason.condition)} matches more than one source row; it cannot be chosen automatically.`
     case 'damp-confirmation-missing': return 'Wet grass is covered only after you confirm damp grass without standing water (thumb test); it was not confirmed, so the surface correction was not applied.'
     case 'depth-not-within-source': return `${conditionLabel(reason.condition)} is covered only for an explicit depth above 0 and at most ${reason.maxCm} cm; none was entered or it is deeper, so the surface correction was not applied.`
+    case 'snow-not-within-source': return `Snow is covered only for an explicitly selected type and depth above 0 and at most ${reason.maxCm['normal-moist']} cm (normal / moist) or ${reason.maxCm.powder} cm (powder); a type or depth is missing or out of range, so the surface correction was not applied.`
     case 'runway-condition-missing': return 'No saved, unchanged manual runway: the surface condition is unknown.'
     case 'baseline-conflict': return 'The aircraft manual’s distances are already for grass; a generic grass uplift would count grass twice.'
     case 'baseline-unknown': return 'The runway surface your POH distances assume is not recorded in the profile.'
