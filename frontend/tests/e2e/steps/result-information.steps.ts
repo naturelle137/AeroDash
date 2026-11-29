@@ -18,5 +18,7 @@ Then('the result information is available at {int} pixels', async ({ page, $test
   const help = page.getByRole('button', { name: 'Landing center of gravity info', exact: true })
   await help.click()
   await expect(page.locator(`#${await help.getAttribute('aria-controls')}`)).toBeVisible()
-  await $testInfo.attach(`landing-cg-other-theme-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  const path = $testInfo.outputPath(`landing-cg-other-theme-${width}.png`)
+  await page.screenshot({ path })
+  await $testInfo.attach(`landing-cg-other-theme-${width}`, { path, contentType: 'image/png' })
 })
