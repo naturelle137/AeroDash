@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Edit an aircraft's optional operating cost per flight hour and fuel-included flag in the Fleet editor.
 - Estimate take-off ground roll on paved snow from FSM 3/75 when the pilot selects the snow type and enters a depth within its row limit (normal / moist up to 5 cm, powder up to 8 cm).
 - Keep performance table ranges readable on narrow screens and check calculation layouts at mobile and desktop widths.
 - Keep Briefing Pack actions, name fields and the manual METAR box at least 44 px tall and test touch targets on Fuel, Weather, Airport and Briefing Pack controls.

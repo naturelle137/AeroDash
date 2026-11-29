@@ -41,6 +41,21 @@
       </AccordionSection>
 
       <AccordionSection
+        title="Operating Cost"
+        :summary="operatingCostSummary"
+        :section-id="`${profileId}-operating-cost`"
+        :model-value="openSections.operatingCost"
+        @update:model-value="openSections.operatingCost = $event"
+      >
+        <OperatingCostSection
+          v-model:cost-text="costText"
+          v-model:fuel-cost-included="fuelCostIncluded"
+          :error="costError"
+          :section-id="`${profileId}-operating-cost`"
+        />
+      </AccordionSection>
+
+      <AccordionSection
         title="Certification &amp; Envelope"
         :section-id="`${profileId}-envelope`"
         :model-value="openSections.envelope"
@@ -154,6 +169,8 @@ import { useFleetStore } from '../stores/fleet.store'
 import { validateIcaoRegistration } from '../services/profile.validator'
 import AccordionSection from '../components/AccordionSection.vue'
 import IdentitySection, { type IdentityFields } from '../components/IdentitySection.vue'
+import OperatingCostSection from '../components/OperatingCostSection.vue'
+import { parseOperatingCost, formatOperatingCost } from '../services/operating-cost'
 import EnvelopeSection from '../components/EnvelopeSection.vue'
 import LoadPointsSection from '../components/LoadPointsSection.vue'
 import WeighingReportsSection from '../components/WeighingReportsSection.vue'
@@ -185,6 +202,7 @@ const openSections = reactive({
   weighing: true,
   battery: true,
   windLimits: false,
+  operatingCost: false,
   passengers: false,
 })
 
@@ -257,6 +275,16 @@ const passengerProfiles = computed<AircraftProfilePassengerProfile[]>({
   get: () => draft.value?.passengerProfiles ?? [],
   set: (next) => { if (draft.value) draft.value = { ...draft.value, passengerProfiles: next } },
 })
+
+const costText = ref('')
+const fuelCostIncluded = ref(false)
+const costParse = computed(() => parseOperatingCost(costText.value))
+const costError = computed(() => (costParse.value.ok ? '' : costParse.value.error))
+const operatingCostSummary = computed(() =>
+  costParse.value.ok && costParse.value.value !== undefined
+    ? `${costParse.value.value} per flight hour`
+    : 'Not set',
+)
 
 const isElectric = computed(() => draft.value?.powertrain === 'electric')
 
@@ -333,12 +361,15 @@ const windLimitsSummary = computed(() => {
 
 const isDirty = computed(() => {
   if (!source.value || !draft.value) return false
+  if (costText.value !== formatOperatingCost(source.value.costPerHour)) return true
+  if (fuelCostIncluded.value !== (source.value.fuelCostIncluded ?? false)) return true
   return JSON.stringify(source.value) !== JSON.stringify(draft.value)
 })
 
 const canSave = computed(() => {
   const d = draft.value
   if (!d) return false
+  if (!costParse.value.ok) return false
   if (!d.passengerProfiles.every(validPassengerProfile)) return false
   if (!validateIcaoRegistration(d.registration)) return false
   if (d.weighingReports.length < 1) return false
@@ -393,6 +424,8 @@ async function hydrate(): Promise<void> {
   }
   source.value = found
   draft.value = JSON.parse(JSON.stringify(found)) as AircraftProfile
+  costText.value = formatOperatingCost(found.costPerHour)
+  fuelCostIncluded.value = found.fuelCostIncluded ?? false
 }
 
 onMounted(() => {
@@ -428,6 +461,11 @@ async function onSave(): Promise<void> {
   isSaving.value = true
   try {
     const changes: Partial<AircraftProfile> = { ...draft.value }
+    // Explicit undefined overrides the stored value so clearing the field removes
+    // it; the fuel qualifier is meaningless without an amount.
+    if (!costParse.value.ok) return
+    changes.costPerHour = costParse.value.value
+    changes.fuelCostIncluded = costParse.value.value === undefined ? undefined : fuelCostIncluded.value
     // id/status/schemaVersion are managed by the store — do not overwrite.
     delete (changes as { id?: string }).id
     delete (changes as { status?: AircraftProfile['status'] }).status
