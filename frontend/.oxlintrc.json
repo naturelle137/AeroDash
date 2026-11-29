@@ -33,5 +33,5 @@
       }
     }
   ],
-  "ignorePatterns": ["**/stryker-tmp/**"]
+  "ignorePatterns": ["**/stryker-tmp/**", "**/.stryker-tmp/**"]
 }
