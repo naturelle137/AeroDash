@@ -9,8 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Keep performance table ranges readable on narrow screens and check calculation layouts at mobile and desktop widths.
 - Keep Briefing Pack actions, name fields and the manual METAR box at least 44 px tall and test touch targets on Fuel, Weather, Airport and Briefing Pack controls.
-
 - Estimate take-off ground roll on wet grass from FSM 3/75 rows 5a and 5b only after the pilot explicitly confirms damp grass without standing water.
+
+### Engineering
+
+- Exercise rapid preparation changes, briefing invalidation and reload with synthetic browser journeys.
+
+## [0.4.0-alpha.1] - 2026-11-29
+
+- Link Fuel & Endurance to Flight Preparation and make Weather available in the navigation; hide unavailable Fuel and placeholder entries.
+
 - Summarize active preparation notifications and unavailable assessments.
 - Include current weather provenance and unavailable values in the Briefing Pack.
 - Expose offline manual runway entry from Airport navigation.
@@ -40,8 +48,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Show browser connectivity and disable weather retrieval while offline.
 
 ### Engineering
-
-- Exercise rapid preparation changes, briefing invalidation and reload with synthetic browser journeys.
 
 - Drop the signed-commit requirement from contributor rules, PR template and ADR-319/321.
 - Record disclaimer acknowledgement gate status and verify its blocked shell.

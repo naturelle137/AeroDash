@@ -146,8 +146,7 @@ const navItems: NavItem[] = [
   { id: 'home',        label: 'Home',        path: '/',            icon: 'home' },
   { id: 'flight-prep', label: 'Flight Prep', path: '/mass-balance', icon: 'prep' },
   { id: 'fleet',       label: 'Fleet',       path: '/fleet',       icon: 'fleet' },
-  { id: 'weather',     label: 'Weather',     path: '/weather',     icon: 'wx',   soon: true },
-  { id: 'fuel',        label: 'Fuel',        path: '/fuel',        icon: 'fuel', soon: true },
+  { id: 'weather',     label: 'Weather',     path: '/weather',     icon: 'wx' },
   { id: 'airport',     label: 'Airport',     path: '/airport',     icon: 'ap' },
   { id: 'privacy',     label: 'Privacy',     path: '/privacy',     icon: 'privacy' },
 ]
