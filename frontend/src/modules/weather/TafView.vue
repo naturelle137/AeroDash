@@ -98,7 +98,7 @@ async function check(): Promise<void> {
         <p>Weather data via <a href="https://wxdecoder.com">wxdecoder.com</a>. Sources: NOAA/NWS Aviation Weather Center, National Weather Service and FAA.</p>
       </div>
       <p v-if="report && !applicable">No applicable surface suggestion: the forecast is outside its validity or contains unsupported or ambiguous groups.</p>
-      <p>Applicable liquid precipitation may suggest Wet for the matching runway in Flight Prep. Verify the actual condition; manual and saved choices take precedence. Wind and other performance inputs are not replaced.</p>
+      <p>Applicable liquid precipitation may suggest Wet for the matching runway in Flight Prep. Verify the actual condition; manual and saved choices take precedence. An eligible forecast wind for the selected station and flight time can be copied to Flight Prep only when you choose to replace it. Copied wind is retrieved and unverified. Temperature and QNH are not taken from the TAF.</p>
     </section>
   </component>
 </template>

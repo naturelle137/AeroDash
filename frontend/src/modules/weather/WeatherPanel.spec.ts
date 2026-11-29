@@ -163,6 +163,8 @@ describe('WeatherPanel forecast with observation fallback', () => {
     expect(view.text()).toContain('temperature: no forecast available — this is a METAR observation from EDDF')
     expect(view.text()).toContain('qnh: no forecast available — this is a METAR observation')
     expect(view.text()).not.toContain('wind: no forecast available')
+    expect(view.text()).toContain('An eligible forecast wind for the selected station and flight time can be copied to Flight Prep only when you choose to replace it.')
+    expect(view.text()).toContain('Temperature and QNH are not taken from the TAF.')
     expect(view.emitted('apply')).toBeUndefined()
     await button(view, 'Replace wind with TAF forecast (210 / 5 kt)')!.trigger('click')
     expect(view.emitted('apply')?.[0]).toEqual(['wind', { wind: { direction: '210', speed: '5', unit: 'kt' } }, expect.stringContaining('TAF EDDF via wxdecoder.com, issued 2026-11-21T11:00:00.000Z, valid 2026-11-21T12:00:00.000Z to 2026-11-22T18:00:00.000Z')])
