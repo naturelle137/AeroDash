@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Require confirmation before replacing stored airport source records.
+
 - Clear pilot-entered gusts when effective wind or its source changes.
 
 - Use eligible current METAR temperature and QNH as unverified Flight Prep fallbacks.

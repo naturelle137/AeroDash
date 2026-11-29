@@ -46,7 +46,7 @@ const visibleRecent = computed(() => runway.recent.filter((record) =>
   : 0))
 const sourceRevision = ref(0)
 const sourceText = ref('')
-const sourceSaveStatus = ref<'saved' | 'invalid' | 'unavailable' | null>(null)
+const sourceSaveStatus = ref<'saved' | 'invalid' | 'unavailable' | 'cancelled' | null>(null)
 const storedSources = computed(() => {
   void sourceRevision.value
   return loadAirportSources(runway.assessmentDate)
@@ -59,8 +59,8 @@ const sourceStatusLabels = ({
 	superseded: 'Marked superseded by the supplied record.'
 })
 function importSources(): void {
-  const result = saveAirportSources(sourceText.value, runway.assessmentDate)
-  sourceSaveStatus.value = result.status === 'saved' ? 'saved' : result.status === 'invalid' ? 'invalid' : 'unavailable'
+  const result = saveAirportSources(sourceText.value, runway.assessmentDate, () => window.confirm('Replace all stored airport source records with this import? Existing records will be removed.'))
+  sourceSaveStatus.value = result.status
   if (result.status === 'saved') { sourceText.value = ''; sourceRevision.value++ }
 }
 const freshness = computed(() => runway.current ? runwayFreshness(runway.current.record.runway, runway.assessmentDate) : 'unknown')
@@ -153,6 +153,7 @@ if (!runway.loaded) runway.load()
       <textarea id="airport-source-import" v-model="sourceText" rows="3"></textarea>
       <button type="button" :disabled="!sourceText.trim()" @click="importSources()">Store airport source records</button>
       <p v-if="sourceSaveStatus === 'saved'" role="status">Airport source records stored as unverified.</p>
+      <p v-else-if="sourceSaveStatus === 'cancelled'" role="status">Import cancelled; stored airport source records were not changed.</p>
       <p v-else-if="sourceSaveStatus === 'invalid'" role="alert">The file is not a valid airport source file; nothing was stored.</p>
       <p v-else-if="sourceSaveStatus === 'unavailable'" role="alert">Airport source records could not be stored; existing data was not replaced.</p>
     </section>
