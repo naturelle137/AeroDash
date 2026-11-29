@@ -114,13 +114,45 @@ Selected independently for each parameter without an applicable aircraft manual 
 - Downhill slope and headwind are not credited and make the result partially corrected. The source states no slope range; the input is applied as entered within the generic |slope| < 100 % validation.
 - When no manual in-service factor exists, the safety factor defaults to the regulatory baseline (take-off 1.25).
 
-No further fallback is defined by this contract with both an applicable numeric rule and an unambiguous input mapping. Not estimated, with the unapplied-input disclosure kept: all landing corrections (the source has no landing table), tailwind, and surface conditions without one unambiguous source row (wet or soft ground, long grass, damaged turf, wet or contaminated paved, snow, ice).
+### Combination rule stated by the source
+
+FSM 3/75 states how the surface surcharges combine; it states nothing on wind or a safety factor.
+
+- Section B: "die Zuschläge für die verschiedenen Faktoren stufenweise zu addieren sind" and "Addieren Sie nun die weiteren Zuschläge der Reihe nach bis Summe 9". Table C 5: each percentage is "von Summe n" of the preceding step, so the surcharges **compound multiplicatively** (`(1+p1)(1+p2)…`), never sum as percentages. Worked examples 2 and 4 reproduce this (527 m × 1.20 × 1.10 × 1.30 ≈ 904 m).
+- Order: base (C 1) → altitude (C 2) → temperature (C 3) → slope, "von Summe 2" (C 4) → grass C 5 a-e → surface C 6 (a/b/c alternatives, "oder"). Section B: "a) also immer, b) bis e) zutreffendenfalls": 5a always applies on grass; 5b-5e apply only where present, a skipped step passes its sum on unchanged.
+- Wind: absent from the table ("den Windeinfluß in unserer Tabelle nicht berücksichtigt"). Safety factor: not stated. Ordering against both stays the AeroDash pipeline; pure multipliers commute, so ordering among them changes no result.
+
+| Row | Source step | Surcharge | Base sum |
+| :-- | :---------- | :-------- | :------- |
+| Dry short grass (≤3 cm) | C 5a | +20 % | Summe 3 |
+| Damp grass ("Feuchter Grasboden") | C 5b | +10 % | Summe 4 |
+| Soft ground ("Aufgeweichter Untergrund") | C 5c | +50 % | Summe 5 |
+| Damaged turf ("Beschädigte Grasnarbe") | C 5d | +10 % | Summe 6 |
+| Long grass ("Hoher Grasbewuchs", max 8 cm) | C 5e | +20 % | Summe 7 |
+| Standing water / slush (max 1 cm) | C 6a | +30 % | Summe 8 |
+| Normal-moist snow (max 5 cm) / powder snow (max 8 cm) | C 6b / 6c | +50 % / +25 % | Summe 8 |
+
+AeroDash holds one surface condition per runway, so only one row beyond 5a is ever selected; order is then immaterial and slope is applied first, as implemented.
+
+### Row mapping against the runway condition model
+
+| AeroDash condition | Decision | Reason |
+| :----------------- | :------- | :----- |
+| `long-grass` (grass, unpaved; >3-8 cm) | **Estimable:** 5a then 5e, ×1.20 × 1.20 | Bounds match the source (short ≤3 cm, long max 8 cm); 5a is "immer" on grass |
+| `damaged-turf` (grass, unpaved) | **Estimable:** 5a then 5d, ×1.20 × 1.10 | One source row, no precondition |
+| `wet-grass`, `wet-unpaved` | Unsupported | "Wet" spans damp ground (5b) and puddles (6a); the source separates them by a thumb test and a depth |
+| `soft-ground`, `wet-soft-ground` | Unsupported | Source does not say whether 5b is also taken for soft ground ("zutreffendenfalls"); omitting it understates, adding it is an unstated reading |
+| paved `standing-water`, `slush` | Unsupported | 6a needs depth ≤1 cm; AeroDash records no depth |
+| paved `snow`, grass/unpaved `snow-ice` | Unsupported | 6b/6c need snow type and depth; AeroDash records neither |
+| paved `wet`, `ice` | Unsupported | No source row |
+
+Landing and tailwind stay unsupported: the source has no landing table or tailwind value. Each estimable row carries the same caveat as 5a: percentages are for the distance to 15 m, applied here to the ground roll only, so stacked rows (+44 % for long grass, +32 % for damaged turf on the roll) understate the source's own reading. The `ESTIMATED (FSM 3/75)` marking and disclosure remain mandatory. No value outside the table above may be used.
 
 Because the source percentages apply to the whole distance, applying them to the ground roll yields a smaller surcharge than the source text; the estimate is therefore a lower bound of the source's own reading and must not be read as conservative against it.
 
 ## Remaining work
 
-Other aircraft manuals and landing corrections remain unsupported. [CAA Safety Sense 12](https://www.caa.co.uk/publication/download/23582) gives landing slope and surface factors for the whole distance, incompatible with REQ-PF-004, and tailwind relative to lift-off speed, which is not modelled. [FAA AC 91-79B](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_91-79B_FAA.pdf), sections 5.2.7 and 5.2.9, describes landing distance rather than ground-roll slope corrections and gives different tailwind corrections for specific aircraft; it does not establish a general aircraft-independent correction. These sources cannot supply the missing corrections under the current contract. Further FSM rows (damp, soft, damaged turf, long grass, contaminated surfaces) need a rule for combining the chained percentages before they can be estimated.
+Other aircraft manuals and landing corrections remain unsupported. [CAA Safety Sense 12](https://www.caa.co.uk/publication/download/23582) gives landing slope and surface factors for the whole distance, incompatible with REQ-PF-004, and tailwind relative to lift-off speed, which is not modelled. [FAA AC 91-79B](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_91-79B_FAA.pdf), sections 5.2.7 and 5.2.9, describes landing distance rather than ground-roll slope corrections and gives different tailwind corrections for specific aircraft; it does not establish a general aircraft-independent correction. These sources cannot supply the missing corrections under the current contract. The FSM combination rule is now established (see [above](#combination-rule-stated-by-the-source)): long grass and damaged turf are the next estimable rows; damp or wet, soft, standing water, slush and snow stay unsupported until the condition model removes the ambiguity.
 
 [CAA Safety Sense 09](https://www.caa.co.uk/media/wcebqozv/ssl09-caa-safety-sense-weight-balance-and-performance.pdf), page 13, likewise gives landing-distance slope guidance and tailwind relative to lift-off speed. [FAA AC 91-79A Change 2](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_91-79A_Chg_2.pdf), appendix 1, gives a whole-landing-distance slope example and wind relative to landing speed. Neither supplies a ground-roll-only landing factor or wind calculation using the currently modelled inputs.
 
