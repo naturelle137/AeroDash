@@ -20,6 +20,8 @@ While forecast weather is unavailable, when the pilot selects a valid current ME
 
 **Status:** Implemented. Tests: `frontend/src/modules/weather/WeatherPanel.spec.ts`, `frontend/src/modules/weather/stores/weather-inputs.store.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/metar.feature`. Selection is explicit and copied values are unverified.
 
+While Performance and Weather inputs are empty, the system shall use each valid current METAR temperature or QNH for the matching saved aerodrome as an unverified fallback.
+
 ### REQ-WX-004: Precipitation Surface Default
 
 While a METAR/TAF indicates any form of liquid precipitation (RA, DZ), the system shall default the Runway Surface to "Wet".

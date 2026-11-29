@@ -14,7 +14,7 @@ const { temperature, temperatureProvenance, temperatureResolved, temperatureWarn
   <form class="performance-step" novalidate aria-label="Performance lookup conditions" @submit.prevent>
     <slot name="masses" />
     <div class="fields">
-      <label>Temperature (°C)<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperatureResolved.source === 'weather' ? temperatureResolved.value : ''" aria-describedby="performance-temperature-source" /></label>
+      <label>Temperature (°C)<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperatureResolved.source === 'weather' || temperatureResolved.source === 'metar' ? temperatureResolved.value : ''" aria-describedby="performance-temperature-source" /></label>
       <p id="performance-temperature-source" class="source-note">{{ temperatureProvenance }}</p>
     </div>
     <p v-for="warning in temperatureWarnings" :key="warning" role="alert" data-warning="WARN-UI-001">{{ warning }}</p>

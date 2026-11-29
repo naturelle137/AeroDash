@@ -70,6 +70,7 @@ function clearReport(): void {
   request++
   report.value = null
   inputs.currentMetarWind = null
+  inputs.currentMetar = null
   emit('observation', null)
 }
 
@@ -105,7 +106,9 @@ async function check(): Promise<void> {
     if (!Number.isFinite(time) || time > Date.now() || !rawMatch || rawMatch[1] !== station || Number(rawMatch[2]) !== observed.getUTCDate() || Number(rawMatch[3]) !== observed.getUTCHours() || Number(rawMatch[4]) !== observed.getUTCMinutes()) throw new Error('malformed')
     report.value = { raw: metar.raw, station, time: observed.toISOString(), stale: Date.now() - time > 60 * 60 * 1000 }
     if (!report.value.stale) {
-      const wind = metarValues(metar.raw).wind
+      const parsed = metarValues(metar.raw)
+      inputs.currentMetar = { station, time: observed.toISOString(), values: parsed }
+      const wind = parsed.wind
       inputs.currentMetarWind = wind ? { station, time: observed.toISOString(), wind } : null
       const liquid = metarLiquid(metar.raw.slice(rawMatch[0].length).trim())
       emit('observation', liquid === null ? null : { station, time: observed.toISOString(), liquid, heavy: metarHeavyRain(metar.raw.slice(rawMatch[0].length).trim()) === true })
@@ -115,6 +118,7 @@ async function check(): Promise<void> {
       expiry = setTimeout(() => {
         if (report.value) report.value.stale = true
         inputs.currentMetarWind = null
+        inputs.currentMetar = null
         emit('observation', null)
         message.value = 'Outdated observation: verify current weather with an authorised source.'
       }, 60 * 60 * 1000 - (Date.now() - time) + 1)
@@ -182,7 +186,7 @@ async function check(): Promise<void> {
       <p v-if="manualMessage" role="status">{{ manualMessage }}</p>
     </form>
     <p>Liquid precipitation may suggest a runway surface condition; verify the actual runway condition.</p>
-    <p>Weather inputs are only replaced when you choose an action. Current METAR wind is also used for runway components when the saved runway station matches and no wind is entered. METAR wind direction is true; use a runway heading in the same reference. Gusts are not applied. Verify all values with an authorised source.</p>
+    <p>Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR wind direction is true; use a runway heading in the same reference. Gusts are not applied. Verify all values with an authorised source.</p>
   </div>
 </template>
 

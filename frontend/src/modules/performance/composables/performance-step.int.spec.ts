@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, reactive } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { testPohAircraft } from '../../../../tests/fixtures/poh-aircraft'
+import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useUnitPreferencesStore } from '../stores/unit-preferences.store'
 import { usePerformanceStep, type PerformanceStepContext } from './performance-step'
@@ -289,6 +290,45 @@ it('records an unverified obstacle, shows its geometric gradient, invalidates on
     step.obstacle.height = ''; step.obstacle.distance = ''
     expect(step.presentation.value.inputKey).toBe(keyBefore)
     expect(step.presentation.value.inputs).toContainEqual({ label: 'Unverified obstacle constraint', value: 'None' })
+  })
+  scope.stop()
+})
+
+
+it('uses current matching METAR fields independently without replacing pilot entries', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    Object.assign(runway.draft, { aerodrome: 'EDDF', designator: '18', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
+    expect(runway.save()).toBe(true)
+    const weather = useWeatherInputsStore()
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
+    step.pa.method.value = 'qnh-elevation'
+    step.pa.draft.elevation = '0'
+    const emptyKey = step.inputKey.value
+    weather.currentMetar = { station: 'EDDF', time: '2026-11-21T16:20:00Z', values: { temperature: '12', qnh: '1013.21' } }
+    expect(step.temperatureResolved.value.value).toBe('12')
+    expect(step.pa.effectiveDraft.value).toMatchObject({ qnh: '1013.21', qnhUnit: 'hPa' })
+    expect(step.temperatureProvenance.value).toContain('EDDF via wxdecoder.com, observed 2026-11-21T16:20:00Z (retrieved, unverified)')
+    expect(step.pa.qnhProvenance.value).toContain('retrieved, unverified')
+    expect(step.inputKey.value).not.toBe(emptyKey)
+    expect(step.temperature.value).toBe('')
+    expect(step.pa.draft.qnh).toBe('')
+    weather.temperature = '7'
+    Object.assign(weather.qnh, { qnh: '29.90', qnhUnit: 'inHg' })
+    expect(step.temperatureResolved.value.value).toBe('7')
+    expect(step.pa.effectiveDraft.value).toMatchObject({ qnh: '29.90', qnhUnit: 'inHg' })
+    step.temperature.value = '8'
+    step.pa.draft.qnh = '1000'
+    expect(step.temperatureResolved.value.value).toBe('8')
+    expect(step.pa.effectiveDraft.value.qnh).toBe('1000')
+    step.temperature.value = ''; step.pa.draft.qnh = ''; weather.clear()
+    weather.currentMetar = { station: 'EDDF', time: 'later', values: { qnh: '1000' } }
+    expect(step.temperatureResolved.value.source).toBe('none')
+    expect(step.pa.effectiveDraft.value.qnh).toBe('1000')
+    weather.currentMetar = { station: 'EDDM', time: 'later', values: { qnh: '1000', temperature: '10' } }
+    expect(step.pa.effectiveDraft.value.qnh).toBe('')
+    expect(step.temperatureResolved.value.source).toBe('none')
   })
   scope.stop()
 })
