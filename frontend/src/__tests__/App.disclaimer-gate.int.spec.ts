@@ -58,9 +58,11 @@ describe('App.vue ↔ disclaimer-acknowledgement gate (REQ-SYS-016)', () => {
   })
 
   it('renders the blocking gate on first launch (no record stored)', async () => {
-    await mountApp()
+    const { wrapper } = await mountApp()
     const gate = document.querySelector('[data-testid="disclaimer-gate"]')
     expect(gate).not.toBeNull()
+    expect(wrapper.find('.app-shell').attributes('inert')).toBeDefined()
+    expect(wrapper.find('[data-testid="stub-view"]').exists()).toBe(false)
   })
 
   it('hides the gate when a record for the current baseline is already stored', async () => {
@@ -78,9 +80,11 @@ describe('App.vue ↔ disclaimer-acknowledgement gate (REQ-SYS-016)', () => {
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(record))
 
-    await mountApp()
+    const { wrapper } = await mountApp()
 
     expect(document.querySelector('[data-testid="disclaimer-gate"]')).toBeNull()
+    expect(wrapper.find('.app-shell').attributes('inert')).toBeUndefined()
+    expect(wrapper.find('[data-testid="stub-view"]').exists()).toBe(true)
   })
 
   it('hides the gate after the pilot clicks "Accept" and persists the acceptance', async () => {
