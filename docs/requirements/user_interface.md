@@ -274,6 +274,10 @@ When a pilot scrolls or focuses Flight Prep fields and active obstacle warnings 
 
 The Flight Preparation view shall display current WARNING and CRITICAL notifications from shared preparation state.
 
+### REQ-UI-059: Unavailable assessments
+
 The Flight Preparation view shall identify unavailable assessments alongside the notification summary.
+
+### REQ-UI-060: Advisory summary
 
 The Flight Preparation view shall identify the notification summary as advisory and not a flight approval or suitability verdict.
