@@ -200,6 +200,6 @@ fieldset.inputs { display: grid; gap: .5rem; border: 1px solid var(--color-borde
 label { display: grid; gap: .25rem; }
 .grid input, .grid select { max-width: none; text-transform: none; }
 input { max-width: 8rem; text-transform: uppercase; }
-textarea { width: 100%; padding: .5rem; }
+textarea { width: 100%; padding: .5rem; min-height: 44px; box-sizing: border-box; }
 select, input, button { min-height: 44px; padding: .5rem; }
 </style>

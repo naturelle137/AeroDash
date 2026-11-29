@@ -334,7 +334,7 @@ onBeforeUnmount(() => {
 @media (max-width: 767.98px) {
   .briefing-action { bottom: calc(var(--nav-bottom-height, 56px) + env(safe-area-inset-bottom, 0px)); right: 0; left: 0; max-width: none; border-radius: 0; padding: .5rem 1rem; }
 }
-.mb-print-controls button { padding: .75rem; margin: .5rem 0; font: inherit; }
+.mb-print-controls button, .mb-print-controls input { padding: .75rem; margin: .5rem 0; font: inherit; min-height: 44px; box-sizing: border-box; }
 .mb-print-root { display: none; }
 .mb-print-root--open { display: block; position: fixed; inset: 0; z-index: 10000; overflow: auto; background: #eef1f4; color: #111; padding: 1rem; }
 .mb-print-sheet { max-width: 52rem; margin: auto; padding: 1.5rem; background: white; overflow-wrap: anywhere; }
@@ -343,7 +343,7 @@ onBeforeUnmount(() => {
 .mb-print-sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .mb-print-sheet th, .mb-print-sheet td { text-align: left; border-bottom: 1px solid #888; padding: .4rem; vertical-align: top; }
 .briefing-gate { margin: 1rem 0; padding: .75rem; border: 2px solid #b71c1c; background: #ffebee; }
-.briefing-gate button { padding: .75rem; margin: .5rem .5rem 0 0; font: inherit; }
+.briefing-gate button { padding: .75rem; margin: .5rem .5rem 0 0; font: inherit; min-height: 44px; }
 @media print { .briefing-gate { display: none; } }
 .briefing-warning { color: #a34500; border-left: 4px solid #ef6c00; background: #fff3e0; }
 .briefing-critical { color: #b71c1c; border-left-color: #d32f2f; background: #ffebee; }
