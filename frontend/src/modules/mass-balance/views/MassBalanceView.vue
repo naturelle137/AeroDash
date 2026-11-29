@@ -736,8 +736,25 @@ function exportFlightPreparation(): void {
   }, new Date()))
 }
 
-const printSource = computed(() => ({ ...mbSource.value, performance: performanceStep.presentation.value,
-  wind: { input: effectiveWind.value, result: computeWindComponents(effectiveWind.value) } }))
+const printSource = computed(() => {
+  const runway = useManualRunwayStore().current?.record.runway
+  const entered = resolveWind(windInput.value, weatherInputs.wind)
+  const metar = weatherInputs.currentMetarWind
+  const fallback = entered.source === 'none' && metar && runway?.aerodrome === metar.station ? metar : null
+  const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: windInput.value.gustSpeed } : entered.value
+  const input = { ...wind, runwayHeading: windInput.value.runwayHeading.trim() || (runway?.heading === undefined ? '' : String(runway.heading)) }
+  const windSource = fallback ? `METAR ${fallback.station} via wxdecoder.com, observed ${fallback.time}` : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? 'Manual Weather entry; time unavailable' : entered.source === 'manual' ? 'Manual Performance entry; time unavailable' : 'Unavailable'
+  const temperature = performanceStep.temperatureResolved.value.value.trim()
+  const qnh = performanceStep.pa.effectiveDraft.value
+  return { ...mbSource.value, performance: performanceStep.presentation.value,
+    wind: { input, result: computeWindComponents(input) },
+    weather: [
+      { label: 'Temperature', value: temperature ? `${temperature} °C [UNVERIFIED]` : 'Unavailable', source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('unverified') ? '' : 'Source time unavailable.'}` : 'Unavailable' },
+      { label: 'QNH', value: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit} [UNVERIFIED]` : 'Unavailable or not used', source: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('unverified') ? '' : 'Source time unavailable.'}` : 'Unavailable or not used' },
+      { label: 'Wind', value: wind.windSpeed.trim() ? `${wind.windDirection ? `${wind.windDirection}°` : Number(wind.windSpeed.replace(',', '.')) === 0 ? 'Calm' : 'Direction unavailable'} / ${wind.windSpeed} ${wind.unit} [UNVERIFIED]` : 'Unavailable', source: windSource },
+      { label: 'Gust', value: wind.gustSpeed.trim() ? `${wind.gustSpeed} ${wind.unit} [UNVERIFIED]` : 'Unavailable', source: wind.gustSpeed.trim() ? (entered.source === 'weather' ? windSource : 'Manual entry; time unavailable') : 'Unavailable' },
+    ] }
+})
 
 // ---------------------------------------------------------------------------
 // ViewModel — single deterministic mapping of uiState → presentational flags

@@ -34,6 +34,11 @@ const router = createRouter({
       component: () => import('@/modules/performance/views/PerformanceView.vue'),
     },
     {
+      path: '/airport',
+      name: 'airport',
+      component: () => import('@/modules/airport/views/AirportView.vue'),
+    },
+    {
       path: '/fleet',
       name: 'fleet',
       component: FleetManagementView,

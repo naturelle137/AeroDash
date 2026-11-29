@@ -156,3 +156,8 @@ authenticated counter-signature and remote sharing remain future scope (#285, #2
 The app exposes local data erasure/export and a [contribution handoff](docs/architecture/adr/013-in-app-contribution-intake.md) to GitHub. Cloud/OIDC/organization sync is future scope and must pass the [pre-sync engineering gate](docs/architecture/adr/014-pre-sync-privacy-gate.md) before implementation. No fake API endpoint contract is published for unimplemented services.
 
 Editable handover files include each station unit and reject profiles with different station names or units before applying any entries. Exchange objects reject unknown fields at every level; older files without units are not accepted.
+
+The briefing weather section snapshots the resolved preparation inputs and their
+available source notes without fetching. Missing inputs and source times are
+shown as unavailable. Changing the weather snapshot invalidates print and PDF;
+weather values are unverified independently of aircraft profile status.

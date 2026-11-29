@@ -12,6 +12,7 @@ import type { AircraftContext, CategoryDefinition, EnvelopePoint, MathCoreResult
 
 export interface MbPrintSource {
   performance?: PerformancePresentation
+  weather?: { label: string; value: string; source: string }[]
   wind?: { input: WindComponentInput; result: WindComponentResult }
   fuel?: FuelPresentation
   state: MassBalanceState
@@ -53,8 +54,9 @@ export function canPrintMb(source: MbPrintSource): boolean {
 
 /** CRIT-UI-001 payload; fields name the sections whose values carry the inline [UNVERIFIED] marker. */
 export function unverifiedGate(snapshot: MbPrintSnapshot) {
-  if (!snapshot.unverified) return null
+  if (!snapshot.unverified && !snapshot.weather.some(row => row.value.includes('[UNVERIFIED]'))) return null
   const parameters = ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope',
+    ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) ? ['weather.inputs'] : []),
     ...(snapshot.fuel?.rows.length ? ['fuel.plan'] : []),
     ...(snapshot.energy?.rows.length ? ['energy.plan'] : []),
     ...(snapshot.performance?.groups.length ? ['performance.results'] : [])]
@@ -86,6 +88,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   const arm = (value: number) => `${formatArm(value, 3)} m${marker}`
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
   return {
+    weather: source.weather?.map(row => ({ ...row })) ?? [],
     wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, notifications: compareWindLimits(source.wind.input, profile.windLimits) } : null,
     performance: source.performance ? {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
