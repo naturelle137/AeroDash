@@ -269,3 +269,15 @@ When a Flight Prep wind input receives keyboard focus on a mobile viewport, the 
 ### REQ-UI-057: Mobile Flight Prep visibility
 
 When a pilot scrolls or focuses Flight Prep fields and active obstacle warnings on a mobile viewport, the system shall allow them to appear fully clear of fixed navigation and actions.
+
+### REQ-UI-058: Active preparation notifications
+
+The Flight Preparation view shall display current WARNING and CRITICAL notifications from shared preparation state.
+
+### REQ-UI-059: Unavailable assessments
+
+The Flight Preparation view shall identify unavailable assessments alongside the notification summary.
+
+### REQ-UI-060: Advisory summary
+
+The Flight Preparation view shall identify the notification summary as advisory and not a flight approval or suitability verdict.

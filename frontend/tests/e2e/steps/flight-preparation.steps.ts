@@ -96,21 +96,21 @@ Then('the center of gravity remains within the envelope during the flight', asyn
   // unreachable by design; a CG breach would raise the chart to CRITICAL.
   await expect(page.getByRole('img', { name: /CG Envelope Chart — (inside entered envelope[^,]*|WARNING), TOM/ })).toBeVisible()
   // .notification--critical: semantic severity class; no ARIA role distinguishes critical-level alerts
-  await expect(page.locator('.notification--critical')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--critical')).toHaveCount(0)
 })
 
 Then('the only warning is the unverified draft-profile notice', async ({ page }) => {
   // .notification--warning: semantic severity class; no ARIA role distinguishes warning-level alerts
-  const warnings = page.locator('.notification--warning')
+  const warnings = page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')
   await expect(warnings).toHaveCount(1)
   await expect(warnings).toHaveText('Draft Profile Active')
   // .notification--critical: semantic severity class; no ARIA role distinguishes critical-level alerts
-  await expect(page.locator('.notification--critical')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--critical')).toHaveCount(0)
 })
 
 Then('a critical notification {string} is displayed', async ({ page }, message: string) => {
   // .notification--critical: semantic severity class; banner may list several critical items — scope by message
-  await expect(page.locator('.notification--critical', { hasText: message })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--critical', { hasText: message })).toBeVisible()
 })
 
 When('the viewport for occupancy is {int} pixels wide', async ({ page }, width: number) => {
@@ -136,8 +136,8 @@ When('the pilot loads the solo configuration', async ({ page }) => {
 })
 
 Then('only the draft notice remains for solo loading', async ({ page, $testInfo }) => {
-  await expect(page.locator('.notification--warning')).toHaveCount(1)
-  await expect(page.locator('.notification--warning')).toHaveText('Draft Profile Active')
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')).toHaveCount(1)
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')).toHaveText('Draft Profile Active')
   await expect(page.getByRole('region', { name: 'Calculation results' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Mass and Balance', exact: true }).getByText(/missing.*mass|complete.*mandatory/i)).toHaveCount(0)
   await $testInfo.attach('solo-loading', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -148,7 +148,7 @@ When('the pilot empties the required front aggregate', async ({ page }) => {
 })
 
 Then('the empty required aggregate warns without naming the optional rear seats', async ({ page, $testInfo }) => {
-  const warning = page.locator('.notification--warning', { hasText: 'Implausible mass' })
+  const warning = page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning', { hasText: 'Implausible mass' })
   await expect(warning).toContainText('Front Seats')
   await expect(warning).not.toContainText('Rear Seats')
   await $testInfo.attach('required-zero', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -162,11 +162,11 @@ When('the pilot restores solo mass and clears the optional rear input', async ({
 })
 
 Then('a missing optional input blocks calculation until explicit zero', async ({ page }) => {
-  await expect(page.locator('.notification--error')).not.toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--error')).not.toHaveCount(0)
   await expect(page.getByText('Implausible mass', { exact: false })).toHaveCount(0)
   await fillStation(page, 'Rear Seats', '0')
-  await expect(page.locator('.notification--error')).toHaveCount(0)
-  await expect(page.locator('.notification--warning')).toHaveText('Draft Profile Active')
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--error')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')).toHaveText('Draft Profile Active')
 })
 
 When('the pilot opens the briefing pack', async ({ page }) => {
