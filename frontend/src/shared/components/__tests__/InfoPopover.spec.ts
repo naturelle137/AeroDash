@@ -17,6 +17,11 @@ describe('InfoPopover', () => {
     wrapper.unmount()
   })
 
+  it('distinguishes repeated terms by context', () => {
+    const wrapper = mount(InfoPopover, { props: { term: 'safetyFactor', context: 'takeoff' } })
+    expect(wrapper.get('button').attributes('aria-label')).toBe('takeoff: Safety factor info')
+  })
+
   it('opens on activation and shows the generic explanation', async () => {
     const wrapper = make('safetyFactor')
     await wrapper.get('button').trigger('click')

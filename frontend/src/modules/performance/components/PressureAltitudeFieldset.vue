@@ -45,7 +45,7 @@ function paError(field: PressureAltitudeField): string | undefined {
             <option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option>
           </select>
         </div>
-        </div><div class="value-unit"><label for="pa-elevation">Pressure-altitude field elevation<input id="pa-elevation" v-model="draft.elevation" type="text" inputmode="text" :aria-invalid="!!paError('elevation')" /></label>
+        </div><div class="value-unit"><InfoPopover term="fieldElevation" /><label for="pa-elevation">Pressure-altitude field elevation<input id="pa-elevation" v-model="draft.elevation" type="text" inputmode="text" :aria-invalid="!!paError('elevation')" /></label>
         <div class="field unit-field">
           <label class="sr-only" for="pa-elevation-unit">Pressure-altitude field elevation unit</label>
           <select id="pa-elevation-unit" v-model="draft.elevationUnit" :aria-invalid="!!paError('elevationUnit')">

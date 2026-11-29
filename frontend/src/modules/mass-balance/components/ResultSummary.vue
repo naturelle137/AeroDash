@@ -146,7 +146,7 @@ const exactLimitNames = computed(() =>
         </div>
 
         <div class="result-summary__item">
-          <dt>CG (Landing)</dt>
+          <dt>CG (Landing) <InfoPopover term="landingCg" /></dt>
           <dd>
             <span class="result-summary__value">
               {{ formatArm(result.landingCenterOfGravityPoint.arm, 3) }}
