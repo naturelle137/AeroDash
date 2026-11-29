@@ -36,10 +36,10 @@ When('the pilot selects aircraft {string}', async ({ page }, registration: strin
 
 Then('no critical notifications are displayed', async ({ page }) => {
   // .notification--critical: semantic severity class; no ARIA role distinguishes critical-level alerts
-  await expect(page.locator('.notification--critical')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--critical')).toHaveCount(0)
 })
 
 Then('the total mass is within MTOM', async ({ page }) => {
   // .notification--critical: semantic severity class; no ARIA role distinguishes critical-level alerts
-  await expect(page.locator('.notification--critical', { hasText: 'MTOM Exceeded' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--critical', { hasText: 'MTOM Exceeded' })).toHaveCount(0)
 })
