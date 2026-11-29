@@ -11,7 +11,9 @@ import {
   validateManualRunway,
   MAX_AERODROME_LENGTH,
   MAX_DESIGNATOR_LENGTH,
+  isDampGrassCondition,
   isDepthCondition,
+  DAMP_GRASS_THUMB_TEST,
   SURFACE_CONDITIONS,
   SURFACE_TYPES,
   type ManualRunwayField,
@@ -88,6 +90,7 @@ const conditionOptions = computed(() => {
   const type = runway.draft.surfaceType
   return type === 'paved' || type === 'unpaved' || type === 'grass' ? SURFACE_CONDITIONS[type] : []
 })
+const showDamp = computed(() => isDampGrassCondition(runway.draft.surfaceType, runway.draft.surfaceCondition))
 const showDepth = computed(() => isDepthCondition(runway.draft.surfaceType, runway.draft.surfaceCondition))
 const conditionLabel = computed(() => {
   const record = runway.current?.record
@@ -324,6 +327,13 @@ if (!runway.loaded) runway.load()
             <option v-for="option in conditionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
         </div>
+        <div v-if="showDamp" class="field">
+          <label for="manual-runway-damp-confirmed">
+            <input id="manual-runway-damp-confirmed" v-model="runway.draft.surfaceDampConfirmed" type="checkbox" />
+            Damp grass, no standing water
+          </label>
+          <p class="hint">Thumb test (LBA FSM 3/75): “{{ DAMP_GRASS_THUMB_TEST }}” Only after this confirmation is the take-off estimate for damp grass applied; unconfirmed, Wet stays unapplied.</p>
+        </div>
         <div v-if="showDepth" class="field">
           <label for="manual-runway-surface-depth">Depth (cm), optional</label>
           <input id="manual-runway-surface-depth" v-model="runway.draft.surfaceDepthCm" inputmode="decimal" autocomplete="off"
@@ -381,7 +391,7 @@ if (!runway.loaded) runway.load()
           <span class="normalized">({{ runway.current.display.todaM }} m)</span></dd></div>
         <div><dt>Field elevation</dt><dd>{{ runway.current.record.runway.fieldElevation.value }} {{ runway.current.record.runway.fieldElevation.unit }}
           <span class="normalized">({{ runway.current.record.runway.fieldElevation.unit === 'ft' ? `${runway.current.display.fieldElevationM} m` : `${runway.current.display.fieldElevationFt} ft` }})</span></dd></div>
-        <div><dt>Surface</dt><dd>{{ surfaceTypeLabels[runway.current.record.runway.surface.type] }} · {{ conditionLabel }}<span v-if="runway.current.record.runway.surface.depthCm !== undefined"> · depth {{ runway.current.record.runway.surface.depthCm }} cm (pilot-entered)</span><span v-if="runway.current.record.weatherSurface"> · {{ runway.current.record.weatherSurface.source ?? 'METAR' }}{{ runway.current.record.weatherSurface.source === 'manual METAR' ? '' : ' via wxdecoder.com' }} {{ runway.current.record.weatherSurface.station }} · {{ runway.current.record.weatherSurface.time }} <span v-if="runway.current.record.weatherSurface.source === 'TAF'"> · valid {{ runway.current.record.weatherSurface.validFrom }} to {{ runway.current.record.weatherSurface.validTo }}</span> (saved weather; verify current conditions)</span></dd></div>
+        <div><dt>Surface</dt><dd>{{ surfaceTypeLabels[runway.current.record.runway.surface.type] }} · {{ conditionLabel }}<span v-if="runway.current.record.runway.surface.dampConfirmed"> · damp grass confirmed by pilot (no standing water)</span><span v-if="runway.current.record.runway.surface.depthCm !== undefined"> · depth {{ runway.current.record.runway.surface.depthCm }} cm (pilot-entered)</span><span v-if="runway.current.record.weatherSurface"> · {{ runway.current.record.weatherSurface.source ?? 'METAR' }}{{ runway.current.record.weatherSurface.source === 'manual METAR' ? '' : ' via wxdecoder.com' }} {{ runway.current.record.weatherSurface.station }} · {{ runway.current.record.weatherSurface.time }} <span v-if="runway.current.record.weatherSurface.source === 'TAF'"> · valid {{ runway.current.record.weatherSurface.validFrom }} to {{ runway.current.record.weatherSurface.validTo }}</span> (saved weather; verify current conditions)</span></dd></div>
       </dl>
       <p role="status"><strong>Source date check:</strong> {{ freshnessLabels[freshness] }}</p>
       <p>Days to declared effect: {{ daysToDeclaredEffect(runway.current.record.runway, runway.assessmentDate) ?? 'Unknown' }} (negative means after the declared effective date; source remains unverified).</p>

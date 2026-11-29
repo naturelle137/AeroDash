@@ -105,6 +105,32 @@ Then('the corrected takeoff distances disclose the unapplied standing water corr
   await expect(region).toContainText('explicit depth above 0 and at most 1 cm')
 })
 
+When('the pilot saves the damp grass confirmation', async ({ page }) => {
+  await page.getByLabel('Damp grass, no standing water', { exact: true }).check()
+  await page.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+})
+
+When('the pilot changes the saved surface condition to {string}', async ({ page }, condition: string) => {
+  await page.getByLabel('Surface condition', { exact: true }).selectOption({ label: condition })
+  await page.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+})
+
+Then('the damp grass confirmation is withdrawn', async ({ page }) => {
+  await expect(page.getByLabel('Damp grass, no standing water', { exact: true })).not.toBeChecked()
+})
+
+Then('the corrected takeoff distances apply the LBA damp grass estimate', async ({ page }) => {
+  const region = takeoff(page)
+  await expect(region).toContainText('ESTIMATED (FSM 3/75)')
+  await expect(region).toContainText('rows 5a and 5b (damp grass)')
+})
+
+Then('the corrected takeoff distances disclose the unapplied wet grass correction', async ({ page }) => {
+  await expect(takeoff(page)).toContainText('wet grass correction was not applied')
+})
+
 Then('the corrected distance evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
   expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
   await takeoff(page).scrollIntoViewIfNeeded()
