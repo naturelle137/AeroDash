@@ -37,4 +37,4 @@ Per finding → `id | files | change | test (if code) | verification result`. Ex
 
 ## Commits and delivery
 
-Use signed Conventional Commits and keep hooks enabled. Add a concise `CHANGELOG.md` Unreleased entry under Added/Changed/Fixed/Engineering per CONTRIBUTING §6. Follow AGENTS.md for comments, one independent review and bounded fixes; report actual checks and remaining limitations.
+Use Conventional Commits and keep hooks enabled. Add a concise `CHANGELOG.md` Unreleased entry under Added/Changed/Fixed/Engineering per CONTRIBUTING §6. Follow AGENTS.md for comments, one independent review and bounded fixes; report actual checks and remaining limitations.

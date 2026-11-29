@@ -12,7 +12,7 @@ Use Node >=22.12 and Corepack/pnpm; install with `pnpm install --frozen-lockfile
 
 Branch from fresh `origin/develop` into `feature/<description>`, `fix/<description>` or `docs/<description>` and open a PR to `develop`.
 `main` holds production releases. Stabilize on `release/v<version>`; hotfixes start from `main`, and return to both `main` and `develop` through PRs. Never push directly to protected branches.
-Use signed Conventional Commits: `type(scope): description`.
+Use Conventional Commits: `type(scope): description`.
 
 - Types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`.
 - Scopes: `ac`, `ap`, `ad`, `fe`, `mb`, `pf`, `wx`, `ui`, `uq`, `sys`, `doc`, `sc`, `repo`.
@@ -37,7 +37,7 @@ Run `pnpm lint && pnpm test:unit` for every change. Run build, integration and C
 ## 5. Pull requests and review
 
 Use the PR template. State the problem, resulting behavior, actual checks and remaining limitations. Explain domain/source assumptions where relevant. Keep changes focused and preserve functional/security checks.
-One independent fresh-session reviewer reviews the complete change. Only real defects block; allow at most one fix round, then integrate with green required CI and signatures. No mandatory repeated review of the final commit. Follow live branch protection; never bypass it or fabricate completed checks.
+One independent fresh-session reviewer reviews the complete change. Only real defects block; allow at most one fix round, then integrate with green required CI. No mandatory repeated review of the final commit. Follow live branch protection; never bypass it or fabricate completed checks.
 
 ## 6. Changelog
 
