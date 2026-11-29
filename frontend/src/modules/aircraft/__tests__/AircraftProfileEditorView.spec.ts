@@ -13,7 +13,7 @@ import { createPinia, setActivePinia, defineStore } from 'pinia'
 import { ref, nextTick } from 'vue'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import AircraftProfileEditorView from '../views/AircraftProfileEditorView.vue'
-import { AircraftProfileSchema, type AircraftProfile } from '@/core/adapters/aircraft.schema'
+import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 
 function makeProfile(overrides: Partial<AircraftProfile> = {}): AircraftProfile {
   return {
@@ -371,7 +371,7 @@ describe('AircraftProfileEditorView — powertrain-gated fuel controls', () => {
     fuelTank: { unusableFuel: 1, permissibleFuelTypes: ['AvGas 100LL' as const], burnSequences: [] },
   }
 
-  it('hides fuel-tank controls for an electric profile and drops residual tank data so the real schema accepts the save', async () => {
+  it('hides fuel-tank controls for an electric profile and saves stored tank data unchanged', async () => {
     const profile = makeProfile({
       powertrain: 'electric',
       batteryPack: { usableEnergyKwh: 24.8, reserveFloorKwh: 4 },
@@ -388,10 +388,26 @@ describe('AircraftProfileEditorView — powertrain-gated fuel controls', () => {
     await flushPromises()
     expect(updateProfile).toHaveBeenCalledWith(
       profile.id,
-      expect.objectContaining({ loadPoints: [{ ...tank, fuelTank: null }] }),
+      expect.objectContaining({ loadPoints: [tank] }),
     )
     const saved = (updateProfile.mock.calls[0] as unknown as [string, Partial<AircraftProfile>])[1]
-    expect(AircraftProfileSchema.safeParse({ ...profile, ...saved }).success).toBe(true)
+    expect(saved.loadPoints).toEqual(profile.loadPoints)
+  })
+
+  it('does not raise the default amount of a stored electric tank below its unusable fuel', async () => {
+    const raised = { ...tank, defaultQuantity: 0, fuelTank: { ...tank.fuelTank, unusableFuel: 5 } }
+    const profile = makeProfile({
+      powertrain: 'electric',
+      batteryPack: { usableEnergyKwh: 24.8, reserveFloorKwh: 4 },
+      loadPoints: [raised],
+    })
+    const updateProfile = vi.fn<() => Promise<AircraftProfile>>().mockResolvedValue(profile)
+    const { wrapper } = await mountEditor({ profile, fleetOverrides: { updateProfile } })
+    await wrapper.get('input[id$="refDatumDesc"]').setValue('Changed synthetic datum')
+    await wrapper.findAll('button').find((b) => b.text() === 'Save Draft')!.trigger('click')
+    await flushPromises()
+    const saved = (updateProfile.mock.calls[0] as unknown as [string, Partial<AircraftProfile>])[1]
+    expect(saved.loadPoints).toEqual([raised])
   })
 
   it('shows fuel-tank controls for a combustion profile', async () => {
