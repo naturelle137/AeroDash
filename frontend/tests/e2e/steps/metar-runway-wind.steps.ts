@@ -22,7 +22,7 @@ Then('current METAR wind is used for the runway at {string}', async ({ page, $te
   await expect(panel.locator('[aria-label="Wind components"]')).toContainText('Headwind4.0 kt')
   await expect(panel).toContainText('retrieved, unverified')
   await expect(page.locator('#weather-wind-speed')).toHaveValue('')
-  await panel.scrollIntoViewIfNeeded()
+  await panel.locator('[aria-label="Wind components"]').scrollIntoViewIfNeeded()
   const path = $testInfo.outputPath(`metar-runway-${width}.png`)
   await page.screenshot({ path })
   await $testInfo.attach(`METAR runway ${width}`, { path, contentType: 'image/png' })
