@@ -4,19 +4,29 @@
  *
  * The source states percentages for the whole distance to 15 m; AeroDash adapts them as follows, always
  * towards longer distances, and never claims the source validates this reading:
- * - Slope (+10 % per +1 % uphill) and the dry-short-grass surcharge (+20 %) are applied to the ground roll
- *   only, slope first, then the surface, as chained multipliers. The airborne part is unchanged.
+ * - Slope (+10 % per +1 % uphill) and the grass surcharges (dry short grass +20 %; long grass +20 % then +20 %;
+ *   damaged turf +20 % then +10 %) are applied to the ground roll only, slope first, then the surface,
+ *   as chained multipliers. The airborne part is unchanged.
  * - The source's dry-paved baseline is not credited: dry paved adds nothing, so a POH table already
  *   flown on grass is never reduced.
  * - Downhill slope and headwind are not credited. The source gives no take-off headwind credit and no
  *   slope range; a tailwind has no value in the source and cannot be estimated.
- * - No 15 m to 50 ft conversion is made; other surface conditions have no unambiguous source row.
+ * - No 15 m to 50 ft conversion is made; wet, soft, standing water, slush, snow and ice have no unambiguous source row.
  *
  * @see docs/architecture/performance-correction-sources.md
  */
 
 export const FSM_SLOPE_PCT_PER_PCT = 10
-export const FSM_SURFACE_SURCHARGE_PCT = { 'paved:dry': 0, 'unpaved:dry-short-grass': 20, 'grass:dry-short-grass': 20 } as const
+/** Surcharges compound ("von Summe n"): grass C 5a is always applied, then 5e (long grass) or 5d (damaged turf). */
+export const FSM_SURFACE_SURCHARGES_PCT = {
+  'paved:dry': [],
+  'unpaved:dry-short-grass': [20],
+  'grass:dry-short-grass': [20],
+  'unpaved:long-grass': [20, 20],
+  'grass:long-grass': [20, 20],
+  'unpaved:damaged-turf': [20, 10],
+  'grass:damaged-turf': [20, 10],
+} as const satisfies Record<string, readonly number[]>
 
 export type FsmTakeoffInput = {
   groundRoll: number
@@ -42,13 +52,13 @@ export function estimateFsmTakeoff(input: FsmTakeoffInput): FsmTakeoffResult {
   }
   if (groundRoll < 0 || distanceOver50ft < groundRoll) throw new RangeError('Distances must satisfy 0 <= ground roll <= distance over 50 ft')
   if (headwindKt < 0) return { status: 'unsupported', reason: 'tailwind' }
-  const surcharge = (FSM_SURFACE_SURCHARGE_PCT as Record<string, number | undefined>)[input.surface]
-  if (surcharge === undefined) return { status: 'unsupported', reason: 'surface' }
+  const surcharges = (FSM_SURFACE_SURCHARGES_PCT as Record<string, readonly number[] | undefined>)[input.surface]
+  if (surcharges === undefined) return { status: 'unsupported', reason: 'surface' }
 
   const notCredited: FsmNotCredited[] = []
   if (headwindKt > 0) notCredited.push('headwind')
   if (slopePercent < 0) notCredited.push('favourable-slope')
   const slopeFactor = 1 + (Math.max(slopePercent, 0) * FSM_SLOPE_PCT_PER_PCT) / 100
-  const roll = groundRoll * slopeFactor * (1 + surcharge / 100)
+  const roll = surcharges.reduce((sum, pct) => sum * (1 + pct / 100), groundRoll * slopeFactor)
   return { status: 'estimated', groundRoll: roll, distanceOver50ft: roll + (distanceOver50ft - groundRoll), notCredited }
 }

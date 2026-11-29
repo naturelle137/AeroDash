@@ -12,6 +12,10 @@ describe('estimateFsmTakeoff', () => {
   it.each([
     [{ slopePercent: 2 }, 480],
     [{ surface: 'unpaved:dry-short-grass' }, 480],
+    [{ surface: 'unpaved:long-grass' }, 576],
+    [{ surface: 'grass:long-grass' }, 576],
+    [{ surface: 'unpaved:damaged-turf' }, 528],
+    [{ surface: 'grass:damaged-turf' }, 528],
   ])('applies each adverse correction to ground roll', (change, expected) => {
     const result = estimateFsmTakeoff({ ...base, ...change })
     if (result.status !== 'estimated') throw new Error('expected estimate')
@@ -26,6 +30,24 @@ describe('estimateFsmTakeoff', () => {
     expect(result.distanceOver50ft - result.groundRoll).toBeCloseTo(300)
   })
 
+  it('compounds the source surcharges: 300 m roll gives 432 m long grass and 396 m damaged turf', () => {
+    const roll = (surface: string, slopePercent = 0) => estimateFsmTakeoff({ ...base, groundRoll: 300, surface, slopePercent })
+    for (const [surface, expected] of [['unpaved:long-grass', 432], ['unpaved:damaged-turf', 396]] as const) {
+      const result = roll(surface)
+      if (result.status !== 'estimated') throw new Error('expected estimate')
+      expect(result.groundRoll).toBeCloseTo(expected)
+    }
+  })
+
+  it('applies slope before long grass and damaged turf and keeps the airborne part', () => {
+    for (const [surface, factor] of [['unpaved:long-grass', 1.2 * 1.2], ['unpaved:damaged-turf', 1.2 * 1.1]] as const) {
+      const result = estimateFsmTakeoff({ ...base, surface, slopePercent: 2 })
+      if (result.status !== 'estimated') throw new Error('expected estimate')
+      expect(result.groundRoll).toBeCloseTo(400 * 1.2 * factor)
+      expect(result.distanceOver50ft - result.groundRoll).toBeCloseTo(300)
+    }
+  })
+
   it('never credits headwind or downhill slope and reports both', () => {
     expect(estimateFsmTakeoff({ ...base, headwindKt: 10, slopePercent: -2 })).toEqual({
       status: 'estimated', groundRoll: 400, distanceOver50ft: 700, notCredited: ['headwind', 'favourable-slope'],
@@ -34,7 +56,7 @@ describe('estimateFsmTakeoff', () => {
 
   it('refuses tailwind and surfaces without an unambiguous source row', () => {
     expect(estimateFsmTakeoff({ ...base, headwindKt: -1 })).toEqual({ status: 'unsupported', reason: 'tailwind' })
-    for (const surface of ['unpaved:wet-soft-ground', 'paved:wet', 'unpaved:long-grass', 'paved:ice']) {
+    for (const surface of ['unpaved:wet-soft-ground', 'paved:wet', 'unpaved:wet-grass', 'unpaved:soft-ground', 'unpaved:standing-water', 'paved:slush', 'unpaved:snow-ice', 'paved:ice']) {
       expect(estimateFsmTakeoff({ ...base, surface })).toEqual({ status: 'unsupported', reason: 'surface' })
     }
   })

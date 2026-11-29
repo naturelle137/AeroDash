@@ -429,6 +429,34 @@ describe('corrected distances in the performance step', () => {
       effect.stop()
     })
 
+    it.each([['long-grass', 1.2 * 1.2], ['damaged-turf', 1.2 * 1.1]] as const)('estimates %s with slope first and the disclosure', (condition, factor) => {
+      const effect = effectScope()
+      effect.run(() => {
+        const { step } = fsmSetup('unpaved', condition)
+        Object.assign(step.corrections.takeoff, { headwind: '0', slope: '2' })
+        const item = corrected(step, 0)
+        if (item.status !== 'applied') throw new Error('expected applied')
+        expect(item.rows[0]!.corrected).toBe(`${Math.ceil(220 * 1.2 * factor)} m ESTIMATED (FSM 3/75)`)
+        expect(item.partial).toBe(false)
+        expect(item.notes.join(' ')).toContain('can understate that surcharge')
+      })
+      effect.stop()
+    })
+
+    it('lets a pilot-entered surface correction replace the FSM long-grass row', () => {
+      const effect = effectScope()
+      effect.run(() => {
+        const { step } = fsmSetup('unpaved', 'long-grass')
+        Object.assign(step.corrections.takeoff, { headwind: '0', slope: '0', surfaceFactor: '1.5', surfaceSource: 'Synthetic section' })
+        const item = corrected(step, 0)
+        if (item.status !== 'applied') throw new Error('expected applied')
+        // Pilot surface factor replaces the FSM surcharge (not 1.2 × 1.2); slope stays an FSM estimate.
+        expect(item.rows[0]!.corrected).toContain(`${Math.ceil(220 * 1.5)} m`)
+        expect(item.rows[0]!.corrected).toContain('PILOT-ENTERED SURFACE FACTOR')
+      })
+      effect.stop()
+    })
+
     it.each(['TakeoffRoll', 'TakeoffDistance50ft'] as const)('retains extrapolated and CAA-estimated provenance with FSM when %s is missing', (phase) => {
       const effect = effectScope()
       effect.run(() => {

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Estimate take-off ground roll on long grass and damaged turf from FSM 3/75 when the manual has no surface correction.
+
 - Correct TAF guidance for explicitly copying eligible forecast wind.
 
 - Require confirmation before replacing stored airport source records.
