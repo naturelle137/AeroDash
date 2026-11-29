@@ -380,7 +380,7 @@ export const CORRECTION_SOURCE_REGISTER: readonly SourceCandidate[] = Object.fre
   {
     id: 'fsm-surface', document: FSM_3_75, section: 'Table C.5 (surface), definitions A.4', correction: 'surface',
     operations: ['takeoff'], target: 'ground-roll', contract: 'multiplier', baseline: 'unspecified', estimate: true,
-    conditions: { takeoff: ['dry', 'dry-short-grass'] }, evidenceGaps: [],
+    conditions: { takeoff: ['dry', 'dry-short-grass', 'long-grass', 'damaged-turf'] }, evidenceGaps: [],
   },
   {
     id: 'fsm-slope', document: FSM_3_75, section: 'Table C.4 (slope)', correction: 'slope',
