@@ -301,3 +301,9 @@ When the pilot chooses to copy a METAR, TAF or forecast value into the shared se
 While the browser is offline, the system shall accept manually entered shared weather inputs without substituting any value.
 
 **Status:** Implemented. Test: `frontend/tests/e2e/features/phase-b-flight-preparation/weather-first-inputs.feature`.
+
+### REQ-WX-059: Briefing weather snapshot
+
+When the pilot opens the Briefing Pack, the system shall show current preparation weather inputs with their source, time and unavailable states as unverified.
+
+When a weather input or its source changes, the system shall invalidate the open Briefing Pack snapshot.
