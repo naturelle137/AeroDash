@@ -103,7 +103,7 @@ the result carries an advisory WARN-PF-002 (`osfThreshold`); it never blocks. Th
 
 ## FSM 3/75 estimate (REQ-PF-021)
 
-The LBA text (1 July 1975, 1995 reprint, `111 3-985.1/75`) was read from a third-party mirror (segelfliegenausbildung.de); authenticity is unconfirmed. CEO directive 19 accepts the estimation method defined by REQ-PF-003/004/021, so the estimate is applied with visible `ESTIMATED (FSM 3/75)` marking. The source does **not** validate this use: it states take-off percentages for the whole distance to 15 m, not for the ground roll.
+The [LBA text](https://segelfliegenausbildung.de/images/ppts/fsm%203-75%20Startstrecke.pdf) (1 July 1975, 1995 reprint, `111 3-985.1/75`) is a third-party mirror; authenticity is unconfirmed. CEO directive 19 accepts the estimation method defined by REQ-PF-003/004/021, so the estimate is applied with visible `ESTIMATED (FSM 3/75)` marking. The source does **not** validate this use: it states take-off percentages for the whole distance to 15 m, not for the ground roll.
 
 Selected independently for each parameter without an applicable aircraft manual correction (manual first). Implemented in `core/logic/performance.fsm-estimates.ts`; take-off only:
 
@@ -114,7 +114,7 @@ Selected independently for each parameter without an applicable aircraft manual 
 - Downhill slope and headwind are not credited and make the result partially corrected. The source states no slope range; the input is applied as entered within the generic |slope| < 100 % validation.
 - When no manual in-service factor exists, the safety factor defaults to the regulatory baseline (take-off 1.25).
 
-Not estimated, with the unapplied-input disclosure kept: all landing corrections (the source has no landing table), tailwind, and surface conditions without one unambiguous source row (wet or soft ground, long grass, damaged turf, wet or contaminated paved, snow, ice).
+No further fallback is defined by this contract with both an applicable numeric rule and an unambiguous input mapping. Not estimated, with the unapplied-input disclosure kept: all landing corrections (the source has no landing table), tailwind, and surface conditions without one unambiguous source row (wet or soft ground, long grass, damaged turf, wet or contaminated paved, snow, ice).
 
 Because the source percentages apply to the whole distance, applying them to the ground roll yields a smaller surcharge than the source text; the estimate is therefore a lower bound of the source's own reading and must not be read as conservative against it.
 

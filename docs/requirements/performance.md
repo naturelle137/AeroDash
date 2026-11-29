@@ -130,9 +130,9 @@ When calculating performance, the system shall calculate Landing Distance from 5
 
 ### REQ-PF-021: Missing POH corrections
 
-If the POH has no correction for a parameter, then the system shall use the applicable FSM 3/75 fallback defined in the [factor contract](../architecture/performance-safety-factor-pipeline.md).
+If the POH has no correction for a parameter, then the system shall use the applicable FSM 3/75 fallback defined in the [source contract](../architecture/performance-correction-sources.md#fsm-375-estimate-req-pf-021).
 
-**Status:** Partial. Take-off fallback is implemented for uphill slope and dry short grass; see the [source contract](../architecture/performance-correction-sources.md).
+**Status:** Partial. Take-off fallback is implemented for uphill slope and dry short grass. The [source contract](../architecture/performance-correction-sources.md#fsm-375-estimate-req-pf-021) identifies no further applicable numeric rule with an unambiguous input mapping; landing, wind and other surfaces without applicable manual corrections remain disclosed as uncorrected. Tests: `frontend/src/core/logic/performance.fsm-estimates.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
 
 ### REQ-PF-022: Whole-distance corrections
 
