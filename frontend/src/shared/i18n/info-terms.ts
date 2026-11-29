@@ -56,8 +56,8 @@ export const INFO_TERMS = {
     de: { label: 'Verbrauchsreihenfolge', explanation: 'Die gewählte Reihenfolge bestimmt für die Schwerpunktabschätzung bei Ankunft, in welcher Folge Tanks geleert werden.' },
   },
   fuelBudget: {
-    en: { label: 'Fuel budget', explanation: 'Endurance and fuel budgets assume the entered consumption stays constant. The margin subtracts both trip and reserve from usable fuel.' },
-    de: { label: 'Kraftstoffbilanz', explanation: 'Flugdauer und Kraftstoffbilanz setzen konstanten eingegebenen Verbrauch voraus. Der Rest zieht Strecke und Reserve vom ausfliegbaren Kraftstoff ab.' },
+    en: { label: 'Fuel budget', explanation: 'Endurance is usable fuel divided by the entered consumption. Trip and reserve fuel use their entered durations; the margin subtracts both from usable fuel. A negative margin is shown as a shortfall.' },
+    de: { label: 'Kraftstoffbilanz', explanation: 'Die Flugdauer ergibt sich aus ausfliegbarem Kraftstoff geteilt durch den eingegebenen Verbrauch. Strecken- und Reservekraftstoff verwenden die eingegebenen Zeiten; der Rest zieht beide vom ausfliegbaren Kraftstoff ab. Ein negativer Rest erscheint als Fehlmenge.' },
   },
   arrivalEstimate: {
     en: { label: 'Arrival estimate', explanation: 'Arrival mass and fuel subtract trip fuel from the takeoff state. Arrival CG also depends on tank geometry and the selected burn sequence.' },
@@ -68,8 +68,8 @@ export const INFO_TERMS = {
     de: { label: 'Energiebilanz', explanation: 'Verfügbare Energie, durchschnittliche Leistung und Flugdauer eingeben. Die zusätzlich gewählte Reserve ist vom Mindestenergievorrat des Flugzeugs getrennt. Die Schätzung setzt konstante Leistung voraus.' },
   },
   energyResults: {
-    en: { label: 'Energy results', explanation: 'Estimated trip energy is subtracted from available energy. The difference to the reserve floor compares the remaining energy with the aircraft profile reserve floor.' },
-    de: { label: 'Energieergebnisse', explanation: 'Die geschätzte Streckenenergie wird von der verfügbaren Energie abgezogen. Die Differenz zum Mindestenergievorrat vergleicht den Rest mit dem Mindestwert im Flugzeugprofil.' },
+    en: { label: 'Energy results', explanation: 'Time to depletion uses available energy and average power; time above reserve stops at the profile reserve floor. Trip and added reserve energy use their entered durations. Differences compare remaining energy with that floor.' },
+    de: { label: 'Energieergebnisse', explanation: 'Die Zeit bis zur Entladung verwendet verfügbare Energie und durchschnittliche Leistung; die Zeit über Reserve endet beim Mindestenergievorrat des Profils. Strecken- und Zusatzreserveenergie verwenden die eingegebenen Zeiten. Differenzen vergleichen verbleibende Energie mit diesem Mindestwert.' },
   },
   loadingStation: {
     en: { label: 'Loading station', explanation: 'Enter the load at this station in the displayed unit, including any unusable fuel for a fuel tank. The aircraft profile supplies its position and limits.' },
@@ -84,8 +84,8 @@ export const INFO_TERMS = {
     de: { label: 'Windkomponenten', explanation: 'Gegen- und Rückenwind wirken längs der Bahn, Seitenwind quer dazu. Für Windrichtung und Bahnrichtung denselben Winkelbezug verwenden.' },
   },
   performanceCorrections: {
-    en: { label: 'Performance corrections', explanation: 'Use the aircraft manual to determine applicable wind, surface and slope corrections and their order. Entered source and applicability are not verified.' },
-    de: { label: 'Leistungskorrekturen', explanation: 'Anwendbare Wind-, Oberflächen- und Neigungskorrekturen sowie deren Reihenfolge dem Flughandbuch entnehmen. Eingegebene Quelle und Anwendbarkeit werden nicht geprüft.' },
+    en: { label: 'Performance corrections', explanation: 'A multiplier scales a distance; an additive correction changes it by the entered metres. Use the aircraft manual for applicable wind, surface and slope corrections and their order. Entered source and applicability are not verified.' },
+    de: { label: 'Leistungskorrekturen', explanation: 'Ein Multiplikator skaliert eine Strecke; eine additive Korrektur verändert sie um die eingegebenen Meter. Anwendbare Wind-, Oberflächen- und Neigungskorrekturen sowie deren Reihenfolge dem Flughandbuch entnehmen. Eingegebene Quelle und Anwendbarkeit werden nicht geprüft.' },
   },
   obstacle: {
     en: { label: 'Obstacle geometry', explanation: 'Enter obstacle height above the runway and horizontal distance. The geometric gradient does not check obstacle clearance.' },
