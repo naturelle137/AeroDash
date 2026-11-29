@@ -72,6 +72,8 @@ When the user requests a copy of their data, the system shall produce an export 
 
 If the user has not acknowledged the disclaimer, then the system shall prevent use of the safety-critical functions.
 
+**Status:** Implemented. Test: `frontend/src/__tests__/App.disclaimer-gate.int.spec.ts` (blocked shell and restored route). See [Disclaimer Acknowledgement](../architecture/disclaimer-acknowledgement.md).
+
 ### REQ-SYS-017: In-App Contribution Intake — Three-Channel Entry
 
 The system shall offer exactly three in-app contribution channels: defect report, feature request and security vulnerability report.
