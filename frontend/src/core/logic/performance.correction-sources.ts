@@ -62,6 +62,8 @@ export type SourceCandidate = {
   conditions?: Partial<Record<Operation, readonly SurfaceCondition[]>>
   /** Conditions whose source cell holds only up to this depth (cm); a missing or larger pilot-entered depth is not covered. */
   depthLimitsCm?: Partial<Record<SurfaceCondition, number>>
+  /** Conditions whose source cell is defined only for damp ground; without the pilot's explicit confirmation it is not covered. */
+  confirmationConditions?: readonly SurfaceCondition[]
   /** Surface conditions without exactly one corresponding source row. */
   ambiguousConditions?: readonly SurfaceCondition[]
   /** Source cells limited to part of the input domain, e.g. tailwind only. */
@@ -91,6 +93,7 @@ export type UnsupportedReason =
   | { code: 'condition-not-covered'; condition: string }
   | { code: 'condition-mapping-ambiguous'; condition: SurfaceCondition }
   | { code: 'depth-not-within-source'; condition: SurfaceCondition; maxCm: number }
+  | { code: 'damp-confirmation-missing'; condition: SurfaceCondition }
   | { code: 'runway-condition-missing' }
   | { code: 'baseline-conflict'; aircraftBaseline: SourceBaseline }
   | { code: 'baseline-unknown' }
@@ -137,7 +140,7 @@ export type ProfileFacts = {
 
 export type RunwayFacts = {
   label: string
-  surface: { type: SurfaceType; condition: SurfaceCondition; depthCm?: number }
+  surface: { type: SurfaceType; condition: SurfaceCondition; depthCm?: number; dampConfirmed?: boolean }
 }
 
 export type AssessmentBlocker = 'profile-draft' | 'base-tables-missing'
@@ -222,7 +225,9 @@ function assessCandidate(
       const { condition } = runway.surface
       if (candidate.ambiguousConditions?.includes(condition)) reasons.push({ code: 'condition-mapping-ambiguous', condition })
       else if (!(candidate.conditions?.[operation] ?? []).includes(condition)) reasons.push({ code: 'condition-not-covered', condition })
-      else {
+      else if (candidate.confirmationConditions?.includes(condition) && runway.surface.dampConfirmed !== true) {
+        reasons.push({ code: 'damp-confirmation-missing', condition })
+      } else {
         const maxCm = candidate.depthLimitsCm?.[condition]
         const depthCm = runway.surface.depthCm
         if (maxCm !== undefined && !(depthCm !== undefined && Number.isFinite(depthCm) && depthCm > 0 && depthCm <= maxCm)) {
@@ -390,7 +395,8 @@ export const CORRECTION_SOURCE_REGISTER: readonly SourceCandidate[] = Object.fre
   {
     id: 'fsm-surface', document: FSM_3_75, section: 'Table C.5 (surface), definitions A.4', correction: 'surface',
     operations: ['takeoff'], target: 'ground-roll', contract: 'multiplier', baseline: 'unspecified', estimate: true,
-    conditions: { takeoff: ['dry', 'dry-short-grass', 'long-grass', 'damaged-turf', 'standing-water', 'slush'] },
+    conditions: { takeoff: ['dry', 'dry-short-grass', 'long-grass', 'damaged-turf', 'standing-water', 'slush', 'wet-grass'] },
+    confirmationConditions: ['wet-grass'],
     depthLimitsCm: { 'standing-water': 1, slush: 1 }, evidenceGaps: [],
   },
   {

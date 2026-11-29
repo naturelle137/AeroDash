@@ -167,6 +167,15 @@ describe('assessCorrectionSources', () => {
     }
   })
 
+  it('selects the wet grass estimate only with the pilot confirmation', () => {
+    for (const dampConfirmed of [undefined, false, true]) {
+      const surface: RunwayFacts = { label: 'TEST 09', surface: { type: 'grass', condition: 'wet-grass', dampConfirmed } }
+      const entry = item(assessCorrectionSources(facts(), surface), 'surface', 'takeoff')
+      expect(entry.selected?.id).toBe(dampConfirmed ? 'fsm-surface' : undefined)
+      expect(reasonsOf(entry, 'fsm-surface')).toEqual(dampConfirmed ? [] : [{ code: 'damp-confirmation-missing', condition: 'wet-grass' }])
+    }
+  })
+
   it('flags stored legacy surface factors as ignored', () => {
     expect(assessed(assessCorrectionSources(facts({ legacySurfaceFactors: 2 }), null)).legacyFactorsIgnored).toBe(true)
   })

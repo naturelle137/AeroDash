@@ -23,6 +23,18 @@ describe('estimateFsmTakeoff', () => {
     expect(result.distanceOver50ft).toBeCloseTo(expected + 300)
   })
 
+  describe('damp grass (rows 5a then 5b)', () => {
+    it('compounds +20 % then +10 % after slope only when confirmed', () => {
+      expect(estimateFsmTakeoff({ ...base, surface: 'grass:wet-grass', dampConfirmed: true })).toMatchObject({ status: 'estimated', groundRoll: 400 * 1.2 * 1.1 })
+      const sloped = estimateFsmTakeoff({ ...base, surface: 'grass:wet-grass', dampConfirmed: true, slopePercent: 2 })
+      if (sloped.status !== 'estimated') throw new Error('expected estimate')
+      expect(sloped.groundRoll).toBeCloseTo(400 * 1.2 * 1.2 * 1.1)
+    })
+    it.each([undefined, false])('has no row without confirmation (%s)', (dampConfirmed) => {
+      expect(estimateFsmTakeoff({ ...base, surface: 'grass:wet-grass', dampConfirmed })).toEqual({ status: 'unsupported', reason: 'damp-confirmation' })
+    })
+  })
+
   describe('paved standing water and slush (row 6a)', () => {
     it.each(['paved:standing-water', 'paved:slush'])('adds 30 %% to the ground roll of %s for an explicit depth of 1 cm', (surface) => {
       expect(estimateFsmTakeoff({ ...base, surface, depthCm: 1 })).toEqual({ status: 'estimated', groundRoll: 520, distanceOver50ft: 820, notCredited: [] })
