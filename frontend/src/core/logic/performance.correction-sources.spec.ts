@@ -157,6 +157,19 @@ describe('assessCorrectionSources', () => {
     expect(entry.candidates.every((candidate) => codes(candidate.reasons).includes('runway-condition-missing'))).toBe(true)
   })
 
+  it('selects the snow estimate only for an explicit type and a depth within that type\'s limit', () => {
+    const cases = [
+      ['normal-moist', 5, true], ['normal-moist', 5.1, false], ['normal-moist', 0, false],
+      ['powder', 8, true], ['powder', 8.1, false], ['powder', undefined, false], [undefined, 3, false],
+    ] as const
+    for (const [snowType, depthCm, valid] of cases) {
+      const surface: RunwayFacts = { label: 'TEST 09', surface: { type: 'paved', condition: 'snow', depthCm, snowType } }
+      const entry = item(assessCorrectionSources(facts(), surface), 'surface', 'takeoff')
+      expect(entry.selected?.id).toBe(valid ? 'fsm-surface' : undefined)
+      expect(reasonsOf(entry, 'fsm-surface')).toEqual(valid ? [] : [{ code: 'snow-not-within-source', maxCm: { 'normal-moist': 5, powder: 8 } }])
+    }
+  })
+
   it.each(['standing-water', 'slush'] as const)('selects the %s estimate only for a finite depth within its source limit', (condition) => {
     for (const depthCm of [undefined, NaN, Infinity, 0, -1, 1.01, 0.1, 1]) {
       const surface: RunwayFacts = { label: 'TEST 09', surface: { type: 'paved', condition, depthCm } }

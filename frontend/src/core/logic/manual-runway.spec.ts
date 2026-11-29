@@ -25,7 +25,7 @@ import { FT_TO_M } from './unit-conversion-constants'
 // Synthetic runway; not a real aerodrome or published declaration.
 const draft = (patch: Partial<ManualRunwayDraft> = {}): ManualRunwayDraft => ({
   aerodrome: 'TEST', designator: '09L', heading: '', tora: '1000', toraUnit: 'ft', lda: '600', ldaUnit: 'm', toda: '', todaUnit: '',
-  fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', surfaceDepthCm: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '', ...patch,
+  fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '', ...patch,
 })
 function valid(input: ManualRunwayDraft): ManualRunway {
   const result = validateManualRunway(input)
@@ -91,6 +91,25 @@ describe('validateManualRunway', () => {
       expect(result.status === 'invalid' && result.errors.surfaceCondition).toBeTruthy()
     }
     expect(valid(draft({ surfaceType: 'paved', surfaceCondition: 'standing-water' })).surface).toEqual({ type: 'paved', condition: 'standing-water' })
+  })
+
+  describe('explicit snow type and depth for paved snow', () => {
+    const snow = (patch: Partial<ManualRunwayDraft>) => draft({ surfaceType: 'paved', surfaceCondition: 'snow', ...patch })
+    it('stores the selected type and depth and round-trips them', () => {
+      const runway = valid(snow({ snowType: 'powder', surfaceDepthCm: '8' }))
+      expect(runway.surface).toEqual({ type: 'paved', condition: 'snow', depthCm: 8, snowType: 'powder' })
+      expect(draftFromManualRunway(runway)).toMatchObject({ snowType: 'powder', surfaceDepthCm: '8' })
+      expect(sameManualRunway(runway, valid(snow({ snowType: 'normal-moist', surfaceDepthCm: '8' })))).toBe(false)
+    })
+    it('never infers a type or depth when blank', () => {
+      expect(valid(snow({})).surface).toEqual({ type: 'paved', condition: 'snow' })
+    })
+    it('rejects an unknown type and drops the type for other conditions', () => {
+      const result = validateManualRunway(snow({ snowType: 'wet' }))
+      expect(result.status === 'invalid' && result.errors.snowType).toBeTruthy()
+      expect(valid(draft({ surfaceType: 'paved', surfaceCondition: 'slush', snowType: 'powder' })).surface).toEqual({ type: 'paved', condition: 'slush' })
+      expect(ManualRunwaySchema.safeParse({ ...valid(snow({})), surface: { type: 'paved', condition: 'slush', snowType: 'powder' } }).success).toBe(false)
+    })
   })
 
   describe('explicit depth for paved standing water and slush', () => {

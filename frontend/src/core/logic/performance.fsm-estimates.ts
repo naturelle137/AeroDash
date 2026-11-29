@@ -14,7 +14,9 @@
  * - Paved standing water and slush (row 6a, +30 %, ground roll only, chained after slope) apply only for an explicit
  *   depth above 0 and at most 1 cm; zero depth is not standing water, and a missing or deeper depth has no row.
  * - Grass Wet (5a then 5b, +20 % then +10 %) applies only after the pilot confirms damp grass without standing water.
-- No 15 m to 50 ft conversion is made; wet paved, soft, snow and ice have no unambiguous source row.
+ * - Paved snow needs an explicit snow type and depth: normal-moist up to 5 cm (row 6b, +50 %) or powder up to 8 cm
+ *   (row 6c, +25 %), ground roll only, chained after slope. A missing type, zero or deeper depth has no row.
+ * - No 15 m to 50 ft conversion is made; wet paved, soft and ice have no unambiguous source row.
  *
  * @see docs/architecture/performance-correction-sources.md
  */
@@ -38,6 +40,11 @@ export const FSM_SURFACE_SURCHARGES_PCT = {
 export const FSM_DEPTH_SURFACES = ['paved:standing-water', 'paved:slush'] as const
 export const FSM_MAX_DEPTH_CM = 1
 
+/** Rows 6b and 6c: surcharge and maximum depth (cm) per pilot-selected snow type. */
+export const FSM_SNOW_ROWS = {
+  'normal-moist': { surchargePct: 50, maxDepthCm: 5 },
+  powder: { surchargePct: 25, maxDepthCm: 8 },
+} as const
 /** Row 5b (damp grass) is defined for damp ground only; the pilot's thumb-test confirmation is required, never inferred. */
 export const FSM_DAMP_SURFACES = ['grass:wet-grass'] as const
 
@@ -48,6 +55,8 @@ export type FsmTakeoffInput = {
   surface: string
   /** Pilot-entered depth in cm; required for `paved:standing-water` and `paved:slush`, never inferred. */
   depthCm?: number
+  /** Pilot-selected snow type; required for `paved:snow`, never inferred. */
+  snowType?: 'normal-moist' | 'powder'
   /** Pilot confirmed damp grass without standing water; required for `grass:wet-grass`. */
   dampConfirmed?: boolean
   /** Positive headwind, negative tailwind, knots. */
@@ -69,7 +78,14 @@ export function estimateFsmTakeoff(input: FsmTakeoffInput): FsmTakeoffResult {
   }
   if (groundRoll < 0 || distanceOver50ft < groundRoll) throw new RangeError('Distances must satisfy 0 <= ground roll <= distance over 50 ft')
   if (headwindKt < 0) return { status: 'unsupported', reason: 'tailwind' }
-  const surcharges = (FSM_SURFACE_SURCHARGES_PCT as Record<string, readonly number[] | undefined>)[input.surface]
+  let surcharges = (FSM_SURFACE_SURCHARGES_PCT as Record<string, readonly number[] | undefined>)[input.surface]
+  if (input.surface === 'paved:snow') {
+    const row = input.snowType === undefined ? undefined : FSM_SNOW_ROWS[input.snowType]
+    if (row === undefined || !(Number.isFinite(input.depthCm) && input.depthCm! > 0 && input.depthCm! <= row.maxDepthCm)) {
+      return { status: 'unsupported', reason: 'depth' }
+    }
+    surcharges = [row.surchargePct]
+  }
   if (surcharges === undefined) return { status: 'unsupported', reason: 'surface' }
 
   if ((FSM_DEPTH_SURFACES as readonly string[]).includes(input.surface)
