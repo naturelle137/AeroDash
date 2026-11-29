@@ -1,5 +1,7 @@
 # User journeys
 
+For current pilot instructions, see the [user guide](../user-guide/README.md) ([Deutsch](../user-guide/README-DE.md)).
+
 Journeys describe intended pilot workflows and their observable outcomes. They help select browser acceptance tests; a written journey is not proof that the feature is implemented or tested. See the [roadmap](../development/roadmap.md) and [testing guide](../testing/TESTING.md).
 
 - [Fleet management](01_fleet_management.md)
