@@ -69,7 +69,7 @@ Feature: Flight preparation fits a narrow viewport
 
   Scenario Outline: Manual runway entry remains visible
     Given the manual runway viewport is <width> by <height>
-    And the pilot opens Performance
+    And the pilot opens Airport
     When the pilot saves runway "TEST" "09" with TORA "2000" "ft", LDA "550" "m", elevation "-12" "ft" and surface "Paved" "Wet"
     Then the "runway" layout is fully visible
 

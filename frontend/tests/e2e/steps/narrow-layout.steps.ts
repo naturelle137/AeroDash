@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
-const { Then } = createBdd()
+const { Given, Then } = createBdd()
 
 async function reachable(page: Page, target: Locator, touch = false) {
   await target.scrollIntoViewIfNeeded()
@@ -51,12 +51,16 @@ Then('the narrow briefing layout is reachable', async ({ page, $testInfo }) => {
   await $testInfo.attach(`briefing-${page.viewportSize()!.width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
+Given('the pilot opens Airport', async ({ page }) => {
+  await page.goto('/airport')
+})
+
 Then('the {string} layout is fully visible', async ({ page, $testInfo }, screen: string) => {
   const roots: Record<string, Locator> = {
     performance: page.locator('.performance-view'),
     fuel: page.getByRole('region', { name: 'Fuel & Endurance', exact: true }),
     weather: page.locator('#prep-card-weather'),
-    runway: page.getByRole('form', { name: 'Manual runway', exact: true }),
+    runway: page.locator('.airport-view'),
     briefing: page.getByRole('dialog', { name: 'Briefing Pack preview' }),
   }
   const root = roots[screen]!
