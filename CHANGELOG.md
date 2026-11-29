@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Use eligible current METAR temperature and QNH as unverified Flight Prep fallbacks.
+
 ### Added
 
 - Use current unverified METAR wind for saved-runway components when no wind is entered.

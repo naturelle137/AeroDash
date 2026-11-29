@@ -38,11 +38,17 @@ export function usePressureAltitudeInput() {
   let copying = false
 
   // The QNH field is an override; blank means the shared Weather value is used, unit included.
-  const qnhResolved = computed(() => resolveQnh({ qnh: draft.qnh, qnhUnit: draft.qnhUnit }, weather.qnh))
+  const qnhResolved = computed(() => {
+    const entered = resolveQnh({ qnh: draft.qnh, qnhUnit: draft.qnhUnit }, weather.qnh)
+    const metar = weather.currentMetar
+    if (entered.source !== 'none' || !metar?.values.qnh || runway.current?.record.runway.aerodrome !== metar.station) return entered
+    return { value: { qnh: metar.values.qnh, qnhUnit: 'hPa' }, source: 'metar' as const, station: metar.station, time: metar.time }
+  })
   const effectiveDraft = computed<PressureAltitudeDraft>(() => ({ ...draft, ...qnhResolved.value.value }))
   const qnhProvenance = computed(() => {
     const { source } = qnhResolved.value
     if (source === 'manual') return 'Manual entry here overrides the Weather value.'
+    if (source === 'metar' && qnhResolved.value.source === 'metar') return `METAR ${qnhResolved.value.station} via wxdecoder.com, observed ${qnhResolved.value.time} (retrieved, unverified).`
     if (source === 'none') return 'Not entered. Enter QNH here or in Weather.'
     return `From Weather (${weather.sourceOf('qnh') ?? 'manual entry'}${weather.sourceOf('qnh') ? '; retrieved, unverified' : ''}).`
   })
@@ -115,7 +121,7 @@ export function usePressureAltitudeInput() {
   })
 
   /** Any change of method, source text, unit or provenance makes prior results stale. */
-  const revision = computed(() => JSON.stringify([method.value, direct.value, effectiveDraft.value, qnhResolved.value.source, copiedFromRunway.value]))
+  const revision = computed(() => JSON.stringify([method.value, direct.value, effectiveDraft.value, qnhResolved.value, copiedFromRunway.value]))
 
   /** Plain copy of every pilot-entered field, for demo scratch restore. */
   function snapshot() {

@@ -42,10 +42,16 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
   const weather = useWeatherInputsStore()
   // The field is an override; blank means the shared Weather temperature is used.
   const temperature = ref('')
-  const temperatureResolved = computed(() => resolveScalar(temperature.value, weather.temperature))
+  const temperatureResolved = computed(() => {
+    const entered = resolveScalar(temperature.value, weather.temperature)
+    const metar = weather.currentMetar
+    if (entered.source !== 'none' || !metar?.values.temperature || runway.current?.record.runway.aerodrome !== metar.station) return entered
+    return { value: metar.values.temperature, source: 'metar' as const, station: metar.station, time: metar.time }
+  })
   const temperatureProvenance = computed(() => {
     const { source } = temperatureResolved.value
     if (source === 'manual') return 'Manual entry here overrides the Weather value.'
+    if (source === 'metar' && temperatureResolved.value.source === 'metar') return `METAR ${temperatureResolved.value.station} via wxdecoder.com, observed ${temperatureResolved.value.time} (retrieved, unverified).`
     if (source === 'none') return 'Not entered. Enter temperature here or in Weather.'
     return `From Weather (${weather.sourceOf('temperature') ?? 'manual entry'}${weather.sourceOf('temperature') ? '; retrieved, unverified' : ''}).`
   })
