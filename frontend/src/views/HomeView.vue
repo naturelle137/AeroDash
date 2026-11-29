@@ -65,10 +65,10 @@ const modules: Module[] = [
   },
   {
     id: 'airport',
-    label: 'Airport Database',
-    description: 'Runway data, AIP entries, local overrides',
+    label: 'Airport',
+    description: 'Enter and save unverified runway information offline',
     path: '/airport',
-    soon: true,
+    soon: false,
     icon: 'ap',
   },
 ]
@@ -136,6 +136,7 @@ const soonModules = modules.filter((m) => m.soon)
               <path d="M3 21h18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
             </svg>
             <svg v-else-if="mod.icon === 'wx'" width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 15a5 5 0 10-9.5-.5A4 4 0 107 20h11a4 4 0 000-8h-.5" stroke="currentColor" stroke-width="1.5" /></svg>
+            <svg v-else-if="mod.icon === 'ap'" width="28" height="28" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5" /><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="1.5" /></svg>
             <!-- Fleet icon -->
             <svg v-else-if="mod.icon === 'fleet'" width="28" height="28" viewBox="0 0 24 24" fill="none">
               <path d="M21 7.5L10 12l5 3 2 6 4-13.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />

@@ -148,7 +148,7 @@ const navItems: NavItem[] = [
   { id: 'fleet',       label: 'Fleet',       path: '/fleet',       icon: 'fleet' },
   { id: 'weather',     label: 'Weather',     path: '/weather',     icon: 'wx',   soon: true },
   { id: 'fuel',        label: 'Fuel',        path: '/fuel',        icon: 'fuel', soon: true },
-  { id: 'airport',     label: 'Airport DB',  path: '/airport',     icon: 'ap',   soon: true },
+  { id: 'airport',     label: 'Airport',     path: '/airport',     icon: 'ap' },
   { id: 'privacy',     label: 'Privacy',     path: '/privacy',     icon: 'privacy' },
 ]
 
