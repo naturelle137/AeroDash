@@ -96,6 +96,30 @@ Feature: Corrected takeoff and landing distances
       | 1440  | 1000   |
       | 390   | 844    |
 
+  Scenario Outline: Offline damp grass estimate needs the pilot's explicit confirmation
+    Given the raw POH workflow viewport is <width> by <height>
+    And the production app is cached for offline performance
+    When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
+    And the pilot opens Performance
+    And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot goes offline
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Grass" "Wet"
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
+    Then the corrected takeoff distances disclose the unapplied wet grass correction
+    When the pilot saves the damp grass confirmation
+    Then the corrected takeoff distances apply the LBA damp grass estimate
+    And the corrected distance evidence is captured as "damp-grass-<width>"
+    When the pilot changes the saved surface condition to "Long grass (>3–8 cm)"
+    And the pilot changes the saved surface condition to "Wet"
+    Then the damp grass confirmation is withdrawn
+    And the corrected takeoff distances disclose the unapplied wet grass correction
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
   Scenario Outline: Unsupported corrections retain the selected safety factor
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg

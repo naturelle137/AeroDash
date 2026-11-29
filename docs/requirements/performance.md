@@ -132,7 +132,7 @@ When calculating performance, the system shall calculate Landing Distance from 5
 
 If the POH has no correction for a parameter, then the system shall use the applicable FSM 3/75 fallback defined in the [source contract](../architecture/performance-correction-sources.md#fsm-375-estimate-req-pf-021).
 
-**Status:** Partial. Take-off fallback is implemented for uphill slope, dry short grass, long grass, damaged turf, and paved standing water or slush with a pilot-entered depth above 0 and at most 1 cm, and paved snow with a pilot-selected type and depth (normal-moist up to 5 cm, powder up to 8 cm), compounded per the [source contract](../architecture/performance-correction-sources.md#combination-rule-stated-by-the-source); landing, wind and other surfaces without applicable manual corrections remain disclosed as uncorrected. Tests: `frontend/src/core/logic/performance.fsm-estimates.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
+**Status:** Partial. Take-off fallback is implemented for uphill slope, dry short grass, long grass, damaged turf, grass Wet after the pilot's explicit damp-grass confirmation (no standing water), paved standing water or slush with a pilot-entered depth above 0 and at most 1 cm, and paved snow with a pilot-selected type and depth (normal-moist up to 5 cm, powder up to 8 cm), compounded per the [source contract](../architecture/performance-correction-sources.md#combination-rule-stated-by-the-source); landing, wind and other surfaces without applicable manual corrections remain disclosed as uncorrected. Tests: `frontend/src/core/logic/performance.fsm-estimates.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
 
 ### REQ-PF-022: Whole-distance corrections
 

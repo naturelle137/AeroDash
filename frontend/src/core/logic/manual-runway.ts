@@ -59,6 +59,13 @@ export function isDepthCondition(type: string, condition: string): boolean {
   return type === 'paved' && (DEPTH_CONDITIONS as readonly string[]).includes(condition)
 }
 
+/** Grass condition whose FSM 3/75 row (5b) is defined only for damp ground, which the source separates from puddles by a thumb test. */
+export const DAMP_GRASS_CONDITION = 'wet-grass'
+export const DAMP_GRASS_THUMB_TEST = 'Bei Daumendruck auf nacktem Boden bleibt ein Feuchtigkeitfilm auf dem Finger zurück.'
+export function isDampGrassCondition(type: string, condition: string): boolean {
+  return type === 'grass' && condition === DAMP_GRASS_CONDITION
+}
+
 export const MAX_AERODROME_LENGTH = 40
 export const MAX_DESIGNATOR_LENGTH = 20
 
@@ -83,6 +90,8 @@ export type ManualRunwayDraft = {
   surfaceDepthCm: string
   /** Only read for paved snow. Blank means not selected. */
   snowType: string
+  /** Pilot's explicit "damp grass, no standing water" confirmation; only read for grass Wet. */
+  surfaceDampConfirmed: boolean
   source: string
   effectiveDate: string
   expiryDate: string
@@ -91,7 +100,7 @@ export type ManualRunwayField = keyof ManualRunwayDraft
 
 export const EMPTY_MANUAL_RUNWAY_DRAFT: Readonly<ManualRunwayDraft> = Object.freeze({
   aerodrome: '', designator: '', heading: '', tora: '', toraUnit: '', lda: '', ldaUnit: '', toda: '', todaUnit: '',
-  fieldElevation: '', fieldElevationUnit: '', surfaceType: '', surfaceCondition: '', surfaceDepthCm: '', snowType: '', source: '', effectiveDate: '', expiryDate: '',
+  fieldElevation: '', fieldElevationUnit: '', surfaceType: '', surfaceCondition: '', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '',
 })
 
 export function hasManualRunwayDraftContent(draft: ManualRunwayDraft): boolean {
@@ -135,6 +144,7 @@ export const ManualRunwaySchema = z.object({
     condition: z.string(),
     depthCm: z.number().finite().positive().optional(),
     snowType: z.enum(['normal-moist', 'powder']).optional(),
+    dampConfirmed: z.literal(true).optional(),
   }).strict().refine(
     (surface) => SURFACE_CONDITIONS[surface.type].some((option) => option.value === surface.condition),
     { message: 'Surface condition does not belong to the surface type.' },
@@ -144,6 +154,9 @@ export const ManualRunwaySchema = z.object({
   ).refine(
     (surface) => surface.snowType === undefined || isSnowCondition(surface.type, surface.condition),
     { message: 'A snow type belongs only to paved snow.' },
+  ).refine(
+    (surface) => surface.dampConfirmed === undefined || isDampGrassCondition(surface.type, surface.condition),
+    { message: 'A damp-grass confirmation belongs only to grass Wet.' },
   ),
 }).strict()
 export type ManualRunway = {
@@ -160,7 +173,7 @@ export type ManualRunway = {
   toda?: { value: number; unit: RunwayLengthUnit }
   fieldElevation: { value: number; unit: FieldElevationUnit }
   /** `depthCm` is pilot-entered, only for paved standing water and slush, and always > 0. */
-  surface: { type: SurfaceType; condition: SurfaceCondition; depthCm?: number; snowType?: SnowType }
+  surface: { type: SurfaceType; condition: SurfaceCondition; depthCm?: number; snowType?: SnowType; dampConfirmed?: true }
 }
 
 export const MANUAL_RUNWAY_RECORD_VERSION = 3 as const
@@ -274,7 +287,7 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
     lda: { value: lda!, unit: draft.ldaUnit },
     ...(toda !== null ? { toda: { value: toda, unit: draft.todaUnit } } : {}),
     fieldElevation: { value: elevation!, unit: draft.fieldElevationUnit },
-    surface: { type: surfaceType, condition: draft.surfaceCondition, ...(depthCm !== null ? { depthCm } : {}), ...(snowType !== null ? { snowType } : {}) },
+    surface: { type: surfaceType, condition: draft.surfaceCondition, ...(depthCm !== null ? { depthCm } : {}), ...(snowType !== null ? { snowType } : {}), ...(draft.surfaceDampConfirmed && isDampGrassCondition(draft.surfaceType, draft.surfaceCondition) ? { dampConfirmed: true as const } : {}) },
   }
   // The schema is the single persisted contract; validating here keeps both paths identical.
   const parsed = ManualRunwaySchema.safeParse(runway)
@@ -303,6 +316,7 @@ export function draftFromManualRunway(runway: ManualRunway): ManualRunwayDraft {
     surfaceCondition: runway.surface.condition,
     surfaceDepthCm: runway.surface.depthCm === undefined ? '' : String(runway.surface.depthCm),
     snowType: runway.surface.snowType ?? '',
+    surfaceDampConfirmed: runway.surface.dampConfirmed === true,
   }
 }
 
@@ -314,7 +328,7 @@ export function sameManualRunway(a: ManualRunway, b: ManualRunway): boolean {
     && a.toda?.value === b.toda?.value && a.toda?.unit === b.toda?.unit
     && a.fieldElevation.value === b.fieldElevation.value && a.fieldElevation.unit === b.fieldElevation.unit
     && a.surface.type === b.surface.type && a.surface.condition === b.surface.condition
-    && a.surface.depthCm === b.surface.depthCm && a.surface.snowType === b.surface.snowType
+    && a.surface.depthCm === b.surface.depthCm && a.surface.snowType === b.surface.snowType && a.surface.dampConfirmed === b.surface.dampConfirmed
 }
 
 export type NormalizedManualRunway = {

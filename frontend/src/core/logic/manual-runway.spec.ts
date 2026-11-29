@@ -25,7 +25,7 @@ import { FT_TO_M } from './unit-conversion-constants'
 // Synthetic runway; not a real aerodrome or published declaration.
 const draft = (patch: Partial<ManualRunwayDraft> = {}): ManualRunwayDraft => ({
   aerodrome: 'TEST', designator: '09L', heading: '', tora: '1000', toraUnit: 'ft', lda: '600', ldaUnit: 'm', toda: '', todaUnit: '',
-  fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', surfaceDepthCm: '', snowType: '', source: '', effectiveDate: '', expiryDate: '', ...patch,
+  fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '', ...patch,
 })
 function valid(input: ManualRunwayDraft): ManualRunway {
   const result = validateManualRunway(input)
@@ -135,6 +135,23 @@ describe('validateManualRunway', () => {
       expect(sameManualRunway(runway, valid(wet({ surfaceDepthCm: '0.9' })))).toBe(false)
       expect(ManualRunwaySchema.safeParse({ ...runway, surface: { type: 'paved', condition: 'wet', depthCm: 1 } }).success).toBe(false)
       expect(ManualRunwaySchema.safeParse({ ...runway, surface: { type: 'paved', condition: 'standing-water' } }).success).toBe(true)
+    })
+  })
+
+  describe('explicit damp grass confirmation', () => {
+    const damp = (patch: Partial<ManualRunwayDraft> = {}) => draft({ surfaceType: 'grass', surfaceCondition: 'wet-grass', ...patch })
+    it('stores the confirmation only when ticked for grass Wet', () => {
+      expect(valid(damp()).surface).toEqual({ type: 'grass', condition: 'wet-grass' })
+      expect(valid(damp({ surfaceDampConfirmed: true })).surface).toEqual({ type: 'grass', condition: 'wet-grass', dampConfirmed: true })
+      expect(valid(draft({ surfaceDampConfirmed: true })).surface.dampConfirmed).toBeUndefined()
+      expect(valid(draft({ surfaceType: 'unpaved', surfaceCondition: 'wet-unpaved', surfaceDampConfirmed: true })).surface.dampConfirmed).toBeUndefined()
+    })
+    it('round-trips, differs from an unconfirmed runway and is rejected on other conditions', () => {
+      const runway = valid(damp({ surfaceDampConfirmed: true }))
+      expect(draftFromManualRunway(runway).surfaceDampConfirmed).toBe(true)
+      expect(sameManualRunway(runway, valid(damp()))).toBe(false)
+      expect(ManualRunwaySchema.safeParse({ ...runway, surface: { type: 'grass', condition: 'long-grass', dampConfirmed: true } }).success).toBe(false)
+      expect(ManualRunwaySchema.safeParse({ ...runway, surface: { type: 'grass', condition: 'wet-grass', dampConfirmed: false } }).success).toBe(false)
     })
   })
 
