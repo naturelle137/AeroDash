@@ -129,6 +129,7 @@ test('live partial edits recover, warnings follow their values and inline units 
     await page.screenshot({ path: screenshot })
     await info.attach(`briefing-qnh-${originalViewport.width}-${offline}`, { path: screenshot, contentType: 'image/png' })
     await preview.getByRole('button', { name: 'Print Briefing Pack', exact: true }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Acknowledge unverified data and print' }).click()
     const pdf = info.outputPath(`value-warnings-${offline}.pdf`)
     await page.emulateMedia({ media: 'print' })
     await page.pdf({ path: pdf, preferCSSPageSize: true, printBackground: false })

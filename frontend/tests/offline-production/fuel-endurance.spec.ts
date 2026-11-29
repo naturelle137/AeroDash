@@ -457,10 +457,12 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
     .poll(() =>
       page.evaluate(() => {
         const saved = localStorage.getItem('aerodash:session:payload')
-        return saved ? JSON.parse(saved).aircraftId : null
+        if (!saved) return null
+        const payload = JSON.parse(saved)
+        return { aircraftId: payload.aircraftId, weight: payload.stations.find((station: { index: number }) => station.index === 0)?.weight }
       }),
     )
-    .toBe(await multi.getAttribute('value'))
+    .toEqual({ aircraftId: await multi.getAttribute('value'), weight: 30 })
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await expect(picker.locator('option:checked')).toContainText('D-MULTI')
   await expect(method).toHaveValue('')

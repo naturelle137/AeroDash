@@ -54,6 +54,12 @@ When a grass/unpaved runway is selected, the system shall require a surface cond
 
 The system shall let the pilot enter an aerodrome identifier, runway designator, TORA, LDA, field elevation, surface type and surface condition without network access.
 
+### REQ-AP-156: Manual runway navigation
+
+The system shall provide an Airport navigation entry to manual runway inputs.
+
+**Status:** Implemented. Test: `frontend/tests/offline-production/airport-navigation.spec.ts`.
+
 ### REQ-AP-010: Explicit runway units
 
 The system shall use an explicit m or ft unit for each of TORA, LDA and field elevation.

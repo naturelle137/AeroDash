@@ -51,6 +51,20 @@ describe('M&B print presentation with real store calculation', () => {
     expect(snapshot.performance!.groups.map(g => g.rows[0]!.warnings)).toEqual([['Verify fuel mass'], ['Verify fuel mass']])
     expect(input.performance.groups[0]!.rows[0]!.warnings).toBeUndefined()
   })
+  it('copies weather provenance and invalidates the preview on source changes', async () => {
+    const input = source()
+    input.weather = [{ label: 'Temperature', value: '12 °C [UNVERIFIED]', source: 'METAR TEST observed 2026-01-01T12:00Z' }, { label: 'QNH', value: 'Unavailable', source: 'Unavailable' }]
+    const snapshot = assembleMbPrint(input, new Date())!
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    expect(document.querySelector('[aria-label="Current weather"]')!.textContent).toContain('METAR TEST observed 2026-01-01T12:00Z')
+    input.weather[0]!.source = 'Forecast TEST valid 2026-01-01T15:00Z'
+    expect(snapshot.weather[0]!.source).toContain('METAR')
+    await nextTick()
+    expect(document.querySelector('[aria-label="Current weather"]')).toBeNull()
+    expect(document.querySelector<HTMLButtonElement>('button:disabled')?.textContent).toContain('Print')
+    wrapper.unmount()
+  })
   it('snapshots valid manual wind and omits invalid results', () => {
     const input = source()
     const entries = { runwayHeading: '270', windDirection: '330', windSpeed: '20', unit: 'kt' }
