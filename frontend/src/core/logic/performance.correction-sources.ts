@@ -62,6 +62,8 @@ export type SourceCandidate = {
   conditions?: Partial<Record<Operation, readonly SurfaceCondition[]>>
   /** Conditions whose source cell holds only up to this depth (cm); a missing or larger pilot-entered depth is not covered. */
   depthLimitsCm?: Partial<Record<SurfaceCondition, number>>
+  /** Snow rows differ by the pilot-selected snow type; a missing type or depth beyond that row's limit is not covered. */
+  snowDepthLimitsCm?: Record<'normal-moist' | 'powder', number>
   /** Surface conditions without exactly one corresponding source row. */
   ambiguousConditions?: readonly SurfaceCondition[]
   /** Source cells limited to part of the input domain, e.g. tailwind only. */
@@ -91,6 +93,7 @@ export type UnsupportedReason =
   | { code: 'condition-not-covered'; condition: string }
   | { code: 'condition-mapping-ambiguous'; condition: SurfaceCondition }
   | { code: 'depth-not-within-source'; condition: SurfaceCondition; maxCm: number }
+  | { code: 'snow-not-within-source'; maxCm: Record<'normal-moist' | 'powder', number> }
   | { code: 'runway-condition-missing' }
   | { code: 'baseline-conflict'; aircraftBaseline: SourceBaseline }
   | { code: 'baseline-unknown' }
@@ -137,7 +140,7 @@ export type ProfileFacts = {
 
 export type RunwayFacts = {
   label: string
-  surface: { type: SurfaceType; condition: SurfaceCondition; depthCm?: number }
+  surface: { type: SurfaceType; condition: SurfaceCondition; depthCm?: number; snowType?: 'normal-moist' | 'powder' }
 }
 
 export type AssessmentBlocker = 'profile-draft' | 'base-tables-missing'
@@ -225,7 +228,13 @@ function assessCandidate(
       else {
         const maxCm = candidate.depthLimitsCm?.[condition]
         const depthCm = runway.surface.depthCm
-        if (maxCm !== undefined && !(depthCm !== undefined && Number.isFinite(depthCm) && depthCm > 0 && depthCm <= maxCm)) {
+        const { snowType } = runway.surface
+        const snowCm = candidate.snowDepthLimitsCm && condition === 'snow' ? (snowType === undefined ? undefined : candidate.snowDepthLimitsCm[snowType]) : null
+        if (snowCm !== null) {
+          if (snowCm === undefined || !(depthCm !== undefined && Number.isFinite(depthCm) && depthCm > 0 && depthCm <= snowCm)) {
+            reasons.push({ code: 'snow-not-within-source', maxCm: candidate.snowDepthLimitsCm! })
+          }
+        } else if (maxCm !== undefined && !(depthCm !== undefined && Number.isFinite(depthCm) && depthCm > 0 && depthCm <= maxCm)) {
           reasons.push({ code: 'depth-not-within-source', condition, maxCm })
         }
       }
@@ -390,8 +399,8 @@ export const CORRECTION_SOURCE_REGISTER: readonly SourceCandidate[] = Object.fre
   {
     id: 'fsm-surface', document: FSM_3_75, section: 'Table C.5 (surface), definitions A.4', correction: 'surface',
     operations: ['takeoff'], target: 'ground-roll', contract: 'multiplier', baseline: 'unspecified', estimate: true,
-    conditions: { takeoff: ['dry', 'dry-short-grass', 'long-grass', 'damaged-turf', 'standing-water', 'slush'] },
-    depthLimitsCm: { 'standing-water': 1, slush: 1 }, evidenceGaps: [],
+    conditions: { takeoff: ['dry', 'dry-short-grass', 'long-grass', 'damaged-turf', 'standing-water', 'slush', 'snow'] },
+    depthLimitsCm: { 'standing-water': 1, slush: 1 }, snowDepthLimitsCm: { 'normal-moist': 5, powder: 8 }, evidenceGaps: [],
   },
   {
     id: 'fsm-slope', document: FSM_3_75, section: 'Table C.4 (slope)', correction: 'slope',

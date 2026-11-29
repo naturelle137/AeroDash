@@ -105,6 +105,25 @@ Then('the corrected takeoff distances disclose the unapplied standing water corr
   await expect(region).toContainText('explicit depth above 0 and at most 1 cm')
 })
 
+When('the pilot saves the snow type {string} and depth {string} cm', async ({ page }, snowType: string, depth: string) => {
+  await page.getByLabel('Snow type', { exact: true }).selectOption({ label: snowType })
+  await page.getByLabel('Depth (cm), optional', { exact: true }).fill(depth)
+  await page.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+})
+
+Then('the corrected takeoff distances apply the LBA snow estimate for {string} cm', async ({ page }, depth: string) => {
+  const region = takeoff(page)
+  await expect(region).toContainText('ESTIMATED (FSM 3/75)')
+  await expect(region).toContainText(`snow of ${depth} cm`)
+})
+
+Then('the corrected takeoff distances disclose the unapplied snow correction', async ({ page }) => {
+  const region = takeoff(page)
+  await expect(region).toContainText('snow correction was not applied')
+  await expect(region).toContainText('explicitly selected snow type and depth')
+})
+
 Then('the corrected distance evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
   expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
   await takeoff(page).scrollIntoViewIfNeeded()
