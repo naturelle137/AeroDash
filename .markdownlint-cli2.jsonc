@@ -1,17 +1,19 @@
 {
   "ignores": [
     "node_modules/**",
-    ".tools/**",
     ".logs/**",
     "reports/**",
     "frontend/node_modules/**",
     ".agent/**",
+    ".agents/**",
+    ".codex/**",
     "frontend/playwright-report/**",
     "frontend/test-results/**",
     "frontend/.stryker-tmp/**",
     ".cursor/**",
     ".tmp/**",
     ".claude/**",
+    ".claude-pr/**",
     ".claire/**",
     ".claude/worktrees/**",
     "CHANGELOG.md"

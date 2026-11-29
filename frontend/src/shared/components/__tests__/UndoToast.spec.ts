@@ -1,11 +1,10 @@
 /**
  * Unit tests for UndoToast.vue — the transient undo affordance for recoverable
- * destructive actions (UX-001 delete, UX-004 reset payload).
+ * destructive actions (delete aircraft, reset payload).
  *
  * @see frontend/src/shared/components/UndoToast.vue
  */
 
-// @UT-UI-SHARED-002@ (FROM: @IMP-UI-SHARED-005@, @IMP-UI-SHARED-006@)
 
 import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'

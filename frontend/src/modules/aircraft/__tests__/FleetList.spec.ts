@@ -6,7 +6,6 @@
  * @see frontend/src/modules/aircraft/components/FleetList.vue
  */
 
-// @UT-AC-VIEW-080@ (FROM: @IMP-AC-VIEW-005@, @IMP-AC-VIEW-006@)
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -16,7 +15,7 @@ import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import FleetList from '../components/FleetList.vue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 
-// UX-001: the undo path re-creates the deleted record via the repository, then
+// the undo path re-creates the deleted record via the repository, then
 // rehydrates the store. Mock the repository so no test touches IndexedDB.
 vi.mock('../services/fleet.repository', () => ({
   fleetRepository: {
@@ -95,6 +94,7 @@ function makeFleetStore(overrides: {
     const notifications = ref<unknown[]>([])
     const checkDraftWarning = vi.fn<(p: AircraftProfile) => void>()
     const verifyProfile = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
+    const reverifyProfile = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
     const editVerifiedProfile = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
     const deleteProfile = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
     const loadAll = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
@@ -106,6 +106,7 @@ function makeFleetStore(overrides: {
       notifications,
       checkDraftWarning,
       verifyProfile,
+      reverifyProfile,
       editVerifiedProfile,
       deleteProfile,
       loadAll,
@@ -152,7 +153,6 @@ function mountFleetList(options: {
 describe('FleetList — loading state', () => {
   beforeEach(() => { setActivePinia(createPinia()) })
 
-  // @UT-AC-VIEW-080@ (FROM: @IMP-AC-VIEW-005@)
   it('shows loading message when isLoading is true', () => {
     const wrapper = mountFleetList({ isLoading: true, profiles: [] })
     expect(wrapper.text()).toContain('Loading fleet')
@@ -162,13 +162,11 @@ describe('FleetList — loading state', () => {
 describe('FleetList — empty state', () => {
   beforeEach(() => { setActivePinia(createPinia()) })
 
-  // @UT-AC-VIEW-081@ (FROM: @IMP-AC-VIEW-005@)
   it('shows empty-state message when no profiles exist', () => {
     const wrapper = mountFleetList({ profiles: [] })
     expect(wrapper.text()).toContain('No aircraft profiles')
   })
 
-  // @UT-AC-VIEW-082@ (FROM: @IMP-AC-VIEW-005@)
   it('does not render the profiles list when empty', () => {
     const wrapper = mountFleetList({ profiles: [] })
     expect(wrapper.find('.profiles-list').exists()).toBe(false)
@@ -178,7 +176,6 @@ describe('FleetList — empty state', () => {
 describe('FleetList — profile list rendering', () => {
   beforeEach(() => { setActivePinia(createPinia()) })
 
-  // @UT-AC-VIEW-083@ (FROM: @IMP-AC-VIEW-005@)
   it('renders a list item for each profile', () => {
     const profiles = [
       makeProfile({ id: 'p1', registration: 'D-EBPN' }),
@@ -189,7 +186,6 @@ describe('FleetList — profile list rendering', () => {
     expect(items).toHaveLength(2)
   })
 
-  // @UT-AC-VIEW-084@ (FROM: @IMP-AC-VIEW-005@)
   it('displays registration and model for each profile', () => {
     const profile = makeProfile({ registration: 'D-EBPN', manufacturer: 'Tecnam', model: 'P2008 JC' })
     const wrapper = mountFleetList({ profiles: [profile] })
@@ -197,7 +193,6 @@ describe('FleetList — profile list rendering', () => {
     expect(wrapper.text()).toContain('Tecnam P2008 JC')
   })
 
-  // @UT-AC-VIEW-085@ (FROM: @IMP-AC-VIEW-005@)
   it('shows ProfileStatusBadge for each profile', () => {
     const profile = makeProfile({ status: 'draft' })
     const wrapper = mountFleetList({ profiles: [profile] })
@@ -208,14 +203,12 @@ describe('FleetList — profile list rendering', () => {
 describe('FleetList — active profile highlighting', () => {
   beforeEach(() => { setActivePinia(createPinia()) })
 
-  // @UT-AC-VIEW-086@ (FROM: @IMP-AC-VIEW-006@)
   it('applies active CSS class to the active profile item', () => {
     const profile = makeProfile({ id: 'p1' })
     const wrapper = mountFleetList({ profiles: [profile], activeProfile: profile })
     expect(wrapper.find('.profile-item--active').exists()).toBe(true)
   })
 
-  // @UT-AC-VIEW-087@ (FROM: @IMP-AC-VIEW-006@)
   it('does not apply active CSS class when no active profile', () => {
     const profile = makeProfile({ id: 'p1' })
     const wrapper = mountFleetList({ profiles: [profile], activeProfile: null })
@@ -226,7 +219,6 @@ describe('FleetList — active profile highlighting', () => {
 describe('FleetList — action buttons', () => {
   beforeEach(() => { setActivePinia(createPinia()) })
 
-  // @UT-AC-VIEW-088@ (FROM: @IMP-AC-VIEW-006@)
   it('Select button is disabled and aria-pressed=true when profile is already active', () => {
     const profile = makeProfile({ id: 'p1' })
     const wrapper = mountFleetList({ profiles: [profile], activeProfile: profile })
@@ -237,7 +229,6 @@ describe('FleetList — action buttons', () => {
     expect(btn.text()).toContain('Active')
   })
 
-  // @UT-AC-VIEW-089@ (FROM: @IMP-AC-VIEW-006@)
   it('Select button is enabled and aria-pressed=false when profile is not active', () => {
     const profile = makeProfile({ id: 'p1' })
     const wrapper = mountFleetList({ profiles: [profile], activeProfile: null })
@@ -248,14 +239,12 @@ describe('FleetList — action buttons', () => {
     expect(btn.text()).toContain('Select')
   })
 
-  // @UT-AC-VIEW-090@ (FROM: @IMP-AC-VIEW-006@)
   it('shows Verify button only for Draft profiles', () => {
     const draft = makeProfile({ status: 'draft' })
     const wrapper = mountFleetList({ profiles: [draft] })
     expect(wrapper.find('.btn-success').exists()).toBe(true)
   })
 
-  // @UT-AC-VIEW-091@ (FROM: @IMP-AC-VIEW-006@)
   it('shows Edit button for both Draft and Verified profiles', () => {
     const verified = makeProfile({ id: 'v1', status: 'verified' })
     const draft = makeProfile({ id: 'd1', status: 'draft' })
@@ -266,7 +255,6 @@ describe('FleetList — action buttons', () => {
     expect(wrapperD.find('.btn-secondary').exists()).toBe(true)
   })
 
-  // @UT-AC-VIEW-093@ (FROM: @IMP-AC-VIEW-006@, @IMP-UI-ROUTE-002@)
   it('navigates to fleet-edit route when Edit is clicked', async () => {
     const router = makeRouter()
     const pushSpy = vi.spyOn(router, 'push')
@@ -276,14 +264,12 @@ describe('FleetList — action buttons', () => {
     expect(pushSpy).toHaveBeenCalledWith({ name: 'fleet-edit', params: { id: 'p-nav-1' } })
   })
 
-  // @UT-AC-VIEW-092@ (FROM: @IMP-AC-VIEW-006@)
   it('always shows Delete button for each profile', () => {
     const profile = makeProfile()
     const wrapper = mountFleetList({ profiles: [profile] })
     expect(wrapper.find('.btn-danger').exists()).toBe(true)
   })
 
-  // @UT-AC-VIEW-094@ (FROM: @IMP-AC-VIEW-006@, @IMP-AC-STORE-004@)
   it('always shows Download button for each profile', () => {
     const profile = makeProfile()
     const wrapper = mountFleetList({ profiles: [profile] })
@@ -292,7 +278,6 @@ describe('FleetList — action buttons', () => {
     expect(downloadBtn.attributes('aria-label')).toContain(profile.registration)
   })
 
-  // @UT-AC-VIEW-095@ (FROM: @IMP-AC-VIEW-006@)
   it('icon buttons expose an aria-label referencing the registration', () => {
     const profile = makeProfile({ registration: 'D-EBPN', status: 'draft' })
     const wrapper = mountFleetList({ profiles: [profile] })
@@ -307,7 +292,6 @@ describe('FleetList — action buttons', () => {
 describe('FleetList — download action', () => {
   beforeEach(() => { setActivePinia(createPinia()) })
 
-  // @UT-AC-VIEW-096@ (FROM: @IMP-AC-VIEW-006@, @IMP-AC-STORE-004@)
   it('clicking the download icon triggers a blob URL + anchor click', async () => {
     const createObjectURL = vi.fn<(arg: Blob) => string>(() => 'blob:test')
     const revokeObjectURL = vi.fn<(url: string) => void>()
@@ -331,9 +315,9 @@ describe('FleetList — download action', () => {
   })
 })
 
-// ─── UX-001: confirm-then-undo destructive delete ──────────────────────────
+// ─── confirm-then-undo destructive delete ─────────────────────────────────
 
-describe('FleetList — delete confirmation + undo (UX-001)', () => {
+describe('FleetList — delete confirmation + undo', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
@@ -344,7 +328,6 @@ describe('FleetList — delete confirmation + undo (UX-001)', () => {
     document.body.innerHTML = ''
   })
 
-  // @UT-AC-VIEW-165@ (FROM: @IMP-AC-VIEW-019@)
   it('does not use the native window.confirm() when deleting', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const profile = makeProfile({ id: 'p1', registration: 'D-EBPN' })
@@ -356,7 +339,6 @@ describe('FleetList — delete confirmation + undo (UX-001)', () => {
     confirmSpy.mockRestore()
   })
 
-  // @UT-AC-VIEW-166@ (FROM: @IMP-AC-VIEW-019@)
   it('opens an in-app confirmation dialog naming the aircraft on delete tap', async () => {
     const profile = makeProfile({ id: 'p1', registration: 'D-EBPN' })
     const wrapper = mountFleetList({ profiles: [profile] })
@@ -369,7 +351,6 @@ describe('FleetList — delete confirmation + undo (UX-001)', () => {
     expect(dialog?.textContent).toContain('D-EBPN')
   })
 
-  // @UT-AC-VIEW-167@ (FROM: @IMP-AC-VIEW-019@)
   it('does not delete (no undo toast) when the confirmation is cancelled', async () => {
     const profile = makeProfile({ id: 'p1', registration: 'D-EBPN' })
     const wrapper = mountFleetList({ profiles: [profile] })
@@ -383,7 +364,6 @@ describe('FleetList — delete confirmation + undo (UX-001)', () => {
     expect(document.querySelector('.confirm-dialog')).toBeNull()
   })
 
-  // @UT-AC-VIEW-168@ (FROM: @IMP-AC-VIEW-019@)
   it('deletes and shows an undo toast when the confirmation is accepted', async () => {
     const profile = makeProfile({ id: 'p1', registration: 'D-EBPN' })
     const wrapper = mountFleetList({ profiles: [profile] })
@@ -397,7 +377,6 @@ describe('FleetList — delete confirmation + undo (UX-001)', () => {
     expect(toast?.textContent).toContain('D-EBPN')
   })
 
-  // @UT-AC-VIEW-169@ (FROM: @IMP-AC-VIEW-019@)
   it('restores the deleted profile via the repository when undo is tapped', async () => {
     const profile = makeProfile({ id: 'p1', registration: 'D-EBPN' })
     const wrapper = mountFleetList({ profiles: [profile] })
@@ -411,7 +390,6 @@ describe('FleetList — delete confirmation + undo (UX-001)', () => {
     expect(fleetRepository.create).toHaveBeenCalledWith(profile)
   })
 
-  // @UT-AC-VIEW-170@ (FROM: @IMP-AC-VIEW-019@)
   it('disables the delete control while the profile is the active aircraft', () => {
     const profile = makeProfile({ id: 'p1', registration: 'D-EBPN' })
     const wrapper = mountFleetList({ profiles: [profile], activeProfile: profile })
@@ -421,7 +399,6 @@ describe('FleetList — delete confirmation + undo (UX-001)', () => {
     expect(deleteBtn.attributes('aria-label')).toContain('active aircraft')
   })
 
-  // @UT-AC-VIEW-171@ (FROM: @IMP-AC-VIEW-019@)
   it('does not open the confirmation for the active aircraft (defence in depth)', async () => {
     const profile = makeProfile({ id: 'p1', registration: 'D-EBPN' })
     const wrapper = mountFleetList({ profiles: [profile], activeProfile: profile })
@@ -431,5 +408,257 @@ describe('FleetList — delete confirmation + undo (UX-001)', () => {
     await wrapper.vm.$nextTick()
 
     expect(document.querySelector('.confirm-dialog')).toBeNull()
+  })
+})
+
+// ─── REQ-AC-007: verification provenance + expiry display ───────────────────
+
+describe('FleetList — verification provenance + expiry (REQ-AC-007)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  /** Mount FleetList, returning both the wrapper and the (stub) fleet store. */
+  function mountWithStore(profiles: AircraftProfile[]) {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const fleet = makeFleetStore({ profiles })()
+    makeActiveStore(null)()
+    const router = makeRouter()
+    router.push('/fleet')
+    const wrapper = mount(FleetList, { global: { plugins: [pinia, router] } })
+    return { wrapper, fleet }
+  }
+
+  const today = new Date().toISOString().slice(0, 10)
+
+  it('shows the verify dialog when the Verify button is tapped on a Draft', async () => {
+    const { wrapper } = mountWithStore([makeProfile({ status: 'draft' })])
+    expect(document.querySelector('.verify-dialog')).toBeNull()
+
+    await wrapper.find('.btn-verify').trigger('click')
+
+    expect(document.querySelector('.verify-dialog')).not.toBeNull()
+  })
+
+  it('verifies a Draft with the captured sign-off provenance', async () => {
+    const { wrapper, fleet } = mountWithStore([makeProfile({ id: 'd1', status: 'draft' })])
+    const verifySpy = vi.spyOn(fleet, 'verifyProfile')
+    await wrapper.find('.btn-verify').trigger('click')
+
+    ;(
+      wrapper.vm as unknown as {
+        onConfirmVerify(s: { verifiedBy: string; pohRevision: string; verifiedOn: string }): void
+      }
+    ).onConfirmVerify({ verifiedBy: 'JS', pohRevision: 'Rev 7', verifiedOn: '2026-05-01' })
+    await flushPromises()
+
+    expect(verifySpy).toHaveBeenCalledWith('d1', {
+      verifiedBy: 'JS',
+      pohRevision: 'Rev 7',
+      verifiedOn: '2026-05-01',
+    })
+  })
+
+  it('renders the provenance line and no verify button for a fresh verified profile', () => {
+    const profile = makeProfile({
+      status: 'verified',
+      verification: {
+        verifiedOn: today,
+        verifiedBy: 'AB',
+        pohRevision: 'Rev 4',
+        sourceWeighingDate: '2025-01-01',
+      },
+    })
+    const { wrapper } = mountWithStore([profile])
+
+    expect(wrapper.text()).toContain('Verified by AB on')
+    expect(wrapper.text()).toContain('POH Rev 4')
+    expect(wrapper.find('.btn-verify').exists()).toBe(false)
+  })
+
+  it('flags an expired verification with the Expired badge and a re-verify affordance', () => {
+    const profile = makeProfile({
+      status: 'verified',
+      verification: {
+        verifiedOn: '2000-01-01',
+        verifiedBy: 'AB',
+        pohRevision: 'Rev 4',
+        sourceWeighingDate: '2025-01-01',
+      },
+    })
+    const { wrapper } = mountWithStore([profile])
+
+    expect(wrapper.find('.profile-status-badge').text()).toBe('Expired')
+    const verifyBtn = wrapper.find('.btn-verify')
+    expect(verifyBtn.exists()).toBe(true)
+    expect(verifyBtn.attributes('aria-label')).toContain('Re-verify')
+    expect(wrapper.text()).toContain('Verification expired')
+  })
+
+  it('re-attests an expired verified profile in place via reverifyProfile', async () => {
+    const profile = makeProfile({
+      id: 'v1',
+      status: 'verified',
+      verification: {
+        verifiedOn: '2000-01-01',
+        verifiedBy: 'AB',
+        pohRevision: 'Rev 4',
+        sourceWeighingDate: '2025-01-01',
+      },
+    })
+    const { wrapper, fleet } = mountWithStore([profile])
+    const reverifySpy = vi.spyOn(fleet, 'reverifyProfile')
+    const verifySpy = vi.spyOn(fleet, 'verifyProfile')
+
+    await wrapper.find('.btn-verify').trigger('click')
+    ;(
+      wrapper.vm as unknown as {
+        onConfirmVerify(s: { verifiedBy: string; pohRevision: string; verifiedOn: string }): void
+      }
+    ).onConfirmVerify({ verifiedBy: 'CD', pohRevision: 'Rev 5', verifiedOn: today })
+    await flushPromises()
+
+    expect(reverifySpy).toHaveBeenCalledWith('v1', {
+      verifiedBy: 'CD',
+      pohRevision: 'Rev 5',
+      verifiedOn: today,
+    })
+    expect(verifySpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('FleetList — verify-on-arrival deep link (?verify=<id>)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('opens the verify dialog for the matching profile when the route carries ?verify', async () => {
+    const profile = makeProfile({ id: 'new-draft', status: 'draft' })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    makeFleetStore({ profiles: [profile] })()
+    makeActiveStore(null)()
+    const router = makeRouter()
+    router.push({ path: '/fleet', query: { verify: 'new-draft' } })
+    await router.isReady()
+
+    mount(FleetList, { global: { plugins: [pinia, router] } })
+    await flushPromises()
+
+    expect(document.querySelector('.verify-dialog')).not.toBeNull()
+    expect(document.body.textContent).toContain(profile.registration)
+    // The query is stripped so a reload doesn't re-trigger the dialog.
+    expect(router.currentRoute.value.query.verify).toBeUndefined()
+  })
+
+  it('does not open the dialog when the ?verify id does not match any profile', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    makeFleetStore({ profiles: [makeProfile({ id: 'other' })] })()
+    makeActiveStore(null)()
+    const router = makeRouter()
+    router.push({ path: '/fleet', query: { verify: 'no-match' } })
+    await router.isReady()
+
+    mount(FleetList, { global: { plugins: [pinia, router] } })
+    await flushPromises()
+
+    expect(document.querySelector('.verify-dialog')).toBeNull()
+  })
+})
+
+describe.each(['draft', 'verified'] as const)('FleetList — %s persistence lifecycle', (status) => {
+  afterEach(() => { document.body.innerHTML = '' })
+
+  function setup() {
+    const profile = makeProfile({
+      status,
+      verification: status === 'verified' ? {
+        verifiedOn: '2000-01-01', verifiedBy: 'AB', pohRevision: 'Rev 4',
+        sourceWeighingDate: '2025-01-01',
+      } : undefined,
+    })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const fleet = makeFleetStore({ profiles: [profile] })()
+    makeActiveStore(null)()
+    const wrapper = mount(FleetList, { global: { plugins: [pinia, makeRouter()] } })
+    const write = vi.spyOn(fleet, status === 'draft' ? 'verifyProfile' : 'reverifyProfile')
+    const otherWrite = vi.spyOn(fleet, status === 'draft' ? 'reverifyProfile' : 'verifyProfile')
+    return { wrapper, profile, write, otherWrite }
+  }
+
+  async function fillSignoff(wrapper: ReturnType<typeof mountFleetList>) {
+    await wrapper.find('.btn-verify').trigger('click')
+    const inputs = document.querySelectorAll<HTMLInputElement>('.verify-dialog input')
+    for (const [index, value] of [' JS ', ' Rev 7 ', '2026-05-01'].entries()) {
+      inputs[index]!.value = value
+      inputs[index]!.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    await wrapper.vm.$nextTick()
+  }
+
+  function confirm() {
+    document.querySelector<HTMLButtonElement>('.verify-dialog__btn--primary')!.click()
+  }
+
+  it('protects every cancel route and duplicate confirmation until the write resolves', async () => {
+    const { wrapper, profile, write, otherWrite } = setup()
+    let resolve!: () => void
+    write.mockImplementationOnce(() => new Promise<void>((done) => { resolve = done }))
+    await fillSignoff(wrapper)
+    confirm()
+    // A second click before the prop render must also be guarded by the parent.
+    confirm()
+    await wrapper.vm.$nextTick()
+    expect(document.querySelector('.verify-dialog')).not.toBeNull()
+    expect(document.querySelector('.verify-dialog')!.getAttribute('aria-busy')).toBe('true')
+    expect(document.querySelector<HTMLButtonElement>('.verify-dialog__btn--primary')!.disabled).toBe(true)
+    const cancel = document.querySelector<HTMLButtonElement>('.verify-dialog__btn--cancel')!
+    expect(cancel.disabled).toBe(true)
+    cancel.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    document.querySelector('.verify-dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    document.querySelector('.verify-dialog__backdrop')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(document.querySelector('.verify-dialog')).not.toBeNull()
+    expect(write).toHaveBeenCalledExactlyOnceWith(profile.id, {
+      verifiedBy: 'JS', pohRevision: 'Rev 7', verifiedOn: '2026-05-01',
+    })
+    expect(otherWrite).not.toHaveBeenCalled()
+    resolve()
+    await flushPromises()
+    expect(document.querySelector('.verify-dialog')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('shows rejected persistence without losing signoff and retries successfully', async () => {
+    const { wrapper, profile, write, otherWrite } = setup()
+    write.mockRejectedValueOnce(new Error('IndexedDB unavailable'))
+    await fillSignoff(wrapper)
+    confirm()
+    await flushPromises()
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('Verification could not be saved')
+    expect(document.querySelector<HTMLInputElement>('[aria-label="Verifier initials"]')!.value).toBe(' JS ')
+    expect(document.querySelector<HTMLButtonElement>('.verify-dialog__btn--primary')!.disabled).toBe(false)
+    confirm()
+    await flushPromises()
+    expect(write).toHaveBeenCalledTimes(2)
+    for (const call of write.mock.calls) {
+      expect(call).toEqual([profile.id, { verifiedBy: 'JS', pohRevision: 'Rev 7', verifiedOn: '2026-05-01' }])
+    }
+    expect(otherWrite).not.toHaveBeenCalled()
+    expect(document.querySelector('.verify-dialog')).toBeNull()
+    wrapper.unmount()
   })
 })

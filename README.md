@@ -48,10 +48,10 @@ To eliminate "guesstimation" from General Aviation flight preparation by providi
 * If the POH says it's tight, we tell you it's tight. We prefer a cancelled flight over a calculated risk.
 * Calculations are based on verified physics and accepted aviation standards, not UI convenience.
 
-#### Traceability
+#### Evidence
 
-* Trust is earned through transparency. There is no "hidden magic" – every output in AeroDash is traceable to a specific requirement and a verified data source.
-* All hazards arising from the use of AeroDash are understood and mitigated.
+* Calculations need explicit inputs, limits and independently checked reference cases.
+* Synthetic tests check software behavior; aircraft-specific data still requires verification against the actual POH/AFM and weighing report.
 
 <a name="intendedUse"></a>
 
@@ -63,10 +63,10 @@ AeroDash is a specialized **Flight Preparation and Decision Support Tool** desig
 
 #### Core Capabilities
 
-* **Go/No-Go Decision Support:** Provides mathematical proof that the aircraft is within certified limits for Mass, Center of Gravity (CG), and Performance under expected environmental conditions.
+* **Go/No-Go Decision Support:** Aims to compare calculated mass, CG and performance against entered aircraft limits; see the current delivery limits below.
 * **Aircraft-Specific Data:** Operates on the exact data of a specific airframe (based on its individual Weighing Report and POH), not generic type data.
-* **Hybrid Performance Calculation:** Combines POH table interpolation with standardized safety factors (e.g., FSM 3/75) to provide conservative distance estimates for unpaved or contaminated runways.
-* **Simple Endurance Check:** Calculates "Time to Empty" based on user-entered fuel quantities to validate if the planned flight time including reserves is within the endurance.
+* **Performance goal:** Combine aircraft POH interpolation with applicable documented correction factors; the Performance view currently inspects four uncorrected POH distances within complete tables’ bounds.
+* **Fuel & Endurance:** Flight Preparation uses available tank loads minus unusable fuel with explicit duration/consumption/reserve inputs or direct Trip Fuel in kg. It shows estimated arrival mass and, for fixed-arm tanks without lookup tables using one tank or an explicitly chosen complete named burn sequence, estimated arrival CG in metres; a single lookup-table tank is supported only with zero unusable fuel. Unsupported CG has a visible reason while valid mass remains available. Duration mode also shows endurance, required fuel and shortages; reserve remains aboard. Neither mode assesses landing suitability or the full burn path/envelope. Inputs clear on aircraft/method changes, leaving the view or reloading. Sequence selection clears on profile/category/method changes and reload. Other variable-arm trip CG, full-flight burn-path assessment and electric endurance remain future work.
 
 #### Target Operational Context
 
@@ -116,3 +116,13 @@ AeroDash uses **dual licensing**:
 
 See the full development roadmap here:
 👉 [docs/development/roadmap.md](docs/development/roadmap.md)
+
+## User guide
+
+Follow the [English user guide](docs/user-guide/README.md) or [German user guide](docs/user-guide/README-DE.md) for current flight preparation workflows, data limitations and offline use. The [roadmap](docs/development/roadmap.md) distinguishes future capabilities. Requirements describe intended behavior, not certification evidence.
+
+## Development and documentation
+
+Use Node >=22.12 and Corepack/pnpm. Run `pnpm install --frozen-lockfile`, then `pnpm dev` (port 5173). Validate with `pnpm lint && pnpm test:unit`; use `pnpm test:e2e --project=chromium` for browser checks.
+
+Start with [AGENTS.md](AGENTS.md), [Contributing](CONTRIBUTING.md), [Architecture](ARCHITECTURE.md), [Requirements](docs/requirements/README.md), [Testing](docs/testing/TESTING.md) and [user flows](docs/journeys/README.md). Developer docs and requirements are English; this README has a maintained [German version](README-DE.md).

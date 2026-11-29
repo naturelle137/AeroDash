@@ -1,6 +1,5 @@
-<!-- @IMP-AC-VIEW-WIZARD-001@ (FROM: @REQ-AC-001@, @REQ-UQ-003@) -->
 <template>
-  <main class="wizard-view">
+  <div class="wizard-view">
     <header class="wizard-header">
       <button type="button" class="btn-back" @click="onNavigateBack">← Back to Fleet</button>
       <h1>Add New Aircraft</h1>
@@ -86,6 +85,8 @@
           :powertrain="identityFields.powertrain"
           section-id="wizard-loadpoints"
         />
+        <h3>Passenger Profiles</h3>
+        <PassengerProfilesSection v-model="passengerProfiles" section-id="wizard-passengers" />
       </section>
 
       <!-- Step: Battery Pack (electric only) -->
@@ -95,6 +96,16 @@
           Enter the battery pack description for this electric airframe.
         </p>
         <BatteryPackSection v-model="batteryPack" section-id="wizard-battery" />
+      </section>
+
+      <!-- Step: Wind Limits -->
+      <section v-else-if="stepId === 'wind-limits'" class="wizard-step">
+        <h2>Step {{ stepNumber }}: Wind Limits</h2>
+        <p class="step-intro">
+          Enter the wind limits from your POH/AFM for manual crosswind checking during flight
+          preparation. This step is optional — you can add or edit limits later.
+        </p>
+        <WindLimitsSection v-model="windLimits" section-id="wizard-windlimits" />
       </section>
 
       <!-- Step: Review & Save -->
@@ -143,6 +154,18 @@
             </div>
           </div>
 
+          <div class="review-section">
+            <h3>Passenger Profiles</h3>
+            <div v-for="(profile, i) in passengerProfiles" :key="i" class="review-item">{{ profile.name }} — {{ profile.standardWeight }} {{ profile.unit }}</div>
+          </div>
+          <div class="review-section">
+            <h3>Wind Limits</h3>
+            <div v-if="windLimits.length === 0" class="review-empty">None entered.</div>
+            <div v-for="(wl, i) in windLimits" :key="i" class="review-item">
+              {{ wl.component }} — {{ wl.value }} kt ({{ wl.classification }})
+            </div>
+          </div>
+
           <div v-if="isElectric" class="review-section">
             <h3>Battery Pack</h3>
             <dl class="review-dl">
@@ -168,6 +191,9 @@
 
     <!-- Navigation footer -->
     <footer class="wizard-footer">
+      <p v-if="!canContinue && currentStep < STEPS.length - 1" id="continue-hint" role="status">
+        {{ continueHint }}
+      </p>
       <div class="footer-left">
         <button
           v-if="currentStep > 0"
@@ -184,6 +210,7 @@
           type="button"
           class="btn btn-primary"
           :disabled="!canContinue"
+          :aria-describedby="!canContinue ? 'continue-hint' : undefined"
           @click="goNext"
         >
           Continue →
@@ -199,35 +226,65 @@
         </button>
       </div>
     </footer>
-  </main>
+
+    <!-- in-app exit modal — replaces the iOS-dismissable native confirm() -->
+    <ActionChoiceDialog
+      :open="showExitDialog"
+      title="Leave the aircraft wizard?"
+      message="You have unsaved changes. Save this aircraft as a draft, discard it, or keep editing."
+      :actions="exitActions"
+      @choose="onExitChoice"
+      @dismiss="onExitDismiss"
+    />
+
+    <!-- post-save action chooser — skip the detour back through the fleet list -->
+    <ActionChoiceDialog
+      :open="savedProfile !== null"
+      title="Aircraft saved as draft"
+      :message="
+        savedProfile
+          ? `‘${savedProfile.registration}’ is saved. Start flight prep with it now, verify it first, or return to your fleet.`
+          : ''
+      "
+      :actions="postSaveActions"
+      @choose="onPostSaveChoice"
+      @dismiss="onPostSaveDismiss"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
-// @IMP-AC-VIEW-WIZARD-002@ (FROM: @REQ-AC-001@, @REQ-UQ-003@)
 import { ref, computed, watch } from 'vue'
 import { useRouter, onBeforeRouteLeave } from 'vue-router'
-import { v4 as uuidv4 } from 'uuid'
 import type {
+  AircraftProfile,
   AircraftProfileBatteryPack,
   AircraftProfileCertificationCategory,
   AircraftProfileLoadPoint,
+  AircraftProfilePassengerProfile,
   AircraftProfileWeighingReport,
+  AircraftProfileWindLimit,
 } from '@/core/adapters/aircraft.schema'
 import { sortEnvelopeCcw } from '@/core/logic/envelope-sort'
 import { useFleetStore } from '../stores/fleet.store'
+import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { validateIcaoRegistration } from '../services/profile.validator'
 import IdentitySection, { type IdentityFields } from '../components/IdentitySection.vue'
 import EnvelopeSection from '../components/EnvelopeSection.vue'
 import WeighingReportsSection from '../components/WeighingReportsSection.vue'
 import LoadPointsSection from '../components/LoadPointsSection.vue'
 import BatteryPackSection from '../components/BatteryPackSection.vue'
+import WindLimitsSection from '../components/WindLimitsSection.vue'
+import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
+import { validPassengerProfile } from '../services/passenger-profile.validator'
+import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
 
 const router = useRouter()
 const fleetStore = useFleetStore()
+const activeStore = useActiveAircraftStore()
 
 // ─── Step definitions ───────────────────────────────────────────────────────
 //
-// @IMP-AC-VIEW-WIZARD-003@ (FROM: @REQ-AD-020@)
 // Steps are composed dynamically from a static base list so that the Battery
 // Pack step only appears for electric airframes. Keeping the list explicit
 // (rather than, say, a flag on each step) means the `step-indicator` can render
@@ -239,6 +296,7 @@ const BASE_STEPS = [
   { id: 'envelope', label: 'Envelope' },
   { id: 'weighing', label: 'Weighing' },
   { id: 'load-stations', label: 'Load Stations' },
+  { id: 'wind-limits', label: 'Wind Limits' },
   { id: 'review', label: 'Review' },
 ] as const
 
@@ -266,7 +324,6 @@ const identityFields = ref<IdentityFields>({
   shareCode: null,
 })
 
-// @IMP-AC-VIEW-WIZARD-004@ (FROM: @REQ-AD-020@, @REQ-AD-021@)
 // Battery pack draft. Seeded with zero so DecimalInput has a number to bind to;
 // schema validation (`usableEnergyKwh > 0`, `reserveFloorKwh < usableEnergyKwh`)
 // is the final guard at save time. The field-level validations in
@@ -308,6 +365,9 @@ const weighingReports = ref<AircraftProfileWeighingReport[]>([
 
 const loadPoints = ref<AircraftProfileLoadPoint[]>([])
 
+const windLimits = ref<AircraftProfileWindLimit[]>([])
+const passengerProfiles = ref<AircraftProfilePassengerProfile[]>([])
+
 // Distinct certification category names (Normal / Utility / Aerobatic) feeding
 // the per-station category-restriction UI. Deduplicated in case the pilot adds
 // two envelope entries for the same category (e.g. two Normal envelopes) —
@@ -324,7 +384,8 @@ const isDirty = computed(() => {
     identityFields.value.manufacturer !== '' ||
     identityFields.value.model !== '' ||
     weighingReports.value.some((r) => r.bem > 0) ||
-    loadPoints.value.length > 0
+    loadPoints.value.length > 0 ||
+    passengerProfiles.value.length > 0
   )
 })
 
@@ -368,7 +429,7 @@ const weighingValid = computed(() => {
 })
 
 // Load stations is optional.
-const loadStationsValid = computed(() => true)
+const loadStationsValid = computed(() => passengerProfiles.value.every(validPassengerProfile))
 
 // Battery pack only needs to validate when present (electric). Usable energy
 // must be > 0 and reserve must be strictly below usable energy — mirrors the
@@ -395,6 +456,8 @@ function isStepValid(id: StepId): boolean {
       return weighingValid.value
     case 'load-stations':
       return loadStationsValid.value
+    case 'wind-limits':
+      return true
     case 'battery-pack':
       return batteryPackValid.value
     case 'review':
@@ -406,11 +469,35 @@ const stepNumber = computed(() => currentStep.value + 1)
 
 const canContinue = computed(() => isStepValid(stepId.value))
 
+const continueHint = computed(() => {
+  switch (stepId.value) {
+    case 'identity': {
+      const f = identityFields.value
+      const missing = [
+        !f.manufacturer.trim() && 'manufacturer',
+        !f.model.trim() && 'model',
+        !f.icaoTypeDesignator.trim() && 'ICAO designator',
+        !f.registration.trim() && 'registration',
+      ].filter(Boolean)
+      return registrationError.value || `To continue, complete: ${missing.join(', ')}.`
+    }
+    case 'envelope':
+      return 'To continue, enter a positive maximum takeoff mass and 4–20 envelope points for each category.'
+    case 'weighing':
+      return 'To continue, add a weighing report with positive empty mass, weighing date and valid-from date.'
+    case 'battery-pack':
+      return 'To continue, enter positive usable energy and a reserve of zero or more, below usable energy.'
+    default:
+      return 'Complete the required fields to continue.'
+  }
+})
+
 const canSave = computed(
   () =>
     identityValid.value &&
     envelopeValid.value &&
     weighingValid.value &&
+    loadStationsValid.value &&
     (!isElectric.value || batteryPackValid.value),
 )
 
@@ -439,21 +526,138 @@ watch(STEPS, (next) => {
   }
 })
 
+// ─── In-app wizard exit modal ────────────────────────────────────────────────
+//
+// Replaces the native `window.confirm()` exit prompt, which the iOS Safari
+// back-gesture can dismiss out from under the pilot — silently discarding an
+// in-progress aircraft build. The in-app modal offers three explicit choices
+// (Save draft / Discard / Keep editing) and is driven through `onBeforeRouteLeave`
+// so both the "← Back to Fleet" button AND a hardware/gesture back are gated by
+// the same flow. `allowLeave` is the escape hatch: it is set once the pilot
+// chooses Discard, or once a save succeeds, so the guard never re-prompts for a
+// navigation the pilot has already authorised.
+
+const showExitDialog = ref(false)
+const allowLeave = ref(false)
+let leaveResolver: ((allow: boolean) => void) | null = null
+
+const exitActions = computed<DialogAction[]>(() => {
+  const actions: DialogAction[] = []
+  // "Save draft" is only meaningful once the entered data is valid enough to
+  // persist — otherwise the schema would reject it. Hide it rather than offer a
+  // dead button.
+  if (canSave.value) {
+    actions.push({ id: 'save', label: 'Save draft', variant: 'primary' })
+  }
+  actions.push({ id: 'discard', label: 'Discard changes', variant: 'danger' })
+  // Keep editing is the safe default — focus lands here so a stray tap under
+  // turbulence cannot discard the build.
+  actions.push({ id: 'keep', label: 'Keep editing', variant: 'secondary', default: true })
+  return actions
+})
+
+function resolveLeave(allow: boolean): void {
+  const resolve = leaveResolver
+  leaveResolver = null
+  resolve?.(allow)
+}
+
 function onNavigateBack(): void {
-  if (isDirty.value && !confirm('Discard unsaved changes and leave the wizard?')) return
+  // The route-leave guard owns the dirty-check + exit modal.
   router.push({ name: 'fleet' })
 }
 
 onBeforeRouteLeave(() => {
-  if (isDirty.value && !isSaving.value) {
-    return confirm('Discard unsaved changes and leave the wizard?')
-  }
+  if (allowLeave.value || !isDirty.value || isSaving.value) return true
+  showExitDialog.value = true
+  return new Promise<boolean>((resolve) => {
+    leaveResolver = resolve
+  })
 })
+
+async function onExitChoice(id: string): Promise<void> {
+  if (id === 'keep') {
+    showExitDialog.value = false
+    resolveLeave(false)
+    return
+  }
+  if (id === 'discard') {
+    showExitDialog.value = false
+    allowLeave.value = true
+    resolveLeave(true)
+    return
+  }
+  // id === 'save'
+  const created = await persistProfile()
+  showExitDialog.value = false
+  if (created) {
+    allowLeave.value = true
+    resolveLeave(true)
+  } else {
+    // Save failed — stay on the wizard so the pilot sees the error.
+    resolveLeave(false)
+  }
+}
+
+function onExitDismiss(): void {
+  // Escape / backdrop tap is treated as "Keep editing" — never destructive.
+  showExitDialog.value = false
+  resolveLeave(false)
+}
+
+// ─── Post-save action chooser ────────────────────────────────────────────────
+//
+// Saving previously dumped the pilot back to the fleet list — four extra taps
+// before they could start planning with the aircraft they just entered. The
+// chooser short-circuits that: it offers to verify the fresh draft, or to make
+// it the active aircraft and jump straight into flight prep, while still leaving
+// a plain "Back to Fleet" path. The newly-created draft is captured so
+// "Start flight prep" can set it active (emitting the WARN-AC-002 draft notice).
+
+const savedProfile = ref<AircraftProfile | null>(null)
+
+const postSaveActions: readonly DialogAction[] = [
+  { id: 'fly', label: 'Start flight prep', variant: 'primary', default: true },
+  { id: 'verify', label: 'Verify now', variant: 'secondary' },
+  { id: 'fleet', label: 'Back to Fleet', variant: 'secondary' },
+]
+
+function onPostSaveChoice(id: string): void {
+  const profile = savedProfile.value
+  savedProfile.value = null
+  if (id === 'fly' && profile) {
+    // Hot-swap the active aircraft and route into Mass & Balance. The draft
+    // warning surfaces in the M&B view so the pilot is reminded it is unverified.
+    activeStore.setActiveProfile(profile)
+    fleetStore.checkDraftWarning(profile)
+    router.push({ name: 'mass-balance' })
+    return
+  }
+  if (id === 'verify' && profile) {
+    // Route to the fleet list and hand off the profile id via a query param so
+    // the verify sign-off dialog opens immediately on arrival — saves the
+    // pilot from hunting for the shield icon next to the row they just saved.
+    router.push({ name: 'fleet', query: { verify: profile.id } })
+    return
+  }
+  router.push({ name: 'fleet' })
+}
+
+function onPostSaveDismiss(): void {
+  savedProfile.value = null
+  router.push({ name: 'fleet' })
+}
 
 // ─── Save ────────────────────────────────────────────────────────────────────
 
-async function onSave(): Promise<void> {
-  if (!canSave.value) return
+/**
+ * Persist the wizard's draft to the fleet store. Returns the created profile on
+ * success, or null on validation/persistence failure (with `saveError` set).
+ * Routing is the caller's responsibility — both the footer Save action and the
+ * exit modal's "Save draft" reuse this.
+ */
+async function persistProfile(): Promise<AircraftProfile | null> {
+  if (!canSave.value) return null
   saveError.value = null
   isSaving.value = true
 
@@ -479,7 +683,7 @@ async function onSave(): Promise<void> {
     // the powertrain after configuring a tank earlier in the flow.
     const normalizedLoadPoints = loadPoints.value.map((lp) => {
       if (isElectric.value && lp.fuelTank) {
-        return { ...lp, fuelTank: null }
+        return { ...lp, fuelTank: null, kind: 'occupant' as const }
       }
       return lp.fuelTank &&
         lp.fuelTank.unusableFuel > 0 &&
@@ -488,8 +692,7 @@ async function onSave(): Promise<void> {
         : lp
     })
 
-    await fleetStore.createProfile({
-      ownerId: uuidv4(),
+    const created = await fleetStore.createProfile({
       registration: identityFields.value.registration.toUpperCase(),
       manufacturer: identityFields.value.manufacturer || 'Unknown',
       model: identityFields.value.model || 'Unknown',
@@ -502,16 +705,31 @@ async function onSave(): Promise<void> {
       certificationCategories: sortedCategories,
       weighingReports: weighingReports.value,
       loadPoints: normalizedLoadPoints,
-      passengerProfiles: [],
+      windLimits: windLimits.value,
+      passengerProfiles: passengerProfiles.value,
       powertrain: identityFields.value.powertrain,
       ...(isElectric.value ? { batteryPack: { ...batteryPack.value } } : {}),
     })
 
-    router.push({ name: 'fleet' })
+    return created
   } catch (err) {
     saveError.value = err instanceof Error ? err.message : 'Failed to save aircraft profile.'
+    return null
   } finally {
     isSaving.value = false
+  }
+}
+
+/**
+ * Footer "Save as Draft" action. Persists the draft, then — instead of dropping
+ * the pilot back on the fleet list — opens the post-save chooser. `allowLeave`
+ * is raised so the post-save navigation is not re-gated by the exit modal.
+ */
+async function onSave(): Promise<void> {
+  const created = await persistProfile()
+  if (created) {
+    allowLeave.value = true
+    savedProfile.value = created
   }
 }
 </script>
@@ -610,18 +828,32 @@ h1 {
 
 .step-btn--active .step-number {
   background: var(--color-primary, #2563eb);
-  color: #ffffff;
+  color: var(--color-primary-text, #ffffff);
 }
 
 .step-btn--completed .step-number {
   background: var(--color-success, #16a34a);
-  color: #ffffff;
+  color: var(--color-on-success, #ffffff);
 }
 
 .step-label {
   font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
+}
+
+@media (max-width: 767.98px) {
+  .step-indicator {
+    position: sticky;
+    top: var(--nav-header-height);
+    z-index: 1;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .step-btn {
+    flex: 1 0 33.333%;
+  }
 }
 
 /* ─── Wizard body ─────────────────────────────────────────────────────────── */
@@ -713,7 +945,14 @@ h1 {
 
 /* ─── Footer ─────────────────────────────────────────────────────────────── */
 
+#continue-hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
 .wizard-footer {
+  flex-wrap: wrap;
   position: sticky;
   bottom: 0;
   left: 0;
@@ -773,5 +1012,10 @@ h1 {
   border: 1px solid var(--color-critical, #fecaca);
   border-radius: 6px;
   font-size: 0.875rem;
+}
+@media (max-width: 767.98px) {
+  .wizard-footer {
+    bottom: var(--nav-bottom-height);
+  }
 }
 </style>

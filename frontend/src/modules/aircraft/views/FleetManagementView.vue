@@ -1,6 +1,5 @@
 <template>
-  <!-- @IMP-AC-VIEW-007@ (FROM: @REQ-AC-001@, @REQ-AC-004@, @REQ-AC-005@, @REQ-AC-006@) -->
-  <main class="fleet-management-view">
+  <div class="fleet-management-view">
     <h1>Aircraft Fleet Management</h1>
 
     <!-- Notifications banner -->
@@ -27,6 +26,54 @@
     <section class="fleet-section">
       <h2>Your Fleet</h2>
       <FleetList />
+    </section>
+
+    <section class="fleet-section" aria-labelledby="restore-heading" :aria-busy="restoreBusy">
+      <h2 id="restore-heading">Restore fleet backup</h2>
+      <p>Choose a bulk JSON backup exported from Privacy. Restore adds new unverified drafts;
+        review their source data before use. Existing aircraft and preparation stay in place.</p>
+      <label for="restore-file">Fleet backup (.json, up to 5 MB / 100 profiles)</label>
+      <input id="restore-file" type="file" accept=".json" class="import-file-input"
+        :disabled="restoreBusy" @change="onRestoreFile" />
+      <p v-if="restoreError" role="alert">{{ restoreError }}</p>
+      <div v-if="restorePreview.length" data-testid="restore-preview">
+        <p>Review {{ restorePreview.length }} aircraft. All will be imported as Draft.</p>
+        <ul><li v-for="profile in restorePreview" :key="profile.id">{{ profile.registration }}</li></ul>
+        <button type="button" class="btn btn-primary" :disabled="restoreBusy" @click="onConfirmRestore">
+          Confirm restore
+        </button>
+        <button type="button" class="btn" :disabled="restoreBusy" @click="restorePreview = []; restoreError = ''">
+          Cancel restore
+        </button>
+      </div>
+      <p v-if="restoreNotice" role="status">{{ restoreNotice }}</p>
+    </section>
+
+    <section class="fleet-section" aria-labelledby="performance-import-help">
+      <h2 id="performance-import-help">Supply POH performance tables</h2>
+      <p>Use a Fleet row's Download button to download an aircraft exchange JSON. Keep its
+        aircraft fields and add or review <code>profile.performanceProfiles</code> in a text editor.
+        Import the file below; it becomes a new Draft. Expand “Review imported performance tables”
+        on its Fleet row, compare all points against your aircraft's POH/AFM, then use Verify to
+        record your initials and the applicable manual revision. <RouterLink to="/performance">Open Performance</RouterLink>
+        and explicitly select the reviewed snapshot.</p>
+      <p>Supply exactly one table for each <code>flightPhase</code>:
+        <code>TakeoffRoll</code>, <code>TakeoffDistance50ft</code>, <code>LandingRoll</code>,
+        <code>LandingDistance50ft</code>. Each table has a <code>dataPoints</code> array; each point
+        has numeric <code>mass</code>, <code>pressureAltitude</code>,
+        <code>temperature</code>, and positive <code>distance</code> in the table's source units.
+        Declare <code>sourceUnits: {"mass":"kg","pressureAltitude":"ft","temperature":"°C","distance":"m"}</code>
+        on each table. Supported units: mass kg/lb, pressure altitude ft/m, temperature °C/°F,
+        distance m/ft; mixed units are supported. All four declarations are required together.
+        Unknown fields, incomplete or unsupported declarations are rejected. Without sourceUnits,
+        the legacy contract is kg/ft/°C/m, independent of M&amp;B sourceUnit.
+        Add an optional <code>sourceReference</code> with manual revision, section/page and conditions.
+        Include every mass × altitude × temperature combination once per table.</p>
+      <p>No performance values are supplied by AeroDash. Preserve the applicable POH/AFM citation
+        in your review's revision entry (include section/page where possible). Check source units,
+        configuration and table conditions yourself; do not combine tables for different configurations.
+        Missing tables and points outside any table's bounds block calculation. Imported status never
+        substitutes for explicit review. Existing profiles without tables remain usable for M&amp;B.</p>
     </section>
 
     <!-- Add new aircraft -->
@@ -60,7 +107,7 @@
         </div>
       </div>
     </section>
-  </main>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -70,14 +117,56 @@ import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { useFleetStore } from '../stores/fleet.store'
 import { importProfileFromJson, validateImportFile, ImportError } from '../services/profile.import'
 import FleetList from '../components/FleetList.vue'
+import { previewFleetRestore, validateFleetImportFile, assertNoRegistrationConflicts } from '../services/fleet.import'
 
-// @IMP-AC-VIEW-008@ (FROM: @REQ-AC-001@, @REQ-AC-004@, @REQ-AC-006@)
 
 const fleetStore = useFleetStore()
 const router = useRouter()
 
 const importError = ref('')
 const fileInputRef = ref<HTMLInputElement | null>(null)
+
+const restorePreview = ref<AircraftProfile[]>([])
+const restoreError = ref('')
+const restoreNotice = ref('')
+const restoreBusy = ref(false)
+
+async function onRestoreFile(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  restorePreview.value = []
+  restoreError.value = ''
+  restoreNotice.value = ''
+  if (!file) return
+  restoreBusy.value = true
+  try {
+    validateFleetImportFile(file)
+    const preview = previewFleetRestore(await file.text())
+    assertNoRegistrationConflicts(preview, fleetStore.profiles)
+    restorePreview.value = preview
+  } catch (err) {
+    restoreError.value = err instanceof Error ? err.message : 'Restore failed. No aircraft were imported.'
+  } finally {
+    input.value = ''
+    restoreBusy.value = false
+  }
+}
+
+async function onConfirmRestore(): Promise<void> {
+  if (restoreBusy.value || !restorePreview.value.length) return
+  restoreBusy.value = true
+  restoreError.value = ''
+  try {
+    const count = restorePreview.value.length
+    await fleetStore.restoreProfiles(restorePreview.value)
+    restorePreview.value = []
+    restoreNotice.value = `Restored ${count} aircraft as Draft. Review their data before use.`
+  } catch (err) {
+    restoreError.value = err instanceof Error ? `Restore failed: ${err.message}` : 'Restore failed. No aircraft were imported.'
+  } finally {
+    restoreBusy.value = false
+  }
+}
 
 // ─── Lifecycle ─────────────────────────────────────────────────────────────
 
@@ -101,7 +190,7 @@ async function onImportFile(event: Event): Promise<void> {
 
   try {
     // Fail-closed guard: reject oversized / non-JSON files BEFORE reading them
-    // into memory (CS-003 / TECH-008).
+    // into memory.
     validateImportFile(file)
     const text = await file.text()
     const profile = importProfileFromJson(text)
@@ -154,12 +243,15 @@ h2 {
 
 .fleet-section,
 .add-aircraft-section {
+  min-width: 0;
   border: 1px solid var(--color-border, #e5e7eb);
   border-radius: 8px;
   padding: 1.5rem;
   background: var(--color-surface-card, #f9fafb);
   color: var(--color-text, #212121);
 }
+
+[aria-labelledby="performance-import-help"] { overflow-wrap: anywhere; }
 
 .notifications-banner {
   background: var(--color-warning-bg, #fef3c7);
@@ -178,6 +270,10 @@ h2 {
 
 .notification--warning {
   color: var(--color-warning, #92400e);
+}
+
+.notification--info {
+  color: var(--color-info, #1e40af);
 }
 
 .btn-clear-notifications {
@@ -204,6 +300,7 @@ h2 {
 }
 
 .btn {
+  min-height: 44px;
   padding: 0.5rem 1.25rem;
   border: none;
   border-radius: 4px;
@@ -247,7 +344,21 @@ h2 {
 }
 
 .import-file-input {
+  min-height: 44px;
+  max-width: 100%;
   color: var(--color-text, #212121);
+}
+
+.import-file-input::file-selector-button {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+a[href="/performance"] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
 }
 
 .field-error {

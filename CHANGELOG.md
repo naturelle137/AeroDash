@@ -7,6 +7,674 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0-alpha.1] - 2026-11-29
+
+- Link Fuel & Endurance to Flight Preparation and make Weather available in the navigation; hide unavailable Fuel and placeholder entries.
+
+- Summarize active preparation notifications and unavailable assessments.
+- Include current weather provenance and unavailable values in the Briefing Pack.
+- Expose offline manual runway entry from Airport navigation.
+- Add English and German guides to current flight preparation workflows and limitations.
+
+- Estimate take-off ground roll on paved standing water or slush from FSM 3/75 when the pilot enters a depth of at most 1 cm.
+
+- Estimate take-off ground roll on long grass and damaged turf from FSM 3/75 when the manual has no surface correction.
+
+- Correct TAF guidance for explicitly copying eligible forecast wind.
+
+- Require confirmation before replacing stored airport source records.
+
+- Clear pilot-entered gusts when effective wind or its source changes.
+
+- Use eligible current METAR temperature and QNH as unverified Flight Prep fallbacks.
+
+### Added
+
+- Use current unverified METAR wind for saved-runway components when no wind is entered.
+
+- Hide fuel-tank controls in the aircraft editor for electric profiles.
+- Require CRIT-UI-001 acknowledgment before saving a handover file or exporting preparation JSON with unverified data.
+- Verify the envelope chart and results stay fully visible at 320 px without horizontal scrolling.
+- Warn before printing or downloading a Briefing Pack with a low safety factor, with options to continue or revise.
+- Allow a manually pasted current METAR to suggest an unverified runway surface.
+- Show browser connectivity and disable weather retrieval while offline.
+
+### Engineering
+
+- Drop the signed-commit requirement from contributor rules, PR template and ADR-319/321.
+- Record disclaimer acknowledgement gate status and verify its blocked shell.
+- Link fuel and endurance requirements to their existing architecture.
+- Document the sourced limits of the existing FSM 3/75 fallback and remaining correction gaps.
+- Reconcile wind requirement statuses and verify briefing PDF wind inputs.
+- Persist airport source exchanges and show their recomputed freshness, always unverified, in the manual runway panel without changing manual runway data.
+- Validate versioned synthetic airport source exchanges and reassess restored records.
+- Display advisory wind components for pilot-entered gusts.
+- Link manual wind components to an optional pilot-entered runway bearing saved with the manual runway; the bearing is never derived from the designator.
+- Add a versioned provenance envelope for synthetic airport source records that recomputes temporal and verification state on restore.
+- Limit recent airports to the five most recently used distinct aerodromes, keeping each saved runway direction.
+
+- Clear the fuel shortfall notification when leaving Flight Preparation and document its tested lifecycle.
+- Compare supplied airport source snapshots across dates, including temporal transitions.
+- Detect temporal state changes in supplied synthetic airport source records without asserting source currency.
+- Compare synthetic airport source batches for added, removed and changed records.
+- Select synthetic airport source records by exact runway identity, rejecting ambiguous or invalid batches.
+- Compare synthetic airport source record updates by identity and changed fields, retaining unverified status.
+- Retain the fuel shortfall warning during unrelated mass and balance recalculations.
+- Scan synthetic airport source records individually, retaining invalid and unknown outcomes.
+- Add a synthetic-only airport source ingestion and temporal classification contract; no operational dataset is integrated.
+- Reconcile weather requirements with synthetic software tests and document remaining implementation gaps.
+- Connect synthetic trip-burn and arrival-mass test evidence and clarify fuel endurance coverage.
+- Reconcile export and briefing pack requirements REQ-DOC-001..005 with tests: add a PDF test for the low-safety-margin disclaimer and cite requirement IDs in test names; synthetic evidence only, nothing validated for flight use. PDF export itself unchanged.
+
+- Reconcile fuel endurance requirements with synthetic tests and record the missing REQ-FE-003 notification contract.
+- Cite test evidence for performance requirements REQ-PF-003 to REQ-PF-007; synthetic data only, REQ-PF-003 remains Partial.
+- Test takeoff distance estimation through the safety-factor calculation and clarify remaining correction coverage.
+- Reconcile remaining UI, usability and system requirement statuses with tests and concrete gaps.
+
+- Reconcile aircraft data requirements REQ-AD-004..022 with cited schema and store tests; synthetic evidence only, nothing validated for flight use.
+- Cite software tests for performance notifications, estimated values and the CG envelope polygon.
+
+- Reconcile performance requirements REQ-PF-008..013 with their software tests: requirement IDs now appear in the test names; synthetic evidence only, nothing validated for flight use.
+
+- Add a Playwright screenshot audit (`pnpm --filter frontend test:theme-audit`) of Fleet, Weather, Flight Prep (M&B, Fuel, Performance) and Briefing Pack in light and dark at 390 and 1440 px.
+- Cite test evidence for category change, CG migration, dark mode, envelope polygon and touch-target requirements; enlarge Mass & Balance preset chips to 44 px.
+
+- Reconcile requirement statuses (fleet restore, display rounding, shared weather in Flight Prep) with cited software tests; synthetic evidence only, nothing validated for flight use.
+
+- Cite test evidence for aircraft selection and shared-weather requirements.
+
+- Exercise a cached offline Flight Prep journey at mobile and desktop widths.
+
+- Show unknown AIRAC age when the selected date precedes the runway save date within the same cycle.
+
+- Repair WCAG AA contrast in light and dark themes: solid status buttons, warning text and muted labels use dedicated on-colour tokens; a unit test checks token pairs.
+
+- Enter temperature, wind and QNH once in Weather: Performance and the wind comparison reuse them, manual Performance fields remain labelled overrides, and METAR/TAF/forecast copies stay explicit and unverified.
+
+- Reconcile roadmap milestone and release status with GitHub and retain open airport and sync prerequisites.
+
+- Add keyboard- and touch-accessible information pop-overs (EN/DE, generic definitions only) for pressure altitude, safety factor, ground roll vs. 50 ft distance and unverified data in Flight Prep performance.
+
+- Explain Mass & Balance and fuel result terms in English and German information pop-overs.
+
+- Verify offline Flight Prep and Briefing Pack layout at 320 px.
+
+- Show the AIRAC-cycle age of a saved runway declaration in the panel, briefing pack and JSON export; unknown stays unknown and no expiry is inferred.
+
+- Cover the AIRAC-age line with offline browser checks at 390 and 1440 px.
+
+- Show unsaved runway date checks beside the save action.
+
+- Show declared date checks before selecting a recent runway declaration.
+
+- Filter recent runway declarations by a pilot-selected inclusive expiry deadline.
+
+- Highlight differing date checks beside each recent runway declaration.
+
+- Highlight differing selected and device runway date checks in the panel and briefing.
+
+- Show unknown runway date status for unsaved distance, elevation and surface entries.
+
+- Show unknown date checks for runway drafts containing only a source reference.
+
+- Filter incomplete recent runway declarations by the specific missing source detail.
+
+- Filter recent runway declarations with incomplete source details offline.
+
+- Show unsaved runway date offsets from the device date when using a fixed check date.
+
+- Show saved runway date offsets from the device date when using a fixed check date.
+
+- Show an unknown expiry interval for saved runway declarations when unavailable.
+
+- Show recent runway date offsets from the device date when using a fixed check date.
+
+- Explain invalid unsaved runway dates in the briefing.
+
+- Show unknown date checks for identified unsaved runways in the briefing.
+
+- Show the unknown date-check state for runway drafts without declared dates.
+
+- Order recent runway declarations by their declared effective date offline.
+
+- Assign unique IDs to airport date-check requirements.
+
+- Search recent runway declarations by their user-declared source reference offline.
+
+- Report unreadable recent runway declarations while preserving their stored data.
+
+- Preserve unreadable current runway declarations when selecting recent history.
+
+- Preserve unreadable recent runway declarations when saving a runway.
+
+- Search recent runway declarations by aerodrome or runway while offline.
+
+- Show unsaved runway source and declared dates in the briefing without treating the runway as current.
+
+- Filter recent runway declarations whose selected and device date checks differ.
+
+- Filter recent runway declarations by their device-date check while offline.
+
+- Compare recent runway date-check totals with the device date when using a fixed date.
+- Summarize recent runway declarations by their selected-date check.
+
+- Filter recent runway declarations by their selected-date check while offline.
+
+### Added
+
+- Order recent runway declarations by their declared expiry date offline.
+- Run local Chromium BDD workflows against the production service worker.
+
+- Offer an explicitly selected ISA-derived DWD model altimeter-setting estimate for the forecast hour.
+- Show a pilot-entered electric reserve duration and energy budget alongside the profile reserve floor.
+
+- Remove individual outdated runway declarations from recent airports offline.
+- Assess lookup-tank and mixed-tank trip burn paths against the envelope.
+- Show the global model snow depth for the selected hour.
+- Show the global model daylight flag for the selected hour.
+- Show the model temperature–dew point spread for the selected hour.
+- Show the global model wind aloft, temperature and height at 850 hPa for the selected hour.
+- Show the global model wind aloft and height at 700 hPa for the selected hour.
+- Show the global model wind aloft and height at 500 hPa for the selected hour.
+- Show the global model wind aloft and height at 600 hPa for the selected hour.
+- Show the global model wind aloft and height at 925 hPa for the selected hour.
+- Show the global model wind aloft and height at 800 hPa for the selected hour.
+- Show the global model convective inhibition for the selected hour.
+- Show the global model wind at 80 m above ground for the selected hour.
+- Show the global model lifted index for the selected hour.
+- Show the global model 2 m relative humidity for the selected hour.
+- Show the global model boundary layer height for the selected hour.
+- Show global model low, mid and high cloud cover for the selected hour.
+
+- Show the global model weather classification for the selected hour.
+- Show the global model mean sea-level pressure labelled as not QNH.
+- Show the global model snowfall for the preceding hour.
+- Show the global model CAPE for the selected hour.
+
+- Cover global forecast probability, cloud cover, visibility and gust in the desktop and mobile forecast E2E.
+- Show the global model freezing level for the selected hour.
+- Keep global forecast values usable when the freezing-level unit is missing.
+
+- Show global model total precipitation for the preceding hour.
+
+- Show the global model dew point for the selected hour.
+
+- Show the global model total cloud cover and visibility for the selected hour.
+
+- Show the global model precipitation probability for the preceding hour.
+
+- Show the global model forecast maximum gust for the preceding hour.
+
+- Cover malformed, failed, outdated and offline forecast retrieval with component and Chromium tests.
+
+### Documentation
+
+- Record the forecast QNH source recheck: no eligible browser-accessible source exists (rechecked 26 November 2026).
+
+### Fixed
+
+- Check US forecast hours in UTC in every device time zone.
+- Reject ambiguous duplicate forecast times and invalid global calendar dates.
+- Keep concurrent US and global forecast requests independent.
+
+### Fixed
+
+- Match TAF and model forecasts to the selected flight time and location before identifying METAR fallbacks.
+
+- Let pilots choose whether manual wind corrections apply before or after manual surface and slope corrections.
+- Require confirmation of repeated local flight times before forecast retrieval or application.
+- Return an unknown runway date check for invalid or contradictory declared dates.
+
+### Added
+
+- Show device-date runway intervals in the briefing when a fixed check date is selected.
+
+- Offer DWD ICON model forecasts via Open-Meteo alongside the global model.
+
+- Offer the applicable TAF wind for Flight Prep and label METAR values without a forecast as observations.
+
+- Export declared runway date intervals for selected and device dates.
+
+- Show unsaved runway date checks and their source limitations in the briefing.
+- Include separate unsaved runway date checks in flight preparation JSON exports.
+- Include manual runway date checks and their limitations in flight preparation JSON exports.
+
+### Changed
+
+- Retain the US forecast source fetch time with applied weather values.
+
+- Show requested and model grid coordinates for global forecasts and retain both in applied provenance.
+- Allow UTC flight-time entry for forecast selection.
+- Copy pilot-declared UTC QNH source and validity times into local time fields.
+
+- Explain why a declared forecast QNH validity interval cannot be applied.
+- Show the current Flight Prep QNH beside a manual forecast QNH entry before replacement.
+- Clarify requirements guidance and delivery checks against current project directives.
+
+- Support pilot-entered additive surface corrections to ground roll.
+- Allow pilot-entered surface and slope corrections in either order.
+
+- Compare unsaved and recent runway dates with the device date when using a fixed check date.
+
+- Compare saved runway dates with the device date alongside a fixed flight date.
+- Explain invalid source dates before a manual runway declaration is complete.
+- Show declared date intervals in incomplete manual runway drafts.
+- Support pilot-entered takeoff slope corrections to ground roll.
+- Distinguish pilot-declared QNH issue and retrieval times in applied provenance.
+
+- Reject non-decimal manual forecast QNH entries before application.
+
+- Support pilot-entered additive landing slope corrections to ground roll.
+
+- Check entered runway dates before the remaining declaration is complete.
+
+- Require confirmation of repeated local QNH times and retain the selected UTC time.
+
+- Reject nonexistent local forecast and QNH times during clock changes.
+- Provide direct access to manual forecast QNH entry when automated QNH is unavailable.
+- Show and retain UTC interpretations of manually entered forecast QNH source and validity times.
+
+- Show the selected forecast QNH time in UTC for comparison with source validity.
+
+- Retain the pilot-entered forecast QNH and its unit in applied provenance.
+- Show missing forecast QNH source details and the elapsed age of a pilot-declared source time.
+- Show the declared date check for valid unsaved manual runway entries.
+- Describe automatic and fixed runway check dates accurately in the briefing.
+- Show separate forecast QNH drafts and allow clearing either unit independently.
+- Run Playwright tests headless by default locally and in CI.
+
+- Omit internal identifiers from briefing warning text in preview, print and PDF.
+- Show days to declared runway effect in the offline workflow and briefing.
+
+- Show days to declared expiry for each recent runway direction offline.
+- Show days to the pilot-declared runway expiry in the offline workflow and briefing.
+- Preserve separate manual forecast QNH drafts and source details when switching units.
+- Support pilot-entered additive wind corrections for both performance distances.
+- Allow a pilot-entered, unverified POH wind multiplier for each operation while retaining incomplete-result disclosures.
+- Include saved flight preparations, runway records, notes, units and omission reports in the Privacy data copy.
+- Assess fixed-arm trip fuel burn paths against the current M&B envelope.
+- Update jsdom and align Vitest and Stryker test dependencies.
+
+- Show source references and declared date boundaries for recent runway directions offline.
+- Hide internal Performance and wind warning identifiers in briefing output while retaining warning details.
+- Export current Flight Preparation entries as a local versioned JSON snapshot.
+- Show manual electric endurance estimates to depletion and reserve floor in Flight Prep and the briefing.
+- Apply an unverified pilot-entered landing slope multiplier to ground roll while retaining incomplete-result disclosures.
+
+- Check an optional pilot-declared forecast QNH validity interval before application.
+- Retain separate recent runway directions and their source date checks for the same aerodrome.
+- Verify pilot-defined obstacle briefing and draft restoration offline on desktop and mobile.
+
+- Attach M&B, fuel, condition, safety-factor, wind-limit, obstacle, extrapolation and energy-reserve warnings to affected briefing pack values without internal UI warning identifiers.
+- Show manual forecast QNH selection context and allow clearing its entry and source.
+- Match the enabled Briefing Pack action to the homepage CTA, including hover treatment.
+- Preserve optional source references when recovering version 2 manual runway declarations.
+- Apply the selected performance safety factor even when runway correction sources are unavailable, while identifying the incomplete result.
+- Preview the converted manual forecast QNH and explain invalid entries before replacing Flight Prep QNH.
+- Verify unavailable arrival CG, runway and performance reasons in briefing preview and PDF.
+- Verify independent fuel sequences and electric planning controls in integrated and browser tests.
+- Identify missing wind and slope inputs together for each performance phase.
+- Preserve an optional pilot-declared source time for manually entered forecast QNH.
+
+- Support pilot-sourced forecast QNH in hPa or inHg with explicit unavailability guidance.
+- Apply available FSM take-off estimates independently and identify missing corrections.
+- Apply available manual wind and slope corrections when another correction is missing, and mark the result incomplete.
+- Retrieve a global hourly model temperature and wind forecast by coordinates, with explicit QNH unavailability.
+- Verify read-only inspection of every imported performance point before pilot sign-off.
+- Identify unavailable correction sources and manual corrections withheld when a complete set is unavailable.
+- Show missing and expired pilot forecast entries and update forecast freshness while Flight Prep stays open.
+
+- Suppress runway fit and margin claims when wind or slope inputs were not applied.
+
+- Add US hourly temperature and wind forecasts with source and freshness; forecast QNH remains unavailable.
+
+### Added
+
+- Allow date checks for recent runway declarations while editing the current runway.
+
+- Suggest soft ground for grass from applicable heavy METAR rain or prolonged TAF precipitation, with pilot override.
+- Show declared date checks for recent manual runway declarations before selection.
+- Show the running version and its release date in an offline About view.
+- Recall five recently used manual airports offline with their original runway declarations.
+- Compare pilot-entered gust components with stored aircraft wind limits in Flight Prep and briefing.
+
+- Manage passenger standard-weight profiles in aircraft creation and editing.
+- Apply pilot-entered time-specific forecast values to Flight Prep with manual provenance.
+- Select an active aircraft passenger profile to copy its mass into an occupant station.
+- Retrieve read-only TAF forecasts with source, UTC validity and expiry warnings.
+- Suggest a wet runway condition from a fresh matching METAR, with pilot override.
+- Allow pilots to explicitly apply valid current METAR wind, temperature and QNH to Flight Prep with provenance.
+- Retrieve read-only METAR observations with source, observation time and availability warnings.
+
+### Fixed
+
+- Omit internal fuel warning identifiers from Briefing Pack output.
+
+- Compare pilot-entered gust speed with stored maximum gust limits.
+- Applicable TAF rain/drizzle now suggests Wet in Flight Prep with saved forecast provenance, expiry handling and preserved pilot overrides (#742).
+- Refresh the automatic runway check date while the app remains open; preserve explicitly selected dates.
+
+- Warn against runway assessment when a comparison omits entered corrections.
+- Applicable TAF rain/drizzle now suggests Wet in Flight Prep with saved forecast provenance, expiry handling and preserved pilot overrides (#742).
+
+- Clarify that uncorrected performance distances cannot be used for runway assessment when corrections are unavailable.
+- Identify zero and invalid wind and slope entries when corrections are unavailable.
+- Prevent applying METAR wind when a variable directional range is reported.
+- Identify partially corrected distances beside runway comparisons.
+- Direct pilots to the aircraft manual when landing or tailwind corrections are unavailable.
+- Keep Flight Prep inputs and obstacle warnings accessible around fixed mobile navigation.
+- Explain unavailable landing corrections and capture desktop and mobile evidence at their stated widths.
+
+### Changed
+
+- Explain the selected runway check date limitation in Performance and the briefing.
+- Allow the manual runway check date to be reset to the current local date offline.
+- Show saved runway date boundaries and unknown restriction coverage in the offline workflow.
+- Carry the manual runway date check into the briefing and invalidate it when the check date changes.
+- Cap below-minimum pressure altitude and temperature at supported conservative table boundaries and mark affected values as estimates.
+- Associate briefing CG warnings with supported points or the shared trajectory.
+- Disclose when the saved runway surface is not applied to uncorrected performance distances.
+- Clarify that base performance distances exclude operational factors and runway assessment.
+
+- Identify corresponding source and normalized performance points during Fleet review.
+
+- Disclose when the selected safety factor is not applied to uncorrected performance distances.
+- Identify missing correction-source provenance and verify candidate details in the assessment.
+- Show the geometric gradient for pilot-defined obstacles and state when clearance cannot be determined.
+
+- Estimate missing takeoff distance from ground roll and retain its provenance.
+
+- Preserve extrapolation and CAA estimate markers alongside FSM correction estimates.
+
+- Include available manual wind components in the Briefing Pack.
+
+### Added
+
+- Compare manual wind with stored aircraft limits in Flight Prep and the briefing.
+- Retain a pilot-declared runway source reference in Performance and briefing.
+- Allow local flight phase, location and time selection with an explicit forecast-unavailable or offline state.
+
+- Add a manual electric energy and reserve budget to Flight Preparation and briefing.
+- Show the METAR retrieval availability and ICAO entry in Flight Prep.
+
+- Anchor local instructor notes to individual result warnings and include them in the Briefing Pack.
+
+- Extend local instructor notes to takeoff and landing distances in Performance and the Briefing Pack.
+
+### Engineering
+
+- Reconcile selected requirement statuses with software test evidence.
+
+- Verify legacy performance table units independently of imperial M&B units through import and lookup.
+
+- Verify obstacle persistence, warning and briefing output across reloads.
+- Verify manual wind, slope and safety-factor changes in Flight Prep and the Briefing Pack.
+- Assess LVNL and ENAIRE airport data against the runway source contract.
+- Qualify OurAirports against the runway consumer and document the unmet source and delivery conditions.
+- Verify supported performance-table display precision and unrounded lookup boundaries with synthetic data.
+- Capture browser evidence for extrapolation acknowledgment, revocation, blocking and the benefit cap at desktop and mobile widths.
+- Cover signed Performance keyboard entry in both phases.
+- Verify landing-distance estimation and published-value precedence through unit and browser tests.
+
+### Fixed
+
+- Keep keyboard-focused Flight Prep wind inputs above mobile controls.
+
+- Mark unverified corrected performance distances in briefing print and PDF.
+
+- Restore marked FSM uphill and short-grass estimates and disclose their source limitation.
+
+- Reject handover files with mismatched station units or unknown nested fields.
+- Preserve extrapolation provenance on corrected distances and runway comparisons.
+- Restore Mass & Balance entries of an aircraft when switching back to it, instead of discarding them.
+- Keep demo unit preferences and obstacle inputs separate from the student's plan.
+- Leave the saved flight plan byte-for-byte unchanged when a demo is entered and discarded.
+- Identify unapplied wind and slope inputs in performance results and briefing packs.
+- Use a keyboard with a minus key on mobile for signed Performance fields (headwind, slope, temperature, pressure altitude, elevation) so tailwind, downhill and negative values can be entered.
+- Show corrected performance distances before explicitly labelled uncorrected base distances.
+
+### Changed
+
+- Give every documentation/export, performance and fuel/endurance requirement an evidence-backed status or a stated gap, renumber the duplicate REQ-DOC-034 to REQ-DOC-037 and update roadmap limits.
+- Align roadmap and README text with the delivered briefing-pack PDF download.
+- Limit the AIRAC calendar display to published dates and indicate when a date is unsupported.
+
+- Carry the extrapolation warning, details and acknowledgment state into the Briefing Pack preview, print and PDF.
+- Enable bounded performance estimates for applicable tables, respecting declared source prohibitions.
+- Estimate take-off slope and dry-grass surface from FSM 3/75 on the ground roll when no aircraft manual supplies them, marked ESTIMATED; wind, landing and other surfaces stay uncorrected and disclosed.
+
+### Added
+
+- Save and open an unreviewed, unsigned handover file with the entered Mass & Balance, fuel and performance values; an opened file is applied only to the matching loaded aircraft, as unverified edits, and never as approved.
+- Add local instructor notes anchored to Mass & Balance results (takeoff, zero fuel, fuel burned): attributed by self-declared author, editable, stored on this device, listed in the Briefing Pack and unable to alter system warnings.
+- Persist and restore fuel and performance entries per aircraft after reload or offline restart, with a restored-draft notice and a confirmed clear; acknowledgements are never restored.
+- Allow an optional unverified note on the local unapproved handover copy.
+- Add a local, non-persisted demo / what-if copy for Mass & Balance loads; discarding restores the saved plan unchanged. It carries no instructor approval.
+- Extend the demo to the fuel burn sequence, fuel planning inputs and Performance inputs; discarding restores them exactly.
+- Add browser tests for bounded extrapolation: acknowledgment, revocation on input change, beyond-limit block and below-minimum floor at 1440 and 390 px.
+- Label a locally printed or downloaded briefing pack as an unapproved student handover copy.
+- Add optional self-declared student and instructor names and a blank review block to the unapproved handover copy; names are not stored.
+- Record an optional obstacle height and distance in Flight Prep Performance with persistent unverified-obstacle warning; clearance is not calculated.
+- Add an offline manual wind-component aid in Flight Prep from pilot-entered runway heading, wind direction and speed; advisory only.
+- Extrapolate Performance lookups up to 10 % above a table maximum with the fixed 20 % penalty, withheld until the pilot acknowledges; block beyond that.
+- Check pilot-declared runway source dates and display the AIRAC calendar cycle.
+- Verify estimated briefing-pack results after offline reload at desktop and mobile widths.
+- Show WARNING WARN-UI-001 in Flight Preparation when the entered temperature is outside −40 to 50 °C, without blocking or clamping.
+- Evaluate OurAirports for the runway consumer and document the source-contract gaps.
+- Evaluate openAIP as a second airport source and document why it fails the source gate.
+- Add an optional offline app lock with multi-tab locking and forgotten-passcode erasure; it hides the app but does not encrypt data.
+- Calculate trip-arrival CG for one lookup tank with unusable fuel.
+- Estimate trip arrival CG for explicit burn sequences that mix fixed-arm and zero-unusable lookup tanks.
+- Estimate trip arrival CG for explicit burn sequences with lookup tanks that hold unusable fuel.
+- Add a client-side PDF download of the current briefing pack next to print, with the same invalidation and CRIT-UI-001 gate.
+- Add accessible contextual help for performance pressure altitude, QNH, wind and slope inputs.
+
+- Gate briefing-pack printing behind an explicit CRIT-UI-001 acknowledgment when unverified data is present.
+
+- Verify in the browser that the briefing pack shows the low-safety-margin disclaimer after the combined Flight Prep performance flow.
+
+- Add the low-safety-margin disclaimer and the legal disclaimer to the briefing pack and verify unverified markers and disclaimers in the browser.
+
+- Document the source-limited manual runway comparison and test surface-change invalidation.
+
+- Block stale runway comparisons, show current performance notifications in Flight Prep and briefing packs, and align comparison notices with displayed results.
+
+- Verify sourced landing corrections in desktop and mobile browser flows and align the performance documentation.
+
+- Estimate a missing performance base distance with per-value provenance in performance results and the briefing pack.
+
+### Fixed
+
+- Keep Flight Preparation navigation strips current for tall cards and jumps back to the top on mobile and desktop.
+
+### Added
+
+- Select environmental corrections from the supplied P2008 JC manuals only after choosing the applicable configuration, with visible source references.
+
+- Select the operational safety factor per operation (manual factor, EASA, short field, custom) with advisory WARN-PF-002 below the recommended minimum (refs #305).
+- Declare an optional TODA on the manual runway; take-off distance over 50 ft is compared with TODA and the ground roll with TORA (refs #305).
+- Compare the S9-corrected distance over 50 ft with the declared TORA/LDA, with metre and percentage margin and an insufficient-runway alert (refs #300, #302, #305).
+
+### Engineering
+
+- Remove the Cursor-specific artifact path and acknowledge the disclaimer in the manual strip-stack test.
+
+- Add CRI type-familiarisation framing to the category-switch and multi-tank CG migration journeys (refs #333).
+- Document the future training review and non-destructive demo journeys (refs #334).
+
+- Add an advanced-student variant to the night (UJ-D-001) and hot-and-high (UJ-C-001) journeys without assuming an instructor-review capability (refs #332).
+
+- Document the ab-initio student variant of the flight-preparation journey (closes #331).
+- Prepare release versions from explicit Gitflow branch names while retaining curated changelogs.
+
+- Document the local fleet export, erasure/retry and Draft restore journey with download, offline and shared-browser limits (refs #289).
+
+- Record the local at-rest threat model and bounded CTO acceptance of plaintext persistence, with encryption alternatives and reopening conditions (refs #287).
+
+- Keep new local profile owners null with lossless v3 migration and document the pre-OIDC secrets policy (refs #288).
+
+- Apply the existing picomatch CVE exception to pnpm audit until the same 2026-11-24 UTC deadline, preserving other audit failures (refs #581).
+
+- Clarify the manual runway save-time boundary and source prerequisite for airport freshness; #284 remains open pending an accepted source and consumer.
+
+- Propose an advisory-specific picomatch tooling-risk exception expiring 2026-11-24 UTC, with reachability evidence and CTO acceptance required (#581).
+
+- Replace unsupported missing-distance formulas and fixed CAA attribution with source eligibility and per-value provenance requirements (#301).
+
+- Add a complete German privacy notice and align the English technical inventory and erasure caveats with current local storage (#290).
+
+- Install the PDF text extractor in CI so cached-offline PDF content assertions run at both viewport widths.
+- Align the roadmap with delivered Flight Preparation, briefing print and bounded fuel-unit recovery (#565).
+
+### Added
+
+- Show takeoff and landing distances corrected for wind, runway surface and slope from the accepted Tecnam P2008 JC S9 manual rules (D-EBPN only), with visible source, wind and slope entered per operation, and explicit refusal elsewhere (refs #305).
+
+- Calculate Flight Preparation distances live after Fuel/Endurance and retain value-specific warnings and M&B color/hatching in native Briefing Pack print (#568).
+
+- Complete current Flight Preparation briefing pack with printed load chart, current fuel/runway/Performance states and a persistent mobile action (#517).
+- Activate shared Flight Prep raw Performance with current takeoff/trip-arrival masses, bounded mass benefit capping (documented best-case distance, no cap notice per #569) and persisted hPa/ft/m unit defaults with length conversion (#300, #420, #302).
+- Estimate trip arrival CG for exactly one lookup-table tank with zero unusable fuel from table moments at takeoff and remaining load; nonzero unusable fuel remains unsupported for trip arrival CG (#529).
+
+### Fixed
+
+- Report inaccessible Web Storage and enumeration errors as incomplete erasure while continuing other deletions (refs #289).
+
+- Show raw fuel input errors alongside a missing weighing report and clear each blocker independently (#534).
+
+- Retain independent occupant and station-limit warnings when the weighing report is missing or calculation throws (#534).
+
+- Preserve independent occupant and station-limit warnings when adapter validation blocks M&B calculation (#534).
+
+- Correct QNH-derived pressure altitude before table lookup and round its displayed whole feet toward positive infinity (#572).
+- Hide internal warning identifiers in the Briefing Pack while retaining warning details (#573).
+
+- Share the homepage CTA style with Briefing Pack, disable unavailable export without helper text, restore the homepage Performance icon and remove the separate Performance menu entry (refs #568).
+- Retain legacy lookup fuel profiles with an explicit missing unit for source-based editor correction; M&B stays blocked until corrected (Refs #535).
+- Preserve required-occupant zero-mass warnings while invalid raw fuel inputs block calculation (#534).
+
+- Block fixed-arm fuel loads below unusable fuel with tank-specific correction and stale result/print protection (REQ-MB-033/035/036).
+- Round printed MTOM/MZFM limits down while retaining kg and verification markers; keep actual masses rounded up (#556).
+
+- Keep Fleet verification open until persistence completes; protect pending sign-offs and allow retry after failure.
+
+- Add lookup fuel tanks to M&B as F(q) − F(u) of their total-load moment table and block invalid tables, uncovered loads or loads below unusable fuel visibly (#530).
+- Remove the unsourced 98 % "approaching limit" cue and green within-limit styling in M&B; show one raw exact-MTOM/MZFM cross-check prompt (#527).
+- Convert lb·in/lb·ft envelope and arm-table moments of lb-based profiles to kg·m with the mass factor in calculation, chart and print; kg-based and arm-graph profiles are unchanged (#523, #524).
+- Plot source-unit (e.g. lb-in) envelopes in SI with the calculated CG points, label chart axis units and floor unit-labelled MTOM/MZFM limits (#523).
+
+### Added
+
+- Show current takeoff/zero-fuel mass differences to entered limits in Flight Preparation with a scope statement and neutral chart wording (#521).
+- Restore Privacy fleet backups offline with explicit preview, fresh drafts and atomic conflict-safe persistence (#519).
+
+### Added
+
+- Optional current manual fuel plan and estimated trip arrival in offline M&B printing, with current-input guards and preserved warnings (#517).
+
+### Added
+
+- Preview and print a current offline M&B summary with warnings, source-status markers and stale-result blocking (#515); no downloadable PDF or Performance export.
+
+- Estimate fixed-arm multi-tank arrival CG with an explicit complete named burn sequence; invalid schedules retain valid arrival mass (#513).
+
+- Add estimated trip arrival CG for one category-available fixed-arm fuel tank in both manual planning modes, with explicit unsupported reasons and cached-offline coverage.
+
+### Added
+
+- Choose direct Trip Fuel (kg) in Flight Preparation for estimated arrival mass and remaining usable fuel without duration or consumption inputs (#509).
+
+### Added
+
+- Fuel & Endurance estimates trip arrival mass from validated M&B takeoff mass, retains reserve and blocks impossible trips (#507).
+
+### Added
+
+- Flight Preparation fuel endurance and reserve arithmetic from usable tank loads and explicit manual planning inputs, including shortage warnings and cached offline use (#505).
+
+### Fixed
+
+- Normalize registration while typing, explain blocked wizard progression, focus incomplete M&B inputs on request, respect tablet navigation expansion and describe M&B results as within entered limits (refs #291).
+
+- Enlarge Fleet import/review, workflow links and pressure-altitude radio labels for the measured 44 CSS-pixel software target; add mobile touch and desktop browser regression with screenshots and traces (refs #292, #501). Dimensions do not establish glove/turbulence suitability or certification.
+
+### Added
+
+- Show browser connectivity with explicit limits and verify cached offline reopening of persisted Fleet, M&B, raw Performance and manual runway inputs at mobile and desktop widths (refs #283).
+
+- Assess wind, surface and slope correction sources in Performance for the selected profile and saved runway, with document provenance and specific unsupported reasons; no correction is applied (refs #305).
+- Choose direct pressure-altitude entry or derive it from entered QNH (hPa) and field elevation (ft/m) using the NWS standard-atmosphere relationship, with visible provenance and limits; inputs are not stored (refs #304).
+- Enter, edit, save and reload an offline user-entered runway in Performance (distinct TORA/LDA, field elevation, explicit m/ft, required surface condition) with versioned recovery; no runway assessment is given (refs #302).
+- Preserve and review per-axis POH source units, normalize supported mixed units for raw-distance lookup, and reject incomplete or conflicting declarations (#492).
+
+### Added
+
+- Use the original AeroDash logos in the app shell, browser favicon, iPhone Home Screen icon and PWA icons; installed icons may need removing and re-adding the Home Screen shortcut to refresh.
+- Inspect four raw POH distances through Fleet import, explicit table review and Performance lookup; invalid or out-of-envelope points stay blocked (refs #311).
+
+### Engineering
+
+- Ignore local `.worktrees/` directories to keep working copies out of version control.
+
+- Simplify requirements into atomic EARS obligations, consolidate contributor/docs guidance and remove mandatory trace tags, registries and trace-only gates while retaining functional, security and calculation safeguards (refs #488, #360).
+
+
+### Added
+
+- CI: `CI Required` fail-closed aggregate on every PR to `develop`/`main` and on push to both; adds `lint-markdown` compatibility job, `Integration Tests`, explicit mutation-applicability detector, and reuses security scanning via the same run. Post-merge `playwright.yml` removed (push now covered by `ci.yml`) (refs #449)
+- Aircraft-profile verification provenance & expiry: verifying a profile now requires a sign-off (date, initials, POH revision) bound to the source weighing report and shown as "Verified by … on … against POH …"; the sign-off expires after 90 days or when its source weighing report changes, the fleet badge flips to **Expired**, and an expired profile can be re-verified in place (REQ-AC-007, H-011, closes #276)
+- Draft-aware Mass & Balance aircraft picker: Verified / Draft / Last-used `<optgroup>`s, a destructive `[Draft]` marker, and an inline `WARN-AC-002` acknowledgement before a draft envelope is loaded for computation; an expired/source-changed Verified profile is treated as unverified at this Go/No-Go entry point — marked `[Expired]` and gated behind the same acknowledgement (including the on-mount auto-load / session-restore path) so it can never load silently (REQ-AC-005/REQ-AC-007, H-011, closes #276)
+- Post-save action chooser in the aircraft wizard: after saving a draft the pilot can jump straight into flight prep (sets the new draft as the active aircraft and routes to Mass & Balance, emitting `WARN-AC-002`), go verify it, or return to the fleet — replacing the unconditional bounce back to the fleet list (UX-012, REQ-AC-001/REQ-AC-005, closes #279)
+- Larger Mass & Balance result numerics: the primary Takeoff/Zero-Fuel/CG values are enlarged to ≥1.5rem with tabular figures, and Takeoff & Zero-Fuel mass gain a limit-proximity highlight (amber within 2% of the limit, red at/over) backed by colour-independent screen-reader status text; the authoritative limit check remains the math-core notifications (UX-013, REQ-UQ-003/REQ-UI-018, closes #279)
+- Fleet-load timeout escalation on the Flight Preparation aircraft card: a fleet load that stalls past 10s now swaps its spinner for an actionable error offering **Retry** or **Go to Fleet**, instead of an indefinite spinner (UX-014, REQ-AC-001/REQ-MB-002, closes #279)
+- In-app aircraft-wizard exit modal (Save draft / Discard / Keep editing) replacing the native `confirm()` that the iOS back-gesture could dismiss out from under an in-progress build; focus defaults to the non-destructive Keep editing action (UX-015, REQ-AC-001/REQ-UI-011, closes #279)
+- In-app first-launch disclaimer acknowledgement gate: a blocking modal asserts Pilot-in-Command responsibility and POH precedence before any safety-critical surface is reachable; acceptance is persisted to `localStorage` keyed against the disclaimer baseline (`MAJOR.MINOR` of the running build), and the gate is re-shown only after a milestone-level baseline change (REQ-SYS-016, closes #280)
+
+### Fixed
+
+- Serve the app shell for hosted Fleet/Performance deep links and reloads while preserving static assets (refs #493).
+- Suppress the Referer header on the minimum-safe-version request (fixes #377).
+
+- `WARN-UQ-001` now fires only for occupant stations (seats) at 0 kg, not for empty baggage: load points gain an optional `kind` (`occupant`/`baggage`/`fuel`), set for all catalogue stations and selectable in the aircraft editor; unclassified non-fuel stations still warn (conservative default) (REQ-UQ-006, H-010, H-011, closes #482)
+- Single `main` landmark: Fleet, wizard, editor, contribute and privacy views no longer nest a second `<main>` inside the app shell's `#main-content` (refs #294)
+- E2E: seven M&B journeys (E2E-B-001..007) and wizard journeys (E2E-A-002/003/004/007/008, E2E-B-009/011) now run in blocking CI against a deterministic synthetic Draft fleet and the current six-step wizard with post-save chooser; seed values are unchanged MVP-catalogue test data, not POH/AFM data (refs #294)
+- E2E: decimal precision (E2E-A-005/006) now asserts comma text stays as typed and numbers persist after save/reload; category switch (E2E-A-001) asserts catalogue MTOM, rear-seat removal and recalculated mass on the synthetic Draft seed; all three un-`@wip` (REQ-MB-001, REQ-UQ-001, refs #294)
+- Wizard post-save **Verify now** now opens the sign-off dialog on arrival at the fleet list (handed off via a `?verify=<id>` query that is consumed and stripped on mount) instead of leaving the new aircraft unverified next to its shield icon (UX-012, REQ-AC-001/REQ-AC-007, refs #279)
+- Route navigations now reset the scroll position to the top by default while still restoring `savedPosition` on browser back/forward, so jumping into Mass & Balance from a scrolled wizard no longer drops the pilot mid-page (refs #279)
+- Mass & Balance aircraft picker now mirrors the pending draft profile while its WARN-AC-002 acknowledgement is awaiting, so the registration just saved in the wizard appears in the dropdown immediately instead of after the pilot confirms (UX-012, REQ-AC-001/REQ-AC-005, refs #279)
+- Minimum-safe-version kill-switch now enforces **offline** (REQ-SYS-006 / H-019; fixes audit gap CS-011 / TECH-023). The gate previously returned early when offline, letting an explicitly kill-switched bundle keep running on an unreliable cockpit network. The store now caches the highest-seen `minSafeVersion` in IndexedDB and enforces `effectiveMin = max(build-time, cached, online /version.json)` even offline, refreshing on reconnect. SemVer comparison follows §11 (pre-release ordering, `+build` ignored); a structurally-invalid build-time floor fails closed without polluting the cache; and the shipped `/version.json` is validated against the app version so a deploy cannot self-brick. Privacy of the cold-start `/version.json` fetch is tracked in #274. (closes #271)
+- Fleet list **Delete** control no longer silently no-ops after the iOS Safari swipe-back gesture (or any other path that restores the Fleet page from the browser back/forward cache). `App.vue` now listens for `pageshow` with `event.persisted === true` (the bfcache restore signal) and re-keys the active `<RouterView>` — scoped via an explicit allowlist (currently `/fleet` only) so multi-step wizards and entry forms keep their partial pilot input on an iOS app-switch — forcing the restored route component to remount cleanly so reactive bindings and template `@click` handlers are re-bound. Standard Chromium SPA back (which does not bfcache the active document) already worked via vue-router's default remount-on-route-change; only the bfcache code path is changed by this fix (refs #232)
+
+### Engineering
+
+- Align agent governance with independent review and verified, exact-head integration (ADR-319, #447).
+- Flight Preparation sticky-strip stack uses `IntersectionObserver` per card; eliminates low-end-iPad flicker at strip boundary (TECH-016 / UX-009, refs #282)
+- `fleet.repository.ts` caches the `IDBDatabase` handle module-scoped; preflight no longer reopens IndexedDB 3× before the first weight (TECH-017, refs #282)
+- `MigrationPoint` carries `moment` alongside `arm`; moment-mode envelope chart plots the burn-down path without recomputing `arm × mass` downstream (TECH-012, refs #282)
+- Unit-conversion constants (`US_GAL_TO_L`, `IMP_GAL_TO_L`, `LB_TO_KG`, `IN_TO_M`, `FT_TO_M`) unified in `unit-conversion-constants.ts`; duplicates in `fuel-mass.ts` and `unit-normalization.ts` removed (TECH-014, REQ-SYS-003, refs #282)
+- `Violation` gains `path: readonly (string | number)[]` from `mapZodErrorToViolations`; M&B store replaces legacy `STATIONS[…]` regex with structured path index (TECH-015, refs #282)
+- `seedRaw` in fleet-repository / data-rights integration suites accepts `object`; drops 14 `as unknown as Record<string, unknown>` casts (TECH-020, refs #282)
+- `oxlint` and `eslint-plugin-oxlint` pinned to exact `1.66.0`; `.oxlintrc.json` promotes `no-await-in-loop`, `no-self-compare`, `no-unreachable-loop` to explicit warn-level rules (TECH-021, refs #282)
+- Reset-Payload button gains hover `title` and `aria-describedby` hint clarifying station-weights-only scope (TECH-026, refs #282)
+- `deep: true` removed from session-persistence watcher; fresh-array projection already triggers on every relevant change (TECH-027, refs #282)
+- Code-comment discipline rule hardened: `CLAUDE.md § Code comments` + `CONTRIBUTING.md §4.x Code Comments` make the why-only / trace-tag-preferred / no-forbidden-identifier rule the project-wide default, and `/implement-issue` carries the same rule inline so future Claude runs cannot drift; mechanical enforcement via a new `comment-discipline` scanner (`frontend/scripts/comment-discipline/`) wrapped in a vitest gate (`repo-comment-discipline-gate.spec.ts`) and the `pnpm --filter frontend comment:check` / `comment:baseline` scripts — baseline-ratcheted so pre-existing matches are grandfathered and only new regressions hard-fail
+- On-demand `@claude` mention bot (`.github/workflows/claude.yml`): typing `@claude` in a new issue, an issue/PR comment, or a PR review now spawns `anthropics/claude-code-action@v1` so Claude can answer questions, draft changes, or open PRs from the thread. Uses `secrets.CLAUDE_CODE_OAUTH_TOKEN`, defaults to `sonnet` + `high` effort (matching `pr-review-bot.yml` / `overnight-implementation.yml`), guards on a missing-secret skip step, serialises per issue/PR via a `claude-mention-${{ issue|pr number }}` concurrency group, and whitelists only `claude[bot]` as a permitted initiating bot
+- `@claude` mention bot (`.github/workflows/claude.yml`) now passes `allowed_tools: 'Edit(.claude/**),Write(.claude/**),Edit(.github/workflows/**),Write(.github/workflows/**)'` to `claude-code-action@v1` so an @claude sweep can land bot-config tweaks under `.claude/**` (skills/agents/commands) and `.github/workflows/**` directly, instead of failing the write step and forcing a manual branch. Pushing workflow-file changes still requires the underlying GitHub App to hold the `workflows` permission — the tool allow-list does not bypass that scope check
+- Overnight implementation bot (`.github/workflows/overnight-implementation.yml`) gains a `max_turns` `workflow_dispatch` input so a one-off manual run can raise or lower `--max-turns` without editing `env.MAX_TURNS`; leaving the field blank falls back to the workflow default
+- Hazard log gains a Status + Mitigated-By line per `H-xxx` entry, a machine-readable `trace/hazards/hazards.yaml` index, and a hard-fail CI assertion (`frontend/scripts/trace/__tests__/hazard-mitigation.spec.ts`) that scans every requirement's `**Status:**` and fails the unit-test suite whenever a hazard's set of non-deprecated mitigating REQs is empty — closing the v0.3.0-alpha release-audit PR-009 gap where a `Deprecated` REQ could silently un-mitigate a hazard. `pnpm trace check` reports the same gap in its long-form report; the structural-only gate is unchanged. The YAML index is mirror-checked against the scanned REQ→H inversion so a curator cannot quietly drop a mitigator from `mitigated_by:` without the assertion catching it (closes #267)
+- Logger PII redaction (issue #263 — DP-004 / CS-012). `redactPayload` now narrows generic allow-list keys (`name` / `type` / `status` / `reason` / `fallback` → `errorName` / `errorType` / `httpStatus` / `advisoryReason` / `fallbackPath`) and removes envelope keys (`message`, `timestamp`, `level`, `context`) from the data allow-list, so a caller passing `{ message: err.message }` can no longer smuggle pilot input into log output via the envelope key name. `redactPayload` gained its own `MAX_DEPTH` guard. Vite env flags `VITE_LOG_DEBUG` and `VITE_LOG_TELEMETRY` (both OFF by default everywhere) gate `logger.debug()` and `logger.telemetryTrace()` respectively; the truthy parser now accepts `true` / `1` / `yes` / `on` (case-insensitive). New `frontend/.env.example` documents both flags (placed in `frontend/` because Vite reads `.env*` from `envDir`, which defaults to the directory holding `vite.config.ts`). `frontend/vite.config.ts` additionally aborts any `pnpm build` whose merged Vite env (`loadEnv('production', envDir, 'VITE_')`, so the guard sees the same values the bundler will inject into `import.meta.env` — including `.env.production` / `.env.local`, not just shell env) carries a truthy `VITE_LOG_TELEMETRY`, so a misconfigured production bundle (which would otherwise bypass the PII redactor by design) cannot ship.
+- Document-level traceability registries restored per STC §4.2: `trace/requirements/{module}.yaml` (12 files, 130 REQ entries with titles harvested from the markdown headings and the hazard list propagated from each REQ's `FROM @H-…@` annotation) and `trace/journeys/{phase}.yaml` (7 files, 23 UJ entries with the upstream `REQ` list). The trace CLI parser now distinguishes a tag *declaration* (bare `@TAG@`) from a downstream *citation* inside `(FROM: …)`, so `trace check` no longer reports file-list mismatches for REQs that are cross-referenced from other REQ documents and `findDuplicates` no longer flags citations as INV-008 violations. Registry presence is enforced in two places: `pnpm trace check` exits non-zero when any module/phase lacks its YAML, and a new vitest spec (`frontend/scripts/trace/__tests__/presence.spec.ts`) keeps the unit-test CI gate honest even when `trace check` isn't part of a particular workflow. Resolves PR-002 deferred from the v0.3.0-alpha release audit (closes #264)
+- P1 Safety Core coverage gate now enforced **per file** instead of as a global aggregate — `frontend/vitest.config.p1.ts` sets `thresholds.perFile: true`, so a single well-covered P1 file can no longer mask uncovered branches in another P1 file. Defensive branches in `profile-migrations.ts` / `session-migrations.ts` (missing up-function for an intermediate version; throwing up-function) are now reachable from tests via a pure injectable walker, and the legacy Title-Case `Draft → draft` schema arm is covered alongside the already-tested `Verified` arm (closes #262, TECH-019)
+- Stryker mutation testing scoped to `frontend/src/core/**` (P1 Safety Core), driven by `vitest.config.p1.ts` for framework-free runs. The gate is a binary pass/fail contract — `thresholds.high`, `thresholds.low` and `thresholds.break` are collapsed onto a single value (`70`) so the score renders as pure green-or-red with no "amber" tier. New `pnpm --filter frontend test:mutation` script and TESTING.md §7 document the runner, exclusions, threshold, and local workflow. CI gate wired up as `.github/workflows/mutation.yml` (P1 Mutation Score check, no `continue-on-error`, HTML report uploaded as artifact): always runs on PRs to `main`, runs on PRs to `develop` only when the diff touches P1 source, the Stryker / Vitest-P1 configs, the lockfile, or the workflow itself. CI invocation uses `--reporters dots,clear-text,html` (quiet logs + survivor summary + uploaded artefact); worker concurrency left at Stryker's `os.cpus().length - 1` default. A score below `thresholds.break` hard-fails the PR (closes #260, TECH-007/PR-015)
+- `publish-release.yml` now marks SemVer pre-release tags (`-alpha` / `-beta` / `-rc`) as GitHub pre-releases and stable tags as `latest`, instead of always publishing a stable "latest" release (`gh release create` does not infer this from the tag)
+- `pnpm` overrides force patched transitive dev dependencies (`fast-uri` ≥3.1.2, `@babel/plugin-transform-modules-systemjs` ≥7.29.4, `js-cookie` ≥3.0.7), clearing the four high-severity advisories that failed the `pnpm audit --audit-level high` CI gate
+- `/issue` command now sets GitHub's native parent/child (sub-issue) relationship for Tasks via the sub-issues API, instead of recording the parent only as body text
+
+- Hide internal Performance and wind warning identifiers in briefing output while retaining warning details.
+- Accept unverified pilot-sourced ground-roll surface multipliers for takeoff and landing.
+
+- Release TAF retry controls immediately when retrieval is interrupted offline.
+
 ## [0.3.0-alpha] - 2026-05-24
 
 ### Added

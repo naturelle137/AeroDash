@@ -1,11 +1,10 @@
 /**
  * Unit tests for ConfirmDialog.vue — the in-app replacement for native
- * window.confirm() on destructive cockpit actions (UX-001 / UX-004).
+ * window.confirm() on destructive cockpit actions.
  *
  * @see frontend/src/shared/components/ConfirmDialog.vue
  */
 
-// @UT-UI-SHARED-001@ (FROM: @IMP-UI-SHARED-003@, @IMP-UI-SHARED-004@)
 
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'

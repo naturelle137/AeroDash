@@ -1,0 +1,294 @@
+name: Bounded PR Iteration & Ready Gate
+
+# DEACTIVATED — manual-dispatch only.
+#
+# Reason: the orchestrator's correction round is slower than the human reviewer
+# bot's cadence. By the time a correction lands, the reviewer has already posted
+# 2-3 more rounds of feedback, so the orchestrator's work ships against stale
+# review state. Re-enable by restoring the `pull_request_review` and
+# `workflow_run` triggers below.
+#
+# --- Original behaviour (preserved for re-enablement) ---
+# Drives BOT-authored Draft PRs (feature/issue-*) toward "Ready for review" while
+# ingesting BOTH reviewer feedback and CI/pipeline results. Governed by ADR-319; legacy automation is not HQ approval.
+#
+# State machine (same-repo bot Draft PRs only):
+#   * review requested changes  OR  CI failed  -> correction (ingests review + CI
+#     logs), bounded to MAX_CORRECTIONS rounds; on exhaustion -> stay Draft + summary.
+#   * CI green AND a clean (non-changes-requested) review exists -> mark Ready + comment.
+#   * any uncertainty (checks pending, no review yet, red CI) -> stay Draft (fail-safe).
+#
+# Safety: never merges; only marks Ready when CI is green; P1/safety-critical still
+# requires independent review (ADR-319) and is never auto-merged.
+# refs #320, #316
+
+on:
+  # Deactivated. Kept as `workflow_dispatch` only (Actions requires at least one
+  # trigger) and guarded by `if: false` on the job below so manual runs are a
+  # clean no-op too. To re-enable, restore the `pull_request_review` +
+  # `workflow_run` triggers and drop the `if: false` (see git history).
+  workflow_dispatch:
+
+# Serialise per branch across BOTH trigger types so the correction budget is honoured.
+concurrency:
+  group: pr-iteration-${{ github.event.pull_request.head.ref || github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  checks: read
+  statuses: read
+  id-token: write # required by anthropics/claude-code-action (OIDC)
+
+env:
+  # Alias form (auto-tracks latest Opus + 1M context) + `xhigh` effort —
+  # aligned with the implementation bot so corrections get the same headroom
+  # as the original write. Wrapped in single quotes so YAML does not parse
+  # `[1m]` as a flow sequence. NOTE: this workflow is currently deactivated
+  # (`if: false` on the job below); these values take effect when re-enabled.
+  MODEL: 'opus[1m]'
+  EFFORT: 'xhigh'
+  MAX_CORRECTIONS: '2'
+  # A correction round runs the full pipeline + fixes; 40 turns proved too small
+  # for the implementer (see overnight-implementation.yml), so give corrections
+  # comparable headroom. Aligned with overnight-implementation.yml and
+  # pr-review-bot.yml at 150 so all three bots share one budget knob; kept
+  # below the 60-min job timeout so the turn cap still binds first.
+  MAX_TURNS: '150'
+
+jobs:
+  orchestrate:
+    name: Iterate / ready-gate
+    # Deactivated — see header. Drop this guard to re-enable.
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # ── Decide what to do from the triggering event + live PR/CI/review state ──
+      - name: Resolve action
+        id: ctx
+        uses: actions/github-script@v9
+        env:
+          MAX_CORRECTIONS: ${{ env.MAX_CORRECTIONS }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const slug = `${owner}/${repo}`;
+            const max = Number(process.env.MAX_CORRECTIONS);
+            const out = (o) => { for (const [k, v] of Object.entries(o)) core.setOutput(k, String(v)); };
+            const none = (why) => { core.info(`No action: ${why}`); out({ action: 'none' }); };
+
+            // 1) Identify the PR from the triggering event (review or ANY gate workflow).
+            let prNumber, headRef;
+            if (context.eventName === 'pull_request_review') {
+              const pr = context.payload.pull_request;
+              if (pr.head.repo.full_name !== slug) return none('fork PR');
+              prNumber = pr.number; headRef = pr.head.ref;
+            } else { // workflow_run from one of the gating workflows
+              const wr = context.payload.workflow_run;
+              if (wr.event !== 'pull_request') return none('not a PR-triggered run');
+              if (wr.head_repository.full_name !== slug) return none('fork PR');
+              headRef = wr.head_branch;
+              const prs = await github.rest.pulls.list({ owner, repo, state: 'open', head: `${owner}:${headRef}` });
+              if (!prs.data.length) return none('no open PR for branch');
+              prNumber = prs.data[0].number;
+            }
+            if (!headRef || !headRef.startsWith('feature/issue-')) return none('not a bot branch');
+
+            // 2) Live PR state — evaluate against the CURRENT head (events can be stale).
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+            if (pr.state !== 'open') return none('PR not open');
+            const headSha = pr.head.sha;
+
+            // 3) Correction budget (counted via hidden comment markers).
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number: prNumber, per_page: 100,
+            });
+            const used = comments.filter((c) => (c.body || '').includes('<!-- auto-correction:')).length;
+
+            // 4) Latest review verdict. The bot NEVER approves (ADR invariant 3), so a
+            //    COMMENT review with no changes requested counts as a CLEAN review.
+            const reviews = await github.paginate(github.rest.pulls.listReviews, {
+              owner, repo, pull_number: prNumber, per_page: 100,
+            });
+            const verdicts = reviews.filter((r) => ['CHANGES_REQUESTED', 'APPROVED', 'COMMENTED'].includes(r.state));
+            const last = verdicts[verdicts.length - 1];
+            const changesRequested = Boolean(last) && last.state === 'CHANGES_REQUESTED';
+            const reviewClean = Boolean(last) && last.state !== 'CHANGES_REQUESTED';
+
+            // 5) Aggregate check state on the current head — EVERY gate, not just CI.
+            //    Exclude this workflow's own check to avoid a self-referential race,
+            //    AND exclude the reviewer's check ('Automated review' from
+            //    pr-review-bot.yml): on a `pull_request_review.submitted` trigger the
+            //    review is posted ~20s BEFORE the reviewer workflow itself reports
+            //    `completed`, so the orchestrator would otherwise see its sibling
+            //    check as pending, decide `wait`, and never re-fire (PR #346 was
+            //    stuck this way until this fix). The reviewer's verdict is already
+            //    consumed via the `reviews` API above; its check-run status carries
+            //    no extra information the orchestrator needs.
+            const checks = await github.paginate(github.rest.checks.listForRef, {
+              owner, repo, ref: headSha, per_page: 100,
+            });
+            const SELF_CHECKS = new Set(['Iterate / ready-gate', 'Automated review']);
+            const relevant = checks.filter((c) => !SELF_CHECKS.has(c.name));
+            const bad = new Set(['failure', 'cancelled', 'timed_out', 'action_required']);
+            const pending = relevant.some((c) => c.status !== 'completed');
+            const failed = relevant.some((c) => bad.has(c.conclusion));
+            const ciGreen = relevant.length > 0 && !pending && !failed;
+
+            // 6) Decide purely from live aggregate state (trigger-agnostic, fail-safe):
+            //    * any gate failed OR review requested changes -> correct (bounded) / handoff;
+            //    * all gates green AND a clean review AND still Draft -> mark Ready;
+            //    * anything still pending / no review yet -> wait.
+            let action = 'none';
+            if (pending) {
+              core.info('checks still pending — waiting');
+            } else if (failed || changesRequested) {
+              action = used < max ? 'correct' : 'handoff';
+            } else if (pr.draft && ciGreen && reviewClean) {
+              action = 'ready';
+            }
+            core.info(`draft=${pr.draft} pending=${pending} failed=${failed} ciGreen=${ciGreen} changesRequested=${changesRequested} reviewClean=${reviewClean} used=${used}/${max} -> ${action}`);
+            out({ action, pr: prNumber, head_ref: headRef, next: used + 1, max });
+
+      # ── Flip to Ready: CI green + clean review ──────────────────────────────────
+      - name: Mark Ready for review
+        if: ${{ steps.ctx.outputs.action == 'ready' }}
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh pr ready "${{ steps.ctx.outputs.pr }}"
+          gh pr comment "${{ steps.ctx.outputs.pr }}" --body \
+            "🤖 CI is green and the automated review is clean — **marked Ready for your review**. Nothing is auto-merged; independent review and final-head CI is still required (ADR-319)."
+
+      # ── Hand off: correction budget exhausted ───────────────────────────────────
+      - name: Hand off to HQ
+        if: ${{ steps.ctx.outputs.action == 'handoff' }}
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh pr comment "${{ steps.ctx.outputs.pr }}" --body \
+            "🤖 **Automated cycle complete — awaiting your review.** After ${{ steps.ctx.outputs.max }} correction round(s) plus a final review, outstanding feedback or CI failures remain. Left as a Draft; no further automated corrections will run (ADR-317-DEV)."
+
+      # ── Correct: address review feedback AND/OR CI failures ─────────────────────
+      - name: Checkout PR branch
+        if: ${{ steps.ctx.outputs.action == 'correct' }}
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.ctx.outputs.head_ref }}
+          fetch-depth: 0
+          token: ${{ secrets.AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+
+      - name: Setup pnpm
+        if: ${{ steps.ctx.outputs.action == 'correct' }}
+        uses: pnpm/action-setup@v5
+
+      - name: Setup Node.js
+        if: ${{ steps.ctx.outputs.action == 'correct' }}
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      # Pre-install so `pnpm` is on PATH and Husky hooks are active before the
+      # agent runs the pipeline (same toolchain bootstrap as the implementer job;
+      # without a pnpm setup the agent's `pnpm install` cannot resolve the binary).
+      - name: Install dependencies
+        if: ${{ steps.ctx.outputs.action == 'correct' }}
+        run: pnpm install --frozen-lockfile
+
+      - name: Ensure Draft & configure git
+        if: ${{ steps.ctx.outputs.action == 'correct' }}
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh pr ready "${{ steps.ctx.outputs.pr }}" --undo || true   # back to Draft while correcting
+          git config user.name 'aerodash-bot'
+          git config user.email 'aerodash-bot@users.noreply.github.com'
+          echo "BASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Correct via Claude Code
+        if: ${{ steps.ctx.outputs.action == 'correct' }}
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # API-key alternative: anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # The `correct` path here is triggered by `pull_request_review.submitted`
+          # from our reviewer bot, whose initiating actor is `claude[bot]`. The
+          # action's bot-actor safety gate refuses non-human initiators by default
+          # (prevents bot↔bot loops; see the action's docs/security.md). Allow ONLY
+          # `claude` — never `*`, which is documented as unsafe on public repos
+          # because external Apps could invoke the action with attacker-controlled
+          # prompts. Dependabot / github-actions / other bots commenting or pushing
+          # on a bot branch still cannot initiate a correction round under this
+          # allow-list.
+          allowed_bots: 'claude'
+          prompt: |
+            You are correcting Draft PR #${{ steps.ctx.outputs.pr }}
+            (correction ${{ steps.ctx.outputs.next }} of ${{ steps.ctx.outputs.max }}).
+            CLAUDE.md, CONTRIBUTING.md, and ADR-317-DEV govern code rules,
+            commits, and quality gates — do not paraphrase them.
+
+            Address every outstanding piece of automated feedback on the CURRENT
+            branch and fix root causes:
+
+            1. Latest PR review's requested changes (read the review and its line
+               comments).
+            2. Failing checks — `gh pr checks ${{ steps.ctx.outputs.pr }}` then
+               `gh run view --log-failed` on each red run. Includes non-CI gates:
+               DoD, Security, E2E.
+            3. DoD Attestation Gate red ⇒ the PR's `Closes`/`Fixes` target has
+               unticked DoD boxes. Either complete and tick them (only when
+               GENUINELY done — never tick a box you cannot verify), or
+               `gh pr edit` the body to `Refs #<n>` and state what remains.
+               Keep the PR body on `.github/pull_request_template.md`.
+            4. Pre-existing failure outside this PR's scope ⇒ do not hack around
+               it. Use `/issue` (or comment on the existing one) to file a
+               deduplicated `Bug`, then note it in the PR.
+
+            CI-only adaptations:
+
+            - Verify the full pipeline locally before committing (Husky only runs
+              lint-staged): `pnpm lint`, `pnpm --filter frontend type-check`,
+              `pnpm test:unit`, `pnpm test:integration`, `pnpm build`.
+            - ADR-317-DEV scope guard: do NOT edit `.github/workflows/**`,
+              secrets, or security configuration.
+            - Do NOT merge and do NOT mark the PR ready-for-review — leave it
+              Draft. The ready-gate flips it once CI is green and the review is
+              clean.
+            - If you cannot safely converge, stop and summarise what remains in a
+              PR comment.
+          claude_args: |
+            --model ${{ env.MODEL }}
+            --effort ${{ env.EFFORT }}
+            --max-turns ${{ env.MAX_TURNS }}
+            --allowedTools "Bash,Edit,Write,Read,Glob,Grep,Task,TodoWrite,WebFetch,WebSearch,Skill"
+
+      - name: Push correction & record round
+        if: ${{ steps.ctx.outputs.action == 'correct' }}
+        env:
+          HEAD_REF: ${{ steps.ctx.outputs.head_ref }}
+          GH_TOKEN: ${{ secrets.AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          PR='${{ steps.ctx.outputs.pr }}'
+          N='${{ steps.ctx.outputs.next }}'
+          MAX='${{ steps.ctx.outputs.max }}'
+          if [ "$(git rev-parse HEAD)" = "$BASE_SHA" ]; then
+            gh pr comment "$PR" --body \
+              "<!-- auto-correction:${N} --> 🤖 Correction ${N}/${MAX}: no actionable change could be made automatically. Awaiting your review."
+            exit 0
+          fi
+          # claude-code-action strips checkout's PAT auth and repoints origin at its
+          # own token; plain `git push` does not read GH_TOKEN. Re-establish PAT auth
+          # on a clean URL first (same fix as the implementer's push step).
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          gh auth setup-git
+          git push origin "HEAD:${HEAD_REF}"
+          gh pr comment "$PR" --body \
+            "<!-- auto-correction:${N} --> 🤖 Correction ${N}/${MAX}: pushed a revision addressing review feedback and/or CI failures. CI + re-review will run automatically; the PR is marked Ready once green and clean. Still a Draft — independent review and P1 safety evidence required (ADR-319)."

@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import DecimalInput, { type DecimalRejection } from '@/shared/components/DecimalInput.vue'
 import type { StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
+import type { AircraftProfilePassengerProfile } from '@/core/adapters/aircraft.schema'
+import { massKgToUnit, normalizeMassToKg } from '@/core/logic/unit-normalization'
+
+/** How long the transient inline rejection hint stays visible (ms). */
+const REJECTION_HINT_MS = 2500
 
 const props = defineProps<{
   station: StationInput
@@ -8,9 +14,8 @@ const props = defineProps<{
   unit?: string
   /**
    * Unusable fuel for fuel stations, in the same `unit` as the station. For
-   * non-fuel stations pass 0 (default). The pilot can never set the loaded
-   * quantity below the unusable amount — the tank always carries unusable
-   * fuel, so entering less would model a dry tank and contradict the POH.
+   * non-fuel stations pass 0 (default). Typed values below this boundary stay
+   * available for correction while the store blocks calculation results.
    */
   unusableFuel?: number
   /**
@@ -21,7 +26,7 @@ const props = defineProps<{
    */
   maxCapacity?: number | null
   /**
-   * Coarse increment for the secondary ± buttons (UX-002). Reaching a 75 kg
+   * Coarse increment for the secondary ± buttons. Reaching a 75 kg
    * passenger via the fine ±1 control is 75 taps under turbulence; the coarse
    * control gets there in a handful of taps. Defaults to a unit-aware value
    * (10 for lb, 5 otherwise) when omitted.
@@ -32,6 +37,8 @@ const props = defineProps<{
    * standard passenger weights. Omit / empty for stations without presets.
    */
   presets?: readonly number[]
+  optionalOccupant?: boolean
+  passengerProfiles?: readonly AircraftProfilePassengerProfile[]
 }>()
 
 const emit = defineEmits<{
@@ -55,15 +62,66 @@ const coarseStepValue = computed(() => {
 
 const presetList = computed(() => props.presets ?? [])
 
+/** Finite upper bound for the field — the operational limit when a slider is shown. */
+const fieldMax = computed(() =>
+  showSlider.value && props.maxCapacity != null ? props.maxCapacity : undefined,
+)
+
 function clamp(value: number): number {
   if (!Number.isFinite(value)) return minWeight.value
   const ceiling = showSlider.value && props.maxCapacity != null ? props.maxCapacity : Infinity
   return Math.min(ceiling, Math.max(minWeight.value, value))
 }
 
-function onInput(event: Event): void {
-  const raw = (event.target as HTMLInputElement).value
-  const parsed = parseFloat(raw)
+// ─── Sanitised decimal entry + inline rejection feedback ──────────────────
+//
+// The field is a DecimalInput (type=text + inputmode=decimal + regex sanitiser)
+// instead of type=number, so "e"/"+" can no longer slip through and be parsed
+// as a magnitude shift ("1e2" → 100). DecimalInput blocks the bad input and
+// emits `reject`; we surface a transient inline hint and an immediate error
+// border so the pilot sees the value was refused rather than silently swallowed.
+
+/** Transient message shown when the last keystroke was refused; null when clear. */
+const rejectionHint = ref<string | null>(null)
+const isRejected = computed(() => rejectionHint.value !== null)
+let rejectionTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearRejectionTimer(): void {
+  if (rejectionTimer !== null) {
+    clearTimeout(rejectionTimer)
+    rejectionTimer = null
+  }
+}
+
+const unitSuffix = computed(() => (props.unit ? ` ${props.unit}` : ''))
+
+function onFieldInput(value: number | null): void {
+  // An accepted value clears any stale rejection hint immediately.
+  rejectionHint.value = null
+  clearRejectionTimer()
+  emit('update:weight', value ?? Number.NaN)
+}
+
+function onReject(detail: DecimalRejection): void {
+  if (detail.reason === 'min') {
+    rejectionHint.value = `Minimum is ${minWeight.value}${unitSuffix.value}.`
+  } else if (detail.reason === 'max') {
+    rejectionHint.value =
+      fieldMax.value != null ? `Maximum is ${fieldMax.value}${unitSuffix.value}.` : 'Value too high.'
+  } else {
+    rejectionHint.value = 'Enter digits only — letters and symbols (e, +) are not allowed.'
+  }
+  clearRejectionTimer()
+  rejectionTimer = setTimeout(() => {
+    rejectionHint.value = null
+    rejectionTimer = null
+  }, REJECTION_HINT_MS)
+}
+
+onBeforeUnmount(clearRejectionTimer)
+
+function onSliderInput(event: Event): void {
+  const parsed = parseFloat((event.target as HTMLInputElement).value)
   if (!Number.isNaN(parsed)) {
     emit('update:weight', clamp(parsed))
   }
@@ -92,27 +150,51 @@ function decrementCoarse(): void {
 function applyPreset(value: number): void {
   emit('update:weight', clamp(value))
 }
+
+function applyPassengerProfile(event: Event): void {
+  const select = event.target as HTMLSelectElement
+  const profile = props.passengerProfiles?.[Number(select.value)]
+  if (select.value !== '' && profile) {
+    const kg = normalizeMassToKg(profile.standardWeight, profile.unit === 'lbs' ? 'lb' : 'kg')
+    emit('update:weight', massKgToUnit(kg, props.unit === 'lb' ? 'lb' : 'kg'))
+  }
+  select.value = ''
+}
 </script>
 
 <template>
-  <!-- @IMP-MB-UI-006@ (FROM: @REQ-UQ-004@) -->
   <div
     class="mass-station-input"
     :class="{
       'mass-station-input--disabled': disabled,
       'mass-station-input--error': station.hasError,
+      'mass-station-input--rejected': isRejected,
     }"
   >
     <div class="mass-station-input__header">
       <label :for="`station-${station.index}`" class="mass-station-input__label">
         {{ station.name }}
       </label>
-      <!-- @IMP-MB-UI-007@ (FROM: @REQ-UQ-005@) -->
       <span v-if="unit" class="mass-station-input__unit" aria-label="unit">{{ unit }}</span>
     </div>
 
-    <!-- @IMP-MB-UI-008@ (FROM: @REQ-UQ-004@) -->
-    <!-- UX-002: coarse (±N) controls flank the fine (±1) control so a 75 kg
+    <p v-if="optionalOccupant" class="mass-station-input__unusable">Optional passenger — enter 0 when empty</p>
+
+    <label v-if="passengerProfiles?.length" :for="`passenger-profile-${station.index}`">Passenger profile</label>
+    <select
+      v-if="passengerProfiles?.length"
+      :id="`passenger-profile-${station.index}`"
+      :disabled="disabled"
+      :aria-label="`Passenger profile for ${station.name}`"
+      @change="applyPassengerProfile"
+    >
+      <option value="">Select a passenger profile</option>
+      <option v-for="(profile, index) in passengerProfiles" :key="index" :value="index">
+        {{ profile.name }} ({{ profile.standardWeight }} {{ profile.unit }})
+      </option>
+    </select>
+
+    <!-- coarse (±N) controls flank the fine (±1) control so a 75 kg
          passenger is a handful of taps, not 75. The fine control is retained. -->
     <div class="mass-station-input__control">
       <button
@@ -135,17 +217,18 @@ function applyPreset(value: number): void {
         −
       </button>
 
-      <input
+      <DecimalInput
         :id="`station-${station.index}`"
-        type="number"
         class="mass-station-input__field"
-        :value="station.weight"
+        :model-value="Number.isFinite(station.weight) ? station.weight : null"
+        allow-null
+        preserve-invalid
+        :min="0"
+        :max="fieldMax"
         :disabled="disabled"
-        :aria-invalid="station.hasError || undefined"
-        inputmode="decimal"
-        :min="minWeight"
-        step="1"
-        @input="onInput"
+        :aria-invalid="station.hasError || isRejected || undefined"
+        @update:model-value="onFieldInput"
+        @reject="onReject"
       />
 
       <button
@@ -169,7 +252,18 @@ function applyPreset(value: number): void {
       </button>
     </div>
 
-    <!-- UX-002: one-tap preset chips (e.g. standard passenger weights). -->
+    <!-- Transient inline rejection feedback: shown when the last keystroke was
+         refused (non-decimal char or out of range). -->
+    <p
+      v-if="rejectionHint"
+      class="mass-station-input__reject-hint"
+      role="alert"
+      aria-live="assertive"
+    >
+      {{ rejectionHint }}
+    </p>
+
+    <!-- one-tap preset chips (e.g. standard passenger weights). -->
     <div
       v-if="presetList.length > 0"
       class="mass-station-input__presets"
@@ -204,11 +298,11 @@ function applyPreset(value: number): void {
         class="mass-station-input__slider"
         :aria-label="`${station.name} fuel load slider`"
         :value="station.weight"
-        :min="minWeight"
+        :min="0"
         :max="maxCapacity ?? undefined"
         :disabled="disabled"
         step="1"
-        @input="onInput"
+        @input="onSliderInput"
       />
       <span class="mass-station-input__slider-bound">{{ maxCapacity }}</span>
     </div>
@@ -246,6 +340,20 @@ function applyPreset(value: number): void {
 }
 
 .mass-station-input--error .mass-station-input__label {
+  color: var(--color-critical, #c62828);
+}
+
+/* Transient input-rejection state — distinct from the computation `--error`
+   state; signals the last keystroke was refused. */
+.mass-station-input--rejected .mass-station-input__control {
+  border-color: var(--color-critical, #f44336);
+  box-shadow: 0 0 0 2px var(--color-critical-bg, #ffebee);
+}
+
+.mass-station-input__reject-hint {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
   color: var(--color-critical, #c62828);
 }
 
@@ -347,7 +455,7 @@ function applyPreset(value: number): void {
   color: var(--color-primary, #1976d2);
 }
 
-/* UX-002: one-tap preset chips ─────────────────────────────────────────── */
+/* one-tap preset chips ──────────────────────────────────────────────────── */
 .mass-station-input__presets {
   display: flex;
   flex-wrap: wrap;
@@ -355,7 +463,7 @@ function applyPreset(value: number): void {
 }
 
 .mass-station-input__preset-chip {
-  min-height: 2.25rem;
+  min-height: 2.75rem;
   padding: 0.25rem 0.75rem;
   border: 1px solid var(--color-border, #e0e0e0);
   border-radius: 1rem;
@@ -386,7 +494,7 @@ function applyPreset(value: number): void {
 }
 
 .mass-station-input__field {
-  /* UX-002: widened from 5rem so 4+ digit loads (e.g. avgas in lb) read with
+  /* widened from 5rem so 4+ digit loads (e.g. avgas in lb) read with
      tabular-nums without cramped precision typing under turbulence. */
   width: 7rem;
   min-height: 2.75rem;

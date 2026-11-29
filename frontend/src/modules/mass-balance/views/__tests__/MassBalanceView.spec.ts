@@ -1,10 +1,9 @@
-// @UT-MB-VIEW-021@ (FROM: @IMP-MB-UI-FLEET-002@, @IMP-MB-UI-008@)
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import MassBalanceView from '../MassBalanceView.vue'
+import { OCCUPANT_PRESET_MASSES_KG, OCCUPANT_PRESET_MASSES_LB } from '@/modules/mass-balance/data/occupant-presets'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import type {
@@ -96,8 +95,8 @@ function buildSuccessResult(overrides: Partial<MathCoreResult> = {}): MathCoreRe
     takeoffCenterOfGravityPoint: { arm: 1.91, mass: 530, moment: 1012.3 },
     landingCenterOfGravityPoint: { arm: 1.9, mass: 500, moment: 950 },
     migrationPath: [
-      { arm: 1.91, mass: 530, label: 'Takeoff' },
-      { arm: 1.9, mass: 500, label: 'Landing' },
+      { arm: 1.91, mass: 530, moment: 1012.3, label: 'Takeoff' },
+      { arm: 1.9, mass: 500, moment: 950, label: 'Landing' },
     ],
     ...overrides,
   }
@@ -137,7 +136,7 @@ const mockProfile: AircraftContext = {
       arm: 2.209,
       armLookup: [],
       operationalLimit: 75,
-      defaultQuantity: 0,
+      defaultQuantity: 3,
       unit: 'kg',
       allowableCategories: ['Normal'],
       fuelTank: {
@@ -197,6 +196,45 @@ describe('MassBalanceView integration', () => {
     seedFleet([toFleetProfile(mockProfile)])
   })
 
+  it('binds unit-aware presets only to resolved occupant stations', async () => {
+    const seat = mockProfile.loadPoints[0]!
+    const tank = mockProfile.loadPoints[1]!
+    const profile: AircraftContext = {
+      ...mockProfile,
+      loadPoints: [
+        { ...seat, name: 'Required', kind: 'occupant', occupancy: 'required' },
+        { ...seat, name: 'Optional', kind: 'occupant', occupancy: 'optional', unit: 'LB' },
+        { ...seat, name: 'Legacy' },
+        { ...seat, name: 'Baggage', kind: 'baggage' },
+        { ...tank, name: 'Fuel override', kind: 'baggage' },
+      ],
+    }
+    const store = useMassBalanceStore()
+    store.loadProfile(profile)
+    const wrapper = mountView()
+    const chips = (name: string) => wrapper.findAll(`[aria-label="${name} quick presets"] button`)
+    expect(chips('Required').map((chip) => chip.text())).toEqual(OCCUPANT_PRESET_MASSES_KG.map((n) => `${n} kg`))
+    expect(chips('Legacy').map((chip) => chip.text())).toEqual(OCCUPANT_PRESET_MASSES_KG.map((n) => `${n} kg`))
+    expect(chips('Optional').map((chip) => chip.text())).toEqual(OCCUPANT_PRESET_MASSES_LB.map((n) => `${n} LB`))
+    expect(wrapper.find('[aria-label="Baggage quick presets"]').exists()).toBe(false)
+    expect(wrapper.find('[aria-label="Fuel override quick presets"]').exists()).toBe(false)
+    await chips('Required')[1]!.trigger('click')
+    expect(store.stations[0]!.weight).toBe(OCCUPANT_PRESET_MASSES_KG[1])
+  })
+
+  it('shows manual electric planning without combustion inputs', async () => {
+    const store = useMassBalanceStore()
+    store.loadProfile({ ...mockProfile, id: 'synthetic-electric', powertrain: 'electric', loadPoints: [] })
+    const wrapper = mountView()
+    await wrapper.vm.$nextTick()
+    const card = wrapper.get('#prep-card-fuel')
+    expect(card.text()).toContain('Energy & Endurance')
+    expect(card.text()).toContain('Energy budget unavailable')
+    expect(card.findAll('input')).toHaveLength(4)
+    expect(card.find('[aria-label="Fuel planning results"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('renders INITIAL state with disabled controls and no chart/results', () => {
     const wrapper = mountView()
 
@@ -218,16 +256,20 @@ describe('MassBalanceView integration', () => {
     expect(wrapper.find('input[type="number"]').exists()).toBe(false)
   })
 
-  it('renders UNCONFIGURED state with required-fields hint', () => {
+  it('renders UNCONFIGURED guidance that focuses the first incomplete input', async () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)
     store.stations[0]!.touched = false
     store.evaluateState()
-    const wrapper = mountView()
+    const wrapper = mount(MassBalanceView, { global: { plugins: [makeRouter()] }, attachTo: document.body })
 
     expect(store.uiState).toBe('UNCONFIGURED')
     expect(wrapper.text()).toContain('Complete required fields')
     expect(wrapper.find('input#station-0').attributes('disabled')).toBeUndefined()
+    const review = wrapper.get('button[aria-controls="station-0"]')
+    await review.trigger('click')
+    expect(document.activeElement).toBe(wrapper.get('#station-0').element)
+    wrapper.unmount()
   })
 
   it('handles user weight input, calls updateStationWeight, and transitions to VERIFIED_SAFE', async () => {
@@ -300,7 +342,9 @@ describe('MassBalanceView integration', () => {
 
     expect(store.uiState).toBe('VERIFIED_SAFE')
     expect(wrapper.find('.state-banner.banner--success').exists()).toBe(true)
-    expect(wrapper.text()).toContain('Mass & Balance verified')
+    expect(wrapper.text()).toContain('WITHIN LIMITS')
+    expect(wrapper.text()).toContain('Mass & Balance within entered limits — verify against POH/AFM')
+    expect(wrapper.text()).not.toContain('VERIFIED SAFE')
   })
 
   it('calls resetPayload after confirming the Reset Payload action and keeps results visible', async () => {
@@ -312,7 +356,7 @@ describe('MassBalanceView integration', () => {
     await wrapper.find('input#station-0').setValue('80')
     expect(store.uiState).toBe('VERIFIED_SAFE')
 
-    // UX-004: the tap now opens a confirm dialog; reset only fires on confirm.
+    // the tap now opens a confirm dialog; reset only fires on confirm.
     await wrapper
       .findAll('button')
       .find((b) => b.text() === 'Reset Payload')!
@@ -322,7 +366,10 @@ describe('MassBalanceView integration', () => {
     await wrapper.vm.$nextTick()
 
     expect(resetSpy).toHaveBeenCalledTimes(1)
-    expect(store.uiState).toBe('VERIFIED_SAFE')
+    // REQ-UQ-006: the post-reset pilot mass is 0 kg, so the plausibility advisory
+    // re-fires and the state machine resolves to WARNING (not VERIFIED_SAFE).
+    expect(store.uiState).toBe('WARNING')
+    expect(store.notifications.some((n) => n.id === 'WARN-UQ-001')).toBe(true)
     expect(store.lastResult).not.toBeNull()
 
     document.body.innerHTML = ''
@@ -380,9 +427,9 @@ describe('MassBalanceView integration', () => {
   })
 })
 
-// ─── UX-004: confirm-then-undo Reset Payload ───────────────────────────────
+// ─── confirm-then-undo Reset Payload ──────────────────────────────────────
 
-describe('MassBalanceView — Reset Payload confirm + undo (UX-004)', () => {
+describe('MassBalanceView — Reset Payload confirm + undo', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
@@ -411,8 +458,8 @@ describe('MassBalanceView — Reset Payload confirm + undo (UX-004)', () => {
     expect(resetSpy).not.toHaveBeenCalled()
     const dialog = document.querySelector('.confirm-dialog')
     expect(dialog).not.toBeNull()
-    // One station carries an entered weight → "discard 1 ... weight".
-    expect(dialog?.textContent).toContain('Discard 1')
+    // The pilot input and nonzero fuel default are both counted.
+    expect(dialog?.textContent).toContain('Discard 2')
   })
 
   it('cancelling the confirmation leaves weights untouched', async () => {

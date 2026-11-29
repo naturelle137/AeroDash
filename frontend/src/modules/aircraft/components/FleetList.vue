@@ -1,5 +1,4 @@
 <template>
-  <!-- @IMP-AC-VIEW-005@ (FROM: @REQ-AC-001@, @REQ-AC-004@, @REQ-AC-005@) -->
   <div class="fleet-list">
     <div v-if="fleetStore.fleetLoadState === 'LOADING'" class="loading-state">Loading fleet...</div>
 
@@ -27,13 +26,28 @@
         role="listitem"
       >
         <div class="profile-item__info">
-          <span class="profile-item__registration">{{ profile.registration }}</span>
-          <span class="profile-item__model">{{ profile.manufacturer }} {{ profile.model }}</span>
-          <ProfileStatusBadge :status="profile.status" />
+          <div class="profile-item__identity">
+            <span class="profile-item__registration">{{ profile.registration }}</span>
+            <span class="profile-item__model">{{ profile.manufacturer }} {{ profile.model }}</span>
+            <ProfileStatusBadge
+              :status="profile.status"
+              :expired="freshnessFor(profile).requiresReverification"
+            />
+          </div>
+          <p
+            v-if="provenanceLine(profile)"
+            class="profile-item__provenance"
+            :class="{
+              'profile-item__provenance--expired': freshnessFor(profile).requiresReverification,
+            }"
+          >
+            {{ provenanceLine(profile) }}
+          </p>
+          <PerformanceTablesReview :profile="profile" />
         </div>
 
         <div class="profile-item__actions">
-          <!-- Select as active aircraft (refs #153) -->
+          <!-- Select as active aircraft -->
           <button
             type="button"
             class="icon-btn icon-btn--select btn-primary btn-select"
@@ -85,14 +99,14 @@
             </span>
           </button>
 
-          <!-- Verify draft profile -->
+          <!-- Verify draft profile, or re-verify a verified profile whose sign-off expired -->
           <button
-            v-if="profile.status === 'draft'"
+            v-if="needsVerification(profile)"
             type="button"
             class="icon-btn icon-btn--verify btn-success btn-verify"
-            :aria-label="`Verify ${profile.registration}`"
-            :title="`Verify ${profile.registration}`"
-            @click="onVerify(profile.id)"
+            :aria-label="`${profile.status === 'verified' ? 'Re-verify' : 'Verify'} ${profile.registration}`"
+            :title="`${profile.status === 'verified' ? 'Re-verify' : 'Verify'} ${profile.registration}`"
+            @click="onVerify(profile)"
           >
             <svg
               class="icon-btn__icon"
@@ -162,7 +176,7 @@
 
           <!-- Delete profile — disabled while this profile is the active
                aircraft so a stray tap can't destroy the airframe currently
-               feeding the M&B Go/No-Go computation (UX-001). -->
+               feeding the M&B Go/No-Go computation. -->
           <button
             type="button"
             class="icon-btn icon-btn--danger btn-danger"
@@ -201,7 +215,7 @@
       </li>
     </ul>
 
-    <!-- UX-001: in-app delete confirmation (replaces native confirm) -->
+    <!-- in-app delete confirmation (replaces native confirm) -->
     <ConfirmDialog
       :open="pendingDelete !== null"
       title="Delete aircraft profile?"
@@ -217,7 +231,7 @@
       @cancel="onCancelDelete"
     />
 
-    <!-- UX-001: post-delete undo toast (restores the profile if tapped) -->
+    <!-- post-delete undo toast (restores the profile if tapped) -->
     <UndoToast
       :open="recentlyDeleted !== null"
       :message="
@@ -228,29 +242,125 @@
       @undo="onUndoDelete"
       @dismiss="onDismissUndo"
     />
+
+    <!-- REQ-AC-007: verification sign-off capture (date + initials + POH revision) -->
+    <VerifyProfileDialog
+      :open="pendingVerify !== null"
+      :registration="pendingVerify?.registration ?? ''"
+      :busy="verifyBusy"
+      :error="verifyError"
+      @confirm="onConfirmVerify"
+      @cancel="onCancelVerify"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
-import { useFleetStore } from '../stores/fleet.store'
+import {
+  evaluateVerificationFreshness,
+  type VerificationFreshness,
+} from '@/core/logic/profile-verification'
+import { useFleetStore, type VerificationSignoff } from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { fleetRepository } from '../services/fleet.repository'
 import { downloadProfileAsJson } from '../services/profile.import'
 import ProfileStatusBadge from './ProfileStatusBadge.vue'
+import PerformanceTablesReview from './PerformanceTablesReview.vue'
+import VerifyProfileDialog from './VerifyProfileDialog.vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import UndoToast from '@/shared/components/UndoToast.vue'
 
-// @IMP-AC-VIEW-006@ (FROM: @REQ-AC-001@, @REQ-AC-004@, @REQ-AC-005@)
 
 const router = useRouter()
+const route = useRoute()
 const fleetStore = useFleetStore()
 const activeStore = useActiveAircraftStore()
 
-// ─── UX-001: confirm-then-undo destructive delete ──────────────────────────
-// @IMP-AC-VIEW-019@ (FROM: @REQ-AC-001@)
+// ─── REQ-AC-007: verification provenance + expiry display ──────────────────
+
+/** Freshness of a profile's verification, evaluated against the current date. */
+function freshnessFor(profile: AircraftProfile): VerificationFreshness {
+  return evaluateVerificationFreshness(profile, new Date())
+}
+
+/** Human one-line provenance summary, or null when there is nothing to show. */
+function provenanceLine(profile: AircraftProfile): string | null {
+  const f = freshnessFor(profile)
+  if (f.state === 'expired-source-changed') {
+    return 'Verification expired — the source weighing report changed. Re-verify before use.'
+  }
+  if (f.state === 'expired-aged' && f.provenance) {
+    return `Verification expired (signed off ${f.provenance.verifiedOn} by ${f.provenance.verifiedBy}). Re-verify before use.`
+  }
+  if (f.state === 'fresh' && f.provenance) {
+    return `Verified by ${f.provenance.verifiedBy} on ${f.provenance.verifiedOn} against POH ${f.provenance.pohRevision}.`
+  }
+  if (f.state === 'verified-unattributed') {
+    return 'Verified (no recorded sign-off — re-verify to add provenance).'
+  }
+  return null
+}
+
+/** A draft, or a verified profile whose sign-off has expired, needs (re-)verification. */
+function needsVerification(profile: AircraftProfile): boolean {
+  return profile.status === 'draft' || freshnessFor(profile).requiresReverification
+}
+
+const pendingVerify = ref<AircraftProfile | null>(null)
+const verifyBusy = ref(false)
+const verifyError = ref<string | null>(null)
+
+function onVerify(profile: AircraftProfile): void {
+  if (verifyBusy.value) return
+  verifyError.value = null
+  pendingVerify.value = profile
+}
+
+// Deep-link hand-off from the wizard's "Verify now" post-save action: arriving
+// with ?verify=<id> opens the sign-off dialog for that profile as soon as it is
+// present in the fleet, then strips the query so a reload doesn't re-trigger.
+watch(
+  () => [route.query.verify, fleetStore.profiles.length] as const,
+  ([verifyId]) => {
+    if (typeof verifyId !== 'string' || !verifyId) return
+    const profile = fleetStore.profiles.find((p) => p.id === verifyId)
+    if (!profile) return
+    pendingVerify.value = profile
+    void router.replace({ name: 'fleet', query: {} })
+  },
+  { immediate: true },
+)
+
+async function onConfirmVerify(signoff: VerificationSignoff): Promise<void> {
+  const profile = pendingVerify.value
+  if (!profile || verifyBusy.value) return
+  verifyBusy.value = true
+  verifyError.value = null
+  try {
+    // Keep the dialog open through persistence and store publication.
+    if (profile.status === 'verified') {
+      await fleetStore.reverifyProfile(profile.id, signoff)
+    } else {
+      await fleetStore.verifyProfile(profile.id, signoff)
+    }
+    pendingVerify.value = null
+  } catch {
+    verifyError.value = 'Verification could not be saved. Please try again.'
+  } finally {
+    verifyBusy.value = false
+  }
+}
+
+function onCancelVerify(): void {
+  if (verifyBusy.value) return
+  pendingVerify.value = null
+  verifyError.value = null
+}
+
+// ─── confirm-then-undo destructive delete ─────────────────────────────────
 //
 // `pendingDelete` drives the confirmation modal; once confirmed the profile is
 // removed and stashed in `recentlyDeleted` so the undo toast can re-create the
@@ -264,10 +374,6 @@ function onSelectActive(profile: AircraftProfile): void {
   // Emit draft warning if profile is a Draft (REQ-AC-005)
   fleetStore.checkDraftWarning(profile)
   activeStore.setActiveProfile(profile)
-}
-
-async function onVerify(id: string): Promise<void> {
-  await fleetStore.verifyProfile(id)
 }
 
 function onEdit(id: string): void {
@@ -350,7 +456,7 @@ function onDismissUndo(): void {
   cursor: pointer;
   font-weight: 500;
   background: var(--color-critical, #dc2626);
-  color: var(--neutral-0, #ffffff);
+  color: var(--color-on-critical, #ffffff);
 }
 
 .profiles-list {
@@ -387,10 +493,29 @@ function onDismissUndo(): void {
 
 .profile-item__info {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  flex-direction: column;
+  gap: 0.25rem;
   flex: 1;
   min-width: 0;
+}
+
+.profile-item__identity {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.profile-item__provenance {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--color-text-secondary, #6b7280);
+}
+
+.profile-item__provenance--expired {
+  color: var(--color-critical, #991b1b);
+  font-weight: 600;
 }
 
 .profile-item__registration {
@@ -415,16 +540,6 @@ function onDismissUndo(): void {
   flex-shrink: 0;
   flex-wrap: wrap;
 }
-
-/* ─── Icon-only action buttons (Select / Verify / Download / Edit / Delete) ───
- *
- * Sized generously for touch use under cockpit vibration:
- *   • 2.75rem × 2.75rem (≈44 px) meets WCAG 2.2 SC 2.5.8 AAA target size.
- *   • 0.75rem gap between siblings prevents mis-tap.
- *   • Clear focus ring + hover colour differentiation for gloved use.
- *   • Every button carries an `aria-label` and a `.sr-only` text label so
- *     screen readers and automated tests can still discriminate actions.
- */
 
 .sr-only {
   position: absolute;
@@ -508,7 +623,7 @@ function onDismissUndo(): void {
 }
 
 .icon-btn--verify:hover:not(:disabled) {
-  color: var(--neutral-0, #ffffff);
+  color: var(--color-on-success, #ffffff);
   background: var(--color-success, #10b981);
   border-color: var(--color-success, #10b981);
 }
@@ -531,7 +646,7 @@ function onDismissUndo(): void {
 }
 
 .icon-btn--danger:hover:not(:disabled) {
-  color: var(--neutral-0, #ffffff);
+  color: var(--color-on-critical, #ffffff);
   background: var(--color-critical, #dc2626);
   border-color: var(--color-critical, #dc2626);
 }
@@ -554,6 +669,10 @@ function onDismissUndo(): void {
   }
 
   .profile-item__info {
+    flex-wrap: wrap;
+  }
+
+  .profile-item__identity {
     flex-wrap: wrap;
   }
 

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
@@ -5,13 +6,13 @@ const { When, Then } = createBdd()
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
-async function fillStation(page: import('@playwright/test').Page, label: string, value: string) {
-  // .mass-station-input: compound component has no single ARIA role; label-scoped CSS is the narrowest viable locator
-  const input = page
-    .locator('.mass-station-input', { has: page.locator('label', { hasText: label }) })
-    .locator('input[type="number"]')
+export async function fillStation(page: import('@playwright/test').Page, label: string, value: string) {
+  // Exact label match: "Baggage" must not resolve to "Baggage Area 1", and the
+  // fuel slider's aria-label must not compete with the decimal field.
+  const input = page.locator('.mass-station-input').getByLabel(label, { exact: true })
   await input.fill(value)
-  await input.dispatchEvent('input')
+  await input.blur()
+  await expect(input).toHaveValue(value)
 }
 
 // ─── When steps — Happy path (UJ-B-005) ────────────────────────────────────
@@ -54,6 +55,7 @@ When('loads four heavy adults and maximum baggage', async ({ page }) => {
   await fillStation(page, 'Rear Seats', '180')
   await fillStation(page, 'Baggage Area 1', '54')
   await fillStation(page, 'Baggage Area 2', '23')
+  await fillStation(page, 'Fuel Tanks', '6')
 })
 
 When('loads four heavy adults with reduced baggage', async ({ page }) => {
@@ -61,6 +63,7 @@ When('loads four heavy adults with reduced baggage', async ({ page }) => {
   await fillStation(page, 'Rear Seats', '180')
   await fillStation(page, 'Baggage Area 1', '54')
   await fillStation(page, 'Baggage Area 2', '0')
+  await fillStation(page, 'Fuel Tanks', '6')
 })
 
 // ─── When steps — Burn-sequence polygon (UJ-B-004) ─────────────────────────
@@ -89,21 +92,201 @@ Then('the aircraft masses are within limits', async ({ page }) => {
 })
 
 Then('the center of gravity remains within the envelope during the flight', async ({ page }) => {
-  await expect(page.getByRole('img', { name: /SAFE/ })).toBeVisible()
+  // Draft seeds cap the overall state at WARNING (WARN-AC-002), so the success state is
+  // unreachable by design; a CG breach would raise the chart to CRITICAL.
+  await expect(page.getByRole('img', { name: /CG Envelope Chart — (inside entered envelope[^,]*|WARNING), TOM/ })).toBeVisible()
+  // .notification--critical: semantic severity class; no ARIA role distinguishes critical-level alerts
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--critical')).toHaveCount(0)
 })
 
-Then('no warnings are displayed', async ({ page }) => {
-  await expect(page.locator('.notification.notification--success')).toContainText(
-    'Mass & Balance verified',
-  )
+Then('the only warning is the unverified draft-profile notice', async ({ page }) => {
   // .notification--warning: semantic severity class; no ARIA role distinguishes warning-level alerts
-  await expect(page.locator('.notification--warning')).toHaveCount(0)
+  const warnings = page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')
+  await expect(warnings).toHaveCount(1)
+  await expect(warnings).toHaveText('Draft Profile Active')
   // .notification--critical: semantic severity class; no ARIA role distinguishes critical-level alerts
-  await expect(page.locator('.notification--critical')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--critical')).toHaveCount(0)
 })
 
 Then('a critical notification {string} is displayed', async ({ page }, message: string) => {
   // .notification--critical: semantic severity class; banner may list several critical items — scope by message
-  await expect(page.locator('.notification--critical', { hasText: message })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--critical', { hasText: message })).toBeVisible()
 })
 
+When('the viewport for occupancy is {int} pixels wide', async ({ page }, width: number) => {
+  await page.setViewportSize({ width, height: 900 })
+})
+
+When('occupant presets exclude baggage and update the front mass', async ({ page, $testInfo }) => {
+  const front = page.getByRole('group', { name: 'Front Seats quick presets' })
+  await expect(front.getByRole('button')).toHaveCount(3)
+  await expect(page.getByRole('group', { name: /Baggage Area [12] quick presets/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Set Baggage Area [12] to/ })).toHaveCount(0)
+  await front.getByRole('button', { name: 'Set Front Seats to 70 kg' }).click()
+  await expect(page.locator('.mass-station-input').getByLabel('Front Seats', { exact: true })).toHaveValue('70')
+  await $testInfo.attach('occupant-presets', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
+When('the pilot loads the solo configuration', async ({ page }) => {
+  await fillStation(page, 'Front Seats', '80')
+  await fillStation(page, 'Baggage Area 1', '0')
+  await fillStation(page, 'Baggage Area 2', '0')
+  await fillStation(page, 'Fuel Tanks', '50')
+  await expect(page.locator('.mass-station-input').getByLabel('Rear Seats', { exact: true })).toHaveValue('0')
+})
+
+Then('only the draft notice remains for solo loading', async ({ page, $testInfo }) => {
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')).toHaveCount(1)
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')).toHaveText('Draft Profile Active')
+  await expect(page.getByRole('region', { name: 'Calculation results' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Mass and Balance', exact: true }).getByText(/missing.*mass|complete.*mandatory/i)).toHaveCount(0)
+  await $testInfo.attach('solo-loading', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
+When('the pilot empties the required front aggregate', async ({ page }) => {
+  await fillStation(page, 'Front Seats', '0')
+})
+
+Then('the empty required aggregate warns without naming the optional rear seats', async ({ page, $testInfo }) => {
+  const warning = page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning', { hasText: 'Implausible mass' })
+  await expect(warning).toContainText('Front Seats')
+  await expect(warning).not.toContainText('Rear Seats')
+  await $testInfo.attach('required-zero', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
+When('the pilot restores solo mass and clears the optional rear input', async ({ page }) => {
+  await fillStation(page, 'Front Seats', '80')
+  const rear = page.locator('.mass-station-input').getByLabel('Rear Seats', { exact: true })
+  await rear.fill('')
+  await rear.blur()
+})
+
+Then('a missing optional input blocks calculation until explicit zero', async ({ page }) => {
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--error')).not.toHaveCount(0)
+  await expect(page.getByText('Implausible mass', { exact: false })).toHaveCount(0)
+  await fillStation(page, 'Rear Seats', '0')
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--error')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')).toHaveText('Draft Profile Active')
+})
+
+When('the pilot opens the briefing pack', async ({ page }) => {
+  await page.getByRole('button', { name: 'Briefing Pack' }).click()
+})
+
+When('the pilot prepares an unapproved handover copy', async ({ page }) => {
+  await page.getByRole('button', { name: 'Prepare unapproved handover copy' }).click()
+  await page.getByLabel('Handover note (optional, unverified, not stored)').fill('Check fuel reserve')
+})
+
+let handoverFile = ''
+
+When('the pilot requests to save a handover file', async ({ page }) => {
+  await page.getByRole('button', { name: 'Save handover file' }).click()
+})
+
+Then('saving is blocked pending acknowledgment of unverified data', async ({ page, $testInfo }) => {
+  const gate = page.getByRole('alertdialog')
+  await expect(gate).toContainText('CRIT-UI-001')
+  await expect(gate.getByRole('list', { name: 'Unverified fields' })).toContainText('aircraft.profile.status')
+  await gate.getByRole('button', { name: 'Acknowledge unverified data and continue' }).scrollIntoViewIfNeeded()
+  await $testInfo.attach(`Save warning ${page.viewportSize()!.width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
+When('the pilot acknowledges the unverified data before saving', async ({ page }) => {
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Acknowledge unverified data and continue' }).click()
+  handoverFile = (await (await download).path()) ?? ''
+})
+
+Then('the saving warning is dismissed', async ({ page }) => {
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+})
+
+When('the pilot saves a handover file', async ({ page }) => {
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save handover file' }).click()
+  await page.getByRole('button', { name: 'Acknowledge unverified data and continue' }).click()
+  handoverFile = (await (await download).path()) ?? ''
+})
+
+When('the pilot changes the baggage load to {string}', async ({ page }, value: string) => {
+  await fillStation(page, 'Baggage', value)
+})
+
+When('the pilot opens the saved handover file', async ({ page }) => {
+  await page.getByTestId('handover-file').setInputFiles(handoverFile)
+})
+
+Then('the handover is marked unreviewed and not approved', async ({ page }) => {
+  await expect(page.getByTestId('handover-notice')).toContainText('unreviewed')
+  await expect(page.getByTestId('handover-notice')).toContainText('Not approved by any instructor')
+})
+
+Then('the handover evidence is captured as {string}', async ({ page, $testInfo }, width: string) => {
+  await $testInfo.attach(`Handover ${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
+Then('the baggage load is {string}', async ({ page }, value: string) => {
+  await expect(page.locator('.mass-station-input').getByLabel('Baggage', { exact: true })).toHaveValue(value)
+})
+
+Then('the briefing pack states {string}', async ({ page }, text: string) => {
+  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText(text)
+})
+
+Then('the briefing pack evidence is captured as {string}', async ({ page, $testInfo }, width: string) => {
+  const path = $testInfo.outputPath(`briefing-pack-${width}.png`)
+  await page.screenshot({ path, fullPage: true })
+  await $testInfo.attach(`Briefing pack ${width}`, { path, contentType: 'image/png' })
+})
+
+When('the pilot requests printing of the briefing pack', async ({ page }) => {
+  await page.evaluate(() => {
+    const w = window as unknown as { __printCalls: number }
+    w.__printCalls = 0
+    window.print = () => { w.__printCalls += 1 }
+  })
+  await page.getByRole('button', { name: 'Print Briefing Pack' }).click()
+})
+
+Then('printing is blocked pending acknowledgment of unverified data', async ({ page }) => {
+  const gate = page.getByRole('alertdialog')
+  await expect(gate).toContainText('CRIT-UI-001')
+  await expect(gate.getByRole('list', { name: 'Unverified fields' })).toContainText('aircraft.profile.status')
+  expect(await page.evaluate(() => (window as unknown as { __printCalls: number }).__printCalls)).toBe(0)
+})
+
+When('the pilot acknowledges the unverified data', async ({ page }) => {
+  await page.getByRole('button', { name: 'Acknowledge unverified data and print' }).click()
+})
+
+Then('the briefing pack is sent to print with unverified values marked', async ({ page }) => {
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  expect(await page.evaluate(() => (window as unknown as { __printCalls: number }).__printCalls)).toBe(1)
+  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('[UNVERIFIED]')
+})
+
+When('the pilot requests the PDF download of the briefing pack', async ({ page }) => {
+  await page.getByRole('button', { name: 'Download PDF' }).click()
+})
+
+Then('the PDF download is blocked pending acknowledgment of unverified data', async ({ page }) => {
+  const gate = page.getByRole('alertdialog')
+  await expect(gate).toContainText('CRIT-UI-001')
+  await expect(gate).toContainText('The PDF download proceeds only after acknowledgment')
+})
+
+let downloadedPdfText = ''
+When('the pilot acknowledges the unverified data for the PDF download', async ({ page, $testInfo }) => {
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Acknowledge unverified data and download PDF' }).click()
+  const file = await download
+  const path = $testInfo.outputPath(file.suggestedFilename())
+  await file.saveAs(path)
+  await $testInfo.attach('Briefing pack PDF', { path, contentType: 'application/pdf' })
+  downloadedPdfText = execFileSync('pdftotext', ['-layout', path, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
+})
+
+Then('the downloaded PDF states {string}', async ({ page: _page }, text: string) => {
+  expect(downloadedPdfText).toContain(text)
+})

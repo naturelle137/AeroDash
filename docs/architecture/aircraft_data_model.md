@@ -1,7 +1,5 @@
 # AeroDash Architecture - Aircraft Data Model
 
-<!-- @DES-ARCH-002@ (FROM: @REQ-AD-001@, @REQ-AD-002@, @REQ-AD-003@, @REQ-AD-004@, @REQ-AD-005@, @REQ-AD-006@, @REQ-AD-007@, @REQ-AD-008@, @REQ-AD-009@, @REQ-AD-010@, @REQ-AD-011@, @REQ-AD-012@, @REQ-AD-013@, @REQ-AD-014@, @REQ-AD-015@, @REQ-AD-016@, @REQ-AD-017@, @REQ-AD-018@, @REQ-AD-019@) -->
-
 **Version:** 1.0
 **Date:** 2026-03-05
 **Status:** Approved
@@ -18,110 +16,13 @@ The model is designed as a **single document aggregate** optimized for:
 - Direct JSON serialization for export/import
 - Cloud sync as an atomic unit
 
-## 2. Entity Relationship Diagram
+## 2. Executable model
 
-```mermaid
-erDiagram
-    AircraftProfile ||--o{ WeighingReport : "has (versioned)"
-    AircraftProfile ||--o{ LoadPoint : "has (max 20)"
-    AircraftProfile ||--o{ CertificationCategory : "has"
-    AircraftProfile ||--o{ PerformanceProfile : "has"
-    AircraftProfile ||--o{ SurfaceCondition : "has"
-    AircraftProfile ||--o{ WindLimit : "has"
-    AircraftProfile ||--o{ ChecklistScaffoldItem : "has"
-    LoadPoint ||--o| FuelTankExtension : "optionally extends"
-    LoadPoint ||--o{ ArmLookupEntry : "variable arm (opt.)"
-    FuelTankExtension ||--o{ BurnSequenceEntry : "has"
-    CertificationCategory ||--o{ EnvelopePoint : "has (4-20)"
-    PerformanceProfile ||--o{ PerformanceDataPoint : "has (max 1000)"
+`frontend/src/core/adapters/aircraft.schema.ts` is the executable record contract. The field descriptions below preserve domain meaning and limits; schema validation and reference tests govern accepted data. [ADR-008](adr/008-indexeddb-migration-strategy.md) defines actual version handling.
 
-    AircraftProfile {
-        string id PK
-        string ownerId
-        string registration
-        string manufacturer
-        string model
-        string icaoTypeDesignator
-        string shareCode "nullable"
-        string sourceUnit
-        string referenceDatumDescription
-        string referenceDatumLocation
-        number costPerHour "optional"
-        boolean fuelCostIncluded "optional"
-        string status "draft | verified"
-        number schemaVersion
-    }
+Powertrain is `combustion` (legacy default) or `electric`. Electric profiles require exactly one battery pack and reject fuel tanks; combustion profiles reject a battery pack. Battery usable energy must be positive, reserve nonnegative and below usable energy, optional voltage positive. [Native electric UX](../ux/native-electric-aircraft.md) separates creation choices from the persisted editor’s locked powertrain.
 
-    WeighingReport {
-        number bem
-        number emptyCg
-        date weighingDate
-        date validFrom
-    }
-
-    LoadPoint {
-        string name
-        number arm "if fixed scalar"
-        number operationalLimit "optional"
-        number defaultQuantity
-        string unit
-        string[] allowableCategories "optional"
-    }
-
-    ArmLookupEntry {
-        number massOrVolume
-        number moment
-    }
-
-    FuelTankExtension {
-        number unusableFuel
-        string[] permissibleFuelTypes
-    }
-
-    BurnSequenceEntry {
-        string sequenceName
-        number ordinalPosition
-    }
-
-    CertificationCategory {
-        string category "Normal | Utility | Aerobatic"
-        number mtom
-        string graphType "arm | moment"
-    }
-
-    EnvelopePoint {
-        number armOrMoment
-        number mass
-    }
-
-    PerformanceProfile {
-        string flightPhase "enum (4 phases)"
-    }
-
-    PerformanceDataPoint {
-        number distance
-        number mass
-        number pressureAltitude
-        number temperature
-    }
-
-    SurfaceCondition {
-        string name
-        number takeoffFactor
-        number landingFactor
-    }
-
-    WindLimit {
-        string component "enum (4 components)"
-        number value
-        string classification "Demonstrated | Limit"
-    }
-
-    ChecklistScaffoldItem {
-        string title
-        string[] items
-    }
-```
+Stations carry optional `occupancy: required | optional` independently of kind. See [occupancy](optional-occupancy.md) for conservative missing-metadata behavior and exchange/persistence rules. Verification provenance contains sign-off date, initials, POH revision and weighing-report identity; see [fleet verification](aircraft-fleet-module.md#verification-provenance).
 
 ## 3. Entity Definitions
 
@@ -132,12 +33,12 @@ The top-level aggregate root. One IndexedDB record = one `AircraftProfile`.
 | Field                       | Type                      | Required | Description                                       |
 | :-------------------------- | :------------------------ | :------: | :------------------------------------------------ |
 | `id`                        | `string`                  |   Yes    | Unique profile identifier (UUID v4).              |
-| `ownerId`                   | `string`                  |   Yes    | Identifier of the owning user.                    |
+| `ownerId`                   | `string \| null`          |    No    | Opaque legacy value; defaults to null locally.    |
 | `registration`              | `string`                  |   Yes    | Aircraft registration (e.g., `D-EBPF`).           |
 | `manufacturer`              | `string`                  |   Yes    | Aircraft manufacturer.                            |
 | `model`                     | `string`                  |   Yes    | Aircraft model designation.                       |
 | `icaoTypeDesignator`        | `string`                  |   Yes    | ICAO type designator code.                        |
-| `sourceUnit`                | `string`                  |   Yes    | Original unit system from manufacturer's POH/AFM. |
+| `sourceUnit`                | `string`                  |   Yes    | M&B units; performance units are independent.     |
 | `referenceDatumDescription` | `string`                  |   Yes    | Textual description of the reference datum.       |
 | `referenceDatumLocation`    | `string`                  |   Yes    | Physical location of the reference datum.         |
 | `shareCode`                 | `string \| null`          |    No    | Share-code for ad-hoc profile sharing.            |
@@ -153,7 +54,7 @@ The top-level aggregate root. One IndexedDB record = one `AircraftProfile`.
 | `checklistScaffold`         | `ChecklistScaffoldItem[]` |    No    | See Section 3.10.                                 |
 | `passengerProfiles`         | `PassengerProfile[]`      |    No    | Standard passenger weight profiles (M3).          |
 | `status`                    | `'draft' \| 'verified'`   |    No    | Profile verification state (defaults to `draft`). |
-| `schemaVersion`             | `number`                  |    No    | Schema version, currently `1` (defaults to `1`).  |
+| `schemaVersion`             | `number`                  |    No    | Schema version, currently `3` (defaults to `3`).  |
 
 ### 3.2 WeighingReport
 
@@ -181,6 +82,8 @@ Generic loading station (seats, baggage compartments, tanks). Up to 20 per profi
 | `allowableCategories` | `string[] \| null`          |    No    | Certification categories in which this load point is available (e.g., `["Normal"]`). If `null`, the load point is available in all categories. |
 | `fuelTank`            | `FuelTankExtension \| null` |    No    | Fuel-specific extension. See Section 3.4.                                                                                                      |
 
+`kind` (optional, `occupant` \| `baggage` \| `fuel`) classifies the station for the zero-mass plausibility check (REQ-UQ-006): only `occupant` stations raise `WARN-UQ-001` at 0. A station with `fuelTank` is always `fuel`; `kind: "fuel"` without `fuelTank` or a non-fuel `kind` with `fuelTank` is rejected (`STATION_KIND_MISMATCH`). A non-fuel station without `kind` (legacy/imported data) is treated as `occupant` — the conservative default, so a missed seat entry still warns.
+
 #### 3.3.1 ArmLookupEntry
 
 Used when the arm/moment relationship is non-linear (e.g., swept-wing fuel tanks).
@@ -189,6 +92,8 @@ Used when the arm/moment relationship is non-linear (e.g., swept-wing fuel tanks
 | :------------- | :------- | :------: | :--------------------------------- |
 | `massOrVolume` | `number` |   Yes    | Input value (mass or volume).      |
 | `moment`       | `number` |   Yes    | Corresponding moment at that load. |
+
+For a fuel tank, `moment` is the total tank moment at that total tank load, including unusable fuel; M&B adds the difference between the current load and the unusable quantity.
 
 ### 3.4 FuelTankExtension
 
@@ -239,9 +144,17 @@ Container for performance data of a specific flight phase. Backs `REQ-AD-008`
 | `flightPhase` | `string`                 |   Yes    | Enum: `TakeoffRoll`, `TakeoffDistance50ft`, `LandingRoll`, `LandingDistance50ft`. |
 | `dataPoints`  | `PerformanceDataPoint[]` |   Yes    | 0–1000 entries. Zod-enforced upper bound.                                         |
 
+Tables may also carry `sourceUnits` (all four axes: mass kg/lb, pressure altitude
+ft/m, temperature °C/°F, distance m/ft) and optional `sourceReference` (1–500
+characters, preserved verbatim). Unknown table/point keys fail validation.
+Original numbers persist; Fleet shows original and normalized points together.
+Absent declarations retain the labelled legacy kg/ft/°C/m contract. See the
+[source-unit contract](performance-source-units.md) for migration, definitions
+and independent reference vectors.
+
 #### 3.6.1 PerformanceDataPoint
 
-A single interpolation point for performance calculations.
+A single source point in its table's declared units (or legacy normalized units). All numeric fields must be finite.
 
 | Field              | Type     | Required | Description                                  |
 | :----------------- | :------- | :------: | :------------------------------------------- |
@@ -302,6 +215,22 @@ UI interaction is not included in M3. The canonical field name on the root is
 ## 4. Implementation Notes
 
 1. **Zod Schema:** The authoritative runtime schema will be defined as a Zod object in `src/core/validation/`. Field constraints (array lengths, enum values, min/max points) shall mirror the limits stated in this document and the source requirements.
-2. **IndexedDB Storage:** Each `AircraftProfile` is stored as a single JSON document keyed by `id`. The `ownerId` + `registration` pair shall have a compound index to support the uniqueness check required by.
-3. **Unit Handling:** All numeric values within a profile are stored in the manufacturer's original unit. The Safety Core's unit normalization layer (`src/core/units/`) converts to SI at calculation time — never at storage time.
-4. **JSON Export/Import:** The document structure is designed so that `JSON.stringify` / `JSON.parse` of an `AircraftProfile` produces a valid exchange file.
+2. **IndexedDB Storage:** Each `AircraftProfile` is stored as a single JSON document keyed by `id`. Database version 2 retains nonunique `ownerId` and `registration` indexes. No runtime query reads the owner index; registration warnings inspect the local fleet. Null is not an IndexedDB key, so ownerless records remain in the object store without an owner-index entry. No database upgrade, record rewrite or index deletion is required.
+3. **Unit Handling:** All numeric values within a profile are stored in the manufacturer's original unit. The Safety Core's unit adapters converts to SI at calculation time — never at storage time.
+4. **JSON Export/Import:** Use the validated [exchange pipeline](aircraft-exchange-file-format.md); export excludes operating-cost data by default and import creates a draft copy.
+
+### Local owner minimisation
+
+Profile schema v3 accepts omitted/null owners and normalizes omission to null.
+New local profiles use the current version without generating an owner UUID.
+The pure on-read v0 → v1 → v2 → v3 walker retains existing owner strings exactly
+(including blank/whitespace values), raw performance points, source-unit declarations,
+status and provenance; it never binds these strings to authenticated subjects.
+Non-string, non-null owners fail validation. Future versions remain unreadable;
+records rejected on read remain stored for recovery. A normal later save persists
+v3; reads alone do not rewrite existing v2 database records.
+
+Single and fleet imports retain nullable/legacy owners, assign new profile IDs,
+force draft status and discard old verification as before. Export/reload retains
+owners without asserting identity or authorization. See the [pre-sync gate](adr/014-pre-sync-privacy-gate.md)
+and [secrets policy](../security/secrets.md); accounts and synchronization remain future scope.

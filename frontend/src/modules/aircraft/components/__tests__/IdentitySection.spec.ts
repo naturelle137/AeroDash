@@ -5,7 +5,6 @@
  * @see frontend/src/modules/aircraft/components/IdentitySection.vue
  */
 
-// @UT-AC-VIEW-IDENT-001@ (FROM: @IMP-AC-VIEW-011@, @IMP-AC-VIEW-012@)
 
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
@@ -102,7 +101,6 @@ describe('IdentitySection — powertrain selector', () => {
   })
 })
 
-// @UT-AC-VIEW-IDENT-002@ (FROM: @IMP-AC-VIEW-031@, @REQ-AD-022@)
 describe('IdentitySection — lockPowertrain (edit-existing-aircraft flow)', () => {
   it('hides the powertrain radio group when lockPowertrain is true', () => {
     const wrapper = mount(IdentitySection, {
@@ -176,5 +174,22 @@ describe('IdentitySection — lockPowertrain (edit-existing-aircraft flow)', () 
 
     expect(wrapper.findAll('input[type="radio"][name="powertrain"]')).toHaveLength(2)
     expect(wrapper.find('.powertrain-readonly').exists()).toBe(false)
+  })
+})
+
+
+describe('IdentitySection — registration entry', () => {
+  it('normalizes typed registration and preserves the insertion position', async () => {
+    const wrapper = mount(IdentitySection, {
+      props: { modelValue: makeFields(), sectionId: 'test' },
+    })
+    const field = wrapper.get<HTMLInputElement>('#test-registration')
+    field.element.value = 'd-test'
+    field.element.setSelectionRange(2, 2)
+    await field.trigger('input')
+    expect(field.element.value).toBe('D-TEST')
+    expect(field.element.selectionStart).toBe(2)
+    const updates = wrapper.emitted('update:modelValue')!
+    expect(updates[updates.length - 1]![0]).toMatchObject({ registration: 'D-TEST' })
   })
 })

@@ -1,135 +1,153 @@
 # AeroDash Software Requirements - Mass & Balance (MB)
 
-This document defines the mass & balance behavior using the **EARS** (Easy Approach to Requirements Syntax) patterns.
-
----
-
 ## Requirements
-
-<!-- @REQ-MB-001@ (FROM: @H-005@) -->
 
 ### REQ-MB-001: Dynamic Envelope Updates
 
-**Requirement:** When a certification category is selected (Normal, Utility, Aerobatic), the system shall dynamically update the MTOM, allowed stations, and valid CG envelope boundaries.
-**Rationale:** Necessary for aircraft with multiple categories (e.g. Klemm 107B), where rear seats are not available in some categories.
-**Priority:** P1
-**Status:** Implemented
-**Design Reference:** n/a
-
-<!-- @REQ-MB-002@ -->
+When a certification category is selected, the system shall apply that category’s MTOM.
 
 ### REQ-MB-002: Automatic CG Recalculation
 
-**Requirement:** When a load station input value is updated, the system shall automatically recalculate the total mass and CG based on the load station inputs.
-**Rationale:** Fundamental safety calculation for flight stability.
-**Priority:** P1
-**Status:** Implemented
-**Design Reference:** n/a
-
-<!-- @REQ-MB-003@ -->
+When a load station value changes, the system shall recalculate total mass.
 
 ### REQ-MB-003: Synchronous Chart Updates
 
-**Requirement:** While calculating mass and balance, the system shall update the CG envelope chart synchronously with user input.
-**Rationale:** Instant situational awareness for the pilot.
-**Priority:** P2
-**Status:** Implemented
-**Design Reference:** n/a
-
-<!-- @REQ-MB-004@ (FROM: @H-006@) -->
+While calculating mass and balance, the system shall update the CG envelope chart synchronously with user input.
 
 ### REQ-MB-004: Out of Envelope Notification
 
-**Requirement:** If the calculated CG is outside the defined aircraft envelope, then the system shall emit a CRITICAL notification (`CRIT-MB-001`) alerting the pilot that the CG is out of the approved envelope.
-**Rationale:** Prevents takeoff in an uncontrollable flight state.
-**Priority:** P1
-**Status:** Implemented
-**Design Reference:** [Notification Schema](../architecture/notification_schema.md)
-
-<!-- @REQ-MB-005@ -->
+If the calculated CG is outside the defined aircraft envelope, then the system shall emit a CRITICAL notification (`CRIT-MB-001`) alerting the pilot that the CG is out of the approved envelope.
 
 ### REQ-MB-005: MTOM Exceedance Notification
 
-**Requirement:** If the total mass exceeds MTOM, then the system shall emit a CRITICAL notification (`CRIT-MB-002`) alerting the pilot that the maximum takeoff mass has been exceeded.
-**Rationale:** Prevents structural overload and certified limit violation.
-**Priority:** P1
-**Status:** Implemented
-**Design Reference:** [Notification Schema](../architecture/notification_schema.md)
-
-<!-- @REQ-MB-006@ -->
+If the total mass exceeds MTOM, then the system shall emit a CRITICAL notification (`CRIT-MB-002`) alerting the pilot that the maximum takeoff mass has been exceeded.
 
 ### REQ-MB-006: Geometric Node Extraction
 
-**Requirement:** The mass and balance calculation shall provide the geometric coordinates of the CG Envelope and Load Points.
-**Rationale:** Visual cross-check against POH diagrams.
-**Priority:** P2
-**Status:** Implemented
-**Design Reference:** n/a
-
-<!-- @REQ-MB-007@ -->
+When calculating mass and balance, the system shall provide geometric coordinates for the CG envelope.
 
 ### REQ-MB-007: Polygon Bounds Verification
 
-**Requirement:** When the system calculates valid masses and CG, the system shall verify mass and CG limits using a Point-in-Polygon algorithm to support non-linear, sloped envelopes (polygonal shapes).
-**Rationale:** Required for modern aircraft (e.g., Diamond DA 40) with variable CG limits.
-**Priority:** P1
-**Status:** Implemented
-**Design Reference:** n/a
-
-<!-- @REQ-MB-008@ (FROM: @H-006@) -->
+When checking mass and CG, the system shall classify the point against the aircraft’s polygonal envelope, including sloped and non-linear boundaries.
 
 ### REQ-MB-008: Take-off and Landing CG
 
-**Requirement:** When the user inputs valid load station values, the system shall automatically calculate the CG for the Take-off state and the Landing state. For aircraft with multiple fuel burn sequences, the system shall additionally calculate intermediate CG waypoints at each tank-transition boundary for each named sequence, producing the vertices of a burn-down polygon that encompasses all possible CG positions during fuel consumption.
-**Rationale:** Critical for detecting CG migration that might be safe at takeoff but dangerous during flight. For aircraft with tanks at different lever arms (e.g., KL107B), a simple two-point calculation is insufficient — the CG path diverges depending on the active burn sequence.
-**Priority:** P1
-**Status:** Implemented
-**Design Reference:** n/a
-
-<!-- @REQ-MB-009@ -->
+When valid loading values are entered, the system shall calculate takeoff CG.
 
 ### REQ-MB-009: MZFM Validation
 
-**Requirement:** The system shall calculate and validate the ZFM against the aircraft's MZFM if specified. If the ZFM exceeds the MZFM, then the system shall emit a CRITICAL notification (`CRIT-MB-004`) alerting the pilot that the maximum zero fuel mass has been exceeded.
-**Rationale:** Protects wing structural integrity (bending relief limitations).
-**Priority:** P1
-**Status:** Implemented
-**Design Reference:** [Notification Schema](../architecture/notification_schema.md)
-
-<!-- @REQ-MB-010@ -->
+When calculating mass and balance, the system shall calculate zero-fuel mass (ZFM).
 
 ### REQ-MB-010: Polygon Definition Output
 
-**Requirement:** The system shall output the polygon definition for the CG envelope.
-**Rationale:** Displays the "history" of the flight's balance in one view.
-**Priority:** P2
-**Status:** Approved
-**Design Reference:** n/a
+The system shall output the polygon definition for the CG envelope.
 
-<!-- @REQ-MB-011@ (FROM: @H-006@) -->
+**Status:** Implemented as the selected category's envelope polygon in the chart. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts`.
 
 ### REQ-MB-011: CG Migration Exceedance
 
-**Requirement:** If the CG migration region (trend line for single-sequence aircraft, or burn-down polygon for multi-sequence aircraft) exits the envelope at any point, the system shall emit a CRITICAL notification (`CRIT-MB-003`) alerting the pilot that the CG migration exceeds the approved envelope during fuel burn.
-**Rationale:** Detects mid-flight limit violations before they occur. A single-line check is insufficient for multi-tank aircraft where different burn sequences produce divergent CG paths.
-**Priority:** P1
-**Status:** Implemented
-**Design Reference:** [Notification Schema](../architecture/notification_schema.md)
-
-<!-- @REQ-MB-012@ -->
+If the CG migration region (trend line for single-sequence aircraft, or burn-down polygon for multi-sequence aircraft) exits the envelope at any point, the system shall emit a CRITICAL notification (`CRIT-MB-003`) alerting the pilot that the CG migration exceeds the approved envelope during fuel burn.
 
 ### REQ-MB-012: Variable Moment Calculation
 
-**Requirement:** The system shall calculate moments using either fixed arms or variable moment tables for each loading station.
-**Rationale:** Flexibility for standard vs. complex station geometry.
-**Priority:** P1
-**Status:** Implemented
-**Design Reference:** n/a
+The system shall calculate moments using either fixed arms or variable moment tables for each loading station.
 
----
+### REQ-MB-013: Category stations
+
+When a certification category is selected, the system shall apply that category’s allowed stations.
+
+### REQ-MB-014: Category envelope
+
+When a certification category is selected, the system shall apply that category’s CG envelope.
+
+### REQ-MB-015: CG recalculation
+
+When a load station value changes, the system shall recalculate CG.
+
+### REQ-MB-016: Load coordinates
+
+When calculating mass and balance, the system shall provide geometric coordinates for the load points.
+
+### REQ-MB-017: Landing CG
+
+When valid loading values are entered, the system shall calculate landing CG.
+
+### REQ-MB-018: Tank-transition CG
+
+While an aircraft has multiple burn sequences, the system shall calculate CG at every tank-transition boundary in each sequence.
+
+### REQ-MB-019: Burn-down region
+
+While an aircraft has multiple burn sequences, the system shall provide a burn-down polygon encompassing every calculated fuel-burn CG position.
+
+### REQ-MB-020: MZFM warning
+
+If ZFM exceeds the aircraft’s specified MZFM, then the system shall emit a CRITICAL notification (`CRIT-MB-004`) identifying the exceedance.
+
+### REQ-MB-021: Mass-limit difference
+
+While a valid M&B result and a positive category limit exist, the system shall state in kg, from unrounded values, whether takeoff mass is below, exactly at or above MTOM, and likewise zero-fuel mass against MZFM when the category defines one.
+
+### REQ-MB-022: Mass-limit difference rounding
+
+The system shall never display a positive margin larger than, or an excess smaller than, the unrounded difference, and shall show a non-zero sub-0.1 kg difference as such.
+
+### REQ-MB-023: Mass-limit scope statement
+
+The system shall state next to the mass-limit difference that it is an arithmetic comparison with entered profile limits and not a flight-suitability determination.
+
+### REQ-MB-024: Neutral chart label
+
+The system shall describe the chart's success state in its accessible label only as inside the entered envelope for the calculated state.
+
+### REQ-MB-025: Mass-limit label rounding
+
+The system shall display MTOM and MZFM next to the calculated masses in kg with their unit and rounded down, so a displayed limit never exceeds the entered limit.
+
+### REQ-MB-026: Chart coordinate units
+
+The system shall plot the selected category's envelope and the calculated CG points in kg and m (arm graph) or kg·m (moment graph), normalized with the same conversion used for the calculation, and label both axes with these units.
+
+### REQ-MB-027: Source-unit moment normalization
+
+The system shall interpret stored envelope and arm-table moments as the profile source mass unit multiplied by its arm unit (e.g. lb·in for `lb-in`, lb·ft for `lb-ft`) and convert them to kg·m with both the mass and the length factor before calculation, charting and printing.
+
+### REQ-MB-028: No limit-proximity band
+
+The system shall not highlight a calculated mass below its entered limit as approaching that limit.
+
+### REQ-MB-029: Neutral within-limit presentation
+
+While the M&B result is within entered limits, the system shall present the banner, state badges and chart in neutral colours distinct from the pending state.
+
+### REQ-MB-030: Exact-limit cross-check
+
+When the unrounded takeoff mass equals MTOM or the zero-fuel mass equals MZFM in the current valid result, the system shall show one prompt naming each such limit that no arithmetic mass difference remains and that loading and entered category/profile limits require POH/AFM re-check.
+
+### REQ-MB-031: Lookup fuel tank contribution
+
+When a fuel tank has a lookup table and no fixed arm, the system shall add the table moment at the total current tank load minus the table moment at the unusable fuel quantity, and the current load minus unusable fuel as mass, keeping unusable fuel in BEM exactly once.
+
+### REQ-MB-032: Lookup fuel geometry validation
+
+If a fuel lookup table has fewer than two finite points, quantities that are negative or not strictly ascending, moments outside the SI bounds, or does not cover both the unusable fuel quantity and the current tank load, then the system shall block the M&B result with a visible validation error without sorting, clamping or extrapolating.
+
+### REQ-MB-033: Fuel load below unusable fuel
+
+If the current total load of any category-available fuel tank is below its unusable fuel quantity, then the system shall block the M&B result with a visible validation error identifying the tank instead of treating usable fuel as zero.
+
+### REQ-MB-034: Lookup fuel units
+
+If a fuel lookup tank lacks an explicit supported source unit, tank unit or known fuel type, or declares both a fixed arm and a lookup table, then the system shall block the M&B result with a visible validation error.
+
+### REQ-MB-035: Fixed-arm fuel at unusable quantity
+
+When a valid fixed-arm fuel tank's current total load equals its unusable fuel quantity, the system shall add zero fuel mass and zero fuel moment to BEM.
+
+### REQ-MB-036: Fuel boundary correction and output suppression
+
+While a tank load is below its unusable fuel quantity, the system shall retain the entered quantity for correction, identify the tank and minimum total load in its entered unit, and withhold current M&B summary, CG result markers, trip arrival outputs and printable briefing results until the input is corrected.
 
 ## Design References
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)
-
----

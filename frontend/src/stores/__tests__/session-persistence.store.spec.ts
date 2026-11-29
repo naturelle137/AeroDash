@@ -95,13 +95,11 @@ function loadProfile(profile: AircraftContext): void {
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('useSessionPersistenceStore — restoreSession()', () => {
-  // @UT-SYS-STORE-001@ (FROM: @IMP-SYS-STORE-001@)
   it('returns null when localStorage is empty', () => {
     const store = useSessionPersistenceStore()
     expect(store.restoreSession()).toBeNull()
   })
 
-  // @UT-SYS-STORE-002@ (FROM: @IMP-SYS-STORE-001@)
   it('returns null and clears storage when JSON is malformed', () => {
     localStorage.setItem('aerodash:session:payload', '{invalid json}')
     const store = useSessionPersistenceStore()
@@ -109,8 +107,7 @@ describe('useSessionPersistenceStore — restoreSession()', () => {
     expect(localStorage.getItem('aerodash:session:payload')).toBeNull()
   })
 
-  // @UT-SYS-STORE-003@ (FROM: @IMP-SYS-STORE-001@)
-  it('returns null and clears storage when Zod validation fails (wrong version)', () => {
+  it('drops payload, clears storage, and emits INFO notification when version is from a future build', () => {
     localStorage.setItem(
       'aerodash:session:payload',
       JSON.stringify({ version: 99, aircraftId: 'x', activeCategory: 'Normal', stations: [], savedAt: new Date().toISOString() }),
@@ -118,10 +115,18 @@ describe('useSessionPersistenceStore — restoreSession()', () => {
     const store = useSessionPersistenceStore()
     expect(store.restoreSession()).toBeNull()
     expect(localStorage.getItem('aerodash:session:payload')).toBeNull()
+
+    const dropped = store.consumeDropNotification()
+    expect(dropped).not.toBeNull()
+    expect(dropped!.severity).toBe('INFO')
+    expect(dropped!.code).toBe('INFO-SYS-001')
+    expect(dropped!.reason).toBe('unsupported-future-version')
+    expect(dropped!.storedVersion).toBe(99)
+    // consume is idempotent — second drain returns null
+    expect(store.consumeDropNotification()).toBeNull()
   })
 
-  // @UT-SYS-STORE-004@ (FROM: @IMP-SYS-STORE-001@)
-  it('returns null and clears storage when schema is missing required fields', () => {
+  it('drops payload, clears storage, and emits INFO notification when schema is missing required fields', () => {
     localStorage.setItem(
       'aerodash:session:payload',
       JSON.stringify({ version: 1, aircraftId: 'x' }), // missing required fields
@@ -129,9 +134,40 @@ describe('useSessionPersistenceStore — restoreSession()', () => {
     const store = useSessionPersistenceStore()
     expect(store.restoreSession()).toBeNull()
     expect(localStorage.getItem('aerodash:session:payload')).toBeNull()
+
+    const dropped = store.consumeDropNotification()
+    expect(dropped).not.toBeNull()
+    expect(dropped!.severity).toBe('INFO')
+    expect(dropped!.reason).toBe('corrupt')
   })
 
-  // @UT-SYS-STORE-005@ (FROM: @IMP-SYS-STORE-001@)
+  it('clears any prior drop notification when restoring a valid payload', () => {
+    // Seed a corrupt payload first so a drop is emitted.
+    localStorage.setItem('aerodash:session:payload', '{not json')
+    const store = useSessionPersistenceStore()
+    store.restoreSession()
+    expect(store.lastDropNotification).not.toBeNull()
+
+    // Now seed a valid payload; restore must clear the prior drop.
+    const validPayload = {
+      version: 1,
+      aircraftId: 'aircraft-uuid-A',
+      activeCategory: 'Normal',
+      stations: [],
+      savedAt: new Date().toISOString(),
+    }
+    localStorage.setItem('aerodash:session:payload', JSON.stringify(validPayload))
+    const restored = store.restoreSession()
+    expect(restored).not.toBeNull()
+    expect(store.lastDropNotification).toBeNull()
+  })
+
+  it('emits no notification when localStorage is empty (clean session is not a drop)', () => {
+    const store = useSessionPersistenceStore()
+    expect(store.restoreSession()).toBeNull()
+    expect(store.lastDropNotification).toBeNull()
+  })
+
   it('returns parsed payload when valid JSON with correct schema is stored', () => {
     const payload = {
       version: 1 as const,
@@ -153,7 +189,6 @@ describe('useSessionPersistenceStore — restoreSession()', () => {
     expect(restored!.version).toBe(1)
   })
 
-  // @UT-SYS-STORE-006@ (FROM: @IMP-SYS-STORE-001@)
   it('does not remove valid payload from storage after restore', () => {
     const payload = {
       version: 1 as const,
@@ -172,14 +207,12 @@ describe('useSessionPersistenceStore — restoreSession()', () => {
 })
 
 describe('useSessionPersistenceStore — saveSession()', () => {
-  // @UT-SYS-STORE-007@ (FROM: @IMP-SYS-STORE-001@)
   it('does nothing when no aircraft is loaded', () => {
     const store = useSessionPersistenceStore()
     store.saveSession()
     expect(localStorage.getItem('aerodash:session:payload')).toBeNull()
   })
 
-  // @UT-SYS-STORE-008@ (FROM: @IMP-SYS-STORE-001@)
   it('writes a valid payload to localStorage after profile load', () => {
     loadProfile(MOCK_PROFILE_A)
     const store = useSessionPersistenceStore()
@@ -195,7 +228,6 @@ describe('useSessionPersistenceStore — saveSession()', () => {
     expect(Array.isArray(parsed.stations)).toBe(true)
   })
 
-  // @UT-SYS-STORE-009@ (FROM: @IMP-SYS-STORE-001@)
   it('payload saved by saveSession() passes restoreSession() validation', () => {
     loadProfile(MOCK_PROFILE_A)
     const store = useSessionPersistenceStore()
@@ -206,7 +238,6 @@ describe('useSessionPersistenceStore — saveSession()', () => {
     expect(restored!.aircraftId).toBe('aircraft-uuid-A')
   })
 
-  // @UT-SYS-STORE-010@ (FROM: @IMP-SYS-STORE-001@)
   it('serialises station weights correctly', () => {
     loadProfile(MOCK_PROFILE_A)
     const mbStore = useMassBalanceStore()
@@ -222,7 +253,6 @@ describe('useSessionPersistenceStore — saveSession()', () => {
 })
 
 describe('useSessionPersistenceStore — clearSession()', () => {
-  // @UT-SYS-STORE-011@ (FROM: @IMP-SYS-STORE-001@)
   it('removes the payload from localStorage', () => {
     loadProfile(MOCK_PROFILE_A)
     const store = useSessionPersistenceStore()
@@ -234,15 +264,54 @@ describe('useSessionPersistenceStore — clearSession()', () => {
     expect(localStorage.getItem('aerodash:session:payload')).toBeNull()
   })
 
-  // @UT-SYS-STORE-012@ (FROM: @IMP-SYS-STORE-001@)
   it('is idempotent — no error when storage is already empty', () => {
     const store = useSessionPersistenceStore()
     expect(() => store.clearSession()).not.toThrow()
   })
 })
 
+describe('useSessionPersistenceStore — clearStash()', () => {
+  it('removes stashed per-aircraft payloads so they are not restored later', () => {
+    localStorage.setItem('aerodash:session:by-aircraft', JSON.stringify({ a: {} }))
+    useSessionPersistenceStore().clearStash()
+    expect(localStorage.getItem('aerodash:session:by-aircraft')).toBeNull()
+  })
+})
+
+describe('useSessionPersistenceStore — cancelPendingSave()', () => {
+  it('cancels a pending debounced save but leaves the persisted payload in place', async () => {
+    loadProfile(MOCK_PROFILE_A)
+    const store = useSessionPersistenceStore()
+    store.startWatching()
+
+    const mbStore = useMassBalanceStore()
+    // First edit → persist a baseline (weight 90) via the debounced save.
+    mbStore.updateStationWeight(0, 90)
+    await nextTick()
+    vi.runAllTimers()
+    expect(store.restoreSession()!.stations[0]!.weight).toBe(90)
+
+    // Second edit schedules another save; cancel it before the timer fires.
+    mbStore.updateStationWeight(0, 55)
+    await nextTick()
+    store.cancelPendingSave()
+    vi.runAllTimers()
+
+    // The cancelled save did not run (weight 55 not persisted) ...
+    const restored = store.restoreSession()
+    expect(restored).not.toBeNull()
+    expect(restored!.stations[0]!.weight).toBe(90)
+    // ... and the key is still present for a Delete-All-Data sweep to clear.
+    expect(localStorage.getItem('aerodash:session:payload')).not.toBeNull()
+  })
+
+  it('is a no-op when no save is pending', () => {
+    const store = useSessionPersistenceStore()
+    expect(() => store.cancelPendingSave()).not.toThrow()
+  })
+})
+
 describe('useSessionPersistenceStore — startWatching() debounced auto-save', () => {
-  // @UT-SYS-STORE-013@ (FROM: @IMP-SYS-STORE-001@)
   it('does not save immediately on startWatching — waits for debounce', () => {
     loadProfile(MOCK_PROFILE_A)
     const store = useSessionPersistenceStore()
@@ -255,7 +324,6 @@ describe('useSessionPersistenceStore — startWatching() debounced auto-save', (
     expect(localStorage.getItem('aerodash:session:payload')).toBeNull()
   })
 
-  // @UT-SYS-STORE-014@ (FROM: @IMP-SYS-STORE-001@)
   it('saves after debounce timeout elapses', async () => {
     loadProfile(MOCK_PROFILE_A)
     const store = useSessionPersistenceStore()
@@ -274,7 +342,6 @@ describe('useSessionPersistenceStore — startWatching() debounced auto-save', (
     expect(restored!.stations[0]!.weight).toBe(90)
   })
 
-  // @UT-SYS-STORE-015@ (FROM: @IMP-SYS-STORE-001@)
   it('clears prior aircraft session when aircraft is switched', async () => {
     loadProfile(MOCK_PROFILE_A)
     const store = useSessionPersistenceStore()
@@ -298,7 +365,6 @@ describe('useSessionPersistenceStore — startWatching() debounced auto-save', (
     expect(rawAfterSwitch === null || JSON.parse(rawAfterSwitch!).aircraftId !== 'aircraft-uuid-A').toBe(true)
   })
 
-  // @UT-SYS-STORE-017@ (FROM: @IMP-SYS-STORE-001@, @IMP-MB-STORE-018@)
   it('clearProfile on mass-balance store evicts the persisted session payload', async () => {
     loadProfile(MOCK_PROFILE_A)
     const store = useSessionPersistenceStore()
@@ -318,7 +384,6 @@ describe('useSessionPersistenceStore — startWatching() debounced auto-save', (
 })
 
 describe('useSessionPersistenceStore — startWatching() idempotency', () => {
-  // @UT-SYS-STORE-018@ (FROM: @IMP-SYS-STORE-001@)
   it('does not stack watchers when called multiple times', async () => {
     loadProfile(MOCK_PROFILE_A)
     const store = useSessionPersistenceStore()
@@ -347,7 +412,6 @@ describe('useSessionPersistenceStore — startWatching() idempotency', () => {
 })
 
 describe('useSessionPersistenceStore — round-trip save → restore', () => {
-  // @UT-SYS-STORE-016@ (FROM: @IMP-SYS-STORE-001@)
   it('restores all station fields correctly after a full save/restore cycle', () => {
     loadProfile(MOCK_PROFILE_A)
     const mbStore = useMassBalanceStore()
@@ -370,5 +434,81 @@ describe('useSessionPersistenceStore — round-trip save → restore', () => {
       touched: true,
       verified: false,
     })
+  })
+})
+
+describe('useSessionPersistenceStore — demo', () => {
+  it('keeps the stored plan byte-for-byte unchanged when a demo is entered and discarded', async () => {
+    loadProfile(MOCK_PROFILE_A)
+    const store = useSessionPersistenceStore()
+    store.startWatching()
+    const mbStore = useMassBalanceStore()
+    store.saveSession()
+    const before = localStorage.getItem('aerodash:session:payload')
+    expect(before).not.toBeNull()
+
+    vi.setSystemTime(new Date(Date.now() + 60_000))
+    mbStore.enterDemo()
+    mbStore.stations[0]!.weight = 99
+    await nextTick()
+    vi.advanceTimersByTime(1000)
+    mbStore.exitDemo()
+    await nextTick()
+    vi.advanceTimersByTime(1000)
+
+    expect(localStorage.getItem('aerodash:session:payload')).toBe(before)
+  })
+
+  it('still saves a pending edit made before the demo started', async () => {
+    loadProfile(MOCK_PROFILE_A)
+    const store = useSessionPersistenceStore()
+    store.startWatching()
+    const mbStore = useMassBalanceStore()
+    store.saveSession()
+
+    mbStore.stations[0]!.weight = 77
+    await nextTick()
+    mbStore.enterDemo()
+    vi.advanceTimersByTime(1000)
+    mbStore.exitDemo()
+    await nextTick()
+    vi.advanceTimersByTime(1000)
+
+    expect(JSON.parse(localStorage.getItem('aerodash:session:payload')!).stations[0].weight).toBe(77)
+  })
+})
+
+describe('useSessionPersistenceStore — per-aircraft stash', () => {
+  it('keeps the switched-away aircraft entries and restores them once', () => {
+    const mb = useMassBalanceStore()
+    const store = useSessionPersistenceStore()
+    mb.loadProfile(MOCK_PROFILE_A)
+    mb.updateStationWeight(0, 80)
+    store.stashCurrent()
+    mb.loadProfile(MOCK_PROFILE_B)
+    expect(store.takeStashed('aircraft-uuid-B')).toBeNull()
+    mb.loadProfile(MOCK_PROFILE_A)
+    const payload = store.takeStashed('aircraft-uuid-A')
+    expect(payload?.stations[0]?.weight).toBe(80)
+    mb.applyRestoredSession(payload!)
+    expect(mb.stations[0]?.weight).toBe(80)
+    expect(store.takeStashed('aircraft-uuid-A')).toBeNull()
+    expect(localStorage.getItem('aerodash:session:by-aircraft')).toBeNull()
+  })
+
+  it('drops a stashed entry that is invalid or belongs to another aircraft', () => {
+    const store = useSessionPersistenceStore()
+    const valid = { version: 1, aircraftId: 'aircraft-uuid-A', activeCategory: 'Normal', stations: [], savedAt: new Date().toISOString() }
+    localStorage.setItem('aerodash:session:by-aircraft', JSON.stringify({
+      'aircraft-uuid-A': { ...valid, stations: [{ index: 0, weight: -5, touched: true, verified: false }] },
+      'aircraft-uuid-B': valid,
+    }))
+    expect(store.takeStashed('aircraft-uuid-A')).toBeNull()
+    expect(store.takeStashed('aircraft-uuid-B')).toBeNull()
+  })
+
+  it('ignores an unreadable stash', () => {
+    localStorage.setItem('aerodash:session:by-aircraft', '{nope')
+    expect(useSessionPersistenceStore().takeStashed('aircraft-uuid-A')).toBeNull()
   })
 })

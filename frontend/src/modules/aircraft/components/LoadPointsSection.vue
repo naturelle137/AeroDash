@@ -1,5 +1,4 @@
 <template>
-  <!-- @IMP-AC-VIEW-017@ (FROM: @REQ-AD-002@, @REQ-AD-003@, @REQ-AD-005@, @REQ-AD-011@, @REQ-AD-012@) -->
   <div class="load-points-section">
     <p class="section-intro">
       Load stations describe every place mass can be applied in the aircraft — seats, baggage
@@ -92,8 +91,10 @@
           <select
             :id="`${sectionId}-unit-${idx}`"
             :value="lp.unit"
+            :aria-describedby="lp.unit === '' ? `${sectionId}-unit-guidance-${idx}` : undefined"
             @change="patchRow(idx, { unit: ($event.target as HTMLSelectElement).value })"
           >
+            <option v-if="lp.unit === ''" value="" disabled>Missing unit — select from source</option>
             <optgroup label="Mass">
               <option value="kg">kg (kilograms)</option>
               <option value="lb">lb (pounds)</option>
@@ -104,6 +105,40 @@
               <option value="IMPgal">IMP gal (imperial gallons)</option>
             </optgroup>
           </select>
+          <p v-if="lp.unit === ''" :id="`${sectionId}-unit-guidance-${idx}`" class="field-hint" role="alert">
+            Missing fuel quantity unit. Check the aircraft's approved POH/AFM or tank source
+            data, then select its declared unit and save. M&amp;B remains blocked until corrected;
+            quantities and lookup values are not converted by this selection.
+          </p>
+        </div>
+
+        <div v-if="!lp.fuelTank" class="field-group">
+          <label :for="`${sectionId}-kind-${idx}`">Station Type</label>
+          <select
+            :id="`${sectionId}-kind-${idx}`"
+            :value="lp.kind === 'baggage' ? 'baggage' : 'occupant'"
+            @change="
+              patchRow(idx, {
+                kind: ($event.target as HTMLSelectElement).value as 'occupant' | 'baggage',
+              })
+            "
+          >
+            <option value="occupant">Seat (pilot, crew, passenger)</option>
+            <option value="baggage">Baggage / cargo</option>
+          </select>
+          <span class="field-hint">Required seats warn at zero; optional seats may be empty. Baggage may be empty.</span>
+        </div>
+        <div v-if="!lp.fuelTank && lp.kind !== 'baggage'" class="field-group">
+          <label :for="`${sectionId}-occupancy-${idx}`">Occupancy</label>
+          <select
+            :id="`${sectionId}-occupancy-${idx}`"
+            :value="lp.occupancy ?? 'required'"
+            @change="patchRow(idx, { occupancy: ($event.target as HTMLSelectElement).value as 'required' | 'optional' })"
+          >
+            <option value="required">Required occupant / crew aggregate</option>
+            <option value="optional">Optional passenger (zero means empty)</option>
+          </select>
+          <span class="field-hint">Older profiles default to required. Configure from your aircraft's loading arrangement.</span>
         </div>
       </div>
 
@@ -144,8 +179,8 @@
         </span>
       </div>
 
-      <div v-if="!isElectric || lp.fuelTank" class="row-footer">
-        <label v-if="!isElectric" class="toggle">
+      <div v-if="!isElectric" class="row-footer">
+        <label class="toggle">
           <input
             type="checkbox"
             :checked="!!lp.fuelTank"
@@ -306,7 +341,6 @@ import type {
 } from '@/core/adapters/aircraft.schema'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
 
-// @IMP-AC-VIEW-018@ (FROM: @REQ-AD-002@, @REQ-AD-003@, @REQ-AD-005@, @REQ-AD-011@, @REQ-AD-012@)
 
 type FuelType = AircraftProfileFuelTankExtension['permissibleFuelTypes'][number]
 type Category = NonNullable<AircraftProfileLoadPoint['allowableCategories']>[number]
@@ -330,7 +364,7 @@ const props = withDefaults(
      * per-row unusable/permissible/burn-sequence fields) is visible. Defaults
      * to `'combustion'` so existing callers that do not pass the prop retain
      * the full fuel editor. For `'electric'` airframes the fuel editor is
-     * suppressed entirely — see @REQ-AD-020@ and ADR-009. The schema's
+     * suppressed entirely — see REQ-AD-020 and ADR-009. The schema's
      * `ELECTRIC_AIRCRAFT_HAS_FUEL_TANK` guard backstops the UI omission.
      */
     powertrain?: 'combustion' | 'electric'
@@ -361,6 +395,7 @@ function patchFuelTank(idx: number, changes: Partial<AircraftProfileFuelTankExte
 
 function willPromoteToUnusable(lp: AircraftProfileLoadPoint): boolean {
   return (
+    lp.armLookup.length === 0 &&
     lp.fuelTank !== null &&
     lp.fuelTank.unusableFuel > 0 &&
     lp.defaultQuantity < lp.fuelTank.unusableFuel
@@ -376,9 +411,9 @@ function toggleFuelTank(idx: number, enabled: boolean): void {
       permissibleFuelTypes: ['AvGas 100LL'],
       burnSequences: [],
     }
-    patchRow(idx, { fuelTank: tank })
+    patchRow(idx, { fuelTank: tank, kind: 'fuel' })
   } else {
-    patchRow(idx, { fuelTank: null })
+    patchRow(idx, { fuelTank: null, kind: 'occupant' })
   }
 }
 
@@ -504,6 +539,7 @@ function hasBlankSequenceName(entries: readonly BurnSequenceEntry[]): boolean {
 function addRow(): void {
   const next: AircraftProfileLoadPoint = {
     name: '',
+    kind: 'occupant',
     arm: 0,
     armLookup: [],
     operationalLimit: null,
@@ -518,6 +554,7 @@ function addRow(): void {
 function addFuelTank(): void {
   const next: AircraftProfileLoadPoint = {
     name: 'Fuel Tank',
+    kind: 'fuel',
     arm: 0,
     armLookup: [],
     operationalLimit: null,

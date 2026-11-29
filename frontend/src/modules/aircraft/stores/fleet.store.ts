@@ -13,16 +13,17 @@
  * @see docs/architecture/aircraft-fleet-module.md
  */
 
+import { CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
+import { isVerificationDateValid } from '@/core/logic/profile-verification'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 import { AircraftProfileSchema } from '@/core/adapters/aircraft.schema'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
-import { fleetRepository } from '../services/fleet.repository'
+import { fleetRepository, type MigrationDiagnostic } from '../services/fleet.repository'
 import { validateIcaoRegistration, hasDuplicateRegistration } from '../services/profile.validator'
 import { useActiveAircraftStore } from './active-aircraft.store'
 
-// @IMP-AC-STORE-005@ (FROM: @REQ-AC-001@, @REQ-AC-003@, @REQ-AC-005@, @REQ-AC-006@)
 
 /** Thrown when attempting to mutate a Verified profile in-place. */
 export class VerifiedMutationError extends Error {
@@ -52,14 +53,60 @@ export type FleetNotification = {
   message: string
 }
 
-/** IndexedDB fleet hydration lifecycle for UI feedback (refs #158). */
+/** Thrown when a verification sign-off is missing its mandatory provenance. */
+export class IncompleteSignoffError extends Error {
+  constructor() {
+    super('Verification requires verifier initials and the POH revision verified against.')
+    this.name = 'IncompleteSignoffError'
+  }
+}
+
+/**
+ * Sign-off provenance the pilot must supply to verify a profile (REQ-AC-007).
+ * `verifiedOn` defaults to today's calendar date when omitted; `sourceWeighingDate`
+ * is derived by the store from the profile's active weighing report.
+ */
+export interface VerificationSignoff {
+  verifiedBy: string
+  pohRevision: string
+  verifiedOn?: string
+}
+
+export class InvalidVerificationDateError extends Error {
+  constructor() {
+    super('Verification date must be a real calendar date on or before today (UTC).')
+    this.name = 'InvalidVerificationDateError'
+  }
+}
+
+function resolveVerificationDate(date: string | undefined): string {
+  const now = new Date()
+  const verifiedOn = date?.trim() || now.toISOString().slice(0, 10)
+  if (!isVerificationDateValid(verifiedOn, now)) throw new InvalidVerificationDateError()
+  return verifiedOn
+}
+
+/** The active (latest by `validFrom`) weighing report date for an aircraft profile. */
+function activeWeighingDate(profile: AircraftProfile): string {
+  return [...profile.weighingReports].sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0]!
+    .validFrom
+}
+
+/** IndexedDB fleet hydration lifecycle for UI feedback. */
 export type FleetLoadState = 'LOADING' | 'READY' | 'ERROR'
 
 export const useFleetStore = defineStore('fleet', () => {
   // ─── State ────────────────────────────────────────────────────────────────
 
   const profiles = ref<AircraftProfile[]>([])
-  /** Start LOADING so fleet UI never shows an empty list before the first `loadAll()` (#158 hydration). */
+  /**
+   * Count of stored rows the last `loadAll()` could **not** read (future
+   * `schemaVersion` / corrupt). These rows still occupy IndexedDB and are
+   * destroyed by a Delete-All-Data wipe, so the data-rights view must surface
+   * them — they are excluded from a bulk export (DES-ARCH-011 §4.1).
+   */
+  const unreadableProfileCount = ref(0)
+  /** Start LOADING so fleet UI never shows an empty list before the first `loadAll()`. */
   const fleetLoadState = ref<FleetLoadState>('LOADING')
   const fleetLoadError = ref<string | null>(null)
   const notifications = ref<FleetNotification[]>([])
@@ -85,6 +132,26 @@ export const useFleetStore = defineStore('fleet', () => {
     })
   }
 
+  /**
+   * Surface one INFO notification per profile dropped by the schemaVersion
+   * migration registry on load. Each diagnostic corresponds to a
+   * profile that was either (a) stamped with a `schemaVersion` newer than this
+   * build can read (PWA-cache rollback) or (b) structurally corrupt at the
+   * storage layer. Without this, dropped profiles would silently disappear
+   * from the pilot's fleet view — they need to know the aircraft was not
+   * deleted, only skipped for this load.
+   */
+  function emitMigrationDiagnostics(diagnostics: readonly MigrationDiagnostic[]): void {
+    for (const d of diagnostics) {
+      const detailWithId = d.id ? `${d.detail} (id: ${d.id})` : d.detail
+      notifications.value.push({
+        type: 'INFO',
+        code: 'INFO-AC-001',
+        message: detailWithId,
+      })
+    }
+  }
+
   function clearNotifications(): void {
     notifications.value = []
   }
@@ -96,10 +163,17 @@ export const useFleetStore = defineStore('fleet', () => {
     fleetLoadState.value = 'LOADING'
     fleetLoadError.value = null
     try {
-      profiles.value = await fleetRepository.findAll()
+      const { profiles: loaded, diagnostics } = await fleetRepository.findAllWithDiagnostics()
+      profiles.value = loaded
+      unreadableProfileCount.value = diagnostics.length
+      emitMigrationDiagnostics(diagnostics)
       fleetLoadState.value = 'READY'
     } catch (err) {
       fleetLoadState.value = 'ERROR'
+      // The read failed, so the prior count is unknowable — clear it rather than
+      // leave a stale "N unreadable profiles" warning rendering next to the
+      // load-error banner (e.g. a failing reload after a wipe).
+      unreadableProfileCount.value = 0
       fleetLoadError.value =
         err instanceof Error ? err.message : 'Failed to load aircraft fleet from storage.'
     }
@@ -108,11 +182,11 @@ export const useFleetStore = defineStore('fleet', () => {
   /**
    * Create a new aircraft profile (always starts as Draft).
    * Validates ICAO registration format and emits duplicate warning if needed.
-   * If `ownerId` is absent or empty, a UUID is auto-generated.
+   * An omitted owner stays null until an actual identity/sync design exists.
    */
   async function createProfile(
     data: Omit<AircraftProfile, 'id' | 'status' | 'schemaVersion' | 'ownerId'> & {
-      ownerId?: string
+      ownerId?: string | null
     },
   ): Promise<AircraftProfile> {
     if (!validateIcaoRegistration(data.registration)) {
@@ -125,10 +199,9 @@ export const useFleetStore = defineStore('fleet', () => {
 
     const newProfile: AircraftProfile = AircraftProfileSchema.parse({
       ...data,
-      ownerId: data.ownerId && data.ownerId.trim() !== '' ? data.ownerId : uuidv4(),
       id: uuidv4(),
       status: 'draft',
-      schemaVersion: 1,
+      schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION,
     })
 
     await fleetRepository.create(newProfile)
@@ -136,11 +209,21 @@ export const useFleetStore = defineStore('fleet', () => {
     return newProfile
   }
 
+  async function restoreProfiles(batch: readonly AircraftProfile[]): Promise<void> {
+    // Snapshot before yielding so the reviewed records cannot change during persistence.
+    const restored = batch.map((p) => AircraftProfileSchema.parse(p))
+    await fleetRepository.restoreBatch(restored)
+    profiles.value.push(...restored)
+  }
+
   /**
    * Update an existing Draft profile.
    * BLOCKS updates to Verified profiles — use editVerifiedProfile() instead.
    */
-  async function updateProfile(id: string, changes: Partial<AircraftProfile>): Promise<AircraftProfile> {
+  async function updateProfile(
+    id: string,
+    changes: Partial<AircraftProfile>,
+  ): Promise<AircraftProfile> {
     const existing = profiles.value.find((p) => p.id === id)
     if (!existing) {
       throw new Error(`Profile not found: ${id}`)
@@ -164,6 +247,8 @@ export const useFleetStore = defineStore('fleet', () => {
       ...changes,
       id,
       status: 'draft',
+      // A Draft is by definition unverified — never carry a stale sign-off (REQ-AC-007).
+      verification: undefined,
     })
 
     await fleetRepository.update(updated)
@@ -187,10 +272,16 @@ export const useFleetStore = defineStore('fleet', () => {
    * Creates a new immutable verified snapshot (new UUID, same data, status='verified').
    * Deletes the original Draft.
    *
+   * A verification sign-off (REQ-AC-007) is mandatory: the pilot must supply
+   * their initials and the POH revision checked against. The store stamps the
+   * provenance with the sign-off date (defaulting to today) and binds it to the
+   * profile's active weighing report, so a later source edit or an aged sign-off
+   * is detectable by {@link evaluateVerificationFreshness}.
+   *
    * SAFETY: The new Verified snapshot is written to IndexedDB before the Draft is removed.
    * If any step fails the fleet remains consistent.
    */
-  async function verifyProfile(id: string): Promise<AircraftProfile> {
+  async function verifyProfile(id: string, signoff: VerificationSignoff): Promise<AircraftProfile> {
     const draft = profiles.value.find((p) => p.id === id)
     if (!draft) {
       throw new Error(`Profile not found: ${id}`)
@@ -199,10 +290,23 @@ export const useFleetStore = defineStore('fleet', () => {
       throw new Error(`Profile "${id}" is already verified.`)
     }
 
+    const verifiedOn = resolveVerificationDate(signoff.verifiedOn)
+    const verifiedBy = signoff.verifiedBy.trim()
+    const pohRevision = signoff.pohRevision.trim()
+    if (verifiedBy === '' || pohRevision === '') {
+      throw new IncompleteSignoffError()
+    }
+
     const snapshot: AircraftProfile = AircraftProfileSchema.parse({
       ...draft,
       id: uuidv4(),
       status: 'verified',
+      verification: {
+        verifiedOn,
+        verifiedBy,
+        pohRevision,
+        sourceWeighingDate: activeWeighingDate(draft),
+      },
     })
 
     // Write the Verified snapshot first, then delete the Draft
@@ -219,6 +323,61 @@ export const useFleetStore = defineStore('fleet', () => {
     }
 
     return snapshot
+  }
+
+  /**
+   * Re-attest an already-Verified profile (REQ-AC-007).
+   *
+   * Used to refresh an *expired* or *source-changed* verification without
+   * touching the safety data: it re-stamps the provenance (new sign-off date,
+   * initials, POH revision) and re-binds it to the profile's current active
+   * weighing report, keeping the same id and `verified` status. This is a
+   * re-attestation, not a data mutation — the envelope/MTOM/weighing values are
+   * untouched, so it does not breach the Verified-data immutability contract.
+   */
+  async function reverifyProfile(
+    id: string,
+    signoff: VerificationSignoff,
+  ): Promise<AircraftProfile> {
+    const existing = profiles.value.find((p) => p.id === id)
+    if (!existing) {
+      throw new Error(`Profile not found: ${id}`)
+    }
+    if (existing.status !== 'verified') {
+      throw new Error(`Profile "${id}" is not verified — use verifyProfile() for draft profiles.`)
+    }
+
+    const verifiedOn = resolveVerificationDate(signoff.verifiedOn)
+    const verifiedBy = signoff.verifiedBy.trim()
+    const pohRevision = signoff.pohRevision.trim()
+    if (verifiedBy === '' || pohRevision === '') {
+      throw new IncompleteSignoffError()
+    }
+
+    const reattested: AircraftProfile = AircraftProfileSchema.parse({
+      ...existing,
+      id,
+      status: 'verified',
+      verification: {
+        verifiedOn,
+        verifiedBy,
+        pohRevision,
+        sourceWeighingDate: activeWeighingDate(existing),
+      },
+    })
+
+    await fleetRepository.update(reattested)
+    const idx = profiles.value.findIndex((p) => p.id === id)
+    if (idx !== -1) {
+      profiles.value[idx] = reattested
+    }
+
+    const activeStore = useActiveAircraftStore()
+    if (activeStore.activeProfile?.id === id) {
+      activeStore.setActiveProfile(reattested)
+    }
+
+    return reattested
   }
 
   /**
@@ -251,6 +410,9 @@ export const useFleetStore = defineStore('fleet', () => {
       ...changes,
       id,
       status: 'draft',
+      // Editing a Verified record invalidates its sign-off — drop the provenance
+      // so the new Draft cannot misrepresent stale verification (REQ-AC-007).
+      verification: undefined,
     })
 
     await fleetRepository.update(draftCopy)
@@ -282,6 +444,7 @@ export const useFleetStore = defineStore('fleet', () => {
   return {
     // State
     profiles,
+    unreadableProfileCount,
     fleetLoadState,
     fleetLoadError,
     isLoading,
@@ -289,9 +452,11 @@ export const useFleetStore = defineStore('fleet', () => {
     // Actions
     loadAll,
     createProfile,
+    restoreProfiles,
     updateProfile,
     deleteProfile,
     verifyProfile,
+    reverifyProfile,
     editVerifiedProfile,
     checkDraftWarning,
     clearNotifications,

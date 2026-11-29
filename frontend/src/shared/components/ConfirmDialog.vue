@@ -1,4 +1,3 @@
-<!-- @IMP-UI-SHARED-003@ (FROM: @REQ-UI-011@) -->
 <template>
   <!--
     Accessible, dark-mode-safe confirmation modal — the in-app replacement for
@@ -57,7 +56,6 @@
 </template>
 
 <script setup lang="ts">
-// @IMP-UI-SHARED-004@ (FROM: @REQ-UI-011@)
 import { nextTick, ref, watch } from 'vue'
 
 let uid = 0
@@ -161,7 +159,7 @@ function onCancel(): void {
 }
 
 .confirm-dialog__btn {
-  min-height: 44px; /* WCAG 2.2 AAA touch target — gloved cockpit use */
+  min-height: 44px;
   padding: var(--space-2, 0.5rem) var(--space-5, 1.5rem);
   border-radius: var(--radius-md, 6px);
   font: inherit;
@@ -191,7 +189,7 @@ function onCancel(): void {
 
 .confirm-dialog__btn--danger {
   background: var(--color-critical, #dc2626);
-  color: var(--neutral-0, #fff);
+  color: var(--color-on-critical, #fff);
 }
 
 .confirm-dialog__btn--danger:hover {

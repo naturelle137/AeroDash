@@ -6,7 +6,6 @@
  * @see frontend/src/modules/aircraft/views/AircraftProfileEditorView.vue
  */
 
-// @UT-AC-VIEW-130@ (FROM: @IMP-AC-VIEW-015@, @IMP-AC-VIEW-016@)
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -126,14 +125,12 @@ describe('AircraftProfileEditorView — hydration', () => {
     setActivePinia(createPinia())
   })
 
-  // @UT-AC-VIEW-130@
   it('loads the profile by route id and shows its registration', async () => {
     const profile = makeProfile({ registration: 'G-ABCD' })
     const { wrapper } = await mountEditor({ profile })
     expect(wrapper.text()).toContain('G-ABCD')
   })
 
-  // @UT-AC-VIEW-131@
   it('shows verified notice only when source profile is verified', async () => {
     const verified = makeProfile({ status: 'verified' })
     const { wrapper } = await mountEditor({ profile: verified })
@@ -141,7 +138,6 @@ describe('AircraftProfileEditorView — hydration', () => {
     expect(wrapper.text()).toContain('Save (converts to Draft)')
   })
 
-  // @UT-AC-VIEW-132@
   it('shows draft save label when source is draft', async () => {
     const draft = makeProfile({ status: 'draft' })
     const { wrapper } = await mountEditor({ profile: draft })
@@ -154,7 +150,23 @@ describe('AircraftProfileEditorView — save dispatch', () => {
     setActivePinia(createPinia())
   })
 
-  // @UT-AC-VIEW-133@
+  it('validates and saves passenger edits through the verified draft path', async () => {
+    const verified = makeProfile({ status: 'verified', passengerProfiles: [{ name: 'Old', standardWeight: 80, unit: 'kg' }] })
+    const editVerifiedProfile = vi.fn<(id: string, changes: Partial<AircraftProfile>) => Promise<AircraftProfile>>().mockResolvedValue(verified)
+    const { wrapper } = await mountEditor({ profile: verified, fleetOverrides: { editVerifiedProfile } })
+    const section = wrapper.findAll('button').find((button) => button.text().includes('Passenger Profiles'))!
+    await section.trigger('click')
+    await wrapper.find(`[id="${verified.id}-passengers-name-0"]`).setValue('  ')
+    expect(wrapper.find('.btn-primary').attributes('disabled')).toBeDefined()
+    await wrapper.find(`[id="${verified.id}-passengers-name-0"]`).setValue('Adult')
+    await wrapper.find(`[id="${verified.id}-passengers-weight-0"]`).setValue('180')
+    await wrapper.find(`[id="${verified.id}-passengers-unit-0"]`).setValue('lbs')
+    expect(verified.passengerProfiles[0]).toEqual({ name: 'Old', standardWeight: 80, unit: 'kg' })
+    await wrapper.find('.btn-primary').trigger('click')
+    await flushPromises()
+    expect(editVerifiedProfile).toHaveBeenCalledWith(verified.id, expect.objectContaining({ passengerProfiles: [{ name: 'Adult', standardWeight: 180, unit: 'lbs' }] }))
+  })
+
   it('calls updateProfile when saving a Draft', async () => {
     const draft = makeProfile({ status: 'draft' })
     const updateProfile = vi.fn<(id: string, changes: Partial<AircraftProfile>) => Promise<AircraftProfile>>()
@@ -178,7 +190,6 @@ describe('AircraftProfileEditorView — save dispatch', () => {
     expect(args[1]).not.toHaveProperty('status')
   })
 
-  // @UT-AC-VIEW-134@
   it('calls editVerifiedProfile when saving a Verified profile', async () => {
     const verified = makeProfile({ status: 'verified' })
     const updateProfile = vi.fn<(id: string, changes: Partial<AircraftProfile>) => Promise<AircraftProfile>>()
@@ -196,7 +207,6 @@ describe('AircraftProfileEditorView — save dispatch', () => {
     expect(updateProfile).not.toHaveBeenCalled()
   })
 
-  // @UT-AC-VIEW-135@
   it('keeps save button disabled when there are no changes (no draft-bump on open)', async () => {
     const draft = makeProfile({ status: 'draft' })
     const { wrapper } = await mountEditor({ profile: draft })
@@ -205,7 +215,6 @@ describe('AircraftProfileEditorView — save dispatch', () => {
     expect(wrapper.text()).toContain('No changes')
   })
 
-  // @UT-AC-VIEW-136@
   it('enables save and shows unsaved-changes indicator when a field is edited', async () => {
     const draft = makeProfile({ status: 'draft' })
     const { wrapper } = await mountEditor({ profile: draft })
@@ -222,7 +231,6 @@ describe('AircraftProfileEditorView — navigation', () => {
     setActivePinia(createPinia())
   })
 
-  // @UT-AC-VIEW-137@
   it('navigates back to fleet list when Cancel is clicked with no changes', async () => {
     const draft = makeProfile({ status: 'draft' })
     const { wrapper, router } = await mountEditor({ profile: draft })
@@ -232,7 +240,6 @@ describe('AircraftProfileEditorView — navigation', () => {
   })
 })
 
-// @UT-AC-VIEW-138@ (FROM: @IMP-AC-VIEW-015@, @REQ-AD-022@)
 describe('AircraftProfileEditorView — powertrain immutability & battery pack', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -288,5 +295,126 @@ describe('AircraftProfileEditorView — powertrain immutability & battery pack',
 
     const save = wrapper.find('.btn-primary')
     expect(save.attributes('disabled')).toBeDefined()
+  })
+})
+
+describe('AircraftProfileEditorView — wind limits', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('renders the Wind Limits section with a "Not set" summary for a profile without limits', async () => {
+    const draft = makeProfile({ status: 'draft' })
+    const { wrapper } = await mountEditor({ profile: draft })
+    expect(wrapper.text()).toContain('Wind Limits')
+    expect(wrapper.text()).toContain('Not set')
+  })
+
+  it('persists an added crosswind limit through the save payload', async () => {
+    const draft = makeProfile({ status: 'draft' })
+    const updateProfile = vi
+      .fn<(id: string, changes: Partial<AircraftProfile>) => Promise<AircraftProfile>>()
+      .mockResolvedValue(draft)
+    const { wrapper } = await mountEditor({
+      profile: draft,
+      fleetOverrides: { updateProfile },
+    })
+
+    // AccordionSection uses v-show, so the section controls are in the DOM even
+    // while the accordion is collapsed by default. `.btn-add-row` is shared with
+    // the Load Stations section, so disambiguate by the button label.
+    const addWindLimit = wrapper
+      .findAll('.btn-add-row')
+      .find((b) => b.text().includes('Add Wind Limit'))
+    expect(addWindLimit).toBeDefined()
+    await addWindLimit!.trigger('click')
+    await nextTick()
+    await wrapper.find(`input[id="${draft.id}-windlimits-value-0"]`).setValue('15')
+    await nextTick()
+
+    await wrapper.find('.btn-primary').trigger('click')
+    await flushPromises()
+
+    expect(updateProfile).toHaveBeenCalledTimes(1)
+    const changes = updateProfile.mock.calls[0]![1]
+    expect(changes.windLimits).toEqual([
+      { component: 'MaxCrosswind', value: 15, classification: 'Demonstrated' },
+    ])
+  })
+})
+
+describe('AircraftProfileEditorView — incomplete lookup source preservation', () => {
+  it.each([false, true])('preserves lookup quantities during unrelated save or unit correction (%s)', async (correctUnit) => {
+    const tank = {
+      name: 'Legacy tank', arm: null,
+      armLookup: [{ massOrVolume: 0, moment: 0 }, { massOrVolume: 50, moment: 150 }],
+      operationalLimit: null, defaultQuantity: 0, unit: '', allowableCategories: null,
+      fuelTank: { unusableFuel: 10, permissibleFuelTypes: ['AvGas 100LL' as const], burnSequences: [] },
+    }
+    const profile = makeProfile({ loadPoints: [tank] })
+    const updateProfile = vi.fn<() => Promise<AircraftProfile>>().mockResolvedValue(profile)
+    const { wrapper } = await mountEditor({ profile, fleetOverrides: { updateProfile } })
+    await wrapper.get('input[id$="refDatumDesc"]').setValue('Changed synthetic datum')
+    if (correctUnit) await wrapper.get('select[id$="unit-0"]').setValue('kg')
+    const save = wrapper.findAll('button').find((button) => button.text() === 'Save Draft')!
+    await save.trigger('click')
+    await flushPromises()
+    expect(updateProfile).toHaveBeenCalledWith(profile.id, expect.objectContaining({ loadPoints: [{ ...tank, unit: correctUnit ? 'kg' : '' }] }))
+    expect(profile.loadPoints).toEqual([tank])
+  })
+})
+
+describe('AircraftProfileEditorView — powertrain-gated fuel controls', () => {
+  const tank = {
+    name: 'Stored tank', arm: 1, armLookup: [], operationalLimit: null,
+    defaultQuantity: 0, unit: 'kg', allowableCategories: null,
+    fuelTank: { unusableFuel: 1, permissibleFuelTypes: ['AvGas 100LL' as const], burnSequences: [] },
+  }
+
+  it('hides fuel-tank controls for an electric profile and saves stored tank data unchanged', async () => {
+    const profile = makeProfile({
+      powertrain: 'electric',
+      batteryPack: { usableEnergyKwh: 24.8, reserveFloorKwh: 4 },
+      loadPoints: [tank],
+    })
+    const updateProfile = vi.fn<() => Promise<AircraftProfile>>().mockResolvedValue(profile)
+    const { wrapper } = await mountEditor({ profile, fleetOverrides: { updateProfile } })
+    expect(wrapper.find('.btn-add-fuel').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('This station is a fuel tank')
+    expect(wrapper.text()).not.toContain('Permissible Fuel Types')
+    expect(wrapper.text()).not.toContain('Burn Sequences')
+    await wrapper.get('input[id$="refDatumDesc"]').setValue('Changed synthetic datum')
+    await wrapper.findAll('button').find((b) => b.text() === 'Save Draft')!.trigger('click')
+    await flushPromises()
+    expect(updateProfile).toHaveBeenCalledWith(
+      profile.id,
+      expect.objectContaining({ loadPoints: [tank] }),
+    )
+    const saved = (updateProfile.mock.calls[0] as unknown as [string, Partial<AircraftProfile>])[1]
+    expect(saved.loadPoints).toEqual(profile.loadPoints)
+  })
+
+  it('does not raise the default amount of a stored electric tank below its unusable fuel', async () => {
+    const raised = { ...tank, defaultQuantity: 0, fuelTank: { ...tank.fuelTank, unusableFuel: 5 } }
+    const profile = makeProfile({
+      powertrain: 'electric',
+      batteryPack: { usableEnergyKwh: 24.8, reserveFloorKwh: 4 },
+      loadPoints: [raised],
+    })
+    const updateProfile = vi.fn<() => Promise<AircraftProfile>>().mockResolvedValue(profile)
+    const { wrapper } = await mountEditor({ profile, fleetOverrides: { updateProfile } })
+    await wrapper.get('input[id$="refDatumDesc"]').setValue('Changed synthetic datum')
+    await wrapper.findAll('button').find((b) => b.text() === 'Save Draft')!.trigger('click')
+    await flushPromises()
+    const saved = (updateProfile.mock.calls[0] as unknown as [string, Partial<AircraftProfile>])[1]
+    expect(saved.loadPoints).toEqual([raised])
+  })
+
+  it('shows fuel-tank controls for a combustion profile', async () => {
+    const profile = makeProfile({ powertrain: 'combustion', loadPoints: [tank] })
+    const { wrapper } = await mountEditor({ profile })
+    expect(wrapper.find('.btn-add-fuel').exists()).toBe(true)
+    expect(wrapper.text()).toContain('This station is a fuel tank')
+    expect(wrapper.text()).toContain('Burn Sequences')
   })
 })

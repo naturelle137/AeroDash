@@ -13,7 +13,6 @@
  * @see AircraftProfile in `@/core/adapters/aircraft.schema`
  */
 
-// @IMP-MB-SVC-001@ (FROM: @REQ-MB-002@, @REQ-AC-005@)
 
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import type { AircraftContext } from '@/core/domain/aircraft.types'
@@ -46,6 +45,8 @@ export function mapFleetProfileToContext(profile: AircraftProfile): AircraftCont
     })),
     loadPoints: profile.loadPoints.map((lp) => ({
       name: lp.name,
+      ...(lp.kind ? { kind: lp.kind } : {}),
+      ...(lp.occupancy ? { occupancy: lp.occupancy } : {}),
       arm: lp.arm,
       armLookup: lp.armLookup,
       operationalLimit: lp.operationalLimit,

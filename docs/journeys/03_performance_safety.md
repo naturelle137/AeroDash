@@ -4,8 +4,6 @@ Focus: Behaviour at the limits of the performance envelope — extrapolation, ov
 
 ---
 
-<!-- @UJ-C-001@ (FROM: @REQ-PF-010@, @REQ-PF-012@) -->
-
 ## <a name="UJ-C-001"></a>UJ-C-001: Hot & High + Controlled Extrapolation
 
 **Persona:** Pilot
@@ -25,7 +23,17 @@ Focus: Behaviour at the limits of the performance envelope — extrapolation, ov
 
 **Outcome:** The pilot avoids taking an uncalculated risk in extreme conditions. Within the 10% extrapolation band, the system provides a highly conservative estimate with a penalty and requires acknowledgment. Beyond that, it refuses to calculate entirely.
 
-<!-- @UJ-C-002@ (FROM: @REQ-AP-003@, @REQ-AP-006@, @REQ-PF-008@, @REQ-PF-009@) -->
+### Variant: Advanced student (`P-STU-ADV`)
+
+**Persona:** Advanced student (PPL phase 3+) preparing a supervised hot-and-high or mountain sortie for a new endorsement.
+
+**Context:** Same aircraft, conditions and POH limits as above, in the pre-solo authorisation context. The student plans to discuss the result with the instructor.
+
+**Goal:** Recognise the edge of the envelope: extrapolated results carry a penalty and need acknowledgment, and conditions beyond the 10% band are refused.
+
+**Differences from the base journey:** The student treats the penalised extrapolation at 54 °C, its flag and acknowledgment gate, and the refusals at 57 °C and 11,100 ft as learning points, and does not read an extrapolated result as a comfortable margin. Extrapolation, acknowledgment and pressure-altitude behaviour are unchanged.
+
+**Out of scope:** The application does not model instructor review, approval or authorisation. The student and instructor handle that outside the application.
 
 ## <a name="UJ-C-002"></a>UJ-C-002: The "Unknown Airfield" (Manual Override)
 
@@ -45,8 +53,6 @@ Focus: Behaviour at the limits of the performance envelope — extrapolation, ov
 | **Awareness**           | Notices the "Unverified" flag on the results.                       | "Makes sense. It's relying entirely on my own inputs. I bear the responsibility." | The calculation produces results but the system overlays a warning indicating the data is pilot-provided and unverified.                   |
 
 **Outcome:** The pilot maintains full PIC authority to calculate performance for unlisted airfields, while the system clearly communicates that the results depend on unverified, pilot-provided data.
-
-<!-- @UJ-C-003@ (FROM: @REQ-PF-005@, @REQ-PF-017@) -->
 
 ## <a name="UJ-C-003"></a>UJ-C-003: Estimation Transparency (Missing Distance Type)
 

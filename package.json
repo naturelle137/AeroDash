@@ -1,10 +1,10 @@
 {
   "name": "aerodash-root",
-  "version": "0.3.0-alpha",
+  "version": "0.4.0-alpha.1",
   "private": true,
   "packageManager": "pnpm@10.32.1",
   "scripts": {
-    "release": "release-it",
+    "release": "node scripts/prepare-release.mjs",
     "prepare": "husky",
     "dev": "pnpm --filter frontend run dev",
     "build": "pnpm --filter frontend run build",
@@ -21,15 +21,16 @@
     "lint:ci:oxlint": "pnpm --filter frontend run lint:ci:oxlint",
     "lint:ci:eslint": "pnpm --filter frontend run lint:ci:eslint",
     "format": "pnpm --filter frontend run format",
-    "lint-staged": "lint-staged"
+    "lint-staged": "lint-staged",
+    "test:offline": "pnpm --filter frontend test:offline"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
     "@release-it/conventional-changelog": "^11.0.1",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.0",
-    "markdownlint-cli2": "^0.23.3",
+    "lint-staged": "^17.6.1",
+    "markdownlint-cli2": "^0.24.1",
     "release-it": "^20.2.1"
   },
   "pnpm": {

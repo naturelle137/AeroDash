@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// @IMP-UI-VIEW-001@ (FROM: @REQ-UI-011@, @REQ-SYS-001@)
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppLogo from '@/shared/components/AppLogo.vue'
@@ -34,25 +33,25 @@ const modules: Module[] = [
   {
     id: 'performance',
     label: 'Performance',
-    description: 'TOLD: Takeoff, landing distances with corrections',
+    description: 'Inspect four raw POH table distances within supported bounds',
     path: '/performance',
-    soon: true,
+    soon: false,
     icon: 'pf',
   },
   {
     id: 'weather',
     label: 'Weather',
-    description: 'METAR, TAF, surface conditions, wind limits',
+    description: 'TAF forecast availability',
     path: '/weather',
-    soon: true,
+    soon: false,
     icon: 'wx',
   },
   {
     id: 'fuel',
     label: 'Fuel & Endurance',
-    description: 'Fuel planning, density correction, reserves',
-    path: '/fuel',
-    soon: true,
+    description: 'Plan fuel and reserves in Flight Preparation',
+    path: '/mass-balance',
+    soon: false,
     icon: 'fe',
   },
   {
@@ -66,16 +65,15 @@ const modules: Module[] = [
   },
   {
     id: 'airport',
-    label: 'Airport Database',
-    description: 'Runway data, AIP entries, local overrides',
+    label: 'Airport',
+    description: 'Enter and save unverified runway information offline',
     path: '/airport',
-    soon: true,
+    soon: false,
     icon: 'ap',
   },
 ]
 
 const activeModules = modules.filter((m) => !m.soon)
-const soonModules = modules.filter((m) => m.soon)
 </script>
 
 <template>
@@ -131,6 +129,17 @@ const soonModules = modules.filter((m) => m.soon)
               <circle cx="12" cy="4" r="2" stroke="currentColor" stroke-width="1.5" />
               <path d="M12 6v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
             </svg>
+            <!-- Performance -->
+            <svg v-else-if="mod.icon === 'pf'" width="28" height="28" viewBox="0 0 24 24" fill="none">
+              <path d="M3 17l4-6 4 3 4-8 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M3 21h18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+            <svg v-else-if="mod.icon === 'wx'" width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 15a5 5 0 10-9.5-.5A4 4 0 107 20h11a4 4 0 000-8h-.5" stroke="currentColor" stroke-width="1.5" /></svg>
+            <svg v-else-if="mod.icon === 'fe'" width="28" height="28" viewBox="0 0 24 24" fill="none">
+              <rect x="4" y="3" width="11" height="17" rx="2" stroke="currentColor" stroke-width="1.5" />
+              <path d="M15 8h3a1 1 0 011 1v6a1 1 0 01-1 1h-3M8 8h4M8 12h4M8 16h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+            <svg v-else-if="mod.icon === 'ap'" width="28" height="28" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5" /><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="1.5" /></svg>
             <!-- Fleet icon -->
             <svg v-else-if="mod.icon === 'fleet'" width="28" height="28" viewBox="0 0 24 24" fill="none">
               <path d="M21 7.5L10 12l5 3 2 6 4-13.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
@@ -150,55 +159,26 @@ const soonModules = modules.filter((m) => m.soon)
       </div>
     </section>
 
-    <!-- ─── Coming soon modules ────────────────────────────────────────────── -->
-    <section class="modules-section" aria-labelledby="soon-heading">
-      <h2 id="soon-heading" class="section-title">
-        Coming Soon
-        <span class="section-title__sub">More modules in active development</span>
-      </h2>
-      <div class="modules-grid modules-grid--soon">
-        <div
-          v-for="mod in soonModules"
-          :key="mod.id"
-          class="module-card module-card--soon"
-          :aria-label="`${mod.label} — coming soon`"
-        >
-          <div class="module-card__icon" aria-hidden="true">
-            <!-- Performance -->
-            <svg v-if="mod.icon === 'pf'" width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <path d="M3 17l4-6 4 3 4-8 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M3 21h18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-            </svg>
-            <!-- Weather -->
-            <svg v-else-if="mod.icon === 'wx'" width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <path d="M18 15a5 5 0 10-9.5-.5A4 4 0 107 20h11a4 4 0 000-8h-.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <!-- Fuel -->
-            <svg v-else-if="mod.icon === 'fe'" width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <rect x="4" y="3" width="11" height="17" rx="2" stroke="currentColor" stroke-width="1.5" />
-              <path d="M15 8h3a1 1 0 011 1v6a1 1 0 01-1 1h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-              <path d="M8 8h4M8 12h4M8 16h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-            </svg>
-            <!-- Fleet -->
-            <svg v-else-if="mod.icon === 'fleet'" width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <path d="M21 7.5L10 12l5 3 2 6 4-13.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
-              <path d="M10 12L3 9l3 3-3 3 7-3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
-            </svg>
-            <!-- Airport -->
-            <svg v-else-if="mod.icon === 'ap'" width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5" />
-              <path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-              <ellipse cx="12" cy="12" rx="5" ry="9" stroke="currentColor" stroke-width="1.5" />
-            </svg>
-          </div>
-          <div class="module-card__body">
-            <h3 class="module-card__title">{{ mod.label }}</h3>
-            <p class="module-card__desc">{{ mod.description }}</p>
-          </div>
-          <span class="soon-pill">Soon</span>
-        </div>
+    <!-- ─── Contribution entry point (REQ-SYS-017) ────────────────────────── -->
+    <section
+      class="contribution-entry"
+      aria-labelledby="contribute-entry-heading"
+      data-testid="home-contribute-entry"
+    >
+      <div class="contribution-entry__body">
+        <h2 id="contribute-entry-heading" class="contribution-entry__title">
+          Help improve AeroDash
+        </h2>
+        <p class="contribution-entry__sub">
+          Defect, idea, or security concern? The contribution hub guides you
+          through reporting — no GitHub knowledge required.
+        </p>
       </div>
+      <RouterLink to="/contribute" class="contribution-entry__cta">
+        Open contribution hub →
+      </RouterLink>
     </section>
+
 
   </div>
 </template>
@@ -249,8 +229,7 @@ const soonModules = modules.filter((m) => m.soon)
 
 .hero__logo-wrap {
   flex-shrink: 0;
-  color: var(--color-primary);
-  filter: drop-shadow(var(--glow-primary));
+  /* No filter here: it would isolate the logo from blend-mode backdrop merging. */
 }
 
 .hero__copy {
@@ -280,43 +259,6 @@ const soonModules = modules.filter((m) => m.soon)
   color: var(--color-text-secondary);
   margin: 0;
   font-style: italic;
-}
-
-/* ─── CTA button ─────────────────────────────────────────────────────────── */
-
-.cta-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-6);
-  background: var(--color-primary);
-  color: var(--color-primary-text);
-  font-weight: 600;
-  font-size: var(--text-base);
-  border-radius: var(--radius-lg);
-  text-decoration: none;
-  box-shadow: var(--shadow-md), var(--glow-primary);
-  transition:
-    background var(--transition-fast),
-    box-shadow var(--transition-fast),
-    transform var(--transition-fast);
-  align-self: flex-start;
-  min-height: 44px;
-}
-
-.cta-btn:hover {
-  background: var(--color-primary-hover);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-lg), var(--glow-primary);
-}
-
-.cta-btn:active {
-  transform: translateY(0);
-}
-
-.cta-btn:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 3px;
 }
 
 .hero__disclaimer {
@@ -461,6 +403,65 @@ const soonModules = modules.filter((m) => m.soon)
 
 /* ─── Responsive ─────────────────────────────────────────────────────────── */
 
+/* ─── Contribution entry ────────────────────────────────────────────────── */
+
+.contribution-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  justify-content: space-between;
+  padding: var(--space-5) var(--space-6);
+  background: var(--color-surface-card);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-xl);
+}
+
+.contribution-entry__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.contribution-entry__title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.contribution-entry__sub {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+}
+
+.contribution-entry__cta {
+  flex-shrink: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary);
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.contribution-entry__cta:hover,
+.contribution-entry__cta:focus-visible {
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  outline: none;
+}
+
+.contribution-entry__cta:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 @media (max-width: 767.98px) {
   .home-view {
     padding: var(--space-4);
@@ -478,6 +479,12 @@ const soonModules = modules.filter((m) => m.soon)
 
   .modules-grid {
     grid-template-columns: 1fr;
+  }
+
+  .contribution-entry {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: var(--space-4);
   }
 }
 </style>

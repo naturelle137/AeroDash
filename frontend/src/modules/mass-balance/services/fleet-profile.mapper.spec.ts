@@ -4,7 +4,6 @@
  * @see fleet-profile.mapper.ts
  */
 
-// @UT-MB-SVC-001@ (FROM: @IMP-MB-SVC-001@)
 
 import { describe, it, expect } from 'vitest'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
@@ -108,5 +107,21 @@ describe('mapFleetProfileToContext', () => {
   it('converts mtom → maxTakeoffMass on certification categories', () => {
     const ctx = mapFleetProfileToContext(buildCombustionProfile())
     expect(ctx.certificationCategories[0]!.maxTakeoffMass).toBe(1157)
+  })
+
+  it('forwards an explicit station kind and omits it for legacy load points', () => {
+    const profile = buildCombustionProfile()
+    expect('kind' in mapFleetProfileToContext(profile).loadPoints[0]!).toBe(false)
+
+    profile.loadPoints[0] = { ...profile.loadPoints[0]!, kind: 'baggage' }
+    expect(mapFleetProfileToContext(profile).loadPoints[0]!.kind).toBe('baggage')
+  })
+})
+
+describe('occupancy mapping', () => {
+  it.each(['required', 'optional', undefined] as const)('forwards %s without automatic migration', (occupancy) => {
+    const profile = buildCombustionProfile()
+    profile.loadPoints[0]!.occupancy = occupancy
+    expect(mapFleetProfileToContext(profile).loadPoints[0]!.occupancy).toBe(occupancy)
   })
 })

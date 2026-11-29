@@ -35,10 +35,6 @@ export default defineConfigWithVueTs(
     },
   },
 
-  {
-    ignores: ['**/.tools/shtracer**'],
-  },
-
   globalIgnores([
     '**/dist/**',
     '**/dist-ssr/**',

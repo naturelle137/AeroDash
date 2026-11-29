@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import type { Violation } from '../domain/mass-balance.math-types'
 
-// @IMP-SYS-CORE-002@ (FROM: @REQ-SYS-008@, @DES-ARCH-001@)
 export const mapZodErrorToViolations = (error: z.ZodError): Violation[] => {
   return error.issues.map((err) => {
     const pArray = err.path || []
@@ -30,6 +29,10 @@ export const mapZodErrorToViolations = (error: z.ZodError): Violation[] => {
         'OUT_OF_RANGE',
         'TOO_MANY_ITEMS',
         'DUPLICATE_INDEX',
+        'BELOW_UNUSABLE',
+        'INVALID_GEOMETRY',
+        'LOOKUP_OUT_OF_RANGE',
+        'NUMERIC_OVERFLOW',
       ].includes(err.message)
     ) {
       code = err.message as Violation['code']
@@ -42,6 +45,14 @@ export const mapZodErrorToViolations = (error: z.ZodError): Violation[] => {
     return {
       type: 'INVALID_INPUT',
       field: fieldPath,
+      // Surface the structured Zod path so consumers can dispatch on path
+      // segments without regex-parsing `field`. Kept alongside the legacy
+      // stringified `field` for backwards compatibility.
+      //
+      // Zod issue paths are `PropertyKey[]` (string | number | symbol); the
+      // Violation contract narrows symbols out because they are never used
+      // by mass-balance schemas and would lose information when stringified.
+      path: pArray.filter((p): p is string | number => typeof p !== 'symbol'),
       code,
     }
   })

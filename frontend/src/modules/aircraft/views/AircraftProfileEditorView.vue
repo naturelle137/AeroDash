@@ -1,6 +1,5 @@
 <template>
-  <!-- @IMP-AC-VIEW-015@ (FROM: @REQ-AC-001@, @REQ-AC-005@, @REQ-AD-001@, @REQ-AD-002@, @REQ-AD-003@, @REQ-AD-004@, @REQ-AD-005@, @REQ-AD-007@, @REQ-AD-011@, @REQ-AD-012@, @REQ-AD-013@, @REQ-AD-014@, @REQ-AD-018@, @REQ-AD-019@) -->
-  <main class="profile-editor-view">
+  <div class="profile-editor-view">
     <header class="editor-header">
       <div class="editor-title">
         <button type="button" class="btn-back" @click="onCancel">← Back to Fleet</button>
@@ -9,7 +8,7 @@
       <div v-if="source" class="editor-subtitle">
         <strong>{{ source.registration }}</strong>
         — {{ source.manufacturer }} {{ source.model }}
-        <ProfileStatusBadge :status="source.status" />
+        <ProfileStatusBadge :status="source.status" :expired="sourceVerificationExpired" />
       </div>
     </header>
 
@@ -90,7 +89,25 @@
         <LoadPointsSection
           v-model="loadPoints"
           :available-categories="availableCategoryNames"
+          :powertrain="draft?.powertrain ?? 'combustion'"
           :section-id="`${profileId}-loadpoints`"
+        />
+      </AccordionSection>
+
+      <AccordionSection title="Passenger Profiles" :section-id="`${profileId}-passengers`" :model-value="openSections.passengers" @update:model-value="openSections.passengers = $event">
+        <PassengerProfilesSection v-model="passengerProfiles" :section-id="`${profileId}-passengers`" />
+      </AccordionSection>
+
+      <AccordionSection
+        title="Wind Limits"
+        :summary="windLimitsSummary"
+        :section-id="`${profileId}-windlimits`"
+        :model-value="openSections.windLimits"
+        @update:model-value="openSections.windLimits = $event"
+      >
+        <WindLimitsSection
+          v-model="windLimits"
+          :section-id="`${profileId}-windlimits`"
         />
       </AccordionSection>
 
@@ -116,7 +133,7 @@
         </button>
       </div>
     </footer>
-  </main>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -127,9 +144,12 @@ import type {
   AircraftProfileBatteryPack,
   AircraftProfileCertificationCategory,
   AircraftProfileLoadPoint,
+  AircraftProfilePassengerProfile,
   AircraftProfileWeighingReport,
+  AircraftProfileWindLimit,
 } from '@/core/adapters/aircraft.schema'
 import { sortEnvelopeCcw } from '@/core/logic/envelope-sort'
+import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
 import { useFleetStore } from '../stores/fleet.store'
 import { validateIcaoRegistration } from '../services/profile.validator'
 import AccordionSection from '../components/AccordionSection.vue'
@@ -138,9 +158,11 @@ import EnvelopeSection from '../components/EnvelopeSection.vue'
 import LoadPointsSection from '../components/LoadPointsSection.vue'
 import WeighingReportsSection from '../components/WeighingReportsSection.vue'
 import BatteryPackSection from '../components/BatteryPackSection.vue'
+import WindLimitsSection from '../components/WindLimitsSection.vue'
+import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
+import { validPassengerProfile } from '../services/passenger-profile.validator'
 import ProfileStatusBadge from '../components/ProfileStatusBadge.vue'
 
-// @IMP-AC-VIEW-016@ (FROM: @REQ-AC-001@, @REQ-AC-005@, @REQ-AD-001@, @REQ-AD-002@, @REQ-AD-003@, @REQ-AD-004@, @REQ-AD-005@, @REQ-AD-007@, @REQ-AD-011@, @REQ-AD-012@, @REQ-AD-013@, @REQ-AD-014@, @REQ-AD-018@, @REQ-AD-019@)
 
 const route = useRoute()
 const router = useRouter()
@@ -162,6 +184,8 @@ const openSections = reactive({
   loadPoints: true,
   weighing: true,
   battery: true,
+  windLimits: false,
+  passengers: false,
 })
 
 const identityFields = computed<IdentityFields>({
@@ -229,7 +253,18 @@ const loadPoints = computed<AircraftProfileLoadPoint[]>({
   },
 })
 
+const passengerProfiles = computed<AircraftProfilePassengerProfile[]>({
+  get: () => draft.value?.passengerProfiles ?? [],
+  set: (next) => { if (draft.value) draft.value = { ...draft.value, passengerProfiles: next } },
+})
+
 const isElectric = computed(() => draft.value?.powertrain === 'electric')
+
+// Reflect an expired/source-changed sign-off in the header badge so the pilot
+// sees that the loaded Verified profile is no longer a live verification.
+const sourceVerificationExpired = computed(
+  () => source.value !== null && evaluateVerificationFreshness(source.value, new Date()).requiresReverification,
+)
 
 // Fallback seed mirrors the wizard's BatteryPackSection default — only used in
 // the unlikely case that a legacy electric profile slipped through without a
@@ -242,6 +277,16 @@ const batteryPack = computed<AircraftProfileBatteryPack>({
   set(next: AircraftProfileBatteryPack): void {
     if (!draft.value) return
     draft.value = { ...draft.value, batteryPack: next }
+  },
+})
+
+const windLimits = computed<AircraftProfileWindLimit[]>({
+  get(): AircraftProfileWindLimit[] {
+    return draft.value?.windLimits ?? []
+  },
+  set(next: AircraftProfileWindLimit[]): void {
+    if (!draft.value) return
+    draft.value = { ...draft.value, windLimits: next }
   },
 })
 
@@ -280,6 +325,12 @@ const batteryPackSummary = computed(() => {
   return `${bp.usableEnergyKwh} kWh usable · ${bp.reserveFloorKwh} kWh reserve`
 })
 
+const windLimitsSummary = computed(() => {
+  const n = windLimits.value.length
+  if (n === 0) return 'Not set'
+  return n === 1 ? '1 limit' : `${n} limits`
+})
+
 const isDirty = computed(() => {
   if (!source.value || !draft.value) return false
   return JSON.stringify(source.value) !== JSON.stringify(draft.value)
@@ -288,6 +339,7 @@ const isDirty = computed(() => {
 const canSave = computed(() => {
   const d = draft.value
   if (!d) return false
+  if (!d.passengerProfiles.every(validPassengerProfile)) return false
   if (!validateIcaoRegistration(d.registration)) return false
   if (d.weighingReports.length < 1) return false
   const weighingOk = d.weighingReports.every(
@@ -390,13 +442,13 @@ async function onSave(): Promise<void> {
       }))
     }
 
-    // Promote fuel-tank defaultQuantity up to unusableFuel when the pilot left
-    // it below the unusable floor. A fuel tank that is physically incapable of
-    // being drained below its unusable quantity must never be saved with a
-    // lower default — it would contradict the POH and the M&B input clamp.
-    if (changes.loadPoints) {
+    // Preserve lookup source quantities during unit correction; raw fuel validation
+    // blocks a below-unusable default until the user deliberately corrects it.
+    // Fixed-arm tanks retain their existing default promotion.
+    // Electric profiles hide tank controls only; stored tank data passes through untouched.
+    if (changes.loadPoints && !isElectric.value) {
       changes.loadPoints = changes.loadPoints.map((lp) =>
-        lp.fuelTank && lp.fuelTank.unusableFuel > 0 && lp.defaultQuantity < lp.fuelTank.unusableFuel
+        lp.armLookup.length === 0 && lp.fuelTank && lp.fuelTank.unusableFuel > 0 && lp.defaultQuantity < lp.fuelTank.unusableFuel
           ? { ...lp, defaultQuantity: lp.fuelTank.unusableFuel }
           : lp,
       )

@@ -1,27 +1,138 @@
 <script setup lang="ts">
-// @IMP-UI-SHARED-002@ (FROM: @REQ-UI-011@, @REQ-SYS-001@)
-// @IMP-SYS-SHARED-003@ (FROM: @REQ-SYS-005@)
-// @IMP-SYS-SHARED-005@ (FROM: @REQ-SYS-006@)
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { RouterView, RouterLink, useRoute } from 'vue-router'
 import { useTheme } from '@/shared/composables/useTheme'
 import AppLogo from '@/shared/components/AppLogo.vue'
 import AppVersion from '@/shared/components/AppVersion.vue'
+import ConnectivityStatus from '@/shared/components/ConnectivityStatus.vue'
+import AppLockScreen from '@/shared/components/AppLockScreen.vue'
+import DisclaimerAcknowledgementModal from '@/shared/components/DisclaimerAcknowledgementModal.vue'
+import { wipeAllLocalData } from '@/modules/aircraft/services/data-rights.service'
+import { useAppLockStore } from '@/stores/app-lock.store'
 import { usePwaUpdateStore } from '@/stores/pwa-update.store'
-import { useAppVersionStore } from '@/stores/app-version.store'
+import { useAppVersionStore, attachConnectivityRefresh } from '@/stores/app-version.store'
+import { useDisclaimerAcknowledgementStore } from '@/stores/disclaimer-acknowledgement.store'
 
 const pwaStore = usePwaUpdateStore()
 const appVersionStore = useAppVersionStore()
+const disclaimerStore = useDisclaimerAcknowledgementStore()
+const disclaimerStorageWriteFailed = ref(false)
+const lockStore = useAppLockStore()
+onMounted(() => {
+  lockStore.load()
+  disclaimerStore.loadFromStorage()
+})
 
-// REQ-SYS-006: check minimum safe version on startup (online-only)
+const erasingForLock = ref(false)
+const lockEraseError = ref<string | null>(null)
+async function onLockErase(): Promise<void> {
+  erasingForLock.value = true
+  lockEraseError.value = null
+  try {
+    const report = await wipeAllLocalData()
+    if (report.complete) {
+      lockStore.reload()
+    } else {
+      // Stay locked so the warning remains visible and Retry is possible, even
+      // when the verifier itself was already removed (REQ-SYS-014).
+      lockEraseError.value =
+        'Deletion was incomplete; some data may remain on this device. Retry, then use the browser\u2019s \u201cClear site data\u201d for this site.'
+    }
+  } catch {
+    lockEraseError.value = 'Deletion failed. Retry, then use the browser\u2019s \u201cClear site data\u201d for this site.'
+  } finally {
+    erasingForLock.value = false
+  }
+}
+async function onDisclaimerAccept(): Promise<void> {
+  const ok = disclaimerStore.acknowledge()
+  disclaimerStorageWriteFailed.value = !ok
+  if (ok) {
+    // Move focus into the now-revealed content so keyboard / AT users are not
+    // stranded after the modal closes.
+    await nextTick()
+    document.getElementById('main-content')?.focus()
+  }
+}
+
+// REQ-SYS-006 / H-019 must pre-empt REQ-SYS-016 (M2): a kill-switched cold
+// start replaces the whole app with the version-blocked screen, so the
+// disclaimer overlay (and its inert guard on .app-shell) must stand down to
+// keep that screen reachable to assistive technologies.
+const disclaimerGateActive = computed(
+  () => disclaimerStore.gateOpen && !appVersionStore.versionBlocked,
+)
+// The access lock stands down for the version block for the same reason.
+const appLockActive = computed(() => lockStore.locked && !appVersionStore.versionBlocked)
+const shellGated = computed(() => disclaimerGateActive.value || appLockActive.value)
+
+// REQ-SYS-006 / H-019: check minimum safe version on every
+// mount. The check itself works offline — it reads the last-known
+// minSafeVersion from IndexedDB and enforces it even when navigator.onLine
+// is false — so resurrecting an old, kill-switched bundle via Service Worker
+// rollback cannot bypass the gate by going offline. When connectivity is
+// available we also opportunistically refresh from /version.json and bind
+// `window.online` so a return to network re-checks without a cold start.
+let detachVersionConnectivity: (() => void) | null = null
 onMounted(() => {
   void appVersionStore.checkMinSafeVersion()
+  // Detach any prior listener before re-binding. App.vue mounts once for the
+  // SPA lifetime today, so this is dead-code-safe, but it hardens against a
+  // future error-boundary / HMR re-mount leaking a duplicate listener (n1).
+  detachVersionConnectivity?.()
+  detachVersionConnectivity = attachConnectivityRefresh()
+})
+onBeforeUnmount(() => {
+  detachVersionConnectivity?.()
+  detachVersionConnectivity = null
 })
 
 const { theme, toggleTheme } = useTheme()
 const route = useRoute()
 
-const sidebarCollapsed = ref(false)
+const sidebarCollapsed = ref(window.matchMedia?.('(min-width: 768px) and (max-width: 1023.98px)').matches ?? false)
+
+// iOS Safari aggressively restores SPA pages from the back/forward cache
+// (bfcache) when the pilot uses the browser back button — or, more commonly
+// on a tablet, the swipe-back edge gesture — to return from a deep route
+// (e.g. /fleet/:id/edit → /fleet). The restored page comes back with its
+// previous DOM and JS state intact, but Vue's reactive bindings and any
+// pending microtasks are not re-initialised, so template @click handlers
+// silently no-op even though the button itself is still focusable and
+// visually enabled (the Fleet list Delete control). Listening
+// for `pageshow` with `event.persisted === true` lets us spot the bfcache
+// restore and force the active route component to remount cleanly via a
+// route key, which re-runs `onMounted` and re-binds every reactive handler.
+//
+// Scope: we only force-remount on routes we can safely tear down and rebuild.
+// Multi-step wizards and entry forms (/fleet/new, /fleet/:id/edit,
+// /mass-balance) hold partial pilot input in component-local refs — silently
+// wiping that input on an iOS app-switch / swipe-back would be a worse UX
+// regression than the original Delete-button bug. List/index views like
+// /fleet have no such hidden state, so a remount is safe there. Extend this
+// allowlist only after confirming the target route has no unsaved local
+// state (or after migrating that state to a store).
+//
+// The pageshow listener attaches in onMounted, so a `persisted=true` event
+// fired before App.vue itself is mounted (a bfcache restore on the very
+// first page load) is intentionally missed — at that point JS is freshly
+// initialised anyway and there is nothing to remount.
+const BFCACHE_REMOUNT_ROUTES: ReadonlySet<string> = new Set(['fleet'])
+const bfcacheNonce = ref(0)
+
+function handlePageShow(event: PageTransitionEvent): void {
+  if (event.persisted && BFCACHE_REMOUNT_ROUTES.has(String(route.name ?? ''))) {
+    bfcacheNonce.value += 1
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('pageshow', handlePageShow)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pageshow', handlePageShow)
+})
 
 interface NavItem {
   id: string
@@ -35,13 +146,19 @@ const navItems: NavItem[] = [
   { id: 'home',        label: 'Home',        path: '/',            icon: 'home' },
   { id: 'flight-prep', label: 'Flight Prep', path: '/mass-balance', icon: 'prep' },
   { id: 'fleet',       label: 'Fleet',       path: '/fleet',       icon: 'fleet' },
-  { id: 'weather',     label: 'Weather',     path: '/weather',     icon: 'wx',   soon: true },
-  { id: 'fuel',        label: 'Fuel',        path: '/fuel',        icon: 'fuel', soon: true },
-  { id: 'airport',     label: 'Airport DB',  path: '/airport',     icon: 'ap',   soon: true },
+  { id: 'weather',     label: 'Weather',     path: '/weather',     icon: 'wx' },
+  { id: 'airport',     label: 'Airport',     path: '/airport',     icon: 'ap' },
+  { id: 'privacy',     label: 'Privacy',     path: '/privacy',     icon: 'privacy' },
 ]
 
-/** Bottom nav shows 4 primary items on mobile */
-const bottomNavItems = navItems.slice(0, 4)
+// Mobile bottom nav (phone-width < 768px, where the sidebar is hidden): the
+// primary task destinations plus Privacy, so the GDPR data-rights surface
+// (REQ-SYS-014/015) stays reachable on phones. The icon-rail sidebar already
+// exposes every destination, including Privacy, at >= 768px.
+const BOTTOM_NAV_IDS = ['home', 'flight-prep', 'fleet', 'privacy'] as const
+const bottomNavItems = BOTTOM_NAV_IDS.map((id) => navItems.find((item) => item.id === id)).filter(
+  (item): item is NavItem => item !== undefined,
+)
 
 function isActive(item: NavItem): boolean {
   if (item.path === '/') return route.path === '/'
@@ -54,7 +171,12 @@ const themeLabel = computed(() =>
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'sidebar--collapsed': sidebarCollapsed }">
+  <div
+    class="app-shell"
+    :class="{ 'sidebar--collapsed': sidebarCollapsed }"
+    :inert="shellGated || undefined"
+    :aria-hidden="shellGated ? 'true' : undefined"
+  >
 
     <!-- ═══ Top header ══════════════════════════════════════════════════════ -->
     <header class="app-header" role="banner">
@@ -81,6 +203,8 @@ const themeLabel = computed(() =>
       </div>
 
       <div class="app-header__end">
+        <RouterLink to="/about" class="about-link">About</RouterLink>
+        <ConnectivityStatus />
         <!-- Theme toggle -->
         <button
           class="icon-btn"
@@ -157,6 +281,11 @@ const themeLabel = computed(() =>
                 <path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
                 <ellipse cx="10" cy="10" rx="4" ry="7" stroke="currentColor" stroke-width="1.5" />
               </svg>
+              <!-- Privacy (shield) -->
+              <svg v-else-if="item.icon === 'privacy'" width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <path d="M10 2l6 2.5v5c0 4-3 7-6 8-3-1-6-4-6-8v-5L10 2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                <path d="M7.5 10l2 2 3-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
             </span>
 
             <span class="sidebar-nav__label">{{ item.label }}</span>
@@ -166,8 +295,36 @@ const themeLabel = computed(() =>
         </li>
       </ul>
 
-      <!-- Sidebar footer: advisory + version -->
+      <!-- Sidebar footer: contribute link + advisory + version -->
       <div class="sidebar-footer">
+        <RouterLink
+          to="/contribute"
+          class="sidebar-contribute"
+          title="Help / contribute"
+          aria-label="Open the contribution hub"
+          data-testid="sidebar-contribute-link"
+        >
+          <span class="sidebar-contribute__icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+              <path
+                d="M4 5h12a2 2 0 012 2v6a2 2 0 01-2 2h-6l-4 3v-3H4a2 2 0 01-2-2V7a2 2 0 012-2z"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </span>
+          <span class="sidebar-contribute__label">Help / contribute</span>
+        </RouterLink>
+        <button
+          v-if="lockStore.enabled"
+          type="button"
+          class="sidebar-contribute"
+          data-testid="app-lock-now"
+          @click="lockStore.lock()"
+        >
+          <span class="sidebar-contribute__label">Lock AeroDash</span>
+        </button>
         <p class="sidebar-footer__text">Advisory only. Verify against POH/AFM.</p>
         <AppVersion />
       </div>
@@ -179,9 +336,35 @@ const themeLabel = computed(() =>
       <button class="pwa-update-btn" @click="pwaStore.applyUpdate()">Reload to update</button>
     </div>
 
+    <!-- ═══ Session-storage advisory ════════════════════════════════════════
+         Surfaced once per tab when sessionStorage is unreachable so the
+         pilot knows cold-start silent updates have been downgraded to the
+         consent-required banner path for the rest of the tab lifetime.
+         Dismissible; not auto-recovered (the failure is sticky for the tab). -->
+    <div
+      v-if="pwaStore.sessionStorageAdvisory"
+      class="session-storage-advisory"
+      role="status"
+      aria-live="polite"
+      data-testid="session-storage-advisory"
+    >
+      <span>
+        Session storage is unavailable in this browser tab. App updates will
+        require an explicit reload — silent cold-start updates are disabled.
+      </span>
+      <button
+        class="session-storage-advisory__btn"
+        type="button"
+        aria-label="Dismiss session-storage advisory"
+        @click="pwaStore.dismissSessionStorageAdvisory()"
+      >
+        Dismiss
+      </button>
+    </div>
+
     <!-- ═══ Main content ════════════════════════════════════════════════════ -->
     <!-- REQ-SYS-006: Block all safety-critical features when version is below minimum -->
-    <main class="app-main" id="main-content">
+    <main class="app-main" id="main-content" tabindex="-1">
       <div
         v-if="appVersionStore.versionBlocked"
         class="version-blocked-screen"
@@ -207,8 +390,25 @@ const themeLabel = computed(() =>
           </p>
         </div>
       </div>
-      <RouterView v-else />
+      <RouterView v-else-if="!shellGated" :key="bfcacheNonce" />
+      <p v-else class="app-main__gate-placeholder">
+        Acknowledge the disclaimer to continue.
+      </p>
     </main>
+
+    <!-- Teleports to <body>, outside the inert .app-shell, so it stays interactive while the gate is open. -->
+    <AppLockScreen
+      :open="appLockActive"
+      :erasing="erasingForLock"
+      :erase-error="lockEraseError"
+      @erase="onLockErase"
+    />
+    <DisclaimerAcknowledgementModal
+      :open="disclaimerGateActive && !appLockActive"
+      :storage-unavailable="disclaimerStore.storageUnavailable"
+      :write-failed="disclaimerStorageWriteFailed"
+      @accept="onDisclaimerAccept"
+    />
 
     <!-- ═══ Bottom navigation (mobile only) ════════════════════════════════ -->
     <nav class="app-bottom-nav" aria-label="Main navigation (mobile)">
@@ -242,6 +442,10 @@ const themeLabel = computed(() =>
               </svg>
               <svg v-else-if="item.icon === 'wx'" width="22" height="22" viewBox="0 0 20 20" fill="none">
                 <path d="M15 13a4 4 0 10-7.938-.5A3 3 0 106 18h9a3 3 0 000-6h-.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <svg v-else-if="item.icon === 'privacy'" width="22" height="22" viewBox="0 0 20 20" fill="none">
+                <path d="M10 2l6 2.5v5c0 4-3 7-6 8-3-1-6-4-6-8v-5L10 2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                <path d="M7.5 10l2 2 3-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </span>
             <span class="bottom-nav__label">{{ item.label }}</span>
@@ -286,6 +490,41 @@ const themeLabel = computed(() =>
 }
 
 .pwa-update-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* ─── Session-storage advisory ──────────────────────────────────────────── */
+
+.session-storage-advisory {
+  position: fixed;
+  top: var(--nav-header-height);
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-warning, #b45309);
+  color: #fff;
+  font-size: var(--text-sm);
+  z-index: 150;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.session-storage-advisory__btn {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.session-storage-advisory__btn:hover {
   background: rgba(255, 255, 255, 0.25);
 }
 
@@ -380,6 +619,12 @@ const themeLabel = computed(() =>
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+.about-link {
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  padding: var(--space-2);
 }
 
 .header-logo-link {
@@ -485,7 +730,8 @@ const themeLabel = computed(() =>
 /* Collapsed sidebar: hide labels + badges */
 .sidebar--collapsed .sidebar-nav__label,
 .sidebar--collapsed .soon-badge,
-.sidebar--collapsed .sidebar-footer__text {
+.sidebar--collapsed .sidebar-footer__text,
+.sidebar--collapsed .sidebar-contribute__label {
   display: none;
 }
 
@@ -494,6 +740,9 @@ const themeLabel = computed(() =>
 .sidebar-footer {
   padding: var(--space-4) var(--space-3);
   border-top: 1px solid var(--color-divider);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .sidebar-footer__text {
@@ -501,6 +750,45 @@ const themeLabel = computed(() =>
   color: var(--color-text-secondary);
   margin: 0;
   line-height: 1.4;
+}
+
+.sidebar-contribute {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  min-height: 36px;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.sidebar-contribute:hover,
+.sidebar-contribute:focus-visible {
+  background: var(--color-surface-hover);
+  color: var(--color-primary);
+  outline: none;
+}
+
+.sidebar-contribute:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.sidebar-contribute__icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+}
+
+.sidebar-contribute__label {
+  flex: 1;
 }
 
 /* ─── Main content ────────────────────────────────────────────────────────── */
@@ -650,17 +938,4 @@ const themeLabel = computed(() =>
   }
 }
 
-/* ─── Responsive: narrow desktop / tablet (768–1024 px) ──────────────────── */
-
-@media (min-width: 768px) and (max-width: 1023.98px) {
-  .app-shell:not(.sidebar--collapsed) {
-    grid-template-columns: var(--nav-sidebar-collapsed) 1fr;
-  }
-
-  .app-shell:not(.sidebar--collapsed) .sidebar-nav__label,
-  .app-shell:not(.sidebar--collapsed) .soon-badge,
-  .app-shell:not(.sidebar--collapsed) .sidebar-footer__text {
-    display: none;
-  }
-}
 </style>

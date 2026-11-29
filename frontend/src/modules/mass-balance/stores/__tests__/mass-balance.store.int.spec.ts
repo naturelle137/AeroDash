@@ -1,27 +1,24 @@
-// @IT-MB-STORE-001@ (FROM: @IMP-MB-STORE-020@)
-// @IT-MB-STORE-002@ (FROM: @IMP-MB-STORE-022@)
-// @IT-MB-STORE-003@ (FROM: @IMP-MB-STORE-021@)
-
 /**
  * Mass & Balance store ↔ real math-core integration.
  *
  * Unlike mass-balance.store.spec.ts (which mocks the adapter), this suite wires
  * the store to the REAL `calculateMassBalance` adapter so the full
  * unit-normalization → Zod validation → math-core chain is exercised end to
- * end. It covers the v0.3.0-alpha release-audit blockers:
+ * end. Key scenarios:
  *
- *   - BUNDLE 1 (TECH-001/002): imperial profile (arms in inches, mass in lb)
- *     produces a CORRECT SI center of gravity and envelope verdict.
- *   - BUNDLE 3 (TECH-004): an adapter validation failure (success:false with
- *     NaN-filled CgPoints) must NOT reach `lastResult`; the store takes the
- *     notifications path so the UI never renders "NaN kg".
- *   - BUNDLE 4 (TECH-013/CS-008): an unknown fuel type fails closed with a
- *     WARNING instead of silently substituting the fallback density.
+ *   - imperial profile (arms in inches, mass in lb) produces a CORRECT SI
+ *     center of gravity and envelope verdict.
+ *   - an adapter validation failure (success:false with NaN-filled CgPoints)
+ *     must NOT reach `lastResult`; the store takes the notifications path so
+ *     the UI never renders "NaN kg".
+ *   - an unknown fuel type fails closed with a WARNING instead of silently
+ *     substituting the fallback density.
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useMassBalanceStore } from '../mass-balance.store'
+import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
 import type { AircraftContext } from '@/core/domain/aircraft.types'
 
 // ── Conversion constants (mirror the P1 unit-normalization factors) ─────────────
@@ -104,7 +101,6 @@ describe('MassBalance store ↔ real adapter — imperial unit normalization (BU
     setActivePinia(createPinia())
   })
 
-  // @IT-MB-STORE-001@
   it('normalizes inches/lb to SI and computes the correct CG (in-envelope, no false Go)', () => {
     const store = useMassBalanceStore()
     store.loadProfile(imperialProfile)
@@ -128,7 +124,6 @@ describe('MassBalance store ↔ real adapter — imperial unit normalization (BU
     expect(store.uiState).toBe('VERIFIED_SAFE')
   })
 
-  // @IT-MB-STORE-001@
   it('flags CG_OUT_OF_ENVELOPE when an imperial arm pushes the CG past the inch-defined envelope', () => {
     // Heavy pilot far forward (800 lb @ 10 in), no fuel. Hand calc:
     //   takeoff mass = 1500+800 = 2300 lb (< 2400 MTOM → NOT a mass violation)
@@ -143,7 +138,7 @@ describe('MassBalance store ↔ real adapter — imperial unit normalization (BU
       loadPoints: imperialProfile.loadPoints.map((lp) => {
         if (lp.name === 'Pilot') return { ...lp, arm: 10, defaultQuantity: 800 }
         // drain fuel so MTOM is not the trigger
-        return { ...lp, defaultQuantity: lp.fuelTank ? 0 : lp.defaultQuantity }
+        return { ...lp, defaultQuantity: lp.fuelTank ? lp.fuelTank.unusableFuel : lp.defaultQuantity }
       }),
     }
 
@@ -157,7 +152,6 @@ describe('MassBalance store ↔ real adapter — imperial unit normalization (BU
     expect(store.uiState).toBe('ERROR_CRITICAL')
   })
 
-  // @IT-MB-STORE-001@
   it('produces IDENTICAL results to the metric equivalent of the same aircraft', () => {
     // Metric twin: same physical aircraft expressed in kg / m up front.
     const metricTwin: AircraftContext = {
@@ -265,7 +259,6 @@ describe('MassBalance store ↔ real adapter — NaN result is blocked from the 
     setActivePinia(createPinia())
   })
 
-  // @IT-MB-STORE-002@
   it('never assigns a NaN-filled failed compute to lastResult; surfaces an ERROR instead', () => {
     const store = useMassBalanceStore()
     // Poison the empty CG with a non-finite value — the adapter rejects it
@@ -290,7 +283,6 @@ describe('MassBalance store ↔ real adapter — NaN result is blocked from the 
     expect(store.notifications.some((n) => n.id === 'ERR-SYS-001')).toBe(true)
   })
 
-  // @IT-MB-STORE-002@
   it('rejects an absurd out-of-range station mass without rendering a result', () => {
     const store = useMassBalanceStore()
     store.loadProfile(metricBase)
@@ -309,8 +301,7 @@ describe('MassBalance store ↔ real adapter — unknown fuel fails closed (BUND
     setActivePinia(createPinia())
   })
 
-  // @IT-MB-STORE-003@
-  it('raises WARN-FE-001 and does not compute silently for an unknown fuel type', () => {
+  it('raises WARN-FE-002 and does not compute silently for an unknown fuel type', () => {
     const store = useMassBalanceStore()
     // Bypass the context-schema enum (the store consumes a typed AircraftContext
     // directly) to simulate data that slipped through a looser path.
@@ -331,11 +322,13 @@ describe('MassBalance store ↔ real adapter — unknown fuel fails closed (BUND
     }
     store.loadProfile(unknownFuel)
 
-    expect(store.notifications.some((n) => n.id === 'WARN-FE-001')).toBe(true)
+    expect(store.notifications).toContainEqual(expect.objectContaining({
+      id: 'WARN-FE-002', severity: 'WARNING', context: 'FuelEndurance.Density',
+    }))
+    expect(store.notifications.some((n) => n.id === 'WARN-FE-001')).toBe(false)
     expect(store.hasWarningNotification).toBe(true)
   })
 
-  // @IT-MB-STORE-003@
   it('does NOT warn for each canonical fuel type', () => {
     for (const fuel of ['MoGas', 'AvGas 100LL', 'Jet A-1', 'AvGas UL91', 'Diesel'] as const) {
       setActivePinia(createPinia())
@@ -348,7 +341,75 @@ describe('MassBalance store ↔ real adapter — unknown fuel fails closed (BUND
         ),
       }
       store.loadProfile(profile)
-      expect(store.notifications.some((n) => n.id === 'WARN-FE-001')).toBe(false)
+      expect(store.notifications.some((n) => n.id === 'WARN-FE-002')).toBe(false)
     }
+  })
+})
+
+describe('MassBalance store — demo / what-if isolation', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+  })
+
+  it('recomputes inside the demo and restores the saved plan and results exactly on discard', () => {
+    const store = useMassBalanceStore()
+    store.loadProfile(imperialProfile)
+    store.updateStationWeight(0, 350)
+    const before = JSON.stringify({
+      c: store.activeCategory,
+      s: store.stations,
+      n: store.notifications,
+      r: store.lastResult,
+      u: store.uiState,
+    })
+    const savedMass = store.lastResult!.takeoffCenterOfGravityPoint.mass
+
+    store.enterDemo()
+    expect(store.isDemoActive).toBe(true)
+    store.updateStationWeight(0, 450)
+    expect(store.lastResult!.takeoffCenterOfGravityPoint.mass).toBeCloseTo(
+      savedMass + 100 * LB_TO_KG,
+      6,
+    )
+
+    store.exitDemo()
+    expect(store.isDemoActive).toBe(false)
+    expect(
+      JSON.stringify({
+        c: store.activeCategory,
+        s: store.stations,
+        n: store.notifications,
+        r: store.lastResult,
+        u: store.uiState,
+      }),
+    ).toBe(before)
+  })
+
+  it('never writes demo edits to the persisted session', () => {
+    const store = useMassBalanceStore()
+    const persistence = useSessionPersistenceStore()
+    store.loadProfile(imperialProfile)
+    store.updateStationWeight(0, 350)
+    persistence.saveSession()
+    const saved = localStorage.getItem('aerodash:session:payload')
+    expect(saved).not.toBeNull()
+
+    store.enterDemo()
+    store.updateStationWeight(0, 450)
+    persistence.saveSession()
+
+    expect(localStorage.getItem('aerodash:session:payload')).toBe(saved)
+  })
+
+  it('is a no-op without a loaded aircraft and ends when another profile loads', () => {
+    const store = useMassBalanceStore()
+    store.enterDemo()
+    expect(store.isDemoActive).toBe(false)
+
+    store.loadProfile(imperialProfile)
+    store.enterDemo()
+    store.loadProfile(imperialProfile)
+    expect(store.isDemoActive).toBe(false)
   })
 })

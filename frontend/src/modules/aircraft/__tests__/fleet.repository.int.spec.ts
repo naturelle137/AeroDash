@@ -1,16 +1,25 @@
 /**
  * Integration tests for fleet.repository.ts using fake-indexeddb.
- * Covers CRUD lifecycle and schemaVersion field persistence (refs #166).
+ * Covers CRUD lifecycle and schemaVersion field persistence.
  *
  * @see frontend/src/modules/aircraft/services/fleet.repository.ts
  */
 
-// @IT-AC-STORE-005@ (FROM: @IMP-AC-CORE-002@)
 
+import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
+import { importProfileFromJson } from '../services/profile.import'
 import { describe, it, expect, beforeEach } from 'vitest'
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
-import { create, findById, findAll, update, deleteById } from '../services/fleet.repository'
+import {
+  _resetFleetDbHandleForTest,
+  create,
+  deleteAll,
+  deleteById,
+  findAll,
+  findById,
+  update,
+} from '../services/fleet.repository'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 
 /** Reset IndexedDB between tests by replacing the global with a fresh instance. */
@@ -21,6 +30,9 @@ beforeEach(() => {
     writable: true,
     configurable: true,
   })
+  // The module-scoped cached DB handle still points at the prior factory's
+  // DB. Drop it so the next call opens against the fresh one.
+  _resetFleetDbHandleForTest()
 })
 
 /** Build a minimal valid AircraftProfile for test use. */
@@ -74,7 +86,6 @@ function buildProfile(overrides: Partial<AircraftProfile> = {}): AircraftProfile
 }
 
 describe('fleetRepository — CRUD lifecycle', () => {
-  // @IT-AC-STORE-001@ (FROM: @IMP-AC-STORE-001@)
   it('CRUD lifecycle: create, findById, update, delete', async () => {
     const profile = buildProfile()
 
@@ -101,7 +112,27 @@ describe('fleetRepository — CRUD lifecycle', () => {
     expect(afterDelete).toBeUndefined()
   })
 
-  // @IT-AC-STORE-002@ (FROM: @IMP-AC-STORE-001@)
+  it('round-trips stored wind limits (Demonstrated + Limit) through persistence', async () => {
+    const profile = buildProfile({
+      windLimits: [
+        { component: 'MaxCrosswind', value: 15, classification: 'Demonstrated' },
+        { component: 'MaxCrosswind', value: 20, classification: 'Limit' },
+        { component: 'MaxGust', value: 35, classification: 'Limit' },
+      ],
+    })
+
+    await create(profile)
+    const found = await findById(profile.id)
+
+    expect(found).toBeDefined()
+    expect(found!.windLimits).toEqual(profile.windLimits)
+
+    const demonstratedXwind = found!.windLimits!.find(
+      (w) => w.component === 'MaxCrosswind' && w.classification === 'Demonstrated',
+    )
+    expect(demonstratedXwind?.value).toBe(15)
+  })
+
   it('findAll returns all profiles', async () => {
     const p1 = buildProfile({ id: '00000000-0000-4000-a000-000000000001', registration: 'D-EBPN' })
     const p2 = buildProfile({ id: '00000000-0000-4000-a000-000000000002', registration: 'D-ECSM' })
@@ -117,19 +148,36 @@ describe('fleetRepository — CRUD lifecycle', () => {
     expect(regs).toEqual(['D-EBPN', 'D-ECSM', 'G-ABCD'])
   })
 
-  // @IT-AC-STORE-003@ (FROM: @IMP-AC-STORE-001@)
   it('findById returns undefined for a non-existent id', async () => {
     const result = await findById('00000000-0000-4000-a000-000000000099')
     expect(result).toBeUndefined()
   })
 
-  // @IT-AC-STORE-004@ (FROM: @IMP-AC-STORE-001@)
   it('findAll returns empty array when store is empty', async () => {
     const all = await findAll()
     expect(all).toEqual([])
   })
 
-  // @IT-AC-STORE-013@ (FROM: @IMP-AC-STORE-001@, @REQ-AC-005@)
+  it('deleteAll clears every profile in the store', async () => {
+    await create(
+      buildProfile({ id: '00000000-0000-4000-a000-0000000000a1', registration: 'D-WIP1' }),
+    )
+    await create(
+      buildProfile({ id: '00000000-0000-4000-a000-0000000000a2', registration: 'D-WIP2' }),
+    )
+
+    expect((await findAll()).length).toBe(2)
+
+    await deleteAll()
+
+    expect(await findAll()).toEqual([])
+  })
+
+  it('deleteAll on an empty store completes without throwing', async () => {
+    await expect(deleteAll()).resolves.toBeUndefined()
+    expect(await findAll()).toEqual([])
+  })
+
   it('DB v1→v2 migration normalizes legacy Draft/Verified status to lowercase', async () => {
     const legacyId = '00000000-0000-4000-a000-0000000000aa'
     const legacyDoc = {
@@ -168,7 +216,6 @@ describe('fleetRepository — CRUD lifecycle', () => {
     expect(migrated?.status).toBe('draft')
   })
 
-  // @IT-AC-STORE-005@ (FROM: @IMP-AC-STORE-001@, @IMP-AC-CORE-002@)
   it('round-trip: costPerHour persists and retrieves with full fidelity', async () => {
     const profile = buildProfile({
       id: '00000000-0000-4000-a000-000000000010',
@@ -180,7 +227,6 @@ describe('fleetRepository — CRUD lifecycle', () => {
     expect(found!.costPerHour).toBe(185.5)
   })
 
-  // @IT-AC-STORE-006@ (FROM: @IMP-AC-STORE-001@, @IMP-AC-CORE-002@)
   it('round-trip: referenceDatumDescription persists and retrieves with full fidelity', async () => {
     const profile = buildProfile({
       id: '00000000-0000-4000-a000-000000000011',
@@ -192,7 +238,6 @@ describe('fleetRepository — CRUD lifecycle', () => {
     expect(found!.referenceDatumDescription).toBe('Firewall forward face')
   })
 
-  // @IT-AC-STORE-007@ (FROM: @IMP-AC-STORE-001@, @IMP-AC-CORE-002@)
   it('round-trip: checklistScaffold persists and retrieves with full fidelity', async () => {
     const profile = buildProfile({
       id: '00000000-0000-4000-a000-000000000012',
@@ -214,15 +259,12 @@ describe('fleetRepository — CRUD lifecycle', () => {
     expect(found!.checklistScaffold![1]!.title).toBe('Engine start')
   })
 
-  // @IT-AC-STORE-008@ (FROM: @IMP-AC-STORE-001@, @IMP-AC-CORE-002@)
   it('round-trip: all three supplementary fields persist together with full fidelity', async () => {
     const profile = buildProfile({
       id: '00000000-0000-4000-a000-000000000013',
       costPerHour: 220.0,
       referenceDatumDescription: 'Leading edge of wing root',
-      checklistScaffold: [
-        { title: 'Normal procedures', items: ['Item A', 'Item B'] },
-      ],
+      checklistScaffold: [{ title: 'Normal procedures', items: ['Item A', 'Item B'] }],
     })
     await create(profile)
     const found = await findById(profile.id)
@@ -233,7 +275,6 @@ describe('fleetRepository — CRUD lifecycle', () => {
     expect(found!.checklistScaffold![0]!.title).toBe('Normal procedures')
   })
 
-  // @IT-AC-STORE-009@ (FROM: @IMP-AC-STORE-001@, @IMP-AC-CORE-002@)
   it('round-trip: supplementary fields survive an update() cycle', async () => {
     const profile = buildProfile({
       id: '00000000-0000-4000-a000-000000000014',
@@ -252,8 +293,7 @@ describe('fleetRepository — CRUD lifecycle', () => {
   })
 })
 
-describe('fleetRepository — schemaVersion persistence (refs #166)', () => {
-  // @IT-AC-STORE-010@ (FROM: @IMP-AC-CORE-002@)
+describe('fleetRepository — schemaVersion persistence', () => {
   it('schemaVersion field is persisted and retrieved correctly on create', async () => {
     const profile = buildProfile({
       id: '00000000-0000-4000-a000-000000000020',
@@ -263,27 +303,30 @@ describe('fleetRepository — schemaVersion persistence (refs #166)', () => {
 
     const found = await findById(profile.id)
     expect(found).toBeDefined()
-    expect(found!.schemaVersion).toBe(1)
+    expect(found!.schemaVersion).toBe(3)
   })
 
-  // @IT-AC-STORE-011@ (FROM: @IMP-AC-CORE-002@)
-  it('schemaVersion is preserved across update operations', async () => {
+  it('schemaVersion is preserved across update operations at the current version', async () => {
+    // After the migration registry shipped, `schemaVersion` is a
+    // strictly-monotone marker rather than a free-form counter: writing a
+    // value > CURRENT_PROFILE_SCHEMA_VERSION is rejected on read as
+    // "future version" and the document is dropped from the in-memory fleet.
+    // Round-trip semantics still hold for the current version.
     const profile = buildProfile({
       id: '00000000-0000-4000-a000-000000000021',
       schemaVersion: 1,
     })
     await create(profile)
 
-    const updated: AircraftProfile = { ...profile, registration: 'G-UPDT', schemaVersion: 2 }
+    const updated: AircraftProfile = { ...profile, registration: 'G-UPDT', schemaVersion: 1 }
     await update(updated)
 
     const found = await findById(profile.id)
     expect(found).toBeDefined()
-    expect(found!.schemaVersion).toBe(2)
+    expect(found!.schemaVersion).toBe(3)
     expect(found!.registration).toBe('G-UPDT')
   })
 
-  // @IT-AC-STORE-012@ (FROM: @IMP-AC-CORE-002@)
   it('all profiles returned by findAll carry a positive integer schemaVersion field', async () => {
     const p1 = buildProfile({
       id: '00000000-0000-4000-a000-000000000022',
@@ -309,7 +352,6 @@ describe('fleetRepository — schemaVersion persistence (refs #166)', () => {
 })
 
 // ─── Battery-electric profiles (REQ-AD-020, REQ-AD-021) ─────────────────────
-// @IT-AC-STORE-013@ (FROM: @IMP-AD-CORE-018@, @IMP-AD-CORE-019@)
 describe('fleetRepository — electric aircraft persistence', () => {
   it('persists and rehydrates an electric Pipistrel Velis Electro profile with its battery pack', async () => {
     const electric = buildProfile({
@@ -370,5 +412,40 @@ describe('fleetRepository — electric aircraft persistence', () => {
     expect(retrieved).not.toBeNull()
     expect(retrieved!.powertrain).toBe('combustion')
     expect(retrieved!.batteryPack).toBeUndefined()
+  })
+})
+
+it('does not trust future provenance from persisted or imported profiles', async () => {
+  const future = buildProfile({
+    status: 'verified',
+    verification: {
+      verifiedOn: '2099-01-01',
+      verifiedBy: 'JS',
+      pohRevision: 'Rev 7',
+      sourceWeighingDate: '2025-01-01',
+    },
+  })
+  await create(future)
+  const persisted = await findById(future.id)
+  expect(persisted).toBeDefined()
+  expect(evaluateVerificationFreshness(persisted!, new Date('2026-03-01T00:00:00Z'))).toMatchObject(
+    { state: 'expired-aged', requiresReverification: true, expiresOn: null },
+  )
+  const imported = importProfileFromJson(JSON.stringify(future))
+  expect(imported.status).toBe('draft')
+  expect(evaluateVerificationFreshness(imported, new Date('2026-03-01T00:00:00Z')).state).toBe(
+    'draft',
+  )
+})
+
+describe('occupancy persistence', () => {
+  it('loads an old profile and retains an explicit editor change through IndexedDB', async () => {
+    const profile = buildProfile()
+    await create(profile)
+    const old = (await findById(profile.id))!
+    expect(old.loadPoints[0]!.occupancy).toBeUndefined()
+    old.loadPoints[0]!.occupancy = 'optional'
+    await update(old)
+    expect((await findById(profile.id))!.loadPoints[0]!.occupancy).toBe('optional')
   })
 })

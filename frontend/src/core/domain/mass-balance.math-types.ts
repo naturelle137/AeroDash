@@ -5,7 +5,6 @@
 
 import type { EnvelopePoint, ArmLookupEntry, BurnSequenceEntry } from './aircraft.types'
 
-// @IMP-MB-CORE-013@ (FROM: @DES-ARCH-005@)
 /** Raw safety violation emitted by the math core to keep isolation from notification bus. */
 export interface Violation {
   type:
@@ -15,7 +14,14 @@ export interface Violation {
     | 'CG_MIGRATION_EXCEEDED'
     | 'STATION_LIMIT_EXCEEDED'
     | 'INVALID_INPUT'
+  /** Backwards-compatible stringified path (`STATIONS[0].MASS`). Prefer `path`. */
   field?: string
+  /**
+   * Structured Zod issue path. Each entry is a property key (`'stations'`)
+   * or an array index (`0`). Populated alongside `field` so consumers can
+   * dispatch on the path tail without regex-parsing the string.
+   */
+  path?: readonly (string | number)[]
   code?:
     | 'REQUIRED'
     | 'NOT_A_NUMBER'
@@ -24,6 +30,14 @@ export interface Violation {
     | 'OUT_OF_RANGE'
     | 'TOO_MANY_ITEMS'
     | 'DUPLICATE_INDEX'
+    /** Fuel tank: current quantity below unusable fuel. */
+    | 'BELOW_UNUSABLE'
+    /** Fuel lookup table: fewer than two finite, unique, strictly ascending entries. */
+    | 'INVALID_GEOMETRY'
+    /** Fuel lookup table does not cover unusable fuel or current quantity. */
+    | 'LOOKUP_OUT_OF_RANGE'
+    /** Fuel lookup arithmetic leaves the SI bounds. */
+    | 'NUMERIC_OVERFLOW'
   stationIndex?: number
 }
 
@@ -60,6 +74,13 @@ export interface CgPoint {
 export interface MigrationPoint {
   arm: number
   mass: number
+  /**
+   * Moment in kg·m, i.e. `arm × mass`. Carried alongside `arm` so the
+   * CG-envelope chart (and any moment-graph consumer) can render the
+   * migration path on a moment x-axis without recomputing `arm × mass`
+   * downstream.
+   */
+  moment: number
   label?: string
 }
 

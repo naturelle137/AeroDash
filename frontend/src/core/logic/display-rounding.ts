@@ -9,7 +9,6 @@
  * @see REQ-UQ-004
  */
 
-// @IMP-SYS-CORE-007@ (FROM: @REQ-UQ-004@)
 
 /**
  * Apply conservative upward rounding to a mass or distance value and
@@ -46,6 +45,18 @@ export function formatFuelConservative(value: number, decimals: number = 1): str
 }
 
 /**
+ * Format a mass limit (e.g. MTOM) rounded DOWN so a displayed limit never
+ * suggests more permissible mass than the entered limit.
+ *
+ * @param value - Limit in SI units.
+ * @param decimals - Number of decimal places in the output string.
+ * @returns Formatted string with floor rounding.
+ */
+export function formatMassLimitConservative(value: number, decimals: number = 1): string {
+  return formatFuelConservative(value, decimals)
+}
+
+/**
  * Format an arm or moment value (CG position) to the specified decimal
  * places using standard rounding (not conservative).
  *
@@ -57,7 +68,6 @@ export function formatArm(value: number, decimals: number = 3): string {
   return value.toFixed(decimals)
 }
 
-// @IMP-SYS-CORE-008@ (FROM: @REQ-UQ-003@)
 /**
  * Return the display decimal precision for a given unit symbol.
  *

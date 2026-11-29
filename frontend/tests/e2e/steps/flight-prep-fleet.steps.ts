@@ -1,5 +1,4 @@
 // Step definitions for fleet-based-aircraft-selection.feature
-// E2E trace tags live in the .feature file only (STC §B.3 / §3.4).
 
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
@@ -53,7 +52,6 @@ Then('the pilot is taken to the aircraft creation wizard', async ({ page }) => {
 Given(
   'the pilot has added an aircraft with registration {string} via the wizard',
   async ({ page }, registration: string) => {
-    // Use the shared helper that walks through all 5 wizard steps
     await completeWizardFlow(page)
     // Verify it is in the fleet before proceeding
     await expect(page.locator('.profile-item', { hasText: registration })).toBeVisible()
@@ -90,6 +88,22 @@ Then('the M&B section becomes unlocked', async ({ page }) => {
   // After selecting an aircraft the locked overlay disappears and M&B inputs appear
   await expect(page.locator('.locked-placeholder')).toHaveCount(0)
   await expect(page.getByRole('region', { name: /Mass and Balance/i })).toBeVisible()
+})
+
+// ─── Draft acknowledgement (REQ-AC-005 / REQ-AC-007, WARN-AC-002) ──────────
+
+Then('an inline draft acknowledgement warning is shown', async ({ page }) => {
+  const ack = page.locator('.draft-ack')
+  await expect(ack).toBeVisible()
+  await expect(ack).toContainText('WARN-AC-002')
+})
+
+Then('the Mass & Balance section remains locked', async ({ page }) => {
+  await expect(page.locator('.locked-placeholder')).toBeVisible()
+})
+
+When('the pilot acknowledges the draft warning to continue', async ({ page }) => {
+  await page.locator('.draft-ack__btn--continue').click()
 })
 
 // ─── Catalogue leak regression assertions ─────────────────────────────────

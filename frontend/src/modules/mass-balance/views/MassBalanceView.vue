@@ -1,32 +1,104 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
+import { resolveWind } from '@/core/logic/weather-inputs'
+import WeatherPanel from '@/modules/weather/WeatherPanel.vue'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import type { MetarValues } from '@/modules/weather/metar-values'
+import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind'
+import { normalizeMassToKg, parseSourceUnit } from '@/core/logic/unit-normalization'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
+import {
+  OCCUPANT_PRESET_MASSES_KG,
+  OCCUPANT_PRESET_MASSES_LB,
+} from '@/modules/mass-balance/data/occupant-presets'
 import { mapFleetProfileToContext } from '@/modules/mass-balance/services/fleet-profile.mapper'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import { useActiveAircraftStore } from '@/modules/aircraft/stores/active-aircraft.store'
 import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
+import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
+import { useFlightPrepDraft } from '@/shared/composables/useFlightPrepDraft'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
+import type { SessionDropNotification } from '@/stores/session-persistence.store'
+import {
+  VERIFICATION_VALIDITY_DAYS,
+  evaluateVerificationFreshness,
+  type VerificationFreshness,
+} from '@/core/logic/profile-verification'
+import { useFuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-planning'
+import { useElectricPlanning } from '@/modules/fuel-endurance/services/use-electric-planning'
+import ElectricEnergyCard from '@/modules/fuel-endurance/components/ElectricEnergyCard.vue'
+import FuelEnduranceCard from '@/modules/fuel-endurance/components/FuelEnduranceCard.vue'
 import InputGroupCard from '@/modules/mass-balance/components/InputGroupCard.vue'
 import MassStationInput from '@/modules/mass-balance/components/MassStationInput.vue'
 import CGEnvelopeChart from '@/modules/mass-balance/components/CGEnvelopeChart.vue'
+import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
+import HandoverExchange from '@/modules/export/HandoverExchange.vue'
+import { buildFlightPrepJson, downloadFlightPrepJson } from '@/modules/export/flight-prep-json'
+import UnverifiedExportGate from '@/modules/export/UnverifiedExportGate.vue'
+import { exportUnverifiedGate } from '@/modules/export/export-gate'
+import { downloadHandoverFile } from '@/modules/export/handover-file'
+import { buildHandoverFile, handoverMismatch, parseHandoverFile } from '@/core/logic/handover'
+import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
+import { useAnnotationStore } from '@/modules/annotations/annotation.store'
 import ResultSummary from '@/modules/mass-balance/components/ResultSummary.vue'
+import WindLimitsSummary from '@/modules/aircraft/components/WindLimitsSummary.vue'
+import ForecastSelection from '@/modules/weather/components/ForecastSelection.vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import UndoToast from '@/shared/components/UndoToast.vue'
+import { computeWindComponents } from '@/core/logic/wind-components'
+import FlightPrepPerformance from '@/modules/performance/components/FlightPrepPerformance.vue'
+import { usePerformanceStep, type PerformanceStepContext } from '@/modules/performance/composables/performance-step'
+import { flightPrepMassSources } from '@/modules/performance/services/flight-prep-masses'
 
-// @IMP-MB-UI-FLEET-001@ (FROM: @REQ-AC-001@, @REQ-MB-002@, @UJ-F-002@)
 
 const catalogueError = ref<string | null>(null)
+
+/**
+ * One-shot INFO banner shown when a persisted session payload could not be
+ * restored on the most recent full reload (PWA-cache rollback / corrupt
+ * payload). Drained from `sessionPersistenceStore.consumeDropNotification()`
+ * after `restoreSession()` runs. The pilot dismisses it to acknowledge that
+ * a fresh session was started. Refs #259, #353 review feedback.
+ */
+const sessionDropBanner = ref<SessionDropNotification | null>(null)
+
+function dismissSessionDropBanner(): void {
+  sessionDropBanner.value = null
+}
 
 // ---------------------------------------------------------------------------
 // Store connection (single source of truth)
 // ---------------------------------------------------------------------------
 
 const store = useMassBalanceStore()
+const fuelPlanning = useFuelPlanning()
+const electricPlanning = useElectricPlanning()
+const annotationStore = useAnnotationStore()
 const fleetStore = useFleetStore()
 const activeAircraftStore = useActiveAircraftStore()
 const sessionPersistenceStore = useSessionPersistenceStore()
+function isOptionalOccupant(index: number): boolean {
+  const lp = store.aircraft?.loadPoints[index]
+  return !!lp && resolveStationKind(lp) === 'occupant' && !requiresOccupancy(lp)
+}
+
+const mbSource = computed(() => ({
+      state: store.uiState,
+      ready: fleetStore.fleetLoadState === 'READY' && !pendingSelection.value,
+      aircraft: store.aircraft,
+      profile: fleetStore.profiles.find(p => p.id === store.aircraft?.id) ?? null,
+      category: store.activeCategoryDef,
+      stations: store.availableStations,
+      result: store.lastResult,
+      chartEnvelope: store.activeEnvelopeSI,
+      notifications: store.notifications,
+      fuel: store.aircraft?.powertrain === 'electric' ? undefined : fuelPlanning.presentation.value,
+      energy: store.aircraft?.powertrain === 'electric' ? electricPlanning.presentation.value : undefined,
+    }))
+
 const router = useRouter()
 
 // ---------------------------------------------------------------------------
@@ -42,10 +114,124 @@ const isFleetEmpty = computed(
   () => fleetStore.fleetLoadState === 'READY' && fleetStore.profiles.length === 0,
 )
 
-/** Fleet profiles sorted alphabetically by registration for the picker. */
-const sortedProfiles = computed(() =>
-  [...fleetStore.profiles].sort((a, b) => a.registration.localeCompare(b.registration)),
+// Draft-aware aircraft picker. The legacy alphabetical-only
+// list let a pilot pick an unverified Draft envelope with no grouping or guard.
+// The picker now: groups options into Verified / Draft <optgroup>s, surfaces the
+// last-used airframe in its own group at the top for quick re-selection, marks
+// Drafts with a destructive `[Draft]` tag, and routes a Draft selection through
+// an inline WARN-AC-002 acknowledgement before the profile is loaded for
+// computation (H-011 mitigation).
+//
+// A Verified profile whose sign-off has *expired* — aged past the validity
+// window or bound to a weighing report that has since changed — is treated as
+// unverified at this Go/No-Go entry point (REQ-AC-007): it is marked `[Expired]`
+// destructively and routed through the same inline acknowledgement before load,
+// so an expired envelope can never reach the M&B store silently. The same gate
+// guards the on-mount auto-load / session-restore path below.
+
+function byRegistration(a: AircraftProfile, b: AircraftProfile): number {
+  return a.registration.localeCompare(b.registration)
+}
+
+/** Freshness of a profile's verification, evaluated against the current date. */
+function freshnessFor(profile: AircraftProfile): VerificationFreshness {
+  return evaluateVerificationFreshness(profile, new Date())
+}
+
+/** A Verified profile whose sign-off is expired/stale and must be re-verified before use. */
+function isExpiredVerified(profile: AircraftProfile): boolean {
+  return profile.status === 'verified' && freshnessFor(profile).requiresReverification
+}
+
+/** The last-used airframe (the active aircraft), pinned at the top of the picker. */
+const lastUsedProfile = computed<AircraftProfile | null>(() => {
+  const id = activeAircraftStore.activeProfile?.id
+  if (!id) return null
+  return fleetStore.profiles.find((p) => p.id === id) ?? null
+})
+
+/** Verified fleet profiles, alphabetical by registration. */
+const verifiedProfiles = computed(() =>
+  fleetStore.profiles.filter((p) => p.status === 'verified').sort(byRegistration),
 )
+
+/** Draft fleet profiles, alphabetical by registration. */
+const draftProfiles = computed(() =>
+  fleetStore.profiles.filter((p) => p.status === 'draft').sort(byRegistration),
+)
+
+/** Option label — keeps the `[Draft]` suffix the E2E suite asserts on; an expired Verified profile is marked `[Expired]`. */
+function optionLabel(aircraft: AircraftProfile): string {
+  const base = `${aircraft.registration} — ${aircraft.manufacturer} ${aircraft.model}`
+  if (aircraft.status === 'draft') return `${base} [Draft]`
+  if (isExpiredVerified(aircraft)) return `${base} [Expired]`
+  return base
+}
+
+/**
+ * Why a selection must be acknowledged before it loads into the M&B store:
+ * `draft` (unverified) or an expired Verified sign-off (aged / source-changed),
+ * which REQ-AC-007 requires be surfaced as unverified for safety-critical use.
+ */
+type PendingReason = 'draft' | 'expired-aged' | 'expired-source-changed'
+
+interface PendingSelection {
+  readonly profile: AircraftProfile
+  readonly reason: PendingReason
+}
+
+/** A selection awaiting the pilot's inline acknowledgement before load (H-011, REQ-AC-005/007). */
+const pendingSelection = ref<PendingSelection | null>(null)
+
+// The <select> normally mirrors the loaded aircraft and snaps back to it while
+// a draft/expired pick is awaiting acknowledgement (so a stray tap can't appear
+// to silently switch the airframe). But when arriving from the wizard's
+// "Start flight prep" with no aircraft yet loaded, falling back to the pending
+// profile keeps the dropdown in lockstep with the ack banner — the pilot sees
+// the registration they just saved, instead of a blank "— choose aircraft —".
+const selectedAircraftId = computed<string>(() => {
+  if (store.aircraft?.id) return store.aircraft.id
+  return pendingSelection.value?.profile.id ?? ''
+})
+
+/**
+ * A restored session payload held back until its (expired/draft) profile is
+ * acknowledged. Applied on confirm; discarded — with the stale session — on cancel.
+ */
+const pendingRestoredPayload = ref<ReturnType<
+  typeof sessionPersistenceStore.restoreSession
+> | null>(null)
+
+/** Reason a profile must be gated before load, or null when it may load directly. */
+function guardReasonFor(profile: AircraftProfile): PendingReason | null {
+  if (profile.status === 'draft') return 'draft'
+  const f = freshnessFor(profile)
+  if (f.state === 'expired-aged' || f.state === 'expired-source-changed') return f.state
+  return null
+}
+
+/** Heading + body for the inline acknowledgement, derived from the pending reason. */
+const pendingAck = computed(() => {
+  const p = pendingSelection.value
+  if (!p) return null
+  const reg = p.profile.registration
+  if (p.reason === 'draft') {
+    return {
+      heading: 'WARN-AC-002 — Draft Profile.',
+      body: `“${reg}” is unverified. Verify its data against the POH/AFM before using it for a Go/No-Go decision.`,
+    }
+  }
+  if (p.reason === 'expired-source-changed') {
+    return {
+      heading: 'Verification expired.',
+      body: `“${reg}” was verified, but its source weighing report has since changed. Re-verify it against the POH/AFM before using it for a Go/No-Go decision.`,
+    }
+  }
+  return {
+    heading: 'Verification expired.',
+    body: `“${reg}” has an invalid verification date or has reached the ${VERIFICATION_VALIDITY_DAYS}-day verification limit. Re-verify it against the POH/AFM before using it for a Go/No-Go decision.`,
+  }
+})
 
 // ---------------------------------------------------------------------------
 // Stacking sticky strips (REQ-UI-SCROLL)
@@ -63,14 +249,14 @@ const sortedProfiles = computed(() =>
 // The fix: render ONE fixed stack at the top of the viewport that mirrors the
 // title + badge of every card the pilot has scrolled past. Each card keeps
 // its own in-flow (non-sticky) header for the full-height rendering when
-// it's in view. A scroll listener computes which cards are past, in DOM
-// order, and rebuilds the stack reactively. Tapping a strip smooth-scrolls
-// the page back to that card with a custom eased animation so it feels
-// natural — not the snap-fast `scrollIntoView({behavior: 'smooth'})` that
-// Safari produces.
+// it's in view. Tapping a strip smooth-scrolls the page back to that card
+// with a custom eased animation so it feels natural — not the snap-fast
+// `scrollIntoView({behavior: 'smooth'})` that Safari produces.
 //
 // Each strip is `--prep-sticky-h` tall. The stack pins below the app header
-// (`--nav-header-height`).
+// (`--nav-header-height`). Card N (0-indexed) docks at the strip line
+// `navHeader + (N+1) × STRIP_HEIGHT_PX` — that's where its strip's *bottom*
+// would land once N strips above it are already docked.
 
 interface CardMeta {
   id: string
@@ -83,87 +269,72 @@ interface CardMeta {
 const CARD_ORDER = computed<readonly CardMeta[]>(() => [
   { id: 'aircraft', badge: '01', title: 'Aircraft' },
   { id: 'mb', badge: '02', title: 'Mass & Balance' },
-  { id: 'performance', badge: '03', title: 'Performance', soon: true },
-  { id: 'weather', badge: '04', title: 'Weather', soon: true },
+  { id: 'fuel', badge: '03', title: energySectionTitle.value, soon: false },
+  { id: 'performance', badge: '04', title: 'Performance' },
+  { id: 'weather', badge: '05', title: 'Weather' },
   // `title` follows the electric/combustion discriminator so the sticky
   // strip chip reads "Energy & Endurance" on a Velis Electro profile.
-  { id: 'fuel', badge: '05', title: energySectionTitle.value, soon: true },
 ])
 
 /** Strip height in px — kept in sync with --prep-sticky-h (2.75rem @16px). */
 const STRIP_HEIGHT_PX = 44
 
-/** Cards the pilot has scrolled past, currently shown as compressed strips. */
-const stuckCards = ref<CardMeta[]>([])
+/** Per-card sticky flag, keyed by `CardMeta.id`. */
+const stuckMap = ref<Record<string, boolean>>({})
+
+/**
+ * Cards the pilot has scrolled past, derived from `stuckMap` and presented
+ * in CARD_ORDER. Computed so a single map update on any card re-renders
+ * the strip stack deterministically.
+ */
+const stuckCards = computed<readonly CardMeta[]>(() =>
+  CARD_ORDER.value.filter((c) => stuckMap.value[c.id] === true),
+)
 
 function getNavHeaderHeightPx(): number {
   if (typeof document === 'undefined') return 56
   const raw = getComputedStyle(document.documentElement).getPropertyValue('--nav-header-height')
-  const n = parseFloat(raw)
+  const n = Number.parseFloat(raw)
   return Number.isFinite(n) ? n : 56
 }
 
-/**
- * Walk the cards top-to-bottom: a card joins the stack when its in-flow
- * header has scrolled above the bottom of the next strip slot. The cumulative
- * offset grows by STRIP_HEIGHT_PX for each stuck card so deeper cards have
- * a higher entry threshold — that's how we stack symmetrically on the way
- * down AND release symmetrically on the way back up.
- */
-function recomputeStuck(): void {
-  if (typeof document === 'undefined') return
-  const navHeader = getNavHeaderHeightPx()
-  const next: CardMeta[] = []
-  let cumOffset = navHeader
-
-  for (const meta of CARD_ORDER.value) {
-    const el = document.getElementById(`prep-card-${meta.id}`)
-    if (!el) continue
-
-    const rect = el.getBoundingClientRect()
-    const stripBottom = cumOffset + STRIP_HEIGHT_PX
-
-    // The card's natural top has scrolled above the bottom of where its
-    // strip would sit → the card is "past" → keep its strip pinned.
-    if (rect.top < stripBottom) {
-      next.push(meta)
-      cumOffset = stripBottom
-    }
-  }
-
-  // Cheap reference-equality short-circuit so Vue doesn't re-render every
-  // scroll frame when the stack hasn't changed.
-  if (
-    next.length === stuckCards.value.length &&
-    next.every((c, i) => c.id === stuckCards.value[i]?.id)
-  ) {
-    return
-  }
-  stuckCards.value = next
-}
-
-let scrollRafPending = false
 let stickyCleanup: (() => void) | null = null
 
 function setupStickyStackObserver(): void {
   if (typeof window === 'undefined') return
-
-  const onScroll = (): void => {
-    if (scrollRafPending) return
-    scrollRafPending = true
-    window.requestAnimationFrame(() => {
-      recomputeStuck()
-      scrollRafPending = false
-    })
-  }
-
-  window.addEventListener('scroll', onScroll, { passive: true })
-  window.addEventListener('resize', onScroll)
-  stickyCleanup = () => {
-    window.removeEventListener('scroll', onScroll)
-    window.removeEventListener('resize', onScroll)
-  }
-  recomputeStuck()
+  void nextTick(() => {
+    const cards = CARD_ORDER.value.map((meta, idx) => ({
+      id: meta.id,
+      el: document.getElementById(`prep-card-${meta.id}`),
+      offset: (idx + 1) * STRIP_HEIGHT_PX,
+    }))
+    let frame = 0
+    const update = (): void => {
+      frame = 0
+      const navHeader = getNavHeaderHeightPx()
+      const next: Record<string, boolean> = {}
+      for (const card of cards) {
+        next[card.id] = !!card.el && card.el.getBoundingClientRect().top < navHeader + card.offset
+      }
+      if (cards.some(card => next[card.id] !== stuckMap.value[card.id])) stuckMap.value = next
+    }
+    // Intersection thresholds miss tall cards and jumps across the whole viewport.
+    const schedule = (): void => {
+      if (!frame) frame = window.requestAnimationFrame(update)
+    }
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule, { passive: true })
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
+    for (const card of cards) if (card.el) resize?.observe(card.el)
+    update()
+    stickyCleanup = (): void => {
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      resize?.disconnect()
+      window.cancelAnimationFrame(frame)
+      stuckMap.value = {}
+    }
+  })
 }
 
 /**
@@ -241,23 +412,61 @@ function loadProfileIntoStore(profile: AircraftProfile): boolean {
   return true
 }
 
-// @IMP-MB-UI-SESSION-001@ (FROM: @REQ-SYS-013@)
+// ─── Fleet-load timeout escalation ───────────────────────────────────────────
+//
+// `fleetStore.loadAll()` reads IndexedDB, which can stall indefinitely (storage
+// blocked by another tab, a quota prompt, a wedged transaction). Without a
+// watchdog the pilot is left staring at a spinner with no recovery. After
+// FLEET_LOAD_TIMEOUT_MS still in LOADING we flip `loadTimedOut`, which swaps the
+// spinner for an actionable inline error offering Retry or a jump to the Fleet
+// page. The flag is reset whenever a (re)load is kicked off or completes.
+
+const FLEET_LOAD_TIMEOUT_MS = 10_000
+const loadTimedOut = ref(false)
+let loadWatchdog: ReturnType<typeof setTimeout> | null = null
+
+function clearLoadWatchdog(): void {
+  if (loadWatchdog !== null) {
+    clearTimeout(loadWatchdog)
+    loadWatchdog = null
+  }
+}
+
+async function runFleetLoad(): Promise<void> {
+  loadTimedOut.value = false
+  clearLoadWatchdog()
+  loadWatchdog = setTimeout(() => {
+    if (fleetStore.fleetLoadState === 'LOADING') loadTimedOut.value = true
+  }, FLEET_LOAD_TIMEOUT_MS)
+  try {
+    await fleetStore.loadAll()
+  } catch {
+    /* fleetLoadState surfaces the error */
+  } finally {
+    clearLoadWatchdog()
+    loadTimedOut.value = false
+  }
+}
+
 onMounted(async () => {
   // Only auto-load on the first mount (initial LOADING state). If a previous
   // attempt errored, let the pilot retry explicitly via the Retry button.
   if (fleetStore.fleetLoadState === 'LOADING' && fleetStore.profiles.length === 0) {
-    try {
-      await fleetStore.loadAll()
-    } catch {
-      /* fleetLoadState handles the error surface */
-    }
+    await runFleetLoad()
   }
 
   if (!store.aircraft) {
     // In-memory active aircraft survives SPA navigation but not a full reload.
     const active = activeAircraftStore.activeProfile
     if (active) {
-      loadProfileIntoStore(active)
+      // An expired/draft active aircraft must be re-acknowledged as unverified
+      // before it silently reloads into the Go/No-Go view (REQ-AC-007, H-011).
+      const reason = guardReasonFor(active)
+      if (reason) {
+        pendingSelection.value = { profile: active, reason }
+      } else {
+        loadProfileIntoStore(active)
+      }
     } else {
       // Full-reload path: attempt to restore the pilot's last session from
       // localStorage. An invalid/stale payload has already been cleared by
@@ -265,15 +474,29 @@ onMounted(async () => {
       const payload = sessionPersistenceStore.restoreSession()
       if (payload) {
         const fleetProfile = fleetStore.profiles.find((p) => p.id === payload.aircraftId)
-        if (fleetProfile && loadProfileIntoStore(fleetProfile)) {
-          activeAircraftStore.setActiveProfile(fleetProfile)
-          store.applyRestoredSession(payload)
-        } else {
+        if (!fleetProfile) {
           // Aircraft no longer in the fleet (deleted between sessions) —
           // discard the payload so it doesn't haunt future reloads.
           sessionPersistenceStore.clearSession()
+        } else {
+          const reason = guardReasonFor(fleetProfile)
+          if (reason) {
+            // Defer the restore behind the acknowledgement: an expired/draft
+            // profile must not silently reload into the Go/No-Go view.
+            pendingSelection.value = { profile: fleetProfile, reason }
+            pendingRestoredPayload.value = payload
+          } else if (loadProfileIntoStore(fleetProfile)) {
+            activeAircraftStore.setActiveProfile(fleetProfile)
+            { store.applyRestoredSession(payload); massBalanceRestored.value = true }
+          } else {
+            sessionPersistenceStore.clearSession()
+          }
         }
       }
+      // Drain any drop notification produced by `restoreSession()` and surface
+      // it as a dismissible INFO banner. Without this, a dropped session would
+      // silently disappear with no recovery hint for the pilot.
+      sessionDropBanner.value = sessionPersistenceStore.consumeDropNotification()
     }
   }
 
@@ -288,6 +511,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   stickyCleanup?.()
   stickyCleanup = null
+  clearLoadWatchdog()
 })
 
 function onAddAircraft(): void {
@@ -299,7 +523,12 @@ function onAddAircraft(): void {
 }
 
 function onRetry(): void {
-  void fleetStore.loadAll()
+  void runFleetLoad()
+}
+
+/** Escape hatch from a stalled fleet load — go manage/select aircraft directly. */
+function onGoToFleet(): void {
+  void router.push({ name: 'fleet' })
 }
 
 // ---------------------------------------------------------------------------
@@ -307,17 +536,37 @@ function onRetry(): void {
 // ---------------------------------------------------------------------------
 
 const stations = computed(() => store.availableStations)
+const firstIncompleteStation = computed(() =>
+  stations.value.find((station) => station.hasError) ??
+  (['UNCONFIGURED', 'UNVERIFIED'].includes(store.uiState)
+    ? stations.value.find((station) => station.mandatory && (!station.touched || !station.verified))
+    : undefined),
+)
+
+function focusFirstIncompleteStation(): void {
+  const station = firstIncompleteStation.value
+  if (station) document.getElementById(`station-${station.index}`)?.focus()
+}
 const notifications = computed(() => store.notifications)
 const lastResult = computed(() => store.lastResult)
 
-// UX-002: one-tap preset weights for occupant (non-fuel) stations. Fuel tanks
+// one-tap preset weights for occupant (non-fuel) stations. Fuel tanks
 // are scrubbed via their slider, so they get no presets. Presets are unit-aware
-// so an imperial profile sees pound figures.
+// so an imperial profile sees pound figures. The preset values are source-cited
+// in docs/data_constants/registry.json (occupant-preset-masses-*).
 function presetsForStation(stationIndex: number): readonly number[] {
   const lp = store.aircraft?.loadPoints[stationIndex]
-  if (!lp || lp.fuelTank) return []
+  if (!lp || resolveStationKind(lp) !== 'occupant') return []
   const isImperial = lp.unit?.toLowerCase() === 'lb'
-  return isImperial ? [120, 160, 200] : [55, 70, 85]
+  return isImperial ? OCCUPANT_PRESET_MASSES_LB : OCCUPANT_PRESET_MASSES_KG
+}
+
+function passengerProfilesForStation(stationIndex: number) {
+  const lp = store.aircraft?.loadPoints[stationIndex]
+  const profile = activeAircraftStore.activeProfile
+  return lp && profile && resolveStationKind(lp) === 'occupant' && profile.id === store.aircraft?.id
+    ? profile.passengerProfiles
+    : []
 }
 
 const aircraftLabel = computed(() => {
@@ -325,37 +574,195 @@ const aircraftLabel = computed(() => {
   return `${store.aircraft.registration} — ${store.aircraft.manufacturer} ${store.aircraft.model}`
 })
 
-// @IMP-MB-VIEW-010@ (FROM: @REQ-AD-020@)
-// Battery-electric airframes surface an "Energy & Endurance" placeholder
-// rather than the combustion "Fuel & Endurance" card. The page-header subtitle
-// and sticky-strip chip follow the same discriminator so the pilot never sees
-// fuel-centric language on an electric profile. Legacy profiles (missing
-// `powertrain`) fall through to the combustion default.
+// Wind limits ride on the full active profile, not the reduced M&B
+// AircraftContext — the context deliberately omits them, so read straight from
+// the active-aircraft store, which is set in lockstep with the loaded profile.
+const activeWindLimits = computed(() => activeAircraftStore.activeProfile?.windLimits ?? [])
+
 const isElectric = computed(() => store.aircraft?.powertrain === 'electric')
 
 const energySectionTitle = computed(() => (isElectric.value ? 'Energy & Endurance' : 'Fuel & Endurance'))
 
-const energySectionDescription = computed(() =>
-  isElectric.value
-    ? 'Battery state-of-charge projection, energy reserve margin, motor-hour endurance.'
-    : 'Fuel density correction, endurance vs planned flight time, reserve calculation.',
-)
 
 const categories = computed(
   () => store.aircraft?.certificationCategories.map((c) => c.category) ?? [],
 )
 const activeCategory = computed(() => store.activeCategory)
 
-const envelope = computed(() => store.activeCategoryDef?.envelope ?? [])
+// Same SI envelope the math core uses; the raw profile envelope stays in its
+// source unit (e.g. lb/in) and would not share the result points' axes.
+const envelope = computed(() => store.activeEnvelopeSI)
 const graphType = computed(() => store.activeCategoryDef?.graphType ?? 'arm')
 
+// Profile limits stay in the profile's source unit (e.g. lb for `lb-in`);
+// results are SI kg, so normalize here exactly as the store does before the
+// calculation. Comparing kg against raw lb would misstate the limit relation.
 const categoryLimits = computed(() => {
   const def = store.activeCategoryDef
-  if (!def) return null
+  const aircraft = store.aircraft
+  if (!def || !aircraft) return null
+  const { massUnit } = parseSourceUnit(aircraft.sourceUnit)
   return {
-    maxTakeoffMass: def.maxTakeoffMass,
-    maxZeroFuelMass: def.maxZeroFuelMass,
+    maxTakeoffMass: normalizeMassToKg(def.maxTakeoffMass, massUnit),
+    maxZeroFuelMass:
+      def.maxZeroFuelMass != null ? normalizeMassToKg(def.maxZeroFuelMass, massUnit) : null,
   }
+})
+
+// Performance reuses the selected profile/category and the current masses; it
+// never asks for a second aircraft or mass entry.
+const performanceContext = computed<PerformanceStepContext>(() => ({
+  revision: JSON.stringify([store.stations, fuelPlanning.presentation.value.inputKey]),
+  ready: fleetStore.fleetLoadState === 'READY' && !pendingSelection.value,
+  notReadyReason: pendingSelection.value
+    ? 'Confirm or cancel the pending aircraft selection in section 01 first.'
+    : 'Load the fleet successfully before computing.',
+  profile: mbSource.value.profile,
+  category: store.activeCategory,
+  ...flightPrepMassSources({
+    hasAircraft: !!store.aircraft,
+    uiState: store.uiState,
+    lastResult: store.lastResult,
+    hasErrorNotification: store.hasErrorNotification,
+    electric: isElectric.value,
+    arrival: fuelPlanning.arrival.value,
+    fuelReason: fuelPlanning.presentation.value.reason,
+  }),
+}))
+const performanceStep = usePerformanceStep(() => performanceContext.value)
+const activeSummaryNotifications = computed(() => [
+  ...store.notifications,
+  ...performanceStep.presentation.value.notifications,
+].filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
+const unavailableAssessments = computed(() => [
+  ...(!store.lastResult || store.hasErrorNotification || !performanceContext.value.ready ? ['Mass & Balance'] : []),
+  ...((isElectric.value ? electricPlanning.presentation.value.reason : fuelPlanning.presentation.value.reason) ? [energySectionTitle.value] : []),
+  ...performanceStep.presentation.value.groups.filter(group => group.status !== 'success').map(group => `${group.title} performance`),
+])
+const draftStore = useFlightPrepDraftStore()
+const flightPrepDraft = useFlightPrepDraft(fuelPlanning, performanceStep)
+/** True when the Mass & Balance loading came back from the stored session. */
+const massBalanceRestored = ref(false)
+const showDraftBanner = computed(() => draftStore.restored !== null || massBalanceRestored.value)
+const showClearDraftConfirm = ref(false)
+
+function onConfirmClearDraft(): void {
+  showClearDraftConfirm.value = false
+  flightPrepDraft.clearDraft()
+  sessionPersistenceStore.clearSession()
+  sessionPersistenceStore.clearStash()
+  store.resetPayload()
+  massBalanceRestored.value = false
+}
+
+const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
+
+// Save and Export proceed only after the pilot acknowledges CRIT-UI-001 for unverified data.
+const pendingExport = ref<{ run: () => void; label: string } | null>(null)
+const exportGate = computed(() => pendingExport.value ? exportUnverifiedGate(mbSource.value.profile, new Date()) : null)
+function gateExport(run: () => void, label: string): void {
+  if (exportUnverifiedGate(mbSource.value.profile, new Date())) pendingExport.value = { run, label }
+  else run()
+}
+function acknowledgeExport(): void {
+  const pending = pendingExport.value
+  pendingExport.value = null
+  pending?.run()
+}
+
+function onExportHandover(): void {
+  const aircraft = store.aircraft
+  if (!aircraft || !store.activeCategory) {
+    handoverNotice.value = { kind: 'error', text: 'Load an aircraft first.' }
+    return
+  }
+  downloadHandoverFile(buildHandoverFile({
+    aircraft: { registration: aircraft.registration },
+    massBalance: {
+      activeCategory: store.activeCategory,
+      stations: store.stations.map((s) => ({ name: s.name, unit: aircraft.loadPoints[s.index]?.unit || aircraft.sourceUnit, weight: s.weight, touched: s.touched })),
+    },
+    entries: flightPrepDraft.snapshotEntries(),
+  }, new Date()), aircraft.registration)
+  handoverNotice.value = null
+}
+
+/** Applies a received file to the loaded aircraft only; every value stays unverified. */
+function onImportHandover(text: string): void {
+  const aircraft = store.aircraft
+  if (!aircraft || store.isDemoActive) {
+    handoverNotice.value = { kind: 'error', text: 'Load the aircraft named in the file and leave the demo first.' }
+    return
+  }
+  const parsed = parseHandoverFile(text)
+  if (!parsed.ok) {
+    handoverNotice.value = { kind: 'error', text: `${parsed.error} Nothing was imported.` }
+    return
+  }
+  const mismatch = handoverMismatch(parsed.file, {
+    registration: aircraft.registration,
+    stations: store.stations.map((s) => ({ name: s.name, unit: aircraft.loadPoints[s.index]?.unit || aircraft.sourceUnit })),
+    categories: aircraft.certificationCategories.map((c) => c.category),
+  })
+  if (mismatch) {
+    handoverNotice.value = { kind: 'error', text: mismatch }
+    return
+  }
+  store.applyRestoredSession({
+    version: 1,
+    aircraftId: aircraft.id,
+    activeCategory: parsed.file.massBalance.activeCategory,
+    stations: parsed.file.massBalance.stations.map((st, index) => ({ index, weight: st.weight, touched: st.touched, verified: false })),
+    savedAt: new Date().toISOString(),
+  })
+  flightPrepDraft.applyEntries(parsed.file.entries)
+  handoverNotice.value = {
+    kind: 'imported',
+    text: 'Imported an unreviewed handover (saved ' + parsed.file.exportedAt + '). Not approved by any instructor. Check and verify every value; acknowledgements were not imported.',
+  }
+}
+const windInput = ref({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' })
+const forecastSelection = ref<{ location: string; time: number; forecast: MetarValues } | null>(null)
+const weatherInputs = useWeatherInputsStore()
+const effectiveWind = computed(() => ({ runwayHeading: windInput.value.runwayHeading, ...resolveWind(windInput.value, weatherInputs.wind).value }))
+
+function exportFlightPreparation(): void {
+  const aircraft = store.aircraft
+  const profile = mbSource.value.profile
+  const runway = useManualRunwayStore()
+  downloadFlightPrepJson(buildFlightPrepJson({
+    aircraft: aircraft ? { id: aircraft.id, registration: aircraft.registration, manufacturer: profile?.manufacturer ?? '', model: profile?.model ?? '' } : null,
+    massBalance: {
+      category: store.activeCategory,
+      stations: store.stations.map(s => ({ name: s.name, unit: aircraft?.loadPoints[s.index]?.unit || parseSourceUnit(aircraft?.sourceUnit ?? '').massUnit, weight: s.weight, touched: s.touched })),
+    },
+    entries: flightPrepDraft.snapshotEntries(),
+    electric: isElectric.value ? { available: electricPlanning.available.value, power: electricPlanning.power.value, minutes: electricPlanning.minutes.value, reserveMinutes: electricPlanning.reserveMinutes.value } : null,
+    manualConfiguration: performanceStep.manualConfiguration.value,
+    runway: { draft: { ...runway.draft }, saved: runway.current?.record ?? null, weatherSurface: runway.weatherSurface, assessmentDate: runway.assessmentDate, deviceDate: runway.today, automaticDate: runway.automaticDate },
+    wind: { ...effectiveWind.value },
+    weatherSources: { ...weatherInputs.sources },
+  }, new Date()))
+}
+
+const printSource = computed(() => {
+  const runway = useManualRunwayStore().current?.record.runway
+  const entered = resolveWind(windInput.value, weatherInputs.wind)
+  const metar = weatherInputs.currentMetarWind
+  const fallback = entered.source === 'none' && metar && runway?.aerodrome === metar.station ? metar : null
+  const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: windInput.value.gustSpeed } : entered.value
+  const input = { ...wind, runwayHeading: windInput.value.runwayHeading.trim() || (runway?.heading === undefined ? '' : String(runway.heading)) }
+  const windSource = fallback ? `METAR ${fallback.station} via wxdecoder.com, observed ${fallback.time}` : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? 'Manual Weather entry; time unavailable' : entered.source === 'manual' ? 'Manual Performance entry; time unavailable' : 'Unavailable'
+  const temperature = performanceStep.temperatureResolved.value.value.trim()
+  const qnh = performanceStep.pa.effectiveDraft.value
+  return { ...mbSource.value, performance: performanceStep.presentation.value,
+    wind: { input, result: computeWindComponents(input) },
+    weather: [
+      { label: 'Temperature', value: temperature ? `${temperature} °C [UNVERIFIED]` : 'Unavailable', source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('unverified') ? '' : 'Source time unavailable.'}` : 'Unavailable' },
+      { label: 'QNH', value: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit} [UNVERIFIED]` : 'Unavailable or not used', source: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('unverified') ? '' : 'Source time unavailable.'}` : 'Unavailable or not used' },
+      { label: 'Wind', value: wind.windSpeed.trim() ? `${wind.windDirection ? `${wind.windDirection}°` : Number(wind.windSpeed.replace(',', '.')) === 0 ? 'Calm' : 'Direction unavailable'} / ${wind.windSpeed} ${wind.unit} [UNVERIFIED]` : 'Unavailable', source: windSource },
+      { label: 'Gust', value: wind.gustSpeed.trim() ? `${wind.gustSpeed} ${wind.unit} [UNVERIFIED]` : 'Unavailable', source: wind.gustSpeed.trim() ? (entered.source === 'weather' ? windSource : 'Manual entry; time unavailable') : 'Unavailable' },
+    ] }
 })
 
 // ---------------------------------------------------------------------------
@@ -365,7 +772,6 @@ const categoryLimits = computed(() => {
 // value and snapshot the entire viewModel to verify correctness.
 // ---------------------------------------------------------------------------
 
-// @IMP-MB-UI-004@ (FROM: @REQ-UI-018@)
 const viewModel = computed(() => {
   const state = store.uiState
 
@@ -421,8 +827,7 @@ function onCategoryChange(category: string): void {
   store.changeCertificationCategory(category)
 }
 
-// ─── UX-004: confirm-then-undo Reset Payload ──────────────────────────────
-// @IMP-MB-UI-FLEET-002@ (FROM: @REQ-UI-018@)
+// ─── confirm-then-undo Reset Payload ──────────────────────────────────────
 //
 // A single tap on Reset Payload wipes every station weight — catastrophic
 // workload at a just-loaded, engine-running aircraft. Gate it behind a confirm
@@ -466,27 +871,87 @@ function onDismissResetUndo(): void {
 }
 
 function onAircraftSelected(event: Event): void {
-  const id = (event.target as HTMLSelectElement).value
-  if (!id) return
+  const select = event.target as HTMLSelectElement
+  const id = select.value
+  // The placeholder does not discard preparation; keep its displayed identity current.
+  if (!id) {
+    select.value = selectedAircraftId.value
+    return
+  }
   catalogueError.value = null
 
   const fleetProfile = fleetStore.profiles.find((a) => a.id === id)
   if (!fleetProfile) return
 
-  const mapped = mapFleetProfileToContext(fleetProfile)
-  const validation = AircraftContextSchema.safeParse(mapped)
-  if (!validation.success) {
-    catalogueError.value = `Aircraft profile "${id}" failed validation — data may be corrupted.`
+  // A Draft, or a Verified profile whose sign-off has expired, must not be
+  // loaded for computation until the pilot explicitly acknowledges it inline
+  // (REQ-AC-005/007, H-011). The controlled `:value` binding reverts the
+  // <select> to the current aircraft until the acknowledgement resolves.
+  const reason = guardReasonFor(fleetProfile)
+  if (reason) {
+    pendingSelection.value = { profile: fleetProfile, reason }
     return
   }
 
+  loadSelectedProfile(fleetProfile)
+}
+
+/** Map → validate → load a selected fleet profile into the M&B store. */
+function loadSelectedProfile(fleetProfile: AircraftProfile): void {
+  // Loading a profile resolves any pending acknowledgement — clearing it here
+  // also dismisses a stale banner if the pilot picks a clean profile while one
+  // is still showing.
+  pendingSelection.value = null
+
+  const mapped = mapFleetProfileToContext(fleetProfile)
+  const validation = AircraftContextSchema.safeParse(mapped)
+  if (!validation.success) {
+    catalogueError.value = `Aircraft profile "${fleetProfile.id}" failed validation — data may be corrupted.`
+    return
+  }
+
+  // Entries belong to their aircraft: keep these, bring back the target's own.
+  // Stash first — activating the new profile resets the loaded aircraft.
+  sessionPersistenceStore.stashCurrent()
   activeAircraftStore.setActiveProfile(fleetProfile)
   store.loadProfile(validation.data)
+  const stashed = sessionPersistenceStore.takeStashed(fleetProfile.id)
+  if (stashed) store.applyRestoredSession(stashed)
+  massBalanceRestored.value = !!stashed
+}
+
+/** Pilot confirmed the acknowledgement — load the gated (draft/expired) profile. */
+function onConfirmSelection(): void {
+  const pending = pendingSelection.value
+  const payload = pendingRestoredPayload.value
+  pendingSelection.value = null
+  pendingRestoredPayload.value = null
+  if (!pending) return
+  loadSelectedProfile(pending.profile)
+  // Restored station weights are re-applied only once the profile loads cleanly.
+  if (payload && store.aircraft) { store.applyRestoredSession(payload); massBalanceRestored.value = true }
+}
+
+/** Pilot declined — leave the current aircraft loaded, drop the pending selection. */
+function onCancelSelection(): void {
+  pendingSelection.value = null
+  // Declining a deferred restore discards the stale session so it doesn't
+  // reload on the next mount.
+  if (pendingRestoredPayload.value) {
+    pendingRestoredPayload.value = null
+    sessionPersistenceStore.clearSession()
+  }
+}
+
+/** Flush the debounced autosave first: it is suspended once the demo starts. */
+function onStartDemo(): void {
+  sessionPersistenceStore.saveSession()
+  store.enterDemo()
 }
 </script>
 
 <template>
-  <div class="fp-view" :class="viewModel.stateClass">
+  <div class="fp-view" :class="[viewModel.stateClass, { 'fp-view--demo': store.isDemoActive }]">
 
     <!-- ═══ Sticky breadcrumb stack (REQ-UI-SCROLL) ════════════════════════ -->
     <!-- One row per card the pilot has scrolled past. Each strip mirrors  -->
@@ -545,7 +1010,7 @@ function onAircraftSelected(event: Event): void {
             class="prep-sticky-strip__state-badge"
             :class="`prep-sticky-strip__state-badge--${viewModel.bannerSeverity}`"
           >
-            {{ viewModel.isSafe ? 'VERIFIED SAFE' : viewModel.isWarning ? 'WARNING' : 'CRITICAL' }}
+            {{ viewModel.isSafe ? 'WITHIN LIMITS' : viewModel.isWarning ? 'WARNING' : 'CRITICAL' }}
           </span>
         </template>
         <span v-else-if="card.soon" class="prep-sticky-strip__soon-pill">Coming soon</span>
@@ -555,8 +1020,102 @@ function onAircraftSelected(event: Event): void {
     <!-- ═══ Page header ════════════════════════════════════════════════════ -->
     <div class="fp-page-header">
       <h1 class="fp-page-title">Flight Preparation</h1>
-      <p class="fp-page-sub">Mass &amp; Balance · Performance · Weather · {{ isElectric ? 'Energy' : 'Fuel' }}</p>
+      <p class="fp-page-sub">Mass &amp; Balance · {{ isElectric ? 'Energy' : 'Fuel' }} · Performance · Weather</p>
     </div>
+
+    <!-- Hidden during a demo so a what-if copy is never printed as the real plan. -->
+    <MbPrintPreview v-if="!store.isDemoActive" :source="printSource" :read-source="() => printSource" :annotations="annotationStore.forAircraft(store.aircraft?.id)" />
+
+    <!-- Demo / what-if: edits run on a scratch copy; autosave is suspended and
+         discarding restores the saved plan unchanged. Local only; no approval. -->
+    <div v-if="store.isDemoActive" class="demo-banner" role="status" data-testid="demo-banner">
+      <strong>DEMO — what-if copy.</strong>
+      <span class="demo-banner__message">
+        Changes are not saved. Discard to return to the saved plan.
+      </span>
+      <button
+        type="button"
+        class="demo-banner__discard"
+        data-testid="demo-discard"
+        @click="store.exitDemo()"
+      >
+        Discard demo
+      </button>
+    </div>
+    <div v-else-if="store.aircraft" class="demo-start">
+      <button type="button" class="demo-start__button" data-testid="demo-start" @click="onStartDemo">
+        Start demo (what-if)
+      </button>
+    </div>
+
+    <div v-if="showDraftBanner" class="session-drop-banner" role="status" aria-live="polite" data-testid="restored-draft-banner">
+      <strong>Restored draft</strong>
+      <span class="session-drop-banner__message">
+        Mass &amp; Balance, fuel and performance entries were restored from this device<template v-if="draftStore.restored"> (saved {{ draftStore.restored.savedAt }})</template>.
+        Check every value; acknowledgements were not restored.
+      </span>
+      <button type="button" class="session-drop-banner__dismiss" @click="massBalanceRestored = false; draftStore.restored = null">Dismiss</button>
+      <button v-if="!showClearDraftConfirm" type="button" class="session-drop-banner__dismiss" data-testid="clear-draft" @click="showClearDraftConfirm = true">Clear draft</button>
+      <span v-else role="alertdialog" aria-label="Confirm clearing the draft">
+        Clear all restored entries? This cannot be undone.
+        <button type="button" class="session-drop-banner__dismiss" data-testid="confirm-clear-draft" @click="onConfirmClearDraft">Yes, clear draft</button>
+        <button type="button" class="session-drop-banner__dismiss" @click="showClearDraftConfirm = false">Keep</button>
+      </span>
+    </div>
+
+    <section v-if="!store.isDemoActive" class="local-export" aria-label="Local preparation export">
+      <button type="button" data-testid="flight-prep-export" @click="gateExport(exportFlightPreparation, 'The JSON export')">Export preparation as JSON</button>
+      <p>Local file only. Entries are unverified; check them against authoritative sources. Import is not supported.</p>
+    </section>
+
+    <UnverifiedExportGate v-if="pendingExport && exportGate" :gate="exportGate" :action="pendingExport.label" @acknowledge="acknowledgeExport" @cancel="pendingExport = null" />
+
+    <HandoverExchange
+      v-if="store.aircraft && !store.isDemoActive"
+      :notice="handoverNotice"
+      @export="gateExport(onExportHandover, 'Saving the handover file')"
+      @import="onImportHandover"
+      @dismiss="handoverNotice = null"
+    />
+
+    <!-- ═══ Session restore banner (INFO-SYS-001) ════════════════════════════
+         Shown when the persisted preflight session could not be restored on
+         this reload (PWA-cache rollback or corrupt payload). Dismissible —
+         the pilot acknowledges that a fresh session was started.
+         Refs #259, #353. -->
+    <div
+      v-if="sessionDropBanner"
+      class="session-drop-banner"
+      :data-reason="sessionDropBanner.reason"
+      role="status"
+      aria-live="polite"
+    >
+      <strong>{{ sessionDropBanner.code }}</strong>
+      <span class="session-drop-banner__message">{{ sessionDropBanner.message }}</span>
+      <button
+        type="button"
+        class="session-drop-banner__dismiss"
+        aria-label="Dismiss notification"
+        @click="dismissSessionDropBanner"
+      >
+        Dismiss
+      </button>
+    </div>
+
+    <section class="prep-card" aria-labelledby="active-notifications-heading">
+      <h2 id="active-notifications-heading">Active preparation notifications</h2>
+      <p>Advisory only. This summary is not flight approval or a flight-suitability verdict.</p>
+      <div aria-live="polite">
+        <ul v-if="activeSummaryNotifications.length">
+          <li v-for="(note, index) in activeSummaryNotifications" :key="`${note.id}-${index}`" :class="`notification--${note.severity.toLowerCase()}`">
+            <strong>{{ note.severity }} · {{ note.id }}</strong> — {{ note.message }}
+          </li>
+        </ul>
+        <p v-else>No active WARNING or CRITICAL notifications in the shared preparation state.</p>
+        <p v-if="unavailableAssessments.length">Unavailable assessments: {{ unavailableAssessments.join(', ') }}. Complete or correct the inputs in those sections.</p>
+      </div>
+      <p>Other assessments, including wind, may have additional limitations shown in their sections.</p>
+    </section>
 
     <!-- ═══ AIRCRAFT SELECTION CARD (always visible) ══════════════════════ -->
     <section
@@ -575,8 +1134,23 @@ function onAircraftSelected(event: Event): void {
         {{ catalogueError }}
       </div>
 
+      <!-- Fleet load timed out: escalate the spinner to an actionable error -->
+      <div
+        v-if="isFleetLoading && loadTimedOut"
+        class="inline-alert inline-alert--critical fleet-error"
+        role="alert"
+      >
+        <span>Loading your fleet is taking longer than expected. Your device storage may be busy.</span>
+        <div class="fleet-error__actions">
+          <button type="button" class="retry-btn" @click="onRetry">Retry</button>
+          <button type="button" class="retry-btn retry-btn--ghost" @click="onGoToFleet">
+            Go to Fleet
+          </button>
+        </div>
+      </div>
+
       <!-- Fleet hydrating -->
-      <div v-if="isFleetLoading" class="loading" aria-busy="true" aria-live="polite">
+      <div v-else-if="isFleetLoading" class="loading" aria-busy="true" aria-live="polite">
         <span class="loading-spinner" aria-hidden="true" />
         <span>Loading your fleet…</span>
       </div>
@@ -615,21 +1189,66 @@ function onAircraftSelected(event: Event): void {
           </label>
           <select
             id="aircraft-select"
-            :value="store.aircraft?.id ?? ''"
+            :value="selectedAircraftId"
             aria-label="Select aircraft"
             class="aircraft-select"
             @change="onAircraftSelected"
           >
             <option value="">— choose aircraft —</option>
-            <option
-              v-for="aircraft in sortedProfiles"
-              :key="aircraft.id"
-              :value="aircraft.id"
-            >
-              {{ aircraft.registration }} — {{ aircraft.manufacturer }} {{ aircraft.model
-              }}{{ aircraft.status === 'draft' ? ' [Draft]' : '' }}
-            </option>
+            <optgroup v-if="lastUsedProfile" label="Last used">
+              <option
+                :value="lastUsedProfile.id"
+                :class="{
+                  'opt-draft': lastUsedProfile.status === 'draft' || isExpiredVerified(lastUsedProfile),
+                }"
+              >
+                {{ optionLabel(lastUsedProfile) }}
+              </option>
+            </optgroup>
+            <optgroup v-if="verifiedProfiles.length > 0" label="Verified">
+              <option
+                v-for="aircraft in verifiedProfiles"
+                :key="aircraft.id"
+                :value="aircraft.id"
+                :class="{ 'opt-draft': isExpiredVerified(aircraft) }"
+              >
+                {{ optionLabel(aircraft) }}
+              </option>
+            </optgroup>
+            <optgroup v-if="draftProfiles.length > 0" label="Draft">
+              <option
+                v-for="aircraft in draftProfiles"
+                :key="aircraft.id"
+                :value="aircraft.id"
+                class="opt-draft"
+              >
+                {{ optionLabel(aircraft) }}
+              </option>
+            </optgroup>
           </select>
+
+          <!-- Inline acknowledgement before an unverified (draft) or expired
+               Verified envelope loads — both are gated at this Go/No-Go entry
+               point (REQ-AC-005/007, H-011). -->
+          <div
+            v-if="pendingAck"
+            class="draft-ack"
+            role="alertdialog"
+            aria-label="Unverified profile acknowledgement"
+          >
+            <p class="draft-ack__message">
+              <strong>{{ pendingAck.heading }}</strong>
+              {{ pendingAck.body }}
+            </p>
+            <div class="draft-ack__actions">
+              <button type="button" class="draft-ack__btn draft-ack__btn--cancel" @click="onCancelSelection">
+                Cancel
+              </button>
+              <button type="button" class="draft-ack__btn draft-ack__btn--continue" @click="onConfirmSelection">
+                Continue anyway
+              </button>
+            </div>
+          </div>
         </div>
 
         <div v-if="categories.length > 1" class="aircraft-selector-field">
@@ -648,6 +1267,12 @@ function onAircraftSelected(event: Event): void {
           </select>
         </div>
       </div>
+
+      <WindLimitsSummary
+        v-if="store.aircraft"
+        class="aircraft-wind-limits"
+        :wind-limits="activeWindLimits"
+      />
 
       <!-- Mass-balance profile-loading spinner (distinct from fleet hydration) -->
       <div v-if="viewModel.isLoading" class="loading" aria-busy="true" aria-live="polite">
@@ -674,7 +1299,7 @@ function onAircraftSelected(event: Event): void {
           Select aircraft to unlock
         </span>
         <span v-else-if="viewModel.bannerSeverity" class="state-badge" :class="`state-badge--${viewModel.bannerSeverity}`">
-          {{ viewModel.isSafe ? 'VERIFIED SAFE' : viewModel.isWarning ? 'WARNING' : 'CRITICAL' }}
+          {{ viewModel.isSafe ? 'WITHIN LIMITS' : viewModel.isWarning ? 'WARNING' : 'CRITICAL' }}
         </span>
       </div>
 
@@ -707,13 +1332,22 @@ function onAircraftSelected(event: Event): void {
             {{ n.message }}
           </div>
           <div v-if="viewModel.isSafe" class="notification notification--success">
-            Mass &amp; Balance verified — safe for flight
+            Mass &amp; Balance within entered limits — verify against POH/AFM
           </div>
         </div>
 
         <!-- Status hint (UNCONFIGURED / UNVERIFIED) -->
-        <p v-if="viewModel.statusHint" class="status-hint" role="status">
-          {{ viewModel.statusHint }}
+        <p v-if="viewModel.statusHint || firstIncompleteStation" class="status-hint" role="status">
+          {{ viewModel.statusHint || 'Review input errors' }}
+          <button
+            v-if="firstIncompleteStation"
+            type="button"
+            class="review-input-btn"
+            :aria-controls="`station-${firstIncompleteStation.index}`"
+            @click="focusFirstIncompleteStation"
+          >
+            Review {{ firstIncompleteStation.name }}
+          </button>
         </p>
 
         <!-- Two-column (desktop) / stacked (mobile) layout -->
@@ -721,30 +1355,43 @@ function onAircraftSelected(event: Event): void {
           <!-- Left column: station inputs -->
           <section class="mb-layout__inputs">
             <InputGroupCard>
-              <!-- @IMP-MB-UI-007@ (FROM: @REQ-UQ-005@) -->
               <MassStationInput
                 v-for="station in stations"
                 :key="station.index"
                 :station="station"
-                :unit="store.aircraft?.loadPoints[station.index]?.unit"
+                :unit="store.aircraft?.loadPoints[station.index]?.unit || parseSourceUnit(store.aircraft?.sourceUnit ?? '').massUnit"
                 :unusable-fuel="store.aircraft?.loadPoints[station.index]?.fuelTank?.unusableFuel ?? 0"
                 :max-capacity="store.aircraft?.loadPoints[station.index]?.fuelTank
                   ? (store.aircraft?.loadPoints[station.index]?.operationalLimit ?? null)
                   : null"
                 :presets="presetsForStation(station.index)"
+                :passenger-profiles="passengerProfilesForStation(station.index)"
+                :optional-occupant="isOptionalOccupant(station.index)"
                 :disabled="viewModel.inputsDisabled"
                 @update:weight="onStationWeightChange(station.index, $event)"
               />
             </InputGroupCard>
 
             <div class="input-actions">
+              <!--
+                Surface Reset-Payload semantics so the affordance is clear
+                before the pilot taps. The button itself remains the primary
+                control; the native `title` is the tooltip surface on pointer
+                devices, and a sibling caption restates the intent for touch /
+                screen-reader use where `title` is unreliable.
+              -->
               <button
                 class="reset-btn"
                 :disabled="viewModel.inputsDisabled"
+                aria-describedby="reset-payload-hint"
+                title="Clears every station weight back to its POH default. Aircraft profile, fuel sequences and Verified status are kept."
                 @click="onResetPayload"
               >
                 Reset Payload
               </button>
+              <p id="reset-payload-hint" class="reset-hint">
+                Clears station weights only — the aircraft profile, fuel sequences and Verified status are preserved.
+              </p>
             </div>
           </section>
 
@@ -763,59 +1410,45 @@ function onAircraftSelected(event: Event): void {
               :result="lastResult"
               :limits="categoryLimits"
               :can-export="viewModel.canExport"
+              :show-limit-difference="!pendingSelection && !viewModel.isLoading"
               :export-requires-confirmation="viewModel.exportRequiresConfirmation"
             />
+            <AnnotationPanel v-if="store.aircraft && !store.isDemoActive" :aircraft-id="store.aircraft.id" :warnings="notifications.filter(n => n.severity !== 'INFO').map(n => `${n.id} · ${n.message}`)" />
           </aside>
         </div>
       </template>
     </section>
 
-    <!-- ═══ COMING SOON: Performance ══════════════════════════════════════ -->
-    <section
-      id="prep-card-performance"
-      class="prep-card prep-card--soon"
-      aria-label="Performance — coming soon"
-    >
-      <div class="prep-card__header">
-        <span class="prep-card__badge prep-card__badge--soon">03</span>
-        <h2 class="prep-card__title prep-card__title--soon">Performance</h2>
-        <span class="soon-pill">Coming soon</span>
-      </div>
-      <p class="soon-desc">
-        TOLD calculations — takeoff &amp; landing distances with POH-based correction factors,
-        wet/dry/grass surface conditions, operational safety factors.
-      </p>
-    </section>
-
-    <!-- ═══ COMING SOON: Weather ════════════════════════════════════════════ -->
-    <section
-      id="prep-card-weather"
-      class="prep-card prep-card--soon"
-      aria-label="Weather — coming soon"
-    >
-      <div class="prep-card__header">
-        <span class="prep-card__badge prep-card__badge--soon">04</span>
-        <h2 class="prep-card__title prep-card__title--soon">Weather</h2>
-        <span class="soon-pill">Coming soon</span>
-      </div>
-      <p class="soon-desc">
-        METAR &amp; TAF integration, crosswind component, runway surface conditions,
-        wind limit advisory.
-      </p>
-    </section>
-
-    <!-- ═══ COMING SOON: Fuel / Energy & Endurance ═════════════════════════ -->
+    <!-- Fuel or electric energy planning -->
     <section
       id="prep-card-fuel"
-      class="prep-card prep-card--soon"
-      :aria-label="`${energySectionTitle} — coming soon`"
+      class="prep-card"
+      :aria-label="energySectionTitle"
     >
       <div class="prep-card__header">
-        <span class="prep-card__badge prep-card__badge--soon">05</span>
-        <h2 class="prep-card__title prep-card__title--soon">{{ energySectionTitle }}</h2>
-        <span class="soon-pill">Coming soon</span>
+        <span class="prep-card__badge">03</span>
+        <h2 class="prep-card__title">{{ energySectionTitle }}</h2>
       </div>
-      <p class="soon-desc">{{ energySectionDescription }}</p>
+      <ElectricEnergyCard v-if="isElectric" :planning="electricPlanning" />
+      <FuelEnduranceCard v-else :planning="fuelPlanning" />
+    </section>
+
+    <!-- ═══ Performance ═══════════════════════════════════════════════════ -->
+    <section id="prep-card-performance" class="prep-card" aria-labelledby="prep-performance-title">
+      <div class="prep-card__header">
+        <span class="prep-card__badge">04</span>
+        <h2 id="prep-performance-title" class="prep-card__title">Performance</h2>
+      </div>
+      <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" :notes-enabled="!store.isDemoActive" />
+    </section>
+
+    <section id="prep-card-weather" class="prep-card" aria-labelledby="prep-weather-title">
+      <div class="prep-card__header">
+        <span class="prep-card__badge">05</span>
+        <h2 id="prep-weather-title" class="prep-card__title">Weather</h2>
+      </div>
+      <WeatherPanel :selection="forecastSelection" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
+      <ForecastSelection @selection="forecastSelection = $event" :current-qnh="weatherInputs.qnh.qnh" :current-qnh-unit="weatherInputs.qnh.qnhUnit" @apply="weatherInputs.copyRetrieved" />
     </section>
 
     <!-- ═══ Operational disclaimer (bottom, non-blocking) ═════════════════ -->
@@ -824,7 +1457,7 @@ function onAircraftSelected(event: Event): void {
       flight. This tool is not a certified aviation device.
     </div>
 
-    <!-- UX-004: Reset Payload confirmation + undo -->
+    <!-- Reset Payload confirmation + undo -->
     <ConfirmDialog
       :open="showResetConfirm"
       title="Reset payload?"
@@ -853,6 +1486,8 @@ function onAircraftSelected(event: Event): void {
 </template>
 
 <style scoped>
+.local-export { margin: 0.75rem 0; padding: 0.75rem; border: 1px solid var(--color-border, #888); }
+.local-export button { min-height: 44px; }
 /* ─── Page shell ─────────────────────────────────────────────────────────── */
 
 .fp-view {
@@ -999,9 +1634,11 @@ function onAircraftSelected(event: Event): void {
   white-space: nowrap;
 }
 
+/* Within entered limits is a calculated state, not a clearance: neutral, no green. */
 .prep-sticky-strip__state-badge--success {
-  background: var(--color-success-bg);
-  color: var(--color-success);
+  background: var(--color-surface-alt);
+  color: var(--color-text-primary);
+  box-shadow: inset 0 0 0 1px var(--color-text-secondary);
 }
 
 .prep-sticky-strip__state-badge--warning {
@@ -1030,6 +1667,11 @@ function onAircraftSelected(event: Event): void {
 }
 
 @media (max-width: 767.98px) {
+  :global(html:has(.fp-view)) {
+    scroll-padding-top: calc(var(--nav-header-height) + 5 * 2.75rem);
+    scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+  }
+
   .prep-sticky-strip {
     padding: 0 var(--space-4);
     gap: var(--space-2);
@@ -1082,6 +1724,10 @@ function onAircraftSelected(event: Event): void {
 
 .prep-card--aircraft {
   border-left: 3px solid var(--color-primary);
+}
+
+.aircraft-wind-limits {
+  margin-top: var(--space-4);
 }
 
 .prep-card--mb:not(.prep-card--locked) {
@@ -1162,6 +1808,89 @@ function onAircraftSelected(event: Event): void {
   color: var(--color-critical);
 }
 
+/* ─── Session drop banner (INFO-SYS-001) ─────────────────────────────────── */
+
+.session-drop-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-info-bg, #eff6ff);
+  border: 1px solid var(--color-info, #3b82f6);
+  color: var(--color-info, #1e40af);
+  font-size: var(--text-sm);
+  flex-wrap: wrap;
+}
+
+.demo-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  /* Fixed to the viewport bottom: the top is occupied by the app header and the
+     fixed section stack, which would hide a sticky banner. */
+  position: fixed;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  z-index: 160;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 2px dashed currentColor;
+  background: var(--color-warning-bg, #fef3c7);
+  color: var(--color-warning, #92400e);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 767.98px) {
+  .demo-banner {
+    bottom: calc(var(--nav-bottom-height) + var(--space-3) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.demo-banner__message {
+  flex: 1 1 auto;
+}
+
+.demo-banner__discard,
+.demo-start__button {
+  padding: var(--space-2) var(--space-3);
+  min-height: 44px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fp-view--demo {
+  /* Room for the fixed demo banner so it never covers the last content. */
+  padding-bottom: 8rem;
+}
+
+.demo-start {
+  margin-bottom: var(--space-4);
+}
+
+.session-drop-banner__message {
+  flex: 1 1 auto;
+}
+
+.session-drop-banner__dismiss {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .fleet-error {
   display: flex;
   align-items: center;
@@ -1183,7 +1912,23 @@ function onAircraftSelected(event: Event): void {
 
 .retry-btn:hover {
   background: var(--color-critical);
-  color: #fff;
+  color: var(--color-on-critical, #fff);
+}
+
+.fleet-error__actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.retry-btn--ghost {
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.retry-btn--ghost:hover {
+  background: var(--color-surface-hover, var(--color-surface-card));
+  color: var(--color-text-primary);
 }
 
 /* ─── Empty fleet CTA ────────────────────────────────────────────────────── */
@@ -1278,6 +2023,67 @@ function onAircraftSelected(event: Event): void {
   border-color: var(--color-primary);
 }
 
+/* Draft options carry the destructive colour where the browser honours
+ * <option> styling (Firefox; most Chromium/WebKit ignore it — the `[Draft]`
+ * suffix and the dedicated "Draft" optgroup remain the reliable signal). */
+.aircraft-select .opt-draft {
+  color: var(--color-critical, #dc2626);
+}
+
+/* ─── Inline draft acknowledgement (WARN-AC-002) ─────────────────────────── */
+
+.draft-ack {
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-warning, #fcd34d);
+  border-left: 4px solid var(--color-warning, #f59e0b);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg, #fef3c7);
+  color: var(--color-text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.draft-ack__message {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.draft-ack__actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.draft-ack__btn {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.draft-ack__btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.draft-ack__btn--cancel {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
+}
+
+.draft-ack__btn--continue {
+  background: var(--color-warning, #d97706);
+  color: var(--color-on-warning, #fff);
+}
+
 .aircraft-select:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
@@ -1330,8 +2136,9 @@ function onAircraftSelected(event: Event): void {
 }
 
 .state-badge--success {
-  background: var(--color-success-bg);
-  color: var(--color-success);
+  background: var(--color-surface-alt);
+  color: var(--color-text-primary);
+  box-shadow: inset 0 0 0 1px var(--color-text-secondary);
 }
 
 .state-badge--warning {
@@ -1377,8 +2184,8 @@ function onAircraftSelected(event: Event): void {
 }
 
 .banner--success {
-  background: var(--color-success-bg);
-  border: 1px solid var(--color-success);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-text-secondary);
 }
 
 .banner--warning {
@@ -1397,7 +2204,7 @@ function onAircraftSelected(event: Event): void {
 }
 
 .notification--success {
-  color: var(--color-success);
+  color: var(--color-text-primary);
 }
 
 .notification--warning {
@@ -1432,11 +2239,23 @@ function onAircraftSelected(event: Event): void {
 
 .input-actions {
   display: flex;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-3);
   padding: var(--space-3) 0 0;
+  flex-wrap: wrap;
 }
 
-.reset-btn {
+.reset-hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.reset-btn,
+.review-input-btn {
   padding: var(--space-2) var(--space-4);
   font-size: var(--text-sm);
   font-family: inherit;
@@ -1452,7 +2271,8 @@ function onAircraftSelected(event: Event): void {
     border-color var(--transition-fast);
 }
 
-.reset-btn:hover:not(:disabled) {
+.reset-btn:hover:not(:disabled),
+.review-input-btn:hover {
   background: var(--color-surface-hover);
   border-color: var(--color-primary);
   color: var(--color-primary);
@@ -1463,7 +2283,8 @@ function onAircraftSelected(event: Event): void {
   cursor: not-allowed;
 }
 
-.reset-btn:focus-visible {
+.reset-btn:focus-visible,
+.review-input-btn:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -1569,4 +2390,6 @@ function onAircraftSelected(event: Event): void {
     min-width: 0;
   }
 }
+/* Reserve space after the final preparation content for the persistent action. */
+.fp-view { padding-bottom: calc(12rem + env(safe-area-inset-bottom, 0px)); }
 </style>

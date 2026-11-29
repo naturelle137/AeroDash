@@ -1,9 +1,17 @@
-// @UT-MB-UI-001@ (FROM: @IMP-MB-UI-006@, @IMP-MB-UI-008@)
-
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import MassStationInput from '../MassStationInput.vue'
 import type { StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
+
+/** The sanitised decimal field rendered by the embedded DecimalInput. */
+function field(wrapper: ReturnType<typeof mount>) {
+  return wrapper.find('input[type="text"]')
+}
+
+/** Numeric values carried by every emitted `update:weight`. */
+function weightEmissions(wrapper: ReturnType<typeof mount>): unknown[] {
+  return (wrapper.emitted('update:weight') ?? []).map((e) => e[0])
+}
 
 function makeStation(overrides: Partial<StationInput> = {}): StationInput {
   return {
@@ -19,6 +27,23 @@ function makeStation(overrides: Partial<StationInput> = {}): StationInput {
 }
 
 describe('MassStationInput', () => {
+  it('copies selected passenger mass in station units and permits manual replacement', async () => {
+    const wrapper = mount(MassStationInput, {
+      props: { station: makeStation(), unit: 'kg', passengerProfiles: [
+        { name: 'Passenger', standardWeight: 100, unit: 'lbs' },
+      ] },
+    })
+    await wrapper.get('select').setValue('0')
+    expect(weightEmissions(wrapper)[0]).toBeCloseTo(45.359237)
+    expect((wrapper.get('select').element as HTMLSelectElement).value).toBe('')
+    await field(wrapper).setValue('70')
+    expect(weightEmissions(wrapper)[1]).toBe(70)
+    await wrapper.setProps({ unit: 'lb', passengerProfiles: [{ name: 'Other', standardWeight: 45.359237, unit: 'kg' }] })
+    await wrapper.get('select').setValue('0')
+    expect(weightEmissions(wrapper)[2]).toBeCloseTo(100)
+    await wrapper.setProps({ passengerProfiles: [] })
+    expect(wrapper.find('select').exists()).toBe(false)
+  })
   // ─── Rendering ──────────────────────────────────────────────────────────
 
   it('renders the station name as a label', () => {
@@ -184,42 +209,50 @@ describe('MassStationInput', () => {
     expect(wrapper.emitted('update:weight')).toEqual([[1]])
   })
 
-  // ─── onInput() — Number.isNaN branch ────────────────────────────────────
+  // ─── Decimal field entry (via the embedded DecimalInput) ─────────────────
 
-  it('emits update:weight with the parsed float when a valid number is typed', () => {
+  it('emits update:weight with the parsed float when a valid number is typed', async () => {
     const wrapper = mount(MassStationInput, {
       props: { station: makeStation({ weight: 0 }) },
     })
 
-    const onInput = (wrapper.vm as unknown as { onInput(e: Event): void }).onInput
-    onInput.call(wrapper.vm, { target: { value: '75.5' } } as unknown as Event)
+    await field(wrapper).setValue('75.5')
 
-    expect(wrapper.emitted('update:weight')).toEqual([[75.5]])
+    expect(weightEmissions(wrapper)).toContain(75.5)
   })
 
-  it('does not emit update:weight when the input value is not a number', () => {
+  it('emits invalid state when non-numeric characters are typed', async () => {
     const wrapper = mount(MassStationInput, {
       props: { station: makeStation({ weight: 0 }) },
     })
 
-    const onInput = (wrapper.vm as unknown as { onInput(e: Event): void }).onInput
-    onInput.call(wrapper.vm, { target: { value: 'abc' } } as unknown as Event)
+    await field(wrapper).setValue('abc')
 
-    expect(wrapper.emitted('update:weight')).toBeUndefined()
+    expect(weightEmissions(wrapper)).toEqual([NaN])
   })
 
-  it('does not emit update:weight when the input value is an empty string', () => {
+  it('emits invalid state when the field is cleared', async () => {
     const wrapper = mount(MassStationInput, {
-      props: { station: makeStation({ weight: 0 }) },
+      props: { station: makeStation({ weight: 50 }) },
     })
 
-    const onInput = (wrapper.vm as unknown as { onInput(e: Event): void }).onInput
-    onInput.call(wrapper.vm, { target: { value: '' } } as unknown as Event)
+    await field(wrapper).setValue('')
 
-    expect(wrapper.emitted('update:weight')).toBeUndefined()
+    expect(weightEmissions(wrapper)).toEqual([NaN])
   })
 
-  // ─── UX-002: coarse step + presets + wider field ────────────────────────
+  it('exposes the field as a sanitised decimal input, never type=number', () => {
+    const wrapper = mount(MassStationInput, {
+      props: { station: makeStation() },
+    })
+
+    const input = field(wrapper)
+    expect(input.exists()).toBe(true)
+    expect(input.attributes('type')).toBe('text')
+    expect(input.attributes('inputmode')).toBe('decimal')
+  })
+
+  // ─── coarse step + presets + wider field ────────────────────────────────
 
   it('renders coarse +/- controls in addition to the fine +/- control', () => {
     const wrapper = mount(MassStationInput, {
@@ -290,6 +323,33 @@ describe('MassStationInput', () => {
     expect(wrapper.find('.mass-station-input__presets').exists()).toBe(false)
   })
 
+  // ─── REQ-UQ-005 — Unit-Sticky Label (Safety-Critical Design Check) ──────
+
+  it('renders the active unit statically next to the station label', () => {
+    const wrapper = mount(MassStationInput, {
+      props: { station: makeStation({ name: 'Pilot' }), unit: 'kg' },
+    })
+
+    const unitLabel = wrapper.find('.mass-station-input__unit')
+    expect(unitLabel.exists()).toBe(true)
+    expect(unitLabel.text()).toBe('kg')
+    expect(unitLabel.attributes('aria-label')).toBe('unit')
+  })
+
+  it('omits the unit chip only when no unit prop is supplied', () => {
+    const wrapper = mount(MassStationInput, {
+      props: { station: makeStation() },
+    })
+    expect(wrapper.find('.mass-station-input__unit').exists()).toBe(false)
+  })
+
+  it('reflects an imperial mass unit (lb) on the static unit chip', () => {
+    const wrapper = mount(MassStationInput, {
+      props: { station: makeStation({ name: 'Front Seats' }), unit: 'lb' },
+    })
+    expect(wrapper.find('.mass-station-input__unit').text()).toBe('lb')
+  })
+
   it('renders one preset chip per provided preset and emits its value on tap', async () => {
     const wrapper = mount(MassStationInput, {
       props: { station: makeStation({ weight: 0 }), unit: 'kg', presets: [55, 70, 85] },
@@ -313,5 +373,94 @@ describe('MassStationInput', () => {
     expect(
       (wrapper.find('.mass-station-input__preset-chip').element as HTMLButtonElement).disabled,
     ).toBe(true)
+  })
+})
+
+// ─── sanitised decimal entry + inline rejection feedback ─────────────────
+describe('MassStationInput — "e"/out-of-range rejection feedback', () => {
+  it('never expands "1e2" to 100 — the "e" is rejected, so no such weight is emitted', async () => {
+    const wrapper = mount(MassStationInput, {
+      props: { station: makeStation({ weight: 0 }) },
+    })
+
+    await field(wrapper).setValue('1e2')
+
+    // The native type=number defect silently parsed "1e2" as 100; it must not recur.
+    expect(weightEmissions(wrapper)).not.toContain(100)
+  })
+
+  it('shows a transient inline hint and error border when a forbidden character is blocked', async () => {
+    const wrapper = mount(MassStationInput, {
+      props: { station: makeStation({ weight: 0 }) },
+    })
+
+    await field(wrapper).setValue('1e2')
+
+    const hint = wrapper.find('.mass-station-input__reject-hint')
+    expect(hint.exists()).toBe(true)
+    expect(hint.text().toLowerCase()).toContain('digits')
+    expect(wrapper.find('.mass-station-input--rejected').exists()).toBe(true)
+  })
+
+  it('rejects a value above the station capacity with a "Maximum is …" hint and no emit', async () => {
+    const wrapper = mount(MassStationInput, {
+      props: { station: makeStation({ weight: 50 }), unit: 'kg', maxCapacity: 100 },
+    })
+
+    await field(wrapper).setValue('150')
+
+    const hint = wrapper.find('.mass-station-input__reject-hint')
+    expect(hint.exists()).toBe(true)
+    expect(hint.text()).toContain('Maximum is 100 kg')
+    expect(weightEmissions(wrapper)).not.toContain(150)
+  })
+
+  it('retains typed fuel below unusable for store validation and shows its minimum hint', async () => {
+    const wrapper = mount(MassStationInput, {
+      props: {
+        station: makeStation({ weight: 50 }),
+        unit: 'L',
+        unusableFuel: 5,
+        maxCapacity: 100,
+      },
+    })
+
+    await field(wrapper).setValue('2')
+
+    const hint = wrapper.find('.mass-station-input__reject-hint')
+    expect(hint.exists()).toBe(false)
+    expect(wrapper.get('.mass-station-input__unusable').text()).toContain('5 L unusable — minimum load')
+    expect(weightEmissions(wrapper)).toContain(2)
+  })
+
+  it('clears the rejection hint as soon as a valid value is entered', async () => {
+    const wrapper = mount(MassStationInput, {
+      props: { station: makeStation({ weight: 0 }) },
+    })
+
+    await field(wrapper).setValue('1e2')
+    expect(wrapper.find('.mass-station-input__reject-hint').exists()).toBe(true)
+
+    await field(wrapper).setValue('42')
+    expect(wrapper.find('.mass-station-input__reject-hint').exists()).toBe(false)
+    expect(weightEmissions(wrapper)).toContain(42)
+  })
+
+  it('auto-dismisses the transient hint after the timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MassStationInput, {
+        props: { station: makeStation({ weight: 0 }) },
+      })
+
+      await field(wrapper).setValue('1e2')
+      expect(wrapper.find('.mass-station-input__reject-hint').exists()).toBe(true)
+
+      vi.advanceTimersByTime(3000)
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('.mass-station-input__reject-hint').exists()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

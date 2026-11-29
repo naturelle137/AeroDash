@@ -7,6 +7,7 @@ import type {
 import { useTheme } from '@/shared/composables/useTheme'
 
 const props = defineProps<{
+  print?: boolean
   result: MathCoreResult | null
   envelope: EnvelopePoint[]
   graphType: 'arm' | 'moment'
@@ -33,8 +34,8 @@ function xValOf(pt: { arm: number; moment: number }): number {
 
 /**
  * Collects all renderable data points for auto-scaling.
- * MigrationPoint only carries `arm`, so migration path is excluded from
- * moment-graph bounds to avoid scale mismatch.
+ * MigrationPoint carries both `arm` and `moment` so the path contributes
+ * to bounds in either graph mode.
  */
 const dataPoints = computed((): { x: number; y: number }[] => {
   const pts: { x: number; y: number }[] = props.envelope.map((ep) => ({
@@ -50,10 +51,8 @@ const dataPoints = computed((): { x: number; y: number }[] => {
     ]
     for (const cp of cgs) pts.push({ x: xValOf(cp), y: cp.mass })
 
-    if (props.graphType === 'arm') {
-      for (const mp of props.result.migrationPath) {
-        pts.push({ x: mp.arm, y: mp.mass })
-      }
+    for (const mp of props.result.migrationPath) {
+      pts.push({ x: xValOf(mp), y: mp.mass })
     }
   }
 
@@ -126,7 +125,6 @@ const xStep = computed(() => (xTicks.value.length >= 2 ? xTicks.value[1]! - xTic
 const yStep = computed(() => (yTicks.value.length >= 2 ? yTicks.value[1]! - yTicks.value[0]! : 1))
 
 // ─── Derived SVG geometry ──────────────────────────────────────────────────
-// @IMP-MB-UI-001@ (FROM: @REQ-UI-019@)
 
 const envelopePts = computed(() =>
   props.envelope.map((ep) => `${sx(ep.armOrMoment)},${sy(ep.mass)}`).join(' '),
@@ -157,7 +155,6 @@ const cgMarkers = computed(() => {
   ]
 })
 
-// @IMP-MB-UI-002@ (FROM: @REQ-UI-010@)
 /** SVG marker length in user-space pixels — matches markerWidth on #cg-arrow. */
 const ARROW_LENGTH_PX = 8
 /** Below this on-screen path length, the arrowhead is suppressed. The line
@@ -169,13 +166,13 @@ const ARROW_LENGTH_PX = 8
 const ARROW_MIN_PX = ARROW_LENGTH_PX * 3
 
 const migrationLengthPx = computed(() => {
-  if (props.graphType !== 'arm' || !props.result || props.result.migrationPath.length < 2) {
+  if (!props.result || props.result.migrationPath.length < 2) {
     return 0
   }
   let total = 0
   const path = props.result.migrationPath
   for (let i = 1; i < path.length; i++) {
-    const dx = sx(path[i]!.arm) - sx(path[i - 1]!.arm)
+    const dx = sx(xValOf(path[i]!)) - sx(xValOf(path[i - 1]!))
     const dy = sy(path[i]!.mass) - sy(path[i - 1]!.mass)
     total += Math.hypot(dx, dy)
   }
@@ -183,30 +180,29 @@ const migrationLengthPx = computed(() => {
 })
 
 const migrationD = computed(() => {
-  if (props.graphType !== 'arm' || !props.result || props.result.migrationPath.length < 2) {
+  if (!props.result || props.result.migrationPath.length < 2) {
     return null
   }
   return props.result.migrationPath
-    .map((mp, i) => `${i === 0 ? 'M' : 'L'}${sx(mp.arm)},${sy(mp.mass)}`)
+    .map((mp, i) => `${i === 0 ? 'M' : 'L'}${sx(xValOf(mp))},${sy(mp.mass)}`)
     .join(' ')
 })
 
 const showMigrationArrow = computed(() => migrationLengthPx.value >= ARROW_MIN_PX)
 
 // ─── Severity-driven palette ───────────────────────────────────────────────
-// @IMP-MB-UI-003@ (FROM: @REQ-UI-018@)
 
 const isCritical = computed(() => props.severity === 'critical')
 const isNeutral = computed(() => props.severity === null)
 
 const palette = computed(() => {
-  const dark = theme.value === 'dark'
+  const dark = !props.print && theme.value === 'dark'
   switch (props.severity) {
     case 'critical':
       return {
         pt: dark ? '#ef9a9a' : '#d32f2f',
         line: dark ? '#ef9a9a' : '#d32f2f',
-        envFill: 'url(#cg-crosshatch)',
+        envFill: props.print ? 'url(#print-cg-crosshatch)' : 'url(#cg-crosshatch)',
         envStroke: dark ? '#ef9a9a' : '#d32f2f',
       }
     case 'warning':
@@ -216,12 +212,14 @@ const palette = computed(() => {
         envFill: dark ? 'rgba(255,204,128,0.12)' : 'rgba(255,152,0,0.10)',
         envStroke: dark ? '#ffcc80' : '#ef6c00',
       }
+    // Calculated inside the entered envelope: deliberately neutral (no green
+    // clearance cue), but solid and darker than the dashed pending state.
     case 'success':
       return {
-        pt: dark ? '#a5d6a7' : '#2e7d32',
-        line: dark ? '#a5d6a7' : '#2e7d32',
-        envFill: dark ? 'rgba(165,214,167,0.12)' : 'rgba(76,175,80,0.10)',
-        envStroke: dark ? '#a5d6a7' : '#388e3c',
+        pt: dark ? '#cfd8dc' : '#37474f',
+        line: dark ? '#b0bec5' : '#455a64',
+        envFill: dark ? 'rgba(176,190,197,0.12)' : 'rgba(84,110,122,0.10)',
+        envStroke: dark ? '#90a4ae' : '#546e7a',
       }
     default:
       return {
@@ -236,7 +234,29 @@ const palette = computed(() => {
 const pathDash = computed(() => (isCritical.value ? '6,4' : isNeutral.value ? '4,3' : 'none'))
 const pathStroke = computed(() => (isCritical.value ? 3 : 2))
 
-const xAxisLabel = computed(() => (props.graphType === 'moment' ? 'CG Moment' : 'CG Arm'))
+// ─── Colour-independent severity signalling ─────────────────────────────────
+// DES-UX §3.3: colour must never be the sole differentiator of a safety
+// state. Each severity maps to a distinct marker SHAPE so success, WARNING, and
+// CRITICAL stay tellable apart under cockpit glare and for colour-blind
+// pilots — not just by hue:
+//   success / neutral → circle ·  warning → triangle (▲) ·  critical → cross (×)
+const TRI_R = 7
+
+const markerShape = computed<'cross' | 'triangle' | 'circle'>(() =>
+  props.severity === 'critical' ? 'cross'
+  : props.severity === 'warning' ? 'triangle'
+  : 'circle',
+)
+
+/** Equilateral upward "caution" triangle (circumradius TRI_R) centred on (cx, cy). */
+function trianglePoints(cx: number, cy: number): string {
+  const dx = TRI_R * 0.866
+  const dy = TRI_R * 0.5
+  return `${cx},${cy - TRI_R} ${cx + dx},${cy + dy} ${cx - dx},${cy + dy}`
+}
+
+// Inputs are SI: the store normalizes the envelope and results before charting.
+const xAxisLabel = computed(() => (props.graphType === 'moment' ? 'CG Moment (kg·m)' : 'CG Arm (m)'))
 
 // ─── Accessibility ─────────────────────────────────────────────────────────
 
@@ -246,7 +266,7 @@ const ariaLabel = computed(() => {
   const tag =
     props.severity === 'critical' ? 'CRITICAL'
     : props.severity === 'warning' ? 'WARNING'
-    : props.severity === 'success' ? 'SAFE'
+    : props.severity === 'success' ? 'inside entered envelope (calculated state only)'
     : 'pending'
   return `CG Envelope Chart — ${tag}, TOM ${props.result.takeoffCenterOfGravityPoint.mass.toFixed(1)} kg`
 })
@@ -274,16 +294,21 @@ const ariaLabel = computed(() => {
     >
       <!-- ─── Defs ──────────────────────────────────────────────────────── -->
       <defs>
+        <!-- CRITICAL fill: a dense, true crosshatch (two perpendicular line
+             sets, 5px tile, raised opacity). Pattern-fills the breach so it
+             reads as unsafe in monochrome / colour-blind / glare conditions,
+             independent of the red hue (DES-UX §3.3). -->
         <pattern
-          id="cg-crosshatch"
+          :id="print ? 'print-cg-crosshatch' : 'cg-crosshatch'"
           patternUnits="userSpaceOnUse"
-          width="8"
-          height="8"
+          width="5"
+          height="5"
           patternTransform="rotate(45)"
         >
-          <line x1="0" y1="0" x2="0" y2="8" :stroke="palette.envStroke" stroke-width="1.5" opacity="0.25" />
+          <line x1="0" y1="0" x2="0" y2="5" :stroke="palette.envStroke" stroke-width="1.2" opacity="0.4" />
+          <line x1="0" y1="0" x2="5" y2="0" :stroke="palette.envStroke" stroke-width="1.2" opacity="0.4" />
         </pattern>
-        <marker id="cg-arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+        <marker :id="print ? 'print-cg-arrow' : 'cg-arrow'" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
           <polygon points="0,0 8,3 0,6" :fill="palette.line" />
         </marker>
       </defs>
@@ -375,6 +400,7 @@ const ariaLabel = computed(() => {
 
       <!-- ─── Envelope polygon ─────────────────────────────────────────── -->
       <polygon
+        data-testid="cg-envelope-polygon"
         :points="envelopePts"
         :fill="palette.envFill"
         :stroke="palette.envStroke"
@@ -390,14 +416,18 @@ const ariaLabel = computed(() => {
         :stroke="palette.line"
         :stroke-width="pathStroke"
         :stroke-dasharray="pathDash"
-        :marker-end="showMigrationArrow ? 'url(#cg-arrow)' : undefined"
+        :marker-end="showMigrationArrow ? (print ? 'url(#print-cg-arrow)' : 'url(#cg-arrow)') : undefined"
       />
 
       <!-- ─── CG point markers ────────────────────────────────────────── -->
       <template v-if="cgMarkers">
         <template v-for="m in cgMarkers" :key="m.key">
-          <!-- Critical → cross (×) mark — shape change independent of colour -->
-          <g v-if="isCritical" :transform="`translate(${m.cx},${m.cy})`">
+          <!-- Critical → cross (×): boundary breach — shape independent of colour -->
+          <g
+            v-if="markerShape === 'cross'"
+            class="cg-point-marker cg-point-marker--cross"
+            :transform="`translate(${m.cx},${m.cy})`"
+          >
             <line
               :x1="-CROSS_R"
               :y1="-CROSS_R"
@@ -416,9 +446,19 @@ const ariaLabel = computed(() => {
             />
           </g>
 
-          <!-- Non-critical → filled circle -->
+          <!-- Warning → triangle (▲): out-of-standard-range caution, distinct
+               from the SAFE circle by shape, not just colour (DES-UX §3.3) -->
+          <polygon
+            v-else-if="markerShape === 'triangle'"
+            class="cg-point-marker cg-point-marker--triangle"
+            :points="trianglePoints(m.cx, m.cy)"
+            :fill="palette.pt"
+          />
+
+          <!-- Safe / neutral → filled circle -->
           <circle
             v-else
+            class="cg-point-marker cg-point-marker--circle"
             :cx="m.cx"
             :cy="m.cy"
             :r="POINT_R"
@@ -431,6 +471,7 @@ const ariaLabel = computed(() => {
             :x="m.cx + 9"
             :y="m.cy + m.labelDy"
             class="point-label"
+            :data-testid="`cg-point-label-${m.key}`"
             :fill="palette.pt"
           >
             {{ m.label }}

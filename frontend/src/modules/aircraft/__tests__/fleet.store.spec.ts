@@ -5,23 +5,40 @@
  * @see frontend/src/modules/aircraft/stores/fleet.store.ts
  */
 
-// @UT-AC-STORE-025@ (FROM: @IMP-AC-STORE-005@)
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
-import { useFleetStore, VerifiedMutationError, InvalidRegistrationError } from '../stores/fleet.store'
+import {
+  useFleetStore,
+  VerifiedMutationError,
+  InvalidRegistrationError,
+  IncompleteSignoffError,
+  InvalidVerificationDateError,
+} from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
+import { CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
 import { fleetRepository } from '../services/fleet.repository'
+
+/** A complete verification sign-off for tests that just need to reach Verified. */
+const SIGNOFF = { verifiedBy: 'JS', pohRevision: 'Rev 7', verifiedOn: '2026-01-10' } as const
 
 // Mock the fleet repository so we don't need real IndexedDB in unit tests
 vi.mock('../services/fleet.repository', () => ({
   fleetRepository: {
     findAll: vi.fn<() => Promise<AircraftProfile[]>>().mockResolvedValue([]),
+    findAllWithDiagnostics: vi
+      .fn<() => Promise<{ profiles: AircraftProfile[]; diagnostics: readonly unknown[] }>>()
+      .mockResolvedValue({ profiles: [], diagnostics: [] }),
     create: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
     update: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
     deleteById: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
     findById: vi.fn<() => Promise<AircraftProfile | undefined>>().mockResolvedValue(undefined),
+    findByIdWithDiagnostics: vi
+      .fn<
+        () => Promise<{ profile: AircraftProfile | undefined; diagnostics: readonly unknown[] }>
+      >()
+      .mockResolvedValue({ profile: undefined, diagnostics: [] }),
     openDB: vi.fn<() => Promise<IDBDatabase>>().mockResolvedValue({} as IDBDatabase),
   },
 }))
@@ -73,28 +90,46 @@ function minimalProfileData(): Omit<AircraftProfile, 'id' | 'status' | 'schemaVe
 }
 
 describe('useFleetStore', () => {
+  it.each([undefined, null, '', '  supplied-owner  '])('creates a local profile preserving owner %s', async (ownerId) => {
+    const data = { ...minimalProfileData(), ownerId }
+    const created = await useFleetStore().createProfile(data)
+    expect(created.ownerId).toBe(ownerId ?? null)
+    expect(created.schemaVersion).toBe(CURRENT_PROFILE_SCHEMA_VERSION)
+    expect(created.status).toBe('draft')
+    expect(fleetRepository.create).toHaveBeenCalledWith(created)
+  })
+
+  it('rejects a runtime non-string owner without persisting a record', async () => {
+    vi.mocked(fleetRepository.create).mockClear()
+    const data = { ...minimalProfileData(), ownerId: 42 as unknown as string }
+    await expect(useFleetStore().createProfile(data)).rejects.toThrow(/ownerId/)
+    expect(fleetRepository.create).not.toHaveBeenCalled()
+  })
+
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.mocked(fleetRepository.findAll).mockResolvedValue([])
+    vi.mocked(fleetRepository.findAllWithDiagnostics).mockResolvedValue({
+      profiles: [],
+      diagnostics: [],
+    })
   })
 
-  // @UT-AC-STORE-025@ (FROM: @IMP-AC-STORE-005@)
   it('creates Draft profile by default', async () => {
     const store = useFleetStore()
     const profile = await store.createProfile(minimalProfileData())
     expect(profile.status).toBe('draft')
-    expect(profile.schemaVersion).toBe(1)
+    expect(profile.schemaVersion).toBe(CURRENT_PROFILE_SCHEMA_VERSION)
     expect(store.profiles).toHaveLength(1)
     expect(store.profiles[0]!.status).toBe('draft')
   })
 
-  // @UT-AC-STORE-026@ (FROM: @IMP-AC-STORE-005@)
   it('verifyProfile creates new immutable snapshot with Verified status', async () => {
     const store = useFleetStore()
     const draft = await store.createProfile(minimalProfileData())
     const draftId = draft.id
 
-    const verified = await store.verifyProfile(draftId)
+    const verified = await store.verifyProfile(draftId, SIGNOFF)
 
     expect(verified.status).toBe('verified')
     // New UUID must have been assigned
@@ -105,11 +140,10 @@ describe('useFleetStore', () => {
     expect(store.profiles.find((p) => p.id === verified.id)).toBeDefined()
   })
 
-  // @UT-AC-STORE-027@ (FROM: @IMP-AC-STORE-005@)
   it('editVerifiedProfile replaces the Verified record in place with a Draft', async () => {
     const store = useFleetStore()
     const draft = await store.createProfile(minimalProfileData())
-    const verified = await store.verifyProfile(draft.id)
+    const verified = await store.verifyProfile(draft.id, SIGNOFF)
     const verifiedId = verified.id
 
     const edited = await store.editVerifiedProfile(verifiedId, { registration: 'D-ECSM' })
@@ -124,11 +158,10 @@ describe('useFleetStore', () => {
     expect(inFleet!.registration).toBe('D-ECSM')
   })
 
-  // @UT-AC-STORE-028@ (FROM: @IMP-AC-STORE-005@)
   it('editVerifiedProfile converts status Verified → Draft and applies changes', async () => {
     const store = useFleetStore()
     const draft = await store.createProfile(minimalProfileData())
-    const verified = await store.verifyProfile(draft.id)
+    const verified = await store.verifyProfile(draft.id, SIGNOFF)
 
     const edited = await store.editVerifiedProfile(verified.id, { model: 'P2010' })
 
@@ -143,22 +176,20 @@ describe('useFleetStore', () => {
     expect(rows[0]!.model).toBe('P2010')
   })
 
-  // @UT-AC-STORE-029@ (FROM: @IMP-AC-STORE-005@)
   it('blocks direct in-place mutation of Verified profile via updateProfile', async () => {
     const store = useFleetStore()
     const draft = await store.createProfile(minimalProfileData())
-    const verified = await store.verifyProfile(draft.id)
+    const verified = await store.verifyProfile(draft.id, SIGNOFF)
 
-    await expect(
-      store.updateProfile(verified.id, { registration: 'D-MUTATED' }),
-    ).rejects.toThrow(VerifiedMutationError)
+    await expect(store.updateProfile(verified.id, { registration: 'D-MUTATED' })).rejects.toThrow(
+      VerifiedMutationError,
+    )
 
     // Verified profile is unchanged
     const stillVerified = store.profiles.find((p) => p.id === verified.id)
     expect(stillVerified!.registration).toBe('D-EBPN')
   })
 
-  // @UT-AC-STORE-030@ (FROM: @IMP-AC-STORE-005@)
   it('emits a duplicate warning when creating profile with existing registration', async () => {
     const store = useFleetStore()
     await store.createProfile(minimalProfileData())
@@ -168,7 +199,6 @@ describe('useFleetStore', () => {
     expect(store.notifications.some((n) => n.code === 'WARN-AC-001')).toBe(true)
   })
 
-  // @UT-AC-STORE-031@ (FROM: @IMP-AC-STORE-005@)
   it('emits draft warning when checkDraftWarning is called with Draft profile', async () => {
     const store = useFleetStore()
     const profile = await store.createProfile(minimalProfileData())
@@ -176,17 +206,15 @@ describe('useFleetStore', () => {
     expect(store.notifications.some((n) => n.code === 'WARN-AC-002')).toBe(true)
   })
 
-  // @UT-AC-STORE-032@ (FROM: @IMP-AC-STORE-005@)
   it('does not emit draft warning when profile is Verified', async () => {
     const store = useFleetStore()
     const draft = await store.createProfile(minimalProfileData())
-    const verified = await store.verifyProfile(draft.id)
+    const verified = await store.verifyProfile(draft.id, SIGNOFF)
     store.clearNotifications()
     store.checkDraftWarning(verified)
     expect(store.notifications.some((n) => n.code === 'WARN-AC-002')).toBe(false)
   })
 
-  // @UT-AC-STORE-033@ (FROM: @IMP-AC-STORE-005@)
   it('deleteProfile removes the profile from the store', async () => {
     const store = useFleetStore()
     const profile = await store.createProfile(minimalProfileData())
@@ -194,9 +222,11 @@ describe('useFleetStore', () => {
     expect(store.profiles).toHaveLength(0)
   })
 
-  // @UT-AC-STORE-083@ (FROM: @IMP-AC-STORE-005@, @REQ-AC-001@)
   it('starts with fleetLoadState LOADING until the first successful loadAll', async () => {
-    vi.mocked(fleetRepository.findAll).mockResolvedValueOnce([])
+    vi.mocked(fleetRepository.findAllWithDiagnostics).mockResolvedValueOnce({
+      profiles: [],
+      diagnostics: [],
+    })
 
     const store = useFleetStore()
     expect(store.fleetLoadState).toBe('LOADING')
@@ -206,15 +236,14 @@ describe('useFleetStore', () => {
     expect(store.profiles).toHaveLength(0)
   })
 
-  // @UT-AC-STORE-048@ (FROM: @IMP-AC-STORE-005@)
   it('loadAll sets isLoading=true during fetch and false after completion (LOADING→READY)', async () => {
     const store = useFleetStore()
     let capturedDuringLoad: boolean | undefined
 
     const { fleetRepository } = await import('../services/fleet.repository')
-    vi.mocked(fleetRepository.findAll).mockImplementationOnce(async () => {
+    vi.mocked(fleetRepository.findAllWithDiagnostics).mockImplementationOnce(async () => {
       capturedDuringLoad = store.isLoading
-      return []
+      return { profiles: [], diagnostics: [] }
     })
 
     await store.loadAll()
@@ -223,11 +252,12 @@ describe('useFleetStore', () => {
     expect(store.isLoading).toBe(false)
   })
 
-  // @UT-AC-STORE-049@ (FROM: @IMP-AC-STORE-005@)
   it('loadAll sets isLoading=false even when IndexedDB throws (LOADING→ERROR)', async () => {
     const store = useFleetStore()
     const { fleetRepository } = await import('../services/fleet.repository')
-    vi.mocked(fleetRepository.findAll).mockRejectedValueOnce(new Error('IndexedDB unavailable'))
+    vi.mocked(fleetRepository.findAllWithDiagnostics).mockRejectedValueOnce(
+      new Error('IndexedDB unavailable'),
+    )
 
     await store.loadAll()
     expect(store.fleetLoadState).toBe('ERROR')
@@ -235,7 +265,35 @@ describe('useFleetStore', () => {
     expect(store.isLoading).toBe(false)
   })
 
-  // @UT-AC-STORE-050@ (FROM: @IMP-AC-STORE-005@)
+  it('loadAll clears a stale unreadableProfileCount when a later load throws (LOADING→ERROR)', async () => {
+    const store = useFleetStore()
+    const { fleetRepository } = await import('../services/fleet.repository')
+
+    // First load succeeds with unreadable rows present.
+    vi.mocked(fleetRepository.findAllWithDiagnostics).mockResolvedValueOnce({
+      profiles: [],
+      diagnostics: [
+        {
+          id: 'p-future',
+          reason: 'unsupported-future-version',
+          storedVersion: 7,
+          detail: 'newer build',
+        },
+      ],
+    })
+    await store.loadAll()
+    expect(store.unreadableProfileCount).toBe(1)
+
+    // A subsequent load (e.g. a post-wipe reload) fails — the prior count is now
+    // unknowable and must not linger as a stale "1 unreadable profile" warning.
+    vi.mocked(fleetRepository.findAllWithDiagnostics).mockRejectedValueOnce(
+      new Error('IndexedDB unavailable'),
+    )
+    await store.loadAll()
+    expect(store.fleetLoadState).toBe('ERROR')
+    expect(store.unreadableProfileCount).toBe(0)
+  })
+
   it('loadAll populates profiles from IndexedDB (READY state)', async () => {
     const store = useFleetStore()
     const { fleetRepository } = await import('../services/fleet.repository')
@@ -254,7 +312,9 @@ describe('useFleetStore', () => {
       schemaVersion: 1,
       powertrain: 'combustion',
       passengerProfiles: [],
-      weighingReports: [{ bem: 780, emptyCg: 2.1, weighingDate: '2025-01-01', validFrom: '2025-01-01' }],
+      weighingReports: [
+        { bem: 780, emptyCg: 2.1, weighingDate: '2025-01-01', validFrom: '2025-01-01' },
+      ],
       loadPoints: [
         {
           name: 'Pilot',
@@ -282,7 +342,10 @@ describe('useFleetStore', () => {
         },
       ],
     }
-    vi.mocked(fleetRepository.findAll).mockResolvedValueOnce([mockProfile])
+    vi.mocked(fleetRepository.findAllWithDiagnostics).mockResolvedValueOnce({
+      profiles: [mockProfile],
+      diagnostics: [],
+    })
 
     await store.loadAll()
 
@@ -291,9 +354,82 @@ describe('useFleetStore', () => {
     expect(store.isLoading).toBe(false)
   })
 
+  // ── Migration diagnostics surfaced as INFO notifications ──────────────────
+
+  it('loadAll emits one INFO-AC-001 notification per dropped profile (future version)', async () => {
+    // Without this, profiles dropped by the migration registry would silently
+    // disappear from the fleet UI — the pilot would think the aircraft was
+    // deleted. We surface one INFO toast per dropped record so they know the
+    // load was partial and what to do about it.
+    vi.mocked(fleetRepository.findAllWithDiagnostics).mockResolvedValueOnce({
+      profiles: [],
+      diagnostics: [
+        {
+          id: 'aircraft-from-future',
+          reason: 'unsupported-future-version',
+          storedVersion: 7,
+          detail:
+            'Aircraft profile dropped: stored schemaVersion 7 is newer than this build can read.',
+        },
+      ],
+    })
+
+    const store = useFleetStore()
+    await store.loadAll()
+
+    const infos = store.notifications.filter((n) => n.code === 'INFO-AC-001')
+    expect(infos).toHaveLength(1)
+    expect(infos[0]!.type).toBe('INFO')
+    expect(infos[0]!.message).toContain('aircraft-from-future')
+    expect(infos[0]!.message).toContain('newer than this build')
+  })
+
+  it('loadAll emits one INFO-AC-001 notification per dropped profile (corrupt)', async () => {
+    vi.mocked(fleetRepository.findAllWithDiagnostics).mockResolvedValueOnce({
+      profiles: [],
+      diagnostics: [
+        {
+          id: 'corrupt-a',
+          reason: 'corrupt',
+          storedVersion: 1,
+          detail:
+            'Aircraft profile dropped: corrupt at storage layer — schema validation failed: root: missing',
+        },
+        {
+          id: 'corrupt-b',
+          reason: 'corrupt',
+          storedVersion: 1,
+          detail:
+            'Aircraft profile dropped: corrupt at storage layer — schema validation failed: root: missing',
+        },
+      ],
+    })
+
+    const store = useFleetStore()
+    await store.loadAll()
+
+    const infos = store.notifications.filter((n) => n.code === 'INFO-AC-001')
+    expect(infos).toHaveLength(2)
+    expect(infos.every((n) => n.type === 'INFO')).toBe(true)
+    // The dropped-row count is retained so the data-rights view can warn that
+    // these rows are excluded from an export yet erased by a wipe (DES-ARCH-011).
+    expect(store.unreadableProfileCount).toBe(2)
+  })
+
+  it('loadAll emits no INFO notification when no profile is dropped', async () => {
+    vi.mocked(fleetRepository.findAllWithDiagnostics).mockResolvedValueOnce({
+      profiles: [],
+      diagnostics: [],
+    })
+
+    const store = useFleetStore()
+    await store.loadAll()
+
+    expect(store.notifications.some((n) => n.code === 'INFO-AC-001')).toBe(false)
+  })
+
   // ── ICAO registration validation ──
 
-  // @UT-AC-STORE-051@ (FROM: @IMP-AC-STORE-005@)
   it('createProfile rejects invalid ICAO registration format', async () => {
     const store = useFleetStore()
     await expect(
@@ -301,16 +437,14 @@ describe('useFleetStore', () => {
     ).rejects.toThrow(InvalidRegistrationError)
   })
 
-  // @UT-AC-STORE-052@ (FROM: @IMP-AC-STORE-005@)
   it('updateProfile rejects invalid ICAO registration on edit', async () => {
     const store = useFleetStore()
     const profile = await store.createProfile(minimalProfileData())
-    await expect(
-      store.updateProfile(profile.id, { registration: '!!!BAD' }),
-    ).rejects.toThrow(InvalidRegistrationError)
+    await expect(store.updateProfile(profile.id, { registration: '!!!BAD' })).rejects.toThrow(
+      InvalidRegistrationError,
+    )
   })
 
-  // @UT-AC-STORE-053@ (FROM: @IMP-AC-STORE-005@)
   it('updateProfile emits duplicate warning when registration conflicts with another profile', async () => {
     const store = useFleetStore()
     await store.createProfile(minimalProfileData())
@@ -321,7 +455,6 @@ describe('useFleetStore', () => {
     expect(store.notifications.some((n) => n.code === 'WARN-AC-001')).toBe(true)
   })
 
-  // @UT-AC-STORE-054@ (FROM: @IMP-AC-STORE-005@)
   it('updateProfile throws when profile not found', async () => {
     const store = useFleetStore()
     await expect(
@@ -329,9 +462,8 @@ describe('useFleetStore', () => {
     ).rejects.toThrow('Profile not found: non-existent-id')
   })
 
-  // ── Draft → computation → WARNING notification (Issue #157 DoD) ──
+  // ── Draft → computation → WARNING notification ──────────────────────────
 
-  // @UT-AC-STORE-055@ (FROM: @IMP-AC-STORE-005@)
   it('WARNING WARN-AC-002 is visible after checkDraftWarning on Draft profile used for computation', async () => {
     const store = useFleetStore()
     const draftProfile = await store.createProfile(minimalProfileData())
@@ -347,11 +479,10 @@ describe('useFleetStore', () => {
 
   // ── editVerifiedProfile in-place replacement ──
 
-  // @UT-AC-STORE-056@ (FROM: @IMP-AC-STORE-005@)
   it('editVerifiedProfile preserves untouched fields when converting Verified to Draft', async () => {
     const store = useFleetStore()
     const draft = await store.createProfile(minimalProfileData())
-    const verified = await store.verifyProfile(draft.id)
+    const verified = await store.verifyProfile(draft.id, SIGNOFF)
 
     const edited = await store.editVerifiedProfile(verified.id, {
       registration: 'D-ECSM',
@@ -368,23 +499,22 @@ describe('useFleetStore', () => {
     expect(edited.weighingReports).toEqual(verified.weighingReports)
   })
 
-  // @UT-AC-STORE-057@ (FROM: @IMP-AC-STORE-005@)
   it('verifyProfile throws if profile is already Verified', async () => {
     const store = useFleetStore()
     const draft = await store.createProfile(minimalProfileData())
-    const verified = await store.verifyProfile(draft.id)
-    await expect(store.verifyProfile(verified.id)).rejects.toThrow(
+    const verified = await store.verifyProfile(draft.id, SIGNOFF)
+    await expect(store.verifyProfile(verified.id, SIGNOFF)).rejects.toThrow(
       `Profile "${verified.id}" is already verified.`,
     )
   })
 
-  // @UT-AC-STORE-058@ (FROM: @IMP-AC-STORE-005@)
   it('verifyProfile throws if profile not found', async () => {
     const store = useFleetStore()
-    await expect(store.verifyProfile('no-such-id')).rejects.toThrow('Profile not found: no-such-id')
+    await expect(store.verifyProfile('no-such-id', SIGNOFF)).rejects.toThrow(
+      'Profile not found: no-such-id',
+    )
   })
 
-  // @UT-AC-STORE-059@ (FROM: @IMP-AC-STORE-005@)
   it('editVerifiedProfile throws if profile not found', async () => {
     const store = useFleetStore()
     await expect(store.editVerifiedProfile('no-such-id', {})).rejects.toThrow(
@@ -392,7 +522,6 @@ describe('useFleetStore', () => {
     )
   })
 
-  // @UT-AC-STORE-060@ (FROM: @IMP-AC-STORE-005@)
   it('editVerifiedProfile throws if called on a Draft profile', async () => {
     const store = useFleetStore()
     const draft = await store.createProfile(minimalProfileData())
@@ -401,22 +530,20 @@ describe('useFleetStore', () => {
     )
   })
 
-  // ── verifyProfile updates active aircraft context (Issue #165) ──
+  // ── verifyProfile updates active aircraft context ───────────────────────
 
-  // @UT-AC-STORE-061@ (FROM: @IMP-AC-STORE-005@, @IMP-AC-STORE-006@)
   it('verifyProfile updates activeAircraftStore when the Draft was the active profile', async () => {
     const store = useFleetStore()
     const activeStore = useActiveAircraftStore()
     const draft = await store.createProfile(minimalProfileData())
     activeStore.setActiveProfile(draft)
 
-    const verified = await store.verifyProfile(draft.id)
+    const verified = await store.verifyProfile(draft.id, SIGNOFF)
 
     expect(activeStore.activeProfile?.id).toBe(verified.id)
     expect(activeStore.activeProfile?.status).toBe('verified')
   })
 
-  // @UT-AC-STORE-062@ (FROM: @IMP-AC-STORE-005@, @IMP-AC-STORE-006@)
   it('verifyProfile does not change activeAircraftStore when a different profile is active', async () => {
     const store = useFleetStore()
     const activeStore = useActiveAircraftStore()
@@ -424,14 +551,13 @@ describe('useFleetStore', () => {
     const other = await store.createProfile({ ...minimalProfileData(), registration: 'D-OTHR' })
     activeStore.setActiveProfile(other)
 
-    await store.verifyProfile(draft.id)
+    await store.verifyProfile(draft.id, SIGNOFF)
 
     expect(activeStore.activeProfile?.id).toBe(other.id)
   })
 
-  // ── passengerProfiles round-trip persistence (Issue #159 DoD) ──
+  // ── passengerProfiles round-trip persistence ─────────────────────────
 
-  // @UT-AC-STORE-063@ (FROM: @IMP-AC-STORE-005@, @IMP-AC-CORE-001@)
   it('passengerProfiles are persisted in store state after createProfile', async () => {
     const store = useFleetStore()
     const data = {
@@ -451,14 +577,11 @@ describe('useFleetStore', () => {
     expect(inFleet!.passengerProfiles).toEqual(profile.passengerProfiles)
   })
 
-  // @UT-AC-STORE-064@ (FROM: @IMP-AC-STORE-005@, @IMP-AC-CORE-001@)
   it('passengerProfiles survive verify → editVerified cycle unmodified', async () => {
     const store = useFleetStore()
-    const passengerProfiles = [
-      { name: 'Standard Adult', standardWeight: 86, unit: 'kg' as const },
-    ]
+    const passengerProfiles = [{ name: 'Standard Adult', standardWeight: 86, unit: 'kg' as const }]
     const draft = await store.createProfile({ ...minimalProfileData(), passengerProfiles })
-    const verified = await store.verifyProfile(draft.id)
+    const verified = await store.verifyProfile(draft.id, SIGNOFF)
 
     expect(verified.passengerProfiles).toEqual(passengerProfiles)
 
@@ -471,7 +594,23 @@ describe('useFleetStore', () => {
     expect(inFleet!.status).toBe('draft')
   })
 
-  // @UT-AC-STORE-065@ (FROM: @IMP-AC-STORE-005@, @IMP-AC-CORE-001@)
+  it('edits passenger profiles on a verified draft without mutating the snapshot or loads', async () => {
+    const store = useFleetStore()
+    const original = [{ name: 'Adult', standardWeight: 80, unit: 'kg' as const }]
+    const draft = await store.createProfile({ ...minimalProfileData(), passengerProfiles: original })
+    const verified = await store.verifyProfile(draft.id, SIGNOFF)
+    const loads = structuredClone(verified.loadPoints)
+    const changed = [{ name: 'Adult', standardWeight: 180, unit: 'lbs' as const }]
+    const edited = await store.editVerifiedProfile(verified.id, { passengerProfiles: changed })
+    expect(verified.passengerProfiles).toEqual(original)
+    expect(edited.status).toBe('draft')
+    expect(edited.passengerProfiles).toEqual(changed)
+    expect(edited.loadPoints).toEqual(loads)
+    const cleared = await store.updateProfile(edited.id, { passengerProfiles: [] })
+    expect(cleared.passengerProfiles).toEqual([])
+    expect(cleared.loadPoints).toEqual(loads)
+  })
+
   it('passenger standard weight application: profile weight matches schema value', async () => {
     const store = useFleetStore()
     const data = {
@@ -489,7 +628,6 @@ describe('useFleetStore', () => {
     expect(profile.passengerProfiles[0]!.unit).toBe('kg')
   })
 
-  // @UT-AC-STORE-066@ (FROM: @IMP-AC-STORE-005@, @IMP-AC-CORE-001@)
   it('passengerProfiles default to empty array when not provided', async () => {
     const store = useFleetStore()
     const data = { ...minimalProfileData(), passengerProfiles: [] }
@@ -497,7 +635,6 @@ describe('useFleetStore', () => {
     expect(profile.passengerProfiles).toEqual([])
   })
 
-  // @UT-AC-STORE-067@ (FROM: @IMP-AC-STORE-005@)
   it('clearNotifications empties the notifications array', async () => {
     const store = useFleetStore()
     const profile = await store.createProfile(minimalProfileData())
@@ -509,7 +646,6 @@ describe('useFleetStore', () => {
 
   // ── Branch coverage: updateProfile registration-change guard ──
 
-  // @UT-AC-STORE-080@ (FROM: @IMP-AC-STORE-005@)
   it('updateProfile succeeds when no registration field is included in changes', async () => {
     const store = useFleetStore()
     const profile = await store.createProfile(minimalProfileData())
@@ -522,7 +658,6 @@ describe('useFleetStore', () => {
     expect(store.notifications).toHaveLength(0)
   })
 
-  // @UT-AC-STORE-081@ (FROM: @IMP-AC-STORE-005@, @IMP-AC-STORE-003@)
   it('updateProfile succeeds with a valid new registration that is not a duplicate', async () => {
     const store = useFleetStore()
     const profile = await store.createProfile(minimalProfileData())
@@ -534,11 +669,10 @@ describe('useFleetStore', () => {
     expect(store.notifications).toHaveLength(0)
   })
 
-  // ── #165 DoD: notifications cleared on aircraft context switch ──
+  // ── notifications cleared on aircraft context switch ────────────────────
 
-  // @UT-AC-STORE-082@ (FROM: @IMP-AC-STORE-005@, @IMP-AC-STORE-006@)
   it('notifications are cleared after calling clearNotifications on aircraft switch', async () => {
-    // DoD #165: "Prior aircraft load data, results, and notifications cleared on switch."
+    // "Prior aircraft load data, results, and notifications cleared on switch."
     // The fleet store provides clearNotifications() for callers (e.g. the aircraft management
     // view or a watcher on activeAircraftStore) to reset notification state when switching aircraft.
     const store = useFleetStore()
@@ -559,4 +693,158 @@ describe('useFleetStore', () => {
 
     void draft1
   })
+
+  // ── REQ-AC-007: verification provenance + expiry-on-source-edit ──
+
+  it('verifyProfile records the full sign-off provenance bound to the active weighing report', async () => {
+    const store = useFleetStore()
+    const draft = await store.createProfile({
+      ...minimalProfileData(),
+      weighingReports: [
+        { bem: 432, emptyCg: 1.882, weighingDate: '2024-06-01', validFrom: '2024-06-01' },
+        { bem: 430, emptyCg: 1.88, weighingDate: '2025-03-01', validFrom: '2025-03-01' },
+      ],
+    })
+
+    const verified = await store.verifyProfile(draft.id, {
+      verifiedBy: 'AB',
+      pohRevision: 'Rev 3',
+      verifiedOn: '2026-02-15',
+    })
+
+    expect(verified.verification).toEqual({
+      verifiedOn: '2026-02-15',
+      verifiedBy: 'AB',
+      pohRevision: 'Rev 3',
+      // Bound to the LATEST weighing report, not insertion order.
+      sourceWeighingDate: '2025-03-01',
+    })
+  })
+
+  it('verifyProfile defaults verifiedOn to today when the sign-off omits a date', async () => {
+    const store = useFleetStore()
+    const draft = await store.createProfile(minimalProfileData())
+    const today = new Date().toISOString().slice(0, 10)
+
+    const verified = await store.verifyProfile(draft.id, { verifiedBy: 'JS', pohRevision: 'Rev 1' })
+
+    expect(verified.verification?.verifiedOn).toBe(today)
+  })
+
+  it('verifyProfile rejects a sign-off with blank initials or POH revision', async () => {
+    const store = useFleetStore()
+    const draft = await store.createProfile(minimalProfileData())
+
+    await expect(
+      store.verifyProfile(draft.id, { verifiedBy: '   ', pohRevision: 'Rev 1' }),
+    ).rejects.toThrow(IncompleteSignoffError)
+
+    const draft2 = await store.createProfile({ ...minimalProfileData(), registration: 'D-ECSM' })
+    await expect(
+      store.verifyProfile(draft2.id, { verifiedBy: 'JS', pohRevision: '' }),
+    ).rejects.toThrow(IncompleteSignoffError)
+  })
+
+  it('editVerifiedProfile strips the verification provenance when reverting to Draft', async () => {
+    const store = useFleetStore()
+    const draft = await store.createProfile(minimalProfileData())
+    const verified = await store.verifyProfile(draft.id, SIGNOFF)
+    expect(verified.verification).toBeDefined()
+
+    const edited = await store.editVerifiedProfile(verified.id, { model: 'P2010' })
+
+    expect(edited.status).toBe('draft')
+    expect(edited.verification).toBeUndefined()
+  })
+
+  it('updateProfile never leaves verification provenance on a Draft', async () => {
+    const store = useFleetStore()
+    const draft = await store.createProfile(minimalProfileData())
+
+    const updated = await store.updateProfile(draft.id, { model: 'P2010' })
+
+    expect(updated.status).toBe('draft')
+    expect(updated.verification).toBeUndefined()
+  })
+
+  it('reverifyProfile re-stamps provenance in place on an already-verified profile', async () => {
+    const store = useFleetStore()
+    const draft = await store.createProfile(minimalProfileData())
+    const verified = await store.verifyProfile(draft.id, {
+      verifiedBy: 'AA',
+      pohRevision: 'Rev 1',
+      verifiedOn: '2025-01-01',
+    })
+
+    const reattested = await store.reverifyProfile(verified.id, {
+      verifiedBy: 'BB',
+      pohRevision: 'Rev 2',
+      verifiedOn: '2026-05-01',
+    })
+
+    expect(reattested.id).toBe(verified.id)
+    expect(reattested.status).toBe('verified')
+    expect(reattested.verification).toEqual({
+      verifiedOn: '2026-05-01',
+      verifiedBy: 'BB',
+      pohRevision: 'Rev 2',
+      sourceWeighingDate: '2025-01-01',
+    })
+    expect(store.profiles.filter((p) => p.id === verified.id)).toHaveLength(1)
+  })
+
+  it('reverifyProfile throws on a Draft profile and on a missing id', async () => {
+    const store = useFleetStore()
+    const draft = await store.createProfile(minimalProfileData())
+
+    await expect(store.reverifyProfile(draft.id, SIGNOFF)).rejects.toThrow('is not verified')
+    await expect(store.reverifyProfile('no-such-id', SIGNOFF)).rejects.toThrow(
+      'Profile not found: no-such-id',
+    )
+  })
+})
+
+describe('verification calendar-date guard', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-03-01T23:59:59.999Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it.each(['2026-03-02', '2099-01-01', '2026-02-29', '2024-02-30', 'not-a-date'])(
+    'rejects %s in both actions without writes or state changes',
+    async (verifiedOn) => {
+      const store = useFleetStore()
+      const draft = await store.createProfile(minimalProfileData())
+      const verified = await store.verifyProfile(draft.id, SIGNOFF)
+      const other = await store.createProfile({ ...minimalProfileData(), registration: 'D-TEST' })
+      const active = useActiveAircraftStore()
+      active.setActiveProfile(verified)
+      const before = JSON.stringify(store.profiles)
+      vi.clearAllMocks()
+      await expect(store.verifyProfile(other.id, { ...SIGNOFF, verifiedOn })).rejects.toThrow(
+        InvalidVerificationDateError,
+      )
+      await expect(store.reverifyProfile(verified.id, { ...SIGNOFF, verifiedOn })).rejects.toThrow(
+        InvalidVerificationDateError,
+      )
+      expect(fleetRepository.create).not.toHaveBeenCalled()
+      expect(fleetRepository.update).not.toHaveBeenCalled()
+      expect(fleetRepository.deleteById).not.toHaveBeenCalled()
+      expect(JSON.stringify(store.profiles)).toBe(before)
+      expect(active.activeProfile).toEqual(verified)
+    },
+  )
+
+  it.each([undefined, '   ', '2026-03-01', '2024-02-29'])(
+    'preserves accepted date/default semantics for %s in both actions',
+    async (verifiedOn) => {
+      const store = useFleetStore()
+      const draft = await store.createProfile(minimalProfileData())
+      const verified = await store.verifyProfile(draft.id, { ...SIGNOFF, verifiedOn })
+      const reverified = await store.reverifyProfile(verified.id, { ...SIGNOFF, verifiedOn })
+      expect(verified.verification?.verifiedOn).toBe(verifiedOn?.trim() || '2026-03-01')
+      expect(reverified.verification).toEqual(verified.verification)
+    },
+  )
 })

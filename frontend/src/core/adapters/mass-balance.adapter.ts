@@ -2,11 +2,12 @@ import { z } from 'zod'
 import type { MathCoreInput, MathCoreResult } from '../domain/mass-balance.math-types'
 import { computeMassBalanceCore } from '../logic/mass-balance.logic'
 import { mapZodErrorToViolations } from './mb.zod-violation-mapping'
-// @IMP-MB-CORE-016@ (FROM: @REQ-MB-002@, @REQ-SYS-003@, @REQ-SYS-012@)
+import { MAX_ARM_M, MAX_MASS_KG, MAX_MOMENT_KGM } from '../logic/si-bounds'
+import { fuelLookupUsableMoment } from '../logic/mb.arm-lookup'
 // Every numeric field feeding the math core is `.finite()`: Zod's
 // `z.number()` (and `.positive()`/`.nonnegative()`) accept ±Infinity, which
 // would propagate to `zeroFuelMoment = Infinity` → CG = NaN with
-// `success: true` (TECH-003 / CS-002). `.finite()` rejects ±Infinity as
+// `success: true`. `.finite()` rejects ±Infinity as
 // NOT_A_NUMBER, and explicit SI domain bounds reject absurd magnitudes
 // (1e30 / 1e308) as OUT_OF_RANGE before they can corrupt a Go/No-Go advisory.
 //
@@ -17,9 +18,6 @@ import { mapZodErrorToViolations } from './mb.zod-violation-mapping'
 //   mass        ≤ 200_000 kg  (well above any Part-NCO SEP; covers misuse)
 //   arm         ∈ [-100, 100] m
 //   moment      ∈ [-20_000_000, 20_000_000] kg·m
-const MAX_MASS_KG = 200_000
-const MAX_ARM_M = 100
-const MAX_MOMENT_KGM = 20_000_000
 
 const createNumReq = () => z.number().finite({ message: 'NOT_A_NUMBER' })
 const createNumGt0Req = () =>
@@ -57,7 +55,6 @@ const EnvelopePointSchema = z.object({
   armOrMoment: createMomentReq(),
 })
 
-// @IMP-AD-CORE-002@ (FROM: @REQ-AD-002@, @REQ-AD-003@, @REQ-AD-005@, @REQ-AD-012@, @DES-ARCH-002@)
 export const MathCoreInputSchema = z
   .object({
     stations: z
@@ -94,7 +91,6 @@ export const MathCoreInputSchema = z
       )
       .max(10, { message: 'TOO_MANY_ITEMS' }),
   })
-  // @IMP-AD-CORE-003@ (FROM: @REQ-AD-002@, @REQ-AD-003@, @REQ-AD-012@)
   .superRefine((data, ctx) => {
     const totalPoints = data.stations.length + data.fuelStations.length
     if (totalPoints > 20) {
@@ -146,6 +142,27 @@ export const MathCoreInputSchema = z
     data.fuelStations.forEach((fs, i) => checkAndAddIndex(fs.index, ['fuelStations', i, 'index']))
     data.stations.forEach((s, i) => validateArmXor(s, 'stations', i))
     data.fuelStations.forEach((fs, i) => validateArmXor(fs, 'fuelStations', i))
+
+    // Fixed arms share the total-load boundary, without duplicating lookup errors.
+    data.fuelStations.forEach((fs, i) => {
+      if (fs.arm !== null && fs.armLookup.length === 0 && fs.mass < fs.unusableFuel) {
+        ctx.addIssue({ code: 'custom', message: 'BELOW_UNUSABLE', path: ['fuelStations', i, 'mass'] })
+      }
+    })
+
+    // Lookup tanks hold total tank moments; the usable contribution F(q) − F(u)
+    // needs strict geometry covering both u and q. Ambiguous arm+lookup is already
+    // NOT_ALLOWED above and is not evaluated here.
+    data.fuelStations.forEach((fs, i) => {
+      if (fs.arm !== null || fs.armLookup.length === 0) return
+      const lookup = fuelLookupUsableMoment(fs.mass, fs.unusableFuel, fs.armLookup)
+      if (lookup.ok) return
+      ctx.addIssue({
+        code: 'custom',
+        message: lookup.reason === 'INVALID_INPUT' ? 'NOT_A_NUMBER' : lookup.reason,
+        path: ['fuelStations', i, lookup.reason === 'BELOW_UNUSABLE' ? 'mass' : 'armLookup'],
+      })
+    })
   })
 
 /**
@@ -153,7 +170,6 @@ export const MathCoreInputSchema = z
  * Adapter version with Zod schema validation.
  * @param input - Unvalidated raw input
  */
-// @IMP-MB-CORE-014@ (FROM: @REQ-MB-002@, @DES-ARCH-005@)
 export function calculateMassBalance(input: unknown): MathCoreResult {
   const result = MathCoreInputSchema.safeParse(input)
 

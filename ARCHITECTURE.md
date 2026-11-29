@@ -1,185 +1,163 @@
-# AeroDash Architecture Overview
+# AeroDash architecture
 
-## Motivation and Core Constraints
+AeroDash is a frontend-only Vue 3 PWA using strict TypeScript, Pinia, Vue Router and Vite. Aircraft profiles persist in IndexedDB; active preparation payload and preferences also use browser storage. See [data rights](docs/architecture/data-rights.md) and [PRIVACY.md](PRIVACY.md) for the concrete storage surface. No backend is required by the current app.
 
-AeroDash is a safety-critical flight preparation advisory tool for General Aviation pilots. The architecture is driven by the following constraints:
-
-- **Offline-First Applicability**: Must function globally on remote airfields devoid of cellular connectivity.
-- **Computational Safety**: Mathematical operations must be traceable, deterministically testable, and robust against misinterpretation.
-- **Platform Agnosticism**: General Aviation cockpits are BYOD (Bring Your Own Device). It must work performantly on old iPads, Android devices, and modern Desktop browsers.
-- **Data Portability**: Aircraft definitions must be strictly versioned, exportable (JSON), and cleanly separable from the core calculation logic over long lifecycles.
-
-## High-Level Architecture
-
-AeroDash is an **Offline-first Progressive Web Application (PWA)** built on Vue 3.
-
-The architecture emphasizes strict decoupling of the safety-critical computational mathematical core (P1 logic) from the Reactive UI layers.
-
-### Data Flow & Component Interaction
+## Data flow and boundaries
 
 ```mermaid
-flowchart TD
-    %% UI Layer
-    subgraph UI ["Vue 3 UI Layer"]
-        Views["Views (Pages)"]
-        Comps["Shared Components"]
-    end
-
-    %% State Management
-    subgraph State ["State Management"]
-        Pinia["Pinia Stores<br/>(Active Aircraft, Active FP)"]
-    end
-
-    %% Core Module
-    subgraph Core ["Safety Core (P1)"]
-        Math["Math Engine<br/>(M&B, Fuel, Performance)"]
-        Unit["Unit Normalization<br/>(SI conversion)"]
-        Val["Schema Validation (Zod)"]
-    end
-
-    %% Persistence Layer
-    subgraph Persistence ["Data Persistence"]
-        IDB[("Local DB (IndexedDB)")]
-        Cloud[("Cloud Backend<br/>(Sync Engine M6)")]
-    end
-
-    %% Communication
-    Bus(("Notification Bus<br/>(INFO, WARNING, CRITICAL)"))
-
-    %% Relationships
-    UI -->|Reads/Updates| State
-    State -->|Triggers calculations| Core
-    Core -->|Returns raw results & violations| State
-
-    State -.->|Fires Mathematical Limit Alerts| Bus
-    Persistence -.->|Fires Network Failure Alerts| Bus
-    Bus -.->|Subscribes to rendering| UI
-
-    State <-->|Loads/Saves| IDB
-    IDB <-->|"Bidirectional Sync<br>(Org precedence)"| Cloud
-
-    %% Styling Definitions
-    classDef uiLayer fill:#e0f2fe,stroke:#0284c7,stroke-width:2px,color:#0f172a;
-    classDef stateLayer fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#0f172a;
-    classDef coreLayer fill:#ffe4e6,stroke:#e11d48,stroke-width:2px,color:#0f172a;
-    classDef persistenceLayer fill:#fef08a,stroke:#ca8a04,stroke-width:2px,color:#0f172a;
-    classDef busLayer fill:#ffedd5,stroke:#ea580c,stroke-width:2px,color:#0f172a;
-
-    %% Apply Styles
-    class Views,Comps uiLayer;
-    class Pinia stateLayer;
-    class Math,Unit,Val coreLayer;
-    class IDB,Cloud persistenceLayer;
-    class Bus busLayer;
+flowchart LR
+    UI[Vue views] --> Store[Pinia feature stores]
+    Store --> Validate[Input validation and unit adapters]
+    Validate --> Core[Pure P1 calculations]
+    Core --> Result[Typed results and violations]
+    Result --> Store
+    Store --> UI
+    Store <--> Local[(Browser persistence)]
 ```
 
-### System Context & Component Architecture
+| Tier | Location | Responsibility |
+| :--- | :--- | :--- |
+| P1 | `frontend/src/core/` | Zod schemas, domain contracts, units and deterministic M&B/performance/fuel logic |
+| P2 | `frontend/src/modules/` | Aircraft and preparation features, stores and input/output adapters |
+| P3 | `frontend/src/shared/`, global `stores/`, `plugins/`, `router/`, app views | Navigation, shared components and application services |
 
-The following diagram illustrates the structural boundaries between the local AeroDash client and the remote cloud infrastructure. It highlights the modular layer design within both environments and their interaction via the REST API.
+P1 imports only core, standard-library APIs and Zod. It returns typed results; upper layers render warnings and enforce acknowledgement. P2 must not depend on shell implementations. See [dependency isolation](docs/architecture/adr/314-DEV-dependency-isolation.md) and [contributor rules](AGENTS.md).
 
-```mermaid
-flowchart TB
-    %% Frontend Subgraph
-    subgraph Frontend ["Frontend (AeroDash PWA)"]
-        direction TB
-        UI["UI Layer<br>(Vue Components / Views)"]
-        State["State Module<br>(Pinia Stores)"]
-        Core["Safety Core<br>(Pure TS / Math / Zod)"]
-        Sync["Services Layer<br>(API Client / Sync)"]
-        LocalDB[("Local Data<br>(IndexedDB)")]
+## Local profiles and preparation
 
-        UI --- State
-        State --- Core
-        State --- LocalDB
-        LocalDB --- Sync
-    end
+[Aircraft model](docs/architecture/aircraft_data_model.md), [fleet module](docs/architecture/aircraft-fleet-module.md) and [exchange contract](docs/architecture/aircraft-exchange-file-format.md) describe schema validation, immutable verified snapshots, draft edits, provenance/expiry and import/export boundaries. [Optional occupancy](docs/architecture/optional-occupancy.md) distinguishes a legitimate empty seat from invalid or missing occupant mass.
 
-    %% Network / API
-    Sync <-->|"REST API<br>JWT Auth"| API
+Profiles preserve manufacturer source units. [Performance source units](docs/architecture/performance-source-units.md) are declared per table and axis independently of M&B; original points persist and the pure adapter normalizes copies for review and lookup. Adapters normalize values to the internal calculation frame (kg, m, L, s as applicable); pressure-altitude lookup uses ft and temperature uses °C under its explicit contract. Calculations must not mix units implicitly. The original POH/weighing report remains authoritative.
 
-    %% Backend Subgraph
-    subgraph Backend ["Backend (AeroDash Cloud)"]
-        direction TB
-        API["API Layer<br>(Gateway / OIDC Auth)"]
-        BLL["Service Layer<br>(Business Logic / Sync Resolution)"]
-        DB[("Data Layer<br>(PostgreSQL / Blob Storage)")]
+## Numerical contracts and evidence
 
-        API --- BLL
-        BLL --- DB
-    end
+- [M&B requirements](docs/requirements/mass_balance.md) cover category limits, CG/envelope checks, variable station moments and fuel-burn migration.
+- [Interpolation](docs/architecture/performance-bilinear-interpolation-contract.md) defines the regular-grid lookup, clamping flags and hand-computed test vectors.
+- [Extrapolation](docs/architecture/performance-extrapolation-control.md) defines the 10% cap, single 20% penalty, minimum-distance floor and acknowledgement boundary.
+- [Safety-factor pipeline](docs/architecture/performance-safety-factor-pipeline.md) defines ground versus airborne correction, presets, margins and failures. Preset names are software behavior, not a claim that a factor is applicable to every operation.
+- [Notifications](docs/architecture/notification_schema.md) separate input-validation ERRORs from flight-limit CRITICALs.
 
-    %% Styling
-    classDef frontend fill:#e0f2fe,stroke:#0284c7,stroke-width:2px,color:#0f172a;
-    classDef backend fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#0f172a;
-    classDef storage fill:#fef08a,stroke:#ca8a04,stroke-width:2px,color:#0f172a;
+Core source/tests do not prove an integrated UI path or operational data validity. The P2 Performance inspection service validates persisted profiles, complete positive grids, decimal input and the common envelope before invoking the core; any clamping blocks output. Fleet exposes imported points for review. [Manual runway entry](docs/architecture/manual-runway-entry.md) stores pilot-declared runway values offline for source-limited performance comparisons. [Pressure altitude](docs/architecture/pressure-altitude.md) is entered directly or derived from QNH and field elevation by explicit pilot choice. [Shared Flight Prep Performance](docs/architecture/performance-flight-prep.md) reuses current takeoff and trip-arrival masses with independent raw phase results. Manual wind components use pilot-entered heading and wind in a shared directional reference; valid advisory results appear in the briefing without changing performance corrections. Read-only METAR retrieval and its limits are described in [weather source](docs/architecture/weather-source.md); further weather workflows remain on the [roadmap](docs/development/roadmap.md). Preserve [source constants](docs/data_constants/README.md), [assumptions](ASSUMPTIONS.md), [hazards](docs/risk_management/safety_hazards.md) and [reference testing](docs/testing/TESTING.md).
 
-    class Frontend frontend;
-    class Backend backend;
-    class LocalDB,DB storage;
-```
+## Trip arrival estimate
 
-## Architectural Layers
+Both manual fuel modes use the current validated M&B takeoff mass and moment in SI.
+The P2 fuel adapter counts every category-available tank, including empty tanks, and
+normalizes its explicit fixed arm through the existing source-unit boundary. One tank without lookup geometry supports CG directly; multiple tanks require an
+explicit existing named sequence. The legacy `BurnSequenceEntry` contract stores
+`sequenceName` and `ordinalPosition` on each fuel tank. M&B migration collects the
+union of names, sorts participating tanks by their first matching ordinal, and
+computes intermediate full-tank endpoints. It does not enforce complete membership
+or unique entries/positions; that behavior is unchanged.
 
-- **Safety Core (`core/`)**: Framework-agnostic, pure TypeScript implementation handling all calculations, physical unit normalization (kg, m, L, s), and structural Zod schema validation. This is the P1 boundary — zero Vue/framework dependencies, enforceable via linting rules.
-- **Feature Modules (`modules/`)**: Encapsulated domain modules (M&B, Performance, Weather, etc.). Each module owns its components, stores, views, and services. Modules call into `core/` for safety calculations but never contain P1 math directly.
-- **Shared App Shell (`shared/`)**: Base UI components, layouts, composition functions, and non-safety utility helpers shared across all modules.
-- **Cross-Cutting Plugins (`plugins/`)**: Services with lifecycle or event subscriptions that cut across modules: Notification Bus, Connectivity State detection.
-- **Global State (`stores/`)**: Application-level Pinia stores (e.g., active aircraft, active flight plan) shared across modules.
-- **Data Persistence (`services/`)**: Module-level or shared external I/O (IndexedDB wrapper, API client, Cloud Sync).
-- **UI & Presentation**: Built with Vue 3 SFCs (no JSX). `vite-plugin-pwa` registers Service Workers caching the App Shell and computation logic for true 0-byte initial rural visits.
+Trip arrival validates the selected name separately: every category-available tank
+(including empty tanks) must carry exactly one matching entry with a distinct finite
+positive integer ordinal. Gaps are allowed; order is numeric. Matching entries on
+category-excluded tanks invalidate a multi-tank sequence. Names are exact identities.
+The selector presents existing names without a default, so invalid schedules can be
+selected but produce a visible reason. Aircraft/category/profile changes clear the
+selection; load/input changes recompute it. Method changes and reload reset it.
 
-## Directory Structure Matrix
+P1 drains usable loaded mass in order up to the trip burn, subtracting each burned
+moment in SI. Shared inventory conversion supplies each tank's usable mass; unusable
+fuel stays in BEM and reserve remains aboard. Unsupported CG configurations retain
+valid arrival mass with a reason. No schedule is inferred.
 
-```text
-aerodash/
-├── backend/
-│   └── ...
-└── frontend/                  # Web App Workspace
-    ├── src/
-    │   ├── core/                    # P1 Safety Core: Pure TS. Zero framework dependencies.
-    │   │   ├── domain/              #   Data models (e.g. Envelope, Load Stations, etc.)
-    │   │   ├── logic/               #   Math calculations (e.g. Interpolation, polygon checks, M&B, FE, performance).
-    │   │   └── adapters/            #   Adapters for external systems (e.g. Zod schema validation for aircraft data).
-    │   │
-    │   ├── modules/                 # Feature Modules: Encapsulated domain logic.
-    │   │   ├── mass-balance/        #   M&B: components/, composables/, stores/, views/
-    │   │   │   ├── components/      #      Module specific Vue SFCs
-    │   │   │   ├── composables/     #      Module specific Vue composables
-    │   │   │   ├── stores/          #      Module specific Pinia stores
-    │   │   │   ├── services/        #      Module specific I/O services
-    │   │   │   └── views/           #      Module specific Vue views
-    │   │   ├── performance/         #   Performance calculation module.
-    │   │   ├── fuel-endurance/      #   Fuel & Endurance module.
-    │   │   ├── weather/             #   Weather & Meteorological module.
-    │   │   ├── aircraft/            #   Aircraft Management module.
-    │   │   ├── airport/             #   Airport Database module.
-    │   │   ├── sync/                #   Cloud Sync module.
-    │   │   └── export/              #   Documentation & Export module.
-    │   │
-    │   ├── shared/                  # App Shell: Shared UI, layouts, utilities.
-    │   │   ├── components/          #   Base Vue SFCs (BaseButton, BaseCard, etc.).
-    │   │   ├── composables/         #   Shared Vue composition functions.
-    │   │   ├── layouts/             #   Layout components (DefaultLayout, DarkLayout).
-    │   │   └── utils/               #   Non-safety TS helpers (formatting, dates).
-    │   │
-    │   ├── plugins/                 # Cross-cutting Services: Notification Bus, Connectivity.
-    │   ├── stores/                  # Global Pinia Stores: App-level state.
-    │   ├── router/                  # Vue Router configuration.
-    │   └── assets/                  # Static assets (images, fonts, styles).
-    │
-    └── tests/
-        ├── unit/                    # Vitest: Deterministic testing of core/ math & boundaries.
-        └── e2e/                     # Playwright: End-to-end verification of Critical User Journeys.
-```
+A single category-available lookup tank is supported with `arm: null`. Imported lookup moments are total tank moments at each
+load, so P1 subtracts F(q) − F(q − b) from the current takeoff moment, interpolating
+moments (never arms) with the same segment rule as M&B. P2 rejects raw negative/nonfinite knots before
+normalization clamps them, then normalizes the axis like tank loads and moments with
+the profile mass × length unit; P1 requires ≥ 2 strictly ascending knots from exactly
+(0, 0), coverage of [0, q] and the existing SI bounds. Unusable fuel stays in BEM and the remaining tank load cannot fall below it. The estimate is separate
+from the all-usable-burned M&B endpoint and does not assess landing suitability. Supported fixed-arm and lookup-tank trip paths are separately assessed against the current envelope, including tank switches and lookup-table knots. Synthetic arithmetic and browser tests establish
+software wiring only.
 
-## Technology Stack Summary
+## Fuel lower boundary
 
-- **Frontend Framework**: Vue 3 (Composition API, No JSX) + Strict TypeScript
-- **Tooling**: Vite, vue-tsc, Pinia, Vue Router
-- **Formatting/Quality**: ESLint, Oxlint, Prettier
-- **Testing**: Vitest (Unit/Logic/Core), Playwright (E2E/UI Flows)
-- **Traceability/Safety**: `shtracer` (Requirements-to-Code mapping)
+All category-available fuel tanks require finite nonnegative total load q and
+unusable quantity u, with q ≥ u checked in the entered tank unit before normalization.
+Raw tank checks run even when the weighing report is missing, retaining both blockers
+and independent draft, occupant and station notices. Reportless states do not normalize
+inputs or invoke calculation; adapter-dependent geometry and computed limits remain excluded.
+Invalid raw input clears the current result and marks the tank with a reason and
+minimum quantity. Typed q < u is retained for correction; q = u contributes no
+usable mass or moment, since BEM already includes unusable fuel. Correction never
+changes BEM, source units or profile geometry. The same result boundary suppresses
+summary, chart markers, trip arrival and an already open print snapshot.
 
-## Detailed Architecture
+## Lookup fuel tanks in M&B
 
-The detailed architecture (Design Details, Data Models, Schemas, etc.) and architecture decisions ADR are documented in the [docs/architecture](docs/architecture) folder.
+A fuel lookup table holds the total tank moment F at each total tank load. Unusable
+fuel u is part of BEM, so a tank at current load q contributes mass q − u and moment
+F(q) − F(u); fixed arms still contribute (q − u) · arm. Non-fuel lookup stations keep
+the legacy arm lookup. The P2 store first checks raw values (explicit source unit,
+tank unit and known fuel types, finite nonnegative knots, q ≥ u) before
+normalization can clamp or fall back. The P1 adapter then requires ≥ 2 finite knots
+with strictly ascending quantities in SI bounds, coverage of u and q without
+sorting, clamping, extrapolation or an invented origin, and a bounded difference;
+signed and nonmonotonic moments are valid. Arm plus lookup is `NOT_ALLOWED`. Any
+failure emits `ERR-SYS-001` and leaves no result, so chart markers, summary, fuel
+arrival and print are blocked rather than stale. Takeoff, named-sequence waypoints
+and envelope checks (arm and moment graphs) use the corrected contribution; the
+all-usable-burned endpoint remains the zero-fuel point. Endpoints and straight
+segments do not validate a nonlinear full-flight path.
+
+## Current briefing pack
+
+The P2 export module snapshots current M&B loading/results/notifications, fuel
+presentation and the shared Performance presentation from live getters. It does
+no safety calculation or DOM scraping. Limits use the existing SI adapters;
+the printed chart reuses CGEnvelopeChart with normalized envelope/result data,
+a white-background palette and distinct SVG definition IDs. Named MTOM/MZFM
+limits sit beside their applicable calculation rows. Aircraft identity and
+per-value unverified markers remain; a separate source-status chapter is omitted.
+
+The pack automatically includes current fuel and Performance sections. Invalid
+or unconfigured fuel retains current inventory and an explicit reason while
+suppressing successful trip/endurance outputs. Performance inputKey changes
+invalidate the whole snapshot, including unsaved runway/condition changes. An
+unavailable landing result does not erase independently valid takeoff results.
+The persistent action shares the homepage primary CTA styles and reserves content
+space above mobile navigation and its safe area. It is natively disabled and grey
+when M&B is ineligible, with no associated helper text or tooltip. Calculation
+warnings remain at affected values. Performance remains a homepage and internal
+Flight Preparation entry with a standalone deep link, outside top-level navigation.
+The computed CG exceedance identifies takeoff; migration and CG warnings without
+point-specific evidence appear at the shared trajectory level.
+
+Export eligibility checks successful finite computation, current profile/input identity
+and hard failures separately from advisory severity. Only known computed M&B
+limit exceedances cross the critical-state gate; errors, unknown criticals and
+invalid computation remain blocked. This replaces the previous severity-only
+restriction. Exact warnings accompany affected mass/CG, station, fuel-budget and
+QNH-derived distance values. Printed SVG preserves critical color and crosshatching,
+including when browser print backgrounds are disabled.
+
+Opening, Print click and beforeprint check live eligibility. Source changes
+synchronously invalidate the snapshot and set a DOM/CSS guard before queued Vue
+renders can expose stale numbers to native printing. The snapshot fingerprint
+is reactive so a new current snapshot can be opened after invalidation.
+Cancellation preserves inputs. Browser printing needs no upload or PDF library.
+An optional student handover label marks the printed or downloaded snapshot as
+unapproved and states that no instructor review or authenticated counter-signature
+is recorded. This printed copy cannot be imported as an editable preparation.
+
+An unsigned handover file (`core/logic/handover.ts`, strict Zod schema) carries the
+typed entries for offline exchange. It is editable by anyone, has no approval or
+verification fields, and imports only into the already loaded aircraft with the
+same registration, stations and category. Import validates before applying,
+marks every value unverified and does not restore acknowledgements. Roles,
+authenticated counter-signature and remote sharing remain future scope (#285, #286).
+
+## Application lifecycle
+
+[PWA lifecycle](docs/architecture/adr/316-pwa-update-lifecycle.md) permits silent updates only for a classified cold start; active-session updates need consent. A failed session-storage check uses the consent path. Online minimum-safe-version checking can block unsafe versions; offline use cannot obtain a fresh remote safety verdict.
+
+The app exposes local data erasure/export and a [contribution handoff](docs/architecture/adr/013-in-app-contribution-intake.md) to GitHub. Cloud/OIDC/organization sync is future scope and must pass the [pre-sync engineering gate](docs/architecture/adr/014-pre-sync-privacy-gate.md) before implementation. No fake API endpoint contract is published for unimplemented services.
+
+Editable handover files include each station unit and reject profiles with different station names or units before applying any entries. Exchange objects reject unknown fields at every level; older files without units are not accepted.
+
+The briefing weather section snapshots the resolved preparation inputs and their
+available source notes without fetching. Missing inputs and source times are
+shown as unavailable. Changing the weather snapshot invalidates print and PDF;
+weather values are unverified independently of aircraft profile status.

@@ -1,0 +1,194 @@
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import ManualWindComponentPanel from './ManualWindComponentPanel.vue'
+
+async function enter(view: ReturnType<typeof mount>, heading: string, direction: string, speed: string) {
+  await view.get('#wind-runway-heading').setValue(heading)
+  await view.get('#wind-direction').setValue(direction)
+  await view.get('#wind-speed').setValue(speed)
+}
+const result = (view: ReturnType<typeof mount>) => view.get('[aria-label="Wind components"]').text()
+
+beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
+
+function saveRunway(designator: string, heading: string) {
+  const store = useManualRunwayStore()
+  store.load()
+  Object.assign(store.draft, { aerodrome: 'TEST', designator, heading, tora: '800', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
+  expect(store.save()).toBe(true)
+}
+
+describe('ManualWindComponentPanel', () => {
+  it('uses the pilot-entered heading of the saved runway and follows runway changes', async () => {
+    saveRunway('09', '92')
+    const view = mount(ManualWindComponentPanel)
+    await view.get('#wind-direction').setValue('92')
+    await view.get('#wind-speed').setValue('10')
+    expect(result(view)).toContain('Headwind10.0 kt')
+    expect(view.text()).toContain('from saved runway TEST 09 (pilot-entered)')
+    await view.get('#wind-runway-heading').setValue('272')
+    expect(result(view)).toContain('Tailwind10.0 kt')
+    saveRunway('27', '92')
+    await view.vm.$nextTick()
+    expect((view.get('#wind-runway-heading').element as HTMLInputElement).value).toBe('')
+    expect(result(view)).toContain('Headwind10.0 kt')
+  })
+  it('does not derive a heading from the designator when none was entered', async () => {
+    saveRunway('09', '')
+    const view = mount(ManualWindComponentPanel)
+    await view.get('#wind-direction').setValue('90')
+    await view.get('#wind-speed').setValue('10')
+    expect(result(view)).toContain('No wind components')
+    expect(view.get('#wind-runwayHeading-error').text()).toContain('Enter the runway heading')
+  })
+
+  it('uses the shared Weather wind until a wind is entered here', async () => {
+    const weather = useWeatherInputsStore()
+    weather.copyRetrieved('wind', { wind: { direction: '330', speed: '20', unit: 'kt' } }, 'METAR EDDF')
+    const view = mount(ManualWindComponentPanel)
+    await view.get('#wind-runway-heading').setValue('270')
+    expect(result(view)).toContain('Headwind10.0 kt')
+    expect(view.text()).toContain('retrieved, unverified')
+    await view.get('#wind-speed').setValue('10')
+    await view.get('#wind-direction').setValue('270')
+    expect(result(view)).toContain('Headwind10.0 kt')
+    expect(view.text()).toContain('overrides the Weather wind')
+    await view.get('#wind-speed').setValue('0')
+    expect(result(view)).toContain('Calm wind')
+  })
+
+  it('uses current matching METAR only as a fallback and clears it when unavailable', async () => {
+    saveRunway('09', '92')
+    const weather = useWeatherInputsStore()
+    weather.currentMetarWind = { station: 'TEST', time: '2026-11-21T17:00:00Z', wind: { direction: '92', speed: '10', unit: 'kt' } }
+    const view = mount(ManualWindComponentPanel)
+    expect(result(view)).toContain('Headwind10.0 kt')
+    expect(view.text()).toContain('retrieved, unverified')
+    await view.get('#wind-speed').setValue('5')
+    await view.get('#wind-direction').setValue('92')
+    expect(result(view)).toContain('Headwind5.0 kt')
+    await view.get('#wind-speed').setValue('')
+    await view.get('#wind-direction').setValue('')
+    weather.currentMetarWind = null
+    await view.vm.$nextTick()
+    expect(result(view)).toContain('No wind components')
+    weather.currentMetarWind = { station: 'EDDF', time: '2026-11-21T17:00:00Z', wind: { direction: '92', speed: '10', unit: 'kt' } }
+    await view.vm.$nextTick()
+    expect(result(view)).toContain('No wind components')
+  })
+
+  it('assesses a pilot-entered gust with matching METAR wind', async () => {
+    saveRunway('09', '92')
+    useWeatherInputsStore().currentMetarWind = { station: 'TEST', time: '2026-11-21T17:00:00Z', wind: { direction: '92', speed: '10', unit: 'kt' } }
+    const view = mount(ManualWindComponentPanel, { props: { windLimits: [{ component: 'MaxGust', value: 20, classification: 'Limit' }] } })
+    await view.get('#wind-gust').setValue('25')
+    expect(result(view)).toContain('Gust headwind25.0 kt')
+    expect(result(view)).toContain('CRITICAL CRIT-WX-001')
+    expect(view.text()).toContain('METAR TEST via wxdecoder.com')
+  })
+
+  it('clears gust synchronously when matching METAR wind changes or expires', async () => {
+    saveRunway('09', '92')
+    const weather = useWeatherInputsStore()
+    const metar = { station: 'TEST', time: '2026-11-21T17:00:00Z', wind: { direction: '92', speed: '10', unit: 'kt' as const } }
+    weather.currentMetarWind = metar
+    const view = mount(ManualWindComponentPanel, { props: { windLimits: [{ component: 'MaxGust', value: 20, classification: 'Limit' }] } })
+    const gust = () => (view.get('#wind-gust').element as HTMLInputElement).value
+    await view.get('#wind-gust').setValue('25')
+    weather.currentMetarWind = { ...metar, time: '2026-11-21T18:00:00Z' }
+    expect(gust()).toBe('25')
+    weather.currentMetarWind = { ...metar, wind: { ...metar.wind, speed: '11' } }
+    await view.vm.$nextTick()
+    expect(gust()).toBe('')
+    await view.vm.$nextTick()
+    expect(result(view)).not.toContain('CRITICAL')
+    expect(view.find('[aria-label="Gust components"]').exists()).toBe(false)
+    await view.get('#wind-gust').setValue('25')
+    weather.currentMetarWind = null
+    await view.vm.$nextTick()
+    expect(gust()).toBe('')
+    await view.vm.$nextTick()
+    expect(result(view)).not.toContain('Gust')
+  })
+
+  it('clears gust on source transitions and retains it for unrelated changes', async () => {
+    saveRunway('09', '92')
+    const weather = useWeatherInputsStore()
+    weather.currentMetarWind = { station: 'TEST', time: '2026-11-21T17:00:00Z', wind: { direction: '92', speed: '10', unit: 'kt' } }
+    const view = mount(ManualWindComponentPanel)
+    const gust = () => (view.get('#wind-gust').element as HTMLInputElement).value
+    await view.get('#wind-gust').setValue('25')
+    weather.temperature = '12'
+    expect(gust()).toBe('25')
+    weather.wind.windDirection = '92'
+    await view.vm.$nextTick()
+    expect(gust()).toBe('')
+    weather.wind.windSpeed = '10'
+    await view.get('#wind-gust').setValue('25')
+    weather.currentMetarWind = null
+    expect(gust()).toBe('25')
+    weather.wind.unit = 'km/h'
+    await view.vm.$nextTick()
+    expect(gust()).toBe('')
+    await view.get('#wind-gust').setValue('25')
+    await view.get('#wind-direction').setValue('92')
+    await view.vm.$nextTick()
+    expect(gust()).toBe('')
+    await view.get('#wind-gust').setValue('25')
+    await view.get('#wind-speed').setValue('10')
+    await view.vm.$nextTick()
+    expect(gust()).toBe('')
+  })
+
+  it('clears gust when the METAR station stops matching the runway', async () => {
+    saveRunway('09', '92')
+    const weather = useWeatherInputsStore()
+    weather.currentMetarWind = { station: 'TEST', time: '2026-11-21T17:00:00Z', wind: { direction: '92', speed: '10', unit: 'kt' } }
+    const view = mount(ManualWindComponentPanel)
+    await view.get('#wind-gust').setValue('25')
+    weather.currentMetarWind = { ...weather.currentMetarWind, station: 'EDDF' }
+    await view.vm.$nextTick()
+    expect((view.get('#wind-gust').element as HTMLInputElement).value).toBe('')
+  })
+
+  it('shows headwind and crosswind side with units', async () => {
+    const view = mount(ManualWindComponentPanel)
+    await enter(view, '270', '330', '20')
+    expect(result(view)).toContain('Headwind10.0 kt')
+    expect(result(view)).toContain('Crosswind17.3 kt from the right')
+  })
+  it('labels a tailwind and left crosswind', async () => {
+    const view = mount(ManualWindComponentPanel)
+    await view.get('#wind-speed-unit').setValue('km/h')
+    await enter(view, '270', '150', '20')
+    expect(result(view)).toContain('Tailwind10.0 km/h')
+    expect(result(view)).toContain('17.3 km/h from the left')
+  })
+  it('clears the result synchronously when an input becomes invalid', async () => {
+    const view = mount(ManualWindComponentPanel)
+    await enter(view, '90', '90', '10')
+    expect(result(view)).toContain('Headwind10.0 kt')
+    await view.get('#wind-direction').setValue('VRB')
+    expect(result(view)).not.toContain('Headwind')
+    expect(view.get('#wind-direction').attributes('aria-invalid')).toBe('true')
+    expect(view.get('#wind-windDirection-error').text()).toContain('variable direction')
+  })
+  it('shows gust components and clears them when the gust is invalid', async () => {
+    const view = mount(ManualWindComponentPanel)
+    await enter(view, '270', '330', '20')
+    await view.get('#wind-gust').setValue('30')
+    expect(view.get('[aria-label="Gust components"]').text()).toContain('Gust headwind15.0 kt')
+    expect(view.get('[aria-label="Gust components"]').text()).toContain('Gust crosswind26.0 kt from the right')
+    await view.get('#wind-gust').setValue('-1')
+    expect(view.find('[aria-label="Gust components"]').exists()).toBe(false)
+  })
+  it('states provenance and makes no verdict', () => {
+    const view = mount(ManualWindComponentPanel)
+    expect(view.text()).toContain('User-entered')
+    expect(view.text()).toContain('advisory')
+    expect(result(view)).toContain('Enter runway heading')
+  })
+})

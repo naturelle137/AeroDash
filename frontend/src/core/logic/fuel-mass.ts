@@ -15,13 +15,10 @@
  * Pure function — no framework dependencies.
  */
 
-// @IMP-MB-CORE-FUEL-MASS-001@ (FROM: @REQ-SYS-003@, @REQ-FE-001@, @REQ-MB-008@, H-002)
 
 import { getFuelDensityKgPerL } from './fuel-density'
 import { normalizeMassToKg } from './unit-normalization'
-
-const US_GAL_TO_L = 3.785411784 as const
-const IMP_GAL_TO_L = 4.54609 as const
+import { IMP_GAL_TO_L, US_GAL_TO_L } from './unit-conversion-constants'
 
 /** Unit strings accepted for a fuel-tank station. Superset of VolumeUnit + MassUnit. */
 export type FuelQuantityUnit = 'kg' | 'lb' | 'L' | 'USG' | 'IMPgal' | 'gal'

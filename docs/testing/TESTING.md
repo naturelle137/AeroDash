@@ -1,212 +1,48 @@
-# AeroDash Testing Guidelines
-
-AeroDash operates under a **"Safety-First"** philosophy. A bug in our core logic could lead to incorrect pre-flight calculations and immediately compromise a flight. Therefore, our testing standards are exceptionally rigorous and strictly enforced.
-
-Before submitting a Pull Request, all code must meet the following guidelines.
-
----
-
-## 🏗️ 1. The Three Tiers of Testing
-
-We utilize a standard testing pyramid, but with strict definitions regarding what belongs where.
-
-### 1.1 Unit Tests (The Mathematical Proofs)
-
-- **Scope:** Individual functions, classes, and atomic algorithms.
-- **Rule:** Must execute in absolute isolation. No network calls, no database access, no reading from the local disk.
-- **Focus:** Mathematical precision, boundary conditions (what happens exactly at Maximum Takeoff Mass?), and extreme edge cases.
-- **Location & Naming:** `*.spec.ts`. Co-located with the source code.
-  - For `core/`, `plugins/`, `stores/`, `router/`: Next to the source file (e.g., `core/math/math.spec.ts`).
-  - For `modules/` and `shared/`: Inside a local `__tests__` sub-folder (e.g., `modules/weather/components/__tests__/WeatherWidget.spec.ts`).
-
-### 1.2 Integration Tests (The Handshake)
-
-- **Scope:** Interaction between two or more internal modules (e.g., the User Interface passing data to the Mass & Balance calculator).
-- **Rule:** Can interact with a local test database or mocked internal services, but **must never** hit a real, external live API over the internet.
-- **Focus:** Ensuring data contracts between P1 (Safety Core) and P2/P3 modules are respected.
-- **Location & Naming:**
-  - Component Integration (Vitest): `*.int.spec.ts`, co-located in the same `__tests__` folders as unit tests.
-  - System Integration (Frontend ↔ Backend): Placed in a dedicated `tests/integration/` top-level directory.
-
-### 1.3 End-to-End (E2E) Tests (The User Journey & BDD)
-
-- **Scope:** The entire application stack simulating a real pilot's workflow via Behavior-Driven Development (BDD).
-- **Rule:** Driven directly by the User Journeys outlined in the `docs/journeys/` directory.
-- **Focus:** System integration and holistic User Experience workflows.
-- **Location & Naming:** `*.feature` + Step Definitions (`*.ts`). Placed in the dedicated `tests/e2e/` top-level directory. Translated dynamically via standard Playwright tooling (e.g., `playwright-bdd`).
-
-### 1.4 Smoke Tests (The Sanity Check)
-
-- **Scope:** A fast, high-priority subset of Unit/Integration/E2E tests verifying the system boots, the P1 Core is reachable, and the UI loads.
-- **Execution:** Runs as the definitive first gate in the CI/CD pipeline or post-deployment.
-- **Location & Naming:** Smoke tests are not custom files. They are standard tests (in any tier) tagged with `@smoke` in their title or Gherkin Feature.
-- **Command:** `npm run test:smoke`
-
-### 1.5 Regression Tests (The Full Suite)
-
-- **Scope:** The comprehensive safety verification executed prior to any release.
-- **Rule:** If a bug is caught in staging or production, it **must** be reproduced with a failing Unit or E2E test before being fixed, permanently binding the fix to the Regression Suite.
-- **Execution:** Regression testing does not require a special script or `@regression` tag. It is simply the union of all tests (`npm run test:unit` + `npm run test:integration` + `npm run test:e2e`).
-
----
-
-## 🎯 2. Minimum Coverage Requirements (Risk-Based)
-
-Our coverage requirements correlate directly to the Priority (P1, P2, P3) of the code being written. CI gates will automatically reject Pull Requests that drop coverage below these thresholds.
-
-### File-Path-to-Priority Mapping
-
-| Priority | Label | File Path(s) | Coverage |
-| :------- | :---------------- | :-------------------------------------------- | :------- |
-| **P1** | Safety Core | `frontend/src/core/` | 90% |
-| **P2** | Operational Logic | `frontend/src/modules/` | 80% |
-| **P3** | UI & Shared | `frontend/src/shared/`, `frontend/src/plugins/`, `frontend/src/stores/` | 60% |
-
-This table is the **single source of truth** for coverage thresholds. All agent workflows, CI gates, and review checklists MUST reference this table rather than hardcoding values.
-
-- **P1 - Safety Core (e.g., Mass & Balance, Flight Performance)**
-  - **Requirement:** **90%** Line, Branch, and Function coverage.
-  - _Rationale:_ This high threshold ensures the vast majority of mathematical paths are verified while allowing for pragmatic coverage of edge cases that are difficult to exercise in isolation.
-- **P2 - Operational Logic (e.g., Weather Parsing, Route APIs)**
-  - **Requirement:** **80%** coverage minimum.
-  - _Rationale:_ Failures here are highly inconvenient and degrade the tool, but they should be caught by safety boundaries before impacting P1 calculations.
-- **P3 - User Interface & Shared**
-  - **Requirement:** **60%** coverage minimum, prioritizing critical user input components.
-  - _Rationale:_ A visual glitch is acceptable; an incorrect underlying number is not.
-
-### E2e / Journey Coverage Policy
-
-Beyond line/branch/function coverage percentages, the following rules govern what must be verified at the e2e (User Journey) level:
-
-| Rule                         | What                                                                                                   | Why                                                                                |
-| :--------------------------- | :----------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------- |
-| **P1 REQ Coverage**          | All reachable P1 REQs with user-observable behaviour must be tagged in ≥1 UJ                           | Safety-critical paths must be verified end-to-end                                  |
-| **Hazard Indirect Coverage** | Every hazard (H-xxx) must have ≥1 mitigating REQ tagged in a UJ                                        | Ensures the full safety chain is testable                                          |
-| **Algorithm Exception**      | Internal algorithm REQs (e.g., PF-002 Bilinear Interpolation) may be unit-test-only                    | The algorithm is not user-observable; its outputs are tested via the consuming UJs |
-| **UQ Exception**             | Cross-cutting quality attributes (UQ-001–004: touch, responsive, decimal, rounding) use QA test suites | Too fragile and broad as individual e2e assertions                                 |
-
-The full safety traceability chain is:
-
-```text
-Hazard (H-xxx) → Requirement (REQ-xxx) → User Journey (UJ-xxx) → E2e Test (E2E-xxx)
-```
-
-For the journey coverage rules and tag format, see [`docs/journeys/README.md`](../journeys/README.md).
-
----
-
-## 🎭 3. Strict Mocking Guidelines & Determinism
-
-### 3.1 Architectural Mocking Strategy
-
-To ensure test reliability and maintain clear boundaries between execution tiers:
-
-- **Unit Tests:** 100% mocked. No real network calls, no local storage, no browser APIs. Pinia stores must be mocked.
-- **Integration Tests:** External network mocked (e.g., via MSW or fixture intercepts). Internal Pinia stores and Vue Router are instantiated real.
-- **E2E Tests:** Real network calls (against a local staging backend) or high-level Playwright network intercepts for external 3rd-party APIs.
-
-### 3.2 Aviation Data Mocking
-
-Real-world aviation data is incredibly dynamic. A METAR changes every 30-60 minutes. An aircraft's physical weight distribution changes over time. To keep our tests **deterministic** and reliable, you must mock external dependencies.
-
-1. **Weather (METAR/TAF):** When testing how the application reacts to crosswinds, you must feed the function a hardcoded, mocked METAR string (e.g., `EDDF 201420Z 23015G25KT...`). Never allow a test to execute an active fetch request to aviationweather.gov.
-2. **Location/GPS:** Any feature relying on the user's location must be tested against a static coordinate fixture.
-3. **Aircraft Profiles:** Use standard "Test Aircraft" profiles (stored in `tests/fixtures/`) that have pre-calculated, verified performance envelopes. Do not construct arbitrary aircraft limits inside a specific unit test.
-
----
-
-## 🚦 4. Running the Tests Locally
-
-All commands run from the **repo root** via `pnpm`. Playwright auto-starts the Vite dev server — no separate server process is needed for E2E.
-
-```bash
-# Unit tests (Vitest — Node env, no browser)
-pnpm run test:unit
-
-# Integration tests (Vitest — uses fake-indexeddb for IndexedDB)
-pnpm run test:integration
-
-# P1 Safety Core tests in strict isolation (no Vue/Pinia allowed)
-pnpm --filter frontend test:p1
-
-# E2E tests (Playwright BDD — starts Vite dev server automatically)
-# On Linux VMs without MS Edge, always specify --project=chromium
-pnpm run test:e2e --project=chromium
-
-# Smoke tests only (fast first-pass gate)
-pnpm run test:smoke
-
-# Full coverage report for P1 core (must stay ≥ 90%)
-pnpm --filter frontend vitest run --config vitest.config.p1.ts --coverage
-
-# Full coverage report for all tiers
-pnpm run coverage:unit
-```
-
-If your changes cause coverage to dip below the required threshold (P1: 90%, P2: 80%, P3: 60%), the CI pipeline **will fail your build**.
-
----
-
-## 🔗 5. Traceability Engine Tags
-
-To fulfill our Docs-as-Code safety obligations, every unit, integration, and E2E test file must include a traceability tag associating the test directly with a specific Code Implementation or User Journey.
-
-We use specific prefixes defined in `.tools/.shtracer.md`:
-
-- **Unit Tests (`*.spec.ts`)**: Must use the `@UT-[A-Z]+-[0-9]+@` prefix.
-  - _Example:_ `// @UT-SYS-001@ (FROM: @IMP-SYS-001@)`
-- **Integration Tests (`*.int.spec.ts`)**: Must use the `@IT-[A-Z]+-[0-9]+@` prefix.
-  - _Example:_ `// @IT-SYS-001@ (FROM: @IMP-SYS-002@)`
-- **E2E BDD Tests (`*.feature`)**: Must use the `@E2E-[A-Z]+-[0-9]+@` prefix.
-  - **CRITICAL:** For BDD, these tags **must** be placed in the Gherkin `.feature` file (the living documentation), **not** in the `.ts` step definitions. Use the `#` comment syntax.
-  - _Example:_ `# @E2E-STRESS-001@ (FROM: @UJ-STRESS-001@)`
-
-This acts as the final verification link in our Master Traceability Matrix, permanently proving that the mitigations required by a safety hazard are verified in code.
-
----
-
-## 🚦 6. CI Traceability Gate
-
-The `Traceability Gate` GitHub Actions workflow (`.github/workflows/traceability.yml`) runs automatically on every Pull Request targeting `main`. It performs the following checks using the `shtracer` tool (`.tools/shtracer/`) and `jq`:
-
-| Check | What is detected |
-| :---- | :--------------- |
-| **Duplicate tags** | The same `@IMP-`, `@REQ-`, or other tag appears in more than one file |
-| **Isolated tags** | A tag exists but has no upstream or downstream link in the chain |
-| **Dangling FROM refs** | A `(FROM: @TAG@)` references a tag that does not exist |
-| **Pending requirements** | A `@REQ-` tag has no downstream IMP or DES link |
-| **Orphaned implementations** | An `@IMP-` tag has no upstream `@REQ-` or `@DES-` link |
-| **Unmitigated hazards** | An `@H-` tag has no downstream `@REQ-` link |
-| **Unverified P1 requirements** | An implemented `@REQ-` has no `@E2E-` anywhere in its chain |
-| **Registry drift** | `@IMP-` tags in source files differ from entries in `trace/implementation/` YAMLs |
-
-### Gate Severity Policy
-
-| Project version | Gate behaviour |
-| :-------------- | :------------- |
-| Pre-v1.0.0 (current) | **Warn-only** — always exits 0, gaps are reported in the Actions log and PR summary |
-| v1.0.0+ | **Hard-fail** — any gap causes the gate to exit non-zero and blocks merge to `main` |
-
-### Running the trace check locally
-
-```bash
-# Verify mode — detect isolated, duplicate, and dangling tags
-.tools/shtracer/shtracer -v .tools/.shtracer.md
-
-# Generate full JSON for manual jq inspection
-.tools/shtracer/shtracer .tools/.shtracer.md 2>/dev/null > /tmp/trace.json
-
-# List all requirement tags with no downstream link (pending) — v0.1.4 schema
-jq -r '
-  [.trace_tags[].from_tags[]] as $all_parents |
-  .trace_tags[]
-  | select(.id | startswith("@REQ-"))
-  | select(.id as $id | ($all_parents | index($id)) == null)
-  | .id
-' /tmp/trace.json
-
-# List all chains that reach an E2E test
-jq '[.chains[] | select(any(.[]; startswith("@E2E-")))]' /tmp/trace.json
-```
-
-The raw `trace.json` is also uploaded as a GitHub Actions artifact (`traceability-report`) and retained for 30 days on every PR run.
+# Testing AeroDash
+
+Run commands from the repository root with Corepack/pnpm; use the `web-dev` toolbox locally.
+
+| Check | Command | Purpose |
+| :--- | :--- | :--- |
+| Lint | `pnpm lint` | TypeScript/Vue and Markdown rules |
+| Unit | `pnpm test:unit` | Isolated behavior and repository safeguards |
+| Integration | `pnpm test:integration` | Module/store interaction with controlled I/O |
+| Build | `pnpm build` | Type-check and production bundle |
+| Browser | `pnpm test:e2e --project=chromium` | Playwright BDD workflows; local runs build and serve the production app |
+| P1 | `pnpm --filter frontend test:p1` | Framework-free core in Node |
+| P1 coverage | `pnpm --filter frontend test:p1:coverage` | Core coverage thresholds |
+| Mutation | `pnpm --filter frontend test:mutation` | P1 defect-detection strength |
+
+Playwright starts its server. Use Chromium where Edge is absent. The script excludes `@wip`; excluded scenarios do not count as passed. Inspect the feature files and report executed/passed/excluded scope.
+
+## Meaningful evidence
+
+- P1 numerical tests cover invalid/nonfinite inputs, units, boundary equality, limits and deterministic reference vectors. Preserve independent expected calculations.
+- P2/P3 tests exercise real changed behavior; use fixed weather/GPS fixtures and no live aviation services. Use real stores in integration tests.
+- Browser tests exercise the actual flow, including warnings, acknowledgement, persistence and recovery at relevant desktop/mobile widths. Keep selectors accessible; avoid forced clicks and arbitrary sleeps.
+- Synthetic catalogue/fixture aircraft are algorithm and UI inputs, not validated operational POH data. Keep this distinction in PRs and reports.
+- Unit success does not establish an integrated journey. Historical M&B [QA293](../development/mb-qa-293.md) and [optional occupancy evidence](evidence/optional-occupancy/README.md) remain dated evidence, not a current-head test claim.
+
+## Gates
+
+Coverage configuration uses 90% line/branch/function for P1, 80% for P2 and 60% for P3. Check the Vitest configurations for exact inclusion paths. P1 runtime code must remain independent of Vue/Pinia; ESLint enforces the boundary.
+
+Stryker mutates P1 executable code using `vitest.config.p1.ts`; its fail floor is 70. Inspect `frontend/reports/mutation/mutation.html` for survivors. The CI workflow runs it for P1-affecting changes on develop and on main; do not weaken this functional safeguard.
+
+`CI Required` aggregates lint, Markdown, type-check, unit/coverage, integration, build, Chromium E2E, security and the conditionally required mutation job. Unexpected missing, cancelled, failed or skipped mandatory jobs block integration. Security includes CodeQL, audit, OSV and SBOM; report advisory versus blocking results accurately. Functional checks and source/data safeguards remain after removal of trace tooling.
+
+## Cached offline preparation
+
+Run `pnpm test:offline` to build production and run Chromium at 390px and 1440px.
+The PDF assertions require Poppler's `pdftotext` on the test runner's `PATH`.
+Install `poppler-utils` in the test environment (Ubuntu: `sudo apt-get install poppler-utils`;
+Fedora `web-dev` toolbox: `sudo dnf install poppler-utils`). CI installs it explicitly
+and checks availability before running the browser suites.
+The suite accepts the disclaimer, imports and explicitly verifies a synthetic profile,
+saves a manual runway, waits for service-worker control and the Workbox precache,
+then disconnects and reloads real routes. It checks persisted Fleet/runway/M&B input,
+raw in-envelope lookup, stale-result invalidation and reconnection status. The fuel scenario imports synthetic single/empty-multiple/variable-arm tank profiles, checks both planning modes, arrival mass/CG arithmetic, equality, shortage, payload/category/aircraft resets and invalidation, then recalculates offline after reload with planning inputs cleared. Unsupported CG retains valid arrival mass and a reason.
+Screenshots and traces are attached in `frontend/playwright-report/offline/`; CI uploads them
+as `offline-workflow-evidence`. These fixtures prove software wiring only, not
+POH/AFM accuracy, aviation suitability or guaranteed browser storage retention.
+The older offline smoke covers same-document navigation only.

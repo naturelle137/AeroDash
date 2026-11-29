@@ -10,7 +10,6 @@
  * @see frontend/src/modules/mass-balance/views/MassBalanceView.vue
  */
 
-// @UT-MB-VIEW-020@ (FROM: @IMP-MB-SVC-001@, @IMP-MB-UI-004@)
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
@@ -283,5 +282,325 @@ describe('MassBalanceView — fleet picker', () => {
     await retryBtn.trigger('click')
 
     expect(loadAllSpy).toHaveBeenCalledTimes(1)
+  })
+
+  // ── 6. Draft-aware grouping + inline acknowledgement (REQ-AC-005/007) ──────
+
+  it('groups picker options into Verified and Draft optgroups', () => {
+    const draft = buildFleetProfile({ id: 'bbbbbbbb-0000-4000-b000-000000000002', registration: 'D-DRAFT', status: 'draft' })
+    const verified = buildFleetProfile({ id: 'aaaaaaaa-0000-4000-a000-000000000001', registration: 'D-VERIF', status: 'verified' })
+    seedFleet([draft, verified])
+    const wrapper = mountView()
+
+    const labels = wrapper.findAll('select#aircraft-select optgroup').map((g) => g.attributes('label'))
+    expect(labels).toContain('Verified')
+    expect(labels).toContain('Draft')
+  })
+
+  it('surfaces the active aircraft in a Last used optgroup at the top', () => {
+    const profile = buildFleetProfile()
+    seedFleet([profile])
+    const activeStore = useActiveAircraftStore()
+    activeStore.activeProfile = profile
+    const wrapper = mountView()
+
+    const groups = wrapper.findAll('select#aircraft-select optgroup')
+    expect(groups[0]!.attributes('label')).toBe('Last used')
+    expect(groups[0]!.find('option').attributes('value')).toBe(profile.id)
+  })
+
+  it('does NOT load a Draft on selection — shows the inline WARN-AC-002 acknowledgement first', async () => {
+    const draft = buildFleetProfile({ id: 'bbbbbbbb-0000-4000-b000-000000000002', registration: 'D-DRAFT', status: 'draft' })
+    seedFleet([draft])
+
+    const mbStore = useMassBalanceStore()
+    const activeStore = useActiveAircraftStore()
+    const loadSpy = vi.spyOn(mbStore, 'loadProfile')
+    const setActiveSpy = vi.spyOn(activeStore, 'setActiveProfile')
+
+    const wrapper = mountView()
+    await wrapper.find('select#aircraft-select').setValue(draft.id)
+
+    // Draft is NOT loaded until acknowledged.
+    expect(loadSpy).not.toHaveBeenCalled()
+    expect(setActiveSpy).not.toHaveBeenCalled()
+    const ack = wrapper.find('.draft-ack')
+    expect(ack.exists()).toBe(true)
+    expect(ack.text()).toContain('WARN-AC-002')
+    expect(ack.text()).toContain('D-DRAFT')
+  })
+
+  it('loads the Draft only after the acknowledgement is confirmed', async () => {
+    const draft = buildFleetProfile({ id: 'bbbbbbbb-0000-4000-b000-000000000002', registration: 'D-DRAFT', status: 'draft' })
+    seedFleet([draft])
+
+    const mbStore = useMassBalanceStore()
+    const activeStore = useActiveAircraftStore()
+    const loadSpy = vi.spyOn(mbStore, 'loadProfile')
+    const setActiveSpy = vi.spyOn(activeStore, 'setActiveProfile')
+
+    const wrapper = mountView()
+    await wrapper.find('select#aircraft-select').setValue(draft.id)
+    await wrapper.find('.draft-ack__btn--continue').trigger('click')
+
+    expect(setActiveSpy).toHaveBeenCalledWith(draft)
+    expect(loadSpy).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('.draft-ack').exists()).toBe(false)
+  })
+
+  it('cancelling the acknowledgement leaves the Draft unloaded', async () => {
+    const draft = buildFleetProfile({ id: 'bbbbbbbb-0000-4000-b000-000000000002', registration: 'D-DRAFT', status: 'draft' })
+    seedFleet([draft])
+
+    const mbStore = useMassBalanceStore()
+    const loadSpy = vi.spyOn(mbStore, 'loadProfile')
+
+    const wrapper = mountView()
+    await wrapper.find('select#aircraft-select').setValue(draft.id)
+    await wrapper.find('.draft-ack__btn--cancel').trigger('click')
+
+    expect(loadSpy).not.toHaveBeenCalled()
+    expect(wrapper.find('.draft-ack').exists()).toBe(false)
+  })
+
+  // ── 7. Expired-verification gate at the Go/No-Go entry point (REQ-AC-007) ──
+  //
+  // An expired (aged-out or source-changed) Verified profile must be treated as
+  // unverified at the picker: marked destructively and gated behind the same
+  // inline acknowledgement, never loaded silently into the M&B store (H-011).
+
+  /** A Verified profile whose 2020 sign-off is long past the 90-day window. */
+  function buildExpiredVerified(overrides: Partial<AircraftProfile> = {}): AircraftProfile {
+    return buildFleetProfile({
+      id: 'dddddddd-0000-4000-d000-000000000004',
+      registration: 'D-EXPIRD',
+      status: 'verified',
+      verification: {
+        verifiedOn: '2020-01-01',
+        verifiedBy: 'JS',
+        pohRevision: 'Rev 1',
+        // Matches the default weighing report's validFrom so the only failure is age.
+        sourceWeighingDate: '2025-01-01',
+      },
+      ...overrides,
+    })
+  }
+
+  it('marks an expired Verified profile with an [Expired] suffix in the picker', () => {
+    const expired = buildExpiredVerified()
+    seedFleet([expired])
+    const wrapper = mountView()
+
+    const option = wrapper
+      .findAll('select#aircraft-select option')
+      .find((o) => o.attributes('value') === expired.id)
+    expect(option?.text()).toContain('[Expired]')
+    expect(option?.text()).not.toContain('[Draft]')
+  })
+
+  it('does NOT load an expired Verified profile on selection — shows the inline acknowledgement first', async () => {
+    const expired = buildExpiredVerified()
+    seedFleet([expired])
+
+    const mbStore = useMassBalanceStore()
+    const activeStore = useActiveAircraftStore()
+    const loadSpy = vi.spyOn(mbStore, 'loadProfile')
+    const setActiveSpy = vi.spyOn(activeStore, 'setActiveProfile')
+
+    const wrapper = mountView()
+    await wrapper.find('select#aircraft-select').setValue(expired.id)
+
+    expect(loadSpy).not.toHaveBeenCalled()
+    expect(setActiveSpy).not.toHaveBeenCalled()
+    const ack = wrapper.find('.draft-ack')
+    expect(ack.exists()).toBe(true)
+    expect(ack.text()).toContain('Verification expired')
+    expect(ack.text()).toContain('D-EXPIRD')
+  })
+
+  it('loads the expired Verified profile only after the acknowledgement is confirmed', async () => {
+    const expired = buildExpiredVerified()
+    seedFleet([expired])
+
+    const mbStore = useMassBalanceStore()
+    const activeStore = useActiveAircraftStore()
+    const loadSpy = vi.spyOn(mbStore, 'loadProfile')
+    const setActiveSpy = vi.spyOn(activeStore, 'setActiveProfile')
+
+    const wrapper = mountView()
+    await wrapper.find('select#aircraft-select').setValue(expired.id)
+    await wrapper.find('.draft-ack__btn--continue').trigger('click')
+
+    expect(setActiveSpy).toHaveBeenCalledWith(expired)
+    expect(loadSpy).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('.draft-ack').exists()).toBe(false)
+  })
+
+  it('cancelling the acknowledgement leaves an expired Verified profile unloaded', async () => {
+    const expired = buildExpiredVerified()
+    seedFleet([expired])
+
+    const mbStore = useMassBalanceStore()
+    const loadSpy = vi.spyOn(mbStore, 'loadProfile')
+
+    const wrapper = mountView()
+    await wrapper.find('select#aircraft-select').setValue(expired.id)
+    await wrapper.find('.draft-ack__btn--cancel').trigger('click')
+
+    expect(loadSpy).not.toHaveBeenCalled()
+    expect(wrapper.find('.draft-ack').exists()).toBe(false)
+  })
+
+  // ── 8. Fleet-load timeout escalation ──────────────────────────────────────
+  //
+  // A hung IndexedDB read keeps the store in LOADING forever. The view arms a
+  // watchdog on the load; when it expires the spinner is replaced by an
+  // actionable error offering Retry or a jump to the Fleet page.
+
+  it('escalates the fleet spinner to a Retry/Go-to-Fleet error after the load times out', async () => {
+    vi.useFakeTimers()
+    try {
+      const fleet = useFleetStore()
+      fleet.fleetLoadState = 'LOADING'
+      fleet.profiles = []
+      // A load that never settles — simulates a wedged IndexedDB transaction.
+      vi.spyOn(fleet, 'loadAll').mockReturnValue(new Promise<void>(() => {}))
+
+      const wrapper = mountView()
+      await wrapper.vm.$nextTick()
+
+      // Before the watchdog fires: spinner only, no escalation.
+      expect(wrapper.find('.loading[aria-busy="true"]').exists()).toBe(true)
+      expect(wrapper.text()).not.toContain('taking longer than expected')
+
+      await vi.advanceTimersByTimeAsync(10_000)
+      await wrapper.vm.$nextTick()
+
+      // After the watchdog: spinner replaced by an actionable error.
+      expect(wrapper.find('.loading[aria-busy="true"]').exists()).toBe(false)
+      expect(wrapper.text()).toContain('taking longer than expected')
+      const buttonLabels = wrapper.findAll('button').map((b) => b.text())
+      expect(buttonLabels).toContain('Retry')
+      expect(buttonLabels).toContain('Go to Fleet')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('clears the timeout state and re-attempts the load when Retry is clicked', async () => {
+    vi.useFakeTimers()
+    try {
+      const fleet = useFleetStore()
+      fleet.fleetLoadState = 'LOADING'
+      fleet.profiles = []
+      const loadSpy = vi.spyOn(fleet, 'loadAll').mockReturnValue(new Promise<void>(() => {}))
+
+      const wrapper = mountView()
+      await vi.advanceTimersByTimeAsync(10_000)
+      await wrapper.vm.$nextTick()
+      expect(wrapper.text()).toContain('taking longer than expected')
+
+      loadSpy.mockClear()
+      const retryBtn = wrapper.findAll('button').find((b) => b.text() === 'Retry')!
+      await retryBtn.trigger('click')
+      await wrapper.vm.$nextTick()
+
+      // Retry re-runs the load and drops the timeout escalation immediately.
+      expect(loadSpy).toHaveBeenCalledTimes(1)
+      expect(wrapper.text()).not.toContain('taking longer than expected')
+      expect(wrapper.find('.loading[aria-busy="true"]').exists()).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('routes to the Fleet page when Go to Fleet is clicked after a timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const fleet = useFleetStore()
+      fleet.fleetLoadState = 'LOADING'
+      fleet.profiles = []
+      vi.spyOn(fleet, 'loadAll').mockReturnValue(new Promise<void>(() => {}))
+
+      const router = makeRouter()
+      const pushSpy = vi.spyOn(router, 'push')
+      const wrapper = mountView(router)
+      await vi.advanceTimersByTimeAsync(10_000)
+      await wrapper.vm.$nextTick()
+
+      const goBtn = wrapper.findAll('button').find((b) => b.text() === 'Go to Fleet')!
+      await goBtn.trigger('click')
+
+      expect(pushSpy).toHaveBeenCalledWith({ name: 'fleet' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // Arriving from the wizard's "Start flight prep": the active aircraft is set
+  // but the M&B store has not loaded the profile yet (gated by the draft ack).
+  // The dropdown must mirror the pending profile so the pilot sees the
+  // registration they just saved, not a blank "— choose aircraft —".
+  it('shows the pending draft profile in the dropdown while the WARN-AC-002 ack is awaiting', async () => {
+    const draft = buildFleetProfile({
+      id: 'eeeeeeee-0000-4000-e000-000000000005',
+      registration: 'D-NEWEST',
+      status: 'draft',
+    })
+    seedFleet([draft])
+    const activeStore = useActiveAircraftStore()
+    activeStore.activeProfile = draft
+
+    const wrapper = mountView()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('.draft-ack').exists()).toBe(true)
+    const select = wrapper.find<HTMLSelectElement>('select#aircraft-select')
+    expect(select.element.value).toBe(draft.id)
+  })
+})
+
+describe('MassBalanceView — wind limits surfacing', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+  })
+
+  async function mountWithActive(profile: AircraftProfile) {
+    seedFleet([profile])
+    useActiveAircraftStore().activeProfile = profile
+    const wrapper = mountView()
+    await wrapper.vm.$nextTick()
+    await new Promise((r) => setTimeout(r, 0))
+    await wrapper.vm.$nextTick()
+    return wrapper
+  }
+
+  it("surfaces the active aircraft's stored crosswind limit for manual checking", async () => {
+    const profile = buildFleetProfile({
+      windLimits: [{ component: 'MaxCrosswind', value: 15, classification: 'Demonstrated' }],
+    })
+    const wrapper = await mountWithActive(profile)
+
+    const summary = wrapper.find('[aria-label="Aircraft wind limits"]')
+    expect(summary.exists()).toBe(true)
+    expect(summary.text()).toContain('Crosswind')
+    expect(summary.text()).toContain('15 kt')
+    expect(summary.text()).toContain('Demonstrated')
+  })
+
+  it('shows the empty hint when the active aircraft has no stored wind limits', async () => {
+    const profile = buildFleetProfile({ windLimits: undefined })
+    const wrapper = await mountWithActive(profile)
+
+    const summary = wrapper.find('[aria-label="Aircraft wind limits"]')
+    expect(summary.exists()).toBe(true)
+    expect(summary.text()).toContain('No wind limits stored')
+  })
+
+  it('does not surface the wind-limits panel before an aircraft is loaded', () => {
+    seedFleet([])
+    const wrapper = mountView()
+    expect(wrapper.find('[aria-label="Aircraft wind limits"]').exists()).toBe(false)
   })
 })

@@ -1,0 +1,151 @@
+import { computed, reactive, ref, watch } from 'vue'
+import { QNH_ADVISORY_HPA, derivePressureAltitude, type PressureAltitudeDraft } from '@/core/logic/pressure-altitude'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
+import { plainCopy } from '@/shared/composables/useDemoScratch'
+import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
+import { resolveQnh } from '@/core/logic/weather-inputs'
+import { convertLengthText, isLengthUnit } from '@/core/logic/unit-preferences'
+
+export type PressureAltitudeMethod = '' | 'direct' | 'qnh-elevation'
+export type PressureAltitudeResolution =
+  | { status: 'blocked'; message: string }
+  | { status: 'ready'; method: 'direct'; value: string }
+  | { status: 'ready'; method: 'qnh-elevation'; value: number; displayFt: number }
+
+type RunwayCopy = { text: string; unit: string; savedAt: string; label: string }
+
+/**
+ * Orchestrates the pilot's explicit pressure-altitude method. State lives in the
+ * mounting view; only the raw entries are stored as a per-aircraft draft, so a derived
+ * value is always recomputed from restored text and never restored itself. The formula and validation stay in the core.
+ */
+export function usePressureAltitudeInput() {
+  const runway = useManualRunwayStore()
+  if (!runway.loaded) runway.load()
+  const units = useLoadedUnitPreferences()
+  const weather = useWeatherInputsStore()
+
+  const method = ref<PressureAltitudeMethod>('')
+  // Kept while the derived method is active so switching back never overwrites it.
+  const direct = ref('')
+  // Only units come from preferences; the numbers start blank every session.
+  const draft = reactive<PressureAltitudeDraft>({
+    qnh: '', qnhUnit: units.preferences.qnh, elevation: '', elevationUnit: units.preferences.fieldElevation,
+  })
+  const runwayCopy = ref<RunwayCopy | null>(null)
+  const notice = ref<string | null>(null)
+  let copying = false
+
+  // The QNH field is an override; blank means the shared Weather value is used, unit included.
+  const qnhResolved = computed(() => {
+    const entered = resolveQnh({ qnh: draft.qnh, qnhUnit: draft.qnhUnit }, weather.qnh)
+    const metar = weather.currentMetar
+    if (entered.source !== 'none' || !metar?.values.qnh || runway.current?.record.runway.aerodrome !== metar.station) return entered
+    return { value: { qnh: metar.values.qnh, qnhUnit: 'hPa' }, source: 'metar' as const, station: metar.station, time: metar.time }
+  })
+  const effectiveDraft = computed<PressureAltitudeDraft>(() => ({ ...draft, ...qnhResolved.value.value }))
+  const qnhProvenance = computed(() => {
+    const { source } = qnhResolved.value
+    if (source === 'manual') return 'Manual entry here overrides the Weather value.'
+    if (source === 'metar' && qnhResolved.value.source === 'metar') return `METAR ${qnhResolved.value.station} via wxdecoder.com, observed ${qnhResolved.value.time} (retrieved, unverified).`
+    if (source === 'none') return 'Not entered. Enter QNH here or in Weather.'
+    return `From Weather (${weather.sourceOf('qnh') ?? 'manual entry'}${weather.sourceOf('qnh') ? '; retrieved, unverified' : ''}).`
+  })
+  const derivation = computed(() => derivePressureAltitude(effectiveDraft.value))
+  const copiedFromRunway = computed(() => runwayCopy.value !== null
+    && draft.elevation === runwayCopy.value.text && draft.elevationUnit === runwayCopy.value.unit)
+  const elevationProvenance = computed(() => copiedFromRunway.value
+    ? `Copied by you from the saved manual runway ${runwayCopy.value!.label} (user-entered, not airport-validated).`
+    : 'Entered by you.')
+  const savedRunway = computed(() => runway.current?.record ?? null)
+
+  function useRunwayElevation(): boolean {
+    const record = savedRunway.value
+    if (!record) return false
+    const { aerodrome, designator, fieldElevation } = record.runway
+    const copy = { text: String(fieldElevation.value), unit: fieldElevation.unit, savedAt: record.savedAt, label: `${aerodrome} ${designator}` }
+    copying = true
+    try {
+      draft.elevation = copy.text
+      draft.elevationUnit = copy.unit
+    } finally {
+      copying = false
+    }
+    runwayCopy.value = copy
+    notice.value = null
+    return true
+  }
+
+  // Changing the unit converts the same physical elevation; a converted copy keeps its runway provenance.
+  watch(() => draft.elevationUnit, (to, from) => {
+    if (copying || !isLengthUnit(from) || !isLengthUnit(to)) return
+    const wasCopied = runwayCopy.value !== null && draft.elevation === runwayCopy.value.text && from === runwayCopy.value.unit
+    const converted = convertLengthText(draft.elevation, from, to)
+    if (converted === null) return
+    draft.elevation = converted
+    if (wasCopied) runwayCopy.value = { ...runwayCopy.value!, text: converted, unit: to }
+  }, { flush: 'sync' })
+  watch(() => units.preferences.fieldElevation, (unit) => {
+    if (draft.elevation.trim() === '') draft.elevationUnit = unit
+  }, { flush: 'sync' })
+
+  // A copied elevation belongs to exactly one saved runway declaration.
+  watch(() => savedRunway.value?.savedAt ?? null, (savedAt) => {
+    const copy = runwayCopy.value
+    if (!copy || savedAt === copy.savedAt) return
+    if (copiedFromRunway.value) {
+      draft.elevation = ''
+      draft.elevationUnit = units.preferences.fieldElevation
+      notice.value = 'The saved manual runway was edited or cleared, so the copied field elevation was removed. Enter or copy it again.'
+    }
+    runwayCopy.value = null
+  }, { flush: 'sync' })
+
+  const resolution = computed<PressureAltitudeResolution>(() => {
+    if (method.value === 'direct') return { status: 'ready', method: 'direct', value: direct.value }
+    if (method.value !== 'qnh-elevation') {
+      return { status: 'blocked', message: 'Choose how pressure altitude is provided: enter it directly, or derive it from QNH and field elevation.' }
+    }
+    const result = derivation.value
+    if (result.status !== 'valid') {
+      return { status: 'blocked', message: 'Derived pressure altitude is unavailable. Correct the QNH and field elevation inputs.' }
+    }
+    return { status: 'ready', method: 'qnh-elevation', value: result.pressureAltitudeFt, displayFt: result.displayPressureAltitudeFt }
+  })
+
+  const warnings = computed(() => {
+    const result = derivation.value
+    return method.value === 'qnh-elevation' && result.status === 'valid' && result.warnings.qnhOutsideAdvisoryRange
+      ? [`WARNING WARN-UI-001: QNH ${result.qnh.value} hPa is outside the standard ${QNH_ADVISORY_HPA.min}–${QNH_ADVISORY_HPA.max} hPa range. Check the value.`] : []
+  })
+
+  /** Any change of method, source text, unit or provenance makes prior results stale. */
+  const revision = computed(() => JSON.stringify([method.value, direct.value, effectiveDraft.value, qnhResolved.value, copiedFromRunway.value]))
+
+  /** Plain copy of every pilot-entered field, for demo scratch restore. */
+  function snapshot() {
+    return plainCopy({ method: method.value, direct: direct.value, draft: { ...draft }, runwayCopy: runwayCopy.value, notice: notice.value })
+  }
+  /** Writes the copy back without the unit-change conversion running on it. */
+  function restore(saved: ReturnType<typeof snapshot>): void {
+    copying = true
+    try {
+      method.value = saved.method
+      direct.value = saved.direct
+      Object.assign(draft, saved.draft)
+      // Provenance is only valid while it still names the current saved runway declaration.
+      const stale = saved.runwayCopy !== null && saved.runwayCopy.savedAt !== savedRunway.value?.savedAt
+      if (stale && draft.elevation === saved.runwayCopy!.text && draft.elevationUnit === saved.runwayCopy!.unit) {
+        draft.elevation = ''
+        draft.elevationUnit = units.preferences.fieldElevation
+      }
+      runwayCopy.value = stale ? null : saved.runwayCopy
+      notice.value = stale ? 'The saved manual runway changed, so the copied field elevation was removed. Enter or copy it again.' : saved.notice
+    } finally {
+      copying = false
+    }
+  }
+
+  return { warnings, method, direct, draft, effectiveDraft, qnhProvenance, notice, derivation, savedRunway, copiedFromRunway, elevationProvenance, resolution, revision, useRunwayElevation, snapshot, restore }
+}

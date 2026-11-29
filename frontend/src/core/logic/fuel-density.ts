@@ -5,7 +5,6 @@
  * @see REQ-FE-001
  */
 
-// @IMP-FE-CORE-001@ (FROM: @REQ-FE-001@)
 
 /**
  * Canonical fuel-type strings — the single source of truth shared by the
@@ -13,7 +12,6 @@
  * fuel-density lookup. Any value outside this set is treated as UNKNOWN and
  * must be surfaced (fail-closed) rather than silently substituted.
  */
-// @IMP-FE-CORE-002@ (FROM: @REQ-FE-001@, @REQ-SYS-003@, H-002)
 export const CANONICAL_FUEL_TYPES = [
   'MoGas',
   'AvGas 100LL',
@@ -30,6 +28,13 @@ export type CanonicalFuelType = (typeof CANONICAL_FUEL_TYPES)[number]
  *
  * AvGas (100LL, UL91, MoGas) = 0.72 kg/L
  * Jet A-1 / Diesel = 0.84 kg/L
+ *
+ * Provenance + revision tracking for these densities (and the conservative
+ * fallback below) live in the data-constants registry:
+ *   docs/data_constants/registry.json
+ *     #fuel-density-avgas-mogas, #fuel-density-jet-diesel, #fuel-density-fallback
+ * The data-constants gate (frontend/scripts/data-constants) fails CI if these
+ * values drift from the registry or a cited source goes past its review date.
  *
  * Legacy uppercase aliases (`AVGAS`, `MOGAS`) are retained ONLY so historical
  * fixtures / ad-hoc callers still resolve a correct density; they are NOT
@@ -57,10 +62,10 @@ const FALLBACK_DENSITY_KG_PER_L = 0.84
  *
  * The adapter boundary uses this to fail-closed: a type that is NOT known would
  * otherwise hit the 0.84 fallback in getFuelDensityKgPerL and miscompute mass
- * with no signal (CS-008 / TECH-013). Legacy uppercase aliases (`AVGAS`,
+ * with no signal. Legacy uppercase aliases (`AVGAS`,
  * `MOGAS`) still resolve a CORRECT density so they are treated as known here;
  * convergence onto canonical keys is enforced separately at the schema layer
- * (CS-009 / CS-010) where the catalogue and contexts are tightened to the enum.
+ * where the catalogue and contexts are tightened to the enum.
  */
 export function isKnownFuelType(fuelType: string): boolean {
   return Object.prototype.hasOwnProperty.call(FUEL_DENSITY_KG_PER_L, fuelType)

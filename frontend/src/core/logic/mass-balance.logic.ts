@@ -5,7 +5,7 @@
  */
 import type { MathCoreInput, MathCoreResult, Violation } from '../domain/mass-balance.math-types'
 import type { CgPoint, MigrationPoint } from '../domain/mass-balance.math-types'
-import { interpolateArmFromLookup } from './mb.arm-lookup'
+import { fuelLookupUsableMoment, interpolateArmFromLookup } from './mb.arm-lookup'
 import { isCgWithinEnvelope, doesSegmentCrossEnvelope } from './mb.envelope'
 
 /**
@@ -23,7 +23,6 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
   let zeroFuelMass = input.basicEmptyMass
   let zeroFuelMoment = input.basicEmptyMass * input.emptyCenterOfGravity
 
-  // @IMP-MB-CORE-001@ (FROM: @REQ-MB-009@)
   for (const s of input.stations) {
     if (s.armLookup.length === 0 && s.arm === null) {
       throw new Error(
@@ -55,54 +54,66 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
     })
   }
 
-  // @IMP-MB-CORE-002@ (FROM: @REQ-MB-008@)
-  // Pre-resolve arm and usable mass for each fuel station.
+  // Pre-resolve usable mass and moment for each fuel station.
   // Unusable fuel is already included in basicEmptyMass, so only usable fuel is added.
+  // Fixed arms contribute (q − u)·arm; lookup tables hold total tank moments, so a
+  // lookup tank contributes F(q) − F(u) (validated by the adapter, re-checked here).
   const resolvedFuel = input.fuelStations.map((fs) => {
     if (fs.armLookup.length === 0 && fs.arm === null) {
       throw new Error(
         `CRITICAL DOMAIN ERROR: Fuel Station ${fs.index} is missing both arm and armLookup.`,
       )
     }
-    const resolvedArm: number =
-      fs.armLookup.length > 0 ? interpolateArmFromLookup(fs.mass, fs.armLookup) : fs.arm!
-    return { ...fs, resolvedArm, usableMass: Math.max(0, fs.mass - fs.unusableFuel) }
+    if (fs.armLookup.length > 0) {
+      if (fs.arm !== null) {
+        throw new Error(
+          `CRITICAL DOMAIN ERROR: Fuel Station ${fs.index} declares both arm and armLookup.`,
+        )
+      }
+      const lookup = fuelLookupUsableMoment(fs.mass, fs.unusableFuel, fs.armLookup)
+      if (!lookup.ok) {
+        throw new Error(
+          `CRITICAL DOMAIN ERROR: Fuel Station ${fs.index} lookup is invalid (${lookup.reason}).`,
+        )
+      }
+      return { ...fs, usableMass: lookup.usableMassKg, usableMoment: lookup.usableMomentKgM }
+    }
+    if (!Number.isFinite(fs.mass) || !Number.isFinite(fs.unusableFuel) || fs.unusableFuel < 0 || fs.mass < fs.unusableFuel) {
+      throw new Error(`CRITICAL DOMAIN ERROR: Fuel Station ${fs.index} has invalid total or unusable fuel.`)
+    }
+    const usableMass = fs.mass - fs.unusableFuel
+    return { ...fs, usableMass, usableMoment: usableMass * fs.arm! }
   })
 
   let takeoffMass = zeroFuelCenterOfGravityPoint.mass
   let takeoffMoment = zeroFuelMoment
   for (const rf of resolvedFuel) {
     takeoffMass += rf.usableMass
-    takeoffMoment += rf.usableMass * rf.resolvedArm
+    takeoffMoment += rf.usableMoment
   }
 
-  // @IMP-MB-CORE-005@ (FROM: @REQ-MB-008@)
   const takeoffCenterOfGravityPoint: CgPoint = {
     arm: takeoffMoment / takeoffMass,
     mass: takeoffMass,
     moment: takeoffMoment,
   }
 
-  // @IMP-MB-CORE-003@ (FROM: @REQ-MB-005@)
   if (takeoffMass > input.maxTakeoffMass) {
     violations.push({
       type: 'MTOM_EXCEEDED',
     })
   }
 
-  // @IMP-MB-CORE-004@ (FROM: @REQ-MB-008@)
   // Landing Mass = Zero Fuel Mass (all usable fuel burned).
   const landingMass = zeroFuelMass
   const landingMoment = zeroFuelMoment
 
-  // @IMP-MB-CORE-006@ (FROM: @REQ-MB-008@)
   const landingCenterOfGravityPoint: CgPoint = {
     arm: landingMoment / landingMass,
     mass: landingMass,
     moment: landingMoment,
   }
 
-  // @IMP-MB-CORE-007@ (FROM: @REQ-MB-008@, @REQ-FE-004@)
   // Compute intermediate CG waypoints for multi-tank burn sequences.
   // Each named sequence defines the order in which tanks are drained.
   // Draining each tank (except the last) produces an intermediate CG point.
@@ -130,7 +141,7 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
     for (let i = 0; i < ordered.length - 1; i++) {
       const rf = ordered[i]!
       curMass -= rf.usableMass
-      curMoment -= rf.usableMass * rf.resolvedArm
+      curMoment -= rf.usableMoment
 
       // Invariant: with ZFM>0 and ordered tanks subset of takeoff fuel, curMass stays >0 after each partial burn.
       /* v8 ignore else -- @preserve */
@@ -138,6 +149,7 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
         burnSequenceWaypoints.push({
           arm: curMoment / curMass,
           mass: curMass,
+          moment: curMoment,
           label: `${seqName} #${i + 1}`,
         })
       }
@@ -149,7 +161,6 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
   for (const wp of burnSequenceWaypoints) migrationPath.push(wp)
   migrationPath.push({ ...landingCenterOfGravityPoint, label: 'Landing' })
 
-  // @IMP-MB-CORE-008@ (FROM: @REQ-MB-006@, @REQ-MB-004@, @REQ-MB-011@)
   // CG_OUT_OF_ENVELOPE fires only when the CG arm (or moment) violates the
   // horizontal limits of the certified envelope — it is NOT raised for a
   // mass-only violation already covered by MTOM_EXCEEDED. When the takeoff
@@ -179,7 +190,6 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
       violations.push({ type: 'CG_OUT_OF_ENVELOPE' })
     }
   } else {
-    // @IMP-MB-CORE-010@ (FROM: @REQ-MB-011@, @REQ-FE-004@)
     // Check each segment of the migration path against the envelope.
     // A violation occurs when any waypoint is outside the envelope OR when
     // the line segment connecting two consecutive waypoints crosses the

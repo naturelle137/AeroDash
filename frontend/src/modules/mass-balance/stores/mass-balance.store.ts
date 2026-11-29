@@ -23,6 +23,7 @@
  */
 
 import { defineStore } from 'pinia'
+import { toRaw } from 'vue'
 import { calculateMassBalance } from '@/core/adapters/mass-balance.adapter'
 import {
   normalizeMassToKg,
@@ -32,12 +33,18 @@ import {
 } from '@/core/logic/unit-normalization'
 import { normalizeFuelQuantityToKg, isFuelQuantityUnit } from '@/core/logic/fuel-mass'
 import { isKnownFuelType } from '@/core/logic/fuel-density'
+import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind'
+import {
+  fuelInputReason,
+  lookupFuelViolationMessage,
+} from '@/modules/mass-balance/services/lookup-fuel-input'
 import type { MassUnit } from '@/core/domain/units'
 import type { SessionPayload } from '@/core/domain/session.schema'
 import type {
   MassBalanceState,
   AircraftContext,
   CategoryDefinition,
+  EnvelopePoint,
   LoadPointDefinition,
   StationInput,
   Notification,
@@ -49,18 +56,45 @@ import type {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/**
- * Derives whether a load point is mandatory for M&B input.
- * Non-fuel stations (fuelTank === null) must always be entered by the pilot;
- * fuel stations are optional (default 0 = no fuel loaded).
- */
-function deriveMandatory(lp: LoadPointDefinition): boolean {
-  return lp.fuelTank === null
+// Same ERR-SYS-001 validation contract, with the tank name and a readable reason.
+function lookupFuelNotification(tankName: string, code: string, reason: string): Notification {
+  return {
+    id: 'ERR-SYS-001',
+    severity: 'ERROR',
+    message: `Invalid input: ${tankName} (${code}) — ${reason}`,
+    context: 'MassBalance.Validation',
+    persistent: false,
+    dismissible: true,
+  }
+}
+
+function stationLimitNotification(stationIndex: number | undefined): Notification {
+  return {
+    id: 'WARN-MB-005',
+    severity: 'WARNING',
+    message: `Station ${stationIndex ?? ''} limit exceeded`,
+    context: 'MassBalance.Stations',
+    persistent: false,
+    dismissible: true,
+  }
+}
+
+function deriveMandatory(lp: LoadPointDefinition, weight: number): boolean {
+  const kind = resolveStationKind(lp)
+  return kind !== 'fuel' && !(kind === 'occupant' && !requiresOccupancy(lp) && weight === 0)
 }
 
 // ---------------------------------------------------------------------------
 // Store
 // ---------------------------------------------------------------------------
+
+interface DemoOriginal {
+  activeCategory: string | null
+  stations: StationInput[]
+  notifications: Notification[]
+  lastResult: MathCoreResult | null
+  uiState: MassBalanceState
+}
 
 export const useMassBalanceStore = defineStore('massBalance', {
   // ═══════════════════════════════════════════════════════════════════════════
@@ -85,6 +119,12 @@ export const useMassBalanceStore = defineStore('massBalance', {
 
     /** Last computed math result (null before first calculation). */
     lastResult: null as MathCoreResult | null,
+
+    /**
+     * In-memory copy of the saved plan while a demo is active (null otherwise).
+     * Demo edits run on the live fields; exit restores this copy unchanged.
+     */
+    demoOriginal: null as DemoOriginal | null,
   }),
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -92,13 +132,35 @@ export const useMassBalanceStore = defineStore('massBalance', {
   // ═══════════════════════════════════════════════════════════════════════════
 
   getters: {
-    // @IMP-MB-STORE-003@ (FROM: @REQ-MB-001@)
+    /** True while a non-persisted demo / what-if copy is being edited. */
+    isDemoActive(): boolean {
+      return this.demoOriginal !== null
+    },
+
     activeCategoryDef(): CategoryDefinition | null {
       if (!this.aircraft || !this.activeCategory) return null
       return (
         this.aircraft.certificationCategories.find((c) => c.category === this.activeCategory) ??
         null
       )
+    },
+
+    /**
+     * Active category envelope in SI (kg; m for arm graphs, kg·m for moment
+     * graphs). The math core and the chart both use this, so plotted points and
+     * the envelope always share one coordinate system.
+     */
+    activeEnvelopeSI(): EnvelopePoint[] {
+      const catDef = this.activeCategoryDef
+      if (!catDef || !this.aircraft) return []
+      const { massUnit, armUnit } = parseSourceUnit(this.aircraft.sourceUnit)
+      return catDef.envelope.map((p) => ({
+        mass: normalizeMassToKg(p.mass, massUnit),
+        armOrMoment:
+          catDef.graphType === 'arm'
+            ? normalizeArmToM(p.armOrMoment, armUnit)
+            : normalizeMomentToSI(p.armOrMoment, massUnit, armUnit),
+      }))
     },
 
     /** Stations filtered by the active category's allowable load points. */
@@ -157,8 +219,9 @@ export const useMassBalanceStore = defineStore('massBalance', {
      *                  (The caller is responsible for the async fetch;
      *                   the store receives the resolved data.)
      */
-    // @IMP-MB-STORE-005@ (FROM: @REQ-MB-001@, @REQ-MB-002@, @DES-UX-007@, @DES-ARCH-005@)
     loadProfile(profile: AircraftContext): void {
+      // A saved-plan copy of another profile must not be restored onto this one.
+      this.demoOriginal = null
       this.uiState = 'LOADING'
 
       try {
@@ -171,15 +234,14 @@ export const useMassBalanceStore = defineStore('massBalance', {
             : null
 
         // Initialize station inputs from load point definitions
-        // @IMP-MB-STORE-014@ (FROM: @REQ-MB-002@, @DES-UX-007@)
-        // Mandatory (non-fuel) stations count as populated on load: catalogue defaults are authoritative, including 0 kg.
+        // Catalogue defaults are authoritative, including intentional empty optional seats.
         this.stations = profile.loadPoints.map((lp, index) => ({
           index,
           name: lp.name,
           weight: lp.defaultQuantity,
           verified: false,
-          mandatory: deriveMandatory(lp),
-          touched: deriveMandatory(lp) ? true : lp.defaultQuantity > 0,
+          mandatory: deriveMandatory(lp, lp.defaultQuantity),
+          touched: deriveMandatory(lp, lp.defaultQuantity) ? true : lp.defaultQuantity > 0,
           hasError: false,
         }))
 
@@ -210,7 +272,6 @@ export const useMassBalanceStore = defineStore('massBalance', {
      *   3. Capture notifications
      *   4. evaluateState()
      */
-    // @IMP-MB-STORE-006@ (FROM: @REQ-MB-002@, @REQ-MB-003@, @DES-UX-007@, @DES-UX-008@, @DES-ARCH-005@)
     updateStationWeight(stationIndex: number, weight: number): void {
       const station = this.stations[stationIndex]
       if (!station) return
@@ -233,7 +294,6 @@ export const useMassBalanceStore = defineStore('massBalance', {
      * Stations not allowed in the new category become unavailable
      * (filtered by the `availableStations` getter).
      */
-    // @IMP-MB-STORE-007@ (FROM: @REQ-MB-001@, @REQ-UI-009@, @DES-UX-007@)
     changeCertificationCategory(category: string): void {
       if (!this.aircraft) return
 
@@ -245,7 +305,6 @@ export const useMassBalanceStore = defineStore('massBalance', {
       this.evaluateState()
     },
 
-    // @IMP-MB-STORE-008@ (FROM: @DES-UX-011@, @REQ-UI-014@)
     markFieldVerified(stationIndex: number): void {
       const station = this.stations[stationIndex]
       if (!station) return
@@ -254,7 +313,6 @@ export const useMassBalanceStore = defineStore('massBalance', {
       this.evaluateState()
     },
 
-    // @IMP-MB-STORE-009@ (FROM: @DES-ARCH-004@, @REQ-UI-016@)
     markAllVerified(): void {
       for (const station of this.availableStations) {
         station.verified = true
@@ -279,7 +337,6 @@ export const useMassBalanceStore = defineStore('massBalance', {
      *    current station array.
      *  - An unknown `activeCategory` leaves the profile default in place.
      */
-    // @IMP-MB-STORE-019@ (FROM: @REQ-SYS-013@)
     applyRestoredSession(payload: SessionPayload): void {
       if (!this.aircraft) return
       if (this.aircraft.id !== payload.aircraftId) return
@@ -304,7 +361,36 @@ export const useMassBalanceStore = defineStore('massBalance', {
     },
 
     /**
-     * Clear the entire M&B context on aircraft hot-swap (refs #165).
+     * Start a demo / what-if: keep a deep copy of the saved plan and let the
+     * pilot edit freely. Session autosave is suspended while the demo runs
+     * (see session-persistence store), so nothing edited here is stored.
+     * No-op without a loaded aircraft or when a demo is already active.
+     */
+    enterDemo(): void {
+      if (!this.aircraft || this.demoOriginal) return
+      this.demoOriginal = {
+        activeCategory: this.activeCategory,
+        stations: structuredClone(toRaw(this.stations)),
+        notifications: structuredClone(toRaw(this.notifications)),
+        lastResult: structuredClone(toRaw(this.lastResult)),
+        uiState: this.uiState,
+      }
+    },
+
+    /** Discard the demo and restore the saved plan and its results exactly. */
+    exitDemo(): void {
+      const original = this.demoOriginal
+      if (!original) return
+      this.activeCategory = original.activeCategory
+      this.stations = original.stations
+      this.notifications = original.notifications
+      this.lastResult = original.lastResult
+      this.uiState = original.uiState
+      this.demoOriginal = null
+    },
+
+    /**
+     * Clear the entire M&B context on aircraft hot-swap.
      *
      * Unlike `resetPayload()` (which only zeroes weights for the current
      * aircraft), this fully detaches the aircraft profile and returns the
@@ -312,8 +398,8 @@ export const useMassBalanceStore = defineStore('massBalance', {
      * notifications cannot leak into a newly selected aircraft's computation.
      * Session-persistence clears itself via its watcher on `aircraft.id`.
      */
-    // @IMP-MB-STORE-018@ (FROM: @REQ-AC-005@)
     clearProfile(): void {
+      this.demoOriginal = null
       this.aircraft = null
       this.activeCategory = null
       this.stations = []
@@ -328,7 +414,6 @@ export const useMassBalanceStore = defineStore('massBalance', {
      * This is a deliberate user action, so all stations are marked as touched
      * and the calculation re-runs to show the empty-aircraft result.
      */
-    // @IMP-MB-STORE-010@ (FROM: @DES-UX-012@)
     resetPayload(): void {
       // Reset semantics (per product call):
       //   1. Each station resets to the greater of the profile's defaultQuantity
@@ -357,8 +442,11 @@ export const useMassBalanceStore = defineStore('massBalance', {
      * Assemble math-core input from raw state and run the calculation.
      * Captures the result and notifications wholesale.
      */
-    // @IMP-MB-STORE-013@ (FROM: @REQ-MB-002@, @REQ-MB-003@, @DES-ARCH-005@)
     _runCalculation(): void {
+      for (const station of this.stations) {
+        const lp = this.aircraft?.loadPoints[station.index]
+        if (lp) station.mandatory = deriveMandatory(lp, station.weight)
+      }
       const catDef = this.activeCategoryDef
       if (!this.aircraft || !catDef) {
         this.notifications = []
@@ -379,6 +467,28 @@ export const useMassBalanceStore = defineStore('massBalance', {
             }
           : null
 
+      // Station limits are independent of calculation validity and use the original source quantities.
+      const stationLimitViolations: MathCoreResult['violations'] = []
+      for (const s of this.availableStations) {
+        const def = this.aircraft.loadPoints[s.index]
+        if (def?.operationalLimit != null && s.weight > def.operationalLimit) {
+          stationLimitViolations.push({ type: 'STATION_LIMIT_EXCEEDED', stationIndex: s.index })
+        }
+      }
+
+      // Fuel tanks are checked raw, before normalization can clamp
+      // negatives or fall back to a profile unit/density, and block the whole result.
+      const lookupBlocks: Notification[] = []
+      for (const s of this.stations) s.hasError = false
+      for (const s of this.availableStations) {
+        const def = this.aircraft.loadPoints[s.index]
+        const block = def && fuelInputReason(def, s.weight, this.aircraft.sourceUnit)
+        if (!def || !block) continue
+        const station = this.stations[s.index]
+        if (station) station.hasError = true
+        lookupBlocks.push(lookupFuelNotification(def.name, block.code, block.reason))
+      }
+
       // Find the active weighing report (most recent by validFrom)
       const reports = [...this.aircraft.weighingReports].sort((a, b) =>
         b.validFrom.localeCompare(a.validFrom),
@@ -393,44 +503,52 @@ export const useMassBalanceStore = defineStore('massBalance', {
           persistent: false,
           dismissible: true,
         }
-        this.notifications = draftProfileWarning ? [draftProfileWarning, crit] : [crit]
+        this.notifications = [
+          ...(draftProfileWarning ? [draftProfileWarning] : []),
+          crit,
+          ...lookupBlocks,
+          ...this._collectPlausibilityWarnings(),
+          ...stationLimitViolations.map((v) => stationLimitNotification(v.stationIndex)),
+        ]
         this.lastResult = null
         return
       }
 
-      // @IMP-MB-STORE-016@ (FROM: @REQ-AD-014@, @REQ-SYS-003@)
-      // @IMP-MB-STORE-020@ (FROM: @REQ-SYS-003@, @REQ-AD-014@)
+      if (lookupBlocks.length > 0) {
+        this.notifications = [
+          ...(draftProfileWarning ? [draftProfileWarning] : []),
+          ...lookupBlocks,
+          ...this._collectPlausibilityWarnings(),
+          ...stationLimitViolations.map((v) => stationLimitNotification(v.stationIndex)),
+        ]
+        this.lastResult = null
+        return
+      }
+
       // Values are stored at rest in their original source unit (REQ-AD-014).
       // Normalize EVERY geometric quantity to SI (kg, m, kg·m) at the adapter
       // boundary before passing to the math core — not just mass. The arm unit
       // is derived from the profile's `sourceUnit` (e.g. `lb-in`) rather than
-      // hardcoded to metres (TECH-001 / TECH-002): an imperial profile with
+      // hardcoded to metres: an imperial profile with
       // arms in inches would otherwise yield a wrong CG and a false in-envelope
       // verdict (H-005 / H-006 class defect).
       const { massUnit: profileMassUnit, armUnit } = parseSourceUnit(this.aircraft!.sourceUnit)
 
-      // @IMP-MB-STORE-021@ (FROM: @REQ-FE-001@, @REQ-SYS-003@, H-002)
       // Fail-closed on an unrecognized fuel type: surface a WARNING instead of
-      // silently substituting the conservative fallback density (TECH-013 /
-      // CS-008). Collected here and merged into the notification set below.
+      // silently substituting the conservative fallback density. Collected here
+      // and merged into the notification set below.
       const fuelFallbackNotes: Notification[] = []
 
-      // Normalize an armLookup table (mass/volume axis → kg, moment → kg·m).
+      // Normalize an armLookup table (mass/volume axis → kg via the station's
+      // unit; moment → kg·m via the profile sourceUnit mass × length).
       const normalizeArmLookup = (
         entries: { massOrVolume: number; moment: number }[],
         massToKg: (v: number) => number,
       ) =>
         entries.map((e) => ({
           massOrVolume: massToKg(e.massOrVolume),
-          moment: normalizeMomentToSI(e.moment, armUnit),
+          moment: normalizeMomentToSI(e.moment, profileMassUnit, armUnit),
         }))
-
-      // Normalize an envelope point's armOrMoment: it is an ARM (length) in
-      // arm-graph mode and a MOMENT in moment-graph mode.
-      const normalizeArmOrMoment = (value: number) =>
-        catDef.graphType === 'arm'
-          ? normalizeArmToM(value, armUnit)
-          : normalizeMomentToSI(value, armUnit)
 
       const input: MathCoreInput = {
         stations: this.availableStations
@@ -455,10 +573,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
           catDef.maxZeroFuelMass !== null
             ? normalizeMassToKg(catDef.maxZeroFuelMass, profileMassUnit)
             : null,
-        envelope: catDef.envelope.map((p) => ({
-          mass: normalizeMassToKg(p.mass, profileMassUnit),
-          armOrMoment: normalizeArmOrMoment(p.armOrMoment),
-        })),
+        envelope: this.activeEnvelopeSI,
         graphType: catDef.graphType,
         fuelStations: this.availableStations
           .filter((_s) => {
@@ -475,9 +590,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
             // mass-only normalizeMassToKg which silently treats 'L' as 'kg'
             // (H-002 — fuel unit confusion).
             const rawUnit = def.unit || profileMassUnit
-            const fuelUnit = isFuelQuantityUnit(rawUnit)
-              ? rawUnit
-              : (profileMassUnit as MassUnit)
+            const fuelUnit = isFuelQuantityUnit(rawUnit) ? rawUnit : (profileMassUnit as MassUnit)
             const permissible = ft.permissibleFuelTypes
 
             // Fail-closed: if the tank's first permissible fuel type is not
@@ -485,7 +598,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
             const primaryFuel = permissible[0]
             if (primaryFuel === undefined || !isKnownFuelType(primaryFuel)) {
               fuelFallbackNotes.push({
-                id: 'WARN-FE-001',
+                id: 'WARN-FE-002',
                 severity: 'WARNING',
                 message: `Unknown fuel type${primaryFuel ? ` "${primaryFuel}"` : ''} — using conservative fallback density; verify fuel mass`,
                 context: 'FuelEndurance.Density',
@@ -519,61 +632,65 @@ export const useMassBalanceStore = defineStore('massBalance', {
           persistent: false,
           dismissible: true,
         }
-        this.notifications = draftProfileWarning ? [draftProfileWarning, crit] : [crit]
+        this.notifications = [
+          ...(draftProfileWarning ? [draftProfileWarning] : []),
+          ...fuelFallbackNotes,
+          crit,
+          ...this._collectPlausibilityWarnings(),
+          ...stationLimitViolations.map((v) => stationLimitNotification(v.stationIndex)),
+        ]
         this.lastResult = null
         return
       }
 
-      // @IMP-MB-STORE-022@ (FROM: @REQ-SYS-012@, @REQ-UI-008@)
-      // Fail-closed on adapter validation failure (TECH-004). The adapter
+      // Fail-closed on adapter validation failure. The adapter
       // returns `success: false` with NaN-filled CgPoints; if we assigned that
       // to `lastResult` the UI would render "NaN kg" to the pilot, masking the
       // failure. Take the notifications path and NEVER set `lastResult` from a
       // failed compute. The error/warning violations still surface so the state
       // machine resolves to ERROR_CRITICAL / WARNING (never VERIFIED_SAFE).
       if (!result.success) {
+        const fuelStationName = (v: { path?: readonly (string | number)[] }) => {
+          const i = v.path?.[0] === 'fuelStations' ? v.path[1] : undefined
+          const station = typeof i === 'number' ? input.fuelStations[i] : undefined
+          return (station && this.aircraft!.loadPoints[station.index]?.name) ?? 'Fuel tank'
+        }
         const failureNotes = result.violations.map((v): Notification =>
-          v.type === 'INVALID_INPUT' && v.code === 'OUT_OF_RANGE'
-            ? {
-                id: 'WARN-UI-001',
-                severity: 'WARNING',
-                message: `${v.field ?? 'Input'} is out of standard operational range`,
-                context: 'MassBalance.Validation',
-                persistent: false,
-                dismissible: true,
-              }
-            : {
-                id: 'ERR-SYS-001',
-                severity: 'ERROR',
-                message: `Invalid input: ${v.field ?? 'unknown'} (${v.code ?? 'validation failed'})`,
-                context: 'MassBalance.Validation',
-                persistent: false,
-                dismissible: true,
-              },
+          lookupFuelViolationMessage(v) !== null
+            ? lookupFuelNotification(fuelStationName(v), v.code!, lookupFuelViolationMessage(v)!)
+            : v.type === 'INVALID_INPUT' && v.code === 'OUT_OF_RANGE'
+              ? {
+                  id: 'WARN-UI-001',
+                  severity: 'WARNING',
+                  message: `${v.field ?? 'Input'} is out of standard operational range`,
+                  context: 'MassBalance.Validation',
+                  persistent: false,
+                  dismissible: true,
+                }
+              : {
+                  id: 'ERR-SYS-001',
+                  severity: 'ERROR',
+                  message: `Invalid input: ${v.field ?? 'unknown'} (${v.code ?? 'validation failed'})`,
+                  context: 'MassBalance.Validation',
+                  persistent: false,
+                  dismissible: true,
+                },
         )
         this.notifications = [
           ...(draftProfileWarning ? [draftProfileWarning] : []),
           ...fuelFallbackNotes,
           ...failureNotes,
+          ...this._collectPlausibilityWarnings(),
+          ...stationLimitViolations.map((v) => stationLimitNotification(v.stationIndex)),
         ]
         this.lastResult = null
         this._updateStationErrorFlags(result.violations)
         return
       }
 
-      // Enforce per-station operationalLimit
-      for (const s of this.availableStations) {
-        const def = this.aircraft!.loadPoints[s.index]
-        if (def?.operationalLimit != null && s.weight > def.operationalLimit) {
-          result.violations.push({
-            type: 'STATION_LIMIT_EXCEEDED',
-            stationIndex: s.index,
-          })
-        }
-      }
+      result.violations.push(...stationLimitViolations)
 
       // Map raw violations to UI notifications
-      // @IMP-MB-STORE-011@ (FROM: @REQ-MB-004@, @REQ-MB-005@, @REQ-MB-009@, @REQ-MB-011@, @REQ-SYS-011@, @REQ-SYS-012@, @DES-UX-010@, @DES-ARCH-001@, @REQ-AC-005@)
       const violationNotes: Notification[] = result.violations.map((v): Notification => {
         switch (v.type) {
           case 'MTOM_EXCEEDED':
@@ -613,16 +730,8 @@ export const useMassBalanceStore = defineStore('massBalance', {
               dismissible: true,
             }
           case 'STATION_LIMIT_EXCEEDED':
-            return {
-              id: 'WARN-MB-005',
-              severity: 'WARNING',
-              message: `Station ${v.stationIndex ?? ''} limit exceeded`,
-              context: 'MassBalance.Stations',
-              persistent: false,
-              dismissible: true,
-            }
+            return stationLimitNotification(v.stationIndex)
           case 'INVALID_INPUT':
-            // @IMP-MB-STORE-017@ (FROM: @REQ-UI-008@, @REQ-SYS-012@)
             // OUT_OF_RANGE is an operational range advisory (soft WARNING);
             // all other INVALID_INPUT codes are hard validation ERRORs.
             if (v.code === 'OUT_OF_RANGE') {
@@ -658,16 +767,58 @@ export const useMassBalanceStore = defineStore('massBalance', {
       this.notifications = [
         ...(draftProfileWarning ? [draftProfileWarning] : []),
         ...fuelFallbackNotes,
+        ...this._collectPlausibilityWarnings(),
         ...violationNotes,
       ]
 
       this.lastResult = result
 
-      // @IMP-MB-STORE-015@ (FROM: @REQ-UQ-004@)
       // Update per-station error flags from INVALID_INPUT violations so the UI
       // can highlight the affected input fields as described in the validation
       // error message.
       this._updateStationErrorFlags(result.violations)
+    },
+
+    /**
+     * Plausibility check — Zero-Value occupant station mass.
+     *
+     * Emits one WARN-UQ-001 listing every required occupant station (resolved from the
+     * load point's `kind`, unclassified non-fuel stations count as occupant)
+     * whose current weight is exactly zero. Fuel and baggage are excluded:
+     * both are legitimately empty, and false alarms train pilots to dismiss
+     * the warning.
+     *
+     * The predicate is **strict equality with zero** (`s.weight === 0`).
+     * Small positive masses are not flagged — REQ-UQ-006 narrows the
+     * checked condition to "recorded weight of zero", and widening to a
+     * threshold (e.g. < 10 kg) would put this branch in the path of a
+     * different hazard class (low-mass plausibility) that is not yet
+     * specified. Do not loosen this predicate without an accompanying
+     * requirement and updated UT-MB-STORE-060…063.
+     */
+    _collectPlausibilityWarnings(): Notification[] {
+      if (!this.aircraft) return []
+
+      const zeroNames = this.availableStations
+        .filter((s) => {
+          const def = this.aircraft!.loadPoints[s.index]
+          if (!def || !requiresOccupancy(def)) return false
+          return s.weight === 0
+        })
+        .map((s) => s.name)
+
+      if (zeroNames.length === 0) return []
+
+      return [
+        {
+          id: 'WARN-UQ-001',
+          severity: 'WARNING',
+          message: `Implausible mass on required station${zeroNames.length === 1 ? '' : 's'}: ${zeroNames.join(', ')} — verify input`,
+          context: 'MassBalance.Plausibility',
+          persistent: true,
+          dismissible: true,
+        },
+      ]
     },
 
     /**
@@ -691,17 +842,31 @@ export const useMassBalanceStore = defineStore('massBalance', {
       })
 
       for (const v of violations) {
-        if (v.type !== 'INVALID_INPUT' || !v.field) continue
-        const stationMatch = v.field.match(/^STATIONS\[(\d+)\]/)
-        const fuelMatch = v.field.match(/^FUEL_STATIONS\[(\d+)\]/)
+        if (v.type !== 'INVALID_INPUT') continue
 
+        // Prefer the structured Zod path (`path[0] === 'stations'`,
+        // `path[1] === arrayIdx`). Fall back to regex on the legacy
+        // stringified `field` so older callers — and any non-Zod producer
+        // of violations — still resolve to the correct station.
         let stationIndex: number | null = null
-        if (stationMatch) {
-          const arrayIdx = parseInt(stationMatch[1]!, 10)
-          stationIndex = nonFuelInputStations[arrayIdx]?.index ?? null
-        } else if (fuelMatch) {
-          const arrayIdx = parseInt(fuelMatch[1]!, 10)
-          stationIndex = fuelInputStations[arrayIdx]?.index ?? null
+        const path = v.path
+        if (path && path.length >= 2 && typeof path[1] === 'number') {
+          const arrayIdx = path[1] as number
+          if (path[0] === 'stations') {
+            stationIndex = nonFuelInputStations[arrayIdx]?.index ?? null
+          } else if (path[0] === 'fuelStations') {
+            stationIndex = fuelInputStations[arrayIdx]?.index ?? null
+          }
+        } else if (v.field) {
+          const stationMatch = v.field.match(/^STATIONS\[(\d+)\]/)
+          const fuelMatch = v.field.match(/^FUEL_STATIONS\[(\d+)\]/)
+          if (stationMatch) {
+            const arrayIdx = Number.parseInt(stationMatch[1]!, 10)
+            stationIndex = nonFuelInputStations[arrayIdx]?.index ?? null
+          } else if (fuelMatch) {
+            const arrayIdx = Number.parseInt(fuelMatch[1]!, 10)
+            stationIndex = fuelInputStations[arrayIdx]?.index ?? null
+          }
         }
 
         if (stationIndex !== null) {
@@ -736,7 +901,6 @@ export const useMassBalanceStore = defineStore('massBalance', {
      *
      * @see docs/architecture/frontend_state_machine.md §2
      */
-    // @IMP-MB-STORE-012@ (FROM: @DES-ARCH-003@, @DES-ARCH-004@, @DES-ARCH-005@)
     evaluateState(): void {
       // Guard: no aircraft loaded
       if (!this.aircraft || !this.activeCategory) {

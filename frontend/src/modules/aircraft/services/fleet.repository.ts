@@ -5,15 +5,29 @@
  * Database: aerodash-fleet, version 2 (status normalization migration)
  * Object store: aircraft_profiles, keyPath: id
  *
+ * Each document read out of IndexedDB is routed through the P1 migration
+ * registry (`@/core/logic/profile-migrations`). Documents whose stored
+ * `schemaVersion` is from a future build (PWA-cache rollback) or whose
+ * contents fail to migrate are *dropped* from the in-memory fleet. The
+ * drop reason is returned to the caller alongside the data via the
+ * {@link findAllWithDiagnostics} / {@link findByIdWithDiagnostics} variants
+ * so the UI / store layer can surface an INFO notification per dropped
+ * record.
+ *
  * @see docs/architecture/adr/006-indexeddb-fleet-persistence.md
  */
 
-import { AircraftProfileSchema } from '@/core/adapters/aircraft.schema'
+import {
+  migrateProfileDocument,
+  type ProfileMigrationOutcome,
+} from '@/core/logic/profile-migrations'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
+import { AircraftProfileSchema } from '@/core/adapters/aircraft.schema'
+import { assertNoRegistrationConflicts, MAX_FLEET_IMPORT_PROFILES } from './fleet.import'
 
-// @IMP-AC-STORE-001@ (FROM: @REQ-AC-001@, @DES-ARCH-007@)
 
-const DB_NAME = 'aerodash-fleet'
+/** Canonical IndexedDB database name — the single source of truth for the fleet store. */
+export const DB_NAME = 'aerodash-fleet'
 /** Bumped to 2: normalize legacy `Draft`/`Verified` status strings to lowercase (REQ-AC-005). */
 const DB_VERSION = 2
 const STORE_NAME = 'aircraft_profiles'
@@ -27,7 +41,24 @@ function normalizeLegacyProfileStatus(raw: unknown): unknown {
   return doc
 }
 
-function openDB(): Promise<IDBDatabase> {
+// ─── Singleton handle ──────────────────────────────────────────────────────────
+// Each fleet operation previously opened a fresh `IDBDatabase` and closed it
+// on `tx.oncomplete`. Under typical preflight workload (load fleet + open
+// profile + save) that meant 3+ open/close roundtrips before the first weight
+// could be entered. We now cache the handle in a module-level promise so a
+// burst of concurrent calls share one open request, and the handle stays
+// resident until `onversionchange` (another tab needs an upgrade), `onclose`
+// (browser eviction), or an explicit teardown.
+//
+// `onversionchange` is the safety net: if a sibling tab on a newer build
+// triggers a schema upgrade we MUST close our handle, otherwise their
+// `open(DB_NAME, newer)` blocks indefinitely and the other tab silently
+// breaks. The cached promise is cleared so the next call here reopens at
+// the (possibly migrated) current version.
+
+let dbHandlePromise: Promise<IDBDatabase> | null = null
+
+function openDBOnce(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION)
 
@@ -38,7 +69,8 @@ function openDB(): Promise<IDBDatabase> {
       // Create the object store if it doesn't exist
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' })
-        // Index by ownerId for efficient owner-scoped queries
+        // Retained for database compatibility; null owners are not indexed.
+        // Current local queries use the object store, never this legacy index.
         store.createIndex('ownerId', 'ownerId', { unique: false })
         // Index by registration for duplicate detection
         store.createIndex('registration', 'registration', { unique: false })
@@ -53,6 +85,8 @@ function openDB(): Promise<IDBDatabase> {
           const cursor = cursorReq.result
           if (!cursor) return
           const normalized = normalizeLegacyProfileStatus(cursor.value)
+          // Best-effort write: if the doc is corrupt at this point we skip it;
+          // the on-read migration registry will catch and surface it later.
           const parsed = AircraftProfileSchema.safeParse(normalized)
           if (parsed.success) {
             cursor.update(parsed.data)
@@ -63,7 +97,19 @@ function openDB(): Promise<IDBDatabase> {
     }
 
     request.onsuccess = (event) => {
-      resolve((event.target as IDBOpenDBRequest).result)
+      const db = (event.target as IDBOpenDBRequest).result
+      // Another tab on a newer build triggers an upgrade → release the handle
+      // so they aren't blocked, and force a re-open on the next call.
+      db.onversionchange = (): void => {
+        db.close()
+        dbHandlePromise = null
+      }
+      // The browser can evict the connection (Safari heuristic eviction,
+      // sandbox tear-down). Invalidate the cache so the next call opens fresh.
+      db.onclose = (): void => {
+        dbHandlePromise = null
+      }
+      resolve(db)
     }
 
     request.onerror = (event) => {
@@ -74,6 +120,23 @@ function openDB(): Promise<IDBDatabase> {
       )
     }
   })
+}
+
+function openDB(): Promise<IDBDatabase> {
+  if (dbHandlePromise === null) {
+    const opening = openDBOnce().catch((err: unknown) => {
+      // Failure must NOT poison the cache — clear it so the next caller can retry.
+      dbHandlePromise = null
+      throw err
+    })
+    dbHandlePromise = opening
+  }
+  return dbHandlePromise
+}
+
+/** Test/teardown hook: drop the cached handle so the next `openDB()` reopens. */
+export function _resetFleetDbHandleForTest(): void {
+  dbHandlePromise = null
 }
 
 function withStore<T>(
@@ -99,10 +162,6 @@ function withStore<T>(
           )
         }
 
-        tx.oncomplete = () => {
-          db.close()
-        }
-
         tx.onerror = (event) => {
           reject(
             new Error(
@@ -113,6 +172,67 @@ function withStore<T>(
       }),
   )
 }
+
+// ─── Migration diagnostics ──────────────────────────────────────────────────────
+// Each load call carries its own diagnostics list back to the caller. We do not
+// keep a module-level buffer: callers that interleave `findAll` and `findById`
+// across `await` boundaries would otherwise see each other's diagnostics. The
+// per-call return value is the only authoritative drain.
+
+/** Why a stored document was excluded from the in-memory fleet. */
+export type MigrationDropReason = 'unsupported-future-version' | 'corrupt'
+
+export interface MigrationDiagnostic {
+  /** IndexedDB key of the dropped document, when retrievable. */
+  readonly id: string | undefined
+  /** Why the document was dropped. */
+  readonly reason: MigrationDropReason
+  /** `schemaVersion` actually stored on the document (0 when missing / corrupt). */
+  readonly storedVersion: number
+  /** Human-readable detail for logging / UI tooltips. */
+  readonly detail: string
+}
+
+function toDiagnostic(rawId: unknown, outcome: ProfileMigrationOutcome): MigrationDiagnostic | null {
+  if (outcome.kind === 'migrated') return null
+  const id = typeof rawId === 'string' ? rawId : undefined
+  if (outcome.kind === 'unsupported-future-version') {
+    return {
+      id,
+      reason: 'unsupported-future-version',
+      storedVersion: outcome.storedVersion,
+      detail:
+        `Aircraft profile dropped: stored schemaVersion ${outcome.storedVersion} ` +
+        `is newer than this build can read. Update the app to restore the profile.`,
+    }
+  }
+  return {
+    id,
+    reason: 'corrupt',
+    storedVersion: outcome.storedVersion,
+    detail: `Aircraft profile dropped: corrupt at storage layer — ${outcome.reason}`,
+  }
+}
+
+/**
+ * Apply the schemaVersion migration registry to a single IndexedDB document.
+ *
+ * Returns the migrated profile when the document is accepted, or `undefined`
+ * when the document is dropped (future version / corrupt). When dropped, a
+ * diagnostic is appended to the caller-supplied `diagnostics` buffer.
+ */
+function applyMigration(raw: unknown, diagnostics: MigrationDiagnostic[]): AircraftProfile | undefined {
+  const outcome = migrateProfileDocument(raw)
+  if (outcome.kind === 'migrated') {
+    return outcome.profile
+  }
+  const rawId = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>).id : undefined
+  const diag = toDiagnostic(rawId, outcome)
+  if (diag !== null) diagnostics.push(diag)
+  return undefined
+}
+
+// ─── CRUD API ──────────────────────────────────────────────────────────────────
 
 /**
  * Create a new AircraftProfile document in IndexedDB.
@@ -125,27 +245,109 @@ export async function create(profile: AircraftProfile): Promise<void> {
   await withStore<IDBValidKey>('readwrite', (store) => store.add(parsed))
 }
 
+/** Resolve only after commit; conflicts and any failed add abort the whole batch. */
+export async function restoreBatch(profiles: readonly AircraftProfile[]): Promise<void> {
+  if (profiles.length < 1 || profiles.length > MAX_FLEET_IMPORT_PROFILES) {
+    throw new Error('Restore requires 1–100 profiles.')
+  }
+  const parsed = profiles.map((p) => AircraftProfileSchema.parse(p))
+  if (parsed.some((p) => p.status !== 'draft' || p.verification !== undefined)) {
+    throw new Error('Restored profiles must be unverified drafts.')
+  }
+  assertNoRegistrationConflicts(parsed, [])
+  const db = await openDB()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite')
+    const store = tx.objectStore(STORE_NAME)
+    let failure: unknown
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(failure ?? new Error(
+      `Restore transaction aborted (${tx.error?.name ?? 'AbortError'}). No aircraft were imported.`,
+    ))
+    const request = store.getAll()
+    request.onsuccess = () => {
+      try {
+        // Reading raw rows prevents overwriting registrations hidden by migration diagnostics.
+        assertNoRegistrationConflicts(parsed, request.result)
+        for (const profile of parsed) store.add(profile)
+      } catch (err) {
+        failure = err
+        tx.abort()
+      }
+    }
+  })
+}
+
+/**
+ * Retrieve a single AircraftProfile by id alongside any migration diagnostic.
+ *
+ * Returns `{ profile: undefined, diagnostics: [...] }` when the stored
+ * document fails the schemaVersion migration (future version / corrupt) so
+ * the caller can surface an INFO notification. `profile` is `undefined` if
+ * the key is absent and `diagnostics` is empty in that case.
+ *
+ * Prefer this race-free variant over the back-compat {@link findById}, which
+ * silently discards diagnostics.
+ */
+export function findByIdWithDiagnostics(
+  id: string,
+): Promise<{ profile: AircraftProfile | undefined; diagnostics: readonly MigrationDiagnostic[] }> {
+  return withStore<AircraftProfile | undefined>('readonly', (store) => store.get(id)).then((doc) => {
+    const diagnostics: MigrationDiagnostic[] = []
+    const profile = doc ? applyMigration(doc, diagnostics) : undefined
+    return { profile, diagnostics }
+  })
+}
+
 /**
  * Retrieve a single AircraftProfile by id.
- * Returns undefined if not found. Legacy documents (written before the
- * powertrain discriminator shipped) are rehydrated through the schema so
- * the default `powertrain: 'combustion'` is injected.
+ *
+ * Back-compat shim: returns the migrated profile (or `undefined` when the
+ * document is absent / dropped) and silently discards any drop diagnostic.
+ * For new code that needs to surface drop notifications, call
+ * {@link findByIdWithDiagnostics} instead.
  */
 export function findById(id: string): Promise<AircraftProfile | undefined> {
-  return withStore<AircraftProfile | undefined>('readonly', (store) => store.get(id)).then(
-    (doc) => (doc ? AircraftProfileSchema.parse(doc) : undefined),
-  )
+  return findByIdWithDiagnostics(id).then((result) => result.profile)
+}
+
+/**
+ * Retrieve all AircraftProfile documents alongside migration diagnostics.
+ *
+ * Documents whose stored `schemaVersion` is newer than this build can read
+ * (PWA-cache rollback) — or whose contents are otherwise structurally
+ * unmigratable — are *omitted* from `profiles` and a `MigrationDiagnostic`
+ * is appended to `diagnostics` per dropped record. This is the documented
+ * partial-load recovery path: the fleet UI keeps working with the readable
+ * subset rather than failing the entire load on a single corrupt record.
+ *
+ * Prefer this race-free variant over the back-compat {@link findAll}, which
+ * silently discards diagnostics.
+ */
+export function findAllWithDiagnostics(): Promise<{
+  profiles: AircraftProfile[]
+  diagnostics: readonly MigrationDiagnostic[]
+}> {
+  return withStore<AircraftProfile[]>('readonly', (store) => store.getAll()).then((docs) => {
+    const diagnostics: MigrationDiagnostic[] = []
+    const profiles: AircraftProfile[] = []
+    for (const doc of docs) {
+      const m = applyMigration(doc, diagnostics)
+      if (m !== undefined) profiles.push(m)
+    }
+    return { profiles, diagnostics }
+  })
 }
 
 /**
  * Retrieve all AircraftProfile documents.
- * Each document is rehydrated through the schema so legacy records receive
- * the `powertrain: 'combustion'` default.
+ *
+ * Back-compat shim: returns only the migrated profiles and silently discards
+ * any drop diagnostics. For new code that needs to surface drop notifications,
+ * call {@link findAllWithDiagnostics} instead.
  */
 export function findAll(): Promise<AircraftProfile[]> {
-  return withStore<AircraftProfile[]>('readonly', (store) => store.getAll()).then((docs) =>
-    docs.map((doc) => AircraftProfileSchema.parse(doc)),
-  )
+  return findAllWithDiagnostics().then((result) => result.profiles)
 }
 
 /**
@@ -165,11 +367,29 @@ export function deleteById(id: string): Promise<void> {
   return withStore<undefined>('readwrite', (store) => store.delete(id)).then(() => undefined)
 }
 
+/**
+ * Delete every AircraftProfile document in the store in a single transaction.
+ *
+ * Underpins REQ-SYS-014 (Repository-Wide Wipe / Delete-All-Data). Resolves
+ * once the `clear()` request succeeds (matching `create`/`update`/`deleteById`);
+ * a subsequent read opens a fresh transaction that IndexedDB serialises after
+ * the clear commits. The store itself is left present (only the row contents
+ * are cleared) so subsequent writes continue to hit the same object store
+ * without a re-`onupgradeneeded`.
+ */
+export function deleteAll(): Promise<void> {
+  return withStore<undefined>('readwrite', (store) => store.clear()).then(() => undefined)
+}
+
 export const fleetRepository = {
   openDB,
+  restoreBatch,
   create,
   findById,
+  findByIdWithDiagnostics,
   findAll,
+  findAllWithDiagnostics,
   update,
   deleteById,
+  deleteAll,
 }

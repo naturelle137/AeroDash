@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CANONICAL_FUEL_TYPES } from '../logic/fuel-density'
+import { OCCUPANCY_REQUIREMENTS, STATION_KINDS } from '../domain/aircraft.types'
 
 /**
  * Canonical Zod schemas for the AircraftProfile aggregate-root document.
@@ -20,11 +21,10 @@ import { CANONICAL_FUEL_TYPES } from '../logic/fuel-density'
  * @see docs/architecture/adr/006-indexeddb-fleet-persistence.md
  */
 
-// @IMP-AD-CORE-022@ (FROM: @REQ-AD-002@, @REQ-AD-014@, @REQ-SYS-003@)
 // All numeric profile fields are `.finite()`: Zod's `z.number()` (incl.
 // `.positive()`/`.nonnegative()`) accepts ±Infinity, which would propagate to
-// the M&B math core as Infinity → CG = NaN with `success: true` (TECH-003 /
-// CS-002). Profile documents are stored at rest in their SOURCE unit
+// the M&B math core as Infinity → CG = NaN with `success: true`. Profile
+// documents are stored at rest in their SOURCE unit
 // (REQ-AD-014: mass kg|lb, arm m|in|ft, moment kg·m|in-lb), so the bounds here
 // are intentionally generous — wide enough for the largest supported unit
 // (lb ≈ 2.2× kg, in ≈ 39× m) while still rejecting absurd magnitudes
@@ -60,7 +60,6 @@ const FuelTankExtensionSchema = z.object({
   burnSequences: z.array(BurnSequenceEntrySchema),
 })
 
-// @IMP-AD-CORE-018@ (FROM: @REQ-AD-020@, @REQ-AD-021@)
 // Battery pack description for battery-electric aircraft. A single pack per
 // aircraft at v1 — multi-pack topologies (redundant strings, motor-glider
 // hybrids) are deferred. Mass is a fixed contribution to BEM and does NOT
@@ -86,11 +85,13 @@ const BatteryPackSchema = z.object({
 
 const LoadPointSchema = z.object({
   name: z.string().min(1),
+  kind: z.enum(STATION_KINDS).optional(),
+  occupancy: z.enum(OCCUPANCY_REQUIREMENTS).optional(),
   arm: finiteLen().nullable(),
   armLookup: z.array(ArmLookupEntrySchema).default([]),
   operationalLimit: finiteMass().nonnegative().nullable(),
   defaultQuantity: finiteMass().nonnegative(),
-  unit: z.string().min(1),
+  unit: z.string(),
   allowableCategories: z.array(z.enum(['Normal', 'Utility', 'Aerobatic'])).nullable(),
   fuelTank: FuelTankExtensionSchema.nullable(),
 })
@@ -110,58 +111,59 @@ const CertificationCategorySchema = z.object({
   envelope: z.array(EnvelopePointSchema).min(4).max(20),
 })
 
-// @IMP-AD-CORE-005@ (FROM: @REQ-AD-004@)
 const WeighingReportSchema = z.object({
   bem: finiteMass().positive(),
   emptyCg: finiteLen(),
   weighingDate: z.string().min(1),
-  // @IMP-AD-CORE-013@ (FROM: @REQ-AD-013@)
   validFrom: z.string().min(1),
 })
 
-// @IMP-AD-CORE-009@ (FROM: @REQ-AD-017@)
 const WindLimitSchema = z.object({
   component: z.enum(['MaxCrosswind', 'MaxTailwind', 'MaxTotalWind', 'MaxGust']),
   value: finiteNum().nonnegative(),
   classification: z.enum(['Demonstrated', 'Limit']),
 })
 
-// @IMP-AD-CORE-010@ (FROM: @REQ-AD-015@)
 const SurfaceConditionSchema = z.object({
   name: z.string().min(1),
   takeoffFactor: finiteNum().positive(),
   landingFactor: finiteNum().positive(),
 })
 
-// @IMP-AD-CORE-011@ (FROM: @REQ-AD-016@)
 const SafetyFactorsSchema = z.object({
   takeoff: finiteNum().positive(),
   landing: finiteNum().positive(),
 })
 
-// @IMP-AC-CORE-001@ (FROM: @REQ-AC-005@, @REQ-AC-006@)
-const PassengerProfileSchema = z.object({
+export const PassengerProfileSchema = z.object({
   name: z.string().min(1),
   standardWeight: finiteMass().positive(),
   unit: z.enum(['kg', 'lbs']),
 })
 
-// @IMP-AD-CORE-008@ (FROM: @REQ-AD-006@, @REQ-AD-010@)
 const ChecklistScaffoldItemSchema = z.object({
   title: z.string().min(1),
   items: z.array(z.string()),
 })
 
-// @IMP-AD-CORE-015@ (FROM: @REQ-AD-009@, @DES-ARCH-002@)
-const PerformanceDataPointSchema = z.object({
+export const PerformanceSourceUnitsSchema = z.strictObject({
+  mass: z.enum(['kg', 'lb']),
+  pressureAltitude: z.enum(['ft', 'm']),
+  temperature: z.enum(['°C', '°F']),
+  distance: z.enum(['m', 'ft']),
+})
+
+const PerformanceDataPointSchema = z.strictObject({
   distance: finiteNum().nonnegative(),
   mass: finiteMass().positive(),
   pressureAltitude: finiteNum(),
   temperature: finiteNum(),
 })
 
-// @IMP-AD-CORE-014@ (FROM: @REQ-AD-008@, @REQ-AD-009@, @DES-ARCH-002@)
-const PerformanceProfileSchema = z.object({
+export const PerformanceProfileSchema = z.strictObject({
+  sourceUnits: PerformanceSourceUnitsSchema.optional(),
+  sourceReference: z.string().min(1).max(500).optional(),
+  extrapolation: z.enum(['prohibited']).optional(),
   flightPhase: z.enum([
     'TakeoffRoll',
     'TakeoffDistance50ft',
@@ -171,13 +173,45 @@ const PerformanceProfileSchema = z.object({
   dataPoints: z.array(PerformanceDataPointSchema).max(1000),
 })
 
-// @IMP-AD-CORE-004@ (FROM: @REQ-AD-001@, @REQ-AD-002@, @REQ-AD-003@, @REQ-AD-005@, @REQ-AD-011@, @REQ-AD-012@, @REQ-AD-014@, @DES-ARCH-002@)
-// @IMP-AC-CORE-002@ (FROM: @REQ-AC-001@, @REQ-AC-005@, @REQ-AC-006@, @REQ-AD-006@, @REQ-AD-007@, @REQ-AD-010@)
+// Verification provenance — the human sign-off recorded when a Draft profile is
+// promoted to Verified (REQ-AC-007, H-011). It binds the "Verified" status to
+// *who* attested the data, *which POH revision* they checked it against, and
+// *which weighing report* was the source of truth at sign-off. `sourceWeighingDate`
+// is the `validFrom` of the active (latest) weighing report at verification time;
+// if the profile's active weighing report later no longer matches it, the
+// verification is stale (the source was edited) — see
+// `core/logic/profile-verification.ts`. Dates are calendar dates ('YYYY-MM-DD'),
+// not timestamps: provenance is a human attestation, not a machine event.
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+/**
+ * True only for a real calendar date. The regex above admits structurally-valid
+ * but impossible dates (e.g. `2026-13-45`, `2026-02-30`); round-tripping the
+ * components through `Date.UTC` and comparing back rejects those at parse so a
+ * sign-off cannot persist a nonsensical date. Pure: no `Date.now()`.
+ */
+function isRealCalendarDate(iso: string): boolean {
+  const [y, m, d] = iso.split('-').map(Number)
+  const dt = new Date(Date.UTC(y!, m! - 1, d!))
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m! - 1 && dt.getUTCDate() === d
+}
+const VerificationProvenanceSchema = z.object({
+  /** Calendar date the pilot signed off the verification ('YYYY-MM-DD'). */
+  verifiedOn: z
+    .string()
+    .regex(ISO_DATE_RE)
+    .refine(isRealCalendarDate, { message: 'IMPOSSIBLE_CALENDAR_DATE' }),
+  /** Verifier initials / short identifier (free text, e.g. "JS"). */
+  verifiedBy: z.string().min(1).max(10),
+  /** POH/AFM revision label the data was checked against (e.g. "Rev 7"). */
+  pohRevision: z.string().min(1).max(40),
+  /** `validFrom` of the weighing report that was the source of truth at sign-off. */
+  sourceWeighingDate: z.string().min(1),
+})
+
 export const AircraftProfileSchema = z
   .object({
     id: z.string().uuid(),
-    // @IMP-AD-CORE-012@ (FROM: @REQ-AD-019@)
-    ownerId: z.string().min(1),
+    ownerId: z.string().nullable().default(null),
     registration: z.string().min(1),
     manufacturer: z.string().min(1),
     model: z.string().min(1),
@@ -196,8 +230,15 @@ export const AircraftProfileSchema = z
         z.literal('Verified').transform((): 'verified' => 'verified'),
       ])
       .default('draft'),
-    // M3: Schema version for structured migration safety (refs #154)
-    schemaVersion: z.number().int().positive().finite().default(1),
+    // M3: Schema version for structured migration safety
+    schemaVersion: z.number().int().positive().finite().default(3),
+    // v0.4: Verification provenance (REQ-AC-007, H-011). Present only on a
+    // Verified snapshot recorded via the sign-off flow; legacy/imported Verified
+    // profiles and all Drafts omit it. Optional so pre-provenance Verified
+    // records remain valid at rest (treated as "verified, provenance unknown" by
+    // the freshness evaluator). The store strips it on any Verified → Draft
+    // transition so a Draft never carries a stale sign-off.
+    verification: VerificationProvenanceSchema.optional(),
     // M3: Passenger profiles with standard weights (REQ-AC-006)
     passengerProfiles: z.array(PassengerProfileSchema).default([]),
     weighingReports: z.array(WeighingReportSchema).min(1),
@@ -208,7 +249,6 @@ export const AircraftProfileSchema = z
     safetyFactors: SafetyFactorsSchema.optional(),
     // M3: Supplementary fields (REQ-AD-006, REQ-AD-007)
     costPerHour: finiteNum().nonnegative().optional(),
-    // @IMP-AD-CORE-016@ (FROM: @REQ-AD-006@)
     fuelCostIncluded: z.boolean().optional(),
     checklistScaffold: z.array(ChecklistScaffoldItemSchema).optional(),
     // M4: Performance profiles fully typed (REQ-AD-008, REQ-AD-009)
@@ -238,6 +278,16 @@ export const AircraftProfileSchema = z
       const hasArm = lp.arm !== null
       const hasLookup = lp.armLookup.length > 0
 
+      // Retain an explicit missing lookup-fuel unit for source-based correction.
+      // Calculation validation still requires a supported unit before using this tank.
+      if (lp.unit === '' && !(lp.fuelTank !== null && !hasArm && hasLookup)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'REQUIRED',
+          path: ['loadPoints', i, 'unit'],
+        })
+      }
+
       if (!hasArm && !hasLookup) {
         ctx.addIssue({
           code: 'custom',
@@ -251,9 +301,16 @@ export const AircraftProfileSchema = z
           path: ['loadPoints', i, 'arm'],
         })
       }
+
+      if (lp.kind !== undefined && (lp.kind === 'fuel') !== (lp.fuelTank !== null)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'STATION_KIND_MISMATCH',
+          path: ['loadPoints', i, 'kind'],
+        })
+      }
     })
 
-    // @IMP-AD-CORE-019@ (FROM: @REQ-AD-020@, @REQ-AD-021@)
     // Powertrain / BatteryPack consistency. Deliberately modelled via
     // superRefine rather than a Zod discriminated union so the rest of
     // AircraftProfile's sprawling optional surface (performanceProfiles,
@@ -275,7 +332,7 @@ export const AircraftProfileSchema = z
           path: ['batteryPack', 'reserveFloorKwh'],
         })
       }
-      // Electric aircraft must not carry fuel tanks — Carsten (#225): "do
+      // Electric aircraft must not carry fuel tanks — "do
       // not try to fit an electric plane in the classical fuel schema".
       // We surface this as a hard validation so import/export files with
       // mismatched topologies cannot be persisted in a broken state.
@@ -316,3 +373,5 @@ export type AircraftProfilePerformanceDataPoint = z.infer<typeof PerformanceData
 // M3.5 types — powertrain discriminator + battery pack
 export type AircraftProfilePowertrain = z.infer<typeof AircraftProfileSchema>['powertrain']
 export type AircraftProfileBatteryPack = z.infer<typeof BatteryPackSchema>
+// v0.4 type — verification provenance (REQ-AC-007)
+export type AircraftProfileVerification = z.infer<typeof VerificationProvenanceSchema>

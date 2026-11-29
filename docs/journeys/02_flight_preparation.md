@@ -4,8 +4,6 @@ Focus: Standard operational workflows for Mass & Balance and Hybrid Performance.
 
 ---
 
-<!-- @UJ-B-001@ (FROM: @REQ-MB-002@, @REQ-MB-008@, @REQ-MB-011@, @REQ-MB-004@, @REQ-UI-010@) -->
-
 ## <a name="UJ-B-001"></a>UJ-B-001: M&B with CG Migration (The "Burn-Out" Check)
 
 **Persona:** Pilot
@@ -25,8 +23,6 @@ Focus: Standard operational workflows for Mass & Balance and Hybrid Performance.
 | **Confidence**     | Saves the final configuration.                                                                     | "Now I know exactly where everything needs to go. No stress at the hangar."                                             | The system saves the configuration and displays the final summary showing both Takeoff and Landing CG within limits.                                                                                                             |
 
 **Outcome:** The pilot avoids a dangerous aft-CG situation during the landing phase by discovering a mid-flight CG migration during the planning stage, and resolves it by redistributing the load before leaving home.
-
-<!-- @UJ-B-002@ (FROM: @REQ-PF-003@, @REQ-PF-004@, @REQ-PF-006@, @REQ-PF-015@, @REQ-PF-016@, @REQ-UI-017@, @REQ-DOC-005@) -->
 
 ## <a name="UJ-B-002"></a>UJ-B-002: The "Hybrid Engine" Performance Calculation
 
@@ -50,8 +46,6 @@ Focus: Standard operational workflows for Mass & Balance and Hybrid Performance.
 
 **Outcome:** The pilot avoids guesswork for non-POH conditions. The system provides mathematically backed safety margins by combining POH data with standardized correction factors. The export gate and the warning rendered in the PDF reinforce that lowering the safety factor is a deliberate, documented act — not a silent shortcut.
 
-<!-- @UJ-B-003@ (FROM: @REQ-MB-005@, @REQ-MB-009@) -->
-
 ## <a name="UJ-B-003"></a>UJ-B-003: The "Overweight" Discovery
 
 **Persona:** Pilot
@@ -71,8 +65,6 @@ Focus: Standard operational workflows for Mass & Balance and Hybrid Performance.
 | **Second Fix**       | Removes additional weight from the aft compartment.       | "I need to take even more stuff out. The wings can't handle all this weight without fuel." | The system recalculates. The ZFM drops below MZFM. The notification clears. Both MTOM and MZFM are now within limits.                                                                     |
 
 **Outcome:** The pilot learns that MTOM compliance alone is insufficient. The MZFM protects wing structural integrity (bending relief) and is often overlooked. The system surfaces both limits independently, preventing a dangerous configuration that would pass a simple "total weight" check.
-
-<!-- @UJ-B-004@ (FROM: @REQ-FE-004@, @REQ-MB-008@, @REQ-MB-011@, @REQ-UI-010@, @REQ-UI-019@) -->
 
 ## <a name="UJ-B-004"></a>UJ-B-004: The "Burn-Down Polygon" (Multi-Tank CG Migration)
 
@@ -94,7 +86,7 @@ Focus: Standard operational workflows for Mass & Balance and Hybrid Performance.
 
 **Outcome:** The pilot discovers that a simple single-line CG trend (Standard sequence only) would have shown a safe forward migration — hiding the danger of the Alternative path. When the forward tank drains first, the remaining aft fuel and heavy rear loading push the CG beyond the aft limit. The shaded polygon reveals the full range of risk, and the pilot mitigates it before engine start.
 
-<!-- @UJ-B-005@ (FROM: @REQ-AP-002@, @REQ-FE-002@, @REQ-MB-003@, @REQ-UI-005@, @REQ-UI-013@, @REQ-WX-002@, @REQ-WX-003@, @REQ-WX-008@) -->
+**CRI familiarisation variant (P-CRI):** A Class Rating Instructor walks a newly type-rated pilot through the two burn sequences, contrasting the Standard path with the Alternative path exiting the aft limit. The instructor uses that aircraft-specific trap to teach CG migration rather than relying on a single Go/No-Go result. The discussion needs no in-app instructor annotations.
 
 ## <a name="UJ-B-005"></a>UJ-B-005: The "Textbook" Flight Prep (Happy Path)
 
@@ -117,3 +109,19 @@ Focus: Standard operational workflows for Mass & Balance and Hybrid Performance.
 | **Export**        | Generates the briefing pack.                              | "All green. Let me print this and head to the hangar."              | The PDF is generated cleanly. No warnings, no disclaimers beyond the standard data source note.                                                                                                                                                                                                                                                       |
 
 **Outcome:** The pilot completes a textbook flight preparation in under five minutes. No warnings, no critical notifications — just a clean, methodical workflow that produces a reliable briefing pack. This is the standard flow for the majority of flights.
+
+**Ab-initio student variant (P-STU-AB):** A PPL phase 1–2 student prepares
+their first supervised solo navigation using a club-verified trainer profile
+treated as read-only. Following the same preparation steps, the student reads
+every active flag and marker and confirms each applicable limit as a learning
+exercise, including verification against the aircraft's official documentation.
+The student takes the completed plan to an instructor for review. Instructor
+counter-sign is outside this journey and belongs to the future UJ-H phase; this
+variant assumes no in-app instructor or read-only access capability.
+
+**Solo-loading variant:** With explicit optional passenger positions, the pilot
+enters a positive mass for the required crew aggregate and leaves optional
+passenger stations at numeric zero. No empty-seat warning or missing-mass
+confirmation appears. A required crew aggregate at zero still warns; blank or
+invalid passenger input blocks calculation until corrected. Draft-profile and
+other safety warnings remain visible.

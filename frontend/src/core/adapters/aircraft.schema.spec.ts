@@ -65,13 +65,11 @@ function cloneWith(overrides: (profile: Record<string, unknown>) => void): unkno
 // ─── Valid profiles ───────────────────────────────────────────────────────────
 
 describe('AircraftProfileSchema — valid profiles', () => {
-  // @UT-AD-CORE-014@ (FROM: @IMP-AD-CORE-004@)
   it('accepts a fully-populated minimal valid profile', () => {
     const result = AircraftProfileSchema.safeParse(createValidProfile())
     expect(result.success).toBe(true)
   })
 
-  // @UT-AD-CORE-015@ (FROM: @IMP-AD-CORE-004@)
   it('accepts a profile with shareCode as a non-null string', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -81,7 +79,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AD-CORE-016@ (FROM: @IMP-AD-CORE-004@)
   it('accepts a profile with arm = 0 (zero is a valid scalar arm, not absent)', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -92,7 +89,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AD-CORE-017@ (FROM: @IMP-AD-CORE-004@)
   it('accepts a load point using an armLookup table instead of a scalar arm', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -107,7 +103,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AD-CORE-018@ (FROM: @IMP-AD-CORE-004@)
   it('accepts exactly 20 load points (upper boundary)', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -126,7 +121,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AD-CORE-019@ (FROM: @IMP-AD-CORE-004@)
   it('accepts exactly 4 envelope points (lower boundary)', () => {
     const result = AircraftProfileSchema.safeParse(createValidProfile())
     expect(result.success).toBe(true)
@@ -134,7 +128,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.data.certificationCategories[0]!.envelope).toHaveLength(4)
   })
 
-  // @UT-AD-CORE-020@ (FROM: @IMP-AD-CORE-004@)
   it('accepts exactly 10 fuel tank load points (upper boundary)', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -157,7 +150,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AD-CORE-021@ (FROM: @IMP-AD-CORE-004@)
   it('accepts multiple certification categories (Normal + Utility)', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -179,7 +171,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AD-CORE-022@ (FROM: @IMP-AD-CORE-004@)
   it('accepts optional M4 placeholder field performanceProfiles when provided as array', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -189,7 +180,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AC-CORE-001@ (FROM: @IMP-AC-CORE-002@)
   it('defaults status to draft when status is omitted', () => {
     const result = AircraftProfileSchema.safeParse(createValidProfile())
     expect(result.success).toBe(true)
@@ -197,7 +187,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.data.status).toBe('draft')
   })
 
-  // @UT-AC-CORE-002@ (FROM: @IMP-AC-CORE-002@)
   it('accepts status = verified and normalizes legacy Title Case', () => {
     const lower = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -218,7 +207,17 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(legacy.data.status).toBe('verified')
   })
 
-  // @UT-AC-CORE-003@ (FROM: @IMP-AC-CORE-002@)
+  it('normalizes legacy Title-Case status = Draft to canonical draft', () => {
+    const legacyDraft = AircraftProfileSchema.safeParse(
+      cloneWith((p) => {
+        p.status = 'Draft'
+      }),
+    )
+    expect(legacyDraft.success).toBe(true)
+    if (!legacyDraft.success) return
+    expect(legacyDraft.data.status).toBe('draft')
+  })
+
   it('rejects an invalid status value', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -228,15 +227,13 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AC-CORE-004@ (FROM: @IMP-AC-CORE-002@)
-  it('defaults schemaVersion to 1 when omitted', () => {
+  it('defaults schemaVersion to 3 when omitted', () => {
     const result = AircraftProfileSchema.safeParse(createValidProfile())
     expect(result.success).toBe(true)
     if (!result.success) return
-    expect(result.data.schemaVersion).toBe(1)
+    expect(result.data.schemaVersion).toBe(3)
   })
 
-  // @UT-AC-CORE-005@ (FROM: @IMP-AC-CORE-002@)
   it('rejects schemaVersion = 0 (must be positive integer)', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -246,7 +243,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AC-CORE-006@ (FROM: @IMP-AC-CORE-001@)
   it('defaults passengerProfiles to empty array when omitted', () => {
     const result = AircraftProfileSchema.safeParse(createValidProfile())
     expect(result.success).toBe(true)
@@ -254,7 +250,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.data.passengerProfiles).toEqual([])
   })
 
-  // @UT-AC-CORE-007@ (FROM: @IMP-AC-CORE-001@)
   it('accepts valid passengerProfiles array', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -267,7 +262,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AC-CORE-008@ (FROM: @IMP-AC-CORE-001@)
   it('rejects a passengerProfile with standardWeight = 0', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -277,7 +271,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AC-CORE-009@ (FROM: @IMP-AC-CORE-001@)
   it('rejects a passengerProfile with an invalid unit', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -287,7 +280,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-045@ (FROM: @IMP-AD-CORE-008@)
   it('accepts valid costPerHour when provided', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -297,7 +289,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AD-CORE-046@ (FROM: @IMP-AD-CORE-008@)
   it('accepts costPerHour = 0 (zero is valid, nonnegative)', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -307,7 +298,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AD-CORE-047@ (FROM: @IMP-AD-CORE-008@)
   it('rejects a negative costPerHour', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -317,7 +307,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-048@ (FROM: @IMP-AD-CORE-008@)
   it('accepts valid checklistScaffold when provided', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -330,7 +319,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AD-CORE-049@ (FROM: @IMP-AD-CORE-008@)
   it('rejects a checklistScaffold item with an empty title', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -346,7 +334,6 @@ describe('AircraftProfileSchema — valid profiles', () => {
 describe('AircraftProfileSchema — missing required root fields', () => {
   const requiredRootFields = [
     'id',
-    'ownerId',
     'registration',
     'manufacturer',
     'model',
@@ -359,7 +346,6 @@ describe('AircraftProfileSchema — missing required root fields', () => {
     'certificationCategories',
   ] as const
 
-  // @UT-AD-CORE-023@ (FROM: @IMP-AD-CORE-004@)
   it.each(requiredRootFields)('rejects a profile when "%s" is missing', (field) => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -369,7 +355,6 @@ describe('AircraftProfileSchema — missing required root fields', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-024@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a profile when "id" is not a valid UUID', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -379,7 +364,6 @@ describe('AircraftProfileSchema — missing required root fields', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-025@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a profile when "weighingReports" is an empty array', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -389,7 +373,6 @@ describe('AircraftProfileSchema — missing required root fields', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-026@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a profile when "certificationCategories" is an empty array', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -403,7 +386,6 @@ describe('AircraftProfileSchema — missing required root fields', () => {
 // ─── Load point violations ────────────────────────────────────────────────────
 
 describe('AircraftProfileSchema — load point violations', () => {
-  // @UT-AD-CORE-027@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a profile with more than 20 load points', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -422,7 +404,6 @@ describe('AircraftProfileSchema — load point violations', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-028@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a profile when a load point has both arm and a non-empty armLookup (XOR)', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -439,7 +420,6 @@ describe('AircraftProfileSchema — load point violations', () => {
     expect(issue).toBeDefined()
   })
 
-  // @UT-AD-CORE-029@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a profile when a load point has arm = null and empty armLookup (XOR)', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -456,7 +436,6 @@ describe('AircraftProfileSchema — load point violations', () => {
     expect(issue).toBeDefined()
   })
 
-  // @UT-AD-CORE-030@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a profile with more than 10 fuel tanks', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -482,7 +461,6 @@ describe('AircraftProfileSchema — load point violations', () => {
     expect(issue).toBeDefined()
   })
 
-  // @UT-AD-CORE-031@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a load point with a missing required name field', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -493,7 +471,6 @@ describe('AircraftProfileSchema — load point violations', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-032@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a load point with an invalid allowableCategories value', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -508,7 +485,6 @@ describe('AircraftProfileSchema — load point violations', () => {
 // ─── Certification category / envelope violations ─────────────────────────────
 
 describe('AircraftProfileSchema — certification category and envelope violations', () => {
-  // @UT-AD-CORE-033@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a certification category with fewer than 4 envelope points', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -523,7 +499,6 @@ describe('AircraftProfileSchema — certification category and envelope violatio
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-034@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a certification category with more than 20 envelope points', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -537,7 +512,6 @@ describe('AircraftProfileSchema — certification category and envelope violatio
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-035@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a certification category with an invalid graphType enum', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -548,7 +522,6 @@ describe('AircraftProfileSchema — certification category and envelope violatio
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-036@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a certification category with an invalid category enum', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -559,7 +532,6 @@ describe('AircraftProfileSchema — certification category and envelope violatio
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-037@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a certification category with a non-positive mtom', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -574,7 +546,6 @@ describe('AircraftProfileSchema — certification category and envelope violatio
 // ─── WeighingReport violations ────────────────────────────────────────────────
 
 describe('AircraftProfileSchema — weighing report violations', () => {
-  // @UT-AD-CORE-038@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a weighing report with a non-positive bem', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -585,7 +556,6 @@ describe('AircraftProfileSchema — weighing report violations', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-039@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a weighing report with a missing weighingDate', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -600,7 +570,6 @@ describe('AircraftProfileSchema — weighing report violations', () => {
 // ─── Fuel tank extension violations ──────────────────────────────────────────
 
 describe('AircraftProfileSchema — fuel tank extension violations', () => {
-  // @UT-AD-CORE-040@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a fuel tank with an invalid permissible fuel type', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -617,7 +586,6 @@ describe('AircraftProfileSchema — fuel tank extension violations', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-041@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a fuel tank with an empty permissibleFuelTypes array', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -634,7 +602,6 @@ describe('AircraftProfileSchema — fuel tank extension violations', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-042@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a fuel tank with a negative unusableFuel value', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -655,7 +622,6 @@ describe('AircraftProfileSchema — fuel tank extension violations', () => {
 // ─── Operating cost violations (REQ-AD-006) ─────────────────────────────────
 
 describe('AircraftProfileSchema — operating cost (fuelCostIncluded)', () => {
-  // @UT-AD-CORE-050@ (FROM: @IMP-AD-CORE-016@)
   it('accepts fuelCostIncluded = true alongside costPerHour', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -668,7 +634,6 @@ describe('AircraftProfileSchema — operating cost (fuelCostIncluded)', () => {
     expect(result.data.fuelCostIncluded).toBe(true)
   })
 
-  // @UT-AD-CORE-051@ (FROM: @IMP-AD-CORE-016@)
   it('accepts fuelCostIncluded = false alongside costPerHour', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -681,7 +646,6 @@ describe('AircraftProfileSchema — operating cost (fuelCostIncluded)', () => {
     expect(result.data.fuelCostIncluded).toBe(false)
   })
 
-  // @UT-AD-CORE-052@ (FROM: @IMP-AD-CORE-016@)
   it('rejects a non-boolean fuelCostIncluded value', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -695,7 +659,6 @@ describe('AircraftProfileSchema — operating cost (fuelCostIncluded)', () => {
 // ─── Performance profile validation (REQ-AD-008, REQ-AD-009) ────────────────
 
 describe('AircraftProfileSchema — performance profiles', () => {
-  // @UT-AD-CORE-053@ (FROM: @IMP-AD-CORE-014@)
   it('accepts a performance profile with a valid flight phase and empty data points', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -705,7 +668,6 @@ describe('AircraftProfileSchema — performance profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AD-CORE-054@ (FROM: @IMP-AD-CORE-014@)
   it('accepts all four documented flight phases', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -720,7 +682,6 @@ describe('AircraftProfileSchema — performance profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AD-CORE-055@ (FROM: @IMP-AD-CORE-014@)
   it('rejects a performance profile with an invalid flight phase enum', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -730,7 +691,6 @@ describe('AircraftProfileSchema — performance profiles', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-056@ (FROM: @IMP-AD-CORE-014@)
   it('accepts exactly 1000 performance data points (upper boundary)', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -750,7 +710,6 @@ describe('AircraftProfileSchema — performance profiles', () => {
     expect(result.success).toBe(true)
   })
 
-  // @UT-AD-CORE-057@ (FROM: @IMP-AD-CORE-014@)
   it('rejects a performance profile with more than 1000 data points', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -770,7 +729,6 @@ describe('AircraftProfileSchema — performance profiles', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-058@ (FROM: @IMP-AD-CORE-015@)
   it('rejects a performance data point missing the required mass field', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -785,7 +743,6 @@ describe('AircraftProfileSchema — performance profiles', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-059@ (FROM: @IMP-AD-CORE-015@)
   it('rejects a performance data point with non-positive mass', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -800,7 +757,6 @@ describe('AircraftProfileSchema — performance profiles', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-060@ (FROM: @IMP-AD-CORE-015@)
   it('rejects a performance data point with a negative distance', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -819,7 +775,6 @@ describe('AircraftProfileSchema — performance profiles', () => {
 // ─── Wind limit violations ────────────────────────────────────────────────────
 
 describe('AircraftProfileSchema — wind limit violations', () => {
-  // @UT-AD-CORE-043@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a wind limit with an invalid component enum', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -829,7 +784,6 @@ describe('AircraftProfileSchema — wind limit violations', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-044@ (FROM: @IMP-AD-CORE-004@)
   it('rejects a wind limit with an invalid classification enum', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -841,7 +795,6 @@ describe('AircraftProfileSchema — wind limit violations', () => {
 })
 
 // ─── Powertrain discriminator + battery pack (REQ-AD-020, REQ-AD-021) ───────
-// @UT-AD-CORE-045@ (FROM: @IMP-AD-CORE-018@, @IMP-AD-CORE-019@)
 
 describe('AircraftProfileSchema — powertrain discriminator', () => {
   it('defaults powertrain to "combustion" when the field is omitted (legacy records)', () => {
@@ -1000,10 +953,9 @@ describe('AircraftProfileSchema — powertrain discriminator', () => {
   })
 })
 
-// ─── Finite + numeric domain ranges (TECH-003 / CS-002) ──────────────────────
+// ─── Finite + numeric domain ranges ──────────────────────────────────────────
 
 describe('AircraftProfileSchema — finite + numeric range guards', () => {
-  // @UT-AD-CORE-061@ (FROM: @IMP-AD-CORE-022@)
   it('rejects Infinity for bem (Zod number() would otherwise accept it)', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -1014,7 +966,6 @@ describe('AircraftProfileSchema — finite + numeric range guards', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-062@ (FROM: @IMP-AD-CORE-022@)
   it('rejects -Infinity for a load point arm', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -1025,7 +976,6 @@ describe('AircraftProfileSchema — finite + numeric range guards', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-063@ (FROM: @IMP-AD-CORE-022@)
   it('rejects NaN for mtom', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -1036,7 +986,6 @@ describe('AircraftProfileSchema — finite + numeric range guards', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-064@ (FROM: @IMP-AD-CORE-022@)
   it('rejects an absurd mtom magnitude (1e308) as out of physical range', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -1047,7 +996,6 @@ describe('AircraftProfileSchema — finite + numeric range guards', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-065@ (FROM: @IMP-AD-CORE-022@)
   it('rejects an absurd bem magnitude (1e30)', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -1058,7 +1006,6 @@ describe('AircraftProfileSchema — finite + numeric range guards', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-066@ (FROM: @IMP-AD-CORE-022@)
   it('rejects Infinity for batteryPack.usableEnergyKwh', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -1070,7 +1017,6 @@ describe('AircraftProfileSchema — finite + numeric range guards', () => {
     expect(result.success).toBe(false)
   })
 
-  // @UT-AD-CORE-067@ (FROM: @IMP-AD-CORE-022@)
   it('still accepts a near-edge finite mtom (199_999 kg) just under the ceiling', () => {
     const result = AircraftProfileSchema.safeParse(
       cloneWith((p) => {
@@ -1081,5 +1027,296 @@ describe('AircraftProfileSchema — finite + numeric range guards', () => {
       }),
     )
     expect(result.success).toBe(true)
+  })
+})
+
+// ─── Verification provenance (REQ-AC-007) ──────────────────────────────────────
+
+describe('AircraftProfileSchema — verification provenance', () => {
+  const validVerification = {
+    verifiedOn: '2026-01-10',
+    verifiedBy: 'JS',
+    pohRevision: 'Rev 7',
+    sourceWeighingDate: '2025-01-15',
+  }
+
+  it('accepts a Verified profile carrying a full verification block', () => {
+    const parsed = AircraftProfileSchema.parse(
+      cloneWith((p) => {
+        p.status = 'verified'
+        p.verification = { ...validVerification }
+      }),
+    )
+    expect(parsed.verification?.pohRevision).toBe('Rev 7')
+    expect(parsed.verification?.sourceWeighingDate).toBe('2025-01-15')
+  })
+
+  it('leaves verification undefined when omitted (optional for legacy records)', () => {
+    const parsed = AircraftProfileSchema.parse(createValidProfile())
+    expect(parsed.verification).toBeUndefined()
+  })
+
+  it('rejects a verifiedOn that is not a YYYY-MM-DD calendar date', () => {
+    const result = AircraftProfileSchema.safeParse(
+      cloneWith((p) => {
+        p.verification = { ...validVerification, verifiedOn: '10/01/2026' }
+      }),
+    )
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects a verifiedOn that is well-formed but an impossible calendar date', () => {
+    for (const bad of ['2026-13-45', '2026-02-30', '2026-00-10', '2026-01-32']) {
+      const result = AircraftProfileSchema.safeParse(
+        cloneWith((p) => {
+          p.verification = { ...validVerification, verifiedOn: bad }
+        }),
+      )
+      expect(result.success, `expected ${bad} to be rejected`).toBe(false)
+    }
+  })
+
+  it('rejects empty verifiedBy / pohRevision and over-long values', () => {
+    expect(
+      AircraftProfileSchema.safeParse(
+        cloneWith((p) => {
+          p.verification = { ...validVerification, verifiedBy: '' }
+        }),
+      ).success,
+    ).toBe(false)
+    expect(
+      AircraftProfileSchema.safeParse(
+        cloneWith((p) => {
+          p.verification = { ...validVerification, pohRevision: 'x'.repeat(41) }
+        }),
+      ).success,
+    ).toBe(false)
+  })
+})
+
+describe('AircraftProfileSchema — station kind', () => {
+  it('accepts a legacy load point without kind', () => {
+    expect(AircraftProfileSchema.safeParse(createValidProfile()).success).toBe(true)
+  })
+
+  it('accepts occupant and baggage kinds on non-fuel stations and keeps them', () => {
+    const result = AircraftProfileSchema.safeParse(
+      cloneWith((p) => {
+        const lps = p.loadPoints as Record<string, unknown>[]
+        lps[0]!.kind = 'occupant'
+        lps.push({ ...lps[0]!, name: 'Baggage', kind: 'baggage' })
+      }),
+    )
+    expect(result.success).toBe(true)
+    expect(result.data?.loadPoints.map((lp) => lp.kind)).toEqual(['occupant', 'baggage'])
+  })
+
+  it('rejects kind fuel on a station without a fuel tank', () => {
+    const result = AircraftProfileSchema.safeParse(
+      cloneWith((p) => {
+        ;(p.loadPoints as Record<string, unknown>[])[0]!.kind = 'fuel'
+      }),
+    )
+    expect(result.success).toBe(false)
+    expect(result.error?.issues.some((i) => i.message === 'STATION_KIND_MISMATCH')).toBe(true)
+  })
+
+  it('rejects a non-fuel kind on a station with a fuel tank', () => {
+    const result = AircraftProfileSchema.safeParse(
+      cloneWith((p) => {
+        const lp = (p.loadPoints as Record<string, unknown>[])[0]!
+        lp.kind = 'baggage'
+        lp.fuelTank = { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] }
+      }),
+    )
+    expect(result.success).toBe(false)
+    expect(result.error?.issues.some((i) => i.message === 'STATION_KIND_MISMATCH')).toBe(true)
+  })
+
+  it('rejects an unknown kind', () => {
+    const result = AircraftProfileSchema.safeParse(
+      cloneWith((p) => {
+        ;(p.loadPoints as Record<string, unknown>[])[0]!.kind = 'cargo'
+      }),
+    )
+    expect(result.success).toBe(false)
+  })
+})
+
+describe('configured occupancy', () => {
+  it.each(['required', 'optional'])('preserves %s occupancy without a schema migration', (occupancy) => {
+    const input = cloneWith((p) => { (p.loadPoints as Record<string, unknown>[])[0]!.occupancy = occupancy })
+    const parsed = AircraftProfileSchema.parse(input)
+    expect(parsed.loadPoints[0]!.occupancy).toBe(occupancy)
+  })
+  it('accepts omitted legacy occupancy', () => {
+    expect(AircraftProfileSchema.parse(createValidProfile()).loadPoints[0]!.occupancy).toBeUndefined()
+  })
+  it.each(['', 'sometimes', null, false])('rejects invalid occupancy %s', (occupancy) => {
+    const input = cloneWith((p) => { (p.loadPoints as Record<string, unknown>[])[0]!.occupancy = occupancy })
+    expect(AircraftProfileSchema.safeParse(input).success).toBe(false)
+  })
+  it.each([-1, NaN, Infinity, '', undefined])('rejects invalid configured quantity %s on an optional seat', (value) => {
+    const input = cloneWith((p) => { Object.assign((p.loadPoints as Record<string, unknown>[])[0]!, { occupancy: 'optional', defaultQuantity: value }) })
+    expect(AircraftProfileSchema.safeParse(input).success).toBe(false)
+  })
+})
+
+describe('AircraftProfileSchema — incomplete lookup fuel unit', () => {
+  function legacyTank() {
+    return {
+      ...AircraftProfileSchema.parse(createValidProfile()).loadPoints[0]!,
+      kind: 'fuel' as const,
+      arm: null,
+      armLookup: [{ massOrVolume: 0, moment: 0 }, { massOrVolume: 50, moment: 150 }],
+      unit: '',
+      fuelTank: { unusableFuel: 10, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] },
+    }
+  }
+  function parseTank(changes: Record<string, unknown> = {}) {
+    return AircraftProfileSchema.safeParse({
+      ...AircraftProfileSchema.parse(createValidProfile()),
+      loadPoints: [{ ...legacyTank(), ...changes }],
+    })
+  }
+
+  it('retains an explicit blank without changing lookup quantities or moments', () => {
+    const tank = legacyTank()
+    const parsed = parseTank()
+    expect(parsed.success).toBe(true)
+    if (!parsed.success) return
+    expect(parsed.data.loadPoints).toEqual([tank])
+    // Historical tanks need not have an explicit kind discriminator.
+    expect(parseTank({ kind: undefined }).success).toBe(true)
+  })
+
+  it.each([undefined, null, 42, false])('rejects missing/null/nonstring unit %s', (unit) => {
+    expect(parseTank({ unit }).success).toBe(false)
+  })
+
+  it.each([
+    { arm: 1, armLookup: [] },
+    { arm: null, armLookup: [], fuelTank: null, kind: 'baggage' },
+    { arm: null, fuelTank: null, kind: 'occupant' },
+    { arm: 1 },
+    { armLookup: [] },
+    { kind: 'occupant' },
+    { armLookup: [{ massOrVolume: -1, moment: 0 }] },
+    { armLookup: [{ massOrVolume: 0, moment: Infinity }] },
+    { fuelTank: { unusableFuel: 0, permissibleFuelTypes: ['unknown'], burnSequences: [] } },
+  ])('does not relax geometry, station or fuel validation: %j', (changes) => {
+    expect(parseTank(changes).success).toBe(false)
+  })
+
+  it.each(['kg', 'lb', 'L', 'USG', 'IMPgal'])('retains the existing declared unit %s', (unit) => {
+    const parsed = parseTank({ unit })
+    expect(parsed.success).toBe(true)
+    if (!parsed.success) return
+    expect(parsed.data.loadPoints[0]!.unit).toBe(unit)
+  })
+})
+
+// ─── Aircraft data storage (REQ-AD-004, 013, 015, 016, 017, 018) ─────────────
+// Synthetic values only; they exercise storage and validation, not any POH data.
+
+describe('AircraftProfileSchema — stored aircraft data', () => {
+  const parse = (mutate: (p: Record<string, unknown>) => void) =>
+    AircraftProfileSchema.safeParse(cloneWith(mutate))
+
+  it('keeps BEM, empty CG and weighing date of a weighing report (REQ-AD-004)', () => {
+    const result = parse(() => {})
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.weighingReports[0]).toMatchObject({
+      bem: 415.0,
+      emptyCg: 0.782,
+      weighingDate: '2025-01-15',
+    })
+  })
+
+  it('keeps a validFrom date per weighing report version (REQ-AD-013)', () => {
+    const result = parse((p) => {
+      p.weighingReports = [
+        { bem: 415, emptyCg: 0.782, weighingDate: '2024-03-01', validFrom: '2024-03-01' },
+        { bem: 418, emptyCg: 0.79, weighingDate: '2025-01-15', validFrom: '2025-02-01' },
+      ]
+    })
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.weighingReports.map((r) => r.validFrom)).toEqual(['2024-03-01', '2025-02-01'])
+  })
+
+  it('rejects a weighing report without validFrom (REQ-AD-013)', () => {
+    const result = parse((p) => {
+      delete (p.weighingReports as Record<string, unknown>[])[0]!.validFrom
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('keeps distinct takeoff and landing surface factors (REQ-AD-015)', () => {
+    const result = parse((p) => {
+      p.surfaceConditions = [{ name: 'Synthetic Grass', takeoffFactor: 1.2, landingFactor: 1.3 }]
+    })
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.surfaceConditions).toEqual([
+      { name: 'Synthetic Grass', takeoffFactor: 1.2, landingFactor: 1.3 },
+    ])
+  })
+
+  it.each(['takeoffFactor', 'landingFactor'])('rejects a non-positive surface %s (REQ-AD-015)', (key) => {
+    const result = parse((p) => {
+      p.surfaceConditions = [{ name: 'Synthetic', takeoffFactor: 1.1, landingFactor: 1.1, [key]: 0 }]
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('keeps takeoff and landing operational safety factors (REQ-AD-016)', () => {
+    const result = parse((p) => {
+      p.safetyFactors = { takeoff: 1.25, landing: 1.43 }
+    })
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.safetyFactors).toEqual({ takeoff: 1.25, landing: 1.43 })
+  })
+
+  it.each(['takeoff', 'landing'])('rejects a non-positive %s safety factor (REQ-AD-016)', (key) => {
+    const result = parse((p) => {
+      p.safetyFactors = { takeoff: 1.2, landing: 1.2, [key]: 0 }
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('keeps all four wind components with their classification (REQ-AD-017)', () => {
+    const limits = [
+      { component: 'MaxCrosswind', value: 15, classification: 'Demonstrated' },
+      { component: 'MaxTailwind', value: 8, classification: 'Limit' },
+      { component: 'MaxTotalWind', value: 30, classification: 'Limit' },
+      { component: 'MaxGust', value: 10, classification: 'Demonstrated' },
+    ]
+    const result = parse((p) => {
+      p.windLimits = limits
+    })
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.windLimits).toEqual(limits)
+  })
+
+  it('rejects a negative wind limit value (REQ-AD-017)', () => {
+    const result = parse((p) => {
+      p.windLimits = [{ component: 'MaxCrosswind', value: -1, classification: 'Limit' }]
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('keeps a stored share code and defaults an omitted owner to null (REQ-AD-018, REQ-AD-019)', () => {
+    const result = parse((p) => {
+      p.shareCode = 'SYN-0001'
+      delete p.ownerId
+    })
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.shareCode).toBe('SYN-0001')
+    expect(result.data.ownerId).toBeNull()
   })
 })

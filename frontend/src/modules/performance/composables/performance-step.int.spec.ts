@@ -1,0 +1,334 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { effectScope, reactive } from 'vue'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { testPohAircraft } from '../../../../tests/fixtures/poh-aircraft'
+import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import { useUnitPreferencesStore } from '../stores/unit-preferences.store'
+import { usePerformanceStep, type PerformanceStepContext } from './performance-step'
+
+beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
+afterEach(() => { vi.restoreAllMocks() })
+
+it('includes unknown dates for an unsaved identified runway in the briefing presentation', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore()
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
+    expect(step.presentation.value.runway).toEqual({ status: 'unavailable', reason: 'No saved manual runway declaration.' })
+    runway.draft.tora = '500'
+    expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining('Unsaved declaration date check:') })
+    runway.draft.tora = ''
+    runway.draft.source = 'Synthetic source'
+    expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining('Unsaved source: Synthetic source (user-declared, unverified); effective: Unknown; expiry (inclusive): Unknown') })
+    expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining(': unknown; device date') })
+    runway.draft.source = ''
+    runway.draft.aerodrome = 'TEST'
+    expect(step.presentation.value.runway).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('Unsaved declaration date check:') })
+    expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining('source currency is unverified and NOTAM/SUP coverage is unknown') })
+    expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining(': unknown; device date') })
+  })
+  scope.stop()
+})
+
+it('exposes active QNH and temperature advisories on the corresponding briefing inputs', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', revision: '', takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'unavailable', reason: 'x' } }))
+    step.pa.method.value = 'qnh-elevation'
+    Object.assign(step.pa.draft, { qnh: '940', qnhUnit: 'hPa', elevation: '0', elevationUnit: 'ft' })
+    step.temperature.value = '50.1'
+    const inputs = step.presentation.value.inputs
+    expect(inputs.find(row => row.label === 'QNH')!.warnings?.[0]).toContain('QNH 940')
+    expect(inputs.find(row => row.label === 'Outside air temperature')!.warnings?.[0]).toContain('Temperature 50.1')
+    expect(inputs.find(row => row.label === 'Field elevation')!.warnings).toBeUndefined()
+    step.pa.draft.qnh = '1013'
+    expect(step.presentation.value.inputs.find(row => row.label === 'QNH')!.warnings).toEqual([])
+  })
+  scope.stop()
+})
+
+it('carries the selected declared-date check into performance and invalidates its snapshot key', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry', effectiveDate: '2026-01-01', expiryDate: '2026-12-31' })
+    expect(runway.save()).toBe(true)
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
+    runway.selectAssessmentDate('2027-01-01')
+    const presentation = step.presentation.value
+    expect(presentation.runway).toMatchObject({ status: 'declared' })
+    if (presentation.runway.status !== 'declared') throw new Error('missing runway')
+    expect(presentation.runway.note).toContain('NOTAM/SUP coverage is unknown')
+    expect(presentation.runway.note).toContain('The selected check date does not advance automatically')
+    expect(presentation.runway.rows).toContainEqual({ label: 'Declared date check', value: '2027-01-01: expired; source currency unverified' })
+    expect(presentation.runway.rows).toContainEqual({ label: 'Days to declared effect', value: '-365' })
+    const key = presentation.inputKey
+    runway.assessmentDate = ''
+    expect(step.presentation.value.inputKey).not.toBe(key)
+    expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([{ label: 'Declared date check', value: 'Invalid date: unknown; source currency unverified' }]) })
+    const invalidKey = step.presentation.value.inputKey
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 10, 26, 12))
+    runway.useToday()
+    expect(step.presentation.value.inputKey).not.toBe(invalidKey)
+    expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([{ label: 'Declared date check', value: '2026-11-26: within-declared-dates; source currency unverified' }]) })
+    vi.useRealTimers()
+    expect(step.presentation.value.runway).toMatchObject({ note: expect.stringContaining('The check date follows the device’s local date') })
+    const automaticKey = step.presentation.value.inputKey
+    runway.selectAssessmentDate('2026-11-26')
+    expect(step.presentation.value.inputKey).not.toBe(automaticKey)
+    expect(step.presentation.value.runway).toMatchObject({ note: expect.stringContaining('The selected check date does not advance automatically') })
+    expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([{ label: 'Device-date check', value: '2026-11-26: within-declared-dates; source currency unverified' }]) })
+    const fixedKey = step.presentation.value.inputKey
+    runway.today = '2027-01-01'
+    expect(step.presentation.value.inputKey).not.toBe(fixedKey)
+    expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([{ label: 'Device-date check', value: '2027-01-01: expired; source currency unverified' }]), note: expect.stringContaining('The selected and device date checks differ') })
+    expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([
+      { label: 'Device-date days to declared effect', value: '-365' },
+      { label: 'Device-date days to declared expiry', value: '-1' },
+    ]) })
+    runway.draft.designator = '27'
+    runway.draft.source = 'Synthetic revised source'
+    expect(step.presentation.value.runway).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('Unsaved declaration date check: 2026-11-26: within-declared-dates; device date 2027-01-01: expired') })
+    expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining('The selected and device date checks differ') })
+    expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining('Unsaved source: Synthetic revised source (user-declared, unverified); effective: 2026-01-01; expiry (inclusive): 2026-12-31') })
+    expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining('source currency is unverified and NOTAM/SUP coverage is unknown') })
+    runway.draft.expiryDate = '2025-01-01'
+    expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining('2026-11-26: unknown; device date 2027-01-01: unknown') })
+    expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining('Date check unavailable: Expiry must not precede the effective date.') })
+    runway.draft.source = ''
+    runway.draft.effectiveDate = ''
+    runway.draft.expiryDate = ''
+    expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining('Unsaved source: Unknown (user-declared, unverified); effective: Unknown; expiry (inclusive): Unknown') })
+    runway.revert()
+    expect(step.presentation.value.runway.status).toBe('declared')
+  })
+  scope.stop()
+})
+
+it('keeps phase masses independent and invalidates synchronously on all source changes', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const context = reactive<PerformanceStepContext>({
+      ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', revision: '',
+      takeoff: { status: 'ready', massKg: 900, origin: 'M&B' },
+      landing: { status: 'ready', massKg: 850, origin: 'trip arrival' },
+    })
+    const step = usePerformanceStep(() => context)
+    step.pa.method.value = 'direct'; step.pa.direct.value = '1000'; step.temperature.value = '10'
+    expect(step.presentation.value.groups[0]!.rows[0]!.value).toBe('220.0 m')
+    expect(step.presentation.value.inputs).toContainEqual({ label: 'Entered pressure altitude', value: '1000 ft' })
+    expect(step.presentation.value.operational.status).toBe('unavailable')
+    expect(step.presentation.value.operational.rows).toHaveLength(6)
+    expect(step.presentation.value.operational.rows[0]!.reasons).toContain('Needs your wind component in knots for each operation.')
+    expect(step.presentation.value.groups[1]!.rows[0]!.value).toBe('370.0 m')
+    const runway = useManualRunwayStore()
+    const units = useUnitPreferencesStore()
+    const changes = [
+      () => { context.landing = { status: 'unavailable', reason: 'invalid trip' } },
+      () => { context.revision = 'different payload, same total mass' },
+      () => { context.category = 'Utility' },
+      () => { context.profile!.model = 'Edited source' },
+      () => { step.pa.direct.value = '1100' },
+      () => { step.temperature.value = '11' },
+      () => { runway.draft.tora = '900' },
+      () => { runway.draft.tora = '901' },
+      () => { units.set('runwayDistance', 'ft') },
+    ]
+    for (const change of changes) {
+        expect(step.presentation.value.status).toBe('assessed')
+      change()
+      expect(step.presentation.value.status).toBe('assessed')
+      expect(step.presentation.value.groups[0]!.rows).toHaveLength(2)
+    }
+    expect(step.presentation.value.groups[0]!.status).toBe('success')
+    expect(step.presentation.value.groups[1]).toMatchObject({ status: 'blocked', reason: 'invalid trip', rows: [] })
+    context.ready = false
+    expect(step.presentation.value.groups[0]!.rows).toEqual([])
+  })
+  scope.stop()
+})
+
+it('persists preferences while new sessions clear numeric PA/QNH and preserves runway physical values', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', lda: '900', fieldElevation: '1000', surfaceType: 'paved', surfaceCondition: 'dry' })
+    runway.draft.toraUnit = 'ft'
+    runway.draft.fieldElevationUnit = 'm'
+    expect(runway.draft.tora).toBe('3280.8399')
+    expect(runway.draft.fieldElevation).toBe('304.8')
+    expect(runway.save()).toBe(true)
+    const units = useUnitPreferencesStore(); units.set('runwayDistance', 'ft'); units.set('fieldElevation', 'm')
+    setActivePinia(createPinia())
+    const reloaded = useManualRunwayStore(); reloaded.load()
+    expect(reloaded.draft.tora).toBe('3280.8399')
+    expect(reloaded.draft.fieldElevation).toBe('304.8')
+    expect(useUnitPreferencesStore().preferences.fieldElevation).toBe('m')
+    expect(JSON.stringify(localStorage)).not.toContain('qnhValue')
+  })
+  scope.stop()
+})
+
+it('withholds extrapolated results until acknowledged and revokes the acknowledgment on every input change (REQ-PF-012)', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const context = reactive<PerformanceStepContext>({
+      ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', revision: '',
+      takeoff: { status: 'ready', massKg: 1050, origin: 'M&B' },
+      landing: { status: 'ready', massKg: 850, origin: 'trip arrival' },
+    })
+    const step = usePerformanceStep(() => context)
+    const runway = useManualRunwayStore()
+    const units = useUnitPreferencesStore()
+    step.pa.method.value = 'direct'; step.pa.direct.value = '1000'; step.temperature.value = '10'
+    const groups = () => step.presentation.value.groups
+    expect(groups()[0]).toMatchObject({ status: 'blocked', rows: [] })
+    expect(groups()[0]!.reason).toContain('withheld')
+    expect(groups()[1]).toMatchObject({ status: 'success' })
+    expect(step.presentation.value.extrapolation).toMatchObject({ acknowledged: false })
+    expect(step.presentation.value.extrapolation!.details[0]).toContain('mass 1,050.0 kg is 5.0 % above the table maximum 1,000.0 kg')
+    expect(step.presentation.value.corrected.every((item) => item.status === 'unavailable')).toBe(true)
+
+    step.extrapolationAcknowledged.value = true
+    expect(step.presentation.value.extrapolation).toMatchObject({ acknowledged: true })
+    expect(groups()[0]!.rows.map((row) => [row.value, row.note])).toEqual([
+      ['384.0 m', 'ESTIMATED — EXTRAPOLATED (+20 % penalty)'], ['504.0 m', 'ESTIMATED — EXTRAPOLATED (+20 % penalty)'],
+    ])
+
+    const changes = [
+      () => { context.takeoff = { status: 'ready', massKg: 1060, origin: 'M&B' } },
+      () => { context.landing = { status: 'ready', massKg: 860, origin: 'trip arrival' } },
+      () => { context.revision = 'different payload, same total mass' },
+      () => { context.category = 'Utility' },
+      () => { context.profile!.model = 'Edited source' },
+      () => { step.pa.direct.value = '1100' },
+      () => { step.temperature.value = '11' },
+      () => { step.corrections.takeoff.headwind = '5' },
+      () => { step.safetyFactors.takeoff.preset = 'easa-standard' },
+      () => { runway.draft.tora = '900' },
+      () => { units.set('runwayDistance', 'ft') },
+    ]
+    for (const change of changes) {
+      step.extrapolationAcknowledged.value = true
+      expect(step.extrapolationAcknowledged.value).toBe(true)
+      change()
+      expect(step.extrapolationAcknowledged.value).toBe(false)
+      expect(groups()[0]!.rows).toEqual([])
+    }
+    // Returning to an earlier input does not resurrect an old acknowledgment.
+    step.temperature.value = '10'
+    step.extrapolationAcknowledged.value = true
+    step.temperature.value = '12'
+    step.temperature.value = '10'
+    expect(step.extrapolationAcknowledged.value).toBe(false)
+  })
+  scope.stop()
+})
+
+it('blocks beyond the extrapolation limit with no acknowledgment path (REQ-PF-010)', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const context = reactive<PerformanceStepContext>({
+      ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', revision: '',
+      takeoff: { status: 'ready', massKg: 1101, origin: 'M&B' },
+      landing: { status: 'ready', massKg: 850, origin: 'trip arrival' },
+    })
+    const step = usePerformanceStep(() => context)
+    step.pa.method.value = 'direct'; step.pa.direct.value = '1000'; step.temperature.value = '10'
+    expect(step.presentation.value.groups[0]).toMatchObject({ status: 'blocked', rows: [] })
+    expect(step.presentation.value.groups[0]!.reason).toContain('fixed 10 % extrapolation limit')
+    expect(step.presentation.value.extrapolation).toBeNull()
+    step.extrapolationAcknowledged.value = true
+    expect(step.presentation.value.groups[0]).toMatchObject({ status: 'blocked', rows: [] })
+  })
+  scope.stop()
+})
+
+it('blocks upper excursions when the source prohibits extrapolation', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const context = reactive<PerformanceStepContext>({
+      ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', revision: '',
+      takeoff: { status: 'ready', massKg: 1050, origin: 'M&B' },
+      landing: { status: 'ready', massKg: 850, origin: 'trip arrival' },
+    })
+    context.profile!.performanceProfiles![0]!.extrapolation = 'prohibited'
+    const step = usePerformanceStep(() => context)
+    step.pa.method.value = 'direct'; step.pa.direct.value = '1000'; step.temperature.value = '10'
+    expect(step.presentation.value.groups[0]).toMatchObject({ status: 'blocked', rows: [] })
+    expect(step.presentation.value.groups[0]!.reason).toContain('above the table maximum')
+    expect(step.presentation.value.groups[1]!.status).toBe('success')
+    expect(step.presentation.value.extrapolation).toBeNull()
+    step.extrapolationAcknowledged.value = true
+    expect(step.presentation.value.groups[0]).toMatchObject({ status: 'blocked', rows: [] })
+  })
+  scope.stop()
+})
+
+it('records an unverified obstacle, shows its geometric gradient, invalidates on edit and drops it when cleared (REQ-PF-008, REQ-PF-009)', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const context = reactive<PerformanceStepContext>({
+      ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', revision: '',
+      takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 850, origin: 'M&B' },
+    })
+    const step = usePerformanceStep(() => context)
+    step.pa.method.value = 'direct'; step.pa.direct.value = '1000'; step.temperature.value = '10'
+    const ids = () => step.presentation.value.notifications.map((n) => n.id)
+    expect(ids()).not.toContain('WARN-PF-001')
+    const keyBefore = step.presentation.value.inputKey
+    step.obstacle.height = '50'; step.obstacle.distance = '600'
+    expect(ids()).toContain('WARN-PF-001')
+    expect(step.presentation.value.inputKey).not.toBe(keyBefore)
+    expect(step.presentation.value.inputs).toContainEqual({ label: 'Unverified obstacle constraint', value: '50 ft above the runway at 600 ft from the runway' })
+    expect(step.presentation.value.inputs).toContainEqual({ label: 'Required geometric gradient', value: 'Approximately 8.333%' })
+    expect(step.presentation.value.scope.join(' ')).toContain('clearance cannot be determined')
+    step.obstacle.distance = '-1'
+    expect(ids()).not.toContain('WARN-PF-001')
+    step.obstacle.height = ''; step.obstacle.distance = ''
+    expect(step.presentation.value.inputKey).toBe(keyBefore)
+    expect(step.presentation.value.inputs).toContainEqual({ label: 'Unverified obstacle constraint', value: 'None' })
+  })
+  scope.stop()
+})
+
+
+it('uses current matching METAR fields independently without replacing pilot entries', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    Object.assign(runway.draft, { aerodrome: 'EDDF', designator: '18', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
+    expect(runway.save()).toBe(true)
+    const weather = useWeatherInputsStore()
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
+    step.pa.method.value = 'qnh-elevation'
+    step.pa.draft.elevation = '0'
+    const emptyKey = step.inputKey.value
+    weather.currentMetar = { station: 'EDDF', time: '2026-11-21T16:20:00Z', values: { temperature: '12', qnh: '1013.21' } }
+    expect(step.temperatureResolved.value.value).toBe('12')
+    expect(step.pa.effectiveDraft.value).toMatchObject({ qnh: '1013.21', qnhUnit: 'hPa' })
+    expect(step.temperatureProvenance.value).toContain('EDDF via wxdecoder.com, observed 2026-11-21T16:20:00Z (retrieved, unverified)')
+    expect(step.pa.qnhProvenance.value).toContain('retrieved, unverified')
+    expect(step.inputKey.value).not.toBe(emptyKey)
+    expect(step.temperature.value).toBe('')
+    expect(step.pa.draft.qnh).toBe('')
+    weather.temperature = '7'
+    Object.assign(weather.qnh, { qnh: '29.90', qnhUnit: 'inHg' })
+    expect(step.temperatureResolved.value.value).toBe('7')
+    expect(step.pa.effectiveDraft.value).toMatchObject({ qnh: '29.90', qnhUnit: 'inHg' })
+    step.temperature.value = '8'
+    step.pa.draft.qnh = '1000'
+    expect(step.temperatureResolved.value.value).toBe('8')
+    expect(step.pa.effectiveDraft.value.qnh).toBe('1000')
+    step.temperature.value = ''; step.pa.draft.qnh = ''; weather.clear()
+    weather.currentMetar = { station: 'EDDF', time: 'later', values: { qnh: '1000' } }
+    expect(step.temperatureResolved.value.source).toBe('none')
+    expect(step.pa.effectiveDraft.value.qnh).toBe('1000')
+    weather.currentMetar = { station: 'EDDM', time: 'later', values: { qnh: '1000', temperature: '10' } }
+    expect(step.pa.effectiveDraft.value.qnh).toBe('')
+    expect(step.temperatureResolved.value.source).toBe('none')
+  })
+  scope.stop()
+})

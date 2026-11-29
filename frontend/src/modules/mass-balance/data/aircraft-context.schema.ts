@@ -9,14 +9,14 @@
  */
 import { z } from 'zod'
 import { CANONICAL_FUEL_TYPES } from '@/core/logic/fuel-density'
+import { OCCUPANCY_REQUIREMENTS, STATION_KINDS } from '@/core/domain/aircraft.types'
 
 const BurnSequenceEntrySchema = z.object({
   sequenceName: z.string(),
   ordinalPosition: z.number(),
 })
 
-// @IMP-MB-DATA-003@ (FROM: @REQ-FE-001@, @REQ-SYS-003@, H-002)
-// Converge the runtime context onto the fuel-type enum (CS-009 / TECH-011): a
+// Converge the runtime context onto the fuel-type enum: a
 // loose `z.array(z.string())` let arbitrary strings reach fuel-density, where a
 // typo / attacker value silently resolved to the 0.84 fallback and miscomputed
 // AvGas vs Jet-A mass. We accept the canonical keys PLUS the two deprecated
@@ -41,14 +41,22 @@ const ArmLookupEntrySchema = z.object({
 
 const LoadPointSchema = z.object({
   name: z.string().min(1),
+  kind: z.enum(STATION_KINDS).optional(),
+  occupancy: z.enum(OCCUPANCY_REQUIREMENTS).optional(),
   arm: z.number().nullable(),
   armLookup: z.array(ArmLookupEntrySchema),
   operationalLimit: z.number().nonnegative().nullable(),
   defaultQuantity: z.number().nonnegative(),
-  unit: z.string().min(1),
+  unit: z.string(),
   allowableCategories: z.array(z.enum(['Normal', 'Utility', 'Aerobatic'])).nullable(),
   fuelTank: FuelTankSchema.nullable(),
-})
+}).refine(
+  (lp) => lp.unit !== '' || (
+    lp.fuelTank !== null && lp.arm === null && lp.armLookup.length > 0 &&
+    (lp.kind === undefined || lp.kind === 'fuel')
+  ),
+  { message: 'REQUIRED', path: ['unit'] },
+)
 
 const EnvelopePointSchema = z.object({
   armOrMoment: z.number(),
@@ -70,7 +78,6 @@ const WeighingReportSchema = z.object({
   validFrom: z.string().min(1),
 })
 
-// @IMP-MB-DATA-002@ (FROM: @REQ-AD-020@, @REQ-AD-021@)
 const BatteryPackSchema = z.object({
   usableEnergyKwh: z.number().positive(),
   reserveFloorKwh: z.number().nonnegative(),
@@ -78,7 +85,6 @@ const BatteryPackSchema = z.object({
   chemistry: z.string().min(1).optional(),
 })
 
-// @IMP-MB-DATA-001@ (FROM: @REQ-MB-002@, @DES-ARCH-005@, @REQ-AC-005@)
 export const AircraftContextSchema = z.object({
   id: z.string().min(1),
   registration: z.string().min(1),

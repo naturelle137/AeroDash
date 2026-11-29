@@ -1,4 +1,3 @@
-<!-- @IMP-UI-SHARED-005@ (FROM: @REQ-UI-011@) -->
 <template>
   <!--
     Transient "undo" toast for recoverable destructive actions (delete aircraft,
@@ -40,7 +39,6 @@
 </template>
 
 <script setup lang="ts">
-// @IMP-UI-SHARED-006@ (FROM: @REQ-UI-011@)
 import { onBeforeUnmount, watch } from 'vue'
 
 const props = withDefaults(
@@ -49,7 +47,7 @@ const props = withDefaults(
     message: string
     actionLabel?: string
     dismissLabel?: string
-    /** Auto-dismiss window in ms. Audit UX-001 specifies 5–10s. */
+    /** Auto-dismiss window in ms (5–10 s). */
     duration?: number
   }>(),
   {

@@ -1,7 +1,46 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import CGEnvelopeChart from '../CGEnvelopeChart.vue'
 import type { MathCoreResult, EnvelopePoint } from '@/modules/mass-balance/stores/mass-balance.types'
+
+// useTheme is a module-level singleton; mock it so a test can pin the active
+// theme deterministically. The chart palette differs between light and dark,
+// and the dark palette is what the glare/contrast checks below assert against.
+const themeMock = vi.hoisted(() => ({ value: 'light' as 'light' | 'dark' }))
+vi.mock('@/shared/composables/useTheme', () => ({
+  useTheme: () => ({ theme: themeMock, toggleTheme: () => {} }),
+}))
+
+// Default every test back to light so a dark-mode block cannot leak.
+afterEach(() => {
+  themeMock.value = 'light'
+})
+
+// ─── WCAG relative-luminance / contrast helpers ─────────────────────────────
+// Used to verify the chart's severity colours stay legible against the dark
+// chart backdrop (DES-UX §3.2 night ops, §3.3 colour independence).
+function srgbToLinear(channel: number): number {
+  const c = channel / 255
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+}
+
+function relativeLuminance(hex: string): number {
+  const h = hex.replace('#', '')
+  const r = Number.parseInt(h.slice(0, 2), 16)
+  const g = Number.parseInt(h.slice(2, 4), 16)
+  const b = Number.parseInt(h.slice(4, 6), 16)
+  return 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b)
+}
+
+function contrastRatio(a: string, b: string): number {
+  const la = relativeLuminance(a)
+  const lb = relativeLuminance(b)
+  const [hi, lo] = la >= lb ? [la, lb] : [lb, la]
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+/** Dark chart backdrop: the chart renders inside `.prep-card` → `--color-surface-card` (#252525 dark). */
+const DARK_CHART_BACKDROP = '#252525'
 
 // ─── Test fixtures ───────────────────────────────────────────────────────────
 
@@ -21,8 +60,8 @@ function buildResult(overrides: Partial<MathCoreResult> = {}): MathCoreResult {
     takeoffCenterOfGravityPoint: { arm: 1.91, mass: 520, moment: 993.2 },
     landingCenterOfGravityPoint: { arm: 1.89, mass: 490, moment: 925.8 },
     migrationPath: [
-      { arm: 1.91, mass: 520, label: 'Takeoff' },
-      { arm: 1.89, mass: 490, label: 'Landing' },
+      { arm: 1.91, mass: 520, moment: 993.2, label: 'Takeoff' },
+      { arm: 1.89, mass: 490, moment: 925.8, label: 'Landing' },
     ],
     ...overrides,
   }
@@ -87,10 +126,11 @@ describe('CGEnvelopeChart — chart rendering', () => {
 // ─── ariaLabel computed branches ─────────────────────────────────────────────
 
 describe('CGEnvelopeChart — ariaLabel', () => {
-  it('includes SAFE and TOM mass when severity is success', () => {
+  it('uses neutral wording and TOM mass when severity is success', () => {
     const wrapper = mountChart({ result: buildResult(), severity: 'success' })
 
-    expect(wrapper.find('svg').attributes('aria-label')).toContain('SAFE')
+    expect(wrapper.find('svg').attributes('aria-label')).toContain('inside entered envelope')
+    expect(wrapper.find('svg').attributes('aria-label')).not.toContain('SAFE')
     expect(wrapper.find('svg').attributes('aria-label')).toContain('520.0 kg')
   })
 
@@ -129,12 +169,23 @@ describe('CGEnvelopeChart — severity palette', () => {
     expect(polygon.attributes('stroke')).toBe('#9e9e9e')
   })
 
-  it('applies success (green) fill to the envelope polygon when severity is success', () => {
+  it('applies a neutral, non-green fill distinct from pending when severity is success', () => {
     const wrapper = mountChart({ result: buildResult(), severity: 'success' })
+    const pending = envelopePolygon(mountChart({ result: buildResult(), severity: null }))
 
     const polygon = envelopePolygon(wrapper)
-    expect(polygon.attributes('fill')).toBe('rgba(76,175,80,0.10)')
-    expect(polygon.attributes('stroke')).toBe('#388e3c')
+    expect(polygon.attributes('fill')).toBe('rgba(84,110,122,0.10)')
+    expect(polygon.attributes('stroke')).toBe('#546e7a')
+    expect(polygon.attributes('stroke')).not.toBe(pending.attributes('stroke'))
+    expect(wrapper.find('path').attributes('stroke')).not.toMatch(/#2e7d32|#388e3c|#a5d6a7/i)
+  })
+
+  it('keeps the dark-theme calculated-inside palette neutral and distinct from pending', () => {
+    themeMock.value = 'dark'
+    const inside = envelopePolygon(mountChart({ result: buildResult(), severity: 'success' }))
+    const pending = envelopePolygon(mountChart({ result: buildResult(), severity: null }))
+    expect(inside.attributes('stroke')).toBe('#90a4ae')
+    expect(inside.attributes('stroke')).not.toBe(pending.attributes('stroke'))
   })
 
   it('applies warning (orange) fill to the envelope polygon when severity is warning', () => {
@@ -201,10 +252,13 @@ describe('CGEnvelopeChart — migration path rendering', () => {
     expect(wrapper.find('path').exists()).toBe(true)
   })
 
-  it('does not render a migration path when graphType is moment', () => {
+  // MigrationPoint carries `moment`, so the burn-down path renders in
+  // moment-graph mode using the per-point `moment` value rather than
+  // being omitted.
+  it('renders a migration path when graphType is moment and MigrationPoints carry `moment`', () => {
     const wrapper = mountChart({ result: buildResult(), graphType: 'moment', severity: 'success' })
 
-    expect(wrapper.find('path').exists()).toBe(false)
+    expect(wrapper.find('path').exists()).toBe(true)
   })
 
   it('does not render a migration path when result is null', () => {
@@ -214,7 +268,7 @@ describe('CGEnvelopeChart — migration path rendering', () => {
   })
 
   it('does not render a migration path when migrationPath has fewer than 2 points', () => {
-    const result = buildResult({ migrationPath: [{ arm: 1.91, mass: 520 }] })
+    const result = buildResult({ migrationPath: [{ arm: 1.91, mass: 520, moment: 993.2 }] })
     const wrapper = mountChart({ result, graphType: 'arm' })
 
     expect(wrapper.find('path').exists()).toBe(false)
@@ -236,8 +290,8 @@ describe('CGEnvelopeChart — migration path rendering', () => {
       takeoffCenterOfGravityPoint: { arm: 1.9, mass: 500, moment: 950 },
       landingCenterOfGravityPoint: { arm: 1.9, mass: 500, moment: 950 },
       migrationPath: [
-        { arm: 1.9, mass: 500, label: 'Takeoff' },
-        { arm: 1.9, mass: 500, label: 'Landing' },
+        { arm: 1.9, mass: 500, moment: 950, label: 'Takeoff' },
+        { arm: 1.9, mass: 500, moment: 950, label: 'Landing' },
       ],
     })
     const wrapper = mountChart({ result, graphType: 'arm', severity: 'success' })
@@ -255,8 +309,8 @@ describe('CGEnvelopeChart — migration path rendering', () => {
       takeoffCenterOfGravityPoint: { arm: 1.901, mass: 500, moment: 950.5 },
       landingCenterOfGravityPoint: { arm: 1.902, mass: 500, moment: 951 },
       migrationPath: [
-        { arm: 1.901, mass: 500, label: 'Takeoff' },
-        { arm: 1.902, mass: 500, label: 'Landing' },
+        { arm: 1.901, mass: 500, moment: 950.5, label: 'Takeoff' },
+        { arm: 1.902, mass: 500, moment: 951, label: 'Landing' },
       ],
     })
     const wrapper = mountChart({ result, graphType: 'arm', severity: 'success' })
@@ -269,8 +323,8 @@ describe('CGEnvelopeChart — migration path rendering', () => {
   it('renders both the migration path line and the arrowhead when on-screen length exceeds 3× the arrow length', () => {
     const result = buildResult({
       migrationPath: [
-        { arm: 1.85, mass: 520, label: 'Takeoff' },
-        { arm: 1.95, mass: 440, label: 'Landing' },
+        { arm: 1.85, mass: 520, moment: 962, label: 'Takeoff' },
+        { arm: 1.95, mass: 440, moment: 858, label: 'Landing' },
       ],
     })
     const wrapper = mountChart({ result, graphType: 'arm', severity: 'success' })
@@ -379,20 +433,20 @@ describe('CGEnvelopeChart — CG markers', () => {
 // ─── xAxisLabel computed branch ──────────────────────────────────────────────
 
 describe('CGEnvelopeChart — axis labels', () => {
-  it('displays "CG Arm" on the x-axis when graphType is arm', () => {
+  it('displays "CG Arm (m)" on the x-axis when graphType is arm', () => {
     const wrapper = mountChart({ graphType: 'arm' })
 
     const axisLabels = wrapper.findAll('text.axis-label')
     const xLabel = axisLabels[0]!
-    expect(xLabel.text()).toBe('CG Arm')
+    expect(xLabel.text()).toBe('CG Arm (m)')
   })
 
-  it('displays "CG Moment" on the x-axis when graphType is moment', () => {
+  it('displays "CG Moment (kg·m)" on the x-axis when graphType is moment', () => {
     const wrapper = mountChart({ graphType: 'moment' })
 
     const axisLabels = wrapper.findAll('text.axis-label')
     const xLabel = axisLabels[0]!
-    expect(xLabel.text()).toBe('CG Moment')
+    expect(xLabel.text()).toBe('CG Moment (kg·m)')
   })
 
   it('always displays "Mass (kg)" on the y-axis', () => {
@@ -409,8 +463,8 @@ describe('CGEnvelopeChart — dataPoints coordinate mode', () => {
   it('includes migration path points in scale calculation when graphType is arm', () => {
     const result = buildResult({
       migrationPath: [
-        { arm: 1.70, mass: 400 },
-        { arm: 2.10, mass: 550 },
+        { arm: 1.70, mass: 400, moment: 680 },
+        { arm: 2.10, mass: 550, moment: 1155 },
       ],
     })
     const wrapper = mountChart({ result, graphType: 'arm', severity: 'success' })
@@ -481,6 +535,14 @@ describe('CGEnvelopeChart — tick label formatting', () => {
       zeroFuelCenterOfGravityPoint: { arm: 1.0, mass: 480, moment: 1.0 },
       takeoffCenterOfGravityPoint: { arm: 1.1, mass: 520, moment: 1.1 },
       landingCenterOfGravityPoint: { arm: 1.05, mass: 490, moment: 1.05 },
+      // The migration path contributes to moment-axis bounds, so override
+      // the default fixture's large moments (1012, 950) which would
+      // otherwise inflate the tick step beyond the 0.1 range the test
+      // is checking.
+      migrationPath: [
+        { arm: 1.1, mass: 520, moment: 1.1, label: 'Takeoff' },
+        { arm: 1.05, mass: 490, moment: 1.05, label: 'Landing' },
+      ],
     })
     const wrapper = mount(CGEnvelopeChart, {
       props: { envelope, result, graphType: 'moment', severity: 'success' },
@@ -511,5 +573,105 @@ describe('CGEnvelopeChart — envelope polygon opacity', () => {
     const wrapper = mountChart({ result: buildResult(), severity: 'success' })
 
     expect(envelopePolygon(wrapper).attributes('opacity')).toBe('1')
+  })
+})
+
+// ─── Colour-independent severity shape (DES-UX §3.3) ─────────────────────────
+// Each severity must be tellable apart by SHAPE, not colour alone, so the
+// state survives cockpit glare and colour-blind vision:
+//   success / neutral → circle ·  warning → triangle ·  critical → cross (×)
+describe('CGEnvelopeChart — colour-independent severity shape', () => {
+  function shapeCounts(wrapper: ReturnType<typeof mountChart>) {
+    return {
+      circles: wrapper.findAll('circle.cg-point-marker--circle').length,
+      triangles: wrapper.findAll('polygon.cg-point-marker--triangle').length,
+      crosses: wrapper.findAll('g.cg-point-marker--cross').length,
+    }
+  }
+
+  it('renders SAFE points as circles only (no triangle, no cross)', () => {
+    const counts = shapeCounts(mountChart({ result: buildResult(), severity: 'success' }))
+
+    expect(counts).toEqual({ circles: 3, triangles: 0, crosses: 0 })
+  })
+
+  it('renders WARNING points as triangles only — a distinct shape from SAFE', () => {
+    const counts = shapeCounts(mountChart({ result: buildResult(), severity: 'warning' }))
+
+    expect(counts).toEqual({ circles: 0, triangles: 3, crosses: 0 })
+  })
+
+  it('renders CRITICAL points as crosses only (no circle, no triangle)', () => {
+    const counts = shapeCounts(mountChart({ result: buildResult(), severity: 'critical' }))
+
+    expect(counts).toEqual({ circles: 0, triangles: 0, crosses: 3 })
+  })
+
+  it('renders neutral (null severity) points as circles', () => {
+    const counts = shapeCounts(mountChart({ result: buildResult(), severity: null }))
+
+    expect(counts).toEqual({ circles: 3, triangles: 0, crosses: 0 })
+  })
+
+  it('gives the WARNING triangle three vertices and still applies the warning colour', () => {
+    const wrapper = mountChart({ result: buildResult(), severity: 'warning' })
+
+    const triangle = wrapper.find('polygon.cg-point-marker--triangle')
+    const vertices = triangle.attributes('points')!.trim().split(/\s+/)
+    expect(vertices).toHaveLength(3) // a triangle, not a circle
+    // Colour is retained alongside the shape — redundant, not replaced.
+    expect(triangle.attributes('fill')).toBe('#ef6c00') // light-mode warning
+  })
+})
+
+// ─── Dark-mode contrast (DES-UX §3.2 night ops / glare legibility) ───────────
+describe('CGEnvelopeChart — dark-mode AAA contrast', () => {
+  beforeEach(() => {
+    themeMock.value = 'dark'
+  })
+
+  it('SAFE marker colour clears WCAG AAA (≥ 7:1) against the dark backdrop', () => {
+    const wrapper = mountChart({ result: buildResult(), severity: 'success' })
+
+    const fill = wrapper.find('circle.cg-point-marker--circle').attributes('fill')!
+    expect(contrastRatio(fill, DARK_CHART_BACKDROP)).toBeGreaterThanOrEqual(7)
+  })
+
+  it('WARNING marker colour clears WCAG AAA (≥ 7:1) against the dark backdrop', () => {
+    const wrapper = mountChart({ result: buildResult(), severity: 'warning' })
+
+    const fill = wrapper.find('polygon.cg-point-marker--triangle').attributes('fill')!
+    expect(contrastRatio(fill, DARK_CHART_BACKDROP)).toBeGreaterThanOrEqual(7)
+  })
+
+  it('CRITICAL marker colour clears WCAG AAA (≥ 7:1) against the dark backdrop', () => {
+    const wrapper = mountChart({ result: buildResult(), severity: 'critical' })
+
+    const stroke = wrapper.find('g.cg-point-marker--cross line').attributes('stroke')!
+    expect(contrastRatio(stroke, DARK_CHART_BACKDROP)).toBeGreaterThanOrEqual(7)
+  })
+
+  it('SAFE and CRITICAL marker colours are distinguishable, not near-identical hues', () => {
+    const safe = mountChart({ result: buildResult(), severity: 'success' })
+      .find('circle.cg-point-marker--circle')
+      .attributes('fill')!
+    const critical = mountChart({ result: buildResult(), severity: 'critical' })
+      .find('g.cg-point-marker--cross line')
+      .attributes('stroke')!
+
+    expect(safe).not.toBe(critical)
+  })
+
+  it('every severity envelope stroke stays legible (≥ 4.5:1) for glare', () => {
+    for (const severity of ['success', 'warning', 'critical'] as const) {
+      const wrapper = mountChart({ result: buildResult(), severity })
+      // Envelope polygon is the second <polygon> (arrowhead marker is first).
+      const stroke = wrapper.findAll('polygon')[1]!.attributes('stroke')!
+      expect(contrastRatio(stroke, DARK_CHART_BACKDROP)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('contrast helper is sound (white on black resolves to 21:1)', () => {
+    expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 0)
   })
 })
