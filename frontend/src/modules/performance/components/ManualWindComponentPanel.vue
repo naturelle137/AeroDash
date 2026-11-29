@@ -38,6 +38,7 @@ const input = defineModel<WindComponentInput>({ default: () => reactive({ runway
 // A heading typed for one runway must not silently apply to another selected runway.
 watch(() => runwayStore.current?.record.runway && [runwayStore.current.record.runway.aerodrome, runwayStore.current.record.runway.designator, runwayStore.current.record.runway.heading], () => { input.value.runwayHeading = '' }, { flush: 'sync' })
 watch(() => [input.value.windDirection, input.value.windSpeed, input.value.unit], () => { input.value.gustSpeed = '' }, { flush: 'sync' })
+watch([() => wind.value.source, () => wind.value.value.windDirection, () => wind.value.value.windSpeed, () => wind.value.value.unit], () => { input.value.gustSpeed = '' }, { flush: 'sync' })
 const gustResult = computed(() => effective.value.gustSpeed?.trim() ? computeWindComponents({ ...effective.value, windSpeed: effective.value.gustSpeed ?? '' }) : null)
 // Computed, so results recompute or clear synchronously with every edit.
 const result = computed(() => computeWindComponents(effective.value))

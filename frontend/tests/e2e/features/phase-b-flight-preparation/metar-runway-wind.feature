@@ -10,7 +10,8 @@ Feature: Current METAR runway wind
     And the pilot saves a synthetic runway with a heading
     And a synthetic METAR is retrieved
     Then current METAR wind is used for the runway at "<width>"
-    When the pilot overrides and clears the runway wind
+    When the pilot enters a gust and the METAR wind changes at "<width>"
+    And the pilot overrides and clears the runway wind
     Then unavailable METAR wind produces no components
 
     Examples:

@@ -38,6 +38,24 @@ Then('current METAR wind is used for the runway at {string}', async ({ page, $te
   await $testInfo.attach(`METAR QNH ${width}`, { path: qnhPath, contentType: 'image/png' })
 })
 
+When('the pilot enters a gust and the METAR wind changes at {string}', async ({ page, $testInfo }, width: string) => {
+  await page.locator('#wind-gust').fill('20')
+  await expect(page.getByLabel('Gust components')).toContainText('20.0 kt')
+  await page.unroute('https://wxdecoder.com/api/wx/EDDF')
+  const time = new Date(); time.setUTCSeconds(0, 0)
+  const stamp = `${String(time.getUTCDate()).padStart(2, '0')}${String(time.getUTCHours()).padStart(2, '0')}${String(time.getUTCMinutes()).padStart(2, '0')}Z`
+  await page.route('https://wxdecoder.com/api/wx/EDDF', route => route.fulfill({ json: { metar: { station: 'EDDF', raw: `EDDF ${stamp} 17008KT CAVOK`, reportTime: time.toISOString(), reportTimeKnown: true } }, headers: { 'access-control-allow-origin': '*' } }))
+  await page.getByRole('button', { name: 'Check METAR' }).click()
+  await expect(page.locator('#prep-card-weather')).toContainText('17008KT')
+  await expect(page.locator('#wind-gust')).toHaveValue('')
+  await expect(page.getByLabel('Gust components')).toHaveCount(0)
+  await expect(page.locator('[aria-label="Wind components"]')).toContainText('Headwind8.0 kt')
+  await page.locator('#wind-gust').scrollIntoViewIfNeeded()
+  const path = $testInfo.outputPath(`metar-gust-cleared-${width}.png`)
+  await page.screenshot({ path })
+  await $testInfo.attach(`METAR gust cleared ${width}`, { path, contentType: 'image/png' })
+})
+
 When('the pilot overrides and clears the runway wind', async ({ page }) => {
   await page.locator('#wind-direction').fill('170')
   await page.locator('#wind-speed').fill('10')
