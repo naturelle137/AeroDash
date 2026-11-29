@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Estimate take-off ground roll on wet grass from FSM 3/75 rows 5a and 5b only after the pilot explicitly confirms damp grass without standing water.
 - Summarize active preparation notifications and unavailable assessments.
 - Include current weather provenance and unavailable values in the Briefing Pack.
 - Expose offline manual runway entry from Airport navigation.
