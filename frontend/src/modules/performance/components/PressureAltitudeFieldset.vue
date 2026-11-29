@@ -37,7 +37,7 @@ function paError(field: PressureAltitudeField): string | undefined {
     <section v-if="method === 'qnh-elevation'" aria-label="QNH and field elevation">
       <InfoPopover term="qnh" /><InputHelp label="QNH">QNH is the aerodrome pressure setting reduced to mean sea level. Enter the current setting for this aerodrome in hPa or inHg, with field elevation in ft or m.</InputHelp>
       <div class="fields">
-        <div class="value-unit"><label for="pa-qnh">QNH<input id="pa-qnh" v-model="draft.qnh" type="text" inputmode="decimal" :placeholder="draft.qnh === '' ? effectiveDraft.qnh : ''" :aria-invalid="!!paError('qnh')" aria-describedby="pa-qnh-source" /></label>
+        <div class="value-unit"><label for="pa-qnh">QNH<input id="pa-qnh" v-model="draft.qnh" type="text" inputmode="decimal" :placeholder="draft.qnh === '' && draft.qnhUnit === effectiveDraft.qnhUnit ? effectiveDraft.qnh : ''" :aria-invalid="!!paError('qnh')" aria-describedby="pa-qnh-source" /></label>
         <div class="field unit-field">
           <label class="sr-only" for="pa-qnh-unit">QNH unit</label>
           <select id="pa-qnh-unit" v-model="draft.qnhUnit" :aria-invalid="!!paError('qnhUnit')">
