@@ -1,5 +1,10 @@
 # AeroDash Software Requirements - Fuel & Endurance (FE)
 
+## Design References
+
+- [Trip arrival estimate](../../ARCHITECTURE.md#trip-arrival-estimate)
+- [Powertrain discriminator](../architecture/adr/009-powertrain-discriminator.md)
+
 ## Requirements
 
 ### REQ-FE-001: Fuel Density Calculation
