@@ -1,0 +1,90 @@
+<template>
+  <div class="operating-cost-section">
+    <div class="field-group">
+      <label :for="`${sectionId}-cost`">Operating cost per flight hour</label>
+      <input
+        :id="`${sectionId}-cost`"
+        :value="costText"
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        :aria-invalid="error ? 'true' : undefined"
+        :aria-describedby="`${sectionId}-cost-hint`"
+        @input="emit('update:costText', ($event.target as HTMLInputElement).value)"
+      />
+      <span :id="`${sectionId}-cost-hint`" class="field-hint">
+        Optional. Amount per flight hour in your own currency; no currency is assumed or
+        converted. Leave empty to store nothing. It does not affect Mass &amp; Balance,
+        performance or fuel results and is left out of exports unless you opt in.
+      </span>
+      <span v-if="error" class="field-error" role="alert">{{ error }}</span>
+    </div>
+    <label class="checkbox-row">
+      <input
+        type="checkbox"
+        :checked="fuelCostIncluded"
+        @change="emit('update:fuelCostIncluded', ($event.target as HTMLInputElement).checked)"
+      />
+      <span>Fuel included</span>
+    </label>
+  </div>
+</template>
+
+<script setup lang="ts">
+defineProps<{
+  sectionId: string
+  costText: string
+  fuelCostIncluded: boolean
+  error: string
+}>()
+
+const emit = defineEmits<{
+  (e: 'update:costText', value: string): void
+  (e: 'update:fuelCostIncluded', value: boolean): void
+}>()
+</script>
+
+<style scoped>
+.operating-cost-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.field-group label {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.field-group input[type='text'] {
+  padding: 0.5rem;
+  border: 1px solid var(--color-border, #d1d5db);
+  border-radius: 4px;
+  font-size: 1rem;
+  min-height: 44px;
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #111827);
+}
+.field-hint {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary, #6b7280);
+}
+.field-error {
+  font-size: 0.8125rem;
+  color: var(--color-critical, #dc2626);
+}
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-size: 0.9375rem;
+}
+.checkbox-row input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+</style>
