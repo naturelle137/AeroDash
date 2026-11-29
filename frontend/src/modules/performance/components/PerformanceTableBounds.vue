@@ -32,6 +32,14 @@ h3 { margin: 0; }
 .table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
 th, td { border: 1px solid var(--color-border); padding: .4rem .6rem; text-align: left; }
+@media (max-width: 600px) {
+  thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  tr, th, td { display: block; }
+  td::before { font-weight: bold; }
+  td:nth-child(2)::before { content: 'Mass: '; }
+  td:nth-child(3)::before { content: 'Pressure altitude: '; }
+  td:nth-child(4)::before { content: 'Temperature: '; }
+}
 p { margin: 0; line-height: 1.6; }
 [role="alert"] { padding: .75rem; border-left: 4px solid var(--color-warning, #ba7b24); }
 </style>
