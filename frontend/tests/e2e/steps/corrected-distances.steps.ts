@@ -84,6 +84,24 @@ Then('the corrected takeoff distances are marked as an estimate from the LBA adv
   await expect(region).toContainText('supplies no wind correction')
 })
 
+When('the pilot saves the standing water depth {string} cm', async ({ page }, depth: string) => {
+  await page.getByLabel('Depth (cm), optional', { exact: true }).fill(depth)
+  await page.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+})
+
+Then('the corrected takeoff distances apply the LBA standing water estimate for {string} cm', async ({ page }, depth: string) => {
+  const region = takeoff(page)
+  await expect(region).toContainText('ESTIMATED (FSM 3/75)')
+  await expect(region).toContainText(`pilot-entered depth of ${depth} cm`)
+})
+
+Then('the corrected takeoff distances disclose the unapplied standing water correction', async ({ page }) => {
+  const region = takeoff(page)
+  await expect(region).toContainText('standing water correction was not applied')
+  await expect(region).toContainText('explicit depth above 0 and at most 1 cm')
+})
+
 Then('the corrected distance evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
   expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
   await takeoff(page).scrollIntoViewIfNeeded()

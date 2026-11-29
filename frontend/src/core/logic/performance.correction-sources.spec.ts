@@ -157,6 +157,16 @@ describe('assessCorrectionSources', () => {
     expect(entry.candidates.every((candidate) => codes(candidate.reasons).includes('runway-condition-missing'))).toBe(true)
   })
 
+  it.each(['standing-water', 'slush'] as const)('selects the %s estimate only for a finite depth within its source limit', (condition) => {
+    for (const depthCm of [undefined, NaN, Infinity, 0, -1, 1.01, 0.1, 1]) {
+      const surface: RunwayFacts = { label: 'TEST 09', surface: { type: 'paved', condition, depthCm } }
+      const entry = item(assessCorrectionSources(facts(), surface), 'surface', 'takeoff')
+      const valid = depthCm !== undefined && Number.isFinite(depthCm) && depthCm > 0 && depthCm <= 1
+      expect(entry.selected?.id).toBe(valid ? 'fsm-surface' : undefined)
+      expect(reasonsOf(entry, 'fsm-surface')).toEqual(valid ? [] : [{ code: 'depth-not-within-source', condition, maxCm: 1 }])
+    }
+  })
+
   it('flags stored legacy surface factors as ignored', () => {
     expect(assessed(assessCorrectionSources(facts({ legacySurfaceFactors: 2 }), null)).legacyFactorsIgnored).toBe(true)
   })

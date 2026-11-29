@@ -11,7 +11,9 @@
  *   flown on grass is never reduced.
  * - Downhill slope and headwind are not credited. The source gives no take-off headwind credit and no
  *   slope range; a tailwind has no value in the source and cannot be estimated.
- * - No 15 m to 50 ft conversion is made; wet, soft, standing water, slush, snow and ice have no unambiguous source row.
+ * - Paved standing water and slush (row 6a, +30 %, ground roll only, chained after slope) apply only for an explicit
+ *   depth above 0 and at most 1 cm; zero depth is not standing water, and a missing or deeper depth has no row.
+ * - No 15 m to 50 ft conversion is made; wet, soft, snow and ice have no unambiguous source row.
  *
  * @see docs/architecture/performance-correction-sources.md
  */
@@ -25,14 +27,22 @@ export const FSM_SURFACE_SURCHARGES_PCT = {
   'unpaved:long-grass': [20, 20],
   'grass:long-grass': [20, 20],
   'unpaved:damaged-turf': [20, 10],
+  'paved:standing-water': [30],
+  'paved:slush': [30],
   'grass:damaged-turf': [20, 10],
 } as const satisfies Record<string, readonly number[]>
+
+/** Source row 6a covers standing water and slush "max 1 cm"; deeper or unstated depth has no row. */
+export const FSM_DEPTH_SURFACES = ['paved:standing-water', 'paved:slush'] as const
+export const FSM_MAX_DEPTH_CM = 1
 
 export type FsmTakeoffInput = {
   groundRoll: number
   distanceOver50ft: number
   /** `type:condition` of the declared runway surface, e.g. `unpaved:dry-short-grass`. */
   surface: string
+  /** Pilot-entered depth in cm; required for `paved:standing-water` and `paved:slush`, never inferred. */
+  depthCm?: number
   /** Positive headwind, negative tailwind, knots. */
   headwindKt: number
   /** Positive uphill, percent. */
@@ -43,7 +53,7 @@ export type FsmNotCredited = 'headwind' | 'favourable-slope'
 
 export type FsmTakeoffResult =
   | { status: 'estimated'; groundRoll: number; distanceOver50ft: number; notCredited: FsmNotCredited[] }
-  | { status: 'unsupported'; reason: 'tailwind' | 'surface'; }
+  | { status: 'unsupported'; reason: 'tailwind' | 'surface' | 'depth' }
 
 export function estimateFsmTakeoff(input: FsmTakeoffInput): FsmTakeoffResult {
   const { groundRoll, distanceOver50ft, headwindKt, slopePercent } = input
@@ -54,6 +64,11 @@ export function estimateFsmTakeoff(input: FsmTakeoffInput): FsmTakeoffResult {
   if (headwindKt < 0) return { status: 'unsupported', reason: 'tailwind' }
   const surcharges = (FSM_SURFACE_SURCHARGES_PCT as Record<string, readonly number[] | undefined>)[input.surface]
   if (surcharges === undefined) return { status: 'unsupported', reason: 'surface' }
+
+  if ((FSM_DEPTH_SURFACES as readonly string[]).includes(input.surface)
+    && !(Number.isFinite(input.depthCm) && input.depthCm! > 0 && input.depthCm! <= FSM_MAX_DEPTH_CM)) {
+    return { status: 'unsupported', reason: 'depth' }
+  }
 
   const notCredited: FsmNotCredited[] = []
   if (headwindKt > 0) notCredited.push('headwind')
