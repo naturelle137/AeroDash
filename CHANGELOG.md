@@ -38,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Engineering
 
+- Exercise rapid preparation changes, briefing invalidation and reload with synthetic browser journeys.
+
 - Drop the signed-commit requirement from contributor rules, PR template and ADR-319/321.
 - Record disclaimer acknowledgement gate status and verify its blocked shell.
 - Link fuel and endurance requirements to their existing architecture.
