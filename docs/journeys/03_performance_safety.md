@@ -72,3 +72,7 @@ Focus: Behaviour at the limits of the performance envelope — extrapolation, ov
 | **Export**        | Generates a PDF briefing pack.                                                               | "Let me print this for my kneeboard."                                                                                                                                                                              | The exported PDF carries the "ESTIMATED (CAA SSL 07)" flag on the derived distance value, ensuring the paper copy reflects the same data provenance the pilot saw on screen.         |
 
 **Outcome:** The pilot receives a usable — but clearly flagged — takeoff distance even when the POH lacks the data. The "ESTIMATED" flag ensures full transparency: the pilot knows the obstacle clearance distance is a conservative generic factor ($\times 1.9$), not a certified airframe-specific value.
+
+### UJ-STRESS-001: Rapid preparation changes
+
+A pilot alternates synthetic aircraft, runway and wind entries. Performance and the Briefing Pack show only the current preparation; unavailable results are withheld. Evidence: `stress-invalidation.feature`, UJ-STRESS-001 (Chromium, desktop and mobile). Synthetic data verifies software wiring only.
