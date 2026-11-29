@@ -135,6 +135,10 @@ export const INFO_TERMS = {
     en: { label: 'Wind speed and gust', explanation: 'Enter the wind speed and, if known, the gust speed in the selected unit. Gust components are assessed separately.' },
     de: { label: 'Windgeschwindigkeit und Böen', explanation: 'Windgeschwindigkeit und, falls bekannt, Böengeschwindigkeit in der gewählten Einheit eingeben. Böenkomponenten werden getrennt betrachtet.' },
   },
+  lookupMasses: {
+    en: { label: 'Performance lookup masses', explanation: 'Takeoff mass comes from the current mass-and-balance result and is used for takeoff roll (TOR) and distance (TOD). Landing roll (LR) and distance (LD) use the estimated trip-arrival mass, not the all-usable-fuel-burned endpoint.' },
+    de: { label: 'Massen für die Leistungsabfrage', explanation: 'Die Startmasse stammt aus der aktuellen Massen- und Schwerpunktberechnung und wird für Startrollstrecke (TOR) und Startstrecke (TOD) verwendet. Landerollstrecke (LR) und Landestrecke (LD) verwenden die geschätzte Ankunftsmasse, nicht den Endpunkt nach Verbrauch des gesamten ausfliegbaren Kraftstoffs.' },
+  },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
 export type InfoTermId = keyof typeof INFO_TERMS
