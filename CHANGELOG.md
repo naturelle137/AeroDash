@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Summarize active preparation notifications and unavailable assessments.
 - Include current weather provenance and unavailable values in the Briefing Pack.
 - Expose offline manual runway entry from Airport navigation.
 - Add English and German guides to current flight preparation workflows and limitations.
