@@ -142,7 +142,8 @@ AeroDash holds one surface condition per runway, so only one row beyond 5a is ev
 | `damaged-turf` (grass, unpaved) | **Estimable:** 5a then 5d, ×1.20 × 1.10 | One source row, no precondition |
 | `wet-grass`, `wet-unpaved` | Unsupported | "Wet" spans damp ground (5b) and puddles (6a); the source separates them by a thumb test and a depth |
 | `soft-ground`, `wet-soft-ground` | Unsupported | Source does not say whether 5b is also taken for soft ground ("zutreffendenfalls"); omitting it understates, adding it is an unstated reading |
-| paved `standing-water`, `slush` | Unsupported | 6a needs depth ≤1 cm; AeroDash records no depth |
+| paved `standing-water`, `slush` with explicit depth >0 and ≤1 cm | **Estimable:** 6a, ×1.30 on the ground roll, after slope | The pilot enters the depth in cm; it is never inferred. Zero is rejected: no depth is not standing water (choose Wet, which stays unsupported). The depth is saved with the runway and any change withdraws the result |
+| paved `standing-water`, `slush` without depth, or deeper than 1 cm | Unsupported | 6a is defined only for max 1 cm; the correction is disclosed as not applied |
 | paved `snow`, grass/unpaved `snow-ice` | Unsupported | 6b/6c need snow type and depth; AeroDash records neither |
 | paved `wet`, `ice` | Unsupported | No source row |
 

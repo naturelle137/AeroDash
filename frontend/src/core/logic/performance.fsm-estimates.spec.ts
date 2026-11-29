@@ -23,6 +23,21 @@ describe('estimateFsmTakeoff', () => {
     expect(result.distanceOver50ft).toBeCloseTo(expected + 300)
   })
 
+  describe('paved standing water and slush (row 6a)', () => {
+    it.each(['paved:standing-water', 'paved:slush'])('adds 30 %% to the ground roll of %s for an explicit depth of 1 cm', (surface) => {
+      expect(estimateFsmTakeoff({ ...base, surface, depthCm: 1 })).toEqual({ status: 'estimated', groundRoll: 520, distanceOver50ft: 820, notCredited: [] })
+      const sloped = estimateFsmTakeoff({ ...base, surface, depthCm: 0.2, slopePercent: 2 })
+      if (sloped.status !== 'estimated') throw new Error('expected estimate')
+      expect(sloped.groundRoll).toBeCloseTo(400 * 1.2 * 1.3)
+    })
+    it.each([undefined, 0, -1, 1.0001, 5, Number.NaN, Number.POSITIVE_INFINITY])('has no row for depth %s', (depthCm) => {
+      expect(estimateFsmTakeoff({ ...base, surface: 'paved:slush', depthCm })).toEqual({ status: 'unsupported', reason: 'depth' })
+    })
+    it('ignores depth for other surfaces', () => {
+      expect(estimateFsmTakeoff({ ...base, depthCm: 5 })).toMatchObject({ groundRoll: 400 })
+    })
+  })
+
   it('chains slope then grass on the ground roll and keeps the airborne part', () => {
     const result = estimateFsmTakeoff({ ...base, surface: 'unpaved:dry-short-grass', slopePercent: 2 })
     if (result.status !== 'estimated') throw new Error('expected estimate')
@@ -56,7 +71,7 @@ describe('estimateFsmTakeoff', () => {
 
   it('refuses tailwind and surfaces without an unambiguous source row', () => {
     expect(estimateFsmTakeoff({ ...base, headwindKt: -1 })).toEqual({ status: 'unsupported', reason: 'tailwind' })
-    for (const surface of ['unpaved:wet-soft-ground', 'paved:wet', 'unpaved:wet-grass', 'unpaved:soft-ground', 'unpaved:standing-water', 'paved:slush', 'unpaved:snow-ice', 'paved:ice']) {
+    for (const surface of ['unpaved:wet-soft-ground', 'paved:wet', 'unpaved:wet-grass', 'unpaved:soft-ground', 'unpaved:standing-water', 'unpaved:snow-ice', 'paved:ice']) {
       expect(estimateFsmTakeoff({ ...base, surface })).toEqual({ status: 'unsupported', reason: 'surface' })
     }
   })

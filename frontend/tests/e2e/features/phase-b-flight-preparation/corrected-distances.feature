@@ -52,6 +52,28 @@ Feature: Corrected takeoff and landing distances
       | 1440  | 1000   |
       | 390   | 844    |
 
+  Scenario Outline: Offline paved standing water estimate needs an explicit depth of at most 1 cm
+    Given the raw POH workflow viewport is <width> by <height>
+    And the production app is cached for offline performance
+    When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
+    And the pilot opens Performance
+    And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot goes offline
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Standing water"
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
+    Then the corrected takeoff distances disclose the unapplied standing water correction
+    When the pilot saves the standing water depth "1" cm
+    Then the corrected takeoff distances apply the LBA standing water estimate for "1" cm
+    And the corrected distance evidence is captured as "standing-water-<width>"
+    When the pilot saves the standing water depth "2" cm
+    Then the corrected takeoff distances disclose the unapplied standing water correction
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
   Scenario Outline: Unsupported corrections retain the selected safety factor
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg

@@ -3,6 +3,7 @@ import {
   EMPTY_MANUAL_RUNWAY_DRAFT,
   MANUAL_RUNWAY_RECORD_VERSION,
   ManualRunwayRecordSchema,
+  ManualRunwaySchema,
   createManualRunwayRecord,
   airacCycleStart,
   airacCyclesSinceSave,
@@ -24,7 +25,7 @@ import { FT_TO_M } from './unit-conversion-constants'
 // Synthetic runway; not a real aerodrome or published declaration.
 const draft = (patch: Partial<ManualRunwayDraft> = {}): ManualRunwayDraft => ({
   aerodrome: 'TEST', designator: '09L', heading: '', tora: '1000', toraUnit: 'ft', lda: '600', ldaUnit: 'm', toda: '', todaUnit: '',
-  fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', source: '', effectiveDate: '', expiryDate: '', ...patch,
+  fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', surfaceDepthCm: '', source: '', effectiveDate: '', expiryDate: '', ...patch,
 })
 function valid(input: ManualRunwayDraft): ManualRunway {
   const result = validateManualRunway(input)
@@ -90,6 +91,32 @@ describe('validateManualRunway', () => {
       expect(result.status === 'invalid' && result.errors.surfaceCondition).toBeTruthy()
     }
     expect(valid(draft({ surfaceType: 'paved', surfaceCondition: 'standing-water' })).surface).toEqual({ type: 'paved', condition: 'standing-water' })
+  })
+
+  describe('explicit depth for paved standing water and slush', () => {
+    const wet = (patch: Partial<ManualRunwayDraft>) => draft({ surfaceType: 'paved', surfaceCondition: 'standing-water', ...patch })
+    it.each([['0.5', 0.5], ['1', 1], ['3.2', 3.2], [' 1 ', 1]])('stores depth %s cm', (text, value) => {
+      expect(valid(wet({ surfaceDepthCm: text })).surface.depthCm).toBe(value)
+      expect(valid(wet({ surfaceCondition: 'slush', surfaceDepthCm: text })).surface.depthCm).toBe(value)
+    })
+    it('never infers a depth when blank', () => {
+      expect(valid(wet({ surfaceDepthCm: ' ' })).surface).toEqual({ type: 'paved', condition: 'standing-water' })
+    })
+    it.each(['0', '-1', 'abc', '0x1', '1e999', 'NaN'])('rejects depth %j instead of guessing', (text) => {
+      const result = validateManualRunway(wet({ surfaceDepthCm: text }))
+      expect(result.status === 'invalid' && result.errors.surfaceDepthCm).toBeTruthy()
+    })
+    it('ignores and drops a depth for other conditions', () => {
+      expect(valid(draft({ surfaceType: 'paved', surfaceCondition: 'wet', surfaceDepthCm: '1' })).surface).toEqual({ type: 'paved', condition: 'wet' })
+      expect(valid(draft({ surfaceDepthCm: 'abc' })).surface.depthCm).toBeUndefined()
+    })
+    it('round-trips through the draft and keeps older records without depth valid', () => {
+      const runway = valid(wet({ surfaceDepthCm: '0.8' }))
+      expect(draftFromManualRunway(runway).surfaceDepthCm).toBe('0.8')
+      expect(sameManualRunway(runway, valid(wet({ surfaceDepthCm: '0.9' })))).toBe(false)
+      expect(ManualRunwaySchema.safeParse({ ...runway, surface: { type: 'paved', condition: 'wet', depthCm: 1 } }).success).toBe(false)
+      expect(ManualRunwaySchema.safeParse({ ...runway, surface: { type: 'paved', condition: 'standing-water' } }).success).toBe(true)
+    })
   })
 
   it('rejects overlong or control-character identities', () => {

@@ -43,6 +43,13 @@ export const SURFACE_CONDITIONS = {
 } as const satisfies Record<SurfaceType, readonly { value: string; label: string }[]>
 export type SurfaceCondition = (typeof SURFACE_CONDITIONS)[SurfaceType][number]['value']
 
+/** Paved conditions whose FSM 3/75 row (6a) is defined only for a stated depth; the depth is never inferred. */
+export const DEPTH_CONDITIONS = ['standing-water', 'slush'] as const
+export const MAX_FSM_DEPTH_CM = 1
+export function isDepthCondition(type: string, condition: string): boolean {
+  return type === 'paved' && (DEPTH_CONDITIONS as readonly string[]).includes(condition)
+}
+
 export const MAX_AERODROME_LENGTH = 40
 export const MAX_DESIGNATOR_LENGTH = 20
 
@@ -63,6 +70,8 @@ export type ManualRunwayDraft = {
   fieldElevationUnit: string
   surfaceType: string
   surfaceCondition: string
+  /** Depth in cm; only read for paved standing water and slush. Blank means not entered. */
+  surfaceDepthCm: string
   source: string
   effectiveDate: string
   expiryDate: string
@@ -71,11 +80,11 @@ export type ManualRunwayField = keyof ManualRunwayDraft
 
 export const EMPTY_MANUAL_RUNWAY_DRAFT: Readonly<ManualRunwayDraft> = Object.freeze({
   aerodrome: '', designator: '', heading: '', tora: '', toraUnit: '', lda: '', ldaUnit: '', toda: '', todaUnit: '',
-  fieldElevation: '', fieldElevationUnit: '', surfaceType: '', surfaceCondition: '', source: '', effectiveDate: '', expiryDate: '',
+  fieldElevation: '', fieldElevationUnit: '', surfaceType: '', surfaceCondition: '', surfaceDepthCm: '', source: '', effectiveDate: '', expiryDate: '',
 })
 
 export function hasManualRunwayDraftContent(draft: ManualRunwayDraft): boolean {
-  return (['aerodrome', 'designator', 'heading', 'tora', 'lda', 'toda', 'fieldElevation', 'surfaceType', 'surfaceCondition', 'source', 'effectiveDate', 'expiryDate'] as const).some((field) => draft[field].trim() !== '')
+  return (['aerodrome', 'designator', 'heading', 'tora', 'lda', 'toda', 'fieldElevation', 'surfaceType', 'surfaceCondition', 'surfaceDepthCm', 'source', 'effectiveDate', 'expiryDate'] as const).some((field) => draft[field].trim() !== '')
 }
 
 /** Control characters are never part of a runway or aerodrome identity. */
@@ -113,9 +122,13 @@ export const ManualRunwaySchema = z.object({
   surface: z.object({
     type: z.enum(SURFACE_TYPES),
     condition: z.string(),
+    depthCm: z.number().finite().positive().optional(),
   }).strict().refine(
     (surface) => SURFACE_CONDITIONS[surface.type].some((option) => option.value === surface.condition),
     { message: 'Surface condition does not belong to the surface type.' },
+  ).refine(
+    (surface) => surface.depthCm === undefined || isDepthCondition(surface.type, surface.condition),
+    { message: 'A depth belongs only to paved standing water or slush.' },
   ),
 }).strict()
 export type ManualRunway = {
@@ -131,7 +144,8 @@ export type ManualRunway = {
   /** Declared take-off distance available (clearway included); absent when not declared. */
   toda?: { value: number; unit: RunwayLengthUnit }
   fieldElevation: { value: number; unit: FieldElevationUnit }
-  surface: { type: SurfaceType; condition: SurfaceCondition }
+  /** `depthCm` is pilot-entered, only for paved standing water and slush, and always > 0. */
+  surface: { type: SurfaceType; condition: SurfaceCondition; depthCm?: number }
 }
 
 export const MANUAL_RUNWAY_RECORD_VERSION = 3 as const
@@ -209,6 +223,14 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
   } else if (!SURFACE_CONDITIONS[surfaceType].some((option) => option.value === draft.surfaceCondition)) {
     errors.surfaceCondition = 'Select the surface condition.'
   }
+  let depthCm: number | null = null
+  if (isDepthCondition(draft.surfaceType, draft.surfaceCondition) && draft.surfaceDepthCm.trim() !== '') {
+    depthCm = parseDecimal(draft.surfaceDepthCm)
+    if (depthCm === null || depthCm <= 0) {
+      depthCm = null
+      errors.surfaceDepthCm = 'Enter the depth in cm as a number greater than 0 (use Wet for a damp surface), or leave it blank.'
+    }
+  }
   if (toda !== null && tora !== null && !errors.toda && !errors.todaUnit && !errors.toraUnit) {
     const metres = (value: number, unit: string) => unit === 'ft' ? value * FT_TO_M : value
     if (metres(toda, draft.todaUnit) < metres(tora, draft.toraUnit) - 1e-9) errors.toda = 'TODA cannot be shorter than TORA.'
@@ -231,7 +253,7 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
     lda: { value: lda!, unit: draft.ldaUnit },
     ...(toda !== null ? { toda: { value: toda, unit: draft.todaUnit } } : {}),
     fieldElevation: { value: elevation!, unit: draft.fieldElevationUnit },
-    surface: { type: surfaceType, condition: draft.surfaceCondition },
+    surface: { type: surfaceType, condition: draft.surfaceCondition, ...(depthCm !== null ? { depthCm } : {}) },
   }
   // The schema is the single persisted contract; validating here keeps both paths identical.
   const parsed = ManualRunwaySchema.safeParse(runway)
@@ -258,6 +280,7 @@ export function draftFromManualRunway(runway: ManualRunway): ManualRunwayDraft {
     fieldElevationUnit: runway.fieldElevation.unit,
     surfaceType: runway.surface.type,
     surfaceCondition: runway.surface.condition,
+    surfaceDepthCm: runway.surface.depthCm === undefined ? '' : String(runway.surface.depthCm),
   }
 }
 
@@ -269,6 +292,7 @@ export function sameManualRunway(a: ManualRunway, b: ManualRunway): boolean {
     && a.toda?.value === b.toda?.value && a.toda?.unit === b.toda?.unit
     && a.fieldElevation.value === b.fieldElevation.value && a.fieldElevation.unit === b.fieldElevation.unit
     && a.surface.type === b.surface.type && a.surface.condition === b.surface.condition
+    && a.surface.depthCm === b.surface.depthCm
 }
 
 export type NormalizedManualRunway = {
