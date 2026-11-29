@@ -349,3 +349,9 @@ If an airport source import is cancelled or cannot be safely stored, then the sy
 Where the surface condition is Standing Water or Slush, the system shall accept an optional pilot-entered depth in cm greater than 0 and save it with the runway without inferring it.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
+
+### REQ-AP-157: Snow type and depth
+
+Where the surface condition is paved Snow, the system shall accept an optional pilot-selected snow type (normal / moist or powder) and a pilot-entered depth in cm greater than 0 and save both with the runway without inferring either.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
