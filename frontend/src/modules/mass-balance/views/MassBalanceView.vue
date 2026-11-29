@@ -630,6 +630,15 @@ const performanceContext = computed<PerformanceStepContext>(() => ({
   }),
 }))
 const performanceStep = usePerformanceStep(() => performanceContext.value)
+const activeSummaryNotifications = computed(() => [
+  ...store.notifications,
+  ...performanceStep.presentation.value.notifications,
+].filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
+const unavailableAssessments = computed(() => [
+  ...(!store.lastResult || store.hasErrorNotification || !performanceContext.value.ready ? ['Mass & Balance'] : []),
+  ...((isElectric.value ? electricPlanning.presentation.value.reason : fuelPlanning.presentation.value.reason) ? [energySectionTitle.value] : []),
+  ...performanceStep.presentation.value.groups.filter(group => group.status !== 'success').map(group => `${group.title} performance`),
+])
 const draftStore = useFlightPrepDraftStore()
 const flightPrepDraft = useFlightPrepDraft(fuelPlanning, performanceStep)
 /** True when the Mass & Balance loading came back from the stored session. */
@@ -1075,6 +1084,21 @@ function onStartDemo(): void {
         Dismiss
       </button>
     </div>
+
+    <section class="prep-card" aria-labelledby="active-notifications-heading">
+      <h2 id="active-notifications-heading">Active preparation notifications</h2>
+      <p>Advisory only. This summary is not flight approval or a flight-suitability verdict.</p>
+      <div aria-live="polite">
+        <ul v-if="activeSummaryNotifications.length">
+          <li v-for="(note, index) in activeSummaryNotifications" :key="`${note.id}-${index}`" :class="`notification--${note.severity.toLowerCase()}`">
+            <strong>{{ note.severity }} · {{ note.id }}</strong> — {{ note.message }}
+          </li>
+        </ul>
+        <p v-else>No active WARNING or CRITICAL notifications in the shared preparation state.</p>
+        <p v-if="unavailableAssessments.length">Unavailable assessments: {{ unavailableAssessments.join(', ') }}. Complete or correct the inputs in those sections.</p>
+      </div>
+      <p>Other assessments, including wind, may have additional limitations shown in their sections.</p>
+    </section>
 
     <!-- ═══ AIRCRAFT SELECTION CARD (always visible) ══════════════════════ -->
     <section
