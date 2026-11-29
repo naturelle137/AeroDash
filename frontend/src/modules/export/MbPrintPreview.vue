@@ -245,6 +245,12 @@ onBeforeUnmount(() => {
             </template>
             <p v-else>{{ currentSnapshot.performance?.runway.reason ?? 'No current manual runway declaration is available.' }}</p>
           </section>
+          <section aria-label="Current weather">
+            <h2>Current weather used in preparation</h2>
+            <p>Unverified pilot inputs and retrieved values; obtain an official weather briefing.</p>
+            <table><tbody><tr v-for="row in currentSnapshot.weather" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}<p>Source and time: {{ row.source }}</p></td></tr></tbody></table>
+            <p v-if="!currentSnapshot.weather.length">Weather information unavailable.</p>
+          </section>
           <section aria-label="Current Performance">
             <h2>Current Performance</h2>
             <template v-if="currentSnapshot.performance">
@@ -293,7 +299,7 @@ onBeforeUnmount(() => {
           </section>
           <section v-if="currentSnapshot.wind" aria-label="Manual wind components">
             <h2>Manual wind components</h2>
-            <p>User-entered — advisory only. No weather retrieved or performance correction applied. Heading and wind direction use the same magnetic or true reference.</p>
+            <p>Advisory only. No performance correction applied. Heading and wind direction use the same magnetic or true reference.</p>
             <p>Runway heading: {{ currentSnapshot.wind.input.runwayHeading }}°; wind from: {{ currentSnapshot.wind.input.windDirection || 'calm' }}; speed: {{ currentSnapshot.wind.input.windSpeed }} {{ currentSnapshot.wind.result.unit }}.</p>
             <p v-for="(note, index) in currentSnapshot.wind.notifications.filter(n => n.provenance === 'manual wind' && n.component === 'MaxTotalWind')" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
             <p v-if="currentSnapshot.wind.input.gustSpeed">Pilot-entered gust: {{ currentSnapshot.wind.input.gustSpeed }} {{ currentSnapshot.wind.result.unit }}.</p>

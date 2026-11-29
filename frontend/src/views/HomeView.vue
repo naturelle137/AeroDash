@@ -63,7 +63,14 @@ const modules: Module[] = [
     active: true,
     icon: 'fleet',
   },
-
+  {
+    id: 'airport',
+    label: 'Airport',
+    description: 'Enter and save unverified runway information offline',
+    path: '/airport',
+    soon: false,
+    icon: 'ap',
+  },
 ]
 
 const activeModules = modules.filter((m) => !m.soon)
@@ -132,6 +139,7 @@ const activeModules = modules.filter((m) => !m.soon)
               <rect x="4" y="3" width="11" height="17" rx="2" stroke="currentColor" stroke-width="1.5" />
               <path d="M15 8h3a1 1 0 011 1v6a1 1 0 01-1 1h-3M8 8h4M8 12h4M8 16h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
             </svg>
+            <svg v-else-if="mod.icon === 'ap'" width="28" height="28" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5" /><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="1.5" /></svg>
             <!-- Fleet icon -->
             <svg v-else-if="mod.icon === 'fleet'" width="28" height="28" viewBox="0 0 24 24" fill="none">
               <path d="M21 7.5L10 12l5 3 2 6 4-13.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />

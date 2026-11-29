@@ -7,6 +7,7 @@ const { Given, When, Then } = createBdd()
 const takeoff = (page: Page) => page.getByRole('region', { name: 'Takeoff corrected distances', exact: true })
 
 Then('the low safety factor export warning is shown', async ({ page }) => {
+  await page.getByRole('button', { name: 'Acknowledge unverified data and print' }).click()
   await expect(page.getByRole('alertdialog')).toContainText('CRITICAL CRIT-UI-002')
   await expect(page.getByRole('alertdialog')).toContainText('Takeoff:')
 })
@@ -16,6 +17,8 @@ When('the pilot continues with the low safety factor', async ({ page }) => {
 })
 
 Then('the briefing pack is sent to print', async ({ page }) => {
+  const unverified = page.getByRole('button', { name: 'Acknowledge unverified data and print' })
+  if (await unverified.isVisible()) await unverified.click()
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   expect(await page.evaluate(() => (window as unknown as { __printCalls: number }).__printCalls)).toBe(1)
 })
