@@ -15,6 +15,7 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
   const wind = reactive({ windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' })
   const qnh = reactive({ qnh: '', qnhUnit: 'hPa' })
   const sources = ref<Partial<Record<WeatherField, WeatherSource>>>({})
+  const currentMetarWind = ref<{ station: string; time: string; wind: NonNullable<MetarValues['wind']> } | null>(null)
 
   function fieldValue(field: WeatherField): string {
     if (field === 'wind') return JSON.stringify([wind.windDirection, wind.windSpeed, wind.unit, wind.gustSpeed])
@@ -48,5 +49,5 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
     return note && note.value === fieldValue(field) ? note.source : null
   }
 
-  return { temperature, wind, qnh, sources, copyRetrieved, clear, sourceOf }
+  return { temperature, wind, qnh, sources, currentMetarWind, copyRetrieved, clear, sourceOf }
 })
