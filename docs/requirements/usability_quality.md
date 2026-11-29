@@ -6,7 +6,7 @@
 
 The system shall provide touch-friendly input controls (steppers, sliders, or large hit targets) for all numerical data entry fields.
 
-**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.touch-targets.spec.ts` (Mass & Balance station inputs) and `frontend/src/modules/performance/components/numeric-inputs.touch-targets.spec.ts` (Performance and Fuel/Energy inputs); all assert a 44 px minimum hit target.
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.touch-targets.spec.ts` (Mass & Balance station inputs) and `frontend/src/modules/performance/components/numeric-inputs.touch-targets.spec.ts` (Performance and Fuel/Energy inputs), and `frontend/src/modules/export/briefing-pack.touch-targets.spec.ts` (Fuel, Weather, Airport runway entry, Briefing Pack actions and info popovers); all assert a 44 px minimum hit target.
 
 ### REQ-UQ-002: Responsive Layout Adaptation
 
