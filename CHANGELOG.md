@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Engineering
 
+- Record disclaimer acknowledgement gate status and verify its blocked shell.
 - Link fuel and endurance requirements to their existing architecture.
 - Document the sourced limits of the existing FSM 3/75 fallback and remaining correction gaps.
 - Reconcile wind requirement statuses and verify briefing PDF wind inputs.
