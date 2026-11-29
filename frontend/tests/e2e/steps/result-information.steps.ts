@@ -8,7 +8,12 @@ Then('the result information is available at {int} pixels', async ({ page, $test
     const info = page.getByRole('button', { name: `${label} info`, exact: true })
     await info.click()
     await expect(info).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.locator(`#${await info.getAttribute('aria-controls')}`)).toBeVisible()
+    const explanation = page.locator(`#${await info.getAttribute('aria-controls')}`)
+    await expect(explanation).toBeVisible()
+    if (label === 'Landing center of gravity') {
+      const box = await explanation.boundingBox()
+      expect(box!.width).toBeGreaterThan(width < 400 ? 180 : 200)
+    }
     await $testInfo.attach(`${label}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     await page.keyboard.press('Escape')
     await expect(info).toHaveAttribute('aria-expanded', 'false')

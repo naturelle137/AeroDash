@@ -199,6 +199,10 @@ const exactLimitNames = computed(() =>
   margin: 0;
 }
 
+.result-summary__item:has(button[aria-expanded="true"]) {
+  grid-column: 1 / -1;
+}
+
 .result-summary__item dt {
   font-size: 0.75rem;
   color: var(--color-text-secondary, #666);
