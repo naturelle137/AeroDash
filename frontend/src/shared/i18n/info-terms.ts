@@ -143,8 +143,12 @@ export const INFO_TERMS = {
 
 export type InfoTermId = keyof typeof INFO_TERMS
 
+/**
+ * Browser language wins: index.html ships a static lang="en" that is not a user choice.
+ * The document language is only a fallback when the browser reports none.
+ */
 export function currentLocale(): Locale {
-  const lang = (typeof document !== 'undefined' ? document.documentElement.lang : '') || (typeof navigator !== 'undefined' ? navigator.language : '')
+  const lang = (typeof navigator !== 'undefined' ? navigator.language : '') || (typeof document !== 'undefined' ? document.documentElement.lang : '')
   return lang.toLowerCase().startsWith('de') ? 'de' : 'en'
 }
 
