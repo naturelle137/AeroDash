@@ -724,6 +724,21 @@ describe('manual source dates', () => {
       expect(localStorage.getItem(AIRPORT_SOURCE_STORAGE_KEY)).toBe(exchange)
     })
 
+    it('asks before replacing records and preserves them on cancellation', async () => {
+      localStorage.setItem(AIRPORT_SOURCE_STORAGE_KEY, exchange)
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+      const view = mount(ManualRunwayPanel)
+      await view.get('#airport-source-import').setValue(exchange.replace('TEST', 'NEXT'))
+      await sources(view).get('button').trigger('click')
+      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Existing records will be removed'))
+      expect(sources(view).text()).toContain('Import cancelled')
+      expect(localStorage.getItem(AIRPORT_SOURCE_STORAGE_KEY)).toBe(exchange)
+      await sources(view).get('button').trigger('click')
+      expect(sources(view).text()).toContain('NEXT — 27')
+      expect(sources(view).text()).not.toContain('TEST — 27')
+      confirm.mockRestore()
+    })
+
     it('keeps damaged stored data and warns', () => {
       localStorage.setItem(AIRPORT_SOURCE_STORAGE_KEY, 'broken')
       expect(sources(mount(ManualRunwayPanel)).get('[role="alert"]').text()).toContain('could not be read')

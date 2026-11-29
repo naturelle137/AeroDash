@@ -329,3 +329,11 @@ While an unsaved runway declaration has content, the system shall show its decla
 ### REQ-AP-075: AIRAC age before saving
 
 If the selected date precedes the saved runway's UTC save date, then the system shall report its AIRAC age as unknown.
+
+### REQ-AP-153: Airport source replacement
+
+When an import would replace stored airport source records, the system shall require explicit confirmation before replacement.
+
+### REQ-AP-154: Airport source preservation
+
+If an airport source import is cancelled or cannot be safely stored, then the system shall preserve the existing stored records.
