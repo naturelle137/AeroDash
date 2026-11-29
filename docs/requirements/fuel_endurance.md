@@ -271,13 +271,19 @@ While electric endurance is available, the briefing shall show the current estim
 
 When a valid trip and supported envelope are available, the system shall assess the continuous path through tank switches and lookup-table knots against the envelope.
 
+**Status:** Implemented. Tests (synthetic geometry): `frontend/src/core/logic/trip-envelope.spec.ts`, `frontend/src/modules/fuel-endurance/services/trip-envelope.spec.ts`, `frontend/tests/offline-production/fuel-endurance.spec.ts`.
+
 ### REQ-FE-045: Unavailable trip burn path
 
 If trip path assessment is unsupported or inputs are invalid, the system shall display an unavailable result with a reason.
 
+**Status:** Implemented. Tests (synthetic inputs): `frontend/src/modules/fuel-endurance/services/trip-envelope.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`.
+
 ### REQ-FE-046: Trip burn path briefing
 
 When displaying the current fuel briefing, the system shall include the trip burn path result and its limitations.
+
+**Status:** Implemented. Tests (synthetic inputs): `frontend/src/modules/export/fuel-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`.
 
 ### REQ-FE-047: Pilot-added electric reserve
 
