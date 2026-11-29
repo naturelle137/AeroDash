@@ -60,6 +60,8 @@ export type SourceCandidate = {
   aircraft?: AircraftApplicability
   /** Runway conditions with a source cell, per operation (surface corrections only). */
   conditions?: Partial<Record<Operation, readonly SurfaceCondition[]>>
+  /** Conditions whose source cell holds only up to this depth (cm); a missing or larger pilot-entered depth is not covered. */
+  depthLimitsCm?: Partial<Record<SurfaceCondition, number>>
   /** Surface conditions without exactly one corresponding source row. */
   ambiguousConditions?: readonly SurfaceCondition[]
   /** Source cells limited to part of the input domain, e.g. tailwind only. */
@@ -88,6 +90,7 @@ export type UnsupportedReason =
   | { code: 'operation-not-covered'; operation: Operation }
   | { code: 'condition-not-covered'; condition: string }
   | { code: 'condition-mapping-ambiguous'; condition: SurfaceCondition }
+  | { code: 'depth-not-within-source'; condition: SurfaceCondition; maxCm: number }
   | { code: 'runway-condition-missing' }
   | { code: 'baseline-conflict'; aircraftBaseline: SourceBaseline }
   | { code: 'baseline-unknown' }
@@ -134,7 +137,7 @@ export type ProfileFacts = {
 
 export type RunwayFacts = {
   label: string
-  surface: { type: SurfaceType; condition: SurfaceCondition }
+  surface: { type: SurfaceType; condition: SurfaceCondition; depthCm?: number }
 }
 
 export type AssessmentBlocker = 'profile-draft' | 'base-tables-missing'
@@ -219,6 +222,13 @@ function assessCandidate(
       const { condition } = runway.surface
       if (candidate.ambiguousConditions?.includes(condition)) reasons.push({ code: 'condition-mapping-ambiguous', condition })
       else if (!(candidate.conditions?.[operation] ?? []).includes(condition)) reasons.push({ code: 'condition-not-covered', condition })
+      else {
+        const maxCm = candidate.depthLimitsCm?.[condition]
+        const depthCm = runway.surface.depthCm
+        if (maxCm !== undefined && !(depthCm !== undefined && Number.isFinite(depthCm) && depthCm > 0 && depthCm <= maxCm)) {
+          reasons.push({ code: 'depth-not-within-source', condition, maxCm })
+        }
+      }
     }
     // A generic uplift assumes a paved-dry baseline; adding it onto a grass baseline counts grass twice.
     if (!candidate.aircraft && !candidate.estimate) {
@@ -380,7 +390,8 @@ export const CORRECTION_SOURCE_REGISTER: readonly SourceCandidate[] = Object.fre
   {
     id: 'fsm-surface', document: FSM_3_75, section: 'Table C.5 (surface), definitions A.4', correction: 'surface',
     operations: ['takeoff'], target: 'ground-roll', contract: 'multiplier', baseline: 'unspecified', estimate: true,
-    conditions: { takeoff: ['dry', 'dry-short-grass', 'long-grass', 'damaged-turf'] }, evidenceGaps: [],
+    conditions: { takeoff: ['dry', 'dry-short-grass', 'long-grass', 'damaged-turf', 'standing-water', 'slush'] },
+    depthLimitsCm: { 'standing-water': 1, slush: 1 }, evidenceGaps: [],
   },
   {
     id: 'fsm-slope', document: FSM_3_75, section: 'Table C.4 (slope)', correction: 'slope',

@@ -443,6 +443,68 @@ describe('corrected distances in the performance step', () => {
       effect.stop()
     })
 
+    describe('paved standing water and slush with explicit depth', () => {
+      const saveDepth = (runway: ReturnType<typeof fsmSetup>['runway'], surfaceDepthCm: string, surfaceCondition = 'standing-water') => {
+        Object.assign(runway.draft, { surfaceCondition, surfaceDepthCm }); runway.save()
+      }
+      it.each(['standing-water', 'slush'])('applies +30 %% on the ground roll of %s for a saved depth and invalidates on edit', (condition) => {
+        const effect = effectScope()
+        effect.run(() => {
+          const { step, runway } = fsmSetup('paved', 'dry')
+          saveDepth(runway, '1', condition)
+          Object.assign(step.corrections.takeoff, { headwind: '0', slope: '2' })
+          const item = corrected(step, 0)
+          if (item.status !== 'applied') throw new Error('expected applied')
+          expect(item.rows[0]!.corrected).toBe(`${Math.ceil(220 * 1.2 * 1.3)} m ESTIMATED (FSM 3/75)`)
+          expect(item.notes.join(' ')).toContain('pilot-entered depth of 1 cm')
+          // Depth edit without saving withdraws the declaration and its result.
+          runway.draft.surfaceDepthCm = '0.5'
+          expect(corrected(step, 0).status).toBe('unavailable')
+          runway.save()
+          expect(corrected(step, 0).status).toBe('applied')
+          saveDepth(runway, '1.5', condition)
+          const deep = corrected(step, 0)
+          if (deep.status !== 'applied') throw new Error('expected applied')
+          // Only the FSM slope row remains; the 30 % surface row is withdrawn.
+          expect(deep.rows[0]!.corrected).toBe(`${Math.ceil(220 * 1.2)} m ESTIMATED (FSM 3/75)`)
+          expect(deep.partial).toBe(true)
+          expect(deep.notes.join(' ')).toContain('and 1.5 cm was entered')
+        })
+        effect.stop()
+      })
+      it('leaves the fallback unapplied and disclosed without a depth', () => {
+        const effect = effectScope()
+        effect.run(() => {
+          const { step, runway } = fsmSetup('paved', 'dry')
+          saveDepth(runway, '')
+          Object.assign(step.corrections.takeoff, { headwind: '0', slope: '0' })
+          const item = corrected(step, 0)
+          if (item.status !== 'applied') throw new Error('expected applied')
+          expect(item.rows[0]!.corrected).toBe('220 m ESTIMATED (FSM 3/75)')
+          expect(item.partial).toBe(true)
+          expect(item.notes.join(' ')).toContain('none was entered')
+        })
+        effect.stop()
+      })
+      it('keeps landing unchanged and a pilot surface correction in precedence', () => {
+        const effect = effectScope()
+        effect.run(() => {
+          const { step, runway } = fsmSetup('paved', 'dry')
+          saveDepth(runway, '1')
+          Object.assign(step.corrections.takeoff, { headwind: '0', slope: '0', surfaceFactor: '1.5', surfaceSource: 'Synthetic section' })
+          const item = corrected(step, 0)
+          if (item.status !== 'applied') throw new Error('expected applied')
+          expect(item.rows[0]!.corrected).toContain(`${Math.ceil(220 * 1.5)} m`)
+          expect(item.rows[0]!.corrected).not.toContain('220 m ESTIMATED')
+          expect(item.notes.join(' ')).not.toContain('row 6a')
+          Object.assign(step.corrections.landing, { headwind: '0', slope: '0' })
+          const landing = corrected(step, 1)
+          expect(landing.status === 'applied' && landing.rows[0]!.corrected).not.toContain('FSM')
+        })
+        effect.stop()
+      })
+    })
+
     it('lets a pilot-entered surface correction replace the FSM long-grass row', () => {
       const effect = effectScope()
       effect.run(() => {

@@ -85,6 +85,8 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   }, { flush: 'sync' })
   function chooseSurface(): void { pilotSurfaceChoice = true; weatherSurface.value = null }
   watch(() => draft.surfaceCondition, () => {
+    // A depth measured for one condition must not carry over to another.
+    if (!filling) draft.surfaceDepthCm = ''
     if (!applyingWeather && !filling) { pilotSurfaceChoice = true; weatherSurface.value = null }
   }, { flush: 'sync' })
 

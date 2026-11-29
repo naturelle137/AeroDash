@@ -11,6 +11,7 @@ import {
   validateManualRunway,
   MAX_AERODROME_LENGTH,
   MAX_DESIGNATOR_LENGTH,
+  isDepthCondition,
   SURFACE_CONDITIONS,
   SURFACE_TYPES,
   type ManualRunwayField,
@@ -87,6 +88,7 @@ const conditionOptions = computed(() => {
   const type = runway.draft.surfaceType
   return type === 'paved' || type === 'unpaved' || type === 'grass' ? SURFACE_CONDITIONS[type] : []
 })
+const showDepth = computed(() => isDepthCondition(runway.draft.surfaceType, runway.draft.surfaceCondition))
 const conditionLabel = computed(() => {
   const record = runway.current?.record
   if (!record) return ''
@@ -322,10 +324,17 @@ if (!runway.loaded) runway.load()
             <option v-for="option in conditionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
         </div>
+        <div v-if="showDepth" class="field">
+          <label for="manual-runway-surface-depth">Depth (cm), optional</label>
+          <input id="manual-runway-surface-depth" v-model="runway.draft.surfaceDepthCm" inputmode="decimal" autocomplete="off"
+            :aria-invalid="!!error('surfaceDepthCm')" :aria-describedby="describedBy('surfaceDepthCm')" />
+          <p class="hint">Measured depth only. Take-off estimate from LBA FSM 3/75 applies for more than 0 and up to 1 cm; blank or deeper leaves it unapplied.</p>
+        </div>
       </div>
       <p v-if="runway.weatherSurface" role="status">{{ runway.draft.surfaceCondition === 'soft-ground' ? 'Soft ground' : 'Wet' }} suggested by {{ runway.weatherSurface.source ?? 'METAR' }} {{ runway.weatherSurface.station }} · {{ runway.weatherSurface.time }}<span v-if="runway.weatherSurface.source === 'TAF'"> · valid {{ runway.weatherSurface.validFrom }} to {{ runway.weatherSurface.validTo }}</span>. Verify the actual surface and select another condition if needed. Saving confirms your surface declaration.</p>
       <p v-if="error('surfaceType')" :id="describedBy('surfaceType')" class="field-error">{{ error('surfaceType') }}</p>
       <p v-if="error('surfaceCondition')" :id="describedBy('surfaceCondition')" class="field-error">{{ error('surfaceCondition') }}</p>
+      <p v-if="error('surfaceDepthCm')" :id="describedBy('surfaceDepthCm')" class="field-error">{{ error('surfaceDepthCm') }}</p>
     </fieldset>
 
     <fieldset>
@@ -372,7 +381,7 @@ if (!runway.loaded) runway.load()
           <span class="normalized">({{ runway.current.display.todaM }} m)</span></dd></div>
         <div><dt>Field elevation</dt><dd>{{ runway.current.record.runway.fieldElevation.value }} {{ runway.current.record.runway.fieldElevation.unit }}
           <span class="normalized">({{ runway.current.record.runway.fieldElevation.unit === 'ft' ? `${runway.current.display.fieldElevationM} m` : `${runway.current.display.fieldElevationFt} ft` }})</span></dd></div>
-        <div><dt>Surface</dt><dd>{{ surfaceTypeLabels[runway.current.record.runway.surface.type] }} · {{ conditionLabel }}<span v-if="runway.current.record.weatherSurface"> · {{ runway.current.record.weatherSurface.source ?? 'METAR' }}{{ runway.current.record.weatherSurface.source === 'manual METAR' ? '' : ' via wxdecoder.com' }} {{ runway.current.record.weatherSurface.station }} · {{ runway.current.record.weatherSurface.time }} <span v-if="runway.current.record.weatherSurface.source === 'TAF'"> · valid {{ runway.current.record.weatherSurface.validFrom }} to {{ runway.current.record.weatherSurface.validTo }}</span> (saved weather; verify current conditions)</span></dd></div>
+        <div><dt>Surface</dt><dd>{{ surfaceTypeLabels[runway.current.record.runway.surface.type] }} · {{ conditionLabel }}<span v-if="runway.current.record.runway.surface.depthCm !== undefined"> · depth {{ runway.current.record.runway.surface.depthCm }} cm (pilot-entered)</span><span v-if="runway.current.record.weatherSurface"> · {{ runway.current.record.weatherSurface.source ?? 'METAR' }}{{ runway.current.record.weatherSurface.source === 'manual METAR' ? '' : ' via wxdecoder.com' }} {{ runway.current.record.weatherSurface.station }} · {{ runway.current.record.weatherSurface.time }} <span v-if="runway.current.record.weatherSurface.source === 'TAF'"> · valid {{ runway.current.record.weatherSurface.validFrom }} to {{ runway.current.record.weatherSurface.validTo }}</span> (saved weather; verify current conditions)</span></dd></div>
       </dl>
       <p role="status"><strong>Source date check:</strong> {{ freshnessLabels[freshness] }}</p>
       <p>Days to declared effect: {{ daysToDeclaredEffect(runway.current.record.runway, runway.assessmentDate) ?? 'Unknown' }} (negative means after the declared effective date; source remains unverified).</p>

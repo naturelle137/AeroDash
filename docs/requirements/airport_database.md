@@ -337,3 +337,9 @@ When an import would replace stored airport source records, the system shall req
 ### REQ-AP-154: Airport source preservation
 
 If an airport source import is cancelled or cannot be safely stored, then the system shall preserve the existing stored records.
+
+### REQ-AP-155: Standing water and slush depth
+
+Where the surface condition is Standing Water or Slush, the system shall accept an optional pilot-entered depth in cm greater than 0 and save it with the runway without inferring it.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
