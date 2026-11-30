@@ -70,6 +70,8 @@ The system shall provide a toggleable "Dark Mode" (high contrast, black/red or b
 
 When the user activates the dedicated information icon adjacent to a complex data field or acronym, the system shall display a contextual explanation of that term in a pop-over element (Tooltip).
 
+When Flight Preparation presents contextual explanations, the system shall provide English and German text for the supported terms.
+
 **Status:** Implemented. Test: `frontend/src/shared/components/__tests__/InfoPopover.spec.ts` (activation and explanation).
 
 ### REQ-UI-013: SemVer and Date Display
