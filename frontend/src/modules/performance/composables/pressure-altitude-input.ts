@@ -5,6 +5,7 @@ import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-pref
 import { plainCopy } from '@/shared/composables/useDemoScratch'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { resolveQnh } from '@/core/logic/weather-inputs'
+import { useRangeConfirmation } from './range-confirmation'
 import { convertLengthText, isLengthUnit } from '@/core/logic/unit-preferences'
 
 export type PressureAltitudeMethod = '' | 'direct' | 'qnh-elevation'
@@ -20,7 +21,7 @@ type RunwayCopy = { text: string; unit: string; savedAt: string; label: string }
  * mounting view; only the raw entries are stored as a per-aircraft draft, so a derived
  * value is always recomputed from restored text and never restored itself. The formula and validation stay in the core.
  */
-export function usePressureAltitudeInput() {
+export function usePressureAltitudeInput(aircraftId: () => string | null = () => null) {
   const runway = useManualRunwayStore()
   if (!runway.loaded) runway.load()
   const units = useLoadedUnitPreferences()
@@ -126,6 +127,12 @@ export function usePressureAltitudeInput() {
       ? [`WARNING WARN-UI-001: QNH ${result.qnh.value} ${result.qnh.unit}${result.qnh.unit === 'hPa' ? '' : ` (${result.qnhHpa.toFixed(1)} hPa)`} is outside the standard ${QNH_ADVISORY_HPA.min}–${QNH_ADVISORY_HPA.max} hPa range. Check the value.`] : []
   })
 
+  const qnhConfirmation = useRangeConfirmation(() => {
+    const result = derivation.value
+    return method.value === 'qnh-elevation' && result.status === 'valid' && result.warnings.qnhOutsideAdvisoryRange
+      ? JSON.stringify([aircraftId(), qnhResolved.value]) : null
+  })
+
   /** Any change of method, source text, unit or provenance makes prior results stale. */
   const revision = computed(() => JSON.stringify([method.value, direct.value, effectiveDraft.value, qnhResolved.value, copiedFromRunway.value]))
 
@@ -136,6 +143,7 @@ export function usePressureAltitudeInput() {
   /** Writes the copy back without the unit-change conversion running on it. */
   function restore(saved: ReturnType<typeof snapshot>): void {
     copying = true
+    qnhConfirmation.clear()
     try {
       method.value = saved.method
       direct.value = saved.direct
@@ -153,5 +161,5 @@ export function usePressureAltitudeInput() {
     }
   }
 
-  return { warnings, method, direct, draft, effectiveDraft, qnhProvenance, notice, derivation, savedRunway, copiedFromRunway, elevationProvenance, resolution, revision, useRunwayElevation, snapshot, restore }
+  return { warnings, qnhConfirmation, method, direct, draft, effectiveDraft, qnhProvenance, notice, derivation, savedRunway, copiedFromRunway, elevationProvenance, resolution, revision, useRunwayElevation, snapshot, restore }
 }

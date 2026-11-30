@@ -96,6 +96,24 @@ Then('the pilot is warned {string}', async ({ page }, id: string) => {
   await expect(qnhSection(page).getByRole('alert')).toContainText(id)
 })
 
+When('the pilot confirms the QNH entry {string} {string}', async ({ page }, value: string, unit: string) => {
+  const button = qnhSection(page).getByRole('button', { name: `Confirm QNH ${value} ${unit} entry`, exact: true })
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await button.focus()
+  await page.keyboard.press('Enter')
+})
+
+Then('the QNH warning is confirmed by the pilot and still active', async ({ page }) => {
+  await expect(qnhSection(page).getByRole('alert')).toContainText('WARN-UI-001')
+  await expect(qnhSection(page).getByRole('alert')).toContainText('Confirmed by pilot')
+})
+
+Then('the QNH warning is not confirmed', async ({ page }) => {
+  await expect(qnhSection(page).getByRole('alert')).toContainText('WARN-UI-001')
+  await expect(qnhSection(page).getByRole('alert')).not.toContainText('Confirmed by pilot')
+  await expect(qnhSection(page).getByRole('button', { name: /^Confirm QNH / })).toBeVisible()
+})
+
 Then('the copied field elevation has been removed', async ({ page }) => {
   const section = qnhSection(page)
   await expect(section.getByLabel('Pressure-altitude field elevation', { exact: true })).toHaveValue('')
@@ -150,6 +168,29 @@ Then('the temperature advisory evidence is captured as {string}', async ({ page,
   const path = $testInfo.outputPath(`temperature-advisory-${name}.png`)
   await page.screenshot({ path, fullPage: true })
   await $testInfo.attach(`Temperature advisory ${name}`, { path, contentType: 'image/png' })
+})
+
+When('the pilot confirms the temperature entry {string} °C', async ({ page }, value: string) => {
+  const button = page.getByRole('button', { name: `Confirm temperature ${value} °C entry`, exact: true })
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await button.focus()
+  await page.keyboard.press('Enter')
+})
+
+Then('the temperature advisory is confirmed by the pilot and still active', async ({ page }) => {
+  await expect(temperatureAdvisory(page)).toContainText('WARN-UI-001')
+  await expect(temperatureAdvisory(page)).toContainText('Confirmed by pilot')
+})
+
+Then('the temperature advisory is not confirmed', async ({ page }) => {
+  await expect(temperatureAdvisory(page)).toContainText('WARN-UI-001')
+  await expect(temperatureAdvisory(page)).not.toContainText('Confirmed by pilot')
+})
+
+Then('the temperature confirmation evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
+  const path = $testInfo.outputPath(`temperature-confirmation-${name}.png`)
+  await page.screenshot({ path, fullPage: true })
+  await $testInfo.attach(`Temperature confirmation ${name}`, { path, contentType: 'image/png' })
 })
 
 When('the pilot clears the temperature', async ({ page }) => {
