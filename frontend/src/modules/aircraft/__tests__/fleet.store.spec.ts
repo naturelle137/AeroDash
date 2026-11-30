@@ -140,6 +140,30 @@ describe('useFleetStore', () => {
     expect(store.profiles.find((p) => p.id === verified.id)).toBeDefined()
   })
 
+  it('refuses sign-off when every weighing report is future-dated', async () => {
+    const store = useFleetStore()
+    const data = minimalProfileData()
+    const draft = await store.createProfile({
+      ...data,
+      weighingReports: [{ bem: 432, emptyCg: 1.882, weighingDate: '2999-01-01', validFrom: '2999-01-01' }],
+    })
+    await expect(store.verifyProfile(draft.id, SIGNOFF)).rejects.toThrow(/2999-01-01/)
+    expect(store.profiles.find((p) => p.id === draft.id)?.status).toBe('draft')
+  })
+
+  it('records the in-force report, not a future one, as sign-off source', async () => {
+    const store = useFleetStore()
+    const draft = await store.createProfile({
+      ...minimalProfileData(),
+      weighingReports: [
+        { bem: 432, emptyCg: 1.882, weighingDate: '2025-01-01', validFrom: '2025-01-01' },
+        { bem: 440, emptyCg: 1.9, weighingDate: '2999-01-01', validFrom: '2999-01-01' },
+      ],
+    })
+    const verified = await store.verifyProfile(draft.id, SIGNOFF)
+    expect(verified.verification?.sourceWeighingDate).toBe('2025-01-01')
+  })
+
   it('editVerifiedProfile replaces the Verified record in place with a Draft', async () => {
     const store = useFleetStore()
     const draft = await store.createProfile(minimalProfileData())

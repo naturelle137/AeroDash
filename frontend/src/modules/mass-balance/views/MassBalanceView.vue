@@ -508,7 +508,28 @@ onMounted(async () => {
   setupStickyStackObserver()
 })
 
+// An open view must not keep presenting the superseded weighing report after
+// midnight UTC; the store recalculates when the UTC day changed.
+let utcDayTimer: ReturnType<typeof setTimeout> | null = null
+function scheduleUtcDayRefresh(): void {
+  const now = Date.now()
+  const nextMidnight = (Math.floor(now / 86_400_000) + 1) * 86_400_000
+  utcDayTimer = setTimeout(() => {
+    store.refreshForUtcDay()
+    scheduleUtcDayRefresh()
+  }, nextMidnight - now + 1000)
+}
+function onVisibilityChange(): void {
+  if (document.visibilityState === 'visible') store.refreshForUtcDay()
+}
+onMounted(() => {
+  scheduleUtcDayRefresh()
+  document.addEventListener('visibilitychange', onVisibilityChange)
+})
+
 onBeforeUnmount(() => {
+  if (utcDayTimer !== null) clearTimeout(utcDayTimer)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   stickyCleanup?.()
   stickyCleanup = null
   clearLoadWatchdog()
