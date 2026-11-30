@@ -751,10 +751,10 @@ function exportFlightPreparation(): void {
 
 const printSource = computed(() => {
   const runway = useManualRunwayStore().current?.record.runway
-  const entered = resolveWind(windInput.value, weatherInputs.wind)
+  const entered = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
   const metar = weatherInputs.currentMetarWind
   const fallback = entered.source === 'none' && metar && runway?.aerodrome === metar.station ? metar : null
-  const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: windInput.value.gustSpeed } : entered.value
+  const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: windInput.value.gustSpeed ?? '' } : entered.value
   const retrieved = fallback !== null || (entered.source === 'weather' && weatherInputs.sourceOf('wind') !== null)
   const input: WindComponentInput = { ...wind, runwayHeading: windInput.value.runwayHeading.trim() || (runway?.heading === undefined ? '' : String(runway.heading)),
     runwayReference: windInput.value.runwayReference ?? 'not-stated', windReference: retrieved ? 'true' : windInput.value.windReference ?? 'not-stated', variation: windInput.value.variation ?? '', variationDirection: windInput.value.variationDirection }
