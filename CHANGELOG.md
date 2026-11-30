@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Round the loading chart's spoken takeoff mass up consistently with the visible result.
 - Review every unverified Briefing Pack value with unit and source from the unverified-data confirmation, without acknowledging it.
 - Update the roadmap to link GitHub milestones and releases and list delivered weather, theme and touch-target capabilities.
 - Compute landing distances for electric aircraft from the unchanged takeoff mass when applicable landing tables exist.
