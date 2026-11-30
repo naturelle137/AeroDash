@@ -115,6 +115,30 @@ describe('flight preparation draft', () => {
     expect(api.electric.available.value).toBe('')
   })
 
+  it('keeps electric entries out of a demo and restores them after discard', async () => {
+    const store = load('plane-a')
+    store.aircraft!.powertrain = 'electric'
+    const { api } = harness()
+    await nextTick()
+    api.electric.available.value = '20'
+    api.electric.power.value = '12'
+    api.electric.minutes.value = '45'
+    api.electric.reserveMinutes.value = '15'
+    await nextTick()
+    store.enterDemo()
+    api.electric.available.value = '29'
+    api.electric.power.value = '99'
+    await nextTick()
+    vi.advanceTimersByTime(400)
+    expect(JSON.parse(localStorage.getItem(KEY)!).drafts['plane-a'].electric.available).toBe('20')
+    store.exitDemo()
+    await nextTick()
+    vi.advanceTimersByTime(400)
+    expect(api.electric.available.value).toBe('20')
+    expect(api.electric.power.value).toBe('12')
+    expect(JSON.parse(localStorage.getItem(KEY)!).drafts['plane-a'].electric).toEqual({ available: '20', power: '12', minutes: '45', reserveMinutes: '15' })
+  })
+
   it('retains earlier aircraft drafts when more than 50 are saved', async () => {
     await enterAndSave()
     const store = useFlightPrepDraftStore()

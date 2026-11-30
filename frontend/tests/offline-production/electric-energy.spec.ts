@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
@@ -50,6 +51,15 @@ test('manual electric budget and briefing use current synthetic inputs (REQ-FE-0
   await expect(card.getByLabel('Average consumption (kW)')).toHaveValue('20')
   await expect(card.getByLabel('Planned trip duration (min)')).toHaveValue('60')
   await expect(card.getByLabel('Pilot-added reserve duration (min)')).toHaveValue('15')
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByTestId('handover-export').click()
+  const download = await downloadPromise
+  const handover = await readFile((await download.path())!)
+  expect(JSON.parse(handover.toString()).entries.electric).toEqual({ available: '20', power: '20', minutes: '60', reserveMinutes: '15' })
+  await card.getByLabel('Current available energy (kWh)').fill('10')
+  await page.getByTestId('handover-file').setInputFiles({ name: 'handover.json', mimeType: 'application/json', buffer: handover })
+  await expect(page.getByTestId('handover-notice')).toContainText('unreviewed')
+  await expect(card.getByLabel('Current available energy (kWh)')).toHaveValue('20')
   await action.click()
   await expect(preview).toContainText('Estimated time to depletion')
   await expect(preview).toContainText('60 min [UNVERIFIED]')
