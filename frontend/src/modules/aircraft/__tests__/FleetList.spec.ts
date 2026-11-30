@@ -501,6 +501,30 @@ describe('FleetList — verification provenance + expiry (REQ-AC-007)', () => {
     expect(wrapper.text()).toContain('Verification expired')
   })
 
+  it('flips a verification to Expired when the UTC day changes on an open page', async () => {
+    vi.useFakeTimers()
+    try {
+      // verifiedOn + 90 days = 2026-04-01: expired from that day on.
+      vi.setSystemTime(new Date('2026-03-31T23:59:30Z'))
+      const { wrapper } = mountWithStore([
+        makeProfile({
+          status: 'verified',
+          verification: {
+            verifiedOn: '2026-01-01',
+            verifiedBy: 'AB',
+            pohRevision: 'Rev 4',
+            sourceWeighingDate: '2025-01-01',
+          },
+        }),
+      ])
+      expect(wrapper.find('.profile-status-badge').text()).not.toBe('Expired')
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(wrapper.find('.profile-status-badge').text()).toBe('Expired')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('re-attests an expired verified profile in place via reverifyProfile', async () => {
     const profile = makeProfile({
       id: 'v1',
