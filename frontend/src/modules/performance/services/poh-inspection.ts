@@ -1,4 +1,5 @@
 import { resolveDistance } from '@/core/logic/performance.estimation'
+import { ambiguousCommaMessage, parseDecimalNumber } from '@/core/logic/decimal-text'
 import { AircraftProfileSchema, type AircraftProfile } from '@/core/adapters/aircraft.schema'
 import {
   pivotDataPointsToCube,
@@ -132,21 +133,17 @@ export function inspectTables(raw: unknown): TableInspection | InspectionFailure
   return { status: 'ready', profile, cubes, bounds, provenance, extrapolationAllowed }
 }
 
-const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
 
 /** UI strings are validated here: an empty field must never become numeric zero. */
-export function parseLookupNumber(raw: string | number): number | null {
+export function parseLookupNumber(raw: string | number, thousandsAmbiguous = false): number | null {
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null
-  const text = raw.trim()
-  // Decimal/scientific notation only; Number() also accepts unsupported hexadecimal syntax.
-  if (!DECIMAL.test(text) || !Number.isFinite(Number(text))) return null
-  return Number(text)
+  return parseDecimalNumber(raw, thousandsAmbiguous)
 }
 
 /** A pilot-entered mass for the standalone lookup, applied to the named group. */
 export function massSourceFromText(text: string, origin: string): MassSource {
-  const value = parseLookupNumber(text)
-  if (value === null) return { status: 'unavailable', reason: 'Enter a finite mass in kg.' }
+  const value = parseLookupNumber(text, true)
+  if (value === null) return { status: 'unavailable', reason: ambiguousCommaMessage(text, 'mass') ?? 'Enter a finite mass in kg.' }
   if (value <= 0) return { status: 'unavailable', reason: 'Mass must be positive (kg).' }
   return { status: 'ready', massKg: value, origin }
 }
@@ -208,8 +205,8 @@ export function assessPerformance(raw: unknown, inputs: AssessmentInputs, now: D
   const { profile } = tables
   if (profile.status !== 'verified') return blocked('draft', 'Draft profile: review the imported tables in Fleet and explicitly verify the profile before computing.')
   if (evaluateVerificationFreshness(profile, now).requiresReverification) return blocked('draft', 'Profile verification has expired or its source changed. Re-verify in Fleet.')
-  const pressureAltitudeFt = parseLookupNumber(inputs.pressureAltitude)
-  if (pressureAltitudeFt === null) return blocked('input', 'Enter a finite pressure altitude in ft.')
+  const pressureAltitudeFt = parseLookupNumber(inputs.pressureAltitude, true)
+  if (pressureAltitudeFt === null) return blocked('input', ambiguousCommaMessage(String(inputs.pressureAltitude), 'pressure altitude') ?? 'Enter a finite pressure altitude in ft.')
   const temperatureC = parseLookupNumber(inputs.temperature)
   if (temperatureC === null) return blocked('input', 'Enter a finite outside air temperature in °C.')
   const conditions = { pressureAltitudeFt, temperatureC }
