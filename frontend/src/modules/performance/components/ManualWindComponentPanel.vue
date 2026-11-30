@@ -22,7 +22,7 @@ const wind = computed(() => {
   const entered = resolveWind({ ...input.value, gustSpeed: input.value.gustSpeed ?? '' }, weather.wind)
   const metar = weather.currentMetarWind
   if (entered.source !== 'none' || !metar || runwayHeading.value?.aerodrome !== metar.station) return entered
-  return { value: { windDirection: metar.wind.direction, windSpeed: metar.wind.speed, unit: metar.wind.unit, gustSpeed: input.value.gustSpeed ?? '' }, source: 'metar' as const }
+  return { value: { windDirection: metar.wind.direction, windSpeed: metar.wind.speed, unit: metar.wind.unit, gustSpeed: input.value.gustSpeed?.trim() ? input.value.gustSpeed : metar.wind.gust ?? '' }, source: 'metar' as const }
 })
 // Retrieved METAR, TAF and model wind is true; a manual wind has only the reference the pilot declares.
 const retrieved = computed(() => wind.value.source === 'metar' || (wind.value.source === 'weather' && weather.sourceOf('wind') !== null))
@@ -51,7 +51,8 @@ const provenance = computed(() => {
 })
 // While the Weather wind is shown, its unit is shown too; the unit is edited in Weather.
 const unitModel = computed({ get: () => effective.value.unit, set: (unit: string) => { input.value.unit = unit } })
-const notifications = computed(() => compareWindLimits(effective.value, props.windLimits))
+const gustSource = computed<'pilot' | 'retrieved'>(() => !input.value.gustSpeed?.trim() && retrieved.value && effective.value.gustSpeed?.trim() ? 'retrieved' : 'pilot')
+const notifications = computed(() => compareWindLimits(effective.value, props.windLimits, gustSource.value))
 const input = defineModel<WindComponentInput>({ default: () => reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' }) })
 // A heading typed for one runway must not silently apply to another selected runway.
 watch(() => runwayStore.current?.record.runway && [runwayStore.current.record.runway.aerodrome, runwayStore.current.record.runway.designator, runwayStore.current.record.runway.heading], () => { input.value.runwayHeading = ''; input.value.runwayReference = 'not-stated' }, { flush: 'sync' })
@@ -124,7 +125,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
       <div class="field">
         <label for="wind-gust">Gust speed (optional, same unit)</label>
         <input id="wind-gust" v-model="input.gustSpeed" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source === 'weather' ? wind.value.gustSpeed : ''" :aria-invalid="gustResult?.status === 'invalid'" aria-describedby="wind-gust-help" />
-        <p id="wind-gust-help">Pilot-entered gust; re-enter after changing wind direction, speed or unit.</p>
+        <p id="wind-gust-help">{{ gustSource === 'retrieved' ? 'METAR gust (retrieved, unverified); type a gust to replace it.' : 'Pilot-entered gust; re-enter after changing wind direction, speed or unit.' }}</p>
         <p v-if="gustResult?.status === 'invalid'" class="field-error">Gust comparison unavailable: check gust, direction and runway heading.</p>
       </div>
     </div>
