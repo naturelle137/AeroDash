@@ -100,7 +100,11 @@ const conditionLabel = computed(() => {
   if (!record) return ''
   return SURFACE_CONDITIONS[record.runway.surface.type].find((option) => option.value === record.runway.surface.condition)?.label ?? ''
 })
-const savedAt = computed(() => runway.saved ? new Date(runway.saved.savedAt).toLocaleString() : '')
+const savedAt = computed(() => {
+  if (!runway.saved) return ''
+  const time = new Date(runway.saved.savedAt)
+  return Number.isNaN(time.getTime()) ? 'unavailable' : `${time.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+})
 const errorCount = computed(() => Object.keys(runway.errors).length)
 
 function selectRecent(record: (typeof runway.recent)[number]): void {
