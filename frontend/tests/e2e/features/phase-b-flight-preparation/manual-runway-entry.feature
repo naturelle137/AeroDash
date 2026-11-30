@@ -25,6 +25,18 @@ Feature: Offline manual runway entry
       | 1440  | 1000   |
       | 390   | 844    |
 
+  Scenario Outline: Enter a manual runway with a decimal comma
+    Given the manual runway viewport is <width> by <height>
+    And the pilot opens Performance
+    When the pilot saves runway "TEST" "09" with TORA "914,4" "m", LDA "550,5" "m", elevation "-12,5" "ft" and surface "Paved" "Wet"
+    Then the saved runway shows TORA "914.4 m (914.4 m)", LDA "550.5 m (550.5 m)" and elevation "-12.5 ft (-3.8 m)"
+    And the manual runway evidence is captured as "comma-<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
   Scenario Outline: Deleting all local data also removes the runway shown in the same session
     Given the manual runway viewport is <width> by <height>
     And the pilot opens Performance
