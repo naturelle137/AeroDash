@@ -134,3 +134,20 @@ When('ten minutes pass', async ({ page }) => {
 Then('the displayed METAR age has advanced', async ({ page }) => {
   await expect(page.locator('#prep-card-weather')).toContainText(/\((9|10|11) min ago\)/)
 })
+
+When('a synthetic METAR with a trend wind only is retrieved', async ({ page }) => {
+  const time = new Date()
+  time.setUTCSeconds(0, 0)
+  const stamp = `${pad(time.getUTCDate())}${pad(time.getUTCHours())}${pad(time.getUTCMinutes())}Z`
+  await page.route('https://wxdecoder.com/api/wx/EDDF', route => route.fulfill({ json: { metar: { station: 'EDDF', raw: `EDDF ${stamp} /////KT 9999 FEW030 10/05 Q1013 BECMG 27015G25KT`, reportTime: time.toISOString(), reportTimeKnown: true } }, headers: { 'access-control-allow-origin': '*' } }))
+  await page.locator('#weather-icao').fill('EDDF')
+  await page.getByRole('button', { name: 'Check METAR' }).click()
+})
+
+Then('no METAR wind is offered while temperature and QNH remain available', async ({ page }) => {
+  const panel = page.locator('#prep-card-weather')
+  await expect(panel).toContainText('BECMG 27015G25KT')
+  await expect(panel.getByRole('button', { name: 'Replace wind with METAR' })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Replace temperature with METAR' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Replace QNH with METAR' })).toBeVisible()
+})

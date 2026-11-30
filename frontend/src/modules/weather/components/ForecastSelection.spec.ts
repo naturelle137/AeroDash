@@ -396,7 +396,7 @@ it('names the specific reason a forecast cannot be requested', async () => {
 
 it('checks the US forecast hour in UTC when the device has a half-hour offset', async () => {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
-  const fetchMock = vi.fn<() => Promise<{ ok: boolean }>>().mockResolvedValue({ ok: false })
+  const fetchMock = vi.fn<() => Promise<{ ok: boolean }>>().mockResolvedValue({ ok: false } as Response)
   vi.stubGlobal('fetch', fetchMock)
   const view = mount(ForecastSelection)
   const input = (name: string) => view.findAll('label').find(item => item.text().includes(name))!.get('input')
@@ -414,4 +414,79 @@ it('checks the US forecast hour in UTC when the device has a half-hour offset', 
   expect(view.text()).toContain('The US forecast covers exact UTC hours only')
   view.unmount()
   vi.unstubAllGlobals()
+})
+
+it('accepts one decimal comma like a point and rejects repeated, mixed or thousands separators', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2030-01-01T00:00:00'))
+  const view = mount(ForecastSelection)
+  const field = (label: string) => view.findAll('label').find(item => item.text().includes(label))!.get('input')
+  const button = (text: string) => view.findAll('button').find(item => item.text() === text)!
+  await field('Location').setValue('Test airfield')
+  await field('Local date').setValue('2030-06-01T12:30')
+  const available = () => view.text().match(/Available pilot entries: (.*?)\./)![1]
+  const tempOk = async (v: string) => { await field('Forecast temperature').setValue(v); return button('Apply forecast temperature').attributes('disabled') === undefined }
+  expect(await tempOk('-3,5')).toBe(true)
+  expect(await tempOk('-3.5')).toBe(true)
+  for (const bad of ['1,2,3', '1.2.3', '1.234,5', '1,234.5', '101,5']) expect(await tempOk(bad)).toBe(false)
+  await field('Forecast temperature').setValue('-3,5')
+  await button('Apply forecast temperature').trigger('click')
+  expect((view.emitted('apply')![0] as unknown[])[1]).toMatchObject({ temperature: '-3.5' })
+
+  await view.findAll('select').find(s => s.text().includes('inHg'))!.setValue('inHg')
+  await field('Forecast QNH').setValue('29,92')
+  expect(button('Apply forecast QNH').attributes('disabled')).toBeUndefined()
+  await button('Apply forecast QNH').trigger('click')
+  const qnhApply = view.emitted('apply')!.at(-1) as unknown[]
+  expect(qnhApply[1]).toMatchObject({ qnh: '1013.21' })
+  await field('Forecast QNH').setValue('29,9,2')
+  expect(button('Apply forecast QNH').attributes('disabled')).toBeDefined()
+
+  await view.findAll('select').find(s => s.text().includes('hPa'))!.setValue('hPa')
+  await field('Forecast QNH').setValue('1013,2')
+  expect(button('Apply forecast QNH').attributes('disabled')).toBeUndefined()
+  await field('Forecast QNH').setValue('1,013')
+  expect(button('Apply forecast QNH').attributes('disabled')).toBeDefined()
+  expect(view.text()).toContain('Enter 1013, not 1,013')
+  await field('Forecast QNH').setValue('1.013,2')
+  expect(button('Apply forecast QNH').attributes('disabled')).toBeDefined()
+
+  await field('Forecast wind speed').setValue('10,5')
+  await field('Forecast wind direction').setValue('180,5')
+  expect(available()).toContain('wind entered')
+  await button('Apply forecast wind').trigger('click')
+  expect((view.emitted('apply')!.at(-1) as unknown[])[1]).toMatchObject({ wind: { direction: '180.5', speed: '10.5' } })
+  for (const [speed, direction] of [['10,5,1', '180'], ['10', '180,1,2'], ['201,0', '180'], ['10', '360,5']]) {
+    await field('Forecast wind speed').setValue(speed)
+    await field('Forecast wind direction').setValue(direction)
+    expect(available()).toContain('wind missing or invalid')
+  }
+  view.unmount()
+  vi.useRealTimers()
+})
+
+it('sends comma-typed coordinates to the model service with a decimal point', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2030-01-01T00:00:00'))
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue({ ok: false } as Response)
+  vi.stubGlobal('fetch', fetchMock)
+  const view = mount(ForecastSelection)
+  const field = (label: string) => view.findAll('label').find(item => item.text().includes(label))!.get('input')
+  await field('Location').setValue('Test airfield')
+  await field('Local date').setValue('2030-06-01T12:00')
+  const request = async (lat: string, lon: string) => {
+    await field('Latitude').setValue(lat)
+    await field('Longitude').setValue(lon)
+    await view.findAll('button').find(b => b.text() === 'Retrieve global model forecast')!.trigger('click')
+  }
+  await request('52,5', '13,4')
+  const params = new URL(String(fetchMock.mock.calls[0]![0])).searchParams
+  expect([params.get('latitude'), params.get('longitude')]).toEqual(['52.5', '13.4'])
+  await request('52,5,1', '13,4')
+  await request('91,0', '13,4')
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  view.unmount()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
 })

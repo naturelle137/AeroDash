@@ -22,6 +22,10 @@ While forecast weather is unavailable, when the pilot selects a valid current ME
 
 While Performance and Weather inputs are empty, the system shall use each valid current METAR temperature or QNH for the matching saved aerodrome as an unverified fallback.
 
+The system shall take METAR wind, temperature and QNH only from the observation, ignoring everything from TEMPO, BECMG or NOSIG onward, and shall use two pressure groups only when they agree within the rounding of their units.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/metar-values.spec.ts`.
+
 ### REQ-WX-004: Precipitation Surface Default
 
 While a METAR/TAF indicates any form of liquid precipitation (RA, DZ), the system shall default the Runway Surface to "Wet".
@@ -117,6 +121,14 @@ While forecast weather is unavailable, when the pilot selects a valid current ME
 ### REQ-WX-014: Pilot-entered forecast application
 
 When the pilot selects a valid forecast value entered for a future local time and location, the system shall apply that value to Flight Prep with its manual provenance.
+
+### REQ-WX-092: Decimal comma in forecast entries
+
+When the pilot enters forecast coordinates, temperature, QNH or wind with one decimal comma or point, the system shall treat both separators equally and pass the value on with a decimal point.
+
+### REQ-WX-093: Ambiguous decimal separators
+
+If a forecast entry contains more than one separator, or a QNH in hPa is a comma followed by exactly three digits, the system shall reject the value.
 
 ### REQ-WX-015: Forecast selection changes
 

@@ -40,3 +40,16 @@ Feature: Read-only METAR retrieval
       | width | height |
       | 1440  | 1000   |
       | 390   | 844    |
+
+  Scenario Outline: Offer no wind when only the METAR trend reports one
+    Given the manual runway viewport is <width> by <height>
+    And the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-EBPN"
+    And a synthetic METAR with a trend wind only is retrieved
+    Then no METAR wind is offered while temperature and QNH remain available
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
