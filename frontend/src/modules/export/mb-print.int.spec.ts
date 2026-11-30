@@ -563,6 +563,26 @@ describe('M&B print presentation with real store calculation', () => {
       expect(document.body.textContent).toContain('500.0 kg [UNVERIFIED]')
       wrapper.unmount()
     })
+    it('lists every unverified value with unit and source without acknowledging', async () => {
+      const input = source()
+      input.weather = [{ label: 'Temperature', value: '12 °C [UNVERIFIED]', source: 'METAR TEST' }]
+      const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+      const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+      await wrapper.get('button').trigger('click')
+      buttonByText('Print Briefing Pack').click()
+      await nextTick()
+      const items = unverifiedGate(assembleMbPrint(input, new Date())!)!.items
+      expect(items.some(i => i.label === 'Temperature' && i.value === '12' && i.unit === '°C' && i.source === 'METAR TEST')).toBe(true)
+      expect(items.every(i => i.value && i.source)).toBe(true)
+      buttonByText('Review unverified data').click()
+      await nextTick()
+      const review = document.querySelector('#unverified-review')!
+      expect(review.querySelectorAll('tbody tr')).toHaveLength(items.length)
+      expect(review.textContent).toContain('METAR TEST')
+      expect(print).not.toHaveBeenCalled()
+      expect(document.querySelector('[role="alertdialog"]')).not.toBeNull()
+      wrapper.unmount()
+    })
     it('blocks native print until acknowledged and keeps the preview closed to cancel', async () => {
       const wrapper = mount(MbPrintPreview, { props: { source: source() }, attachTo: document.body })
       await wrapper.get('button').trigger('click')

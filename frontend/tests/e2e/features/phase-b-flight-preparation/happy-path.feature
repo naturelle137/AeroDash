@@ -28,6 +28,9 @@ Feature: Complete a textbook flight preparation within all limits
     And the briefing pack states "NO CERTIFIED AVIATION DEVICE"
     When the pilot requests printing of the briefing pack
     Then printing is blocked pending acknowledgment of unverified data
+    When the pilot reviews the unverified data
+    Then the review lists each unverified value with its unit and source
+    And printing is blocked pending acknowledgment of unverified data
     And the briefing pack evidence is captured as "<width>"
     When the pilot acknowledges the unverified data
     Then the briefing pack is sent to print with unverified values marked
