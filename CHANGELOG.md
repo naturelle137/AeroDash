@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - Show Fuel & Endurance results conservatively with one decimal in the card and Briefing Pack: usable, remaining fuel, margin and endurance round down; trip, reserve, required fuel, shortfall and arrival mass round up; positive sub-0.1 kg values show `<0.1`.
+- Never use a weighing report before its valid-from date: block M&B and sign-off while all reports are future-dated, mark them in the editor and recalculate across midnight UTC.
 - Check each fuel burn sequence as its own CG path, with fixed-arm drains in arm graphs checked as curves and lookup tanks piecewise, so no path between two sequences raises `CRIT-MB-003` and no exit within a sequence is missed.
 - Review every unverified Briefing Pack value with unit and source from the unverified-data confirmation, without acknowledging it.
 - Update the roadmap to link GitHub milestones and releases and list delivered weather, theme and touch-target capabilities.
