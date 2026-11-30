@@ -45,7 +45,8 @@ export function canPrintMb(source: MbPrintSource): boolean {
     !!result?.success && !!source.aircraft && !!source.category &&
     source.profile?.id === source.aircraft.id &&
     [result.takeoffCenterOfGravityPoint, result.zeroFuelCenterOfGravityPoint,
-      result.landingCenterOfGravityPoint, ...result.migrationPath].every(p =>
+      result.landingCenterOfGravityPoint, ...result.migrationPath,
+      ...(result.burnPaths ?? []).flatMap(p => p.points)].every(p =>
       Number.isFinite(p.mass) && p.mass > 0 && Number.isFinite(p.arm) && Number.isFinite(p.moment)) &&
     !result.violations.some(v => v.type === 'INVALID_INPUT' && v.code !== 'OUT_OF_RANGE') &&
     !source.notifications.some(n => n.severity === 'ERROR' || (n.severity === 'CRITICAL' && !computedCritical(n))) &&
@@ -63,7 +64,39 @@ export function unverifiedGate(snapshot: MbPrintSnapshot) {
   const notification: Notification = { id: 'CRIT-UI-001', severity: 'CRITICAL', message: 'Unverified Data Present',
     context: 'UI.Validation', persistent: true, dismissible: false,
     action: { label: 'Review', event: 'ui.review_unverified', payload: { parameters, canForceSave: true } } }
-  return { notification, parameters, status: snapshot.status }
+  return { notification, parameters, status: snapshot.status, items: unverifiedItems(snapshot) }
+}
+
+export interface UnverifiedItem { section: string; label: string; value: string; unit: string; source: string }
+
+/** Every snapshot value that prints with an [UNVERIFIED] marker, so the review list cannot drift from the printout. */
+export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
+  const profile = `Aircraft profile (${snapshot.status.replace(/ \[UNVERIFIED\]$/, '')})`
+  const items: UnverifiedItem[] = []
+  const add = (section: string, label: string, text: string, source: string) => {
+    if (!text.includes('[UNVERIFIED')) return
+    const clean = text.replace(/\s*\[UNVERIFIED[^\]]*\]/g, '').trim()
+    const match = /^([-+]?\d[\d.,]*)\s*(.*)$/.exec(clean)
+    items.push({ section, label, value: match?.[1] ?? clean, unit: match?.[2] ?? '', source })
+  }
+  for (const row of snapshot.loading) add('Loading', row.name, row.quantity, profile)
+  for (const row of snapshot.points) {
+    add('M&B results', `${row.label} mass`, row.mass, profile)
+    add('M&B results', `${row.label} CG`, row.cg, profile)
+    add('M&B results', `${row.label} limit`, row.limit.replace(/^[A-Z]+: /, ''), profile)
+  }
+  for (const row of snapshot.weighingReports) {
+    add('Weighing reports', `Weighing ${row.date} mass`, row.mass, profile)
+    add('Weighing reports', `Weighing ${row.date} CG`, row.cg, profile)
+  }
+  for (const row of snapshot.envelope) add('Envelope', `Envelope point at ${row.mass.replace(/ \[UNVERIFIED\]/, '')}`, row.horizontal, profile)
+  for (const row of snapshot.fuel?.rows ?? []) add('Fuel plan', row.label, row.value, profile)
+  for (const row of snapshot.energy?.rows ?? []) add('Energy plan', row.label, row.value, 'Pilot-entered consumption (manual estimate)')
+  for (const row of snapshot.weather) add('Weather', row.label, row.value, row.source)
+  for (const group of snapshot.performance?.groups ?? []) {
+    for (const row of group.rows) add('Performance', `${group.title} ${row.label}`, row.value, profile)
+  }
+  return items
 }
 
 /** Associate exact source notifications with the values they qualify. */

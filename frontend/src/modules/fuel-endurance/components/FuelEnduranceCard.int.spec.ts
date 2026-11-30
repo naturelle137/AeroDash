@@ -469,7 +469,7 @@ describe('fuel plan with live M&B store', () => {
       }
       const cg = () => wrapper.find('[data-testid="arrival-cg"]')
       // Both M&B paths start at takeoff, independently of the arrival selection.
-      const waypoints = () => store.lastResult!.migrationPath.slice(1, -1)
+      const waypoints = () => store.lastResult!.burnPaths!.flatMap((path) => path.points.slice(1, -1))
       expect(waypoints().map(({ label, mass, moment }) => [label, mass, moment])).toEqual([
         ['A first #1', 580, 1140],
         ['B first #1', 580, 1100],
