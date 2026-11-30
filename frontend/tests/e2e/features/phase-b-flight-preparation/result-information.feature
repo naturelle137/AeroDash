@@ -13,3 +13,4 @@ Feature: Explain flight preparation results
       | width |
       | 1440  |
       | 390   |
+      | 320   |

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import DecimalInput, { type DecimalRejection } from '@/shared/components/DecimalInput.vue'
 import type { StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
 import type { AircraftProfilePassengerProfile } from '@/core/adapters/aircraft.schema'
@@ -175,6 +176,7 @@ function applyPassengerProfile(event: Event): void {
       <label :for="`station-${station.index}`" class="mass-station-input__label">
         {{ station.name }}
       </label>
+      <InfoPopover term="loadingStation" :context="`${station.name} ${station.index + 1}`" />
       <span v-if="unit" class="mass-station-input__unit" aria-label="unit">{{ unit }}</span>
     </div>
 
