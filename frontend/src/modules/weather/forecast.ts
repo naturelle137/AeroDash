@@ -1,6 +1,15 @@
 import { modelQnh } from '@/core/logic/model-qnh'
 import type { MetarValues } from './metar-values'
 
+/** Normalises one decimal comma or point to a point; returns '' for repeated or mixed separators. */
+export function normalizeDecimal(value: string): string {
+  const trimmed = value.trim()
+  return (trimmed.match(/[.,]/g)?.length ?? 0) > 1 ? '' : trimmed.replace(',', '.')
+}
+
+/** A comma followed by exactly three digits reads as a thousands separator, which hPa values never use. */
+export const looksLikeThousands = (value: string): boolean => /^[+-]?\d{1,3},\d{3}$/.test(value.trim())
+
 const directions = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
 
 export function parseForecast(data: unknown, station: string, selected: number, now: number): { values: MetarValues; valid: string; fetched: string; stale: boolean } | null {
