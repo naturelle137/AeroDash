@@ -55,3 +55,12 @@ describe('manual gust limit comparison', () => {
     expect(compareWindLimits({ ...input('180', '1'), gustSpeed: '25' })).toEqual([])
   })
 })
+
+describe('wind limits with reference conversion', () => {
+  it('uses the converted direction and stays active when unreconciled', () => {
+    const limits = [{ component: 'MaxCrosswind', value: 5, classification: 'Limit' }] as never
+    const base = { runwayHeading: '90', windDirection: '180', windSpeed: '20', unit: 'kt' }
+    expect(compareWindLimits({ ...base, runwayReference: 'magnetic', windReference: 'true', variation: '90', variationDirection: 'E' }, limits)).toHaveLength(0)
+    expect(compareWindLimits(base, limits)).toHaveLength(1)
+  })
+})
