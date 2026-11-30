@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Compute landing distances for electric aircraft from the unchanged takeoff mass when applicable landing tables exist.
 - View, add, edit, reorder and delete aircraft checklists in the Fleet aircraft editor.
 - Edit an aircraft's optional operating cost per flight hour and fuel-included flag in the Fleet editor.
 - Estimate take-off ground roll on paved snow from FSM 3/75 when the pilot selects the snow type and enters a depth within its row limit (normal / moist up to 5 cm, powder up to 8 cm).
