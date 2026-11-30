@@ -263,7 +263,11 @@ import {
   evaluateVerificationFreshness,
   type VerificationFreshness,
 } from '@/core/logic/profile-verification'
-import { useFleetStore, type VerificationSignoff } from '../stores/fleet.store'
+import {
+  NoActiveWeighingReportError,
+  useFleetStore,
+  type VerificationSignoff,
+} from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { fleetRepository } from '../services/fleet.repository'
 import { downloadProfileAsJson } from '../services/profile.import'
@@ -347,8 +351,11 @@ async function onConfirmVerify(signoff: VerificationSignoff): Promise<void> {
       await fleetStore.verifyProfile(profile.id, signoff)
     }
     pendingVerify.value = null
-  } catch {
-    verifyError.value = 'Verification could not be saved. Please try again.'
+  } catch (error) {
+    verifyError.value =
+      error instanceof NoActiveWeighingReportError
+        ? `Verification refused. ${error.message}`
+        : 'Verification could not be saved. Please try again.'
   } finally {
     verifyBusy.value = false
   }
