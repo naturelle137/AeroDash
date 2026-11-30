@@ -7,7 +7,7 @@ import type { MathCoreInput, MathCoreResult, Violation } from '../domain/mass-ba
 import type { BurnSequencePath, CgPoint, MigrationPoint } from '../domain/mass-balance.math-types'
 import { fuelLookupUsableMoment, interpolateArmFromLookup } from './mb.arm-lookup'
 import { isCgWithinEnvelope, doesSegmentCrossEnvelope, doesBurnCurveCrossEnvelope } from './mb.envelope'
-import { buildBurnPaths, type BurnPath } from './mb.burn-path'
+import { buildBurnPaths, buildBurnDownRegion, type BurnPath } from './mb.burn-path'
 
 /**
  * Synchronously calculate mass, CG, and geometric domain safety violations.
@@ -119,6 +119,8 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
   // Sequences never connect to each other; an aircraft without sequences has one direct path.
   const burnPaths = buildBurnPaths(resolvedFuel, takeoffCenterOfGravityPoint, landingCenterOfGravityPoint)
 
+  const burnDownRegion = buildBurnDownRegion(burnPaths, input.graphType)
+
   const pathPoints = (path: BurnPath): MigrationPoint[] => [
     { ...takeoffCenterOfGravityPoint, label: 'Takeoff' },
     ...path.waypoints,
@@ -187,6 +189,7 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
     landingCenterOfGravityPoint,
     migrationPath,
     burnPaths: sequencePaths,
+    ...(burnDownRegion.length > 0 ? { burnDownRegion } : {}),
     violations,
     success: true,
   }
