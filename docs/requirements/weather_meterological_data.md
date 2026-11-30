@@ -116,6 +116,14 @@ While forecast weather is unavailable, when the pilot selects a valid current ME
 
 When the pilot selects a valid forecast value entered for a future local time and location, the system shall apply that value to Flight Prep with its manual provenance.
 
+### REQ-WX-092: Decimal comma in forecast entries
+
+When the pilot enters forecast coordinates, temperature, QNH or wind with one decimal comma or point, the system shall treat both separators equally and pass the value on with a decimal point.
+
+### REQ-WX-093: Ambiguous decimal separators
+
+If a forecast entry contains more than one separator, or a QNH in hPa is a comma followed by exactly three digits, the system shall reject the value.
+
 ### REQ-WX-015: Forecast selection changes
 
 When the pilot changes the forecast phase, location or time, the system shall clear the entered forecast values.
