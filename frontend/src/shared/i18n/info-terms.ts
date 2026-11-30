@@ -80,8 +80,8 @@ export const INFO_TERMS = {
     de: { label: 'Landeschwerpunkt', explanation: 'Dieser Landepunkt der Massen- und Schwerpunktberechnung setzt voraus, dass der gesamte ausfliegbare Kraftstoff verbraucht wird. Er unterscheidet sich vom geschätzten Schwerpunkt bei Ankunft.' },
   },
   windComponents: {
-    en: { label: 'Wind components', explanation: 'Headwind and tailwind act along the runway; crosswind acts across it. Use the same angular reference for wind direction and runway heading.' },
-    de: { label: 'Windkomponenten', explanation: 'Gegen- und Rückenwind wirken längs der Bahn, Seitenwind quer dazu. Für Windrichtung und Bahnrichtung denselben Winkelbezug verwenden.' },
+    en: { label: 'Wind components', explanation: 'Headwind and tailwind act along the runway; crosswind acts across it. Wind direction and runway heading each need a declared reference (true or magnetic); differing references are converted only with the variation you enter.' },
+    de: { label: 'Windkomponenten', explanation: 'Gegen- und Rückenwind wirken längs der Bahn, Seitenwind quer dazu. Für Windrichtung und Bahnrichtung jeweils den Bezug (rechtweisend oder missweisend) angeben; abweichende Bezüge werden nur mit der von Ihnen eingegebenen Missweisung umgerechnet.' },
   },
   performanceCorrections: {
     en: { label: 'Performance corrections', explanation: 'A multiplier scales a distance; an additive correction changes it by the entered metres. Use the aircraft manual for applicable wind, surface and slope corrections and their order. Entered source and applicability are not verified.' },
@@ -124,12 +124,12 @@ export const INFO_TERMS = {
     de: { label: 'Flugplatzhöhe', explanation: 'Höhe des Flugplatzes über dem Meeresspiegel, die zusammen mit dem QNH zur Schätzung der Druckhöhe verwendet wird.' },
   },
   runwayHeading: {
-    en: { label: 'Runway heading', explanation: 'The direction of the runway in use. Use the same true or magnetic reference as the wind direction.' },
-    de: { label: 'Bahnrichtung', explanation: 'Die Richtung der verwendeten Piste. Denselben rechtweisenden oder missweisenden Bezug wie für die Windrichtung verwenden.' },
+    en: { label: 'Runway heading', explanation: 'The direction of the runway in use. Declare whether it is true or magnetic. Retrieved METAR, TAF and model wind is true; with a magnetic heading, enter the magnetic variation yourself.' },
+    de: { label: 'Bahnrichtung', explanation: 'Die Richtung der verwendeten Piste. Angeben, ob rechtweisend oder missweisend. Abgerufener METAR-, TAF- und Modellwind ist rechtweisend; bei missweisender Bahnrichtung die Missweisung selbst eingeben.' },
   },
   windDirection: {
-    en: { label: 'Wind direction', explanation: 'The direction from which the wind blows, using the same angular reference as the runway heading.' },
-    de: { label: 'Windrichtung', explanation: 'Die Richtung, aus der der Wind kommt; denselben Winkelbezug wie für die Bahnrichtung verwenden.' },
+    en: { label: 'Wind direction', explanation: 'The direction from which the wind blows, relative to true north for retrieved METAR, TAF and model wind; for manual wind, declare true or magnetic.' },
+    de: { label: 'Windrichtung', explanation: 'Die Richtung, aus der der Wind kommt; bei abgerufenem METAR-, TAF- und Modellwind rechtweisend; bei manuellem Wind rechtweisend oder missweisend angeben.' },
   },
   windSpeed: {
     en: { label: 'Wind speed and gust', explanation: 'Enter the wind speed and, if known, the gust speed in the selected unit. Gust components are assessed separately.' },

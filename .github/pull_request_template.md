@@ -15,6 +15,6 @@
 ## Delivery
 
 - [ ] Required local checks and CI pass; P1 isolation and applicable functional/security safeguards are preserved.
-- [ ] Relevant requirements/design/help and the Unreleased changelog are updated.
+- [ ] Relevant requirements/design/help are updated and a `changelog.d/` fragment is added (not `CHANGELOG.md`).
 - [ ] One independent fresh-session review is complete; blocking findings are resolved (at most one fix round).
 - [ ] The PR follows branch protection.

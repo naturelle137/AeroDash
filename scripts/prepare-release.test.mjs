@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -48,3 +48,54 @@ test('publisher requires curated notes before creating a tag', () => {
     rmSync(cwd, { recursive: true, force: true });
   }
 });
+
+function releaseRepo(fragments) {
+  const cwd = mkdtempSync(join(tmpdir(), 'aerodash-fragments-'));
+  execFileSync('git', ['init', '-q', '-b', 'release/v1.0.0'], { cwd });
+  writeFileSync(join(cwd, 'package.json'), '{"name":"test","version":"0.9.0"}\n');
+  writeFileSync(join(cwd, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n- Existing bullet.\n\n## [0.9.0] - 2026-01-01\n\n- Old.\n');
+  mkdirSync(join(cwd, 'changelog.d'));
+  writeFileSync(join(cwd, 'changelog.d/README.md'), 'Docs, not a fragment\n');
+  for (const [name, text] of Object.entries(fragments)) writeFileSync(join(cwd, 'changelog.d', name), text);
+  return cwd;
+}
+
+test('release collects fragments in file order, keeps Unreleased text and removes fragments', () => {
+  const cwd = releaseRepo({
+    'b-fix.md': '### Fixed\n\n- Fix b.\n- Fix b2\n  continued.\n',
+    'a-add.md': '### Added\n\n- Add a.\n',
+    'c-eng.md': '### Engineering\n\n- Eng c.\n',
+    'd-fix.md': '### Fixed\n\n- Fix d.\n',
+  });
+  try {
+    const result = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const log = readFileSync(join(cwd, 'CHANGELOG.md'), 'utf8');
+    assert.match(log, /## \[Unreleased\]\n\n## \[1\.0\.0\] - \d{4}-\d{2}-\d{2}\n\n- Existing bullet\.\n\n### Added\n\n- Add a\.\n\n### Fixed\n\n- Fix b\.\n- Fix b2\n {2}continued\.\n- Fix d\.\n\n### Engineering\n\n- Eng c\.\n\n## \[0\.9\.0\]/);
+    assert.deepEqual(readdirSync(join(cwd, 'changelog.d')), ['README.md']);
+    assert.equal(JSON.parse(readFileSync(join(cwd, 'package.json'))).version, '1.0.0');
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+for (const [name, text] of [
+  ['empty.md', ''],
+  ['no-heading.md', '- Bullet only.\n'],
+  ['bad-category.md', '### Security\n\n- Bullet.\n'],
+  ['no-bullet.md', '### Fixed\n\nPlain prose.\n'],
+]) {
+  test(`malformed fragment ${name} stops the release and changes nothing`, () => {
+    const cwd = releaseRepo({ 'ok.md': '### Added\n\n- Fine.\n', [name]: text });
+    try {
+      const result = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, new RegExp(name.replace('.', '\\.')));
+      assert.equal(JSON.parse(readFileSync(join(cwd, 'package.json'))).version, '0.9.0');
+      assert.ok(readFileSync(join(cwd, 'CHANGELOG.md'), 'utf8').includes('- Existing bullet.\n\n## [0.9.0]'));
+      assert.ok(readdirSync(join(cwd, 'changelog.d')).includes('ok.md'));
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+}
