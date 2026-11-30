@@ -32,6 +32,7 @@
  * @see docs/risk_management/safety_hazards.md H-011
  */
 
+import { selectActiveWeighingReport } from './weighing-report-selection'
 import type { AircraftProfileVerification } from '../adapters/aircraft.schema'
 
 
@@ -95,19 +96,6 @@ function fromEpochDay(day: number): string {
   return new Date(day * DAY_MS).toISOString().slice(0, 10)
 }
 
-/** The active (latest) weighing report's `validFrom`, or null when none exist. */
-function activeSourceWeighingDate(
-  reports: ReadonlyArray<{ readonly validFrom: string }>,
-): string | null {
-  let latest: string | null = null
-  for (const r of reports) {
-    if (latest === null || r.validFrom.localeCompare(latest) > 0) {
-      latest = r.validFrom
-    }
-  }
-  return latest
-}
-
 /**
  * Evaluate the freshness of a profile's verification at instant `now`.
  *
@@ -149,8 +137,21 @@ export function evaluateVerificationFreshness(
   }
 
   // Source-change check (defence in depth against tampered/stale imports).
-  const currentSource = activeSourceWeighingDate(profile.weighingReports)
-  if (currentSource === null || currentSource !== provenance.sourceWeighingDate) {
+  // An unusable clock cannot place any report in time: fail closed as expired.
+  if (!Number.isFinite(now.getTime())) {
+    return {
+      state: 'expired-aged',
+      requiresReverification: true,
+      provenance,
+      expiresOn: null,
+      daysUntilExpiry: null,
+    }
+  }
+  const selection = selectActiveWeighingReport(
+    profile.weighingReports,
+    now.toISOString().slice(0, 10),
+  )
+  if (selection.status !== 'active' || selection.validFrom !== provenance.sourceWeighingDate) {
     return {
       state: 'expired-source-changed',
       requiresReverification: true,
