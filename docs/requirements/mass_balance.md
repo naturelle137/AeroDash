@@ -84,6 +84,8 @@ While an aircraft has multiple burn sequences, the system shall calculate CG at 
 
 While an aircraft has multiple burn sequences, the system shall provide a burn-down polygon encompassing every calculated fuel-burn CG position.
 
+**Status:** Implemented; `burnDownRegion` is the convex hull of all sampled sequence positions, including curved and lookup-tank sections. Drawing aid only; it never decides `CRIT-MB-003`. Tests: `frontend/src/core/logic/mass-balance.burn-paths.spec.ts`.
+
 ### REQ-MB-020: MZFM warning
 
 If ZFM exceeds the aircraft’s specified MZFM, then the system shall emit a CRITICAL notification (`CRIT-MB-004`) identifying the exceedance.
@@ -155,3 +157,9 @@ While a tank load is below its unusable fuel quantity, the system shall retain t
 ## Design References
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)
+
+### REQ-MB-037: Station limit warning
+
+When a station load exceeds its operational limit, the system shall emit a WARNING (`WARN-MB-005`) identifying the station.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts`.

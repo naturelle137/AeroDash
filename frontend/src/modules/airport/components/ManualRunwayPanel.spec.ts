@@ -1,10 +1,12 @@
 import { createPinia, setActivePinia } from 'pinia'
+import { nextTick } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createManualRunwayRecord } from '@/core/logic/manual-runway'
 import { saveRecentAirport } from '../services/recent-airports.repository'
 import { MANUAL_RUNWAY_STORAGE_KEY } from '../services/manual-runway.repository'
 import { AIRPORT_SOURCE_STORAGE_KEY } from '../services/airport-source.repository'
+import { useManualRunwayStore } from '../stores/manual-runway.store'
 import ManualRunwayPanel from './ManualRunwayPanel.vue'
 
 // Synthetic runway values; not a real aerodrome.
@@ -302,6 +304,37 @@ describe('ManualRunwayPanel', () => {
     expect(summary(view).exists()).toBe(false)
     expect(view.text()).toContain('Manual runway declaration')
     expect(view.text()).toContain('not validated against airport data')
+  })
+
+  it.each(['Pacific/Auckland', 'America/Los_Angeles'])('shows the saved time in UTC across midnight under %s', async (zone) => {
+    const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
+    const previous = env.TZ
+    env.TZ = zone
+    try {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-11-12T23:59:30Z'))
+      const view = mount(ManualRunwayPanel)
+      await fill(view)
+      await view.get('form').trigger('submit')
+      expect(summary(view).text()).toContain('saved 2026-11-12 23:59 UTC')
+      view.unmount()
+    } finally {
+      vi.useRealTimers()
+      if (previous === undefined) delete env.TZ
+      else env.TZ = previous
+    }
+  })
+
+  it('shows an unavailable saved time when the stored time is invalid', async () => {
+    const view = mount(ManualRunwayPanel)
+    await fill(view)
+    await view.get('form').trigger('submit')
+    expect(summary(view).text()).toMatch(/saved \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/)
+    const store = useManualRunwayStore()
+    store.saved = { ...store.saved!, savedAt: 'not-a-time' }
+    await nextTick()
+    expect(summary(view).text()).toContain('saved unavailable')
+    view.unmount()
   })
 
   it('saves original values and units, shows provenance and conversions, and restores after reload', async () => {
