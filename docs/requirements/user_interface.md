@@ -142,6 +142,12 @@ While editing a persisted aircraft profile, the system shall display its powertr
 
 While an operational-range warning is active, the system shall allow entry confirmation.
 
+When a QNH or temperature entry is confirmed, the system shall mark its `WARN-UI-001` notice as confirmed by the pilot while keeping the warning active in the summary and Briefing Pack.
+
+When the confirmed value, its unit or source, or the aircraft changes, or the draft is restored or the page reloads, the system shall clear the confirmation.
+
+**Status:** Implemented for Performance QNH and temperature. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+
 ### REQ-UI-025: Category display
 
 When category-dependent limits change, the system shall update their displayed values.
