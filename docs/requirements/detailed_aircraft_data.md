@@ -50,6 +50,8 @@ The system shall allow the definition of a maximum of 1000 performance data poin
 
 The system shall store checklists associated with each aircraft.
 
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/services/checklist-editor.spec.ts`, `frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts`, `frontend/tests/e2e/features/phase-a-fleet-management/aircraft-checklists.feature`.
+
 ### REQ-AD-011: Certification Categories
 
 The system shall store for each aircraft the available certification categories (Normal, Utility, Aerobatic) with a unique set of Mass & Balance limits (MTOM and CG Envelope polygon) per certification category.

@@ -113,6 +113,10 @@
         <PassengerProfilesSection v-model="passengerProfiles" :section-id="`${profileId}-passengers`" />
       </AccordionSection>
 
+      <AccordionSection title="Checklists" :summary="checklistsSummary" :section-id="`${profileId}-checklists`" :model-value="openSections.checklists" @update:model-value="openSections.checklists = $event">
+        <ChecklistsSection v-model="checklists" :section-id="`${profileId}-checklists`" />
+      </AccordionSection>
+
       <AccordionSection
         title="Wind Limits"
         :summary="windLimitsSummary"
@@ -160,6 +164,7 @@ import type {
   AircraftProfileCertificationCategory,
   AircraftProfileLoadPoint,
   AircraftProfilePassengerProfile,
+  AircraftProfileChecklistScaffoldItem,
   AircraftProfileWeighingReport,
   AircraftProfileWindLimit,
 } from '@/core/adapters/aircraft.schema'
@@ -177,6 +182,8 @@ import WeighingReportsSection from '../components/WeighingReportsSection.vue'
 import BatteryPackSection from '../components/BatteryPackSection.vue'
 import WindLimitsSection from '../components/WindLimitsSection.vue'
 import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
+import ChecklistsSection from '../components/ChecklistsSection.vue'
+import { normalizeChecklists, validChecklists } from '../services/checklist-editor'
 import { validPassengerProfile } from '../services/passenger-profile.validator'
 import ProfileStatusBadge from '../components/ProfileStatusBadge.vue'
 
@@ -204,6 +211,7 @@ const openSections = reactive({
   windLimits: false,
   operatingCost: false,
   passengers: false,
+  checklists: false,
 })
 
 const identityFields = computed<IdentityFields>({
@@ -274,6 +282,16 @@ const loadPoints = computed<AircraftProfileLoadPoint[]>({
 const passengerProfiles = computed<AircraftProfilePassengerProfile[]>({
   get: () => draft.value?.passengerProfiles ?? [],
   set: (next) => { if (draft.value) draft.value = { ...draft.value, passengerProfiles: next } },
+})
+
+const checklists = computed<AircraftProfileChecklistScaffoldItem[]>({
+  get: () => draft.value?.checklistScaffold ?? [],
+  set: (next) => { if (draft.value) draft.value = { ...draft.value, checklistScaffold: next } },
+})
+
+const checklistsSummary = computed(() => {
+  const n = checklists.value.length
+  return n === 0 ? 'None' : n === 1 ? '1 checklist' : `${n} checklists`
 })
 
 const costText = ref('')
@@ -371,6 +389,7 @@ const canSave = computed(() => {
   if (!d) return false
   if (!costParse.value.ok) return false
   if (!d.passengerProfiles.every(validPassengerProfile)) return false
+  if (!validChecklists(d.checklistScaffold ?? [])) return false
   if (!validateIcaoRegistration(d.registration)) return false
   if (d.weighingReports.length < 1) return false
   const weighingOk = d.weighingReports.every(
@@ -470,6 +489,8 @@ async function onSave(): Promise<void> {
     delete (changes as { id?: string }).id
     delete (changes as { status?: AircraftProfile['status'] }).status
     delete (changes as { schemaVersion?: number }).schemaVersion
+
+    if (changes.checklistScaffold) changes.checklistScaffold = normalizeChecklists(changes.checklistScaffold)
 
     // Normalise envelope vertices into CCW polygon order so the stored shape
     // never self-intersects (see core/logic/envelope-sort.ts).
