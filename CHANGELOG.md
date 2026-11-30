@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Round the loading chart's spoken takeoff mass up consistently with the visible result.
+- Show the true or magnetic reference of wind direction and runway heading, convert only with a pilot-entered variation and mark unreconciled wind components in the panel and Briefing Pack.
 - Never use a weighing report before its valid-from date: block M&B and sign-off while all reports are future-dated, mark them in the editor and recalculate across midnight UTC.
 - Check each fuel burn sequence as its own CG path, with fixed-arm drains in arm graphs checked as curves and lookup tanks piecewise, so no path between two sequences raises `CRIT-MB-003` and no exit within a sequence is missed.
 - Review every unverified Briefing Pack value with unit and source from the unverified-data confirmation, without acknowledging it.
@@ -20,7 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Resolve duplicate weather requirement IDs and record trip burn path requirement status.
 - Estimate take-off ground roll on wet grass from FSM 3/75 rows 5a and 5b only after the pilot explicitly confirms damp grass without standing water.
 - Add bilingual contextual help for fuel, energy, wind, obstacle and landing CG estimates.
-- Accept mph for wind speed and inHg or mmHg for QNH in Weather and Performance; a unit change converts the entered number and limits and the QNH range warning use the converted value.
 
 ### Engineering
 
