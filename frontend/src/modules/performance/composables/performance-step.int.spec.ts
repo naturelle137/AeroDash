@@ -332,3 +332,40 @@ it('uses current matching METAR fields independently without replacing pilot ent
   })
   scope.stop()
 })
+
+it('confirms an out-of-range QNH or temperature for that exact value and aircraft only, without touching warnings or results', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const context = reactive<PerformanceStepContext>({ ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', revision: '', takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } })
+    const step = usePerformanceStep(() => context)
+    step.pa.method.value = 'qnh-elevation'
+    Object.assign(step.pa.draft, { qnh: '940', qnhUnit: 'hPa', elevation: '0', elevationUnit: 'ft' })
+    step.temperature.value = '55'
+    expect(step.pa.qnhConfirmation.confirmed.value).toBe(false)
+    expect(step.temperatureConfirmation.confirmed.value).toBe(false)
+    const warningsBefore = step.annotationWarnings.value
+    step.pa.qnhConfirmation.confirm()
+    step.temperatureConfirmation.confirm()
+    expect(step.pa.qnhConfirmation.confirmed.value).toBe(true)
+    expect(step.temperatureConfirmation.confirmed.value).toBe(true)
+    expect(step.annotationWarnings.value).toEqual(warningsBefore)
+    // Same value again, or a new value, or another unit, clears it for good.
+    step.pa.draft.qnh = '941'
+    expect(step.pa.qnhConfirmation.confirmed.value).toBe(false)
+    step.pa.draft.qnh = '940'
+    expect(step.pa.qnhConfirmation.confirmed.value).toBe(false)
+    step.temperature.value = '56'
+    step.temperature.value = '55'
+    expect(step.temperatureConfirmation.confirmed.value).toBe(false)
+    step.temperatureConfirmation.confirm()
+    context.profile = { ...testPohAircraft(), id: '00000000-0000-4000-8000-000000000001' }
+    expect(step.temperatureConfirmation.confirmed.value).toBe(false)
+    context.profile = testPohAircraft()
+    expect(step.temperatureConfirmation.confirmed.value).toBe(false)
+    // Back in range, nothing can be confirmed.
+    step.temperature.value = '15'
+    step.temperatureConfirmation.confirm()
+    expect(step.temperatureConfirmation.confirmed.value).toBe(false)
+  })
+  scope.stop()
+})
