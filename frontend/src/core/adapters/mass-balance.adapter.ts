@@ -182,6 +182,7 @@ export function calculateMassBalance(input: unknown): MathCoreResult {
       takeoffCenterOfGravityPoint: { arm: NaN, mass: NaN, moment: NaN },
       landingCenterOfGravityPoint: { arm: NaN, mass: NaN, moment: NaN },
       migrationPath: [],
+      burnPaths: [],
     }
   }
 
