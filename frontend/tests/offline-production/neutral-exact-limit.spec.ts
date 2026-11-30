@@ -112,7 +112,7 @@ test('neutral within-limit state and raw exact-limit cross-check, cached offline
   // Above MTOM: critical notices, shape and raw exceedance; MZFM still exact.
   await load('400', '100.04')
   await expect(takeoff).toHaveText('Above MTOM by 0.1 kg')
-  await expect(chart).toHaveAttribute('aria-label', /CRITICAL, TOM 1000\.0 kg/)
+  await expect(chart).toHaveAttribute('aria-label', /CRITICAL, TOM 1000\.1 kg/)
   await expect(page.locator('.notification--critical').first()).toBeVisible()
   await expect(page.locator('.result-summary__sr-only')).toHaveText('above limit')
   await expect(prompt).toHaveText(/^\s*Exactly at MZFM: /)

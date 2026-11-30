@@ -55,3 +55,20 @@ describe('manual gust limit comparison', () => {
     expect(compareWindLimits({ ...input('180', '1'), gustSpeed: '25' })).toEqual([])
   })
 })
+
+describe('wind limits with reference conversion', () => {
+  it('uses the converted direction and stays active when unreconciled', () => {
+    const limits = [{ component: 'MaxCrosswind', value: 5, classification: 'Limit' }] as never
+    const base = { runwayHeading: '90', windDirection: '180', windSpeed: '20', unit: 'kt' }
+    expect(compareWindLimits({ ...base, runwayReference: 'magnetic', windReference: 'true', variation: '90', variationDirection: 'E' }, limits)).toHaveLength(0)
+    expect(compareWindLimits(base, limits)).toHaveLength(1)
+  })
+  it('converts mph to knots and applies the variation before comparing', () => {
+    const limits = [{ component: 'MaxCrosswind', value: 13, classification: 'Limit' }] as never
+    const base = { runwayHeading: '90', windDirection: '180', windSpeed: '20', unit: 'mph' }
+    // 20 mph = 17.4 kt; 45 degrees off gives 12.3 kt (14.1 if the mph were read as kt).
+    expect(compareWindLimits({ ...base, runwayReference: 'magnetic', windReference: 'true', variation: '45', variationDirection: 'E' }, limits)).toHaveLength(0)
+    expect(compareWindLimits({ ...base, runwayReference: 'magnetic', windReference: 'true' }, limits)).toHaveLength(1)
+    expect(compareWindLimits(base, limits)).toHaveLength(1)
+  })
+})

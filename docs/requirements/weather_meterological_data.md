@@ -64,6 +64,24 @@ When valid manual wind components are available, the system shall include them a
 
 **Status:** Implemented. Tests: `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature`.
 
+### REQ-WX-007d: Wind direction reference
+
+The system shall label retrieved METAR, TAF and model wind directions as true with their source, and shall treat a manual wind direction and a runway heading as having the reference the pilot declares (true, magnetic or not stated; default not stated).
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/wind-components.spec.ts`, `frontend/src/modules/performance/components/ManualWindComponentPanel.spec.ts`.
+
+### REQ-WX-007e: Reference conversion
+
+Where the wind direction and runway heading have different declared references, the system shall convert the wind direction only with a pilot-entered variation in degrees east or west, labelled pilot-entered and unverified, and shall apply no built-in or default variation.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/wind-components.spec.ts`.
+
+### REQ-WX-007f: Unreconciled references
+
+If the references differ without a variation, or one is not stated, then the system shall mark the components as calculated with unreconciled references, shall not state a common reference in the Briefing Pack, and shall keep wind limit warnings active.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/wind-limits.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`.
+
 ### REQ-WX-008: Weather Metadata Display
 
 While an applied METAR value remains unchanged, the system shall display its source and observation time.

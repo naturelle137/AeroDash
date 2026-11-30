@@ -125,3 +125,24 @@ Feature: Offline manual wind components
       | width | height |
       | 1440  | 1000   |
       | 390   | 844    |
+
+  Scenario Outline: Wind references are declared, converted only with a variation and shown in the briefing
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
+    And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
+    And the pilot enters runway heading "270", wind from "330" and speed "20" "kt"
+    Then the wind components are marked as calculated with unreconciled references
+    When the pilot declares a magnetic runway heading and a true wind with variation "10" "E"
+    Then the wind components show "Headwind" "12.9 kt" and crosswind "15.3 kt from the right"
+    When the pilot opens the briefing pack
+    Then the briefing pack states "converted from true to magnetic"
+    And the briefing pack evidence is captured as "wind-reference-<width>"
+    When the pilot returns from the briefing pack
+    And the pilot declares the wind reference "Not stated"
+    And the pilot opens the briefing pack
+    Then the briefing pack states "Calculated with unreconciled references"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
