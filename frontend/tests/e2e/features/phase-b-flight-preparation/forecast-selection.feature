@@ -39,3 +39,17 @@ Feature: Time-specific forecast selection
       | width | height |
       | 1440  | 1000   |
       | 390   | 844    |
+
+  Scenario Outline: Apply pilot-entered forecast values typed with a decimal comma
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
+    And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
+    And the pilot selects a forecast location and time
+    And the pilot enters forecast temperature "-3,5" and QNH "1013,2" with a decimal comma
+    Then the forecast values are applied with a decimal point
+    And the decimal comma evidence is captured as "<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |

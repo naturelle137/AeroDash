@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { QNH_SUPPORTED_HPA } from '@/core/logic/pressure-altitude'
 import type { MetarValues } from '../metar-values'
-import { parseForecast, parseGlobalForecast } from '../forecast'
+import { looksLikeThousands, normalizeDecimal, parseForecast, parseGlobalForecast } from '../forecast'
 
 defineProps<{ currentQnh?: string; currentQnhUnit?: string }>()
 const emit = defineEmits<{ apply: [field: keyof MetarValues, values: MetarValues, source: string]; selection: [value: { location: string; time: number; forecast: MetarValues } | null] }>()
@@ -66,6 +66,12 @@ watch([phase, location, time], () => {
 }, { flush: 'sync' })
 watch(flightUtcTime, () => { flightUtcMessage.value = '' })
 watch([latitude, longitude], () => { globalRequest++; globalForecast.value = null; globalMessage.value = 'Coordinates changed; retrieve the forecast again.' }, { flush: 'sync' })
+const latitudeValue = computed(() => normalizeDecimal(latitude.value))
+const longitudeValue = computed(() => normalizeDecimal(longitude.value))
+const temperatureValue = computed(() => normalizeDecimal(temperature.value))
+const qnhValue = computed(() => looksLikeThousands(qnh.value) && qnhUnit.value === 'hPa' ? '' : normalizeDecimal(qnh.value))
+const directionValue = computed(() => normalizeDecimal(direction.value))
+const speedValue = computed(() => normalizeDecimal(speed.value))
 const numberIn = (value: string, min: number, max: number) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= min && Number(value) <= max
 const validLocalTime = (value: string) => {
   const date = new Date(value)
@@ -112,11 +118,11 @@ const qnhValidityError = computed(() => {
 const qnhValidityValid = computed(() => !qnhValidityError.value)
 const values = computed<MetarValues>(() => {
   const result: MetarValues = {}
-  if (numberIn(temperature.value, -100, 100)) result.temperature = temperature.value
-  const pressure = qnhUnit.value === 'inHg' ? Number(qnh.value) * 33.86389 : Number(qnh.value)
-  if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(qnh.value.trim()) && Number.isFinite(pressure) && pressure >= QNH_SUPPORTED_HPA.min && pressure <= QNH_SUPPORTED_HPA.max) result.qnh = qnhUnit.value === 'inHg' ? String(Number(pressure.toFixed(2))) : qnh.value
-  if (numberIn(speed.value, 0, 200) && (Number(speed.value) === 0 || numberIn(direction.value, 1, 360))) {
-    result.wind = { direction: Number(speed.value) === 0 ? '' : direction.value, speed: speed.value, unit: unit.value }
+  if (numberIn(temperatureValue.value, -100, 100)) result.temperature = temperatureValue.value
+  const pressure = qnhUnit.value === 'inHg' ? Number(qnhValue.value) * 33.86389 : Number(qnhValue.value)
+  if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(qnhValue.value.trim()) && Number.isFinite(pressure) && pressure >= QNH_SUPPORTED_HPA.min && pressure <= QNH_SUPPORTED_HPA.max) result.qnh = qnhUnit.value === 'inHg' ? String(Number(pressure.toFixed(2))) : qnhValue.value
+  if (numberIn(speedValue.value, 0, 200) && (Number(speedValue.value) === 0 || numberIn(directionValue.value, 1, 360))) {
+    result.wind = { direction: Number(speedValue.value) === 0 ? '' : directionValue.value, speed: speedValue.value, unit: unit.value }
   }
   return result
 })
@@ -144,13 +150,13 @@ async function retrieve(): Promise<void> {
 }
 async function retrieveGlobal(source: 'global' | 'dwd'): Promise<void> {
   const selected = Date.parse(time.value)
-  const problem = !online.value ? 'You are offline; retrieval needs a connection.' : selectionProblem() || (selected % 3600000 !== 0 ? 'The model forecast covers exact UTC hours only; the selected time is not on a UTC hour (some time zones use :30 or :45 offsets).' : !numberIn(latitude.value, -90, 90) ? 'Enter a latitude from -90 to 90.' : !numberIn(longitude.value, -180, 180) ? 'Enter a longitude from -180 to 180.' : '')
+  const problem = !online.value ? 'You are offline; retrieval needs a connection.' : selectionProblem() || (selected % 3600000 !== 0 ? 'The model forecast covers exact UTC hours only; the selected time is not on a UTC hour (some time zones use :30 or :45 offsets).' : !numberIn(latitudeValue.value, -90, 90) ? 'Enter a latitude from -90 to 90.' : !numberIn(longitudeValue.value, -180, 180) ? 'Enter a longitude from -180 to 180.' : '')
   if (problem) { globalMessage.value = problem; return }
   const current = ++globalRequest
   globalForecast.value = null
   globalSource.value = source
   globalMessage.value = 'Retrieving forecast…'
-  const params = new URLSearchParams({ latitude: latitude.value, longitude: longitude.value, hourly: source === 'dwd' ? 'temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,precipitation_probability,cloud_cover,visibility,surface_pressure' : 'temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,precipitation_probability,cloud_cover,visibility,freezing_level_height,cape,boundary_layer_height,cloud_cover_low,cloud_cover_mid,cloud_cover_high,relative_humidity_2m,lifted_index,convective_inhibition,wind_speed_80m,wind_direction_80m,wind_speed_850hPa,wind_direction_850hPa,temperature_850hPa,geopotential_height_850hPa,wind_speed_700hPa,wind_direction_700hPa,geopotential_height_700hPa,wind_speed_500hPa,wind_direction_500hPa,geopotential_height_500hPa,wind_speed_600hPa,wind_direction_600hPa,geopotential_height_600hPa,wind_speed_925hPa,wind_direction_925hPa,geopotential_height_925hPa,wind_speed_800hPa,wind_direction_800hPa,geopotential_height_800hPa,snowfall,snow_depth,pressure_msl,weather_code,is_day', wind_speed_unit: 'kn', timezone: 'GMT', forecast_days: source === 'dwd' ? '7' : '16' })
+  const params = new URLSearchParams({ latitude: latitudeValue.value, longitude: longitudeValue.value, hourly: source === 'dwd' ? 'temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,precipitation_probability,cloud_cover,visibility,surface_pressure' : 'temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,precipitation_probability,cloud_cover,visibility,freezing_level_height,cape,boundary_layer_height,cloud_cover_low,cloud_cover_mid,cloud_cover_high,relative_humidity_2m,lifted_index,convective_inhibition,wind_speed_80m,wind_direction_80m,wind_speed_850hPa,wind_direction_850hPa,temperature_850hPa,geopotential_height_850hPa,wind_speed_700hPa,wind_direction_700hPa,geopotential_height_700hPa,wind_speed_500hPa,wind_direction_500hPa,geopotential_height_500hPa,wind_speed_600hPa,wind_direction_600hPa,geopotential_height_600hPa,wind_speed_925hPa,wind_direction_925hPa,geopotential_height_925hPa,wind_speed_800hPa,wind_direction_800hPa,geopotential_height_800hPa,snowfall,snow_depth,pressure_msl,weather_code,is_day', wind_speed_unit: 'kn', timezone: 'GMT', forecast_days: source === 'dwd' ? '7' : '16' })
   if (source === 'dwd') params.set('elevation', 'nan')
   try {
     const response = await fetch(`https://api.open-meteo.com/v1/${source === 'dwd' ? 'dwd-icon' : 'forecast'}?${params}`, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
@@ -174,7 +180,7 @@ watch([selectionValid, location, time, forecast, stale, globalForecast, globalSt
 }, { immediate: true, flush: 'sync' })
 function applyGlobal(field: 'temperature' | 'wind' | 'qnh'): void {
   if (!online.value || !selectionValid.value || !globalForecast.value || !(field === 'qnh' ? globalForecast.value.modelQnh !== null : globalForecast.value.values[field]) || globalStale.value || Date.parse(time.value) <= Date.now() || Date.now() - Date.parse(globalRetrieved.value) > 4 * 60 * 60 * 1000) return
-  emit('apply', field, field === 'qnh' ? { qnh: String(globalForecast.value.modelQnh) } : globalForecast.value.values, `Open-Meteo ${globalSource.value === 'dwd' ? 'DWD ICON forecast' : 'model forecast'} for ${location.value.trim()} (requested ${latitude.value}, ${longitude.value}; model grid ${globalForecast.value.latitude}, ${globalForecast.value.longitude}), valid ${new Date(time.value).toISOString()}, retrieved ${globalRetrieved.value}; model issue time unavailable${field === 'qnh' ? `; ISA-derived model estimate from surface pressure at grid elevation ${globalForecast.value.modelElevation} m, not official QNH` : ''}`)
+  emit('apply', field, field === 'qnh' ? { qnh: String(globalForecast.value.modelQnh) } : globalForecast.value.values, `Open-Meteo ${globalSource.value === 'dwd' ? 'DWD ICON forecast' : 'model forecast'} for ${location.value.trim()} (requested ${latitudeValue.value}, ${longitudeValue.value}; model grid ${globalForecast.value.latitude}, ${globalForecast.value.longitude}), valid ${new Date(time.value).toISOString()}, retrieved ${globalRetrieved.value}; model issue time unavailable${field === 'qnh' ? `; ISA-derived model estimate from surface pressure at grid elevation ${globalForecast.value.modelElevation} m, not official QNH` : ''}`)
 }
 
 function applyRetrieved(field: 'temperature' | 'wind'): void {
@@ -262,7 +268,7 @@ function apply(field: keyof MetarValues): void {
     <div v-if="globalForecast">
       <p>Weather data by <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Model data and derived estimates are identified below.</p>
       <p>{{ globalSource === 'dwd' ? 'DWD ICON' : 'Global model' }} forecast hour: {{ new Date(time).toISOString() }} · Retrieved: {{ globalRetrieved }} · Model issue time: unavailable{{ globalStale ? ' · OUTDATED' : '' }}</p>
-      <p>Requested coordinates: {{ latitude }}, {{ longitude }} · Model grid coordinates: {{ globalForecast.latitude }}, {{ globalForecast.longitude }}. Grid location may differ from the selected location.</p>
+      <p>Requested coordinates: {{ latitudeValue }}, {{ longitudeValue }} · Model grid coordinates: {{ globalForecast.latitude }}, {{ globalForecast.longitude }}. Grid location may differ from the selected location.</p>
       <p>Temperature: {{ globalForecast.values.temperature ?? 'unavailable' }} °C · Wind: {{ globalForecast.values.wind ? `${globalForecast.values.wind.direction || 'calm'}° true / ${globalForecast.values.wind.speed} kt` : 'unavailable' }}.</p>
       <p v-if="globalSource === 'dwd'">ISA-derived model altimeter-setting estimate: {{ globalForecast.modelQnh === null ? 'unavailable' : `${globalForecast.modelQnh} hPa` }} (model surface elevation: {{ globalForecast.modelElevation ?? 'unavailable' }} m). This is an estimate from model data, not official aviation QNH; verify with an authorised source.</p>
       <p>Model total precipitation in the preceding hour: {{ globalForecast.precipitation === null ? 'unavailable' : `${globalForecast.precipitation} mm` }} (rain, showers and snow water equivalent). This is not a runway condition and is not applied to calculations.</p>
@@ -321,6 +327,7 @@ function apply(field: keyof MetarValues): void {
     <p>QNH drafts: hPa {{ Object.values(qnhDrafts.hPa).some(Boolean) ? 'present' : 'empty' }} · inHg {{ Object.values(qnhDrafts.inHg).some(Boolean) ? 'present' : 'empty' }}.</p>
     <button type="button" :disabled="!Object.values(draft).some(Boolean)" @click="Object.assign(draft, emptyQnhDraft())">Clear current {{ qnhUnit }} QNH draft</button>
     <p v-if="qnh.trim() && values.qnh">QNH to apply: {{ values.qnh }} hPa. Applying replaces the current Flight Prep QNH.</p>
+    <p v-else-if="qnhUnit === 'hPa' && looksLikeThousands(qnh)" role="alert">QNH in hPa has no thousands separator; a comma is a decimal comma. Enter 1013, not 1,013.</p>
     <p v-else-if="qnh.trim()" role="alert">QNH is outside the supported range or is not a valid number; check the value and unit.</p>
     <p v-if="qnh.trim()">Current Flight Prep QNH: {{ currentQnh?.trim() ? `${currentQnh} ${currentQnhUnit}` : 'not entered' }}.</p>
     <p v-if="qnh.trim() && selectionValid">QNH selection: {{ phase }} · {{ location.trim() }} · {{ time.replace('T', ' ') }} device local time ({{ new Date(time).toISOString() }}). Verify that the source applies to this location and time; check the UTC time when clocks change.</p>
