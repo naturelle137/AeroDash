@@ -138,7 +138,6 @@ interface NavItem {
   id: string
   label: string
   path: string
-  soon?: boolean
   icon: string
 }
 
@@ -235,16 +234,12 @@ const themeLabel = computed(() =>
       <ul class="sidebar-nav" role="list">
         <li v-for="item in navItems" :key="item.id" class="sidebar-nav__item">
           <component
-            :is="item.soon ? 'span' : RouterLink"
-            :to="item.soon ? undefined : item.path"
+            :is="RouterLink"
+            :to="item.path"
             class="sidebar-nav__link"
-            :class="{
-              'sidebar-nav__link--active': !item.soon && isActive(item),
-              'sidebar-nav__link--soon': item.soon,
-            }"
-            :aria-current="!item.soon && isActive(item) ? 'page' : undefined"
-            :aria-disabled="item.soon"
-            :title="item.soon ? `${item.label} — Coming soon` : item.label"
+            :class="{ 'sidebar-nav__link--active': isActive(item) }"
+            :aria-current="isActive(item) ? 'page' : undefined"
+            :title="item.label"
           >
             <!-- Icon -->
             <span class="sidebar-nav__icon" aria-hidden="true">
@@ -289,8 +284,6 @@ const themeLabel = computed(() =>
             </span>
 
             <span class="sidebar-nav__label">{{ item.label }}</span>
-
-            <span v-if="item.soon" class="soon-badge">Soon</span>
           </component>
         </li>
       </ul>
@@ -415,15 +408,11 @@ const themeLabel = computed(() =>
       <ul class="bottom-nav" role="list">
         <li v-for="item in bottomNavItems" :key="item.id" class="bottom-nav__item">
           <component
-            :is="item.soon ? 'span' : RouterLink"
-            :to="item.soon ? undefined : item.path"
+            :is="RouterLink"
+            :to="item.path"
             class="bottom-nav__link"
-            :class="{
-              'bottom-nav__link--active': !item.soon && isActive(item),
-              'bottom-nav__link--soon': item.soon,
-            }"
-            :aria-current="!item.soon && isActive(item) ? 'page' : undefined"
-            :aria-disabled="item.soon"
+            :class="{ 'bottom-nav__link--active': isActive(item) }"
+            :aria-current="isActive(item) ? 'page' : undefined"
           >
             <span class="bottom-nav__icon" aria-hidden="true">
               <svg v-if="item.icon === 'home'" width="22" height="22" viewBox="0 0 20 20" fill="none">
@@ -682,7 +671,7 @@ const themeLabel = computed(() =>
   min-height: 44px;
 }
 
-.sidebar-nav__link:hover:not(.sidebar-nav__link--soon) {
+.sidebar-nav__link:hover {
   background: var(--color-surface-hover);
   color: var(--color-text-primary);
 }
@@ -692,11 +681,6 @@ const themeLabel = computed(() =>
   color: var(--color-nav-active-text);
   font-weight: 600;
   box-shadow: var(--glow-primary);
-}
-
-.sidebar-nav__link--soon {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .sidebar-nav__icon {
@@ -715,21 +699,8 @@ const themeLabel = computed(() =>
   transition: opacity var(--transition-normal), width var(--transition-normal);
 }
 
-.soon-badge {
-  flex-shrink: 0;
-  font-size: 0.625rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background: var(--color-tag-soon-bg);
-  color: var(--color-tag-soon-text);
-  padding: 0.1em 0.4em;
-  border-radius: var(--radius-full);
-}
-
-/* Collapsed sidebar: hide labels + badges */
+/* Collapsed sidebar: hide labels */
 .sidebar--collapsed .sidebar-nav__label,
-.sidebar--collapsed .soon-badge,
 .sidebar--collapsed .sidebar-footer__text,
 .sidebar--collapsed .sidebar-contribute__label {
   display: none;
@@ -919,11 +890,6 @@ const themeLabel = computed(() =>
 
   .bottom-nav__link--active {
     color: var(--color-nav-active-text);
-  }
-
-  .bottom-nav__link--soon {
-    opacity: 0.4;
-    cursor: default;
   }
 
   .bottom-nav__icon {
