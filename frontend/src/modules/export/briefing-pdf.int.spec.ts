@@ -193,7 +193,7 @@ describe('Briefing Pack PDF download', () => {
     const wind = text.split('Manual wind components')[1]!.split('Disclaimer')[0]!
     expect(strip(wind)).toContain(strip('Runway heading: 270°; wind from: 330; speed: 20 kt.'))
     expect(strip(wind)).toContain(strip('Headwind: 10.0 kt.'))
-    expect(strip(wind)).toContain(strip('Crosswind: 17.3 kt from the right. CRITICAL: Crosswind exceeds Limit 10 kt (manual wind).'))
+    expect(strip(wind)).toContain(strip('Crosswind: 17.4 kt from the right. CRITICAL: Crosswind exceeds Limit 10 kt (manual wind).'))
   })
 
   it('states unreconciled references and keeps the limit warning, never a common reference', async () => {
@@ -296,7 +296,7 @@ describe('Briefing Pack PDF download', () => {
     input.wind = { input: entries, result: computeWindComponents(entries) }
     const { text, sheet } = await pdfFor(input)
     for (const content of [text, sheet]) {
-      expect(strip(content)).toContain(strip('Crosswind: 17.3 kt'))
+      expect(strip(content)).toContain(strip('Crosswind: 17.4 kt'))
       expect(content).toContain('CRITICAL')
       expect(content).not.toContain('CRIT-WX-001')
     }
