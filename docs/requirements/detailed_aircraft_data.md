@@ -64,6 +64,18 @@ The system shall store loading station definitions as either a fixed scalar leve
 
 The system shall store a "Valid From" date for each EM/arm value to support weighing report versioning.
 
+The system shall use the weighing report with the latest "Valid From" date on or before the current UTC calendar date as the source of BEM and empty CG.
+
+If every weighing report has a "Valid From" date after the current UTC calendar date, the system shall block M&B with CRIT-SYS-001 and name the earliest valid-from date.
+
+If several weighing reports share the latest applicable "Valid From" date or any such date is not a real calendar date, the system shall block M&B with CRIT-SYS-001.
+
+When the UTC date reaches a weighing report's "Valid From" date, the system shall recalculate an open M&B view and treat a sign-off bound to the superseded report as expired.
+
+The system shall refuse a verification sign-off while no weighing report is valid on the current UTC date and display the reason.
+
+The aircraft editor shall mark each weighing report whose "Valid From" date is after the current UTC date as not yet valid.
+
 **Status:** Implemented. Test: `frontend/src/core/adapters/aircraft.schema.spec.ts`.
 
 ### REQ-AD-014: Original Unit Preservation
