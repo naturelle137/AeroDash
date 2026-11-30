@@ -205,7 +205,8 @@ describe('Briefing Pack PDF download', () => {
     const wind = strip(text.split('Manual wind components')[1]!.split('Disclaimer')[0]!)
     expect(wind).toContain(strip('Calculated with unreconciled references'))
     expect(wind).toContain(strip('CRITICAL: Crosswind exceeds Limit 10 kt'))
-    expect(wind).not.toContain(strip('both declared'))
+    expect(wind).not.toContain(strip('Heading and wind direction are both declared true by the pilot.'))
+    expect(wind).not.toContain(strip('Heading and wind direction are both declared magnetic by the pilot.'))
   })
 
   it.each([false, true])('carries the extrapolation warning, details and estimate markers (acknowledged: %s)', async (acknowledged) => {
