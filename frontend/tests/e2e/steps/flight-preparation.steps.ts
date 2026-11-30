@@ -256,6 +256,17 @@ Then('printing is blocked pending acknowledgment of unverified data', async ({ p
   expect(await page.evaluate(() => (window as unknown as { __printCalls: number }).__printCalls)).toBe(0)
 })
 
+When('the pilot reviews the unverified data', async ({ page }) => {
+  await page.getByRole('button', { name: 'Review unverified data' }).click()
+})
+
+Then('the review lists each unverified value with its unit and source', async ({ page }) => {
+  const review = page.getByRole('region', { name: 'Unverified data review' })
+  await expect(review.getByRole('columnheader')).toHaveText(['Parameter', 'Value', 'Unit', 'Source'])
+  await expect(review.getByRole('cell', { name: /Aircraft profile \(draft/ }).first()).toBeVisible()
+  await review.scrollIntoViewIfNeeded()
+})
+
 When('the pilot acknowledges the unverified data', async ({ page }) => {
   await page.getByRole('button', { name: 'Acknowledge unverified data and print' }).click()
 })

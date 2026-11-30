@@ -96,6 +96,8 @@ Until the pilot explicitly acknowledges `CRIT-UI-001`, the system shall block Br
 
 While the [unverified-data confirmation dialog](#req-ui-015-unverified-data-export-warning) is displayed, the system shall offer a "Mark all as Verified" action that sets all current airport parameters to `Verified` in the local database.
 
+**Status:** Not implemented. No stored airport parameter carries a persisted verification state: airport source records are re-assessed as unverified on every load and stored verification is deliberately discarded. The action stays hidden until a persisted, source-attributed verification model is decided.
+
 ### REQ-UI-017: Low Safety Factor Export Warning
 
 When Save or Export is triggered with a factor below the greater of the POH minimum and the baseline (takeoff 1.25, landing 1.43), the system shall emit CRITICAL `CRIT-UI-002` identifying the low factor.
@@ -155,6 +157,8 @@ The system shall display its release date in the About view.
 ### REQ-UI-028: Unverified review action
 
 While the unverified-data warning is displayed, the system shall offer a review action listing every unverified parameter.
+
+**Status:** Implemented for the Briefing Pack confirmation: "Review unverified data" lists each value printed with `[UNVERIFIED]` with its unit and source, and never acknowledges (`frontend/src/modules/export/mb-print.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`).
 
 ### REQ-UI-029: Low-factor confirmation
 

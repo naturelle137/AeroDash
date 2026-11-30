@@ -20,6 +20,7 @@ const fingerprint = ref('')
 const acknowledged = ref(false)
 const lowFactorAcknowledged = ref(false)
 const gating = ref(false)
+const reviewing = ref(false)
 const pendingAction = ref<'print' | 'pdf'>('print')
 const exporting = ref(false)
 const handover = ref(false)
@@ -36,6 +37,7 @@ function invalidate(): void {
   acknowledged.value = false
   lowFactorAcknowledged.value = false
   gating.value = false
+  reviewing.value = false
   // Native printing can capture the DOM before Vue flushes its pending render.
   printRoot.value?.setAttribute('data-print-invalid', 'true')
 }
@@ -50,6 +52,7 @@ async function open(): Promise<void> {
   acknowledged.value = false
   lowFactorAcknowledged.value = false
   gating.value = false
+  reviewing.value = false
   handover.value = false
   studentName.value = ''
   instructorName.value = ''
@@ -65,6 +68,7 @@ function close(): void {
   acknowledged.value = false
   lowFactorAcknowledged.value = false
   gating.value = false
+  reviewing.value = false
   returnFocus?.focus()
 }
 function recheck(): boolean {
@@ -109,12 +113,14 @@ async function downloadPdf(): Promise<void> {
 function acknowledge(): void {
   acknowledged.value = true
   gating.value = false
+  reviewing.value = false
   if (pendingAction.value === 'pdf') void downloadPdf()
   else print()
 }
 function acknowledgeLowFactor(): void {
   lowFactorAcknowledged.value = true
   gating.value = false
+  reviewing.value = false
   if (pendingAction.value === 'pdf') void downloadPdf()
   else print()
 }
@@ -164,6 +170,13 @@ onBeforeUnmount(() => {
           <h2 id="crit-ui-001-title">{{ gate.notification.id }} · {{ gate.notification.message }}</h2>
           <p>The Briefing Pack contains unverified data ({{ gate.status }}). {{ pendingAction === 'pdf' ? 'The PDF download' : 'Printing' }} proceeds only after acknowledgment; every unverified value is then marked [UNVERIFIED] inline.</p>
           <ul aria-label="Unverified fields"><li v-for="field in gate.parameters" :key="field"><code>{{ field }}</code></li></ul>
+          <button type="button" :aria-expanded="reviewing" aria-controls="unverified-review" @click="reviewing = !reviewing">{{ reviewing ? 'Hide unverified data' : 'Review unverified data' }}</button>
+          <section v-if="reviewing" id="unverified-review" aria-label="Unverified data review">
+            <p>Reviewing does not acknowledge. {{ gate.items.length }} unverified value{{ gate.items.length === 1 ? '' : 's' }} in this preview:</p>
+            <table><thead><tr><th>Parameter</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+              <tr v-for="(item, index) in gate.items" :key="index"><td>{{ item.section }} · {{ item.label }}</td><td>{{ item.value }}</td><td>{{ item.unit }}</td><td>{{ item.source }}</td></tr>
+            </tbody></table>
+          </section>
           <button type="button" @click="acknowledge">{{ pendingAction === 'pdf' ? 'Acknowledge unverified data and download PDF' : 'Acknowledge unverified data and print' }}</button>
           <button type="button" @click="gating = false">Cancel</button>
         </section>
