@@ -19,11 +19,11 @@ describe('computeWindComponents', () => {
     ['calm with direction', '90', '180', '0', 0, 0],
   ])('%s', (_name, hdg, dir, speed, head, cross) => {
     const result = calc(hdg, dir, speed)
-    expect(result).toEqual({ status: 'valid', unit: 'kt', headwind: head, crosswind: cross })
+    expect(result).toMatchObject({ status: 'valid', unit: 'kt', headwind: head, crosswind: cross })
   })
 
   it('accepts calm without a direction and keeps the unit', () => {
-    expect(calc('90', '', '0', 'km/h')).toEqual({ status: 'valid', unit: 'km/h', headwind: 0, crosswind: 0 })
+    expect(calc('90', '', '0', 'km/h')).toMatchObject({ status: 'valid', unit: 'km/h', headwind: 0, crosswind: 0 })
   })
   it('accepts a decimal comma', () => {
     expect(calc('90', '90', '12,5', 'm/s')).toMatchObject({ status: 'valid', headwind: 12.5 })
@@ -56,5 +56,49 @@ describe('computeWindComponents', () => {
   })
   it('rejects variable direction even when calm', () => {
     expect(calc('90', 'VRB', '0').status).toBe('invalid')
+  })
+})
+
+describe('wind reference reconciliation', () => {
+  const ref = (over: Partial<Parameters<typeof computeWindComponents>[0]>) =>
+    computeWindComponents({ runwayHeading: '90', windDirection: '90', windSpeed: '20', unit: 'kt', ...over })
+
+  it('equal references give the unconverted result', () => {
+    expect(ref({ runwayReference: 'true', windReference: 'true' })).toMatchObject({ headwind: 20, crosswind: 0, reference: { status: 'same', reference: 'true' } })
+    expect(ref({ runwayReference: 'magnetic', windReference: 'magnetic', variation: '10', variationDirection: 'E' })).toMatchObject({ headwind: 20, reference: { status: 'same' } })
+  })
+  it('converts true wind to a magnetic runway with easterly variation (magnetic = true - E)', () => {
+    // true 100 with 10E variation is magnetic 90 -> direct headwind
+    expect(ref({ windDirection: '100', runwayReference: 'magnetic', windReference: 'true', variation: '10', variationDirection: 'E' }))
+      .toMatchObject({ headwind: 20, crosswind: 0, reference: { status: 'converted', from: 'true', to: 'magnetic', variation: 10, direction: 'E' } })
+  })
+  it('converts with westerly variation (magnetic = true + W)', () => {
+    expect(ref({ windDirection: '80', runwayReference: 'magnetic', windReference: 'true', variation: '10', variationDirection: 'W' }))
+      .toMatchObject({ headwind: 20, crosswind: 0 })
+  })
+  it('converts magnetic wind to a true runway', () => {
+    expect(ref({ windDirection: '80', runwayReference: 'true', windReference: 'magnetic', variation: '10', variationDirection: 'E' }))
+      .toMatchObject({ headwind: 20, crosswind: 0 })
+  })
+  it('wraps around 360 while converting', () => {
+    expect(ref({ runwayHeading: '360', windDirection: '5', runwayReference: 'magnetic', windReference: 'true', variation: '5', variationDirection: 'E' }))
+      .toMatchObject({ headwind: 20, crosswind: 0 })
+    expect(ref({ runwayHeading: '10', windDirection: '355', runwayReference: 'true', windReference: 'magnetic', variation: '15', variationDirection: 'E' }))
+      .toMatchObject({ headwind: 20, crosswind: 0 })
+  })
+  it('keeps calm wind calm and still reports the reference state', () => {
+    expect(ref({ windSpeed: '0', windDirection: '', runwayReference: 'magnetic', windReference: 'true', variation: '3', variationDirection: 'W' }))
+      .toMatchObject({ headwind: 0, crosswind: 0, reference: { status: 'converted' } })
+  })
+  it.each([
+    ['differing without variation', { runwayReference: 'magnetic', windReference: 'true' }],
+    ['differing without direction', { runwayReference: 'magnetic', windReference: 'true', variation: '5' }],
+    ['one not stated', { runwayReference: 'true', windReference: 'not-stated' }],
+    ['both not stated', {}],
+  ] as const)('%s is unreconciled but still calculated', (_n, over) => {
+    expect(ref({ ...over, windDirection: '100' })).toMatchObject({ status: 'valid', reference: { status: 'unreconciled' } })
+  })
+  it('rejects an invalid variation', () => {
+    expect(ref({ runwayReference: 'magnetic', windReference: 'true', variation: 'abc', variationDirection: 'E' })).toMatchObject({ status: 'invalid', errors: { variation: expect.any(String) } })
   })
 })
