@@ -499,8 +499,9 @@ const ariaLabel = computed(() => {
         v-for="l in sequenceLabels"
         :key="'sl' + l.name"
         data-testid="cg-sequence-label"
-        :x="l.x + 8"
+        :x="l.x > SVG_W * 0.75 ? l.x - 8 : l.x + 8"
         :y="l.y + l.dy"
+        :text-anchor="l.x > SVG_W * 0.75 ? 'end' : 'start'"
         class="point-label"
         :fill="palette.pt"
       >
