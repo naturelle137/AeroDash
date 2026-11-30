@@ -7,7 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Save electric planning entries in aircraft drafts and handover files.
+- Round the loading chart's spoken takeoff mass up consistently with the visible result.
+- Show the true or magnetic reference of wind direction and runway heading, convert only with a pilot-entered variation and mark unreconciled wind components in the panel and Briefing Pack.
 - Never use a weighing report before its valid-from date: block M&B and sign-off while all reports are future-dated, mark them in the editor and recalculate across midnight UTC.
 - Check each fuel burn sequence as its own CG path, with fixed-arm drains in arm graphs checked as curves and lookup tanks piecewise, so no path between two sequences raises `CRIT-MB-003` and no exit within a sequence is missed.
 - Review every unverified Briefing Pack value with unit and source from the unverified-data confirmation, without acknowledging it.
