@@ -6,7 +6,7 @@ import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { resolveWind } from '@/core/logic/weather-inputs'
-import { computeWindComponents, WIND_SPEED_UNITS, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
+import { computeWindComponents, convertWindSpeedText, WIND_SPEED_UNITS, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
 
 const props = defineProps<{ windLimits?: AircraftProfileWindLimit[] }>()
 const weather = useWeatherInputsStore()
@@ -33,7 +33,12 @@ const provenance = computed(() => {
   return `Wind from Weather (${note ?? 'manual entry'}${note ? '; retrieved, unverified' : ''}).`
 })
 // While the Weather wind is shown, its unit is shown too; the unit is edited in Weather.
-const unitModel = computed({ get: () => effective.value.unit, set: (unit: string) => { input.value.unit = unit } })
+const unitModel = computed({ get: () => effective.value.unit, set: (unit: string) => {
+    // Changing the unit converts the entered speed instead of reinterpreting it.
+    const converted = convertWindSpeedText(input.value.windSpeed, input.value.unit, unit)
+    input.value.unit = unit
+    if (converted !== null) input.value.windSpeed = converted
+  } })
 const notifications = computed(() => compareWindLimits(effective.value, props.windLimits))
 const input = defineModel<WindComponentInput>({ default: () => reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt' }) })
 // A heading typed for one runway must not silently apply to another selected runway.

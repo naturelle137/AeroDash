@@ -1,5 +1,6 @@
 import { watch } from 'vue'
 import type { FlightPrepDraft } from '@/core/domain/flightprep-draft.schema'
+import type { QnhUnit } from '@/core/logic/pressure-altitude'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import type { FuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-planning'
 import type { PerformanceStep } from '@/modules/performance/composables/performance-step'
@@ -27,7 +28,7 @@ function collect(fuel: FuelPlanning, step: PerformanceStep): Fields {
         method: pa.method.value,
         direct: pa.direct.value,
         qnh: pa.draft.qnh,
-        qnhUnit: pa.draft.qnhUnit as 'hPa',
+        qnhUnit: pa.draft.qnhUnit as QnhUnit,
         elevation: pa.draft.elevation,
         elevationUnit: pa.draft.elevationUnit as 'm' | 'ft',
       },
@@ -104,7 +105,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep) {
       fuel: { method: '', sequence: '', directTripFuel: '', consumption: '', trip: '', reserve: '' },
       performance: {
         temperature: '',
-        pressureAltitude: { method: '', direct: '', qnh: '', qnhUnit: 'hPa', elevation: '', elevationUnit: step.pa.draft.elevationUnit as 'm' | 'ft' },
+        pressureAltitude: { method: '', direct: '', qnh: '', qnhUnit: step.pa.draft.qnhUnit as QnhUnit, elevation: '', elevationUnit: step.pa.draft.elevationUnit as 'm' | 'ft' },
         corrections: emptyCorrectionInputs(),
         safetyFactors: defaultSafetyFactors(),
         obstacle: emptyObstacleInput(),

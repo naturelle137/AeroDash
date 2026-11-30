@@ -1,5 +1,5 @@
 import { computed, reactive, ref, watch } from 'vue'
-import { QNH_ADVISORY_HPA, derivePressureAltitude, type PressureAltitudeDraft } from '@/core/logic/pressure-altitude'
+import { QNH_ADVISORY_HPA, convertQnhText, derivePressureAltitude, type PressureAltitudeDraft } from '@/core/logic/pressure-altitude'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { plainCopy } from '@/shared/composables/useDemoScratch'
@@ -86,6 +86,12 @@ export function usePressureAltitudeInput() {
     draft.elevation = converted
     if (wasCopied) runwayCopy.value = { ...runwayCopy.value!, text: converted, unit: to }
   }, { flush: 'sync' })
+  // Same for QNH: the entered pressure keeps its meaning when the unit changes.
+  watch(() => draft.qnhUnit, (to, from) => {
+    if (copying) return
+    const converted = convertQnhText(draft.qnh, from, to)
+    if (converted !== null) draft.qnh = converted
+  }, { flush: 'sync' })
   watch(() => units.preferences.fieldElevation, (unit) => {
     if (draft.elevation.trim() === '') draft.elevationUnit = unit
   }, { flush: 'sync' })
@@ -117,7 +123,7 @@ export function usePressureAltitudeInput() {
   const warnings = computed(() => {
     const result = derivation.value
     return method.value === 'qnh-elevation' && result.status === 'valid' && result.warnings.qnhOutsideAdvisoryRange
-      ? [`WARNING WARN-UI-001: QNH ${result.qnh.value} hPa is outside the standard ${QNH_ADVISORY_HPA.min}–${QNH_ADVISORY_HPA.max} hPa range. Check the value.`] : []
+      ? [`WARNING WARN-UI-001: QNH ${result.qnh.value} ${result.qnh.unit}${result.qnh.unit === 'hPa' ? '' : ` (${result.qnhHpa.toFixed(1)} hPa)`} is outside the standard ${QNH_ADVISORY_HPA.min}–${QNH_ADVISORY_HPA.max} hPa range. Check the value.`] : []
   })
 
   /** Any change of method, source text, unit or provenance makes prior results stale. */

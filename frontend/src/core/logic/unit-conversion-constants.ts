@@ -24,3 +24,12 @@ export const IN_TO_M = 0.0254 as const
 
 /** 1 ft = 0.3048 m exactly. */
 export const FT_TO_M = 0.3048 as const
+
+/** 1 international mile = 1609.344 m exactly; 1 kt = 1852 m/h exactly. */
+export const MPH_TO_KT = 1609.344 / 1852
+
+/** 1 inHg = 3386.389 Pa (conventional mercury density 13595.1 kg/m³, g = 9.80665 m/s²). */
+export const INHG_TO_HPA = 33.86389 as const
+
+/** 1 mmHg = 133.322387415 Pa (conventional). */
+export const MMHG_TO_HPA = 1.33322387415 as const

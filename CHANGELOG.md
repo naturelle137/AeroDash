@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Accept mph for wind speed and inHg or mmHg for QNH in Weather and Performance; a unit change converts the entered number and limits and the QNH range warning use the converted value.
 - Compute landing distances for electric aircraft from the unchanged takeoff mass when applicable landing tables exist.
 - View, add, edit, reorder and delete aircraft checklists in the Fleet aircraft editor.
 - Edit an aircraft's optional operating cost per flight hour and fuel-included flag in the Fleet editor.
