@@ -10,7 +10,7 @@ export type FlightPrepExport = {
   electric: { available: string; power: string; minutes: string; reserveMinutes: string } | null
   manualConfiguration: string
   runway: { draft: ManualRunwayDraft; saved: ManualRunwayRecord | null; weatherSurface: ManualRunwayRecord['weatherSurface'] | null; assessmentDate: string; deviceDate: string; automaticDate: boolean }
-  wind: { runwayHeading: string; windDirection: string; windSpeed: string; unit: string; gustSpeed: string }
+  wind: { runwayHeading: string; windDirection: string; windSpeed: string; unit: string; gustSpeed: string; runwayReference?: string; windReference?: string; variation?: string; variationDirection?: string }
   weatherSources: Partial<Record<'wind' | 'temperature' | 'qnh', { source: string; value: string }>>
 }
 
