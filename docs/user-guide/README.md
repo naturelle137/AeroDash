@@ -12,7 +12,7 @@ Use **Verify** only after checking the profile; enter your initials, POH/AFM rev
 
 ## 2. Load and check mass and balance
 
-In **Flight Preparation**, select the applicable category and enter occupants, baggage and tank quantities for the actual loading. Check each displayed unit, including unusable fuel, and correct missing or invalid fields. Review the mass limits, CG and envelope chart and all notifications. An empty optional seat is different from an occupant with missing mass. The all-usable-fuel-burned endpoint is not the trip arrival point or a landing-suitability assessment. Changing loading, category or aircraft updates or invalidates dependent results.
+In **Flight Preparation**, select the applicable category and enter occupants, baggage and tank quantities for the actual loading. Check each displayed unit, including unusable fuel, and correct missing or invalid fields. Review the mass limits, CG and envelope chart and all notifications. An empty optional seat is different from an occupant with missing mass. The all-usable-fuel-burned endpoint is not the trip arrival point or a landing-suitability assessment. With several burn sequences the chart labels each sequence path and shades a hatched burn-down region around all of them. The region is convex, may cover positions no sequence reaches, and never decides a limit exceedance; only the sequence paths do. Changing loading, category or aircraft updates or invalidates dependent results.
 
 ## 3. Plan fuel or electric energy
 
