@@ -13,7 +13,7 @@ import type { AircraftContext, CategoryDefinition, EnvelopePoint, MathCoreResult
 export interface MbPrintSource {
   performance?: PerformancePresentation
   weather?: { label: string; value: string; source: string }[]
-  wind?: { input: WindComponentInput; result: WindComponentResult }
+  wind?: { input: WindComponentInput; result: WindComponentResult; gustSource?: 'pilot' | 'retrieved' }
   fuel?: FuelPresentation
   state: MassBalanceState
   ready: boolean
@@ -122,7 +122,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
   return {
     weather: source.weather?.map(row => ({ ...row })) ?? [],
-    wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, notifications: compareWindLimits(source.wind.input, profile.windLimits) } : null,
+    wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource) } : null,
     performance: source.performance ? {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
       inputs: source.performance.inputs.map(row => ({ ...row, warnings: row.warnings?.map(briefingWarning) })),

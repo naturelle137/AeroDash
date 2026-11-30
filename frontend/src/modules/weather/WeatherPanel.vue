@@ -203,7 +203,7 @@ async function check(): Promise<void> {
       <p v-if="manualMessage" role="status">{{ manualMessage }}</p>
     </form>
     <p>Liquid precipitation may suggest a runway surface condition; verify the actual runway condition.</p>
-    <p>Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR, TAF and model wind directions are true; declare the runway heading reference in Performance and enter a magnetic variation yourself if it is magnetic. Gusts are not applied. Verify all values with an authorised source.</p>
+    <p>Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR, TAF and model wind directions are true; declare the runway heading reference in Performance and enter a magnetic variation yourself if it is magnetic. A retrieved METAR gust is compared with the aircraft gust limit only; gusts never change performance. Verify all values with an authorised source.</p>
   </div>
 </template>
 
