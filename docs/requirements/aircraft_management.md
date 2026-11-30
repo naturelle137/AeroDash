@@ -157,3 +157,9 @@ When the user explicitly selects a supported fuel quantity unit and saves the pr
 ## Design References
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)
+
+### REQ-AC-036: Skipped profile notification
+
+When a stored aircraft profile is skipped during loading because it cannot be migrated or read, the system shall emit an INFO notification (`INFO-AC-001`) for that profile.
+
+**Status:** Implemented. Test: `frontend/src/modules/aircraft/__tests__/fleet.store.spec.ts`.
