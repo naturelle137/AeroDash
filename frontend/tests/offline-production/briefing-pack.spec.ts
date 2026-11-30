@@ -17,7 +17,8 @@ test('complete current briefing pack with chart, persistent action and native st
   await homeCta.evaluate(async e => { await Promise.all(e.getAnimations().map(animation => animation.finished)) })
   const hoveredCtaStyle = await homeCta.evaluate(styleOf)
   await page.mouse.move(0, 0)
-  for (const width of new Set([page.viewportSize()!.width, ...(info.project.name.endsWith('390') ? [320] : [])])) {
+  const initialViewport = page.viewportSize()!
+  for (const width of new Set([initialViewport.width, ...(info.project.name.endsWith('390') ? [320] : [])])) {
     await page.setViewportSize({ width, height: 1000 })
     const performance = page.getByRole('link', { name: 'Open Performance', exact: true })
     const icon = performance.locator('.module-card__icon svg')
@@ -58,7 +59,7 @@ test('complete current briefing pack with chart, persistent action and native st
     await expect(page.getByRole('heading', { name: /Performance/ }).first()).toBeVisible()
     await page.goto('/')
   }
-  await page.setViewportSize({ width: Number(info.project.name.split('-')[1]), height: 1000 })
+  await page.setViewportSize(initialViewport)
   await page.goto('/fleet')
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await page.reload()

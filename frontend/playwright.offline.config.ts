@@ -9,8 +9,20 @@ export default defineConfig({
   reporter: [['list'], ['html', { outputFolder: 'playwright-report/offline', open: 'never' }]],
   use: { baseURL: 'http://localhost:4278', headless: true, trace: 'on' },
   webServer: { command: 'pnpm run preview --port 4278 --strictPort', port: 4278, reuseExistingServer: false },
-  projects: [390, 1440].map((width) => ({
-    name: `chromium-${width}`,
-    use: { ...devices['Desktop Chrome'], viewport: { width, height: 1000 } },
-  })),
+  projects: [
+    ...[390, 1440].map((width) => ({
+      name: `chromium-${width}`,
+      use: { ...devices['Desktop Chrome'], viewport: { width, height: 1000 } },
+    })),
+    {
+      name: 'mobile-chromium',
+      testMatch: ['offline.spec.ts', 'briefing-pack.spec.ts'],
+      use: { ...devices['Pixel 7'] },
+    },
+    ...(process.env.OFFLINE_WEBKIT === '1' ? [{
+      name: 'mobile-webkit',
+      testMatch: ['offline.spec.ts', 'briefing-pack.spec.ts'],
+      use: { ...devices['iPhone 13'] },
+    }] : []),
+  ],
 })
