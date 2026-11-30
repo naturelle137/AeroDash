@@ -203,9 +203,12 @@ Per-component wind limitation with classification.
 
 ### 3.10 ChecklistScaffoldItem (REQ-AD-010)
 
-Checklists are stored as a scaffold (title + ordered item strings); functional
-UI interaction is not included in M3. The canonical field name on the root is
-`checklistScaffold`.
+Checklists are stored as a scaffold (title + ordered item strings). The Fleet
+aircraft editor lists, creates, edits, reorders (up/down buttons) and deletes
+them as plain text; blank items are dropped on save and titles are required.
+Checklists are informational user notes: they do not affect calculations,
+warnings or verification state and are not presented as approved or POH
+checklists. The canonical field name on the root is `checklistScaffold`.
 
 | Field   | Type       | Required | Description                      |
 | :------ | :--------- | :------: | :------------------------------- |

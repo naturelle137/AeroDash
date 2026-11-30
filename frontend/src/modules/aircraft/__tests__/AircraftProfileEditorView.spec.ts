@@ -167,6 +167,24 @@ describe('AircraftProfileEditorView — save dispatch', () => {
     expect(editVerifiedProfile).toHaveBeenCalledWith(verified.id, expect.objectContaining({ passengerProfiles: [{ name: 'Adult', standardWeight: 180, unit: 'lbs' }] }))
   })
 
+  it('saves imported checklists after reordering, dropping blank items and rejecting blank titles', async () => {
+    const draft = makeProfile({ checklistScaffold: [{ title: 'Pre-flight', items: ['Fuel', 'Oil'] }] })
+    const updateProfile = vi.fn<(id: string, changes: Partial<AircraftProfile>) => Promise<AircraftProfile>>().mockResolvedValue(draft)
+    const { wrapper } = await mountEditor({ profile: draft, fleetOverrides: { updateProfile } })
+    await wrapper.findAll('button').find((b) => b.text().includes('Checklists'))!.trigger('click')
+    expect((wrapper.find(`[id="${draft.id}-checklists-title-0"]`).element as HTMLInputElement).value).toBe('Pre-flight')
+    await wrapper.find('[aria-label="Move checklist 1 item 2 up"]').trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Add item to checklist 1')!.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Add checklist')!.trigger('click')
+    expect(wrapper.find('.btn-primary').attributes('disabled')).toBeDefined()
+    await wrapper.find(`[id="${draft.id}-checklists-title-1"]`).setValue('Landing')
+    await wrapper.find('.btn-primary').trigger('click')
+    await flushPromises()
+    expect(updateProfile).toHaveBeenCalledWith(draft.id, expect.objectContaining({
+      checklistScaffold: [{ title: 'Pre-flight', items: ['Oil', 'Fuel'] }, { title: 'Landing', items: [] }],
+    }))
+  })
+
   it('calls updateProfile when saving a Draft', async () => {
     const draft = makeProfile({ status: 'draft' })
     const updateProfile = vi.fn<(id: string, changes: Partial<AircraftProfile>) => Promise<AircraftProfile>>()
