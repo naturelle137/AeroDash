@@ -33,6 +33,10 @@ import {
 } from '@/core/logic/unit-normalization'
 import { normalizeFuelQuantityToKg, isFuelQuantityUnit } from '@/core/logic/fuel-mass'
 import { isKnownFuelType } from '@/core/logic/fuel-density'
+import {
+  selectActiveWeighingReport,
+  weighingSelectionReason,
+} from '@/core/logic/weighing-report-selection'
 import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind'
 import {
   fuelInputReason,
@@ -125,6 +129,9 @@ export const useMassBalanceStore = defineStore('massBalance', {
      * Demo edits run on the live fields; exit restores this copy unchanged.
      */
     demoOriginal: null as DemoOriginal | null,
+
+    /** UTC date the last calculation selected its weighing report for. */
+    calculatedOnUtcDay: null as string | null,
   }),
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -439,6 +446,18 @@ export const useMassBalanceStore = defineStore('massBalance', {
     // ─── Private helpers ───────────────────────────────────────────────
 
     /**
+     * Recalculate when the UTC day changed since the last calculation, so a
+     * weighing report that became valid (or a superseded one) is never kept
+     * presented as current across midnight.
+     */
+    refreshForUtcDay(): void {
+      if (!this.aircraft) return
+      if (this.calculatedOnUtcDay === new Date().toISOString().slice(0, 10)) return
+      this._runCalculation()
+      this.evaluateState()
+    },
+
+    /**
      * Assemble math-core input from raw state and run the calculation.
      * Captures the result and notifications wholesale.
      */
@@ -489,16 +508,18 @@ export const useMassBalanceStore = defineStore('massBalance', {
         lookupBlocks.push(lookupFuelNotification(def.name, block.code, block.reason))
       }
 
-      // Find the active weighing report (most recent by validFrom)
-      const reports = [...this.aircraft.weighingReports].sort((a, b) =>
-        b.validFrom.localeCompare(a.validFrom),
-      )
-      const activeReport = reports[0]
-      if (!activeReport) {
+      // The report in force today (UTC); future-dated, tied or malformed reports fail closed.
+      const today = new Date().toISOString().slice(0, 10)
+      this.calculatedOnUtcDay = today
+      const selection = selectActiveWeighingReport(this.aircraft.weighingReports, today)
+      if (selection.status !== 'active') {
         const crit: Notification = {
           id: 'CRIT-SYS-001',
           severity: 'CRITICAL',
-          message: 'No valid weighing report found',
+          message:
+            selection.status === 'none'
+              ? 'No valid weighing report found'
+              : `No valid weighing report found: ${weighingSelectionReason(selection)}`,
           context: 'System',
           persistent: false,
           dismissible: true,
@@ -513,6 +534,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
         this.lastResult = null
         return
       }
+      const activeReport = selection.report
 
       if (lookupBlocks.length > 0) {
         this.notifications = [

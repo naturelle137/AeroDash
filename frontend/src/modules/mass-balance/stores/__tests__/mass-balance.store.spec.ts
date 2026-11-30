@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useMassBalanceStore } from '../mass-balance.store'
 import type { AircraftContext } from '@/core/domain/aircraft.types'
@@ -508,6 +508,57 @@ describe('MassBalance Store', () => {
       persistent: false,
     })
     expect(store.lastResult).toBeNull()
+  })
+
+  describe('weighing report valid-from date', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    const report = (validFrom: string, basicEmptyMass: number) => ({
+      basicEmptyMass,
+      emptyCg: 1.88,
+      weighingDate: validFrom,
+      validFrom,
+    })
+
+    it('blocks M&B naming the first valid-from date when every report is in the future', () => {
+      vi.useFakeTimers({ now: new Date('2026-03-01T10:00:00Z') })
+      const store = useMassBalanceStore()
+      store.loadProfile({ ...mockProfile, weighingReports: [report('2026-05-01', 440), report('2026-04-01', 435)] })
+      const crit = store.notifications.find((n) => n.id === 'CRIT-SYS-001')
+      expect(crit?.message).toContain('2026-04-01')
+      expect(store.lastResult).toBeNull()
+    })
+
+    it('uses the in-force report, not a future one', () => {
+      vi.useFakeTimers({ now: new Date('2026-03-01T10:00:00Z') })
+      mockedCalculate.mockReturnValue(buildSuccessResult())
+      const store = useMassBalanceStore()
+      store.loadProfile({ ...mockProfile, weighingReports: [report('2025-01-01', 430), report('2026-04-01', 999)] })
+      expect(mockedCalculate.mock.lastCall?.[0]).toMatchObject({ basicEmptyMass: 430 })
+    })
+
+    it('blocks M&B for equal latest valid-from dates', () => {
+      vi.useFakeTimers({ now: new Date('2026-03-01T10:00:00Z') })
+      const store = useMassBalanceStore()
+      store.loadProfile({ ...mockProfile, weighingReports: [report('2026-01-01', 430), report('2026-01-01', 435)] })
+      expect(store.notifications.some((n) => n.id === 'CRIT-SYS-001')).toBe(true)
+      expect(store.lastResult).toBeNull()
+    })
+
+    it('switches to the newly valid report when refreshed after midnight UTC', () => {
+      vi.useFakeTimers({ now: new Date('2026-03-31T23:59:30Z') })
+      mockedCalculate.mockReturnValue(buildSuccessResult())
+      const store = useMassBalanceStore()
+      store.loadProfile({ ...mockProfile, weighingReports: [report('2025-01-01', 430), report('2026-04-01', 450)] })
+      expect(mockedCalculate.mock.lastCall?.[0]).toMatchObject({ basicEmptyMass: 430 })
+      store.refreshForUtcDay()
+      expect(mockedCalculate.mock.lastCall?.[0]).toMatchObject({ basicEmptyMass: 430 })
+      vi.setSystemTime(new Date('2026-04-01T00:00:01Z'))
+      store.refreshForUtcDay()
+      expect(mockedCalculate.mock.lastCall?.[0]).toMatchObject({ basicEmptyMass: 450 })
+    })
   })
 
   it('selects the most recent weighing report by validFrom', () => {

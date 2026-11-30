@@ -15,6 +15,10 @@
 
 import { CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
 import { isVerificationDateValid } from '@/core/logic/profile-verification'
+import {
+  selectActiveWeighingReport,
+  weighingSelectionReason,
+} from '@/core/logic/weighing-report-selection'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
@@ -86,10 +90,22 @@ function resolveVerificationDate(date: string | undefined): string {
   return verifiedOn
 }
 
-/** The active (latest by `validFrom`) weighing report date for an aircraft profile. */
+/** Thrown when no weighing report is valid today, so there is no source to sign off against. */
+export class NoActiveWeighingReportError extends Error {
+  constructor(reason: string) {
+    super(`No weighing report is valid today (UTC): ${reason}`)
+    this.name = 'NoActiveWeighingReportError'
+  }
+}
+
+/** The `validFrom` of the weighing report in force today (UTC); fails closed otherwise. */
 function activeWeighingDate(profile: AircraftProfile): string {
-  return [...profile.weighingReports].sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0]!
-    .validFrom
+  const selection = selectActiveWeighingReport(
+    profile.weighingReports,
+    new Date().toISOString().slice(0, 10),
+  )
+  if (selection.status === 'active') return selection.validFrom
+  throw new NoActiveWeighingReportError(weighingSelectionReason(selection))
 }
 
 /** IndexedDB fleet hydration lifecycle for UI feedback. */

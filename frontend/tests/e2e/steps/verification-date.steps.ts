@@ -75,7 +75,20 @@ Given(
                 sourceWeighingDate: '2025-01-01',
               },
             }
-          : {},
+          : kind === 'future weighing report'
+            ? {
+                weighingReports: [
+                  { bem: 432, emptyCg: 1.882, weighingDate: '2025-01-01', validFrom: '2025-01-01' },
+                  { bem: 450, emptyCg: 1.9, weighingDate: '2026-03-02', validFrom: '2026-03-02' },
+                ],
+              }
+            : kind === 'only future weighing report'
+              ? {
+                  weighingReports: [
+                    { bem: 450, emptyCg: 1.9, weighingDate: '2026-03-02', validFrom: '2026-03-02' },
+                  ],
+                }
+              : {},
       ),
     )
     await page.evaluate(async (record) => {
@@ -146,4 +159,33 @@ Then('the verified profile loads without the expired acknowledgement', async ({ 
   await picker.selectOption({ label: (await option.textContent())!.trim() })
   await expect(page.locator('.draft-ack')).toBeHidden()
   await expect(page.getByRole('region', { name: 'Mass and Balance' })).toBeVisible()
+})
+
+When('the pilot opens the aircraft editor', async ({ page, $testInfo }) => {
+  await page.goto('/fleet/00000000-0000-4000-a000-000000000001/edit')
+  await expect(page.getByText('Not yet valid — not used for M&B until 2026-03-02 (UTC)')).toBeVisible()
+  await $testInfo.attach('not-yet-valid-report', {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: 'image/png',
+  })
+})
+
+Then('the editor marks the future weighing report as not yet valid', async ({ page }) => {
+  await expect(page.getByText(/Not yet valid/)).toHaveCount(1)
+})
+
+Then('mass and balance is blocked naming the first valid-from date', async ({ page, $testInfo }) => {
+  await page.goto('/mass-balance')
+  const picker = page.getByLabel('Select aircraft')
+  const option = picker.locator('option', { hasText: 'D-EBPN' })
+  await picker.selectOption({ label: (await option.textContent())!.trim() })
+  const draftAck = page.locator('.draft-ack')
+  if (await draftAck.isVisible()) {
+    await draftAck.getByRole('button', { name: 'Continue anyway' }).click()
+  }
+  await expect(page.getByText(/No valid weighing report found: .*2026-03-02/).first()).toBeVisible()
+  await $testInfo.attach('mb-blocked-future-report', {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: 'image/png',
+  })
 })
