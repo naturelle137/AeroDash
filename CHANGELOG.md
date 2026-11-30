@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Check each fuel burn sequence as its own CG path, with fixed-arm drains in arm graphs checked as curves and lookup tanks piecewise, so no path between two sequences raises `CRIT-MB-003` and no exit within a sequence is missed.
 - Update the roadmap to link GitHub milestones and releases and list delivered weather, theme and touch-target capabilities.
 - Compute landing distances for electric aircraft from the unchanged takeoff mass when applicable landing tables exist.
 - View, add, edit, reorder and delete aircraft checklists in the Fleet aircraft editor.

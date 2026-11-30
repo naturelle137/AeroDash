@@ -4,9 +4,10 @@
  * Assumes validated mathematical input constraints.
  */
 import type { MathCoreInput, MathCoreResult, Violation } from '../domain/mass-balance.math-types'
-import type { CgPoint, MigrationPoint } from '../domain/mass-balance.math-types'
+import type { BurnSequencePath, CgPoint, MigrationPoint } from '../domain/mass-balance.math-types'
 import { fuelLookupUsableMoment, interpolateArmFromLookup } from './mb.arm-lookup'
-import { isCgWithinEnvelope, doesSegmentCrossEnvelope } from './mb.envelope'
+import { isCgWithinEnvelope, doesSegmentCrossEnvelope, doesBurnCurveCrossEnvelope } from './mb.envelope'
+import { buildBurnPaths, type BurnPath } from './mb.burn-path'
 
 /**
  * Synchronously calculate mass, CG, and geometric domain safety violations.
@@ -114,52 +115,20 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
     moment: landingMoment,
   }
 
-  // Compute intermediate CG waypoints for multi-tank burn sequences.
-  // Each named sequence defines the order in which tanks are drained.
-  // Draining each tank (except the last) produces an intermediate CG point.
-  const sequenceNames = new Set<string>()
-  for (const rf of resolvedFuel) {
-    for (const bs of rf.burnSequences) {
-      sequenceNames.add(bs.sequenceName)
-    }
-  }
+  // Each named burn sequence is its own path (takeoff → tank transitions → landing).
+  // Sequences never connect to each other; an aircraft without sequences has one direct path.
+  const burnPaths = buildBurnPaths(resolvedFuel, takeoffCenterOfGravityPoint, landingCenterOfGravityPoint)
 
-  const burnSequenceWaypoints: MigrationPoint[] = []
-
-  for (const seqName of sequenceNames) {
-    const ordered = resolvedFuel
-      .filter((rf) => rf.burnSequences.some((bs) => bs.sequenceName === seqName))
-      .sort((a, b) => {
-        const ordA = a.burnSequences.find((bs) => bs.sequenceName === seqName)!.ordinalPosition
-        const ordB = b.burnSequences.find((bs) => bs.sequenceName === seqName)!.ordinalPosition
-        return ordA - ordB
-      })
-
-    let curMass = takeoffMass
-    let curMoment = takeoffMoment
-
-    for (let i = 0; i < ordered.length - 1; i++) {
-      const rf = ordered[i]!
-      curMass -= rf.usableMass
-      curMoment -= rf.usableMoment
-
-      // Invariant: with ZFM>0 and ordered tanks subset of takeoff fuel, curMass stays >0 after each partial burn.
-      /* v8 ignore else -- @preserve */
-      if (curMass > 0) {
-        burnSequenceWaypoints.push({
-          arm: curMoment / curMass,
-          mass: curMass,
-          moment: curMoment,
-          label: `${seqName} #${i + 1}`,
-        })
-      }
-    }
-  }
-
-  const migrationPath: MigrationPoint[] = []
-  migrationPath.push({ ...takeoffCenterOfGravityPoint, label: 'Takeoff' })
-  for (const wp of burnSequenceWaypoints) migrationPath.push(wp)
-  migrationPath.push({ ...landingCenterOfGravityPoint, label: 'Landing' })
+  const pathPoints = (path: BurnPath): MigrationPoint[] => [
+    { ...takeoffCenterOfGravityPoint, label: 'Takeoff' },
+    ...path.waypoints,
+    { ...landingCenterOfGravityPoint, label: 'Landing' },
+  ]
+  // Legacy single line: the first path, identical to the former result for one sequence.
+  const migrationPath = pathPoints(burnPaths[0]!)
+  const sequencePaths: BurnSequencePath[] = burnPaths
+    .filter((path) => path.sequenceName !== null)
+    .map((path) => ({ sequenceName: path.sequenceName!, points: pathPoints(path) }))
 
   // CG_OUT_OF_ENVELOPE fires only when the CG arm (or moment) violates the
   // horizontal limits of the certified envelope — it is NOT raised for a
@@ -190,33 +159,22 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
       violations.push({ type: 'CG_OUT_OF_ENVELOPE' })
     }
   } else {
-    // Check each segment of the migration path against the envelope.
-    // A violation occurs when any waypoint is outside the envelope OR when
-    // the line segment connecting two consecutive waypoints crosses the
-    // envelope boundary — this catches paths that exit and re-enter the
-    // envelope between discrete check-points (e.g. burn-down curves).
-    let migrationViolation = false
-
-    const allWaypoints = [...burnSequenceWaypoints, landingCenterOfGravityPoint]
-    let prevX = takeoffX
-    let prevMass = takeoffCenterOfGravityPoint.mass
-
-    for (const wp of allWaypoints) {
-      const wpX = input.graphType === 'arm' ? wp.arm : wp.arm * wp.mass
-
-      if (!isCgWithinEnvelope(wpX, wp.mass, input.envelope)) {
-        migrationViolation = true
-        break
-      }
-
-      if (doesSegmentCrossEnvelope(prevX, prevMass, wpX, wp.mass, input.envelope)) {
-        migrationViolation = true
-        break
-      }
-
-      prevX = wpX
-      prevMass = wp.mass
-    }
+    // Every vertex must be inside and no linear piece may cross the boundary. In an
+    // arm graph a burn leg is a hyperbola in (arm, mass), checked exactly, not as a chord.
+    const xOf = (v: { mass: number; moment: number }) =>
+      input.graphType === 'arm' ? v.moment / v.mass : v.moment
+    const migrationViolation = burnPaths.some((path) =>
+      path.legs.some(({ vertices }) =>
+        vertices.some((v, i) => {
+          if (!isCgWithinEnvelope(xOf(v), v.mass, input.envelope)) return true
+          const prev = vertices[i - 1]
+          if (!prev) return false
+          return input.graphType === 'arm'
+            ? doesBurnCurveCrossEnvelope(prev.moment, prev.mass, v.moment, v.mass, input.envelope)
+            : doesSegmentCrossEnvelope(prev.moment, prev.mass, v.moment, v.mass, input.envelope)
+        }),
+      ),
+    )
 
     if (migrationViolation) {
       violations.push({ type: 'CG_MIGRATION_EXCEEDED' })
@@ -228,6 +186,7 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
     takeoffCenterOfGravityPoint,
     landingCenterOfGravityPoint,
     migrationPath,
+    burnPaths: sequencePaths,
     violations,
     success: true,
   }
