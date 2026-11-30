@@ -312,5 +312,24 @@ describe('burn sequences are independent CG paths', () => {
       expect(result.migrationPath.at(-1)!.mass).toBe(400)
       expect(result.violations).toHaveLength(0)
     })
+
+    it('burns a fixed-arm tank together with a lookup tank on the final leg', () => {
+      const lookup: ArmLookupEntry[] = [
+        { massOrVolume: 0, moment: 0 },
+        { massOrVolume: 20, moment: 60 },
+        { massOrVolume: 40, moment: 160 },
+      ]
+      const input = buildInput(
+        [
+          { mass: 40, arm: null, armLookup: lookup, sequences: { main: 0 } },
+          { mass: 10, arm: 5 },
+        ],
+        wide,
+        'moment',
+      )
+      const result = computeMassBalanceCore(input)
+      expect(result.migrationPath.at(-1)!.mass).toBe(400)
+      expect(result.violations).toHaveLength(0)
+    })
   })
 })

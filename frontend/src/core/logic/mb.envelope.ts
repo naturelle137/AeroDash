@@ -109,11 +109,10 @@ export function doesBurnCurveCrossEnvelope(
       if (Math.abs(b) > TANGENT_TOLERANCE * scale) roots.push(-c / b)
     } else {
       const disc = b * b - 4 * a * c
-      if (disc >= 0) {
-        const root = Math.sqrt(disc)
+      // A slightly negative discriminant is a tangent contact lost to rounding: keep it.
+      if (disc >= -TANGENT_TOLERANCE * (b * b + Math.abs(4 * a * c))) {
+        const root = Math.sqrt(Math.max(disc, 0))
         roots.push((-b + root) / (2 * a), (-b - root) / (2 * a))
-      } else if (disc > -TANGENT_TOLERANCE * (b * b + Math.abs(4 * a * c))) {
-        roots.push(-b / (2 * a))
       }
     }
     for (const t of roots) {
