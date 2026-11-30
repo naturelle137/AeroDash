@@ -59,7 +59,7 @@ Then('the wind component evidence is captured as {string}', async ({ page, $test
 })
 
 Then('the Flight Prep wind controls are reachable by keyboard at {string}', async ({ page, $testInfo }, width: string) => {
-  const controls = panel(page).locator('input, select')
+  const controls = panel(page).locator('input, select, button')
   if (width === '1440') await controls.first().evaluate(el => el.scrollIntoView({ block: 'center' }))
   await controls.first().focus()
   for (let i = 0; i < await controls.count(); i++) {
@@ -73,8 +73,8 @@ Then('the Flight Prep wind controls are reachable by keyboard at {string}', asyn
     const overlapsAction = action && box!.x < action.x + action.width && box!.x + box!.width > action.x
     const bottom = Math.min(nav?.y ?? Infinity, overlapsAction ? action.y : Infinity, page.viewportSize()!.height)
     expect(box!.y + box!.height).toBeLessThanOrEqual(bottom)
-    const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 })
-    expect(hit).toBe(await control.getAttribute('id'))
+    const hit = await control.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 })
+    expect(hit).toBe(true)
   }
   const path = $testInfo.outputPath(`flight-prep-wind-${width}.png`)
   await page.screenshot({ path })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { computed, reactive, watch } from 'vue'
 import { compareWindLimits } from '@/core/logic/wind-limits'
 import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
@@ -50,26 +51,27 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
 <template>
   <section class="panel" aria-labelledby="manual-wind-heading">
     <h3 id="manual-wind-heading">Manual wind components</h3>
+    <InfoPopover term="windComponents" />
     <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong> Enter the runway heading and the wind you obtained from an
       official source. Use the same reference (magnetic or true) for both. The runway
       heading is not derived from the designator, and nothing here changes performance results.</p>
     <div class="fields">
       <div class="field">
-        <label for="wind-runway-heading">Runway heading (°, 1–360)</label>
+        <label for="wind-runway-heading">Runway heading (°, 1–360)</label> <InfoPopover term="runwayHeading" />
         <input id="wind-runway-heading" v-model="input.runwayHeading" type="text" inputmode="decimal" autocomplete="off"
           :placeholder="runwayHeading?.text ?? ''" :aria-invalid="!!errors.runwayHeading" :aria-describedby="describedBy('runwayHeading')" />
         <p v-if="runwayHeading && !input.runwayHeading.trim()" class="hint">Heading {{ runwayHeading.text }}° from saved runway {{ runwayHeading.label }} (pilot-entered). Type here to override.</p>
         <p v-if="errors.runwayHeading" id="wind-runwayHeading-error" class="field-error">{{ errors.runwayHeading }}</p>
       </div>
       <div class="field">
-        <label for="wind-direction">Wind from (°, 1–360)</label>
+        <label for="wind-direction">Wind from (°, 1–360)</label> <InfoPopover term="windDirection" />
         <input id="wind-direction" v-model="input.windDirection" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source !== 'manual' && wind.source !== 'none' ? wind.value.windDirection : ''"
           :aria-invalid="!!errors.windDirection" :aria-describedby="describedBy('windDirection')" />
         <p v-if="errors.windDirection" id="wind-windDirection-error" class="field-error">{{ errors.windDirection }}</p>
       </div>
       <div class="field value-unit">
         <div class="field">
-          <label for="wind-speed">Wind speed</label>
+          <label for="wind-speed">Wind speed</label> <InfoPopover term="windSpeed" />
           <input id="wind-speed" v-model="input.windSpeed" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source !== 'manual' && wind.source !== 'none' ? wind.value.windSpeed : ''"
             :aria-invalid="!!errors.windSpeed" :aria-describedby="describedBy('windSpeed')" />
         </div>

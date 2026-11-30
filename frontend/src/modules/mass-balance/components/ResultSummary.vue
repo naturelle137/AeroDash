@@ -146,7 +146,7 @@ const exactLimitNames = computed(() =>
         </div>
 
         <div class="result-summary__item">
-          <dt>CG (Landing)</dt>
+          <dt>CG (Landing) <InfoPopover term="landingCg" /></dt>
           <dd>
             <span class="result-summary__value">
               {{ formatArm(result.landingCenterOfGravityPoint.arm, 3) }}
@@ -197,6 +197,10 @@ const exactLimitNames = computed(() =>
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem 1.5rem;
   margin: 0;
+}
+
+.result-summary__item:has(button[aria-expanded="true"]) {
+  grid-column: 1 / -1;
 }
 
 .result-summary__item dt {

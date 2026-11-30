@@ -16,6 +16,7 @@ const { method, directTripFuel, consumption, trip, reserve, sequence, sequences,
     <p role="status" data-testid="trip-path">Trip burn path: {{ pathAssessment.replace(/\.$/, '') }}. Based on the selected burn sequence and entered tank geometry; verify against the aircraft POH/AFM. This does not determine operational or landing suitability.</p>
     <fieldset :disabled="!fuel.ok">
       <legend>Manual fuel plan</legend>
+      <InfoPopover term="fuelPlan" />
       <div class="plan-field">
         <label for="fe-method">Planning method</label>
         <select id="fe-method" v-model="method">
@@ -25,27 +26,27 @@ const { method, directTripFuel, consumption, trip, reserve, sequence, sequences,
         </select>
       </div>
       <div v-if="sequences.length" class="plan-field">
-        <label for="fe-sequence">Arrival CG burn sequence</label>
+        <label for="fe-sequence">Arrival CG burn sequence</label> <InfoPopover term="burnSequence" />
         <select id="fe-sequence" v-model="sequence">
           <option value="" disabled>Choose a named burn sequence</option>
           <option v-for="name in sequences" :key="name" :value="name">{{ name }}</option>
         </select>
       </div>
       <div v-if="method === 'direct'" class="plan-field">
-        <label for="fe-direct-trip">Trip Fuel (kg)</label>
+        <label for="fe-direct-trip">Trip Fuel (kg)</label> <InfoPopover term="tripFuel" />
         <input id="fe-direct-trip" v-model="directTripFuel" type="text" inputmode="decimal" />
       </div>
       <template v-if="method === 'duration'">
         <div class="plan-field">
-          <label for="fe-consumption">Planned average consumption (kg/h)</label>
+          <label for="fe-consumption">Planned average consumption (kg/h)</label> <InfoPopover term="consumption" />
           <input id="fe-consumption" v-model="consumption" type="text" inputmode="decimal" />
         </div>
         <div class="plan-field">
-          <label for="fe-trip">Planned flight duration (min)</label>
+          <label for="fe-trip">Planned flight duration (min)</label> <InfoPopover term="flightDuration" />
           <input id="fe-trip" v-model="trip" type="text" inputmode="decimal" />
         </div>
         <div class="plan-field">
-          <label for="fe-reserve">Reserve duration (min)</label>
+          <label for="fe-reserve">Reserve duration (min)</label> <InfoPopover term="reserveDuration" />
           <input id="fe-reserve" v-model="reserve" type="text" inputmode="decimal" />
         </div>
       </template>
@@ -66,6 +67,7 @@ const { method, directTripFuel, consumption, trip, reserve, sequence, sequences,
       aria-label="Fuel planning results"
       aria-live="polite"
     >
+      <p v-if="plan">Fuel budget <InfoPopover term="fuelBudget" /></p>
       <dl v-if="plan">
         <template v-for="row in presentation.rows.filter(r => ['Total endurance', 'Trip fuel', 'Required reserve fuel', 'Trip + reserve fuel', 'Fuel shortfall', 'Remaining after trip + reserve'].includes(r.label))" :key="row.label">
           <dt>{{ row.label }} <InfoPopover v-if="row.label === 'Required reserve fuel'" term="reserveFuel" /></dt>
@@ -73,7 +75,7 @@ const { method, directTripFuel, consumption, trip, reserve, sequence, sequences,
         </template>
       </dl>
       <section v-if="arrival?.ok" aria-label="Estimated trip arrival" aria-live="polite">
-        <h3>Estimated trip arrival</h3>
+        <h3>Estimated trip arrival <InfoPopover term="arrivalEstimate" /></h3>
         <dl>
           <dt>Takeoff mass</dt>
           <dd>{{ format(arrival.takeoffMassKg) }} kg</dd>
