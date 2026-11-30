@@ -87,6 +87,18 @@ When('the pilot moves the passenger forward and reduces aft baggage', async ({ p
 
 // ─── Then steps ────────────────────────────────────────────────────────────
 
+Then('the loading chart labels every burn sequence', async ({ page, $testInfo }) => {
+  const chart = page.getByRole('img', { name: /CG Envelope Chart.*Burn sequences/ })
+  await expect(chart).toBeVisible()
+  expect(await page.locator('[data-testid="cg-sequence-label"]').count()).toBeGreaterThanOrEqual(2)
+  await $testInfo.attach('burn-region', { body: await chart.screenshot(), contentType: 'image/png' })
+})
+
+Then('the loading chart shades a burn-down region that does not decide limits', async ({ page }) => {
+  await expect(page.locator('[data-testid="cg-burn-region"]').first()).toBeVisible()
+  await expect(page.getByRole('img', { name: /does not decide any violation/ })).toBeVisible()
+})
+
 Then('the aircraft masses are within limits', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Calculation results' })).toBeVisible()
 })

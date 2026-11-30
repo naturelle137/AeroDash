@@ -156,6 +156,8 @@ When category-dependent limits change, the system shall update their displayed v
 
 While an aircraft has multiple fuel sequences, the system shall render the burn-down region as a shaded trend area.
 
+**Status:** Implemented in `CGEnvelopeChart.vue` with hatch pattern, per-sequence labels and dash styles; also in print and PDF. Tests: `CGEnvelopeChart.spec.ts`.
+
 ### REQ-UI-027: Release date display
 
 The system shall display its release date in the About view.
@@ -185,6 +187,8 @@ The system shall overlay the ZFM CG point on the loading chart.
 ### REQ-UI-033: Burn-region overlay
 
 While an aircraft has multiple fuel sequences, the system shall overlay the burn-down polygon as a shaded area on the loading chart.
+
+**Status:** Implemented together with REQ-UI-026; the convex region may cover positions no sequence reaches and is stated so in the chart's text alternative.
 
 ### REQ-UI-034: Catalogue powertrain hint
 

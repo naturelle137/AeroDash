@@ -333,3 +333,79 @@ describe('burn sequences are independent CG paths', () => {
     })
   })
 })
+
+describe('burn-down region', () => {
+  const wide: EnvelopePoint[] = [
+    { armOrMoment: 0, mass: 300 },
+    { armOrMoment: 3000, mass: 300 },
+    { armOrMoment: 3000, mass: 1000 },
+    { armOrMoment: 0, mass: 1000 },
+  ]
+  const twoSequences: Tank[] = [
+    { mass: 30, arm: 3, sequences: { A: 0, B: 1 } },
+    { mass: 20, arm: 4, sequences: { A: 1, B: 0 } },
+  ]
+
+  it('is absent with one sequence or none', () => {
+    const one = buildInput([{ mass: 30, arm: 3, sequences: { main: 0 } }], wide, 'moment')
+    expect(computeMassBalanceCore(one).burnDownRegion).toBeUndefined()
+    expect(computeMassBalanceCore(buildInput([{ mass: 30, arm: 3 }], wide, 'arm')).burnDownRegion).toBeUndefined()
+  })
+
+  it('contains every path point of every sequence in moment graphs', () => {
+    const result = computeMassBalanceCore(buildInput(twoSequences, wide, 'moment'))
+    const region = result.burnDownRegion!
+    expect(region.length).toBeGreaterThanOrEqual(3)
+    expect(insideConvex(region, result.burnPaths!.flatMap((p) => p.points.map((q) => ({ x: q.moment, mass: q.mass }))))).toBe(true)
+  })
+
+  it('contains curved arm-graph sections and lookup-tank pieces', () => {
+    const lookup: ArmLookupEntry[] = [
+      { massOrVolume: 0, moment: 0 },
+      { massOrVolume: 50, moment: 100 },
+      { massOrVolume: 100, moment: 400 },
+    ]
+    const result = computeMassBalanceCore(
+      buildInput(
+        [
+          { mass: 100, arm: null, armLookup: lookup, sequences: { A: 0, B: 1 } },
+          { mass: 40, arm: 0.5, sequences: { A: 1, B: 0 } },
+        ],
+        wide,
+        'arm',
+      ),
+    )
+    const region = result.burnDownRegion!
+    const pts = result.burnPaths!.flatMap((p) => p.points.map((q) => ({ x: q.arm, mass: q.mass })))
+    expect(insideConvex(region, pts)).toBe(true)
+    // Mid-leg curve point of the first sequence's first leg lies in the hull too.
+    const [t, a1] = result.burnPaths![0]!.points
+    const mass = (t!.mass + a1!.mass) / 2
+    const moment = (t!.moment + a1!.moment) / 2
+    expect(insideConvex(region, [{ x: moment / mass, mass }])).toBe(true)
+  })
+
+  it('degrades without error for identical or collinear sequences', () => {
+    const same = computeMassBalanceCore(
+      buildInput([{ mass: 30, arm: 3, sequences: { A: 0, B: 0 } }], wide, 'moment'),
+    )
+    expect(same.burnDownRegion!.length).toBeLessThan(3)
+    expect(same.burnDownRegion!.every((p) => Number.isFinite(p.x) && Number.isFinite(p.mass))).toBe(true)
+  })
+
+  it('never changes the violations decided by the path check', () => {
+    const outside = computeMassBalanceCore(buildInput(twoSequences, wide, 'moment'))
+    expect(outside.violations).toEqual([])
+  })
+})
+
+/** Point-in-convex-polygon test (CCW hull), boundary tolerated. */
+function insideConvex(hull: { x: number; mass: number }[], pts: { x: number; mass: number }[]): boolean {
+  const eps = 1e-6
+  return pts.every((p) =>
+    hull.every((a, i) => {
+      const b = hull[(i + 1) % hull.length]!
+      return (b.x - a.x) * (p.mass - a.mass) - (b.mass - a.mass) * (p.x - a.x) >= -eps
+    }),
+  )
+}
