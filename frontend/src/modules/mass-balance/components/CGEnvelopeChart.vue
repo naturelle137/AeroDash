@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { formatMassConservative } from '@/core/logic/display-rounding'
 import type {
   MathCoreResult,
   EnvelopePoint,
@@ -311,7 +312,7 @@ const ariaLabel = computed(() => {
   const region = multiSequence.value
     ? `. Burn sequences ${sequenceNames.value.join(', ')}; the shaded burn-down region is a convex drawing aid that may cover positions no sequence reaches and does not decide any violation`
     : ''
-  return `CG Envelope Chart — ${tag}, TOM ${props.result.takeoffCenterOfGravityPoint.mass.toFixed(1)} kg${region}`
+  return `CG Envelope Chart — ${tag}, TOM ${formatMassConservative(props.result.takeoffCenterOfGravityPoint.mass, 1)} kg${region}`
 })
 </script>
 

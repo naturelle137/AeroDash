@@ -128,6 +128,15 @@ describe('CGEnvelopeChart — chart rendering', () => {
 // ─── ariaLabel computed branches ─────────────────────────────────────────────
 
 describe('CGEnvelopeChart — ariaLabel', () => {
+  it('rounds the spoken takeoff mass up', () => {
+    const result = buildResult({
+      takeoffCenterOfGravityPoint: { arm: 1.91, mass: 750.04, moment: 1432.5764 },
+    })
+    const wrapper = mountChart({ result })
+
+    expect(wrapper.find('svg').attributes('aria-label')).toContain('TOM 750.1 kg')
+  })
+
   it('uses neutral wording and TOM mass when severity is success', () => {
     const wrapper = mountChart({ result: buildResult(), severity: 'success' })
 
