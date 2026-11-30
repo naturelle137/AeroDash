@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Engineering
 
+- Exercise cached offline preparation and briefing on mobile Chromium and opt-in WebKit emulation.
 - Exercise rapid preparation changes, briefing invalidation and reload with synthetic browser journeys.
 - Check computation layouts for horizontal overflow at 375, 768 and 1024 px.
 
