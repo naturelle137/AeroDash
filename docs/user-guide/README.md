@@ -39,3 +39,33 @@ Open **Briefing Pack** when it is available. Review the current snapshot and war
 ## 6. Offline and local data
 
 Load the app online first so the production app is cached, and keep the aircraft on the device. Then cached preparation and briefing print/PDF can work offline. Weather retrieval needs connectivity; offline use cannot obtain a fresh remote safety-version check. Aircraft profiles, session data and preferences are stored in the browser on this device; clearing browser storage can remove them. Export backups before clearing data or moving devices. Cloud sync is not currently available.
+
+## 7. Notification reference
+
+Notifications show a code. The table lists every code the app can show, with its meaning, when it appears and what you can check. Severity is part of the code (CRIT critical, ERR error, WARN warning, INFO information). A notification does not make a result correct or approve it; compare with the aircraft's POH/AFM and official sources.
+
+| Code | Meaning | When it appears | What you can check |
+| --- | --- | --- | --- |
+| `CRIT-MB-001` | CG outside the aircraft envelope | The calculated CG lies outside the envelope defined in the profile. | Loading, arms and the envelope in the profile against the POH/AFM. |
+| `CRIT-MB-002` | Maximum takeoff mass exceeded | Total mass exceeds the profile's MTOM. | Occupant, baggage and fuel masses and units; the MTOM in the profile. |
+| `CRIT-MB-003` | CG migration leaves the envelope during fuel burn | The CG trend line or burn-down region exits the envelope at any point. | Tank loads, the burn sequence and the envelope chart. |
+| `CRIT-MB-004` | Maximum zero-fuel mass exceeded | The zero-fuel mass exceeds the profile's MZFM. | Non-fuel loading and the MZFM in the profile. |
+| `CRIT-PF-002` | Runway insufficient for the required distance | The operational required distance exceeds the available distance (TORA or LDA). | Declared runway values, table distances, corrections and the safety factor. |
+| `CRIT-SYS-001` | No valid weighing report | The aircraft profile has no weighing report to calculate from. | The aircraft's weighing reports in Fleet. |
+| `CRIT-SYS-002` | Calculation failed unexpectedly | The mass and balance calculation raised an unexpected error. | Inputs and profile data; correct them and retry. |
+| `CRIT-UI-001` | Unverified data present | Save, Export or the Briefing Pack is used while calculation parameters are unverified. These actions stay blocked until you acknowledge it. | The profile's verification state; verify it after checking the data, or return and correct. |
+| `CRIT-UI-002` | Low safety factor | Briefing Pack print or PDF export is used with a safety factor below the greater of the POH minimum and the baseline (takeoff 1.25, landing 1.43). These actions stay blocked until you acknowledge it. | The selected safety factor and the factor in the POH/AFM; or return and correct. |
+| `CRIT-WX-001` | Wind or gust exceeds a stored limit | A wind or gust component exceeds a stored Limit value. | Wind inputs and reference direction; the limit and its source in the profile. |
+| `ERR-SYS-001` | Input validation failed | An input fails validation. The message names the field or tank and the reason. | The named entry, its unit and valid range; fuel tank loads below unusable fuel. |
+| `INFO-AC-001` | Aircraft profile skipped when loading | A stored profile could not be migrated or read and was skipped, not deleted. | The message detail; re-import the profile from a backup if needed. |
+| `INFO-SYS-001` | Update available or saved session not restored | A new app version is detected and offers a reload, or saved preparation data was not restored (newer app build or corrupt data). | Reload when ready; re-enter the preparation data if it was not restored. |
+| `WARN-AC-001` | Duplicate registration | The registration already exists in your fleet. | The registration of each profile. |
+| `WARN-AC-002` | Draft profile in use | A calculation uses a draft, unverified profile. | The profile against the POH/AFM, then verify it in Fleet. |
+| `WARN-FE-001` | Insufficient fuel for the planned flight | The planned flight time including reserve exceeds the calculated endurance. | Trip duration, consumption, reserve and available fuel. |
+| `WARN-FE-002` | Unknown fuel type | A tank's fuel type is not recognised; a conservative fallback density is used. | The permissible fuel type in the profile and the resulting fuel mass. |
+| `WARN-MB-005` | Station limit exceeded | A station's load exceeds its defined limit. | The named station's load and unit against the profile limit. |
+| `WARN-PF-001` | Unverified obstacle data in use | A pilot-defined obstacle is active. | The obstacle's distance and height against official sources. |
+| `WARN-PF-002` | Safety factor below the recommended minimum | The selected safety factor is below the greater of the POH-mandated factor and the baseline (takeoff 1.25, landing 1.43). | The selected safety factor and the factor in the POH/AFM. |
+| `WARN-UI-001` | Input outside the standard range | QNH outside 950–1100 hPa, temperature outside −40–50 °C, or another input outside its standard operational range. | The entered value and its unit. |
+| `WARN-UQ-001` | Occupant station has zero mass | A required occupant station has a mass of zero. The message names the station. | Whether the station is occupied; the entered mass. |
+| `WARN-WX-001` | Wind or gust exceeds a demonstrated limit | A wind or gust component exceeds a stored Demonstrated limit value. | Wind inputs and reference direction; the limit and its source in the profile. |
