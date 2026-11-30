@@ -45,7 +45,8 @@ export function canPrintMb(source: MbPrintSource): boolean {
     !!result?.success && !!source.aircraft && !!source.category &&
     source.profile?.id === source.aircraft.id &&
     [result.takeoffCenterOfGravityPoint, result.zeroFuelCenterOfGravityPoint,
-      result.landingCenterOfGravityPoint, ...result.migrationPath].every(p =>
+      result.landingCenterOfGravityPoint, ...result.migrationPath,
+      ...(result.burnPaths ?? []).flatMap(p => p.points)].every(p =>
       Number.isFinite(p.mass) && p.mass > 0 && Number.isFinite(p.arm) && Number.isFinite(p.moment)) &&
     !result.violations.some(v => v.type === 'INVALID_INPUT' && v.code !== 'OUT_OF_RANGE') &&
     !source.notifications.some(n => n.severity === 'ERROR' || (n.severity === 'CRITICAL' && !computedCritical(n))) &&

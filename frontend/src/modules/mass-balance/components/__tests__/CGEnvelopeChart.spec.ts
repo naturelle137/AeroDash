@@ -675,3 +675,25 @@ describe('CGEnvelopeChart — dark-mode AAA contrast', () => {
     expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 0)
   })
 })
+
+describe('CGEnvelopeChart — burn sequences', () => {
+  const path = (name: string, arm: number) => ({
+    sequenceName: name,
+    points: [
+      { arm: 1.91, mass: 520, moment: 993.2, label: 'Takeoff' },
+      { arm, mass: 505, moment: arm * 505, label: `${name} #1` },
+      { arm: 1.89, mass: 490, moment: 925.8, label: 'Landing' },
+    ],
+  })
+
+  it('draws one separate line per additional sequence and none when absent', () => {
+    const none = mountChart({ result: buildResult(), severity: 'success' })
+    expect(none.findAll('[data-testid="cg-sequence-path"]')).toHaveLength(0)
+
+    const result = buildResult({ burnPaths: [path('A', 1.9), path('B', 1.92)] })
+    const wrapper = mountChart({ result, severity: 'success' })
+    const lines = wrapper.findAll('[data-testid="cg-sequence-path"]')
+    expect(lines).toHaveLength(1)
+    expect(lines[0]!.attributes('d')).not.toContain('NaN')
+  })
+})
