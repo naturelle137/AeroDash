@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Review every unverified Briefing Pack value with unit and source from the unverified-data confirmation, without acknowledging it.
 - Compute landing distances for electric aircraft from the unchanged takeoff mass when applicable landing tables exist.
 - View, add, edit, reorder and delete aircraft checklists in the Fleet aircraft editor.
 - Edit an aircraft's optional operating cost per flight hour and fuel-included flag in the Fleet editor.
