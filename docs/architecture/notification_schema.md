@@ -156,6 +156,8 @@ M&B retains a WARNING with context `FuelEndurance.Density` when an unknown fuel 
 
 #### CRIT-MB-003 — CG Migration Limit Exceeded
 
+Raised when any named burn sequence's own path (takeoff, tank transitions, landing) leaves the envelope; paths of different sequences are never joined.
+
 ```json
 {
   "id": "CRIT-MB-003",
