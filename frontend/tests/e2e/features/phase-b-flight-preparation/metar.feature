@@ -25,3 +25,18 @@ Feature: Read-only METAR retrieval
       | 1440  | 1000   |
       | 390   | 844    |
 
+
+  Scenario Outline: Keep the displayed METAR age current in Flight Prep
+    Given the manual runway viewport is <width> by <height>
+    And the browser clock is controlled
+    And the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-EBPN"
+    And a synthetic METAR is retrieved
+    And ten minutes pass
+    Then the displayed METAR age has advanced
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
