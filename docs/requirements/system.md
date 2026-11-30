@@ -60,6 +60,8 @@ If input validation fails, then the system shall emit an ERROR notification (`ER
 
 When preflight values change, the system shall save the active session locally after the configured debounce interval.
 
+When an electric aircraft’s planning entries change, the system shall save the typed energy, power, trip and reserve entries in its local draft.
+
 ### REQ-SYS-014: Erasure of All Personal Data
 
 When the user confirms erasure, the system shall permanently delete all personal data under its control across all storage locations in one user action.

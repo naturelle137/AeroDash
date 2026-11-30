@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Save electric planning entries in aircraft drafts and handover files.
+
 - Review every unverified Briefing Pack value with unit and source from the unverified-data confirmation, without acknowledging it.
 - Update the roadmap to link GitHub milestones and releases and list delivered weather, theme and touch-target capabilities.
 - Compute landing distances for electric aircraft from the unchanged takeoff mass when applicable landing tables exist.
