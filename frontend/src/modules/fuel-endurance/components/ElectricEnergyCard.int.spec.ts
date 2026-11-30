@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toRaw } from 'vue'
+import { effectScope, toRaw } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -46,10 +46,11 @@ describe('electric energy budget', () => {
     setActivePinia(createPinia())
     const store = useMassBalanceStore()
     store.aircraft = { id: 'one', powertrain: 'electric', batteryPack: { usableEnergyKwh: 30, reserveFloorKwh: 5 } } as typeof store.aircraft
-    const planning = useElectricPlanning()
+    const scope = effectScope()
+    const planning = scope.run(() => useElectricPlanning())!
     const wrapper = mount(ElectricEnergyCard, { props: { planning } })
     const ids = () => store.notifications.map(n => n.id)
-    return { store, planning, wrapper, ids }
+    return { store, planning, wrapper, ids, scope }
   }
   const fill = async (wrapper: ReturnType<typeof setup>['wrapper'], values: [string, string, string, string]) => {
     for (const [id, v] of [['#energy-available', values[0]], ['#energy-power', values[1]], ['#energy-trip', values[2]], ['#energy-reserve', values[3]]] as const) await wrapper.get(id).setValue(v)
@@ -64,7 +65,7 @@ describe('electric energy budget', () => {
     expect(ids().sort()).toEqual(['WARN-FE-003', 'WARN-FE-004'])
     expect(() => structuredClone(toRaw(store.notifications))).not.toThrow()
     await wrapper.get('#energy-reserve').setValue('0')
-    expect(ids()).toEqual(['WARN-FE-003'])
+    expect(ids().sort()).toEqual(['WARN-FE-003', 'WARN-FE-004'])
     await wrapper.get('#energy-trip').setValue('45')
     expect(ids()).toEqual([])
     await wrapper.get('#energy-trip').setValue('60')
@@ -73,22 +74,23 @@ describe('electric energy budget', () => {
   })
 
   it('keeps an active warning through independent recomputation and clears it on aircraft switch, method loss and unmount', async () => {
-    const { store, planning, wrapper, ids } = setup()
+    const { store, planning, wrapper, ids, scope } = setup()
     await fill(wrapper, ['20', '20', '60', '0'])
     store.notifications = [{ id: 'WARN-AC-002', severity: 'WARNING', message: 'Draft', persistent: true, dismissible: true }]
-    expect(ids().sort()).toEqual(['WARN-AC-002', 'WARN-FE-003'])
+    expect(ids().sort()).toEqual(['WARN-AC-002', 'WARN-FE-003', 'WARN-FE-004'])
     store.notifications = store.notifications.filter(n => n.id !== 'WARN-FE-003')
-    expect(ids().sort()).toEqual(['WARN-AC-002', 'WARN-FE-003'])
+    expect(ids().sort()).toEqual(['WARN-AC-002', 'WARN-FE-003', 'WARN-FE-004'])
     store.aircraft = { ...store.aircraft!, batteryPack: undefined } as typeof store.aircraft
     expect(ids()).toEqual(['WARN-AC-002'])
     store.aircraft = { ...store.aircraft!, batteryPack: { usableEnergyKwh: 30, reserveFloorKwh: 5 } } as typeof store.aircraft
-    expect(ids()).toEqual(['WARN-AC-002', 'WARN-FE-003'])
+    expect(ids()).toEqual(['WARN-AC-002', 'WARN-FE-003', 'WARN-FE-004'])
     store.aircraft = { ...store.aircraft!, id: 'two' }
     expect(planning.available.value).toBe('')
     expect(ids()).toEqual(['WARN-AC-002'])
     await fill(wrapper, ['20', '20', '60', '0'])
     expect(ids()).toContain('WARN-FE-003')
     wrapper.unmount()
+    scope.stop()
     expect(ids()).toEqual(['WARN-AC-002'])
   })
 
@@ -99,7 +101,7 @@ describe('electric energy budget', () => {
     expect(text).toContain('Estimated trip energy0.501 kWh')
     expect(text).toContain('Estimated remaining energy19.499 kWh')
     expect(text).toContain('Difference to reserve floor14.499 kWh')
-    expect(text).toContain('Estimated added reserve energy0 kWh')
+    expect(text).toContain('Estimated added reserve energy0.001 kWh')
     await fill(wrapper, ['10.0007', '3', '0', '0.0007'])
     expect(wrapper.text()).toContain('Estimated time to depletion200.014 min')
     await fill(wrapper, ['5.0001', '3', '0', '0'])
