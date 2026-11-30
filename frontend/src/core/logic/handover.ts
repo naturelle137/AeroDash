@@ -32,8 +32,17 @@ export function parseHandoverFile(text: string): HandoverParseResult {
   let doc: unknown
   try { doc = JSON.parse(text) } catch { return { ok: false, error: 'Handover file is not valid JSON.' } }
   if (typeof doc === 'object' && doc !== null && (doc as { version?: unknown }).version !== undefined
-      && (doc as { version?: unknown }).version !== CURRENT_HANDOVER_VERSION) {
+      && (doc as { version?: unknown }).version !== CURRENT_HANDOVER_VERSION
+      && (doc as { version?: unknown }).version !== 2) {
     return { ok: false, error: 'Handover file version is not supported by this build.' }
+  }
+  // Version 2 did not permit electric entries. Validate it before upgrading.
+  if (typeof doc === 'object' && doc !== null && (doc as { version?: unknown }).version === 2) {
+    const legacy = doc as Record<string, unknown>
+    const entries = legacy.entries
+    if (typeof entries !== 'object' || entries === null || 'electric' in entries)
+      return { ok: false, error: 'Handover file is not a valid unreviewed AeroDash handover.' }
+    doc = { ...legacy, version: CURRENT_HANDOVER_VERSION }
   }
   const parsed = HandoverFileSchema.safeParse(doc)
   return parsed.success

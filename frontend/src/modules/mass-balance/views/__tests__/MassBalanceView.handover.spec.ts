@@ -184,6 +184,25 @@ describe('MassBalanceView — handover file', () => {
     expect(notice.text()).toContain('Not approved')
   })
 
+  it('exports and imports electric entries through the handover controls', async () => {
+    const { wrapper, profile } = mountWithAircraft({ powertrain: 'electric', batteryPack: { usableEnergyKwh: 30, reserveFloorKwh: 5 } })
+    await wrapper.find('select#aircraft-select').setValue(profile.id)
+    await wrapper.find('#energy-available').setValue('22,5')
+    await wrapper.find('#energy-power').setValue('12')
+    await wrapper.find('#energy-trip').setValue('40')
+    await wrapper.find('#energy-reserve').setValue('15')
+    await exportAcknowledged(wrapper, 'handover-export')
+    const file = JSON.parse(downloaded.text)
+    expect(file.entries.electric).toEqual({ available: '22,5', power: '12', minutes: '40', reserveMinutes: '15' })
+    expect(file.entries.fuel.consumption).toBe('')
+    await wrapper.find('#energy-available').setValue('5')
+    wrapper.findComponent(HandoverExchange).vm.$emit('import', downloaded.text)
+    await wrapper.vm.$nextTick()
+    expect((wrapper.find('#energy-available').element as HTMLInputElement).value).toBe('22,5')
+    expect((wrapper.find('#energy-reserve').element as HTMLInputElement).value).toBe('15')
+    expect(wrapper.find('[data-testid="handover-notice"]').text()).toContain('unreviewed')
+  })
+
   it.each([
     ['another aircraft', (t: string) => t.replace('D-EBPN', 'D-OTHR'), 'D-OTHR'],
     ['another station layout', (t: string) => t.replace('Pilot & Passenger', 'Cargo'), 'stations'],

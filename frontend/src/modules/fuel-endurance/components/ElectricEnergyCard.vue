@@ -7,7 +7,7 @@ const { available, power, minutes, reserveMinutes, presentation } = props.planni
 
 <template>
   <div>
-    <p>Manual estimate assumes constant pilot-entered consumption. Verify against the aircraft POH/AFM; this does not determine flight suitability. The pilot-added reserve is separate from the aircraft profile reserve floor; no regulatory reserve is assumed. Battery use does not change aircraft mass. Inputs clear when changing aircraft or reloading.</p>
+    <p>Manual estimate assumes constant pilot-entered consumption. Verify against the aircraft POH/AFM; this does not determine flight suitability. The pilot-added reserve is separate from the aircraft profile reserve floor; no regulatory reserve is assumed. Battery use does not change aircraft mass. Inputs are saved locally per aircraft and restored when it is loaded.</p>
     <fieldset>
       <legend>Manual energy budget</legend>
       <InfoPopover term="energyBudget" />

@@ -661,7 +661,7 @@ const unavailableAssessments = computed(() => [
   ...performanceStep.presentation.value.groups.filter(group => group.status !== 'success').map(group => `${group.title} performance`),
 ])
 const draftStore = useFlightPrepDraftStore()
-const flightPrepDraft = useFlightPrepDraft(fuelPlanning, performanceStep)
+const flightPrepDraft = useFlightPrepDraft(fuelPlanning, performanceStep, electricPlanning)
 /** True when the Mass & Balance loading came back from the stored session. */
 const massBalanceRestored = ref(false)
 const showDraftBanner = computed(() => draftStore.restored !== null || massBalanceRestored.value)
@@ -1080,7 +1080,7 @@ function onStartDemo(): void {
     <div v-if="showDraftBanner" class="session-drop-banner" role="status" aria-live="polite" data-testid="restored-draft-banner">
       <strong>Restored draft</strong>
       <span class="session-drop-banner__message">
-        Mass &amp; Balance, fuel and performance entries were restored from this device<template v-if="draftStore.restored"> (saved {{ draftStore.restored.savedAt }})</template>.
+        Mass &amp; Balance, energy planning and performance entries were restored from this device<template v-if="draftStore.restored"> (saved {{ draftStore.restored.savedAt }})</template>.
         Check every value; acknowledgements were not restored.
       </span>
       <button type="button" class="session-drop-banner__dismiss" @click="massBalanceRestored = false; draftStore.restored = null">Dismiss</button>

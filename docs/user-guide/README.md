@@ -69,3 +69,5 @@ Notifications show a code. The table lists every code the app can show, with its
 | `WARN-UI-001` | Input outside the standard range | QNH outside 950–1100 hPa, temperature outside −40–50 °C, or another input outside its standard operational range. The message names the input. | The entered value and its unit. In Performance, a QNH or temperature warning can be confirmed as intended; the confirmation covers that value and aircraft only, is not saved, and the warning stays active. |
 | `WARN-UQ-001` | Occupant station has zero mass | A required occupant station has a mass of zero. The message names the station. | Whether the station is occupied; the entered mass. |
 | `WARN-WX-001` | Wind or gust exceeds a demonstrated limit | A wind or gust component exceeds a stored Demonstrated limit value. | Wind inputs and reference direction; the limit and its source in the profile. |
+
+Electric Flight Prep energy, power, trip and reserve entries are saved in the local aircraft draft and included in handover files. Restored entries must be checked; results and acknowledgements are not saved. Clearing the draft removes these entries.
