@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Exercise rapid preparation changes, briefing invalidation and reload with synthetic browser journeys.
 - Check computation layouts for horizontal overflow at 375, 768 and 1024 px.
 - Document emitted notification requirements and check requirement IDs for duplicates.
+- Add one changelog fragment per PR in `changelog.d/` so parallel PRs no longer conflict in `CHANGELOG.md`; `pnpm release` collects them into the dated section.
 - Remove the unreachable "coming soon" navigation branch from the app shell.
 
 ### Added
@@ -45,10 +46,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Show the manual runway saved time as ISO date and time with a UTC label, independent of device locale and time zone.
 - Pilot-entered forecast coordinates, temperature, QNH and wind accept one decimal comma or point and apply with a decimal point; repeated or mixed separators and `1,013` hPa are rejected.
 - Manual runway TORA, LDA, TODA, field elevation and surface depth accept a decimal comma; a comma followed by exactly three digits (`1,200`) is rejected as ambiguous.
-
-### Engineering
-
-- Add one changelog fragment per PR in `changelog.d/` so parallel PRs no longer conflict in `CHANGELOG.md`; `pnpm release` collects them into the dated section.
 
 ## [0.4.0-alpha.1] - 2026-11-29
 
