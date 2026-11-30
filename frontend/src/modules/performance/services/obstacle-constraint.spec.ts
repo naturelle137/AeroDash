@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { assessObstacle, emptyObstacleInput, obstacleNotification } from './obstacle-constraint'
+import { assessObstacle, describeGradient, emptyObstacleInput, obstacleNotification, roundUpFourSignificant } from './obstacle-constraint'
 
 const input = (over: Partial<ReturnType<typeof emptyObstacleInput>>) => ({ ...emptyObstacleInput(), ...over })
 
@@ -22,3 +22,15 @@ it.each([['0', '100'], ['-5', '100'], ['abc', '100'], ['50', ''], ['', '100'], [
     expect(result.status).toBe('invalid')
     expect(obstacleNotification(result)).toEqual([])
   })
+
+it('rounds the displayed gradient up at four significant digits, exact values unchanged', () => {
+  expect(roundUpFourSignificant(5)).toBe(5)
+  expect(roundUpFourSignificant(3.125)).toBe(3.125)
+  expect(roundUpFourSignificant(12.3401)).toBe(12.35)
+  expect(roundUpFourSignificant(12.3449)).toBe(12.35)
+  expect(roundUpFourSignificant(12.34)).toBe(12.34)
+  expect(roundUpFourSignificant(0.0123401)).toBeCloseTo(0.01235, 10)
+  const active = assessObstacle(input({ height: '10', distance: '300', heightUnit: 'm', distanceUnit: 'm' }))
+  expect(describeGradient(active)).toBe('Approximately 3.334%') // 3.3333… never shown as 3.333
+  expect(describeGradient(assessObstacle(input({ height: '5', distance: '100', heightUnit: 'm', distanceUnit: 'm' })))).toBe('Approximately 5.000%')
+})
