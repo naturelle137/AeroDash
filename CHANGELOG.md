@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0-alpha.2] - 2026-11-30
+
 - Offer the METAR gust for the wind limit comparison, labelled retrieved and unverified in notifications, Flight Prep and the Briefing Pack; a pilot-entered gust takes precedence and any wind change clears it.
 - Round the loading chart's spoken takeoff mass up consistently with the visible result.
 - Show the true or magnetic reference of wind direction and runway heading, convert only with a pilot-entered variation and mark unreconciled wind components in the panel and Briefing Pack.
@@ -29,6 +31,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Exercise cached offline preparation and briefing on mobile Chromium and opt-in WebKit emulation.
 - Exercise rapid preparation changes, briefing invalidation and reload with synthetic browser journeys.
 - Check computation layouts for horizontal overflow at 375, 768 and 1024 px.
+
+### Added
+
+- Shade a burn-down region and label each sequence on the loading chart, in print and PDF, for aircraft with several burn sequences; the region is a drawing aid and never decides `CRIT-MB-003`.
+
+### Fixed
+
+- Manual runway TORA, LDA, TODA, field elevation and surface depth accept a decimal comma; a comma followed by exactly three digits (`1,200`) is rejected as ambiguous.
+
+### Engineering
+
+- Add one changelog fragment per PR in `changelog.d/` so parallel PRs no longer conflict in `CHANGELOG.md`; `pnpm release` collects them into the dated section.
 
 ## [0.4.0-alpha.1] - 2026-11-29
 
