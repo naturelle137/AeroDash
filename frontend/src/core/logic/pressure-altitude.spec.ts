@@ -6,6 +6,7 @@ import {
   STANDARD_LAPSE_RATE_K_PER_M,
   STANDARD_PRESSURE_HPA,
   STANDARD_TEMPERATURE_K,
+  convertQnhText,
   derivePressureAltitude,
   pressureAltitudeFromQnh,
   type PressureAltitudeDraft,
@@ -115,7 +116,7 @@ describe('pressure altitude from QNH and field elevation', () => {
     expect(Object.is(derived({ qnh: '1013.26' }).displayPressureAltitudeFt, 0)).toBe(true)
   })
 
-  it.each(['', '  ', 'abc', 'NaN', 'Infinity', '0x3F5', '1e400', '1,013'])('rejects QNH text %j', (qnh) => {
+  it.each(['', '  ', 'abc', 'NaN', 'Infinity', '0x3F5', '1e400', '1,013.2'])('rejects QNH text %j', (qnh) => {
     expect(errorsOf({ qnh }).qnh).toMatch(/finite decimal/)
   })
 
@@ -147,5 +148,25 @@ describe('pressure altitude from QNH and field elevation', () => {
   it('reports every invalid field at once', () => {
     expect(Object.keys(errorsOf({ qnh: '', qnhUnit: '', elevation: '', elevationUnit: '' })).sort())
       .toEqual(['elevation', 'elevationUnit', 'qnh', 'qnhUnit'])
+  })
+})
+
+describe('decimal comma entries', () => {
+  const base = draft({ qnh: '1013', elevation: '100' })
+  it('gives equal results for comma and point', () => {
+    expect(derivePressureAltitude({ ...base, qnh: '1013,2', elevation: '100,5' })).toEqual(derivePressureAltitude({ ...base, qnh: '1013.2', elevation: '100.5' }))
+  })
+  it('rejects mixed, repeated and ambiguous forms', () => {
+    expect(derivePressureAltitude({ ...base, qnh: '1,013.2' })).toMatchObject({ status: 'invalid' })
+    expect(derivePressureAltitude({ ...base, elevation: '1,0,0' })).toMatchObject({ status: 'invalid' })
+    expect(derivePressureAltitude({ ...base, qnh: '1,013', elevation: '1,500' })).toMatchObject({
+      status: 'invalid',
+      errors: { qnh: expect.stringContaining('1.013 or 1013'), elevation: expect.stringContaining('1.500 or 1500') },
+    })
+  })
+  it('accepts a three-digit comma fraction for inHg QNH and keeps ambiguous text unconverted', () => {
+    expect(derivePressureAltitude({ ...base, qnh: '29,921', qnhUnit: 'inHg' })).toMatchObject({ status: 'valid' })
+    expect(convertQnhText('1,013', 'hPa', 'inHg')).toBeNull()
+    expect(convertQnhText('1013,2', 'hPa', 'hPa')).toBe('1013,2')
   })
 })
