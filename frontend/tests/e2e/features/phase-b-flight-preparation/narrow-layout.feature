@@ -21,6 +21,9 @@ Feature: Flight preparation fits a narrow viewport
       | width | height |
       | 320   | 640    |
       | 390   | 844    |
+      | 375 | 812  |
+      | 768 | 1024 |
+      | 1024 | 768  |
       | 1440  | 1000   |
 
   Scenario Outline: Corrected performance remains visible
@@ -39,6 +42,9 @@ Feature: Flight preparation fits a narrow viewport
       | width | height |
       | 320 | 640 |
       | 390 | 844 |
+      | 375 | 812 |
+      | 768 | 1024 |
+      | 1024 | 768 |
       | 1440 | 1000 |
 
   Scenario Outline: Fuel planning remains visible
@@ -51,6 +57,9 @@ Feature: Flight preparation fits a narrow viewport
       | width | height |
       | 320 | 640 |
       | 390 | 844 |
+      | 375 | 812 |
+      | 768 | 1024 |
+      | 1024 | 768 |
       | 1440 | 1000 |
 
   Scenario Outline: Weather observations and forecast remain visible
@@ -65,6 +74,9 @@ Feature: Flight preparation fits a narrow viewport
       | width | height |
       | 320 | 640 |
       | 390 | 844 |
+      | 375 | 812 |
+      | 768 | 1024 |
+      | 1024 | 768 |
       | 1440 | 1000 |
 
   Scenario Outline: Manual runway entry remains visible
@@ -77,6 +89,9 @@ Feature: Flight preparation fits a narrow viewport
       | width | height |
       | 320 | 640 |
       | 390 | 844 |
+      | 375 | 812 |
+      | 768 | 1024 |
+      | 1024 | 768 |
       | 1440 | 1000 |
 
   Scenario Outline: Briefing preview remains visible
@@ -90,4 +105,7 @@ Feature: Flight preparation fits a narrow viewport
       | width | height |
       | 320 | 640 |
       | 390 | 844 |
+      | 375 | 812 |
+      | 768 | 1024 |
+      | 1024 | 768 |
       | 1440 | 1000 |
