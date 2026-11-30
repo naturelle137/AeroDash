@@ -276,18 +276,20 @@ import PerformanceTablesReview from './PerformanceTablesReview.vue'
 import VerifyProfileDialog from './VerifyProfileDialog.vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import UndoToast from '@/shared/components/UndoToast.vue'
+import { useUtcClock } from '@/shared/composables/useUtcClock'
 
 
 const router = useRouter()
 const route = useRoute()
 const fleetStore = useFleetStore()
 const activeStore = useActiveAircraftStore()
+const now = useUtcClock()
 
 // ─── REQ-AC-007: verification provenance + expiry display ──────────────────
 
 /** Freshness of a profile's verification, evaluated against the current date. */
 function freshnessFor(profile: AircraftProfile): VerificationFreshness {
-  return evaluateVerificationFreshness(profile, new Date())
+  return evaluateVerificationFreshness(profile, now.value)
 }
 
 /** Human one-line provenance summary, or null when there is nothing to show. */
