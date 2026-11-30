@@ -37,4 +37,4 @@ Per finding → `id | files | hardening applied | hostile-path test | verificati
 
 ## Commits and delivery
 
-Use Conventional Commits and keep hooks enabled. Add a concise `CHANGELOG.md` Unreleased entry under Added/Changed/Fixed/Engineering per CONTRIBUTING §6. Follow AGENTS.md for comments, one independent review and bounded fixes; report actual checks and remaining limitations.
+Use Conventional Commits and keep hooks enabled. Add a `changelog.d/<issue-or-topic>.md` fragment (Added/Changed/Fixed/Engineering) per CONTRIBUTING §6; do not edit `CHANGELOG.md`. Follow AGENTS.md for comments, one independent review and bounded fixes; report actual checks and remaining limitations.
