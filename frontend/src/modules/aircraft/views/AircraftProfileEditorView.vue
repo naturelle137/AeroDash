@@ -186,11 +186,13 @@ import ChecklistsSection from '../components/ChecklistsSection.vue'
 import { normalizeChecklists, validChecklists } from '../services/checklist-editor'
 import { validPassengerProfile } from '../services/passenger-profile.validator'
 import ProfileStatusBadge from '../components/ProfileStatusBadge.vue'
+import { useUtcClock } from '@/shared/composables/useUtcClock'
 
 
 const route = useRoute()
 const router = useRouter()
 const fleetStore = useFleetStore()
+const now = useUtcClock()
 
 const profileId = computed(() => String(route.params.id ?? ''))
 
@@ -309,7 +311,7 @@ const isElectric = computed(() => draft.value?.powertrain === 'electric')
 // Reflect an expired/source-changed sign-off in the header badge so the pilot
 // sees that the loaded Verified profile is no longer a live verification.
 const sourceVerificationExpired = computed(
-  () => source.value !== null && evaluateVerificationFreshness(source.value, new Date()).requiresReverification,
+  () => source.value !== null && evaluateVerificationFreshness(source.value, now.value).requiresReverification,
 )
 
 // Fallback seed mirrors the wizard's BatteryPackSection default — only used in
