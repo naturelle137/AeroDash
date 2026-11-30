@@ -95,6 +95,11 @@ export const PERFORMANCE_SCOPE = [
   'Runway comparisons use declared distances and do not constitute a Go/No-Go decision or operational approval.',
 ] as const
 
+/** Displays a safety factor rounded down to two decimals, never up; the tolerance keeps exact values like 1.15 exact despite floating point. */
+export function formatFactorDown(value: number): string {
+  return (Math.floor(value * 100 + 1e-9) / 100).toFixed(2)
+}
+
 export function formatNumber(value: number, digits = 1): string {
   return value.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
