@@ -42,7 +42,7 @@ Vite uses port 5173. Playwright starts its own server. Select Chromium on Linux 
 ## Delivery
 
 - Work on an isolated branch from fresh `origin/develop`; preserve concurrent work. Use Conventional Commits and PRs to `develop` (release/hotfix targets follow CONTRIBUTING).
-- Keep hooks enabled. Add a concise per-PR Unreleased changelog entry.
+- Keep hooks enabled. Add one concise changelog fragment `changelog.d/<issue-or-topic>.md` per PR; never edit `CHANGELOG.md`.
 - Require one independent fresh-session review, at most one fix round, then integrate with green required CI. Fix real functional, CI, security, safety, data-loss or mandate defects; no final-head re-review ceremony. Never self-approve or bypass branch protection.
 - HQ owns agent scheduling. Do not enable competing GitHub workers or paid services. Escalate only product-vision changes, spending, irreversible destruction and legal/safety claims.
 - Requirements use ordinary stable REQ IDs and atomic EARS sentences. No tag registries, trace attestation or release ceremony. Functional tests, source checks and P1 isolation remain required.
