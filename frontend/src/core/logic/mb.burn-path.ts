@@ -136,3 +136,55 @@ export function buildBurnPaths(
     return { sequenceName: name, waypoints, legs }
   })
 }
+
+/** Points per linear (mass, moment) piece when it is curved in the chart axes. */
+const CURVE_SAMPLES = 32
+
+function cross(o: Vertex, a: Vertex, b: Vertex): number {
+  return (a.x - o.x) * (b.mass - o.mass) - (a.mass - o.mass) * (b.x - o.x)
+}
+
+interface Vertex {
+  x: number
+  mass: number
+}
+
+/**
+ * Convex burn-down region of all named sequences in chart axes (arm or moment against mass).
+ * A fixed-arm or lookup piece is linear in (mass, moment) but a curve in arm, so arm
+ * graphs sample every piece. It is a drawing aid: the hull may cover positions no
+ * sequence reaches and never decides a violation. Fewer than two sequences yield none.
+ * Collinear or identical inputs return fewer than three points.
+ */
+export function buildBurnDownRegion(paths: BurnPath[], graphType: 'arm' | 'moment'): Vertex[] {
+  if (paths.filter((p) => p.sequenceName !== null).length < 2) return []
+  const samples = graphType === 'arm' ? CURVE_SAMPLES : 1
+  const pts: Vertex[] = []
+  for (const path of paths) {
+    for (const { vertices } of path.legs) {
+      vertices.forEach((v, i) => {
+        const prev = vertices[i - 1]
+        for (let k = 1; prev && k < samples; k++) {
+          const t = k / samples
+          const mass = prev.mass + (v.mass - prev.mass) * t
+          const moment = prev.moment + (v.moment - prev.moment) * t
+          pts.push({ x: graphType === 'arm' ? moment / mass : moment, mass })
+        }
+        pts.push({ x: graphType === 'arm' ? v.moment / v.mass : v.moment, mass: v.mass })
+      })
+    }
+  }
+  pts.sort((a, b) => a.x - b.x || a.mass - b.mass)
+  const unique = pts.filter((p, i) => i === 0 || p.x !== pts[i - 1]!.x || p.mass !== pts[i - 1]!.mass)
+  if (unique.length < 3) return unique
+  const half = (list: Vertex[]) => {
+    const out: Vertex[] = []
+    for (const p of list) {
+      while (out.length >= 2 && cross(out[out.length - 2]!, out[out.length - 1]!, p) <= 0) out.pop()
+      out.push(p)
+    }
+    out.pop()
+    return out
+  }
+  return [...half(unique), ...half([...unique].reverse())]
+}

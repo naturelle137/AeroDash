@@ -98,6 +98,8 @@ export interface MathCoreResult {
   migrationPath: MigrationPoint[]
   /** One independent path per named burn sequence; absent in results stored before it existed. */
   burnPaths?: BurnSequencePath[]
+  /** Convex drawing-aid polygon around all sequence paths (chart axes); only with several sequences. Never decides a violation. */
+  burnDownRegion?: { x: number; mass: number }[]
   violations: Violation[]
   success: boolean
 }
