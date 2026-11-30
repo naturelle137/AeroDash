@@ -55,7 +55,7 @@ describe('validateManualRunway', () => {
 
   it.each([
     ['tora', ''], ['tora', '   '], ['tora', '0'], ['tora', '-1'], ['tora', '-0'], ['tora', 'NaN'],
-    ['tora', 'Infinity'], ['tora', '1e400'], ['tora', '0x10'], ['tora', '1,000'], ['tora', '12 m'],
+    ['tora', 'Infinity'], ['tora', '1e400'], ['tora', '0x10'], ['tora', '12 m'],
     ['lda', ''], ['lda', '0'], ['lda', '-600'], ['lda', 'abc'], ['lda', '-Infinity'],
   ] as const)('rejects %s = %j', (field, value) => {
     const result = validateManualRunway(draft({ [field]: value }))
@@ -160,6 +160,45 @@ describe('validateManualRunway', () => {
       expect(validateManualRunway(draft(patch)).status).toBe('invalid')
     }
   })
+})
+
+describe('decimal comma entry', () => {
+  it.each([
+    ['tora', '914,4', 914.4], ['lda', '550,5', 550.5], ['toda', '1000,5', 1000.5], ['toda', '1000.5', 1000.5], ['tora', '1.200', 1.2],
+  ] as const)('reads %s = %j as %d', (field, text, expected) => {
+    const patch = { [field]: text, ...(field === 'toda' ? { todaUnit: 'm', toraUnit: 'm' } : {}) }
+    expect(valid(draft(patch))[field]?.value).toBe(expected)
+  })
+  it('gives comma and point equal results for elevation, including negative', () => {
+    for (const [comma, point] of [['-30,48', '-30.48'], ['1234,5', '1234.5'], ['0,5', '0.5'], ['+12,5', '+12.5']]) {
+      expect(valid(draft({ fieldElevation: comma })).fieldElevation.value).toBe(valid(draft({ fieldElevation: point })).fieldElevation.value)
+    }
+  })
+  it('gives comma and point equal results for surface depth and heading', () => {
+    const paved = { surfaceType: 'paved', surfaceCondition: 'slush' }
+    expect(valid(draft({ ...paved, surfaceDepthCm: '0,5' })).surface.depthCm).toBe(0.5)
+    expect(valid(draft({ ...paved, surfaceDepthCm: '1,250' })).surface.depthCm).toBe(1.25)
+    expect(valid(draft({ heading: '90,5' })).heading).toBe(90.5)
+  })
+  it.each([
+    ['tora', '1,2,3'], ['tora', '1,2.3'], ['tora', '1.2,3'], ['tora', '1.2.3'], ['lda', '1,,2'], ['lda', ','],
+    ['fieldElevation', '1,2,3'], ['fieldElevation', '-1.234,5'], ['surfaceDepthCm', '0,5,5'], ['surfaceDepthCm', '0,5.5'],
+  ] as const)('rejects repeated or mixed separators in %s = %j', (field, value) => {
+    const result = validateManualRunway(draft({ surfaceType: 'paved', surfaceCondition: 'slush', [field]: value }))
+    expect(result.status).toBe('invalid')
+  })
+  it.each([['tora', '1,200'], ['lda', '1,200'], ['toda', '1,200'], ['fieldElevation', '1,200'], ['fieldElevation', '-1,200']] as const)(
+    'rejects the ambiguous %s = %j naming both readings',
+    (field, value) => {
+      const result = validateManualRunway(draft({ toda: '5000', todaUnit: 'm', [field]: value }))
+      expect(result.status).toBe('invalid')
+      if (result.status !== 'invalid') return
+      const message = result.errors[field]
+      const sign = value.startsWith('-') ? '-' : ''
+      expect(message).toContain(`${sign}1.200`)
+      expect(message).toContain(`${sign}1200`)
+    },
+  )
 })
 
 describe('optional TODA', () => {
