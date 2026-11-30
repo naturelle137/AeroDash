@@ -200,11 +200,30 @@ export type ManualRunwayValidation =
 // Decimal/scientific notation only; Number() also accepts hexadecimal, binary and blank text.
 const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
 
-function parseDecimal(text: string): number | null {
-  const trimmed = text.trim()
+const AMBIGUOUS_COMMA = /^([+-]?\d+),(\d{3})$/
+
+/**
+ * Accepts one decimal comma or point with equal results. Repeated separators, or a
+ * comma together with a point, are rejected. With `thousandsAmbiguous`, a comma followed
+ * by exactly three digits could be a decimal or a grouping separator, so it is not guessed.
+ */
+function parseDecimal(text: string, thousandsAmbiguous = false): number | null {
+  let trimmed = text.trim()
+  if (trimmed.includes(',')) {
+    if (trimmed.includes('.') || trimmed.indexOf(',') !== trimmed.lastIndexOf(',')) return null
+    if (thousandsAmbiguous && AMBIGUOUS_COMMA.test(trimmed)) return null
+    trimmed = trimmed.replace(',', '.')
+  }
   if (!DECIMAL.test(trimmed)) return null
   const value = Number(trimmed)
   return Number.isFinite(value) ? value : null
+}
+
+function ambiguousCommaMessage(text: string, label: string): string | null {
+  const match = AMBIGUOUS_COMMA.exec(text.trim())
+  if (!match) return null
+  const [, whole, fraction] = match
+  return `"${text.trim()}" is ambiguous for ${label}: it could mean ${whole}.${fraction} or ${whole}${fraction}. Enter it with a decimal point or without a separator.`
 }
 
 function isUnit<T extends string>(units: readonly T[], value: string): value is T {
@@ -226,11 +245,11 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
   if (!isIdentity(designator, MAX_DESIGNATOR_LENGTH)) {
     errors.designator = `Enter a runway designator (1–${MAX_DESIGNATOR_LENGTH} characters).`
   }
-  const heading = draft.heading.trim() === '' ? null : parseDecimal(draft.heading.replace(',', '.'))
+  const heading = draft.heading.trim() === '' ? null : parseDecimal(draft.heading)
   if (draft.heading.trim() !== '' && (heading === null || heading < 1 || heading > 360)) errors.heading = 'Enter the runway heading as a number from 1 to 360 degrees, or leave it blank.'
   const distance = (field: 'tora' | 'lda' | 'toda', unitField: 'toraUnit' | 'ldaUnit' | 'todaUnit', label: string) => {
-    const value = parseDecimal(draft[field])
-    if (value === null) errors[field] = `Enter ${label} as a finite decimal number.`
+    const value = parseDecimal(draft[field], true)
+    if (value === null) errors[field] = ambiguousCommaMessage(draft[field], label) ?? `Enter ${label} as a finite decimal number.`
     else if (value <= 0) errors[field] = `${label} must be greater than zero.`
     if (!isUnit(RUNWAY_LENGTH_UNITS, draft[unitField])) errors[unitField] = `Select the ${label} unit (m or ft).`
     return value
@@ -241,8 +260,8 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
   if (draft.toda.trim() !== '') {
     toda = distance('toda', 'todaUnit', 'TODA')
   }
-  const elevation = parseDecimal(draft.fieldElevation)
-  if (elevation === null) errors.fieldElevation = 'Enter field elevation as a finite decimal number (zero and negative values are allowed).'
+  const elevation = parseDecimal(draft.fieldElevation, true)
+  if (elevation === null) errors.fieldElevation = ambiguousCommaMessage(draft.fieldElevation, 'field elevation') ?? 'Enter field elevation as a finite decimal number (zero and negative values are allowed).'
   if (!isUnit(FIELD_ELEVATION_UNITS, draft.fieldElevationUnit)) errors.fieldElevationUnit = 'Select the field elevation unit (m or ft).'
   const surfaceType = draft.surfaceType
   if (!isSurfaceType(surfaceType)) {

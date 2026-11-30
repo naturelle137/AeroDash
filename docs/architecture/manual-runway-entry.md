@@ -21,6 +21,7 @@ With a fixed check date, separate totals use the device local date for compariso
 | :--- | :--- |
 | Aerodrome, runway designator | Required trimmed text, 1–40 and 1–20 characters, no control characters |
 | TORA, LDA | Separate required decimal values, finite and > 0, each with explicit `m` or `ft`; optional TODA uses the same validation |
+| Decimal separator | TORA, LDA, TODA, field elevation, depth and heading accept one comma or point; repeated or mixed separators are rejected; a comma plus exactly three digits in a distance or elevation is rejected as ambiguous |
 | Field elevation | Required finite decimal, zero/negative allowed, explicit `m` or `ft` |
 | Surface | Required type (paved, grass/unpaved) and a condition from REQ-AP-004/REQ-AP-008 |
 
