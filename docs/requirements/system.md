@@ -209,3 +209,15 @@ If the user has forgotten the passcode, then the system shall offer deletion of 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)
 - **<a name="dataRights"></a>Data-Rights (Erasure & Bulk Export):** [`docs/architecture/data-rights.md`](../architecture/data-rights.md)
 - **<a name="disclaimerAck"></a>Disclaimer Acknowledgement:** [`docs/architecture/disclaimer-acknowledgement.md`](../architecture/disclaimer-acknowledgement.md)
+
+### REQ-SYS-059: Missing weighing report notification
+
+When M&B finds no weighing report for the selected aircraft, the system shall emit a CRITICAL notification (`CRIT-SYS-001`).
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.
+
+### REQ-SYS-060: Calculation failure notification
+
+When the M&B calculation throws unexpectedly, the system shall emit a CRITICAL notification (`CRIT-SYS-002`).
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.

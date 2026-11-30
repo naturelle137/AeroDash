@@ -481,7 +481,7 @@ When any input, profile, mass or runway changes, the system shall revoke the ext
 
 **Status:** Implemented. Tests: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
 
-### REQ-PF-085: Pilot-entered surface multiplier
+### REQ-PF-089: Pilot-entered surface multiplier
 
 When a pilot supplies a positive finite surface multiplier and its source and section, the system shall apply it to the ground roll for the selected operation in place of the built-in surface correction.
 

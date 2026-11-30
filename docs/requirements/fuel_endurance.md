@@ -302,3 +302,9 @@ If the pilot-added reserve duration is missing or invalid, the system shall supp
 When displaying the electric briefing, the system shall include the current added reserve budget or its unavailability reason and its limitations.
 
 **Status:** Implemented. Test: `frontend/tests/offline-production/electric-energy.spec.ts` (synthetic profile).
+
+### REQ-FE-050: Unknown fuel density warning
+
+When M&B normalizes a fuel tank whose first permissible fuel type is missing or unknown, the system shall emit a WARNING (`WARN-FE-002`) identifying the fallback density.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.int.spec.ts`.
