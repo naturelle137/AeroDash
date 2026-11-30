@@ -4,6 +4,8 @@ import {
   formatFuelConservative,
   formatMassLimitConservative,
   formatArm,
+  formatMassConservativeNonZero,
+  formatFuelConservativeNonZero,
   getDecimalPrecision,
 } from './display-rounding'
 
@@ -117,5 +119,32 @@ describe('getDecimalPrecision', () => {
 
   it('returns 1 decimal place for unknown unit (safe default)', () => {
     expect(getDecimalPrecision('xyz')).toBe(1)
+  })
+})
+
+describe('non-zero display rounding', () => {
+  it('shows a positive sub-step remainder as <0.1 in both directions', () => {
+    expect(formatMassConservativeNonZero(0.04)).toBe('<0.1')
+    expect(formatFuelConservativeNonZero(0.04)).toBe('<0.1')
+    expect(formatMassConservativeNonZero(0.0000001)).toBe('<0.1')
+  })
+
+  it('keeps zero and exact steps unmarked', () => {
+    expect(formatMassConservativeNonZero(0)).toBe('0.0')
+    expect(formatFuelConservativeNonZero(0)).toBe('0.0')
+    expect(formatMassConservativeNonZero(0.1)).toBe('0.1')
+    expect(formatFuelConservativeNonZero(0.1)).toBe('0.1')
+  })
+
+  it('rounds boundaries in the conservative direction', () => {
+    expect(formatMassConservativeNonZero(20.01)).toBe('20.1')
+    expect(formatMassConservativeNonZero(20.1)).toBe('20.1')
+    expect(formatFuelConservativeNonZero(20.19)).toBe('20.1')
+    expect(formatFuelConservativeNonZero(20.1)).toBe('20.1')
+  })
+
+  it('ignores binary representation noise', () => {
+    expect(formatMassConservative(0.1 + 0.2)).toBe('0.3')
+    expect(formatFuelConservative(0.3 - 0.1 * 3 + 0.3)).toBe('0.3')
   })
 })

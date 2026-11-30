@@ -6,6 +6,7 @@ import { arrivalCgForPlanning, arrivalSequenceChoices } from './arrival-cg'
 import { usableFuelForPlanning } from './usable-fuel'
 import { calculateTripArrival } from '@/core/logic/trip-arrival'
 import { calculateFuelEndurance } from '@/core/logic/fuel-endurance'
+import { formatFuelConservativeNonZero as down, formatMassConservativeNonZero as up } from '@/core/logic/display-rounding'
 import { NotificationSchema } from '@/core/domain/notification.schema'
 
 export function useFuelPlanning() {
@@ -163,25 +164,24 @@ export function useFuelPlanning() {
             : null
     const rows: FuelPresentation['rows'][number][] = []
     const warnings: string[] = []
-    const row = (label: string, value: number, unit: string) =>
-      rows.push({ label, value: `${format(value)} ${unit}` })
+    const row = (label: string, value: string, unit: string) =>
+      rows.push({ label, value: `${value} ${unit}` })
+    // Pilot-entered inputs keep the entered precision.
+    const entered = (raw: string) => raw.trim().replace(',', '.')
     if (fuel.value.ok) {
-      row('Usable fuel', fuel.value.usableFuelKg, 'kg')
-      row('Excluded unusable fuel', fuel.value.excludedUnusableKg, 'kg')
+      row('Usable fuel', down(fuel.value.usableFuelKg), 'kg')
+      row('Excluded unusable fuel', up(fuel.value.excludedUnusableKg), 'kg')
     }
     if (plan.value) {
-      row('Planned average consumption', decimal(consumption.value), 'kg/h')
-      row('Planned flight duration', decimal(trip.value), 'min')
-      row('Reserve duration', decimal(reserve.value), 'min')
-      row('Total endurance', plan.value.enduranceMinutes, 'min')
-      row('Trip fuel', plan.value.tripFuelKg, 'kg')
-      row('Required reserve fuel', plan.value.reserveFuelKg, 'kg')
-      row('Trip + reserve fuel', plan.value.requiredFuelKg, 'kg')
-      row(
-        plan.value.marginKg < 0 ? 'Fuel shortfall' : 'Remaining after trip + reserve',
-        Math.abs(plan.value.marginKg),
-        'kg',
-      )
+      row('Planned average consumption', entered(consumption.value), 'kg/h')
+      row('Planned flight duration', entered(trip.value), 'min')
+      row('Reserve duration', entered(reserve.value), 'min')
+      row('Total endurance', down(plan.value.enduranceMinutes), 'min')
+      row('Trip fuel', up(plan.value.tripFuelKg), 'kg')
+      row('Required reserve fuel', up(plan.value.reserveFuelKg), 'kg')
+      row('Trip + reserve fuel', up(plan.value.requiredFuelKg), 'kg')
+      if (plan.value.marginKg < 0) row('Fuel shortfall', up(-plan.value.marginKg), 'kg')
+      else row('Remaining after trip + reserve', down(plan.value.marginKg), 'kg')
       if (plan.value.warning)
         warnings.push('WARN-FE-001 — Insufficient fuel for the entered trip plus reserve.')
       if (plan.value.reserveShortfall)
@@ -190,12 +190,12 @@ export function useFuelPlanning() {
         warnings.push('Zero margin: exactly the entered arithmetic budget.')
     }
     if (arrival.value?.ok) {
-      row('Takeoff mass', arrival.value.takeoffMassKg, 'kg')
-      row('Trip fuel burned', arrival.value.tripFuelKg, 'kg')
-      row('Estimated arrival mass', arrival.value.arrivalMassKg, 'kg')
-      row('Usable fuel remaining on arrival', arrival.value.remainingFuelKg, 'kg')
+      row('Takeoff mass', up(arrival.value.takeoffMassKg), 'kg')
+      row('Trip fuel burned', up(arrival.value.tripFuelKg), 'kg')
+      row('Estimated arrival mass', up(arrival.value.arrivalMassKg), 'kg')
+      row('Usable fuel remaining on arrival', down(arrival.value.remainingFuelKg), 'kg')
     }
-    if (arrivalCg.value?.ok) row('Estimated arrival CG', arrivalCg.value.arrivalCgM, 'm')
+    if (arrivalCg.value?.ok) row('Estimated arrival CG', format(arrivalCg.value.arrivalCgM), 'm')
     return {
       inputKey,
       reason,
