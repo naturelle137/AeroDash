@@ -48,7 +48,7 @@ import WindLimitsSummary from '@/modules/aircraft/components/WindLimitsSummary.v
 import ForecastSelection from '@/modules/weather/components/ForecastSelection.vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import UndoToast from '@/shared/components/UndoToast.vue'
-import { computeWindComponents } from '@/core/logic/wind-components'
+import { computeWindComponents, type WindComponentInput } from '@/core/logic/wind-components'
 import FlightPrepPerformance from '@/modules/performance/components/FlightPrepPerformance.vue'
 import { usePerformanceStep, type PerformanceStepContext } from '@/modules/performance/composables/performance-step'
 import { flightPrepMassSources } from '@/modules/performance/services/flight-prep-masses'
@@ -721,10 +721,14 @@ function onImportHandover(text: string): void {
     text: 'Imported an unreviewed handover (saved ' + parsed.file.exportedAt + '). Not approved by any instructor. Check and verify every value; acknowledgements were not imported.',
   }
 }
-const windInput = ref({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' })
+const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
 const forecastSelection = ref<{ location: string; time: number; forecast: MetarValues } | null>(null)
 const weatherInputs = useWeatherInputsStore()
-const effectiveWind = computed(() => ({ runwayHeading: windInput.value.runwayHeading, ...resolveWind(windInput.value, weatherInputs.wind).value }))
+const effectiveWind = computed(() => {
+  const resolved = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
+  const retrieved = resolved.source === 'weather' && weatherInputs.sourceOf('wind') !== null
+  return { runwayHeading: windInput.value.runwayHeading, ...resolved.value, runwayReference: windInput.value.runwayReference ?? 'not-stated', windReference: retrieved ? 'true' as const : windInput.value.windReference ?? 'not-stated', variation: windInput.value.variation ?? '', ...(windInput.value.variationDirection ? { variationDirection: windInput.value.variationDirection } : {}) }
+})
 
 function exportFlightPreparation(): void {
   const aircraft = store.aircraft
@@ -751,7 +755,9 @@ const printSource = computed(() => {
   const metar = weatherInputs.currentMetarWind
   const fallback = entered.source === 'none' && metar && runway?.aerodrome === metar.station ? metar : null
   const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: windInput.value.gustSpeed } : entered.value
-  const input = { ...wind, runwayHeading: windInput.value.runwayHeading.trim() || (runway?.heading === undefined ? '' : String(runway.heading)) }
+  const retrieved = fallback !== null || (entered.source === 'weather' && weatherInputs.sourceOf('wind') !== null)
+  const input: WindComponentInput = { ...wind, runwayHeading: windInput.value.runwayHeading.trim() || (runway?.heading === undefined ? '' : String(runway.heading)),
+    runwayReference: windInput.value.runwayReference ?? 'not-stated', windReference: retrieved ? 'true' : windInput.value.windReference ?? 'not-stated', variation: windInput.value.variation ?? '', variationDirection: windInput.value.variationDirection }
   const windSource = fallback ? `METAR ${fallback.station} via wxdecoder.com, observed ${fallback.time}` : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? 'Manual Weather entry; time unavailable' : entered.source === 'manual' ? 'Manual Performance entry; time unavailable' : 'Unavailable'
   const temperature = performanceStep.temperatureResolved.value.value.trim()
   const qnh = performanceStep.pa.effectiveDraft.value
