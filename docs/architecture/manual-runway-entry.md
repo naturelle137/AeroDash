@@ -88,6 +88,7 @@ remain unchanged. A comparison is not operational approval or a go/no-go decisio
 ## Save time and source currency
 
 `savedAt` serializes the save date supplied by P2 (defaulting to the local clock).
+The runway panel shows it as `YYYY-MM-DD HH:MM UTC` (to the minute, independent of device locale and time zone, matching the UTC date checks); an unparseable stored time shows as unavailable. Stored data and export keep the original value.
 The store's `current` state means valid saved values equal the current form;
 it does not mean current source information. No external source is verified.
 Publication and NOTAM coverage remain unknown; effective and expiry dates are optional pilot declarations.
