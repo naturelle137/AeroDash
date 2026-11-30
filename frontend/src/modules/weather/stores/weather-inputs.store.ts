@@ -34,36 +34,29 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
   // Like the Performance wind panel: a gust belongs to one direction, speed and unit.
   watch(() => [wind.windDirection, wind.windSpeed, wind.unit], () => { wind.gustSpeed = '' }, { flush: 'sync' })
 
-  // Changing a unit converts the entered number; it is never reinterpreted. Whole-record writes skip this.
-  let writing = false
-  watch(() => wind.unit, (to, from) => {
-    if (writing) return
-    const converted = convertWindSpeedText(wind.windSpeed, from, to)
+  // Changing a unit converts the entered number; it is never reinterpreted.
+  function setWindUnit(unit: string): void {
+    const converted = convertWindSpeedText(wind.windSpeed, wind.unit, unit)
+    wind.unit = unit
     if (converted !== null) wind.windSpeed = converted
-  }, { flush: 'sync' })
-  watch(() => qnh.qnhUnit, (to, from) => {
-    if (writing) return
-    const converted = convertQnhText(qnh.qnh, from, to)
+  }
+  function setQnhUnit(unit: string): void {
+    const converted = convertQnhText(qnh.qnh, qnh.qnhUnit, unit)
+    qnh.qnhUnit = unit
     if (converted !== null) qnh.qnh = converted
-  }, { flush: 'sync' })
+  }
 
   function copyRetrieved(field: WeatherField, values: MetarValues, source: string): void {
-    writing = true
-    try {
-      if (field === 'wind' && values.wind) Object.assign(wind, { windDirection: values.wind.direction, windSpeed: values.wind.speed, unit: values.wind.unit, gustSpeed: '' })
-      else if (field === 'temperature' && values.temperature !== undefined) temperature.value = values.temperature
-      else if (field === 'qnh' && values.qnh !== undefined) Object.assign(qnh, { qnh: values.qnh, qnhUnit: 'hPa' })
-      else return
-    } finally { writing = false }
+    if (field === 'wind' && values.wind) Object.assign(wind, { windDirection: values.wind.direction, windSpeed: values.wind.speed, unit: values.wind.unit, gustSpeed: '' })
+    else if (field === 'temperature' && values.temperature !== undefined) temperature.value = values.temperature
+    else if (field === 'qnh' && values.qnh !== undefined) Object.assign(qnh, { qnh: values.qnh, qnhUnit: 'hPa' })
+    else return
     sources.value[field] = { source, value: fieldValue(field) }
   }
   function clear(): void {
-    writing = true
-    try {
-      temperature.value = ''
-      Object.assign(wind, { windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' })
-      Object.assign(qnh, { qnh: '', qnhUnit: 'hPa' })
-    } finally { writing = false }
+    temperature.value = ''
+    Object.assign(wind, { windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' })
+    Object.assign(qnh, { qnh: '', qnhUnit: 'hPa' })
     sources.value = {}
   }
   function sourceOf(field: WeatherField): string | null {
@@ -71,5 +64,5 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
     return note && note.value === fieldValue(field) ? note.source : null
   }
 
-  return { temperature, wind, qnh, sources, currentMetar, currentMetarWind, copyRetrieved, clear, sourceOf }
+  return { temperature, wind, qnh, sources, currentMetar, currentMetarWind, copyRetrieved, clear, sourceOf, setWindUnit, setQnhUnit }
 })
