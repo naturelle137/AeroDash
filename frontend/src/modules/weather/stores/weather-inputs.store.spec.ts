@@ -44,6 +44,17 @@ describe('weather inputs store', () => {
     store.wind.windSpeed = '6'
     expect(store.wind.gustSpeed).toBe('')
   })
+  it('copies a METAR gust with the wind and drops it with any wind change or replacement', () => {
+    const store = useWeatherInputsStore()
+    store.copyRetrieved('wind', { wind: { direction: '250', speed: '15', unit: 'kt', gust: '25' } }, 'METAR TEST')
+    expect(store.wind.gustSpeed).toBe('25')
+    expect(store.sourceOf('wind')).toBe('METAR TEST')
+    store.copyRetrieved('wind', { wind: { direction: '260', speed: '15', unit: 'kt' } }, 'METAR TEST')
+    expect(store.wind.gustSpeed).toBe('')
+    store.copyRetrieved('wind', { wind: { direction: '250', speed: '15', unit: 'kt', gust: '25' } }, 'METAR TEST')
+    store.wind.windSpeed = '16'
+    expect(store.wind.gustSpeed).toBe('')
+  })
   it('clear() empties values and notes', () => {
     const store = useWeatherInputsStore()
     store.copyRetrieved('temperature', { temperature: '10' }, 'METAR TEST')
