@@ -4,7 +4,10 @@ import { testPohAircraft } from '../fixtures/poh-aircraft'
 
 // Synthetic 750 kg BEM + 100 kg payload + 50 kg fuel. Linear table formula:
 // 100 + phaseIndex*100 + mass-800 + PA/100 + temperature (metres).
-test('complete current briefing pack with chart, persistent action and native stale guard online and offline', async ({ page, context }, info) => {
+test('complete current briefing pack with chart, persistent action and native stale guard online and offline', async ({ page, context, browserName }, info) => {
+  const observed = new Date()
+  observed.setUTCSeconds(0, 0)
+  const stamp = `${String(observed.getUTCDate()).padStart(2, '0')}${String(observed.getUTCHours()).padStart(2, '0')}${String(observed.getUTCMinutes()).padStart(2, '0')}Z`
   await page.goto('/')
   await page.getByTestId('disclaimer-gate-accept').click()
   const styleOf = (element: HTMLElement) => {
@@ -105,15 +108,17 @@ test('complete current briefing pack with chart, persistent action and native st
   await expect(preview.getByRole('region', { name: 'Current manual runway' })).toContainText('No saved manual runway declaration')
   await expect(preview.getByRole('region', { name: 'Current weather' })).toContainText('Unavailable')
   const initialScreenshot = info.outputPath(`unavailable-${info.project.name}.png`)
-  await page.screenshot({ path: initialScreenshot, fullPage: true })
+  await page.screenshot({ path: initialScreenshot, fullPage: true, scale: 'css' })
   await info.attach('unavailable-briefing', { path: initialScreenshot, contentType: 'image/png' })
   await page.keyboard.press('Escape')
   await expect(action).toBeFocused()
   await page.screenshot({ path: info.outputPath('enabled-recovered.png') })
-  const observed = new Date()
-  observed.setUTCSeconds(0, 0)
-  const stamp = `${String(observed.getUTCDate()).padStart(2, '0')}${String(observed.getUTCHours()).padStart(2, '0')}${String(observed.getUTCMinutes()).padStart(2, '0')}Z`
-  await page.route('https://wxdecoder.com/api/wx/EDDF', route => route.fulfill({ json: { metar: { station: 'EDDF', raw: `EDDF ${stamp} 17004KT 12/08 Q1013`, reportTime: observed.toISOString(), reportTimeKnown: true } }, headers: { 'access-control-allow-origin': '*' } }))
+  await page.evaluate(({ stamp, time }) => {
+    const fetchOriginal = window.fetch
+    window.fetch = (input, init) => String(input) === 'https://wxdecoder.com/api/wx/EDDF'
+      ? Promise.resolve(new Response(JSON.stringify({ metar: { station: 'EDDF', raw: `EDDF ${stamp} 17004KT 12/08 Q1013`, reportTime: time, reportTimeKnown: true } }), { headers: { 'content-type': 'application/json' } }))
+      : fetchOriginal(input, init)
+  }, { stamp, time: observed.toISOString() })
   await page.locator('#weather-icao').fill('EDDF')
   await page.getByRole('button', { name: 'Check METAR' }).click()
   await page.getByRole('button', { name: 'Replace temperature with METAR' }).click()
@@ -253,10 +258,12 @@ test('complete current briefing pack with chart, persistent action and native st
     await page.emulateMedia({ media: 'print' })
     await expect(page.locator('#app')).toBeHidden()
     await expect(preview.getByRole('img')).toBeVisible()
-    const pdfPath = info.outputPath(`${offline ? 'offline' : 'online'}-complete.pdf`)
-    await page.pdf({ path: pdfPath, preferCSSPageSize: true, printBackground: true })
-    await info.attach('complete-pack-pdf', { path: pdfPath, contentType: 'application/pdf' })
-    await page.screenshot({ path: info.outputPath(`${offline ? 'offline' : 'online'}-print.png`), fullPage: true })
+    if (browserName === 'chromium') {
+      const pdfPath = info.outputPath(`${offline ? 'offline' : 'online'}-complete.pdf`)
+      await page.pdf({ path: pdfPath, preferCSSPageSize: true, printBackground: true })
+      await info.attach('complete-pack-pdf', { path: pdfPath, contentType: 'application/pdf' })
+    }
+    await page.screenshot({ path: info.outputPath(`${offline ? 'offline' : 'online'}-print.png`), fullPage: true, scale: 'css' })
     await page.emulateMedia({ media: 'screen' })
     // Native printing in the same event turn as a conditions mutation.
     const guarded = await perf.getByLabel('Temperature (°C)', { exact: true }).evaluate((input: HTMLInputElement) => {
@@ -273,7 +280,7 @@ test('complete current briefing pack with chart, persistent action and native st
   }
 })
 
-test('M&B warning meaning survives preview and PDF online and after offline reload', async ({ page, context }, info) => {
+test('M&B warning meaning survives preview and PDF online and after offline reload', async ({ page, context, browserName }, info) => {
   await page.goto('/fleet')
   await page.getByTestId('disclaimer-gate-accept').click()
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
@@ -327,7 +334,7 @@ test('M&B warning meaning survives preview and PDF online and after offline relo
       await page.setViewportSize({ width, height: 894 })
       expect(await preview.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
       const screenshot = info.outputPath(`warning-${offline}-${width}.png`)
-      await page.screenshot({ path: screenshot, fullPage: true })
+      await page.screenshot({ path: screenshot, fullPage: true, scale: 'css' })
       if (!offline && (width === 390 || width === 1440)) await info.attach(`briefing-${width}px`, { path: screenshot, contentType: 'image/png' })
     }
     await page.setViewportSize({ width: 390, height: 844 })
@@ -352,13 +359,15 @@ test('M&B warning meaning survives preview and PDF online and after offline relo
     expect(execFileSync('pdfimages', ['-list', downloaded], { encoding: 'utf8' })).toContain('jpeg')
     await info.attach(`download-${offline}`, { path: downloaded, contentType: 'application/pdf' })
     await page.emulateMedia({ media: 'print' })
-    const pdf = info.outputPath(`warning-${offline}.pdf`)
-    await page.pdf({ path: pdf, preferCSSPageSize: true, printBackground: true })
-    const pdfText = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
-    checkCgAssociation(pdfText)
-    for (const id of ids) expect(pdfText).not.toContain(id)
-    for (const message of ['CRITICAL', 'MTOM Exceeded', 'CG Out of Envelope', 'Station 0 limit exceeded', 'Implausible mass on required station', '900.0 kg']) expect(pdfText).toContain(message)
-    await info.attach(`warning-${offline}`, { path: pdf, contentType: 'application/pdf' })
+    if (browserName === 'chromium') {
+      const pdf = info.outputPath(`warning-${offline}.pdf`)
+      await page.pdf({ path: pdf, preferCSSPageSize: true, printBackground: true })
+      const pdfText = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
+      checkCgAssociation(pdfText)
+      for (const id of ids) expect(pdfText).not.toContain(id)
+      for (const message of ['CRITICAL', 'MTOM Exceeded', 'CG Out of Envelope', 'Station 0 limit exceeded', 'Implausible mass on required station', '900.0 kg']) expect(pdfText).toContain(message)
+      await info.attach(`warning-${offline}`, { path: pdf, contentType: 'application/pdf' })
+    }
     await page.emulateMedia({ media: 'screen' })
     await page.keyboard.press('Escape')
   }

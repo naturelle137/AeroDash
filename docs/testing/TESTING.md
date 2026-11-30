@@ -34,6 +34,8 @@ Stryker mutates P1 executable code using `vitest.config.p1.ts`; its fail floor i
 ## Cached offline preparation
 
 Run `pnpm test:offline` to build production and run Chromium at 390px and 1440px, plus the offline smoke and briefing-pack specs using Pixel mobile Chromium emulation. Install Playwright WebKit and run `OFFLINE_WEBKIT=1 pnpm test:offline` to include those specs with iPhone WebKit emulation. These are browser engine emulations, not evidence from physical iOS or Android devices.
+
+Playwright's `page.pdf()` is supported only by headless Chromium, so WebKit checks the print view and downloaded briefing PDF but does not generate a native-print PDF.
 The PDF assertions require Poppler's `pdftotext` on the test runner's `PATH`.
 Install `poppler-utils` in the test environment (Ubuntu: `sudo apt-get install poppler-utils`;
 Fedora `web-dev` toolbox: `sudo dnf install poppler-utils`). CI installs it explicitly
