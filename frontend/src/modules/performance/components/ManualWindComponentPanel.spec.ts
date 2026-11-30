@@ -90,6 +90,32 @@ describe('ManualWindComponentPanel', () => {
     expect(view.text()).toContain('METAR TEST via wxdecoder.com')
   })
 
+  it('compares a METAR gust, labels it retrieved and lets a typed gust take precedence', async () => {
+    saveRunway('09', '92')
+    const weather = useWeatherInputsStore()
+    weather.currentMetarWind = { station: 'TEST', time: '2026-11-21T17:00:00Z', wind: { direction: '92', speed: '10', unit: 'kt', gust: '25' } }
+    const view = mount(ManualWindComponentPanel, { props: { windLimits: [{ component: 'MaxGust', value: 20, classification: 'Limit' }] } })
+    expect(result(view)).toContain('retrieved gust')
+    expect(view.text()).toContain('METAR gust (retrieved, unverified)')
+    await view.get('#wind-gust').setValue('15')
+    expect(result(view)).not.toContain('CRITICAL')
+    expect(view.text()).toContain('Pilot-entered gust')
+    await view.get('#wind-gust').setValue('')
+    weather.currentMetarWind = null
+    await view.vm.$nextTick()
+    expect(view.text()).not.toContain('retrieved gust')
+    expect(view.find('[aria-label="Gust components"]').exists()).toBe(false)
+  })
+  it('uses the copied Weather METAR gust and clears it when the Weather wind changes', async () => {
+    saveRunway('09', '92')
+    const weather = useWeatherInputsStore()
+    weather.copyRetrieved('wind', { wind: { direction: '92', speed: '10', unit: 'kt', gust: '25' } }, 'METAR TEST')
+    const view = mount(ManualWindComponentPanel, { props: { windLimits: [{ component: 'MaxGust', value: 20, classification: 'Limit' }] } })
+    expect(result(view)).toContain('retrieved gust')
+    weather.wind.windSpeed = '11'
+    await view.vm.$nextTick()
+    expect(result(view)).not.toContain('CRITICAL')
+  })
   it('clears gust synchronously when matching METAR wind changes or expires', async () => {
     saveRunway('09', '92')
     const weather = useWeatherInputsStore()

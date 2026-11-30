@@ -30,6 +30,6 @@ export interface WindInput { windDirection: string; windSpeed: string; unit: str
 /** Direction and speed are one observation: an override of either replaces the shared wind entirely. */
 export function resolveWind(override: WindInput, shared: WindInput): ResolvedInput<WindInput> {
   if (!blank(override.windDirection) || !blank(override.windSpeed)) return { value: { ...override, gustSpeed: override.gustSpeed ?? '' }, source: 'manual' }
-  if (!blank(shared.windDirection) || !blank(shared.windSpeed)) return { value: { ...shared }, source: 'weather' }
+  if (!blank(shared.windDirection) || !blank(shared.windSpeed)) return { value: { ...shared, gustSpeed: blank(override.gustSpeed) ? shared.gustSpeed : override.gustSpeed }, source: 'weather' }
   return { value: { ...override, gustSpeed: override.gustSpeed ?? '' }, source: 'none' }
 }
