@@ -57,6 +57,7 @@ const dataPoints = computed((): { x: number; y: number }[] => {
     for (const seq of props.result.burnPaths ?? []) {
       for (const mp of seq.points) pts.push({ x: xValOf(mp), y: mp.mass })
     }
+    for (const rp of props.result.burnDownRegion ?? []) pts.push({ x: rp.x, y: rp.mass })
   }
 
   return pts
@@ -202,6 +203,27 @@ const otherSequenceDs = computed(() =>
     })),
 )
 
+/** Drawing aid only: convex, so it may cover positions no sequence reaches. Needs ≥3 points. */
+const regionPts = computed(() => {
+  const region = props.result?.burnDownRegion ?? []
+  return region.length >= 3 ? region.map((p) => `${sx(p.x)},${sy(p.mass)}`).join(' ') : null
+})
+
+const sequenceNames = computed(() => (props.result?.burnPaths ?? []).map((seq) => seq.sequenceName))
+const multiSequence = computed(() => sequenceNames.value.length >= 2)
+
+/** Name tag at the first point after takeoff, so each sequence is identifiable without colour. */
+const sequenceLabels = computed(() =>
+  multiSequence.value
+    ? (props.result?.burnPaths ?? []).flatMap((seq, i) => {
+        const p = seq.points[1]
+        return p
+          ? [{ name: seq.sequenceName, x: sx(xValOf(p)), y: sy(p.mass), dy: i % 2 === 0 ? 14 : -8 }]
+          : []
+      })
+    : [],
+)
+
 const showMigrationArrow = computed(() => migrationLengthPx.value >= ARROW_MIN_PX)
 
 // ─── Severity-driven palette ───────────────────────────────────────────────
@@ -246,6 +268,10 @@ const palette = computed(() => {
 })
 
 const pathDash = computed(() => (isCritical.value ? '6,4' : isNeutral.value ? '4,3' : 'none'))
+/** With several sequences, alternate dash styles so the paths differ by pattern, not only by label. */
+function dashOf(index: number): string {
+  return multiSequence.value && index % 2 === 1 ? '10,3,2,3' : pathDash.value
+}
 const pathStroke = computed(() => (isCritical.value ? 3 : 2))
 
 // ─── Colour-independent severity signalling ─────────────────────────────────
@@ -282,7 +308,10 @@ const ariaLabel = computed(() => {
     : props.severity === 'warning' ? 'WARNING'
     : props.severity === 'success' ? 'inside entered envelope (calculated state only)'
     : 'pending'
-  return `CG Envelope Chart — ${tag}, TOM ${props.result.takeoffCenterOfGravityPoint.mass.toFixed(1)} kg`
+  const region = multiSequence.value
+    ? `. Burn sequences ${sequenceNames.value.join(', ')}; the shaded burn-down region is a convex drawing aid that may cover positions no sequence reaches and does not decide any violation`
+    : ''
+  return `CG Envelope Chart — ${tag}, TOM ${props.result.takeoffCenterOfGravityPoint.mass.toFixed(1)} kg${region}`
 })
 </script>
 
@@ -321,6 +350,16 @@ const ariaLabel = computed(() => {
         >
           <line x1="0" y1="0" x2="0" y2="5" :stroke="palette.envStroke" stroke-width="1.2" opacity="0.4" />
           <line x1="0" y1="0" x2="5" y2="0" :stroke="palette.envStroke" stroke-width="1.2" opacity="0.4" />
+        </pattern>
+        <!-- Burn-down region: sparse single-direction hatch, distinct from the critical crosshatch. -->
+        <pattern
+          :id="print ? 'print-cg-burn-region' : 'cg-burn-region'"
+          patternUnits="userSpaceOnUse"
+          width="8"
+          height="8"
+          patternTransform="rotate(-45)"
+        >
+          <line x1="0" y1="0" x2="0" y2="8" :stroke="palette.line" stroke-width="1" opacity="0.5" />
         </pattern>
         <marker :id="print ? 'print-cg-arrow' : 'cg-arrow'" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
           <polygon points="0,0 8,3 0,6" :fill="palette.line" />
@@ -422,6 +461,18 @@ const ariaLabel = computed(() => {
         :opacity="isNeutral ? 0.7 : 1"
       />
 
+      <!-- ─── Burn-down region (drawing aid, several sequences only) ───── -->
+      <polygon
+        v-if="regionPts"
+        data-testid="cg-burn-region"
+        :points="regionPts"
+        :fill="print ? 'url(#print-cg-burn-region)' : 'url(#cg-burn-region)'"
+        :stroke="palette.line"
+        stroke-width="1"
+        stroke-dasharray="1,3"
+        stroke-linecap="round"
+      />
+
       <!-- ─── Migration path ──────────────────────────────────────────── -->
       <path
         v-if="migrationD"
@@ -429,20 +480,32 @@ const ariaLabel = computed(() => {
         fill="none"
         :stroke="palette.line"
         :stroke-width="pathStroke"
-        :stroke-dasharray="pathDash"
+        :stroke-dasharray="dashOf(0)"
         :marker-end="showMigrationArrow ? (print ? 'url(#print-cg-arrow)' : 'url(#cg-arrow)') : undefined"
       />
 
       <path
-        v-for="seq in otherSequenceDs"
+        v-for="(seq, i) in otherSequenceDs"
         :key="seq.name"
         data-testid="cg-sequence-path"
         :d="seq.d"
         fill="none"
         :stroke="palette.line"
         :stroke-width="pathStroke"
-        :stroke-dasharray="pathDash"
+        :stroke-dasharray="dashOf(i + 1)"
       />
+
+      <text
+        v-for="l in sequenceLabels"
+        :key="'sl' + l.name"
+        data-testid="cg-sequence-label"
+        :x="l.x + 8"
+        :y="l.y + l.dy"
+        class="point-label"
+        :fill="palette.pt"
+      >
+        {{ l.name }}
+      </text>
 
       <!-- ─── CG point markers ────────────────────────────────────────── -->
       <template v-if="cgMarkers">
