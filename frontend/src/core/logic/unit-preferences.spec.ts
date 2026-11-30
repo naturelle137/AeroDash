@@ -8,7 +8,7 @@ describe('unit preferences and physical lengths', () => {
     const saved = { ...DEFAULT_UNIT_PREFERENCES, fieldElevation: 'm', runwayDistance: 'ft' }
     expect(recoverUnitPreferences(JSON.stringify(saved))).toEqual({ status: 'loaded', preferences: saved })
   })
-  it.each(['{', '{}', 'null', JSON.stringify({ ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg' }), JSON.stringify({ ...DEFAULT_UNIT_PREFERENCES, schemaVersion: 2 }), JSON.stringify({ ...DEFAULT_UNIT_PREFERENCES, numericPa: 1000 })])('rejects unsupported storage %s', (raw) => {
+  it.each(['{', '{}', 'null', JSON.stringify({ ...DEFAULT_UNIT_PREFERENCES, qnh: 'psi' }), JSON.stringify({ ...DEFAULT_UNIT_PREFERENCES, schemaVersion: 2 }), JSON.stringify({ ...DEFAULT_UNIT_PREFERENCES, numericPa: 1000 })])('rejects unsupported storage %s', (raw) => {
     expect(recoverUnitPreferences(raw)).toEqual({ status: 'invalid' })
   })
   it('converts positive and negative quantities without relabelling', () => {

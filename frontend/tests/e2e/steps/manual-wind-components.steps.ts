@@ -9,8 +9,9 @@ When('the pilot enters runway heading {string}, wind from {string} and speed {st
   async ({ page }, heading: string, direction: string, speed: string, unit: string) => {
     await panel(page).getByLabel('Runway heading (°, 1–360)', { exact: true }).fill(heading)
     await panel(page).getByLabel('Wind from (°, 1–360)', { exact: true }).fill(direction)
-    await panel(page).getByLabel('Wind speed', { exact: true }).fill(speed)
+    // Unit first: changing the unit converts any speed already entered.
     await panel(page).getByLabel('Wind speed unit', { exact: true }).selectOption(unit)
+    await panel(page).getByLabel('Wind speed', { exact: true }).fill(speed)
   })
 
 When('the pilot saves runway {string} with bearing {string}', async ({ page }, designator: string, bearing: string) => {
@@ -33,8 +34,9 @@ When('the pilot saves runway {string} with bearing {string}', async ({ page }, d
 When('the pilot enters wind from {string} and speed {string} {string} without a runway heading',
   async ({ page }, direction: string, speed: string, unit: string) => {
     await panel(page).getByLabel('Wind from (°, 1–360)', { exact: true }).fill(direction)
-    await panel(page).getByLabel('Wind speed', { exact: true }).fill(speed)
+    // Unit first: changing the unit converts any speed already entered.
     await panel(page).getByLabel('Wind speed unit', { exact: true }).selectOption(unit)
+    await panel(page).getByLabel('Wind speed', { exact: true }).fill(speed)
   })
 
 Then('the wind components show {string} {string} and crosswind {string}', async ({ page }, label: string, value: string, cross: string) => {

@@ -123,7 +123,7 @@ describe('pressure altitude from QNH and field elevation', () => {
     expect(errorsOf({ qnh }).qnh).toMatch(/outside the supported 850–1100 hPa/)
   })
 
-  it.each(['', 'inHg', 'mb', 'HPA'])('rejects QNH unit %j', (qnhUnit) => {
+  it.each(['', 'mb', 'HPA'])('rejects QNH unit %j', (qnhUnit) => {
     expect(errorsOf({ qnhUnit }).qnhUnit).toMatch(/hPa/)
   })
 
