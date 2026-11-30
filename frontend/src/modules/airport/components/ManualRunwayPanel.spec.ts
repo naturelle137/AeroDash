@@ -307,8 +307,9 @@ describe('ManualRunwayPanel', () => {
   })
 
   it.each(['Pacific/Auckland', 'America/Los_Angeles'])('shows the saved time in UTC across midnight under %s', async (zone) => {
-    const previous = process.env.TZ
-    process.env.TZ = zone
+    const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
+    const previous = env.TZ
+    env.TZ = zone
     try {
       vi.useFakeTimers()
       vi.setSystemTime(new Date('2026-11-12T23:59:30Z'))
@@ -319,8 +320,8 @@ describe('ManualRunwayPanel', () => {
       view.unmount()
     } finally {
       vi.useRealTimers()
-      if (previous === undefined) delete process.env.TZ
-      else process.env.TZ = previous
+      if (previous === undefined) delete env.TZ
+      else env.TZ = previous
     }
   })
 
