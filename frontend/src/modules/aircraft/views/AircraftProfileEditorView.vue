@@ -176,6 +176,7 @@ import AccordionSection from '../components/AccordionSection.vue'
 import IdentitySection, { type IdentityFields } from '../components/IdentitySection.vue'
 import OperatingCostSection from '../components/OperatingCostSection.vue'
 import { parseOperatingCost, formatOperatingCost } from '../services/operating-cost'
+import { provideDecimalValidity } from '@/shared/composables/useDecimalValidity'
 import EnvelopeSection from '../components/EnvelopeSection.vue'
 import LoadPointsSection from '../components/LoadPointsSection.vue'
 import WeighingReportsSection from '../components/WeighingReportsSection.vue'
@@ -384,9 +385,12 @@ const isDirty = computed(() => {
   return JSON.stringify(source.value) !== JSON.stringify(draft.value)
 })
 
+const { hasInvalid: hasInvalidNumber } = provideDecimalValidity()
+
 const canSave = computed(() => {
   const d = draft.value
   if (!d) return false
+  if (hasInvalidNumber.value) return false
   if (!costParse.value.ok) return false
   if (!d.passengerProfiles.every(validPassengerProfile)) return false
   if (!validChecklists(d.checklistScaffold ?? [])) return false
