@@ -15,8 +15,8 @@ export type FlightPrepMassInput = {
 }
 
 /**
- * Takeoff uses the current valid Mass & Balance takeoff mass; landing uses only
- * the current trip-arrival mass. The fuel-burn endpoint (all usable fuel burned)
+ * Takeoff uses the current valid Mass & Balance takeoff mass; combustion landing
+ * uses only the current trip-arrival mass, electric landing the takeoff mass. The fuel-burn endpoint (all usable fuel burned)
  * is never a landing mass, and an invalid takeoff mass invalidates the arrival.
  */
 export function flightPrepMassSources(input: FlightPrepMassInput): { takeoff: MassSource; landing: MassSource } {
@@ -24,7 +24,7 @@ export function flightPrepMassSources(input: FlightPrepMassInput): { takeoff: Ma
   if (takeoff.status === 'unavailable') {
     return { takeoff, landing: { status: 'unavailable', reason: `No trip-arrival mass without a valid takeoff mass. ${takeoff.reason}` } }
   }
-  return { takeoff, landing: landingSource(input) }
+  return { takeoff, landing: landingSource(input, takeoff) }
 }
 
 function takeoffSource(input: FlightPrepMassInput): MassSource {
@@ -46,9 +46,10 @@ function takeoffSource(input: FlightPrepMassInput): MassSource {
   return { status: 'ready', massKg: mass, origin: 'current Mass & Balance takeoff mass' }
 }
 
-function landingSource(input: FlightPrepMassInput): MassSource {
+function landingSource(input: FlightPrepMassInput, takeoff: Extract<MassSource, { status: 'ready' }>): MassSource {
   if (input.electric) {
-    return { status: 'unavailable', reason: 'Trip-arrival mass is unsupported for electric aircraft, so landing distances are unavailable.' }
+    // Takeoff is already valid here; battery energy use does not change mass.
+    return { ...takeoff, origin: 'current Mass & Balance takeoff mass; electric energy use does not reduce mass' }
   }
   const arrival = input.arrival
   if (!arrival) {

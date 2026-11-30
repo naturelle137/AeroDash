@@ -27,8 +27,16 @@ describe('current Flight Prep phase masses', () => {
   it.each(['INITIAL', 'LOADING', 'UNCONFIGURED', 'UNVERIFIED', 'ERROR_CRITICAL'] as const)('blocks both masses for M&B state %s', (uiState) => {
     expect(flightPrepMassSources({ ...input(), uiState })).toMatchObject({ takeoff: { status: 'unavailable' }, landing: { status: 'unavailable' } })
   })
-  it('retains warning-state takeoff but rejects electric arrival and current M&B errors', () => {
-    expect(flightPrepMassSources({ ...input(), uiState: 'WARNING', electric: true })).toMatchObject({ takeoff: { status: 'ready' }, landing: { status: 'unavailable' } })
+  it('uses the unchanged takeoff mass for electric landing and ignores any arrival input', () => {
+    const sources = flightPrepMassSources({ ...input(), electric: true, arrival: null })
+    expect(sources.landing).toEqual({ status: 'ready', massKg: 900, origin: 'current Mass & Balance takeoff mass; electric energy use does not reduce mass' })
+    expect(flightPrepMassSources({ ...input(), electric: true, arrival: { ok: false, reason: 'x' } }).landing).toMatchObject({ status: 'ready', massKg: 900 })
+  })
+  it.each(['UNCONFIGURED', 'ERROR_CRITICAL'] as const)('blocks electric landing without a valid takeoff mass (%s)', (uiState) => {
+    expect(flightPrepMassSources({ ...input(), electric: true, uiState }).landing).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('valid takeoff mass') })
+  })
+  it('retains warning-state takeoff and rejects current M&B errors', () => {
+    expect(flightPrepMassSources({ ...input(), uiState: 'WARNING', electric: true })).toMatchObject({ takeoff: { status: 'ready' }, landing: { status: 'ready', massKg: 900 } })
     expect(flightPrepMassSources({ ...input(), hasErrorNotification: true })).toMatchObject({ takeoff: { status: 'unavailable' }, landing: { status: 'unavailable' } })
     expect(flightPrepMassSources({ ...input(), hasAircraft: false }).takeoff.status).toBe('unavailable')
   })

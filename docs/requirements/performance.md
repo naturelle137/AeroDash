@@ -387,13 +387,19 @@ When Flight Prep computes takeoff distances, the system shall use its current va
 
 ### REQ-PF-070: Current landing mass
 
-When Flight Prep computes landing distances, the system shall use its current valid trip-arrival mass.
+When Flight Prep computes landing distances for a combustion aircraft, the system shall use its current valid trip-arrival mass.
 
 **Status:** Implemented. Tests: `frontend/src/modules/performance/services/flight-prep-masses.spec.ts`, `frontend/src/modules/performance/services/poh-inspection.spec.ts`.
 
+### REQ-PF-088: Electric landing mass
+
+When Flight Prep computes landing distances for an electric aircraft, the system shall use its current valid M&B takeoff mass and state that electric energy use does not reduce mass.
+
+**Status:** Implemented. Tests: `frontend/src/modules/performance/services/flight-prep-masses.spec.ts`, `frontend/tests/offline-production/electric-energy.spec.ts`.
+
 ### REQ-PF-071: Independent phase availability
 
-If trip-arrival mass is unavailable or invalid, then the system shall block landing distances independently of valid takeoff distances.
+If the landing mass is unavailable or invalid, then the system shall block landing distances independently of valid takeoff distances.
 
 **Status:** Implemented. Tests: `frontend/src/modules/performance/services/flight-prep-masses.spec.ts`, `frontend/src/modules/performance/services/poh-inspection.spec.ts`.
 
