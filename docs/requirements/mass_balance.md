@@ -151,3 +151,9 @@ While a tank load is below its unusable fuel quantity, the system shall retain t
 ## Design References
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)
+
+### REQ-MB-037: Station limit warning
+
+When a station load exceeds its operational limit, the system shall emit a WARNING (`WARN-MB-005`) identifying the station.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts`.
