@@ -35,6 +35,23 @@ describe('personal data copy', () => {
     expect(result.sessions.map(s => s.stations[0]?.unit)).toEqual(['L', null])
     expect(result.complete).toBe(false)
   })
+  it('includes electric planning entries from a saved draft', async () => {
+    const electric = { available: '22,5', power: '12', minutes: '40', reserveMinutes: '15' }
+    const draft = {
+      aircraftId: 'a', savedAt: '2026-01-01T00:00:00Z', electric,
+      fuel: { method: '', sequence: '', directTripFuel: '', consumption: '', trip: '', reserve: '' },
+      performance: {
+        temperature: '', pressureAltitude: { method: '', direct: '', qnh: '', qnhUnit: 'hPa', elevation: '', elevationUnit: 'ft' },
+        corrections: { takeoff: { headwind: '', slope: '' }, landing: { headwind: '', slope: '' } },
+        safetyFactors: { takeoff: { preset: 'poh-afm', custom: '' }, landing: { preset: 'poh-afm', custom: '' } },
+        obstacle: { height: '', heightUnit: 'ft', distance: '', distanceUnit: 'ft' },
+      },
+    }
+    localStorage.setItem('aerodash:flightprep:draft', JSON.stringify({ version: 1, drafts: { a: draft } }))
+    const result = await exportPersonalData()
+    expect(result.complete).toBe(true)
+    expect(result.drafts[0]?.electric).toEqual(electric)
+  })
   it('exports saved runways with units and provenance', async () => {
     const record = (designator: string, unit: 'm' | 'ft') => ({
       schemaVersion: 3, savedAt: '2026-01-01T00:00:00Z',

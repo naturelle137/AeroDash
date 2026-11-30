@@ -26,6 +26,7 @@ export const FlightPrepDraftSchema = z.object({
     trip: text,
     reserve: text,
   }),
+  electric: z.object({ available: text, power: text, minutes: text, reserveMinutes: text }).strict().optional(),
   performance: z.object({
     temperature: text,
     pressureAltitude: z.object({

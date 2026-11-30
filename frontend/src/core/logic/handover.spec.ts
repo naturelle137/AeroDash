@@ -33,6 +33,18 @@ describe('handover file', () => {
     expect(result.ok && result.file.entries).toEqual(entries)
   })
 
+  it('reads legacy files and round-trips bounded electric text', () => {
+    const legacy = { ...raw(), version: 2 }
+    expect(parseHandoverFile(JSON.stringify(legacy)).ok).toBe(true)
+    const electric = { available: '22,5', power: '10', minutes: '45', reserveMinutes: '12' }
+    const text = buildHandoverFile({ ...content, entries: { ...entries, electric } }, at)
+    const parsed = parseHandoverFile(text)
+    expect(parsed.ok && parsed.file.entries.electric).toEqual(electric)
+    expect(parseHandoverFile(JSON.stringify({ ...legacy, entries: { ...entries, electric } })).ok).toBe(false)
+    expect(parseHandoverFile(buildHandoverFile({ ...content, entries: { ...entries, electric: { ...electric, power: 'x'.repeat(41) } } }, at)).ok).toBe(false)
+    expect(parseHandoverFile(JSON.stringify({ ...JSON.parse(text), entries: { ...entries, electric: { ...electric, approval: true } } })).ok).toBe(false)
+  })
+
   it('has no approval or verification fields', () => {
     const text = buildHandoverFile(content, at)
     expect(text).not.toMatch(/approv|signature|counter|verified/i)
@@ -57,7 +69,7 @@ describe('handover file', () => {
 
   it('rejects invalid JSON, newer versions and oversize files', () => {
     expect(parseHandoverFile('{')).toMatchObject({ ok: false })
-    expect(parseHandoverFile(JSON.stringify({ ...raw(), version: 3 }))).toMatchObject({ ok: false, error: expect.stringContaining('version') })
+    expect(parseHandoverFile(JSON.stringify({ ...raw(), version: 4 }))).toMatchObject({ ok: false, error: expect.stringContaining('version') })
     expect(parseHandoverFile(' '.repeat(MAX_HANDOVER_BYTES + 1))).toMatchObject({ ok: false })
   })
 
