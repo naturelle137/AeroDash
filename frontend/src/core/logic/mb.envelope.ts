@@ -65,3 +65,61 @@ export function doesSegmentCrossEnvelope(
   }
   return false
 }
+
+/** Relative tolerance that keeps a tangent contact counted as a crossing. */
+const TANGENT_TOLERANCE = 1e-12
+/** Path-parameter margin; the path ends are judged by the point-in-polygon test. */
+const END_MARGIN = 1e-9
+
+/**
+ * Tests whether the arm-graph image of a straight (mass, moment) burn leg
+ * touches or crosses the envelope boundary.
+ *
+ * Along a leg, mass and moment are linear in one parameter, so moment = M1 + k·(m − m1)
+ * and the plotted arm is x = moment / m — a hyperbola, not a chord. Substituting an
+ * envelope edge into (x − k)·m = M1 − k·m1 gives a quadratic that is solved exactly.
+ * Tangent contacts count as crossings so the boundary never yields a false safe result.
+ */
+export function doesBurnCurveCrossEnvelope(
+  moment1: number,
+  mass1: number,
+  moment2: number,
+  mass2: number,
+  envelope: EnvelopePoint[],
+): boolean {
+  if (envelope.length < 3) throw new Error('Invalid Input: Envelope must have at least 3 vertices.')
+  const dm = mass2 - mass1
+  if (Math.abs(dm) < 1e-12) {
+    return doesSegmentCrossEnvelope(moment1 / mass1, mass1, moment2 / mass2, mass2, envelope)
+  }
+  const k = (moment2 - moment1) / dm
+  const rhs = moment1 - k * mass1
+  for (let i = 0, j = envelope.length - 1; i < envelope.length; j = i++) {
+    const ex1 = envelope[j]!.armOrMoment
+    const ey1 = envelope[j]!.mass
+    const edx = envelope[i]!.armOrMoment - ex1
+    const edy = envelope[i]!.mass - ey1
+
+    const a = edx * edy
+    const b = (ex1 - k) * edy + edx * ey1
+    const c = (ex1 - k) * ey1 - rhs
+    const scale = Math.abs(a) + Math.abs(b) + Math.abs(c)
+    const roots: number[] = []
+    if (Math.abs(a) <= TANGENT_TOLERANCE * scale) {
+      if (Math.abs(b) > TANGENT_TOLERANCE * scale) roots.push(-c / b)
+    } else {
+      const disc = b * b - 4 * a * c
+      // A slightly negative discriminant is a tangent contact lost to rounding: keep it.
+      if (disc >= -TANGENT_TOLERANCE * (b * b + Math.abs(4 * a * c))) {
+        const root = Math.sqrt(Math.max(disc, 0))
+        roots.push((-b + root) / (2 * a), (-b - root) / (2 * a))
+      }
+    }
+    for (const t of roots) {
+      if (t < 0 || t > 1) continue
+      const along = (ey1 + t * edy - mass1) / dm
+      if (along > END_MARGIN && along < 1 - END_MARGIN) return true
+    }
+  }
+  return false
+}

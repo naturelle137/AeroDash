@@ -55,6 +55,9 @@ const dataPoints = computed((): { x: number; y: number }[] => {
     for (const mp of props.result.migrationPath) {
       pts.push({ x: xValOf(mp), y: mp.mass })
     }
+    for (const seq of props.result.burnPaths ?? []) {
+      for (const mp of seq.points) pts.push({ x: xValOf(mp), y: mp.mass })
+    }
   }
 
   return pts
@@ -188,6 +191,17 @@ const migrationD = computed(() => {
     .map((mp, i) => `${i === 0 ? 'M' : 'L'}${sx(xValOf(mp))},${sy(mp.mass)}`)
     .join(' ')
 })
+
+/** Further burn sequences beyond the first (drawn as `migrationD`), each its own line. */
+const otherSequenceDs = computed(() =>
+  (props.result?.burnPaths ?? [])
+    .slice(1)
+    .filter((seq) => seq.points.length >= 2)
+    .map((seq) => ({
+      name: seq.sequenceName,
+      d: seq.points.map((mp, i) => `${i === 0 ? 'M' : 'L'}${sx(xValOf(mp))},${sy(mp.mass)}`).join(' '),
+    })),
+)
 
 const showMigrationArrow = computed(() => migrationLengthPx.value >= ARROW_MIN_PX)
 
@@ -418,6 +432,17 @@ const ariaLabel = computed(() => {
         :stroke-width="pathStroke"
         :stroke-dasharray="pathDash"
         :marker-end="showMigrationArrow ? (print ? 'url(#print-cg-arrow)' : 'url(#cg-arrow)') : undefined"
+      />
+
+      <path
+        v-for="seq in otherSequenceDs"
+        :key="seq.name"
+        data-testid="cg-sequence-path"
+        :d="seq.d"
+        fill="none"
+        :stroke="palette.line"
+        :stroke-width="pathStroke"
+        :stroke-dasharray="pathDash"
       />
 
       <!-- ─── CG point markers ────────────────────────────────────────── -->
