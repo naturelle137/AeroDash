@@ -172,7 +172,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
           { label: 'Device-date days to declared effect', value: daysToDeclaredEffect(declared.record.runway, runway.today)?.toString() ?? 'Unknown' },
           { label: 'Device-date days to declared expiry', value: daysToDeclaredExpiry(declared.record.runway, runway.today)?.toString() ?? 'Unknown' },
         ] : []),
-        { label: 'Surface', value: `${surface.type === 'paved' ? 'Paved' : surface.type === 'grass' ? 'Grass' : 'Other / legacy unpaved'} · ${condition}${surface.depthCm === undefined ? '' : ` · depth ${surface.depthCm} cm (pilot-entered)`}${surface.dampConfirmed ? ' · damp grass confirmed by pilot (no standing water)' : ''}` },
+        { label: 'Surface', value: `${surface.type === 'paved' ? 'Paved' : surface.type === 'grass' ? 'Grass' : 'Other / legacy unpaved'} · ${condition}${surface.snowType === undefined ? '' : ` · ${surface.snowType === 'powder' ? 'powder' : 'normal / moist'} snow`}${surface.depthCm === undefined ? '' : ` · depth ${surface.depthCm} cm (pilot-entered)`}${surface.dampConfirmed ? ' · damp grass confirmed by pilot (no standing water)' : ''}` },
       ],
       note: `User-entered, not airport-validated. ${runway.automaticDate ? 'The check date follows the device’s local date; check the device date.' : 'The selected check date does not advance automatically; confirm it for your flight.'} ${dateChecksDiffer ? 'The selected and device date checks differ; confirm the intended date. ' : ''}NOTAM/SUP coverage is unknown; check declared dates and restrictions against official sources. Converted available distances are rounded down.`,
     }

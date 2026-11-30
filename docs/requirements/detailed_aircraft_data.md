@@ -28,6 +28,8 @@ The system shall store flight envelope limits: graph type (arm or moment) and lo
 
 The system shall store an aircraft’s cost per hour.
 
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/operating-cost.spec.ts`, `frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts`, `frontend/tests/e2e/features/phase-a-fleet-management/operating-cost.feature`.
+
 ### REQ-AD-007: Reference Datum Storage
 
 The system shall store the reference datum definition (description and location) for each aircraft.
