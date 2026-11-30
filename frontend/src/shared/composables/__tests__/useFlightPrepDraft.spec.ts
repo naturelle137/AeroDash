@@ -77,6 +77,8 @@ describe('flight preparation draft', () => {
     await nextTick()
     expect(api.fuel.method.value).toBe('duration')
     expect(api.fuel.consumption.value).toBe('10')
+    expect(api.fuel.trip.value).toBe('120')
+    expect(api.fuel.reserve.value).toBe('30')
     expect(api.step.temperature.value).toBe('15')
     expect(api.step.pa.direct.value).toBe('1500')
     expect(api.step.corrections.takeoff.headwind).toBe('5')
@@ -86,6 +88,40 @@ describe('flight preparation draft', () => {
     expect(api.step.manualConfiguration.value).toBe('')
     expect(api.step.extrapolationAcknowledged.value).toBe(false)
     expect(useFlightPrepDraftStore().restored?.aircraftId).toBe('plane-a')
+  })
+
+  it('restores direct fuel and an available sequence, and clears a sequence that is no longer available', async () => {
+    const context = syntheticFuelContext()
+    const tank = context.loadPoints[0]!
+    tank.fuelTank!.burnSequences = [{ sequenceName: 'Main', ordinalPosition: 1 }]
+    context.loadPoints.push({ ...structuredClone(tank), name: 'Second tank' })
+    const profile = { ...AircraftContextSchema.parse(context), id: 'plane-a' }
+    load('plane-a').loadProfile(profile)
+    const first = harness()
+    await nextTick()
+    first.api.fuel.method.value = 'direct'
+    first.api.fuel.directTripFuel.value = '12'
+    first.api.fuel.sequence.value = 'Main'
+    await nextTick()
+    vi.advanceTimersByTime(400)
+    first.wrapper.unmount()
+
+    setActivePinia(createPinia())
+    load('plane-a').loadProfile(profile)
+    const restored = harness()
+    await nextTick()
+    expect(restored.api.fuel.method.value).toBe('direct')
+    expect(restored.api.fuel.directTripFuel.value).toBe('12')
+    expect(restored.api.fuel.sequence.value).toBe('Main')
+    restored.wrapper.unmount()
+
+    setActivePinia(createPinia())
+    load('plane-a')
+    const unavailable = harness()
+    await nextTick()
+    expect(unavailable.api.fuel.method.value).toBe('direct')
+    expect(unavailable.api.fuel.directTripFuel.value).toBe('12')
+    expect(unavailable.api.fuel.sequence.value).toBe('')
   })
 
   it('retains earlier aircraft drafts when more than 50 are saved', async () => {
