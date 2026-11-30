@@ -1,17 +1,30 @@
 /**
  * Runway wind components from explicit, pilot-entered values — P1.
  *
- * Direction and heading must share one reference (both magnetic or both true);
- * the function cannot check that. Components are advisory and never feed
- * performance corrections.
+ * Direction and heading each carry a declared reference. Differing references are
+ * reconciled only with a pilot-entered variation; there is no built-in variation.
+ * Components are advisory and never feed performance corrections.
  */
 import { MPH_TO_KT } from './unit-conversion-constants'
 
+export const WIND_REFERENCES = ['true', 'magnetic', 'not-stated'] as const
+export type WindReference = (typeof WIND_REFERENCES)[number]
+export type VariationDirection = 'E' | 'W'
+export type ReferenceStatus =
+  | { status: 'same'; reference: 'true' | 'magnetic' }
+  | { status: 'converted'; from: 'true' | 'magnetic'; to: 'true' | 'magnetic'; variation: number; direction: VariationDirection }
+  | { status: 'unreconciled' }
 export const WIND_SPEED_UNITS = ['kt', 'km/h', 'mph', 'm/s'] as const
 export type WindSpeedUnit = (typeof WIND_SPEED_UNITS)[number]
 
-export type WindComponentField = 'runwayHeading' | 'windDirection' | 'windSpeed' | 'unit'
-export interface WindComponentInput { runwayHeading: string; windDirection: string; windSpeed: string; unit: string; gustSpeed?: string }
+export type WindComponentField = 'runwayHeading' | 'windDirection' | 'windSpeed' | 'unit' | 'variation'
+export interface WindComponentInput { runwayHeading: string; windDirection: string; windSpeed: string; unit: string; gustSpeed?: string
+  /** Absent means not stated. */
+  runwayReference?: WindReference
+  windReference?: WindReference
+  /** Pilot-entered magnetic variation in degrees, unverified. */
+  variation?: string
+  variationDirection?: VariationDirection }
 export type WindComponentResult =
   | { status: 'incomplete' }
   | { status: 'invalid'; errors: Partial<Record<WindComponentField, string>> }
@@ -22,6 +35,7 @@ export type WindComponentResult =
       headwind: number
       /** Positive = wind from the right of the runway heading, negative = from the left. */
       crosswind: number
+      reference: ReferenceStatus
     }
 
 /** Knots per one unit of the entered wind speed. */
@@ -60,6 +74,21 @@ function round(value: number): number {
   return rounded === 0 ? 0 : rounded
 }
 
+/** Wind direction relative to the runway heading's reference; undefined when the references cannot be reconciled. */
+export function reconcileReferences(input: WindComponentInput, windDirection: number): { direction?: number; reference: ReferenceStatus } {
+  const runway = input.runwayReference ?? 'not-stated'
+  const wind = input.windReference ?? 'not-stated'
+  if (runway === 'not-stated' || wind === 'not-stated') return { direction: windDirection, reference: { status: 'unreconciled' } }
+  if (runway === wind) return { direction: windDirection, reference: { status: 'same', reference: runway } }
+  const variation = input.variation?.trim() ? parse(input.variation) : undefined
+  if (variation === undefined || variation < 0 || variation > 180 || !input.variationDirection) return { direction: windDirection, reference: { status: 'unreconciled' } }
+  const direction = input.variationDirection
+  // true = magnetic + easterly variation
+  const signed = direction === 'E' ? variation : -variation
+  const shift = wind === 'true' ? -signed : signed
+  return { direction: windDirection + shift, reference: { status: 'converted', from: wind, to: runway, variation, direction } }
+}
+
 export function computeWindComponents(input: WindComponentInput): WindComponentResult {
   const heading = input.runwayHeading.trim()
   const direction = input.windDirection.trim()
@@ -82,8 +111,14 @@ export function computeWindComponents(input: WindComponentInput): WindComponentR
   const wind = direction || !calm ? (direction ? bearing(direction, 'Wind direction') : { error: 'Enter the wind direction.' }) : {}
   if (wind.error) errors.windDirection = wind.error
 
+  const needsVariation = (input.runwayReference ?? 'not-stated') !== 'not-stated' && (input.windReference ?? 'not-stated') !== 'not-stated' && input.runwayReference !== input.windReference
+  if (needsVariation && input.variation?.trim()) {
+    const variation = parse(input.variation)
+    if (variation === undefined || variation < 0 || variation > 180) errors.variation = 'Variation must be a number from 0 to 180 degrees.'
+  }
   if (Object.keys(errors).length || !unit || speed === undefined || runway.value === undefined) return { status: 'invalid', errors }
-  if (calm) return { status: 'valid', unit, headwind: 0, crosswind: 0 }
-  const angle = ((wind.value! - runway.value) * Math.PI) / 180
-  return { status: 'valid', unit, headwind: round(speed * Math.cos(angle)), crosswind: round(speed * Math.sin(angle)) }
+  const reconciled = reconcileReferences(input, wind.value ?? 0)
+  if (calm) return { status: 'valid', unit, headwind: 0, crosswind: 0, reference: reconciled.reference }
+  const angle = ((reconciled.direction! - runway.value) * Math.PI) / 180
+  return { status: 'valid', unit, headwind: round(speed * Math.cos(angle)), crosswind: round(speed * Math.sin(angle)), reference: reconciled.reference }
 }

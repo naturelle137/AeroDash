@@ -148,7 +148,7 @@ async function check(): Promise<void> {
         <label>QNH unit<select id="weather-qnh-unit" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
       </div>
       <p v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
-        <template v-if="inputs.sourceOf(field)">{{ field }} source: {{ inputs.sourceOf(field) }} (retrieved, unverified)</template>
+        <template v-if="inputs.sourceOf(field)">{{ field }} source: {{ inputs.sourceOf(field) }} (retrieved, unverified)<template v-if="field === 'wind'"> — wind direction is true (reference of METAR, TAF and model wind)</template></template>
       </p>
       <button type="button" @click="inputs.clear()">Clear weather inputs</button>
     </fieldset>
@@ -186,7 +186,7 @@ async function check(): Promise<void> {
       <p v-if="manualMessage" role="status">{{ manualMessage }}</p>
     </form>
     <p>Liquid precipitation may suggest a runway surface condition; verify the actual runway condition.</p>
-    <p>Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR wind direction is true; use a runway heading in the same reference. Gusts are not applied. Verify all values with an authorised source.</p>
+    <p>Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR, TAF and model wind directions are true; declare the runway heading reference in Performance and enter a magnetic variation yourself if it is magnetic. Gusts are not applied. Verify all values with an authorised source.</p>
   </div>
 </template>
 

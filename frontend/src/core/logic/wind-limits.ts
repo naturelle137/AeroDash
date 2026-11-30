@@ -1,5 +1,5 @@
 import type { AircraftProfileWindLimit } from '../adapters/aircraft.schema'
-import { computeWindComponents, knotsPerUnit, type WindComponentInput } from './wind-components'
+import { computeWindComponents, knotsPerUnit, reconcileReferences, type WindComponentInput } from './wind-components'
 
 export function compareWindLimits(input: WindComponentInput, limits?: AircraftProfileWindLimit[]) {
   const steady = compare(input, limits, 'manual wind')
@@ -11,7 +11,7 @@ function compare(input: WindComponentInput, limits: AircraftProfileWindLimit[] |
   const result = computeWindComponents(input)
   if (result.status !== 'valid' || !limits) return []
   const speed = Number(input.windSpeed.replace(',', '.'))
-  const angle = speed === 0 ? 0 : (Number(input.windDirection.replace(',', '.')) - Number(input.runwayHeading.replace(',', '.'))) * Math.PI / 180
+  const angle = speed === 0 ? 0 : (reconcileReferences(input, Number(input.windDirection.replace(',', '.'))).direction! - Number(input.runwayHeading.replace(',', '.'))) * Math.PI / 180
   const knots = knotsPerUnit(result.unit)
   const values = { MaxTotalWind: speed * knots, MaxTailwind: Math.max(0, -speed * Math.cos(angle) * knots), MaxCrosswind: Math.abs(speed * Math.sin(angle) * knots), ...(provenance === 'manual gust' ? { MaxGust: speed * knots } : {}) }
   const labels = { MaxTotalWind: 'Total wind', MaxTailwind: 'Tailwind', MaxCrosswind: 'Crosswind', MaxGust: 'Gust' }

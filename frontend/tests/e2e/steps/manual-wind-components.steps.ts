@@ -137,3 +137,18 @@ Then('the gust is cleared', async ({ page }) => {
   await expect(page.locator('#wind-gust')).toHaveValue('')
   await expect(panel(page)).not.toContainText('(manual gust)')
 })
+
+Then('the wind components are marked as calculated with unreconciled references', async ({ page }) => {
+  await expect(result(page)).toContainText('Calculated with unreconciled references')
+})
+
+When('the pilot declares a magnetic runway heading and a true wind with variation {string} {string}', async ({ page }, variation: string, direction: string) => {
+  await panel(page).getByLabel('Runway heading reference', { exact: true }).selectOption('magnetic')
+  await panel(page).getByLabel('Wind direction reference', { exact: true }).selectOption('true')
+  await panel(page).getByLabel('Magnetic variation (°, pilot-entered, unverified)', { exact: true }).fill(variation)
+  await panel(page).getByLabel('Variation direction', { exact: true }).selectOption(direction)
+})
+
+When('the pilot declares the wind reference {string}', async ({ page }, label: string) => {
+  await panel(page).getByLabel('Wind direction reference', { exact: true }).selectOption({ label })
+})

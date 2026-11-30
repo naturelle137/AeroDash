@@ -6,7 +6,7 @@ import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { resolveWind } from '@/core/logic/weather-inputs'
-import { computeWindComponents, convertWindSpeedText, WIND_SPEED_UNITS, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
+import { computeWindComponents, convertWindSpeedText, WIND_SPEED_UNITS, type WindReference, type VariationDirection, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
 
 const props = defineProps<{ windLimits?: AircraftProfileWindLimit[] }>()
 const weather = useWeatherInputsStore()
@@ -24,7 +24,24 @@ const wind = computed(() => {
   if (entered.source !== 'none' || !metar || runwayHeading.value?.aerodrome !== metar.station) return entered
   return { value: { windDirection: metar.wind.direction, windSpeed: metar.wind.speed, unit: metar.wind.unit, gustSpeed: input.value.gustSpeed ?? '' }, source: 'metar' as const }
 })
-const effective = computed<WindComponentInput>(() => ({ ...wind.value.value, runwayHeading: input.value.runwayHeading.trim() ? input.value.runwayHeading : runwayHeading.value?.text ?? '' }))
+// Retrieved METAR, TAF and model wind is true; a manual wind has only the reference the pilot declares.
+const retrieved = computed(() => wind.value.source === 'metar' || (wind.value.source === 'weather' && weather.sourceOf('wind') !== null))
+const windReference = computed(() => (retrieved.value ? 'true' : input.value.windReference ?? 'not-stated') as WindReference)
+const runwayReference = computed(() => input.value.runwayReference ?? 'not-stated')
+const effective = computed<WindComponentInput>(() => ({
+  ...wind.value.value,
+  runwayHeading: input.value.runwayHeading.trim() ? input.value.runwayHeading : runwayHeading.value?.text ?? '',
+  runwayReference: runwayReference.value,
+  windReference: windReference.value,
+  variation: input.value.variation ?? '',
+  variationDirection: input.value.variationDirection,
+}))
+const needsVariation = computed(() => runwayReference.value !== 'not-stated' && windReference.value !== 'not-stated' && runwayReference.value !== windReference.value)
+const reference = computed(() => result.value.status === 'valid' ? result.value.reference : null)
+const REFERENCE_LABEL: Record<WindReference, string> = { true: 'True', magnetic: 'Magnetic', 'not-stated': 'Not stated' }
+const windReferenceModel = computed({ get: () => windReference.value, set: (value: WindReference) => { input.value.windReference = value } })
+const runwayReferenceModel = computed({ get: () => runwayReference.value, set: (value: WindReference) => { input.value.runwayReference = value } })
+const directionModel = computed({ get: () => input.value.variationDirection ?? '', set: (value: string) => { input.value.variationDirection = value === '' ? undefined : value as VariationDirection } })
 const provenance = computed(() => {
   if (wind.value.source === 'manual') return 'Manual entry here overrides the Weather wind.'
   if (wind.value.source === 'metar') return `METAR ${weather.currentMetarWind!.station} via wxdecoder.com, observed ${weather.currentMetarWind!.time} (retrieved, unverified).`
@@ -40,9 +57,9 @@ const unitModel = computed({ get: () => effective.value.unit, set: (unit: string
     if (converted !== null) input.value.windSpeed = converted
   } })
 const notifications = computed(() => compareWindLimits(effective.value, props.windLimits))
-const input = defineModel<WindComponentInput>({ default: () => reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt' }) })
+const input = defineModel<WindComponentInput>({ default: () => reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' }) })
 // A heading typed for one runway must not silently apply to another selected runway.
-watch(() => runwayStore.current?.record.runway && [runwayStore.current.record.runway.aerodrome, runwayStore.current.record.runway.designator, runwayStore.current.record.runway.heading], () => { input.value.runwayHeading = '' }, { flush: 'sync' })
+watch(() => runwayStore.current?.record.runway && [runwayStore.current.record.runway.aerodrome, runwayStore.current.record.runway.designator, runwayStore.current.record.runway.heading], () => { input.value.runwayHeading = ''; input.value.runwayReference = 'not-stated' }, { flush: 'sync' })
 watch(() => [input.value.windDirection, input.value.windSpeed, input.value.unit], () => { input.value.gustSpeed = '' }, { flush: 'sync' })
 watch([() => wind.value.source, () => wind.value.value.windDirection, () => wind.value.value.windSpeed, () => wind.value.value.unit], () => { input.value.gustSpeed = '' }, { flush: 'sync' })
 const gustResult = computed(() => effective.value.gustSpeed?.trim() ? computeWindComponents({ ...effective.value, windSpeed: effective.value.gustSpeed ?? '' }) : null)
@@ -58,7 +75,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
     <h3 id="manual-wind-heading">Manual wind components</h3>
     <InfoPopover term="windComponents" />
     <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong> Enter the runway heading and the wind you obtained from an
-      official source. Use the same reference (magnetic or true) for both. The runway
+      official source. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
       heading is not derived from the designator, and nothing here changes performance results.</p>
     <div class="fields">
       <div class="field">
@@ -67,12 +84,32 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
           :placeholder="runwayHeading?.text ?? ''" :aria-invalid="!!errors.runwayHeading" :aria-describedby="describedBy('runwayHeading')" />
         <p v-if="runwayHeading && !input.runwayHeading.trim()" class="hint">Heading {{ runwayHeading.text }}° from saved runway {{ runwayHeading.label }} (pilot-entered). Type here to override.</p>
         <p v-if="errors.runwayHeading" id="wind-runwayHeading-error" class="field-error">{{ errors.runwayHeading }}</p>
+        <label for="wind-runway-reference">Runway heading reference</label>
+        <select id="wind-runway-reference" v-model="runwayReferenceModel">
+          <option v-for="ref in (['not-stated', 'magnetic', 'true'] as const)" :key="ref" :value="ref">{{ REFERENCE_LABEL[ref] }}</option>
+        </select>
       </div>
       <div class="field">
         <label for="wind-direction">Wind from (°, 1–360)</label> <InfoPopover term="windDirection" />
         <input id="wind-direction" v-model="input.windDirection" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source !== 'manual' && wind.source !== 'none' ? wind.value.windDirection : ''"
           :aria-invalid="!!errors.windDirection" :aria-describedby="describedBy('windDirection')" />
         <p v-if="errors.windDirection" id="wind-windDirection-error" class="field-error">{{ errors.windDirection }}</p>
+        <label for="wind-reference">Wind direction reference</label>
+        <select id="wind-reference" v-model="windReferenceModel" :disabled="retrieved">
+          <option v-for="ref in (['not-stated', 'magnetic', 'true'] as const)" :key="ref" :value="ref">{{ REFERENCE_LABEL[ref] }}</option>
+        </select>
+        <p v-if="retrieved" class="hint">True: METAR, TAF and model wind directions are reported relative to true north.</p>
+      </div>
+      <div v-if="needsVariation" class="field">
+        <label for="wind-variation">Magnetic variation (°, pilot-entered, unverified)</label>
+        <input id="wind-variation" v-model="input.variation" type="text" inputmode="decimal" autocomplete="off" :aria-invalid="!!errors.variation" :aria-describedby="errors.variation ? 'wind-variation-error' : undefined" />
+        <label for="wind-variation-direction">Variation direction</label>
+        <select id="wind-variation-direction" v-model="directionModel">
+          <option value="">Select E or W</option>
+          <option value="E">East (E)</option>
+          <option value="W">West (W)</option>
+        </select>
+        <p v-if="errors.variation" id="wind-variation-error" class="field-error">{{ errors.variation }}</p>
       </div>
       <div class="field value-unit">
         <div class="field">
@@ -122,6 +159,9 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
             <dd v-else>{{ abs(gustResult.crosswind) }} {{ gustResult.unit }} from the {{ gustResult.crosswind > 0 ? 'right' : 'left' }}</dd>
           </div>
         </dl>
+        <p v-if="reference?.status === 'unreconciled'" class="warning" role="alert">Calculated with unreconciled references: heading and wind direction are not both declared true or magnetic, or no variation is entered. Components may be wrong by the magnetic variation. Limit warnings stay active.</p>
+        <p v-else-if="reference?.status === 'converted'" class="hint">Wind direction converted from {{ reference.from }} to {{ reference.to }} with pilot-entered variation {{ reference.variation }}°{{ reference.direction }} (unverified).</p>
+        <p v-else-if="reference" class="hint">Heading and wind direction both {{ reference.reference }}.</p>
         <p class="hint">Computed from your entries; rounded to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</p>
         <p v-for="(note, index) in notifications" :key="index" :class="note.severity === 'CRITICAL' ? 'critical' : 'warning'">{{ note.severity }} {{ note.id }}: {{ note.message }}</p>
       </template>
