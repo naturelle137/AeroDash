@@ -210,7 +210,10 @@ it.each(['2024-02-29', '2000-02-29', '2026-01-10'])(
     const now = new Date(`${verifiedOn}T23:59:59.999Z`)
     expect(isVerificationDateValid(verifiedOn, now)).toBe(true)
     const result = evaluateVerificationFreshness(
-      profile({ verification: provenance({ verifiedOn }) }),
+      profile({
+        verification: provenance({ verifiedOn, sourceWeighingDate: verifiedOn }),
+        weighingReports: [{ validFrom: verifiedOn }],
+      }),
       now,
     )
     expect(result.state).toBe('fresh')
