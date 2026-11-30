@@ -52,6 +52,20 @@ Feature: Explicit pressure-altitude method
     Then the pilot is warned "WARN-UI-001"
     And the derived pressure altitude is "1962 ft" from field elevation "-30.48 m (-100.0 ft)" entered by the pilot
 
+  Scenario Outline: A QNH outside the standard band is confirmed for that value only
+    Given the manual runway viewport is <width> by <height>
+    And the pilot opens Performance
+    When the pilot derives pressure altitude from QNH "940" "hPa" and field elevation "0" "ft"
+    And the pilot confirms the QNH entry "940" "hPa"
+    Then the QNH warning is confirmed by the pilot and still active
+    When the pilot derives pressure altitude from QNH "941" "hPa" and field elevation "0" "ft"
+    Then the QNH warning is not confirmed
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
   Scenario Outline: A saved runway elevation is used only on request and never outlives its runway
     Given the manual runway viewport is <width> by <height>
     And the pilot opens Performance
@@ -87,6 +101,11 @@ Feature: Explicit pressure-altitude method
     When the pilot enters temperature "50.5" °C
     Then the temperature advisory names "50.5" °C
     And the temperature advisory evidence is captured as "above-<width>"
+    When the pilot confirms the temperature entry "50.5" °C
+    Then the temperature advisory is confirmed by the pilot and still active
+    And the temperature confirmation evidence is captured as "above-<width>"
+    When the pilot enters temperature "50.6" °C
+    Then the temperature advisory is not confirmed
     When the pilot enters temperature "-40" °C
     Then no temperature advisory is shown
     When the pilot enters temperature "-41" °C
