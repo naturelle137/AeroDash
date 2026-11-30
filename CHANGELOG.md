@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Accept mph for wind speed and inHg or mmHg for QNH in Weather and Performance; a unit change converts the entered number and limits and the QNH range warning use the converted value.
+- Review every unverified Briefing Pack value with unit and source from the unverified-data confirmation, without acknowledging it.
 - Update the roadmap to link GitHub milestones and releases and list delivered weather, theme and touch-target capabilities.
 - Compute landing distances for electric aircraft from the unchanged takeoff mass when applicable landing tables exist.
 - View, add, edit, reorder and delete aircraft checklists in the Fleet aircraft editor.
@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Resolve duplicate weather requirement IDs and record trip burn path requirement status.
 - Estimate take-off ground roll on wet grass from FSM 3/75 rows 5a and 5b only after the pilot explicitly confirms damp grass without standing water.
 - Add bilingual contextual help for fuel, energy, wind, obstacle and landing CG estimates.
+- Accept mph for wind speed and inHg or mmHg for QNH in Weather and Performance; a unit change converts the entered number and limits and the QNH range warning use the converted value.
 
 ### Engineering
 
