@@ -203,3 +203,21 @@ Then('the DWD forecast evidence is captured as {string}', async ({ page, $testIn
   await page.screenshot({ path })
   await $testInfo.attach(`dwd-forecast-${width}`, { path, contentType: 'image/png' })
 })
+
+When('the pilot enters forecast temperature {string} and QNH {string} with a decimal comma', async ({ page }, temperature: string, qnh: string) => {
+  const forecast = page.getByRole('region', { name: 'Time-specific forecast' })
+  await page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
+  await forecast.getByLabel('Forecast temperature').fill(temperature)
+  await forecast.getByLabel('Forecast QNH').fill(qnh)
+  await forecast.getByRole('button', { name: 'Apply forecast temperature' }).click()
+  await forecast.getByRole('button', { name: 'Apply forecast QNH' }).click()
+})
+Then('the forecast values are applied with a decimal point', async ({ page }) => {
+  await expect(page.locator('#weather-temperature')).toHaveValue('-3.5')
+  await expect(page.locator('#weather-qnh')).toHaveValue('1013.2')
+})
+Then('the decimal comma evidence is captured as {string}', async ({ page, $testInfo }, width: string) => {
+  const path = $testInfo.outputPath(`forecast-comma-${width}.png`)
+  await page.screenshot({ path })
+  await $testInfo.attach(`forecast-comma-${width}`, { path, contentType: 'image/png' })
+})
