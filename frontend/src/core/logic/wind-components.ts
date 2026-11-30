@@ -5,6 +5,8 @@
  * reconciled only with a pilot-entered variation; there is no built-in variation.
  * Components are advisory and never feed performance corrections.
  */
+import { MPH_TO_KT } from './unit-conversion-constants'
+
 export const WIND_REFERENCES = ['true', 'magnetic', 'not-stated'] as const
 export type WindReference = (typeof WIND_REFERENCES)[number]
 export type VariationDirection = 'E' | 'W'
@@ -12,7 +14,7 @@ export type ReferenceStatus =
   | { status: 'same'; reference: 'true' | 'magnetic' }
   | { status: 'converted'; from: 'true' | 'magnetic'; to: 'true' | 'magnetic'; variation: number; direction: VariationDirection }
   | { status: 'unreconciled' }
-export const WIND_SPEED_UNITS = ['kt', 'km/h', 'm/s'] as const
+export const WIND_SPEED_UNITS = ['kt', 'km/h', 'mph', 'm/s'] as const
 export type WindSpeedUnit = (typeof WIND_SPEED_UNITS)[number]
 
 export type WindComponentField = 'runwayHeading' | 'windDirection' | 'windSpeed' | 'unit' | 'variation'
@@ -35,6 +37,22 @@ export type WindComponentResult =
       crosswind: number
       reference: ReferenceStatus
     }
+
+/** Knots per one unit of the entered wind speed. */
+export function knotsPerUnit(unit: WindSpeedUnit): number {
+  return unit === 'kt' ? 1 : unit === 'km/h' ? 1 / 1.852 : unit === 'mph' ? MPH_TO_KT : 3600 / 1852
+}
+
+/** Converts entered speed text to another unit; null for blank or non-numeric text, which the caller keeps for validation. */
+export function convertWindSpeedText(text: string, from: string, to: string): string | null {
+  const trimmed = text.trim()
+  const a = WIND_SPEED_UNITS.find((u) => u === from)
+  const b = WIND_SPEED_UNITS.find((u) => u === to)
+  if (!a || !b || !NUMBER.test(trimmed)) return null
+  if (a === b) return trimmed
+  const value = Number(trimmed.replace(',', '.')) * knotsPerUnit(a) / knotsPerUnit(b)
+  return String(Number(value.toFixed(2)) + 0)
+}
 
 const NUMBER = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/
 const MAX_SPEED = 200

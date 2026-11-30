@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PRESSURE_UNITS } from '../domain/units'
 import { FT_TO_M } from './unit-conversion-constants'
 
 /**
@@ -12,8 +13,7 @@ export type LengthUnit = (typeof LENGTH_UNITS)[number]
 
 export const UnitPreferencesSchema = z.object({
   schemaVersion: z.literal(1),
-  /** Only hPa is supported for QNH input. */
-  qnh: z.literal('hPa'),
+  qnh: z.enum(PRESSURE_UNITS),
   /** Direct pressure altitude is always entered in ft. */
   pressureAltitude: z.literal('ft'),
   fieldElevation: z.enum(LENGTH_UNITS),
