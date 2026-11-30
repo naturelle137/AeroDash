@@ -82,6 +82,7 @@ import { computed } from 'vue'
 import type { AircraftProfileWeighingReport } from '@/core/adapters/aircraft.schema'
 import { isWeighingReportValidOn } from '@/core/logic/weighing-report-selection'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
+import { useUtcClock } from '@/shared/composables/useUtcClock'
 
 
 const props = defineProps<{
@@ -99,8 +100,9 @@ const rowErrors = computed(() =>
   ),
 )
 
+const now = useUtcClock()
 const notYetValid = computed(() => {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = now.value.toISOString().slice(0, 10)
   return props.modelValue.map(
     (r) => !!r.validFrom && /^\d{4}-\d{2}-\d{2}$/.test(r.validFrom) && !isWeighingReportValidOn(r.validFrom, today),
   )
