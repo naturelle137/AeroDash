@@ -28,9 +28,10 @@ export interface DecimalRejection {
 </script>
 
 <script setup lang="ts">
-defineOptions({ inheritAttrs: false })
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
 import { useDecimalValidity } from '@/shared/composables/useDecimalValidity'
+
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
