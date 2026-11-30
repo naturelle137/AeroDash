@@ -3,7 +3,10 @@ import { QNH_SUPPORTED_HPA } from '@/core/logic/pressure-altitude'
 export type MetarValues = { wind?: { direction: string; speed: string; unit: 'kt' | 'm/s'; gust?: string }; temperature?: string; qnh?: string }
 
 export function metarValues(raw: string): MetarValues {
+  // Only the observation counts: a trend (TEMPO, BECMG) or NOSIG forecasts, it does not report.
   const parts = raw.split(/\s+RMK(?:\s|$)/, 1)[0]!.split(/\s+/)
+  const trend = parts.findIndex(part => /^(?:TEMPO|BECMG|NOSIG)$/.test(part))
+  if (trend >= 0) parts.length = trend
   const values: MetarValues = {}
   const winds = parts.filter(part => /^(?:\d{3}|VRB)\d{2,3}(?:G\d{2,3})?(?:KT|MPS)$/.test(part))
   if (winds.length === 1 && !parts.some(part => /^\d{3}V\d{3}$/.test(part))) {
@@ -23,9 +26,11 @@ export function metarValues(raw: string): MetarValues {
     if (/^M?\d{2}$/.test(temp)) values.temperature = String(temp.startsWith('M') ? -Number(temp.slice(1)) : Number(temp))
   }
   const pressures = parts.filter(part => /^[QA]\d{4}$/.test(part))
-  if (pressures.length === 1) {
-    const pressure = pressures[0]!
-    const qnh = pressure.startsWith('Q') ? Number(pressure.slice(1)) : Number((Number(pressure.slice(1)) / 100 * 33.86389).toFixed(2))
+  const hPa = (pressure: string) => pressure.startsWith('Q') ? Number(pressure.slice(1)) : Number((Number(pressure.slice(1)) / 100 * 33.86389).toFixed(2))
+  // Q is rounded to 1 hPa (±0.5) and A to 0.01 inHg (±0.17 hPa); a wider gap means the groups disagree.
+  const agree = pressures.length === 1 || (pressures.length === 2 && Math.abs(hPa(pressures[0]!) - hPa(pressures[1]!)) <= 0.67)
+  if (agree) {
+    const qnh = hPa(pressures.find(pressure => pressure.startsWith('Q')) ?? pressures[0]!)
     if (qnh >= QNH_SUPPORTED_HPA.min && qnh <= QNH_SUPPORTED_HPA.max) values.qnh = String(qnh)
   }
   return values
