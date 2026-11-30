@@ -1,25 +1,10 @@
 # AeroDash roadmap
 
-AeroDash’s goal is an understandable, aircraft-specific flight preparation workflow: M&B, performance, endurance and a usable decision summary. [Requirements](../requirements/README.md) retain the full product intent. The v0.2.0-alpha and v0.3.0-alpha milestones are closed and their releases published. Milestone numbers describe sequencing, not proof of completion; use [GitHub milestones](https://github.com/naturelle137/AeroDash/milestones?state=all) for active work.
+AeroDash’s goal is an understandable, aircraft-specific flight preparation workflow: M&B, performance, endurance and a usable decision summary. [Requirements](../requirements/README.md) retain the full product intent. Milestone numbers describe sequencing, not proof of completion.
 
-## Milestone and release snapshot
+## Milestones and releases
 
-As of 2026-11-27, GitHub records the following states. Open issue counts describe milestone assignments, not completion of every original objective. The [changelog](../../CHANGELOG.md) records released and unreleased changes; a milestone without open issues is not automatically closed or released.
-
-| Milestone | GitHub state | Open issues | Release |
-| :--- | :--- | ---: | :--- |
-| [v0.1.0-pre-alpha](https://github.com/naturelle137/AeroDash/milestone/1) | Closed | 0 | [Published](https://github.com/naturelle137/AeroDash/releases/tag/v0.1.0-pre-alpha), with a [hotfix](https://github.com/naturelle137/AeroDash/releases/tag/v0.1.0-pre-alpha.1) |
-| [v0.2.0-alpha](https://github.com/naturelle137/AeroDash/milestone/2) | Closed | 0 | [Published](https://github.com/naturelle137/AeroDash/releases/tag/v0.2.0-alpha) |
-| [v0.3.0-alpha](https://github.com/naturelle137/AeroDash/milestone/3) | Closed | 0 | [Published](https://github.com/naturelle137/AeroDash/releases/tag/v0.3.0-alpha) |
-| [v0.4.0-alpha](https://github.com/naturelle137/AeroDash/milestone/5) | Open | 0 | Not published |
-| [v0.5.0-alpha](https://github.com/naturelle137/AeroDash/milestone/6) | Open | 0 | Not published |
-| [v0.6.0-alpha](https://github.com/naturelle137/AeroDash/milestone/7) | Open | 1 | Not published |
-| [v0.7.0-alpha](https://github.com/naturelle137/AeroDash/milestone/11) | Open | 0 | Not published |
-| [v0.8.0-alpha](https://github.com/naturelle137/AeroDash/milestone/12) | Open | 5 | Not published |
-| [v0.9.0-beta](https://github.com/naturelle137/AeroDash/milestone/9) | Open | 1 | Not published |
-| [v1.0.0](https://github.com/naturelle137/AeroDash/milestone/10) | Open | 0 | Not published |
-
-The obsolete `docs/status-2026-11-11.md` was removed in [PR #489](https://github.com/naturelle137/AeroDash/pull/489); this snapshot replaces its roadmap-status role.
+GitHub is the source of truth: [milestones](https://github.com/naturelle137/AeroDash/milestones?state=all) show scope and state, [releases](https://github.com/naturelle137/AeroDash/releases) show what is published. [v0.4.0-alpha.1](https://github.com/naturelle137/AeroDash/releases/tag/v0.4.0-alpha.1) is the latest published pre-release. A milestone without open issues is not automatically closed or released. The [changelog](../../CHANGELOG.md) records released and unreleased changes.
 
 ## Available workflows and limits
 
@@ -34,6 +19,10 @@ Flight Preparation assembles the complete current native-browser briefing pack: 
 Persisted historical lookup-fuel profiles with an explicit blank unit can be opened and corrected in the Fleet editor; M&B remains blocked until a supported unit is chosen. The evidence covers persisted profiles, not exchange import behavior. [Recovery evidence](../testing/evidence/legacy-fuel-unit/README.md) covers the bounded path; #535 is delivered through PRs #563 and #564: the named M&B notice points to Load Stations → Unit and approved source data, and the persisted Fleet/editor correction, save/reload and recalculation flow passes at 390/1440 px online and cached offline. These synthetic checks establish software behavior, not aircraft operational validity or physical-device evidence. #534 is partial: the required-occupant zero-mass warning is retained alongside invalid raw fuel, while the broader issue remains open.
 
 Fleet also restores the existing Privacy bulk JSON backup offline through a registration/count preview and explicit confirmation. All profiles become fresh unverified drafts in one conflict-safe transaction; single-profile exchange remains available. Data-rights work #289 remains partial: an optional local app lock (access gate, not encryption) exists; privacy preferences await #285.
+
+Temperature, wind and QNH are entered once in Weather and reused by Performance. Weather also offers TAF retrieval and time/location forecast selection; a forecast wind or value is applied only on explicit pilot action, with manual override, and an outdated forecast is flagged (`WeatherPanel.vue`, `ForecastSelection.vue`, `TafView.vue` with their specs). Forecast coverage is limited to US airports and requires verification with an authorised source. Aircraft wind limits are shown for manual comparison (`WindLimitsSummary.vue`); no automatic go/no-go verdict is made.
+
+The app offers a light/dark theme switch (`theme.css`, contrast covered by `theme-contrast.spec.ts`) and 44 px minimum touch targets for the Fuel, Weather, Airport and Briefing Pack controls (`briefing-pack.touch-targets.spec.ts`); narrow layouts are covered by the 375/768/1024 px computation-layout test and `narrow-layout.feature`. These are software checks, not physical-device evidence.
 
 Browser connectivity is visible throughout Fleet and preparation; it does not verify Internet access, cache readiness or source freshness. After a successful online load and caching, the production app can reopen persisted Fleet and manual runway data offline for local M&B and raw table inspection (#283). METAR retrieval requires connectivity; airport queries and sync remain future scope.
 
@@ -52,12 +41,12 @@ Airport-data integration remains open under [#284](https://github.com/naturelle1
 ## Further capabilities
 
 - **Offline preparation:** full-flight fuel-burn path assessment, obstacle constraints and a consolidated Go/No-Go advisory; additional electric-aircraft planning capabilities.
-- **Weather and airports:** temperature, wind and QNH are entered once in Weather and reused by Performance. TAF, time/location forecasts, manual overrides, runway conditions and wind-limit warnings; retain explicit offline behavior.
+- **Weather and airports:** airport queries and further offline behavior remain future scope.
 - **Decision summary:** Flight Preparation shows current takeoff/zero-fuel mass differences to entered MTOM/MZFM as an arithmetic comparison (#521), with neutral within-limit styling and a raw exact-limit cross-check (#527); it adds no margin threshold, payload advice or suitability verdict. [#110](https://github.com/naturelle137/AeroDash/issues/110) is closed under the current documented M&B presentation; no aircraft validation or pilot-behavior claim is implied.
 - **User profiles:** when user profiles become available, move Performance unit preferences into them; retain current preferences until then. Aircraft profiles do not provide user accounts.
 - **Briefing pack:** the complete current assembly is available through native browser print and a client-side PDF download, including current Performance and its unavailable states, unverified markers, warnings and disclaimers. The all-usable-fuel-burned endpoint is not trip arrival or a suitability verdict. Broader airport-source coverage remains future work.
 - **Connected pilot:** OIDC authentication, personal/organization workspaces, role-based permissions, sharing and offline-first synchronization. No backend is shipped by the current frontend-only app.
-- **Usability:** dark mode, touch-friendly controls, small-screen layouts, contextual help and cross-device offline verification.
+- **Usability:** contextual help and cross-device offline verification.
 - **Release maturity:** reliable integrated workflows, domain-reference validation, security testing and bilingual user help. A release number does not imply certification or approved aviation data.
 
 Trainer/instructor ideas #331–337 remain far-future backlog outside active milestones; the [discovery proposal](../journeys/discovery/230-training-personas.md) is not a delivered training mode. Cosmetic tooling and release research do not displace performance delivery.
