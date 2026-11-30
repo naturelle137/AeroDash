@@ -5,7 +5,7 @@ import { applyTecnamS9Corrections, TECNAM_S9_RULES, TECNAM_S9_SOURCE_IDS, type S
 import { isDampGrassCondition, isDepthCondition, isSnowCondition } from '@/core/logic/manual-runway'
 import { estimateFsmTakeoff, type FsmNotCredited } from '@/core/logic/performance.fsm-estimates'
 import { OPERATION_LABELS } from './correction-source-messages'
-import { formatNumber, LOWER_AXIS_ESTIMATE } from './performance-presentation'
+import { formatFactorDown, formatNumber, LOWER_AXIS_ESTIMATE } from './performance-presentation'
 import { parseLookupNumber, type GroupAssessment } from './poh-inspection'
 
 /** Pilot-entered conditions for one operation; raw text so an empty field is never zero. */
@@ -238,12 +238,12 @@ export function presentCorrectedOperation(
       required: comparison.required + correctedOver50Marker, margin: partial ? 'Not available' : comparison.margin === 'Not available' ? comparison.margin : comparison.margin + correctedOver50Marker,
       summary: (partial && comparison.status === 'sufficient' ? 'Runway comparison unavailable.' : rollMarker ? comparison.summary.replace(/(final ground roll of [\d,]+ m)/, `$1${rollMarker}`) : comparison.summary)
         + (partial ? ' Comparison uses partially corrected distances; see unapplied inputs below. Do not use this comparison for runway assessment; determine the applicable corrections independently from the aircraft manual.' : '') },
-    safetyFactor: `${factor.toFixed(2)} (${manualFactor === null && safetyFactor.preset === 'poh-afm' ? 'Regulatory baseline; no manual factor' : SAFETY_FACTOR_PRESETS.find((p) => p.value === safetyFactor.preset)!.label})`,
+    safetyFactor: `${formatFactorDown(factor)} (${manualFactor === null && safetyFactor.preset === 'poh-afm' ? 'Regulatory baseline; no manual factor' : SAFETY_FACTOR_PRESETS.find((p) => p.value === safetyFactor.preset)!.label})`,
     safetyFactorWarning: isOsfBelowMinimum(osf, operation)
-      ? `WARN-PF-002: safety factor ${factor.toFixed(2)} is below the recommended minimum ${threshold.toFixed(2)} (${manualFactor === null ? 'regulatory baseline' : `greater of the manual factor ${manualFactor} and the regulatory baseline`}). Advisory; the result is not blocked.`
+      ? `WARN-PF-002: safety factor ${formatFactorDown(factor)} is below the recommended minimum ${formatFactorDown(threshold)} (${manualFactor === null ? 'regulatory baseline' : `greater of the manual factor ${manualFactor} and the regulatory baseline`}). Advisory; the result is not blocked.`
       : null,
     notes: [
-      `Final value = corrected distance × safety factor ${factor.toFixed(2)}, rounded up to whole metres.${manualFactor === null ? '' : ` The manual states ${manualFactor} as its in-service factor.`}`,
+      `Final value = corrected distance × safety factor ${formatFactorDown(factor)}, rounded up to whole metres.${manualFactor === null ? '' : ` The manual states ${manualFactor} as its in-service factor.`}`,
       ...(estimating ? [FSM_DISCLOSURE] : []),
       ...(estimating && runway.surface.depthCm !== undefined && runway.surface.snowType !== undefined && fsm.some((row) => row.correction === 'surface') && isSnowCondition(runway.surface.type, runway.surface.condition)
         ? [`FSM 3/75 row ${runway.surface.snowType === 'powder' ? '6c (powder snow, maximum 8 cm): +25 %' : '6b (normal / moist snow, maximum 5 cm): +50 %'} on the ground roll for the pilot-selected ${runway.surface.snowType === 'powder' ? 'powder' : 'normal / moist'} snow of ${runway.surface.depthCm} cm. Type and depth are not measured or validated by AeroDash.`] : []),

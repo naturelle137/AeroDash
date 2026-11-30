@@ -48,7 +48,7 @@ When calculating performance, the system shall report Available Runway minus Ope
 
 The system shall calculate the required geometric gradient from a pilot-entered obstacle height and horizontal distance.
 
-**Status:** Implemented. The geometric height/distance gradient is shown; available data does not support a clearance determination. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts` (synthetic obstacle).
+**Status:** Implemented. The displayed gradient is rounded up at four significant digits, never down; exact values are unchanged. The geometric height/distance gradient is shown; available data does not support a clearance determination. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts` (synthetic obstacle).
 
 ### REQ-PF-009: Unverified Obstacle Notification
 
@@ -100,7 +100,7 @@ If the Operational Required Distance exceeds the published Available Distance (T
 
 ### REQ-PF-016: Low Safety Factor Warning
 
-If the user-selected Operational Safety Factor is lower than the greater of the POH-mandated factor and the regulatory baseline (Takeoff: 1.25, Landing: 1.43), then the system shall emit a WARNING notification (`WARN-PF-002`) alerting the pilot that the safety factor is below the recommended minimum.
+If the user-selected Operational Safety Factor is lower than the greater of the POH-mandated factor and the regulatory baseline (Takeoff: 1.25, Landing: 1.43), then the system shall emit a WARNING notification (`WARN-PF-002`) alerting the pilot that the safety factor is below the recommended minimum. Displayed safety factors are rounded down to two decimals, never up, so the warning never shows a factor equal to the minimum it violates; distances, triggers and the runway comparison use the unrounded factor.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/performance.safety-factor.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
 
