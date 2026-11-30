@@ -39,3 +39,33 @@ Das **Briefing Pack** öffnen, sobald es verfügbar ist. Aktuellen Stand und War
 ## 6. Offline und lokale Daten
 
 Die Anwendung zuerst online laden, damit die Produktionsversion zwischengespeichert wird, und das Flugzeug auf dem Gerät vorhalten. Danach können Vorbereitung sowie Briefing-Druck und PDF offline funktionieren. Wetterabruf benötigt eine Verbindung; offline ist keine aktuelle entfernte Sicherheitsversionsprüfung möglich. Profile, Sitzungsdaten und Einstellungen liegen im Browser auf diesem Gerät; das Löschen des Browserspeichers kann sie entfernen. Vor Löschen oder Gerätewechsel Backups exportieren. Cloud-Synchronisierung ist derzeit nicht verfügbar.
+
+## 7. Benachrichtigungsreferenz
+
+Benachrichtigungen zeigen einen Code. Die Tabelle nennt jeden Code, den die App anzeigen kann, mit Bedeutung, Auslöser und Prüfmöglichkeiten. Die Schwere steckt im Code (CRIT kritisch, ERR Fehler, WARN Warnung, INFO Information). Eine Benachrichtigung macht ein Ergebnis weder richtig noch gibt sie es frei; mit dem POH/AFM des Flugzeugs und offiziellen Quellen vergleichen.
+
+| Code | Bedeutung | Wann sie erscheint | Was geprüft werden kann |
+| --- | --- | --- | --- |
+| `CRIT-MB-001` | Schwerpunkt außerhalb der Flugzeughüllkurve | Der berechnete Schwerpunkt liegt außerhalb der im Profil definierten Hüllkurve. | Beladung, Hebelarme und Hüllkurve im Profil gegen das POH/AFM. |
+| `CRIT-MB-002` | Höchstzulässige Startmasse überschritten | Die Gesamtmasse überschreitet die MTOM des Profils. | Massen von Insassen, Gepäck und Kraftstoff samt Einheiten; die MTOM im Profil. |
+| `CRIT-MB-003` | Schwerpunktwanderung verlässt die Hüllkurve beim Kraftstoffverbrauch | Die Trendlinie oder der Verbrauchsbereich des Schwerpunkts verlässt die Hüllkurve an irgendeiner Stelle. | Tankfüllungen, Verbrauchsfolge und Hüllkurvendiagramm. |
+| `CRIT-MB-004` | Höchstzulässige Masse ohne Kraftstoff überschritten | Die Masse ohne Kraftstoff überschreitet die MZFM des Profils. | Beladung ohne Kraftstoff und die MZFM im Profil. |
+| `CRIT-PF-002` | Piste für die erforderliche Strecke nicht ausreichend | Die betrieblich erforderliche Strecke überschreitet die verfügbare Strecke (TORA oder LDA). | Deklarierte Pistenwerte, Tabellenstrecken, Korrekturen und Sicherheitsfaktor. |
+| `CRIT-SYS-001` | Kein gültiger Wägebericht | Das Flugzeugprofil enthält keinen Wägebericht als Berechnungsgrundlage. | Die Wägeberichte des Flugzeugs in Fleet. |
+| `CRIT-SYS-002` | Berechnung unerwartet fehlgeschlagen | Die Berechnung von Masse und Schwerpunkt hat einen unerwarteten Fehler ausgelöst. | Eingaben und Profildaten; korrigieren und erneut versuchen. |
+| `CRIT-UI-001` | Ungeprüfte Daten vorhanden | Speichern oder Export werden verwendet, während die Verifizierung des Profils nicht aktuell ist (Entwurf, nicht zugeordnet oder abgelaufen), oder das Briefing Pack enthält als [UNVERIFIED] markierte Werte. Diese Aktionen bleiben bis zur Bestätigung gesperrt. | Prüfstatus des Profils und etwaige [UNVERIFIED]-Werte; Profil nach Prüfung der Daten verifizieren oder zurückgehen und korrigieren. |
+| `CRIT-UI-002` | Niedriger Sicherheitsfaktor | Druck oder PDF-Export des Briefing Packs werden mit einem Sicherheitsfaktor unter dem größeren Wert aus POH-Minimum und Grundwert (Start 1,25, Landung 1,43) verwendet. Diese Aktionen bleiben bis zur Bestätigung gesperrt. | Gewählter Sicherheitsfaktor und der Faktor im POH/AFM; oder zurückgehen und korrigieren. |
+| `CRIT-WX-001` | Wind oder Böe überschreitet einen gespeicherten Grenzwert | Eine Wind- oder Böenkomponente überschreitet einen gespeicherten Limit-Wert. | Windeingaben und Richtungsbezug; Grenzwert und Quelle im Profil. |
+| `ERR-SYS-001` | Eingabevalidierung fehlgeschlagen | Eine Eingabe besteht die Validierung nicht. Die Meldung nennt Feld oder Tank und den Grund. | Den genannten Eintrag, seine Einheit und den gültigen Bereich; Tankfüllungen unterhalb des nicht ausfliegbaren Kraftstoffs. |
+| `INFO-AC-001` | Flugzeugprofil beim Laden übersprungen | Ein gespeichertes Profil konnte nicht migriert oder gelesen werden und wurde übersprungen, nicht gelöscht. | Die Details der Meldung; Profil bei Bedarf aus einem Backup erneut importieren. |
+| `INFO-SYS-001` | Update verfügbar oder gespeicherte Sitzung nicht wiederhergestellt | Eine neue App-Version wurde erkannt und bietet ein Neuladen an, oder gespeicherte Vorbereitungsdaten wurden nicht wiederhergestellt (neuere App-Version oder beschädigte Daten). | Bei Gelegenheit neu laden; Vorbereitungsdaten erneut eingeben, falls sie nicht wiederhergestellt wurden. |
+| `WARN-AC-001` | Doppelte Kennung | Die Kennung existiert bereits in der Flotte. | Die Kennung jedes Profils. |
+| `WARN-AC-002` | Entwurfsprofil in Verwendung | Eine Berechnung nutzt ein ungeprüftes Entwurfsprofil (Draft). | Das Profil gegen das POH/AFM prüfen, dann in Fleet verifizieren. |
+| `WARN-FE-001` | Kraftstoff für den geplanten Flug nicht ausreichend | Die geplante Flugzeit einschließlich Reserve überschreitet die berechnete Flugdauer. | Flugdauer, Verbrauch, Reserve und verfügbarer Kraftstoff. |
+| `WARN-FE-002` | Unbekannte Kraftstoffsorte | Die erste zulässige Kraftstoffsorte eines Tanks fehlt oder wird nicht erkannt; es wird eine konservative Ersatzdichte verwendet. | Zulässige Kraftstoffsorte im Profil und die resultierende Kraftstoffmasse. |
+| `WARN-MB-005` | Stationsgrenze überschritten | Die Beladung einer Station überschreitet deren definierte Grenze. | Beladung und Einheit der genannten Station gegen die Profilgrenze. |
+| `WARN-PF-001` | Ungeprüfte Hindernisdaten in Verwendung | Ein vom Piloten definiertes Hindernis ist aktiv. | Entfernung und Höhe des Hindernisses gegen offizielle Quellen. |
+| `WARN-PF-002` | Sicherheitsfaktor unter dem empfohlenen Minimum | Der gewählte Sicherheitsfaktor liegt unter dem größeren Wert aus POH-Vorgabe und Grundwert (Start 1,25, Landung 1,43). | Gewählter Sicherheitsfaktor und der Faktor im POH/AFM. |
+| `WARN-UI-001` | Eingabe außerhalb des Standardbereichs | QNH außerhalb 950–1100 hPa, Temperatur außerhalb −40–50 °C oder eine andere Eingabe außerhalb ihres üblichen Betriebsbereichs. Die Meldung nennt die Eingabe. | Den eingegebenen Wert und seine Einheit. |
+| `WARN-UQ-001` | Insassenstation mit Masse null | Eine erforderliche Insassenstation hat die Masse null. Die Meldung nennt die Station. | Ob die Station besetzt ist; die eingegebene Masse. |
+| `WARN-WX-001` | Wind oder Böe überschreitet einen demonstrierten Grenzwert | Eine Wind- oder Böenkomponente überschreitet einen gespeicherten Demonstrated-Wert. | Windeingaben und Richtungsbezug; Grenzwert und Quelle im Profil. |
