@@ -8,6 +8,7 @@ import { plainCopy, useDemoScratch } from '@/shared/composables/useDemoScratch'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { resolveScalar } from '@/core/logic/weather-inputs'
 import { usePressureAltitudeInput } from './pressure-altitude-input'
+import { useRangeConfirmation } from './range-confirmation'
 import { TEMPERATURE_ADVISORY_C } from '@/core/logic/pressure-altitude'
 import { assessPerformance, inspectTables, parseLookupNumber, type MassSource, type PerformanceAssessment } from '../services/poh-inspection'
 import { OPERATION_LABELS } from '../services/correction-source-messages'
@@ -36,7 +37,8 @@ type ComputedResult = { key: string; assessment: PerformanceAssessment; basis: s
  * can never display an older result.
  */
 export function usePerformanceStep(context: () => PerformanceStepContext) {
-  const pa = usePressureAltitudeInput()
+  const ctx = computed(context)
+  const pa = usePressureAltitudeInput(() => ctx.value.profile?.id ?? null)
   const runway = useManualRunwayStore()
   const units = useLoadedUnitPreferences()
   const weather = useWeatherInputsStore()
@@ -62,11 +64,12 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     return value !== null && (value < TEMPERATURE_ADVISORY_C.min || value > TEMPERATURE_ADVISORY_C.max)
       ? [`WARNING WARN-UI-001: Temperature ${value} °C is outside the standard ${TEMPERATURE_ADVISORY_C.min}–${TEMPERATURE_ADVISORY_C.max} °C range. Check the value.`] : []
   })
+  const temperatureConfirmation = useRangeConfirmation(() => temperatureWarnings.value.length
+    ? JSON.stringify([ctx.value.profile?.id ?? null, temperatureResolved.value]) : null)
   const corrections = reactive(emptyCorrectionInputs())
   const safetyFactors = reactive(defaultSafetyFactors())
   const obstacle = reactive(emptyObstacleInput())
   const obstacleAssessment = computed(() => assessObstacle(obstacle))
-  const ctx = computed(context)
   const manualConfiguration = ref<ManualConfiguration>('')
   watch(() => JSON.stringify(ctx.value.profile), () => { manualConfiguration.value = '' }, { flush: 'sync' })
 
@@ -74,6 +77,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     () => plainCopy({ pa: pa.snapshot(), temperature: temperature.value, corrections, safetyFactors, obstacle, manualConfiguration: manualConfiguration.value }),
     (saved) => {
       pa.restore(saved.pa)
+      temperatureConfirmation.clear()
       temperature.value = saved.temperature
       Object.assign(corrections, saved.corrections)
       Object.assign(safetyFactors, saved.safetyFactors)
@@ -255,6 +259,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     ] : []),
   ])])
 
-  return { pa, temperature, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, safetyFactors, obstacle, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
+  return { pa, temperatureConfirmation, temperature, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, safetyFactors, obstacle, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>

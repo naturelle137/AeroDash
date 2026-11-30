@@ -66,7 +66,7 @@ Notifications show a code. The table lists every code the app can show, with its
 | `WARN-MB-005` | Station limit exceeded | A station's load exceeds its defined limit. | The named station's load and unit against the profile limit. |
 | `WARN-PF-001` | Unverified obstacle data in use | A pilot-defined obstacle is active. | The obstacle's distance and height against official sources. |
 | `WARN-PF-002` | Safety factor below the recommended minimum | The selected safety factor is below the greater of the POH-mandated factor and the baseline (takeoff 1.25, landing 1.43). | The selected safety factor and the factor in the POH/AFM. |
-| `WARN-UI-001` | Input outside the standard range | QNH outside 950–1100 hPa, temperature outside −40–50 °C, or another input outside its standard operational range. The message names the input. | The entered value and its unit. |
+| `WARN-UI-001` | Input outside the standard range | QNH outside 950–1100 hPa, temperature outside −40–50 °C, or another input outside its standard operational range. The message names the input. | The entered value and its unit. In Performance, a QNH or temperature warning can be confirmed as intended; the confirmation covers that value and aircraft only, is not saved, and the warning stays active. |
 | `WARN-UQ-001` | Occupant station has zero mass | A required occupant station has a mass of zero. The message names the station. | Whether the station is occupied; the entered mass. |
 | `WARN-WX-001` | Wind or gust exceeds a demonstrated limit | A wind or gust component exceeds a stored Demonstrated limit value. | Wind inputs and reference direction; the limit and its source in the profile. |
 
