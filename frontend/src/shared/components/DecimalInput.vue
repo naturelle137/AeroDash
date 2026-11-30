@@ -1,5 +1,6 @@
 <template>
   <input
+    v-bind="$attrs"
     :id="id"
     type="text"
     :inputmode="min !== undefined && min >= 0 ? 'decimal' : 'text'"
@@ -9,7 +10,7 @@
     :placeholder="placeholder"
     :disabled="disabled"
     :aria-label="ariaLabel"
-    :aria-invalid="errorMessage ? 'true' : undefined"
+    :aria-invalid="errorMessage ? 'true' : ($attrs['aria-invalid'] as boolean | 'true' | 'false' | undefined)"
     :aria-describedby="errorMessage ? errorId : undefined"
     @input="onInput"
     @blur="onBlur"
@@ -27,6 +28,7 @@ export interface DecimalRejection {
 </script>
 
 <script setup lang="ts">
+defineOptions({ inheritAttrs: false })
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
 import { useDecimalValidity } from '@/shared/composables/useDecimalValidity'
 
