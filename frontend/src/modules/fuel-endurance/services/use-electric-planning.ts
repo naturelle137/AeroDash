@@ -1,11 +1,16 @@
 import { computed, ref, watch } from 'vue'
 import { calculateElectricAddedReserve, calculateElectricEndurance, calculateElectricEnergy } from '@/core/logic/electric-energy'
+import { useDemoScratch } from '@/shared/composables/useDemoScratch'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 
 export function useElectricPlanning() {
   const store = useMassBalanceStore()
   const available = ref(''), power = ref(''), minutes = ref(''), reserveMinutes = ref('')
   watch(() => store.aircraft?.id, () => { available.value = ''; power.value = ''; minutes.value = ''; reserveMinutes.value = '' }, { flush: 'sync' })
+  useDemoScratch(
+    () => ({ available: available.value, power: power.value, minutes: minutes.value, reserveMinutes: reserveMinutes.value }),
+    (saved) => { available.value = saved.available; power.value = saved.power; minutes.value = saved.minutes; reserveMinutes.value = saved.reserveMinutes },
+  )
   const decimal = (raw: string) => /^\d+(?:[.,]\d+)?$/.test(raw.trim()) ? Number(raw.trim().replace(',', '.')) : NaN
   const presentation = computed(() => {
     const pack = store.aircraft?.batteryPack
