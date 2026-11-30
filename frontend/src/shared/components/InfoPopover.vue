@@ -2,7 +2,7 @@
 import { onBeforeUnmount, ref, useId, watch } from 'vue'
 import { infoTerm, type InfoTermId } from '../i18n/info-terms'
 
-const props = defineProps<{ term: InfoTermId }>()
+const props = defineProps<{ term: InfoTermId; context?: string }>()
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
 const button = ref<HTMLButtonElement | null>(null)
@@ -36,7 +36,7 @@ onBeforeUnmount(unlisten)
 <template>
   <span ref="root" class="info-popover">
     <button ref="button" type="button" class="info-popover__button" :aria-expanded="open" :aria-controls="id"
-      :aria-label="`${text().label} info`" @click="open = !open">
+      :aria-label="`${props.context ? `${props.context}: ` : ''}${text().label} info`" @click="open = !open">
       <span aria-hidden="true">ⓘ</span>
     </button>
     <span v-show="open" :id="id" class="info-popover__body" role="note">
