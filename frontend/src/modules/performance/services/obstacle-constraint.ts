@@ -38,10 +38,17 @@ export function describeObstacle(assessment: ObstacleAssessment): string {
     : assessment.status === 'invalid' ? 'Invalid entry, not used' : 'None'
 }
 
+/** Rounds up at four significant digits so the displayed gradient is never below the calculated one; exact values stay unchanged. */
+export function roundUpFourSignificant(value: number): number {
+  if (!(value > 0) || !Number.isFinite(value)) return value
+  const scale = 10 ** (3 - Math.floor(Math.log10(value)))
+  return Math.ceil(value * scale - 1e-9) / scale
+}
+
 export function describeGradient(assessment: ObstacleAssessment): string {
   if (assessment.status !== 'active') return 'Not available'
   const gradient = obstacleGradient(assessment.height, assessment.heightUnit, assessment.distance, assessment.distanceUnit)
-  return gradient === null ? 'Cannot calculate for these values.' : `Approximately ${gradient.toPrecision(4)}%`
+  return gradient === null ? 'Cannot calculate for these values.' : `Approximately ${roundUpFourSignificant(gradient).toPrecision(4)}%`
 }
 
 export const OBSTACLE_SCOPE = 'The gradient is a straight-line height divided by distance from the runway reference; it does not account for ground roll, flight path, terrain or margins. Applicable climb performance is unavailable, so obstacle clearance cannot be determined. Verify using the POH/AFM and official sources.'

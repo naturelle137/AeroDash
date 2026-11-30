@@ -1,10 +1,10 @@
 import type { AircraftProfileWindLimit } from '../adapters/aircraft.schema'
 import { computeWindComponents, knotsPerUnit, reconcileReferences, type WindComponentInput } from './wind-components'
 
-export function compareWindLimits(input: WindComponentInput, limits?: AircraftProfileWindLimit[]) {
+export function compareWindLimits(input: WindComponentInput, limits?: AircraftProfileWindLimit[], gustSource: 'pilot' | 'retrieved' = 'pilot') {
   const steady = compare(input, limits, 'manual wind')
   const gust = computeWindComponents(input).status === 'valid' ? input.gustSpeed?.trim() : undefined
-  return gust ? [...steady, ...compare({ ...input, windSpeed: gust }, limits, 'manual gust')] : steady
+  return gust ? [...steady, ...compare({ ...input, windSpeed: gust }, limits, gustSource === 'retrieved' ? 'retrieved gust' : 'manual gust')] : steady
 }
 
 function compare(input: WindComponentInput, limits: AircraftProfileWindLimit[] | undefined, provenance: string) {
@@ -13,7 +13,7 @@ function compare(input: WindComponentInput, limits: AircraftProfileWindLimit[] |
   const speed = Number(input.windSpeed.replace(',', '.'))
   const angle = speed === 0 ? 0 : (reconcileReferences(input, Number(input.windDirection.replace(',', '.'))).direction! - Number(input.runwayHeading.replace(',', '.'))) * Math.PI / 180
   const knots = knotsPerUnit(result.unit)
-  const values = { MaxTotalWind: speed * knots, MaxTailwind: Math.max(0, -speed * Math.cos(angle) * knots), MaxCrosswind: Math.abs(speed * Math.sin(angle) * knots), ...(provenance === 'manual gust' ? { MaxGust: speed * knots } : {}) }
+  const values = { MaxTotalWind: speed * knots, MaxTailwind: Math.max(0, -speed * Math.cos(angle) * knots), MaxCrosswind: Math.abs(speed * Math.sin(angle) * knots), ...(provenance.endsWith(' gust') ? { MaxGust: speed * knots } : {}) }
   const labels = { MaxTotalWind: 'Total wind', MaxTailwind: 'Tailwind', MaxCrosswind: 'Crosswind', MaxGust: 'Gust' }
   return limits.flatMap(limit => {
     if (!(limit.component in values) || !Number.isFinite(limit.value) || limit.value < 0 || !['Limit', 'Demonstrated'].includes(limit.classification)) return []

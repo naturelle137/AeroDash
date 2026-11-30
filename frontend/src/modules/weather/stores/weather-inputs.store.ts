@@ -47,7 +47,7 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
   }
 
   function copyRetrieved(field: WeatherField, values: MetarValues, source: string): void {
-    if (field === 'wind' && values.wind) Object.assign(wind, { windDirection: values.wind.direction, windSpeed: values.wind.speed, unit: values.wind.unit, gustSpeed: '' })
+    if (field === 'wind' && values.wind) Object.assign(wind, { windDirection: values.wind.direction, windSpeed: values.wind.speed, unit: values.wind.unit, gustSpeed: values.wind.gust ?? '' })
     else if (field === 'temperature' && values.temperature !== undefined) temperature.value = values.temperature
     else if (field === 'qnh' && values.qnh !== undefined) Object.assign(qnh, { qnh: values.qnh, qnhUnit: 'hPa' })
     else return
