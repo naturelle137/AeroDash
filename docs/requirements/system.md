@@ -32,6 +32,8 @@ When the application initializes online, the system shall compare the local vers
 
 When a functional module emits a notification, the system shall make it available through the application’s shared notification interface.
 
+**Status:** Partially implemented. M&B, fuel/electric planning, Performance and wind limit notes publish through `useNotificationsStore`; fleet, session-restore and app-update notices remain separate. Test: `frontend/src/stores/__tests__/notifications.store.spec.ts`.
+
 ### REQ-SYS-008: Uniform Notification Model
 
 The system shall expose each notification with a unique ID, severity, message and persistence flag.

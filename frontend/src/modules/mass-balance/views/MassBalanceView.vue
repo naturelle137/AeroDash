@@ -6,7 +6,7 @@ import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.sto
 import type { MetarValues } from '@/modules/weather/metar-values'
 import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind'
 import { normalizeMassToKg, parseSourceUnit } from '@/core/logic/unit-normalization'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
@@ -28,7 +28,8 @@ import {
   type VerificationFreshness,
 } from '@/core/logic/profile-verification'
 import { useFuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-planning'
-import { useElectricPlanning } from '@/modules/fuel-endurance/services/use-electric-planning'
+import { ENERGY_WARNING_IDS, useElectricPlanning } from '@/modules/fuel-endurance/services/use-electric-planning'
+import { useNotificationsStore } from '@/stores/notifications.store'
 import ElectricEnergyCard from '@/modules/fuel-endurance/components/ElectricEnergyCard.vue'
 import FuelEnduranceCard from '@/modules/fuel-endurance/components/FuelEnduranceCard.vue'
 import InputGroupCard from '@/modules/mass-balance/components/InputGroupCard.vue'
@@ -647,10 +648,17 @@ const performanceContext = computed<PerformanceStepContext>(() => ({
   }),
 }))
 const performanceStep = usePerformanceStep(() => performanceContext.value)
-const activeSummaryNotifications = computed(() => [
-  ...store.notifications,
-  ...performanceStep.presentation.value.notifications,
-].filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
+// Each module replaces its own key on every recalculation; an emptied list clears it, so reset,
+// aircraft switch and invalidation need no separate path. Wind limit notes are published for
+// consumers but are not part of the active-warning summary.
+const sharedNotifications = useNotificationsStore()
+watch(() => store.notifications, (list) => {
+  sharedNotifications.replace('massBalance', list.filter(n => !ENERGY_WARNING_IDS.includes(n.id)))
+  sharedNotifications.replace('fuelEnergy', list.filter(n => ENERGY_WARNING_IDS.includes(n.id)))
+}, { immediate: true, flush: 'sync' })
+watch(() => performanceStep.presentation.value.notifications, list => sharedNotifications.replace('performance', list), { immediate: true, flush: 'sync' })
+onScopeDispose(() => (['massBalance', 'fuelEnergy', 'performance'] as const).forEach(m => sharedNotifications.clear(m)))
+const activeSummaryNotifications = computed(() => sharedNotifications.forModules(['massBalance', 'fuelEnergy', 'performance']).filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
 const unavailableAssessments = computed(() => [
   ...(!store.lastResult || store.hasErrorNotification || !performanceContext.value.ready ? ['Mass & Balance'] : []),
   ...((isElectric.value ? electricPlanning.presentation.value.reason : fuelPlanning.presentation.value.reason) ? [energySectionTitle.value] : []),
