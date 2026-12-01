@@ -20,13 +20,13 @@ The system shall provide aircraft profiles in a portable structured format.
 
 When equivalent physical inputs are expressed in different supported units, the system shall return physically equivalent calculation results.
 
-**Status:** Partial. Equivalence of kg/lb, m/in/ft, L/gal, wind speed units hPa/inHg/mmHg QNH and °C/°F temperature is tested in `frontend/src/core/logic/unit-equivalence.spec.ts`, `frontend/src/core/logic/unit-normalization.spec.ts` and `frontend/src/core/logic/temperature.spec.ts`. No input path exists for moment, distance (km/mi/nm) or altitude in m outside runway and field elevation, so no equivalence is checked for them.
+**Status:** Partial. Equivalence of kg/lb, m/in/ft, L/gal, wind speed units hPa/inHg/mmHg QNH, °C/°F temperature and direct pressure altitude ft/m (`frontend/src/modules/performance/composables/performance-step.int.spec.ts`) is tested in `frontend/src/core/logic/unit-equivalence.spec.ts`, `frontend/src/core/logic/unit-normalization.spec.ts` and `frontend/src/core/logic/temperature.spec.ts`. No input path exists for moment or distance (km/mi/nm), so no equivalence is checked for them.
 
 ### REQ-SYS-004: Supported Units
 
 The system shall accept input in these units: volume L/US gal; mass kg/lb; speed km/h, mph, kt, m/s; arm m/in/ft; moment kg·m/in-lb/ft-lb; temperature °C/°F (Weather and Performance pilot entries); altitude ft/m; distance km/mi/nm; pressure hPa/inHg/mmHg.
 
-**Status:** Partial. Symbols for every listed kind are pinned in `frontend/src/core/domain/units.spec.ts`. Inputs exist for volume and mass (fuel and station entry), wind speed (all four units), runway and field elevation (m/ft), QNH (hPa/inHg/mmHg) and Weather and Performance temperature (°C/°F; `frontend/src/core/logic/temperature.spec.ts`). No input accepts moment in-lb/ft-lb, distance km/mi/nm, or speed other than wind.
+**Status:** Partial. Symbols for every listed kind are pinned in `frontend/src/core/domain/units.spec.ts`. Inputs exist for volume and mass (fuel and station entry), wind speed (all four units, including Weather forecast entries; `frontend/src/modules/weather/components/ForecastSelection.spec.ts`), runway and field elevation (m/ft), QNH (hPa/inHg/mmHg, including Weather forecast entries) and Weather and Performance temperature (°C/°F; `frontend/src/core/logic/temperature.spec.ts`). No input accepts moment in-lb/ft-lb, distance km/mi/nm, or speed other than wind.
 
 ### REQ-SYS-005: Update Available Notification
 
@@ -44,7 +44,7 @@ When the application initializes online, the system shall compare the local vers
 
 When a functional module emits a notification, the system shall make it available through the application’s shared notification interface.
 
-**Status:** Partial. M&B, fuel/electric planning, Performance and wind limit notes share the `Notification` schema (`frontend/src/core/domain/notification.schema.ts`) and publish through `useNotificationsStore`; fleet, session-restore and app-update notices remain separate. Tests: `frontend/src/stores/__tests__/notifications.store.spec.ts`, `frontend/src/core/domain/notification.schema.spec.ts`.
+**Status:** Partial. M&B, fuel/electric planning, Performance and wind limit notes, the session-restore notice and the update-available notice (both INFO `INFO-SYS-001`, kept out of the warning summary, export gate and print) share the `Notification` schema (`frontend/src/core/domain/notification.schema.ts`) and publish through `useNotificationsStore`; fleet notices remain separate. Tests: `frontend/src/stores/__tests__/notifications.store.spec.ts`, `frontend/src/stores/__tests__/notices-shared.spec.ts`, `frontend/src/core/domain/notification.schema.spec.ts`.
 
 ### REQ-SYS-008: Uniform Notification Model
 
@@ -250,7 +250,7 @@ The system shall preserve aircraft values expressed in these supported units: vo
 
 The system shall display physical values in the user’s selected supported unit.
 
-**Status:** Partial. The user selects QNH (hPa/inHg/mmHg), field elevation and declared runway distance (m/ft) in `frontend/src/modules/performance/components/UnitPreferencesFieldset.vue`, temperature (°C/°F) at the Weather and Performance entries, and the mass (kg/lb) and arm (m/in/ft) display unit, with the derived moment unit, for M&B results and the load-station table; print, PDF and other M&B displays keep their current units. Volume and wind speed follow the entry or profile unit; pressure altitude is ft. No selection exists for distance km/mi/nm, altitude in m, or speed other than wind. Tests: `frontend/src/core/logic/unit-preferences.spec.ts`, `frontend/src/core/logic/temperature.spec.ts`, `frontend/src/core/logic/mb-display-units.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`.
+**Status:** Partial. The user selects QNH (hPa/inHg/mmHg), field elevation, declared runway distance and pressure altitude (m/ft), and Performance temperature (°C/°F), in `frontend/src/modules/performance/components/UnitPreferencesFieldset.vue`, temperature also at the Weather and Performance entries, and the mass (kg/lb) and arm (m/in/ft) display unit, with the derived moment unit, for M&B results and the load-station table; print, PDF and other M&B displays keep their current units. Saved preferences set only the unit of an empty entry; typed text converts only through the existing unit selector, and printed and exported briefings state the unit with each value. Volume and wind speed follow the entry or profile unit. No selection exists for distance km/mi/nm or speed other than wind. Tests: `frontend/src/core/logic/unit-preferences.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`, `frontend/src/core/logic/temperature.spec.ts`, `frontend/src/core/logic/mb-display-units.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`.
 
 ### REQ-SYS-052: Cold-start update
 

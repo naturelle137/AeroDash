@@ -46,7 +46,10 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
   const weather = useWeatherInputsStore()
   // The field is an override; blank means the shared Weather temperature is used.
   const temperature = ref('')
-  const temperatureUnit = ref<TemperatureUnit>('°C')
+  const temperatureUnit = ref<TemperatureUnit>(units.preferences.temperature)
+  watch(() => units.preferences.temperature, (unit) => {
+    if (temperature.value.trim() === '') temperatureUnit.value = unit
+  }, { flush: 'sync' })
   function setTemperatureUnit(unit: TemperatureUnit): void {
     const converted = convertTemperatureText(temperature.value, temperatureUnit.value, unit)
     temperatureUnit.value = unit
@@ -186,6 +189,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     const elevationOther = fieldElevation.unit === 'ft' ? `${declared.display.fieldElevationM} m` : `${declared.display.fieldElevationFt} ft`
     return {
       status: 'declared',
+      ...(runway.verification.state === 'verified' ? { verifiedAt: runway.verification.verifiedAt } : {}),
       label: `${aerodrome}${airportName ? ` (${airportName})` : ''} — runway ${designator}`,
       rows: [
         { label: 'TORA', value: `${tora.value} ${tora.unit} (${declared.display.toraM} m)` },
@@ -195,6 +199,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
         ...(slope ? [{ label: 'Declared slope', value: `${slope.percent} % ${slope.direction} (pilot-declared, unverified)` }] : []),
         { label: 'Field elevation', value: `${fieldElevation.value} ${fieldElevation.unit} (${elevationOther})` },
         { label: 'Source reference', value: `${source ?? 'Unknown'} (user-declared, unverified)` },
+        { label: 'Pilot verification', value: runway.verification.state === 'verified' ? `Verified against the entered source on ${runway.verification.verifiedAt} (UTC)` : runway.verification.state === 'expired' ? `Expired with the declared expiry date (verified ${runway.verification.verifiedAt} UTC)` : 'Not verified' },
         { label: 'Declared effective date', value: effectiveDate ?? 'Unknown' },
         { label: 'Declared expiry date (inclusive)', value: expiryDate ?? 'Unknown' },
         { label: 'Declared date check', value: `${runway.assessmentDate || 'Invalid date'}: ${runwayFreshness(declared.record.runway, runway.assessmentDate)}; source currency unverified` },
