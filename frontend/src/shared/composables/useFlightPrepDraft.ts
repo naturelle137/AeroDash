@@ -31,6 +31,7 @@ function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPl
       pressureAltitude: {
         method: pa.method.value,
         direct: pa.direct.value,
+        directUnit: pa.directUnit.value,
         qnh: pa.draft.qnh,
         qnhUnit: pa.draft.qnhUnit as QnhUnit,
         elevation: pa.draft.elevation,
@@ -96,6 +97,8 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     const { pa } = step
     step.temperature.value = p.temperature
     pa.method.value = p.pressureAltitude.method
+    // Unit before text: a unit change converts the existing text.
+    pa.directUnit.value = p.pressureAltitude.directUnit ?? 'ft'
     pa.direct.value = p.pressureAltitude.direct
     pa.draft.qnhUnit = p.pressureAltitude.qnhUnit
     pa.draft.qnh = p.pressureAltitude.qnh

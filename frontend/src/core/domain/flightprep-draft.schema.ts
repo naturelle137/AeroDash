@@ -35,6 +35,8 @@ export const FlightPrepDraftSchema = z.object({
     pressureAltitude: z.object({
       method: z.enum(['', 'direct', 'qnh-elevation']),
       direct: text,
+      // Absent in drafts saved before the unit selector; those were always ft.
+      directUnit: z.enum(LENGTH_UNITS).optional(),
       qnh: text,
       qnhUnit: z.enum(QNH_UNITS),
       elevation: text,

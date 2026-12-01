@@ -31,7 +31,7 @@ Given('a synthetic preparation at {int} pixels wide', async ({ page }, width: nu
   const picker = page.getByLabel('Select aircraft', { exact: true })
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
   await performance(page).getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await performance(page).getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+  await performance(page).getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await performance(page).getByLabel('Temperature (°C)', { exact: true }).fill('10')
   await expect(takeoff(page).locator('dd')).toHaveText(['220.0 m', '320.0 m'])
 })

@@ -31,7 +31,7 @@ test('performance entries survive an offline reload as a restored draft and can 
   await expect(page.getByRole('region', { name: 'Fuel planning results' })).toHaveCount(0)
   const perf = page.getByRole('region', { name: 'Performance', exact: true })
   await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await perf.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+  await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
   await expect(page.getByTestId('restored-draft-banner')).toHaveCount(0)
   // Debounced autosave of both stores.
@@ -55,7 +55,7 @@ test('performance entries survive an offline reload as a restored draft and can 
   await expect(page.getByRole('region', { name: 'Fuel planning results' })).toHaveCount(0)
   await expect(page.getByLabel('Planned flight duration (min)', { exact: true })).toHaveValue('120')
   await expect(page.getByLabel('Reserve duration (min)', { exact: true })).toHaveValue('30')
-  await expect(perf.getByLabel('Pressure altitude (ft)', { exact: true })).toHaveValue('1000')
+  await expect(perf.getByLabel('Pressure altitude', { exact: true })).toHaveValue('1000')
   await expect(perf.getByLabel('Temperature (°C)', { exact: true })).toHaveValue('10')
   await fuelCard.scrollIntoViewIfNeeded()
   await fuelCard.screenshot({ path: info.outputPath('fuel-ambiguous.png') })

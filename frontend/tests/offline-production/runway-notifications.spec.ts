@@ -65,7 +65,7 @@ test('current phase notifications and runway comparisons survive cached offline 
   await page.screenshot({ path: datePath, animations: 'disabled' })
   await info.attach('offline-runway-dates', { path: datePath, contentType: 'image/png' })
   await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await perf.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+  await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
   await perf.getByLabel('Applicable manual configuration').selectOption('s9')
   for (const phase of ['Takeoff', 'Landing']) {

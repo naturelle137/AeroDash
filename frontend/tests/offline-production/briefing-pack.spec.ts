@@ -155,7 +155,7 @@ test('complete current briefing pack with chart, persistent action and native st
     await fuel.getByLabel('Planning method').selectOption('direct')
     await fuel.getByLabel('Trip Fuel (kg)', { exact: true }).fill('20')
     await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-    await perf.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+    await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
     await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
     await action.click()
     await expect(preview.getByRole('region', { name: 'Current weather' })).toContainText('10 °C [UNVERIFIED]')
