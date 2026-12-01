@@ -1320,3 +1320,101 @@ describe('AircraftProfileSchema — stored aircraft data', () => {
     expect(result.data.ownerId).toBeNull()
   })
 })
+
+describe('AircraftProfileSchema — remaining stored aircraft data', () => {
+  const parse = (mutate: (p: Record<string, unknown>) => void) =>
+    AircraftProfileSchema.safeParse(cloneWith(mutate))
+
+  it('keeps every load point attribute, including a certification-category restriction (REQ-AD-002)', () => {
+    const result = parse((p) => {
+      p.loadPoints = [
+        {
+          name: 'Rear seat', arm: 1.2, armLookup: [], operationalLimit: 90, defaultQuantity: 75,
+          unit: 'kg', allowableCategories: ['Normal'], fuelTank: null,
+        },
+      ]
+    })
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.loadPoints[0]).toMatchObject({
+      name: 'Rear seat', arm: 1.2, operationalLimit: 90, defaultQuantity: 75, unit: 'kg', allowableCategories: ['Normal'],
+    })
+  })
+
+  it('keeps unusable fuel, all five fuel types and several named burn sequences per tank (REQ-AD-003)', () => {
+    const types = ['MoGas', 'AvGas 100LL', 'Jet A-1', 'AvGas UL91', 'Diesel']
+    const burnSequences = [
+      { sequenceName: 'Standard', ordinalPosition: 1 },
+      { sequenceName: 'Alternative', ordinalPosition: 2 },
+    ]
+    const result = parse((p) => {
+      p.loadPoints = [
+        {
+          name: 'Main tank', arm: 1, armLookup: [], operationalLimit: 100, defaultQuantity: 0, unit: 'L',
+          allowableCategories: null, fuelTank: { unusableFuel: 2.5, permissibleFuelTypes: types, burnSequences },
+        },
+      ]
+    })
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.loadPoints[0]!.fuelTank).toEqual({ unusableFuel: 2.5, permissibleFuelTypes: types, burnSequences })
+  })
+
+  it('rejects a burn sequence without a name or a positive whole ordinal (REQ-AD-003)', () => {
+    const tank = (burnSequence: unknown) =>
+      parse((p) => {
+        p.loadPoints = [
+          {
+            name: 'Tank', arm: 1, armLookup: [], operationalLimit: 100, defaultQuantity: 0, unit: 'L',
+            allowableCategories: null,
+            fuelTank: { unusableFuel: 1, permissibleFuelTypes: ['MoGas'], burnSequences: [burnSequence] },
+          },
+        ]
+      })
+    expect(tank({ sequenceName: '', ordinalPosition: 1 }).success).toBe(false)
+    expect(tank({ sequenceName: 'Standard', ordinalPosition: 0 }).success).toBe(false)
+    expect(tank({ sequenceName: 'Standard', ordinalPosition: 1.5 }).success).toBe(false)
+  })
+
+  it('accepts a moment graph and exactly 20 envelope points (REQ-AD-005)', () => {
+    const result = parse((p) => {
+      const category = (p.certificationCategories as Record<string, unknown>[])[0]!
+      category.graphType = 'moment'
+      category.envelope = Array.from({ length: 20 }, (_, i) => ({ armOrMoment: 300 + i, mass: 400 + i }))
+    })
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.certificationCategories[0]).toMatchObject({ graphType: 'moment' })
+    expect(result.data.certificationCategories[0]!.envelope).toHaveLength(20)
+  })
+
+  it('keeps the original source unit of aircraft values without conversion (REQ-AD-014)', () => {
+    const result = parse((p) => {
+      p.sourceUnit = 'lb-in'
+      const report = (p.weighingReports as Record<string, unknown>[])[0]!
+      report.bem = 915.5
+      report.emptyCg = 31.2
+      ;(p.loadPoints as Record<string, unknown>[])[0]!.unit = 'lb'
+    })
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.sourceUnit).toBe('lb-in')
+    expect(result.data.weighingReports[0]).toMatchObject({ bem: 915.5, emptyCg: 31.2 })
+    expect(result.data.loadPoints[0]!.unit).toBe('lb')
+  })
+
+  it.each(['  padded-owner  ', 'user-123'])('preserves the string owner %j exactly (REQ-AD-027)', (owner) => {
+    const result = parse((p) => { p.ownerId = owner })
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.ownerId).toBe(owner)
+  })
+
+  it.each([42, true, {}, []])('rejects the non-string owner %j (REQ-AD-028)', (owner) => {
+    expect(parse((p) => { p.ownerId = owner }).success).toBe(false)
+  })
+
+  it('accepts a null owner (REQ-AD-028)', () => {
+    expect(parse((p) => { p.ownerId = null }).success).toBe(true)
+  })
+})
