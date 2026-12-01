@@ -31,6 +31,14 @@ const modules: Module[] = [
     icon: 'mb',
   },
   {
+    id: 'fuel',
+    label: 'Fuel & Endurance',
+    description: 'Plan fuel and reserves in Flight Preparation',
+    path: '/mass-balance',
+    soon: false,
+    icon: 'fe',
+  },
+  {
     id: 'performance',
     label: 'Performance',
     description: 'Inspect four raw POH table distances within supported bounds',
@@ -45,14 +53,6 @@ const modules: Module[] = [
     path: '/weather',
     soon: false,
     icon: 'wx',
-  },
-  {
-    id: 'fuel',
-    label: 'Fuel & Endurance',
-    description: 'Plan fuel and reserves in Flight Preparation',
-    path: '/mass-balance',
-    soon: false,
-    icon: 'fe',
   },
   {
     id: 'fleet',
