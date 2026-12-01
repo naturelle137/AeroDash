@@ -5,7 +5,28 @@
  * @see docs/requirements/aircraft_management.md REQ-AC-002, REQ-AC-003
  */
 
-import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
+import type {
+  AircraftProfile,
+  AircraftProfileCertificationCategory,
+  AircraftProfileLoadPoint,
+} from '@/core/adapters/aircraft.schema'
+
+/** Mandatory envelope numbers entered (a cleared field is NaN) and 4–20 points. */
+export function envelopeComplete(cat: AircraftProfileCertificationCategory): boolean {
+  return (
+    Number.isFinite(cat.mtom) &&
+    cat.mtom > 0 &&
+    cat.envelope.length >= 4 &&
+    cat.envelope.length <= 20 &&
+    cat.envelope.every((p) => Number.isFinite(p.armOrMoment) && Number.isFinite(p.mass))
+  )
+}
+
+/** A station needs exactly one of fixed arm or lookup, and a fuel tank its unusable fuel. */
+export function loadPointNumbersComplete(lp: AircraftProfileLoadPoint): boolean {
+  if ((lp.arm !== null) === (lp.armLookup.length > 0)) return false
+  return !lp.fuelTank || (Number.isFinite(lp.fuelTank.unusableFuel) && lp.fuelTank.unusableFuel >= 0)
+}
 
 
 /**
