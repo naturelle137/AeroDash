@@ -196,6 +196,9 @@ function onSubmitFeature(input: FeatureRequestInput): void {
 }
 
 .contribute-view__popup-blocked a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font-weight: 600;
   color: inherit;
   text-decoration: underline;
