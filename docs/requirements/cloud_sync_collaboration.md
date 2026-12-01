@@ -23,53 +23,79 @@ export/import and local data erasure remain available without cloud or accounts.
 
 The system shall authenticate users via external Identity Providers (OIDC).
 
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+
 ### REQ-SC-002: Cloud Synchronization
 
 While an internet connection is available, the system shall synchronize local databases with the cloud backend.
+
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
 
 ### REQ-SC-003: Workspace Segregation
 
 The system shall give the user full access to their Personal Workspace.
 
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+
 ### REQ-SC-004: Role-based Access Control
 
 While the user is an Org Admin, the system shall permit management of organization users.
+
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
 
 ### REQ-SC-005: Share-Code Generation
 
 The system shall allow users to share individual aircraft profiles via a generated unique alphanumeric ID (Share-Code).
 
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+
 ### REQ-SC-006: Share-Code Import
 
 When a valid Share-Code is entered, the system shall import a copy of the referenced aircraft profile into the user's Personal Workspace.
+
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
 
 ### REQ-SC-007: JSON Export
 
 When the user exports aircraft profiles, the system shall produce a local JSON exchange file.
 
+**Status:** Implemented. Local export only: one profile as an `aerodash-aircraft` file and the whole fleet from Privacy. Tests: `frontend/src/modules/aircraft/__tests__/profile.import.spec.ts`, `frontend/src/modules/aircraft/__tests__/data-rights.service.int.spec.ts`.
+
 ### REQ-SC-008: JSON Import Validation
 
 When a local aircraft JSON file passes schema validation, the system shall import its aircraft profiles.
+
+**Status:** Implemented. Imported profiles are new unverified drafts; fleet restore is atomic. Tests: `frontend/src/modules/aircraft/__tests__/profile.import.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.import.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.restore.int.spec.ts`, `frontend/tests/offline-production/fleet-restore.spec.ts`.
 
 ### REQ-SC-009: Organization conflicts
 
 If Organization Data conflicts during synchronization, then the system shall retain the cloud version as the read-only local version.
 
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+
 ### REQ-SC-010: Organization segregation
 
 The system shall restrict Organization Workspace access to the user’s assigned organization roles.
+
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
 
 ### REQ-SC-011: Fleet admin
 
 While the user is a Fleet Admin, the system shall permit aircraft profile creation.
 
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+
 ### REQ-SC-012: Member aircraft access
 
 While the user is a Member, the system shall restrict organization aircraft profiles to read-only access.
 
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+
 ### REQ-SC-013: Member flight plans
 
 While the user is a Member, the system shall permit creation of their own flight plans using organization aircraft profiles.
+
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
 
 ### REQ-SC-014: Flight-plan JSON export
 
@@ -84,58 +110,88 @@ results, acknowledgements, aircraft profile data and notes. It is an unverified
 snapshot, not an approval; import and round-trip are not supported. Export is
 local and does not transmit data.
 
+**Status:** Implemented. Local export of the current Flight Preparation entries only; no flight-plan storage, import or sharing exists. Tests: `frontend/src/modules/export/flight-prep-json.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`, `frontend/tests/offline-production/flight-prep-json.spec.ts`.
+
 ### REQ-SC-015: Reject invalid JSON
 
 If an aircraft JSON file fails schema validation, then the system shall reject it before storage.
+
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/profile.import.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.import.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.restore.int.spec.ts`.
 
 ### REQ-SC-016: Workspace isolation
 
 The system shall keep Personal Workspace data separate from Organization Workspace data.
 
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+
 ### REQ-SC-017: Organization fleet management
 
 While the user is an Org Admin, the system shall permit management of the organization fleet.
+
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
 
 ### REQ-SC-018: Fleet admin update
 
 While the user is a Fleet Admin, the system shall permit aircraft profile updates.
 
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+
 ### REQ-SC-019: Fleet admin deletion
 
 While the user is a Fleet Admin, the system shall permit aircraft profile deletion.
+
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
 
 ### REQ-SC-020: Member plan editing
 
 While the user is a Member, the system shall permit editing of their own flight plans using organization aircraft profiles.
 
+**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+
 ### REQ-SC-021: Remote processing prerequisite
 
 Before OIDC, cloud synchronization, network Share-Code or organization synchronization code is integrated, the project shall record CTO release of the operation-specific gate in ADR-014.
+
+**Status:** Not implemented. ADR-014 defines the gate; no CTO release is recorded and no remote code is integrated (see #285).
 
 ### REQ-SC-022: Existing local data publication
 
 When connectivity returns or the app is upgraded, the system shall retain existing local records without automatically uploading them.
 
+**Status:** Implemented. No upload code exists; records stay in local storage. Test: `frontend/src/modules/connectivity/connectivity.store.spec.ts` (no request when connectivity returns, local record kept).
+
 ### REQ-SC-023: Unapproved local handover copy
 
 When the user selects the student handover label, the briefing pack shall identify the copy as unapproved and state that instructor review and authenticated counter-signature are not recorded by AeroDash.
+
+**Status:** Implemented. Tests: `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/happy-path.feature`.
 
 ### REQ-SC-024: Handover names and review block
 
 Where the student handover label is selected, the briefing pack shall print optional entered student and instructor names marked self-declared and unverified, followed by a blank review block, without storing the names.
 
+**Status:** Implemented. Tests: `frontend/src/modules/export/briefing-pdf.int.spec.ts` (labels, blank signature line, names not stored and cleared on reopening), `frontend/tests/e2e/features/phase-b-flight-preparation/happy-path.feature`.
+
 ### REQ-SC-025: Handover note
 
 Where the student handover label is selected, the briefing pack shall include an optional entered note marked self-declared and unverified without storing it.
+
+**Status:** Implemented. Tests: `frontend/src/modules/export/briefing-pdf.int.spec.ts` (note printed and in the PDF, not stored), `frontend/tests/e2e/features/phase-b-flight-preparation/happy-path.feature`.
 
 ### REQ-SC-026: Handover file export
 
 When the user saves a handover file, the system shall write the entered Mass & Balance, fuel and performance values, the aircraft registration and the export time as an unreviewed file without approval, signature or station verification fields.
 
+**Status:** Implemented. Tests: `frontend/src/core/logic/handover.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`.
+
 ### REQ-SC-027: Handover file import
 
 When the user opens a handover file for the loaded aircraft, the system shall validate it, apply its entries as unverified edits and state that the preparation is unreviewed and not approved.
 
+**Status:** Implemented. Tests: `frontend/src/core/logic/handover.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`.
+
 ### REQ-SC-028: Handover file refusal
 
 If a handover file is invalid, oversize, newer than this build, contains an approval field, or does not match the loaded aircraft's registration, station names and units, and category, the system shall import nothing and state the reason.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/handover.spec.ts` (invalid, oversize, newer version, approval fields, layout mismatch), `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts` (refusal reason shown, entries unchanged).
