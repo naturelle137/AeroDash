@@ -18,10 +18,11 @@
           :id="`${sectionId}-bem-${idx}`"
           :model-value="report.bem"
           :min="0.001"
+          required
           thousands-ambiguous
           ambiguity-label="BEM"
           placeholder="e.g. 432.5"
-          @update:model-value="(v) => patchRow(idx, { bem: v ?? 0 })"
+          @update:model-value="(v) => patchRow(idx, { bem: v ?? Number.NaN })"
         />
       </div>
       <div class="field-group">
@@ -29,8 +30,9 @@
         <DecimalInput
           :id="`${sectionId}-cg-${idx}`"
           :model-value="report.emptyCg"
+          required
           placeholder="e.g. 1.882"
-          @update:model-value="(v) => patchRow(idx, { emptyCg: v ?? 0 })"
+          @update:model-value="(v) => patchRow(idx, { emptyCg: v ?? Number.NaN })"
         />
       </div>
       <div class="field-group">
@@ -98,7 +100,7 @@ const emit = defineEmits<{
 
 const rowErrors = computed(() =>
   props.modelValue.map(
-    (r) => !r.weighingDate || !r.validFrom || !Number.isFinite(r.bem) || r.bem <= 0,
+    (r) => !r.weighingDate || !r.validFrom || !Number.isFinite(r.bem) || r.bem <= 0 || !Number.isFinite(r.emptyCg),
   ),
 )
 
@@ -117,7 +119,7 @@ function patchRow(idx: number, changes: Partial<AircraftProfileWeighingReport>):
 
 function addRow(): void {
   const today = new Date().toISOString().slice(0, 10)
-  const next = [...props.modelValue, { bem: 1, emptyCg: 0, weighingDate: today, validFrom: today }]
+  const next = [...props.modelValue, { bem: Number.NaN, emptyCg: Number.NaN, weighingDate: today, validFrom: today }]
   emit('update:modelValue', next)
 }
 
