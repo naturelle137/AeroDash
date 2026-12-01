@@ -125,3 +125,11 @@ passenger stations at numeric zero. No empty-seat warning or missing-mass
 confirmation appears. A required crew aggregate at zero still warns; blank or
 invalid passenger input blocks calculation until corrected. Draft-profile and
 other safety warnings remain visible.
+
+### UJ-STRESS-002: Change during briefing
+
+A pilot changes a preparation input while the Briefing Pack is open. The previous snapshot is withdrawn before print or PDF, and reopening shows the current result. Evidence: `stress-invalidation.feature`, UJ-STRESS-002 (Chromium).
+
+### UJ-STRESS-003: Reload during preparation
+
+A pilot reloads after saving a runway and making an unsaved edit. The saved runway returns, the unsaved edit does not, and no previous Performance result is presented as current. Evidence: `stress-invalidation.feature`, UJ-STRESS-003 (Chromium). Synthetic data verifies software wiring only.

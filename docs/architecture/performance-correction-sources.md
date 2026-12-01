@@ -140,11 +140,13 @@ AeroDash holds one surface condition per runway, so only one row beyond 5a is ev
 | :----------------- | :------- | :----- |
 | `long-grass` (grass, unpaved; >3-8 cm) | **Estimable:** 5a then 5e, ×1.20 × 1.20 | Bounds match the source (short ≤3 cm, long max 8 cm); 5a is "immer" on grass |
 | `damaged-turf` (grass, unpaved) | **Estimable:** 5a then 5d, ×1.20 × 1.10 | One source row, no precondition |
-| `wet-grass`, `wet-unpaved` | Unsupported | "Wet" spans damp ground (5b) and puddles (6a); the source separates them by a thumb test and a depth |
+| `wet-grass` (grass) after explicit pilot confirmation of "damp grass, no standing water" | **Estimable:** 5a then 5b, ×1.20 × 1.10, after slope | Source thumb test: "Bei Daumendruck auf nacktem Boden bleibt ein Feuchtigkeitfilm auf dem Finger zurück." The pilot confirms it; AeroDash never infers it. The confirmation is saved with the runway; any change of condition or surface withdraws it and the result |
+| `wet-grass` without the confirmation, `wet-unpaved` | Unsupported | "Wet" spans damp ground (5b) and puddles (6a); the source separates them by a thumb test and a depth. The correction is disclosed as not applied |
 | `soft-ground`, `wet-soft-ground` | Unsupported | Source does not say whether 5b is also taken for soft ground ("zutreffendenfalls"); omitting it understates, adding it is an unstated reading |
 | paved `standing-water`, `slush` with explicit depth >0 and ≤1 cm | **Estimable:** 6a, ×1.30 on the ground roll, after slope | The pilot enters the depth in cm; it is never inferred. Zero is rejected: no depth is not standing water (choose Wet, which stays unsupported). The depth is saved with the runway and any change withdraws the result |
 | paved `standing-water`, `slush` without depth, or deeper than 1 cm | Unsupported | 6a is defined only for max 1 cm; the correction is disclosed as not applied |
-| paved `snow`, grass/unpaved `snow-ice` | Unsupported | 6b/6c need snow type and depth; AeroDash records neither |
+| paved `snow` with explicit snow type and depth: normal-moist >0 and ≤5 cm, or powder >0 and ≤8 cm | **Estimable:** 6b ×1.50 / 6c ×1.25 on the ground roll, after slope | The pilot selects the type and enters the depth in cm; neither is inferred. A missing type, zero or deeper depth discloses the correction as not applied. Type and depth are saved with the runway and any change withdraws the result |
+| grass/unpaved `snow-ice`, paved `ice` | Unsupported | `snow-ice` does not separate snow from ice; ice has no row |
 | paved `wet`, `ice` | Unsupported | No source row |
 
 Landing and tailwind stay unsupported: the source has no landing table or tailwind value. Each estimable row carries the same caveat as 5a: percentages are for the distance to 15 m, applied here to the ground roll only, so stacked rows (+44 % for long grass, +32 % for damaged turf on the roll) understate the source's own reading. The `ESTIMATED (FSM 3/75)` marking and disclosure remain mandatory. No value outside the table above may be used.

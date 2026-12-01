@@ -21,6 +21,7 @@ With a fixed check date, separate totals use the device local date for compariso
 | :--- | :--- |
 | Aerodrome, runway designator | Required trimmed text, 1–40 and 1–20 characters, no control characters |
 | TORA, LDA | Separate required decimal values, finite and > 0, each with explicit `m` or `ft`; optional TODA uses the same validation |
+| Decimal separator | TORA, LDA, TODA, field elevation, depth and heading accept one comma or point; repeated or mixed separators are rejected; a comma plus exactly three digits in a distance or elevation is rejected as ambiguous |
 | Field elevation | Required finite decimal, zero/negative allowed, explicit `m` or `ft` |
 | Surface | Required type (paved, grass/unpaved) and a condition from REQ-AP-004/REQ-AP-008 |
 
@@ -87,6 +88,7 @@ remain unchanged. A comparison is not operational approval or a go/no-go decisio
 ## Save time and source currency
 
 `savedAt` serializes the save date supplied by P2 (defaulting to the local clock).
+The runway panel shows it as `YYYY-MM-DD HH:MM UTC` (to the minute, independent of device locale and time zone, matching the UTC date checks); an unparseable stored time shows as unavailable. Stored data and export keep the original value.
 The store's `current` state means valid saved values equal the current form;
 it does not mean current source information. No external source is verified.
 Publication and NOTAM coverage remain unknown; effective and expiry dates are optional pilot declarations.

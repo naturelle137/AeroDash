@@ -443,9 +443,96 @@ describe('corrected distances in the performance step', () => {
       effect.stop()
     })
 
+    describe('paved snow with explicit type and depth', () => {
+      const saveSnow = (runway: ReturnType<typeof fsmSetup>['runway'], snowType: string, surfaceDepthCm: string) => {
+        Object.assign(runway.draft, { surfaceCondition: 'snow', snowType, surfaceDepthCm }); runway.save()
+      }
+      it('applies row 6b or 6c on the ground roll and withdraws on edit or out-of-range depth', () => {
+        const effect = effectScope()
+        effect.run(() => {
+          const { step, runway } = fsmSetup('paved', 'dry')
+          Object.assign(step.corrections.takeoff, { headwind: '0', slope: '2' })
+          saveSnow(runway, 'normal-moist', '5')
+          const moist = corrected(step, 0)
+          if (moist.status !== 'applied') throw new Error('expected applied')
+          expect(moist.rows[0]!.corrected).toBe(`${Math.ceil(220 * 1.2 * 1.5)} m ESTIMATED (FSM 3/75)`)
+          expect(moist.notes.join(' ')).toContain('6b (normal / moist snow, maximum 5 cm): +50 %')
+          runway.draft.snowType = 'powder'
+          expect(corrected(step, 0).status).toBe('unavailable')
+          saveSnow(runway, 'powder', '8')
+          const powder = corrected(step, 0)
+          if (powder.status !== 'applied') throw new Error('expected applied')
+          expect(powder.rows[0]!.corrected).toBe(`${Math.ceil(220 * 1.2 * 1.25)} m ESTIMATED (FSM 3/75)`)
+          saveSnow(runway, 'normal-moist', '8')
+          const deep = corrected(step, 0)
+          if (deep.status !== 'applied') throw new Error('expected applied')
+          expect(deep.rows[0]!.corrected).toBe(`${Math.ceil(220 * 1.2)} m ESTIMATED (FSM 3/75)`)
+          expect(deep.partial).toBe(true)
+          expect(deep.notes.join(' ')).toContain('snow correction was not applied')
+          saveSnow(runway, '', '3')
+          const untyped = corrected(step, 0)
+          expect(untyped.status === 'applied' && untyped.notes.join(' ')).toContain('no type')
+        })
+        effect.stop()
+      })
+    })
+
+    describe('damp grass with explicit confirmation', () => {
+      const saveDamp = (runway: ReturnType<typeof fsmSetup>['runway'], confirmed: boolean, surfaceCondition = 'wet-grass') => {
+        Object.assign(runway.draft, { surfaceCondition, surfaceDampConfirmed: confirmed }); runway.save()
+      }
+      it('applies 5a then 5b after slope, marks it estimated and withdraws on edit, condition or surface change', () => {
+        const effect = effectScope()
+        effect.run(() => {
+          const { step, runway } = fsmSetup('unpaved', 'dry-short-grass')
+          Object.assign(runway.draft, { surfaceType: 'grass' })
+          saveDamp(runway, false)
+          Object.assign(step.corrections.takeoff, { headwind: '0', slope: '2' })
+          const unconfirmed = corrected(step, 0)
+          if (unconfirmed.status !== 'applied') throw new Error('expected applied')
+          expect(unconfirmed.rows[0]!.corrected).toBe(`${Math.ceil(220 * 1.2)} m ESTIMATED (FSM 3/75)`)
+          expect(unconfirmed.partial).toBe(true)
+          expect(unconfirmed.notes.join(' ')).toContain('wet grass correction was not applied')
+          saveDamp(runway, true)
+          const item = corrected(step, 0)
+          if (item.status !== 'applied') throw new Error('expected applied')
+          expect(item.rows[0]!.corrected).toBe(`${Math.ceil(220 * 1.2 * 1.2 * 1.1)} m ESTIMATED (FSM 3/75)`)
+          expect(item.notes.join(' ')).toContain('rows 5a and 5b')
+          runway.draft.surfaceDampConfirmed = false
+          expect(corrected(step, 0).status).toBe('unavailable')
+          runway.save()
+          // Changing the condition withdraws the confirmation; returning to Wet needs a new one.
+          Object.assign(runway.draft, { surfaceCondition: 'dry-short-grass' })
+          expect(runway.draft.surfaceDampConfirmed).toBe(false)
+          saveDamp(runway, true)
+          Object.assign(runway.draft, { surfaceCondition: 'long-grass' })
+          Object.assign(runway.draft, { surfaceCondition: 'wet-grass' })
+          expect(runway.draft.surfaceDampConfirmed).toBe(false)
+        })
+        effect.stop()
+      })
+      it('keeps landing unchanged and a pilot surface correction in precedence', () => {
+        const effect = effectScope()
+        effect.run(() => {
+          const { step, runway } = fsmSetup('unpaved', 'dry-short-grass')
+          Object.assign(runway.draft, { surfaceType: 'grass' })
+          saveDamp(runway, true)
+          Object.assign(step.corrections.takeoff, { headwind: '0', slope: '0', surfaceFactor: '1.5', surfaceSource: 'Synthetic section' })
+          const item = corrected(step, 0)
+          if (item.status !== 'applied') throw new Error('expected applied')
+          expect(item.rows[0]!.corrected).toContain(`${Math.ceil(220 * 1.5)} m`)
+          expect(item.notes.join(' ')).not.toContain('rows 5a and 5b')
+          Object.assign(step.corrections.landing, { headwind: '0', slope: '0' })
+          const landing = corrected(step, 1)
+          expect(landing.status === 'applied' && landing.rows[0]!.corrected).not.toContain('FSM')
+        })
+        effect.stop()
+      })
+    })
+
     describe('paved standing water and slush with explicit depth', () => {
       const saveDepth = (runway: ReturnType<typeof fsmSetup>['runway'], surfaceDepthCm: string, surfaceCondition = 'standing-water') => {
-        Object.assign(runway.draft, { surfaceCondition, surfaceDepthCm }); runway.save()
+        Object.assign(runway.draft, { surfaceCondition, surfaceDepthCm, snowType: '' }); runway.save()
       }
       it.each(['standing-water', 'slush'])('applies +30 %% on the ground roll of %s for a saved depth and invalidates on edit', (condition) => {
         const effect = effectScope()

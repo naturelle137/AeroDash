@@ -48,7 +48,7 @@ When calculating performance, the system shall report Available Runway minus Ope
 
 The system shall calculate the required geometric gradient from a pilot-entered obstacle height and horizontal distance.
 
-**Status:** Implemented. The geometric height/distance gradient is shown; available data does not support a clearance determination. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts` (synthetic obstacle).
+**Status:** Implemented. The displayed gradient is rounded up at four significant digits, never down; exact values are unchanged. The geometric height/distance gradient is shown; available data does not support a clearance determination. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts` (synthetic obstacle).
 
 ### REQ-PF-009: Unverified Obstacle Notification
 
@@ -100,7 +100,7 @@ If the Operational Required Distance exceeds the published Available Distance (T
 
 ### REQ-PF-016: Low Safety Factor Warning
 
-If the user-selected Operational Safety Factor is lower than the greater of the POH-mandated factor and the regulatory baseline (Takeoff: 1.25, Landing: 1.43), then the system shall emit a WARNING notification (`WARN-PF-002`) alerting the pilot that the safety factor is below the recommended minimum.
+If the user-selected Operational Safety Factor is lower than the greater of the POH-mandated factor and the regulatory baseline (Takeoff: 1.25, Landing: 1.43), then the system shall emit a WARNING notification (`WARN-PF-002`) alerting the pilot that the safety factor is below the recommended minimum. Displayed safety factors are rounded down to two decimals, never up, so the warning never shows a factor equal to the minimum it violates; distances, triggers and the runway comparison use the unrounded factor.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/performance.safety-factor.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
 
@@ -132,7 +132,7 @@ When calculating performance, the system shall calculate Landing Distance from 5
 
 If the POH has no correction for a parameter, then the system shall use the applicable FSM 3/75 fallback defined in the [source contract](../architecture/performance-correction-sources.md#fsm-375-estimate-req-pf-021).
 
-**Status:** Partial. Take-off fallback is implemented for uphill slope, dry short grass, long grass, damaged turf, and paved standing water or slush with a pilot-entered depth above 0 and at most 1 cm, compounded per the [source contract](../architecture/performance-correction-sources.md#combination-rule-stated-by-the-source); landing, wind and other surfaces without applicable manual corrections remain disclosed as uncorrected. Tests: `frontend/src/core/logic/performance.fsm-estimates.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
+**Status:** Partial. Take-off fallback is implemented for uphill slope, dry short grass, long grass, damaged turf, grass Wet after the pilot's explicit damp-grass confirmation (no standing water), paved standing water or slush with a pilot-entered depth above 0 and at most 1 cm, and paved snow with a pilot-selected type and depth (normal-moist up to 5 cm, powder up to 8 cm), compounded per the [source contract](../architecture/performance-correction-sources.md#combination-rule-stated-by-the-source); landing, wind and other surfaces without applicable manual corrections remain disclosed as uncorrected. Tests: `frontend/src/core/logic/performance.fsm-estimates.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
 
 ### REQ-PF-022: Whole-distance corrections
 
@@ -387,13 +387,19 @@ When Flight Prep computes takeoff distances, the system shall use its current va
 
 ### REQ-PF-070: Current landing mass
 
-When Flight Prep computes landing distances, the system shall use its current valid trip-arrival mass.
+When Flight Prep computes landing distances for a combustion aircraft, the system shall use its current valid trip-arrival mass.
 
 **Status:** Implemented. Tests: `frontend/src/modules/performance/services/flight-prep-masses.spec.ts`, `frontend/src/modules/performance/services/poh-inspection.spec.ts`.
 
+### REQ-PF-088: Electric landing mass
+
+When Flight Prep computes landing distances for an electric aircraft, the system shall use its current valid M&B takeoff mass and state that electric energy use does not reduce mass.
+
+**Status:** Implemented. Tests: `frontend/src/modules/performance/services/flight-prep-masses.spec.ts`, `frontend/tests/offline-production/electric-energy.spec.ts`.
+
 ### REQ-PF-071: Independent phase availability
 
-If trip-arrival mass is unavailable or invalid, then the system shall block landing distances independently of valid takeoff distances.
+If the landing mass is unavailable or invalid, then the system shall block landing distances independently of valid takeoff distances.
 
 **Status:** Implemented. Tests: `frontend/src/modules/performance/services/flight-prep-masses.spec.ts`, `frontend/src/modules/performance/services/poh-inspection.spec.ts`.
 
@@ -475,7 +481,7 @@ When any input, profile, mass or runway changes, the system shall revoke the ext
 
 **Status:** Implemented. Tests: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
 
-### REQ-PF-085: Pilot-entered surface multiplier
+### REQ-PF-089: Pilot-entered surface multiplier
 
 When a pilot supplies a positive finite surface multiplier and its source and section, the system shall apply it to the ground roll for the selected operation in place of the built-in surface correction.
 

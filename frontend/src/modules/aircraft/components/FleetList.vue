@@ -263,7 +263,11 @@ import {
   evaluateVerificationFreshness,
   type VerificationFreshness,
 } from '@/core/logic/profile-verification'
-import { useFleetStore, type VerificationSignoff } from '../stores/fleet.store'
+import {
+  NoActiveWeighingReportError,
+  useFleetStore,
+  type VerificationSignoff,
+} from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { fleetRepository } from '../services/fleet.repository'
 import { downloadProfileAsJson } from '../services/profile.import'
@@ -272,18 +276,20 @@ import PerformanceTablesReview from './PerformanceTablesReview.vue'
 import VerifyProfileDialog from './VerifyProfileDialog.vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import UndoToast from '@/shared/components/UndoToast.vue'
+import { useUtcClock } from '@/shared/composables/useUtcClock'
 
 
 const router = useRouter()
 const route = useRoute()
 const fleetStore = useFleetStore()
 const activeStore = useActiveAircraftStore()
+const now = useUtcClock()
 
 // ─── REQ-AC-007: verification provenance + expiry display ──────────────────
 
 /** Freshness of a profile's verification, evaluated against the current date. */
 function freshnessFor(profile: AircraftProfile): VerificationFreshness {
-  return evaluateVerificationFreshness(profile, new Date())
+  return evaluateVerificationFreshness(profile, now.value)
 }
 
 /** Human one-line provenance summary, or null when there is nothing to show. */
@@ -347,8 +353,11 @@ async function onConfirmVerify(signoff: VerificationSignoff): Promise<void> {
       await fleetStore.verifyProfile(profile.id, signoff)
     }
     pendingVerify.value = null
-  } catch {
-    verifyError.value = 'Verification could not be saved. Please try again.'
+  } catch (error) {
+    verifyError.value =
+      error instanceof NoActiveWeighingReportError
+        ? `Verification refused. ${error.message}`
+        : 'Verification could not be saved. Please try again.'
   } finally {
     verifyBusy.value = false
   }

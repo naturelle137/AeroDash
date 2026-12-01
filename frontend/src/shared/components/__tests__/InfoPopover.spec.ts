@@ -1,11 +1,11 @@
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import InfoPopover from '../InfoPopover.vue'
-import { INFO_TERMS, infoTerm } from '../../i18n/info-terms'
+import { INFO_TERMS, currentLocale, infoTerm } from '../../i18n/info-terms'
 
 // REQ-UI-012
 describe('InfoPopover', () => {
-  afterEach(() => { document.documentElement.lang = 'en' })
+  afterEach(() => { document.documentElement.lang = 'en'; vi.restoreAllMocks() })
   const make = (term: keyof typeof INFO_TERMS = 'qnh') => mount(InfoPopover, { props: { term }, attachTo: document.body })
 
   it('is a collapsed, named button with a touch target of 44 px', () => {
@@ -15,6 +15,11 @@ describe('InfoPopover', () => {
     expect(button.attributes('aria-expanded')).toBe('false')
     expect(wrapper.get('[role=note]').isVisible()).toBe(false)
     wrapper.unmount()
+  })
+
+  it('distinguishes repeated terms by context', () => {
+    const wrapper = mount(InfoPopover, { props: { term: 'safetyFactor', context: 'takeoff' } })
+    expect(wrapper.get('button').attributes('aria-label')).toBe('takeoff: Safety factor info')
   })
 
   it('opens on activation and shows the generic explanation', async () => {
@@ -48,11 +53,28 @@ describe('InfoPopover', () => {
     wrapper.unmount()
   })
 
-  it('renders German text when the document language is German', () => {
-    document.documentElement.lang = 'de'
+  it('renders German text for a German browser despite the static lang="en"', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
+    document.documentElement.lang = 'en'
+    expect(currentLocale()).toBe('de')
     const wrapper = make('pressureAltitude')
     expect(wrapper.get('button').attributes('aria-label')).toBe('Druckhöhe info')
     wrapper.unmount()
+  })
+
+  it('renders English text for an English browser even if the document says German', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-GB')
+    document.documentElement.lang = 'de'
+    expect(currentLocale()).toBe('en')
+    const wrapper = make('pressureAltitude')
+    expect(wrapper.get('button').attributes('aria-label')).toBe('Pressure altitude info')
+    wrapper.unmount()
+  })
+
+  it('falls back to the document language when the browser reports none', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('')
+    document.documentElement.lang = 'de'
+    expect(currentLocale()).toBe('de')
   })
 
   it('has an English and German explanation for every term without POH-style figures', () => {

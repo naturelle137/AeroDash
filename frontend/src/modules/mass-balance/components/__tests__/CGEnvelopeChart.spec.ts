@@ -74,6 +74,7 @@ function mountChart(opts: {
   result?: MathCoreResult | null
   graphType?: 'arm' | 'moment'
   severity?: Severity
+  print?: boolean
 }) {
   return mount(CGEnvelopeChart, {
     props: {
@@ -81,6 +82,7 @@ function mountChart(opts: {
       result: opts.result ?? null,
       graphType: opts.graphType ?? 'arm',
       severity: opts.severity ?? null,
+      print: opts.print,
     },
   })
 }
@@ -126,6 +128,15 @@ describe('CGEnvelopeChart — chart rendering', () => {
 // ─── ariaLabel computed branches ─────────────────────────────────────────────
 
 describe('CGEnvelopeChart — ariaLabel', () => {
+  it('rounds the spoken takeoff mass up', () => {
+    const result = buildResult({
+      takeoffCenterOfGravityPoint: { arm: 1.91, mass: 750.04, moment: 1432.5764 },
+    })
+    const wrapper = mountChart({ result })
+
+    expect(wrapper.find('svg').attributes('aria-label')).toContain('TOM 750.1 kg')
+  })
+
   it('uses neutral wording and TOM mass when severity is success', () => {
     const wrapper = mountChart({ result: buildResult(), severity: 'success' })
 
@@ -673,5 +684,73 @@ describe('CGEnvelopeChart — dark-mode AAA contrast', () => {
 
   it('contrast helper is sound (white on black resolves to 21:1)', () => {
     expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 0)
+  })
+})
+
+describe('CGEnvelopeChart — burn sequences', () => {
+  const path = (name: string, arm: number) => ({
+    sequenceName: name,
+    points: [
+      { arm: 1.91, mass: 520, moment: 993.2, label: 'Takeoff' },
+      { arm, mass: 505, moment: arm * 505, label: `${name} #1` },
+      { arm: 1.89, mass: 490, moment: 925.8, label: 'Landing' },
+    ],
+  })
+
+  it('draws one separate line per additional sequence and none when absent', () => {
+    const none = mountChart({ result: buildResult(), severity: 'success' })
+    expect(none.findAll('[data-testid="cg-sequence-path"]')).toHaveLength(0)
+
+    const result = buildResult({ burnPaths: [path('A', 1.9), path('B', 1.92)] })
+    const wrapper = mountChart({ result, severity: 'success' })
+    const lines = wrapper.findAll('[data-testid="cg-sequence-path"]')
+    expect(lines).toHaveLength(1)
+    expect(lines[0]!.attributes('d')).not.toContain('NaN')
+  })
+
+  const region = [
+    { x: 1.89, mass: 490 },
+    { x: 1.92, mass: 505 },
+    { x: 1.91, mass: 520 },
+  ]
+
+  it('shades the region, labels each sequence and states the limit in the text alternative', () => {
+    const result = buildResult({ burnPaths: [path('A', 1.9), path('B', 1.92)], burnDownRegion: region })
+    const wrapper = mountChart({ result, severity: 'success' })
+    const poly = wrapper.find('[data-testid="cg-burn-region"]')
+    expect(poly.exists()).toBe(true)
+    expect(poly.attributes('points')).not.toContain('NaN')
+    expect(wrapper.findAll('[data-testid="cg-sequence-label"]').map((l) => l.text())).toEqual(['A', 'B'])
+    const label = wrapper.find('svg').attributes('aria-label')!
+    expect(label).toContain('A, B')
+    expect(label).toContain('does not decide any violation')
+    const dashes = [wrapper.findAll('path')[0]!, wrapper.find('[data-testid="cg-sequence-path"]')].map((p) =>
+      p.attributes('stroke-dasharray'),
+    )
+    expect(dashes[0]).not.toBe(dashes[1])
+  })
+
+  it('draws no region or labels for a single sequence and survives a degenerate region', () => {
+    const single = mountChart({
+      result: buildResult({ burnPaths: [path('A', 1.9)], burnDownRegion: region }),
+      severity: 'success',
+    })
+    expect(single.findAll('[data-testid="cg-sequence-label"]')).toHaveLength(0)
+    expect(single.find('svg').attributes('aria-label')).not.toContain('burn-down')
+
+    const degenerate = mountChart({
+      result: buildResult({
+        burnPaths: [path('A', 1.9), path('B', 1.9)],
+        burnDownRegion: [region[0]!, region[1]!],
+      }),
+      severity: 'success',
+    })
+    expect(degenerate.find('[data-testid="cg-burn-region"]').exists()).toBe(false)
+  })
+
+  it('uses a separate pattern id in print', () => {
+    const result = buildResult({ burnPaths: [path('A', 1.9), path('B', 1.92)], burnDownRegion: region })
+    const wrapper = mountChart({ result, severity: 'success', print: true })
+    expect(wrapper.find('[data-testid="cg-burn-region"]').attributes('fill')).toBe('url(#print-cg-burn-region)')
   })
 })

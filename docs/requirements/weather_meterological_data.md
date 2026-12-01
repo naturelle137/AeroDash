@@ -22,6 +22,10 @@ While forecast weather is unavailable, when the pilot selects a valid current ME
 
 While Performance and Weather inputs are empty, the system shall use each valid current METAR temperature or QNH for the matching saved aerodrome as an unverified fallback.
 
+The system shall take METAR wind, temperature and QNH only from the observation, ignoring everything from TEMPO, BECMG or NOSIG onward, and shall use two pressure groups only when they agree within the rounding of their units.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/metar-values.spec.ts`.
+
 ### REQ-WX-004: Precipitation Surface Default
 
 While a METAR/TAF indicates any form of liquid precipitation (RA, DZ), the system shall default the Runway Surface to "Wet".
@@ -64,6 +68,24 @@ When valid manual wind components are available, the system shall include them a
 
 **Status:** Implemented. Tests: `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature`.
 
+### REQ-WX-007d: Wind direction reference
+
+The system shall label retrieved METAR, TAF and model wind directions as true with their source, and shall treat a manual wind direction and a runway heading as having the reference the pilot declares (true, magnetic or not stated; default not stated).
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/wind-components.spec.ts`, `frontend/src/modules/performance/components/ManualWindComponentPanel.spec.ts`.
+
+### REQ-WX-007e: Reference conversion
+
+Where the wind direction and runway heading have different declared references, the system shall convert the wind direction only with a pilot-entered variation in degrees east or west, labelled pilot-entered and unverified, and shall apply no built-in or default variation.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/wind-components.spec.ts`.
+
+### REQ-WX-007f: Unreconciled references
+
+If the references differ without a variation, or one is not stated, then the system shall mark the components as calculated with unreconciled references, shall not state a common reference in the Briefing Pack, and shall keep wind limit warnings active.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/wind-limits.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`.
+
 ### REQ-WX-008: Weather Metadata Display
 
 While an applied METAR value remains unchanged, the system shall display its source and observation time.
@@ -74,7 +96,7 @@ While an applied METAR value remains unchanged, the system shall display its sou
 
 If a wind or gust component exceeds a stored Demonstrated limit, then the system shall emit WARNING `WARN-WX-001` identifying that exceedance.
 
-Manual steady wind is compared with stored total-wind, tailwind and crosswind values in knots. Pilot-entered gusts are also compared with stored maximum-gust values. Equality is not an exceedance. Missing or invalid inputs do not imply safety; pilot-entered gusts use the same direction and unit and are cleared when the effective steady wind direction, speed, unit or source changes.
+Manual steady wind is compared with stored total-wind, tailwind and crosswind values in knots. Pilot-entered gusts are also compared with stored maximum-gust values. Equality is not an exceedance. A METAR gust that is not below the mean wind and within the supported range is kept with the METAR wind, labelled retrieved and unverified, and compared the same way; a pilot-entered gust takes precedence; variable, calm or invalid groups offer no gust; gusts never enter performance corrections. Missing or invalid inputs do not imply safety; pilot-entered gusts use the same direction and unit and are cleared when the effective steady wind direction, speed, unit or source changes.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/wind-limits.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature` (synthetic aircraft and inputs).
 
@@ -97,6 +119,14 @@ While forecast weather is unavailable, when the pilot selects a valid current ME
 ### REQ-WX-014: Pilot-entered forecast application
 
 When the pilot selects a valid forecast value entered for a future local time and location, the system shall apply that value to Flight Prep with its manual provenance.
+
+### REQ-WX-092: Decimal comma in forecast entries
+
+When the pilot enters forecast coordinates, temperature, QNH or wind with one decimal comma or point, the system shall treat both separators equally and pass the value on with a decimal point.
+
+### REQ-WX-093: Ambiguous decimal separators
+
+If a forecast entry contains more than one separator, or a QNH in hPa is a comma followed by exactly three digits, the system shall reject the value.
 
 ### REQ-WX-015: Forecast selection changes
 
@@ -158,11 +188,11 @@ When the pilot selects a representable UTC flight time, the system shall convert
 
 When a UTC flight time maps to the second occurrence of a repeated local time, the system shall reject it.
 
-### REQ-WX-027: Model gust forecast
+### REQ-WX-060: Model gust forecast
 
 When a global model gust forecast is available for the selected hour, the system shall show the maximum gust for the preceding hour without applying it to calculations.
 
-### REQ-WX-028: Model precipitation probability
+### REQ-WX-061: Model precipitation probability
 
 When a global model precipitation probability is available for the selected hour, the system shall show the probability for the preceding hour without determining runway conditions.
 
@@ -274,7 +304,7 @@ While a METAR value is offered and no applicable forecast value exists for that 
 
 **Status:** Implemented. Test: `frontend/src/modules/weather/WeatherPanel.spec.ts`.
 
-### REQ-WX-025: Derived model altimeter estimate
+### REQ-WX-062: Derived model altimeter estimate
 
 When valid DWD model surface pressure and matching grid elevation are available for the selected hour, the system shall offer their ISA-derived altimeter-setting estimate as an explicitly labelled model value for pilot-selected replacement.
 

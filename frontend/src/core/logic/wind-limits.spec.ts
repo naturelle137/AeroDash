@@ -23,6 +23,12 @@ describe('manual wind limit comparison', () => {
     expect(compareWindLimits(input('225', '25'), limits).map(n => n.id)).toEqual(['WARN-WX-001', 'CRIT-WX-001', 'CRIT-WX-001'])
     expect(compareWindLimits(input('180', '6', 'm/s'), limits)).toHaveLength(1)
   })
+  it('names a retrieved gust distinctly and compares it with the gust limit', () => {
+    const notes = compareWindLimits({ ...input('90', '10'), gustSpeed: '35' }, limits, 'retrieved')
+    expect(notes.map(n => n.provenance)).toContain('retrieved gust')
+    expect(notes.some(n => n.provenance === 'manual gust')).toBe(false)
+    expect(notes.find(n => n.component === 'MaxGust')?.message).toContain('retrieved gust')
+  })
   it('does not invent results for invalid inputs, missing or invalid limits, or gusts', () => {
     expect(compareWindLimits(input('VRB'), limits)).toEqual([])
     expect(compareWindLimits(input('180'), undefined)).toEqual([])
@@ -53,5 +59,14 @@ describe('manual gust limit comparison', () => {
     expect(compareWindLimits({ ...input('', '0'), gustSpeed: '25' }, limits)).toEqual([])
     expect(compareWindLimits({ ...input('180', '1'), runwayHeading: '', gustSpeed: '25' }, limits)).toEqual([])
     expect(compareWindLimits({ ...input('180', '1'), gustSpeed: '25' })).toEqual([])
+  })
+})
+
+describe('wind limits with reference conversion', () => {
+  it('uses the converted direction and stays active when unreconciled', () => {
+    const limits = [{ component: 'MaxCrosswind', value: 5, classification: 'Limit' }] as never
+    const base = { runwayHeading: '90', windDirection: '180', windSpeed: '20', unit: 'kt' }
+    expect(compareWindLimits({ ...base, runwayReference: 'magnetic', windReference: 'true', variation: '90', variationDirection: 'E' }, limits)).toHaveLength(0)
+    expect(compareWindLimits(base, limits)).toHaveLength(1)
   })
 })

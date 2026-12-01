@@ -349,3 +349,19 @@ If an airport source import is cancelled or cannot be safely stored, then the sy
 Where the surface condition is Standing Water or Slush, the system shall accept an optional pilot-entered depth in cm greater than 0 and save it with the runway without inferring it.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
+
+### REQ-AP-157: Snow type and depth
+
+Where the surface condition is paved Snow, the system shall accept an optional pilot-selected snow type (normal / moist or powder) and a pilot-entered depth in cm greater than 0 and save both with the runway without inferring either.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
+
+### REQ-AP-158: Decimal comma in manual runway entry
+
+The system shall accept one decimal comma or decimal point, with equal results, in the TORA, LDA, TODA, field elevation and surface depth inputs.
+
+If such an input holds more than one separator, or both a comma and a point, then the system shall reject it.
+
+If a TORA, LDA, TODA or field elevation input holds a comma followed by exactly three digits, then the system shall reject it with an error naming both readings and shall not store it.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-runway-entry.feature`.

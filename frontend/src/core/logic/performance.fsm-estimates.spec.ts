@@ -23,6 +23,18 @@ describe('estimateFsmTakeoff', () => {
     expect(result.distanceOver50ft).toBeCloseTo(expected + 300)
   })
 
+  describe('damp grass (rows 5a then 5b)', () => {
+    it('compounds +20 % then +10 % after slope only when confirmed', () => {
+      expect(estimateFsmTakeoff({ ...base, surface: 'grass:wet-grass', dampConfirmed: true })).toMatchObject({ status: 'estimated', groundRoll: 400 * 1.2 * 1.1 })
+      const sloped = estimateFsmTakeoff({ ...base, surface: 'grass:wet-grass', dampConfirmed: true, slopePercent: 2 })
+      if (sloped.status !== 'estimated') throw new Error('expected estimate')
+      expect(sloped.groundRoll).toBeCloseTo(400 * 1.2 * 1.2 * 1.1)
+    })
+    it.each([undefined, false])('has no row without confirmation (%s)', (dampConfirmed) => {
+      expect(estimateFsmTakeoff({ ...base, surface: 'grass:wet-grass', dampConfirmed })).toEqual({ status: 'unsupported', reason: 'damp-confirmation' })
+    })
+  })
+
   describe('paved standing water and slush (row 6a)', () => {
     it.each(['paved:standing-water', 'paved:slush'])('adds 30 %% to the ground roll of %s for an explicit depth of 1 cm', (surface) => {
       expect(estimateFsmTakeoff({ ...base, surface, depthCm: 1 })).toEqual({ status: 'estimated', groundRoll: 520, distanceOver50ft: 820, notCredited: [] })
@@ -35,6 +47,26 @@ describe('estimateFsmTakeoff', () => {
     })
     it('ignores depth for other surfaces', () => {
       expect(estimateFsmTakeoff({ ...base, depthCm: 5 })).toMatchObject({ groundRoll: 400 })
+    })
+  })
+
+  describe('paved snow (rows 6b and 6c)', () => {
+    it.each([[5, 'normal-moist', 600], [0.1, 'normal-moist', 600], [8, 'powder', 500], [1, 'powder', 500]] as const)('adds the row surcharge for %s cm of %s snow', (depthCm, snowType, roll) => {
+      expect(estimateFsmTakeoff({ ...base, surface: 'paved:snow', snowType, depthCm })).toEqual({ status: 'estimated', groundRoll: roll, distanceOver50ft: roll + 300, notCredited: [] })
+    })
+    it('chains slope before the snow surcharge', () => {
+      const sloped = estimateFsmTakeoff({ ...base, surface: 'paved:snow', snowType: 'powder', depthCm: 2, slopePercent: 2 })
+      if (sloped.status !== 'estimated') throw new Error('expected estimate')
+      expect(sloped.groundRoll).toBeCloseTo(400 * 1.2 * 1.25)
+    })
+    it.each([[0], [-1], [5.1], [8], [Number.NaN], [undefined]])('has no normal-moist row for depth %s', (depthCm) => {
+      expect(estimateFsmTakeoff({ ...base, surface: 'paved:snow', snowType: 'normal-moist', depthCm })).toEqual({ status: 'unsupported', reason: 'depth' })
+    })
+    it.each([[0], [8.1], [Number.POSITIVE_INFINITY], [undefined]])('has no powder row for depth %s', (depthCm) => {
+      expect(estimateFsmTakeoff({ ...base, surface: 'paved:snow', snowType: 'powder', depthCm })).toEqual({ status: 'unsupported', reason: 'depth' })
+    })
+    it('never infers a missing snow type', () => {
+      expect(estimateFsmTakeoff({ ...base, surface: 'paved:snow', depthCm: 3 })).toEqual({ status: 'unsupported', reason: 'depth' })
     })
   })
 

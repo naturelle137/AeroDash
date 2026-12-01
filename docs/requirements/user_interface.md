@@ -70,6 +70,8 @@ The system shall provide a toggleable "Dark Mode" (high contrast, black/red or b
 
 When the user activates the dedicated information icon adjacent to a complex data field or acronym, the system shall display a contextual explanation of that term in a pop-over element (Tooltip).
 
+When Flight Preparation presents contextual explanations, the system shall provide English and German text for the supported terms.
+
 **Status:** Implemented. Test: `frontend/src/shared/components/__tests__/InfoPopover.spec.ts` (activation and explanation).
 
 ### REQ-UI-013: SemVer and Date Display
@@ -93,6 +95,8 @@ Until the pilot explicitly acknowledges `CRIT-UI-001`, the system shall block Br
 ### REQ-UI-016: Mark All as Verified Option
 
 While the [unverified-data confirmation dialog](#req-ui-015-unverified-data-export-warning) is displayed, the system shall offer a "Mark all as Verified" action that sets all current airport parameters to `Verified` in the local database.
+
+**Status:** Not implemented. No stored airport parameter carries a persisted verification state: airport source records are re-assessed as unverified on every load and stored verification is deliberately discarded. The action stays hidden until a persisted, source-attributed verification model is decided.
 
 ### REQ-UI-017: Low Safety Factor Export Warning
 
@@ -146,6 +150,8 @@ When category-dependent limits change, the system shall update their displayed v
 
 While an aircraft has multiple fuel sequences, the system shall render the burn-down region as a shaded trend area.
 
+**Status:** Implemented in `CGEnvelopeChart.vue` with hatch pattern, per-sequence labels and dash styles; also in print and PDF. Tests: `CGEnvelopeChart.spec.ts`.
+
 ### REQ-UI-027: Release date display
 
 The system shall display its release date in the About view.
@@ -153,6 +159,8 @@ The system shall display its release date in the About view.
 ### REQ-UI-028: Unverified review action
 
 While the unverified-data warning is displayed, the system shall offer a review action listing every unverified parameter.
+
+**Status:** Implemented for the Briefing Pack confirmation: "Review unverified data" lists each value printed with `[UNVERIFIED]` with its unit and source, and never acknowledges (`frontend/src/modules/export/mb-print.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`).
 
 ### REQ-UI-029: Low-factor confirmation
 
@@ -173,6 +181,8 @@ The system shall overlay the ZFM CG point on the loading chart.
 ### REQ-UI-033: Burn-region overlay
 
 While an aircraft has multiple fuel sequences, the system shall overlay the burn-down polygon as a shaded area on the loading chart.
+
+**Status:** Implemented together with REQ-UI-026; the convex region may cover positions no sequence reaches and is stated so in the chart's text alternative.
 
 ### REQ-UI-034: Catalogue powertrain hint
 

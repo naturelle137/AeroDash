@@ -59,7 +59,7 @@ Then('the wind component evidence is captured as {string}', async ({ page, $test
 })
 
 Then('the Flight Prep wind controls are reachable by keyboard at {string}', async ({ page, $testInfo }, width: string) => {
-  const controls = panel(page).locator('input, select')
+  const controls = panel(page).locator('input, select, button')
   if (width === '1440') await controls.first().evaluate(el => el.scrollIntoView({ block: 'center' }))
   await controls.first().focus()
   for (let i = 0; i < await controls.count(); i++) {
@@ -73,8 +73,8 @@ Then('the Flight Prep wind controls are reachable by keyboard at {string}', asyn
     const overlapsAction = action && box!.x < action.x + action.width && box!.x + box!.width > action.x
     const bottom = Math.min(nav?.y ?? Infinity, overlapsAction ? action.y : Infinity, page.viewportSize()!.height)
     expect(box!.y + box!.height).toBeLessThanOrEqual(bottom)
-    const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 })
-    expect(hit).toBe(await control.getAttribute('id'))
+    const hit = await control.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 })
+    expect(hit).toBe(true)
   }
   const path = $testInfo.outputPath(`flight-prep-wind-${width}.png`)
   await page.screenshot({ path })
@@ -134,4 +134,19 @@ Then('the gust warnings appear and evidence is captured', async ({ page, $testIn
 Then('the gust is cleared', async ({ page }) => {
   await expect(page.locator('#wind-gust')).toHaveValue('')
   await expect(panel(page)).not.toContainText('(manual gust)')
+})
+
+Then('the wind components are marked as calculated with unreconciled references', async ({ page }) => {
+  await expect(result(page)).toContainText('Calculated with unreconciled references')
+})
+
+When('the pilot declares a magnetic runway heading and a true wind with variation {string} {string}', async ({ page }, variation: string, direction: string) => {
+  await panel(page).getByLabel('Runway heading reference', { exact: true }).selectOption('magnetic')
+  await panel(page).getByLabel('Wind direction reference', { exact: true }).selectOption('true')
+  await panel(page).getByLabel('Magnetic variation (°, pilot-entered, unverified)', { exact: true }).fill(variation)
+  await panel(page).getByLabel('Variation direction', { exact: true }).selectOption(direction)
+})
+
+When('the pilot declares the wind reference {string}', async ({ page }, label: string) => {
+  await panel(page).getByLabel('Wind direction reference', { exact: true }).selectOption({ label })
 })

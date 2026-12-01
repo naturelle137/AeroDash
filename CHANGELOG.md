@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0-alpha.2] - 2026-11-30
+
+- Offer the METAR gust for the wind limit comparison, labelled retrieved and unverified in notifications, Flight Prep and the Briefing Pack; a pilot-entered gust takes precedence and any wind change clears it.
+- Round the loading chart's spoken takeoff mass up consistently with the visible result.
+- Show the true or magnetic reference of wind direction and runway heading, convert only with a pilot-entered variation and mark unreconciled wind components in the panel and Briefing Pack.
+- Never use a weighing report before its valid-from date: block M&B and sign-off while all reports are future-dated, mark them in the editor and recalculate across midnight UTC.
+- Check each fuel burn sequence as its own CG path, with fixed-arm drains in arm graphs checked as curves and lookup tanks piecewise, so no path between two sequences raises `CRIT-MB-003` and no exit within a sequence is missed.
+- Review every unverified Briefing Pack value with unit and source from the unverified-data confirmation, without acknowledging it.
+- Update the roadmap to link GitHub milestones and releases and list delivered weather, theme and touch-target capabilities.
+- Compute landing distances for electric aircraft from the unchanged takeoff mass when applicable landing tables exist.
+- View, add, edit, reorder and delete aircraft checklists in the Fleet aircraft editor.
+- Edit an aircraft's optional operating cost per flight hour and fuel-included flag in the Fleet editor.
+- Estimate take-off ground roll on paved snow from FSM 3/75 when the pilot selects the snow type and enters a depth within its row limit (normal / moist up to 5 cm, powder up to 8 cm).
+- Keep performance table ranges readable on narrow screens and check calculation layouts at mobile and desktop widths.
+- Keep Briefing Pack actions, name fields and the manual METAR box at least 44 px tall and test touch targets on Fuel, Weather, Airport and Briefing Pack controls.
+- Resolve duplicate weather requirement IDs and record trip burn path requirement status.
+- Estimate take-off ground roll on wet grass from FSM 3/75 rows 5a and 5b only after the pilot explicitly confirms damp grass without standing water.
+- Add bilingual contextual help for fuel, energy, wind, obstacle and landing CG estimates.
+
+### Engineering
+
+- Exercise cached offline preparation and briefing on mobile Chromium and opt-in WebKit emulation.
+- Exercise rapid preparation changes, briefing invalidation and reload with synthetic browser journeys.
+- Check computation layouts for horizontal overflow at 375, 768 and 1024 px.
+- Document emitted notification requirements and check requirement IDs for duplicates.
+- Add one changelog fragment per PR in `changelog.d/` so parallel PRs no longer conflict in `CHANGELOG.md`; `pnpm release` collects them into the dated section.
+- Remove the unreachable "coming soon" navigation branch from the app shell.
+
+### Added
+
+- Shade a burn-down region and label each sequence on the loading chart, in print and PDF, for aircraft with several burn sequences; the region is a drawing aid and never decides `CRIT-MB-003`.
+
+### Fixed
+
+- METAR wind, temperature and QNH now come only from the observation, never from a trend; disagreeing Q and A pressure groups leave QNH unavailable.
+- Fleet verification expiry and weighing-report validity re-evaluate after UTC midnight and when the page becomes visible again.
+- Show the manual runway saved time as ISO date and time with a UTC label, independent of device locale and time zone.
+- Pilot-entered forecast coordinates, temperature, QNH and wind accept one decimal comma or point and apply with a decimal point; repeated or mixed separators and `1,013` hPa are rejected.
+- Manual runway TORA, LDA, TODA, field elevation and surface depth accept a decimal comma; a comma followed by exactly three digits (`1,200`) is rejected as ambiguous.
+
 ## [0.4.0-alpha.1] - 2026-11-29
 
 - Link Fuel & Endurance to Flight Preparation and make Weather available in the navigation; hide unavailable Fuel and placeholder entries.

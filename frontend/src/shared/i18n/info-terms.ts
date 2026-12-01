@@ -47,12 +47,108 @@ export const INFO_TERMS = {
     en: { label: 'Center of gravity', explanation: 'The center of gravity (CG) is the balance point. Its arm is the distance from the reference datum; moment is mass multiplied by arm. Mean aerodynamic chord (MAC) is a reference wing chord sometimes used to express CG as a percentage.' },
     de: { label: 'Schwerpunkt', explanation: 'Der Schwerpunkt (CG) ist der Gleichgewichtspunkt. Sein Hebelarm ist der Abstand von der Bezugsebene (Datum); das Moment ist Masse mal Hebelarm. Die mittlere aerodynamische Flügeltiefe (MAC) ist eine Bezugsflügeltiefe, auf die sich eine Schwerpunktangabe in Prozent beziehen kann.' },
   },
+  fuelPlan: {
+    en: { label: 'Fuel planning', explanation: 'Choose a direct trip fuel mass or calculate it from the entered average consumption and flight time. The reserve is chosen separately.' },
+    de: { label: 'Kraftstoffplanung', explanation: 'Die Streckenkraftstoffmasse direkt eingeben oder aus durchschnittlichem Verbrauch und Flugdauer berechnen. Die Reserve wird separat gewählt.' },
+  },
+  burnSequence: {
+    en: { label: 'Burn sequence', explanation: 'The selected sequence specifies the order in which tanks are depleted for the arrival center-of-gravity estimate.' },
+    de: { label: 'Verbrauchsreihenfolge', explanation: 'Die gewählte Reihenfolge bestimmt für die Schwerpunktabschätzung bei Ankunft, in welcher Folge Tanks geleert werden.' },
+  },
+  fuelBudget: {
+    en: { label: 'Fuel budget', explanation: 'Endurance is usable fuel divided by the entered consumption. Trip and reserve fuel use their entered durations; the margin subtracts both from usable fuel. A negative margin is shown as a shortfall.' },
+    de: { label: 'Kraftstoffbilanz', explanation: 'Die Flugdauer ergibt sich aus ausfliegbarem Kraftstoff geteilt durch den eingegebenen Verbrauch. Strecken- und Reservekraftstoff verwenden die eingegebenen Zeiten; der Rest zieht beide vom ausfliegbaren Kraftstoff ab. Ein negativer Rest erscheint als Fehlmenge.' },
+  },
+  arrivalEstimate: {
+    en: { label: 'Arrival estimate', explanation: 'Arrival mass and fuel subtract trip fuel from the takeoff state. Arrival CG also depends on tank geometry and the selected burn sequence.' },
+    de: { label: 'Ankunftsschätzung', explanation: 'Ankunftsmasse und Kraftstoff ergeben sich aus dem Startzustand abzüglich Streckenverbrauch. Der Ankunftsschwerpunkt hängt zusätzlich von Tankgeometrie und Verbrauchsreihenfolge ab.' },
+  },
+  energyBudget: {
+    en: { label: 'Energy budget', explanation: 'Enter available energy, average power and trip duration. The pilot-added reserve is separate from the aircraft reserve floor. Estimates assume constant power.' },
+    de: { label: 'Energiebilanz', explanation: 'Verfügbare Energie, durchschnittliche Leistung und Flugdauer eingeben. Die zusätzlich gewählte Reserve ist vom Mindestenergievorrat des Flugzeugs getrennt. Die Schätzung setzt konstante Leistung voraus.' },
+  },
+  energyResults: {
+    en: { label: 'Energy results', explanation: 'Time to depletion uses available energy and average power; time above reserve stops at the profile reserve floor. Trip and added reserve energy use their entered durations. Differences compare remaining energy with that floor.' },
+    de: { label: 'Energieergebnisse', explanation: 'Die Zeit bis zur Entladung verwendet verfügbare Energie und durchschnittliche Leistung; die Zeit über Reserve endet beim Mindestenergievorrat des Profils. Strecken- und Zusatzreserveenergie verwenden die eingegebenen Zeiten. Differenzen vergleichen verbleibende Energie mit diesem Mindestwert.' },
+  },
+  loadingStation: {
+    en: { label: 'Loading station', explanation: 'Enter the load at this station in the displayed unit, including any unusable fuel for a fuel tank. The aircraft profile supplies its position and limits.' },
+    de: { label: 'Beladungsstation', explanation: 'Die Beladung dieser Station in der angezeigten Einheit eingeben; bei Tanks einschließlich nicht ausfliegbarem Kraftstoff. Das Flugzeugprofil liefert Position und Grenzen.' },
+  },
+  landingCg: {
+    en: { label: 'Landing center of gravity', explanation: 'This mass-and-balance landing point assumes all usable fuel is burned. It is distinct from the estimated trip arrival CG.' },
+    de: { label: 'Landeschwerpunkt', explanation: 'Dieser Landepunkt der Massen- und Schwerpunktberechnung setzt voraus, dass der gesamte ausfliegbare Kraftstoff verbraucht wird. Er unterscheidet sich vom geschätzten Schwerpunkt bei Ankunft.' },
+  },
+  windComponents: {
+    en: { label: 'Wind components', explanation: 'Headwind and tailwind act along the runway; crosswind acts across it. Wind direction and runway heading each need a declared reference (true or magnetic); differing references are converted only with the variation you enter.' },
+    de: { label: 'Windkomponenten', explanation: 'Gegen- und Rückenwind wirken längs der Bahn, Seitenwind quer dazu. Für Windrichtung und Bahnrichtung jeweils den Bezug (rechtweisend oder missweisend) angeben; abweichende Bezüge werden nur mit der von Ihnen eingegebenen Missweisung umgerechnet.' },
+  },
+  performanceCorrections: {
+    en: { label: 'Performance corrections', explanation: 'A multiplier scales a distance; an additive correction changes it by the entered metres. Use the aircraft manual for applicable wind, surface and slope corrections and their order. Entered source and applicability are not verified.' },
+    de: { label: 'Leistungskorrekturen', explanation: 'Ein Multiplikator skaliert eine Strecke; eine additive Korrektur verändert sie um die eingegebenen Meter. Anwendbare Wind-, Oberflächen- und Neigungskorrekturen sowie deren Reihenfolge dem Flughandbuch entnehmen. Eingegebene Quelle und Anwendbarkeit werden nicht geprüft.' },
+  },
+  obstacle: {
+    en: { label: 'Obstacle geometry', explanation: 'Enter obstacle height above the runway and horizontal distance. The geometric gradient does not check obstacle clearance.' },
+    de: { label: 'Hindernisgeometrie', explanation: 'Hindernishöhe über der Bahn und horizontalen Abstand eingeben. Die geometrische Steigung prüft keine Hindernisfreiheit.' },
+  },
+  consumption: {
+    en: { label: 'Average consumption', explanation: 'The planned fuel used per hour. The calculation assumes this rate remains constant throughout the trip.' },
+    de: { label: 'Durchschnittsverbrauch', explanation: 'Der geplante Kraftstoffverbrauch pro Stunde. Die Berechnung setzt diesen Verbrauch für den gesamten Flug als konstant voraus.' },
+  },
+  flightDuration: {
+    en: { label: 'Flight duration', explanation: 'The planned time in flight used to estimate trip fuel or energy.' },
+    de: { label: 'Flugdauer', explanation: 'Die geplante Flugzeit zur Schätzung des Kraftstoff- oder Energiebedarfs.' },
+  },
+  reserveDuration: {
+    en: { label: 'Reserve duration', explanation: 'Additional time selected by the pilot to calculate a reserve budget; no regulatory minimum is supplied.' },
+    de: { label: 'Reservedauer', explanation: 'Zusätzliche, vom Piloten gewählte Zeit zur Berechnung einer Reserve; ein vorgeschriebenes Minimum wird nicht vorgegeben.' },
+  },
+  availableEnergy: {
+    en: { label: 'Available energy', explanation: 'Current energy available for the calculation, entered by the pilot in kilowatt-hours.' },
+    de: { label: 'Verfügbare Energie', explanation: 'Aktuell für die Berechnung verfügbare Energie, vom Piloten in Kilowattstunden eingegeben.' },
+  },
+  averagePower: {
+    en: { label: 'Average power', explanation: 'The planned average electrical consumption in kilowatts; the estimate assumes constant power.' },
+    de: { label: 'Durchschnittliche Leistung', explanation: 'Der geplante durchschnittliche elektrische Verbrauch in Kilowatt; die Schätzung setzt eine konstante Leistung voraus.' },
+  },
+  tripFuel: {
+    en: { label: 'Trip fuel', explanation: 'The fuel mass expected to be consumed on the trip, excluding the separately planned reserve.' },
+    de: { label: 'Streckenkraftstoff', explanation: 'Die auf der Strecke voraussichtlich verbrauchte Kraftstoffmasse ohne die separat geplante Reserve.' },
+  },
+  temperature: {
+    en: { label: 'Temperature', explanation: 'Outside air temperature used to look up performance for the selected conditions. Check the source and units.' },
+    de: { label: 'Temperatur', explanation: 'Außenlufttemperatur für die Leistungsabfrage unter den gewählten Bedingungen. Quelle und Einheit prüfen.' },
+  },
+  fieldElevation: {
+    en: { label: 'Field elevation', explanation: 'Elevation of the aerodrome above mean sea level, used with QNH to estimate pressure altitude.' },
+    de: { label: 'Flugplatzhöhe', explanation: 'Höhe des Flugplatzes über dem Meeresspiegel, die zusammen mit dem QNH zur Schätzung der Druckhöhe verwendet wird.' },
+  },
+  runwayHeading: {
+    en: { label: 'Runway heading', explanation: 'The direction of the runway in use. Declare whether it is true or magnetic. Retrieved METAR, TAF and model wind is true; with a magnetic heading, enter the magnetic variation yourself.' },
+    de: { label: 'Bahnrichtung', explanation: 'Die Richtung der verwendeten Piste. Angeben, ob rechtweisend oder missweisend. Abgerufener METAR-, TAF- und Modellwind ist rechtweisend; bei missweisender Bahnrichtung die Missweisung selbst eingeben.' },
+  },
+  windDirection: {
+    en: { label: 'Wind direction', explanation: 'The direction from which the wind blows, relative to true north for retrieved METAR, TAF and model wind; for manual wind, declare true or magnetic.' },
+    de: { label: 'Windrichtung', explanation: 'Die Richtung, aus der der Wind kommt; bei abgerufenem METAR-, TAF- und Modellwind rechtweisend; bei manuellem Wind rechtweisend oder missweisend angeben.' },
+  },
+  windSpeed: {
+    en: { label: 'Wind speed and gust', explanation: 'Enter the wind speed and, if known, the gust speed in the selected unit. Gust components are assessed separately.' },
+    de: { label: 'Windgeschwindigkeit und Böen', explanation: 'Windgeschwindigkeit und, falls bekannt, Böengeschwindigkeit in der gewählten Einheit eingeben. Böenkomponenten werden getrennt betrachtet.' },
+  },
+  lookupMasses: {
+    en: { label: 'Performance lookup masses', explanation: 'Takeoff mass comes from the current mass-and-balance result and is used for takeoff roll (TOR) and distance (TOD). Landing roll (LR) and distance (LD) use the estimated trip-arrival mass, not the all-usable-fuel-burned endpoint.' },
+    de: { label: 'Massen für die Leistungsabfrage', explanation: 'Die Startmasse stammt aus der aktuellen Massen- und Schwerpunktberechnung und wird für Startrollstrecke (TOR) und Startstrecke (TOD) verwendet. Landerollstrecke (LR) und Landestrecke (LD) verwenden die geschätzte Ankunftsmasse, nicht den Endpunkt nach Verbrauch des gesamten ausfliegbaren Kraftstoffs.' },
+  },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
 export type InfoTermId = keyof typeof INFO_TERMS
 
+/**
+ * Browser language wins: index.html ships a static lang="en" that is not a user choice.
+ * The document language is only a fallback when the browser reports none.
+ */
 export function currentLocale(): Locale {
-  const lang = (typeof document !== 'undefined' ? document.documentElement.lang : '') || (typeof navigator !== 'undefined' ? navigator.language : '')
+  const lang = (typeof navigator !== 'undefined' ? navigator.language : '') || (typeof document !== 'undefined' ? document.documentElement.lang : '')
   return lang.toLowerCase().startsWith('de') ? 'de' : 'en'
 }
 

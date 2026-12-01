@@ -48,6 +48,8 @@ The system shall output the polygon definition for the CG envelope.
 
 If the CG migration region (trend line for single-sequence aircraft, or burn-down polygon for multi-sequence aircraft) exits the envelope at any point, the system shall emit a CRITICAL notification (`CRIT-MB-003`) alerting the pilot that the CG migration exceeds the approved envelope during fuel burn.
 
+**Status:** Implemented. Each named burn sequence is checked as its own path (takeoff, tank-transition points, landing); no segment connects two sequences, and a fixed-arm drain in an arm graph is checked as its hyperbolic curve, not a chord. Tank lookups are checked piecewise at every table entry. Tanks outside a sequence burn together with its last tank. Tests: `frontend/src/core/logic/mass-balance.burn-paths.spec.ts`.
+
 ### REQ-MB-012: Variable Moment Calculation
 
 The system shall calculate moments using either fixed arms or variable moment tables for each loading station.
@@ -76,9 +78,13 @@ When valid loading values are entered, the system shall calculate landing CG.
 
 While an aircraft has multiple burn sequences, the system shall calculate CG at every tank-transition boundary in each sequence.
 
+**Status:** Implemented; the result exposes `burnPaths`, one path per sequence, and `migrationPath` keeps the first. Tests: `frontend/src/core/logic/mass-balance.burn-paths.spec.ts`.
+
 ### REQ-MB-019: Burn-down region
 
 While an aircraft has multiple burn sequences, the system shall provide a burn-down polygon encompassing every calculated fuel-burn CG position.
+
+**Status:** Implemented; `burnDownRegion` is the convex hull of all sampled sequence positions, including curved and lookup-tank sections. Drawing aid only; it never decides `CRIT-MB-003`. Tests: `frontend/src/core/logic/mass-balance.burn-paths.spec.ts`.
 
 ### REQ-MB-020: MZFM warning
 
@@ -151,3 +157,9 @@ While a tank load is below its unusable fuel quantity, the system shall retain t
 ## Design References
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)
+
+### REQ-MB-037: Station limit warning
+
+When a station load exceeds its operational limit, the system shall emit a WARNING (`WARN-MB-005`) identifying the station.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts`.

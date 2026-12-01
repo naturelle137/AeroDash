@@ -87,6 +87,18 @@ When('the pilot moves the passenger forward and reduces aft baggage', async ({ p
 
 // ─── Then steps ────────────────────────────────────────────────────────────
 
+Then('the loading chart labels every burn sequence', async ({ page, $testInfo }) => {
+  const chart = page.getByRole('img', { name: /CG Envelope Chart.*Burn sequences/ })
+  await expect(chart).toBeVisible()
+  expect(await page.locator('[data-testid="cg-sequence-label"]').count()).toBeGreaterThanOrEqual(2)
+  await $testInfo.attach('burn-region', { body: await chart.screenshot(), contentType: 'image/png' })
+})
+
+Then('the loading chart shades a burn-down region that does not decide limits', async ({ page }) => {
+  await expect(page.locator('[data-testid="cg-burn-region"]').first()).toBeVisible()
+  await expect(page.getByRole('img', { name: /does not decide any violation/ })).toBeVisible()
+})
+
 Then('the aircraft masses are within limits', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Calculation results' })).toBeVisible()
 })
@@ -254,6 +266,17 @@ Then('printing is blocked pending acknowledgment of unverified data', async ({ p
   await expect(gate).toContainText('CRIT-UI-001')
   await expect(gate.getByRole('list', { name: 'Unverified fields' })).toContainText('aircraft.profile.status')
   expect(await page.evaluate(() => (window as unknown as { __printCalls: number }).__printCalls)).toBe(0)
+})
+
+When('the pilot reviews the unverified data', async ({ page }) => {
+  await page.getByRole('button', { name: 'Review unverified data' }).click()
+})
+
+Then('the review lists each unverified value with its unit and source', async ({ page }) => {
+  const review = page.getByRole('region', { name: 'Unverified data review' })
+  await expect(review.getByRole('columnheader')).toHaveText(['Parameter', 'Value', 'Unit', 'Source'])
+  await expect(review.getByRole('cell', { name: /Aircraft profile \(draft/ }).first()).toBeVisible()
+  await review.scrollIntoViewIfNeeded()
 })
 
 When('the pilot acknowledges the unverified data', async ({ page }) => {

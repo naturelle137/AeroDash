@@ -25,7 +25,7 @@ import { FT_TO_M } from './unit-conversion-constants'
 // Synthetic runway; not a real aerodrome or published declaration.
 const draft = (patch: Partial<ManualRunwayDraft> = {}): ManualRunwayDraft => ({
   aerodrome: 'TEST', designator: '09L', heading: '', tora: '1000', toraUnit: 'ft', lda: '600', ldaUnit: 'm', toda: '', todaUnit: '',
-  fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', surfaceDepthCm: '', source: '', effectiveDate: '', expiryDate: '', ...patch,
+  fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '', ...patch,
 })
 function valid(input: ManualRunwayDraft): ManualRunway {
   const result = validateManualRunway(input)
@@ -55,7 +55,7 @@ describe('validateManualRunway', () => {
 
   it.each([
     ['tora', ''], ['tora', '   '], ['tora', '0'], ['tora', '-1'], ['tora', '-0'], ['tora', 'NaN'],
-    ['tora', 'Infinity'], ['tora', '1e400'], ['tora', '0x10'], ['tora', '1,000'], ['tora', '12 m'],
+    ['tora', 'Infinity'], ['tora', '1e400'], ['tora', '0x10'], ['tora', '12 m'],
     ['lda', ''], ['lda', '0'], ['lda', '-600'], ['lda', 'abc'], ['lda', '-Infinity'],
   ] as const)('rejects %s = %j', (field, value) => {
     const result = validateManualRunway(draft({ [field]: value }))
@@ -93,6 +93,25 @@ describe('validateManualRunway', () => {
     expect(valid(draft({ surfaceType: 'paved', surfaceCondition: 'standing-water' })).surface).toEqual({ type: 'paved', condition: 'standing-water' })
   })
 
+  describe('explicit snow type and depth for paved snow', () => {
+    const snow = (patch: Partial<ManualRunwayDraft>) => draft({ surfaceType: 'paved', surfaceCondition: 'snow', ...patch })
+    it('stores the selected type and depth and round-trips them', () => {
+      const runway = valid(snow({ snowType: 'powder', surfaceDepthCm: '8' }))
+      expect(runway.surface).toEqual({ type: 'paved', condition: 'snow', depthCm: 8, snowType: 'powder' })
+      expect(draftFromManualRunway(runway)).toMatchObject({ snowType: 'powder', surfaceDepthCm: '8' })
+      expect(sameManualRunway(runway, valid(snow({ snowType: 'normal-moist', surfaceDepthCm: '8' })))).toBe(false)
+    })
+    it('never infers a type or depth when blank', () => {
+      expect(valid(snow({})).surface).toEqual({ type: 'paved', condition: 'snow' })
+    })
+    it('rejects an unknown type and drops the type for other conditions', () => {
+      const result = validateManualRunway(snow({ snowType: 'wet' }))
+      expect(result.status === 'invalid' && result.errors.snowType).toBeTruthy()
+      expect(valid(draft({ surfaceType: 'paved', surfaceCondition: 'slush', snowType: 'powder' })).surface).toEqual({ type: 'paved', condition: 'slush' })
+      expect(ManualRunwaySchema.safeParse({ ...valid(snow({})), surface: { type: 'paved', condition: 'slush', snowType: 'powder' } }).success).toBe(false)
+    })
+  })
+
   describe('explicit depth for paved standing water and slush', () => {
     const wet = (patch: Partial<ManualRunwayDraft>) => draft({ surfaceType: 'paved', surfaceCondition: 'standing-water', ...patch })
     it.each([['0.5', 0.5], ['1', 1], ['3.2', 3.2], [' 1 ', 1]])('stores depth %s cm', (text, value) => {
@@ -119,11 +138,67 @@ describe('validateManualRunway', () => {
     })
   })
 
+  describe('explicit damp grass confirmation', () => {
+    const damp = (patch: Partial<ManualRunwayDraft> = {}) => draft({ surfaceType: 'grass', surfaceCondition: 'wet-grass', ...patch })
+    it('stores the confirmation only when ticked for grass Wet', () => {
+      expect(valid(damp()).surface).toEqual({ type: 'grass', condition: 'wet-grass' })
+      expect(valid(damp({ surfaceDampConfirmed: true })).surface).toEqual({ type: 'grass', condition: 'wet-grass', dampConfirmed: true })
+      expect(valid(draft({ surfaceDampConfirmed: true })).surface.dampConfirmed).toBeUndefined()
+      expect(valid(draft({ surfaceType: 'unpaved', surfaceCondition: 'wet-unpaved', surfaceDampConfirmed: true })).surface.dampConfirmed).toBeUndefined()
+    })
+    it('round-trips, differs from an unconfirmed runway and is rejected on other conditions', () => {
+      const runway = valid(damp({ surfaceDampConfirmed: true }))
+      expect(draftFromManualRunway(runway).surfaceDampConfirmed).toBe(true)
+      expect(sameManualRunway(runway, valid(damp()))).toBe(false)
+      expect(ManualRunwaySchema.safeParse({ ...runway, surface: { type: 'grass', condition: 'long-grass', dampConfirmed: true } }).success).toBe(false)
+      expect(ManualRunwaySchema.safeParse({ ...runway, surface: { type: 'grass', condition: 'wet-grass', dampConfirmed: false } }).success).toBe(false)
+    })
+  })
+
   it('rejects overlong or control-character identities', () => {
     for (const patch of [{ aerodrome: 'x'.repeat(41) }, { designator: 'x'.repeat(21) }, { designator: '09\nL' }]) {
       expect(validateManualRunway(draft(patch)).status).toBe('invalid')
     }
   })
+})
+
+describe('decimal comma entry', () => {
+  it.each([
+    ['tora', '914,4', 914.4], ['lda', '550,5', 550.5], ['toda', '1000,5', 1000.5], ['toda', '1000.5', 1000.5], ['tora', '1.200', 1.2],
+  ] as const)('reads %s = %j as %d', (field, text, expected) => {
+    const patch = { [field]: text, ...(field === 'toda' ? { todaUnit: 'm', toraUnit: 'm' } : {}) }
+    expect(valid(draft(patch))[field]?.value).toBe(expected)
+  })
+  it('gives comma and point equal results for elevation, including negative', () => {
+    for (const [comma, point] of [['-30,48', '-30.48'], ['1234,5', '1234.5'], ['0,5', '0.5'], ['+12,5', '+12.5']]) {
+      expect(valid(draft({ fieldElevation: comma })).fieldElevation.value).toBe(valid(draft({ fieldElevation: point })).fieldElevation.value)
+    }
+  })
+  it('gives comma and point equal results for surface depth and heading', () => {
+    const paved = { surfaceType: 'paved', surfaceCondition: 'slush' }
+    expect(valid(draft({ ...paved, surfaceDepthCm: '0,5' })).surface.depthCm).toBe(0.5)
+    expect(valid(draft({ ...paved, surfaceDepthCm: '1,250' })).surface.depthCm).toBe(1.25)
+    expect(valid(draft({ heading: '90,5' })).heading).toBe(90.5)
+  })
+  it.each([
+    ['tora', '1,2,3'], ['tora', '1,2.3'], ['tora', '1.2,3'], ['tora', '1.2.3'], ['lda', '1,,2'], ['lda', ','],
+    ['fieldElevation', '1,2,3'], ['fieldElevation', '-1.234,5'], ['surfaceDepthCm', '0,5,5'], ['surfaceDepthCm', '0,5.5'],
+  ] as const)('rejects repeated or mixed separators in %s = %j', (field, value) => {
+    const result = validateManualRunway(draft({ surfaceType: 'paved', surfaceCondition: 'slush', [field]: value }))
+    expect(result.status).toBe('invalid')
+  })
+  it.each([['tora', '1,200'], ['lda', '1,200'], ['toda', '1,200'], ['fieldElevation', '1,200'], ['fieldElevation', '-1,200']] as const)(
+    'rejects the ambiguous %s = %j naming both readings',
+    (field, value) => {
+      const result = validateManualRunway(draft({ toda: '5000', todaUnit: 'm', [field]: value }))
+      expect(result.status).toBe('invalid')
+      if (result.status !== 'invalid') return
+      const message = result.errors[field]
+      const sign = value.startsWith('-') ? '-' : ''
+      expect(message).toContain(`${sign}1.200`)
+      expect(message).toContain(`${sign}1200`)
+    },
+  )
 })
 
 describe('optional TODA', () => {

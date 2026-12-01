@@ -75,7 +75,7 @@ test('current mass-limit differences update without stale values, cached offline
   await shot('raw-below-boundary')
   await load('500.10000001')
   await expect(takeoff).toHaveText('Above MTOM by 0.2 kg')
-  await expect(chart).toHaveAttribute('aria-label', /CG Envelope Chart — CRITICAL, TOM 1000\.1 kg/)
+  await expect(chart).toHaveAttribute('aria-label', /CG Envelope Chart — CRITICAL, TOM 1000\.2 kg/)
   await shot('critical')
   // Invalid input suppresses the stale comparison; correction restores a current one.
   await load('-5')

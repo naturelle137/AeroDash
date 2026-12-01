@@ -20,6 +20,7 @@ const fingerprint = ref('')
 const acknowledged = ref(false)
 const lowFactorAcknowledged = ref(false)
 const gating = ref(false)
+const reviewing = ref(false)
 const pendingAction = ref<'print' | 'pdf'>('print')
 const exporting = ref(false)
 const handover = ref(false)
@@ -36,6 +37,7 @@ function invalidate(): void {
   acknowledged.value = false
   lowFactorAcknowledged.value = false
   gating.value = false
+  reviewing.value = false
   // Native printing can capture the DOM before Vue flushes its pending render.
   printRoot.value?.setAttribute('data-print-invalid', 'true')
 }
@@ -50,6 +52,7 @@ async function open(): Promise<void> {
   acknowledged.value = false
   lowFactorAcknowledged.value = false
   gating.value = false
+  reviewing.value = false
   handover.value = false
   studentName.value = ''
   instructorName.value = ''
@@ -65,6 +68,7 @@ function close(): void {
   acknowledged.value = false
   lowFactorAcknowledged.value = false
   gating.value = false
+  reviewing.value = false
   returnFocus?.focus()
 }
 function recheck(): boolean {
@@ -109,12 +113,14 @@ async function downloadPdf(): Promise<void> {
 function acknowledge(): void {
   acknowledged.value = true
   gating.value = false
+  reviewing.value = false
   if (pendingAction.value === 'pdf') void downloadPdf()
   else print()
 }
 function acknowledgeLowFactor(): void {
   lowFactorAcknowledged.value = true
   gating.value = false
+  reviewing.value = false
   if (pendingAction.value === 'pdf') void downloadPdf()
   else print()
 }
@@ -164,6 +170,13 @@ onBeforeUnmount(() => {
           <h2 id="crit-ui-001-title">{{ gate.notification.id }} · {{ gate.notification.message }}</h2>
           <p>The Briefing Pack contains unverified data ({{ gate.status }}). {{ pendingAction === 'pdf' ? 'The PDF download' : 'Printing' }} proceeds only after acknowledgment; every unverified value is then marked [UNVERIFIED] inline.</p>
           <ul aria-label="Unverified fields"><li v-for="field in gate.parameters" :key="field"><code>{{ field }}</code></li></ul>
+          <button type="button" :aria-expanded="reviewing" aria-controls="unverified-review" @click="reviewing = !reviewing">{{ reviewing ? 'Hide unverified data' : 'Review unverified data' }}</button>
+          <section v-if="reviewing" id="unverified-review" aria-label="Unverified data review">
+            <p>Reviewing does not acknowledge. {{ gate.items.length }} unverified value{{ gate.items.length === 1 ? '' : 's' }} in this preview:</p>
+            <table><thead><tr><th>Parameter</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+              <tr v-for="(item, index) in gate.items" :key="index"><td>{{ item.section }} · {{ item.label }}</td><td>{{ item.value }}</td><td>{{ item.unit }}</td><td>{{ item.source }}</td></tr>
+            </tbody></table>
+          </section>
           <button type="button" @click="acknowledge">{{ pendingAction === 'pdf' ? 'Acknowledge unverified data and download PDF' : 'Acknowledge unverified data and print' }}</button>
           <button type="button" @click="gating = false">Cancel</button>
         </section>
@@ -299,11 +312,15 @@ onBeforeUnmount(() => {
           </section>
           <section v-if="currentSnapshot.wind" aria-label="Manual wind components">
             <h2>Manual wind components</h2>
-            <p>Advisory only. No performance correction applied. Heading and wind direction use the same magnetic or true reference.</p>
+            <p>Advisory only. No performance correction applied.</p>
+            <p v-if="currentSnapshot.wind.result.reference.status === 'same'">Heading and wind direction are both declared {{ currentSnapshot.wind.result.reference.reference }} by the pilot.</p>
+            <p v-else-if="currentSnapshot.wind.result.reference.status === 'converted'">Wind direction converted from {{ currentSnapshot.wind.result.reference.from }} to {{ currentSnapshot.wind.result.reference.to }} with pilot-entered, unverified variation {{ currentSnapshot.wind.result.reference.variation }}° {{ currentSnapshot.wind.result.reference.direction }}.</p>
+            <p v-else class="briefing-warning">Calculated with unreconciled references: heading and wind direction are not both declared true or magnetic, or no variation was entered. The components may be wrong by the magnetic variation.</p>
+            <p>Wind direction reference: {{ currentSnapshot.wind.input.windReference === 'true' ? 'true (retrieved or declared true)' : currentSnapshot.wind.input.windReference === 'magnetic' ? 'magnetic (pilot-declared)' : 'not stated' }}; runway heading reference: {{ currentSnapshot.wind.input.runwayReference ?? 'not-stated' }}.</p>
             <p>Runway heading: {{ currentSnapshot.wind.input.runwayHeading }}°; wind from: {{ currentSnapshot.wind.input.windDirection || 'calm' }}; speed: {{ currentSnapshot.wind.input.windSpeed }} {{ currentSnapshot.wind.result.unit }}.</p>
             <p v-for="(note, index) in currentSnapshot.wind.notifications.filter(n => n.provenance === 'manual wind' && n.component === 'MaxTotalWind')" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
-            <p v-if="currentSnapshot.wind.input.gustSpeed">Pilot-entered gust: {{ currentSnapshot.wind.input.gustSpeed }} {{ currentSnapshot.wind.result.unit }}.</p>
-            <p v-for="(note, index) in currentSnapshot.wind.notifications.filter(n => n.provenance === 'manual gust')" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
+            <p v-if="currentSnapshot.wind.input.gustSpeed">{{ currentSnapshot.wind.gustSource === 'retrieved' ? 'METAR gust (retrieved, unverified):' : 'Pilot-entered gust:' }} {{ currentSnapshot.wind.input.gustSpeed }} {{ currentSnapshot.wind.result.unit }}.</p>
+            <p v-for="(note, index) in currentSnapshot.wind.notifications.filter(n => n.provenance.endsWith(' gust'))" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
             <p v-if="Number(currentSnapshot.wind.input.windSpeed.replace(',', '.')) === 0">Calm wind.</p>
             <p>{{ currentSnapshot.wind.result.headwind >= 0 ? 'Headwind' : 'Tailwind' }}: {{ Math.abs(currentSnapshot.wind.result.headwind).toFixed(1) }} {{ currentSnapshot.wind.result.unit }}.</p>
             <p v-for="(note, index) in currentSnapshot.wind.notifications.filter(n => n.provenance === 'manual wind' && n.component === 'MaxTailwind')" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
@@ -334,7 +351,7 @@ onBeforeUnmount(() => {
 @media (max-width: 767.98px) {
   .briefing-action { bottom: calc(var(--nav-bottom-height, 56px) + env(safe-area-inset-bottom, 0px)); right: 0; left: 0; max-width: none; border-radius: 0; padding: .5rem 1rem; }
 }
-.mb-print-controls button { padding: .75rem; margin: .5rem 0; font: inherit; }
+.mb-print-controls button, .mb-print-controls input { padding: .75rem; margin: .5rem 0; font: inherit; min-height: 44px; box-sizing: border-box; }
 .mb-print-root { display: none; }
 .mb-print-root--open { display: block; position: fixed; inset: 0; z-index: 10000; overflow: auto; background: #eef1f4; color: #111; padding: 1rem; }
 .mb-print-sheet { max-width: 52rem; margin: auto; padding: 1.5rem; background: white; overflow-wrap: anywhere; }
@@ -343,7 +360,7 @@ onBeforeUnmount(() => {
 .mb-print-sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .mb-print-sheet th, .mb-print-sheet td { text-align: left; border-bottom: 1px solid #888; padding: .4rem; vertical-align: top; }
 .briefing-gate { margin: 1rem 0; padding: .75rem; border: 2px solid #b71c1c; background: #ffebee; }
-.briefing-gate button { padding: .75rem; margin: .5rem .5rem 0 0; font: inherit; }
+.briefing-gate button { padding: .75rem; margin: .5rem .5rem 0 0; font: inherit; min-height: 44px; }
 @media print { .briefing-gate { display: none; } }
 .briefing-warning { color: #a34500; border-left: 4px solid #ef6c00; background: #fff3e0; }
 .briefing-critical { color: #b71c1c; border-left-color: #d32f2f; background: #ffebee; }

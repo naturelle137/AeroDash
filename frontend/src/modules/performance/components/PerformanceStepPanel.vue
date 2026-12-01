@@ -15,12 +15,14 @@ const { temperature, temperatureProvenance, temperatureResolved, temperatureWarn
     <slot name="masses" />
     <div class="fields">
       <label>Temperature (°C)<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperatureResolved.source === 'weather' || temperatureResolved.source === 'metar' ? temperatureResolved.value : ''" aria-describedby="performance-temperature-source" /></label>
+      <InfoPopover term="temperature" />
       <p id="performance-temperature-source" class="source-note">{{ temperatureProvenance }}</p>
     </div>
     <p v-for="warning in temperatureWarnings" :key="warning" role="alert" data-warning="WARN-UI-001">{{ warning }}</p>
     <PressureAltitudeFieldset :pa="step.pa" :show-errors="showPaErrors" />
     <fieldset v-for="operation in (['takeoff', 'landing'] as const)" :key="operation" class="fields correction-inputs">
       <legend>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} wind and slope</legend>
+      <InfoPopover term="performanceCorrections" :context="operation" />
       <div><label>Headwind component (kt, negative = tailwind)<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
         <InputHelp :label="`${operation === 'takeoff' ? 'Takeoff' : 'Landing'} headwind`">Enter the wind component along the runway in knots: positive for headwind, negative for tailwind, and zero for calm.</InputHelp></div>
       <div><label>Runway slope (%, positive = uphill)<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
@@ -44,11 +46,12 @@ const { temperature, temperatureProvenance, temperatureResolved, temperatureWarn
       <div><label>Safety factor
         <select v-model="safetyFactors[operation].preset" :id="`performance-${operation}-safety-factor`">
           <option v-for="preset in SAFETY_FACTOR_PRESETS" :key="preset.value" :value="preset.value">{{ preset.label }}</option>
-        </select></label><InfoPopover term="safetyFactor" /></div>
+        </select></label><InfoPopover term="safetyFactor" :context="operation" /></div>
       <label v-if="safetyFactors[operation].preset === 'custom'">Custom safety factor (1.00–3.00)<input v-model="safetyFactors[operation].custom" :id="`performance-${operation}-safety-factor-custom`" type="text" inputmode="decimal" /></label>
     </fieldset>
     <fieldset class="fields obstacle-inputs">
-      <legend>Obstacle constraint (optional, unverified) <InfoPopover term="unverified" /></legend>
+      <legend>Obstacle constraint (optional, unverified)</legend>
+      <div><InfoPopover term="obstacle" /> <InfoPopover term="unverified" /></div>
       <div><label>Obstacle height above runway<input v-model="obstacle.height" id="performance-obstacle-height" type="text" inputmode="decimal"
         :aria-invalid="obstacleAssessment.status === 'invalid' && !!obstacleAssessment.errors.height" aria-describedby="performance-obstacle-height-error" /></label>
         <label>Height unit<select v-model="obstacle.heightUnit" id="performance-obstacle-height-unit"><option v-for="unit in OBSTACLE_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
@@ -77,7 +80,7 @@ const { temperature, temperatureProvenance, temperatureResolved, temperatureWarn
         Temperature: {{ presentation.conditions.temperature }}</p>
       <section v-for="item in presentation.corrected" :key="item.operation" class="group corrected" :data-corrected="item.operation"
         :aria-label="`${item.title} corrected distances`">
-        <h3>{{ item.title }} {{ item.status === 'applied' && item.partial ? 'partially corrected' : 'corrected' }} distances <InfoPopover term="distanceBasis" /></h3>
+        <h3>{{ item.title }} {{ item.status === 'applied' && item.partial ? 'partially corrected' : 'corrected' }} distances <InfoPopover term="distanceBasis" :context="item.title" /></h3>
         <p v-if="item.status === 'unavailable'" role="status">Not corrected: {{ item.reason }}</p>
         <template v-else>
           <p>Source: {{ item.source }}</p>

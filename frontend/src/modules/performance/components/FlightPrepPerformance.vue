@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
 import CorrectionSourcePanel from './CorrectionSourcePanel.vue'
 import ManualWindComponentPanel from './ManualWindComponentPanel.vue'
@@ -30,6 +31,7 @@ const { tables, inputKey, manualConfiguration } = props.step
       <h3 id="fp-performance-lookup">Performance lookup</h3>
       <PerformanceStepPanel :step="step" :can-compute="context.ready && !!context.profile">
         <template #masses>
+          <p>Masses used <InfoPopover term="lookupMasses" /></p>
           <dl class="masses" aria-label="Masses used">
             <div>
               <dt>Takeoff mass (TOR, TOD)</dt>

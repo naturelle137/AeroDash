@@ -84,11 +84,22 @@ export interface MigrationPoint {
   label?: string
 }
 
+/** CG path of one named burn sequence: Takeoff, tank-transition points, Landing. */
+export interface BurnSequencePath {
+  sequenceName: string
+  points: MigrationPoint[]
+}
+
 export interface MathCoreResult {
   zeroFuelCenterOfGravityPoint: CgPoint
   takeoffCenterOfGravityPoint: CgPoint
   landingCenterOfGravityPoint: CgPoint
+  /** Path of the first burn sequence, or Takeoff → Landing without sequences. */
   migrationPath: MigrationPoint[]
+  /** One independent path per named burn sequence; absent in results stored before it existed. */
+  burnPaths?: BurnSequencePath[]
+  /** Convex drawing-aid polygon around all sequence paths (chart axes); only with several sequences. Never decides a violation. */
+  burnDownRegion?: { x: number; mass: number }[]
   violations: Violation[]
   success: boolean
 }

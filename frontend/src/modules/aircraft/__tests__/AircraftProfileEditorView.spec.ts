@@ -167,6 +167,24 @@ describe('AircraftProfileEditorView — save dispatch', () => {
     expect(editVerifiedProfile).toHaveBeenCalledWith(verified.id, expect.objectContaining({ passengerProfiles: [{ name: 'Adult', standardWeight: 180, unit: 'lbs' }] }))
   })
 
+  it('saves imported checklists after reordering, dropping blank items and rejecting blank titles', async () => {
+    const draft = makeProfile({ checklistScaffold: [{ title: 'Pre-flight', items: ['Fuel', 'Oil'] }] })
+    const updateProfile = vi.fn<(id: string, changes: Partial<AircraftProfile>) => Promise<AircraftProfile>>().mockResolvedValue(draft)
+    const { wrapper } = await mountEditor({ profile: draft, fleetOverrides: { updateProfile } })
+    await wrapper.findAll('button').find((b) => b.text().includes('Checklists'))!.trigger('click')
+    expect((wrapper.find(`[id="${draft.id}-checklists-title-0"]`).element as HTMLInputElement).value).toBe('Pre-flight')
+    await wrapper.find('[aria-label="Move checklist 1 item 2 up"]').trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Add item to checklist 1')!.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Add checklist')!.trigger('click')
+    expect(wrapper.find('.btn-primary').attributes('disabled')).toBeDefined()
+    await wrapper.find(`[id="${draft.id}-checklists-title-1"]`).setValue('Landing')
+    await wrapper.find('.btn-primary').trigger('click')
+    await flushPromises()
+    expect(updateProfile).toHaveBeenCalledWith(draft.id, expect.objectContaining({
+      checklistScaffold: [{ title: 'Pre-flight', items: ['Oil', 'Fuel'] }, { title: 'Landing', items: [] }],
+    }))
+  })
+
   it('calls updateProfile when saving a Draft', async () => {
     const draft = makeProfile({ status: 'draft' })
     const updateProfile = vi.fn<(id: string, changes: Partial<AircraftProfile>) => Promise<AircraftProfile>>()
@@ -416,5 +434,51 @@ describe('AircraftProfileEditorView — powertrain-gated fuel controls', () => {
     expect(wrapper.find('.btn-add-fuel').exists()).toBe(true)
     expect(wrapper.text()).toContain('This station is a fuel tank')
     expect(wrapper.text()).toContain('Burn Sequences')
+  })
+})
+
+describe('AircraftProfileEditorView — operating cost', () => {
+  async function openCost(profile: AircraftProfile, fleetOverrides: FleetStubOverrides = {}) {
+    const mounted = await mountEditor({ profile, fleetOverrides })
+    const section = mounted.wrapper.findAll('button').find((b) => b.text().includes('Operating Cost'))!
+    await section.trigger('click')
+    return mounted
+  }
+
+  it('shows an imported value and saves edits with the fuel qualifier', async () => {
+    const draft = makeProfile({ costPerHour: 120, fuelCostIncluded: false })
+    const updateProfile = vi.fn<(id: string, c: Partial<AircraftProfile>) => Promise<AircraftProfile>>().mockResolvedValue(draft)
+    const { wrapper } = await openCost(draft, { updateProfile })
+    const input = wrapper.find(`[id="${draft.id}-operating-cost-cost"]`)
+    expect((input.element as HTMLInputElement).value).toBe('120')
+    await input.setValue('150.5')
+    await wrapper.find('input[type="checkbox"]').setValue(true)
+    await wrapper.find('.btn-primary').trigger('click')
+    await flushPromises()
+    expect(updateProfile.mock.calls[0]![1]).toMatchObject({ costPerHour: 150.5, fuelCostIncluded: true })
+  })
+
+  it('clearing removes both fields instead of storing 0', async () => {
+    const draft = makeProfile({ costPerHour: 120, fuelCostIncluded: true })
+    const updateProfile = vi.fn<(id: string, c: Partial<AircraftProfile>) => Promise<AircraftProfile>>().mockResolvedValue(draft)
+    const { wrapper } = await openCost(draft, { updateProfile })
+    await wrapper.find(`[id="${draft.id}-operating-cost-cost"]`).setValue('')
+    await wrapper.find('.btn-primary').trigger('click')
+    await flushPromises()
+    const changes = updateProfile.mock.calls[0]![1]
+    expect('costPerHour' in changes && changes.costPerHour === undefined).toBe(true)
+    expect('fuelCostIncluded' in changes && changes.fuelCostIncluded === undefined).toBe(true)
+  })
+
+  it('rejects invalid input inline and blocks save', async () => {
+    const draft = makeProfile({ costPerHour: 120 })
+    const updateProfile = vi.fn<() => Promise<AircraftProfile>>()
+    const { wrapper } = await openCost(draft, { updateProfile })
+    await wrapper.find(`[id="${draft.id}-operating-cost-cost"]`).setValue('-3')
+    expect(wrapper.find('[role="alert"]').text()).toContain('negative')
+    expect(wrapper.find('.btn-primary').attributes('disabled')).toBeDefined()
+    await wrapper.find(`[id="${draft.id}-operating-cost-cost"]`).setValue('abc')
+    expect(wrapper.find('.btn-primary').attributes('disabled')).toBeDefined()
+    expect(updateProfile).not.toHaveBeenCalled()
   })
 })

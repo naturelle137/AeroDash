@@ -46,8 +46,17 @@
           :id="`${sectionId}-vfrom-${idx}`"
           :value="report.validFrom"
           type="date"
+          :aria-describedby="notYetValid[idx] ? `${sectionId}-future-${idx}` : undefined"
           @input="patchRow(idx, { validFrom: ($event.target as HTMLInputElement).value })"
         />
+        <span
+          v-if="notYetValid[idx]"
+          :id="`${sectionId}-future-${idx}`"
+          class="not-yet-valid"
+          role="status"
+        >
+          ⚠ Not yet valid — not used for M&amp;B until {{ report.validFrom }} (UTC)
+        </span>
       </div>
       <button
         type="button"
@@ -71,7 +80,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { AircraftProfileWeighingReport } from '@/core/adapters/aircraft.schema'
+import { isWeighingReportValidOn } from '@/core/logic/weighing-report-selection'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
+import { useUtcClock } from '@/shared/composables/useUtcClock'
 
 
 const props = defineProps<{
@@ -88,6 +99,14 @@ const rowErrors = computed(() =>
     (r) => !r.weighingDate || !r.validFrom || !Number.isFinite(r.bem) || r.bem <= 0,
   ),
 )
+
+const now = useUtcClock()
+const notYetValid = computed(() => {
+  const today = now.value.toISOString().slice(0, 10)
+  return props.modelValue.map(
+    (r) => !!r.validFrom && /^\d{4}-\d{2}-\d{2}$/.test(r.validFrom) && !isWeighingReportValidOn(r.validFrom, today),
+  )
+})
 
 function patchRow(idx: number, changes: Partial<AircraftProfileWeighingReport>): void {
   const next = props.modelValue.map((row, i) => (i === idx ? { ...row, ...changes } : row))
@@ -110,6 +129,12 @@ function removeRow(idx: number): void {
 </script>
 
 <style scoped>
+.not-yet-valid {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-warning-text, #92400e);
+}
+
 .weighing-reports-section {
   display: flex;
   flex-direction: column;
@@ -131,6 +156,16 @@ function removeRow(idx: number): void {
   border: 1px solid var(--color-border, #e5e7eb);
   border-radius: 4px;
   background: var(--color-surface-alt, #f9fafb);
+}
+
+.weighing-report-row > * {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .weighing-report-row {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .weighing-report-row--invalid {
