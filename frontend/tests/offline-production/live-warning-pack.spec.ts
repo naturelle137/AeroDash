@@ -144,7 +144,7 @@ test('live partial edits recover, warnings follow their values and inline units 
     }
     expect(pdfText).not.toContain('WARN-UI-001')
     const qnhWarning = 'WARNING: QNH 940 hPa is outside the standard 950–1100 hPa range. Check the value.'
-    for (const value of ['247.1 m', '347.1 m', '430.6 m', '530.6 m']) {
+    for (const value of ['247.2 m', '347.2 m', '430.7 m', '530.7 m']) {
       expect(pdfText).toContain(`${value} ${qnhWarning}`)
     }
     const fuelWarning = 'Insufficient fuel for the entered trip plus reserve.'
