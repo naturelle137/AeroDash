@@ -167,4 +167,13 @@ const reserveFloorError = computed<string>(() => {
   font-size: 0.75rem;
   color: var(--color-text-secondary, #6b7280);
 }
+
+.field-group :deep(input),
+.field-group :deep(select) {
+  box-sizing: border-box;
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 1rem;
+}
+
 </style>
