@@ -252,6 +252,25 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
     '580.0 kg',
     '20.0 kg',
   ])
+  // 20 kg of AvGas 100LL (0.72 kg/L) equals 27.7778 L and 7.3379 US gal; the typed number is never converted.
+  const tripField = card.locator('#fe-direct-trip')
+  const unit = card.getByLabel('Trip Fuel unit')
+  const burned = arrival.locator('dd:not([data-testid="arrival-cg"])').nth(1)
+  await unit.selectOption('L')
+  await expect(tripField).toHaveValue('20')
+  await expect(card.getByTestId('fuel-density-used')).toContainText('0.72 kg/L')
+  await expect(burned).toHaveText('14.4 kg')
+  await tripField.fill(String(20 / 0.72))
+  await expect(burned).toHaveText('20.0 kg')
+  await unit.selectOption('USG')
+  await tripField.fill(String(20 / 0.72 / 3.785411784))
+  await expect(burned).toHaveText('20.0 kg')
+  await unit.selectOption('lb')
+  await tripField.fill(String(20 / 0.45359237))
+  await expect(burned).toHaveText('20.0 kg')
+  await page.screenshot({ path: info.outputPath('fuel-units.png'), fullPage: true })
+  await unit.selectOption('kg')
+  await tripField.fill('20')
   for (const text of [
     'Total endurance',
     'Required reserve fuel',

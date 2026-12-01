@@ -603,6 +603,31 @@ describe('fuel plan with live M&B store', () => {
       expect(cg().exists()).toBe(false)
     },
   )
+  it('treats equivalent direct trip fuel in kg, lb, L and US gal alike and never reinterprets the number', async () => {
+    const { wrapper } = await setup()
+    await wrapper.get('#fe-method').setValue('direct')
+    const arrival = async (value: string, unit: string) => {
+      await wrapper.get('#fe-direct-trip').setValue(value)
+      await wrapper.get('select[aria-label="Trip Fuel unit"]').setValue(unit)
+      return wrapper.find('[aria-label="Estimated trip arrival"]').text()
+    }
+    const kg = await arrival('7.2', 'kg')
+    expect(await arrival('7.2', 'L')).toBe(kg)
+    expect((wrapper.get('#fe-direct-trip').element as HTMLInputElement).value).toBe('7.2')
+    expect(await arrival(String(7.2 / 0.72 / 3.785411784), 'USG')).toBe(kg)
+    expect(await arrival(String(7.2 / 0.45359237), 'lb')).toBe(kg)
+    expect(wrapper.get('[data-testid="fuel-density-used"]').text()).toContain('0.72 kg/L')
+  })
+  it('disables volume units without a single known density', async () => {
+    const { store, wrapper } = await setup()
+    const ctx = syntheticFuelContext()
+    ctx.loadPoints[0]!.fuelTank!.permissibleFuelTypes = ['AvGas 100LL', 'Jet A-1']
+    store.loadProfile(AircraftContextSchema.parse(ctx))
+    await wrapper.get('#fe-method').setValue('direct')
+    const options = wrapper.findAll('select[aria-label="Trip Fuel unit"] option')
+    expect(options.filter((o: { element: Element }) => (o.element as HTMLOptionElement).disabled).map((o: { text(): string }) => o.text())).toEqual(['L', 'US gal'])
+    expect(wrapper.get('[data-testid="fuel-volume-unavailable"]').text()).toContain('different densities')
+  })
 })
 
 describe('conservative fuel display rounding', () => {
