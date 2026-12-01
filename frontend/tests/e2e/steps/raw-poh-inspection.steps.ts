@@ -21,7 +21,7 @@ async function selectOnlyProfile(page: Page) {
 /** No pressure-altitude method is preselected; direct entry is a deliberate choice. */
 async function directPa(page: Page, value: string) {
   await page.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await page.getByLabel('Pressure altitude (ft)', { exact: true }).fill(value)
+  await page.getByLabel('Pressure altitude', { exact: true }).fill(value)
 }
 async function validInputs(page: Page) {
   await page.getByLabel('Mass (kg)', { exact: true }).fill('900')
@@ -87,7 +87,7 @@ Then('four raw Test distances are computed inside the envelope', async ({ page }
   await assertDistances(page)
 })
 Then('editing inputs immediately updates or withholds raw distances', async ({ page }) => {
-  for (const label of ['Mass (kg)', 'Pressure altitude (ft)', 'Temperature (°C)']) {
+  for (const label of ['Mass (kg)', 'Pressure altitude', 'Temperature (°C)']) {
     await page.getByLabel(label, { exact: true }).fill('901')
     if (label === 'Temperature (°C)') await expect(result(page)).toHaveCount(0)
     else await expect(result(page).locator('dd').first()).not.toHaveText('220.0 m')
@@ -101,11 +101,11 @@ Then('editing inputs immediately updates or withholds raw distances', async ({ p
 })
 Then('blank, nonfinite, nonpositive and out-of-envelope lookup inputs stay blocked', async ({ page }) => {
   for (const [label, value] of [
-    ['Mass (kg)', ''], ['Pressure altitude (ft)', ''], ['Temperature (°C)', ''],
-    ['Mass (kg)', 'NaN'], ['Pressure altitude (ft)', 'Infinity'], ['Temperature (°C)', 'abc'],
+    ['Mass (kg)', ''], ['Pressure altitude', ''], ['Temperature (°C)', ''],
+    ['Mass (kg)', 'NaN'], ['Pressure altitude', 'Infinity'], ['Temperature (°C)', 'abc'],
     ['Mass (kg)', '0'], ['Mass (kg)', '-1'],
     ['Mass (kg)', '1001'],
-    ['Pressure altitude (ft)', '2001'], ['Temperature (°C)', '21'],
+    ['Pressure altitude', '2001'], ['Temperature (°C)', '21'],
   ]) {
     await validInputs(page)
     await page.getByLabel(label!, { exact: true }).fill(value!)
@@ -113,7 +113,7 @@ Then('blank, nonfinite, nonpositive and out-of-envelope lookup inputs stay block
     await expect(page.getByRole('alert').first()).toBeVisible()
     await expect(result(page)).toHaveCount(0)
   }
-  for (const label of ['Pressure altitude (ft)', 'Temperature (°C)']) {
+  for (const label of ['Pressure altitude', 'Temperature (°C)']) {
     await validInputs(page)
     await page.getByLabel(label, { exact: true }).fill('0')
     const boundary = ['210.0 m', '310.0 m', '410.0 m', '510.0 m']
