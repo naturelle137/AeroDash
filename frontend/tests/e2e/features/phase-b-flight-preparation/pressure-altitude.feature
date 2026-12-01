@@ -28,6 +28,21 @@ Feature: Explicit pressure-altitude method
       | 1440  | 1000   |
       | 390   | 844    |
 
+  Scenario Outline: Enter pressure altitude directly in metres
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import the synthetic Test POH exchange file
+    And I explicitly verify the Test POH profile in Fleet
+    And the pilot opens Performance and then loses connectivity
+    And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
+    When the pilot enters pressure altitude "304.8" m directly
+    Then the takeoff roll is "220.0 m" using pressure altitude "304.8 m (1000 ft, rounded up; unrounded value used), entered directly"
+    And the direct pressure-altitude evidence is captured as "direct-metres-<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
   Scenario Outline: Invalid QNH or field elevation never yields a pressure altitude
     Given the manual runway viewport is 390 by 844
     And the pilot opens Performance

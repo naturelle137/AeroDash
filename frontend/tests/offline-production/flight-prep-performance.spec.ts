@@ -42,7 +42,7 @@ test('Flight Prep shares current phase masses and converted units online and cac
   const burn = fuel.getByLabel('Trip Fuel (kg)')
   const preferences = performance.getByRole('group', { name: 'Unit preferences' })
   const runway = performance.getByRole('form', { name: 'Manual runway', exact: true })
-  const pa = performance.getByLabel('Pressure altitude (ft)', { exact: true })
+  const pa = performance.getByLabel('Pressure altitude', { exact: true })
     async function conditions() {
     await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
     await pa.fill('1000')
