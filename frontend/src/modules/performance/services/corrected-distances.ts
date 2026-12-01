@@ -5,7 +5,7 @@ import { applyTecnamS9Corrections, TECNAM_S9_RULES, TECNAM_S9_SOURCE_IDS, type S
 import { isDampGrassCondition, isDepthCondition, isSnowCondition } from '@/core/logic/manual-runway'
 import { estimateFsmTakeoff, type FsmNotCredited } from '@/core/logic/performance.fsm-estimates'
 import { OPERATION_LABELS } from './correction-source-messages'
-import { formatFactorDown, formatNumber, LOWER_AXIS_ESTIMATE } from './performance-presentation'
+import { formatFactorDown, formatMarginPercent, formatNumber, formatNumberUp, LOWER_AXIS_ESTIMATE } from './performance-presentation'
 import { parseLookupNumber, type GroupAssessment } from './poh-inspection'
 
 /** Pilot-entered conditions for one operation; raw text so an empty field is never zero. */
@@ -231,8 +231,8 @@ export function presentCorrectedOperation(
     operation, title, status: 'applied', partial,
     source: selected ? `${selected.document.title}, ${selected.document.identifier}, ${selected.document.revision}; ${selected.section}${estimating && manual.length ? `; ${manual[0]!.selected!.document.title}, ${manual[0]!.selected!.document.revision}; ${manual[0]!.selected!.section}` : ''}` : pilotSurface ? 'Pilot-entered surface correction; source and applicability unverified' : pilotSlope ? `Pilot-entered ${operation} slope correction; source and applicability unverified` : pilotWind ? 'Pilot-entered wind correction; source and applicability unverified' : 'No applicable wind, surface or slope correction source',
     rows: [
-      { label: roll.label, raw: `${formatNumber(roll.distance)} m${baseRollMarker}`, corrected: up(result.groundRoll) + rollMarker, factored: up(result.groundRoll * factor) + rollMarker },
-      { label: over50.label, raw: `${formatNumber(over50.distance)} m${over50Marker}`, corrected: up(result.distanceOver50ft) + correctedOver50Marker, factored: up(result.distanceOver50ft * factor) + correctedOver50Marker },
+      { label: roll.label, raw: `${formatNumberUp(roll.distance)} m${baseRollMarker}`, corrected: up(result.groundRoll) + rollMarker, factored: up(result.groundRoll * factor) + rollMarker },
+      { label: over50.label, raw: `${formatNumberUp(over50.distance)} m${over50Marker}`, corrected: up(result.distanceOver50ft) + correctedOver50Marker, factored: up(result.distanceOver50ft * factor) + correctedOver50Marker },
     ],
     comparison: { ...comparison, status: partial && comparison.status === 'sufficient' ? 'unavailable' : comparison.status,
       required: comparison.required + correctedOver50Marker, margin: partial ? 'Not available' : comparison.margin === 'Not available' ? comparison.margin : comparison.margin + correctedOver50Marker,
@@ -285,7 +285,7 @@ function compareWithRunway(operation: Operation, requiredM: number, rollM: numbe
   const rollFits = !useToda || rollM <= available!.tora
   const sufficient = absolute >= 0 && rollFits
   const signed = `${absolute >= 0 ? '+' : '−'}${formatNumber(Math.abs(absolute), 1)} m`
-  const pct = percent === null ? '' : ` (${percent >= 0 ? '+' : '−'}${formatNumber(Math.abs(percent), 1)} %)`
+  const pct = percent === null ? '' : ` (${formatMarginPercent(percent)} %)`
   return {
     status: sufficient ? 'sufficient' : 'insufficient', availableLabel, required,
     available: `${formatNumber(availableM, 1)} m`, margin: `${signed}${pct}`,

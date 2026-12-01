@@ -9,7 +9,7 @@ import PerformanceTableBounds from './PerformanceTableBounds.vue'
 import UnitPreferencesFieldset from './UnitPreferencesFieldset.vue'
 import type { PerformanceStep, PerformanceStepContext } from '../composables/performance-step'
 import type { WindComponentInput } from '@/core/logic/wind-components'
-import { formatNumber } from '../services/performance-presentation'
+import { formatNumberUp } from '../services/performance-presentation'
 
 const wind = defineModel<WindComponentInput>('wind', { required: true })
 const props = defineProps<{ step: PerformanceStep; context: PerformanceStepContext; notesEnabled: boolean }>()
@@ -35,12 +35,12 @@ const { tables, inputKey, manualConfiguration } = props.step
           <dl class="masses" aria-label="Masses used">
             <div>
               <dt>Takeoff mass (TOR, TOD)</dt>
-              <dd v-if="context.takeoff.status === 'ready'">{{ formatNumber(context.takeoff.massKg) }} kg — {{ context.takeoff.origin }}</dd>
+              <dd v-if="context.takeoff.status === 'ready'">{{ formatNumberUp(context.takeoff.massKg) }} kg — {{ context.takeoff.origin }}</dd>
               <dd v-else class="unavailable">Unavailable: {{ context.takeoff.reason }}</dd>
             </div>
             <div>
               <dt>Landing mass (LR, LD)</dt>
-              <dd v-if="context.landing.status === 'ready'">{{ formatNumber(context.landing.massKg) }} kg — {{ context.landing.origin }}</dd>
+              <dd v-if="context.landing.status === 'ready'">{{ formatNumberUp(context.landing.massKg) }} kg — {{ context.landing.origin }}</dd>
               <dd v-else class="unavailable">Unavailable: {{ context.landing.reason }}</dd>
             </div>
           </dl>
