@@ -401,7 +401,7 @@ const canSave = computed(() => {
   if (!validateIcaoRegistration(d.registration)) return false
   if (d.weighingReports.length < 1) return false
   const weighingOk = d.weighingReports.every(
-    (r) => Number.isFinite(r.bem) && r.bem > 0 && !!r.weighingDate && !!r.validFrom,
+    (r) => Number.isFinite(r.bem) && r.bem > 0 && Number.isFinite(r.emptyCg) && !!r.weighingDate && !!r.validFrom,
   )
   if (!weighingOk) return false
   const loadPointsOk = d.loadPoints.every((lp) => {
@@ -426,7 +426,7 @@ const canSave = computed(() => {
     const bp = d.batteryPack
     if (!bp) return false
     if (!(bp.usableEnergyKwh > 0)) return false
-    if (bp.reserveFloorKwh < 0) return false
+    if (!Number.isFinite(bp.reserveFloorKwh) || bp.reserveFloorKwh < 0) return false
     if (bp.reserveFloorKwh >= bp.usableEnergyKwh) return false
   }
   return true

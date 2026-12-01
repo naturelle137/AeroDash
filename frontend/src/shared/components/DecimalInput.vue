@@ -46,6 +46,12 @@ const props = withDefaults(
     disabled?: boolean
     ariaLabel?: string
     allowNull?: boolean
+    /**
+     * Inside a validity registry an empty field is flagged and emits null
+     * instead of 0, so a cleared mandatory value is never stored as 0.
+     * A typed 0 is unaffected.
+     */
+    required?: boolean
     preserveInvalid?: boolean
     /**
      * Mass, fuel quantity and moment fields: a comma followed by exactly three digits
@@ -58,6 +64,7 @@ const props = withDefaults(
   }>(),
   {
     allowNull: false,
+    required: false,
     thousandsAmbiguous: false,
     ambiguityLabel: 'this field',
     disabled: false,
@@ -86,6 +93,12 @@ function setError(message: string | null): void {
 
 onBeforeUnmount(() => registry?.remove(validityKey))
 
+const REQUIRED_MESSAGE = 'Enter a value.'
+const isEmptyModel = (v: number | null | undefined): boolean => v === null || v === undefined || !Number.isFinite(v)
+function flagMissing(): void {
+  if (strict.value && props.required) setError(REQUIRED_MESSAGE)
+}
+
 function ambiguity(raw: string): string | null {
   return props.thousandsAmbiguous ? ambiguousCommaMessage(raw, props.ambiguityLabel) : null
 }
@@ -93,6 +106,11 @@ function ambiguity(raw: string): string | null {
 function commitFlagged(raw: string): void {
   rawString.value = raw
   if (raw.trim() === '') {
+    if (props.required) {
+      setError(REQUIRED_MESSAGE)
+      emit('update:modelValue', null)
+      return
+    }
     setError(null)
     emit('update:modelValue', props.allowNull ? null : 0)
     return
@@ -132,7 +150,9 @@ function commitFlagged(raw: string): void {
 const NON_DECIMAL = /[^0-9.,-]/g
 
 // Raw string the user is currently typing — preserved verbatim during input
-const rawString = ref<string>(props.modelValue !== null && props.modelValue !== undefined ? String(props.modelValue) : '')
+const rawString = ref<string>(isEmptyModel(props.modelValue) ? '' : String(props.modelValue))
+// A mandatory field that starts empty (new row) blocks save until entered.
+if (isEmptyModel(props.modelValue)) flagMissing()
 
 // When the parent resets modelValue externally (e.g., after form reset), sync rawString
 watch(
@@ -141,9 +161,10 @@ watch(
     const parsed = parseRaw(rawString.value)
     // Only reset rawString if external value differs from current parsed value
     // to avoid destroying in-progress typing
-    if (newVal === null || newVal === undefined) {
+    if (isEmptyModel(newVal)) {
       if (rawString.value !== '' && parsed === null) return
       rawString.value = ''
+      flagMissing()
     } else if (parsed !== newVal) {
       rawString.value = String(newVal)
       if (strict.value) setError(null)
