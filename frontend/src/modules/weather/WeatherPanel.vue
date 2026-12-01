@@ -3,6 +3,8 @@ import { useConnectivityStore } from '@/modules/connectivity/connectivity.store'
 
 const { online } = useConnectivityStore()
 import TafView from './TafView.vue'
+import InputHelp from '@/modules/performance/components/InputHelp.vue'
+import { infoTerm } from '@/shared/i18n/info-terms'
 import type { TafWind } from './taf-surface'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { metarLiquid, metarHeavyRain } from './metar-surface'
@@ -175,6 +177,7 @@ async function check(): Promise<void> {
       <p v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
         <template v-if="inputs.sourceOf(field)">{{ field }} source: {{ inputs.sourceOf(field) }} (retrieved, unverified)<template v-if="field === 'wind'"> — wind direction is true (reference of METAR, TAF and model wind)</template></template>
       </p>
+      <InputHelp :label="infoTerm('windReference').label">{{ infoTerm('windReference').explanation }}</InputHelp>
       <button type="button" @click="inputs.clear()">Clear weather inputs</button>
     </fieldset>
     <form @submit.prevent="check">
@@ -183,6 +186,7 @@ async function check(): Promise<void> {
         <input id="weather-icao" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading" @input="clearReport" />
         <button type="submit" :disabled="loading || !online">Check METAR</button>
       </div>
+      <InputHelp :label="infoTerm('metar').label">{{ infoTerm('metar').explanation }}</InputHelp>
     </form>
     <p role="status">{{ online ? message : 'Offline: METAR retrieval is unavailable.' }}</p>
     <div v-if="report">

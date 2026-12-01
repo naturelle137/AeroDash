@@ -151,6 +151,42 @@ export const INFO_TERMS = {
     en: { label: 'Report a security vulnerability', explanation: 'Use this when you think someone could misuse AeroDash to harm a pilot, steal data, or bypass a safety check. Security reports are handled privately on GitHub — they are not visible in the public issue list.' },
     de: { label: 'Sicherheitslücke melden', explanation: 'Nutze dies, wenn du glaubst, dass jemand AeroDash missbrauchen könnte, um Piloten zu schaden, Daten zu stehlen oder eine Sicherheitsprüfung zu umgehen. Sicherheitsmeldungen werden auf GitHub privat bearbeitet und erscheinen nicht in der öffentlichen Issue-Liste.' },
   },
+  metar: {
+    en: { label: 'METAR', explanation: 'A METAR is a coded report of observed weather at an aerodrome. Enter the four-letter ICAO code of the aerodrome; the observation time is part of the report. Find the code on the aerodrome chart or in the airport directory.' },
+    de: { label: 'METAR', explanation: 'Ein METAR ist eine verschlüsselte Meldung des beobachteten Wetters an einem Flugplatz. Gib den vierstelligen ICAO-Code des Flugplatzes ein; die Beobachtungszeit ist Teil der Meldung. Den Code findest du auf der Flugplatzkarte oder im Flugplatzverzeichnis.' },
+  },
+  taf: {
+    en: { label: 'TAF', explanation: 'A TAF is a coded forecast of weather at an aerodrome for a stated validity period. Enter the four-letter ICAO code of the aerodrome. Issue time and validity period are part of the forecast.' },
+    de: { label: 'TAF', explanation: 'Ein TAF ist eine verschlüsselte Wettervorhersage für einen Flugplatz über einen angegebenen Gültigkeitszeitraum. Gib den vierstelligen ICAO-Code des Flugplatzes ein. Ausgabezeit und Gültigkeitszeitraum sind Teil der Vorhersage.' },
+  },
+  qnhSource: {
+    en: { label: 'QNH source and validity time', explanation: 'The source names where the QNH came from, for example a METAR, TAF or an official briefing. The validity time states when that value applies; the time type tells whether the time is the issue time or the retrieval time. Both are printed on the source.' },
+    de: { label: 'QNH-Quelle und Gültigkeitszeit', explanation: 'Die Quelle nennt, woher das QNH stammt, zum Beispiel ein METAR, TAF oder ein amtliches Briefing. Die Gültigkeitszeit gibt an, wann der Wert gilt; die Zeitart zeigt, ob die Zeit die Ausgabe- oder die Abrufzeit ist. Beides steht auf der Quelle.' },
+  },
+  windReference: {
+    en: { label: 'True or magnetic direction', explanation: 'Wind direction is measured from true north or from magnetic north. METAR, TAF and model winds are reported relative to true north. Wind from an aerodrome wind indicator or ATIS is usually magnetic; the source states which applies.' },
+    de: { label: 'Rechtweisende oder missweisende Richtung', explanation: 'Die Windrichtung wird auf geografisch Nord (rechtweisend) oder magnetisch Nord (missweisend) bezogen. Wind aus METAR, TAF und Modellen ist rechtweisend angegeben. Wind aus ATIS ist meist missweisend; die Quelle nennt den Bezug.' },
+  },
+  modelQnh: {
+    en: { label: 'Model QNH estimate', explanation: 'A pressure value derived from forecast model data with the standard atmosphere. It is not an official aviation QNH. Obtain the QNH from an authorised source such as a METAR or the aerodrome information.' },
+    de: { label: 'Modell-QNH-Schätzung', explanation: 'Ein aus Vorhersagemodelldaten mit der Standardatmosphäre abgeleiteter Druckwert. Er ist kein amtliches Flug-QNH. Das QNH stammt aus einer zugelassenen Quelle, etwa einem METAR oder der Flugplatzinformation.' },
+  },
+  tora: {
+    en: { label: 'TORA', explanation: 'Take-off run available: the length of runway declared available for the ground run of an aircraft taking off. Find it in the aerodrome chart or AIP data for the runway and direction.' },
+    de: { label: 'TORA', explanation: 'Verfügbare Startrollstrecke: die als verfügbar erklärte Bahnlänge für den Startlauf. Du findest sie in der Flugplatzkarte oder den AIP-Daten für Bahn und Richtung.' },
+  },
+  toda: {
+    en: { label: 'TODA', explanation: 'Take-off distance available: the take-off run available plus any declared clearway. Find it in the aerodrome chart or AIP data; leave it empty if none is declared.' },
+    de: { label: 'TODA', explanation: 'Verfügbare Startstrecke: die verfügbare Startrollstrecke plus eine erklärte Freifläche. Du findest sie in der Flugplatzkarte oder den AIP-Daten; leer lassen, wenn keine angegeben ist.' },
+  },
+  lda: {
+    en: { label: 'LDA', explanation: 'Landing distance available: the length of runway declared available for the ground run of a landing aircraft. Find it in the aerodrome chart or AIP data for the runway and direction.' },
+    de: { label: 'LDA', explanation: 'Verfügbare Landestrecke: die als verfügbar erklärte Bahnlänge für den Landelauf. Du findest sie in der Flugplatzkarte oder den AIP-Daten für Bahn und Richtung.' },
+  },
+  surfaceCondition: {
+    en: { label: 'Surface condition', explanation: 'The state of the runway surface, for example dry, wet or covered. Choose the surface type first. The current condition comes from the aerodrome operator, a runway condition report or your own observation.' },
+    de: { label: 'Bahnzustand', explanation: 'Der Zustand der Bahnoberfläche, zum Beispiel trocken, nass oder bedeckt. Wähle zuerst die Oberflächenart. Den aktuellen Zustand liefern der Flugplatzbetreiber, ein Bahnzustandsbericht oder deine eigene Beobachtung.' },
+  },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
 export type InfoTermId = keyof typeof INFO_TERMS

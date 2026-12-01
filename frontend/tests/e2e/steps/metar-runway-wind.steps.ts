@@ -12,7 +12,7 @@ When('the pilot saves a synthetic runway with a heading', async ({ page }) => {
   await form.getByLabel('LDA — landing distance available').fill('1000')
   await form.getByLabel('Field elevation', { exact: true }).fill('0')
   await form.getByLabel('Surface type').selectOption('paved')
-  await form.getByLabel('Surface condition').selectOption('dry')
+  await form.getByLabel('Surface condition', { exact: true }).selectOption('dry')
   await form.getByRole('button', { name: 'Save runway inputs' }).click()
   await expect(form.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
 })

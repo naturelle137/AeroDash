@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import InputHelp from '@/modules/performance/components/InputHelp.vue'
+import { infoTerm } from '@/shared/i18n/info-terms'
 import {
   airacCycleStart,
   airacCyclesSinceSave,
@@ -258,6 +260,7 @@ if (!runway.loaded) runway.load()
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-tora">TORA — takeoff run available</label>
+          <InputHelp :label="infoTerm('tora').label">{{ infoTerm('tora').explanation }}</InputHelp>
           <input id="manual-runway-tora" v-model="runway.draft.tora" type="text" inputmode="decimal"
             :aria-invalid="!!error('tora')" :aria-describedby="describedBy('tora')" />
         </div>
@@ -273,6 +276,7 @@ if (!runway.loaded) runway.load()
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-lda">LDA — landing distance available</label>
+          <InputHelp :label="infoTerm('lda').label">{{ infoTerm('lda').explanation }}</InputHelp>
           <input id="manual-runway-lda" v-model="runway.draft.lda" type="text" inputmode="decimal"
             :aria-invalid="!!error('lda')" :aria-describedby="describedBy('lda')" />
         </div>
@@ -288,6 +292,7 @@ if (!runway.loaded) runway.load()
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-toda">TODA — takeoff distance available (optional)</label>
+          <InputHelp :label="infoTerm('toda').label">{{ infoTerm('toda').explanation }}</InputHelp>
           <input id="manual-runway-toda" v-model="runway.draft.toda" type="text" inputmode="decimal"
             :aria-invalid="!!error('toda')" :aria-describedby="describedBy('toda')" />
         </div>
@@ -371,6 +376,7 @@ if (!runway.loaded) runway.load()
             <option value="">Select surface condition</option>
             <option v-for="option in conditionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
+          <InputHelp :label="infoTerm('surfaceCondition').label">{{ infoTerm('surfaceCondition').explanation }}</InputHelp>
         </div>
         <div v-if="showSnowType" class="field">
           <label for="manual-runway-snow-type">Snow type</label>
