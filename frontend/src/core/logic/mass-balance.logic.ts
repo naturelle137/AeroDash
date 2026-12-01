@@ -4,7 +4,7 @@
  * Assumes validated mathematical input constraints.
  */
 import type { MathCoreInput, MathCoreResult, Violation } from '../domain/mass-balance.math-types'
-import type { BurnSequencePath, CgPoint, MigrationPoint } from '../domain/mass-balance.math-types'
+import type { BurnSequencePath, LoadStationPoint, CgPoint, MigrationPoint } from '../domain/mass-balance.math-types'
 import { fuelLookupUsableMoment, interpolateArmFromLookup } from './mb.arm-lookup'
 import { isCgWithinEnvelope, doesSegmentCrossEnvelope, doesBurnCurveCrossEnvelope } from './mb.envelope'
 import { buildBurnPaths, buildBurnDownRegion, type BurnPath } from './mb.burn-path'
@@ -19,6 +19,7 @@ import { buildBurnPaths, buildBurnDownRegion, type BurnPath } from './mb.burn-pa
  */
 export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
   const violations: Violation[] = []
+  const loadStations: LoadStationPoint[] = []
 
   // Zero Fuel Mass = Basic Empty Mass + sum(masses of non-fuel stations)
   let zeroFuelMass = input.basicEmptyMass
@@ -35,6 +36,9 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
       s.armLookup.length > 0 ? interpolateArmFromLookup(s.mass, s.armLookup) : s.arm!
     zeroFuelMass += s.mass
     zeroFuelMoment += s.mass * arm
+    if (s.mass > 0) {
+      loadStations.push({ index: s.index, kind: 'station', mass: s.mass, arm, moment: s.mass * arm })
+    }
   }
 
   if (zeroFuelMass <= 0) {
@@ -91,6 +95,15 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
   for (const rf of resolvedFuel) {
     takeoffMass += rf.usableMass
     takeoffMoment += rf.usableMoment
+    if (rf.usableMass > 0) {
+      loadStations.push({
+        index: rf.index,
+        kind: 'fuel',
+        mass: rf.usableMass,
+        arm: rf.usableMoment / rf.usableMass,
+        moment: rf.usableMoment,
+      })
+    }
   }
 
   const takeoffCenterOfGravityPoint: CgPoint = {
@@ -189,6 +202,7 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
     landingCenterOfGravityPoint,
     migrationPath,
     burnPaths: sequencePaths,
+    loadStations,
     ...(burnDownRegion.length > 0 ? { burnDownRegion } : {}),
     violations,
     success: true,

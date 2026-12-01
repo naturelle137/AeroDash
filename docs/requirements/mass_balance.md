@@ -70,6 +70,8 @@ When a load station value changes, the system shall recalculate CG.
 
 When calculating mass and balance, the system shall provide geometric coordinates for the load points.
 
+**Status:** Implemented; the result exposes `loadStations` (fuel tanks at usable mass) and Mass & Balance lists them in a table. The chart plots no station arms. Tests: `frontend/src/core/logic/mass-balance.load-stations.spec.ts`.
+
 ### REQ-MB-017: Landing CG
 
 When valid loading values are entered, the system shall calculate landing CG.
