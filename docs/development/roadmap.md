@@ -4,7 +4,7 @@ AeroDash’s goal is an understandable, aircraft-specific flight preparation wor
 
 ## Milestones and releases
 
-GitHub is the source of truth: [milestones](https://github.com/naturelle137/AeroDash/milestones?state=all) show scope and state, [releases](https://github.com/naturelle137/AeroDash/releases) show what is published. [v0.4.0-alpha.1](https://github.com/naturelle137/AeroDash/releases/tag/v0.4.0-alpha.1) is the latest published pre-release. A milestone without open issues is not automatically closed or released. The [changelog](../../CHANGELOG.md) records released and unreleased changes.
+GitHub is the source of truth: [milestones](https://github.com/naturelle137/AeroDash/milestones?state=all) show scope and state, [releases](https://github.com/naturelle137/AeroDash/releases) show what is published. A milestone without open issues is not automatically closed or released. The [changelog](../../CHANGELOG.md) records released and unreleased changes.
 
 ## Available workflows and limits
 
@@ -26,6 +26,14 @@ The app offers a light/dark theme switch (`theme.css`, contrast covered by `them
 
 Browser connectivity is visible throughout Fleet and preparation; it does not verify Internet access, cache readiness or source freshness. After a successful online load and caching, the production app can reopen persisted Fleet and manual runway data offline for local M&B and raw table inspection (#283). METAR retrieval requires connectivity; airport queries and sync remain future scope.
 
+### Further delivered capabilities
+
+- Supported fixed-arm and lookup-tank trip fuel-burn paths are assessed against the current envelope through tank switches and lookup knots; unavailable paths are identified. Tests: `frontend/src/core/logic/trip-envelope.spec.ts`, `frontend/src/modules/fuel-endurance/services/trip-envelope.spec.ts`, `frontend/tests/offline-production/fuel-endurance.spec.ts`. This does not establish operational suitability.
+- Pilot-entered obstacle height and distance produce a geometric gradient and persistent unverified-data warning; clearance cannot be determined. Tests: `frontend/src/modules/performance/services/obstacle-constraint.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+- Performance provides contextual input help online and offline, including keyboard access. Test: `frontend/tests/offline-production/contextual-help.spec.ts`.
+- Flight Preparation summarizes active warnings and critical notifications alongside unavailable assessments as advisory information, not flight approval. Test: `frontend/tests/offline-production/live-warning-pack.spec.ts`.
+- Cached offline workflows are exercised at mobile and desktop viewport sizes in Chromium, including fuel planning and the briefing pack. Tests: `frontend/tests/offline-production/fuel-endurance.spec.ts`, `frontend/tests/offline-production/briefing-pack.spec.ts`. Viewport tests do not establish physical-device coverage.
+
 ## Next product delivery
 
 Delivered: raw table inspection [#311](https://github.com/naturelle137/AeroDash/issues/311) provides Fleet import/review/verification and in-envelope TOR/TOD/LR/LD lookup; [#492](https://github.com/naturelle137/AeroDash/issues/492) preserves per-axis source units through review, lookup, reload and export. Synthetic browser evidence proves wiring, not aircraft accuracy.
@@ -40,14 +48,14 @@ Airport-data integration remains open under [#284](https://github.com/naturelle1
 
 ## Further capabilities
 
-- **Offline preparation:** full-flight fuel-burn path assessment, obstacle constraints and a consolidated Go/No-Go advisory; additional electric-aircraft planning capabilities.
+- **Offline preparation:** a consolidated Go/No-Go advisory and additional electric-aircraft planning capabilities remain open; the delivered trip burn-path and obstacle calculations have the limits above.
 - **Weather and airports:** airport queries and further offline behavior remain future scope.
-- **Decision summary:** Flight Preparation shows current takeoff/zero-fuel mass differences to entered MTOM/MZFM as an arithmetic comparison (#521), with neutral within-limit styling and a raw exact-limit cross-check (#527); it adds no margin threshold, payload advice or suitability verdict. [#110](https://github.com/naturelle137/AeroDash/issues/110) is closed under the current documented M&B presentation; no aircraft validation or pilot-behavior claim is implied.
+- **Decision summary:** Payload advice, margin thresholds and a suitability verdict remain open. Flight Preparation shows current takeoff/zero-fuel mass differences to entered MTOM/MZFM as an arithmetic comparison (#521), with neutral within-limit styling and a raw exact-limit cross-check (#527); it adds no margin threshold, payload advice or suitability verdict. [#110](https://github.com/naturelle137/AeroDash/issues/110) is closed under the current documented M&B presentation; no aircraft validation or pilot-behavior claim is implied.
 - **User profiles:** when user profiles become available, move Performance unit preferences into them; retain current preferences until then. Aircraft profiles do not provide user accounts.
 - **Briefing pack:** the complete current assembly is available through native browser print and a client-side PDF download, including current Performance and its unavailable states, unverified markers, warnings and disclaimers. The all-usable-fuel-burned endpoint is not trip arrival or a suitability verdict. Broader airport-source coverage remains future work.
 - **Connected pilot:** OIDC authentication, personal/organization workspaces, role-based permissions, sharing and offline-first synchronization. No backend is shipped by the current frontend-only app.
-- **Usability:** contextual help and cross-device offline verification.
-- **Release maturity:** reliable integrated workflows, domain-reference validation, security testing and bilingual user help. A release number does not imply certification or approved aviation data.
+- **Usability:** broader contextual help and physical cross-device offline verification remain open.
+- **Release maturity:** broader integrated-workflow reliability, domain-reference validation, security testing and bilingual user help remain open. A release number does not imply certification or approved aviation data.
 
 Trainer/instructor ideas #331–337 remain far-future backlog outside active milestones; the [discovery proposal](../journeys/discovery/230-training-personas.md) is not a delivered training mode. Cosmetic tooling and release research do not displace performance delivery.
 
