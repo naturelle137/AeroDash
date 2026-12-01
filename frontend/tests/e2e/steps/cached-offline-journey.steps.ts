@@ -66,7 +66,7 @@ When('the pilot prepares mass, fuel and manual runway performance offline', asyn
   await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
   await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await performance.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+  await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
   await expect(performance.getByRole('group', { name: 'Takeoff raw distances' }).locator('dd')).toHaveText(['220.0 m', '320.0 m'])
   await expect(performance.getByRole('group', { name: 'Landing raw distances' }).locator('dd')).toHaveText(['400.0 m', '500.0 m'])
