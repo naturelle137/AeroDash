@@ -313,8 +313,10 @@ function apply(field: keyof MetarValues): void {
       <label>QNH valid from (optional, local)<input v-model="qnhValidFrom" type="datetime-local" /></label>
       <label>QNH valid until (optional, local)<input v-model="qnhValidTo" type="datetime-local" /></label>
       <label>Forecast wind direction (° true)<input v-model="direction" type="text" inputmode="decimal" min="1" max="360" step="any" /></label>
-      <label>Forecast wind speed<input v-model="speed" type="text" inputmode="decimal" min="0" max="200" step="any" /></label>
-      <label>Forecast wind unit<select v-model="unit"><option value="kt">kt</option><option value="m/s">m/s</option></select></label>
+      <div class="value-unit">
+        <label>Forecast wind speed<input v-model="speed" type="text" inputmode="decimal" min="0" max="200" step="any" /></label>
+        <label>Forecast wind unit<select v-model="unit"><option value="kt">kt</option><option value="m/s">m/s</option></select></label>
+      </div>
     </div>
     <label>QNH source or validity time in UTC<input v-model="qnhUtcTime" type="datetime-local" /></label>
     <div class="fields">
@@ -362,5 +364,6 @@ button { min-height: 44px; }
 p { line-height: 1.6; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
 label { display: grid; gap: .5rem; min-width: 0; }
+.value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
 input, select { font: inherit; padding: .75rem; min-height: 44px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-surface); color: inherit; min-width: 0; box-sizing: border-box; width: 100%; scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
 </style>

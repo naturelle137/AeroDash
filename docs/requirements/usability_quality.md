@@ -30,6 +30,8 @@ When displaying a safety-critical mass, the system shall round upward.
 
 The system shall statically display the active unit of measurement adjacent to every numerical input and output field.
 
+**Status:** Implemented for loading, Fuel/Endurance, electric planning, Weather, Wind, Runway and Performance inputs and for loading, fuel and energy results; dimensionless values state what they are. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts`.
+
 ### REQ-UQ-006: Zero-Value Plausibility Check
 
 When a required occupant station has numeric mass zero, the system shall emit WARNING `WARN-UQ-001` identifying the affected station by name.
