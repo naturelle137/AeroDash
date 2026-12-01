@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { computeWindComponents } from '@/core/logic/wind-components'
 import ForecastSelection from './ForecastSelection.vue'
 
@@ -236,6 +236,7 @@ it('retrieves DWD ICON separately and preserves missing values', async () => {
   expect(view.emitted('selection')?.at(-1)?.[0]).toMatchObject({ location: 'EDDF', forecast: { temperature: '12' } })
   await view.findAll('button').find(button => button.text() === 'Replace temperature with DWD ICON forecast')!.trigger('click')
   expect(view.emitted('apply')?.[1]?.[2]).toContain('DWD ICON forecast')
+  expect(view.emitted('apply')?.[1]?.[2]).toMatch(/retrieved 2030-01-01T00:00:00\.\d{3}Z/)
   view.unmount()
   vi.unstubAllGlobals()
   vi.useRealTimers()
@@ -311,6 +312,51 @@ async function prepare(response: unknown) {
   await input('Longitude').setValue('-97')
   return { view, button }
 }
+
+it('shows each available model value for the selected hour as model data, applying none to calculations', async () => {
+  const levels = [850, 700, 500, 600, 925, 800]
+  const heights = [1500, 3000, 5500, 4200, 760, 1950]
+  const units: Record<string, string> = { time: 'iso8601', temperature_2m: '°C', dew_point_2m: '°C', wind_speed_10m: 'kn', wind_direction_10m: '°', wind_gusts_10m: 'kn', precipitation: 'mm', precipitation_probability: '%', cloud_cover: '%', visibility: 'm', freezing_level_height: 'm', cape: 'J/kg', boundary_layer_height: 'm', snowfall: 'cm', snow_depth: 'm', pressure_msl: 'hPa', weather_code: 'wmo code', is_day: '', cloud_cover_low: '%', cloud_cover_mid: '%', cloud_cover_high: '%', relative_humidity_2m: '%', lifted_index: '', convective_inhibition: 'J/kg', wind_speed_80m: 'kn', wind_direction_80m: '°', temperature_850hPa: '°C' }
+  const hourly: Record<string, unknown[]> = { time: ['2099-06-01T12:00'], temperature_2m: [12.3], dew_point_2m: [8], wind_speed_10m: [10], wind_direction_10m: [180], wind_gusts_10m: [18], precipitation: [1.2], precipitation_probability: [40], cloud_cover: [75], visibility: [9000], freezing_level_height: [2400], cape: [350], boundary_layer_height: [850], snowfall: [0.4], snow_depth: [0.05], pressure_msl: [1013.2], weather_code: [95], is_day: [1], cloud_cover_low: [60], cloud_cover_mid: [30], cloud_cover_high: [10], relative_humidity_2m: [62], lifted_index: [-2.5], convective_inhibition: [12], wind_speed_80m: [20], wind_direction_80m: [90], temperature_850hPa: [-2.5] }
+  levels.forEach((level, index) => {
+    Object.assign(units, { [`wind_speed_${level}hPa`]: 'kn', [`wind_direction_${level}hPa`]: '°', [`geopotential_height_${level}hPa`]: 'm' })
+    Object.assign(hourly, { [`wind_speed_${level}hPa`]: [30 + index], [`wind_direction_${level}hPa`]: [270], [`geopotential_height_${level}hPa`]: [heights[index]] })
+  })
+  const { view, button } = await prepare({ ok: true, json: async () => ({ latitude: 32, longitude: -97, utc_offset_seconds: 0, hourly_units: units, hourly }) })
+  await button('Retrieve global model forecast').trigger('click')
+  await vi.waitFor(() => expect(view.text()).toContain('Requested coordinates: 32, -97'))
+  const text = view.text()
+  for (const expected of [
+    'Model gust maximum during the preceding hour: 18 kt. Gusts are not applied to calculations.',
+    'Model probability of more than 0.1 mm precipitation during the preceding hour: 40%. This does not establish runway conditions.',
+    'Model total cloud cover: 75% · Model visibility: 9000 m.',
+    'Model dew point at 2 m: 8 °C, temperature–dew point spread: 4.3 °C.',
+    'Model total precipitation in the preceding hour: 1.2 mm',
+    'Model freezing level: 2400 m above mean sea level.',
+    'Model convective available potential energy (CAPE): 350 J/kg.',
+    'Model cloud cover by layer: low 60% · mid 30% · high 10%.',
+    'Model snowfall in the preceding hour: 0.4 cm.',
+    'Model mean sea-level pressure: 1013.2 hPa. This is not aviation QNH',
+    'Model weather: thunderstorm.',
+    'Model boundary layer height: 850 m.',
+    'Model relative humidity at 2 m: 62%.',
+    'Model lifted index: -2.5.',
+    'Model convective inhibition (CIN): 12 J/kg.',
+    'Model wind at 80 m above ground: 090° true at 20 kt.',
+    'Model wind aloft at 850 hPa (model height 1500 m): 270° true at 30 kt, -2.5 °C.',
+    'Model wind aloft at 700 hPa (model height 3000 m): 270° true at 31 kt.',
+    'Model wind aloft at 500 hPa (model height 5500 m): 270° true at 32 kt.',
+    'Model wind aloft at 600 hPa (model height 4200 m): 270° true at 33 kt.',
+    'Model wind aloft at 925 hPa (model height 760 m): 270° true at 34 kt.',
+    'Model wind aloft at 800 hPa (model height 1950 m): 270° true at 35 kt.',
+    'Model daylight flag: day at the selected hour. It is a model sun-position flag, not sunrise, sunset or legal night',
+    'Model snow depth: 0.05 m.',
+  ]) expect(text).toContain(expected)
+  expect(text).not.toContain('Replace QNH')
+  expect(view.emitted('apply')).toBeUndefined()
+  view.unmount()
+  vi.unstubAllGlobals()
+})
 
 it.each([
   ['US', 'Retrieve US forecast'],
@@ -537,4 +583,106 @@ it('hands an accepted wind entry to the wind components unchanged', async () => 
   expect(result.status).toBe('valid')
   view.unmount()
   vi.useRealTimers()
+})
+
+describe('forecast entries and device clock changes', () => {
+  const zone = process.env.TZ
+  beforeAll(() => { process.env.TZ = 'Europe/Berlin' })
+  afterAll(() => { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone })
+  afterEach(() => vi.useRealTimers())
+
+  function open(now: string) {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(now))
+    const view = mount(ForecastSelection, { attachTo: document.body })
+    const field = (name: string) => view.findAll('label').find(item => item.text().includes(name))!.get('input')
+    const button = (name: string) => view.findAll('button').find(item => item.text() === name)!
+    return { view, field, button }
+  }
+
+  it('clears entered values when the phase changes and focuses the QNH input on request', async () => {
+    const { view, field, button } = open('2030-01-01T00:00:00Z')
+    await field('Forecast temperature').setValue('12')
+    await view.get('select').setValue('arrival')
+    expect((field('Forecast temperature').element as HTMLInputElement).value).toBe('')
+    await button('Enter aviation QNH manually').trigger('click')
+    expect(document.activeElement).toBe(field('Forecast QNH').element)
+    view.unmount()
+  })
+
+  it('prevents applying a value for a flight, QNH source or QNH validity time skipped by a clock change', async () => {
+    const { view, field, button } = open('2030-01-01T00:00:00Z')
+    await field('Location').setValue('Test airfield')
+    await field('Forecast temperature').setValue('12')
+    await field('Local date').setValue('2030-03-31T02:30')
+    expect(button('Apply forecast temperature').attributes('disabled')).toBeDefined()
+    await button('Apply forecast temperature').trigger('click')
+    expect(view.emitted('apply')).toBeUndefined()
+    await field('Local date').setValue('2030-06-01T12:30')
+    await field('Forecast temperature').setValue('12')
+    expect(button('Apply forecast temperature').attributes('disabled')).toBeUndefined()
+    await field('Forecast QNH').setValue('1013')
+    await field('QNH source time').setValue('2030-03-31T02:30')
+    expect(view.text()).toContain('QNH source time must exist in the device time zone')
+    expect(button('Apply forecast QNH').attributes('disabled')).toBeDefined()
+    await field('QNH source time').setValue('')
+    await field('QNH valid from').setValue('2030-03-31T02:30')
+    await field('QNH valid until').setValue('2030-07-01T00:00')
+    expect(view.text()).toContain('A QNH validity time does not exist in the device time zone')
+    expect(button('Apply forecast QNH').attributes('disabled')).toBeDefined()
+    view.unmount()
+  })
+
+  it('requires confirmation of the UTC interpretation of a repeated flight or QNH time', async () => {
+    const { view, field, button } = open('2031-01-01T00:00:00Z')
+    await field('Location').setValue('Test airfield')
+    await field('Local date').setValue('2032-10-31T02:30')
+    await field('Forecast temperature').setValue('12')
+    expect(button('Apply forecast temperature').attributes('disabled')).toBeDefined()
+    await field('This flight time occurs twice').setValue(true)
+    expect(button('Apply forecast temperature').attributes('disabled')).toBeUndefined()
+    await field('Local date').setValue('2032-06-01T12:30')
+    await field('Forecast QNH').setValue('1013')
+    await field('QNH valid from').setValue('2031-10-26T02:30')
+    await field('QNH valid until').setValue('2033-01-01T00:00')
+    expect(view.text()).toContain('QNH validity in UTC: 2031-10-26T00:30:00.000Z to 2032-12-31T23:00:00.000Z')
+    expect(button('Apply forecast QNH').attributes('disabled')).toBeDefined()
+    await field('Some QNH times occur twice').setValue(true)
+    expect(button('Apply forecast QNH').attributes('disabled')).toBeUndefined()
+    view.unmount()
+  })
+
+  it('accepts a flight time exactly at the QNH validity start and rejects it at the end', async () => {
+    const { view, field, button } = open('2030-01-01T00:00:00Z')
+    await field('Location').setValue('Test airfield')
+    await field('Local date').setValue('2030-06-01T12:30')
+    await field('Forecast QNH').setValue('1013')
+    await field('QNH valid from').setValue('2030-06-01T12:30')
+    await field('QNH valid until').setValue('2030-06-01T13:30')
+    expect(button('Apply forecast QNH').attributes('disabled')).toBeUndefined()
+    await field('QNH valid from').setValue('2030-06-01T11:30')
+    await field('QNH valid until').setValue('2030-06-01T12:30')
+    expect(button('Apply forecast QNH').attributes('disabled')).toBeDefined()
+    expect(view.text()).toContain('at or after the QNH validity end')
+    view.unmount()
+  })
+
+  it('converts a UTC time to local time but rejects the second occurrence of a repeated local time', async () => {
+    const { view, field, button } = open('2030-01-01T00:00:00Z')
+    await field('Flight date and time in UTC').setValue('2030-10-27T00:30')
+    await button('Use UTC flight time').trigger('click')
+    expect((field('Local date and time').element as HTMLInputElement).value).toBe('2030-10-27T02:30')
+    await field('Flight date and time in UTC').setValue('2030-10-27T01:30')
+    await button('Use UTC flight time').trigger('click')
+    expect(view.text()).toContain('second occurrence of a repeated local time')
+    expect((field('Local date and time').element as HTMLInputElement).value).toBe('2030-10-27T02:30')
+    await field('QNH source or validity time in UTC').setValue('2030-10-27T00:30')
+    await button('Copy UTC to QNH valid from').trigger('click')
+    expect((field('QNH valid from').element as HTMLInputElement).value).toBe('2030-10-27T02:30')
+    await field('QNH source or validity time in UTC').setValue('2030-10-27T01:30')
+    await button('Copy UTC to QNH valid until').trigger('click')
+    expect(view.text()).toContain('second occurrence of a repeated local time')
+    expect((field('QNH valid until').element as HTMLInputElement).value).toBe('')
+    view.unmount()
+  })
 })
