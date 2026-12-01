@@ -61,3 +61,11 @@ Feature: Decimal input precision in the aircraft wizard
 
     When the pilot types "1200" into the BEM field and tabs away
     Then the BEM field is not flagged as invalid
+
+  @phase-A @e2e
+  Scenario: A new weighing row starts empty and blocks continuing until entered
+    Then the Empty CG field is empty and flagged as missing
+    And the pilot cannot continue
+
+    When the pilot types "0" into the Empty CG field and tabs away
+    Then the Empty CG field retains the value "0"

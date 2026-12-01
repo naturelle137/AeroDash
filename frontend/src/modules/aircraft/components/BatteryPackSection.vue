@@ -13,8 +13,9 @@
         :id="`${sectionId}-usable-energy`"
         :model-value="modelValue.usableEnergyKwh"
         :min="0.01"
+        required
         placeholder="e.g. 24.8"
-        @update:model-value="(v) => patch({ usableEnergyKwh: v ?? 0 })"
+        @update:model-value="(v) => patch({ usableEnergyKwh: v ?? Number.NaN })"
       />
       <span class="field-hint">
         Nameplate usable pack capacity at 100% state of charge. Taken from the POH/AFM, after
@@ -29,8 +30,9 @@
         :id="`${sectionId}-reserve-floor`"
         :model-value="modelValue.reserveFloorKwh"
         :min="0"
+        required
         placeholder="e.g. 4.0"
-        @update:model-value="(v) => patch({ reserveFloorKwh: v ?? 0 })"
+        @update:model-value="(v) => patch({ reserveFloorKwh: v ?? Number.NaN })"
       />
       <span class="field-hint">
         Minimum landing reserve required by POH/AFM. Endurance planning warns when projected

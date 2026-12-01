@@ -32,8 +32,9 @@
           :id="`${sectionId}-value-${idx}`"
           :model-value="wl.value"
           :min="0"
+          required
           placeholder="e.g. 15"
-          @update:model-value="(v) => patchRow(idx, { value: v ?? 0 })"
+          @update:model-value="(v) => patchRow(idx, { value: v ?? Number.NaN })"
         />
       </div>
 
@@ -112,7 +113,7 @@ function addRow(): void {
   // default component to minimise pilot input for the common case.
   const next: AircraftProfileWindLimit = {
     component: 'MaxCrosswind',
-    value: 0,
+    value: Number.NaN,
     classification: 'Demonstrated',
   }
   emit('update:modelValue', [...props.modelValue, next])
