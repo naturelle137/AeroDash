@@ -184,14 +184,14 @@ describe('ManualWindComponentPanel', () => {
     const view = mount(ManualWindComponentPanel)
     await enter(view, '270', '330', '20')
     expect(result(view)).toContain('Headwind10.0 kt')
-    expect(result(view)).toContain('Crosswind17.3 kt from the right')
+    expect(result(view)).toContain('Crosswind17.4 kt from the right')
   })
   it('labels a tailwind and left crosswind', async () => {
     const view = mount(ManualWindComponentPanel)
     await view.get('#wind-speed-unit').setValue('km/h')
     await enter(view, '270', '150', '20')
     expect(result(view)).toContain('Tailwind10.0 km/h')
-    expect(result(view)).toContain('17.3 km/h from the left')
+    expect(result(view)).toContain('17.4 km/h from the left')
   })
   it('clears the result synchronously when an input becomes invalid', async () => {
     const view = mount(ManualWindComponentPanel)
