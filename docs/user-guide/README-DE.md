@@ -6,6 +6,8 @@ AeroDash unterstützt die Flugvorbereitung und ist kein zertifiziertes Luftfahrt
 
 ## 1. Flugzeug hinzufügen und prüfen
 
+
+In der Kraftstoff- und Elektroplanung wird ein Komma mit genau drei Nachkommastellen als mehrdeutig zwischen Dezimal- und Tausendertrennzeichen abgelehnt. Dezimalpunkt verwenden oder das Tausendertrennzeichen weglassen; Kommas mit einer oder zwei Nachkommastellen bleiben erlaubt.
 Unter **Fleet** ein Flugzeug anlegen oder eine eigene Austauschdatei im JSON-Format importieren. Ein Flotten-Backup lässt sich nach Prüfung seines Inhalts ebenfalls wiederherstellen; wiederhergestellte Profile sind Draft. Der Import bestätigt nicht die Richtigkeit. Kennzeichen, Wägebericht, Stationen, Grenzwerte, Schwerpunktbereich, Kraftstoffdaten sowie Leistungstabellen und deren Quelleneinheiten mit den Unterlagen des tatsächlichen Flugzeugs vergleichen. Fleet zeigt importierte Tabellenpunkte in Original- und normalisierten Einheiten. Flugzeugspezifische Standard-Leistungstabellen werden nicht mitgeliefert.
 
 **Verify** erst nach der Prüfung verwenden; Initialen, POH/AFM-Revision und Prüfdatum eingeben. Bei Aufforderung erneut prüfen, insbesondere nach geändertem Wägebericht (auch wenn ein im Voraus erfasster Bericht gültig wird) oder abgelaufener Bestätigung. Draft, nicht zugeordnete oder abgelaufene Daten sind ungeprüft; eine Profiländerung kann erneute Prüfung erfordern. Flugzeug für die Flugvorbereitung auswählen. Für eine separate Kopie lokaler Profile ein Flotten-Backup exportieren. Bei Masse, Kraftstoffmenge und Moment (Fleet und M&B-Beladung) wird `1,200` als mehrdeutig abgelehnt und nicht gespeichert, also `1.2` oder `1200` eingeben; Hebelarm und Schwerpunkt akzeptieren `1,234` als 1.234.

@@ -1,3 +1,4 @@
+import { ambiguousComma, ambiguousCommaMessage, planningDecimal as decimal } from './planning-decimal'
 import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vue'
 import { calculateElectricAddedReserve, calculateElectricEndurance, calculateElectricEnergy } from '@/core/logic/electric-energy'
 import { NotificationSchema } from '@/core/domain/notification.schema'
@@ -24,9 +25,9 @@ export function useElectricPlanning() {
     () => ({ available: available.value, power: power.value, minutes: minutes.value, reserveMinutes: reserveMinutes.value }),
     (saved) => { available.value = saved.available; power.value = saved.power; minutes.value = saved.minutes; reserveMinutes.value = saved.reserveMinutes },
   )
-  const decimal = (raw: string) => /^\d+(?:[.,]\d+)?$/.test(raw.trim()) ? Number(raw.trim().replace(',', '.')) : NaN
   const presentation = computed(() => {
-    const pack = store.aircraft?.batteryPack
+    const ambiguous = [available.value, power.value, minutes.value, reserveMinutes.value].some(ambiguousComma)
+    const pack = ambiguous ? undefined : store.aircraft?.batteryPack
     const endurance = pack && calculateElectricEndurance(pack.usableEnergyKwh, pack.reserveFloorKwh, decimal(available.value), decimal(power.value))
     const result = pack && calculateElectricEnergy(pack.usableEnergyKwh, pack.reserveFloorKwh, decimal(available.value), decimal(power.value), decimal(minutes.value))
     const added = result && pack && calculateElectricAddedReserve(decimal(power.value), decimal(reserveMinutes.value), result.remaining, pack.reserveFloorKwh)
@@ -35,7 +36,7 @@ export function useElectricPlanning() {
     const addedBelowFloor = Boolean(added && added.margin < 0)
     return {
       inputKey: JSON.stringify([available.value, power.value, minutes.value, reserveMinutes.value, pack]),
-      reason: result ? null : 'Enter finite available energy within usable capacity, positive average consumption and nonnegative trip duration; a valid battery profile is required.',
+      reason: ambiguous ? ambiguousCommaMessage : result ? null : 'Enter finite available energy within usable capacity, positive average consumption and nonnegative trip duration; a valid battery profile is required.',
       reserveReason: added ? null : 'Enter an explicit finite nonnegative added reserve duration and valid trip inputs.',
       enduranceReason: endurance ? null : 'Enter finite available energy within usable capacity and positive average consumption; a valid battery profile is required.',
       rows: [
