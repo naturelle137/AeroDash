@@ -39,3 +39,24 @@ Then('the saved passenger profiles survive reload at width {int}', async ({ page
   const edited = await readStoredProfile(page, 'D-EBPN') as { passengerProfiles: unknown[] }
   expect(edited.passengerProfiles).toEqual([{ name: 'Synthetic adult', standardWeight: 82, unit: 'kg' }])
 })
+
+When('the pilot enters the incomplete passenger weight {string} at width {int}', async ({ page }, text: string, width: number) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto(`/fleet/${id}/edit`)
+  await page.getByRole('button', { name: 'Passenger Profiles' }).click()
+  await page.getByRole('button', { name: 'Add passenger profile' }).click()
+  await page.getByLabel('Name', { exact: true }).last().fill('Synthetic adult')
+  await page.getByLabel('Standard weight').fill('80')
+  await expect(page.getByRole('button', { name: 'Save Draft' })).toBeEnabled()
+  await page.getByLabel('Standard weight').fill(text)
+  await page.getByLabel('Standard weight').press('Tab')
+  await page.screenshot({ path: `${process.env.TMPDIR}/passenger-weight-invalid-${width}.png`, fullPage: true })
+})
+
+Then('the passenger weight keeps {string} flagged as invalid and saving is blocked', async ({ page }, text: string) => {
+  const field = page.getByLabel('Standard weight')
+  await expect(field).toHaveValue(text)
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('alert').filter({ hasText: 'complete number' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save Draft' })).toBeDisabled()
+})

@@ -18,6 +18,8 @@
           :id="`${sectionId}-bem-${idx}`"
           :model-value="report.bem"
           :min="0.001"
+          thousands-ambiguous
+          ambiguity-label="BEM"
           placeholder="e.g. 432.5"
           @update:model-value="(v) => patchRow(idx, { bem: v ?? 0 })"
         />

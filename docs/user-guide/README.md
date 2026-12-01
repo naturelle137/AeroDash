@@ -8,7 +8,7 @@ AeroDash helps organise flight preparation; it is not a certified aviation devic
 
 Open **Fleet** and create an aircraft or import a user-supplied exchange JSON. A fleet backup can also be restored after reviewing its contents; restored profiles are Draft. Import does not establish correctness. Compare registration, weighing report, stations, limits, envelope, fuel details and any performance tables and their source units with the documents for the actual aircraft. Fleet lets you review imported performance points in original and normalized units. No default aircraft-specific performance tables are supplied.
 
-Use **Verify** only after checking the profile; enter your initials, POH/AFM revision and verification date. Re-verify when prompted, including after a changed weighing report (also when a report entered in advance becomes valid) or expired sign-off. Draft, unattributed or expired data is unverified; editing a profile can require a new verification. Select the aircraft for Flight Preparation. Export a fleet backup if you need a separate copy of local profiles.
+Use **Verify** only after checking the profile; enter your initials, POH/AFM revision and verification date. Re-verify when prompted, including after a changed weighing report (also when a report entered in advance becomes valid) or expired sign-off. Draft, unattributed or expired data is unverified; editing a profile can require a new verification. Select the aircraft for Flight Preparation. Export a fleet backup if you need a separate copy of local profiles. In mass, fuel quantity and moment fields (Fleet and M&B loading), `1,200` is rejected as ambiguous and not stored, so enter `1.2` or `1200`; arm and CG fields accept `1,234` as 1.234.
 
 ## 2. Load and check mass and balance
 
@@ -62,6 +62,8 @@ Notifications show a code. The table lists every code the app can show, with its
 | `WARN-AC-001` | Duplicate registration | The registration already exists in your fleet. | The registration of each profile. |
 | `WARN-AC-002` | Draft profile in use | A calculation uses a draft, unverified profile. | The profile against the POH/AFM, then verify it in Fleet. |
 | `WARN-FE-001` | Insufficient fuel for the planned flight | The planned flight time including reserve exceeds the calculated endurance. | Trip duration, consumption, reserve and available fuel. |
+| `WARN-FE-003` | Electric energy below the reserve floor | The estimated remaining energy after the trip is below the aircraft profile reserve floor. | Available energy, average consumption and trip duration. |
+| `WARN-FE-004` | Electric energy below the reserve floor after added reserve | The estimated remaining energy after the trip and your added reserve is below the reserve floor. | Added reserve duration and the trip inputs. |
 | `WARN-FE-002` | Unknown fuel type | A tank's first permissible fuel type is missing or not recognised; a conservative fallback density is used. | The permissible fuel type in the profile and the resulting fuel mass. |
 | `WARN-MB-005` | Station limit exceeded | A station's load exceeds its defined limit. | The named station's load and unit against the profile limit. |
 | `WARN-PF-001` | Unverified obstacle data in use | A pilot-defined obstacle is active. | The obstacle's distance and height against official sources. |

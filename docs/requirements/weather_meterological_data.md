@@ -52,7 +52,7 @@ When a runway is selected, the system shall calculate the Wind Components (Headw
 
 ### REQ-WX-007a: Manual wind components
 
-When the pilot enters a runway heading, wind direction and wind speed, the system shall display the headwind or tailwind and the signed crosswind component as advisory, user-entered values.
+When the pilot enters a runway heading, wind direction and wind speed, the system shall display the headwind or tailwind and the signed crosswind component as advisory, user-entered values. The system shall round the displayed headwind down and the displayed tailwind and crosswind up to 0.1, without rounding values used for limit comparison.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/wind-components.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature`.
 
@@ -90,7 +90,9 @@ If the references differ without a variation, or one is not stated, then the sys
 
 While an applied METAR value remains unchanged, the system shall display its source and observation time.
 
-**Status:** Implemented. Test: `frontend/src/modules/weather/WeatherPanel.spec.ts` (copied observation source and time, removed on edit).
+While a METAR or TAF is displayed, the system shall update its age at least once per minute and on return to a visible page, rounding up except below one minute ("less than 1 min ago").
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/WeatherPanel.spec.ts` (copied observation source and time, removed on edit; age advance, visibility return, unmount).
 
 ### REQ-WX-009: Wind Limit Exceedance Notification
 
