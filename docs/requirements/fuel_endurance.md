@@ -337,6 +337,8 @@ When entering direct Trip Fuel or average consumption, the system shall accept k
 
 When a fuel or electric planning input contains a comma followed by exactly three digits, the system shall reject it as ambiguous between decimal and thousands separators.
 
+**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/services/planning-decimal.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`, `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts`.
+
 ### REQ-FE-056: Ambiguous input explanation
 
 When rejecting an ambiguous planning input, the system shall explain both possible readings.

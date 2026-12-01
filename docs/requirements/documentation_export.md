@@ -146,7 +146,7 @@ When opening the briefing pack, the system shall include the shared current runw
 
 When printing the briefing pack, the system shall preserve the normalized loading chart's severity color, hatching, readable axes, units and endpoint legend.
 
-**Status:** Implemented. Tests: `frontend/tests/offline-production/mb-print.spec.ts`, `frontend/tests/offline-production/briefing-pack.spec.ts` (Playwright, outside the unit gate; no unit test).
+**Status:** Implemented. Tests: `frontend/src/modules/export/briefing-pack.int.spec.ts`. Playwright: `frontend/tests/offline-production/mb-print.spec.ts`, `frontend/tests/offline-production/briefing-pack.spec.ts`.
 
 ### REQ-DOC-025: Limits beside results
 
@@ -158,13 +158,13 @@ When displaying M&B calculations in the pack, the system shall place applicable 
 
 While no M&B notifications exist, the system shall omit the M&B notification section.
 
-**Status:** Implemented. Tests: `frontend/tests/offline-production/briefing-pack.spec.ts` (Playwright, outside the unit gate; no unit test).
+**Status:** Implemented. Tests: `frontend/src/modules/export/briefing-pack.int.spec.ts`. Playwright: `frontend/tests/offline-production/briefing-pack.spec.ts`.
 
 ### REQ-DOC-027: Removed source section
 
 When displaying the briefing pack, the system shall omit the separate profile/source-status and category-limits chapters.
 
-**Status:** Implemented. Tests: `frontend/tests/offline-production/mb-print.spec.ts`, `frontend/tests/offline-production/briefing-pack.spec.ts` (Playwright, outside the unit gate; no unit test).
+**Status:** Implemented. Tests: `frontend/src/modules/export/briefing-pack.int.spec.ts`. Playwright: `frontend/tests/offline-production/mb-print.spec.ts`, `frontend/tests/offline-production/briefing-pack.spec.ts`.
 
 ### REQ-DOC-028: Computed exceedance export
 
@@ -178,7 +178,7 @@ This supersedes the former severity-only print restriction in REQ-DOC-008; syste
 
 While no eligible current Briefing Pack can be generated, the system shall disable its action with a grey appearance.
 
-**Status:** Implemented. Tests: `frontend/tests/offline-production/briefing-pack.spec.ts` (Playwright, outside the unit gate; no unit test).
+**Status:** Implemented. Tests: `frontend/src/modules/export/briefing-pack.int.spec.ts`. Playwright: `frontend/tests/offline-production/briefing-pack.spec.ts`.
 
 ### REQ-DOC-030: Action presentation
 
