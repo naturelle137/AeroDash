@@ -523,3 +523,45 @@ describe('PrivacyView — delete-all resets the live manual runway', () => {
     expect(runway.current).toBeNull()
   })
 })
+
+// ─── #1276 modal keyboard contract ─────────────────────────────────────────
+describe('PrivacyView — wipe dialog keyboard (#1276)', () => {
+  function key(k: string, shiftKey = false): KeyboardEvent {
+    const ev = new KeyboardEvent('keydown', { key: k, shiftKey, bubbles: true, cancelable: true })
+    ;(document.activeElement ?? document.body).dispatchEvent(ev)
+    return ev
+  }
+
+  async function openWipe() {
+    const wrapper = mountView()
+    await flushPromises()
+    const opener = wrapper.find('[data-testid="wipe-request-btn"]').element as HTMLButtonElement
+    opener.focus()
+    await wrapper.find('[data-testid="wipe-request-btn"]').trigger('click')
+    await nextTick()
+    await nextTick()
+    return { wrapper, opener }
+  }
+
+  it('focuses Cancel and wraps Tab / Shift+Tab inside the dialog', async () => {
+    const { wrapper } = await openWipe()
+    const cancel = wrapper.find('[data-testid="wipe-cancel-btn"]').element
+    expect(document.activeElement).toBe(cancel)
+    // Delete is disabled until the phrase matches, so Cancel is last, the input first.
+    const input = wrapper.find('[data-testid="wipe-confirm-input"]').element
+    key('Tab')
+    expect(document.activeElement).toBe(input)
+    key('Tab', true)
+    expect(document.activeElement).toBe(cancel)
+  })
+
+  it('Escape cancels without deleting and returns focus to the opener', async () => {
+    const { wrapper, opener } = await openWipe()
+    key('Escape')
+    await nextTick()
+    await nextTick()
+    expect(wrapper.find('[data-testid="wipe-dialog"]').exists()).toBe(false)
+    expect(wipeMock).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(opener)
+  })
+})

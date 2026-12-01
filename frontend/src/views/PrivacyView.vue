@@ -12,6 +12,7 @@ import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
+import { useModalFocus } from '@/shared/composables/useModalFocus'
 import { MIN_PASSCODE_LENGTH, useAppLockStore } from '@/stores/app-lock.store'
 
 type Dialog = 'none' | 'wipe'
@@ -105,6 +106,10 @@ const wipeNotice = computed(() => {
 })
 
 const wipeConfirmText = ref('')
+const wipeDialogEl = ref<HTMLElement | null>(null)
+const wipeCancelBtn = ref<HTMLButtonElement | null>(null)
+// Focus starts on Cancel; Escape cancels (never deletes).
+useModalFocus(wipeDialogEl, { initialFocus: () => wipeCancelBtn.value, onEscape: () => { if (!busy.value) onCancelWipe() } })
 const WIPE_CONFIRM_PHRASE = 'DELETE ALL DATA'
 const wipeConfirmReady = computed(() => wipeConfirmText.value.trim() === WIPE_CONFIRM_PHRASE)
 
@@ -400,6 +405,7 @@ function onCancelWipe(): void {
     <!-- ─── Confirmation dialog: wipe ───────────────────────────────── -->
     <div
       v-if="dialog === 'wipe'"
+      ref="wipeDialogEl"
       class="dialog-backdrop"
       role="dialog"
       aria-modal="true"
@@ -454,6 +460,7 @@ function onCancelWipe(): void {
           <button
             type="button"
             class="btn"
+            ref="wipeCancelBtn"
             data-testid="wipe-cancel-btn"
             :disabled="busy"
             @click="onCancelWipe"
