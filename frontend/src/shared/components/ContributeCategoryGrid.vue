@@ -1,34 +1,34 @@
 <script setup lang="ts">
+import InfoPopover from './InfoPopover.vue'
+import type { InfoTermId } from '../i18n/info-terms'
+
 type Category = 'defect' | 'feature' | 'security'
 
 interface CategoryDef {
   id: Category
   label: string
   summary: string
-  tooltip: string
+  term: InfoTermId
 }
 
 const categories: CategoryDef[] = [
   {
     id: 'defect',
+    term: 'contributeDefect',
     label: 'Report a defect',
     summary: "Something doesn't work the way it should.",
-    tooltip:
-      'Use this when AeroDash shows a wrong number, a button does nothing, the app crashes, or something looks broken. We use these reports to fix problems.',
   },
   {
     id: 'feature',
+    term: 'contributeFeature',
     label: 'Request a feature',
     summary: 'Suggest something new or an improvement.',
-    tooltip:
-      "Use this when you have an idea for something AeroDash could do but currently doesn't — a new calculation, a new layout, support for a new aircraft, an extra option.",
   },
   {
     id: 'security',
+    term: 'contributeSecurity',
     label: 'Report a security vulnerability',
     summary: "You've found a way the app could be abused.",
-    tooltip:
-      'Use this when you think someone could misuse AeroDash to harm a pilot, steal data, or bypass a safety check. Security reports are handled privately on GitHub — they are not visible in the public issue list.',
   },
 ]
 
@@ -45,17 +45,12 @@ const emit = defineEmits<{
         class="category-card"
         :class="`category-card--${cat.id}`"
         :data-testid="`category-${cat.id}`"
-        :aria-describedby="`tooltip-${cat.id}`"
         @click="emit('pick', cat.id)"
       >
         <span class="category-card__label">{{ cat.label }}</span>
         <span class="category-card__summary">{{ cat.summary }}</span>
-        <span :id="`tooltip-${cat.id}`" class="visually-hidden">{{ cat.tooltip }}</span>
       </button>
-      <p class="category-grid__tooltip" :aria-hidden="true">
-        <span class="info-glyph" aria-hidden="true">i</span>
-        <span>{{ cat.tooltip }}</span>
-      </p>
+      <InfoPopover :term="cat.term" class="category-grid__info" />
     </li>
   </ul>
 </template>
@@ -118,44 +113,6 @@ const emit = defineEmits<{
 
 .category-card--security {
   border-style: dashed;
-}
-
-.category-grid__tooltip {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0 0.25rem;
-  font-size: 0.875rem;
-  color: var(--color-text-secondary, #6b7280);
-  line-height: 1.4;
-}
-
-.info-glyph {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--color-primary-bg, #dbeafe);
-  color: var(--color-primary, #1d4ed8);
-  font-size: 0.75rem;
-  font-weight: 700;
-  font-style: italic;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
 }
 
 @media (min-width: 768px) {
