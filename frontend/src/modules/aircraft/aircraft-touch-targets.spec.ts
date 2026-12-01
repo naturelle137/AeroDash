@@ -32,3 +32,15 @@ describe('Fleet wizard, editor and Identity touch targets', () => {
     expect(minHeight(file, selector)).toBeGreaterThanOrEqual(MIN_PX)
   })
 })
+
+describe('sticky footers do not hide focused fields', () => {
+  it.each([
+    ['./views/AircraftProfileWizardView.vue', '.wizard-footer'],
+    ['./views/AircraftProfileEditorView.vue', '.editor-footer'],
+  ] as const)('%s reserves scroll-padding-bottom for %s', (file, footer) => {
+    const source = sources[file] ?? ''
+    expect(source).toMatch(
+      new RegExp(`:global\\(html:has\\(\\${footer}\\)\\)\\s*\\{[^}]*scroll-padding-bottom:\\s*calc\\(10rem`),
+    )
+  })
+})

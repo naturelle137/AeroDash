@@ -745,4 +745,9 @@ h1 {
   color: var(--color-text, #212121);
   border: 1px solid var(--color-border, #d1d5db);
 }
+
+/* Keep focused fields clear of the sticky footer (and bottom nav on mobile). */
+:global(html:has(.editor-footer)) {
+  scroll-padding-bottom: calc(10rem + var(--nav-bottom-height, 0px));
+}
 </style>

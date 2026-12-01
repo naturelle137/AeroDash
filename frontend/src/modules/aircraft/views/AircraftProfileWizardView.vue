@@ -1029,4 +1029,9 @@ h1 {
     bottom: var(--nav-bottom-height);
   }
 }
+
+/* Keep focused fields clear of the sticky footer (and bottom nav on mobile). */
+:global(html:has(.wizard-footer)) {
+  scroll-padding-bottom: calc(10rem + var(--nav-bottom-height, 0px));
+}
 </style>
