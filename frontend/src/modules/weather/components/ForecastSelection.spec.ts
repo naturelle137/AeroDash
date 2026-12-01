@@ -586,9 +586,10 @@ it('hands an accepted wind entry to the wind components unchanged', async () => 
 })
 
 describe('forecast entries and device clock changes', () => {
-  const zone = process.env.TZ
-  beforeAll(() => { process.env.TZ = 'Europe/Berlin' })
-  afterAll(() => { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone })
+  const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
+  const zone = env.TZ
+  beforeAll(() => { env.TZ = 'Europe/Berlin' })
+  afterAll(() => { if (zone === undefined) delete env.TZ; else env.TZ = zone })
   afterEach(() => vi.useRealTimers())
 
   function open(now: string) {
