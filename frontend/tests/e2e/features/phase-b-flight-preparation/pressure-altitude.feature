@@ -13,7 +13,7 @@ Feature: Explicit pressure-altitude method
     Then the takeoff roll is "220.0 m" using pressure altitude "1000 ft, entered directly"
     When the pilot derives pressure altitude from QNH "1000" "hPa" and field elevation "457.2" "m"
     Then the derived pressure altitude is "1864 ft" from field elevation "457.2 m (1500.0 ft)" entered by the pilot
-    And the takeoff roll is "228.6 m" using pressure altitude "1864 ft, derived from QNH and field elevation"
+    And the takeoff roll is "228.7 m" using pressure altitude "1864 ft, derived from QNH and field elevation"
     When the pilot changes the QNH to "1001"
     Then the QNH edit updates raw distances live
     When the pilot switches back to direct pressure-altitude entry

@@ -24,7 +24,7 @@ The system shall display numerical values with decimal places `m=3, cm=1, mm=0, 
 
 When displaying a safety-critical mass, the system shall round upward.
 
-**Status:** Implemented, including trip, reserve, required and shortfall fuel and displayed takeoff and arrival mass in Fuel & Endurance. Test: `frontend/src/core/logic/display-rounding.spec.ts`.
+**Status:** Implemented, including trip, reserve, required and shortfall fuel and displayed takeoff and arrival mass in Fuel & Endurance, and the Performance masses used. Test: `frontend/src/core/logic/display-rounding.spec.ts`.
 
 ### REQ-UQ-005: Active Unit Display
 
@@ -37,6 +37,8 @@ When a required occupant station has numeric mass zero, the system shall emit WA
 ### REQ-UQ-007: Distance rounding
 
 When displaying a required distance, the system shall round upward.
+
+**Status:** Implemented for Performance raw table distances (up) and the runway margin percentage (positive down, negative away from zero; an insufficient runway never shows `0.0 %`). Calculations stay unrounded. Test: `frontend/src/modules/performance/services/performance-presentation.spec.ts`.
 
 ### REQ-UQ-008: Endurance rounding
 
