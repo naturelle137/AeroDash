@@ -6,6 +6,8 @@ AeroDash helps organise flight preparation; it is not a certified aviation devic
 
 ## 1. Add and verify an aircraft
 
+
+In fuel and electric planning, a comma followed by exactly three digits is ambiguous between a decimal and thousands separator and is rejected. Use a decimal point or omit the thousands separator; commas with one or two decimal digits remain accepted.
 Open **Fleet** and create an aircraft or import a user-supplied exchange JSON. A fleet backup can also be restored after reviewing its contents; restored profiles are Draft. Import does not establish correctness. Compare registration, weighing report, stations, limits, envelope, fuel details and any performance tables and their source units with the documents for the actual aircraft. Fleet lets you review imported performance points in original and normalized units. No default aircraft-specific performance tables are supplied.
 
 Use **Verify** only after checking the profile; enter your initials, POH/AFM revision and verification date. Re-verify when prompted, including after a changed weighing report (also when a report entered in advance becomes valid) or expired sign-off. Draft, unattributed or expired data is unverified; editing a profile can require a new verification. Select the aircraft for Flight Preparation. Export a fleet backup if you need a separate copy of local profiles. In mass, fuel quantity and moment fields (Fleet and M&B loading), `1,200` is rejected as ambiguous and not stored, so enter `1.2` or `1200`; arm and CG fields accept `1,234` as 1.234.

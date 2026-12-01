@@ -317,7 +317,7 @@ describe('fuel plan with live M&B store', () => {
     expect(values()).toEqual(['600.0 kg', '0.0 kg', '600.0 kg', '40.0 kg'])
     await input.setValue('40')
     expect(values()).toEqual(['600.0 kg', '40.0 kg', '560.0 kg', '0.0 kg'])
-    await input.setValue('40,001')
+    await input.setValue('40.001')
     expect(values()).toEqual([])
     expect(wrapper.text()).toContain('Trip fuel exceeds available usable fuel')
     await input.setValue('20')
@@ -663,5 +663,28 @@ describe('conservative fuel display rounding', () => {
     // 40 kg usable, required 40.0017 kg: a positive shortfall is never shown as 0.0
     await wrapper.get('#fe-trip').setValue('240.01')
     expect(wrapper.text()).toMatch(/Fuel shortfall[^]*<0\.1 kg/)
+  })
+})
+
+describe('ambiguous fuel inputs', () => {
+  it.each(['#fe-consumption', '#fe-trip', '#fe-reserve', '#fe-direct-trip'])('rejects %s and accepts unambiguous decimals', async (field) => {
+    setActivePinia(createPinia())
+    useMassBalanceStore().loadProfile(AircraftContextSchema.parse(syntheticFuelContext()))
+    const wrapper = mount(FuelEnduranceCard)
+    await wrapper.get('#fe-method').setValue(field === '#fe-direct-trip' ? 'direct' : 'duration')
+    if (field !== '#fe-direct-trip') {
+      await wrapper.get('#fe-consumption').setValue('10')
+      await wrapper.get('#fe-trip').setValue('12')
+      await wrapper.get('#fe-reserve').setValue('12')
+    }
+    await wrapper.get(field).setValue('1,200')
+    expect(wrapper.text()).toContain('decimal separator or a thousands separator')
+    expect(wrapper.find('[aria-label="Fuel planning results"]').exists()).toBe(false)
+    for (const value of ['12,5', '12,50', '12.500']) {
+      await wrapper.get(field).setValue(value)
+      expect(wrapper.text()).not.toContain('decimal separator or a thousands separator')
+      expect(wrapper.find('[aria-label="Fuel planning results"]').exists()).toBe(true)
+    }
+    wrapper.unmount()
   })
 })

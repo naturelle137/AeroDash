@@ -1,3 +1,4 @@
+import { ambiguousComma, ambiguousCommaMessage, planningDecimal as decimal } from './planning-decimal'
 import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vue'
 import { plainCopy, useDemoScratch } from '@/shared/composables/useDemoScratch'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -74,9 +75,6 @@ export function useFuelPlanning() {
   const fuel = computed(() =>
     usableFuelForPlanning(store.aircraft, store.activeCategory, store.stations),
   )
-  function decimal(raw: string): number {
-    return /^\d+(?:[.,]\d+)?$/.test(raw.trim()) ? Number(raw.trim().replace(',', '.')) : NaN
-  }
   const density = computed(() =>
     fuel.value.ok ? uniformFuelEntryDensity(fuel.value.permissibleFuelTypes) : null,
   )
@@ -177,7 +175,8 @@ export function useFuelPlanning() {
       reserve.value,
       sequence.value,
     ])
-    const reason = !fuel.value.ok
+    const ambiguous = (method.value === 'direct' ? [directTripFuel.value] : method.value === 'duration' ? [consumption.value, trip.value, reserve.value] : []).some(ambiguousComma)
+    const reason = ambiguous ? ambiguousCommaMessage : !fuel.value.ok
       ? fuel.value.reason
       : !method.value
         ? 'Choose a planning method to configure the plan.'
