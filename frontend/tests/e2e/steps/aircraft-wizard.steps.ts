@@ -428,3 +428,10 @@ Then('the BEM field is flagged as invalid', async ({ page }) => {
 Then('the BEM field is not flagged as invalid', async ({ page }) => {
   await expect(page.getByLabel('BEM')).not.toHaveAttribute('aria-invalid', 'true')
 })
+
+Then('the BEM field is rejected as ambiguous between {string} and {string}', async ({ page }, first: string, second: string) => {
+  await expect(page.getByLabel('BEM')).toHaveAttribute('aria-invalid', 'true')
+  const alert = page.getByRole('alert').filter({ hasText: 'ambiguous' })
+  await expect(alert).toContainText(first)
+  await expect(alert).toContainText(second)
+})

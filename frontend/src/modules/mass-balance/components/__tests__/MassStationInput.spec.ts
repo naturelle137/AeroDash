@@ -463,4 +463,13 @@ describe('MassStationInput — "e"/out-of-range rejection feedback', () => {
       vi.useRealTimers()
     }
   })
+
+  it('rejects a thousands comma, names both readings and stores NaN so results stay blocked', async () => {
+    const wrapper = mount(MassStationInput, { props: { station: makeStation({ weight: 80 }), unit: 'kg' } })
+    await field(wrapper).setValue('1,200')
+    expect(wrapper.find('[role="alert"]').text()).toMatch(/1\.200.*1200/)
+    expect(weightEmissions(wrapper).slice(-1)[0]).toBeNaN()
+    await field(wrapper).setValue('1.5')
+    expect(weightEmissions(wrapper).slice(-1)[0]).toBe(1.5)
+  })
 })
