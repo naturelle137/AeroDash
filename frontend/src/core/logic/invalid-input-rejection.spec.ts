@@ -160,7 +160,7 @@ describe('invalid inputs never reach the calculation', () => {
     for (const key of ['groundRoll', 'distanceOver50ft', 'headwindKt', 'slopePercent']) {
       it.each([undefined, null, '5', {}, NaN, Infinity])(`rejects ${key} = %s`, bad => expect(() => call({ ...base, [key]: bad })).toThrow(RangeError))
     }
-    it.each([undefined, 'go-around', 5])('rejects operation %s', bad => expect(() => call({ ...base, operation: bad })).toThrow(RangeError))
+    it.each([undefined, 'go-around', 5, 'constructor', '__proto__'])('rejects operation %s', bad => expect(() => call({ ...base, operation: bad })).toThrow(RangeError))
     it.each([undefined, 'ice', 5])('rejects surface %s', bad => expect(() => call({ ...base, surface: bad })).toThrow(RangeError))
     it.each([[-1, 500], [300, 200]])('rejects distances %s / %s', (roll, over50) => expect(() => call({ ...base, groundRoll: roll, distanceOver50ft: over50 })).toThrow(RangeError))
     it.each([-100, 100, -150, 150])('rejects slope %s percent', slope => expect(() => call({ ...base, slopePercent: slope })).toThrow(RangeError))

@@ -30,7 +30,7 @@ When displaying a safety-critical mass, the system shall round upward.
 
 The system shall statically display the active unit of measurement adjacent to every numerical input and output field.
 
-**Status:** Implemented for loading, Fuel/Endurance, electric planning, Weather, Wind, Runway and Performance inputs, for loading, fuel and energy results and for Fleet editor and wizard envelope columns, envelope inputs and load-station arms (source-unit mass, arm and moment unit, or stated missing); dimensionless values state what they are. Performance table results have no cross-view unit test. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts`, `frontend/src/modules/aircraft/services/source-unit-labels.spec.ts`; Mass & Balance station input units also in `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts`.
+**Status:** Implemented for loading, Fuel/Endurance, electric planning, Weather, Wind, Runway and Performance inputs and results, for loading, fuel and energy results and for Fleet editor and wizard envelope columns, envelope inputs and load-station arms (source-unit mass, arm and moment unit, or stated missing); dimensionless values state what they are. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts`, `frontend/src/modules/aircraft/services/source-unit-labels.spec.ts`; Mass & Balance station input units also in `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts`.
 
 ### REQ-UQ-006: Zero-Value Plausibility Check
 

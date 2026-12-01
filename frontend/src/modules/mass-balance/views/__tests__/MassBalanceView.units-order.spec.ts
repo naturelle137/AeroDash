@@ -6,6 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
+import { effectScope } from 'vue'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import WeatherPanel from '@/modules/weather/WeatherPanel.vue'
+import { testPohAircraft } from '../../../../../tests/fixtures/poh-aircraft'
+import PerformanceStepPanel from '@/modules/performance/components/PerformanceStepPanel.vue'
+import { usePerformanceStep } from '@/modules/performance/composables/performance-step'
 import MassBalanceView from '../MassBalanceView.vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import type { AircraftContext } from '@/modules/mass-balance/stores/mass-balance.types'
@@ -170,5 +176,67 @@ describe('Flight Preparation units', () => {
     expect(fuel.length).toBeGreaterThan(0)
     for (const dd of fuel) expect(textOf(dd)).toMatch(/ (?:kg|min|m|h)(?:\s|$)/)
     view.unmount()
+  })
+
+  it('shows a unit at every Performance distance, mass and condition result', async () => {
+    const aircraft = testPohAircraft()
+    const step = effectScope()
+    const panel = step.run(() => {
+      const lookup = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: aircraft, category: 'Normal', takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 900, origin: 'M&B' } }))
+      lookup.pa.method.value = 'direct'
+      lookup.pa.direct.value = '1000'
+      lookup.temperature.value = '15'
+      return mount(PerformanceStepPanel, { props: { step: lookup, canCompute: true }, attachTo: document.body })
+    })!
+    await panel.vm.$nextTick()
+    const results = panel.get('.results')
+    expect(results.attributes('data-status')).toBe('assessed')
+    const distances = results.findAll('.distances dd')
+    expect(distances.length).toBe(4)
+    for (const dd of distances) expect(textOf(dd.element)).toMatch(/\d (?:m|ft)(?:\s|$)/)
+    const masses = results.findAll('p').filter(p => p.text().startsWith('Mass:'))
+    expect(masses.length).toBe(2)
+    for (const mass of masses) expect(mass.text()).toMatch(/\d kg/)
+    const conditions = results.findAll('p').find(p => p.text().startsWith('Pressure altitude used'))!
+    expect(conditions.text()).toMatch(/\d ft/)
+    expect(conditions.text()).toMatch(/\d °C/)
+    panel.unmount()
+    step.stop()
+  })
+
+  it('shows a unit at every Wind and Runway result', async () => {
+    const view = mountView()
+    await view.vm.$nextTick()
+    await view.get('#wind-speed').setValue('12')
+    await view.get('#wind-direction').setValue('250')
+    await view.get('#wind-runway-heading').setValue('270')
+    const wind = [...view.element.querySelectorAll('.manual-wind dl dd, [aria-label="Wind components"] dd')]
+    expect(wind.length).toBeGreaterThan(1)
+    for (const dd of wind) expect(textOf(dd)).toMatch(/\d (?:kt|km\/h|mph|m\/s)(?:\s|$)/)
+    const runway = useManualRunwayStore()
+    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', toda: '1100', todaUnit: 'm', asda: '950', asdaUnit: 'm', slope: '1', slopeDirection: 'up', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
+    expect(runway.save()).toBe(true)
+    await view.vm.$nextTick()
+    const rows = [...view.element.querySelectorAll('[aria-label="Saved manual runway"] dl > div')]
+    for (const name of ['TORA', 'LDA', 'TODA', 'ASDA (as declared)', 'Declared slope', 'Field elevation']) {
+      const row = rows.find(item => item.querySelector('dt')?.textContent === name)
+      expect([name, textOf(row!.querySelector('dd')!)]).toEqual([name, expect.stringMatching(/\d (?:m|ft|%)(?:\s|$)/)])
+    }
+    view.unmount()
+  })
+
+  it('shows a unit at every Weather result offered for Flight Prep', async () => {
+    const time = new Date().toISOString()
+    const day = time.slice(8, 10) + time.slice(11, 13) + time.slice(14, 16)
+    vi.stubGlobal('fetch', vi.fn<() => Promise<unknown>>().mockResolvedValue({ ok: true, json: async () => ({ metar: { raw: `EDDF ${day}Z 17004KT 12/08 Q1013`, station: 'EDDF', reportTime: time, reportTimeKnown: true } }) }))
+    const panel = mount(WeatherPanel)
+    await panel.get('#weather-icao').setValue('EDDF')
+    await panel.get('form').trigger('submit')
+    await flushPromises()
+    const offered = panel.findAll('button').map(button => button.text()).filter(text => text.startsWith('Replace '))
+    expect(offered).toHaveLength(3)
+    for (const text of offered) expect(text).toMatch(/\d (?:kt|m\/s|°C|hPa)\)$/)
+    panel.unmount()
+    vi.unstubAllGlobals()
   })
 })
