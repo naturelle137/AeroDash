@@ -90,6 +90,16 @@ export interface BurnSequencePath {
   points: MigrationPoint[]
 }
 
+/** One loaded station as used in the totals; fuel rows carry usable (not total) mass. */
+export interface LoadStationPoint {
+  index: number
+  kind: 'station' | 'fuel'
+  mass: number
+  /** Effective arm, `moment / mass`; for lookup tanks the interpolated usable-fuel arm. */
+  arm: number
+  moment: number
+}
+
 export interface MathCoreResult {
   zeroFuelCenterOfGravityPoint: CgPoint
   takeoffCenterOfGravityPoint: CgPoint
@@ -100,6 +110,8 @@ export interface MathCoreResult {
   burnPaths?: BurnSequencePath[]
   /** Convex drawing-aid polygon around all sequence paths (chart axes); only with several sequences. Never decides a violation. */
   burnDownRegion?: { x: number; mass: number }[]
+  /** Every station with a load, in input order; absent in results stored before it existed. */
+  loadStations?: LoadStationPoint[]
   violations: Violation[]
   success: boolean
 }
