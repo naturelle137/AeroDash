@@ -39,6 +39,8 @@ const props = defineProps<{
    */
   presets?: readonly number[]
   optionalOccupant?: boolean
+  /** Occupant seat station; its single mass is the total of everyone seated there. */
+  occupantStation?: boolean
   passengerProfiles?: readonly AircraftProfilePassengerProfile[]
 }>()
 
@@ -190,6 +192,10 @@ function applyPassengerProfile(event: Event): void {
       <InfoPopover term="loadingStation" :context="`${station.name} ${station.index + 1}`" />
       <span v-if="unit" class="mass-station-input__unit" aria-label="unit">{{ unit }}</span>
     </div>
+
+    <p v-if="occupantStation" class="mass-station-input__unusable">
+      Total mass of all occupants at this station
+    </p>
 
     <p v-if="optionalOccupant" class="mass-station-input__unusable">Optional passenger — enter 0 when empty</p>
 

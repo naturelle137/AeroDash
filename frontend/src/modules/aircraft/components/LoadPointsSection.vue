@@ -130,7 +130,7 @@
             <option value="occupant">Seat (pilot, crew, passenger)</option>
             <option value="baggage">Baggage / cargo</option>
           </select>
-          <span class="field-hint">Required seats warn at zero; optional seats may be empty. Baggage may be empty.</span>
+          <span class="field-hint">Required seats warn at zero; optional seats may be empty. Baggage may be empty. A seat station may stand for a bench or several seats: enter one mass, the total of all its occupants.</span>
         </div>
         <div v-if="!lp.fuelTank && lp.kind !== 'baggage'" class="field-group">
           <label :for="`${sectionId}-occupancy-${idx}`">Occupancy</label>

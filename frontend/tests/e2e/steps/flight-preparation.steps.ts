@@ -129,6 +129,13 @@ When('the viewport for occupancy is {int} pixels wide', async ({ page }, width: 
   await page.setViewportSize({ width, height: 900 })
 })
 
+When('the combined front station states that its mass is the total of all occupants', async ({ page, $testInfo }) => {
+  const front = page.locator('.mass-station-input').filter({ hasText: 'Front Seats' })
+  await expect(front.getByText('Total mass of all occupants at this station')).toBeVisible()
+  await expect(front.getByRole('textbox')).toHaveCount(1)
+  await $testInfo.attach('combined-occupant-station', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
 When('occupant presets exclude baggage and update the front mass', async ({ page, $testInfo }) => {
   const front = page.getByRole('group', { name: 'Front Seats quick presets' })
   await expect(front.getByRole('button')).toHaveCount(3)

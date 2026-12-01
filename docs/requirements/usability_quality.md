@@ -84,6 +84,8 @@ The system shall determine occupancy from the configured value rather than the s
 
 While a station represents combined crew/passenger seating, the system shall require only the aggregate occupant mass.
 
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/occupancy.int.spec.ts`.
+
 ### REQ-UQ-018: Non-occupant zero
 
 When a fuel or baggage/cargo station has mass zero, the system shall not emit the occupant-zero warning.
