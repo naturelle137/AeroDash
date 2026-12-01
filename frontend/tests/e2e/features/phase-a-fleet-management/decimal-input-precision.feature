@@ -41,3 +41,13 @@ Feature: Decimal input precision in the aircraft wizard
 
     When the pilot saves the aircraft as a draft and reopens "D-EBPN" after a reload
     Then "D-EBPN" is stored with BEM 433.75, Empty CG 1.105 and arm 1.877 for station "Pilot"
+
+  @phase-A @e2e
+  Scenario: An incomplete number keeps its text, is flagged and blocks the next step
+    When the pilot types "12." into the BEM field and tabs away
+    Then the BEM field retains the value "12."
+    And the BEM field is flagged as invalid
+    And the "Continue" button is disabled
+
+    When the pilot types "12,5" into the BEM field and tabs away
+    Then the BEM field is not flagged as invalid
