@@ -179,10 +179,9 @@ The target for status pairs is ≥ 4.5:1 contrast; verify rendered foreground/ba
 
 #### 5.1.3 Logo & Favicon
 
-- **Source SVG:** `frontend/public/favicon.svg` — teal circle (`#00796b`) with white compass/arrow motif.
-- **ICO fallback:** `frontend/public/favicon.ico` — 32 × 32 pixel legacy format.
-- **Inline SVG logo:** rendered in `App.vue` header using `currentColor` so it inherits `--color-primary` in both themes.
-- PWA manifest icons: to be added when `vite-plugin-pwa` is integrated per ADR-310.
+- **Source artwork:** `assets/`; run `node frontend/scripts/generate-brand-assets.mjs` to regenerate the web files.
+- **Page logos and favicons:** transparent background, separate light and dark variants.
+- **Installed app icons:** `apple-touch-icon.png` and `pwa-*.png` stay opaque.
 
 ### 5.2 Typography
 
@@ -345,9 +344,7 @@ Accepts two props:
 - `iconOnly: boolean` — when `true`, hides the wordmark (used in collapsed sidebar header).
 - `size: number` — icon mark size in px (default `32`).
 
-The SVG mark is a stylised "A" letterform with an aircraft silhouette and a runway sweep curve replacing the traditional crossbar. It renders with `currentColor` so it inherits `--color-primary` in both themes.
-
-The wordmark splits into two `<span>` elements: `.app-logo__word-aero` (primary color) and `.app-logo__word-dash` (secondary text color).
+The component shows the transparent light or dark artwork from `frontend/public/brand/` for the active theme, without blend modes.
 
 ---
 
