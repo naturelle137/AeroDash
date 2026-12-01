@@ -92,8 +92,8 @@ export const INFO_TERMS = {
     de: { label: 'Hindernisgeometrie', explanation: 'Hindernishöhe über der Bahn und horizontalen Abstand eingeben. Die geometrische Steigung prüft keine Hindernisfreiheit.' },
   },
   consumption: {
-    en: { label: 'Average consumption', explanation: 'The planned fuel used per hour. The calculation assumes this rate remains constant throughout the trip.' },
-    de: { label: 'Durchschnittsverbrauch', explanation: 'Der geplante Kraftstoffverbrauch pro Stunde. Die Berechnung setzt diesen Verbrauch für den gesamten Flug als konstant voraus.' },
+    en: { label: 'Average consumption', explanation: 'The planned fuel used per hour in kg, lb, L or US gal. Litres and US gallons use the fuel density and are unavailable if it is unknown or differs between tanks. The calculation assumes this rate remains constant throughout the trip.' },
+    de: { label: 'Durchschnittsverbrauch', explanation: 'Der geplante Kraftstoffverbrauch pro Stunde in kg, lb, L oder US gal. Liter und US-Gallonen nutzen die Kraftstoffdichte und sind nicht verfügbar, wenn sie unbekannt ist oder zwischen Tanks abweicht. Die Berechnung setzt diesen Verbrauch für den gesamten Flug als konstant voraus.' },
   },
   flightDuration: {
     en: { label: 'Flight duration', explanation: 'The planned time in flight used to estimate trip fuel or energy.' },
@@ -112,8 +112,8 @@ export const INFO_TERMS = {
     de: { label: 'Durchschnittliche Leistung', explanation: 'Der geplante durchschnittliche elektrische Verbrauch in Kilowatt; die Schätzung setzt eine konstante Leistung voraus.' },
   },
   tripFuel: {
-    en: { label: 'Trip fuel', explanation: 'The fuel mass expected to be consumed on the trip, excluding the separately planned reserve.' },
-    de: { label: 'Streckenkraftstoff', explanation: 'Die auf der Strecke voraussichtlich verbrauchte Kraftstoffmasse ohne die separat geplante Reserve.' },
+    en: { label: 'Trip fuel', explanation: 'The fuel expected to be consumed on the trip (kg, lb, L or US gal), excluding the separately planned reserve.' },
+    de: { label: 'Streckenkraftstoff', explanation: 'Der auf der Strecke voraussichtlich verbrauchte Kraftstoff (kg, lb, L oder US gal) ohne die separat geplante Reserve.' },
   },
   temperature: {
     en: { label: 'Temperature', explanation: 'Outside air temperature used to look up performance for the selected conditions. Check the source and units.' },

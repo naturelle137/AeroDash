@@ -16,9 +16,9 @@
  */
 
 
-import { getFuelDensityKgPerL } from './fuel-density'
+import { getFuelDensityKgPerL, isKnownFuelType } from './fuel-density'
 import { normalizeMassToKg } from './unit-normalization'
-import { IMP_GAL_TO_L, US_GAL_TO_L } from './unit-conversion-constants'
+import { IMP_GAL_TO_L, LB_TO_KG, US_GAL_TO_L } from './unit-conversion-constants'
 
 /** Unit strings accepted for a fuel-tank station. Superset of VolumeUnit + MassUnit. */
 export type FuelQuantityUnit = 'kg' | 'lb' | 'L' | 'USG' | 'IMPgal' | 'gal'
@@ -62,4 +62,38 @@ export function normalizeFuelQuantityToKg(
   const fuelType = permissibleFuelTypes[0] ?? 'Jet A-1'
   const density = getFuelDensityKgPerL(fuelType)
   return litres * density
+}
+
+/** Units a pilot may enter a planned fuel quantity (or hourly rate) in. */
+export const FUEL_ENTRY_UNITS = ['kg', 'lb', 'L', 'USG'] as const
+export type FuelEntryUnit = (typeof FUEL_ENTRY_UNITS)[number]
+
+export type FuelEntryDensity =
+  | { ok: true; densityKgPerL: number; fuelType: string }
+  | { ok: false; reason: string }
+
+/**
+ * Single density valid for every fuel the available tanks may hold. Volume
+ * entries are unavailable (no fallback) when a type is unknown or the types
+ * differ in density, because the burned fuel could be any of them.
+ */
+export function uniformFuelEntryDensity(permissibleFuelTypes: readonly string[]): FuelEntryDensity {
+  if (permissibleFuelTypes.length === 0 || !permissibleFuelTypes.every(isKnownFuelType))
+    return { ok: false, reason: 'the fuel type is unknown' }
+  const densities = new Set(permissibleFuelTypes.map(getFuelDensityKgPerL))
+  if (densities.size !== 1)
+    return { ok: false, reason: 'the available tanks hold fuels of different densities' }
+  return { ok: true, densityKgPerL: [...densities][0]!, fuelType: permissibleFuelTypes[0]! }
+}
+
+/**
+ * Convert an entered fuel quantity (or per-hour rate; the time base cancels)
+ * to kg with unrounded precision. Volume units need a density; NaN is
+ * returned when one is required but absent so callers cannot use a fallback.
+ */
+export function fuelEntryToKg(value: number, unit: FuelEntryUnit, densityKgPerL?: number): number {
+  if (unit === 'kg') return value
+  if (unit === 'lb') return value * LB_TO_KG
+  if (densityKgPerL === undefined) return NaN
+  return value * (unit === 'L' ? 1 : US_GAL_TO_L) * densityKgPerL
 }

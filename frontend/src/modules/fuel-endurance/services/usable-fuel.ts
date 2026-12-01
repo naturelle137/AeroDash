@@ -8,6 +8,7 @@ export type UsableFuelResult =
       ok: true
       usableFuelKg: number
       excludedUnusableKg: number
+      permissibleFuelTypes: string[]
       tanks: { index: number; usableFuelKg: number; unusableFuelKg: number }[]
     }
   | { ok: false; reason: string }
@@ -34,6 +35,7 @@ export function usableFuelForPlanning(
   let usableFuelKg = 0
   let excludedUnusableKg = 0
   let tankCount = 0
+  const fuelTypes = new Set<string>()
   for (const [index, tank] of profile.loadPoints.entries()) {
     if (
       !tank.fuelTank ||
@@ -74,6 +76,7 @@ export function usableFuelForPlanning(
       tank.unit,
       fuel.permissibleFuelTypes,
     )
+    fuel.permissibleFuelTypes.forEach((t) => fuelTypes.add(t))
     tanks.push({ index, usableFuelKg: tankUsableKg, unusableFuelKg: unusableKg })
     usableFuelKg += tankUsableKg
     excludedUnusableKg += unusableKg
@@ -81,5 +84,5 @@ export function usableFuelForPlanning(
   if (tankCount === 0) return { ok: false, reason: 'No fuel tanks available in this category.' }
   if (![usableFuelKg, excludedUnusableKg].every(Number.isFinite))
     return { ok: false, reason: 'Fuel conversion exceeds numeric limits.' }
-  return { ok: true, usableFuelKg, excludedUnusableKg, tanks }
+  return { ok: true, usableFuelKg, excludedUnusableKg, permissibleFuelTypes: [...fuelTypes], tanks }
 }
