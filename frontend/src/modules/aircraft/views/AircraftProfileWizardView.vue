@@ -49,6 +49,7 @@
         <EnvelopeSection
           v-model="certificationCategories"
           section-id="wizard-envelope"
+          :source-unit="identityFields.sourceUnit"
         />
       </section>
 
@@ -84,6 +85,7 @@
           :available-categories="availableCategoryNames"
           :powertrain="identityFields.powertrain"
           section-id="wizard-loadpoints"
+          :source-unit="identityFields.sourceUnit"
         />
         <h3>Passenger Profiles</h3>
         <PassengerProfilesSection v-model="passengerProfiles" section-id="wizard-passengers" />
