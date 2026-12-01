@@ -54,14 +54,13 @@ const { method, directTripFuel, consumption, trip, reserve, sequence, sequences,
     </fieldset>
     <p v-if="method === 'duration'">
       User-supplied consumption is assumed constant. Choose your own reserve; no regulatory minimum
-      is supplied. Inputs last only while this preparation view is open; changing aircraft or
-      reloading clears them.
+      is supplied.
     </p>
     <p v-else>
       Enter the fuel mass expected to be burned during the trip. No duration, consumption or reserve
-      budget is calculated. Inputs last only while this preparation view is open; changing aircraft
-      or reloading clears them.
+      budget is calculated.
     </p>
+    <p>Inputs are saved locally per aircraft. Review restored inputs and results.</p>
     <div
       v-if="fuel.ok && (plan || (method === 'direct' && arrival?.ok))"
       role="region"
