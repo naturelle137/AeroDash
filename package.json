@@ -59,7 +59,8 @@
       "@rollup/plugin-node-resolve>deepmerge": "-",
       "glob@>=9.0.0 <14.0.2": "^14.0.2",
       "minimatch@>=7.0.0 <11.0.1": "^11.0.1",
-      "katex@>=0.11.0 <0.18.2": "^0.18.2"
+      "katex@>=0.11.0 <0.18.2": "^0.18.2",
+      "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0"
     },
     "patchedDependencies": {
       "@rollup/plugin-node-resolve@15.3.1": "patches/@rollup__plugin-node-resolve@15.3.1.patch"
