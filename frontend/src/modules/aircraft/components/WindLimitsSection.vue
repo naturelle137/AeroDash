@@ -39,7 +39,10 @@
       </div>
 
       <div class="field-group">
-        <label :for="`${sectionId}-classification-${idx}`">Classification</label>
+        <span class="label-row">
+          <label :for="`${sectionId}-classification-${idx}`">Classification</label>
+          <InfoPopover term="windClassification" :context="`Wind limit ${idx + 1}`" />
+        </span>
         <select
           :id="`${sectionId}-classification-${idx}`"
           :value="wl.classification"
@@ -69,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { computed } from 'vue'
 import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
@@ -128,6 +132,13 @@ function removeRow(idx: number): void {
 </script>
 
 <style scoped>
+.label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.25rem;
+}
+
 .wind-limits-section {
   display: flex;
   flex-direction: column;
@@ -150,7 +161,7 @@ function removeRow(idx: number): void {
 
 .wind-limit-row {
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(90px, 140px) minmax(160px, 1fr) auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
   gap: 0.5rem;
   align-items: end;
   padding: 0.75rem;
