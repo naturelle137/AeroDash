@@ -393,3 +393,22 @@ it('refuses source assessment for a Draft or a profile without complete base tab
   await assessButton(view).trigger('click')
   expect(assessment(view).text()).toContain('This profile is a Draft')
 })
+
+it('collapses the pressure-altitude method details and places each unit selector right after its numeric field', async () => {
+  const view = await mountReady()
+  await field(view, 'Derive from QNH and field elevation').setValue(true)
+  const method = view.get('details.method-limits')
+  expect(method.attributes('open')).toBeUndefined()
+  for (const [valueId, unitId] of [['pa-qnh', 'pa-qnh-unit'], ['pa-elevation', 'pa-elevation-unit']]) {
+    const numericLabel = view.get(`#${valueId}`).element.closest('label')!
+    expect(numericLabel.nextElementSibling?.querySelector(`select#${unitId}`)).not.toBeNull()
+    expect(view.get(`label[for="${unitId}"]`).text()).toContain('unit')
+  }
+})
+
+it.each(['takeoff', 'landing'])('offers a minus-capable keyboard for %s headwind and runway slope', async (operation) => {
+  const view = await mountReady()
+  for (const name of ['headwind', 'slope']) {
+    expect(view.get(`#performance-${operation}-${name}`).attributes('inputmode')).toBe('text')
+  }
+})
