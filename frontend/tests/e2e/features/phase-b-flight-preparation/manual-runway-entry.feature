@@ -123,7 +123,7 @@ Feature: Offline manual runway entry
     Examples:
       | stored  | message                                     |
       | damaged | damaged or invalid                          |
-      | newer   | newer format version 5                      |
+      | newer   | newer format version 6                      |
 
   Scenario Outline: Recall recent manual airports without connectivity
     Given the manual runway viewport is <width> by <height>

@@ -54,7 +54,7 @@ describe('personal data copy', () => {
   })
   it('exports saved runways with units and provenance', async () => {
     const record = (designator: string, unit: 'm' | 'ft') => ({
-      schemaVersion: 4, savedAt: '2026-01-01T00:00:00Z',
+      schemaVersion: 5, savedAt: '2026-01-01T00:00:00Z',
       runway: { aerodrome: 'EDXX', designator, source: 'Pilot source', tora: { value: 900, unit }, lda: { value: 800, unit }, fieldElevation: { value: 100, unit }, surface: { type: 'paved', condition: 'dry' } },
       weatherSurface: { station: 'EDXX', time: '2026-01-01T00:00:00Z' },
     })
@@ -68,7 +68,7 @@ describe('personal data copy', () => {
     expect(result.complete).toBe(true)
   })
   it('keeps airport name, ASDA and slope in the personal data copy and loads a version 3 record without them', async () => {
-    const base = { schemaVersion: 4, savedAt: '2026-01-01T00:00:00Z', runway: { aerodrome: 'EDXX', airportName: 'Testfield', designator: '09', tora: { value: 900, unit: 'm' }, lda: { value: 800, unit: 'm' }, asda: { value: 950, unit: 'm' }, slope: { percent: 1.5, direction: 'down' }, fieldElevation: { value: 100, unit: 'm' }, surface: { type: 'paved', condition: 'dry' } } }
+    const base = { schemaVersion: 5, savedAt: '2026-01-01T00:00:00Z', runway: { aerodrome: 'EDXX', airportName: 'Testfield', designator: '09', tora: { value: 900, unit: 'm' }, lda: { value: 800, unit: 'm' }, asda: { value: 950, unit: 'm' }, slope: { percent: 1.5, direction: 'down' }, fieldElevation: { value: 100, unit: 'm' }, surface: { type: 'paved', condition: 'dry' } } }
     localStorage.setItem('aerodash.performance.manual-runway.v1', JSON.stringify(base))
     expect((await exportPersonalData()).manualRunway).toEqual(base)
     const { airportName, asda, slope, ...old } = base.runway
