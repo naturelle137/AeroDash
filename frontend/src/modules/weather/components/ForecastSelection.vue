@@ -120,7 +120,7 @@ const values = computed<MetarValues>(() => {
   const result: MetarValues = {}
   if (numberIn(temperatureValue.value, -100, 100)) result.temperature = temperatureValue.value
   const pressure = qnhUnit.value === 'inHg' ? Number(qnhValue.value) * 33.86389 : Number(qnhValue.value)
-  if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(qnhValue.value.trim()) && Number.isFinite(pressure) && pressure >= QNH_SUPPORTED_HPA.min && pressure <= QNH_SUPPORTED_HPA.max) result.qnh = qnhUnit.value === 'inHg' ? String(Number(pressure.toFixed(2))) : qnhValue.value
+  if (qnhValue.value !== '' && Number.isFinite(pressure) && pressure >= QNH_SUPPORTED_HPA.min && pressure <= QNH_SUPPORTED_HPA.max) result.qnh = qnhUnit.value === 'inHg' ? String(Number(pressure.toFixed(2))) : qnhValue.value
   if (numberIn(speedValue.value, 0, 200) && (Number(speedValue.value) === 0 || numberIn(directionValue.value, 1, 360))) {
     result.wind = { direction: Number(speedValue.value) === 0 ? '' : directionValue.value, speed: speedValue.value, unit: unit.value }
   }
