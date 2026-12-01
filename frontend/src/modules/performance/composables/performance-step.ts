@@ -115,6 +115,25 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
       corrections[operation].slopeSource = ''
     }, { flush: 'sync' })
   }
+  // The declared runway slope is only ever copied by an explicit pilot action; the copied text is remembered
+  // so a later runway change withdraws exactly that value and never a slope the pilot typed.
+  const declaredSlope = computed(() => {
+    const slope = !runway.storageError && runway.current ? runway.current.record.runway.slope : undefined
+    return slope ? { text: `${slope.direction === 'down' ? '-' : ''}${slope.percent}`, label: `${slope.percent} % ${slope.direction}` } : null
+  })
+  const appliedSlope = reactive<Record<Operation, string | null>>({ takeoff: null, landing: null })
+  function applyDeclaredSlope(operation: Operation): void {
+    if (!declaredSlope.value) return
+    corrections[operation].slope = declaredSlope.value.text
+    appliedSlope[operation] = declaredSlope.value.text
+  }
+  watch(() => JSON.stringify([runway.saved?.runway, runway.draft, runway.storageError]), () => {
+    for (const operation of OPERATIONS) {
+      if (appliedSlope[operation] === null) continue
+      if (corrections[operation].slope === appliedSlope[operation]) corrections[operation].slope = ''
+      appliedSlope[operation] = null
+    }
+  }, { flush: 'sync' })
   const result = shallowRef<ComputedResult | null>(null)
   // Bound to the exact input key: any later input, profile, mass or runway change leaves the key behind.
   const acknowledgedKey = ref<string | null>(null)
@@ -161,17 +180,19 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
       const dateError = validation.status === 'invalid' ? validation.errors.effectiveDate || validation.errors.expiryDate : undefined
       return { status: 'unavailable', reason: `${reason} Unsaved source: ${source.trim() || 'Unknown'} (user-declared, unverified); effective: ${effectiveDate || 'Unknown'}; expiry (inclusive): ${expiryDate || 'Unknown'}. Unsaved declaration date check: ${runway.assessmentDate || 'Invalid date'}: ${selected}; device date ${runway.today}: ${device}.${dateError ? ` Date check unavailable: ${dateError}` : ''}${!runway.automaticDate && selected !== device ? ' The selected and device date checks differ; confirm the intended date.' : ''} Pilot-declared dates only; source currency is unverified and NOTAM/SUP coverage is unknown.` }
     }
-    const { aerodrome, designator, tora, lda, toda, fieldElevation, surface, source, effectiveDate, expiryDate } = declared.record.runway
+    const { aerodrome, airportName, designator, tora, lda, toda, asda, slope, fieldElevation, surface, source, effectiveDate, expiryDate } = declared.record.runway
     const dateChecksDiffer = !runway.automaticDate && runwayFreshness(declared.record.runway, runway.assessmentDate) !== runwayFreshness(declared.record.runway, runway.today)
     const condition = SURFACE_CONDITIONS[surface.type].find((option) => option.value === surface.condition)?.label ?? surface.condition
     const elevationOther = fieldElevation.unit === 'ft' ? `${declared.display.fieldElevationM} m` : `${declared.display.fieldElevationFt} ft`
     return {
       status: 'declared',
-      label: `${aerodrome} — runway ${designator}`,
+      label: `${aerodrome}${airportName ? ` (${airportName})` : ''} — runway ${designator}`,
       rows: [
         { label: 'TORA', value: `${tora.value} ${tora.unit} (${declared.display.toraM} m)` },
         { label: 'LDA', value: `${lda.value} ${lda.unit} (${declared.display.ldaM} m)` },
         ...(toda ? [{ label: 'TODA', value: `${toda.value} ${toda.unit} (${declared.display.todaM} m)` }] : []),
+        ...(asda ? [{ label: 'ASDA (as declared)', value: `${asda.value} ${asda.unit}` }] : []),
+        ...(slope ? [{ label: 'Declared slope', value: `${slope.percent} % ${slope.direction} (pilot-declared, unverified)` }] : []),
         { label: 'Field elevation', value: `${fieldElevation.value} ${fieldElevation.unit} (${elevationOther})` },
         { label: 'Source reference', value: `${source ?? 'Unknown'} (user-declared, unverified)` },
         { label: 'Declared effective date', value: effectiveDate ?? 'Unknown' },
@@ -228,7 +249,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
         { label: 'Outside air temperature source', value: temperatureProvenance.value },
         ...OPERATIONS.flatMap((operation) => [
           { label: `${OPERATION_LABELS[operation]} headwind component`, value: `${corrections[operation].headwind.trim() || 'Not entered'} kt` },
-          { label: `${OPERATION_LABELS[operation]} runway slope`, value: `${corrections[operation].slope.trim() || 'Not entered'} %` },
+          { label: `${OPERATION_LABELS[operation]} runway slope`, value: `${corrections[operation].slope.trim() || 'Not entered'} %${appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation] ? ' (copied from the declared runway slope; unverified)' : ''}` },
           { label: `${OPERATION_LABELS[operation]} pilot-entered surface multiplier`, value: corrections[operation].surfaceFactor ? `${corrections[operation].surfaceFactor} · ${corrections[operation].surfaceSource || 'source and section not entered'} (unverified)` : 'Not entered' },
           { label: `${OPERATION_LABELS[operation]} pilot-entered additive surface correction`, value: corrections[operation].surfaceAddend ? `${corrections[operation].surfaceAddend} m · ${corrections[operation].surfaceSource || 'source and section not entered'} (unverified)` : 'Not entered' },
           { label: `${OPERATION_LABELS[operation]} pilot-entered slope multiplier`, value: corrections[operation].slopeFactor ? `${corrections[operation].slopeFactor} · ${corrections[operation].slopeSource || 'source not entered'} (unverified)` : 'Not entered' },
@@ -268,6 +289,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     ] : []),
   ])])
 
-  return { pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, safetyFactors, obstacle, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
+  return { pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>

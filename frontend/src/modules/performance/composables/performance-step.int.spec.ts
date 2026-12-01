@@ -426,3 +426,40 @@ it('uses unrounded Fahrenheit input and retains its unit in warnings and briefin
   })
   scope.stop()
 })
+
+it('copies the declared slope only on request and withdraws it when the runway changes', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1.5', slopeDirection: 'down', asda: '950', asdaUnit: 'm' })
+    expect(runway.save()).toBe(true)
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
+    expect(step.declaredSlope.value).toMatchObject({ text: '-1.5' })
+    expect(step.corrections.takeoff.slope).toBe('')
+    expect(step.corrections.landing.slope).toBe('')
+    expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([{ label: 'ASDA (as declared)', value: '950 m' }, expect.objectContaining({ label: 'Declared slope' })]) })
+    step.applyDeclaredSlope('takeoff')
+    expect(step.corrections.takeoff.slope).toBe('-1.5')
+    expect(step.corrections.landing.slope).toBe('')
+    expect(step.presentation.value.inputs.find((row) => row.label === 'Takeoff runway slope')!.value).toContain('copied from the declared runway slope')
+    runway.draft.designator = '36'
+    expect(step.corrections.takeoff.slope).toBe('')
+    expect(step.declaredSlope.value).toBeNull()
+  })
+  scope.stop()
+})
+
+it('keeps a slope the pilot typed when the runway changes', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1', slopeDirection: 'up' })
+    runway.save()
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
+    step.applyDeclaredSlope('landing')
+    step.corrections.landing.slope = '2'
+    runway.draft.designator = '36'
+    expect(step.corrections.landing.slope).toBe('2')
+  })
+  scope.stop()
+})

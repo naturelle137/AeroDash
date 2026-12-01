@@ -22,6 +22,8 @@ accepted source/consumer contract.
 
 The system shall store an airport record comprising Metadata (ICAO, Name, Elevation) and Runway Infrastructure (Designator, Magnetic Heading, Base Surface Type, Slope, TORA, TODA, ASDA, LDA).
 
+**Status:** Partial. Manual entry stores the airport name, TORA, TODA, ASDA, LDA, slope, designator, heading and surface; ICAO, magnetic heading and an airport database are not provided. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/stores/personal-data-export.spec.ts`.
+
 ### REQ-AP-002: Database Auto-population
 
 When a valid ICAO code is entered, the system shall populate the Airport Data Object from the integrated external aviation database.
@@ -41,6 +43,8 @@ When the system retrieves airport data from an external source, the system shall
 ### REQ-AP-006: Manual Override Fields
 
 The system shall provide editable input fields for all auto-populated airport and runway parameters to enable manual pilot overrides.
+
+**Status:** Partial. The manual runway form offers every parameter the app stores, including optional airport name, ASDA and slope; there is no auto-population to override. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
 
 ### REQ-AP-007: Populate runway choices
 
