@@ -498,3 +498,15 @@ When both pilot-entered surface and slope corrections are provided, the system s
 When both a pilot-entered wind correction and a pilot-entered surface or slope correction are provided, the system shall apply them in the selected order.
 
 **Status:** Implemented with unverified applicability and partial-result restrictions. Surface and slope corrections still change ground roll only. Test: `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
+
+### REQ-PF-090: Decimal comma in numeric entries
+
+When a Performance or shared Weather numeric entry contains one decimal comma or one decimal point, the system shall treat both as the same value; if it contains more than one separator or both kinds, the system shall reject it.
+
+**Status:** Implemented. Test: `frontend/src/core/logic/decimal-text.spec.ts`.
+
+### REQ-PF-091: Ambiguous decimal comma
+
+If a pressure altitude, field elevation, mass, QNH in hPa or obstacle height or distance contains a comma followed by exactly three digits, then the system shall reject it with an error naming both readings and shall not calculate from it.
+
+**Status:** Implemented. Test: `frontend/src/core/logic/decimal-text.spec.ts`.

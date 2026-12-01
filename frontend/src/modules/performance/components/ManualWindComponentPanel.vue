@@ -6,7 +6,7 @@ import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { resolveWind } from '@/core/logic/weather-inputs'
-import { computeWindComponents, WIND_SPEED_UNITS, type WindReference, type VariationDirection, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
+import { computeWindComponents, convertWindSpeedText, WIND_SPEED_UNITS, type WindReference, type VariationDirection, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
 
 const props = defineProps<{ windLimits?: AircraftProfileWindLimit[] }>()
 const weather = useWeatherInputsStore()
@@ -50,7 +50,12 @@ const provenance = computed(() => {
   return `Wind from Weather (${note ?? 'manual entry'}${note ? '; retrieved, unverified' : ''}).`
 })
 // While the Weather wind is shown, its unit is shown too; the unit is edited in Weather.
-const unitModel = computed({ get: () => effective.value.unit, set: (unit: string) => { input.value.unit = unit } })
+const unitModel = computed({ get: () => effective.value.unit, set: (unit: string) => {
+    // Changing the unit converts the entered speed instead of reinterpreting it.
+    const converted = convertWindSpeedText(input.value.windSpeed, input.value.unit, unit)
+    input.value.unit = unit
+    if (converted !== null) input.value.windSpeed = converted
+  } })
 const gustSource = computed<'pilot' | 'retrieved'>(() => !input.value.gustSpeed?.trim() && retrieved.value && effective.value.gustSpeed?.trim() ? 'retrieved' : 'pilot')
 const notifications = computed(() => compareWindLimits(effective.value, props.windLimits, gustSource.value))
 const input = defineModel<WindComponentInput>({ default: () => reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' }) })
@@ -158,7 +163,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
         <p v-if="reference?.status === 'unreconciled'" class="warning" role="alert">Calculated with unreconciled references: heading and wind direction are not both declared true or magnetic, or no variation is entered. Components may be wrong by the magnetic variation. Limit warnings stay active.</p>
         <p v-else-if="reference?.status === 'converted'" class="hint">Wind direction converted from {{ reference.from }} to {{ reference.to }} with pilot-entered variation {{ reference.variation }}°{{ reference.direction }} (unverified).</p>
         <p v-else-if="reference" class="hint">Heading and wind direction both {{ reference.reference }}.</p>
-        <p class="hint">Computed from your entries; rounded to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</p>
+        <p class="hint">Computed from your entries; headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</p>
         <p v-for="(note, index) in notifications" :key="index" :class="note.severity === 'CRITICAL' ? 'critical' : 'warning'">{{ note.severity }} {{ note.id }}: {{ note.message }}</p>
       </template>
       <p v-else-if="result.status === 'invalid'">No wind components: correct the highlighted entries.</p>

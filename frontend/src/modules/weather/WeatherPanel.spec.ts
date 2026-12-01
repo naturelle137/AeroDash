@@ -171,6 +171,44 @@ describe('WeatherPanel forecast with observation fallback', () => {
     view.unmount()
   })
 
+  it('keeps the METAR and TAF age current without a request, rounding up except below one minute', async () => {
+    const view = await load({ taf, metar })
+    const fetchMock = vi.mocked(fetch)
+    const calls = fetchMock.mock.calls.length
+    expect(view.text()).toContain('(40 min ago)')
+    expect(view.text()).toContain('(360 min ago)')
+    await vi.advanceTimersByTimeAsync(30 * 1000)
+    expect(view.text()).toContain('(41 min ago)')
+    expect(view.text()).toContain('(361 min ago)')
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+    expect(view.text()).toContain('(46 min ago)')
+    expect(fetchMock.mock.calls.length).toBe(calls)
+    expect(view.emitted('apply')).toBeUndefined()
+    view.unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('corrects the displayed age when the page becomes visible again and keeps stale state at 60 minutes', async () => {
+    const view = await load({ taf, metar })
+    vi.setSystemTime(new Date('2026-11-21T17:25:00Z'))
+    const state = vi.spyOn(document, 'visibilityState', 'get')
+    state.mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await view.vm.$nextTick()
+    expect(view.text()).toContain('(40 min ago)')
+    state.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await view.vm.$nextTick()
+    expect(view.text()).toContain('(65 min ago)')
+    view.unmount()
+  })
+
+  it('shows less than one minute for a fresh report', async () => {
+    const view = await load({ taf, metar: { ...metar, raw: 'EDDF 211700Z 17004KT 12/08 Q1013', reportTime: '2026-11-21T17:00:00Z' } })
+    expect(view.text()).toContain('less than 1 min ago')
+    view.unmount()
+  })
+
   it('falls back to the METAR wind with an explicit label when the TAF is missing', async () => {
     const view = await load({ taf: null, metar })
     expect(button(view, 'TAF forecast')).toBeUndefined()

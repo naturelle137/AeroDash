@@ -148,8 +148,8 @@ test('live partial edits recover, warnings follow their values and inline units 
       expect(pdfText).toContain(`${value} ${qnhWarning}`)
     }
     const fuelWarning = 'Insufficient fuel for the entered trip plus reserve.'
-    expect(pdfText).toContain(`Trip + reserve fuel 60 kg ${fuelWarning}`)
-    expect(pdfText).toContain(`Fuel shortfall 10 kg ${fuelWarning}`)
+    expect(pdfText).toContain(`Trip + reserve fuel 60.0 kg ${fuelWarning}`)
+    expect(pdfText).toContain(`Fuel shortfall 10.0 kg ${fuelWarning}`)
     await page.keyboard.press('Escape')
     await fuel.getByLabel('Planning method').selectOption('direct')
     await fuel.getByLabel('Trip Fuel (kg)', { exact: true }).fill('20')

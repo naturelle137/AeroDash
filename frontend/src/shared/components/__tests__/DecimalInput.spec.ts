@@ -7,7 +7,9 @@
 
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
 import DecimalInput from '../DecimalInput.vue'
+import { provideDecimalValidity } from '@/shared/composables/useDecimalValidity'
 
 async function typeValue(wrapper: ReturnType<typeof mount>, value: string): Promise<void> {
   const input = wrapper.find('input')
@@ -180,5 +182,135 @@ describe('DecimalInput — mobile keyboard', () => {
   it('keeps the decimal pad when the minimum is non-negative', () => {
     const wrapper = mount(DecimalInput, { props: { modelValue: null, min: 0 } })
     expect(wrapper.find('input').attributes('inputmode')).toBe('decimal')
+  })
+})
+
+describe('DecimalInput — strict entry inside a validity registry', () => {
+  let hasInvalid: { value: boolean }
+  const Host = defineComponent({
+    props: { modelValue: { type: Number, default: 5 }, show: { type: Boolean, default: true }, min: Number, max: Number, allowNull: Boolean },
+    emits: ['update:modelValue'],
+    setup(props, { emit }) {
+      hasInvalid = provideDecimalValidity().hasInvalid
+      return () =>
+        props.show
+          ? h(DecimalInput, {
+              modelValue: props.modelValue,
+              min: props.min,
+              max: props.max,
+              allowNull: props.allowNull,
+              'onUpdate:modelValue': (v: number | null) => emit('update:modelValue', v),
+            })
+          : null
+    },
+  })
+
+  it.each(['12.', '12,', '-', '1,2,3', '1.2.3', '1e2', '--1'])(
+    'keeps %s visible, flags it and commits nothing',
+    async (text) => {
+      const wrapper = mount(Host)
+      const input = wrapper.find('input')
+      await input.setValue(text)
+      await input.trigger('blur')
+      expect((input.element as HTMLInputElement).value).toBe(text)
+      expect(input.attributes('aria-invalid')).toBe('true')
+      expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+      expect(input.attributes('aria-describedby')).toBe(wrapper.find('[role="alert"]').attributes('id'))
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+      expect(hasInvalid.value).toBe(true)
+    },
+  )
+
+  it('flags out-of-range values without clamping or committing', async () => {
+    const wrapper = mount(Host, { props: { min: 1, max: 10 } })
+    const input = wrapper.find('input')
+    await input.setValue('11')
+    await input.trigger('blur')
+    expect((input.element as HTMLInputElement).value).toBe('11')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    await input.setValue('0')
+    expect(wrapper.find('[role="alert"]').text()).toContain('Minimum')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('commits valid point and comma entries and clears the flag', async () => {
+    const wrapper = mount(Host)
+    const input = wrapper.find('input')
+    await input.setValue('12.')
+    expect(hasInvalid.value).toBe(true)
+    await input.setValue('12,5')
+    expect(hasInvalid.value).toBe(false)
+    expect(input.attributes('aria-invalid')).toBeUndefined()
+    await input.setValue('3.25')
+    expect(wrapper.emitted('update:modelValue')).toEqual([[12.5], [3.25]])
+  })
+
+  it('an empty optional field stays empty and valid', async () => {
+    const wrapper = mount(Host, { props: { allowNull: true } })
+    const input = wrapper.find('input')
+    await input.setValue('')
+    await input.trigger('blur')
+    expect(wrapper.emitted('update:modelValue')).toEqual([[null], [null]])
+    expect(hasInvalid.value).toBe(false)
+  })
+
+  it('releases the flag when the invalid field is removed', async () => {
+    const wrapper = mount(Host)
+    await wrapper.find('input').setValue('1,2,3')
+    expect(hasInvalid.value).toBe(true)
+    await wrapper.setProps({ show: false })
+    expect(hasInvalid.value).toBe(false)
+  })
+})
+
+describe('DecimalInput — ambiguous thousands comma (explicit opt-in)', () => {
+  it('rejects "1,200" in strict mode, names both readings and never stores it', async () => {
+    let hasInvalid!: { value: boolean }
+    const Host = defineComponent({
+      setup() {
+        hasInvalid = provideDecimalValidity().hasInvalid
+        return () => h(DecimalInput, { modelValue: 5, thousandsAmbiguous: true, ambiguityLabel: 'BEM' })
+      },
+    })
+    const wrapper = mount(Host)
+    const input = wrapper.find('input')
+    await input.setValue('1,200')
+    const alert = wrapper.find('[role="alert"]').text()
+    expect(alert).toContain('1.200')
+    expect(alert).toContain('1200')
+    expect(hasInvalid.value).toBe(true)
+    const inner = wrapper.findComponent(DecimalInput)
+    expect(inner.emitted('update:modelValue')).toBeUndefined()
+    expect(inner.emitted('reject')?.[0]?.[0]).toMatchObject({ reason: 'ambiguous' })
+    await input.setValue('1.200')
+    expect(inner.emitted('update:modelValue')?.slice(-1)[0]).toEqual([1.2])
+    expect(hasInvalid.value).toBe(false)
+  })
+
+  it('emits null (not 1.2) in preserve-invalid mode', async () => {
+    const wrapper = mount(DecimalInput, {
+      props: { modelValue: 80, allowNull: true, preserveInvalid: true, thousandsAmbiguous: true },
+    })
+    await typeValue(wrapper, '1,200')
+    expect(wrapper.emitted('update:modelValue')?.slice(-1)[0]).toEqual([null])
+    expect(wrapper.emitted('reject')?.[0]?.[0]).toMatchObject({ reason: 'ambiguous' })
+    expect((wrapper.find('input').element as HTMLInputElement).value).toBe('1,200')
+  })
+
+  it('keeps 1,234 as 1.234 where the caller does not opt in', async () => {
+    const wrapper = mount(DecimalInput, { props: { modelValue: null, allowNull: true } })
+    await typeValue(wrapper, '1,234')
+    expect(wrapper.emitted('update:modelValue')?.slice(-1)[0]).toEqual([1.234])
+    expect(wrapper.emitted('reject')).toBeUndefined()
+  })
+
+  it('still reads a point as a decimal point and 1200 as 1200', async () => {
+    const wrapper = mount(DecimalInput, {
+      props: { modelValue: null, allowNull: true, preserveInvalid: true, thousandsAmbiguous: true },
+    })
+    await typeValue(wrapper, '1.200')
+    expect(wrapper.emitted('update:modelValue')?.slice(-1)[0]).toEqual([1.2])
+    await typeValue(wrapper, '1200')
+    expect(wrapper.emitted('update:modelValue')?.slice(-1)[0]).toEqual([1200])
   })
 })

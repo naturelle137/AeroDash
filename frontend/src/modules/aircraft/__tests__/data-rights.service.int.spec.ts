@@ -132,6 +132,13 @@ function buildProfile(overrides: Partial<AircraftProfile> = {}): AircraftProfile
 
 // ─── REQ-SYS-014 — Delete-All-Data ────────────────────────────────────────
 describe('wipeAllLocalData — Repository-Wide Wipe (REQ-SYS-014)', () => {
+  it('erases saved electric planning entries', async () => {
+    const key = 'aerodash:flightprep:draft'
+    localStorage.setItem(key, JSON.stringify({ version: 1, drafts: { a: { electric: { available: '20' } } } }))
+    expect((await wipeAllLocalData()).complete).toBe(true)
+    expect(localStorage.getItem(key)).toBeNull()
+  })
+
   it('clears IndexedDB profiles and reports the deleted count', async () => {
     await create(buildProfile({ id: '00000000-0000-4000-a000-000000000001' }))
     await create(

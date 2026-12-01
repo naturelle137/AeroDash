@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { parseDecimalNumber } from './decimal-text'
+import { PRESSURE_UNITS } from '../domain/units'
 import { FT_TO_M } from './unit-conversion-constants'
 
 /**
@@ -12,8 +14,7 @@ export type LengthUnit = (typeof LENGTH_UNITS)[number]
 
 export const UnitPreferencesSchema = z.object({
   schemaVersion: z.literal(1),
-  /** Only hPa is supported for QNH input. */
-  qnh: z.literal('hPa'),
+  qnh: z.enum(PRESSURE_UNITS),
   /** Direct pressure altitude is always entered in ft. */
   pressureAltitude: z.literal('ft'),
   fieldElevation: z.enum(LENGTH_UNITS),
@@ -47,17 +48,14 @@ export function recoverUnitPreferences(raw: string | null): UnitPreferencesRecov
 /** Fractional digits kept after converting entered text; error ≤ 0.00005 of the target unit. */
 export const CONVERTED_TEXT_DECIMALS = 4
 
-const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
-
 /**
  * Converts the same physical length when the pilot changes a unit. Returns null
  * for blank or non-numeric text, which the caller keeps unchanged for validation.
  */
 export function convertLengthText(text: string, from: LengthUnit, to: LengthUnit): string | null {
   const trimmed = text.trim()
-  if (!DECIMAL.test(trimmed)) return null
-  const value = Number(trimmed)
-  if (!Number.isFinite(value)) return null
+  const value = parseDecimalNumber(trimmed, true)
+  if (value === null) return null
   if (from === to) return trimmed
   const converted = from === 'm' ? value / FT_TO_M : value * FT_TO_M
   // Number() removes trailing zeros; adding 0 turns -0 into 0.
