@@ -43,7 +43,7 @@ for (const variant of ['kg', 'converted', 'distant-decrease', 'phase-envelope'] 
     const picker = page.getByLabel('Aircraft profile', { exact: true })
     await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
     const mass = page.getByLabel('Mass (kg)', { exact: true })
-    const pa = page.getByLabel('Pressure altitude (ft)', { exact: true })
+    const pa = page.getByLabel('Pressure altitude', { exact: true })
     const temperature = page.getByLabel('Temperature (°C)', { exact: true })
     const takeoff = page.getByRole('group', { name: 'Takeoff raw distances' })
     const landing = page.getByRole('group', { name: 'Landing raw distances' })
@@ -130,7 +130,7 @@ test('integrated same-turn native print invalidates every current input family',
   await page.getByLabel('Planning method').selectOption('direct')
   await page.getByLabel('Trip Fuel (kg)', { exact: true }).fill('20')
   await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await perf.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+  await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
   const cases = [
@@ -203,7 +203,7 @@ test('integrated direct-derived equivalence and expired verification remain expl
   const expectedPa = 1000
   await expect(takeoff.locator('dd')).toHaveText(['220.0 m', '320.0 m'])
   await page.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await page.getByLabel('Pressure altitude (ft)', { exact: true }).fill(String(expectedPa))
+  await page.getByLabel('Pressure altitude', { exact: true }).fill(String(expectedPa))
 
   expect(await takeoff.locator('dd').allTextContents()).toEqual(derived)
   await page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
@@ -214,14 +214,14 @@ test('integrated direct-derived equivalence and expired verification remain expl
   await info.attach('independent-pa-reference', { body: JSON.stringify({ expectedPa, derived }), contentType: 'application/json' })
   await context.setOffline(true); expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await page.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await expect(page.getByLabel('Pressure altitude (ft)', { exact: true })).toHaveValue('')
+  await expect(page.getByLabel('Pressure altitude', { exact: true })).toHaveValue('')
   await page.clock.setFixedTime(new Date(Date.now() + 100 * 86400000))
   await page.reload()
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
   await page.getByLabel('Mass (kg)', { exact: true }).fill('900')
   await page.getByLabel('Temperature (°C)', { exact: true }).fill('10')
   await page.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await page.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+  await page.getByLabel('Pressure altitude', { exact: true }).fill('1000')
 
   await expect(page.getByRole('region', { name: 'Performance results' })).toContainText(/expired|verification/i)
   await expect(takeoff.locator('dd')).toHaveCount(0)
@@ -233,7 +233,7 @@ test('integrated direct-derived equivalence and expired verification remain expl
   await page.getByRole('button', { name: 'Continue anyway', exact: true }).click()
   const perf = page.getByRole('region', { name: 'Performance', exact: true })
   await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await perf.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+  await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
 
   await expect(perf.getByRole('group', { name: 'Takeoff raw distances' }).locator('dd')).toHaveCount(0)
@@ -292,7 +292,7 @@ test('integrated complete-grid Draft and invalid M&B cannot expose raw success o
   await page.getByRole('button', { name: 'Continue anyway', exact: true }).click()
   const perf = page.getByRole('region', { name: 'Performance', exact: true })
   await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await perf.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+  await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
 
   await expect(perf).toContainText(/verify|verified/i)
