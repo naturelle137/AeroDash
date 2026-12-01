@@ -52,7 +52,7 @@ export const useUnitPreferencesStore = defineStore('unitPreferences', () => {
       if (!store) throw new Error('unavailable')
       raw = store.getItem(UNIT_PREFERENCES_STORAGE_KEY)
     } catch {
-      notice.value = 'Browser storage is unavailable. Unit preferences use hPa / ft / m and are not saved.'
+      notice.value = 'Browser storage is unavailable. Unit preferences use hPa / °C / ft / m and are not saved.'
     }
     const recovered = recoverUnitPreferences(raw)
     if (recovered.status === 'loaded') {
@@ -63,11 +63,11 @@ export const useUnitPreferencesStore = defineStore('unitPreferences', () => {
     preferences.value = { ...DEFAULT_UNIT_PREFERENCES }
     origin.value = 'default'
     if (recovered.status === 'invalid') {
-      notice.value = 'Saved unit preferences were invalid or unsupported and were not used. Defaults hPa / ft / m apply until you choose again.'
+      notice.value = 'Saved unit preferences were invalid or unsupported and were not used. Defaults hPa / °C / ft / m apply until you choose again.'
     }
   }
 
-  function set<F extends keyof Omit<UnitPreferences, 'schemaVersion' | 'qnh' | 'pressureAltitude'>>(
+  function set<F extends keyof Omit<UnitPreferences, 'schemaVersion' | 'qnh'>>(
     field: F,
     unit: UnitPreferences[F],
   ): void {
