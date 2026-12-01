@@ -131,7 +131,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     if (resolved.status === 'blocked') return block('input', resolved.message)
     const assessment = assessPerformance(profile, { takeoff, landing, pressureAltitude: resolved.value, temperature: temperatureResolved.value.value }, new Date())
     const basis = resolved.method === 'direct'
-      ? `${resolved.value.trim()} ft, entered directly`
+      ? `${resolved.entered}${resolved.displayFt === null ? '' : ` (${resolved.displayFt} ft, rounded up; unrounded value used)`}, entered directly`
       : `${resolved.displayFt} ft, derived from QNH and field elevation (unrounded value used)`
     result.value = { key, assessment, basis }
   }
@@ -208,7 +208,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
       warnings: [...pa.warnings.value, ...temperatureWarnings.value],
       inputs: [
         { label: 'Pressure altitude method', value: pa.method.value === 'direct' ? 'Direct entry' : pa.method.value === 'qnh-elevation' ? 'Derived from QNH and field elevation' : 'Not selected' },
-        ...(pa.method.value === 'direct' ? [{ label: 'Entered pressure altitude', value: `${pa.direct.value.trim() || 'Not entered'} ft` }]
+        ...(pa.method.value === 'direct' ? [{ label: 'Entered pressure altitude', value: `${pa.direct.value.trim() || 'Not entered'} ${pa.directUnit.value}` }]
           : pa.method.value === 'qnh-elevation' ? [
             { label: 'QNH', value: `${pa.effectiveDraft.value.qnh.trim() || 'Not entered'} ${pa.effectiveDraft.value.qnhUnit}`, warnings: pa.warnings.value },
             { label: 'QNH source', value: pa.qnhProvenance.value },
