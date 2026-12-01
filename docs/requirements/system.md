@@ -44,7 +44,7 @@ When the application initializes online, the system shall compare the local vers
 
 When a functional module emits a notification, the system shall make it available through the application’s shared notification interface.
 
-**Status:** Partial. M&B, fuel/electric planning, Performance and wind limit notes share the `Notification` schema (`frontend/src/core/domain/notification.schema.ts`) and publish through `useNotificationsStore`; fleet, session-restore and app-update notices remain separate. Tests: `frontend/src/stores/__tests__/notifications.store.spec.ts`, `frontend/src/core/domain/notification.schema.spec.ts`.
+**Status:** Partial. M&B, fuel/electric planning, Performance and wind limit notes, the session-restore notice and the update-available notice (both INFO `INFO-SYS-001`, kept out of the warning summary, export gate and print) share the `Notification` schema (`frontend/src/core/domain/notification.schema.ts`) and publish through `useNotificationsStore`; fleet notices remain separate. Tests: `frontend/src/stores/__tests__/notifications.store.spec.ts`, `frontend/src/stores/__tests__/notices-shared.spec.ts`, `frontend/src/core/domain/notification.schema.spec.ts`.
 
 ### REQ-SYS-008: Uniform Notification Model
 
@@ -74,7 +74,7 @@ When a core calculation is requested, the system shall validate all module input
 
 If input validation fails, then the system shall emit an ERROR notification (`ERR-SYS-001`) containing the invalid field path and validation failure code.
 
-**Status:** Implemented for Mass & Balance and the Performance adapter (no performance screen presents it yet). Test: `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.
+**Status:** Implemented for Mass & Balance, fuel and electric planning (published to the shared notifications) and the Performance adapter (no performance screen presents it yet). Test: `frontend/src/modules/fuel-endurance/services/planning-validation.int.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.
 
 ### REQ-SYS-013: Session Payload Persistence
 
@@ -166,7 +166,7 @@ If input validation fails, then the system shall prevent the core calculation fr
 
 When an input-validation error is reported, the system shall identify its originating module in the notification context.
 
-**Status:** Implemented (`MassBalance.Validation`, `Performance.Validation`). Test: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`.
+**Status:** Implemented (`MassBalance.Validation`, `Performance.Validation`, `FuelEndurance.Validation`). Test: `frontend/src/modules/fuel-endurance/services/planning-validation.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`.
 
 ### REQ-SYS-028: Session restoration
 
