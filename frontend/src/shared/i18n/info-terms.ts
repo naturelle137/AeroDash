@@ -139,6 +139,18 @@ export const INFO_TERMS = {
     en: { label: 'Performance lookup masses', explanation: 'Takeoff mass comes from the current mass-and-balance result and is used for takeoff roll (TOR) and distance (TOD). Landing roll (LR) and distance (LD) use the estimated trip-arrival mass, not the all-usable-fuel-burned endpoint.' },
     de: { label: 'Massen für die Leistungsabfrage', explanation: 'Die Startmasse stammt aus der aktuellen Massen- und Schwerpunktberechnung und wird für Startrollstrecke (TOR) und Startstrecke (TOD) verwendet. Landerollstrecke (LR) und Landestrecke (LD) verwenden die geschätzte Ankunftsmasse, nicht den Endpunkt nach Verbrauch des gesamten ausfliegbaren Kraftstoffs.' },
   },
+  contributeDefect: {
+    en: { label: 'Report a defect', explanation: 'Use this when AeroDash shows a wrong number, a button does nothing, the app crashes, or something looks broken. We use these reports to fix problems.' },
+    de: { label: 'Fehler melden', explanation: 'Nutze dies, wenn AeroDash eine falsche Zahl anzeigt, eine Schaltfläche nichts bewirkt, die App abstürzt oder etwas defekt aussieht. Mit diesen Meldungen beheben wir Probleme.' },
+  },
+  contributeFeature: {
+    en: { label: 'Request a feature', explanation: "Use this when you have an idea for something AeroDash could do but currently doesn't — a new calculation, a new layout, support for a new aircraft, an extra option." },
+    de: { label: 'Funktion vorschlagen', explanation: 'Nutze dies, wenn du eine Idee für etwas hast, das AeroDash noch nicht kann – eine neue Berechnung, ein neues Layout, Unterstützung für ein neues Flugzeug oder eine zusätzliche Option.' },
+  },
+  contributeSecurity: {
+    en: { label: 'Report a security vulnerability', explanation: 'Use this when you think someone could misuse AeroDash to harm a pilot, steal data, or bypass a safety check. Security reports are handled privately on GitHub — they are not visible in the public issue list.' },
+    de: { label: 'Sicherheitslücke melden', explanation: 'Nutze dies, wenn du glaubst, dass jemand AeroDash missbrauchen könnte, um Piloten zu schaden, Daten zu stehlen oder eine Sicherheitsprüfung zu umgehen. Sicherheitsmeldungen werden auf GitHub privat bearbeitet und erscheinen nicht in der öffentlichen Issue-Liste.' },
+  },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
 export type InfoTermId = keyof typeof INFO_TERMS
