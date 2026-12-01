@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import InfoPopover from '@/shared/components/InfoPopover.vue'
-import { computed, reactive, watch } from 'vue'
+import { computed, onScopeDispose, reactive, watch } from 'vue'
+import { useNotificationsStore } from '@/stores/notifications.store'
+import type { Notification } from '@/core/domain/notification.schema'
 import { compareWindLimits } from '@/core/logic/wind-limits'
 import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
@@ -59,6 +61,9 @@ const unitModel = computed({ get: () => effective.value.unit, set: (unit: string
 const gustSource = computed<'pilot' | 'retrieved'>(() => !input.value.gustSpeed?.trim() && retrieved.value && effective.value.gustSpeed?.trim() ? 'retrieved' : 'pilot')
 const notifications = computed(() => compareWindLimits(effective.value, props.windLimits, gustSource.value))
 const input = defineModel<WindComponentInput>({ default: () => reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' }) })
+const shared = useNotificationsStore()
+watch(notifications, list => shared.replace('wind', list.map(({ id, severity, message }) => ({ id, severity: severity as Notification['severity'], message, context: 'Wind.Limits', persistent: false, dismissible: true }))), { immediate: true, flush: 'sync' })
+onScopeDispose(() => shared.clear('wind'))
 // A heading typed for one runway must not silently apply to another selected runway.
 watch(() => runwayStore.current?.record.runway && [runwayStore.current.record.runway.aerodrome, runwayStore.current.record.runway.designator, runwayStore.current.record.runway.heading], () => { input.value.runwayHeading = ''; input.value.runwayReference = 'not-stated' }, { flush: 'sync' })
 watch(() => [input.value.windDirection, input.value.windSpeed, input.value.unit], () => { input.value.gustSpeed = '' }, { flush: 'sync' })
