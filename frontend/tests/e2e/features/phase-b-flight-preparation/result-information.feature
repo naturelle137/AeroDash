@@ -28,3 +28,18 @@ Feature: Explain flight preparation results
       | width |
       | 1440  |
       | 390   |
+
+  @e2e @module-mb @REQ-SYS-051
+  Scenario Outline: Results follow the chosen mass and arm units
+    Given the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the viewport for occupancy is <width> pixels wide
+    And the pilot selects aircraft "D-ECSM"
+    And loads four heavy adults with reduced baggage
+    And the pilot shows the results in pounds and inches
+    Then the load station table is headed in pounds, inches and inch-pounds
+
+    Examples:
+      | width |
+      | 1440  |
+      | 390   |

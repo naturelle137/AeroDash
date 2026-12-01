@@ -4,7 +4,6 @@ import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.
 import {
   DEFAULT_UNIT_PREFERENCES,
   recoverUnitPreferences,
-  type LengthUnit,
   type UnitPreferences,
 } from '@/core/logic/unit-preferences'
 
@@ -68,7 +67,10 @@ export const useUnitPreferencesStore = defineStore('unitPreferences', () => {
     }
   }
 
-  function set(field: 'fieldElevation' | 'runwayDistance', unit: LengthUnit): void {
+  function set<F extends keyof Omit<UnitPreferences, 'schemaVersion' | 'qnh' | 'pressureAltitude'>>(
+    field: F,
+    unit: UnitPreferences[F],
+  ): void {
     preferences.value = { ...preferences.value, [field]: unit }
     if (massBalance.isDemoActive) return
     origin.value = 'saved'

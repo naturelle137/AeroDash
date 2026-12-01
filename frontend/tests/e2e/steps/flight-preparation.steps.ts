@@ -350,3 +350,14 @@ Then(
     await expect(table.getByRole('rowheader', { name: absent, exact: true })).toHaveCount(0)
   },
 )
+
+When('the pilot shows the results in pounds and inches', async ({ page }) => {
+  await page.getByLabel('Result mass unit', { exact: true }).selectOption('lb')
+  await page.getByLabel('Result arm unit', { exact: true }).selectOption('in')
+})
+
+Then('the load station table is headed in pounds, inches and inch-pounds', async ({ page }) => {
+  await expect(page.getByTestId('load-station-table').getByRole('columnheader')).toHaveText([
+    'Station', 'Mass (lb)', 'Arm (in)', 'Moment (in-lb)',
+  ])
+})
