@@ -11,3 +11,14 @@ Feature: Operating cost per flight hour
       | width |
       | 1440  |
       | 390   |
+
+  Scenario Outline: Reject an ambiguous operating cost
+    Given a single Draft profile "D-EBPN" already exists in the fleet
+    And the pilot is on the Fleet page
+    When the pilot enters an ambiguous operating cost at width <width>
+    Then no operating cost is stored
+
+    Examples:
+      | width |
+      | 1440  |
+      | 390   |
