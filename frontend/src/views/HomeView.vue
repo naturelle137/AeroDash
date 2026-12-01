@@ -15,7 +15,6 @@ interface Module {
   label: string
   description: string
   path: string
-  soon: boolean
   icon: string
   active?: boolean
 }
@@ -26,7 +25,6 @@ const modules: Module[] = [
     label: 'Mass & Balance',
     description: 'Load stations, CG envelope, migration check',
     path: '/mass-balance',
-    soon: false,
     active: true,
     icon: 'mb',
   },
@@ -35,7 +33,6 @@ const modules: Module[] = [
     label: 'Performance',
     description: 'Inspect four raw POH table distances within supported bounds',
     path: '/performance',
-    soon: false,
     icon: 'pf',
   },
   {
@@ -43,7 +40,6 @@ const modules: Module[] = [
     label: 'Weather',
     description: 'TAF forecast availability',
     path: '/weather',
-    soon: false,
     icon: 'wx',
   },
   {
@@ -51,7 +47,6 @@ const modules: Module[] = [
     label: 'Fuel & Endurance',
     description: 'Plan fuel and reserves in Flight Preparation',
     path: '/mass-balance',
-    soon: false,
     icon: 'fe',
   },
   {
@@ -59,7 +54,6 @@ const modules: Module[] = [
     label: 'Fleet Management',
     description: 'Aircraft profiles, envelopes, weighing reports',
     path: '/fleet',
-    soon: false,
     active: true,
     icon: 'fleet',
   },
@@ -68,12 +62,9 @@ const modules: Module[] = [
     label: 'Airport',
     description: 'Enter and save unverified runway information offline',
     path: '/airport',
-    soon: false,
     icon: 'ap',
   },
 ]
-
-const activeModules = modules.filter((m) => !m.soon)
 </script>
 
 <template>
@@ -114,7 +105,7 @@ const activeModules = modules.filter((m) => !m.soon)
       <h2 id="active-heading" class="section-title">Flight Preparation</h2>
       <div class="modules-grid">
         <RouterLink
-          v-for="mod in activeModules"
+          v-for="mod in modules"
           :key="mod.id"
           :to="mod.path"
           class="module-card module-card--active"
@@ -336,15 +327,6 @@ const activeModules = modules.filter((m) => !m.soon)
   outline-offset: 2px;
 }
 
-.module-card--soon {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.modules-grid--soon .module-card {
-  border-style: dashed;
-}
-
 .module-card__icon {
   flex-shrink: 0;
   width: 44px;
@@ -387,18 +369,6 @@ const activeModules = modules.filter((m) => !m.soon)
   opacity: 1;
   color: var(--color-primary);
   transform: translateX(2px);
-}
-
-.soon-pill {
-  flex-shrink: 0;
-  font-size: 0.625rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0.2em 0.5em;
-  background: var(--color-tag-soon-bg);
-  color: var(--color-tag-soon-text);
-  border-radius: var(--radius-full);
 }
 
 /* ─── Responsive ─────────────────────────────────────────────────────────── */
