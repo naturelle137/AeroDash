@@ -622,7 +622,9 @@ async function onSave(): Promise<void> {
   color: var(--color-primary, #3b82f6);
   font-size: 0.875rem;
   cursor: pointer;
-  padding: 0;
+  padding: 0 0.5rem 0 0;
+  min-height: 44px;
+  min-width: 44px;
 }
 
 h1 {
@@ -715,6 +717,7 @@ h1 {
 }
 
 .btn {
+  min-height: 44px;
   padding: 0.5rem 1rem;
   border: none;
   border-radius: 4px;

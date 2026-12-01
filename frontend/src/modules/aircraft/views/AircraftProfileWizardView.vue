@@ -765,7 +765,9 @@ async function onSave(): Promise<void> {
   color: var(--color-primary, #3b82f6);
   font-size: 0.875rem;
   cursor: pointer;
-  padding: 0;
+  padding: 0 0.5rem 0 0;
+  min-height: 44px;
+  min-width: 44px;
   align-self: flex-start;
 }
 
@@ -793,6 +795,7 @@ h1 {
   align-items: center;
   gap: 0.25rem;
   padding: 0.625rem 0.5rem;
+  min-height: 44px;
   background: none;
   border: none;
   border-right: 1px solid var(--color-border, #e5e7eb);
@@ -983,6 +986,7 @@ h1 {
 }
 
 .btn {
+  min-height: 44px;
   padding: 0.5rem 1.25rem;
   border: none;
   border-radius: 4px;
