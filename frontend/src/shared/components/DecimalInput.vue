@@ -1,5 +1,6 @@
 <template>
   <input
+    v-bind="$attrs"
     :id="id"
     type="text"
     :inputmode="min !== undefined && min >= 0 ? 'decimal' : 'text'"
@@ -9,9 +10,14 @@
     :placeholder="placeholder"
     :disabled="disabled"
     :aria-label="ariaLabel"
+    :aria-invalid="errorMessage ? 'true' : ($attrs['aria-invalid'] as boolean | 'true' | 'false' | undefined)"
+    :aria-describedby="errorMessage ? errorId : undefined"
     @input="onInput"
     @blur="onBlur"
   />
+  <span v-if="errorMessage" :id="errorId" class="decimal-input-error" role="alert">{{
+    errorMessage
+  }}</span>
 </template>
 
 <script lang="ts">
@@ -22,7 +28,10 @@ export interface DecimalRejection {
 </script>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
+import { useDecimalValidity } from '@/shared/composables/useDecimalValidity'
+
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -47,6 +56,51 @@ const emit = defineEmits<{
   (e: 'reject', detail: DecimalRejection): void
 }>()
 
+// Inside a form that provides a validity registry (Fleet wizard/editor) the
+// field is strict: text that is not a complete in-range number stays visible,
+// is flagged, and is never committed — not as 0, a clamped bound, or the
+// previous value. The form blocks save/continue while any field is flagged.
+const registry = useDecimalValidity()
+const validityKey = Symbol('decimal-input')
+const errorMessage = ref<string | null>(null)
+const errorId = `decimal-input-error-${getCurrentInstance()?.uid ?? 0}`
+const strict = computed(() => registry !== null)
+
+function setError(message: string | null): void {
+  errorMessage.value = message
+  registry?.set(validityKey, message !== null)
+}
+
+onBeforeUnmount(() => registry?.remove(validityKey))
+
+function commitFlagged(raw: string): void {
+  rawString.value = raw
+  if (raw.trim() === '') {
+    setError(null)
+    emit('update:modelValue', props.allowNull ? null : 0)
+    return
+  }
+  if (!/^-?\d+(?:[.,]\d+)?$/.test(raw.trim())) {
+    setError('Enter a complete number, e.g. 12.5 or 12,5.')
+    emit('reject', { reason: 'invalid' })
+    return
+  }
+  const parsed = Number(raw.trim().replace(',', '.'))
+  if (!Number.isFinite(parsed)) {
+    setError('Enter a complete number, e.g. 12.5 or 12,5.')
+    emit('reject', { reason: 'invalid' })
+  } else if (props.min !== undefined && parsed < props.min) {
+    setError(`Minimum is ${props.min}.`)
+    emit('reject', { reason: 'min' })
+  } else if (props.max !== undefined && parsed > props.max) {
+    setError(`Maximum is ${props.max}.`)
+    emit('reject', { reason: 'max' })
+  } else {
+    setError(null)
+    emit('update:modelValue', parsed)
+  }
+}
+
 // Characters that are NOT part of a plain decimal number. The critical ones are
 // "e"/"E"/"+", which a native `type=number` field accepted and `Number()` would
 // expand ("1e2" → 100), silently corrupting a safety-critical value with no
@@ -69,6 +123,7 @@ watch(
       rawString.value = ''
     } else if (parsed !== newVal) {
       rawString.value = String(newVal)
+      if (strict.value) setError(null)
     }
   },
 )
@@ -100,6 +155,10 @@ function commitStrict(raw: string): void {
 
 function onInput(event: Event): void {
   const input = event.target as HTMLInputElement
+  if (strict.value) {
+    commitFlagged(input.value)
+    return
+  }
   if (props.preserveInvalid) {
     commitStrict(input.value)
     return
@@ -156,6 +215,10 @@ function onInput(event: Event): void {
 }
 
 function onBlur(): void {
+  if (strict.value) {
+    commitFlagged(rawString.value)
+    return
+  }
   if (props.preserveInvalid) {
     commitStrict(rawString.value)
     return
@@ -186,3 +249,11 @@ function onBlur(): void {
   }
 }
 </script>
+
+<style scoped>
+.decimal-input-error {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--color-critical, #dc2626);
+}
+</style>
