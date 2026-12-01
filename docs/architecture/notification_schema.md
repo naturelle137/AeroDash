@@ -66,6 +66,8 @@ These notification IDs define the intended message contract. See the roadmap for
 | `WARN-AC-002`  | Draft Profile Active               | `WARNING`  | [REQ-AC-005](../requirements/aircraft_management.md#req-ac-005-profile-verification-status)               | Mass & Balance (and future modules) when active aircraft context has fleet status `draft`.                                                                                                        |
 | `WARN-FE-001`  | Insufficient Fuel                  | `WARNING`  | [REQ-FE-003](../requirements/fuel_endurance.md#req-fe-003-endurance-exceedance-warning)                   | If the planned flight time (including reserves) exceeds the calculated maximum flight time (Endurance).                                                                                           |
 | `WARN-FE-002`  | Fuel Density Fallback              | `WARNING`  | [REQ-FE-001](../requirements/fuel_endurance.md#req-fe-001-fuel-density-calculation)                       | M&B uses fallback density for unknown fuel; the endurance planner blocks it.                                                                                                                      |
+| `WARN-FE-003`  | Electric Reserve Floor             | `WARNING`  | [REQ-FE-039](../requirements/fuel_endurance.md#req-fe-039-electric-reserve-warning)                       | If estimated remaining energy after the entered trip is below the profile reserve floor.                                                                                                          |
+| `WARN-FE-004`  | Electric Added Reserve             | `WARNING`  | [REQ-FE-051](../requirements/fuel_endurance.md#req-fe-051-added-electric-reserve-warning)                 | If estimated remaining energy after the trip and the pilot-added reserve is below the profile reserve floor.                                                                                      |
 | `CRIT-MB-001`  | CG Out of Envelope                 | `CRITICAL` | [REQ-MB-004](../requirements/mass_balance.md#req-mb-004-out-of-envelope-notification)                     | If the calculated CG is outside the defined aircraft envelope.                                                                                                                                    |
 | `CRIT-MB-002`  | MTOM Exceeded                      | `CRITICAL` | [REQ-MB-005](../requirements/mass_balance.md#req-mb-005-mtom-exceedance-notification)                     | If the total mass exceeds MTOM.                                                                                                                                                                   |
 | `CRIT-MB-003`  | CG Migration Limit Exceeded        | `CRITICAL` | [REQ-MB-011](../requirements/mass_balance.md#req-mb-011-cg-migration-exceedance)                          | If the CG migration vector exits the envelope at any point.                                                                                                                                       |
@@ -129,6 +131,10 @@ This section defines the complete JSON payload for each notification. These payl
 #### WARN-FE-002 — Fuel Density Fallback
 
 M&B retains a WARNING with context `FuelEndurance.Density` when an unknown fuel type requires conservative fallback density. This is distinct from insufficient fuel (`WARN-FE-001`). The endurance planner blocks fallback-derived fuel rather than accepting it as validated usable fuel.
+
+#### WARN-FE-003 / WARN-FE-004 — Electric Reserve Floor
+
+Electric planning emits `WARN-FE-003` (context `FuelEndurance.ElectricReserve`, trip only) and `WARN-FE-004` (context `FuelEndurance.ElectricAddedReserve`, trip plus pilot-added reserve) as plain WARNING objects. Each appears once and is re-added after M&B recalculation while the shortfall exists.
 
 ### 6.3 Mass & Balance (MB)
 
