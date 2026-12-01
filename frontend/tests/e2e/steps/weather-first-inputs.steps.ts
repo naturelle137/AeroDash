@@ -17,7 +17,7 @@ When('the pilot enters runway heading {string} in Performance', async ({ page },
 
 Then('Performance shows the Weather temperature, wind and QNH as coming from Weather', async ({ page }) => {
   await expect(page.locator('#performance-temperature')).toHaveValue('')
-  await expect(page.locator('#performance-temperature')).toHaveAttribute('placeholder', '15')
+  await expect(page.locator('#performance-temperature')).toHaveAttribute('placeholder', '15 °C')
   await expect(page.locator('#performance-temperature-source')).toContainText('From Weather')
   await expect(page.getByText('Wind from Weather (manual entry)')).toBeVisible()
   await expect(page.locator('[aria-label="Wind components"]')).toContainText('Headwind10.0 kt')
