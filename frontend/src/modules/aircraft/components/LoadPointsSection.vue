@@ -80,6 +80,7 @@
             ambiguity-label="Default quantity"
             @update:model-value="(v) => patchRow(idx, { defaultQuantity: v ?? 0 })"
           />
+          <span class="field-hint">Empty means 0 {{ lp.unit }}.</span>
           <span
             v-if="willPromoteToUnusable(lp)"
             class="field-hint field-hint--info"
@@ -201,11 +202,12 @@
                 :id="`${sectionId}-unusable-${idx}`"
                 :model-value="lp.fuelTank.unusableFuel"
                 :min="0"
+                required
                 thousands-ambiguous
                 ambiguity-label="Unusable fuel"
-                @update:model-value="(v) => patchFuelTank(idx, { unusableFuel: v ?? 0 })"
+                @update:model-value="(v) => patchFuelTank(idx, { unusableFuel: v ?? Number.NaN })"
               />
-              <span class="field-hint">Quantity (in this station's unit) that cannot be burned.</span>
+              <span class="field-hint">Quantity (in this station's unit) that cannot be burned. Enter 0 if none.</span>
             </div>
 
             <div class="field-group">
@@ -417,7 +419,7 @@ function toggleFuelTank(idx: number, enabled: boolean): void {
   if (!row) return
   if (enabled) {
     const tank: AircraftProfileFuelTankExtension = row.fuelTank ?? {
-      unusableFuel: 0,
+      unusableFuel: Number.NaN,
       permissibleFuelTypes: ['AvGas 100LL'],
       burnSequences: [],
     }
@@ -550,7 +552,7 @@ function addRow(): void {
   const next: AircraftProfileLoadPoint = {
     name: '',
     kind: 'occupant',
-    arm: 0,
+    arm: null,
     armLookup: [],
     operationalLimit: null,
     defaultQuantity: 0,
@@ -565,14 +567,14 @@ function addFuelTank(): void {
   const next: AircraftProfileLoadPoint = {
     name: 'Fuel Tank',
     kind: 'fuel',
-    arm: 0,
+    arm: null,
     armLookup: [],
     operationalLimit: null,
     defaultQuantity: 0,
     unit: 'L',
     allowableCategories: null,
     fuelTank: {
-      unusableFuel: 0,
+      unusableFuel: Number.NaN,
       permissibleFuelTypes: ['AvGas 100LL'],
       burnSequences: [],
     },

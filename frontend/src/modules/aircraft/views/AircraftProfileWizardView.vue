@@ -271,7 +271,11 @@ import type {
 import { sortEnvelopeCcw } from '@/core/logic/envelope-sort'
 import { useFleetStore } from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
-import { validateIcaoRegistration } from '../services/profile.validator'
+import {
+  envelopeComplete,
+  loadPointNumbersComplete,
+  validateIcaoRegistration,
+} from '../services/profile.validator'
 import IdentitySection, { type IdentityFields } from '../components/IdentitySection.vue'
 import { provideDecimalValidity } from '@/shared/composables/useDecimalValidity'
 import EnvelopeSection from '../components/EnvelopeSection.vue'
@@ -352,14 +356,14 @@ const stepId = computed<StepId>(() => STEPS.value[currentStep.value]?.id ?? 'ide
 const certificationCategories = ref<AircraftProfileCertificationCategory[]>([
   {
     category: 'Normal',
-    mtom: 0,
+    mtom: Number.NaN,
     maxZeroFuelMass: null,
     graphType: 'arm',
     envelope: [
-      { armOrMoment: 0, mass: 0 },
-      { armOrMoment: 0, mass: 1 },
-      { armOrMoment: 1, mass: 1 },
-      { armOrMoment: 1, mass: 0 },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
     ],
   },
 ])
@@ -421,7 +425,7 @@ const identityValid = computed(() => {
 
 const envelopeValid = computed(() => {
   return certificationCategories.value.every(
-    (cat) => cat.mtom > 0 && cat.envelope.length >= 4 && cat.envelope.length <= 20,
+    (cat) => envelopeComplete(cat),
   )
 })
 
@@ -435,7 +439,9 @@ const weighingValid = computed(() => {
 })
 
 // Load stations is optional.
-const loadStationsValid = computed(() => passengerProfiles.value.every(validPassengerProfile))
+const loadStationsValid = computed(
+  () => passengerProfiles.value.every(validPassengerProfile) && loadPoints.value.every(loadPointNumbersComplete),
+)
 
 // Battery pack only needs to validate when present (electric). Usable energy
 // must be > 0 and reserve must be strictly below usable energy — mirrors the
