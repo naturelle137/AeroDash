@@ -16,6 +16,7 @@ import {
   normalizeManualRunway,
   recoverManualRunwayRecord,
   sameManualRunway,
+  SURFACE_CONDITIONS,
   validateManualRunway,
   type ManualRunway,
   type ManualRunwayDraft,
@@ -91,6 +92,29 @@ describe('validateManualRunway', () => {
       expect(result.status === 'invalid' && result.errors.surfaceCondition).toBeTruthy()
     }
     expect(valid(draft({ surfaceType: 'paved', surfaceCondition: 'standing-water' })).surface).toEqual({ type: 'paved', condition: 'standing-water' })
+  })
+
+  it('accepts exactly the six paved conditions and requires one', () => {
+    const labels = ['Dry', 'Wet', 'Standing water', 'Slush', 'Snow', 'Ice']
+    expect(SURFACE_CONDITIONS.paved.map((option) => option.label)).toEqual(labels)
+    for (const option of SURFACE_CONDITIONS.paved) {
+      expect(valid(draft({ surfaceType: 'paved', surfaceCondition: option.value })).surface.condition).toBe(option.value)
+    }
+    const missing = validateManualRunway(draft({ surfaceType: 'paved', surfaceCondition: '' }))
+    expect(missing.status === 'invalid' && missing.errors.surfaceCondition).toBeTruthy()
+  })
+
+  it('requires a listed condition for grass and unpaved runways', () => {
+    for (const type of ['grass', 'unpaved'] as const) {
+      for (const option of SURFACE_CONDITIONS[type]) {
+        expect(valid(draft({ surfaceType: type, surfaceCondition: option.value })).surface).toEqual({ type, condition: option.value })
+      }
+      const missing = validateManualRunway(draft({ surfaceType: type, surfaceCondition: '' }))
+      expect(missing.status === 'invalid' && missing.errors.surfaceCondition).toBeTruthy()
+    }
+    expect(SURFACE_CONDITIONS.grass.map((option) => option.label)).toEqual([
+      'Dry (short grass ≤3 cm)', 'Long grass (>3–8 cm)', 'Wet', 'Soft ground', 'Damaged turf', 'Snow / ice',
+    ])
   })
 
   describe('explicit snow type and depth for paved snow', () => {
