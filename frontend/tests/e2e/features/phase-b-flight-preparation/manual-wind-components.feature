@@ -6,15 +6,15 @@ Feature: Offline manual wind components
     Given the manual runway viewport is 390 by 844
     And the pilot opens Performance and then loses connectivity
     When the pilot enters runway heading "270", wind from "330" and speed "20" "mph"
-    Then the wind components show "Headwind" "10.0 mph" and crosswind "17.3 mph from the right"
+    Then the wind components show "Headwind" "10.0 mph" and crosswind "17.4 mph from the right"
 
   Scenario Outline: Compute wind components while offline
     Given the manual runway viewport is <width> by <height>
     And the pilot opens Performance and then loses connectivity
     When the pilot enters runway heading "270", wind from "330" and speed "20" "kt"
-    Then the wind components show "Headwind" "10.0 kt" and crosswind "17.3 kt from the right"
+    Then the wind components show "Headwind" "10.0 kt" and crosswind "17.4 kt from the right"
     When the pilot enters runway heading "270", wind from "150" and speed "20" "kt"
-    Then the wind components show "Tailwind" "10.0 kt" and crosswind "17.3 kt from the left"
+    Then the wind components show "Tailwind" "10.0 kt" and crosswind "17.4 kt from the left"
     And the wind components are labelled as user-entered and advisory
     And the wind component evidence is captured as "offline-<width>"
     When the pilot enters runway heading "270", wind from "VRB" and speed "20" "kt"
@@ -29,7 +29,7 @@ Feature: Offline manual wind components
     Given the manual runway viewport is <width> by <height>
     And the pilot opens Performance
     When the pilot enters runway heading "360", wind from "10" and speed "10" "kt"
-    Then the wind components show "Headwind" "9.8 kt" and crosswind "1.7 kt from the right"
+    Then the wind components show "Headwind" "9.8 kt" and crosswind "1.8 kt from the right"
     And the wind component evidence is captured as "online-<width>"
 
     Examples:
@@ -57,7 +57,7 @@ Feature: Offline manual wind components
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
     And the pilot enters runway heading "270", wind from "330" and speed "20" "kt"
-    Then the wind components show "Headwind" "10.0 kt" and crosswind "17.3 kt from the right"
+    Then the wind components show "Headwind" "10.0 kt" and crosswind "17.4 kt from the right"
     And the Flight Prep wind controls are reachable by keyboard at "<width>"
 
     Examples:
@@ -72,7 +72,7 @@ Feature: Offline manual wind components
     And the pilot enters runway heading "270", wind from "330" and speed "20" "kt"
     And the pilot opens the briefing pack
     Then the briefing pack states "Headwind: 10.0 kt."
-    And the briefing pack states "Crosswind: 17.3 kt from the right"
+    And the briefing pack states "Crosswind: 17.4 kt from the right"
     And the briefing pack states "No performance correction applied"
     And the briefing pack evidence is captured as "wind-<width>"
     When the pilot returns from the briefing pack
@@ -133,7 +133,7 @@ Feature: Offline manual wind components
     And the pilot enters runway heading "270", wind from "330" and speed "20" "kt"
     Then the wind components are marked as calculated with unreconciled references
     When the pilot declares a magnetic runway heading and a true wind with variation "10" "E"
-    Then the wind components show "Headwind" "12.9 kt" and crosswind "15.3 kt from the right"
+    Then the wind components show "Headwind" "12.8 kt" and crosswind "15.4 kt from the right"
     When the pilot opens the briefing pack
     Then the briefing pack states "converted from true to magnetic"
     And the briefing pack evidence is captured as "wind-reference-<width>"

@@ -11,10 +11,10 @@ describe('computeWindComponents', () => {
     ['direct tailwind', '90', '270', '20', -20, 0],
     ['crosswind from right', '90', '180', '20', 0, 20],
     ['crosswind from left', '90', '360', '20', 0, -20],
-    ['60 degrees off, from right', '270', '330', '20', 10, 17.3],
-    ['120 degrees off, from left', '270', '150', '20', -10, -17.3],
-    ['wraparound heading 360, wind 10', '360', '10', '10', 9.8, 1.7],
-    ['wraparound heading 10, wind 350', '10', '350', '10', 9.4, -3.4],
+    ['60 degrees off, from right', '270', '330', '20', 10, 17.4],
+    ['120 degrees off, from left', '270', '150', '20', -10, -17.4],
+    ['wraparound heading 360, wind 10', '360', '10', '10', 9.8, 1.8],
+    ['wraparound heading 10, wind 350', '10', '350', '10', 9.3, -3.5],
     ['heading 360 equals north wind', '360', '360', '15', 15, 0],
     ['calm with direction', '90', '180', '0', 0, 0],
   ])('%s', (_name, hdg, dir, speed, head, cross) => {
@@ -22,6 +22,26 @@ describe('computeWindComponents', () => {
     expect(result).toMatchObject({ status: 'valid', unit: 'kt', headwind: head, crosswind: cross })
   })
 
+  it.each([
+    ['crosswind 10.04 rounds up', '90', '180', '10.04', 'kt', 0, 10.1],
+    ['crosswind 10.00 stays', '90', '180', '10', 'kt', 0, 10],
+    ['left crosswind rounds magnitude up', '90', '360', '10.04', 'km/h', 0, -10.1],
+    ['headwind 10.09 rounds down', '90', '90', '10.09', 'mph', 10, 0],
+    ['tailwind 10.01 rounds up', '90', '270', '10.01', 'm/s', -10.1, 0],
+    ['30 degrees off is exact', '90', '120', '20', 'kt', 17.3, 10],
+    ['60 degrees off is exact', '90', '150', '20', 'kt', 10, 17.4],
+  ])('%s', (_n, hdg, dir, speed, unit, head, cross) => {
+    expect(calc(hdg, dir, speed, unit)).toMatchObject({ headwind: head, crosswind: cross })
+  })
+  it('never shows a slight tailwind as 0.0 headwind', () => {
+    const r = calc('90', '270', '0.01') as { headwind: number }
+    expect(r.headwind).toBe(-0.1)
+  })
+  it('rounds the same way with converted and unreconciled references', () => {
+    const base = { runwayHeading: '90', windDirection: '180', windSpeed: '10.04', unit: 'kt' }
+    expect(computeWindComponents({ ...base, runwayReference: 'magnetic', windReference: 'true', variation: '0', variationDirection: 'E' })).toMatchObject({ crosswind: 10.1, reference: { status: 'converted' } })
+    expect(computeWindComponents(base)).toMatchObject({ crosswind: 10.1, reference: { status: 'unreconciled' } })
+  })
   it('accepts calm without a direction and keeps the unit', () => {
     expect(calc('90', '', '0', 'km/h')).toMatchObject({ status: 'valid', unit: 'km/h', headwind: 0, crosswind: 0 })
   })

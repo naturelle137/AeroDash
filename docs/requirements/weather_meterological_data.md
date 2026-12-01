@@ -52,7 +52,7 @@ When a runway is selected, the system shall calculate the Wind Components (Headw
 
 ### REQ-WX-007a: Manual wind components
 
-When the pilot enters a runway heading, wind direction and wind speed, the system shall display the headwind or tailwind and the signed crosswind component as advisory, user-entered values.
+When the pilot enters a runway heading, wind direction and wind speed, the system shall display the headwind or tailwind and the signed crosswind component as advisory, user-entered values. The system shall round the displayed headwind down and the displayed tailwind and crosswind up to 0.1, without rounding values used for limit comparison.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/wind-components.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature`.
 

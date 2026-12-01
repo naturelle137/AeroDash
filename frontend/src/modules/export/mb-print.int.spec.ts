@@ -71,7 +71,7 @@ describe('M&B print presentation with real store calculation', () => {
     input.profile!.windLimits = [{ component: 'MaxCrosswind', value: 10, classification: 'Limit' }]
     input.wind = { input: entries, result: computeWindComponents(entries) }
     const snapshot = assembleMbPrint(input, new Date())!
-    expect(snapshot.wind?.result).toMatchObject({ headwind: 10, crosswind: 17.3 })
+    expect(snapshot.wind?.result).toMatchObject({ headwind: 10, crosswind: 17.4 })
     expect(snapshot.wind?.notifications[0]?.id).toBe('CRIT-WX-001')
     entries.windDirection = 'VRB'
     expect(snapshot.wind?.input.windDirection).toBe('330')
