@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { parseDecimalNumber } from './decimal-text'
-import { ARM_UNITS, MASS_UNITS, PRESSURE_UNITS } from '../domain/units'
+import { ARM_UNITS, MASS_UNITS, PRESSURE_UNITS, TEMPERATURE_UNITS } from '../domain/units'
 import { FT_TO_M } from './unit-conversion-constants'
 
 /**
@@ -13,10 +13,11 @@ export const LENGTH_UNITS = ['m', 'ft'] as const
 export type LengthUnit = (typeof LENGTH_UNITS)[number]
 
 export const UnitPreferencesSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
   qnh: z.enum(PRESSURE_UNITS),
-  /** Direct pressure altitude is always entered in ft. */
-  pressureAltitude: z.literal('ft'),
+  /** Entry units only; core values stay °C and ft. An unknown or missing unit falls back without discarding the other choices. */
+  temperature: z.enum(TEMPERATURE_UNITS).catch('°C'),
+  pressureAltitude: z.enum(LENGTH_UNITS).catch('ft'),
   fieldElevation: z.enum(LENGTH_UNITS),
   runwayDistance: z.enum(LENGTH_UNITS),
   /** M&B result display only; absent in earlier saved preferences. */
@@ -26,8 +27,9 @@ export const UnitPreferencesSchema = z.object({
 export type UnitPreferences = z.infer<typeof UnitPreferencesSchema>
 
 export const DEFAULT_UNIT_PREFERENCES: Readonly<UnitPreferences> = Object.freeze({
-  schemaVersion: 1,
+  schemaVersion: 2,
   qnh: 'hPa',
+  temperature: '°C',
   pressureAltitude: 'ft',
   fieldElevation: 'ft',
   runwayDistance: 'm',
@@ -43,7 +45,11 @@ export type UnitPreferencesRecovery =
 export function recoverUnitPreferences(raw: string | null): UnitPreferencesRecovery {
   if (raw === null) return { status: 'empty' }
   try {
-    const parsed = UnitPreferencesSchema.safeParse(JSON.parse(raw))
+    const json: unknown = JSON.parse(raw)
+    // Version 1 had no temperature and a fixed ft pressure altitude; both default on migration.
+    const migrated = typeof json === 'object' && json !== null && (json as { schemaVersion?: unknown }).schemaVersion === 1
+      ? { ...json, schemaVersion: 2 } : json
+    const parsed = UnitPreferencesSchema.safeParse(migrated)
     return parsed.success ? { status: 'loaded', preferences: parsed.data } : { status: 'invalid' }
   } catch {
     return { status: 'invalid' }

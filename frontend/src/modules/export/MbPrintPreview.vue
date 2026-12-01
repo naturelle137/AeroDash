@@ -8,7 +8,7 @@ import { assembleMbPrint, canPrintMb, unverifiedGate, type MbPrintSnapshot, type
 
 const disclaimerContent = disclaimerBlocks()
 const warningText = (text: string) => text.replace(/\b(?:WARN|CRIT|ERR|INFO)-[A-Z0-9]+-\d+\b(?:\s*[—·:]\s*|\s+|$)/g, '')
-const props = defineProps<{ source: MbPrintSource; readSource?: () => MbPrintSource; annotations?: Annotation[] }>()
+const props = defineProps<{ source: MbPrintSource; readSource?: () => MbPrintSource; annotations?: Annotation[]; canMarkVerified?: boolean; markVerified?: () => string | null }>()
 // Read live dependencies even when the parent render has not flushed before native print.
 const currentSource = computed(() => props.readSource?.() ?? props.source)
 const snapshot = ref<MbPrintSnapshot | null>(null)
@@ -21,6 +21,7 @@ const acknowledged = ref(false)
 const lowFactorAcknowledged = ref(false)
 const gating = ref(false)
 const reviewing = ref(false)
+const markError = ref<string | null>(null)
 const pendingAction = ref<'print' | 'pdf'>('print')
 const exporting = ref(false)
 const handover = ref(false)
@@ -38,6 +39,7 @@ function invalidate(): void {
   lowFactorAcknowledged.value = false
   gating.value = false
   reviewing.value = false
+  markError.value = null
   // Native printing can capture the DOM before Vue flushes its pending render.
   printRoot.value?.setAttribute('data-print-invalid', 'true')
 }
@@ -53,6 +55,7 @@ async function open(): Promise<void> {
   lowFactorAcknowledged.value = false
   gating.value = false
   reviewing.value = false
+  markError.value = null
   handover.value = false
   studentName.value = ''
   instructorName.value = ''
@@ -61,6 +64,10 @@ async function open(): Promise<void> {
   opened.value = true
   await nextTick()
   closeButton.value?.focus()
+}
+/** Acts on the saved airport declaration only; success changes the source, which invalidates this preview. */
+function markAllVerified(): void {
+  markError.value = props.markVerified?.() ?? null
 }
 function close(): void {
   opened.value = false
@@ -177,6 +184,11 @@ onBeforeUnmount(() => {
               <tr v-for="(item, index) in gate.items" :key="index"><td>{{ item.section }} · {{ item.label }}</td><td>{{ item.value }}</td><td>{{ item.unit }}</td><td>{{ item.source }}</td></tr>
             </tbody></table>
           </section>
+          <template v-if="canMarkVerified && markVerified && currentSnapshot?.runwayUnverified">
+            <p>Mark all as Verified confirms the saved manual runway against its entered source. Aircraft profiles, weather and estimated results stay unverified. The preview closes and must be reopened; nothing is acknowledged.</p>
+            <button type="button" @click="markAllVerified">Mark all as Verified</button>
+            <p v-if="markError" role="alert">{{ markError }}</p>
+          </template>
           <button type="button" @click="acknowledge">{{ pendingAction === 'pdf' ? 'Acknowledge unverified data and download PDF' : 'Acknowledge unverified data and print' }}</button>
           <button type="button" @click="gating = false">Cancel</button>
         </section>

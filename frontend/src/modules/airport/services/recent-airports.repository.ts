@@ -41,7 +41,9 @@ export function loadRecentAirports(): ManualRunwayRecord[] | null {
 export function saveRecentAirport(record: ManualRunwayRecord): ManualRunwayRecord[] | null {
   const existing = readRecentAirports()
   if (!existing) return null
-  const records = limitToRecentAirports([record, ...existing.filter((item) => !sameRunway(item, record))])
+  // Verification belongs to the active saved record; a recalled recent entry starts unverified.
+  const { verification: _verification, ...plain } = record
+  const records = limitToRecentAirports([plain, ...existing.filter((item) => !sameRunway(item, record))])
   try {
     localStorage.setItem(RECENT_AIRPORTS_KEY, JSON.stringify(records))
     return records
