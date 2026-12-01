@@ -19,7 +19,9 @@ function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPl
       method: fuel.method.value as Fields['fuel']['method'],
       sequence: fuel.sequence.value,
       directTripFuel: fuel.directTripFuel.value,
+      directTripFuelUnit: fuel.directTripFuelUnit.value,
       consumption: fuel.consumption.value,
+      consumptionUnit: fuel.consumptionUnit.value,
       trip: fuel.trip.value,
       reserve: fuel.reserve.value,
     },
@@ -86,7 +88,9 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     fuel.method.value = isElectric ? '' : f.method
     fuel.sequence.value = !isElectric && fuel.sequences.value.includes(f.sequence) ? f.sequence : ''
     fuel.directTripFuel.value = isElectric ? '' : f.directTripFuel
+    fuel.directTripFuelUnit.value = isElectric ? 'kg' : f.directTripFuelUnit ?? 'kg'
     fuel.consumption.value = isElectric ? '' : f.consumption
+    fuel.consumptionUnit.value = isElectric ? 'kg' : f.consumptionUnit ?? 'kg'
     fuel.trip.value = isElectric ? '' : f.trip
     fuel.reserve.value = isElectric ? '' : f.reserve
     const { pa } = step

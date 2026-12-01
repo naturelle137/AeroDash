@@ -57,13 +57,13 @@ While the selected aircraft is electric, the system shall hide fuel-tank rows, b
 
 ### REQ-FE-009: Direct trip arrival mass
 
-When direct Trip Fuel mode has explicit finite nonnegative fuel mass in kg and valid current M&B and usable inventory, the system shall calculate estimated arrival mass as takeoff mass minus that trip fuel.
+When direct Trip Fuel mode has explicit finite nonnegative fuel quantity (REQ-FE-054) and valid current M&B and usable inventory, the system shall calculate estimated arrival mass as takeoff mass minus that trip fuel.
 
 **Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
 
 ### REQ-FE-010: Explicit manual plan
 
-When using duration-based combustion planning, the system shall require explicit positive finite average consumption in kg/h.
+When using duration-based combustion planning, the system shall require explicit positive finite average consumption (kg/h by default, REQ-FE-054).
 
 **Status:** Implemented. Tests (cited by ID in test names): `frontend/src/core/logic/fuel-endurance.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`. Synthetic arithmetic only; constant consumption assumed.
 
@@ -117,7 +117,7 @@ If trip fuel exceeds usable fuel, then the system shall block the arrival estima
 
 ### REQ-FE-019: Explicit planning method
 
-When configuring a manual fuel plan, the system shall require selection of duration-based planning or direct Trip Fuel in kg.
+When configuring a manual fuel plan, the system shall require selection of duration-based planning or direct Trip Fuel.
 
 **Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
 
@@ -326,3 +326,9 @@ The system shall keep each electric reserve warning in the shared notifications 
 The system shall round displayed electric remaining energy, margins and endurance times down, and trip and added reserve energy up, and shall never display a negative margin as zero.
 
 **Status:** Implemented. Test: `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts` (synthetic profile).
+
+### REQ-FE-054: Fuel entry units
+
+When entering direct Trip Fuel or average consumption, the system shall accept kg (default), lb, L and US gal (per hour for consumption) beside the field, convert in the P1 core without rounding, and never reinterpret an entered number when the unit changes. Volume units shall use the single density of the fuel types the available tanks may hold, show that density, and be unavailable with a reason when a type is unknown or densities differ; no fallback density applies. Drafts and handover files keep the units (absent means kg) and the Briefing Pack shows the entered value with its unit next to the kg result.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/fuel-mass.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
