@@ -70,6 +70,7 @@ const sessionDropBanner = ref<SessionDropNotification | null>(null)
 
 function dismissSessionDropBanner(): void {
   sessionDropBanner.value = null
+  sessionPersistenceStore.dismissDropNotification()
 }
 
 // ---------------------------------------------------------------------------
