@@ -190,6 +190,8 @@ The system shall preserve aircraft values expressed in these supported units: vo
 
 The system shall display physical values in the user’s selected supported unit.
 
+**Status:** Partially implemented. M&B results and the load-station table follow the saved mass (kg/lb) and arm (m/in/ft) choice with the derived moment unit; print, PDF and other displays keep their current units. Test: `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`, `frontend/src/core/logic/mb-display-units.spec.ts`.
+
 ### REQ-SYS-052: Cold-start update
 
 When an update is detected on a classified cold start with no active session, the system shall apply the update without an active-session consent prompt.

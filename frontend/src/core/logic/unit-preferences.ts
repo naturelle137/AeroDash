@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { parseDecimalNumber } from './decimal-text'
-import { PRESSURE_UNITS } from '../domain/units'
+import { ARM_UNITS, MASS_UNITS, PRESSURE_UNITS } from '../domain/units'
 import { FT_TO_M } from './unit-conversion-constants'
 
 /**
@@ -19,6 +19,9 @@ export const UnitPreferencesSchema = z.object({
   pressureAltitude: z.literal('ft'),
   fieldElevation: z.enum(LENGTH_UNITS),
   runwayDistance: z.enum(LENGTH_UNITS),
+  /** M&B result display only; absent in earlier saved preferences. */
+  resultMass: z.enum(MASS_UNITS).default('kg'),
+  resultArm: z.enum(ARM_UNITS).default('m'),
 }).strict()
 export type UnitPreferences = z.infer<typeof UnitPreferencesSchema>
 
@@ -28,6 +31,8 @@ export const DEFAULT_UNIT_PREFERENCES: Readonly<UnitPreferences> = Object.freeze
   pressureAltitude: 'ft',
   fieldElevation: 'ft',
   runwayDistance: 'm',
+  resultMass: 'kg',
+  resultArm: 'm',
 })
 
 export type UnitPreferencesRecovery =

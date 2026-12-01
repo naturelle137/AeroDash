@@ -8,6 +8,7 @@ import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind
 import { normalizeMassToKg, parseSourceUnit } from '@/core/logic/unit-normalization'
 import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
 import {
@@ -55,6 +56,7 @@ import { usePerformanceStep, type PerformanceStepContext } from '@/modules/perfo
 import { flightPrepMassSources } from '@/modules/performance/services/flight-prep-masses'
 
 
+const resultUnits = useLoadedUnitPreferences()
 const catalogueError = ref<string | null>(null)
 
 /**
@@ -1472,6 +1474,10 @@ function onStartDemo(): void {
               :limits="categoryLimits"
               :can-export="viewModel.canExport"
               :station-name="(i: number) => store.aircraft?.loadPoints[i]?.name ?? `Station ${i + 1}`"
+              :mass-unit="resultUnits.preferences.resultMass"
+              :arm-unit="resultUnits.preferences.resultArm"
+              @update:mass-unit="resultUnits.set('resultMass', $event)"
+              @update:arm-unit="resultUnits.set('resultArm', $event)"
               :show-limit-difference="!pendingSelection && !viewModel.isLoading"
               :export-requires-confirmation="viewModel.exportRequiresConfirmation"
             />
