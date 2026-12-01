@@ -1,3 +1,5 @@
+import { temperatureC, convertTemperatureText } from '@/core/logic/temperature'
+import type { TemperatureUnit } from '@/core/domain/units'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { assessCorrectionSources, OPERATIONS, profileFacts, type ManualConfiguration, type Operation, type RunwayFacts } from '@/core/logic/performance.correction-sources'
@@ -44,11 +46,20 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
   const weather = useWeatherInputsStore()
   // The field is an override; blank means the shared Weather temperature is used.
   const temperature = ref('')
+  const temperatureUnit = ref<TemperatureUnit>(units.preferences.temperature)
+  watch(() => units.preferences.temperature, (unit) => {
+    if (temperature.value.trim() === '') temperatureUnit.value = unit
+  }, { flush: 'sync' })
+  function setTemperatureUnit(unit: TemperatureUnit): void {
+    const converted = convertTemperatureText(temperature.value, temperatureUnit.value, unit)
+    temperatureUnit.value = unit
+    if (converted !== null) temperature.value = converted
+  }
   const temperatureResolved = computed(() => {
     const entered = resolveScalar(temperature.value, weather.temperature)
     const metar = weather.currentMetar
-    if (entered.source !== 'none' || !metar?.values.temperature || runway.current?.record.runway.aerodrome !== metar.station) return entered
-    return { value: metar.values.temperature, source: 'metar' as const, station: metar.station, time: metar.time }
+    if (entered.source !== 'none' || !metar?.values.temperature || runway.current?.record.runway.aerodrome !== metar.station) return { ...entered, unit: entered.source === 'weather' ? weather.temperatureUnit : temperatureUnit.value }
+    return { value: metar.values.temperature, unit: '°C' as const, source: 'metar' as const, station: metar.station, time: metar.time }
   })
   const temperatureProvenance = computed(() => {
     const { source } = temperatureResolved.value
@@ -61,8 +72,8 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
   // Only a valid, explicitly entered value is judged; blank or invalid text keeps the existing input validation.
   const temperatureWarnings = computed(() => {
     const value = parseLookupNumber(temperatureResolved.value.value)
-    return value !== null && (value < TEMPERATURE_ADVISORY_C.min || value > TEMPERATURE_ADVISORY_C.max)
-      ? [`WARNING WARN-UI-001: Temperature ${value} °C is outside the standard ${TEMPERATURE_ADVISORY_C.min}–${TEMPERATURE_ADVISORY_C.max} °C range. Check the value.`] : []
+    return value !== null && (temperatureC(value, temperatureResolved.value.unit) < TEMPERATURE_ADVISORY_C.min || temperatureC(value, temperatureResolved.value.unit) > TEMPERATURE_ADVISORY_C.max)
+      ? [`WARNING WARN-UI-001: Temperature ${value} ${temperatureResolved.value.unit} is outside the standard ${TEMPERATURE_ADVISORY_C.min}–${TEMPERATURE_ADVISORY_C.max} °C range. Check the value.`] : []
   })
   const temperatureConfirmation = useRangeConfirmation(() => temperatureWarnings.value.length
     ? JSON.stringify([ctx.value.profile?.id ?? null, temperatureResolved.value]) : null)
@@ -74,11 +85,12 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
   watch(() => JSON.stringify(ctx.value.profile), () => { manualConfiguration.value = '' }, { flush: 'sync' })
 
   useDemoScratch(
-    () => plainCopy({ pa: pa.snapshot(), temperature: temperature.value, corrections, safetyFactors, obstacle, manualConfiguration: manualConfiguration.value }),
+    () => plainCopy({ pa: pa.snapshot(), temperature: temperature.value, temperatureUnit: temperatureUnit.value, corrections, safetyFactors, obstacle, manualConfiguration: manualConfiguration.value }),
     (saved) => {
       pa.restore(saved.pa)
       temperatureConfirmation.clear()
       temperature.value = saved.temperature
+      temperatureUnit.value = saved.temperatureUnit
       Object.assign(corrections, saved.corrections)
       Object.assign(safetyFactors, saved.safetyFactors)
       Object.assign(obstacle, saved.obstacle)
@@ -106,6 +118,25 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
       corrections[operation].slopeSource = ''
     }, { flush: 'sync' })
   }
+  // The declared runway slope is only ever copied by an explicit pilot action; the copied text is remembered
+  // so a later runway change withdraws exactly that value and never a slope the pilot typed.
+  const declaredSlope = computed(() => {
+    const slope = !runway.storageError && runway.current ? runway.current.record.runway.slope : undefined
+    return slope ? { text: `${slope.direction === 'down' ? '-' : ''}${slope.percent}`, label: `${slope.percent} % ${slope.direction}` } : null
+  })
+  const appliedSlope = reactive<Record<Operation, string | null>>({ takeoff: null, landing: null })
+  function applyDeclaredSlope(operation: Operation): void {
+    if (!declaredSlope.value) return
+    corrections[operation].slope = declaredSlope.value.text
+    appliedSlope[operation] = declaredSlope.value.text
+  }
+  watch(() => JSON.stringify([runway.saved?.runway, runway.draft, runway.storageError]), () => {
+    for (const operation of OPERATIONS) {
+      if (appliedSlope[operation] === null) continue
+      if (corrections[operation].slope === appliedSlope[operation]) corrections[operation].slope = ''
+      appliedSlope[operation] = null
+    }
+  }, { flush: 'sync' })
   const result = shallowRef<ComputedResult | null>(null)
   // Bound to the exact input key: any later input, profile, mass or runway change leaves the key behind.
   const acknowledgedKey = ref<string | null>(null)
@@ -129,7 +160,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     if (!profile) return block('profile', 'Select an aircraft profile before computing.')
     const resolved = pa.resolution.value
     if (resolved.status === 'blocked') return block('input', resolved.message)
-    const assessment = assessPerformance(profile, { takeoff, landing, pressureAltitude: resolved.value, temperature: temperatureResolved.value.value }, new Date())
+    const assessment = assessPerformance(profile, { takeoff, landing, pressureAltitude: resolved.value, temperature: (() => { const n = parseLookupNumber(temperatureResolved.value.value); return n === null ? temperatureResolved.value.value : String(temperatureC(n, temperatureResolved.value.unit)) })() }, new Date())
     const basis = resolved.method === 'direct'
       ? `${resolved.entered}${resolved.displayFt === null ? '' : ` (${resolved.displayFt} ft, rounded up; unrounded value used)`}, entered directly`
       : `${resolved.displayFt} ft, derived from QNH and field elevation (unrounded value used)`
@@ -152,19 +183,23 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
       const dateError = validation.status === 'invalid' ? validation.errors.effectiveDate || validation.errors.expiryDate : undefined
       return { status: 'unavailable', reason: `${reason} Unsaved source: ${source.trim() || 'Unknown'} (user-declared, unverified); effective: ${effectiveDate || 'Unknown'}; expiry (inclusive): ${expiryDate || 'Unknown'}. Unsaved declaration date check: ${runway.assessmentDate || 'Invalid date'}: ${selected}; device date ${runway.today}: ${device}.${dateError ? ` Date check unavailable: ${dateError}` : ''}${!runway.automaticDate && selected !== device ? ' The selected and device date checks differ; confirm the intended date.' : ''} Pilot-declared dates only; source currency is unverified and NOTAM/SUP coverage is unknown.` }
     }
-    const { aerodrome, designator, tora, lda, toda, fieldElevation, surface, source, effectiveDate, expiryDate } = declared.record.runway
+    const { aerodrome, airportName, designator, tora, lda, toda, asda, slope, fieldElevation, surface, source, effectiveDate, expiryDate } = declared.record.runway
     const dateChecksDiffer = !runway.automaticDate && runwayFreshness(declared.record.runway, runway.assessmentDate) !== runwayFreshness(declared.record.runway, runway.today)
     const condition = SURFACE_CONDITIONS[surface.type].find((option) => option.value === surface.condition)?.label ?? surface.condition
     const elevationOther = fieldElevation.unit === 'ft' ? `${declared.display.fieldElevationM} m` : `${declared.display.fieldElevationFt} ft`
     return {
       status: 'declared',
-      label: `${aerodrome} — runway ${designator}`,
+      ...(runway.verification.state === 'verified' ? { verifiedAt: runway.verification.verifiedAt } : {}),
+      label: `${aerodrome}${airportName ? ` (${airportName})` : ''} — runway ${designator}`,
       rows: [
         { label: 'TORA', value: `${tora.value} ${tora.unit} (${declared.display.toraM} m)` },
         { label: 'LDA', value: `${lda.value} ${lda.unit} (${declared.display.ldaM} m)` },
         ...(toda ? [{ label: 'TODA', value: `${toda.value} ${toda.unit} (${declared.display.todaM} m)` }] : []),
+        ...(asda ? [{ label: 'ASDA (as declared)', value: `${asda.value} ${asda.unit}` }] : []),
+        ...(slope ? [{ label: 'Declared slope', value: `${slope.percent} % ${slope.direction} (pilot-declared, unverified)` }] : []),
         { label: 'Field elevation', value: `${fieldElevation.value} ${fieldElevation.unit} (${elevationOther})` },
         { label: 'Source reference', value: `${source ?? 'Unknown'} (user-declared, unverified)` },
+        { label: 'Pilot verification', value: runway.verification.state === 'verified' ? `Verified against the entered source on ${runway.verification.verifiedAt} (UTC)` : runway.verification.state === 'expired' ? `Expired with the declared expiry date (verified ${runway.verification.verifiedAt} UTC)` : 'Not verified' },
         { label: 'Declared effective date', value: effectiveDate ?? 'Unknown' },
         { label: 'Declared expiry date (inclusive)', value: expiryDate ?? 'Unknown' },
         { label: 'Declared date check', value: `${runway.assessmentDate || 'Invalid date'}: ${runwayFreshness(declared.record.runway, runway.assessmentDate)}; source currency unverified` },
@@ -215,11 +250,11 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
             { label: 'Field elevation', value: `${pa.draft.elevation.trim() || 'Not entered'} ${pa.draft.elevationUnit}` },
             { label: 'Field elevation source', value: pa.elevationProvenance.value },
           ] : []),
-        { label: 'Outside air temperature', value: `${temperatureResolved.value.value.trim() || 'Not entered'} °C`, warnings: temperatureWarnings.value },
+        { label: 'Outside air temperature', value: `${temperatureResolved.value.value.trim() || 'Not entered'} ${temperatureResolved.value.unit}`, warnings: temperatureWarnings.value },
         { label: 'Outside air temperature source', value: temperatureProvenance.value },
         ...OPERATIONS.flatMap((operation) => [
           { label: `${OPERATION_LABELS[operation]} headwind component`, value: `${corrections[operation].headwind.trim() || 'Not entered'} kt` },
-          { label: `${OPERATION_LABELS[operation]} runway slope`, value: `${corrections[operation].slope.trim() || 'Not entered'} %` },
+          { label: `${OPERATION_LABELS[operation]} runway slope`, value: `${corrections[operation].slope.trim() || 'Not entered'} %${appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation] ? ' (copied from the declared runway slope; unverified)' : ''}` },
           { label: `${OPERATION_LABELS[operation]} pilot-entered surface multiplier`, value: corrections[operation].surfaceFactor ? `${corrections[operation].surfaceFactor} · ${corrections[operation].surfaceSource || 'source and section not entered'} (unverified)` : 'Not entered' },
           { label: `${OPERATION_LABELS[operation]} pilot-entered additive surface correction`, value: corrections[operation].surfaceAddend ? `${corrections[operation].surfaceAddend} m · ${corrections[operation].surfaceSource || 'source and section not entered'} (unverified)` : 'Not entered' },
           { label: `${OPERATION_LABELS[operation]} pilot-entered slope multiplier`, value: corrections[operation].slopeFactor ? `${corrections[operation].slopeFactor} · ${corrections[operation].slopeSource || 'source not entered'} (unverified)` : 'Not entered' },
@@ -259,6 +294,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     ] : []),
   ])])
 
-  return { pa, temperatureConfirmation, temperature, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, safetyFactors, obstacle, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
+  return { pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>

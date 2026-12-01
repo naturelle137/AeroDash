@@ -49,6 +49,7 @@
         <EnvelopeSection
           v-model="certificationCategories"
           section-id="wizard-envelope"
+          :source-unit="identityFields.sourceUnit"
         />
       </section>
 
@@ -84,6 +85,7 @@
           :available-categories="availableCategoryNames"
           :powertrain="identityFields.powertrain"
           section-id="wizard-loadpoints"
+          :source-unit="identityFields.sourceUnit"
         />
         <h3>Passenger Profiles</h3>
         <PassengerProfilesSection v-model="passengerProfiles" section-id="wizard-passengers" />
@@ -268,7 +270,11 @@ import type {
 import { sortEnvelopeCcw } from '@/core/logic/envelope-sort'
 import { useFleetStore } from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
-import { validateIcaoRegistration } from '../services/profile.validator'
+import {
+  envelopeComplete,
+  loadPointNumbersComplete,
+  validateIcaoRegistration,
+} from '../services/profile.validator'
 import IdentitySection, { type IdentityFields } from '../components/IdentitySection.vue'
 import { provideDecimalValidity } from '@/shared/composables/useDecimalValidity'
 import EnvelopeSection from '../components/EnvelopeSection.vue'
@@ -325,13 +331,13 @@ const identityFields = ref<IdentityFields>({
   shareCode: null,
 })
 
-// Battery pack draft. Seeded with zero so DecimalInput has a number to bind to;
+// Battery pack draft. Seeded empty (NaN) so the pilot must enter both values;
 // schema validation (`usableEnergyKwh > 0`, `reserveFloorKwh < usableEnergyKwh`)
 // is the final guard at save time. The field-level validations in
 // BatteryPackSection catch the obvious cases earlier in the flow.
 const batteryPack = ref<AircraftProfileBatteryPack>({
-  usableEnergyKwh: 0,
-  reserveFloorKwh: 0,
+  usableEnergyKwh: Number.NaN,
+  reserveFloorKwh: Number.NaN,
 })
 
 const isElectric = computed(() => identityFields.value.powertrain === 'electric')
@@ -348,20 +354,20 @@ const stepId = computed<StepId>(() => STEPS.value[currentStep.value]?.id ?? 'ide
 const certificationCategories = ref<AircraftProfileCertificationCategory[]>([
   {
     category: 'Normal',
-    mtom: 0,
+    mtom: Number.NaN,
     maxZeroFuelMass: null,
     graphType: 'arm',
     envelope: [
-      { armOrMoment: 0, mass: 0 },
-      { armOrMoment: 0, mass: 1 },
-      { armOrMoment: 1, mass: 1 },
-      { armOrMoment: 1, mass: 0 },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
     ],
   },
 ])
 
 const weighingReports = ref<AircraftProfileWeighingReport[]>([
-  { bem: 0, emptyCg: 0, weighingDate: today, validFrom: today },
+  { bem: Number.NaN, emptyCg: Number.NaN, weighingDate: today, validFrom: today },
 ])
 
 const loadPoints = ref<AircraftProfileLoadPoint[]>([])
@@ -384,7 +390,7 @@ const isDirty = computed(() => {
     identityFields.value.registration !== '' ||
     identityFields.value.manufacturer !== '' ||
     identityFields.value.model !== '' ||
-    weighingReports.value.some((r) => r.bem > 0) ||
+    weighingReports.value.some((r) => r.bem > 0 || (Number.isFinite(r.emptyCg) && r.emptyCg !== 0)) ||
     loadPoints.value.length > 0 ||
     passengerProfiles.value.length > 0
   )
@@ -416,7 +422,7 @@ const identityValid = computed(() => {
 
 const envelopeValid = computed(() => {
   return certificationCategories.value.every(
-    (cat) => cat.mtom > 0 && cat.envelope.length >= 4 && cat.envelope.length <= 20,
+    (cat) => envelopeComplete(cat),
   )
 })
 
@@ -424,13 +430,15 @@ const weighingValid = computed(() => {
   return (
     weighingReports.value.length >= 1 &&
     weighingReports.value.every(
-      (r) => Number.isFinite(r.bem) && r.bem > 0 && !!r.weighingDate && !!r.validFrom,
+      (r) => Number.isFinite(r.bem) && r.bem > 0 && Number.isFinite(r.emptyCg) && !!r.weighingDate && !!r.validFrom,
     )
   )
 })
 
 // Load stations is optional.
-const loadStationsValid = computed(() => passengerProfiles.value.every(validPassengerProfile))
+const loadStationsValid = computed(
+  () => passengerProfiles.value.every(validPassengerProfile) && loadPoints.value.every(loadPointNumbersComplete),
+)
 
 // Battery pack only needs to validate when present (electric). Usable energy
 // must be > 0 and reserve must be strictly below usable energy — mirrors the

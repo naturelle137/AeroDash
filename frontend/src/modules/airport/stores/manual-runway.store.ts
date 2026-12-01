@@ -7,11 +7,13 @@ import {
   formatNormalizedManualRunway,
   normalizeManualRunway,
   sameManualRunway,
+  canVerifyRunway,
+  runwayVerification,
   validateManualRunway,
   type ManualRunwayDraft,
   type ManualRunwayRecord,
 } from '@/core/logic/manual-runway'
-import { clearManualRunway, loadManualRunway, saveManualRunway } from '../services/manual-runway.repository'
+import { clearManualRunway, loadManualRunway, saveManualRunway, verifyManualRunway } from '../services/manual-runway.repository'
 import { loadRecentAirports, removeRecentAirport, saveRecentAirport } from '../services/recent-airports.repository'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
@@ -25,6 +27,8 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   const recentError = ref(false)
   const storageError = ref<string | null>(null)
   const notice = ref<string | null>(null)
+  /** A failed verification write leaves the declaration usable but unverified. */
+  const verifyError = ref<string | null>(null)
   const showErrors = ref(false)
   const loaded = ref(false)
   const assessmentDate = ref('')
@@ -100,14 +104,25 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return normalized ? { record: saved.value, display: formatNormalizedManualRunway(normalized) } : null
   })
   const hasUnsavedChanges = computed(() => saved.value !== null && current.value === null)
+  /** Verification applies to the current declaration only and ends with its declared expiry date. */
+  const verification = computed(() => current.value ? runwayVerification(current.value.record, today.value) : { state: 'unverified' as const })
+  const canVerify = computed(() => !massBalance.isDemoActive && !storageError.value && !!current.value && canVerifyRunway(current.value.record, today.value))
+  // Any edit ends the verification, even if the form is later restored to the saved values.
+  watch(draft, () => {
+    if (filling || !hasUnsavedChanges.value || !saved.value?.verification) return
+    const { verification: _ended, ...unverified } = saved.value
+    saved.value = unverified
+    const written = saveManualRunway(unverified.runway, new Date(unverified.savedAt), unverified.weatherSurface)
+    if (written.status === 'error') verifyError.value = written.message
+  }, { flush: 'sync' })
 
   // A condition from the other surface family must never survive a type change.
   watch(() => draft.surfaceType, (type) => {
     const options = type === 'paved' || type === 'unpaved' || type === 'grass' ? SURFACE_CONDITIONS[type] : []
     if (!options.some((option) => option.value === draft.surfaceCondition)) draft.surfaceCondition = ''
   }, { flush: 'sync' })
-  watch(draft, () => { notice.value = null }, { flush: 'sync' })
-  for (const [value, unit] of [['tora', 'toraUnit'], ['lda', 'ldaUnit'], ['toda', 'todaUnit'], ['fieldElevation', 'fieldElevationUnit']] as const) {
+  watch(draft, () => { notice.value = null; verifyError.value = null }, { flush: 'sync' })
+  for (const [value, unit] of [['tora', 'toraUnit'], ['lda', 'ldaUnit'], ['toda', 'todaUnit'], ['asda', 'asdaUnit'], ['fieldElevation', 'fieldElevationUnit']] as const) {
     convertOnLengthUnitChange(draft, value, unit, () => filling)
   }
   function applyPreferences(): void {
@@ -115,6 +130,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     applyPreferredUnit(draft, 'tora', 'toraUnit', runwayDistance)
     applyPreferredUnit(draft, 'lda', 'ldaUnit', runwayDistance)
     applyPreferredUnit(draft, 'toda', 'todaUnit', runwayDistance)
+    applyPreferredUnit(draft, 'asda', 'asdaUnit', runwayDistance)
     applyPreferredUnit(draft, 'fieldElevation', 'fieldElevationUnit', fieldElevation)
   }
   watch(() => units.preferences, applyPreferences, { flush: 'sync' })
@@ -184,6 +200,20 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return true
   }
 
+  /** Records the pilot's confirmation of the saved declaration against its entered source; false leaves everything unchanged. */
+  function verifyCurrent(now = new Date()): boolean {
+    if (!canVerify.value || !current.value) return false
+    const written = verifyManualRunway(current.value.record, now)
+    if (written.status === 'error') {
+      verifyError.value = written.message
+      return false
+    }
+    saved.value = written.record
+    verifyError.value = null
+    notice.value = `Runway declaration marked as verified against its entered source at ${written.record!.verification!.verifiedAt} (UTC).`
+    return true
+  }
+
   function selectRecent(record: ManualRunwayRecord): void {
     if (massBalance.isDemoActive) {
       notice.value = DEMO_BLOCKED
@@ -244,5 +274,5 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return true
   }
 
-  return { draft, saved, recent, recentError, selectRecent, removeRecent, weatherSurface, updateWeather, updateForecast, chooseSurface, storageError, notice, showErrors, loaded, assessmentDate, today, automaticDate, selectAssessmentDate, useToday, validation, errors, current, hasUnsavedChanges, load, save, revert, clear }
+  return { draft, saved, recent, recentError, selectRecent, removeRecent, weatherSurface, updateWeather, updateForecast, chooseSurface, storageError, notice, showErrors, loaded, assessmentDate, today, automaticDate, selectAssessmentDate, useToday, validation, errors, current, hasUnsavedChanges, verifyError, verification, canVerify, verifyCurrent, load, save, revert, clear }
 })

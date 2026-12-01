@@ -91,6 +91,25 @@ Feature: Offline manual runway entry
       | 800      | NaN | m       | Enter LDA as a finite decimal number.     |
       | 800      | 700 |         | Select the LDA unit (m or ft).            |
 
+  Scenario Outline: Declare airport name, ASDA and slope and copy the slope only on request
+    Given the manual runway viewport is <width> by <height>
+    And the pilot opens Performance
+    When the pilot enters runway "TEST" "09" with TORA "1000" "m", LDA "900" "m", elevation "0" "m" and surface "Paved" "Dry"
+    And the pilot declares airport name "Testfield", ASDA "950" "m" and slope "1.5" "Down"
+    And the pilot saves the runway inputs
+    Then the saved runway shows airport name "Testfield", ASDA "950 m" and slope "1.5 % down (pilot-declared, unverified)"
+    And the takeoff runway slope is empty
+    When the pilot uses the declared slope for takeoff
+    Then the takeoff runway slope is "-1.5"
+    And the manual runway evidence is captured as "declared-<width>"
+    When the pilot changes the LDA to "800" "m"
+    Then the takeoff runway slope is empty
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
   Scenario Outline: Damaged or newer saved runway data is never used
     Given the manual runway viewport is 390 by 844
     And the browser holds <stored> manual runway data
@@ -104,7 +123,7 @@ Feature: Offline manual runway entry
     Examples:
       | stored  | message                                     |
       | damaged | damaged or invalid                          |
-      | newer   | newer format version 4                      |
+      | newer   | newer format version 6                      |
 
   Scenario Outline: Recall recent manual airports without connectivity
     Given the manual runway viewport is <width> by <height>

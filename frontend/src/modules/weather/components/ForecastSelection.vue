@@ -1,25 +1,37 @@
 <script setup lang="ts">
+import { convertTemperatureText, temperatureC } from '@/core/logic/temperature'
+import type { TemperatureUnit } from '@/core/domain/units'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { QNH_SUPPORTED_HPA } from '@/core/logic/pressure-altitude'
+import { QNH_SUPPORTED_HPA, QNH_UNITS, qnhToHpa, type QnhUnit } from '@/core/logic/pressure-altitude'
+import { WIND_SPEED_UNITS, type WindSpeedUnit } from '@/core/logic/wind-components'
+import InputHelp from '@/modules/performance/components/InputHelp.vue'
+import { infoTerm } from '@/shared/i18n/info-terms'
 import type { MetarValues } from '../metar-values'
+import type { WeatherField } from '../stores/weather-inputs.store'
 import { looksLikeThousands, normalizeDecimal, parseForecast, parseGlobalForecast } from '../forecast'
 
 defineProps<{ currentQnh?: string; currentQnhUnit?: string }>()
-const emit = defineEmits<{ apply: [field: keyof MetarValues, values: MetarValues, source: string]; selection: [value: { location: string; time: number; forecast: MetarValues } | null] }>()
+const emit = defineEmits<{ apply: [field: WeatherField, values: MetarValues, source: string]; selection: [value: { location: string; time: number; forecast: MetarValues } | null] }>()
 const phase = ref('departure')
 const location = ref('')
 const time = ref('')
 const flightUtcTime = ref('')
 const flightUtcMessage = ref('')
 const temperature = ref('')
-const qnhUnit = ref<'hPa' | 'inHg'>('hPa')
+const temperatureUnit = ref<TemperatureUnit>('°C')
+function setTemperatureUnit(unit: TemperatureUnit): void {
+  const converted = convertTemperatureText(temperature.value, temperatureUnit.value, unit)
+  temperatureUnit.value = unit
+  if (converted !== null) temperature.value = converted
+}
+const qnhUnit = ref<QnhUnit>('hPa')
 const qnhInput = ref<HTMLInputElement | null>(null)
 const confirmQnhTimes = ref(false)
 const confirmFlightTime = ref(false)
 const qnhUtcTime = ref('')
 const qnhUtcMessage = ref('')
 const emptyQnhDraft = () => ({ value: '', source: '', sourceTime: '', timeKind: '', validFrom: '', validTo: '' })
-const qnhDrafts = reactive({ hPa: emptyQnhDraft(), inHg: emptyQnhDraft() })
+const qnhDrafts = reactive({ hPa: emptyQnhDraft(), inHg: emptyQnhDraft(), mmHg: emptyQnhDraft() })
 const draft = computed(() => qnhDrafts[qnhUnit.value])
 const qnh = computed({ get: () => draft.value.value, set: value => { draft.value.value = value } })
 const qnhSource = computed({ get: () => draft.value.source, set: value => { draft.value.source = value } })
@@ -29,7 +41,7 @@ const qnhValidFrom = computed({ get: () => draft.value.validFrom, set: value => 
 const qnhValidTo = computed({ get: () => draft.value.validTo, set: value => { draft.value.validTo = value } })
 const direction = ref('')
 const speed = ref('')
-const unit = ref<'kt' | 'm/s'>('kt')
+const unit = ref<WindSpeedUnit>('kt')
 const online = ref(navigator.onLine)
 const forecast = ref<ReturnType<typeof parseForecast>>(null)
 const forecastMessage = ref('Select a US ICAO station and an exact hour to retrieve a forecast.')
@@ -118,9 +130,9 @@ const qnhValidityError = computed(() => {
 const qnhValidityValid = computed(() => !qnhValidityError.value)
 const values = computed<MetarValues>(() => {
   const result: MetarValues = {}
-  if (numberIn(temperatureValue.value, -100, 100)) result.temperature = temperatureValue.value
-  const pressure = qnhUnit.value === 'inHg' ? Number(qnhValue.value) * 33.86389 : Number(qnhValue.value)
-  if (qnhValue.value !== '' && Number.isFinite(pressure) && pressure >= QNH_SUPPORTED_HPA.min && pressure <= QNH_SUPPORTED_HPA.max) result.qnh = qnhUnit.value === 'inHg' ? String(Number(pressure.toFixed(2))) : qnhValue.value
+  if (temperatureValue.value && numberIn(String(temperatureC(Number(temperatureValue.value), temperatureUnit.value)), -100, 100)) { result.temperature = temperatureValue.value; if (temperatureUnit.value === '°F') result.temperatureUnit = '°F' }
+  const pressure = qnhToHpa(Number(qnhValue.value), qnhUnit.value)
+  if (qnhValue.value !== '' && Number.isFinite(pressure) && pressure >= QNH_SUPPORTED_HPA.min && pressure <= QNH_SUPPORTED_HPA.max) result.qnh = qnhUnit.value === 'hPa' ? qnhValue.value : String(Number(pressure.toFixed(2)))
   if (numberIn(speedValue.value, 0, 200) && (Number(speedValue.value) === 0 || numberIn(directionValue.value, 1, 360))) {
     result.wind = { direction: Number(speedValue.value) === 0 ? '' : directionValue.value, speed: speedValue.value, unit: unit.value }
   }
@@ -213,9 +225,10 @@ function useQnhUtcTime(field: 'sourceTime' | 'validFrom' | 'validTo'): void {
 function clearQnh(): void {
   Object.assign(qnhDrafts.hPa, emptyQnhDraft())
   Object.assign(qnhDrafts.inHg, emptyQnhDraft())
+  Object.assign(qnhDrafts.mmHg, emptyQnhDraft())
 }
 
-function apply(field: keyof MetarValues): void {
+function apply(field: WeatherField): void {
   if (!selectionValid.value || Date.parse(time.value) <= Date.now() || !values.value[field] || (field === 'qnh' && ((ambiguousQnhTimes.value && !confirmQnhTimes.value) || !qnhValidityValid.value || (qnhSourceTime.value && (!qnhSourceTimeValid.value || Date.parse(qnhSourceTime.value) > Date.now()))))) return
   const source = field === 'qnh' && qnhSource.value.trim() ? `; pilot-declared QNH source: ${qnhSource.value.trim()}` : ''
   const sourceTime = field === 'qnh' && qnhSourceTime.value ? `; pilot-declared QNH source time: ${qnhSourceTime.value.replace('T', ' ')} local time (${new Date(qnhSourceTime.value).toISOString()})` : ''
@@ -296,6 +309,7 @@ function apply(field: keyof MetarValues): void {
       <p>Model total cloud cover: {{ globalForecast.cloudCover === null ? 'unavailable' : `${globalForecast.cloudCover}%` }} · Model visibility: {{ globalForecast.visibility === null ? 'unavailable' : `${globalForecast.visibility} m` }}. These are not ceiling, METAR or TAF values and are not applied to calculations.</p>
       <p>Model gust maximum during the preceding hour: {{ globalForecast.gust === null ? 'unavailable' : `${globalForecast.gust} kt` }}. Gusts are not applied to calculations.</p>
       <p v-if="globalSource === 'dwd'">Current Flight Prep QNH: {{ currentQnh ? `${currentQnh} ${currentQnhUnit}` : 'empty' }}.</p>
+      <InputHelp v-if="globalSource === 'dwd'" :label="infoTerm('modelQnh').label">{{ infoTerm('modelQnh').explanation }}</InputHelp>
       <button v-if="globalSource === 'dwd'" type="button" :disabled="!selectionValid || globalStale || globalForecast.modelQnh === null" @click="applyGlobal('qnh')">Replace QNH with derived model estimate</button>
       <button type="button" :disabled="!selectionValid || globalStale || !globalForecast.values.temperature" @click="applyGlobal('temperature')">Replace temperature with {{ globalSource === 'dwd' ? 'DWD ICON' : 'global' }} forecast</button>
       <button type="button" :disabled="!selectionValid || globalStale || !globalForecast.values.wind" @click="applyGlobal('wind')">Replace wind with {{ globalSource === 'dwd' ? 'DWD ICON' : 'global' }} forecast</button>
@@ -304,17 +318,21 @@ function apply(field: keyof MetarValues): void {
     <p>Official forecast QNH is unavailable from these services. Obtain aviation QNH from an authorised source and enter it below; do not substitute model sea-level pressure. Wind direction is true; gusts are not applied. Values require a future time and are applied only when selected.</p>
     <button type="button" @click="qnhInput?.focus()">Enter aviation QNH manually</button>
     <div class="fields">
-      <label>Forecast temperature (°C)<input v-model="temperature" type="text" inputmode="decimal" min="-100" max="100" step="any" /></label>
+      <label>Forecast temperature ({{ temperatureUnit }})<input v-model="temperature" type="text" inputmode="decimal" min="-100" max="100" step="any" /></label>
+      <label>Forecast temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
       <label>Forecast QNH ({{ qnhUnit }})<input ref="qnhInput" v-model="qnh" type="text" inputmode="decimal" /></label>
-      <label>QNH unit<select v-model="qnhUnit"><option value="hPa">hPa</option><option value="inHg">inHg</option></select></label>
+      <label>QNH unit<select v-model="qnhUnit"><option v-for="item in QNH_UNITS" :key="item" :value="item">{{ item }}</option></select></label>
       <label>QNH source (optional)<input v-model="qnhSource" type="text" autocomplete="off" /></label>
       <label>QNH time type (optional)<select v-model="qnhTimeKind"><option value="">Not specified</option><option value="issue">Issue time</option><option value="retrieval">Retrieval time</option></select></label>
       <label>QNH source time (optional, local)<input v-model="qnhSourceTime" type="datetime-local" /></label>
       <label>QNH valid from (optional, local)<input v-model="qnhValidFrom" type="datetime-local" /></label>
       <label>QNH valid until (optional, local)<input v-model="qnhValidTo" type="datetime-local" /></label>
+      <InputHelp :label="infoTerm('qnhSource').label">{{ infoTerm('qnhSource').explanation }}</InputHelp>
       <label>Forecast wind direction (° true)<input v-model="direction" type="text" inputmode="decimal" min="1" max="360" step="any" /></label>
-      <label>Forecast wind speed<input v-model="speed" type="text" inputmode="decimal" min="0" max="200" step="any" /></label>
-      <label>Forecast wind unit<select v-model="unit"><option value="kt">kt</option><option value="m/s">m/s</option></select></label>
+      <div class="value-unit">
+        <label>Forecast wind speed<input v-model="speed" type="text" inputmode="decimal" min="0" max="200" step="any" /></label>
+        <label>Forecast wind unit<select v-model="unit"><option v-for="item in WIND_SPEED_UNITS" :key="item" :value="item">{{ item }}</option></select></label>
+      </div>
     </div>
     <label>QNH source or validity time in UTC<input v-model="qnhUtcTime" type="datetime-local" /></label>
     <div class="fields">
@@ -324,7 +342,7 @@ function apply(field: keyof MetarValues): void {
     </div>
     <p aria-live="polite">{{ qnhUtcMessage }}</p>
     <p>QNH entries and their source details are kept separately for each unit; switching units does not convert the entry.</p>
-    <p>QNH drafts: hPa {{ Object.values(qnhDrafts.hPa).some(Boolean) ? 'present' : 'empty' }} · inHg {{ Object.values(qnhDrafts.inHg).some(Boolean) ? 'present' : 'empty' }}.</p>
+    <p>QNH drafts: hPa {{ Object.values(qnhDrafts.hPa).some(Boolean) ? 'present' : 'empty' }} · inHg {{ Object.values(qnhDrafts.inHg).some(Boolean) ? 'present' : 'empty' }} · mmHg {{ Object.values(qnhDrafts.mmHg).some(Boolean) ? 'present' : 'empty' }}.</p>
     <button type="button" :disabled="!Object.values(draft).some(Boolean)" @click="Object.assign(draft, emptyQnhDraft())">Clear current {{ qnhUnit }} QNH draft</button>
     <p v-if="qnh.trim() && values.qnh">QNH to apply: {{ values.qnh }} hPa. Applying replaces the current Flight Prep QNH.</p>
     <p v-else-if="qnhUnit === 'hPa' && looksLikeThousands(qnh)" role="alert">QNH in hPa has no thousands separator; a comma is a decimal comma. Enter 1013, not 1,013.</p>
@@ -362,5 +380,6 @@ button { min-height: 44px; }
 p { line-height: 1.6; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
 label { display: grid; gap: .5rem; min-width: 0; }
+.value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
 input, select { font: inherit; padding: .75rem; min-height: 44px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-surface); color: inherit; min-width: 0; box-sizing: border-box; width: 100%; scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
 </style>

@@ -74,7 +74,7 @@ describe('WindLimitsSection — emits', () => {
     await wrapper.find('.btn-add-row').trigger('click')
     const next = lastEmit(wrapper)
     expect(next).toHaveLength(1)
-    expect(next[0]).toEqual({ component: 'MaxCrosswind', value: 0, classification: 'Demonstrated' })
+    expect(next[0]).toEqual({ component: 'MaxCrosswind', value: Number.NaN, classification: 'Demonstrated' })
   })
 
   it('removes the targeted row', async () => {

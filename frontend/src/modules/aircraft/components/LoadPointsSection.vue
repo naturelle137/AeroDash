@@ -41,7 +41,7 @@
 
       <div class="row-grid">
         <div class="field-group">
-          <label :for="`${sectionId}-arm-${idx}`">Arm</label>
+          <label :for="`${sectionId}-arm-${idx}`">Arm{{ unitSuffix(units?.arm) }}</label>
           <DecimalInput
             :id="`${sectionId}-arm-${idx}`"
             :model-value="lp.arm"
@@ -80,6 +80,7 @@
             ambiguity-label="Default quantity"
             @update:model-value="(v) => patchRow(idx, { defaultQuantity: v ?? 0 })"
           />
+          <span class="field-hint">Empty means 0 {{ lp.unit }}.</span>
           <span
             v-if="willPromoteToUnusable(lp)"
             class="field-hint field-hint--info"
@@ -130,7 +131,7 @@
             <option value="occupant">Seat (pilot, crew, passenger)</option>
             <option value="baggage">Baggage / cargo</option>
           </select>
-          <span class="field-hint">Required seats warn at zero; optional seats may be empty. Baggage may be empty.</span>
+          <span class="field-hint">Required seats warn at zero; optional seats may be empty. Baggage may be empty. A seat station may stand for a bench or several seats: enter one mass, the total of all its occupants.</span>
         </div>
         <div v-if="!lp.fuelTank && lp.kind !== 'baggage'" class="field-group">
           <label :for="`${sectionId}-occupancy-${idx}`">Occupancy</label>
@@ -201,11 +202,12 @@
                 :id="`${sectionId}-unusable-${idx}`"
                 :model-value="lp.fuelTank.unusableFuel"
                 :min="0"
+                required
                 thousands-ambiguous
                 ambiguity-label="Unusable fuel"
-                @update:model-value="(v) => patchFuelTank(idx, { unusableFuel: v ?? 0 })"
+                @update:model-value="(v) => patchFuelTank(idx, { unusableFuel: v ?? Number.NaN })"
               />
-              <span class="field-hint">Quantity (in this station's unit) that cannot be burned.</span>
+              <span class="field-hint">Quantity (in this station's unit) that cannot be burned. Enter 0 if none.</span>
             </div>
 
             <div class="field-group">
@@ -341,6 +343,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
 import type {
   AircraftProfileFuelTankExtension,
   AircraftProfileLoadPoint,
@@ -374,6 +377,8 @@ const props = withDefaults(
      * `ELECTRIC_AIRCRAFT_HAS_FUEL_TANK` guard backstops the UI omission.
      */
     powertrain?: 'combustion' | 'electric'
+    /** Profile source unit (e.g. 'lb-in'); display only. */
+    sourceUnit?: string
   }>(),
   {
     availableCategories: () => [],
@@ -381,6 +386,7 @@ const props = withDefaults(
   },
 )
 
+const units = computed(() => sourceUnitLabels(props.sourceUnit))
 const isElectric = computed(() => props.powertrain === 'electric')
 
 const emit = defineEmits<{
@@ -413,7 +419,7 @@ function toggleFuelTank(idx: number, enabled: boolean): void {
   if (!row) return
   if (enabled) {
     const tank: AircraftProfileFuelTankExtension = row.fuelTank ?? {
-      unusableFuel: 0,
+      unusableFuel: Number.NaN,
       permissibleFuelTypes: ['AvGas 100LL'],
       burnSequences: [],
     }
@@ -546,7 +552,7 @@ function addRow(): void {
   const next: AircraftProfileLoadPoint = {
     name: '',
     kind: 'occupant',
-    arm: 0,
+    arm: null,
     armLookup: [],
     operationalLimit: null,
     defaultQuantity: 0,
@@ -561,14 +567,14 @@ function addFuelTank(): void {
   const next: AircraftProfileLoadPoint = {
     name: 'Fuel Tank',
     kind: 'fuel',
-    arm: 0,
+    arm: null,
     armLookup: [],
     operationalLimit: null,
     defaultQuantity: 0,
     unit: 'L',
     allowableCategories: null,
     fuelTank: {
-      unusableFuel: 0,
+      unusableFuel: Number.NaN,
       permissibleFuelTypes: ['AvGas 100LL'],
       burnSequences: [],
     },

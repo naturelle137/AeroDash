@@ -9,6 +9,9 @@ import {
   airacCyclesSinceSave,
   describeAiracAge,
   runwayFreshness,
+  runwayVerification,
+  canVerifyRunway,
+  verifyManualRunwayRecord,
   daysToDeclaredExpiry,
   daysToDeclaredEffect,
   draftFromManualRunway,
@@ -16,6 +19,7 @@ import {
   normalizeManualRunway,
   recoverManualRunwayRecord,
   sameManualRunway,
+  SURFACE_CONDITIONS,
   validateManualRunway,
   type ManualRunway,
   type ManualRunwayDraft,
@@ -24,7 +28,7 @@ import { FT_TO_M } from './unit-conversion-constants'
 
 // Synthetic runway; not a real aerodrome or published declaration.
 const draft = (patch: Partial<ManualRunwayDraft> = {}): ManualRunwayDraft => ({
-  aerodrome: 'TEST', designator: '09L', heading: '', tora: '1000', toraUnit: 'ft', lda: '600', ldaUnit: 'm', toda: '', todaUnit: '',
+  aerodrome: 'TEST', airportName: '', designator: '09L', heading: '', tora: '1000', toraUnit: 'ft', lda: '600', ldaUnit: 'm', toda: '', todaUnit: '', asda: '', asdaUnit: '', slope: '', slopeDirection: '',
   fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '', ...patch,
 })
 function valid(input: ManualRunwayDraft): ManualRunway {
@@ -91,6 +95,29 @@ describe('validateManualRunway', () => {
       expect(result.status === 'invalid' && result.errors.surfaceCondition).toBeTruthy()
     }
     expect(valid(draft({ surfaceType: 'paved', surfaceCondition: 'standing-water' })).surface).toEqual({ type: 'paved', condition: 'standing-water' })
+  })
+
+  it('accepts exactly the six paved conditions and requires one', () => {
+    const labels = ['Dry', 'Wet', 'Standing water', 'Slush', 'Snow', 'Ice']
+    expect(SURFACE_CONDITIONS.paved.map((option) => option.label)).toEqual(labels)
+    for (const option of SURFACE_CONDITIONS.paved) {
+      expect(valid(draft({ surfaceType: 'paved', surfaceCondition: option.value })).surface.condition).toBe(option.value)
+    }
+    const missing = validateManualRunway(draft({ surfaceType: 'paved', surfaceCondition: '' }))
+    expect(missing.status === 'invalid' && missing.errors.surfaceCondition).toBeTruthy()
+  })
+
+  it('requires a listed condition for grass and unpaved runways', () => {
+    for (const type of ['grass', 'unpaved'] as const) {
+      for (const option of SURFACE_CONDITIONS[type]) {
+        expect(valid(draft({ surfaceType: type, surfaceCondition: option.value })).surface).toEqual({ type, condition: option.value })
+      }
+      const missing = validateManualRunway(draft({ surfaceType: type, surfaceCondition: '' }))
+      expect(missing.status === 'invalid' && missing.errors.surfaceCondition).toBeTruthy()
+    }
+    expect(SURFACE_CONDITIONS.grass.map((option) => option.label)).toEqual([
+      'Dry (short grass ≤3 cm)', 'Long grass (>3–8 cm)', 'Wet', 'Soft ground', 'Damaged turf', 'Snow / ice',
+    ])
   })
 
   describe('explicit snow type and depth for paved snow', () => {
@@ -264,7 +291,7 @@ describe('storage record recovery', () => {
     expect(recoverManualRunwayRecord(null)).toEqual({ status: 'empty' })
     expect(recoverManualRunwayRecord('{not json')).toEqual({ status: 'corrupt' })
     expect(recoverManualRunwayRecord('null')).toEqual({ status: 'corrupt' })
-    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 4 }))).toEqual({ status: 'unsupported-version', schemaVersion: 4 })
+    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 6 }))).toEqual({ status: 'unsupported-version', schemaVersion: 6 })
     expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 0 }))).toEqual({ status: 'corrupt' })
   })
 
@@ -392,5 +419,91 @@ describe('pilot-entered runway heading', () => {
   })
   it('makes a changed heading a different declaration', () => {
     expect(sameManualRunway(valid(draft({ heading: '90' })), valid(draft({ heading: '91' })))).toBe(false)
+  })
+})
+
+describe('optional airport name, ASDA and slope', () => {
+  const base = draft({ tora: '1000', toraUnit: 'm' })
+  it('leaves blank fields undeclared, never zero', () => {
+    const runway = valid(base)
+    expect(runway).not.toHaveProperty('airportName')
+    expect(runway).not.toHaveProperty('asda')
+    expect(runway).not.toHaveProperty('slope')
+  })
+  it('keeps the declared values with their original units and direction', () => {
+    const runway = valid({ ...base, airportName: ' Testfield ', asda: '3000', asdaUnit: 'ft', slope: '1,5', slopeDirection: 'down' })
+    expect(runway.airportName).toBe('Testfield')
+    expect(runway.asda).toEqual({ value: 3000, unit: 'ft' })
+    expect(runway.slope).toEqual({ percent: 1.5, direction: 'down' })
+    expect(draftFromManualRunway(runway)).toMatchObject({ airportName: 'Testfield', asda: '3000', asdaUnit: 'ft', slope: '1.5', slopeDirection: 'down' })
+  })
+  it.each([['0'], ['-1'], ['20.01'], ['abc'], ['Infinity'], ['1,000.5']])('rejects slope %s', (slope) => {
+    expect(validateManualRunway({ ...base, slope, slopeDirection: 'up' })).toMatchObject({ status: 'invalid', errors: { slope: expect.any(String) } })
+  })
+  it('accepts the slope bounds 20 and a small positive value', () => {
+    expect(validateManualRunway({ ...base, slope: '20', slopeDirection: 'up' })).toMatchObject({ status: 'valid' })
+    expect(validateManualRunway({ ...base, slope: '0.01', slopeDirection: 'down' })).toMatchObject({ status: 'valid' })
+  })
+  it('requires an explicit direction with a slope and a slope with a direction', () => {
+    expect(validateManualRunway({ ...base, slope: '1' })).toMatchObject({ status: 'invalid', errors: { slopeDirection: expect.any(String) } })
+    expect(validateManualRunway({ ...base, slopeDirection: 'up' })).toMatchObject({ status: 'invalid', errors: { slope: expect.any(String) } })
+    expect(validateManualRunway({ ...base, slope: '1', slopeDirection: 'sideways' })).toMatchObject({ status: 'invalid' })
+  })
+  it.each([['0'], ['-5'], ['1,200'], ['NaN']])('rejects ASDA %s', (asda) => {
+    expect(validateManualRunway({ ...base, asda, asdaUnit: 'm' })).toMatchObject({ status: 'invalid', errors: { asda: expect.any(String) } })
+  })
+  it('requires an ASDA unit and does not compare ASDA with any other distance', () => {
+    expect(validateManualRunway({ ...base, asda: '900' })).toMatchObject({ status: 'invalid', errors: { asdaUnit: expect.any(String) } })
+    expect(validateManualRunway({ ...base, asda: '1', asdaUnit: 'm' })).toMatchObject({ status: 'valid' })
+  })
+  it('rejects control characters and over-long airport names', () => {
+    expect(validateManualRunway({ ...base, airportName: 'a\nb' })).toMatchObject({ status: 'invalid', errors: { airportName: expect.any(String) } })
+    expect(validateManualRunway({ ...base, airportName: 'x'.repeat(61) })).toMatchObject({ status: 'invalid' })
+    expect(validateManualRunway({ ...base, airportName: 'x'.repeat(60) })).toMatchObject({ status: 'valid' })
+  })
+  it('migrates stored records of every earlier version with the fields undeclared', () => {
+    const record = createManualRunwayRecord(valid(base), new Date('2026-01-01T00:00:00Z'))
+    for (const schemaVersion of [1, 2, 3, 4]) {
+      const recovered = recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion }))
+      expect(recovered).toMatchObject({ status: 'loaded', record: { schemaVersion: 5 } })
+      expect(JSON.stringify(recovered)).not.toMatch(/slope|asda|airportName/)
+    }
+  })
+  it('does not accept the new fields in an earlier-version record and keeps them in the current one', () => {
+    const declared = createManualRunwayRecord(valid({ ...base, airportName: 'T', asda: '900', asdaUnit: 'm', slope: '1', slopeDirection: 'up' }), new Date('2026-01-01T00:00:00Z'))
+    expect(recoverManualRunwayRecord(JSON.stringify(declared))).toEqual({ status: 'loaded', record: declared })
+    for (const schemaVersion of [1, 2, 3]) expect(recoverManualRunwayRecord(JSON.stringify({ ...declared, schemaVersion }))).toEqual({ status: 'corrupt' })
+  })
+  it('treats a changed field as a different declaration', () => {
+    const a = valid({ ...base, slope: '1', slopeDirection: 'up' })
+    expect(sameManualRunway(a, valid({ ...base, slope: '1', slopeDirection: 'down' }))).toBe(false)
+    expect(sameManualRunway(a, valid({ ...base, slope: '1', slopeDirection: 'up' }))).toBe(true)
+    expect(sameManualRunway(valid(base), valid({ ...base, airportName: 'X' }))).toBe(false)
+  })
+})
+
+describe('pilot verification of a saved runway declaration', () => {
+  const runway = valid({ ...EMPTY_MANUAL_RUNWAY_DRAFT, aerodrome: 'EDXX', designator: '09', tora: '900', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '100', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', source: 'AIP EDXX AD 2.12', effectiveDate: '2026-01-01', expiryDate: '2026-12-31' })
+  const record = createManualRunwayRecord(runway, new Date('2026-03-01T10:00:00Z'))
+  it('is unverified until the pilot confirms and is stored with UTC time bound to the record', () => {
+    expect(runwayVerification(record, '2026-06-01')).toEqual({ state: 'unverified' })
+    const verified = verifyManualRunwayRecord(record, new Date('2026-06-01T08:30:00Z'))
+    expect(runwayVerification(verified, '2026-06-01')).toEqual({ state: 'verified', verifiedAt: '2026-06-01T08:30:00.000Z' })
+    expect(recoverManualRunwayRecord(JSON.stringify(verified))).toMatchObject({ status: 'loaded', record: { verification: { verifiedAt: '2026-06-01T08:30:00.000Z' } } })
+  })
+  it('expires with the inclusive declared expiry date', () => {
+    const verified = verifyManualRunwayRecord(record, new Date('2026-06-01T08:30:00Z'))
+    expect(runwayVerification(verified, '2026-12-31').state).toBe('verified')
+    expect(runwayVerification(verified, '2027-01-01').state).toBe('expired')
+    expect(canVerifyRunway(record, '2027-01-01')).toBe(false)
+  })
+  it('needs an entered source and drops a verification that names another record', () => {
+    const noSource = createManualRunwayRecord({ ...runway, source: undefined }, new Date('2026-03-01T10:00:00Z'))
+    expect(canVerifyRunway(noSource, '2026-06-01')).toBe(false)
+    expect(canVerifyRunway(record, '2026-06-01')).toBe(true)
+    expect(canVerifyRunway(verifyManualRunwayRecord(record, new Date()), '2026-06-01')).toBe(false)
+    const foreign = { ...verifyManualRunwayRecord(record, new Date('2026-06-01T08:30:00Z')), savedAt: '2026-04-01T10:00:00.000Z' }
+    const recovered = recoverManualRunwayRecord(JSON.stringify(foreign))
+    expect(recovered.status === 'loaded' && recovered.record.verification).toBeUndefined()
   })
 })

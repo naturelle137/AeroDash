@@ -542,6 +542,25 @@ it('sends comma-typed coordinates to the model service with a decimal point', as
   vi.useRealTimers()
 })
 
+it('converts forecast temperature units and preserves Fahrenheit when applied', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2030-01-01T00:00:00'))
+  const view = mount(ForecastSelection)
+  const label = (name: string) => view.findAll('label').find(item => item.text().includes(name))!
+  await label('Location').get('input').setValue('Test airfield')
+  await label('Local date').get('input').setValue('2030-06-01T12:30')
+  await label('Forecast temperature (').get('input').setValue('15')
+  await label('Forecast temperature unit').get('select').setValue('°F')
+  expect((label('Forecast temperature (').get('input').element as HTMLInputElement).value).toBe('59')
+  await view.findAll('button').find(button => button.text() === 'Apply forecast temperature')!.trigger('click')
+  expect(view.emitted('apply')![0]![1]).toMatchObject({ temperature: '59', temperatureUnit: '°F' })
+  await label('Forecast temperature (').get('input').setValue('bad')
+  await label('Forecast temperature unit').get('select').setValue('°C')
+  expect((label('Forecast temperature (').get('input').element as HTMLInputElement).value).toBe('bad')
+  view.unmount()
+  vi.useRealTimers()
+})
+
 it('applies nothing for non-decimal temperature, QNH, wind direction and speed', async () => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2030-01-01T00:00:00'))
@@ -684,6 +703,75 @@ describe('forecast entries and device clock changes', () => {
     await button('Copy UTC to QNH valid until').trigger('click')
     expect(view.text()).toContain('second occurrence of a repeated local time')
     expect((field('QNH valid until').element as HTMLInputElement).value).toBe('')
+    view.unmount()
+  })
+})
+
+describe('forecast wind and QNH units', () => {
+  const setup = async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2030-01-01T00:00:00'))
+    const view = mount(ForecastSelection)
+    const field = (label: string) => view.findAll('label').find(item => item.text().includes(label))!
+    await field('Location').get('input').setValue('Test airfield')
+    await field('Local date').get('input').setValue('2030-06-01T12:30')
+    return { view, field, button: (text: string) => view.findAll('button').find(item => item.text() === text)! }
+  }
+  afterEach(() => vi.useRealTimers())
+
+  it('offers all four wind and three QNH units', async () => {
+    const { view, field } = await setup()
+    expect(field('Forecast wind unit').findAll('option').map(o => o.text())).toEqual(['kt', 'km/h', 'mph', 'm/s'])
+    expect(field('QNH unit').findAll('option').map(o => o.text())).toEqual(['hPa', 'inHg', 'mmHg'])
+    view.unmount()
+  })
+
+  it.each([['kt', '20'], ['km/h', '37'], ['mph', '23'], ['m/s', '10.3']])('applies wind in %s unconverted for Weather and Performance', async (unit, speed) => {
+    const { view, field, button } = await setup()
+    await field('Forecast wind direction').get('input').setValue('180')
+    await field('Forecast wind speed').get('input').setValue(speed)
+    await field('Forecast wind unit').get('select').setValue(unit)
+    await button('Apply forecast wind').trigger('click')
+    expect(view.emitted('apply')![0]![1]).toMatchObject({ wind: { direction: '180', speed, unit } })
+    view.unmount()
+  })
+
+  it.each([['km/h', '200', true], ['km/h', '200.1', false], ['mph', '201', false], ['m/s', '0', true]])('range for %s %s valid=%s', async (unit, speed, ok) => {
+    const { view, field, button } = await setup()
+    await field('Forecast wind direction').get('input').setValue('180')
+    await field('Forecast wind unit').get('select').setValue(unit)
+    await field('Forecast wind speed').get('input').setValue(speed)
+    expect(button('Apply forecast wind').attributes('disabled') === undefined).toBe(ok)
+    view.unmount()
+  })
+
+  it.each([['hPa', '1013.25', '1013.25'], ['inHg', '29.92', '1013.21'], ['mmHg', '760', '1013.25']])('applies QNH in %s as hPa', async (unit, entered, hpa) => {
+    const { view, field, button } = await setup()
+    await field('QNH unit').get('select').setValue(unit)
+    await field('Forecast QNH').get('input').setValue(entered)
+    expect(view.text()).toContain(`QNH to apply: ${hpa} hPa`)
+    await button('Apply forecast QNH').trigger('click')
+    expect(view.emitted('apply')![0]![1]).toEqual({ qnh: hpa })
+    view.unmount()
+  })
+
+  it.each([['hPa', '849'], ['hPa', '1101'], ['inHg', '25.0'], ['inHg', '32.5'], ['mmHg', '637'], ['mmHg', '826'], ['mmHg', '760.1.2'], ['mmHg', '1,013.2'], ['inHg', '29..9']])('rejects %s QNH %s', async (unit, entered) => {
+    const { view, field, button } = await setup()
+    await field('QNH unit').get('select').setValue(unit)
+    await field('Forecast QNH').get('input').setValue(entered)
+    expect(button('Apply forecast QNH').attributes('disabled')).toBeDefined()
+    view.unmount()
+  })
+
+  it('keeps mmHg drafts separate and never converts on unit switch', async () => {
+    const { view, field } = await setup()
+    await field('QNH unit').get('select').setValue('mmHg')
+    await field('Forecast QNH').get('input').setValue('760')
+    await field('QNH unit').get('select').setValue('hPa')
+    expect((field('Forecast QNH').get('input').element as HTMLInputElement).value).toBe('')
+    await field('QNH unit').get('select').setValue('mmHg')
+    expect((field('Forecast QNH').get('input').element as HTMLInputElement).value).toBe('760')
+    expect(view.text()).toContain('mmHg present')
     view.unmount()
   })
 })

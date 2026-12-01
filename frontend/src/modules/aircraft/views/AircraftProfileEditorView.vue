@@ -64,6 +64,7 @@
         <EnvelopeSection
           v-model="certificationCategories"
           :section-id="`${profileId}-envelope`"
+          :source-unit="draft?.sourceUnit"
         />
       </AccordionSection>
 
@@ -105,6 +106,7 @@
           v-model="loadPoints"
           :available-categories="availableCategoryNames"
           :powertrain="draft?.powertrain ?? 'combustion'"
+          :source-unit="draft?.sourceUnit"
           :section-id="`${profileId}-loadpoints`"
         />
       </AccordionSection>
@@ -152,12 +154,21 @@
         </button>
       </div>
     </footer>
+
+    <ActionChoiceDialog
+      :open="showExitDialog"
+      title="Leave the aircraft editor?"
+      message="You have unsaved changes. Discard them, or keep editing."
+      :actions="exitActions"
+      @choose="onExitChoice"
+      @dismiss="onExitDismiss"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import type {
   AircraftProfile,
   AircraftProfileBatteryPack,
@@ -171,7 +182,11 @@ import type {
 import { sortEnvelopeCcw } from '@/core/logic/envelope-sort'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
 import { useFleetStore } from '../stores/fleet.store'
-import { validateIcaoRegistration } from '../services/profile.validator'
+import {
+  envelopeComplete,
+  loadPointNumbersComplete,
+  validateIcaoRegistration,
+} from '../services/profile.validator'
 import AccordionSection from '../components/AccordionSection.vue'
 import IdentitySection, { type IdentityFields } from '../components/IdentitySection.vue'
 import OperatingCostSection from '../components/OperatingCostSection.vue'
@@ -188,6 +203,7 @@ import { normalizeChecklists, validChecklists } from '../services/checklist-edit
 import { validPassengerProfile } from '../services/passenger-profile.validator'
 import ProfileStatusBadge from '../components/ProfileStatusBadge.vue'
 import { useUtcClock } from '@/shared/composables/useUtcClock'
+import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
 
 
 const route = useRoute()
@@ -399,20 +415,19 @@ const canSave = computed(() => {
   if (!validateIcaoRegistration(d.registration)) return false
   if (d.weighingReports.length < 1) return false
   const weighingOk = d.weighingReports.every(
-    (r) => Number.isFinite(r.bem) && r.bem > 0 && !!r.weighingDate && !!r.validFrom,
+    (r) => Number.isFinite(r.bem) && r.bem > 0 && Number.isFinite(r.emptyCg) && !!r.weighingDate && !!r.validFrom,
   )
   if (!weighingOk) return false
   const loadPointsOk = d.loadPoints.every((lp) => {
     if (lp.name.trim() === '') return false
-    const armOk = (lp.arm !== null) !== (lp.armLookup.length > 0)
-    if (!armOk) return false
+    if (!loadPointNumbersComplete(lp)) return false
     if (lp.fuelTank && lp.fuelTank.permissibleFuelTypes.length === 0) return false
     return true
   })
   if (!loadPointsOk) return false
   // Validate certificationCategories
   const envelopeOk = d.certificationCategories.every(
-    (cat) => cat.mtom > 0 && cat.envelope.length >= 4 && cat.envelope.length <= 20,
+    (cat) => envelopeComplete(cat),
   )
   if (!envelopeOk) return false
   // Electric profiles must carry a valid battery pack — mirrors the Zod
@@ -424,7 +439,7 @@ const canSave = computed(() => {
     const bp = d.batteryPack
     if (!bp) return false
     if (!(bp.usableEnergyKwh > 0)) return false
-    if (bp.reserveFloorKwh < 0) return false
+    if (!Number.isFinite(bp.reserveFloorKwh) || bp.reserveFloorKwh < 0) return false
     if (bp.reserveFloorKwh >= bp.usableEnergyKwh) return false
   }
   return true
@@ -453,9 +468,18 @@ async function hydrate(): Promise<void> {
   fuelCostIncluded.value = found.fuelCostIncluded ?? false
 }
 
+// Reload and tab close keep the browser's own unsaved-changes prompt.
+function onBeforeUnload(event: BeforeUnloadEvent): void {
+  if (!isDirty.value || allowLeave.value) return
+  event.preventDefault()
+}
+
 onMounted(() => {
+  window.addEventListener('beforeunload', onBeforeUnload)
   hydrate()
 })
+
+onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload))
 
 watch(
   () => draft.value?.registration,
@@ -475,8 +499,45 @@ watch(
 
 // ─── Actions ────────────────────────────────────────────────────────────────
 
+// Every route change (Cancel, back link, browser back, app navigation) goes
+// through the route-leave guard. `allowLeave` is set once the pilot discards or
+// a save succeeds so the authorised navigation is not prompted again.
+const showExitDialog = ref(false)
+const allowLeave = ref(false)
+let leaveResolver: ((allow: boolean) => void) | null = null
+
+const exitActions: DialogAction[] = [
+  { id: 'discard', label: 'Discard changes', variant: 'danger' },
+  // Keep editing takes focus so a stray tap cannot discard the edits.
+  { id: 'keep', label: 'Keep editing', variant: 'secondary', default: true },
+]
+
+function resolveLeave(allow: boolean): void {
+  const resolve = leaveResolver
+  leaveResolver = null
+  resolve?.(allow)
+}
+
+onBeforeRouteLeave(() => {
+  if (allowLeave.value || !isDirty.value) return true
+  showExitDialog.value = true
+  return new Promise<boolean>((resolve) => {
+    leaveResolver = resolve
+  })
+})
+
+function onExitChoice(id: string): void {
+  showExitDialog.value = false
+  if (id === 'discard') allowLeave.value = true
+  resolveLeave(id === 'discard')
+}
+
+function onExitDismiss(): void {
+  showExitDialog.value = false
+  resolveLeave(false)
+}
+
 function onCancel(): void {
-  if (isDirty.value && !confirm('Discard unsaved changes?')) return
   router.push({ name: 'fleet' })
 }
 
@@ -524,6 +585,7 @@ async function onSave(): Promise<void> {
     } else {
       await fleetStore.updateProfile(source.value.id, changes)
     }
+    allowLeave.value = true
     router.push({ name: 'fleet' })
   } catch (err) {
     saveError.value = err instanceof Error ? err.message : 'Failed to save profile.'

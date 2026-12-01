@@ -39,6 +39,8 @@ const props = defineProps<{
    */
   presets?: readonly number[]
   optionalOccupant?: boolean
+  /** Occupant seat station; its single mass is the total of everyone seated there. */
+  occupantStation?: boolean
   passengerProfiles?: readonly AircraftProfilePassengerProfile[]
 }>()
 
@@ -191,6 +193,10 @@ function applyPassengerProfile(event: Event): void {
       <span v-if="unit" class="mass-station-input__unit" aria-label="unit">{{ unit }}</span>
     </div>
 
+    <p v-if="occupantStation" class="mass-station-input__unusable">
+      Total mass of all occupants at this station
+    </p>
+
     <p v-if="optionalOccupant" class="mass-station-input__unusable">Optional passenger — enter 0 when empty</p>
 
     <label v-if="passengerProfiles?.length" :for="`passenger-profile-${station.index}`">Passenger profile</label>
@@ -307,7 +313,7 @@ function applyPassengerProfile(event: Event): void {
     </p>
 
     <div v-if="showSlider" class="mass-station-input__slider-row">
-      <span class="mass-station-input__slider-bound">{{ minWeight }}</span>
+      <span class="mass-station-input__slider-bound">{{ minWeight }}{{ unitSuffix }}</span>
       <input
         type="range"
         class="mass-station-input__slider"
@@ -319,7 +325,7 @@ function applyPassengerProfile(event: Event): void {
         step="1"
         @input="onSliderInput"
       />
-      <span class="mass-station-input__slider-bound">{{ maxCapacity }}</span>
+      <span class="mass-station-input__slider-bound">{{ maxCapacity }}{{ unitSuffix }}</span>
     </div>
   </div>
 </template>

@@ -373,3 +373,15 @@ Then('the pilot-entered landing wind correction order changes the corrected dist
   await order.scrollIntoViewIfNeeded()
   await expect(order).toBeVisible()
 })
+
+Then('an additive wind correction of {string} metres is refused with both readings for both operations', async ({ page }, value: string) => {
+  for (const phase of ['Takeoff', 'Landing']) {
+    const inputs = page.getByRole('group', { name: `${phase} wind and slope` })
+    const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
+    await inputs.getByLabel('Manual additive wind correction to both distances (m, optional)').fill(value)
+    await inputs.getByLabel('Wind factor source and section').fill('Synthetic additive wind section')
+    await expect(result).toContainText('is ambiguous for the additive wind correction')
+    await expect(result).toContainText('1.200 or 1200')
+    await expect(result).toContainText('Nothing was applied')
+  }
+})

@@ -18,13 +18,11 @@ When a departure or arrival time is defined, the system shall retrieve forecast 
 
 While forecast weather is unavailable, when the pilot selects a valid current METAR wind, the system shall apply it to Flight Prep wind inputs.
 
-**Status:** Implemented. Tests: `frontend/src/modules/weather/WeatherPanel.spec.ts`, `frontend/src/modules/weather/stores/weather-inputs.store.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/metar.feature`. Selection is explicit and copied values are unverified.
-
 While Performance and Weather inputs are empty, the system shall use each valid current METAR temperature or QNH for the matching saved aerodrome as an unverified fallback.
 
 The system shall take METAR wind, temperature and QNH only from the observation, ignoring everything from TEMPO, BECMG or NOSIG onward, and shall use two pressure groups only when they agree within the rounding of their units.
 
-**Status:** Implemented. Test: `frontend/src/modules/weather/metar-values.spec.ts`.
+**Status:** Implemented. Tests: `frontend/src/modules/weather/WeatherPanel.spec.ts`, `frontend/src/modules/weather/stores/weather-inputs.store.spec.ts`, `frontend/src/modules/weather/metar-values.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/metar.feature`. Selection is explicit and copied values are unverified.
 
 ### REQ-WX-004: Precipitation Surface Default
 
@@ -160,7 +158,7 @@ When the pilot declares a QNH validity interval, the system shall allow applicat
 
 When the pilot switches forecast QNH units, the system shall retain the separate entry and its source details for each unit until the selection or QNH entry is cleared.
 
-**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (both switch directions, cleared with the selection or entry).
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (hPa, inHg and mmHg drafts, both switch directions, cleared with the selection or entry; per-unit conversion and range limits).
 
 ## Design References
 

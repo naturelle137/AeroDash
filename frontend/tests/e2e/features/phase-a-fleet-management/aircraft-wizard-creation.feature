@@ -17,7 +17,7 @@ Feature: Aircraft creation wizard
     Then the wizard is on Step 2 — Certification and Envelope
 
     When the pilot sets MTOM to "630"
-    And the pilot confirms there are already 4 envelope points
+    And the pilot enters the four envelope points
     Then the "Continue" button is enabled
 
     When the pilot clicks "Continue"
@@ -56,6 +56,7 @@ Feature: Aircraft creation wizard
     Then the wizard is on Step 2 — Certification and Envelope
 
     When the pilot sets MTOM to "630"
+    And the pilot enters the four envelope points
     And the pilot adds a fifth envelope point
     And the pilot removes one envelope point
     Then 4 envelope points remain and none of them can be removed

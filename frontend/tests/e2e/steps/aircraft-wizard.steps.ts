@@ -88,11 +88,22 @@ When('the pilot sets MTOM to {string}', async ({ page }, value: string) => {
   await mtomInput.blur()
 })
 
-When('the pilot confirms there are already 4 envelope points', async ({ page }) => {
-  // Default initialisation provides exactly 4 rows in the envelope table.
-  // We just verify there are 4 rows without removing or adding.
-  const removeButtons = page.getByRole('button', { name: '✕' })
-  await expect(removeButtons).toHaveCount(4)
+async function enterEnvelope(page: Page) {
+  // Envelope points start empty: enter a rectangular envelope explicitly.
+  await expect(page.getByRole('button', { name: '✕' })).toHaveCount(4)
+  const envelopePoints = [[0, 0], [0, 1], [1, 1], [1, 0]]
+  for (const [i, [arm, mass]] of envelopePoints.entries()) {
+    for (const [label, value] of [[`Arm for point ${i + 1}`, arm], [`Mass for point ${i + 1}`, mass]] as const) {
+      const input = page.getByLabel(new RegExp(`^${label}`))
+      await input.fill(String(value))
+      await input.dispatchEvent('input')
+      await input.blur()
+    }
+  }
+}
+
+When('the pilot enters the four envelope points', async ({ page }) => {
+  await enterEnvelope(page)
 })
 
 When('the pilot adds a fifth envelope point', async ({ page }) => {
@@ -139,6 +150,14 @@ When(
   },
 )
 
+// A new fuel tank starts with empty arm and unusable fuel, which block Continue.
+async function addFuelTank(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '+ Add Fuel Tank' }).click()
+  const row = page.locator('.load-point-row').last()
+  await row.getByLabel('Arm').fill('1.1')
+  await row.getByLabel('Unusable Fuel').fill('2')
+}
+
 // ─── Step 4: Load Stations ─────────────────────────────────────────────────
 
 Then('the wizard is on Step 4 — Load Stations', async ({ page }) => {
@@ -168,7 +187,7 @@ When(
 When(
   'the pilot adds a fuel tank station named {string}',
   async ({ page }, name: string) => {
-    await page.getByRole('button', { name: '+ Add Fuel Tank' }).click()
+    await addFuelTank(page)
 
     const stationRows = page.locator('.load-point-row')
     const lastRow = stationRows.last()
@@ -300,7 +319,7 @@ Then(
 When(
   'the pilot saves the aircraft as a draft and reopens {string} after a reload',
   async ({ page }, registration: string) => {
-    await page.getByRole('button', { name: '+ Add Fuel Tank' }).click()
+    await addFuelTank(page)
     await page.getByRole('button', { name: 'Continue', exact: false }).click()
     await expect(page.getByRole('heading', { name: /Step 5.*Wind Limits/i })).toBeVisible()
     await page.getByRole('button', { name: 'Continue', exact: false }).click()
@@ -378,6 +397,7 @@ export async function completeWizardFlow(
   await mtomInput.fill(aircraft.mtom)
   await mtomInput.dispatchEvent('input')
   await mtomInput.blur()
+  await enterEnvelope(page)
   await page.getByRole('button', { name: 'Continue →' }).click()
 
   // Step 3: Weighing Reports
@@ -404,7 +424,7 @@ export async function completeWizardFlow(
   await armInput.fill(aircraft.seatStationArm)
   await armInput.dispatchEvent('input')
   await armInput.blur()
-  await page.getByRole('button', { name: '+ Add Fuel Tank' }).click()
+  await addFuelTank(page)
   await page.getByRole('button', { name: 'Continue →' }).click()
 
   // Step 5: Wind Limits (optional)
@@ -434,4 +454,33 @@ Then('the BEM field is rejected as ambiguous between {string} and {string}', asy
   const alert = page.getByRole('alert').filter({ hasText: 'ambiguous' })
   await expect(alert).toContainText(first)
   await expect(alert).toContainText(second)
+})
+
+Then('the Empty CG field is empty and flagged as missing', async ({ page }) => {
+  const cg = page.getByLabel('Empty CG')
+  await expect(cg).toHaveValue('')
+  await expect(cg).toHaveAttribute('aria-invalid', 'true')
+})
+
+Then('the pilot cannot continue', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Continue', exact: false })).toBeDisabled()
+})
+
+Then('the MTOM field is empty and flagged as missing', async ({ page }) => {
+  const mtom = page.getByLabel(/MTOM.*Maximum Take-Off Mass/i)
+  await expect(mtom).toHaveValue('')
+  await expect(mtom).toHaveAttribute('aria-invalid', 'true')
+})
+
+Then('the MTOM field is not flagged as invalid', async ({ page }) => {
+  await expect(page.getByLabel(/MTOM.*Maximum Take-Off Mass/i)).not.toHaveAttribute('aria-invalid', 'true')
+})
+
+When('the pilot adds an envelope point', async ({ page }) => {
+  await page.getByRole('button', { name: '+ Add Point' }).click()
+})
+
+Then('the new envelope point is empty and the pilot cannot continue', async ({ page }) => {
+  await expect(page.getByLabel(/^Mass for point 5/)).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Continue', exact: false })).toBeDisabled()
 })

@@ -157,6 +157,8 @@ The app exposes local data erasure/export and a [contribution handoff](docs/arch
 
 Editable handover files include each station unit and reject profiles with different station names or units before applying any entries. Exchange objects reject unknown fields at every level; older files without units are not accepted.
 
+Weather temperature and its source are retained in flight preparation drafts and editable handovers. Older entries without a temperature unit use °C.
+
 The briefing weather section snapshots the resolved preparation inputs and their
 available source notes without fetching. Missing inputs and source times are
 shown as unavailable. Changing the weather snapshot invalidates print and PDF;

@@ -82,7 +82,11 @@ export function pressureAltitudeFromQnh(qnhHpa: number, elevationFt: number): nu
 }
 
 /** Validates the raw text form; an empty field or missing unit never becomes a default. */
-export function derivePressureAltitude(draft: PressureAltitudeDraft): PressureAltitudeDerivation {
+export function derivePressureAltitude(input: PressureAltitudeDraft): PressureAltitudeDerivation {
+  // Non-text fields count as empty, so they fail the same checks as blank entry.
+  const text = (value: unknown) => typeof value === 'string' ? value : ''
+  const source: Partial<Record<string, unknown>> = typeof input === 'object' && input !== null ? input : {}
+  const draft: PressureAltitudeDraft = { qnh: text(source.qnh), qnhUnit: text(source.qnhUnit), elevation: text(source.elevation), elevationUnit: text(source.elevationUnit) }
   const errors: Partial<Record<PressureAltitudeField, string>> = {}
   const qnhUnitText = draft.qnhUnit
   const qnh = parseDecimalNumber(draft.qnh, qnhUnitText === 'hPa')

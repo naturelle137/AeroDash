@@ -3,6 +3,8 @@ import { useConnectivityStore } from '@/modules/connectivity/connectivity.store'
 
 const { online } = useConnectivityStore()
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import InputHelp from '@/modules/performance/components/InputHelp.vue'
+import { infoTerm } from '@/shared/i18n/info-terms'
 import { tafLiquid, tafWind, type TafWind } from './taf-surface'
 
 const props = defineProps<{ embedded?: boolean; flightTime?: number }>()
@@ -88,6 +90,7 @@ async function check(): Promise<void> {
           <input id="taf-icao" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading" @input="clearReport" />
           <button type="submit" :disabled="loading || !online">Check TAF</button>
         </div>
+        <InputHelp :label="infoTerm('taf').label">{{ infoTerm('taf').explanation }}</InputHelp>
       </form>
       <p role="status">{{ online ? message : 'Offline: TAF retrieval is unavailable.' }}</p>
       <div v-if="report">

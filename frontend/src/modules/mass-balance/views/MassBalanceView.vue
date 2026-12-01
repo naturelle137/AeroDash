@@ -6,8 +6,9 @@ import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.sto
 import type { MetarValues } from '@/modules/weather/metar-values'
 import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind'
 import { normalizeMassToKg, parseSourceUnit } from '@/core/logic/unit-normalization'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
 import {
@@ -28,7 +29,8 @@ import {
   type VerificationFreshness,
 } from '@/core/logic/profile-verification'
 import { useFuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-planning'
-import { useElectricPlanning } from '@/modules/fuel-endurance/services/use-electric-planning'
+import { ENERGY_WARNING_IDS, useElectricPlanning } from '@/modules/fuel-endurance/services/use-electric-planning'
+import { useNotificationsStore } from '@/stores/notifications.store'
 import ElectricEnergyCard from '@/modules/fuel-endurance/components/ElectricEnergyCard.vue'
 import FuelEnduranceCard from '@/modules/fuel-endurance/components/FuelEnduranceCard.vue'
 import InputGroupCard from '@/modules/mass-balance/components/InputGroupCard.vue'
@@ -54,6 +56,7 @@ import { usePerformanceStep, type PerformanceStepContext } from '@/modules/perfo
 import { flightPrepMassSources } from '@/modules/performance/services/flight-prep-masses'
 
 
+const resultUnits = useLoadedUnitPreferences()
 const catalogueError = ref<string | null>(null)
 
 /**
@@ -67,6 +70,7 @@ const sessionDropBanner = ref<SessionDropNotification | null>(null)
 
 function dismissSessionDropBanner(): void {
   sessionDropBanner.value = null
+  sessionPersistenceStore.dismissDropNotification()
 }
 
 // ---------------------------------------------------------------------------
@@ -80,6 +84,10 @@ const annotationStore = useAnnotationStore()
 const fleetStore = useFleetStore()
 const activeAircraftStore = useActiveAircraftStore()
 const sessionPersistenceStore = useSessionPersistenceStore()
+function isOccupantStation(index: number): boolean {
+  const lp = store.aircraft?.loadPoints[index]
+  return !!lp && resolveStationKind(lp) === 'occupant'
+}
 function isOptionalOccupant(index: number): boolean {
   const lp = store.aircraft?.loadPoints[index]
   return !!lp && resolveStationKind(lp) === 'occupant' && !requiresOccupancy(lp)
@@ -565,6 +573,21 @@ function focusFirstIncompleteStation(): void {
   if (station) document.getElementById(`station-${station.index}`)?.focus()
 }
 const notifications = computed(() => store.notifications)
+
+// Dismissal is view-local and never persisted. It hides only the status banner
+// and only while the notification set (id + message) is unchanged; any change,
+// including resolution, makes the next occurrence show again.
+const notificationsKey = computed(() => notifications.value.map(n => `${n.id}\u0000${n.message}`).join('\n'))
+const dismissedWarningKey = ref<string | null>(null)
+watch(notificationsKey, (key) => {
+  if (key !== dismissedWarningKey.value) dismissedWarningKey.value = null
+})
+const warningBannerDismissed = computed(() => (
+  store.uiState === 'WARNING' && dismissedWarningKey.value === notificationsKey.value
+))
+function dismissWarningBanner(): void {
+  dismissedWarningKey.value = notificationsKey.value
+}
 const lastResult = computed(() => store.lastResult)
 
 // one-tap preset weights for occupant (non-fuel) stations. Fuel tanks
@@ -647,10 +670,17 @@ const performanceContext = computed<PerformanceStepContext>(() => ({
   }),
 }))
 const performanceStep = usePerformanceStep(() => performanceContext.value)
-const activeSummaryNotifications = computed(() => [
-  ...store.notifications,
-  ...performanceStep.presentation.value.notifications,
-].filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
+// Each module replaces its own key on every recalculation; an emptied list clears it, so reset,
+// aircraft switch and invalidation need no separate path. Wind limit notes are published for
+// consumers but are not part of the active-warning summary.
+const sharedNotifications = useNotificationsStore()
+watch(() => store.notifications, (list) => {
+  sharedNotifications.replace('massBalance', list.filter(n => !ENERGY_WARNING_IDS.includes(n.id)))
+  sharedNotifications.replace('fuelEnergy', list.filter(n => ENERGY_WARNING_IDS.includes(n.id)))
+}, { immediate: true, flush: 'sync' })
+watch(() => performanceStep.presentation.value.notifications, list => sharedNotifications.replace('performance', list), { immediate: true, flush: 'sync' })
+onScopeDispose(() => (['massBalance', 'fuelEnergy', 'performance'] as const).forEach(m => sharedNotifications.clear(m)))
+const activeSummaryNotifications = computed(() => sharedNotifications.forModules(['massBalance', 'fuelEnergy', 'performance']).filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
 const unavailableAssessments = computed(() => [
   ...(!store.lastResult || store.hasErrorNotification || !performanceContext.value.ready ? ['Mass & Balance'] : []),
   ...((isElectric.value ? electricPlanning.presentation.value.reason : fuelPlanning.presentation.value.reason) ? [energySectionTitle.value] : []),
@@ -766,6 +796,11 @@ function exportFlightPreparation(): void {
   }, new Date()))
 }
 
+const runwayStore = useManualRunwayStore()
+function markRunwayVerified(): string | null {
+  return runwayStore.verifyCurrent() ? null : runwayStore.verifyError ?? 'The saved runway cannot be verified now.'
+}
+
 const printSource = computed(() => {
   const runway = useManualRunwayStore().current?.record.runway
   const entered = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
@@ -783,7 +818,7 @@ const printSource = computed(() => {
   return { ...mbSource.value, performance: performanceStep.presentation.value,
     wind: { input, result: computeWindComponents(input), gustSource },
     weather: [
-      { label: 'Temperature', value: temperature ? `${temperature} °C [UNVERIFIED]` : 'Unavailable', source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('unverified') ? '' : 'Source time unavailable.'}` : 'Unavailable' },
+      { label: 'Temperature', value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit} [UNVERIFIED]` : 'Unavailable', source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('unverified') ? '' : 'Source time unavailable.'}` : 'Unavailable' },
       { label: 'QNH', value: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit} [UNVERIFIED]` : 'Unavailable or not used', source: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('unverified') ? '' : 'Source time unavailable.'}` : 'Unavailable or not used' },
       { label: 'Wind', value: wind.windSpeed.trim() ? `${wind.windDirection ? `${wind.windDirection}°` : Number(wind.windSpeed.replace(',', '.')) === 0 ? 'Calm' : 'Direction unavailable'} / ${wind.windSpeed} ${wind.unit} [UNVERIFIED]` : 'Unavailable', source: windSource },
       { label: 'Gust', value: wind.gustSpeed.trim() ? `${wind.gustSpeed} ${wind.unit} [UNVERIFIED]` : 'Unavailable', source: wind.gustSpeed.trim() ? (gustSource === 'retrieved' ? `${windSource} (retrieved, unverified)` : 'Manual entry; time unavailable') : 'Unavailable' },
@@ -1045,7 +1080,7 @@ function onStartDemo(): void {
     </div>
 
     <!-- Hidden during a demo so a what-if copy is never printed as the real plan. -->
-    <MbPrintPreview v-if="!store.isDemoActive" :source="printSource" :read-source="() => printSource" :annotations="annotationStore.forAircraft(store.aircraft?.id)" />
+    <MbPrintPreview v-if="!store.isDemoActive" :source="printSource" :read-source="() => printSource" :annotations="annotationStore.forAircraft(store.aircraft?.id)" :can-mark-verified="runwayStore.canVerify" :mark-verified="markRunwayVerified" />
 
     <!-- Demo / what-if: edits run on a scratch copy; autosave is suspended and
          discarding restores the saved plan unchanged. Local only; no approval. -->
@@ -1338,12 +1373,24 @@ function onStartDemo(): void {
       <template v-else>
         <!-- Status banner (WARNING / ERROR_CRITICAL / VERIFIED_SAFE) -->
         <div
-          v-if="viewModel.bannerSeverity"
+          v-if="viewModel.bannerSeverity && !warningBannerDismissed"
           class="state-banner"
-          :class="`banner--${viewModel.bannerSeverity}`"
+          :class="[`banner--${viewModel.bannerSeverity}`, { 'banner--flashing': store.hasCriticalNotification }]"
           role="alert"
           :aria-live="viewModel.isError ? 'assertive' : 'polite'"
+          data-testid="state-banner"
         >
+          <strong v-if="viewModel.isWarning || viewModel.isError" class="state-banner__label">
+            {{ viewModel.isWarning ? 'WARNING' : 'CRITICAL' }}
+          </strong>
+          <button
+            v-if="viewModel.isWarning"
+            type="button"
+            class="state-banner__dismiss"
+            @click="dismissWarningBanner"
+          >
+            Dismiss warning
+          </button>
           <div
             v-for="n in notifications"
             :key="n.id"
@@ -1388,6 +1435,7 @@ function onStartDemo(): void {
                 :presets="presetsForStation(station.index)"
                 :passenger-profiles="passengerProfilesForStation(station.index)"
                 :optional-occupant="isOptionalOccupant(station.index)"
+                :occupant-station="isOccupantStation(station.index)"
                 :disabled="viewModel.inputsDisabled"
                 @update:weight="onStationWeightChange(station.index, $event)"
               />
@@ -1432,6 +1480,10 @@ function onStartDemo(): void {
               :limits="categoryLimits"
               :can-export="viewModel.canExport"
               :station-name="(i: number) => store.aircraft?.loadPoints[i]?.name ?? `Station ${i + 1}`"
+              :mass-unit="resultUnits.preferences.resultMass"
+              :arm-unit="resultUnits.preferences.resultArm"
+              @update:mass-unit="resultUnits.set('resultMass', $event)"
+              @update:arm-unit="resultUnits.set('resultArm', $event)"
               :show-limit-difference="!pendingSelection && !viewModel.isLoading"
               :export-requires-confirmation="viewModel.exportRequiresConfirmation"
             />
@@ -2174,12 +2226,48 @@ function onStartDemo(): void {
 
 .banner--warning {
   background: var(--color-warning-bg);
-  border: 1px solid var(--color-warning);
+  border: 2px dashed var(--color-warning);
 }
 
+/* Border width and the text label carry severity without colour or motion. */
 .banner--critical {
   background: var(--color-critical-bg);
-  border: 1px solid var(--color-critical);
+  border: 3px solid var(--color-critical);
+}
+
+.state-banner__label {
+  font-size: var(--text-sm);
+  letter-spacing: 0.05em;
+}
+
+.state-banner__dismiss {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* One 1 s cycle: at most 1 flash per second, below the 2 Hz ceiling. */
+.banner--flashing {
+  animation: banner-flash 1s steps(1, end) infinite;
+}
+
+@keyframes banner-flash {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner--flashing {
+    animation: none;
+  }
 }
 
 .notification {

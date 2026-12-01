@@ -7,6 +7,14 @@ import {
   formatMassLimitConservative,
   formatArm,
 } from '@/core/logic/display-rounding'
+import { ARM_UNITS, MASS_UNITS, type ArmUnit, type MassUnit } from '@/core/domain/units'
+import {
+  ARM_DISPLAY_DECIMALS,
+  armToDisplay,
+  massToDisplay,
+  momentToDisplay,
+  momentUnitLabel,
+} from '@/core/logic/mb-display-units'
 import {
   massLimitDifference,
   massLimitDifferenceText,
@@ -26,11 +34,33 @@ const props = withDefaults(defineProps<{
   showLimitDifference?: boolean
   /** Display name for a load point index. */
   stationName?: (index: number) => string
-}>(), { showLimitDifference: true, stationName: (index: number) => `Station ${index + 1}` })
+  /** Display units only; the calculation stays in kg and m. */
+  massUnit?: MassUnit
+  armUnit?: ArmUnit
+}>(), {
+  showLimitDifference: true,
+  stationName: (index: number) => `Station ${index + 1}`,
+  massUnit: 'kg',
+  armUnit: 'm',
+})
 
-defineEmits<{
+const momentUnit = computed(() => momentUnitLabel(props.massUnit, props.armUnit))
+const mass = (kg: number) => formatMassConservative(massToDisplay(kg, props.massUnit), 1)
+const massLimit = (kg: number) => formatMassLimitConservative(massToDisplay(kg, props.massUnit), 1)
+const arm = (m: number) => formatArm(armToDisplay(m, props.armUnit), ARM_DISPLAY_DECIMALS[props.armUnit])
+const moment = (kgm: number) => formatArm(momentToDisplay(kgm, props.massUnit, props.armUnit), 1)
+
+const emit = defineEmits<{
   (e: 'export'): void
+  (e: 'update:massUnit', unit: MassUnit): void
+  (e: 'update:armUnit', unit: ArmUnit): void
 }>()
+
+function choose(event: Event, kind: 'mass' | 'arm'): void {
+  const value = (event.target as HTMLSelectElement).value
+  if (kind === 'mass' && (MASS_UNITS as readonly string[]).includes(value)) emit('update:massUnit', value as MassUnit)
+  if (kind === 'arm' && (ARM_UNITS as readonly string[]).includes(value)) emit('update:armUnit', value as ArmUnit)
+}
 
 // ─── Above-limit highlighting ────────────────────────────────────────────────
 //
@@ -57,13 +87,13 @@ const zeroFuelMassAbove = computed(() =>
 
 const takeoffDifference = computed(() =>
   props.showLimitDifference && props.result?.success
-    ? massLimitDifference(props.result.takeoffCenterOfGravityPoint.mass, props.limits?.maxTakeoffMass)
+    ? massLimitDifference(props.result.takeoffCenterOfGravityPoint.mass, props.limits?.maxTakeoffMass, props.massUnit)
     : null,
 )
 
 const zeroFuelDifference = computed(() =>
   props.showLimitDifference && props.result?.success
-    ? massLimitDifference(props.result.zeroFuelCenterOfGravityPoint.mass, props.limits?.maxZeroFuelMass)
+    ? massLimitDifference(props.result.zeroFuelCenterOfGravityPoint.mass, props.limits?.maxZeroFuelMass, props.massUnit)
     : null,
 )
 
@@ -86,6 +116,20 @@ const exactLimitNames = computed(() =>
     </div>
 
     <template v-else>
+      <div class="result-summary__units">
+        <label>
+          Result mass unit
+          <select :value="massUnit" aria-label="Result mass unit" data-testid="result-mass-unit" @change="choose($event, 'mass')">
+            <option v-for="u in MASS_UNITS" :key="u" :value="u">{{ u }}</option>
+          </select>
+        </label>
+        <label>
+          Result arm unit
+          <select :value="armUnit" aria-label="Result arm unit" data-testid="result-arm-unit" @change="choose($event, 'arm')">
+            <option v-for="u in ARM_UNITS" :key="u" :value="u">{{ u }}</option>
+          </select>
+        </label>
+      </div>
       <dl class="result-summary__grid">
         <div class="result-summary__item">
           <dt>Takeoff Mass <InfoPopover term="takeoffMass" /></dt>
@@ -94,11 +138,11 @@ const exactLimitNames = computed(() =>
               class="result-summary__value"
               :class="{ 'result-summary__value--over': takeoffMassAbove }"
             >
-              {{ formatMassConservative(result.takeoffCenterOfGravityPoint.mass, 1) }}
+              {{ mass(result.takeoffCenterOfGravityPoint.mass) }}
             </span>
-            <span class="result-summary__unit">kg</span>
+            <span class="result-summary__unit">{{ massUnit }}</span>
             <span v-if="limits" class="result-summary__limit">
-              / MTOM {{ formatMassLimitConservative(limits.maxTakeoffMass, 1) }} kg
+              / MTOM {{ massLimit(limits.maxTakeoffMass) }} {{ massUnit }}
             </span>
             <span v-if="takeoffMassAbove" class="result-summary__sr-only">above limit</span>
             <p
@@ -107,7 +151,7 @@ const exactLimitNames = computed(() =>
               :class="`result-summary__difference--${takeoffDifference.relation}`"
               data-testid="takeoff-limit-difference"
             >
-              {{ massLimitDifferenceText(takeoffDifference, 'MTOM') }}
+              {{ massLimitDifferenceText(takeoffDifference, 'MTOM', massUnit) }}
             </p>
           </dd>
         </div>
@@ -119,11 +163,11 @@ const exactLimitNames = computed(() =>
               class="result-summary__value"
               :class="{ 'result-summary__value--over': zeroFuelMassAbove }"
             >
-              {{ formatMassConservative(result.zeroFuelCenterOfGravityPoint.mass, 1) }}
+              {{ mass(result.zeroFuelCenterOfGravityPoint.mass) }}
             </span>
-            <span class="result-summary__unit">kg</span>
+            <span class="result-summary__unit">{{ massUnit }}</span>
             <span v-if="limits?.maxZeroFuelMass != null" class="result-summary__limit">
-              / MZFM {{ formatMassLimitConservative(limits.maxZeroFuelMass, 1) }} kg
+              / MZFM {{ massLimit(limits.maxZeroFuelMass) }} {{ massUnit }}
             </span>
             <span v-if="zeroFuelMassAbove" class="result-summary__sr-only">above limit</span>
             <p
@@ -132,7 +176,7 @@ const exactLimitNames = computed(() =>
               :class="`result-summary__difference--${zeroFuelDifference.relation}`"
               data-testid="zero-fuel-limit-difference"
             >
-              {{ massLimitDifferenceText(zeroFuelDifference, 'MZFM') }}
+              {{ massLimitDifferenceText(zeroFuelDifference, 'MZFM', massUnit) }}
             </p>
           </dd>
         </div>
@@ -141,9 +185,9 @@ const exactLimitNames = computed(() =>
           <dt>CG (Takeoff) <InfoPopover term="centerOfGravity" /></dt>
           <dd>
             <span class="result-summary__value">
-              {{ formatArm(result.takeoffCenterOfGravityPoint.arm, 3) }}
+              {{ arm(result.takeoffCenterOfGravityPoint.arm) }}
             </span>
-            <span class="result-summary__unit">m</span>
+            <span class="result-summary__unit">{{ armUnit }}</span>
           </dd>
         </div>
 
@@ -151,9 +195,9 @@ const exactLimitNames = computed(() =>
           <dt>CG (Landing) <InfoPopover term="landingCg" /></dt>
           <dd>
             <span class="result-summary__value">
-              {{ formatArm(result.landingCenterOfGravityPoint.arm, 3) }}
+              {{ arm(result.landingCenterOfGravityPoint.arm) }}
             </span>
-            <span class="result-summary__unit">m</span>
+            <span class="result-summary__unit">{{ armUnit }}</span>
           </dd>
         </div>
       </dl>
@@ -178,17 +222,17 @@ const exactLimitNames = computed(() =>
           <thead>
             <tr>
               <th scope="col">Station</th>
-              <th scope="col">Mass (kg)</th>
-              <th scope="col">Arm (m)</th>
-              <th scope="col">Moment (kg·m)</th>
+              <th scope="col">Mass ({{ massUnit }})</th>
+              <th scope="col">Arm ({{ armUnit }})</th>
+              <th scope="col">Moment ({{ momentUnit }})</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="l in result.loadStations" :key="`${l.kind}-${l.index}`">
               <th scope="row">{{ stationName(l.index) }}</th>
-              <td>{{ formatMassConservative(l.mass, 1) }}</td>
-              <td>{{ formatArm(l.arm, 3) }}</td>
-              <td>{{ formatArm(l.moment, 1) }}</td>
+              <td>{{ mass(l.mass) }}</td>
+              <td>{{ arm(l.arm) }}</td>
+              <td>{{ moment(l.moment) }}</td>
             </tr>
           </tbody>
         </table>
@@ -198,6 +242,31 @@ const exactLimitNames = computed(() =>
 </template>
 
 <style scoped>
+.result-summary__units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary, #666);
+}
+
+.result-summary__units label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.result-summary__units select {
+  font: inherit;
+  font-size: 0.875rem;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-border, #e0e0e0);
+  background: var(--color-surface, #fff);
+  color: var(--color-text-primary, #212121);
+}
+
 .result-summary {
   background: var(--color-surface, #fff);
   border: 1px solid var(--color-border, #e0e0e0);

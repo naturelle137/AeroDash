@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
+import { useModalFocus } from '@/shared/composables/useModalFocus'
 
 import { useAppLockStore } from '@/stores/app-lock.store'
 
@@ -24,18 +25,20 @@ const busy = ref(false)
 const showForgot = ref(false)
 const eraseText = ref('')
 const input = ref<HTMLInputElement | null>(null)
+const dialogEl = ref<HTMLElement | null>(null)
+
+// Escape is inert: the lock can only be left by unlocking or erasing.
+useModalFocus(dialogEl, { initialFocus: () => input.value, onEscape: () => {} })
 const eraseReady = computed(() => eraseText.value.trim() === ERASE_PHRASE)
 
 watch(
   () => props.open,
-  async (open) => {
+  (open) => {
     if (!open) return
     passcode.value = ''
     message.value = null
     showForgot.value = false
     eraseText.value = ''
-    await nextTick()
-    input.value?.focus()
   },
   { immediate: true },
 )
@@ -60,7 +63,7 @@ async function onUnlock(): Promise<void> {
 <template>
   <Teleport to="body">
     <div v-if="open" class="app-lock__backdrop" data-testid="app-lock-screen">
-      <div class="app-lock" role="alertdialog" aria-modal="true" :aria-labelledby="titleId">
+      <div ref="dialogEl" class="app-lock" role="alertdialog" aria-modal="true" :aria-labelledby="titleId">
         <h2 :id="titleId" class="app-lock__title">AeroDash is locked</h2>
 
         <p v-if="lockStore.recordCorrupt" class="app-lock__warn" role="alert" data-testid="app-lock-corrupt">
