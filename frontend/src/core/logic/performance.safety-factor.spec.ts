@@ -233,12 +233,16 @@ describe('violation builders', () => {
     })
   })
 
-  it('invalidInputViolation maps to ERR-SYS-001 with no operation', () => {
-    expect(invalidInputViolation()).toEqual({
+  it('invalidInputViolation maps to ERR-SYS-001 with field, code and context', () => {
+    expect(invalidInputViolation('base.takeoffRoll', 'REQUIRED')).toEqual({
       type: 'INVALID_INPUT',
       notificationId: 'ERR-SYS-001',
       severity: 'ERROR',
       blocking: false,
+      field: 'base.takeoffRoll',
+      code: 'REQUIRED',
+      context: 'Performance.Validation',
+      message: 'Invalid input: base – takeoff roll (REQUIRED)',
     })
   })
 })

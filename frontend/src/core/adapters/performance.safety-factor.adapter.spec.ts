@@ -19,13 +19,47 @@ const VALID = {
   available: { takeoff: 1000, landing: 1000 },
 }
 
-function expectInvalid(input: unknown): void {
+function expectInvalid(input: unknown, field?: string, code?: string): void {
   const r = applySafetyFactors(input)
   expect(r.status).toBe('failure')
-  expect(r.violations).toEqual([
-    { type: 'INVALID_INPUT', notificationId: 'ERR-SYS-001', severity: 'ERROR', blocking: false },
-  ])
+  expect(r.violations).toHaveLength(1)
+  expect(r.violations[0]).toMatchObject({
+    type: 'INVALID_INPUT',
+    notificationId: 'ERR-SYS-001',
+    severity: 'ERROR',
+    blocking: false,
+    context: 'Performance.Validation',
+    ...(field && { field }),
+    ...(code && { code }),
+  })
 }
+
+describe('applySafetyFactors — violation detail', () => {
+  it('names a missing field with code REQUIRED', () => {
+    const { takeoffRoll: _omit, ...base } = VALID.base
+    expectInvalid({ ...VALID, base }, 'base.takeoffRoll', 'REQUIRED')
+  })
+
+  it('reports a non-object input at the root', () => {
+    expectInvalid(null, 'input', 'invalid_type')
+    expectInvalid(undefined, 'input', 'REQUIRED')
+  })
+
+  it('names a non-finite field', () => {
+    expectInvalid({ ...VALID, factors: { ...VALID.factors, wind: Infinity } }, 'factors.wind')
+  })
+
+  it('names an out-of-range field with code too_big', () => {
+    expectInvalid({ ...VALID, available: { ...VALID.available, landing: 1e9 } }, 'available.landing', 'too_big')
+  })
+
+  it('names a missing custom multiplier and never echoes the value', () => {
+    const r = applySafetyFactors({ ...VALID, base: { ...VALID.base, landingRoll: 123456789 }, osf: { preset: 'custom' } })
+    expectInvalid({ ...VALID, osf: { preset: 'custom' } }, 'osf.customMultiplier', 'REQUIRED')
+    expect(JSON.stringify(applySafetyFactors({ ...VALID, available: { takeoff: 987654321, landing: 1 } }))).not.toContain('987654321')
+    expect(r.status).toBe('failure')
+  })
+})
 
 describe('applySafetyFactors — valid input', () => {
   it('delegates to the pure pipeline and returns its success result', () => {
