@@ -26,7 +26,7 @@ When equivalent physical inputs are expressed in different supported units, the 
 
 The system shall accept input in these units: volume L/US gal; mass kg/lb; speed km/h, mph, kt, m/s; arm m/in/ft; moment kg·m/in-lb/ft-lb; temperature °C/°F (Weather and Performance pilot entries); altitude ft/m; distance km/mi/nm; pressure hPa/inHg/mmHg.
 
-**Status:** Partial. Symbols for every listed kind are pinned in `frontend/src/core/domain/units.spec.ts`. Inputs exist for volume and mass (fuel and station entry), wind speed (all four units), runway and field elevation (m/ft), QNH (hPa/inHg/mmHg) and Weather and Performance temperature (°C/°F; `frontend/src/core/logic/temperature.spec.ts`). No input accepts moment in-lb/ft-lb, distance km/mi/nm, or speed other than wind.
+**Status:** Partial. Symbols for every listed kind are pinned in `frontend/src/core/domain/units.spec.ts`. Inputs exist for volume and mass (fuel and station entry), wind speed (all four units, including Weather forecast entries; `frontend/src/modules/weather/components/ForecastSelection.spec.ts`), runway and field elevation (m/ft), QNH (hPa/inHg/mmHg, including Weather forecast entries) and Weather and Performance temperature (°C/°F; `frontend/src/core/logic/temperature.spec.ts`). No input accepts moment in-lb/ft-lb, distance km/mi/nm, or speed other than wind.
 
 ### REQ-SYS-005: Update Available Notification
 

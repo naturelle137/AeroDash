@@ -158,7 +158,7 @@ When the pilot declares a QNH validity interval, the system shall allow applicat
 
 When the pilot switches forecast QNH units, the system shall retain the separate entry and its source details for each unit until the selection or QNH entry is cleared.
 
-**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (both switch directions, cleared with the selection or entry).
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (hPa, inHg and mmHg drafts, both switch directions, cleared with the selection or entry; per-unit conversion and range limits).
 
 ## Design References
 
