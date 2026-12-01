@@ -63,6 +63,7 @@
         <WeighingReportsSection
           v-model="weighingReports"
           section-id="wizard-weighing"
+          :source-unit="identityFields.sourceUnit"
         />
       </section>
 
@@ -143,7 +144,7 @@
           <div class="review-section">
             <h3>Weighing Reports</h3>
             <div v-for="(rep, i) in weighingReports" :key="i" class="review-item">
-              BEM {{ rep.bem }}, Empty CG {{ rep.emptyCg }}, valid from {{ rep.validFrom }}
+              BEM {{ rep.bem }}{{ unitSuffix(summaryUnits?.mass) }}, Empty CG {{ rep.emptyCg }}{{ unitSuffix(summaryUnits?.arm) }}, valid from {{ rep.validFrom }}
             </div>
           </div>
 
@@ -280,6 +281,7 @@ import BatteryPackSection from '../components/BatteryPackSection.vue'
 import WindLimitsSection from '../components/WindLimitsSection.vue'
 import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
 import { validPassengerProfile } from '../services/passenger-profile.validator'
+import { sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
 
 const router = useRouter()
@@ -369,6 +371,7 @@ const weighingReports = ref<AircraftProfileWeighingReport[]>([
 const loadPoints = ref<AircraftProfileLoadPoint[]>([])
 
 const windLimits = ref<AircraftProfileWindLimit[]>([])
+const summaryUnits = computed(() => sourceUnitLabels(identityFields.value.sourceUnit))
 const passengerProfiles = ref<AircraftProfilePassengerProfile[]>([])
 
 // Distinct certification category names (Normal / Utility / Aerobatic) feeding
