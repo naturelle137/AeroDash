@@ -82,6 +82,14 @@ export interface PerformanceViolation {
   blocking: boolean
   /** Operation the violation concerns; absent for input-validation failures. */
   operation?: PerformanceOperation
+  /** INVALID_INPUT only: dotted path of the first failing field, e.g. `base.takeoffRoll`. */
+  field?: string
+  /** INVALID_INPUT only: validation failure code, e.g. `REQUIRED`, `too_big`. */
+  code?: string
+  /** INVALID_INPUT only: originating module context. */
+  context?: 'Performance.Validation'
+  /** INVALID_INPUT only: plain-language message naming the field, never the value. */
+  message?: string
 }
 
 /** Per-operation operational required distances and safety margin (REQ-PF-007). */
