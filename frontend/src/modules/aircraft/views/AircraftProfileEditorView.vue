@@ -64,6 +64,7 @@
         <EnvelopeSection
           v-model="certificationCategories"
           :section-id="`${profileId}-envelope`"
+          :source-unit="draft?.sourceUnit"
         />
       </AccordionSection>
 
@@ -105,6 +106,7 @@
           v-model="loadPoints"
           :available-categories="availableCategoryNames"
           :powertrain="draft?.powertrain ?? 'combustion'"
+          :source-unit="draft?.sourceUnit"
           :section-id="`${profileId}-loadpoints`"
         />
       </AccordionSection>

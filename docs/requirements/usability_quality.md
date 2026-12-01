@@ -30,7 +30,7 @@ When displaying a safety-critical mass, the system shall round upward.
 
 The system shall statically display the active unit of measurement adjacent to every numerical input and output field.
 
-**Status:** Partial. Mass & Balance station inputs show the active unit (`frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts`); other numeric inputs and outputs carry the unit in their labels without a cross-view test.
+**Status:** Partial. Mass & Balance station inputs show the active unit (`frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts`); Fleet editor and wizard envelope columns, envelope inputs and load-station arms show the source-unit mass, arm and moment unit, or state it missing (`frontend/src/modules/aircraft/services/source-unit-labels.spec.ts`); other numeric inputs and outputs carry the unit in their labels without a cross-view test.
 
 ### REQ-UQ-006: Zero-Value Plausibility Check
 
