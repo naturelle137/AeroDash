@@ -10,6 +10,13 @@ describe('ContributeCategoryGrid', () => {
     expect(w.find('[data-testid="category-security"]').text()).toContain('Report a security vulnerability')
   })
 
+  it('shows a one-sentence description under each label (REQ-SYS-034)', () => {
+    const w = mount(ContributeCategoryGrid)
+    expect(w.find('[data-testid="category-defect"]').text()).toContain("Something doesn't work the way it should.")
+    expect(w.find('[data-testid="category-feature"]').text()).toContain('Suggest something new or an improvement.')
+    expect(w.find('[data-testid="category-security"]').text()).toContain("You've found a way the app could be abused.")
+  })
+
   it('exposes the tooltip text via aria-describedby for screen readers', () => {
     const w = mount(ContributeCategoryGrid)
     const defectBtn = w.find('[data-testid="category-defect"]')

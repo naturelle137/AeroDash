@@ -18,6 +18,11 @@ describe('ContributeSecurityCard', () => {
     expect(w.text()).toMatch(/not visible/i)
   })
 
+  it('offers no field for entering report details (REQ-SYS-039)', () => {
+    const w = mount(ContributeSecurityCard)
+    expect(w.findAll('input, textarea, select')).toHaveLength(0)
+  })
+
   it('emits "back" when the back button is clicked', async () => {
     const w = mount(ContributeSecurityCard)
     await w.find('[data-testid="security-back"]').trigger('click')
