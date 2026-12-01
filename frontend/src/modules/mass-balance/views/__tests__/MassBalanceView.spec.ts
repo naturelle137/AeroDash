@@ -244,6 +244,13 @@ describe('MassBalanceView integration', () => {
     expect(wrapper.find('input[type="number"]').exists()).toBe(false)
   })
 
+  it('shows the notification summary as advisory, and with unavailable assessments', () => {
+    const wrapper = mountView()
+    const summary = wrapper.get('section[aria-labelledby="active-notifications-heading"]')
+    expect(summary.text()).toContain('Advisory only. This summary is not flight approval or a flight-suitability verdict.')
+    expect(summary.text()).toContain('Unavailable assessments:')
+  })
+
   it('renders LOADING state with busy indicator and no inputs', () => {
     const store = useMassBalanceStore()
     store.uiState = 'LOADING'
