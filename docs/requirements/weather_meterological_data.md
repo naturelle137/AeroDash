@@ -18,13 +18,11 @@ When a departure or arrival time is defined, the system shall retrieve forecast 
 
 While forecast weather is unavailable, when the pilot selects a valid current METAR wind, the system shall apply it to Flight Prep wind inputs.
 
-**Status:** Implemented. Tests: `frontend/src/modules/weather/WeatherPanel.spec.ts`, `frontend/src/modules/weather/stores/weather-inputs.store.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/metar.feature`. Selection is explicit and copied values are unverified.
-
 While Performance and Weather inputs are empty, the system shall use each valid current METAR temperature or QNH for the matching saved aerodrome as an unverified fallback.
 
 The system shall take METAR wind, temperature and QNH only from the observation, ignoring everything from TEMPO, BECMG or NOSIG onward, and shall use two pressure groups only when they agree within the rounding of their units.
 
-**Status:** Implemented. Test: `frontend/src/modules/weather/metar-values.spec.ts`.
+**Status:** Implemented. Tests: `frontend/src/modules/weather/WeatherPanel.spec.ts`, `frontend/src/modules/weather/stores/weather-inputs.store.spec.ts`, `frontend/src/modules/weather/metar-values.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/metar.feature`. Selection is explicit and copied values are unverified.
 
 ### REQ-WX-004: Precipitation Surface Default
 

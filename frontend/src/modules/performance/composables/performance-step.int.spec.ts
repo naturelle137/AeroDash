@@ -48,6 +48,21 @@ it('exposes active QNH and temperature advisories on the corresponding briefing 
   scope.stop()
 })
 
+it('presents the saved source reference as user-declared and unverified', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
+    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry', source: 'Synthetic chart' })
+    expect(runway.save()).toBe(true)
+    expect(step.presentation.value.runway).toMatchObject({ status: 'declared', rows: expect.arrayContaining([{ label: 'Source reference', value: 'Synthetic chart (user-declared, unverified)' }]) })
+    runway.draft.source = ''
+    runway.save()
+    expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([{ label: 'Source reference', value: 'Unknown (user-declared, unverified)' }]) })
+  })
+  scope.stop()
+})
+
 it('carries the selected declared-date check into performance and invalidates its snapshot key', () => {
   const scope = effectScope()
   scope.run(() => {
@@ -399,6 +414,97 @@ it('confirms an out-of-range QNH or temperature for that exact value and aircraf
     step.temperature.value = '15'
     step.temperatureConfirmation.confirm()
     expect(step.temperatureConfirmation.confirmed.value).toBe(false)
+  })
+  scope.stop()
+})
+
+it('uses unrounded Fahrenheit input and retains its unit in warnings and briefing', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const weather = useWeatherInputsStore()
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 900, origin: 'M&B' } }))
+    step.pa.method.value = 'direct'; step.pa.direct.value = '1000'
+    weather.temperature = '59'; weather.temperatureUnit = '°F'
+    expect(step.temperatureResolved.value).toMatchObject({ value: '59', unit: '°F', source: 'weather' })
+    expect(step.presentation.value.inputs.find(row => row.label === 'Outside air temperature')?.value).toBe('59 °F')
+    expect(step.presentation.value.conditions?.temperature).toBe('15.0 °C')
+    weather.temperature = '122.1'
+    expect(step.temperatureWarnings.value[0]).toContain('122.1 °F')
+    weather.temperature = '122'
+    expect(step.temperatureWarnings.value).toEqual([])
+    step.temperature.value = 'bad'
+    step.setTemperatureUnit('°F')
+    expect(step.temperature.value).toBe('bad')
+    step.temperature.value = '59'
+    step.setTemperatureUnit('°C')
+    expect(step.temperature.value).toBe('15')
+  })
+  scope.stop()
+})
+
+it('copies the declared slope only on request and withdraws it when the runway changes', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1.5', slopeDirection: 'down', asda: '950', asdaUnit: 'm' })
+    expect(runway.save()).toBe(true)
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
+    expect(step.declaredSlope.value).toMatchObject({ text: '-1.5' })
+    expect(step.corrections.takeoff.slope).toBe('')
+    expect(step.corrections.landing.slope).toBe('')
+    expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([{ label: 'ASDA (as declared)', value: '950 m' }, expect.objectContaining({ label: 'Declared slope' })]) })
+    step.applyDeclaredSlope('takeoff')
+    expect(step.corrections.takeoff.slope).toBe('-1.5')
+    expect(step.corrections.landing.slope).toBe('')
+    expect(step.presentation.value.inputs.find((row) => row.label === 'Takeoff runway slope')!.value).toContain('copied from the declared runway slope')
+    runway.draft.designator = '36'
+    expect(step.corrections.takeoff.slope).toBe('')
+    expect(step.declaredSlope.value).toBeNull()
+  })
+  scope.stop()
+})
+
+it('keeps a slope the pilot typed when the runway changes', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1', slopeDirection: 'up' })
+    runway.save()
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
+    step.applyDeclaredSlope('landing')
+    step.corrections.landing.slope = '2'
+    runway.draft.designator = '36'
+    expect(step.corrections.landing.slope).toBe('2')
+  })
+  scope.stop()
+})
+
+it('yields no distances for invalid Fahrenheit, slope or ASDA entries and recovers with valid ones', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    const valid = { aerodrome: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1', slopeDirection: 'up', asda: '950', asdaUnit: 'm' }
+    Object.assign(runway.draft, valid)
+    expect(runway.save()).toBe(true)
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 900, origin: 'M&B' } }))
+    step.pa.method.value = 'direct'; step.pa.direct.value = '1000'
+    step.setTemperatureUnit('°F'); step.temperature.value = '59'
+    expect(step.presentation.value.status).toBe('assessed')
+    for (const bad of ['', 'abc', '5,9,1', 'NaN', 'Infinity', '1e999']) {
+      step.temperature.value = bad
+      expect([bad, step.presentation.value.status]).not.toContain('assessed')
+    }
+    step.temperature.value = '59'
+    expect(step.presentation.value.status).toBe('assessed')
+    step.applyDeclaredSlope('takeoff')
+    expect(step.corrections.takeoff.slope).toBe('1')
+    for (const bad of [{ slope: '1e999' }, { slope: '-1' }, { slope: '1,200' }, { slope: 'NaN' }, { slopeDirection: '' }, { asda: '1,200' }, { asda: '0' }, { asda: 'NaN' }, { asdaUnit: '' }]) {
+      Object.assign(runway.draft, valid, bad)
+      expect([bad, runway.save()]).toEqual([bad, false])
+      expect(step.declaredSlope.value).toBeNull()
+      expect(step.corrections.takeoff.slope).toBe('')
+      expect(step.presentation.value.runway.status).toBe('unavailable')
+    }
   })
   scope.stop()
 })

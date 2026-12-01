@@ -76,7 +76,7 @@ When the user activates the dedicated information icon adjacent to a complex dat
 
 When Flight Preparation presents contextual explanations, the system shall provide English and German text for the supported terms.
 
-**Status:** Implemented. Test: `frontend/src/shared/components/__tests__/InfoPopover.spec.ts` (activation and explanation).
+**Status:** Implemented for Performance, Weather and the manual runway entry (METAR, TAF, QNH source and validity time, true or magnetic direction, model QNH estimate, TORA, TODA, LDA, surface condition), Mass & Balance (loading stations, zero-fuel mass, CG, landing CG) and Fuel & Endurance (usable fuel, reserve, burn sequence, energy budget and results). Tests: `frontend/src/shared/components/__tests__/InfoPopover.spec.ts` (activation and explanation), `frontend/tests/offline-production/contextual-help.spec.ts` (keyboard, touch target, offline).
 
 ### REQ-UI-013: SemVer and Date Display
 
@@ -116,7 +116,7 @@ When Save or Export is triggered with a factor below the greater of the POH mini
 
 When an INFO notification is active, the system shall render it as a toast or banner.
 
-**Status:** Partial. The session-restore notice renders as a dismissible INFO banner in `MassBalanceView.vue`; no other INFO notification source exists and no test covers the banner rendering.
+**Status:** Implemented for the session-restore INFO banner, which the pilot can dismiss. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
 
 ### REQ-UI-019: CG Envelope Polygon Rendering
 
@@ -192,13 +192,13 @@ While the low-factor export warning is active, the system shall offer a confirma
 
 When a WARNING notification is active, the system shall render it as a dismissible alert or field indicator.
 
-**Status:** Partial. Mass & Balance WARNING notifications render as an alert banner and Performance `WARN-UI-001` as a field alert (`frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/src/modules/performance/views/PerformanceView.spec.ts`); the Mass & Balance banner has no dismiss control.
+**Status:** Implemented for the Mass & Balance banner. Dismissal is not stored and hides only that banner; a changed, or resolved and recurring, WARNING shows again; calculation, notifications list, export gate and summary are unchanged. Performance `WARN-UI-001` renders as a field alert. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`; `frontend/src/modules/performance/views/PerformanceView.spec.ts`; `frontend/tests/e2e/features/phase-b-flight-preparation/severity-rendering.feature`.
 
 ### REQ-UI-031: Critical rendering
 
 When a CRITICAL notification is active, the system shall render it as a blocking modal or flashing alert.
 
-**Status:** Partial. Export `CRIT-UI-001` and `CRIT-UI-002` render as blocking modal dialogs (`frontend/src/modules/export/mb-print.int.spec.ts`). Mass & Balance CRITICAL notifications render as a persistent alert banner with critical styling (`MassBalanceView.spec.ts`), neither modal nor flashing.
+**Status:** Implemented for the Mass & Balance banner as a flashing alert (1 flash per second) without dismiss control; with `prefers-reduced-motion` it is static, and a text label and thicker border carry the meaning. Export `CRIT-UI-001` and `CRIT-UI-002` render as blocking modal dialogs. Tests: as REQ-UI-030; `frontend/src/modules/export/mb-print.int.spec.ts`.
 
 ### REQ-UI-032: Flight-state points
 
@@ -268,13 +268,13 @@ The system shall overlay the landing CG point on the loading chart.
 
 When displaying Flight Preparation, the system shall place Fuel/Endurance before Performance in visual, DOM, keyboard and sticky navigation order.
 
-**Status:** Implemented. The Flight Preparation view orders Fuel/Endurance (03) before Performance (04) in DOM and sticky navigation (`MassBalanceView.vue`); the homepage Flight Preparation section lists Fuel & Endurance before Performance. Test: `frontend/src/views/__tests__/HomeView.spec.ts` (homepage); the view order has no test.
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts`; the homepage Flight Preparation order is also tested in `frontend/src/views/__tests__/HomeView.spec.ts`.
 
 ### REQ-UI-043: Inline units
 
 When displaying QNH, pressure-altitude field elevation or manual runway quantities, the system shall place the accessibly named unit selector directly right of its numeric field without a separate visible unit heading.
 
-**Status:** Implemented for QNH and pressure-altitude field elevation (`frontend/src/modules/performance/views/PerformanceView.spec.ts`). Manual runway quantities use the same markup (`ManualRunwayPanel.vue`) without a placement test.
+**Status:** Implemented for manual runway quantities, tested in `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`; QNH and pressure-altitude field elevation in `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts` and `frontend/src/modules/performance/views/PerformanceView.spec.ts`.
 
 ### REQ-UI-044: Pressure-altitude method details
 
@@ -372,3 +372,9 @@ The Flight Preparation view shall identify the notification summary as advisory 
 
 **Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
 
+
+### REQ-UI-061: Unsaved aircraft edits
+
+If the pilot leaves the aircraft editor with unsaved changes, then the system shall ask in an in-app dialog, focused on keeping the edits, before discarding them.
+
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts`, `frontend/tests/e2e/features/phase-a-fleet-management/editor-unsaved-changes.feature`.

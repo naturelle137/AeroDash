@@ -115,6 +115,7 @@ Feature: Complete a textbook flight preparation within all limits
     When the viewport for occupancy is <width> pixels wide
     And the pilot selects aircraft "D-ECSM"
     And occupant presets exclude baggage and update the front mass
+    And the combined front station states that its mass is the total of all occupants
     And the pilot loads the solo configuration
     Then only the draft notice remains for solo loading
     When the pilot empties the required front aggregate

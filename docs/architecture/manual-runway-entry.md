@@ -22,6 +22,10 @@ With a fixed check date, separate totals use the device local date for compariso
 | Aerodrome, runway designator | Required trimmed text, 1–40 and 1–20 characters, no control characters |
 | TORA, LDA | Separate required decimal values, finite and > 0, each with explicit `m` or `ft`; optional TODA uses the same validation |
 | Decimal separator | TORA, LDA, TODA, field elevation, depth and heading accept one comma or point; repeated or mixed separators are rejected; a comma plus exactly three digits in a distance or elevation is rejected as ambiguous |
+| Airport name | Optional trimmed text, 1–60 characters, no control characters; blank means not declared |
+| ASDA | Optional decimal, finite and > 0, explicit `m` or `ft`; stored and shown as declared, never compared with TORA, TODA or LDA and never used in a calculation |
+| Slope | Optional percentage > 0 and ≤ 20 with a required `up` or `down` direction along the runway designator; blank means not declared, never zero. Performance copies it only on an explicit pilot action, as a signed value (down = negative), and withdraws it when the runway changes. Unverified |
+| Record version | 4; versions 1–3 load with airport name, ASDA and slope undeclared |
 | Field elevation | Required finite decimal, zero/negative allowed, explicit `m` or `ft` |
 | Surface | Required type (paved, grass/unpaved) and a condition from REQ-AP-004/REQ-AP-008 |
 

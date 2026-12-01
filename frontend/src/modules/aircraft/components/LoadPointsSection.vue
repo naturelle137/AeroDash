@@ -41,7 +41,7 @@
 
       <div class="row-grid">
         <div class="field-group">
-          <label :for="`${sectionId}-arm-${idx}`">Arm</label>
+          <label :for="`${sectionId}-arm-${idx}`">Arm{{ unitSuffix(units?.arm) }}</label>
           <DecimalInput
             :id="`${sectionId}-arm-${idx}`"
             :model-value="lp.arm"
@@ -130,7 +130,7 @@
             <option value="occupant">Seat (pilot, crew, passenger)</option>
             <option value="baggage">Baggage / cargo</option>
           </select>
-          <span class="field-hint">Required seats warn at zero; optional seats may be empty. Baggage may be empty.</span>
+          <span class="field-hint">Required seats warn at zero; optional seats may be empty. Baggage may be empty. A seat station may stand for a bench or several seats: enter one mass, the total of all its occupants.</span>
         </div>
         <div v-if="!lp.fuelTank && lp.kind !== 'baggage'" class="field-group">
           <label :for="`${sectionId}-occupancy-${idx}`">Occupancy</label>
@@ -341,6 +341,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
 import type {
   AircraftProfileFuelTankExtension,
   AircraftProfileLoadPoint,
@@ -374,6 +375,8 @@ const props = withDefaults(
      * `ELECTRIC_AIRCRAFT_HAS_FUEL_TANK` guard backstops the UI omission.
      */
     powertrain?: 'combustion' | 'electric'
+    /** Profile source unit (e.g. 'lb-in'); display only. */
+    sourceUnit?: string
   }>(),
   {
     availableCategories: () => [],
@@ -381,6 +384,7 @@ const props = withDefaults(
   },
 )
 
+const units = computed(() => sourceUnitLabels(props.sourceUnit))
 const isElectric = computed(() => props.powertrain === 'electric')
 
 const emit = defineEmits<{

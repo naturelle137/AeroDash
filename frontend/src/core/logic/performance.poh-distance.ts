@@ -238,6 +238,10 @@ export function trilinearInterpolate(input: TrilinearLookupInput): TrilinearLook
     }
   }
 
+  if (![...massAxis, ...altitudeAxis, ...temperatureAxis, ...values.flat(2)].every(Number.isFinite)) {
+    throw new Error('[PF-TRILINEAR] axes and values must be finite numbers.')
+  }
+
   const minTemp = temperatureAxis[0]!
   const maxTemp = temperatureAxis[temperatureAxis.length - 1]!
   const minMass = massAxis[0]!
@@ -404,13 +408,16 @@ export function computePohDistances(
   profile: AircraftProfile,
   conditions: PohDistanceConditions,
 ): PohDistanceResult {
-  if (profile.status !== 'verified') {
+  if (typeof conditions !== 'object' || conditions === null) {
+    return { status: 'failure', reason: 'invalid_input', message: 'mass, pressureAltitude, and temperature must all be finite numbers.' }
+  }
+  if (profile?.status !== 'verified') {
     return {
       status: 'failure',
       reason: 'profile_unverified',
       message:
         'Performance computation requires a Verified aircraft profile (current status: ' +
-        profile.status +
+        profile?.status +
         ').',
     }
   }
