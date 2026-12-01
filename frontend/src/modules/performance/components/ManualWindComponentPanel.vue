@@ -163,7 +163,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
         <p v-if="reference?.status === 'unreconciled'" class="warning" role="alert">Calculated with unreconciled references: heading and wind direction are not both declared true or magnetic, or no variation is entered. Components may be wrong by the magnetic variation. Limit warnings stay active.</p>
         <p v-else-if="reference?.status === 'converted'" class="hint">Wind direction converted from {{ reference.from }} to {{ reference.to }} with pilot-entered variation {{ reference.variation }}°{{ reference.direction }} (unverified).</p>
         <p v-else-if="reference" class="hint">Heading and wind direction both {{ reference.reference }}.</p>
-        <p class="hint">Computed from your entries; rounded to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</p>
+        <p class="hint">Computed from your entries; headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</p>
         <p v-for="(note, index) in notifications" :key="index" :class="note.severity === 'CRITICAL' ? 'critical' : 'warning'">{{ note.severity }} {{ note.id }}: {{ note.message }}</p>
       </template>
       <p v-else-if="result.status === 'invalid'">No wind components: correct the highlighted entries.</p>
