@@ -7,6 +7,8 @@ import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { normalizeMassToKg, normalizeArmToM, normalizeMomentToSI, parseSourceUnit } from '@/core/logic/unit-normalization'
 import { requiresOccupancy } from '@/core/logic/station-kind'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
+import { massToDisplay, armToDisplay, momentToDisplay, momentUnitLabel, ARM_DISPLAY_DECIMALS } from '@/core/logic/mb-display-units'
+import type { ArmUnit, MassUnit } from '@/core/domain/units'
 import { formatArm, formatMassConservative, formatMassLimitConservative } from '@/core/logic/display-rounding'
 import type { AircraftContext, CategoryDefinition, EnvelopePoint, MathCoreResult, MassBalanceState, Notification, StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
 
@@ -25,6 +27,8 @@ export interface MbPrintSource {
   result: MathCoreResult | null
   notifications: Notification[]
   energy?: ElectricPresentation
+  /** Saved M&B result units (REQ-SYS-051); kg and m when absent. */
+  resultUnits?: { mass: MassUnit; arm: ArmUnit }
 }
 
 const computedExceedances: Readonly<Record<string, string>> = {
@@ -134,9 +138,18 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   const freshness = evaluateVerificationFreshness(profile, now)
   const unverified = freshness.state !== 'fresh'
   const marker = unverified ? ' [UNVERIFIED]' : ''
-  const mass = (value: number) => `${formatMassConservative(value, 1)} kg${marker}`
-  const massLimit = (value: number) => `${formatMassLimitConservative(value, 1)} kg${marker}`
-  const arm = (value: number) => `${formatArm(value, 3)} m${marker}`
+  const shown = source.resultUnits ?? { mass: 'kg' as const, arm: 'm' as const }
+  // The selected unit is added next to kg / m, rounded from the unrounded SI value; kg and m stay as before.
+  const alsoMass = (value: number, round: (v: number, d: number) => string) =>
+    shown.mass === 'kg' ? '' : ` (${round(massToDisplay(value, shown.mass), 1)} ${shown.mass})`
+  const mass = (value: number) => `${formatMassConservative(value, 1)} kg${alsoMass(value, formatMassConservative)}${marker}`
+  const massLimit = (value: number) => `${formatMassLimitConservative(value, 1)} kg${alsoMass(value, formatMassLimitConservative)}${marker}`
+  const arm = (value: number) => `${formatArm(value, 3)} m${shown.arm === 'm' ? '' : ` (${formatArm(armToDisplay(value, shown.arm), ARM_DISPLAY_DECIMALS[shown.arm])} ${shown.arm})`}${marker}`
+  const moment = (value: number) => {
+    const text = `${formatArm(value, 3)} kg·m`
+    return shown.mass === 'kg' && shown.arm === 'm' ? text
+      : `${text} (${formatArm(momentToDisplay(value, shown.mass, shown.arm), 1)} ${momentUnitLabel(shown.mass, shown.arm)})`
+  }
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
   return {
     weather: source.weather?.map(row => ({ ...row })) ?? [],
@@ -208,7 +221,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     graphType: category.graphType,
     envelope: category.envelope.map(p => ({
       mass: mass(normalizeMassToKg(p.mass, massUnit)),
-      horizontal: `${formatArm(category.graphType === 'arm' ? normalizeArmToM(p.armOrMoment, armUnit) : normalizeMomentToSI(p.armOrMoment, massUnit, armUnit), 3)} ${category.graphType === 'arm' ? 'm' : 'kg·m'}${marker}`,
+      horizontal: category.graphType === 'arm' ? arm(normalizeArmToM(p.armOrMoment, armUnit)) : `${moment(normalizeMomentToSI(p.armOrMoment, massUnit, armUnit))}${marker}`,
     })),
     notifications: source.notifications.map(n => ({ id: n.id, severity: n.severity, message: n.message, context: n.context })),
   }
