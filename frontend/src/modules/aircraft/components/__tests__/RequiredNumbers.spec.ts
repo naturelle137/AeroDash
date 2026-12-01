@@ -238,6 +238,58 @@ describe('Fleet envelope and fuel tank numbers (cleared is flagged, not 0)', () 
     expect(invalid()).toBe(false)
   })
 
+  const station = (o: Partial<AircraftProfileLoadPoint> = {}): AircraftProfileLoadPoint => ({
+    ...tank(),
+    name: 'Seat',
+    kind: 'occupant',
+    arm: null,
+    fuelTank: null,
+    ...o,
+  })
+
+  it('a new station flags a missing arm with text and aria-invalid; entry clears it, typed 0 is accepted', async () => {
+    const { wrapper, model, invalid } = host(LoadPointsSection, [] as AircraftProfileLoadPoint[])
+    const add = wrapper.findAll('button').find((b) => /add load station/i.test(b.text()))!
+    await add.trigger('click')
+    await nextTick()
+    expect(invalid()).toBe(true)
+    expect(wrapper.find('#t-arm-0').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.find('.decimal-input-error').text()).toBe('Enter a value.')
+    await type(wrapper, 't-arm-0', '1.9')
+    expect(invalid()).toBe(false)
+    expect(wrapper.find('#t-arm-0').attributes('aria-invalid')).toBeUndefined()
+    await type(wrapper, 't-arm-0', '')
+    expect(wrapper.find('#t-arm-0').attributes('aria-invalid')).toBe('true')
+    await type(wrapper, 't-arm-0', '0')
+    expect(invalid()).toBe(false)
+    expect((model.value as AircraftProfileLoadPoint[])[0]!.arm).toBe(0)
+  })
+
+  it('a new fuel tank flags the missing arm', async () => {
+    const { wrapper } = host(LoadPointsSection, [] as AircraftProfileLoadPoint[])
+    await wrapper.findAll('button').find((b) => /fuel tank/i.test(b.text()))!.trigger('click')
+    await nextTick()
+    expect(wrapper.find('#t-arm-0').attributes('aria-invalid')).toBe('true')
+  })
+
+  it('a station with an arm table keeps its disabled arm unflagged; removing the table flags it', async () => {
+    const { wrapper, model, invalid } = host(LoadPointsSection, [
+      station({ armLookup: [{ massOrVolume: 0, moment: 0 }, { massOrVolume: 10, moment: 20 }] }),
+    ])
+    expect(invalid()).toBe(false)
+    expect(wrapper.find('#t-arm-0').attributes('aria-invalid')).toBeUndefined()
+    expect(wrapper.find('#t-arm-0').attributes('disabled')).toBeDefined()
+    const m = model as { value: AircraftProfileLoadPoint[] }
+    m.value = [{ ...m.value[0]!, armLookup: [] }]
+    await nextTick()
+    expect(invalid()).toBe(true)
+    expect(wrapper.find('#t-arm-0').attributes('aria-invalid')).toBe('true')
+    m.value = [{ ...m.value[0]!, armLookup: [{ massOrVolume: 0, moment: 0 }] }]
+    await nextTick()
+    expect(invalid()).toBe(false)
+    expect(wrapper.find('#t-arm-0').attributes('aria-invalid')).toBeUndefined()
+  })
+
   it('an emptied default quantity keeps its documented default 0, shown to the pilot', async () => {
     const { wrapper, model, invalid } = host(LoadPointsSection, [tank()])
     await type(wrapper, 't-qty-0', '')
