@@ -795,6 +795,11 @@ function exportFlightPreparation(): void {
   }, new Date()))
 }
 
+const runwayStore = useManualRunwayStore()
+function markRunwayVerified(): string | null {
+  return runwayStore.verifyCurrent() ? null : runwayStore.verifyError ?? 'The saved runway cannot be verified now.'
+}
+
 const printSource = computed(() => {
   const runway = useManualRunwayStore().current?.record.runway
   const entered = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
@@ -1074,7 +1079,7 @@ function onStartDemo(): void {
     </div>
 
     <!-- Hidden during a demo so a what-if copy is never printed as the real plan. -->
-    <MbPrintPreview v-if="!store.isDemoActive" :source="printSource" :read-source="() => printSource" :annotations="annotationStore.forAircraft(store.aircraft?.id)" />
+    <MbPrintPreview v-if="!store.isDemoActive" :source="printSource" :read-source="() => printSource" :annotations="annotationStore.forAircraft(store.aircraft?.id)" :can-mark-verified="runwayStore.canVerify" :mark-verified="markRunwayVerified" />
 
     <!-- Demo / what-if: edits run on a scratch copy; autosave is suspended and
          discarding restores the saved plan unchanged. Local only; no approval. -->

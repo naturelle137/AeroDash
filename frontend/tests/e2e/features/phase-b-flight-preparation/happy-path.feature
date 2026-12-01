@@ -58,6 +58,28 @@ Feature: Complete a textbook flight preparation within all limits
       | 1440  |
       | 390   |
 
+  @e2e @flight-prep @briefing-pack @manual-runway
+  Scenario Outline: Marking all as verified verifies the saved runway only and invalidates the preview
+    When the viewport for occupancy is <width> pixels wide
+    And the pilot has saved the runway "TEST" "09" with source "Synthetic source"
+    And the pilot selects aircraft "D-EBPN"
+    And loads two passengers and light baggage
+    And adds sufficient fuel for the trip
+    And the pilot opens the briefing pack
+    And the pilot requests printing of the briefing pack
+    And the pilot reviews the unverified data
+    Then the review lists the saved runway as unverified
+    And the briefing pack evidence is captured as "mark-all-<width>"
+    When the pilot marks all as verified
+    Then the briefing pack preview is invalidated without acknowledgment
+    When the pilot opens the briefing pack again
+    Then the saved runway is printed as verified and the aircraft profile stays unverified
+
+    Examples:
+      | width |
+      | 1440  |
+      | 390   |
+
   @e2e @flight-prep @handover
   Scenario Outline: Saving unverified preparation data requires acknowledgment
     When the viewport for occupancy is <width> pixels wide

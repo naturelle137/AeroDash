@@ -454,6 +454,15 @@ if (!runway.loaded) runway.load()
           <span class="normalized">({{ runway.current.record.runway.fieldElevation.unit === 'ft' ? `${runway.current.display.fieldElevationM} m` : `${runway.current.display.fieldElevationFt} ft` }})</span></dd></div>
         <div><dt>Surface</dt><dd>{{ surfaceTypeLabels[runway.current.record.runway.surface.type] }} · {{ conditionLabel }}<span v-if="runway.current.record.runway.surface.snowType"> · {{ runway.current.record.runway.surface.snowType === 'powder' ? 'powder' : 'normal / moist' }} snow</span><span v-if="runway.current.record.runway.surface.dampConfirmed"> · damp grass confirmed by pilot (no standing water)</span><span v-if="runway.current.record.runway.surface.depthCm !== undefined"> · depth {{ runway.current.record.runway.surface.depthCm }} cm (pilot-entered)</span><span v-if="runway.current.record.weatherSurface"> · {{ runway.current.record.weatherSurface.source ?? 'METAR' }}{{ runway.current.record.weatherSurface.source === 'manual METAR' ? '' : ' via wxdecoder.com' }} {{ runway.current.record.weatherSurface.station }} · {{ runway.current.record.weatherSurface.time }} <span v-if="runway.current.record.weatherSurface.source === 'TAF'"> · valid {{ runway.current.record.weatherSurface.validFrom }} to {{ runway.current.record.weatherSurface.validTo }}</span> (saved weather; verify current conditions)</span></dd></div>
       </dl>
+      <p role="status" data-testid="runway-verification">
+        <strong>Pilot verification:</strong>
+        <template v-if="runway.verification.state === 'verified'">Verified against the entered source on {{ runway.verification.verifiedAt }} (UTC). Any edit or the declared expiry ends it.</template>
+        <template v-else-if="runway.verification.state === 'expired'">Expired with the declared expiry date ({{ runway.verification.verifiedAt }} UTC). Unverified.</template>
+        <template v-else>Not verified.</template>
+      </p>
+      <p v-if="runway.canVerify"><button type="button" @click="runway.verifyCurrent()">Mark declaration as verified against its source</button></p>
+      <p v-else-if="runway.verification.state === 'unverified' && !runway.current.record.runway.source">Enter and save a source reference to verify this declaration against it.</p>
+      <p v-if="runway.verifyError" role="alert">{{ runway.verifyError }}</p>
       <p role="status"><strong>Source date check:</strong> {{ freshnessLabels[freshness] }}</p>
       <p>Days to declared effect: {{ daysToDeclaredEffect(runway.current.record.runway, runway.assessmentDate) ?? 'Unknown' }} (negative means after the declared effective date; source remains unverified).</p>
       <p>Days to declared expiry: {{ daysToDeclaredExpiry(runway.current.record.runway, runway.assessmentDate) ?? 'Unknown' }} (negative means past expiry; source remains unverified).</p>
