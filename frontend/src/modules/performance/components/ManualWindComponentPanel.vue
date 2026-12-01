@@ -8,6 +8,8 @@ import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { resolveWind } from '@/core/logic/weather-inputs'
+import { numericInputCode, type InputValidationCode } from '@/core/logic/input-validation-code'
+import { useValidationNotification, type RejectedField } from '@/shared/composables/useValidationNotification'
 import { computeWindComponents, convertWindSpeedText, WIND_SPEED_UNITS, type WindReference, type VariationDirection, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
 
 const props = defineProps<{ windLimits?: AircraftProfileWindLimit[] }>()
@@ -73,6 +75,18 @@ const gustResult = computed(() => effective.value.gustSpeed?.trim() ? computeWin
 const result = computed(() => computeWindComponents(effective.value))
 const errors = computed<Partial<Record<WindComponentField, string>>>(() => result.value.status === 'invalid' ? result.value.errors : {})
 const describedBy = (field: WindComponentField) => errors.value[field] ? `wind-${field}-error` : undefined
+const WIND_FIELD_TEXT: Record<WindComponentField, () => string> = {
+  runwayHeading: () => effective.value.runwayHeading,
+  windDirection: () => effective.value.windDirection,
+  windSpeed: () => effective.value.windSpeed,
+  unit: () => '',
+  variation: () => effective.value.variation ?? '',
+}
+const rejected = computed<RejectedField[]>(() => (Object.keys(errors.value) as WindComponentField[]).map((field) => ({
+  field: `wind.${field}`,
+  code: (field === 'unit' ? 'INVALID_SELECTION' : numericInputCode(WIND_FIELD_TEXT[field]())) as InputValidationCode,
+})))
+useValidationNotification('windInput', 'Wind.Validation', rejected)
 const abs = (value: number) => Math.abs(value).toFixed(1)
 </script>
 

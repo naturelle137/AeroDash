@@ -74,7 +74,7 @@ When a core calculation is requested, the system shall validate all module input
 
 If input validation fails, then the system shall emit an ERROR notification (`ERR-SYS-001`) containing the invalid field path and validation failure code.
 
-**Status:** Implemented for Mass & Balance and the Performance adapter (no performance screen presents it yet). Test: `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.
+**Status:** Implemented for Mass & Balance, the Performance adapter (no performance screen presents it yet), and the wind components and manual runway inputs (one notification per module, field and code, no entered value). Test: `frontend/src/modules/performance/components/ManualWindComponentPanel.validation.spec.ts`, `frontend/src/modules/airport/stores/manual-runway.validation.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.
 
 ### REQ-SYS-013: Session Payload Persistence
 
@@ -166,7 +166,7 @@ If input validation fails, then the system shall prevent the core calculation fr
 
 When an input-validation error is reported, the system shall identify its originating module in the notification context.
 
-**Status:** Implemented (`MassBalance.Validation`, `Performance.Validation`). Test: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`.
+**Status:** Implemented (`MassBalance.Validation`, `Performance.Validation`, `Wind.Validation`, `Runway.Validation`). Test: `frontend/src/modules/performance/components/ManualWindComponentPanel.validation.spec.ts`, `frontend/src/modules/airport/stores/manual-runway.validation.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`.
 
 ### REQ-SYS-028: Session restoration
 

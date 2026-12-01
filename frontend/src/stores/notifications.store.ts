@@ -10,12 +10,12 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { Notification } from '@/core/domain/notification.schema'
 
-export const NOTIFICATION_MODULES = ['massBalance', 'fuelEnergy', 'performance', 'wind'] as const
+export const NOTIFICATION_MODULES = ['massBalance', 'fuelEnergy', 'performance', 'wind', 'windInput', 'runwayInput'] as const
 export type NotificationModule = (typeof NOTIFICATION_MODULES)[number]
 
 type Entries = Readonly<Record<NotificationModule, readonly Readonly<Notification>[]>>
 
-const EMPTY: Entries = Object.freeze({ massBalance: [], fuelEnergy: [], performance: [], wind: [] })
+const EMPTY: Entries = Object.freeze({ massBalance: [], fuelEnergy: [], performance: [], wind: [], windInput: [], runwayInput: [] })
 
 /** Detached, deeply frozen copy so a consumer can neither mutate nor alias a module's entries. */
 function freezeCopy(value: unknown): unknown {

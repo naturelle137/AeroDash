@@ -9,10 +9,13 @@ import {
   sameManualRunway,
   validateManualRunway,
   type ManualRunwayDraft,
+  type ManualRunwayField,
   type ManualRunwayRecord,
 } from '@/core/logic/manual-runway'
 import { clearManualRunway, loadManualRunway, saveManualRunway } from '../services/manual-runway.repository'
 import { loadRecentAirports, removeRecentAirport, saveRecentAirport } from '../services/recent-airports.repository'
+import { numericInputCode } from '@/core/logic/input-validation-code'
+import { useValidationNotification } from '@/shared/composables/useValidationNotification'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { applyPreferredUnit, convertOnLengthUnitChange } from '@/modules/airport/composables/length-unit-conversion'
@@ -93,6 +96,12 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   const validation = computed(() => validateManualRunway(draft))
   const errors = computed(() => validation.value.status === 'invalid' ? validation.value.errors : {})
   /** Only a saved record identical to the current, valid form is a current declaration. */
+  const NUMERIC_FIELDS = new Set<string>(['heading', 'tora', 'lda', 'toda', 'asda', 'slope', 'fieldElevation', 'surfaceDepthCm'])
+  // Mirrors the inline messages: nothing is reported before the first save attempt.
+  useValidationNotification('runwayInput', 'Runway.Validation', () => !showErrors.value ? [] : Object.keys(errors.value).map((field) => ({
+    field: `runway.${field}`,
+    code: NUMERIC_FIELDS.has(field) ? numericInputCode(String(draft[field as ManualRunwayField]), true) : String(draft[field as ManualRunwayField]).trim() === '' ? 'MISSING' as const : 'INVALID_SELECTION' as const,
+  })))
   const current = computed(() => {
     if (!saved.value || validation.value.status !== 'valid') return null
     if (!sameManualRunway(saved.value.runway, validation.value.runway)) return null
