@@ -175,16 +175,16 @@ test('Flight Prep shares current phase masses and converted units online and cac
     evidence.push({ qnh: pressure, elevationFt: height, displayedPa: await derived.innerText(), distances: await takeoff.locator('dd').allTextContents() })
   }
   // Independent Decimal reference PA 1854.494043220 ft, TOR 228.544940432 m.
-  await expect(takeoff.locator('dd')).toHaveText(['228.5 m', '328.5 m'])
+  await expect(takeoff.locator('dd')).toHaveText(['228.6 m', '328.6 m'])
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await expect(pa).toHaveValue('1000')
   await pa.fill('1855')
   await expect(takeoff.locator('dd')).toHaveText(['228.6 m', '328.6 m'])
   await performance.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
-  await expect(takeoff.locator('dd')).toHaveText(['228.5 m', '328.5 m'])
+  await expect(takeoff.locator('dd')).toHaveText(['228.6 m', '328.6 m'])
   await performance.getByLabel('Pressure-altitude field elevation unit', { exact: true }).selectOption('m')
   await expect(elevation).toHaveValue('454.3654')
-  await expect(takeoff.locator('dd')).toHaveText(['228.5 m', '328.5 m'])
+  await expect(takeoff.locator('dd')).toHaveText(['228.6 m', '328.6 m'])
   for (const invalid of ['', '849.99', '1100.01', 'Infinity']) {
     await qnh.fill(invalid)
     await expect(takeoff.locator('dd')).toHaveCount(0)

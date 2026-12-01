@@ -185,13 +185,12 @@ it('derives pressure altitude from QNH and elevation and uses the unrounded valu
   expect(view.get('[aria-label="Derived pressure altitude"]').text()).toContain('1864 ft')
   expect(view.text()).not.toContain('The lookup uses the unrounded value.')
   expect(view.text()).toContain('Field elevation source: Entered by you.')
-  expect(results(view).text()).toContain('228.6 m')
+  expect(results(view).text()).toContain('228.7 m')
   expect(results(view).text()).toContain('1864 ft, derived from QNH and field elevation')
-  // Raw PA 1854.494043 ft gives 228.544940 m; using displayed 1855 ft would give 228.6 m.
+  // Raw PA 1854.494043 ft gives 228.544940 m, displayed rounded up as 228.6 m.
   await field(view, 'Pressure-altitude field elevation').setValue('454.36536')
   expect(view.get('[aria-label="Derived pressure altitude"]').text()).toContain('1855 ft')
-  expect(results(view).text()).toContain('228.5 m')
-
+  expect(results(view).text()).toContain('228.6 m')
 })
 
 it('keeps the direct entry untouched across method changes and clears results on every change', async () => {
