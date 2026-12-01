@@ -945,4 +945,29 @@ describe('corrected distances in the performance step', () => {
     })
     effect.stop()
   })
+  describe.each(['takeoff', 'landing'] as const)('ambiguous thousands comma in additive %s corrections', (operation) => {
+    const index = operation === 'takeoff' ? 0 : 1
+    it.each([
+      ['windAddend', 'windSource'], ['surfaceAddend', 'surfaceSource'], ['slopeAddend', 'slopeSource'],
+    ] as const)('rejects 1,200 in %s and keeps 12,5, 12,50, 1200 and negatives', (field, sourceField) => {
+      const { step } = setup(undefined, 'unpaved')
+      const input = step.corrections[operation]
+      Object.assign(input, { headwind: '0', slope: '0', [sourceField]: 'Synthetic section' })
+      input[field] = '1200'
+      const base = corrected(step, index)
+      expect(base.status).toBe('applied')
+      for (const same of ['1200', '12,5', '12,50', '12.5', '-12,5']) {
+        input[field] = same
+        expect(corrected(step, index).status).toBe('applied')
+      }
+      for (const ambiguous of ['1,200', '-1,200']) {
+        input[field] = ambiguous
+        const result = corrected(step, index)
+        if (result.status !== 'unavailable') throw new Error('expected unavailable')
+        expect(result.reason).toContain('1.200')
+        expect(result.reason).toContain('1200')
+        expect(result.reason).toContain('Nothing was applied')
+      }
+    })
+  })
 })
