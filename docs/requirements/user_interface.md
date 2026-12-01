@@ -372,3 +372,9 @@ The Flight Preparation view shall identify the notification summary as advisory 
 
 **Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
 
+
+### REQ-UI-061: Unsaved aircraft edits
+
+If the pilot leaves the aircraft editor with unsaved changes, then the system shall ask in an in-app dialog, focused on keeping the edits, before discarding them.
+
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts`, `frontend/tests/e2e/features/phase-a-fleet-management/editor-unsaved-changes.feature`.

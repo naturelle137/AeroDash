@@ -63,5 +63,7 @@ When('the pilot enters an ambiguous operating cost at width {int}', async ({ pag
   await expect(page.getByRole('alert')).toContainText('could mean 1.200 or 1200')
   await expect(page.getByRole('button', { name: 'Save Draft' })).toBeDisabled()
   await page.screenshot({ path: `${process.env.TMPDIR}/operating-cost-ambiguous-${width}.png`, fullPage: true })
+  // The unsaved entry triggers the browser's own leave prompt on a full load.
+  page.once('dialog', (dialog) => void dialog.accept())
   await page.goto('/fleet')
 })
