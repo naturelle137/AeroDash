@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeFuelQuantityToKg, isFuelQuantityUnit } from './fuel-mass'
+import { normalizeFuelQuantityToKg, isFuelQuantityUnit, fuelEntryToKg, uniformFuelEntryDensity } from './fuel-mass'
+import { LB_TO_KG, US_GAL_TO_L } from './unit-conversion-constants'
 
 describe('isFuelQuantityUnit', () => {
   it.each(['kg', 'lb', 'L', 'USG', 'IMPgal', 'gal'])('accepts %s', (u) => {
@@ -67,5 +68,27 @@ describe('normalizeFuelQuantityToKg', () => {
     expect(normalizeFuelQuantityToKg(0, 'L', ['AvGas 100LL'])).toBe(0)
     expect(normalizeFuelQuantityToKg(-5, 'L', ['AvGas 100LL'])).toBe(0)
     expect(normalizeFuelQuantityToKg(-5, 'kg', ['AvGas 100LL'])).toBe(0)
+  })
+})
+
+describe('fuel entry conversion', () => {
+  it('gives the same kg for equivalent entries in all four units', () => {
+    const d = 0.72
+    const kg = 36
+    expect(fuelEntryToKg(kg, 'kg')).toBe(kg)
+    expect(fuelEntryToKg(kg / LB_TO_KG, 'lb')).toBeCloseTo(kg, 10)
+    expect(fuelEntryToKg(kg / d, 'L', d)).toBeCloseTo(kg, 10)
+    expect(fuelEntryToKg(kg / d / US_GAL_TO_L, 'USG', d)).toBeCloseTo(kg, 10)
+  })
+  it('does not floor and has no fallback density', () => {
+    expect(fuelEntryToKg(10.5, 'L', 0.72)).toBeCloseTo(7.56, 10)
+    expect(fuelEntryToKg(10, 'L')).toBeNaN()
+    expect(fuelEntryToKg(10, 'USG')).toBeNaN()
+  })
+  it('requires one known density across all permissible fuels', () => {
+    expect(uniformFuelEntryDensity(['AvGas 100LL', 'MoGas'])).toEqual({ ok: true, densityKgPerL: 0.72, fuelType: 'AvGas 100LL' })
+    expect(uniformFuelEntryDensity(['AvGas 100LL', 'Jet A-1']).ok).toBe(false)
+    expect(uniformFuelEntryDensity(['Unobtanium']).ok).toBe(false)
+    expect(uniformFuelEntryDensity([]).ok).toBe(false)
   })
 })

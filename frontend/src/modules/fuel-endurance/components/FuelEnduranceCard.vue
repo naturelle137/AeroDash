@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
-import { useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
+import { FUEL_UNIT_LABELS, useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
+const units = Object.entries(FUEL_UNIT_LABELS) as [keyof typeof FUEL_UNIT_LABELS, string][]
 const props = defineProps<{ planning?: FuelPlanning }>()
-const { method, directTripFuel, consumption, trip, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, format, presentation } = props.planning ?? useFuelPlanning()
+const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, format, presentation } = props.planning ?? useFuelPlanning()
 </script>
 
 <template>
@@ -23,7 +24,7 @@ const { method, directTripFuel, consumption, trip, reserve, sequence, sequences,
         <select id="fe-method" v-model="method">
           <option value="" disabled>Choose a planning method</option>
           <option value="duration">Duration and consumption</option>
-          <option value="direct">Direct Trip Fuel (kg)</option>
+          <option value="direct">Direct Trip Fuel</option>
         </select>
       </div>
       <div v-if="sequences.length" class="plan-field">
@@ -34,13 +35,23 @@ const { method, directTripFuel, consumption, trip, reserve, sequence, sequences,
         </select>
       </div>
       <div v-if="method === 'direct'" class="plan-field">
-        <label for="fe-direct-trip">Trip Fuel (kg)</label> <InfoPopover term="tripFuel" />
-        <input id="fe-direct-trip" v-model="directTripFuel" type="text" inputmode="decimal" />
+        <label for="fe-direct-trip">Trip Fuel ({{ FUEL_UNIT_LABELS[directTripFuelUnit] }})</label> <InfoPopover term="tripFuel" />
+        <div class="with-unit">
+          <input id="fe-direct-trip" v-model="directTripFuel" type="text" inputmode="decimal" />
+          <select v-model="directTripFuelUnit" aria-label="Trip Fuel unit">
+            <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="(unit === 'L' || unit === 'USG') && !density?.ok">{{ label }}</option>
+          </select>
+        </div>
       </div>
       <template v-if="method === 'duration'">
         <div class="plan-field">
-          <label for="fe-consumption">Planned average consumption (kg/h)</label> <InfoPopover term="consumption" />
-          <input id="fe-consumption" v-model="consumption" type="text" inputmode="decimal" />
+          <label for="fe-consumption">Planned average consumption ({{ FUEL_UNIT_LABELS[consumptionUnit] }}/h)</label> <InfoPopover term="consumption" />
+          <div class="with-unit">
+            <input id="fe-consumption" v-model="consumption" type="text" inputmode="decimal" />
+            <select v-model="consumptionUnit" aria-label="Planned average consumption unit">
+              <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="(unit === 'L' || unit === 'USG') && !density?.ok">{{ label }}/h</option>
+            </select>
+          </div>
         </div>
         <div class="plan-field">
           <label for="fe-trip">Planned flight duration (min)</label> <InfoPopover term="flightDuration" />
@@ -52,6 +63,8 @@ const { method, directTripFuel, consumption, trip, reserve, sequence, sequences,
         </div>
       </template>
     </fieldset>
+    <p v-if="fuel.ok && method && density?.ok" data-testid="fuel-density-used">Volume entries use {{ density.densityKgPerL }} kg/L ({{ density.fuelType }}).</p>
+    <p v-else-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ volumeUnavailableReason }}</p>
     <p v-if="method === 'duration'">
       User-supplied consumption is assumed constant. Choose your own reserve; no regulatory minimum
       is supplied.
@@ -144,6 +157,7 @@ fieldset {
   border-radius: var(--radius-md);
   padding: var(--space-3);
 }
+.with-unit { display: grid; grid-template-columns: 1fr 7rem; gap: var(--space-2); }
 .plan-field {
   display: flex;
   flex-direction: column;

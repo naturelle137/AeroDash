@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { LENGTH_UNITS } from '../logic/unit-preferences'
+import { FUEL_ENTRY_UNITS } from '../logic/fuel-mass'
 import { QNH_UNITS } from '../logic/pressure-altitude'
 
 /**
@@ -22,7 +23,9 @@ export const FlightPrepDraftSchema = z.object({
     method: z.enum(['', 'duration', 'direct']),
     sequence: text,
     directTripFuel: text,
+    directTripFuelUnit: z.enum(FUEL_ENTRY_UNITS).optional(),
     consumption: text,
+    consumptionUnit: z.enum(FUEL_ENTRY_UNITS).optional(),
     trip: text,
     reserve: text,
   }),
