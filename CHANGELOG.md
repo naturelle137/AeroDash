@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Declare optional airport name, ASDA and runway slope with direction in the manual runway; Performance copies the slope only on request and withdraws it when the runway changes.
 - Weather and the manual runway entry explain METAR, TAF, QNH source and validity time, true or magnetic direction, model QNH estimate, TORA, TODA, LDA and surface condition in English and German.
 - Show M&B results and the load-station table in a selectable mass (kg/lb) and arm (m/in/ft) unit with the derived moment unit; calculation, limits, chart, print and PDF are unchanged.
+- Unit preferences now include temperature (°C/°F) and pressure altitude (ft/m) as the unit of empty Performance entries; earlier saved preferences migrate, an unsupported choice falls back to °C or ft without discarding the others, and calculations are unchanged.
+- Prove printed chart, notification section, removed chapters and action state in the integration gate.
 
 ### Changed
 
@@ -45,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Fleet editor and wizard show the unit of every envelope and load-station mass, arm and moment (for example lb·in or kg·m), as used by the calculation; a missing unit is stated.
 - Sync and collaboration requirements state their implementation status and test; handover name and note non-storage and no upload on reconnect gained unit tests.
 - Leaving the aircraft editor with unsaved changes by Cancel, back or navigation opens an in-app dialog (keep editing or discard) instead of a native prompt; reload and tab close keep the browser prompt.
+- Weather forecast entries accept wind in km/h and mph and QNH in mmHg.
 
 ### Fixed
 
@@ -66,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Align the roadmap with per-aircraft electric planning draft restoration.
 - Align the roadmap with delivered capabilities and link to current releases.
+- Update cross-spawn to address a security advisory.
 
 ## [0.4.0-alpha.2] - 2026-11-30
 
