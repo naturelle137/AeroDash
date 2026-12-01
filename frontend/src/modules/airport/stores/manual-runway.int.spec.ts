@@ -221,3 +221,87 @@ it('suggests soft ground only for explicit grass and preserves pilot choice', ()
   store.draft.surfaceType = 'unpaved'
   expect(store.draft.surfaceCondition).toBe('wet-unpaved')
 })
+
+function enterSourced(store: ReturnType<typeof useManualRunwayStore>) {
+  enter(store)
+  Object.assign(store.draft, { source: 'Synthetic source A', effectiveDate: '2026-01-01', expiryDate: '2026-12-31' })
+}
+
+it('persists a pilot verification with UTC time, bound to the record, and restores it', () => {
+  const store = useManualRunwayStore()
+  store.load()
+  enterSourced(store)
+  expect(store.canVerify).toBe(false)
+  expect(store.save(new Date('2026-06-01T08:00:00.000Z'))).toBe(true)
+  expect(store.verification.state).toBe('unverified')
+  expect(store.verifyCurrent(new Date('2026-06-01T09:30:00.000Z'))).toBe(true)
+  expect(store.verification).toEqual({ state: 'verified', verifiedAt: '2026-06-01T09:30:00.000Z' })
+  setActivePinia(createPinia())
+  const reloaded = useManualRunwayStore()
+  reloaded.load()
+  expect(reloaded.saved?.verification).toEqual({ verifiedAt: '2026-06-01T09:30:00.000Z', savedAt: '2026-06-01T08:00:00.000Z' })
+  expect(reloaded.verification.state).toBe('verified')
+})
+
+it('clears the verification on any edit, even when the form is restored, and on a new save', () => {
+  const store = useManualRunwayStore()
+  store.load()
+  enterSourced(store)
+  store.save(new Date('2026-06-01T08:00:00.000Z'))
+  store.verifyCurrent()
+  const original = store.draft.source
+  store.draft.source = 'Synthetic source B'
+  store.draft.source = original
+  expect(store.current).not.toBeNull()
+  expect(store.verification.state).toBe('unverified')
+  expect(JSON.parse(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)!).verification).toBeUndefined()
+  store.verifyCurrent()
+  store.draft.tora = '3000'
+  store.save()
+  expect(store.verification.state).toBe('unverified')
+  expect(store.canVerify).toBe(true)
+})
+
+it('expires with the declared expiry date and cannot be set without a source or after expiry', () => {
+  const store = useManualRunwayStore()
+  store.load()
+  enterSourced(store)
+  store.save(new Date('2026-06-01T08:00:00.000Z'))
+  store.verifyCurrent()
+  store.today = '2026-12-31'
+  expect(store.verification.state).toBe('verified')
+  store.today = '2027-01-01'
+  expect(store.verification.state).toBe('expired')
+  expect(store.canVerify).toBe(false)
+  store.draft.source = ''
+  store.save()
+  store.today = '2026-06-02'
+  expect(store.canVerify).toBe(false)
+})
+
+it('keeps the runway unverified and reports the error when persistence fails', () => {
+  const store = useManualRunwayStore()
+  store.load()
+  enterSourced(store)
+  store.save(new Date('2026-06-01T08:00:00.000Z'))
+  const before = localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full') })
+  expect(store.verifyCurrent()).toBe(false)
+  vi.restoreAllMocks()
+  expect(store.verifyError).toContain('stays unverified')
+  expect(store.verification.state).toBe('unverified')
+  expect(store.storageError).toBeNull()
+  expect(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)).toBe(before)
+})
+
+it('does not carry a verification into the recent airports list', () => {
+  const store = useManualRunwayStore()
+  store.load()
+  enterSourced(store)
+  store.save()
+  store.verifyCurrent()
+  const recent = store.recent[0]!
+  expect(recent.verification).toBeUndefined()
+  store.selectRecent(recent)
+  expect(store.verification.state).toBe('unverified')
+})

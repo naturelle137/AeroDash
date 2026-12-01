@@ -607,4 +607,63 @@ describe('M&B print presentation with real store calculation', () => {
       vi.useRealTimers()
     })
   })
+  describe('airport runway verification in the review', () => {
+    const declared = (verifiedAt?: string) => ({ status: 'declared' as const, label: 'TEST — runway 09', ...(verifiedAt ? { verifiedAt } : {}), note: 'n',
+      rows: [{ label: 'TORA', value: '900 m (900 m)' }, { label: 'Source reference', value: 'Synthetic source (user-declared, unverified)' }, { label: 'Pilot verification', value: verifiedAt ? 'Verified' : 'Not verified' }] })
+    function withRunway(verifiedAt?: string) {
+      const input = source()
+      input.profile!.status = 'verified'
+      input.profile!.verification = { verifiedOn: '2026-11-01', verifiedBy: 'TEST', pohRevision: 'Synthetic', sourceWeighingDate: '2026-01-01' }
+      const base = presentPerformance({ inputKey: 'k', inputs: [], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: declared(verifiedAt), operational: presentOperationalAssessment(null, 'x') })
+      input.performance = base
+      return input
+    }
+    it('prints unverified runway values with the marker, gates and lists them; verified values are plain', () => {
+      const now = new Date('2026-11-14T12:00:00Z')
+      const open = assembleMbPrint(withRunway(), now)!
+      expect(open.runwayUnverified).toBe(true)
+      const gate = unverifiedGate(open)!
+      expect(gate.parameters).toContain('airport.runway')
+      expect(gate.items).toEqual([{ section: 'Airport runway', label: 'TORA', value: '900', unit: 'm (900 m)', source: 'Synthetic source (user-declared, unverified)' }])
+      const done = assembleMbPrint(withRunway('2026-11-10T08:00:00.000Z'), now)!
+      expect(done.runwayUnverified).toBe(false)
+      expect(unverifiedGate(done)).toBeNull()
+    })
+    it('marks all as verified only on request, invalidates the preview, never acknowledges, and reports failure', async () => {
+      const input = withRunway()
+      vi.setSystemTime(new Date('2026-11-14T12:00:00Z'))
+      let outcome: string | null = 'Could not save the verification to browser storage. The runway stays unverified.'
+      const mark = vi.fn<() => string | null>(() => { if (!outcome) input.performance = withRunway('2026-11-14T12:00:00.000Z').performance; return outcome })
+      const wrapper = mount(MbPrintPreview, { props: { source: input, canMarkVerified: true, markVerified: mark }, attachTo: document.body })
+      await wrapper.get('button').trigger('click')
+      const button = (label: string) => [...document.querySelectorAll('button')].find(b => b.textContent === label)
+      button('Print Briefing Pack')!.click()
+      await nextTick()
+      expect(mark).not.toHaveBeenCalled()
+      button('Review unverified data')!.click()
+      await nextTick()
+      expect(document.querySelector('#unverified-review')!.textContent).toContain('Airport runway')
+      button('Mark all as Verified')!.click()
+      await nextTick()
+      expect(document.querySelector('[role="alert"]')!.textContent).toContain('stays unverified')
+      expect(document.querySelector('#crit-ui-001-title')).not.toBeNull()
+      outcome = null
+      button('Mark all as Verified')!.click()
+      await nextTick()
+      expect(document.querySelector('#crit-ui-001-title')).toBeNull()
+      expect(document.body.textContent).toContain('Preview invalidated')
+      expect(button('Print Briefing Pack')!.disabled).toBe(true)
+      wrapper.unmount()
+      vi.useRealTimers()
+    })
+    it('hides the action when nothing can be marked', async () => {
+      const input = withRunway()
+      const wrapper = mount(MbPrintPreview, { props: { source: input, canMarkVerified: false, markVerified: () => null }, attachTo: document.body })
+      await wrapper.get('button').trigger('click')
+      ;[...document.querySelectorAll('button')].find(b => b.textContent === 'Print Briefing Pack')!.click()
+      await nextTick()
+      expect(document.body.textContent).not.toContain('Mark all as Verified')
+      wrapper.unmount()
+    })
+  })
 })
