@@ -10,6 +10,7 @@ Feature: Decimal input precision in the aircraft wizard
     And the pilot fills in the Identity step with registration "D-EBPN", manufacturer "Tecnam", model "P2008 JC", ICAO "P208"
     And the pilot clicks "Continue"
     And the pilot sets MTOM to "630"
+    And the pilot enters the four envelope points
     And the pilot clicks "Continue"
 
   @phase-A @e2e

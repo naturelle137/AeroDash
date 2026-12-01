@@ -358,10 +358,10 @@ const certificationCategories = ref<AircraftProfileCertificationCategory[]>([
     maxZeroFuelMass: null,
     graphType: 'arm',
     envelope: [
-      { armOrMoment: 0, mass: 0 },
-      { armOrMoment: 0, mass: 1 },
-      { armOrMoment: 1, mass: 1 },
-      { armOrMoment: 1, mass: 0 },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
     ],
   },
 ])

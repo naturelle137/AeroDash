@@ -88,11 +88,22 @@ When('the pilot sets MTOM to {string}', async ({ page }, value: string) => {
   await mtomInput.blur()
 })
 
-When('the pilot confirms there are already 4 envelope points', async ({ page }) => {
-  // Default initialisation provides exactly 4 rows in the envelope table.
-  // We just verify there are 4 rows without removing or adding.
-  const removeButtons = page.getByRole('button', { name: '✕' })
-  await expect(removeButtons).toHaveCount(4)
+async function enterEnvelope(page: Page) {
+  // Envelope points start empty: enter a rectangular envelope explicitly.
+  await expect(page.getByRole('button', { name: '✕' })).toHaveCount(4)
+  const envelopePoints = [[0, 0], [0, 1], [1, 1], [1, 0]]
+  for (const [i, [arm, mass]] of envelopePoints.entries()) {
+    for (const [label, value] of [[`Arm for point ${i + 1}`, arm], [`Mass for point ${i + 1}`, mass]] as const) {
+      const input = page.getByLabel(new RegExp(`^${label}`))
+      await input.fill(String(value))
+      await input.dispatchEvent('input')
+      await input.blur()
+    }
+  }
+}
+
+When('the pilot enters the four envelope points', async ({ page }) => {
+  await enterEnvelope(page)
 })
 
 When('the pilot adds a fifth envelope point', async ({ page }) => {
@@ -386,6 +397,7 @@ export async function completeWizardFlow(
   await mtomInput.fill(aircraft.mtom)
   await mtomInput.dispatchEvent('input')
   await mtomInput.blur()
+  await enterEnvelope(page)
   await page.getByRole('button', { name: 'Continue →' }).click()
 
   // Step 3: Weighing Reports
