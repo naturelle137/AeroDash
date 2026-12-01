@@ -1,6 +1,7 @@
 import { ambiguousComma, ambiguousCommaMessage, planningDecimal as decimal } from './planning-decimal'
 import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vue'
 import { calculateElectricAddedReserve, calculateElectricEndurance, calculateElectricEnergy } from '@/core/logic/electric-energy'
+import { planningValidationNotifications } from './planning-validation'
 import { NotificationSchema } from '@/core/domain/notification.schema'
 import { useDemoScratch } from '@/shared/composables/useDemoScratch'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -66,6 +67,15 @@ export function useElectricPlanning() {
       warning: tripBelowFloor ? 'Warning: estimated remaining energy is below the reserve floor.' : null,
     }
   })
+  const validationNotifications = computed(() => {
+    const pack = store.aircraft?.batteryPack
+    return planningValidationNotifications([
+      { path: 'electricEnergy.available', raw: available.value, isValid: v => v >= 0 && (!pack || v <= pack.usableEnergyKwh) },
+      { path: 'electricEnergy.power', raw: power.value, isValid: v => v > 0 },
+      { path: 'electricEnergy.minutes', raw: minutes.value, isValid: v => v >= 0 },
+      { path: 'electricEnergy.reserveMinutes', raw: reserveMinutes.value, isValid: v => v >= 0 },
+    ])
+  })
   // Recalculation replaces the shared list wholesale, so presence is re-checked on every change.
   watch(
     [() => Boolean(presentation.value.warning), () => Boolean(presentation.value.reserveWarning), () => store.notifications.map(n => n.id).join()],
@@ -83,7 +93,7 @@ export function useElectricPlanning() {
   if (getCurrentScope()) onScopeDispose(() => {
     store.notifications = toRaw(store.notifications).filter(n => !ELECTRIC_WARNING_IDS.includes(n.id))
   })
-  return { available, power, minutes, reserveMinutes, presentation }
+  return { available, power, minutes, reserveMinutes, presentation, validationNotifications }
 }
 export type ElectricPlanning = ReturnType<typeof useElectricPlanning>
 export type ElectricPresentation = ElectricPlanning['presentation']['value']
