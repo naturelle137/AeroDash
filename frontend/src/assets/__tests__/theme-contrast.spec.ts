@@ -54,7 +54,6 @@ const pairs: Array<[string, string, number]> = [
   ['--color-warning', '--color-warning-bg', 4.5],
   ['--color-warning-text', '--color-surface', 4.5],
   ['--color-nav-text', '--color-nav-bg', 4.5],
-  ['--color-tag-soon-text', '--color-tag-soon-bg', 4.5],
   ['--chart-tick-text', '--color-surface', 4.5],
 ]
 

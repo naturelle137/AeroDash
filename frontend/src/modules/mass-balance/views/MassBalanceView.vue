@@ -262,14 +262,12 @@ interface CardMeta {
   id: string
   badge: string
   title: string
-  /** When set, the strip uses the muted "coming soon" badge styling. */
-  soon?: boolean
 }
 
 const CARD_ORDER = computed<readonly CardMeta[]>(() => [
   { id: 'aircraft', badge: '01', title: 'Aircraft' },
   { id: 'mb', badge: '02', title: 'Mass & Balance' },
-  { id: 'fuel', badge: '03', title: energySectionTitle.value, soon: false },
+  { id: 'fuel', badge: '03', title: energySectionTitle.value },
   { id: 'performance', badge: '04', title: 'Performance' },
   { id: 'weather', badge: '05', title: 'Weather' },
   // `title` follows the electric/combustion discriminator so the sticky
@@ -374,11 +372,9 @@ function smoothScrollTo(targetY: number, duration = 500): void {
 
 /**
  * Whether a strip should carry the green left-accent border, mirroring
- * the in-flow card. Cards 01 and 02 (when not locked) are accented; the
- * three "coming soon" cards are not.
+ * the in-flow card. Every card is accented except 02 while it is locked.
  */
 function stripIsAccented(meta: CardMeta): boolean {
-  if (meta.soon) return false
   if (meta.id === 'mb') return !viewModel.value.mbLocked
   return true
 }
@@ -986,7 +982,7 @@ function onStartDemo(): void {
     <!-- One row per card the pilot has scrolled past. Each strip mirrors  -->
     <!-- the in-flow card header — same badge, title, accent border, AND   -->
     <!-- the right-aligned trailing content (aircraft label / state badge  -->
-    <!-- / locked badge / "Coming soon" pill). Tap a strip to return.       -->
+    <!-- / locked badge). Tap a strip to return.                 -->
     <div
       v-if="stuckCards.length > 0"
       class="prep-sticky-stack"
@@ -1000,25 +996,22 @@ function onStartDemo(): void {
         class="prep-sticky-strip"
         :class="{
           'prep-sticky-strip--accent': stripIsAccented(card),
-          'prep-sticky-strip--soon': card.soon,
         }"
         :aria-label="`Scroll to ${card.title}`"
         @click="onStripTap(card)"
       >
         <span
           class="prep-sticky-strip__badge"
-          :class="{ 'prep-sticky-strip__badge--soon': card.soon }"
         >
           {{ card.badge }}
         </span>
         <span
           class="prep-sticky-strip__title"
-          :class="{ 'prep-sticky-strip__title--soon': card.soon }"
         >{{ card.title }}</span>
 
         <!-- Trailing content — same as the in-flow card header so the
              pinned strip carries the card's identity (registration,
-             verification state, or coming-soon hint). -->
+             or verification state). -->
         <template v-if="card.id === 'aircraft'">
           <span v-if="aircraftLabel" class="prep-sticky-strip__aircraft-label">{{ aircraftLabel }}</span>
         </template>
@@ -1042,7 +1035,6 @@ function onStartDemo(): void {
             {{ viewModel.isSafe ? 'WITHIN LIMITS' : viewModel.isWarning ? 'WARNING' : 'CRITICAL' }}
           </span>
         </template>
-        <span v-else-if="card.soon" class="prep-sticky-strip__soon-pill">Coming soon</span>
       </button>
     </div>
 
@@ -1600,11 +1592,6 @@ function onStartDemo(): void {
   flex-shrink: 0;
 }
 
-.prep-sticky-strip__badge--soon {
-  background: var(--color-tag-soon-bg);
-  color: var(--color-tag-soon-text);
-}
-
 .prep-sticky-strip__title {
   font-size: var(--text-base);
   line-height: 1.2;
@@ -1612,10 +1599,6 @@ function onStartDemo(): void {
   overflow: hidden;
   text-overflow: ellipsis;
   flex-shrink: 0;
-}
-
-.prep-sticky-strip__title--soon {
-  color: var(--color-text-secondary);
 }
 
 /* ── Trailing content (mirrors the in-flow card header) ──────────────── */
@@ -1678,21 +1661,6 @@ function onStartDemo(): void {
 .prep-sticky-strip__state-badge--critical {
   background: var(--color-critical-bg);
   color: var(--color-critical);
-}
-
-.prep-sticky-strip__soon-pill {
-  display: inline-flex;
-  align-items: center;
-  margin-left: auto;
-  font-size: 0.625rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0.2em 0.5em;
-  background: var(--color-tag-soon-bg);
-  color: var(--color-tag-soon-text);
-  border-radius: var(--radius-full);
-  white-space: nowrap;
 }
 
 @media (max-width: 767.98px) {
@@ -1768,11 +1736,6 @@ function onStartDemo(): void {
   opacity: 0.7;
 }
 
-.prep-card--soon {
-  border-style: dashed;
-  opacity: 0.5;
-}
-
 .prep-card__header {
   display: flex;
   align-items: center;
@@ -1795,20 +1758,11 @@ function onStartDemo(): void {
   flex-shrink: 0;
 }
 
-.prep-card__badge--soon {
-  background: var(--color-tag-soon-bg);
-  color: var(--color-tag-soon-text);
-}
-
 .prep-card__title {
   font-size: var(--text-lg);
   font-weight: 700;
   color: var(--color-text-primary);
   margin: 0;
-}
-
-.prep-card__title--soon {
-  color: var(--color-text-secondary);
 }
 
 /* ─── Aircraft label (shown after selection, kept for E2E) ───────────────── */
@@ -2366,26 +2320,6 @@ function onStartDemo(): void {
   .mb-layout__results :deep(.cg-chart) {
     max-height: 50vh;
   }
-}
-
-/* ─── Coming soon sections ────────────────────────────────────────────────── */
-
-.soon-pill {
-  font-size: 0.625rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0.2em 0.5em;
-  background: var(--color-tag-soon-bg);
-  color: var(--color-tag-soon-text);
-  border-radius: var(--radius-full);
-}
-
-.soon-desc {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  margin: 0;
-  line-height: 1.6;
 }
 
 /* ─── Disclaimer ─────────────────────────────────────────────────────────── */
