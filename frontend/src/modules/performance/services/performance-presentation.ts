@@ -110,11 +110,16 @@ export function formatNumberUp(value: number, digits = 1): string {
   return formatNumber(Number(formatMassConservative(value, digits)), digits)
 }
 
-/** Signed margin percentage: positive rounds down, negative away from zero, so an insufficient runway never shows 0.0 %. */
-export function formatMarginPercent(percent: number, digits = 1): string {
-  return percent >= 0
-    ? `+${formatNumber(Number(formatFuelConservative(percent, digits)), digits)}`
-    : `−${formatNumber(Number(formatMassConservative(-percent, digits)), digits)}`
+/** Available distances: rounded down, grouped like {@link formatNumber}. */
+export function formatNumberDown(value: number, digits = 1): string {
+  return formatNumber(Number(formatFuelConservative(value, digits)), digits)
+}
+
+/** Signed margin: positive rounds down, negative away from zero, so a shortfall never shows 0.0. */
+export function formatSignedMargin(value: number, digits = 1): string {
+  return value >= 0
+    ? `+${formatNumberDown(value, digits)}`
+    : `−${formatNumberUp(-value, digits)}`
 }
 
 function massLabel(source: MassSource): string | null {
