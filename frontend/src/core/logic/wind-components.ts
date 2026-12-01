@@ -31,9 +31,9 @@ export type WindComponentResult =
   | {
       status: 'valid'
       unit: WindSpeedUnit
-      /** Positive = headwind, negative = tailwind; rounded to 0.1. */
+      /** Positive = headwind, negative = tailwind; headwind rounds down and tailwind up to 0.1 for display only. */
       headwind: number
-      /** Positive = wind from the right of the runway heading, negative = from the left. */
+      /** Positive = wind from the right of the runway heading, negative = from the left; magnitude rounds up to 0.1 for display only. */
       crosswind: number
       reference: ReferenceStatus
     }
@@ -69,8 +69,16 @@ function bearing(text: string, label: string): { value?: number; error?: string 
   if (value < 1 || value > 360) return { error: `${label} must be from 1 to 360 degrees.` }
   return { value }
 }
-function round(value: number): number {
-  const rounded = Math.round(value * 10) / 10
+/** Tolerance in tenths that keeps floating-point noise from moving exact values. */
+const NOISE = 1e-9
+/** Displayed headwind rounds down (signed, so a tailwind grows in magnitude). */
+function floorTenth(value: number): number {
+  const rounded = Math.floor(value * 10 + NOISE) / 10
+  return rounded === 0 ? 0 : rounded
+}
+/** Displayed crosswind rounds its magnitude up. */
+function ceilTenth(value: number): number {
+  const rounded = Math.sign(value) * Math.ceil(Math.abs(value) * 10 - NOISE) / 10
   return rounded === 0 ? 0 : rounded
 }
 
@@ -120,5 +128,5 @@ export function computeWindComponents(input: WindComponentInput): WindComponentR
   const reconciled = reconcileReferences(input, wind.value ?? 0)
   if (calm) return { status: 'valid', unit, headwind: 0, crosswind: 0, reference: reconciled.reference }
   const angle = ((reconciled.direction! - runway.value) * Math.PI) / 180
-  return { status: 'valid', unit, headwind: round(speed * Math.cos(angle)), crosswind: round(speed * Math.sin(angle)), reference: reconciled.reference }
+  return { status: 'valid', unit, headwind: floorTenth(speed * Math.cos(angle)), crosswind: ceilTenth(speed * Math.sin(angle)), reference: reconciled.reference }
 }
