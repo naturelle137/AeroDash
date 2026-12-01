@@ -26,7 +26,13 @@ Then('raw distances are refused until a pressure-altitude method is chosen', asy
 
 When('the pilot enters pressure altitude {string} ft directly', async ({ page }, value: string) => {
   await radio(page, 'Enter pressure altitude directly').check()
-  await page.getByLabel('Pressure altitude (ft)', { exact: true }).fill(value)
+  await page.getByLabel('Pressure altitude', { exact: true }).fill(value)
+})
+
+When('the pilot enters pressure altitude {string} m directly', async ({ page }, value: string) => {
+  await radio(page, 'Enter pressure altitude directly').check()
+  await page.getByLabel('Pressure altitude unit', { exact: true }).selectOption('m')
+  await page.getByLabel('Pressure altitude', { exact: true }).fill(value)
 })
 
 When('the pilot derives pressure altitude from QNH {string} {string} and field elevation {string} {string}',
@@ -76,7 +82,7 @@ Then('the derived pressure altitude is {string} from field elevation {string} co
 })
 
 Then('the direct pressure altitude still reads {string}', async ({ page }, value: string) => {
-  await expect(page.getByLabel('Pressure altitude (ft)', { exact: true })).toHaveValue(value)
+  await expect(page.getByLabel('Pressure altitude', { exact: true })).toHaveValue(value)
 })
 
 Then('no derived pressure altitude is shown', async ({ page }) => {
@@ -133,6 +139,13 @@ Then('no pressure-altitude method or derived value remains', async ({ page }) =>
   await expect(derived(page)).toHaveCount(0)
   const keys = await page.evaluate(() => Object.keys(localStorage).filter((key) => /pressure|qnh/i.test(key)))
   expect(keys).toEqual([])
+})
+
+Then('the direct pressure-altitude evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
+  expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+  const path = $testInfo.outputPath(`pressure-altitude-${name}.png`)
+  await page.screenshot({ path, fullPage: true })
+  await $testInfo.attach(`Pressure altitude ${name}`, { path, contentType: 'image/png' })
 })
 
 Then('the pressure-altitude evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {

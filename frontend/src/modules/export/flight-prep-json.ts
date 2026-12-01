@@ -14,7 +14,7 @@ export type FlightPrepExport = {
   weatherSources: Partial<Record<'wind' | 'temperature' | 'qnh', { source: string; value: string }>>
 }
 
-export const flightPrepUnits = { temperature: '°C', pressureAltitudeDirect: 'ft', fuelMass: 'kg', consumption: 'kg/h', duration: 'min', correctionHeadwind: 'kt', correctionSlope: '%', electricEnergy: 'kWh', electricPower: 'kW', electricDuration: 'min', runwayHeading: 'degrees', windDirection: 'degrees' } as const
+export const flightPrepUnits = { temperature: '°C', pressureAltitudeDirect: 'ft unless entries.performance.pressureAltitude.directUnit is m', fuelMass: 'kg', consumption: 'kg/h', duration: 'min', correctionHeadwind: 'kt', correctionSlope: '%', electricEnergy: 'kWh', electricPower: 'kW', electricDuration: 'min', runwayHeading: 'degrees', windDirection: 'degrees' } as const
 
 function dateIntervals(runway: Pick<ManualRunway, 'effectiveDate' | 'expiryDate'> | null, date: string) {
   if (!runway || (runway.effectiveDate && runway.expiryDate && runway.effectiveDate > runway.expiryDate)) return { effect: null, expiry: null }
