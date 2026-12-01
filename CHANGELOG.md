@@ -7,6 +7,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0-alpha.3] - 2026-12-01
+
+### Added
+
+- Accept mph for wind speed and inHg or mmHg for QNH in Weather and Performance; a unit change converts the entered number and limits and the QNH range warning use the converted value.
+- Save electric planning entries in aircraft drafts and handover files.
+- Enter Fuel & Endurance trip fuel and average consumption in kg, lb, L or US gal; volume units use the tanks' fuel density (shown) and are unavailable without a single known density. Drafts, handover files and the Briefing Pack keep the entered unit.
+- Accept the directly entered pressure altitude in ft or m; the Performance result and Briefing Pack name the entered value and unit, and the lookup uses the unrounded ft value. Drafts without a unit load as ft.
+- Test that every Flight Prep input stays clear of the sticky strip, bottom navigation and Briefing Pack action when focused by keyboard at 390x844 and 375x667.
+- Mass & Balance results list mass, arm and moment of every loaded station, with fuel tanks at usable load.
+- Declare optional airport name, ASDA and runway slope with direction in the manual runway; Performance copies the slope only on request and withdraws it when the runway changes.
+- Weather and the manual runway entry explain METAR, TAF, QNH source and validity time, true or magnetic direction, model QNH estimate, TORA, TODA, LDA and surface condition in English and German.
+- Show M&B results and the load-station table in a selectable mass (kg/lb) and arm (m/in/ft) unit with the derived moment unit; calculation, limits, chart, print and PDF are unchanged.
+
+### Changed
+
+- Show Fuel & Endurance results conservatively with one decimal in the card and Briefing Pack: usable, remaining fuel, margin and endurance round down; trip, reserve, required fuel, shortfall and arrival mass round up; positive sub-0.1 kg values show `<0.1`.
+- Clarify per-aircraft fuel planning draft restoration and its limits.
+- Accept a decimal comma in all Performance numeric entries and the shared Weather temperature and QNH; mixed or repeated separators and an ambiguous `1,200` in pressure altitude, elevation, mass, QNH in hPa and obstacle entries are rejected.
+- Show Performance masses used and raw table distances rounded up to one decimal and the runway margin percentage rounded down (negative: away from zero, never `0.0 %` for an insufficient runway), in the card, Performance page, Briefing Pack preview and PDF.
+- Show the Performance runway margin in metres rounded down (shortfall away from zero, never `0.0 m`) and declared TORA/TODA/LDA rounded down, in the card, Performance page, Briefing Pack preview and PDF.
+- Accept Celsius and Fahrenheit pilot temperature entries in Weather and Performance.
+- Removed the unused "coming soon" card state from Flight Prep and Home; the cards and sticky strips look the same.
+- Requirements UI and UQ state status and test; homepage lists Fuel & Endurance before Performance.
+- Weather requirements state their implementation status and test; forecast display, clock-change and QNH validity behaviour gained unit tests.
+- Airport requirements state their implementation status with a test path; added tests for surface conditions, unreadable recent declarations, saved effective-date days and the source reference in Performance.
+- State implementation status and test evidence for every aircraft management and aircraft data requirement.
+- Contribute: the report is discarded once the GitHub tab opens, and channel help moves into an info control.
+- Mass & Balance: a WARNING banner can be dismissed for the current view only, a CRITICAL banner flashes (static with reduced motion) and is not dismissible, and the INFO session-restore banner is tested.
+- Performance input-validation errors now name the failing field, its code and the `Performance.Validation` context.
+- Show the active unit at the loading slider bounds, weather gust speed, forecast wind speed and performance gust speed; cover unit display across all Flight Preparation inputs and the Fuel-before-Performance order with tests.
+- State that a combined crew/passenger station takes one aggregate occupant mass, in the Fleet editor, M&B input and user guide.
+- Flight Preparation reads M&B, fuel/electric, Performance and wind notifications from one shared interface; displayed warnings and the export gate are unchanged.
+- Wind components, pressure altitude, obstacle gradient, trip envelope, POH distance, interpolation and S9 corrections reject missing, wrong-type, non-finite and out-of-range input before calculating; valid results are unchanged.
+- Mass & Balance and Fuel & Endurance help texts say where the pilot finds each value (arm, moment, usable fuel, burn sequence, usable energy), in English and German.
+- The Fleet editor and wizard show the unit of every envelope and load-station mass, arm and moment (for example lb·in or kg·m), as used by the calculation; a missing unit is stated.
+- Sync and collaboration requirements state their implementation status and test; handover name and note non-storage and no upload on reconnect gained unit tests.
+- Leaving the aircraft editor with unsaved changes by Cancel, back or navigation opens an in-app dialog (keep editing or discard) instead of a native prompt; reload and tab close keep the browser prompt.
+
+### Fixed
+
+- Electric reserve shortfalls now appear in the active notification summary and Briefing Pack, and electric results round conservatively.
+- Wind components round the displayed headwind down and tailwind and crosswind up to 0.1; limit comparison stays unrounded.
+- Confirm an out-of-range QNH or temperature entry in Performance; the confirmation applies to that value and aircraft only, is never saved, and leaves the warning active.
+- The displayed METAR and TAF age now advances every 30 s and on return to the page, rounding up.
+- Fleet number fields keep an incomplete or malformed entry (`12.`, `-`, `1,2,3`, out of range), flag it with an accessible message and block save or the next wizard step instead of storing 0 or a hidden old value.
+- Reject an ambiguous thousands comma such as `1,200` in Fleet mass, fuel quantity and moment fields and in M&B loading stations; the message names both readings, nothing is stored and M&B results stay blocked. Arm, CG and other length fields still accept `1,234`.
+- Reject ambiguous three-digit commas in fuel and electric planning inputs.
+- Reject ambiguous thousands commas in fleet operating costs.
+- Reject an ambiguous thousands comma such as `1,200` in the additive wind, surface and slope corrections of Performance for take-off and landing; the corrected result becomes unavailable with a message naming both readings, and nothing is applied. Multipliers, safety factor, wind and slope still accept `1,150`.
+- Mass & Balance: the ± steppers are disabled while a station entry is rejected or incomplete (for example an ambiguous `1,500`), so they no longer replace the rejected text with 0. Presets, passenger profiles and the slider still replace it.
+- Weather forecast entries (latitude, longitude, temperature, QNH, wind direction and speed) accept only plain decimals; hexadecimal, binary and exponent text is rejected.
+- Fleet: a cleared BEM, Empty CG, wind limit value, usable energy or reserve floor is flagged and blocks save instead of becoming 0; new weighing and wind limit rows start empty. A typed 0 is still accepted.
+- Every modal dialog (confirmations, choice prompts, profile verification, app lock, unverified-export gate and the Privacy delete dialog) now keeps keyboard focus inside with Tab and Shift+Tab, starts on the safe control and returns focus to where you were; Escape cancels in the Privacy and export-gate dialogs and does nothing on the lock screen.
+
+### Engineering
+
+- Align the roadmap with per-aircraft electric planning draft restoration.
+- Align the roadmap with delivered capabilities and link to current releases.
+
 ## [0.4.0-alpha.2] - 2026-11-30
 
 - Offer the METAR gust for the wind limit comparison, labelled retrieved and unverified in notifications, Flight Prep and the Briefing Pack; a pilot-entered gust takes precedence and any wind change clears it.
