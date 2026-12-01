@@ -58,6 +58,8 @@ When a core calculation is requested, the system shall validate all module input
 
 If input validation fails, then the system shall emit an ERROR notification (`ERR-SYS-001`) containing the invalid field path and validation failure code.
 
+**Status:** Implemented for Mass & Balance and the Performance adapter (no performance screen presents it yet). Test: `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.
+
 ### REQ-SYS-013: Session Payload Persistence
 
 When preflight values change, the system shall save the active session locally after the configured debounce interval.
@@ -121,6 +123,8 @@ If input validation fails, then the system shall prevent the core calculation fr
 ### REQ-SYS-027: Validation context
 
 When an input-validation error is reported, the system shall identify its originating module in the notification context.
+
+**Status:** Implemented (`MassBalance.Validation`, `Performance.Validation`). Test: same specs as REQ-SYS-012.
 
 ### REQ-SYS-028: Session restoration
 
