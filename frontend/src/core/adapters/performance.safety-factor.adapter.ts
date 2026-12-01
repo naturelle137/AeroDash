@@ -58,15 +58,32 @@ export const SafetyFactorInputSchema = z.object({
   }),
 })
 
+function isMissing(input: unknown, path: ReadonlyArray<PropertyKey>): boolean {
+  const value = path.reduce<unknown>(
+    (node, key) => (node as Record<PropertyKey, unknown> | undefined)?.[key],
+    input,
+  )
+  return value === undefined
+}
+
 /**
  * Validate raw input with Zod, then run the safety-factor pipeline. On a
  * validation failure it returns a typed `failure` carrying a single
- * INVALID_INPUT violation (ERR-SYS-001) — it never throws.
+ * INVALID_INPUT violation (ERR-SYS-001) naming the first failing field path,
+ * its code and the `Performance.Validation` context (never the value) — it never throws.
  */
 export function applySafetyFactors(input: unknown): SafetyFactorResult {
   const parsed = SafetyFactorInputSchema.safeParse(input)
   if (!parsed.success) {
-    return { status: 'failure', violations: [invalidInputViolation()] }
+    const [issue] = parsed.error.issues as [(typeof parsed.error.issues)[number]]
+    const path = issue.path
+    const code =
+      issue.code === 'custom'
+        ? issue.message
+        : issue.code === 'invalid_type' && isMissing(input, path)
+          ? 'REQUIRED'
+          : issue.code
+    return { status: 'failure', violations: [invalidInputViolation(path.join('.') || 'input', code)] }
   }
   return computeSafetyFactorPipeline(parsed.data)
 }
