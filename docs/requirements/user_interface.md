@@ -346,13 +346,13 @@ The system shall display instructor notes separately from system notifications a
 
 When a Flight Prep wind input receives keyboard focus on a mobile viewport, the system shall keep it visible above the fixed navigation and Briefing Pack action.
 
-**Status:** Partial. Wind inputs reserve bottom scroll margin (`ManualWindComponentPanel.vue`); the only test is keyboard reachability in `frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature`, which does not assert visibility above the fixed navigation on a mobile viewport.
+**Status:** Implemented. Tests: `manual-wind-components.feature` (wind controls reachable), `mobile-input-visibility.feature` (390x844 and 375x667).
 
 ### REQ-UI-057: Mobile Flight Prep visibility
 
 When a pilot scrolls or focuses Flight Prep fields and active obstacle warnings on a mobile viewport, the system shall allow them to appear fully clear of fixed navigation and actions.
 
-**Status:** Partial. `frontend/tests/e2e/features/phase-b-flight-preparation/obstacle-constraint.feature` checks obstacle fields and warning around mobile navigation; other Flight Prep fields have no mobile visibility test.
+**Status:** Implemented. Tests: `obstacle-constraint.feature` (obstacle fields and warning), `mobile-input-visibility.feature` (390x844 and 375x667: Mass & Balance loading, fuel, performance, runway, pressure altitude, wind and weather inputs).
 
 ### REQ-UI-058: Active preparation notifications
 
