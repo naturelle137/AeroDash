@@ -33,7 +33,7 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
   const method = ref<PressureAltitudeMethod>('')
   // Kept while the derived method is active so switching back never overwrites it.
   const direct = ref('')
-  const directUnit = ref<LengthUnit>('ft')
+  const directUnit = ref<LengthUnit>(units.preferences.pressureAltitude)
   // Only units come from preferences; the numbers start blank every session.
   const draft = reactive<PressureAltitudeDraft>({
     qnh: '', qnhUnit: units.preferences.qnh, elevation: '', elevationUnit: units.preferences.fieldElevation,
@@ -102,6 +102,10 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
     if (copying) return
     const converted = convertQnhText(draft.qnh, from, to)
     if (converted !== null) draft.qnh = converted
+  }, { flush: 'sync' })
+  // A preference change only sets the unit of a blank field; typed text is never converted.
+  watch(() => units.preferences.pressureAltitude, (unit) => {
+    if (direct.value.trim() === '') { copying = true; directUnit.value = unit; copying = false }
   }, { flush: 'sync' })
   watch(() => units.preferences.fieldElevation, (unit) => {
     if (draft.elevation.trim() === '') draft.elevationUnit = unit

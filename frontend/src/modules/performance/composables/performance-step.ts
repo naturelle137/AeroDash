@@ -46,7 +46,10 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
   const weather = useWeatherInputsStore()
   // The field is an override; blank means the shared Weather temperature is used.
   const temperature = ref('')
-  const temperatureUnit = ref<TemperatureUnit>('°C')
+  const temperatureUnit = ref<TemperatureUnit>(units.preferences.temperature)
+  watch(() => units.preferences.temperature, (unit) => {
+    if (temperature.value.trim() === '') temperatureUnit.value = unit
+  }, { flush: 'sync' })
   function setTemperatureUnit(unit: TemperatureUnit): void {
     const converted = convertTemperatureText(temperature.value, temperatureUnit.value, unit)
     temperatureUnit.value = unit
