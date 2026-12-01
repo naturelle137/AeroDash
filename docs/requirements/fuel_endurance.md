@@ -85,17 +85,17 @@ If a tank load, fuel unit or fuel type is unsupported or invalid, then the syste
 
 **Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/services/usable-fuel.spec.ts`.
 
-### REQ-FE-014: Aircraft reset
+### REQ-FE-014: Aircraft without a draft
 
-When the selected aircraft changes, the system shall clear manual fuel planning inputs.
+When an aircraft without a saved preparation draft is selected, the system shall start manual combustion fuel planning unconfigured.
 
-**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
+**Status:** Implemented. Tests: `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts`.
 
-### REQ-FE-015: Session lifetime
+### REQ-FE-015: Per-aircraft draft restoration
 
-When the preparation view is reopened or reloaded, the system shall start manual fuel planning unconfigured.
+When an aircraft with a valid saved preparation draft is loaded, the system shall restore its manual combustion fuel planning method and inputs.
 
-**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts` (remount starts unconfigured).
+**Status:** Implemented. The saved sequence is restored only if it remains available; restored inputs undergo normal validation. Tests: `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts`.
 
 ### REQ-FE-016: Arrival fuel
 
