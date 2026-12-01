@@ -6,6 +6,7 @@ import { isDampGrassCondition, isDepthCondition, isSnowCondition } from '@/core/
 import { estimateFsmTakeoff, type FsmNotCredited } from '@/core/logic/performance.fsm-estimates'
 import { OPERATION_LABELS } from './correction-source-messages'
 import { formatFactorDown, formatNumber, LOWER_AXIS_ESTIMATE } from './performance-presentation'
+import { ambiguousCommaMessage } from '@/core/logic/decimal-text'
 import { parseLookupNumber, type GroupAssessment } from './poh-inspection'
 
 /** Pilot-entered conditions for one operation; raw text so an empty field is never zero. */
@@ -96,9 +97,13 @@ export function presentCorrectedOperation(
   }
   if (group?.status !== 'success') return unavailable('No base distance for this operation, so nothing can be corrected.')
   if (sources?.status !== 'assessed') return unavailable('Correction sources cannot be assessed for this profile. Distances stay uncorrected.')
+  for (const [text, label] of [[inputs.windAddend, 'the additive wind correction'], [inputs.surfaceAddend, 'the additive surface correction'], [inputs.slopeAddend, `the additive ${operation} slope correction`]] as const) {
+    const ambiguous = ambiguousCommaMessage(text?.trim() ?? '', label)
+    if (ambiguous) return unavailable(`${ambiguous} Nothing was applied.`)
+  }
   const windFactorText = inputs.windFactor?.trim() ?? ''
   const windAddendText = inputs.windAddend?.trim() ?? ''
-  const windAddend = windAddendText ? parseLookupNumber(windAddendText) : null
+  const windAddend = windAddendText ? parseLookupNumber(windAddendText, true) : null
   const windSource = inputs.windSource?.trim() ?? ''
   const windFactor = windFactorText ? parseLookupNumber(windFactorText) : null
   if (windFactorText && windAddendText) return unavailable('Enter either a manual wind multiplier or an additive wind correction, not both.')
@@ -106,7 +111,7 @@ export function presentCorrectedOperation(
   const pilotWind = windFactor !== null || windAddend !== null
   const surfaceFactorText = inputs.surfaceFactor?.trim() ?? ''
   const surfaceAddendText = inputs.surfaceAddend?.trim() ?? ''
-  const surfaceAddend = surfaceAddendText ? parseLookupNumber(surfaceAddendText) : null
+  const surfaceAddend = surfaceAddendText ? parseLookupNumber(surfaceAddendText, true) : null
   const surfaceSource = inputs.surfaceSource?.trim() ?? ''
   const surfaceFactor = surfaceFactorText ? parseLookupNumber(surfaceFactorText) : null
   if (surfaceFactorText && surfaceAddendText) return unavailable('Enter either a surface multiplier or an additive correction, not both.')
@@ -114,7 +119,7 @@ export function presentCorrectedOperation(
   const pilotSurface = surfaceFactor !== null || surfaceAddend !== null
   const slopeFactorText = inputs.slopeFactor?.trim() ?? ''
   const slopeAddendText = inputs.slopeAddend?.trim() ?? ''
-  const slopeAddend = slopeAddendText ? parseLookupNumber(slopeAddendText) : null
+  const slopeAddend = slopeAddendText ? parseLookupNumber(slopeAddendText, true) : null
   const slopeSource = inputs.slopeSource?.trim() ?? ''
   const slopeFactor = slopeFactorText ? parseLookupNumber(slopeFactorText) : null
   if (slopeFactorText && slopeAddendText) return unavailable(`Enter either a ${operation} slope multiplier or an additive correction, not both.`)
