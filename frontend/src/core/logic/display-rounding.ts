@@ -10,6 +10,11 @@
  */
 
 
+/** Removes binary representation noise (0.3 * 10 = 3.0000000000000004) before ceil/floor. */
+function snapScaled(scaled: number): number {
+  return Number(scaled.toPrecision(12))
+}
+
 /**
  * Apply conservative upward rounding to a mass or distance value and
  * format it to the specified number of decimal places.
@@ -24,7 +29,7 @@
  */
 export function formatMassConservative(value: number, decimals: number = 1): string {
   const factor = Math.pow(10, decimals)
-  return (Math.ceil(value * factor) / factor).toFixed(decimals)
+  return (Math.ceil(snapScaled(value * factor)) / factor).toFixed(decimals)
 }
 
 /**
@@ -41,7 +46,28 @@ export function formatMassConservative(value: number, decimals: number = 1): str
  */
 export function formatFuelConservative(value: number, decimals: number = 1): string {
   const factor = Math.pow(10, decimals)
-  return (Math.floor(value * factor) / factor).toFixed(decimals)
+  return (Math.floor(snapScaled(value * factor)) / factor).toFixed(decimals)
+}
+
+/**
+ * Like {@link formatMassConservative}, but a positive value below one display
+ * step is shown as `<0.1` (for one decimal) instead of a rounded figure.
+ */
+export function formatMassConservativeNonZero(value: number, decimals: number = 1): string {
+  return belowStep(value, decimals) ?? formatMassConservative(value, decimals)
+}
+
+/**
+ * Like {@link formatFuelConservative}, but a positive value that would floor
+ * to zero is shown as `<0.1` (for one decimal) rather than `0.0`.
+ */
+export function formatFuelConservativeNonZero(value: number, decimals: number = 1): string {
+  return belowStep(value, decimals) ?? formatFuelConservative(value, decimals)
+}
+
+function belowStep(value: number, decimals: number): string | null {
+  const step = 1 / Math.pow(10, decimals)
+  return value > 0 && snapScaled(value) < step ? `<${step.toFixed(decimals)}` : null
 }
 
 /**

@@ -47,12 +47,12 @@ describe('shared current fuel print presentation', () => {
     p.consumption.value = '10'; p.trip.value = '120'; p.reserve.value = '300'
     const fuel = assembleMbPrint(source.value, new Date())!.fuel!
     expect(fuel.warnings).toEqual(['Insufficient fuel for the entered trip plus reserve.', 'Usable fuel is insufficient even for the reserve alone.'])
-    expect(fuel.rows).toContainEqual(expect.objectContaining({ label: 'Fuel shortfall', value: '30 kg [UNVERIFIED]', warnings: fuel.warnings }))
-    expect(fuel.rows).toContainEqual(expect.objectContaining({ label: 'Estimated arrival mass', value: '520 kg [UNVERIFIED]' }))
-    expect(fuel.rows).toContainEqual(expect.objectContaining({ label: 'Usable fuel remaining on arrival', value: '20 kg [UNVERIFIED]' }))
+    expect(fuel.rows).toContainEqual(expect.objectContaining({ label: 'Fuel shortfall', value: '30.0 kg [UNVERIFIED]', warnings: fuel.warnings }))
+    expect(fuel.rows).toContainEqual(expect.objectContaining({ label: 'Estimated arrival mass', value: '520.0 kg [UNVERIFIED]' }))
+    expect(fuel.rows).toContainEqual(expect.objectContaining({ label: 'Usable fuel remaining on arrival', value: '20.0 kg [UNVERIFIED]' }))
     await wrapper.get('button').trigger('click')
     expect(document.body.textContent).not.toContain('WARN-FE-001')
-    expect([...document.querySelectorAll('td.briefing-warning')].find(cell => cell.textContent?.includes('30 kg [UNVERIFIED]'))?.textContent).toContain('Insufficient fuel for the entered trip plus reserve.')
+    expect([...document.querySelectorAll('td.briefing-warning')].find(cell => cell.textContent?.includes('30.0 kg [UNVERIFIED]'))?.textContent).toContain('Insufficient fuel for the entered trip plus reserve.')
     expect(p.presentation.value.warnings[0]).toContain('WARN-FE-001')
     document.querySelector<HTMLButtonElement>('.mb-print-controls button')!.click()
     await nextTick()
@@ -83,7 +83,7 @@ describe('shared current fuel print presentation', () => {
     const fuel = assembleMbPrint(source.value, new Date())!.fuel!
     expect(fuel.cgReason).toBeNull()
     expect(fuel.pathAssessment).toBe(p.pathAssessment.value)
-    expect(fuel.rows).toContainEqual(expect.objectContaining({ label: 'Estimated arrival mass', value: '520 kg [UNVERIFIED]' }))
+    expect(fuel.rows).toContainEqual(expect.objectContaining({ label: 'Estimated arrival mass', value: '520.0 kg [UNVERIFIED]' }))
     expect(fuel.rows.map(r => r.label)).not.toContain('Total endurance')
     expect(fuel.warnings).toEqual([])
     for (const raw of ['', '-1', 'NaN', '1e2', '40.001']) {
@@ -123,23 +123,23 @@ describe('shared current fuel print presentation', () => {
     expect(p.arrivalCg.value).toEqual({ ok: false, reason })
     const fuel = assembleMbPrint(source.value, new Date())!.fuel!
     expect(fuel.cgReason).toBe(reason)
-    expect(fuel.rows).toContainEqual(expect.objectContaining({ label: 'Estimated arrival mass', value: '560 kg [UNVERIFIED]' }))
+    expect(fuel.rows).toContainEqual(expect.objectContaining({ label: 'Estimated arrival mass', value: '560.0 kg [UNVERIFIED]' }))
     expect(fuel.rows.some(row => row.label === 'Estimated arrival CG')).toBe(false)
     await wrapper.get('button').trigger('click')
     expect(document.body.textContent).toContain(reason)
-    expect(document.body.textContent).toContain('560 kg [UNVERIFIED]')
+    expect(document.body.textContent).toContain('560.0 kg [UNVERIFIED]')
     p.directTripFuel.value = '21'
     window.dispatchEvent(new Event('beforeprint'))
     expect(document.querySelector('.mb-print-root')!.getAttribute('data-print-invalid')).toBe('true')
     await nextTick()
-    expect(document.body.textContent).not.toContain('560 kg [UNVERIFIED]')
+    expect(document.body.textContent).not.toContain('560.0 kg [UNVERIFIED]')
     wrapper.unmount()
   })
   it.each(['input', 'method', 'sequence', 'loading', 'below-unusable'] as const)('synchronously blocks native print on %s before parent render, never silently falls back', async change => {
     const { planning: p, wrapper, store } = setup()
     p.method.value = 'direct'; p.directTripFuel.value = '20'
     await wrapper.get('button').trigger('click')
-    expect(document.body.textContent).toContain('520 kg [UNVERIFIED]')
+    expect(document.body.textContent).toContain('520.0 kg [UNVERIFIED]')
     if (change === 'input') p.directTripFuel.value = '21'
     if (change === 'method') p.method.value = 'duration'
     if (change === 'sequence') p.sequence.value = 'New sequence'
@@ -150,7 +150,7 @@ describe('shared current fuel print presentation', () => {
     window.dispatchEvent(new Event('beforeprint'))
     expect(document.querySelector('.mb-print-root')!.getAttribute('data-print-invalid')).toBe('true')
     await nextTick()
-    expect(document.body.textContent).not.toContain('520 kg [UNVERIFIED]')
+    expect(document.body.textContent).not.toContain('520.0 kg [UNVERIFIED]')
     expect(document.querySelectorAll<HTMLButtonElement>('.mb-print-controls button')[1]!.disabled).toBe(true)
     document.querySelector<HTMLButtonElement>('.mb-print-controls button')!.click()
     await nextTick()

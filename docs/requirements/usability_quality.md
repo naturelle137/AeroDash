@@ -18,11 +18,13 @@ The system shall adapt the layout to ensure all critical flight data (Envelope, 
 
 The system shall display numerical values with decimal places `m=3, cm=1, mm=0, in=2, kg/lb/L/gal=1`.
 
+**Status:** Fuel & Endurance results show kg with one decimal; a positive value below 0.1 shows as `<0.1`. Pilot-entered inputs keep the entered precision. Test: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
+
 ### REQ-UQ-004: Conservative Rounding Strategy
 
 When displaying a safety-critical mass, the system shall round upward.
 
-**Status:** Implemented. Test: `frontend/src/core/logic/display-rounding.spec.ts`.
+**Status:** Implemented, including trip, reserve, required and shortfall fuel and displayed takeoff and arrival mass in Fuel & Endurance. Test: `frontend/src/core/logic/display-rounding.spec.ts`.
 
 ### REQ-UQ-005: Active Unit Display
 
