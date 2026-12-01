@@ -20,13 +20,13 @@ The system shall provide aircraft profiles in a portable structured format.
 
 When equivalent physical inputs are expressed in different supported units, the system shall return physically equivalent calculation results.
 
-**Status:** Partial. Equivalence of kg/lb, m/in/ft, L/gal, wind speed units and hPa/inHg/mmHg QNH is tested in `frontend/src/core/logic/unit-equivalence.spec.ts` and `frontend/src/core/logic/unit-normalization.spec.ts`. No input path exists for °F, moment, distance (km/mi/nm) or altitude in m outside runway and field elevation, so no equivalence is checked for them.
+**Status:** Partial. Equivalence of kg/lb, m/in/ft, L/gal, wind speed units hPa/inHg/mmHg QNH and °C/°F temperature is tested in `frontend/src/core/logic/unit-equivalence.spec.ts`, `frontend/src/core/logic/unit-normalization.spec.ts` and `frontend/src/core/logic/temperature.spec.ts`. No input path exists for moment, distance (km/mi/nm) or altitude in m outside runway and field elevation, so no equivalence is checked for them.
 
 ### REQ-SYS-004: Supported Units
 
 The system shall accept input in these units: volume L/US gal; mass kg/lb; speed km/h, mph, kt, m/s; arm m/in/ft; moment kg·m/in-lb/ft-lb; temperature °C/°F (Weather and Performance pilot entries); altitude ft/m; distance km/mi/nm; pressure hPa/inHg/mmHg.
 
-**Status:** Partial. Symbols for every listed kind are pinned in `frontend/src/core/domain/units.spec.ts`. Inputs exist for volume and mass (fuel and station entry), wind speed (all four units), runway and field elevation (m/ft) and QNH (hPa/inHg/mmHg). No input accepts °F (only as a declared source unit of imported performance tables), moment in-lb/ft-lb, distance km/mi/nm, or speed other than wind; temperature fields are °C only.
+**Status:** Partial. Symbols for every listed kind are pinned in `frontend/src/core/domain/units.spec.ts`. Inputs exist for volume and mass (fuel and station entry), wind speed (all four units), runway and field elevation (m/ft), QNH (hPa/inHg/mmHg) and Weather and Performance temperature (°C/°F; `frontend/src/core/logic/temperature.spec.ts`). No input accepts moment in-lb/ft-lb, distance km/mi/nm, or speed other than wind.
 
 ### REQ-SYS-005: Update Available Notification
 
