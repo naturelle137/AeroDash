@@ -332,3 +332,13 @@ The system shall round displayed electric remaining energy, margins and enduranc
 When entering direct Trip Fuel or average consumption, the system shall accept kg (default), lb, L and US gal (per hour for consumption) beside the field, convert in the P1 core without rounding, and never reinterpret an entered number when the unit changes. Volume units shall use the single density of the fuel types the available tanks may hold, show that density, and be unavailable with a reason when a type is unknown or densities differ; no fallback density applies. Drafts and handover files keep the units (absent means kg) and the Briefing Pack shows the entered value with its unit next to the kg result.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/fuel-mass.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
+
+### REQ-FE-055: Ambiguous planning input
+
+When a fuel or electric planning input contains a comma followed by exactly three digits, the system shall reject it as ambiguous between decimal and thousands separators.
+
+### REQ-FE-056: Ambiguous input explanation
+
+When rejecting an ambiguous planning input, the system shall explain both possible readings.
+
+**Status:** Implemented. Tests: fuel and electric card integration specs and offline draft and handover scenarios.

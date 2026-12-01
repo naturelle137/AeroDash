@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ambiguousCommaMessage } from '../services/planning-decimal'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
 import { FUEL_UNIT_LABELS, useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
@@ -131,6 +132,7 @@ const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit
         separate from that all-usable-burned point.
       </p>
     </div>
+    <p v-else-if="fuel.ok && presentation.reason === ambiguousCommaMessage" role="status">{{ presentation.reason }}</p>
     <p v-else-if="fuel.ok && arrival && !arrival.ok" role="status">
       Arrival estimate unavailable: {{ arrival.reason }}
     </p>

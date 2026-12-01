@@ -110,3 +110,22 @@ describe('electric energy budget', () => {
     expect(wrapper.text()).toContain('Difference to reserve floor-0.001 kWh')
   })
 })
+
+describe('ambiguous electric inputs', () => {
+  it.each(['#energy-available', '#energy-power', '#energy-trip', '#energy-reserve'])('rejects %s and accepts unambiguous decimals', async (field) => {
+    setActivePinia(createPinia())
+    const store = useMassBalanceStore()
+    store.aircraft = { id: 'one', powertrain: 'electric', batteryPack: { usableEnergyKwh: 30, reserveFloorKwh: 5 } } as typeof store.aircraft
+    const wrapper = mount(ElectricEnergyCard, { props: { planning: useElectricPlanning() } })
+    for (const id of ['#energy-available', '#energy-power', '#energy-trip', '#energy-reserve']) await wrapper.get(id).setValue('12')
+    await wrapper.get(field).setValue('1,200')
+    expect(wrapper.text()).toContain('decimal separator or a thousands separator')
+    expect(wrapper.find('[aria-label="Estimated energy budget"]').exists()).toBe(false)
+    for (const value of ['12,5', '12,50', '12.500']) {
+      await wrapper.get(field).setValue(value)
+      expect(wrapper.text()).not.toContain('decimal separator or a thousands separator')
+      expect(wrapper.find('[aria-label="Estimated energy budget"]').exists()).toBe(true)
+    }
+    wrapper.unmount()
+  })
+})
