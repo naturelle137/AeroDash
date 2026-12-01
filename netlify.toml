@@ -1,7 +1,49 @@
-# CI449 technical promotion and inherited evidence probes must not publish.
-# Netlify: ignore exit 0 cancels Git builds; build hooks bypass ignore, so
-# command also fails closed. E3 owns any reviewed restoration of deployment.
+# Netlify publishes ONLY production deploys of branch main, and only after CI.
+# Everything else (deploy previews, branch deploys, dev, unset/unknown values,
+# production of another branch) is cancelled by `ignore` (exit 0 = cancel,
+# exit 1 = build) and refused again by `command`, because build hooks bypass
+# `ignore`. Unset or unknown values fail closed.
+# "After green CI": GitHub must report a successful check "CI Required" from
+# github-actions (app id 15368) for COMMIT_REF. While the push CI of a fresh
+# merge is still running, the same check on the head of the merged PR counts if
+# that head has an identical git tree. A failed "CI Required" on COMMIT_REF
+# always blocks; so does any API error. Public GitHub API only, no token.
 [build]
   base = "."
-  ignore = "echo 'CI449: Netlify publication disabled'; exit 0"
-  command = "echo 'CI449: Netlify publication disabled' >&2; exit 1"
+  publish = "frontend/dist"
+  ignore = '''[ "$CONTEXT" = production ] && [ "$BRANCH" = main ] && exit 1; exit 0'''
+  command = '''
+    if [ "$CONTEXT" != production ] || [ "$BRANCH" != main ]; then
+      echo "Netlify publishes only production builds of main (got CONTEXT=$CONTEXT BRANCH=$BRANCH)" >&2
+      exit 1
+    fi
+    node -e '
+      const ref = process.env.COMMIT_REF || ""
+      if (!/^[0-9a-f]{40}$/.test(ref)) throw new Error("COMMIT_REF missing or invalid")
+      const api = "https://api.github.com/repos/naturelle137/AeroDash"
+      const get = async (path) => {
+        const res = await fetch(api + path, { headers: { accept: "application/vnd.github+json", "user-agent": "netlify-build" } })
+        if (!res.ok) throw new Error("GitHub API " + path + " -> " + res.status)
+        return res.json()
+      }
+      const runs = async (sha) => (await get("/commits/" + sha + "/check-runs?per_page=100")).check_runs
+        .filter((c) => c.name === "CI Required" && c.app && c.app.id === 15368)
+      const failed = (r) => r.some((c) => c.status === "completed" && c.conclusion !== "success")
+      const passed = (r) => r.some((c) => c.conclusion === "success")
+      const main = async () => {
+        const own = await runs(ref)
+        if (failed(own)) throw new Error("CI Required failed on " + ref)
+        if (passed(own)) return "CI Required green on " + ref
+        const pr = (await get("/commits/" + ref + "/pulls")).find((p) => p.merge_commit_sha === ref && p.merged_at && p.base.ref === "main")
+        if (!pr) throw new Error("CI Required not green on " + ref + " and no merged PR found")
+        const head = pr.head.sha
+        const trees = await Promise.all([get("/commits/" + ref), get("/commits/" + head)])
+        if (trees[0].commit.tree.sha !== trees[1].commit.tree.sha) throw new Error("merged PR head " + head + " has a different tree")
+        const headRuns = await runs(head)
+        if (failed(headRuns) || !passed(headRuns)) throw new Error("CI Required not green on PR head " + head)
+        return "CI Required green on identical-tree PR head " + head
+      }
+      main().then((m) => console.log(m), (e) => { console.error("Netlify publication blocked: " + e.message); process.exit(1) })
+    ' || exit 1
+    pnpm build
+  '''

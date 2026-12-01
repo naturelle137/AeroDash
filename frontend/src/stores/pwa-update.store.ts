@@ -14,6 +14,7 @@
 
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { useNotificationsStore } from '@/stores/notifications.store'
 
 export const usePwaUpdateStore = defineStore('pwaUpdate', () => {
   const needsUpdate = ref(false)
@@ -45,18 +46,22 @@ export const usePwaUpdateStore = defineStore('pwaUpdate', () => {
    * to render the PWA update banner (REQ-SYS-005, INFO-SYS-001).
    *
    * ## INFO-SYS-001 — Notification Strategy
-   * The direct banner rendered by `App.vue` (`v-if="pwaStore.needsUpdate"`) IS
-   * the INFO-SYS-001 notification for this specific case. This is an intentional
-   * architectural exception: the PWA update banner must be rendered at the
-   * app-shell level (above the router view) so it remains visible on every page,
-   * which cannot be achieved via the centralized `useNotificationStore` bus
-   * without bypassing the store routing layer. This decision is documented in
-   * ADR-007 (PWA update lifecycle).
-   * See also REQ-SYS-007 and REQ-SYS-008 for the general notification
-   * requirements.
+   * The notice is published as INFO to the shared notification interface
+   * (module `appUpdate`, REQ-SYS-007); `App.vue` still renders the banner at
+   * app-shell level from `needsUpdate`. It is removed when the update is applied.
    */
   function onNeedsRefresh(): void {
     needsUpdate.value = true
+    useNotificationsStore().replace('appUpdate', [
+      {
+        id: 'INFO-SYS-001',
+        severity: 'INFO',
+        message: 'A new version of AeroDash is available.',
+        persistent: true,
+        dismissible: false,
+        action: { label: 'Reload to update', event: 'pwa-update-apply' },
+      },
+    ])
   }
 
   function setUpdateSW(fn: (reloadPage?: boolean) => Promise<void>): void {
@@ -64,6 +69,7 @@ export const usePwaUpdateStore = defineStore('pwaUpdate', () => {
   }
 
   async function applyUpdate(): Promise<void> {
+    useNotificationsStore().clear('appUpdate')
     if (_updateSW) {
       await _updateSW(true)
     } else {
