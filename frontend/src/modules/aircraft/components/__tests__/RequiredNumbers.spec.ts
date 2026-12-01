@@ -4,9 +4,14 @@ import { mount } from '@vue/test-utils'
 import WeighingReportsSection from '../WeighingReportsSection.vue'
 import WindLimitsSection from '../WindLimitsSection.vue'
 import BatteryPackSection from '../BatteryPackSection.vue'
+import EnvelopeSection from '../EnvelopeSection.vue'
+import LoadPointsSection from '../LoadPointsSection.vue'
+import { envelopeComplete, loadPointNumbersComplete } from '../../services/profile.validator'
 import { provideDecimalValidity } from '@/shared/composables/useDecimalValidity'
 import type {
   AircraftProfileBatteryPack,
+  AircraftProfileCertificationCategory,
+  AircraftProfileLoadPoint,
   AircraftProfileWeighingReport,
   AircraftProfileWindLimit,
 } from '@/core/adapters/aircraft.schema'
@@ -124,5 +129,120 @@ describe('Fleet mandatory numbers', () => {
     await type(wrapper, 't-usable-energy', '')
     expect(invalid()).toBe(true)
     expect((model.value as AircraftProfileBatteryPack).usableEnergyKwh).toBeNaN()
+  })
+})
+
+describe('Fleet envelope and fuel tank numbers (cleared is flagged, not 0)', () => {
+  const cat = (): AircraftProfileCertificationCategory => ({
+    category: 'Normal',
+    mtom: 1000,
+    maxZeroFuelMass: null,
+    graphType: 'arm',
+    envelope: [
+      { armOrMoment: 0.9, mass: 600 },
+      { armOrMoment: 0.9, mass: 1000 },
+      { armOrMoment: 1.2, mass: 1000 },
+      { armOrMoment: 1.2, mass: 600 },
+    ],
+  })
+  const cats = (m: unknown) => m as AircraftProfileCertificationCategory[]
+
+  it('loading an existing envelope raises no flag', () => {
+    expect(host(EnvelopeSection, [cat()]).invalid()).toBe(false)
+  })
+
+  it('cleared MTOM, point arm and point mass are flagged; re-entry and typed 0 clear the flag', async () => {
+    const { wrapper, model, invalid } = host(EnvelopeSection, [cat()])
+    await type(wrapper, 't-mtom-0', '')
+    expect(invalid()).toBe(true)
+    expect(cats(model.value)[0]!.mtom).toBeNaN()
+    await type(wrapper, 't-mtom-0', '950')
+    expect(invalid()).toBe(false)
+    expect(cats(model.value)[0]!.mtom).toBe(950)
+
+    await type(wrapper, 't-env-arm-0-1', '')
+    expect(invalid()).toBe(true)
+    expect(cats(model.value)[0]!.envelope[1]!.armOrMoment).toBeNaN()
+    await type(wrapper, 't-env-arm-0-1', '0')
+    expect(invalid()).toBe(false)
+    expect(cats(model.value)[0]!.envelope[1]!.armOrMoment).toBe(0)
+
+    await type(wrapper, 't-env-mass-0-2', '')
+    expect(invalid()).toBe(true)
+    expect(cats(model.value)[0]!.envelope[2]!.mass).toBeNaN()
+    expect(envelopeComplete(cats(model.value)[0]!)).toBe(false)
+    await type(wrapper, 't-env-mass-0-2', '0')
+    expect(invalid()).toBe(false)
+    expect(envelopeComplete(cats(model.value)[0]!)).toBe(true)
+  })
+
+  it('a new point starts empty and blocks; removing it clears the flag', async () => {
+    const { wrapper, model, invalid } = host(EnvelopeSection, [cat()])
+    await wrapper.find('.btn-add-row').trigger('click')
+    await nextTick()
+    const pts = cats(model.value)[0]!.envelope
+    expect(pts).toHaveLength(5)
+    expect(pts[4]!.armOrMoment).toBeNaN()
+    expect((wrapper.find('#t-env-mass-0-4').element as HTMLInputElement).value).toBe('')
+    expect(invalid()).toBe(true)
+    await wrapper.findAll('.btn-remove-row')[4]!.trigger('click')
+    await nextTick()
+    expect(invalid()).toBe(false)
+  })
+
+  it('a new category starts empty and blocks', async () => {
+    const { wrapper, model, invalid } = host(EnvelopeSection, [cat()])
+    await wrapper.find('.btn-add-category').trigger('click')
+    await nextTick()
+    expect(cats(model.value)[1]!.mtom).toBeNaN()
+    expect(invalid()).toBe(true)
+  })
+
+  const tank = (): AircraftProfileLoadPoint => ({
+    name: 'Main',
+    kind: 'fuel',
+    arm: 1.1,
+    armLookup: [],
+    operationalLimit: null,
+    defaultQuantity: 50,
+    unit: 'L',
+    allowableCategories: null,
+    fuelTank: { unusableFuel: 3, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] },
+  })
+
+  it('cleared unusable fuel is flagged, not stored as 0; typed 0 is accepted', async () => {
+    const { wrapper, model, invalid } = host(LoadPointsSection, [tank()])
+    await type(wrapper, 't-unusable-0', '')
+    expect(invalid()).toBe(true)
+    const lp = () => (model.value as AircraftProfileLoadPoint[])[0]!
+    expect(lp().fuelTank!.unusableFuel).toBeNaN()
+    expect(loadPointNumbersComplete(lp())).toBe(false)
+    await type(wrapper, 't-unusable-0', '0')
+    expect(invalid()).toBe(false)
+    expect(lp().fuelTank!.unusableFuel).toBe(0)
+    expect(loadPointNumbersComplete(lp())).toBe(true)
+  })
+
+  it('a new fuel tank starts with empty unusable fuel and arm; removal clears the flag', async () => {
+    const { wrapper, model, invalid } = host(LoadPointsSection, [] as AircraftProfileLoadPoint[])
+    const addTank = wrapper.findAll('button').find((b) => /fuel tank/i.test(b.text()))!
+    await addTank.trigger('click')
+    await nextTick()
+    const lp = (model.value as AircraftProfileLoadPoint[])[0]!
+    expect(lp.fuelTank!.unusableFuel).toBeNaN()
+    expect(lp.arm).toBeNull()
+    expect(loadPointNumbersComplete(lp)).toBe(false)
+    expect(invalid()).toBe(true)
+    await wrapper.find('.btn-remove-row').trigger('click')
+    await nextTick()
+    expect(invalid()).toBe(false)
+  })
+
+  it('an emptied default quantity keeps its documented default 0, shown to the pilot', async () => {
+    const { wrapper, model, invalid } = host(LoadPointsSection, [tank()])
+    await type(wrapper, 't-qty-0', '')
+    expect(invalid()).toBe(false)
+    expect((model.value as AircraftProfileLoadPoint[])[0]!.defaultQuantity).toBe(0)
+    expect(wrapper.text()).toContain('Empty means 0 L.')
   })
 })
