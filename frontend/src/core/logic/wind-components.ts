@@ -100,7 +100,8 @@ export function reconcileReferences(input: WindComponentInput, windDirection: nu
 export function computeWindComponents(input: WindComponentInput): WindComponentResult {
   const errors: Partial<Record<WindComponentField, string>> = {}
   // Entered text only: a missing or non-text field is rejected, never read as a number.
-  const raw: Partial<Record<string, unknown>> = typeof input === 'object' && input !== null ? input : {}
+  const untyped: unknown = input
+  const raw: Partial<Record<string, unknown>> = typeof untyped === 'object' && untyped !== null ? (untyped as Record<string, unknown>) : {}
   for (const field of ['runwayHeading', 'windDirection', 'windSpeed'] as const) {
     if (typeof raw[field] !== 'string') errors[field] = 'Enter a number as text.'
   }
