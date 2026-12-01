@@ -23,7 +23,7 @@ test('estimated distances appear in the briefing online and offline', async ({ p
   const perf = page.getByRole('region', { name: 'Performance', exact: true })
   async function calculate() {
     await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-    await perf.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+    await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
     await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
     await expect(perf.getByRole('group', { name: 'Takeoff raw distances' })).toContainText('418.0 mESTIMATED (CAA SSL 07)')
   }
@@ -69,7 +69,7 @@ test('landing estimate and its source appear in the briefing', async ({ page }, 
   await fuel.getByLabel('Trip Fuel (kg)').fill('0')
   const perf = page.getByRole('region', { name: 'Performance', exact: true })
   await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await perf.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+  await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
   const landing = perf.getByRole('group', { name: 'Landing raw distances' })
   await expect(landing).toContainText('701.4 mESTIMATED (CAA SSL 07)')
