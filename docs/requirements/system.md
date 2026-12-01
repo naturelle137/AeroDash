@@ -74,7 +74,7 @@ When a core calculation is requested, the system shall validate all module input
 
 If input validation fails, then the system shall emit an ERROR notification (`ERR-SYS-001`) containing the invalid field path and validation failure code.
 
-**Status:** Partial. M&B emits `ERR-SYS-001` with field path and code (`frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts`). The performance safety-factor adapter returns an `ERR-SYS-001` violation without field path or code (`frontend/src/core/logic/performance.safety-factor.ts`).
+**Status:** Implemented for Mass & Balance and the Performance adapter (no performance screen presents it yet). Test: `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.
 
 ### REQ-SYS-013: Session Payload Persistence
 
@@ -166,7 +166,7 @@ If input validation fails, then the system shall prevent the core calculation fr
 
 When an input-validation error is reported, the system shall identify its originating module in the notification context.
 
-**Status:** Partial. M&B sets context `MassBalance.Validation` (`frontend/src/modules/mass-balance/stores/mass-balance.store.ts`); no test asserts it and the performance adapter violation carries no module context.
+**Status:** Implemented (`MassBalance.Validation`, `Performance.Validation`). Test: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`.
 
 ### REQ-SYS-028: Session restoration
 
