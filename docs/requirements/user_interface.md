@@ -116,7 +116,7 @@ When Save or Export is triggered with a factor below the greater of the POH mini
 
 When an INFO notification is active, the system shall render it as a toast or banner.
 
-**Status:** Partial. The session-restore notice renders as a dismissible INFO banner in `MassBalanceView.vue`; no other INFO notification source exists and no test covers the banner rendering.
+**Status:** Implemented for the session-restore INFO banner, which the pilot can dismiss. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
 
 ### REQ-UI-019: CG Envelope Polygon Rendering
 
@@ -192,13 +192,13 @@ While the low-factor export warning is active, the system shall offer a confirma
 
 When a WARNING notification is active, the system shall render it as a dismissible alert or field indicator.
 
-**Status:** Partial. Mass & Balance WARNING notifications render as an alert banner and Performance `WARN-UI-001` as a field alert (`frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/src/modules/performance/views/PerformanceView.spec.ts`); the Mass & Balance banner has no dismiss control.
+**Status:** Implemented for the Mass & Balance banner. Dismissal is not stored and hides only that banner; a changed, or resolved and recurring, WARNING shows again; calculation, notifications list, export gate and summary are unchanged. Performance `WARN-UI-001` renders as a field alert. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`; `frontend/src/modules/performance/views/PerformanceView.spec.ts`; `frontend/tests/e2e/features/phase-b-flight-preparation/severity-rendering.feature`.
 
 ### REQ-UI-031: Critical rendering
 
 When a CRITICAL notification is active, the system shall render it as a blocking modal or flashing alert.
 
-**Status:** Partial. Export `CRIT-UI-001` and `CRIT-UI-002` render as blocking modal dialogs (`frontend/src/modules/export/mb-print.int.spec.ts`). Mass & Balance CRITICAL notifications render as a persistent alert banner with critical styling (`MassBalanceView.spec.ts`), neither modal nor flashing.
+**Status:** Implemented for the Mass & Balance banner as a flashing alert (1 flash per second) without dismiss control; with `prefers-reduced-motion` it is static, and a text label and thicker border carry the meaning. Export `CRIT-UI-001` and `CRIT-UI-002` render as blocking modal dialogs. Tests: as REQ-UI-030; `frontend/src/modules/export/mb-print.int.spec.ts`.
 
 ### REQ-UI-032: Flight-state points
 

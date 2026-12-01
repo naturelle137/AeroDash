@@ -566,6 +566,21 @@ function focusFirstIncompleteStation(): void {
   if (station) document.getElementById(`station-${station.index}`)?.focus()
 }
 const notifications = computed(() => store.notifications)
+
+// Dismissal is view-local and never persisted. It hides only the status banner
+// and only while the notification set (id + message) is unchanged; any change,
+// including resolution, makes the next occurrence show again.
+const notificationsKey = computed(() => notifications.value.map(n => `${n.id}\u0000${n.message}`).join('\n'))
+const dismissedWarningKey = ref<string | null>(null)
+watch(notificationsKey, (key) => {
+  if (key !== dismissedWarningKey.value) dismissedWarningKey.value = null
+})
+const warningBannerDismissed = computed(() => (
+  store.uiState === 'WARNING' && dismissedWarningKey.value === notificationsKey.value
+))
+function dismissWarningBanner(): void {
+  dismissedWarningKey.value = notificationsKey.value
+}
 const lastResult = computed(() => store.lastResult)
 
 // one-tap preset weights for occupant (non-fuel) stations. Fuel tanks
@@ -1346,12 +1361,24 @@ function onStartDemo(): void {
       <template v-else>
         <!-- Status banner (WARNING / ERROR_CRITICAL / VERIFIED_SAFE) -->
         <div
-          v-if="viewModel.bannerSeverity"
+          v-if="viewModel.bannerSeverity && !warningBannerDismissed"
           class="state-banner"
-          :class="`banner--${viewModel.bannerSeverity}`"
+          :class="[`banner--${viewModel.bannerSeverity}`, { 'banner--flashing': store.hasCriticalNotification }]"
           role="alert"
           :aria-live="viewModel.isError ? 'assertive' : 'polite'"
+          data-testid="state-banner"
         >
+          <strong v-if="viewModel.isWarning || viewModel.isError" class="state-banner__label">
+            {{ viewModel.isWarning ? 'WARNING' : 'CRITICAL' }}
+          </strong>
+          <button
+            v-if="viewModel.isWarning"
+            type="button"
+            class="state-banner__dismiss"
+            @click="dismissWarningBanner"
+          >
+            Dismiss warning
+          </button>
           <div
             v-for="n in notifications"
             :key="n.id"
@@ -2182,12 +2209,48 @@ function onStartDemo(): void {
 
 .banner--warning {
   background: var(--color-warning-bg);
-  border: 1px solid var(--color-warning);
+  border: 2px dashed var(--color-warning);
 }
 
+/* Border width and the text label carry severity without colour or motion. */
 .banner--critical {
   background: var(--color-critical-bg);
-  border: 1px solid var(--color-critical);
+  border: 3px solid var(--color-critical);
+}
+
+.state-banner__label {
+  font-size: var(--text-sm);
+  letter-spacing: 0.05em;
+}
+
+.state-banner__dismiss {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* One 1 s cycle: at most 1 flash per second, below the 2 Hz ceiling. */
+.banner--flashing {
+  animation: banner-flash 1s steps(1, end) infinite;
+}
+
+@keyframes banner-flash {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner--flashing {
+    animation: none;
+  }
 }
 
 .notification {
