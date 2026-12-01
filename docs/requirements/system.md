@@ -52,6 +52,8 @@ While connectivity is Offline, the system shall disable cloud sync, share-code g
 
 When a core calculation is requested, the system shall validate all module inputs against their input schema before calculation.
 
+**Status:** Implemented for fuel endurance, electric energy, trip arrival and envelope, wind components, pressure altitude, obstacle gradient and POH distance, interpolation and corrections; low-level interpolation and S9 correction helpers throw a typed error instead of returning a result. Test: `frontend/src/core/logic/invalid-input-rejection.spec.ts` (missing, wrong-type, non-finite and out-of-range input per entry point).
+
 ### REQ-SYS-012: Validation Failure Error Notification
 
 If input validation fails, then the system shall emit an ERROR notification (`ERR-SYS-001`) containing the invalid field path and validation failure code.
@@ -115,6 +117,8 @@ When connectivity returns to Online, the system shall re-enable network-dependen
 ### REQ-SYS-026: Reject invalid calculation inputs
 
 If input validation fails, then the system shall prevent the core calculation from executing.
+
+**Status:** Implemented for fuel endurance, electric energy, trip arrival and envelope, wind components, pressure altitude, obstacle gradient and POH distance, interpolation and corrections; low-level interpolation and S9 correction helpers throw a typed error instead of returning a result. Test: `frontend/src/core/logic/invalid-input-rejection.spec.ts` (missing, wrong-type, non-finite and out-of-range input per entry point).
 
 ### REQ-SYS-027: Validation context
 

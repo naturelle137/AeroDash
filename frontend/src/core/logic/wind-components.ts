@@ -88,7 +88,7 @@ export function reconcileReferences(input: WindComponentInput, windDirection: nu
   const wind = input.windReference ?? 'not-stated'
   if (runway === 'not-stated' || wind === 'not-stated') return { direction: windDirection, reference: { status: 'unreconciled' } }
   if (runway === wind) return { direction: windDirection, reference: { status: 'same', reference: runway } }
-  const variation = input.variation?.trim() ? parse(input.variation) : undefined
+  const variation = typeof input.variation === 'string' && input.variation.trim() ? parse(input.variation) : undefined
   if (variation === undefined || variation < 0 || variation > 180 || !input.variationDirection) return { direction: windDirection, reference: { status: 'unreconciled' } }
   const direction = input.variationDirection
   // true = magnetic + easterly variation
@@ -98,12 +98,21 @@ export function reconcileReferences(input: WindComponentInput, windDirection: nu
 }
 
 export function computeWindComponents(input: WindComponentInput): WindComponentResult {
+  const errors: Partial<Record<WindComponentField, string>> = {}
+  // Entered text only: a missing or non-text field is rejected, never read as a number.
+  const raw: Partial<Record<string, unknown>> = typeof input === 'object' && input !== null ? input : {}
+  for (const field of ['runwayHeading', 'windDirection', 'windSpeed'] as const) {
+    if (typeof raw[field] !== 'string') errors[field] = 'Enter a number as text.'
+  }
+  if (typeof raw.unit !== 'string') errors.unit = 'Select a wind speed unit.'
+  if (raw.variation !== undefined && typeof raw.variation !== 'string') errors.variation = 'Variation must be a number from 0 to 180 degrees.'
+  if (Object.keys(errors).length) return { status: 'invalid', errors }
+
   const heading = input.runwayHeading.trim()
   const direction = input.windDirection.trim()
   const speedText = input.windSpeed.trim()
   if (!heading && !direction && !speedText) return { status: 'incomplete' }
 
-  const errors: Partial<Record<WindComponentField, string>> = {}
   const unit = WIND_SPEED_UNITS.find((u) => u === input.unit)
   if (!unit) errors.unit = 'Select a wind speed unit.'
 
