@@ -108,6 +108,8 @@ When Save or Export is triggered with a factor below the greater of the POH mini
 
 When an INFO notification is active, the system shall render it as a toast or banner.
 
+**Status:** Implemented for the session-restore INFO banner, which the pilot can dismiss. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
+
 ### REQ-UI-019: CG Envelope Polygon Rendering
 
 The system shall render the active CG envelope polygon as the loading-chart background.
@@ -176,9 +178,13 @@ While the low-factor export warning is active, the system shall offer a confirma
 
 When a WARNING notification is active, the system shall render it as a dismissible alert or field indicator.
 
+**Status:** Implemented for the Mass & Balance banner. Dismissal is not stored and hides only that banner; a changed, or resolved and recurring, WARNING shows again; calculation, notifications list, export gate and summary are unchanged. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`; `frontend/tests/e2e/features/phase-b-flight-preparation/severity-rendering.feature`.
+
 ### REQ-UI-031: Critical rendering
 
 When a CRITICAL notification is active, the system shall render it as a blocking modal or flashing alert.
+
+**Status:** Implemented for the Mass & Balance banner as a flashing alert (1 flash per second) without dismiss control; with `prefers-reduced-motion` it is static, and a text label and thicker border carry the meaning. Tests: as REQ-UI-030.
 
 ### REQ-UI-032: Flight-state points
 

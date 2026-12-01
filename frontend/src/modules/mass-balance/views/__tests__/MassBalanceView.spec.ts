@@ -301,6 +301,83 @@ describe('MassBalanceView integration', () => {
     expect(wrapper.text()).toContain('Station 0 limit exceeded')
   })
 
+  describe('severity rendering', () => {
+    const banner = (w: ReturnType<typeof mountView>) => w.find('[data-testid="state-banner"]')
+    async function warningView() {
+      mockedCalculate.mockReturnValue(
+        buildViolationResult([{ type: 'STATION_LIMIT_EXCEEDED', stationIndex: 0 }]),
+      )
+      const store = useMassBalanceStore()
+      store.loadProfile(mockProfile)
+      const wrapper = mountView()
+      await wrapper.find('input#station-0').setValue('80')
+      return { store, wrapper }
+    }
+
+    it('dismisses only the WARNING banner, keeping state and notification list', async () => {
+      const { store, wrapper } = await warningView()
+      const before = store.notifications.map(n => `${n.id}${n.message}`)
+      expect(banner(wrapper).text()).toContain('WARNING')
+      await wrapper.find('.state-banner__dismiss').trigger('click')
+      expect(banner(wrapper).exists()).toBe(false)
+      expect(store.uiState).toBe('WARNING')
+      expect(store.notifications.map(n => `${n.id}${n.message}`)).toEqual(before)
+      expect(wrapper.find('#active-notifications-heading').exists()).toBe(true)
+      expect(wrapper.text()).toContain('Station 0 limit exceeded')
+    })
+
+    it('shows a changed WARNING again', async () => {
+      const { store, wrapper } = await warningView()
+      await wrapper.find('.state-banner__dismiss').trigger('click')
+      store.notifications = [{ ...store.notifications[0]!, message: 'Different warning text' }]
+      await wrapper.vm.$nextTick()
+      expect(banner(wrapper).exists()).toBe(true)
+      expect(banner(wrapper).text()).toContain('Different warning text')
+    })
+
+    it('shows a resolved and recurring WARNING again', async () => {
+      const { wrapper } = await warningView()
+      await wrapper.find('.state-banner__dismiss').trigger('click')
+      mockedCalculate.mockReturnValue(buildSuccessResult())
+      await wrapper.find('input#station-0').setValue('50')
+      expect(banner(wrapper).classes()).toContain('banner--success')
+      mockedCalculate.mockReturnValue(
+        buildViolationResult([{ type: 'STATION_LIMIT_EXCEEDED', stationIndex: 0 }]),
+      )
+      await wrapper.find('input#station-0').setValue('80')
+      expect(banner(wrapper).classes()).toContain('banner--warning')
+    })
+
+    it('does not persist a WARNING dismissal across mounts', async () => {
+      const { wrapper } = await warningView()
+      await wrapper.find('.state-banner__dismiss').trigger('click')
+      wrapper.unmount()
+      const remounted = mountView()
+      await remounted.vm.$nextTick()
+      expect(banner(remounted).exists()).toBe(true)
+    })
+
+    it('renders CRITICAL flashing with a text label and no dismiss control', async () => {
+      mockedCalculate.mockReturnValue(buildViolationResult([{ type: 'MTOM_EXCEEDED' }]))
+      const store = useMassBalanceStore()
+      store.loadProfile(mockProfile)
+      const wrapper = mountView()
+      await wrapper.find('input#station-0').setValue('250')
+      expect(store.hasCriticalNotification || store.hasErrorNotification).toBe(true)
+      expect(banner(wrapper).text()).toContain('CRITICAL')
+      expect(wrapper.find('.state-banner__dismiss').exists()).toBe(false)
+    })
+
+    it('renders and dismisses the INFO session-restore banner', async () => {
+      localStorage.setItem('aerodash:session:payload', '{not json')
+      const wrapper = mountView()
+      await vi.waitFor(() => expect(wrapper.find('.session-drop-banner[data-reason="corrupt"]').exists()).toBe(true))
+      expect(wrapper.find('.session-drop-banner').text()).toContain('INFO-SYS-001')
+      await wrapper.find('.session-drop-banner__dismiss').trigger('click')
+      expect(wrapper.find('.session-drop-banner[data-reason="corrupt"]').exists()).toBe(false)
+    })
+  })
+
   it('renders ERROR_CRITICAL state with critical visuals', async () => {
     mockedCalculate.mockReturnValue(buildViolationResult([{ type: 'MTOM_EXCEEDED' }]))
     const store = useMassBalanceStore()
