@@ -152,9 +152,13 @@ The system shall display a one-sentence plain-language description for each cont
 
 When the user activates a contribution channel’s info tooltip, the system shall explain when to use that channel.
 
+**Status:** Implemented. Test: `frontend/src/shared/components/__tests__/ContributeCategoryGrid.spec.ts`, `frontend/tests/e2e/features/phase-sys-pwa/contribute.feature`.
+
 ### REQ-SYS-036: Issue data retention
 
 When the GitHub issue tab opens, the system shall discard the in-app report values.
+
+**Status:** Implemented. Test: `frontend/src/views/__tests__/ContributeView.int.spec.ts`, `frontend/tests/e2e/features/phase-sys-pwa/contribute.feature`.
 
 ### REQ-SYS-037: Issue transmission boundary
 

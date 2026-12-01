@@ -170,5 +170,36 @@ describe('ContributeView integration — popup-blocker fallback', () => {
     await flushPromises()
 
     expect(w.find('[data-testid="contribute-popup-blocked"]').exists()).toBe(false)
+    expect(w.find('[data-testid="contribute-bug-form"]').exists()).toBe(false)
+    expect(w.find('[data-testid="contribute-category-grid"]').exists()).toBe(true)
+    const status = w.find('[data-testid="contribute-handoff-status"]')
+    expect(status.attributes('role')).toBe('status')
+    expect(status.text()).toContain('handed to GitHub')
+  })
+
+  it('keeps the values while blocked and discards them when the fallback link is used', async () => {
+    openSpy.mockImplementation(() => null)
+    const w = mount(ContributeView, { attachTo: document.body })
+    await w.find('[data-testid="category-defect"]').trigger('click')
+    await flushPromises()
+    await w.find('[data-testid="bug-title"]').setValue('CG marker drifts')
+    await w.find('[data-testid="bug-description"]').setValue('CG marker drifts.')
+    await w.find('[data-testid="bug-reproduction"]').setValue('1. Open M&B.')
+    await w
+      .find('[data-testid="bug-severity"]')
+      .setValue('Major: Core functionality impaired, no workaround')
+    await w.find('[data-testid="bug-environment"]').setValue('iPad Safari')
+    await flushPromises()
+    await w.find('[data-testid="bug-submit"]').trigger('submit')
+    await flushPromises()
+
+    expect((w.find('[data-testid="bug-title"]').element as HTMLInputElement).value).toBe(
+      'CG marker drifts',
+    )
+    await w.find('[data-testid="contribute-popup-blocked-link"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="contribute-bug-form"]').exists()).toBe(false)
+    expect(w.find('[data-testid="contribute-popup-blocked"]').exists()).toBe(false)
+    expect(w.find('[data-testid="contribute-handoff-status"]').exists()).toBe(true)
   })
 })
