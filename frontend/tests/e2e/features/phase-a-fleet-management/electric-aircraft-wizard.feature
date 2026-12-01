@@ -20,7 +20,7 @@ Feature: Battery-electric aircraft wizard (Pipistrel Velis Electro)
     Then the wizard is on Step 2 — Certification and Envelope
 
     When the pilot sets MTOM to "600"
-    And the pilot confirms there are already 4 envelope points
+    And the pilot enters the four envelope points
     And the pilot clicks "Continue"
     Then the wizard is on Step 3 — Weighing Reports
 
@@ -66,6 +66,7 @@ Feature: Battery-electric aircraft wizard (Pipistrel Velis Electro)
 
     When the pilot clicks "Continue"
     And the pilot sets MTOM to "630"
+    And the pilot enters the four envelope points
     And the pilot clicks "Continue"
     And the pilot sets BEM to "433" and Empty CG to "1.882"
     And the pilot clicks "Continue"
@@ -80,6 +81,7 @@ Feature: Battery-electric aircraft wizard (Pipistrel Velis Electro)
     And the pilot fills in the Identity step with registration "D-TEST", manufacturer "<manufacturer>", model "<model>", ICAO "<icao>"
     And the pilot clicks "Continue"
     And the pilot sets MTOM to "<mtom>"
+    And the pilot enters the four envelope points
     And the pilot clicks "Continue"
     And the pilot sets BEM to "<bem>" and Empty CG to "<cg>"
     And the pilot clicks "Continue"
