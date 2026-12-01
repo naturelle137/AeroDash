@@ -29,7 +29,7 @@ test('electric landing distances use the unchanged takeoff mass and invalidate o
   const payload = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
   await payload.fill('100'); await payload.blur()
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await performance.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+  await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
   await expect(landing.locator('dd')).toHaveText(['370.0 m', '470.0 m'])
   await expect(performance.getByRole('list', { name: 'Masses used' }).or(performance.getByLabel('Masses used'))).toContainText('electric energy use does not reduce mass')

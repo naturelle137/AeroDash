@@ -27,6 +27,14 @@ describe('FlightPrepDraftSchema', () => {
     expect(FlightPrepDraftSchema.safeParse(validDraft()).success).toBe(true)
   })
 
+  it('loads drafts without a direct pressure altitude unit and rejects unknown units', () => {
+    const draft = validDraft()
+    expect('directUnit' in draft.performance.pressureAltitude).toBe(false)
+    expect(FlightPrepDraftSchema.safeParse(draft).success).toBe(true)
+    expect(FlightPrepDraftSchema.safeParse({ ...draft, performance: { ...draft.performance, pressureAltitude: { ...draft.performance.pressureAltitude, directUnit: 'm' } } }).success).toBe(true)
+    expect(FlightPrepDraftSchema.safeParse({ ...draft, performance: { ...draft.performance, pressureAltitude: { ...draft.performance.pressureAltitude, directUnit: 'km' } } }).success).toBe(false)
+  })
+
   it('rejects an empty aircraft id and a malformed timestamp', () => {
     expect(FlightPrepDraftSchema.safeParse({ ...validDraft(), aircraftId: '' }).success).toBe(false)
     expect(FlightPrepDraftSchema.safeParse({ ...validDraft(), savedAt: 'yesterday' }).success).toBe(false)

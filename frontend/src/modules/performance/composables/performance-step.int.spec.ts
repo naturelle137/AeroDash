@@ -122,6 +122,39 @@ it('carries the selected declared-date check into performance and invalidates it
   scope.stop()
 })
 
+it('looks up a direct pressure altitude entered in metres from its unrounded ft value', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const context = reactive<PerformanceStepContext>({
+      ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', revision: '',
+      takeoff: { status: 'ready', massKg: 900, origin: 'M&B' },
+      landing: { status: 'ready', massKg: 850, origin: 'trip arrival' },
+    })
+    const step = usePerformanceStep(() => context)
+    step.pa.method.value = 'direct'; step.temperature.value = '10'
+    step.pa.directUnit.value = 'm'; step.pa.direct.value = '304.8'
+    expect(step.presentation.value.groups[0]!.rows[0]!.value).toBe('220.0 m')
+    expect(step.presentation.value.conditions?.pressureAltitude).toBe('304.8 m (1000 ft, rounded up; unrounded value used), entered directly')
+    expect(step.presentation.value.inputs).toContainEqual({ label: 'Entered pressure altitude', value: '304.8 m' })
+    // Table limits (0 and 2000 ft) are inside the table after conversion; just above needs extrapolation.
+    for (const text of ['0', '609.6']) {
+      step.pa.direct.value = text
+      expect(step.presentation.value.groups[0]!.status).toBe('success')
+      expect(step.presentation.value.extrapolation).toBeNull()
+    }
+    step.pa.direct.value = '609.7'
+    expect(step.presentation.value.extrapolation).not.toBeNull()
+    // Ambiguous thousands commas stay rejected in metres.
+    step.pa.direct.value = '1,000'
+    expect(step.presentation.value.groups[0]!.status).toBe('blocked')
+    // Changing the unit keeps the physical altitude.
+    step.pa.directUnit.value = 'ft'; step.pa.direct.value = '1000'
+    step.pa.directUnit.value = 'm'
+    expect(step.pa.direct.value).toBe('304.8')
+  })
+  scope.stop()
+})
+
 it('keeps phase masses independent and invalidates synchronously on all source changes', () => {
   const scope = effectScope()
   scope.run(() => {

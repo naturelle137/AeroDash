@@ -68,7 +68,7 @@ for (const theme of ['light', 'dark'] as const) {
       await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
       await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
       await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-      await performance.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+      await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
       await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
       await performance.scrollIntoViewIfNeeded()
       await performance.screenshot({ path: `${OUT}/performance-${theme}-${w}.png` })
