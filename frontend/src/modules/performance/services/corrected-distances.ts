@@ -5,7 +5,7 @@ import { applyTecnamS9Corrections, TECNAM_S9_RULES, TECNAM_S9_SOURCE_IDS, type S
 import { isDampGrassCondition, isDepthCondition, isSnowCondition } from '@/core/logic/manual-runway'
 import { estimateFsmTakeoff, type FsmNotCredited } from '@/core/logic/performance.fsm-estimates'
 import { OPERATION_LABELS } from './correction-source-messages'
-import { formatFactorDown, formatMarginPercent, formatNumber, formatNumberUp, LOWER_AXIS_ESTIMATE } from './performance-presentation'
+import { formatFactorDown, formatNumber, formatNumberDown, formatNumberUp, formatSignedMargin, LOWER_AXIS_ESTIMATE } from './performance-presentation'
 import { parseLookupNumber, type GroupAssessment } from './poh-inspection'
 
 /** Pilot-entered conditions for one operation; raw text so an empty field is never zero. */
@@ -270,7 +270,7 @@ export function presentCorrectedOperation(
 /**
  * Compares the final distance over 50 ft with TORA (take-off) or LDA (landing). Equal distances are sufficient with zero margin.
  */
-function compareWithRunway(operation: Operation, requiredM: number, rollM: number, available: AvailableDistancesM | null): RunwayComparison {
+export function compareWithRunway(operation: Operation, requiredM: number, rollM: number, available: AvailableDistancesM | null): RunwayComparison {
   const takeoff = operation === 'takeoff'
   const useToda = takeoff && available?.toda !== undefined
   const availableLabel = takeoff ? (useToda ? 'TODA' : 'TORA') : 'LDA'
@@ -284,14 +284,14 @@ function compareWithRunway(operation: Operation, requiredM: number, rollM: numbe
   // With a clearway the 50 ft distance may use TODA, but the ground roll must still fit TORA.
   const rollFits = !useToda || rollM <= available!.tora
   const sufficient = absolute >= 0 && rollFits
-  const signed = `${absolute >= 0 ? '+' : '−'}${formatNumber(Math.abs(absolute), 1)} m`
-  const pct = percent === null ? '' : ` (${formatMarginPercent(percent)} %)`
+  const signed = `${formatSignedMargin(absolute)} m`
+  const pct = percent === null ? '' : ` (${formatSignedMargin(percent)} %)`
   return {
     status: sufficient ? 'sufficient' : 'insufficient', availableLabel, required,
-    available: `${formatNumber(availableM, 1)} m`, margin: `${signed}${pct}`,
+    available: `${formatNumberDown(availableM)} m`, margin: `${signed}${pct}`,
     summary: sufficient
       ? `Final distance over 50 ft fits the declared ${availableLabel}.`
-      : !rollFits ? `Runway insufficient: the final ground roll of ${formatNumber(rollM, 0)} m exceeds the declared TORA of ${formatNumber(available!.tora, 1)} m.`
+      : !rollFits ? `Runway insufficient: the final ground roll of ${formatNumber(rollM, 0)} m exceeds the declared TORA of ${formatNumberDown(available!.tora)} m.`
       : `Runway insufficient: the final distance over 50 ft exceeds the declared ${availableLabel}.`,
   }
 }

@@ -38,7 +38,7 @@ When a required occupant station has numeric mass zero, the system shall emit WA
 
 When displaying a required distance, the system shall round upward.
 
-**Status:** Implemented for Performance raw table distances (up) and the runway margin percentage (positive down, negative away from zero; an insufficient runway never shows `0.0 %`). Calculations stay unrounded. Test: `frontend/src/modules/performance/services/performance-presentation.spec.ts`.
+**Status:** Implemented for Performance raw table distances (up) the runway margin in metres and percent (positive down, negative away from zero; an insufficient runway never shows `0.0`) and declared TORA/TODA/LDA (down). Calculations stay unrounded. Test: `frontend/src/modules/performance/services/performance-presentation.spec.ts`.
 
 ### REQ-UQ-008: Endurance rounding
 
