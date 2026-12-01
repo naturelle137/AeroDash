@@ -69,3 +69,46 @@ describe('optional occupancy through the real input and math adapter', () => {
     expect(store.hasErrorNotification).toBe(true)
   })
 })
+
+describe('combined occupant station takes one aggregate mass', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  function setup() {
+    const store = useMassBalanceStore()
+    const profile = structuredClone(AIRCRAFT_CATALOGUE.find(p => p.registration === 'D-ECSM')!)
+    store.loadProfile(AircraftContextSchema.parse(profile))
+    return store
+  }
+
+  it('states the total and asks for no per-seat mass', () => {
+    const store = setup()
+    const wrapper = mount(MassStationInput, { props: { station: store.stations[0]!, occupantStation: true } })
+    expect(wrapper.text()).toContain('Total mass of all occupants at this station')
+    expect(wrapper.findAll('input[type="text"]')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('applies the zero-mass warning to the aggregate', () => {
+    const store = setup()
+    store.updateStationWeight(0, 0)
+    const warning = store.notifications.find(n => n.id === 'WARN-UQ-001')
+    expect(warning?.message).toContain(store.stations[0]!.name)
+    store.updateStationWeight(0, 150)
+    expect(store.notifications.some(n => n.id === 'WARN-UQ-001')).toBe(false)
+  })
+
+  it('applies optional occupancy to the aggregate', () => {
+    const store = setup()
+    store.updateStationWeight(1, 0)
+    expect(store.stations[1]!.mandatory).toBe(false)
+  })
+
+  it('applies the operational limit to the aggregate, not per seat', () => {
+    const store = setup()
+    const limit = store.aircraft!.loadPoints[0]!.operationalLimit!
+    store.updateStationWeight(0, limit)
+    expect(store.notifications.some(n => n.id === 'WARN-MB-005')).toBe(false)
+    store.updateStationWeight(0, limit + 1)
+    expect(store.notifications.some(n => n.id === 'WARN-MB-005')).toBe(true)
+  })
+})

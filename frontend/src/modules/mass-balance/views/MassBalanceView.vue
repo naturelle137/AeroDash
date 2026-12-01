@@ -81,6 +81,10 @@ const annotationStore = useAnnotationStore()
 const fleetStore = useFleetStore()
 const activeAircraftStore = useActiveAircraftStore()
 const sessionPersistenceStore = useSessionPersistenceStore()
+function isOccupantStation(index: number): boolean {
+  const lp = store.aircraft?.loadPoints[index]
+  return !!lp && resolveStationKind(lp) === 'occupant'
+}
 function isOptionalOccupant(index: number): boolean {
   const lp = store.aircraft?.loadPoints[index]
   return !!lp && resolveStationKind(lp) === 'occupant' && !requiresOccupancy(lp)
@@ -1423,6 +1427,7 @@ function onStartDemo(): void {
                 :presets="presetsForStation(station.index)"
                 :passenger-profiles="passengerProfilesForStation(station.index)"
                 :optional-occupant="isOptionalOccupant(station.index)"
+                :occupant-station="isOccupantStation(station.index)"
                 :disabled="viewModel.inputsDisabled"
                 @update:weight="onStationWeightChange(station.index, $event)"
               />

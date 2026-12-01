@@ -102,7 +102,7 @@ The system shall determine occupancy from the configured value rather than the s
 
 While a station represents combined crew/passenger seating, the system shall require only the aggregate occupant mass.
 
-**Status:** Not implemented. No combined crew/passenger station kind exists in the schema or Mass & Balance inputs.
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/occupancy.int.spec.ts`.
 
 ### REQ-UQ-018: Non-occupant zero
 
