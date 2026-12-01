@@ -1,10 +1,12 @@
 import { modelQnh } from '@/core/logic/model-qnh'
 import type { MetarValues } from './metar-values'
 
-/** Normalises one decimal comma or point to a point; returns '' for repeated or mixed separators. */
+const PLAIN_DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/
+
+/** Normalises one decimal comma or point to a point; returns '' for anything but a plain signed decimal (no exponent, hex, binary, repeated or mixed separators). */
 export function normalizeDecimal(value: string): string {
-  const trimmed = value.trim()
-  return (trimmed.match(/[.,]/g)?.length ?? 0) > 1 ? '' : trimmed.replace(',', '.')
+  const normalized = value.trim().replace(',', '.')
+  return PLAIN_DECIMAL.test(normalized) ? normalized : ''
 }
 
 /** A comma followed by exactly three digits reads as a thousands separator, which hPa values never use. */

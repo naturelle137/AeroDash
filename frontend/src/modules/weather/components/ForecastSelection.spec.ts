@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
+import { computeWindComponents } from '@/core/logic/wind-components'
 import ForecastSelection from './ForecastSelection.vue'
 
 afterEach(() => vi.restoreAllMocks())
@@ -485,8 +486,55 @@ it('sends comma-typed coordinates to the model service with a decimal point', as
   expect([params.get('latitude'), params.get('longitude')]).toEqual(['52.5', '13.4'])
   await request('52,5,1', '13,4')
   await request('91,0', '13,4')
+  for (const bad of ['0x10', '0b11', '1e1', '1E1', ' ', '1_0']) {
+    await request(bad, '13,4')
+    await request('52,5', bad)
+  }
   expect(fetchMock).toHaveBeenCalledTimes(1)
   view.unmount()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+it('applies nothing for non-decimal temperature, QNH, wind direction and speed', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2030-01-01T00:00:00'))
+  const view = mount(ForecastSelection)
+  const field = (label: string) => view.findAll('label').find(item => item.text().includes(label))!.get('input')
+  const button = (label: string) => view.findAll('button').find(item => item.attributes('aria-label') === label || item.text() === label)!
+  await field('Location').setValue('Test airfield')
+  await field('Local date').setValue('2030-06-01T12:30')
+  for (const bad of ['0x10', '0b11', '1e1', '1E1', ' ', '']) {
+    await field('Forecast temperature').setValue(bad)
+    await field('Forecast QNH').setValue(bad)
+    await field('Forecast wind speed').setValue(bad)
+    await field('Forecast wind direction').setValue('180')
+    expect(button('Apply forecast temperature').attributes('disabled')).toBeDefined()
+    expect(button('Apply forecast QNH').attributes('disabled')).toBeDefined()
+    expect(button('Apply forecast wind').attributes('disabled')).toBeDefined()
+    await field('Forecast wind speed').setValue('10')
+    await field('Forecast wind direction').setValue(bad)
+    expect(button('Apply forecast wind').attributes('disabled')).toBeDefined()
+  }
+  expect(view.emitted('apply')).toBeUndefined()
+  view.unmount()
+  vi.useRealTimers()
+})
+
+it('hands an accepted wind entry to the wind components unchanged', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2030-01-01T00:00:00'))
+  const view = mount(ForecastSelection)
+  const field = (label: string) => view.findAll('label').find(item => item.text().includes(label))!.get('input')
+  await field('Location').setValue('Test airfield')
+  await field('Local date').setValue('2030-06-01T12:30')
+  await field('Forecast wind speed').setValue('+10,5')
+  await field('Forecast wind direction').setValue('180,5')
+  await view.findAll('button').find(b => b.attributes('aria-label') === 'Apply forecast wind' || b.text() === 'Apply forecast wind')!.trigger('click')
+  const wind = (view.emitted('apply')![0] as unknown[])[1] as { wind: { direction: string; speed: string; unit: string } }
+  expect(wind.wind).toEqual({ direction: '180.5', speed: '+10.5', unit: 'kt' })
+  const result = computeWindComponents({ runwayHeading: '180', windDirection: wind.wind.direction, windSpeed: wind.wind.speed, unit: wind.wind.unit })
+  expect(result.status).toBe('valid')
+  view.unmount()
   vi.useRealTimers()
 })
