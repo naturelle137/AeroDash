@@ -432,4 +432,40 @@ describe('ResultSummary — exact-limit cross-check', () => {
     await w.setProps({ result: valid })
     expect(w.findAll(prompt)).toHaveLength(1)
   })
+
+  describe('load station table', () => {
+    const loadStations = [
+      { index: 0, kind: 'station' as const, mass: 80, arm: 1.5, moment: 120 },
+      { index: 3, kind: 'fuel' as const, mass: 45, arm: 2.4, moment: 108 },
+    ]
+
+    it('lists mass, arm and moment with units per loaded station', () => {
+      const wrapper = mount(ResultSummary, {
+        props: {
+          result: buildResult({ loadStations }),
+          limits: null,
+          canExport: false,
+          stationName: (i: number) => (i === 0 ? 'Pilot' : 'Main tank'),
+        },
+      })
+      const table = wrapper.get('[data-testid="load-station-table"]')
+      expect(table.findAll('thead th').map((h) => h.text())).toEqual([
+        'Station', 'Mass (kg)', 'Arm (m)', 'Moment (kg·m)',
+      ])
+      const rows = table.findAll('tbody tr').map((r) => [r.get('th').text(), ...r.findAll('td').map((d) => d.text())])
+      expect(rows).toEqual([
+        ['Pilot', '80.0', '1.500', '120.0'],
+        ['Main tank', '45.0', '2.400', '108.0'],
+      ])
+    })
+
+    it('shows no table without load stations or for a failed result', () => {
+      const none = mount(ResultSummary, { props: { result: buildResult(), limits: null, canExport: false } })
+      expect(none.find('[data-testid="load-station-table"]').exists()).toBe(false)
+      const failed = mount(ResultSummary, {
+        props: { result: buildResult({ success: false, loadStations }), limits: null, canExport: false },
+      })
+      expect(failed.find('[data-testid="load-station-table"]').exists()).toBe(false)
+    })
+  })
 })

@@ -6,13 +6,19 @@
 
 The system shall store for each aircraft: registration, manufacturer, model, ICAO type designator.
 
+**Status:** Implemented. Test: `frontend/src/core/adapters/aircraft.schema.spec.ts`.
+
 ### REQ-AD-002: Load Point Configuration
 
 The system shall allow the configuration of up to $20$ load points containing the following attributes: Name, arm/moment, optional operational limit, default quantity, unit, and optional allowable certification categories.
 
+**Status:** Implemented. Test: `frontend/src/core/adapters/aircraft.schema.spec.ts`.
+
 ### REQ-AD-003: Fuel Tank Configuration
 
 The system shall allow the configuration of up to 10 fuel tanks as a specific type of load point, extending it with the following additional attributes: Unusable fuel, permissible fuel types (MoGas, AvGas 100LL, Jet A-1, AvGas UL91, Diesel), and burn sequence order (ordinal position per named sequence, e.g., `Standard`, `Alternative`) for each tank across one or more named burn sequences.
+
+**Status:** Implemented. Test: `frontend/src/core/adapters/aircraft.schema.spec.ts`.
 
 ### REQ-AD-004: Weighing Report Data
 
@@ -24,6 +30,8 @@ The system shall store BEM, empty CG and date of weighing report.
 
 The system shall store flight envelope limits: graph type (arm or moment) and load range defined by a minimum of four and a maximum of 20 points (arm/moment + mass).
 
+**Status:** Implemented. Test: `frontend/src/core/adapters/aircraft.schema.spec.ts`.
+
 ### REQ-AD-006: Operating Cost Tracking
 
 The system shall store an aircraft’s cost per hour.
@@ -33,6 +41,8 @@ The system shall store an aircraft’s cost per hour.
 ### REQ-AD-007: Reference Datum Storage
 
 The system shall store the reference datum definition (description and location) for each aircraft.
+
+**Status:** Implemented. Test: `frontend/src/core/adapters/aircraft.schema.spec.ts`.
 
 ### REQ-AD-008: Performance Profile Definition
 
@@ -56,9 +66,13 @@ The system shall store checklists associated with each aircraft.
 
 The system shall store for each aircraft the available certification categories (Normal, Utility, Aerobatic) with a unique set of Mass & Balance limits (MTOM and CG Envelope polygon) per certification category.
 
+**Status:** Implemented. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/tests/e2e/features/phase-a-fleet-management/certification-category-switch.feature`.
+
 ### REQ-AD-012: Variable Loading Stations
 
 The system shall store loading station definitions as either a fixed scalar lever arm or a variable lookup table (Mass/Volume vs. Moment).
+
+**Status:** Implemented. Test: `frontend/src/core/adapters/aircraft.schema.spec.ts`.
 
 ### REQ-AD-013: Weighing Report Versioning
 
@@ -76,11 +90,13 @@ The system shall refuse a verification sign-off while no weighing report is vali
 
 The aircraft editor shall mark each weighing report whose "Valid From" date is after the current UTC date as not yet valid.
 
-**Status:** Implemented. Test: `frontend/src/core/adapters/aircraft.schema.spec.ts`.
+**Status:** Implemented. Tests: `frontend/src/core/logic/weighing-report-selection.spec.ts`, `frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.store.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`, `frontend/tests/e2e/features/phase-a-fleet-management/weighing-report-valid-from.feature`.
 
 ### REQ-AD-014: Original Unit Preservation
 
 The system shall store aircraft profile data (POH/AFM values and units of the values) in the original unit of the manufacturer's documentation.
+
+**Status:** Implemented. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.import.spec.ts`.
 
 ### REQ-AD-015: Surface Condition Factors
 
@@ -140,21 +156,31 @@ When the user exports an aircraft profile, the system shall exclude the operatin
 
 The system shall store whether the aircraft’s cost per hour includes fuel.
 
+**Status:** Implemented. Test: `frontend/src/core/adapters/aircraft.schema.spec.ts`.
+
 ### REQ-AD-025: Legacy powertrain
 
 If an existing aircraft record has no powertrain value, then the system shall treat it as `combustion`.
+
+**Status:** Implemented. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.repository.int.spec.ts`.
 
 ### REQ-AD-026: Combustion battery exclusion
 
 If a combustion aircraft profile contains a battery pack, then the system shall reject the profile.
 
+**Status:** Implemented. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.repository.int.spec.ts`.
+
 ### REQ-AD-027: Legacy owner preservation
 
 When loading or importing a profile with a string owner value, the system shall preserve that value exactly.
 
+**Status:** Implemented. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.store.spec.ts`.
+
 ### REQ-AD-028: Invalid owner rejection
 
 If a profile owner value is neither omitted, null nor a string, then the system shall reject the profile.
+
+**Status:** Implemented. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.store.spec.ts`.
 
 ## Design References
 

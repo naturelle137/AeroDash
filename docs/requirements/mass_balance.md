@@ -96,7 +96,7 @@ When a load station value changes, the system shall recalculate CG.
 
 When calculating mass and balance, the system shall provide geometric coordinates for the load points.
 
-**Status:** Partial; the zero-fuel, takeoff and landing CG points (mass, arm, moment) are provided and plotted. Coordinates for the individual load stations are not provided or plotted. Tests: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts`.
+**Status:** Implemented; the result exposes `loadStations` (fuel tanks at usable mass) and Mass & Balance lists them in a table. The chart plots no station arms. Tests: `frontend/src/core/logic/mass-balance.load-stations.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts`.
 
 ### REQ-MB-017: Landing CG
 
