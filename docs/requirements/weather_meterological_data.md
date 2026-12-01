@@ -12,7 +12,7 @@ When a user enters an ICAO airport code, the system shall retrieve the current M
 
 When a departure or arrival time is defined, the system shall retrieve forecast weather data (Temperature, QNH, Wind) for that specific time and location from a meteorological data service.
 
-**Status:** Approved. Gap: forecast providers do not always supply aviation QNH; the global model supplies no QNH and the DWD estimate is explicitly model-derived. Tests: `frontend/src/modules/weather/forecast.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/forecast-selection.feature`.
+**Status:** Partial. Temperature and wind are retrieved for US stations (NWS) and by coordinates (DWD ICON, global model); retrieval of QNH is missing because the global model supplies none and the DWD value is an explicitly labelled model estimate. Pilot-entered QNH covers the gap. Tests: `frontend/src/modules/weather/components/ForecastSelection.spec.ts`, `frontend/src/modules/weather/forecast.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/forecast-selection.feature`.
 
 ### REQ-WX-003: Weather Auto-population
 
@@ -106,41 +106,61 @@ Manual steady wind is compared with stored total-wind, tailwind and crosswind va
 
 When a user enters an ICAO airport code, the system shall retrieve the current TAF from the configured aviation weather service.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/TafView.spec.ts` (request URL, raw TAF, failure and offline), `frontend/src/modules/weather/WeatherPanel.spec.ts`.
+
 ### REQ-WX-011: Hard wind limit warning
 
 If a wind or gust component exceeds a stored Limit value, then the system shall emit CRITICAL `CRIT-WX-001` identifying that exceedance.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/wind-limits.spec.ts`, `frontend/src/modules/performance/components/ManualWindComponentPanel.spec.ts`.
 
 ### REQ-WX-012: Weather temperature population
 
 While forecast weather is unavailable, when the pilot selects a valid current METAR temperature, the system shall apply it to the Flight Prep temperature input.
 
+**Status:** Implemented. Test: `frontend/src/modules/weather/WeatherPanel.spec.ts` (pilot chooses the METAR temperature; nothing is applied automatically).
+
 ### REQ-WX-013: Weather QNH population
 
 While forecast weather is unavailable, when the pilot selects a valid current METAR QNH, the system shall apply it to the Flight Prep QNH input.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/WeatherPanel.spec.ts` (pilot chooses the METAR QNH; nothing is applied automatically).
 
 ### REQ-WX-014: Pilot-entered forecast application
 
 When the pilot selects a valid forecast value entered for a future local time and location, the system shall apply that value to Flight Prep with its manual provenance.
 
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (future selection, manual provenance in the applied source).
+
 ### REQ-WX-092: Decimal comma in forecast entries
 
 When the pilot enters forecast coordinates, temperature, QNH or wind with one decimal comma or point, the system shall treat both separators equally and pass the value on with a decimal point.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (comma and point, coordinates sent with a point).
 
 ### REQ-WX-093: Ambiguous decimal separators
 
 If a forecast entry contains more than one separator, or a QNH in hPa is a comma followed by exactly three digits, the system shall reject the value.
 
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (repeated, mixed and thousands separators rejected).
+
 ### REQ-WX-015: Forecast selection changes
 
 When the pilot changes the forecast phase, location or time, the system shall clear the entered forecast values.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (phase, location and time changes).
 
 ### REQ-WX-016: Pilot-declared QNH validity
 
 When the pilot declares a QNH validity interval, the system shall allow application only when the selected flight time is within its start-inclusive, end-exclusive interval.
 
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (start included, end excluded).
+
 ### REQ-WX-017: QNH unit drafts
 
 When the pilot switches forecast QNH units, the system shall retain the separate entry and its source details for each unit until the selection or QNH entry is cleared.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (both switch directions, cleared with the selection or entry).
 
 ## Design References
 
@@ -150,149 +170,223 @@ When the pilot switches forecast QNH units, the system shall retain the separate
 
 When the pilot clears the selected forecast QNH draft, the system shall retain the other unit’s draft.
 
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (other unit’s draft retained).
+
 ### REQ-WX-019: Manual QNH entry access
 
 When the pilot selects manual QNH entry, the system shall focus the forecast QNH input.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (focus moves to the QNH input).
 
 ### REQ-WX-020: Nonexistent local forecast times
 
 When a selected forecast time or declared QNH source or validity time does not exist in the device time zone, the system shall prevent application of the affected forecast value.
 
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (Europe/Berlin spring clock change for flight, QNH source and validity times).
+
 ### REQ-WX-021: Repeated local QNH times
 
 When a QNH flight, source or validity time occurs twice in the device time zone, the system shall require the pilot to confirm the displayed UTC interpretations before applying QNH.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (Europe/Berlin autumn clock change; flight and QNH application wait for confirmation).
 
 ### REQ-WX-022: QNH source time type
 
 When the pilot declares a QNH source time type, the system shall retain it with the applied QNH provenance.
 
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (time type in the applied provenance, per unit).
+
 ### REQ-WX-023: Current QNH before replacement
 
 While a pilot-entered forecast QNH is present, the system shall show the current Flight Prep QNH and its unit or indicate that it is empty.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (current Flight Prep QNH and unit shown before replacement). The empty state reads "not entered" for pilot entries and "empty" for the DWD estimate.
 
 ### REQ-WX-024: QNH validity feedback
 
 When a declared QNH validity interval cannot be applied, the system shall explain the validity error.
 
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (missing, reversed, before-start and at-end validity errors).
+
 ### REQ-WX-025: UTC QNH time entry
 
 When the pilot copies a representable UTC time to a QNH source or validity field, the system shall convert it to device-local time.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (UTC copy keeps the instant).
 
 ### REQ-WX-026: Unrepresentable UTC QNH time
 
 When a UTC time maps to the second occurrence of a repeated local time, the system shall reject copying it to a QNH time field.
 
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (second occurrence rejected).
+
 ### REQ-WX-027: UTC flight time entry
 
 When the pilot selects a representable UTC flight time, the system shall convert it to device-local time.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (UTC flight time converted to local time).
 
 ### REQ-WX-028: Unrepresentable UTC flight time
 
 When a UTC flight time maps to the second occurrence of a repeated local time, the system shall reject it.
 
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (second occurrence rejected).
+
 ### REQ-WX-060: Model gust forecast
 
 When a global model gust forecast is available for the selected hour, the system shall show the maximum gust for the preceding hour without applying it to calculations.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
 
 ### REQ-WX-061: Model precipitation probability
 
 When a global model precipitation probability is available for the selected hour, the system shall show the probability for the preceding hour without determining runway conditions.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
+
 ### REQ-WX-029: Model cloud cover and visibility
 
 When global model cloud cover or visibility is available for the selected hour, the system shall show it as model data without applying it to calculations.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
 
 ### REQ-WX-030: Model dew point
 
 When global model dew point is available for the selected hour, the system shall show it as model data without applying it to calculations.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
+
 ### REQ-WX-031: Model precipitation amount
 
 When a global model precipitation amount is available for the selected hour, the system shall show the total for the preceding hour without applying it to calculations.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
 
 ### REQ-WX-032: Model freezing level
 
 When a global model freezing level is available for the selected hour, the system shall show it in metres above mean sea level as model data without applying it to calculations.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
+
 ### REQ-WX-033: Model CAPE
 
 When a global model convective available potential energy is available for the selected hour, the system shall show it in J/kg as model data without applying it to calculations.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
 
 ### REQ-WX-034: Model cloud cover layers
 
 When global model low, mid or high cloud cover is available for the selected hour, the system shall show each available layer in percent as model data without applying it to calculations.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
+
 ### REQ-WX-035: Model snowfall
 
 When a global model snowfall is available for the selected hour, the system shall show it in centimetres for the preceding hour as model data without applying it to calculations.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
 
 ### REQ-WX-036: Model sea-level pressure
 
 When a global model mean sea-level pressure is available for the selected hour, the system shall show it in hectopascals labelled as not aviation QNH without applying it to calculations.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
+
 ### REQ-WX-037: Model weather classification
 
 When a global model WMO weather code of a known category is available for the selected hour, the system shall show its description as model data without applying it to calculations.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
 
 ### REQ-WX-038: Model boundary layer height
 
 When a global model boundary layer height is available for the selected hour, the system shall show it in metres as model data without applying it to calculations.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
+
 ### REQ-WX-039: Model relative humidity
 
 When a global model 2 m relative humidity is available for the selected hour, the system shall show it in percent as model data without applying it to calculations.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
 
 ### REQ-WX-040: Model lifted index
 
 When a global model lifted index is available for the selected hour, the system shall show it as model data without applying it to calculations.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
+
 ### REQ-WX-041: Model convective inhibition
 
 When a global model convective inhibition is available for the selected hour, the system shall show it in J/kg as model data without applying it to calculations.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
 
 ### REQ-WX-042: Model 80 m wind
 
 When a global model wind at 80 m above ground is available for the selected hour, the system shall show it in knots and true degrees as model data without applying it to calculations.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
+
 ### REQ-WX-043: Model 850 hPa wind
 
 When a global model wind at the 850 hPa pressure level is available for the selected hour, the system shall show it in knots and true degrees, with the model temperature and geopotential height where available, as model data without applying it to calculations.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
 
 ### REQ-WX-044: Model dew point spread
 
 When a global model 2 m temperature and dew point are both available for the selected hour, the system shall show their difference in °C as model data without applying it to calculations.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
+
 ### REQ-WX-045: Model daylight flag
 
 When a global model day or night flag is available for the selected hour, the system shall show it as a model sun-position value, not sunrise, sunset or legal night, without applying it to calculations.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
 
 ### REQ-WX-046: Model snow depth
 
 When a global model snow depth is available for the selected hour, the system shall show it in metres as model data without applying it to calculations.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
+
 ### REQ-WX-047: Model 700 hPa wind
 
 When a global model wind at the 700 hPa pressure level is available for the selected hour, the system shall show it in knots and true degrees, with the model geopotential height where available, as model data without applying it to calculations.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
 
 ### REQ-WX-048: Model 500 hPa wind
 
 When a global model wind at the 500 hPa pressure level is available for the selected hour, the system shall show it in knots and true degrees, with the model geopotential height where available, as model data without applying it to calculations.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
+
 ### REQ-WX-049: Model 925 hPa wind
 
 When a global model wind at the 925 hPa pressure level is available for the selected hour, the system shall show it in knots and true degrees, with the model geopotential height where available, as model data without applying it to calculations.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
 
 ### REQ-WX-050: Model 600 hPa wind
 
 When a global model wind at the 600 hPa pressure level is available for the selected hour, the system shall show it in knots and true degrees, with the model geopotential height where available, as model data without applying it to calculations.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
+
 ### REQ-WX-051: Model 800 hPa wind
 
 When a global model wind at the 800 hPa pressure level is available for the selected hour, the system shall show it in knots and true degrees, with the model geopotential height where available, as model data without applying it to calculations.
 
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast.spec.ts` (parsing and plausibility), `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (display as model data, nothing applied).
+
 ### REQ-WX-052: DWD model forecast
 
 When the pilot requests DWD model weather for valid coordinates and a future forecast hour, the system shall offer available temperature and wind values with their source and retrieval time.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (DWD request, source and retrieval time in the applied provenance), `frontend/src/modules/weather/forecast.spec.ts`.
 
 ### REQ-WX-053: TAF wind
 
@@ -309,6 +403,8 @@ While a METAR value is offered and no applicable forecast value exists for that 
 ### REQ-WX-062: Derived model altimeter estimate
 
 When valid DWD model surface pressure and matching grid elevation are available for the selected hour, the system shall offer their ISA-derived altimeter-setting estimate as an explicitly labelled model value for pilot-selected replacement.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (labelled estimate, applied only on the pilot’s selection), `frontend/src/modules/weather/forecast.spec.ts`, `frontend/src/core/logic/model-qnh.spec.ts`.
 
 ### REQ-WX-055: Shared weather inputs
 
@@ -339,3 +435,5 @@ While the browser is offline, the system shall accept manually entered shared we
 When the pilot opens the Briefing Pack, the system shall show current preparation weather inputs with their source, time and unavailable states as unverified.
 
 When a weather input or its source changes, the system shall invalidate the open Briefing Pack snapshot.
+
+**Status:** Implemented. Test: `frontend/src/modules/export/mb-print.int.spec.ts` (source, time and unavailable states shown as unverified; preview invalidated on change).
