@@ -24,7 +24,9 @@ const props = withDefaults(defineProps<{
   exportRequiresConfirmation?: boolean
   /** False while the shown figures are not for the current, acknowledged selection. */
   showLimitDifference?: boolean
-}>(), { showLimitDifference: true })
+  /** Display name for a load point index. */
+  stationName?: (index: number) => string
+}>(), { showLimitDifference: true, stationName: (index: number) => `Station ${index + 1}` })
 
 defineEmits<{
   (e: 'export'): void
@@ -169,6 +171,28 @@ const exactLimitNames = computed(() =>
         additional permissible payload and not a flight-suitability or Go/No-Go
         determination. Cross-check against the POH/AFM.
       </p>
+
+      <div v-if="result.loadStations?.length" class="result-summary__stations">
+        <table data-testid="load-station-table">
+          <caption>Load station coordinates (fuel: usable fuel only)</caption>
+          <thead>
+            <tr>
+              <th scope="col">Station</th>
+              <th scope="col">Mass (kg)</th>
+              <th scope="col">Arm (m)</th>
+              <th scope="col">Moment (kg·m)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="l in result.loadStations" :key="`${l.kind}-${l.index}`">
+              <th scope="row">{{ stationName(l.index) }}</th>
+              <td>{{ formatMassConservative(l.mass, 1) }}</td>
+              <td>{{ formatArm(l.arm, 3) }}</td>
+              <td>{{ formatArm(l.moment, 1) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </template>
   </section>
 </template>
@@ -297,5 +321,36 @@ const exactLimitNames = computed(() =>
 
 .result-summary__error p {
   margin: 0;
+}
+
+.result-summary__stations {
+  margin-top: 0.75rem;
+  overflow-x: auto;
+}
+
+.result-summary__stations table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-summary__stations caption {
+  text-align: left;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary, #666);
+  padding-bottom: 0.25rem;
+}
+
+.result-summary__stations th,
+.result-summary__stations td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--color-border, #e0e0e0);
+  text-align: right;
+}
+
+.result-summary__stations th:first-child {
+  text-align: left;
+  font-weight: 500;
 }
 </style>
