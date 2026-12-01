@@ -11,7 +11,8 @@ export type WeatherSource = { source: string; value: string }
 
 /**
  * One session-only set of temperature, wind and QNH, entered by the pilot in Weather and
- * read by Performance. Nothing is persisted. A retrieved value is copied only by an explicit
+ * read by Performance. The flight preparation draft can persist temperature and its source.
+ * A retrieved value is copied only by an explicit
  * action and keeps its source note until the pilot edits it; it is never verified here.
  */
 export const useWeatherInputsStore = defineStore('weatherInputs', () => {
