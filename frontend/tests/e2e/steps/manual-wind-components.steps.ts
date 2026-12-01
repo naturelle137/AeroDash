@@ -152,3 +152,43 @@ When('the pilot declares a magnetic runway heading and a true wind with variatio
 When('the pilot declares the wind reference {string}', async ({ page }, label: string) => {
   await panel(page).getByLabel('Wind direction reference', { exact: true }).selectOption({ label })
 })
+
+Then('every Flight Prep input stays clear of the fixed strips when focused by keyboard', async ({ page, $testInfo }) => {
+  const sections = ['#prep-card-mb', '#prep-card-fuel', '#prep-card-performance', '#prep-card-weather']
+  const seen: string[] = []
+  for (const section of sections) {
+    const names = await page.locator(section).locator('input:not([type=hidden]):not([type=radio]), select, textarea').evaluateAll(
+      (els) => els.filter((el) => {
+        const rect = el.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0 && !(el as HTMLInputElement).disabled
+      }).map((el, i) => el.id || `${el.getAttribute('name') ?? el.tagName}-${i}`))
+    expect(names.length, `${section} has inputs`).toBeGreaterThan(0)
+    const controls = page.locator(section).locator('input:not([type=hidden]):not([type=radio]), select, textarea').filter({ visible: true }).and(page.locator(':enabled'))
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(async () => {
+      await controls.first().focus()
+      return controls.first().evaluate((el) => el === document.activeElement)
+    }).toBe(true)
+    for (let i = 0; i < await controls.count(); i++) {
+      const control = controls.nth(i)
+      // Buttons and links sit between inputs, so Tab until this control takes focus.
+      for (let tabs = 0; i > 0 && tabs < 20 && !await control.evaluate((el) => el === document.activeElement); tabs++) {
+        await page.keyboard.press('Tab')
+      }
+      await expect(control).toBeFocused()
+      await expect.poll(async () => control.evaluate((el) => {
+        const rect = el.getBoundingClientRect()
+        const stack = document.querySelector('.prep-sticky-stack')?.getBoundingClientRect()
+        const header = document.querySelector('header')?.getBoundingClientRect()
+        const nav = document.querySelector('.app-bottom-nav')?.getBoundingClientRect()
+        const action = document.querySelector('.briefing-action')?.getBoundingClientRect()
+        const top = Math.max(stack?.height ? stack.bottom : 0, header?.bottom ?? 0)
+        const bottom = Math.min(nav?.top ?? innerHeight, action?.top ?? innerHeight, innerHeight)
+        return rect.top >= top && rect.bottom <= bottom ? 'clear' : `${el.id || el.tagName} ${rect.top}-${rect.bottom} outside ${top}-${bottom}`
+      })).toBe('clear')
+      seen.push(`${section} ${names[i] ?? i}`)
+    }
+  }
+  expect(seen.length).toBeGreaterThan(0)
+  await $testInfo.attach(`flight-prep-inputs-${page.viewportSize()!.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+})
