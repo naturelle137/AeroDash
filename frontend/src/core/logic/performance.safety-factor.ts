@@ -160,12 +160,20 @@ export function osfBelowMinimumViolation(operation: PerformanceOperation): Perfo
 }
 
 /** INVALID_INPUT violation → ERR-SYS-001 (validation failure). */
-export function invalidInputViolation(): PerformanceViolation {
+export function invalidInputViolation(field: string, code: string): PerformanceViolation {
+  const label = field
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/\./g, ' – ')
+    .toLowerCase()
   return {
     type: 'INVALID_INPUT',
     notificationId: 'ERR-SYS-001',
     severity: 'ERROR',
     blocking: false,
+    field,
+    code,
+    context: 'Performance.Validation',
+    message: `Invalid input: ${label} (${code})`,
   }
 }
 
