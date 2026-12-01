@@ -56,3 +56,12 @@ Then('no operating cost is stored', async ({ page }) => {
   expect(stored.costPerHour).toBeUndefined()
   expect(stored.fuelCostIncluded).toBeUndefined()
 })
+
+When('the pilot enters an ambiguous operating cost at width {int}', async ({ page }, width: number) => {
+  await openCost(page, width)
+  await page.getByLabel('Operating cost per flight hour').fill('1,200')
+  await expect(page.getByRole('alert')).toContainText('could mean 1.200 or 1200')
+  await expect(page.getByRole('button', { name: 'Save Draft' })).toBeDisabled()
+  await page.screenshot({ path: `${process.env.TMPDIR}/operating-cost-ambiguous-${width}.png`, fullPage: true })
+  await page.goto('/fleet')
+})
