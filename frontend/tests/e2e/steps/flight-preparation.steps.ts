@@ -313,3 +313,29 @@ When('the pilot acknowledges the unverified data for the PDF download', async ({
 Then('the downloaded PDF states {string}', async ({ page: _page }, text: string) => {
   expect(downloadedPdfText).toContain(text)
 })
+
+// ─── Rejected station entry (#1213) ────────────────────────────────────────
+
+When('the pilot enters the ambiguous value {string} for {string}', async ({ page }, value: string, label: string) => {
+  const input = page.locator('.mass-station-input').getByLabel(label, { exact: true })
+  await input.fill(value)
+  await input.blur()
+})
+
+Then('the steppers of {string} are unavailable', async ({ page }, label: string) => {
+  const station = page.locator('.mass-station-input').filter({ has: page.getByLabel(label, { exact: true }) })
+  for (const name of [/^Decrease/, /^Increase/]) {
+    const buttons = station.getByRole('button', { name })
+    await expect(buttons).toHaveCount(2)
+    for (const button of await buttons.all()) await expect(button).toBeDisabled()
+  }
+})
+
+Then('{string} still shows {string} with its error', async ({ page }, label: string, value: string) => {
+  const input = page.locator('.mass-station-input').getByLabel(label, { exact: true })
+  await expect(input).toHaveValue(value)
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await page.waitForTimeout(3000)
+  await expect(input).toHaveValue(value)
+  await expect(page.locator('.mass-station-input').filter({ has: page.getByLabel(label, { exact: true }) }).getByRole('alert')).toBeVisible()
+})
