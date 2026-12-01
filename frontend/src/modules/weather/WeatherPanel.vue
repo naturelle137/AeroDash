@@ -3,17 +3,19 @@ import { useConnectivityStore } from '@/modules/connectivity/connectivity.store'
 
 const { online } = useConnectivityStore()
 import TafView from './TafView.vue'
+import InputHelp from '@/modules/performance/components/InputHelp.vue'
+import { infoTerm } from '@/shared/i18n/info-terms'
 import type { TafWind } from './taf-surface'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { metarLiquid, metarHeavyRain } from './metar-surface'
-import { useWeatherInputsStore } from './stores/weather-inputs.store'
+import { useWeatherInputsStore, type WeatherField } from './stores/weather-inputs.store'
 import { WIND_SPEED_UNITS } from '@/core/logic/wind-components'
 import { QNH_UNITS } from '@/core/logic/pressure-altitude'
 import { metarValues, type MetarValues } from './metar-values'
 
 const inputs = useWeatherInputsStore()
 const props = defineProps<{ selection?: { location: string; time: number; forecast: MetarValues } | null }>()
-const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; observation: [value: { station: string; time: string; source?: 'manual METAR'; liquid: boolean; heavy?: boolean } | null]; apply: [field: keyof MetarValues, values: MetarValues, source: string] }>()
+const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; observation: [value: { station: string; time: string; source?: 'manual METAR'; liquid: boolean; heavy?: boolean } | null]; apply: [field: WeatherField, values: MetarValues, source: string] }>()
 type TafSource = { station: string; issued: string; validFrom: string; validTo: string; wind: TafWind }
 const taf = ref<TafSource | null>(null)
 const applicableTaf = computed(() => taf.value && props.selection && taf.value.station === props.selection.location ? taf.value : null)
@@ -32,7 +34,7 @@ function applyTaf(): void {
   emit('apply', 'wind', { wind: current.wind }, `TAF ${current.station} via wxdecoder.com, issued ${current.issued}, valid ${current.validFrom} to ${current.validTo}, forecast for ${new Date(selected).toISOString()}`)
 }
 const values = computed(() => report.value && !report.value.stale ? metarValues(report.value.raw) : {})
-function apply(field: keyof MetarValues): void {
+function apply(field: WeatherField): void {
   const current = report.value
   if (!current || current.stale || Date.now() - Date.parse(current.time) > 60 * 60 * 1000 || !values.value[field]) return
   emit('apply', field, values.value, `METAR ${current.station} via wxdecoder.com, observed ${current.time}`)
@@ -156,17 +158,26 @@ async function check(): Promise<void> {
       <legend>Weather inputs for Flight Prep (this session only)</legend>
       <p>Enter temperature, wind and QNH once; Performance reuses them unless you enter a value there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast are retrieved and unverified.</p>
       <div class="grid">
-        <label>Temperature (°C)<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
+        <label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
+        <label>Weather temperature unit<select :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
         <label>Wind from (°, 1–360)<input id="weather-wind-direction" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label>
-        <label>Wind speed<input id="weather-wind-speed" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
-        <label>Wind speed unit<select id="weather-wind-unit" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
-        <label>Gust speed (optional)<input id="weather-wind-gust" v-model="inputs.wind.gustSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
-        <label>QNH<input id="weather-qnh" v-model="inputs.qnh.qnh" type="text" inputmode="decimal" autocomplete="off" /></label>
-        <label>QNH unit<select id="weather-qnh-unit" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
+        <div class="value-unit">
+          <label>Wind speed<input id="weather-wind-speed" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
+          <label>Wind speed unit<select id="weather-wind-unit" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
+        </div>
+        <div class="value-unit">
+          <label>Gust speed (optional)<input id="weather-wind-gust" v-model="inputs.wind.gustSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
+          <span class="unit-note" data-testid="weather-gust-unit">{{ inputs.wind.unit }}</span>
+        </div>
+        <div class="value-unit">
+          <label>QNH<input id="weather-qnh" v-model="inputs.qnh.qnh" type="text" inputmode="decimal" autocomplete="off" /></label>
+          <label>QNH unit<select id="weather-qnh-unit" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
+        </div>
       </div>
       <p v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
         <template v-if="inputs.sourceOf(field)">{{ field }} source: {{ inputs.sourceOf(field) }} (retrieved, unverified)<template v-if="field === 'wind'"> — wind direction is true (reference of METAR, TAF and model wind)</template></template>
       </p>
+      <InputHelp :label="infoTerm('windReference').label">{{ infoTerm('windReference').explanation }}</InputHelp>
       <button type="button" @click="inputs.clear()">Clear weather inputs</button>
     </fieldset>
     <form @submit.prevent="check">
@@ -175,6 +186,7 @@ async function check(): Promise<void> {
         <input id="weather-icao" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading" @input="clearReport" />
         <button type="submit" :disabled="loading || !online">Check METAR</button>
       </div>
+      <InputHelp :label="infoTerm('metar').label">{{ infoTerm('metar').explanation }}</InputHelp>
     </form>
     <p role="status">{{ online ? message : 'Offline: METAR retrieval is unavailable.' }}</p>
     <div v-if="report">
@@ -215,6 +227,8 @@ form { display: grid; gap: .4rem; }
 fieldset.inputs { display: grid; gap: .5rem; border: 1px solid var(--color-border); border-radius: 8px; margin: 0; min-width: 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: .75rem; }
 label { display: grid; gap: .25rem; }
+.value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
+.unit-note { min-height: 44px; display: flex; align-items: center; }
 .grid input, .grid select { max-width: none; text-transform: none; }
 input { max-width: 8rem; text-transform: uppercase; }
 textarea { width: 100%; padding: .5rem; min-height: 44px; box-sizing: border-box; }

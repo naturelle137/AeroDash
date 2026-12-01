@@ -33,6 +33,12 @@ describe('handover file', () => {
     expect(result.ok && result.file.entries).toEqual(entries)
   })
 
+  it('round-trips Fahrenheit weather and performance entries', () => {
+    const temperatures = { ...entries, weather: { temperature: '59', temperatureUnit: '°F' as const }, performance: { ...entries.performance, temperature: '68', temperatureUnit: '°F' as const } }
+    const parsed = parseHandoverFile(buildHandoverFile({ ...content, entries: temperatures }, at))
+    expect(parsed.ok && parsed.file.entries).toEqual(temperatures)
+  })
+
   it('reads legacy files and round-trips bounded electric text', () => {
     const legacy = { ...raw(), version: 2 }
     expect(parseHandoverFile(JSON.stringify(legacy)).ok).toBe(true)

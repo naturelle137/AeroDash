@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import InputHelp from '@/modules/performance/components/InputHelp.vue'
+import { infoTerm } from '@/shared/i18n/info-terms'
 import {
   airacCycleStart,
   airacCyclesSinceSave,
@@ -10,6 +12,7 @@ import {
   runwayFreshness,
   validateManualRunway,
   MAX_AERODROME_LENGTH,
+  MAX_AIRPORT_NAME_LENGTH,
   MAX_DESIGNATOR_LENGTH,
   isDampGrassCondition,
   isDepthCondition,
@@ -232,6 +235,11 @@ if (!runway.loaded) runway.load()
           :maxlength="MAX_AERODROME_LENGTH" :aria-invalid="!!error('aerodrome')" :aria-describedby="describedBy('aerodrome')" />
       </div>
       <div class="field">
+        <label for="manual-runway-airport-name">Airport name (optional)</label>
+        <input id="manual-runway-airport-name" v-model="runway.draft.airportName" type="text" autocomplete="off"
+          :maxlength="MAX_AIRPORT_NAME_LENGTH" :aria-invalid="!!error('airportName')" :aria-describedby="describedBy('airportName')" />
+      </div>
+      <div class="field">
         <label for="manual-runway-designator">Runway designator</label>
         <input id="manual-runway-designator" v-model="runway.draft.designator" type="text" autocomplete="off"
           :maxlength="MAX_DESIGNATOR_LENGTH" :aria-invalid="!!error('designator')" :aria-describedby="describedBy('designator')" />
@@ -243,6 +251,7 @@ if (!runway.loaded) runway.load()
       </div>
     </div>
     <p v-if="error('aerodrome')" :id="describedBy('aerodrome')" class="field-error">{{ error('aerodrome') }}</p>
+    <p v-if="error('airportName')" :id="describedBy('airportName')" class="field-error">{{ error('airportName') }}</p>
     <p v-if="error('heading')" :id="describedBy('heading')" class="field-error">{{ error('heading') }}</p>
     <p v-if="error('designator')" :id="describedBy('designator')" class="field-error">{{ error('designator') }}</p>
 
@@ -251,6 +260,7 @@ if (!runway.loaded) runway.load()
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-tora">TORA — takeoff run available</label>
+          <InputHelp :label="infoTerm('tora').label">{{ infoTerm('tora').explanation }}</InputHelp>
           <input id="manual-runway-tora" v-model="runway.draft.tora" type="text" inputmode="decimal"
             :aria-invalid="!!error('tora')" :aria-describedby="describedBy('tora')" />
         </div>
@@ -266,6 +276,7 @@ if (!runway.loaded) runway.load()
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-lda">LDA — landing distance available</label>
+          <InputHelp :label="infoTerm('lda').label">{{ infoTerm('lda').explanation }}</InputHelp>
           <input id="manual-runway-lda" v-model="runway.draft.lda" type="text" inputmode="decimal"
             :aria-invalid="!!error('lda')" :aria-describedby="describedBy('lda')" />
         </div>
@@ -281,6 +292,7 @@ if (!runway.loaded) runway.load()
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-toda">TODA — takeoff distance available (optional)</label>
+          <InputHelp :label="infoTerm('toda').label">{{ infoTerm('toda').explanation }}</InputHelp>
           <input id="manual-runway-toda" v-model="runway.draft.toda" type="text" inputmode="decimal"
             :aria-invalid="!!error('toda')" :aria-describedby="describedBy('toda')" />
         </div>
@@ -293,6 +305,37 @@ if (!runway.loaded) runway.load()
       </div>
       <p v-if="error('toda')" :id="describedBy('toda')" class="field-error">{{ error('toda') }}</p>
       <p v-if="error('todaUnit')" :id="describedBy('todaUnit')" class="field-error">{{ error('todaUnit') }}</p>
+      <div class="value-unit">
+        <div class="field">
+          <label for="manual-runway-asda">ASDA — accelerate-stop distance available (optional)</label>
+          <input id="manual-runway-asda" v-model="runway.draft.asda" type="text" inputmode="decimal"
+            :aria-invalid="!!error('asda')" :aria-describedby="describedBy('asda')" />
+        </div>
+        <div class="field">
+          <label class="sr-only" for="manual-runway-asda-unit">ASDA unit</label>
+          <select id="manual-runway-asda-unit" v-model="runway.draft.asdaUnit" :aria-invalid="!!error('asdaUnit')" :aria-describedby="describedBy('asdaUnit')">
+            <option value="">Select unit</option><option value="m">m</option><option value="ft">ft</option>
+          </select>
+        </div>
+      </div>
+      <p v-if="error('asda')" :id="describedBy('asda')" class="field-error">{{ error('asda') }}</p>
+      <p v-if="error('asdaUnit')" :id="describedBy('asdaUnit')" class="field-error">{{ error('asdaUnit') }}</p>
+      <p class="hint">ASDA is stored and shown as declared. No accelerate-stop distance is calculated or compared.</p>
+      <div class="value-unit">
+        <div class="field">
+          <label for="manual-runway-slope">Declared runway slope (optional, %)</label>
+          <input id="manual-runway-slope" v-model="runway.draft.slope" type="text" inputmode="decimal"
+            :aria-invalid="!!error('slope')" :aria-describedby="describedBy('slope')" />
+        </div>
+        <div class="field">
+          <label for="manual-runway-slope-direction">Slope direction in the direction of this runway</label>
+          <select id="manual-runway-slope-direction" v-model="runway.draft.slopeDirection" :aria-invalid="!!error('slopeDirection')" :aria-describedby="describedBy('slopeDirection')">
+            <option value="">Select direction</option><option value="up">Up (uphill)</option><option value="down">Down (downhill)</option>
+          </select>
+        </div>
+      </div>
+      <p v-if="error('slope')" :id="describedBy('slope')" class="field-error">{{ error('slope') }}</p>
+      <p v-if="error('slopeDirection')" :id="describedBy('slopeDirection')" class="field-error">{{ error('slopeDirection') }}</p>
     </fieldset>
 
     <fieldset>
@@ -333,6 +376,7 @@ if (!runway.loaded) runway.load()
             <option value="">Select surface condition</option>
             <option v-for="option in conditionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
+          <InputHelp :label="infoTerm('surfaceCondition').label">{{ infoTerm('surfaceCondition').explanation }}</InputHelp>
         </div>
         <div v-if="showSnowType" class="field">
           <label for="manual-runway-snow-type">Snow type</label>
@@ -392,7 +436,7 @@ if (!runway.loaded) runway.load()
       ({{ runway.saved?.runway.aerodrome }} {{ runway.saved?.runway.designator }}) is not shown as current until you save or discard.</p>
 
     <section v-if="runway.current" aria-label="Saved manual runway" class="summary">
-      <h3>{{ runway.current.record.runway.aerodrome }} — runway {{ runway.current.record.runway.designator }}</h3>
+      <h3>{{ runway.current.record.runway.aerodrome }}<span v-if="runway.current.record.runway.airportName"> ({{ runway.current.record.runway.airportName }})</span> — runway {{ runway.current.record.runway.designator }}</h3>
       <p class="provenance">User-entered, not airport-validated · saved {{ savedAt }}</p>
       <dl>
         <div><dt>Source reference</dt><dd>{{ runway.current.record.runway.source || 'Unknown' }} (user-declared, unverified)</dd></div>
@@ -404,6 +448,8 @@ if (!runway.loaded) runway.load()
           <span class="normalized">({{ runway.current.display.ldaM }} m)</span></dd></div>
         <div v-if="runway.current.record.runway.toda"><dt>TODA</dt><dd>{{ runway.current.record.runway.toda.value }} {{ runway.current.record.runway.toda.unit }}
           <span class="normalized">({{ runway.current.display.todaM }} m)</span></dd></div>
+        <div v-if="runway.current.record.runway.asda"><dt>ASDA (as declared)</dt><dd>{{ runway.current.record.runway.asda.value }} {{ runway.current.record.runway.asda.unit }}</dd></div>
+        <div v-if="runway.current.record.runway.slope"><dt>Declared slope</dt><dd>{{ runway.current.record.runway.slope.percent }} % {{ runway.current.record.runway.slope.direction === 'up' ? 'up' : 'down' }} (pilot-declared, unverified)</dd></div>
         <div><dt>Field elevation</dt><dd>{{ runway.current.record.runway.fieldElevation.value }} {{ runway.current.record.runway.fieldElevation.unit }}
           <span class="normalized">({{ runway.current.record.runway.fieldElevation.unit === 'ft' ? `${runway.current.display.fieldElevationM} m` : `${runway.current.display.fieldElevationFt} ft` }})</span></dd></div>
         <div><dt>Surface</dt><dd>{{ surfaceTypeLabels[runway.current.record.runway.surface.type] }} · {{ conditionLabel }}<span v-if="runway.current.record.runway.surface.snowType"> · {{ runway.current.record.runway.surface.snowType === 'powder' ? 'powder' : 'normal / moist' }} snow</span><span v-if="runway.current.record.runway.surface.dampConfirmed"> · damp grass confirmed by pilot (no standing water)</span><span v-if="runway.current.record.runway.surface.depthCm !== undefined"> · depth {{ runway.current.record.runway.surface.depthCm }} cm (pilot-entered)</span><span v-if="runway.current.record.weatherSurface"> · {{ runway.current.record.weatherSurface.source ?? 'METAR' }}{{ runway.current.record.weatherSurface.source === 'manual METAR' ? '' : ' via wxdecoder.com' }} {{ runway.current.record.weatherSurface.station }} · {{ runway.current.record.weatherSurface.time }} <span v-if="runway.current.record.weatherSurface.source === 'TAF'"> · valid {{ runway.current.record.weatherSurface.validFrom }} to {{ runway.current.record.weatherSurface.validTo }}</span> (saved weather; verify current conditions)</span></dd></div>

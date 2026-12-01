@@ -7,15 +7,18 @@
  * Not a Go/No-Go or margin assessment.
  */
 
+import type { MassUnit } from '@/core/domain/units'
+import { massToDisplay } from '@/core/logic/mb-display-units'
+
 export type MassLimitRelation = 'below' | 'at' | 'above'
 
 export interface MassLimitDifference {
   relation: MassLimitRelation
-  /** Magnitude in kg with one decimal; "<0.1" for a positive margin below one display unit. */
+  /** Magnitude in the display mass unit with one decimal; "<0.1" for a positive margin below one display unit. */
   magnitude: string
 }
 
-/** Display resolution in kg (one-decimal convention). */
+/** Display resolution in the display mass unit (one-decimal convention). */
 const UNIT = 0.1
 
 /** Parsed value of a one-decimal display step count (what the pilot actually reads). */
@@ -24,16 +27,20 @@ function shown(steps: number): number {
 }
 
 /**
+ * Mass and limit are kg; with a display unit the unrounded difference is
+ * converted first and then rounded in that unit.
+ *
  * @returns null when mass or limit is missing, non-finite or the limit is not positive.
  */
 export function massLimitDifference(
   mass: number | null | undefined,
   limit: number | null | undefined,
+  unit: MassUnit = 'kg',
 ): MassLimitDifference | null {
   if (mass == null || limit == null) return null
   if (!Number.isFinite(mass) || !Number.isFinite(limit) || !(limit > 0)) return null
 
-  const difference = limit - mass
+  const difference = massToDisplay(limit - mass, unit)
   if (difference === 0) return { relation: 'at', magnitude: (0).toFixed(1) }
 
   // The estimate from division is corrected against the parsed display value, so
@@ -55,10 +62,14 @@ export function massLimitDifference(
 }
 
 /** Text with no reliance on colour; `limitName` is e.g. "MTOM". */
-export function massLimitDifferenceText(diff: MassLimitDifference, limitName: string): string {
+export function massLimitDifferenceText(
+  diff: MassLimitDifference,
+  limitName: string,
+  unit: MassUnit = 'kg',
+): string {
   if (diff.relation === 'at') return `Exactly at ${limitName}`
   const direction = diff.relation === 'below' ? 'Below' : 'Above'
   return diff.magnitude === '<0.1'
-    ? `${direction} ${limitName} by less than 0.1 kg`
-    : `${direction} ${limitName} by ${diff.magnitude} kg`
+    ? `${direction} ${limitName} by less than 0.1 ${unit}`
+    : `${direction} ${limitName} by ${diff.magnitude} ${unit}`
 }

@@ -9,6 +9,7 @@
   <Teleport to="body">
     <div v-if="open" class="verify-dialog__backdrop" @click.self="onCancel">
       <div
+        ref="dialogEl"
         class="verify-dialog"
         role="dialog"
         aria-modal="true"
@@ -71,7 +72,6 @@
 
         <div class="verify-dialog__actions">
           <button
-            ref="cancelBtn"
             type="button"
             class="verify-dialog__btn verify-dialog__btn--cancel"
             :disabled="busy"
@@ -95,7 +95,8 @@
 
 <script setup lang="ts">
 import { isVerificationDateValid } from '@/core/logic/profile-verification'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useModalFocus } from '@/shared/composables/useModalFocus'
 import type { VerificationSignoff } from '../stores/fleet.store'
 
 let uid = 0
@@ -123,8 +124,10 @@ const today = ref(todayIso())
 const verifiedOn = ref(today.value)
 
 const initialsEl = ref<HTMLInputElement | null>(null)
-const cancelBtn = ref<HTMLButtonElement | null>(null)
-let lastFocused: HTMLElement | null = null
+const dialogEl = ref<HTMLElement | null>(null)
+
+// First input gets focus; Tab wraps inside; focus returns to the opener.
+useModalFocus(dialogEl, { initialFocus: () => initialsEl.value })
 
 const canConfirm = computed(
   () =>
@@ -135,7 +138,7 @@ const canConfirm = computed(
 
 watch(
   () => props.open,
-  async (isOpen) => {
+  (isOpen) => {
     if (isOpen) {
       // Reset the form each time the dialog opens so a prior attempt's text
       // never leaks into a different aircraft's sign-off.
@@ -143,12 +146,6 @@ watch(
       pohRevision.value = ''
       today.value = todayIso()
       verifiedOn.value = today.value
-      lastFocused = document.activeElement as HTMLElement | null
-      await nextTick()
-      initialsEl.value?.focus()
-    } else {
-      lastFocused?.focus?.()
-      lastFocused = null
     }
   },
 )

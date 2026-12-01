@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import InfoPopover from '@/shared/components/InfoPopover.vue'
-import { computed, reactive, watch } from 'vue'
+import { computed, onScopeDispose, reactive, watch } from 'vue'
+import { useNotificationsStore } from '@/stores/notifications.store'
+import type { Notification } from '@/core/domain/notification.schema'
 import { compareWindLimits } from '@/core/logic/wind-limits'
 import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
@@ -59,6 +61,9 @@ const unitModel = computed({ get: () => effective.value.unit, set: (unit: string
 const gustSource = computed<'pilot' | 'retrieved'>(() => !input.value.gustSpeed?.trim() && retrieved.value && effective.value.gustSpeed?.trim() ? 'retrieved' : 'pilot')
 const notifications = computed(() => compareWindLimits(effective.value, props.windLimits, gustSource.value))
 const input = defineModel<WindComponentInput>({ default: () => reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' }) })
+const shared = useNotificationsStore()
+watch(notifications, list => shared.replace('wind', list.map(({ id, severity, message }) => ({ id, severity: severity as Notification['severity'], message, context: 'Wind.Limits', persistent: false, dismissible: true }))), { immediate: true, flush: 'sync' })
+onScopeDispose(() => shared.clear('wind'))
 // A heading typed for one runway must not silently apply to another selected runway.
 watch(() => runwayStore.current?.record.runway && [runwayStore.current.record.runway.aerodrome, runwayStore.current.record.runway.designator, runwayStore.current.record.runway.heading], () => { input.value.runwayHeading = ''; input.value.runwayReference = 'not-stated' }, { flush: 'sync' })
 watch(() => [input.value.windDirection, input.value.windSpeed, input.value.unit], () => { input.value.gustSpeed = '' }, { flush: 'sync' })
@@ -129,7 +134,10 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
       </div>
       <div class="field">
         <label for="wind-gust">Gust speed (optional, same unit)</label>
-        <input id="wind-gust" v-model="input.gustSpeed" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source === 'weather' ? wind.value.gustSpeed : ''" :aria-invalid="gustResult?.status === 'invalid'" aria-describedby="wind-gust-help" />
+        <div class="value-unit">
+          <input id="wind-gust" v-model="input.gustSpeed" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source === 'weather' ? wind.value.gustSpeed : ''" :aria-invalid="gustResult?.status === 'invalid'" aria-describedby="wind-gust-help" />
+          <span class="unit-note">{{ unitModel }}</span>
+        </div>
         <p id="wind-gust-help">{{ gustSource === 'retrieved' ? 'METAR gust (retrieved, unverified); type a gust to replace it.' : 'Pilot-entered gust; re-enter after changing wind direction, speed or unit.' }}</p>
         <p v-if="gustResult?.status === 'invalid'" class="field-error">Gust comparison unavailable: check gust, direction and runway heading.</p>
       </div>
@@ -178,7 +186,8 @@ h3, p { margin: 0; }
 p { line-height: 1.6; overflow-wrap: anywhere; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
 .field { display: grid; gap: .5rem; align-content: start; min-width: 0; }
-.value-unit { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.value-unit { display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.unit-note { min-height: 44px; display: flex; align-items: center; }
 .value-unit > p { grid-column: 1 / -1; }
 .value-unit select { max-width: 6rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

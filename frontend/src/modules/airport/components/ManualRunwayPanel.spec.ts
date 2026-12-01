@@ -35,6 +35,19 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('ManualRunwayPanel', () => {
+  it.each([['tora', 'TORA unit'], ['lda', 'LDA unit'], ['toda', 'TODA unit'], ['elevation', 'Field elevation unit']])(
+    'places the %s unit selector directly right of its field without a visible unit heading', (name, unitName) => {
+      const view = mount(ManualRunwayPanel)
+      const field = view.get(`#manual-runway-${name}`).element
+      const select = view.get(`#manual-runway-${name}-unit`).element
+      // Same row: the field's wrapper is immediately followed by the selector's wrapper.
+      expect(field.parentElement!.nextElementSibling).toBe(select.parentElement)
+      expect(field.parentElement!.parentElement).toBe(select.parentElement!.parentElement)
+      const label = view.get(`label[for="manual-runway-${name}-unit"]`)
+      expect(label.text()).toBe(unitName)
+      expect(label.classes()).toContain('sr-only')
+      view.unmount()
+    })
   it('shows the five most recently saved distinct aerodromes in order', () => {
     for (const aerodrome of ['A', 'B', 'C', 'D', 'E', 'F']) {
       saveRecentAirport(createManualRunwayRecord({ aerodrome, designator: '27', tora: { value: 1000, unit: 'm' }, lda: { value: 900, unit: 'm' }, fieldElevation: { value: 0, unit: 'ft' }, surface: { type: 'paved', condition: 'dry' } }, new Date('2026-01-01T00:00:00Z')))
@@ -226,6 +239,26 @@ describe('ManualRunwayPanel', () => {
     expect(recent.findAll('li')).toHaveLength(2)
     expect(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)).toBe(saved)
   })
+  it('reports unreadable recent declarations and preserves their stored data', () => {
+    const damaged = '{not json'
+    localStorage.setItem('aerodash.performance.recent-airports.v1', damaged)
+    const view = mount(ManualRunwayPanel)
+    expect(view.get('[role="alert"]').text()).toContain('Recent runway declarations could not be read or saved')
+    expect(view.find('[aria-label="Recently used airports"]').exists()).toBe(false)
+    expect(localStorage.getItem('aerodash.performance.recent-airports.v1')).toBe(damaged)
+    view.unmount()
+  })
+  it('shows the days to the declared effective date of the saved runway for the selected date', async () => {
+    const view = mount(ManualRunwayPanel)
+    await fill(view)
+    await view.get('#runway-effective').setValue('2026-06-10')
+    await view.get('form').trigger('submit')
+    await view.get('#runway-assessment-date').setValue('2026-06-01')
+    expect(summary(view).text()).toContain('Days to declared effect: 9')
+    await view.get('#runway-assessment-date').setValue('2026-06-12')
+    expect(summary(view).text()).toContain('Days to declared effect: -2')
+    view.unmount()
+  })
   it('removes one recent declaration without changing the saved runway or draft', async () => {
     const view = mount(ManualRunwayPanel)
     await fill(view)
@@ -342,7 +375,7 @@ describe('ManualRunwayPanel', () => {
     await fill(view)
     await view.get('form').trigger('submit')
     const stored = JSON.parse(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)!)
-    expect(stored.schemaVersion).toBe(3)
+    expect(stored.schemaVersion).toBe(4)
     expect(stored.runway.tora).toEqual({ value: 2000, unit: 'ft' })
     expect(stored.runway.lda).toEqual({ value: 550, unit: 'm' })
     expect(stored.runway.fieldElevation).toEqual({ value: -12, unit: 'ft' })

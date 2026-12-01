@@ -43,7 +43,7 @@ export const HandoverFileSchema = z.object({
       touched: z.boolean(),
     }).strict()).max(50),
   }).strict(),
-  entries: z.object({ fuel, electric: FlightPrepDraftSchema.shape.electric, performance: handoverPerformance }).strict(),
+  entries: z.object({ fuel, electric: FlightPrepDraftSchema.shape.electric, weather: FlightPrepDraftSchema.shape.weather, performance: handoverPerformance }).strict(),
 }).strict()
 
 export type HandoverFile = z.infer<typeof HandoverFileSchema>

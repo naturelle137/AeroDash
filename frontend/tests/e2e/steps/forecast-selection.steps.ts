@@ -36,7 +36,7 @@ When('the pilot applies synthetic forecast values offline', async ({ page }) => 
   const forecast = page.getByRole('region', { name: 'Time-specific forecast' })
   await page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
   await page.locator('#weather-qnh').fill('995')
-  await forecast.getByLabel('Forecast temperature').fill('12')
+  await forecast.getByRole('textbox', { name: 'Forecast temperature (°C)', exact: true }).fill('12')
   await forecast.getByLabel('Forecast QNH').fill('0x3f5')
   await expect(forecast.getByRole('button', { name: 'Apply forecast QNH' })).toBeDisabled()
   await expect(forecast).toContainText('QNH is outside the supported range or is not a valid number')
@@ -207,7 +207,7 @@ Then('the DWD forecast evidence is captured as {string}', async ({ page, $testIn
 When('the pilot enters forecast temperature {string} and QNH {string} with a decimal comma', async ({ page }, temperature: string, qnh: string) => {
   const forecast = page.getByRole('region', { name: 'Time-specific forecast' })
   await page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
-  await forecast.getByLabel('Forecast temperature').fill(temperature)
+  await forecast.getByRole('textbox', { name: 'Forecast temperature (°C)', exact: true }).fill(temperature)
   await forecast.getByLabel('Forecast QNH').fill(qnh)
   await forecast.getByRole('button', { name: 'Apply forecast temperature' }).click()
   await forecast.getByRole('button', { name: 'Apply forecast QNH' }).click()

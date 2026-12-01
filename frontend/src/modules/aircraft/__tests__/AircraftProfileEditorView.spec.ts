@@ -11,7 +11,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, defineStore } from 'pinia'
 import { ref, nextTick } from 'vue'
-import { createRouter, createMemoryHistory, type Router } from 'vue-router'
+import { createRouter, createMemoryHistory, RouterView, type Router } from 'vue-router'
 import AircraftProfileEditorView from '../views/AircraftProfileEditorView.vue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 
@@ -110,9 +110,12 @@ async function mountEditor(options: {
       { path: '/fleet', name: 'fleet', component: { template: '<div />' } },
     ],
   })
+  // A prior history entry lets tests exercise browser back.
+  await router.push({ name: 'fleet' })
   await router.push({ name: 'fleet-edit', params: { id: options.profile.id } })
   await router.isReady()
-  const wrapper = mount(AircraftProfileEditorView, {
+  // Rendered through RouterView so onBeforeRouteLeave guards are registered.
+  const wrapper = mount(RouterView, {
     global: { plugins: [pinia, router] },
   })
   await flushPromises()
@@ -480,5 +483,74 @@ describe('AircraftProfileEditorView — operating cost', () => {
     await wrapper.find(`[id="${draft.id}-operating-cost-cost"]`).setValue('abc')
     expect(wrapper.find('.btn-primary').attributes('disabled')).toBeDefined()
     expect(updateProfile).not.toHaveBeenCalled()
+  })
+})
+
+describe('AircraftProfileEditorView — leave guard', () => {
+  async function dirtyEditor() {
+    const draft = makeProfile({ status: 'draft' })
+    const updateProfile = vi.fn<() => Promise<AircraftProfile>>().mockResolvedValue(draft)
+    const ctx = await mountEditor({ profile: draft, fleetOverrides: { updateProfile } })
+    await ctx.wrapper.find(`[id="${draft.id}-identity-sourceUnit"]`).setValue('lb')
+    return { ...ctx, draft, updateProfile }
+  }
+  const dialog = () => document.body.querySelector('[role="dialog"]')
+  const choose = async (label: string) => {
+    const b = [...document.body.querySelectorAll('.action-choice__btn')].find((x) => x.textContent === label) as HTMLElement
+    b.click()
+    await flushPromises()
+  }
+
+  it('leaves a clean editor without a dialog', async () => {
+    const { wrapper, router } = await mountEditor({ profile: makeProfile() })
+    await wrapper.find('.btn-secondary').trigger('click')
+    await flushPromises()
+    expect(dialog()).toBeNull()
+    expect(router.currentRoute.value.name).toBe('fleet')
+  })
+
+  it.each(['cancel', 'navigation', 'back'])('asks before leaving a dirty editor via %s and keeps editing', async (how) => {
+    const { wrapper, router } = await dirtyEditor()
+    if (how === 'cancel') await wrapper.find('.btn-secondary').trigger('click')
+    else if (how === 'navigation') void router.push({ name: 'fleet' })
+    else router.back()
+    await flushPromises()
+    expect(dialog()).not.toBeNull()
+    expect(document.activeElement?.textContent).toBe('Keep editing')
+    await choose('Keep editing')
+    expect(dialog()).toBeNull()
+    expect(router.currentRoute.value.name).toBe('fleet-edit')
+    expect(wrapper.text()).toContain('Unsaved changes')
+    wrapper.unmount()
+  })
+
+  it('Escape keeps editing', async () => {
+    const { wrapper, router } = await dirtyEditor()
+    await wrapper.find('.btn-secondary').trigger('click')
+    await flushPromises()
+    dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(dialog()).toBeNull()
+    expect(router.currentRoute.value.name).toBe('fleet-edit')
+    wrapper.unmount()
+  })
+
+  it('discard leaves without saving', async () => {
+    const { wrapper, router, store, updateProfile } = await dirtyEditor()
+    await wrapper.find('.btn-secondary').trigger('click')
+    await flushPromises()
+    await choose('Discard changes')
+    expect(router.currentRoute.value.name).toBe('fleet')
+    expect(updateProfile).not.toHaveBeenCalled()
+    expect(store.profiles[0]!.sourceUnit).toBe('kg')
+  })
+
+  it('a successful save leaves without a dialog', async () => {
+    const { wrapper, router, updateProfile } = await dirtyEditor()
+    await wrapper.find('.btn-primary').trigger('click')
+    await flushPromises()
+    expect(updateProfile).toHaveBeenCalledTimes(1)
+    expect(dialog()).toBeNull()
+    expect(router.currentRoute.value.name).toBe('fleet')
   })
 })

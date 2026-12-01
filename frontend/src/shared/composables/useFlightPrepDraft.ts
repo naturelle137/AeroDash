@@ -8,13 +8,16 @@ import type { PerformanceStep } from '@/modules/performance/composables/performa
 import { emptyCorrectionInputs, defaultSafetyFactors } from '@/modules/performance/services/corrected-distances'
 import { emptyObstacleInput } from '@/modules/performance/services/obstacle-constraint'
 import { OPERATIONS } from '@/core/logic/performance.correction-sources'
+import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
 
-type Fields = Pick<FlightPrepDraft, 'fuel' | 'electric' | 'performance'>
+type Fields = Pick<FlightPrepDraft, 'fuel' | 'electric' | 'weather' | 'performance'>
 
 function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPlanning, isElectric: boolean): Fields {
   const { pa } = step
+  const weather = useWeatherInputsStore()
   return {
+    weather: { temperature: weather.temperature, temperatureUnit: weather.temperatureUnit, ...(weather.sourceOf('temperature') ? { source: weather.sourceOf('temperature')! } : {}) },
     fuel: isElectric ? { method: '', sequence: '', directTripFuel: '', consumption: '', trip: '', reserve: '' } : {
       method: fuel.method.value as Fields['fuel']['method'],
       sequence: fuel.sequence.value,
@@ -28,6 +31,7 @@ function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPl
     ...(isElectric ? { electric: { available: electric.available.value, power: electric.power.value, minutes: electric.minutes.value, reserveMinutes: electric.reserveMinutes.value } } : {}),
     performance: {
       temperature: step.temperature.value,
+      temperatureUnit: step.temperatureUnit.value,
       pressureAltitude: {
         method: pa.method.value,
         direct: pa.direct.value,
@@ -52,9 +56,9 @@ function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPl
 
 /** True when the pilot has entered nothing; units alone are preferences, not input. */
 function isBlank(f: Fields): boolean {
-  const { fuel, electric, performance: p } = f
+  const { fuel, electric, weather, performance: p } = f
   const blank = (...values: string[]) => values.every((v) => v === '')
-  return (!electric || blank(electric.available, electric.power, electric.minutes, electric.reserveMinutes)) && blank(fuel.method, fuel.sequence, fuel.directTripFuel, fuel.consumption, fuel.trip, fuel.reserve,
+  return (!weather || blank(weather.temperature)) && (!electric || blank(electric.available, electric.power, electric.minutes, electric.reserveMinutes)) && blank(fuel.method, fuel.sequence, fuel.directTripFuel, fuel.consumption, fuel.trip, fuel.reserve,
       p.temperature, p.pressureAltitude.method, p.pressureAltitude.direct, p.pressureAltitude.qnh, p.pressureAltitude.elevation,
       p.obstacle.height, p.obstacle.distance)
     && OPERATIONS.every((op) => blank(p.corrections[op].headwind, p.corrections[op].slope, p.safetyFactors[op].custom)
@@ -94,8 +98,16 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     fuel.consumptionUnit.value = isElectric ? 'kg' : f.consumptionUnit ?? 'kg'
     fuel.trip.value = isElectric ? '' : f.trip
     fuel.reserve.value = isElectric ? '' : f.reserve
+    const weather = useWeatherInputsStore()
+    if (draft.weather) {
+      weather.temperature = draft.weather.temperature
+      weather.temperatureUnit = draft.weather.temperatureUnit ?? '°C'
+      if (draft.weather.source) weather.sources.temperature = { source: draft.weather.source, value: JSON.stringify([weather.temperature, weather.temperatureUnit]) }
+      else delete weather.sources.temperature
+    }
     const { pa } = step
     step.temperature.value = p.temperature
+    step.temperatureUnit.value = p.temperatureUnit ?? '°C'
     pa.method.value = p.pressureAltitude.method
     // Unit before text: a unit change converts the existing text.
     pa.directUnit.value = p.pressureAltitude.directUnit ?? 'ft'

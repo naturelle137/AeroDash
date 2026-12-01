@@ -1,17 +1,28 @@
 <script setup lang="ts">
+import { convertTemperatureText, temperatureC } from '@/core/logic/temperature'
+import type { TemperatureUnit } from '@/core/domain/units'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { QNH_SUPPORTED_HPA } from '@/core/logic/pressure-altitude'
+import InputHelp from '@/modules/performance/components/InputHelp.vue'
+import { infoTerm } from '@/shared/i18n/info-terms'
 import type { MetarValues } from '../metar-values'
+import type { WeatherField } from '../stores/weather-inputs.store'
 import { looksLikeThousands, normalizeDecimal, parseForecast, parseGlobalForecast } from '../forecast'
 
 defineProps<{ currentQnh?: string; currentQnhUnit?: string }>()
-const emit = defineEmits<{ apply: [field: keyof MetarValues, values: MetarValues, source: string]; selection: [value: { location: string; time: number; forecast: MetarValues } | null] }>()
+const emit = defineEmits<{ apply: [field: WeatherField, values: MetarValues, source: string]; selection: [value: { location: string; time: number; forecast: MetarValues } | null] }>()
 const phase = ref('departure')
 const location = ref('')
 const time = ref('')
 const flightUtcTime = ref('')
 const flightUtcMessage = ref('')
 const temperature = ref('')
+const temperatureUnit = ref<TemperatureUnit>('°C')
+function setTemperatureUnit(unit: TemperatureUnit): void {
+  const converted = convertTemperatureText(temperature.value, temperatureUnit.value, unit)
+  temperatureUnit.value = unit
+  if (converted !== null) temperature.value = converted
+}
 const qnhUnit = ref<'hPa' | 'inHg'>('hPa')
 const qnhInput = ref<HTMLInputElement | null>(null)
 const confirmQnhTimes = ref(false)
@@ -118,7 +129,7 @@ const qnhValidityError = computed(() => {
 const qnhValidityValid = computed(() => !qnhValidityError.value)
 const values = computed<MetarValues>(() => {
   const result: MetarValues = {}
-  if (numberIn(temperatureValue.value, -100, 100)) result.temperature = temperatureValue.value
+  if (temperatureValue.value && numberIn(String(temperatureC(Number(temperatureValue.value), temperatureUnit.value)), -100, 100)) { result.temperature = temperatureValue.value; if (temperatureUnit.value === '°F') result.temperatureUnit = '°F' }
   const pressure = qnhUnit.value === 'inHg' ? Number(qnhValue.value) * 33.86389 : Number(qnhValue.value)
   if (qnhValue.value !== '' && Number.isFinite(pressure) && pressure >= QNH_SUPPORTED_HPA.min && pressure <= QNH_SUPPORTED_HPA.max) result.qnh = qnhUnit.value === 'inHg' ? String(Number(pressure.toFixed(2))) : qnhValue.value
   if (numberIn(speedValue.value, 0, 200) && (Number(speedValue.value) === 0 || numberIn(directionValue.value, 1, 360))) {
@@ -215,7 +226,7 @@ function clearQnh(): void {
   Object.assign(qnhDrafts.inHg, emptyQnhDraft())
 }
 
-function apply(field: keyof MetarValues): void {
+function apply(field: WeatherField): void {
   if (!selectionValid.value || Date.parse(time.value) <= Date.now() || !values.value[field] || (field === 'qnh' && ((ambiguousQnhTimes.value && !confirmQnhTimes.value) || !qnhValidityValid.value || (qnhSourceTime.value && (!qnhSourceTimeValid.value || Date.parse(qnhSourceTime.value) > Date.now()))))) return
   const source = field === 'qnh' && qnhSource.value.trim() ? `; pilot-declared QNH source: ${qnhSource.value.trim()}` : ''
   const sourceTime = field === 'qnh' && qnhSourceTime.value ? `; pilot-declared QNH source time: ${qnhSourceTime.value.replace('T', ' ')} local time (${new Date(qnhSourceTime.value).toISOString()})` : ''
@@ -296,6 +307,7 @@ function apply(field: keyof MetarValues): void {
       <p>Model total cloud cover: {{ globalForecast.cloudCover === null ? 'unavailable' : `${globalForecast.cloudCover}%` }} · Model visibility: {{ globalForecast.visibility === null ? 'unavailable' : `${globalForecast.visibility} m` }}. These are not ceiling, METAR or TAF values and are not applied to calculations.</p>
       <p>Model gust maximum during the preceding hour: {{ globalForecast.gust === null ? 'unavailable' : `${globalForecast.gust} kt` }}. Gusts are not applied to calculations.</p>
       <p v-if="globalSource === 'dwd'">Current Flight Prep QNH: {{ currentQnh ? `${currentQnh} ${currentQnhUnit}` : 'empty' }}.</p>
+      <InputHelp v-if="globalSource === 'dwd'" :label="infoTerm('modelQnh').label">{{ infoTerm('modelQnh').explanation }}</InputHelp>
       <button v-if="globalSource === 'dwd'" type="button" :disabled="!selectionValid || globalStale || globalForecast.modelQnh === null" @click="applyGlobal('qnh')">Replace QNH with derived model estimate</button>
       <button type="button" :disabled="!selectionValid || globalStale || !globalForecast.values.temperature" @click="applyGlobal('temperature')">Replace temperature with {{ globalSource === 'dwd' ? 'DWD ICON' : 'global' }} forecast</button>
       <button type="button" :disabled="!selectionValid || globalStale || !globalForecast.values.wind" @click="applyGlobal('wind')">Replace wind with {{ globalSource === 'dwd' ? 'DWD ICON' : 'global' }} forecast</button>
@@ -304,7 +316,8 @@ function apply(field: keyof MetarValues): void {
     <p>Official forecast QNH is unavailable from these services. Obtain aviation QNH from an authorised source and enter it below; do not substitute model sea-level pressure. Wind direction is true; gusts are not applied. Values require a future time and are applied only when selected.</p>
     <button type="button" @click="qnhInput?.focus()">Enter aviation QNH manually</button>
     <div class="fields">
-      <label>Forecast temperature (°C)<input v-model="temperature" type="text" inputmode="decimal" min="-100" max="100" step="any" /></label>
+      <label>Forecast temperature ({{ temperatureUnit }})<input v-model="temperature" type="text" inputmode="decimal" min="-100" max="100" step="any" /></label>
+      <label>Forecast temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
       <label>Forecast QNH ({{ qnhUnit }})<input ref="qnhInput" v-model="qnh" type="text" inputmode="decimal" /></label>
       <label>QNH unit<select v-model="qnhUnit"><option value="hPa">hPa</option><option value="inHg">inHg</option></select></label>
       <label>QNH source (optional)<input v-model="qnhSource" type="text" autocomplete="off" /></label>
@@ -312,9 +325,12 @@ function apply(field: keyof MetarValues): void {
       <label>QNH source time (optional, local)<input v-model="qnhSourceTime" type="datetime-local" /></label>
       <label>QNH valid from (optional, local)<input v-model="qnhValidFrom" type="datetime-local" /></label>
       <label>QNH valid until (optional, local)<input v-model="qnhValidTo" type="datetime-local" /></label>
+      <InputHelp :label="infoTerm('qnhSource').label">{{ infoTerm('qnhSource').explanation }}</InputHelp>
       <label>Forecast wind direction (° true)<input v-model="direction" type="text" inputmode="decimal" min="1" max="360" step="any" /></label>
-      <label>Forecast wind speed<input v-model="speed" type="text" inputmode="decimal" min="0" max="200" step="any" /></label>
-      <label>Forecast wind unit<select v-model="unit"><option value="kt">kt</option><option value="m/s">m/s</option></select></label>
+      <div class="value-unit">
+        <label>Forecast wind speed<input v-model="speed" type="text" inputmode="decimal" min="0" max="200" step="any" /></label>
+        <label>Forecast wind unit<select v-model="unit"><option value="kt">kt</option><option value="m/s">m/s</option></select></label>
+      </div>
     </div>
     <label>QNH source or validity time in UTC<input v-model="qnhUtcTime" type="datetime-local" /></label>
     <div class="fields">
@@ -362,5 +378,6 @@ button { min-height: 44px; }
 p { line-height: 1.6; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
 label { display: grid; gap: .5rem; min-width: 0; }
+.value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
 input, select { font: inherit; padding: .75rem; min-height: 44px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-surface); color: inherit; min-width: 0; box-sizing: border-box; width: 100%; scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
 </style>

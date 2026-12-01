@@ -108,3 +108,24 @@ describe('App.vue ↔ pwaUpdateStore session-storage advisory', () => {
     expect(banner.attributes('aria-live')).toBe('polite')
   })
 })
+
+describe('App.vue ↔ pwaUpdateStore update banner (REQ-SYS-005)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('shows no banner until an update is detected, then offers a reload action', async () => {
+    const { wrapper } = await mountApp()
+    const store = usePwaUpdateStore()
+    expect(wrapper.find('.pwa-update-banner').exists()).toBe(false)
+
+    store.onNeedsRefresh()
+    await flushPromises()
+
+    const banner = wrapper.find('.pwa-update-banner')
+    expect(banner.attributes('role')).toBe('status')
+    expect(banner.text()).toContain('A new version of AeroDash is available.')
+    expect(banner.find('button').text()).toBe('Reload to update')
+  })
+})
+

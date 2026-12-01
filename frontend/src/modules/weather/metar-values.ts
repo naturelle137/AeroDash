@@ -1,6 +1,6 @@
 import { QNH_SUPPORTED_HPA } from '@/core/logic/pressure-altitude'
 
-export type MetarValues = { wind?: { direction: string; speed: string; unit: 'kt' | 'm/s'; gust?: string }; temperature?: string; qnh?: string }
+export type MetarValues = { wind?: { direction: string; speed: string; unit: 'kt' | 'm/s'; gust?: string }; temperature?: string; temperatureUnit?: '°C' | '°F'; qnh?: string }
 
 export function metarValues(raw: string): MetarValues {
   // Only the observation counts: a trend (TEMPO, BECMG) or NOSIG forecasts, it does not report.

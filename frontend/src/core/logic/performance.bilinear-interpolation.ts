@@ -109,6 +109,13 @@ export function bilinearInterpolate(input: BilinearLookupInput): BilinearLookupR
     }
   }
 
+  if (!Number.isFinite(mass) || !Number.isFinite(pressureAltitude)) {
+    throw new Error('[PF-BILINEAR] mass and pressureAltitude must be finite numbers.')
+  }
+  if (![...massAxis, ...altitudeAxis, ...values.flat()].every(Number.isFinite)) {
+    throw new Error('[PF-BILINEAR] axes and values must be finite numbers.')
+  }
+
   // ── Clamp inputs to table bounds ──────────────────────────────────────────
   const minMass = massAxis[0]!
   const maxMass = massAxis[massAxis.length - 1]!

@@ -37,7 +37,6 @@
             {{ cancelLabel }}
           </button>
           <button
-            ref="confirmBtn"
             type="button"
             class="confirm-dialog__btn"
             :class="
@@ -56,14 +55,15 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { ref } from 'vue'
+import { useModalFocus } from '../composables/useModalFocus'
 
 let uid = 0
 const localId = `confirm-${++uid}`
 const titleId = `${localId}-title`
 const messageId = `${localId}-message`
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     open: boolean
     title: string
@@ -86,25 +86,11 @@ const emit = defineEmits<{
 }>()
 
 const dialogEl = ref<HTMLElement | null>(null)
-const confirmBtn = ref<HTMLButtonElement | null>(null)
 const cancelBtn = ref<HTMLButtonElement | null>(null)
-let lastFocused: HTMLElement | null = null
 
-watch(
-  () => props.open,
-  async (isOpen) => {
-    if (isOpen) {
-      lastFocused = document.activeElement as HTMLElement | null
-      await nextTick()
-      // Land focus on Cancel — the non-destructive default — so a stray
-      // Enter/Space under turbulence doesn't trigger the destructive action.
-      cancelBtn.value?.focus()
-    } else {
-      lastFocused?.focus?.()
-      lastFocused = null
-    }
-  },
-)
+// Initial focus on Cancel — the non-destructive default — so a stray
+// Enter/Space under turbulence doesn't trigger the destructive action.
+useModalFocus(dialogEl, { initialFocus: () => cancelBtn.value })
 
 function onConfirm(): void {
   emit('confirm')

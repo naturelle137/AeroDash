@@ -28,32 +28,32 @@ export const INFO_TERMS = {
     de: { label: 'Ungeprüft', explanation: 'Der Wert oder seine Quelle wurde vom Piloten nicht geprüft und bestätigt. Er wird wie eingegeben angezeigt und ist kein validierter Datensatz.' },
   },
   usableFuel: {
-    en: { label: 'Usable and unusable fuel', explanation: 'Usable fuel is the fuel available for the engine under specified conditions. Unusable fuel is the quantity that cannot be used reliably and is excluded from the usable amount.' },
-    de: { label: 'Ausfliegbarer und nicht ausfliegbarer Kraftstoff', explanation: 'Ausfliegbarer Kraftstoff steht dem Triebwerk unter festgelegten Bedingungen zur Verfügung. Nicht ausfliegbarer Kraftstoff kann nicht zuverlässig genutzt werden und ist nicht in der ausfliegbaren Menge enthalten.' },
+    en: { label: 'Usable and unusable fuel', explanation: 'Usable fuel is the fuel available for the engine under specified conditions. Unusable fuel is the quantity that cannot be used reliably and is excluded from the usable amount. Tank capacity and unusable quantity come from the aircraft profile and the POH/AFM.' },
+    de: { label: 'Ausfliegbarer und nicht ausfliegbarer Kraftstoff', explanation: 'Ausfliegbarer Kraftstoff steht dem Triebwerk unter festgelegten Bedingungen zur Verfügung. Nicht ausfliegbarer Kraftstoff kann nicht zuverlässig genutzt werden und ist nicht in der ausfliegbaren Menge enthalten. Tankinhalt und nicht ausfliegbare Menge stehen im Flugzeugprofil und im Flughandbuch (POH/AFM).' },
   },
   reserveFuel: {
-    en: { label: 'Reserve fuel', explanation: 'Reserve fuel is fuel planned to remain available beyond the trip fuel. The pilot must choose an appropriate reserve.' },
-    de: { label: 'Reservekraftstoff', explanation: 'Reservekraftstoff ist Kraftstoff, der über den Streckenverbrauch hinaus verfügbar bleiben soll. Die Pilotin oder der Pilot muss eine geeignete Reserve wählen.' },
+    en: { label: 'Reserve fuel', explanation: 'Reserve fuel is fuel planned to remain available beyond the trip fuel. The pilot must choose an appropriate reserve; enter it as reserve duration in the fuel plan.' },
+    de: { label: 'Reservekraftstoff', explanation: 'Reservekraftstoff ist Kraftstoff, der über den Streckenverbrauch hinaus verfügbar bleiben soll. Die Pilotin oder der Pilot muss eine geeignete Reserve wählen und sie als Reservedauer im Kraftstoffplan eingeben.' },
   },
   takeoffMass: {
     en: { label: 'Takeoff Mass', explanation: 'Takeoff mass is the aircraft mass at takeoff. Ramp mass is the mass before taxi and other ground fuel use.' },
     de: { label: 'Startmasse', explanation: 'Die Startmasse ist die Masse beim Start. Die Rollmasse ist die Masse vor dem Rollen und sonstigem Kraftstoffverbrauch am Boden.' },
   },
   zeroFuelMass: {
-    en: { label: 'Zero Fuel Mass', explanation: 'Zero fuel mass (ZFM) is the aircraft mass excluding usable fuel; unusable fuel remains included.' },
-    de: { label: 'Nullkraftstoffmasse', explanation: 'Die Nullkraftstoffmasse (ZFM) ist die Flugzeugmasse ohne ausfliegbaren Kraftstoff; nicht ausfliegbarer Kraftstoff bleibt enthalten.' },
+    en: { label: 'Zero Fuel Mass', explanation: 'Zero fuel mass (ZFM) is the aircraft mass excluding usable fuel; unusable fuel remains included. It is calculated from the loading entered above; the aircraft profile supplies the maximum.' },
+    de: { label: 'Nullkraftstoffmasse', explanation: 'Die Nullkraftstoffmasse (ZFM) ist die Flugzeugmasse ohne ausfliegbaren Kraftstoff; nicht ausfliegbarer Kraftstoff bleibt enthalten. Sie ergibt sich aus der oben eingegebenen Beladung; das Flugzeugprofil liefert den Höchstwert.' },
   },
   centerOfGravity: {
-    en: { label: 'Center of gravity', explanation: 'The center of gravity (CG) is the balance point. Its arm is the distance from the reference datum; moment is mass multiplied by arm. Mean aerodynamic chord (MAC) is a reference wing chord sometimes used to express CG as a percentage.' },
-    de: { label: 'Schwerpunkt', explanation: 'Der Schwerpunkt (CG) ist der Gleichgewichtspunkt. Sein Hebelarm ist der Abstand von der Bezugsebene (Datum); das Moment ist Masse mal Hebelarm. Die mittlere aerodynamische Flügeltiefe (MAC) ist eine Bezugsflügeltiefe, auf die sich eine Schwerpunktangabe in Prozent beziehen kann.' },
+    en: { label: 'Center of gravity', explanation: 'The center of gravity (CG) is the balance point. Its arm is the distance from the reference datum; moment is mass multiplied by arm. Mean aerodynamic chord (MAC) is a reference wing chord sometimes used to express CG as a percentage. Station arms and the datum are in the aircraft profile and the POH/AFM weight and balance section.' },
+    de: { label: 'Schwerpunkt', explanation: 'Der Schwerpunkt (CG) ist der Gleichgewichtspunkt. Sein Hebelarm ist der Abstand von der Bezugsebene (Datum); das Moment ist Masse mal Hebelarm. Die mittlere aerodynamische Flügeltiefe (MAC) ist eine Bezugsflügeltiefe, auf die sich eine Schwerpunktangabe in Prozent beziehen kann. Hebelarme der Stationen und das Datum stehen im Flugzeugprofil und im Abschnitt Masse und Schwerpunkt des Flughandbuchs (POH/AFM).' },
   },
   fuelPlan: {
     en: { label: 'Fuel planning', explanation: 'Choose a direct trip fuel mass or calculate it from the entered average consumption and flight time. The reserve is chosen separately.' },
     de: { label: 'Kraftstoffplanung', explanation: 'Die Streckenkraftstoffmasse direkt eingeben oder aus durchschnittlichem Verbrauch und Flugdauer berechnen. Die Reserve wird separat gewählt.' },
   },
   burnSequence: {
-    en: { label: 'Burn sequence', explanation: 'The selected sequence specifies the order in which tanks are depleted for the arrival center-of-gravity estimate.' },
-    de: { label: 'Verbrauchsreihenfolge', explanation: 'Die gewählte Reihenfolge bestimmt für die Schwerpunktabschätzung bei Ankunft, in welcher Folge Tanks geleert werden.' },
+    en: { label: 'Burn sequence', explanation: 'The selected sequence specifies the order in which tanks are depleted for the arrival center-of-gravity estimate. Choose one of the sequences defined in the aircraft profile.' },
+    de: { label: 'Verbrauchsreihenfolge', explanation: 'Die gewählte Reihenfolge bestimmt für die Schwerpunktabschätzung bei Ankunft, in welcher Folge Tanks geleert werden. Eine der im Flugzeugprofil definierten Reihenfolgen wählen.' },
   },
   fuelBudget: {
     en: { label: 'Fuel budget', explanation: 'Endurance is usable fuel divided by the entered consumption. Trip and reserve fuel use their entered durations; the margin subtracts both from usable fuel. A negative margin is shown as a shortfall.' },
@@ -64,16 +64,16 @@ export const INFO_TERMS = {
     de: { label: 'Ankunftsschätzung', explanation: 'Ankunftsmasse und Kraftstoff ergeben sich aus dem Startzustand abzüglich Streckenverbrauch. Der Ankunftsschwerpunkt hängt zusätzlich von Tankgeometrie und Verbrauchsreihenfolge ab.' },
   },
   energyBudget: {
-    en: { label: 'Energy budget', explanation: 'Enter available energy, average power and trip duration. The pilot-added reserve is separate from the aircraft reserve floor. Estimates assume constant power.' },
-    de: { label: 'Energiebilanz', explanation: 'Verfügbare Energie, durchschnittliche Leistung und Flugdauer eingeben. Die zusätzlich gewählte Reserve ist vom Mindestenergievorrat des Flugzeugs getrennt. Die Schätzung setzt konstante Leistung voraus.' },
+    en: { label: 'Energy budget', explanation: 'Enter available energy, average power and trip duration. The pilot-added reserve is separate from the aircraft reserve floor. Estimates assume constant power. The usable energy is the available energy above the reserve floor defined in the aircraft profile; the battery state comes from the aircraft instruments.' },
+    de: { label: 'Energiebilanz', explanation: 'Verfügbare Energie, durchschnittliche Leistung und Flugdauer eingeben. Die zusätzlich gewählte Reserve ist vom Mindestenergievorrat des Flugzeugs getrennt. Die Schätzung setzt konstante Leistung voraus. Nutzbare Energie ist die verfügbare Energie oberhalb des im Flugzeugprofil festgelegten Mindestenergievorrats; den Ladezustand liefern die Instrumente des Flugzeugs.' },
   },
   energyResults: {
     en: { label: 'Energy results', explanation: 'Time to depletion uses available energy and average power; time above reserve stops at the profile reserve floor. Trip and added reserve energy use their entered durations. Differences compare remaining energy with that floor.' },
     de: { label: 'Energieergebnisse', explanation: 'Die Zeit bis zur Entladung verwendet verfügbare Energie und durchschnittliche Leistung; die Zeit über Reserve endet beim Mindestenergievorrat des Profils. Strecken- und Zusatzreserveenergie verwenden die eingegebenen Zeiten. Differenzen vergleichen verbleibende Energie mit diesem Mindestwert.' },
   },
   loadingStation: {
-    en: { label: 'Loading station', explanation: 'Enter the load at this station in the displayed unit, including any unusable fuel for a fuel tank. The aircraft profile supplies its position and limits.' },
-    de: { label: 'Beladungsstation', explanation: 'Die Beladung dieser Station in der angezeigten Einheit eingeben; bei Tanks einschließlich nicht ausfliegbarem Kraftstoff. Das Flugzeugprofil liefert Position und Grenzen.' },
+    en: { label: 'Loading station', explanation: 'Enter the load at this station in the displayed unit, including any unusable fuel for a fuel tank. The aircraft profile supplies its position (arm) and limits; the moment is mass times that arm.' },
+    de: { label: 'Beladungsstation', explanation: 'Die Beladung dieser Station in der angezeigten Einheit eingeben; bei Tanks einschließlich nicht ausfliegbarem Kraftstoff. Das Flugzeugprofil liefert Position (Hebelarm) und Grenzen; das Moment ist Masse mal dieser Hebelarm.' },
   },
   landingCg: {
     en: { label: 'Landing center of gravity', explanation: 'This mass-and-balance landing point assumes all usable fuel is burned. It is distinct from the estimated trip arrival CG.' },
@@ -150,6 +150,42 @@ export const INFO_TERMS = {
   contributeSecurity: {
     en: { label: 'Report a security vulnerability', explanation: 'Use this when you think someone could misuse AeroDash to harm a pilot, steal data, or bypass a safety check. Security reports are handled privately on GitHub — they are not visible in the public issue list.' },
     de: { label: 'Sicherheitslücke melden', explanation: 'Nutze dies, wenn du glaubst, dass jemand AeroDash missbrauchen könnte, um Piloten zu schaden, Daten zu stehlen oder eine Sicherheitsprüfung zu umgehen. Sicherheitsmeldungen werden auf GitHub privat bearbeitet und erscheinen nicht in der öffentlichen Issue-Liste.' },
+  },
+  metar: {
+    en: { label: 'METAR', explanation: 'A METAR is a coded report of observed weather at an aerodrome. Enter the four-letter ICAO code of the aerodrome; the observation time is part of the report. Find the code on the aerodrome chart or in the airport directory.' },
+    de: { label: 'METAR', explanation: 'Ein METAR ist eine verschlüsselte Meldung des beobachteten Wetters an einem Flugplatz. Gib den vierstelligen ICAO-Code des Flugplatzes ein; die Beobachtungszeit ist Teil der Meldung. Den Code findest du auf der Flugplatzkarte oder im Flugplatzverzeichnis.' },
+  },
+  taf: {
+    en: { label: 'TAF', explanation: 'A TAF is a coded forecast of weather at an aerodrome for a stated validity period. Enter the four-letter ICAO code of the aerodrome. Issue time and validity period are part of the forecast.' },
+    de: { label: 'TAF', explanation: 'Ein TAF ist eine verschlüsselte Wettervorhersage für einen Flugplatz über einen angegebenen Gültigkeitszeitraum. Gib den vierstelligen ICAO-Code des Flugplatzes ein. Ausgabezeit und Gültigkeitszeitraum sind Teil der Vorhersage.' },
+  },
+  qnhSource: {
+    en: { label: 'QNH source and validity time', explanation: 'The source names where the QNH came from, for example a METAR, TAF or an official briefing. The validity time states when that value applies; the time type tells whether the time is the issue time or the retrieval time. Both are printed on the source.' },
+    de: { label: 'QNH-Quelle und Gültigkeitszeit', explanation: 'Die Quelle nennt, woher das QNH stammt, zum Beispiel ein METAR, TAF oder ein amtliches Briefing. Die Gültigkeitszeit gibt an, wann der Wert gilt; die Zeitart zeigt, ob die Zeit die Ausgabe- oder die Abrufzeit ist. Beides steht auf der Quelle.' },
+  },
+  windReference: {
+    en: { label: 'True or magnetic direction', explanation: 'Wind direction is measured from true north or from magnetic north. METAR, TAF and model winds are reported relative to true north. Wind from an aerodrome wind indicator or ATIS is usually magnetic; the source states which applies.' },
+    de: { label: 'Rechtweisende oder missweisende Richtung', explanation: 'Die Windrichtung wird auf geografisch Nord (rechtweisend) oder magnetisch Nord (missweisend) bezogen. Wind aus METAR, TAF und Modellen ist rechtweisend angegeben. Wind aus ATIS ist meist missweisend; die Quelle nennt den Bezug.' },
+  },
+  modelQnh: {
+    en: { label: 'Model QNH estimate', explanation: 'A pressure value derived from forecast model data with the standard atmosphere. It is not an official aviation QNH. Obtain the QNH from an authorised source such as a METAR or the aerodrome information.' },
+    de: { label: 'Modell-QNH-Schätzung', explanation: 'Ein aus Vorhersagemodelldaten mit der Standardatmosphäre abgeleiteter Druckwert. Er ist kein amtliches Flug-QNH. Das QNH stammt aus einer zugelassenen Quelle, etwa einem METAR oder der Flugplatzinformation.' },
+  },
+  tora: {
+    en: { label: 'TORA', explanation: 'Take-off run available: the length of runway declared available for the ground run of an aircraft taking off. Find it in the aerodrome chart or AIP data for the runway and direction.' },
+    de: { label: 'TORA', explanation: 'Verfügbare Startrollstrecke: die als verfügbar erklärte Bahnlänge für den Startlauf. Du findest sie in der Flugplatzkarte oder den AIP-Daten für Bahn und Richtung.' },
+  },
+  toda: {
+    en: { label: 'TODA', explanation: 'Take-off distance available: the take-off run available plus any declared clearway. Find it in the aerodrome chart or AIP data; leave it empty if none is declared.' },
+    de: { label: 'TODA', explanation: 'Verfügbare Startstrecke: die verfügbare Startrollstrecke plus eine erklärte Freifläche. Du findest sie in der Flugplatzkarte oder den AIP-Daten; leer lassen, wenn keine angegeben ist.' },
+  },
+  lda: {
+    en: { label: 'LDA', explanation: 'Landing distance available: the length of runway declared available for the ground run of a landing aircraft. Find it in the aerodrome chart or AIP data for the runway and direction.' },
+    de: { label: 'LDA', explanation: 'Verfügbare Landestrecke: die als verfügbar erklärte Bahnlänge für den Landelauf. Du findest sie in der Flugplatzkarte oder den AIP-Daten für Bahn und Richtung.' },
+  },
+  surfaceCondition: {
+    en: { label: 'Surface condition', explanation: 'The state of the runway surface, for example dry, wet or covered. Choose the surface type first. The current condition comes from the aerodrome operator, a runway condition report or your own observation.' },
+    de: { label: 'Bahnzustand', explanation: 'Der Zustand der Bahnoberfläche, zum Beispiel trocken, nass oder bedeckt. Wähle zuerst die Oberflächenart. Den aktuellen Zustand liefern der Flugplatzbetreiber, ein Bahnzustandsbericht oder deine eigene Beobachtung.' },
   },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 

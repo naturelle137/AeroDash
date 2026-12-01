@@ -8,33 +8,49 @@ Local persistence security tradeoffs and residual-risk ownership: [ADR-015](../a
 
 While no internet connection is available, the system shall support calculations using locally available aircraft and planning data.
 
+**Status:** Implemented. Test: `frontend/tests/offline-production/offline.spec.ts` (cached preparation offline).
+
 ### REQ-SYS-002: Portable Storage Format
 
 The system shall provide aircraft profiles in a portable structured format.
+
+**Status:** Implemented. Test: `frontend/src/modules/aircraft/__tests__/profile.import.spec.ts` (export, filename and round trip).
 
 ### REQ-SYS-003: SI Unit Normalization
 
 When equivalent physical inputs are expressed in different supported units, the system shall return physically equivalent calculation results.
 
+**Status:** Partial. Equivalence of kg/lb, m/in/ft, L/gal, wind speed units hPa/inHg/mmHg QNH and °C/°F temperature is tested in `frontend/src/core/logic/unit-equivalence.spec.ts`, `frontend/src/core/logic/unit-normalization.spec.ts` and `frontend/src/core/logic/temperature.spec.ts`. No input path exists for moment, distance (km/mi/nm) or altitude in m outside runway and field elevation, so no equivalence is checked for them.
+
 ### REQ-SYS-004: Supported Units
 
-The system shall accept input in these units: volume L/US gal; mass kg/lb; speed km/h, mph, kt, m/s; arm m/in/ft; moment kg·m/in-lb/ft-lb; temperature °C/°F; altitude ft/m; distance km/mi/nm; pressure hPa/inHg/mmHg.
+The system shall accept input in these units: volume L/US gal; mass kg/lb; speed km/h, mph, kt, m/s; arm m/in/ft; moment kg·m/in-lb/ft-lb; temperature °C/°F (Weather and Performance pilot entries); altitude ft/m; distance km/mi/nm; pressure hPa/inHg/mmHg.
+
+**Status:** Partial. Symbols for every listed kind are pinned in `frontend/src/core/domain/units.spec.ts`. Inputs exist for volume and mass (fuel and station entry), wind speed (all four units), runway and field elevation (m/ft), QNH (hPa/inHg/mmHg) and Weather and Performance temperature (°C/°F; `frontend/src/core/logic/temperature.spec.ts`). No input accepts moment in-lb/ft-lb, distance km/mi/nm, or speed other than wind.
 
 ### REQ-SYS-005: Update Available Notification
 
 When a new software version is detected during an active session, the system shall display an INFO notification (`INFO-SYS-001`) offering a reload action.
 
+**Status:** Implemented. Test: `frontend/src/__tests__/App.session-storage-advisory.int.spec.ts` (banner and reload action) and `frontend/src/stores/__tests__/pwa-update.store.spec.ts`.
+
 ### REQ-SYS-006: Safe Version Verification
 
 When the application initializes online, the system shall compare the local version with the remote minimum safe version.
+
+**Status:** Implemented. Tests: `frontend/src/stores/__tests__/app-version.store.spec.ts`, `frontend/src/stores/__tests__/app-version.remote.spec.ts`.
 
 ### REQ-SYS-007: Centralized Notification Service
 
 When a functional module emits a notification, the system shall make it available through the application’s shared notification interface.
 
+**Status:** Partial. M&B, fuel/electric planning, Performance and wind limit notes share the `Notification` schema (`frontend/src/core/domain/notification.schema.ts`) and publish through `useNotificationsStore`; fleet, session-restore and app-update notices remain separate. Tests: `frontend/src/stores/__tests__/notifications.store.spec.ts`, `frontend/src/core/domain/notification.schema.spec.ts`.
+
 ### REQ-SYS-008: Uniform Notification Model
 
 The system shall expose each notification with a unique ID, severity, message and persistence flag.
+
+**Status:** Implemented. Test: `frontend/src/core/domain/notification.schema.spec.ts`.
 
 ### REQ-SYS-009: Connectivity State Detection
 
@@ -46,17 +62,19 @@ When the browser reports a connectivity change, the system shall update the visi
 
 While connectivity is Offline, the system shall disable cloud sync, share-code generation/retrieval and weather/airport API queries.
 
-**Status:** Implemented for available weather queries; cloud sync, share codes and airport APIs remain future scope. Test: `frontend/tests/offline-production/connectivity.spec.ts`.
+**Status:** Partial. Implemented for weather queries; cloud sync, share codes and airport APIs do not exist yet. Test: `frontend/tests/offline-production/connectivity.spec.ts`.
 
 ### REQ-SYS-011: Input Validation Before Core Logic
 
 When a core calculation is requested, the system shall validate all module inputs against their input schema before calculation.
 
+**Status:** Implemented for M&B and for fuel endurance, electric energy, trip arrival and envelope, wind components, pressure altitude, obstacle gradient and POH distance, interpolation and corrections; low-level interpolation and S9 correction helpers throw a typed error instead of returning a result. Tests: `frontend/src/core/logic/invalid-input-rejection.spec.ts` (missing, wrong-type, non-finite and out-of-range input per entry point), `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts`.
+
 ### REQ-SYS-012: Validation Failure Error Notification
 
 If input validation fails, then the system shall emit an ERROR notification (`ERR-SYS-001`) containing the invalid field path and validation failure code.
 
-**Status:** Implemented for Mass & Balance and the Performance adapter (no performance screen presents it yet). Test: `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.
+**Status:** Implemented for Mass & Balance and the Performance adapter (no performance screen presents it yet). Test: `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.
 
 ### REQ-SYS-013: Session Payload Persistence
 
@@ -64,13 +82,19 @@ When preflight values change, the system shall save the active session locally a
 
 When an electric aircraft’s planning entries change, the system shall save the typed energy, power, trip and reserve entries in its local draft.
 
+**Status:** Implemented. Tests: `frontend/src/stores/__tests__/session-persistence.store.spec.ts` (debounced save), `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts` (electric entries).
+
 ### REQ-SYS-014: Erasure of All Personal Data
 
 When the user confirms erasure, the system shall permanently delete all personal data under its control across all storage locations in one user action.
 
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/data-rights.service.int.spec.ts`, `frontend/src/views/__tests__/PrivacyView.spec.ts`.
+
 ### REQ-SYS-015: Export of All Personal Data
 
 When the user requests a copy of their data, the system shall produce an export of all personal data under its control in a structured, commonly used machine-readable format.
+
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/data-rights.service.int.spec.ts`, `frontend/src/stores/personal-data-export.spec.ts`.
 
 ### REQ-SYS-016: Disclaimer Acknowledgement
 
@@ -82,75 +106,109 @@ If the user has not acknowledged the disclaimer, then the system shall prevent u
 
 The system shall offer exactly three in-app contribution channels: defect report, feature request and security vulnerability report.
 
+**Status:** Implemented. Test: `frontend/src/shared/components/__tests__/ContributeCategoryGrid.spec.ts`.
+
 ### REQ-SYS-018: Prefilled GitHub Issue Handoff for Defects and Feature Requests
 
 When the user submits a defect or feature form, the system shall open a new GitHub issue tab with the matching template and all entered fields prefilled in the title/body.
+
+**Status:** Implemented. Test: `frontend/src/views/__tests__/ContributeView.int.spec.ts`.
 
 ### REQ-SYS-019: Security Advisory Link-Only Handoff
 
 When the security channel is selected, the system shall explain that vulnerability reports are handled privately on GitHub.
 
+**Status:** Implemented. Test: `frontend/src/shared/components/__tests__/ContributeSecurityCard.spec.ts`.
+
 ### REQ-SYS-020: Local aircraft storage
 
 The system shall retain aircraft profiles locally for offline use.
+
+**Status:** Implemented. Test: `frontend/src/modules/aircraft/__tests__/fleet.repository.int.spec.ts`.
 
 ### REQ-SYS-021: Local calculation availability
 
 While the application is cached for offline use, the system shall make its calculation logic available without a network connection.
 
+**Status:** Implemented. Test: `frontend/tests/offline-production/offline.spec.ts`.
+
 ### REQ-SYS-022: Portable flight plans
 
 The system shall provide flight plans in a portable structured format.
+
+**Status:** Implemented. Tests: `frontend/src/modules/export/flight-prep-json.spec.ts`, `frontend/tests/offline-production/flight-prep-json.spec.ts`.
 
 ### REQ-SYS-023: No silent activation
 
 While an active-session update is waiting, the system shall prevent silent replacement of the running application.
 
+**Status:** Implemented. Test: `frontend/src/stores/__tests__/pwa-update.store.spec.ts` (no silent update in session).
+
 ### REQ-SYS-024: Unsafe version block
 
 If the local version is below the minimum safe version, then the system shall block execution.
+
+**Status:** Implemented. Tests: `frontend/src/stores/__tests__/app-version-blocked.spec.ts`, `frontend/src/stores/__tests__/app-version.offline.int.spec.ts`.
 
 ### REQ-SYS-025: Enable online features
 
 When connectivity returns to Online, the system shall re-enable network-dependent features.
 
+**Status:** Implemented for browser-connectivity gating of weather retrieval. Cloud sync, share codes and airport APIs do not exist yet. Test: `frontend/tests/offline-production/connectivity.spec.ts`.
+
 ### REQ-SYS-026: Reject invalid calculation inputs
 
 If input validation fails, then the system shall prevent the core calculation from executing.
+
+**Status:** Implemented for M&B and for fuel endurance, electric energy, trip arrival and envelope, wind components, pressure altitude, obstacle gradient and POH distance, interpolation and corrections; low-level interpolation and S9 correction helpers throw a typed error instead of returning a result. Tests: `frontend/src/core/logic/invalid-input-rejection.spec.ts` (missing, wrong-type, non-finite and out-of-range input per entry point), `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`.
 
 ### REQ-SYS-027: Validation context
 
 When an input-validation error is reported, the system shall identify its originating module in the notification context.
 
-**Status:** Implemented (`MassBalance.Validation`, `Performance.Validation`). Test: same specs as REQ-SYS-012.
+**Status:** Implemented (`MassBalance.Validation`, `Performance.Validation`). Test: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`.
 
 ### REQ-SYS-028: Session restoration
 
 When the page reloads with a valid saved session, the system shall restore its preflight values.
 
+**Status:** Implemented. Test: `frontend/src/stores/__tests__/session-persistence.store.spec.ts`.
+
 ### REQ-SYS-029: Invalid saved session
 
 If the saved session is absent or fails schema validation, then the system shall start a clean session.
+
+**Status:** Implemented. Test: `frontend/src/stores/__tests__/session-persistence.store.spec.ts`.
 
 ### REQ-SYS-030: Aircraft switch
 
 When a different aircraft profile is selected, the system shall clear the previous session payload.
 
+**Status:** Implemented. Test: `frontend/src/stores/__tests__/session-persistence.store.spec.ts` (aircraft switch). The switched-away entries are kept in a per-aircraft stash and restored when that aircraft is selected again.
+
 ### REQ-SYS-031: Erasure failure reporting
 
 If any personal data cannot be deleted, then the system shall report the erasure failure.
+
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/data-rights.service.int.spec.ts`, `frontend/src/views/__tests__/PrivacyView.spec.ts`.
 
 ### REQ-SYS-032: Incomplete erasure status
 
 While any requested personal-data deletion has failed, the system shall not report erasure as complete.
 
+**Status:** Implemented. Tests: `frontend/src/views/__tests__/PrivacyView.spec.ts`, `frontend/src/__tests__/App.lock-erase-retry.int.spec.ts`.
+
 ### REQ-SYS-033: Data copy delivery
 
 When a personal-data export is produced, the system shall make it available for the user to retain.
 
+**Status:** Implemented. Tests: `frontend/src/views/__tests__/PrivacyView.spec.ts`, `frontend/tests/offline-production/personal-data.spec.ts`.
+
 ### REQ-SYS-034: Channel descriptions
 
 The system shall display a one-sentence plain-language description for each contribution channel.
+
+**Status:** Implemented. Test: `frontend/src/shared/components/__tests__/ContributeCategoryGrid.spec.ts`.
 
 ### REQ-SYS-035: Channel help
 
@@ -168,49 +226,73 @@ When the GitHub issue tab opens, the system shall discard the in-app report valu
 
 The system shall transmit in-app issue values only through the GitHub URL the user explicitly chooses to open.
 
+**Status:** Implemented. Test: `frontend/src/views/__tests__/ContributeView.int.spec.ts` (values only in the opened GitHub URL).
+
 ### REQ-SYS-038: Private advisory handoff
 
 When the user activates the security-report button, the system shall open the repository’s private advisory creation form in a new tab.
+
+**Status:** Implemented. Test: `frontend/src/shared/components/__tests__/ContributeSecurityCard.spec.ts` (link, new tab).
 
 ### REQ-SYS-039: No security detail collection
 
 The system shall provide no in-app field for collecting security-report content.
 
+**Status:** Implemented. Test: `frontend/src/shared/components/__tests__/ContributeSecurityCard.spec.ts` (card has no input fields).
+
 ### REQ-SYS-050: Unit storage
 
 The system shall preserve aircraft values expressed in these supported units: volume L/US gal; mass kg/lb; speed km/h, mph, kt, m/s; arm m/in/ft; moment kg·m/in-lb/ft-lb; temperature °C/°F; altitude ft/m; distance km/mi/nm; pressure hPa/inHg/mmHg.
+
+**Status:** Partial. Aircraft profiles keep mass and arm in kg/lb and m/in/ft source units and performance tables in kg/lb, ft/m, °C/°F and m/ft (`frontend/src/core/adapters/aircraft.schema.ts`, `frontend/src/core/adapters/performance-source-units.spec.ts`). No profile field stores volume gal, speed, moment in-lb/ft-lb, distance km/mi/nm or pressure.
 
 ### REQ-SYS-051: Unit display
 
 The system shall display physical values in the user’s selected supported unit.
 
+**Status:** Partial. The user selects QNH (hPa/inHg/mmHg), field elevation and declared runway distance (m/ft) in `frontend/src/modules/performance/components/UnitPreferencesFieldset.vue`, temperature (°C/°F) at the Weather and Performance entries, and the mass (kg/lb) and arm (m/in/ft) display unit, with the derived moment unit, for M&B results and the load-station table; print, PDF and other M&B displays keep their current units. Volume and wind speed follow the entry or profile unit; pressure altitude is ft. No selection exists for distance km/mi/nm, altitude in m, or speed other than wind. Tests: `frontend/src/core/logic/unit-preferences.spec.ts`, `frontend/src/core/logic/temperature.spec.ts`, `frontend/src/core/logic/mb-display-units.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`.
+
 ### REQ-SYS-052: Cold-start update
 
 When an update is detected on a classified cold start with no active session, the system shall apply the update without an active-session consent prompt.
+
+**Status:** Implemented. Test: `frontend/src/stores/__tests__/pwa-update.store.spec.ts`.
 
 ### REQ-SYS-053: Session detection failure
 
 If session storage is unavailable during update classification, then the system shall use the consent-required update path.
 
+**Status:** Implemented. Test: `frontend/src/stores/__tests__/pwa-update.store.spec.ts`, `frontend/src/__tests__/App.session-storage-advisory.int.spec.ts`.
+
 ### REQ-SYS-054: Connectivity meaning
 
 The system shall describe browser connectivity as distinct from Internet reachability, cache readiness and source freshness.
+
+**Status:** Implemented. Test: `frontend/src/shared/components/ConnectivityStatus.spec.ts`.
 
 ### REQ-SYS-055: Cached preparation reopening
 
 When a previously cached application is reopened offline, the system shall restore valid locally persisted aircraft and manual runway data.
 
+**Status:** Implemented. Test: `frontend/tests/offline-production/offline.spec.ts`.
+
 ### REQ-SYS-056: Optional app lock
 
 Where the user has enabled the app lock, the system shall require the passcode in each new or reloaded tab before showing aircraft or preparation data, including offline.
+
+**Status:** Implemented. Test: `frontend/src/stores/__tests__/app-lock.store.spec.ts`.
 
 ### REQ-SYS-057: App lock limits
 
 The system shall state wherever the app lock is offered or shown that it does not encrypt stored data.
 
+**Status:** Implemented. Test: `frontend/src/shared/components/__tests__/AppLockScreen.spec.ts`. The Privacy page states it as well (`frontend/src/views/PrivacyView.vue`).
+
 ### REQ-SYS-058: Forgotten app lock passcode
 
 If the user has forgotten the passcode, then the system shall offer deletion of all local data as the only way to remove the lock.
+
+**Status:** Implemented. Test: `frontend/src/__tests__/App.lock-erase-retry.int.spec.ts`.
 
 ## Design References
 

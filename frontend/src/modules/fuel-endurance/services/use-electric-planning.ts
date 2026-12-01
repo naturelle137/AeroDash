@@ -10,6 +10,8 @@ const ELECTRIC_WARNINGS = [
   { id: 'WARN-FE-004', context: 'FuelEndurance.ElectricAddedReserve', message: 'Estimated remaining energy after trip and added reserve is below the reserve floor.' },
 ] as const
 const ELECTRIC_WARNING_IDS: readonly string[] = ELECTRIC_WARNINGS.map(w => w.id)
+/** Ids of every notification the fuel and electric planners raise into the Mass & Balance list. */
+export const ENERGY_WARNING_IDS: readonly string[] = ['WARN-FE-001', ...ELECTRIC_WARNING_IDS]
 
 // Displayed values never overstate what remains: remainders, margins and times round down,
 // energy needed rounds up. The tolerance absorbs binary representation error only.

@@ -3,7 +3,7 @@ import { convertLengthText, DEFAULT_UNIT_PREFERENCES, isLengthUnit, recoverUnitP
 
 describe('unit preferences and physical lengths', () => {
   it('uses the fixed fallback and accepts explicit saved overrides', () => {
-    expect(DEFAULT_UNIT_PREFERENCES).toEqual({ schemaVersion: 1, qnh: 'hPa', pressureAltitude: 'ft', fieldElevation: 'ft', runwayDistance: 'm' })
+    expect(DEFAULT_UNIT_PREFERENCES).toEqual({ schemaVersion: 1, qnh: 'hPa', pressureAltitude: 'ft', fieldElevation: 'ft', runwayDistance: 'm', resultMass: 'kg', resultArm: 'm' })
     expect(recoverUnitPreferences(null)).toEqual({ status: 'empty' })
     const saved = { ...DEFAULT_UNIT_PREFERENCES, fieldElevation: 'm', runwayDistance: 'ft' }
     expect(recoverUnitPreferences(JSON.stringify(saved))).toEqual({ status: 'loaded', preferences: saved })

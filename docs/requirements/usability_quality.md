@@ -30,7 +30,7 @@ When displaying a safety-critical mass, the system shall round upward.
 
 The system shall statically display the active unit of measurement adjacent to every numerical input and output field.
 
-**Status:** Partial. Mass & Balance station inputs show the active unit (`frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts`); other numeric inputs and outputs carry the unit in their labels without a cross-view test.
+**Status:** Implemented for loading, Fuel/Endurance, electric planning, Weather, Wind, Runway and Performance inputs and results, for loading, fuel and energy results and for Fleet editor and wizard envelope columns, envelope inputs and load-station arms (source-unit mass, arm and moment unit, or stated missing); dimensionless values state what they are. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts`, `frontend/src/modules/aircraft/services/source-unit-labels.spec.ts`; Mass & Balance station input units also in `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts`.
 
 ### REQ-UQ-006: Zero-Value Plausibility Check
 
@@ -102,7 +102,7 @@ The system shall determine occupancy from the configured value rather than the s
 
 While a station represents combined crew/passenger seating, the system shall require only the aggregate occupant mass.
 
-**Status:** Not implemented. No combined crew/passenger station kind exists in the schema or Mass & Balance inputs.
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/occupancy.int.spec.ts`.
 
 ### REQ-UQ-018: Non-occupant zero
 
