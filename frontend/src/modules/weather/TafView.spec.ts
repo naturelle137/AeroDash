@@ -15,6 +15,7 @@ describe('TAF forecast', () => {
     await view.get('#taf-icao').setValue('EDDF')
     await view.get('form').trigger('submit')
     await flushPromises()
+    expect(fetch).toHaveBeenCalledWith('https://wxdecoder.com/api/wx/EDDF', expect.anything())
     expect(view.text()).toContain(forecast.raw)
     expect(view.text()).toContain('Unverified')
     expect(view.text()).toContain('Applicable liquid precipitation may suggest Wet')
