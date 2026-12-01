@@ -239,7 +239,7 @@ While a valid electric battery profile is selected, the system shall calculate e
 
 ### REQ-FE-039: Electric reserve warning
 
-If estimated remaining energy is below the profile reserve floor, the system shall display a warning.
+If estimated remaining energy is below the profile reserve floor, the system shall display a warning and emit a WARNING (`WARN-FE-003`) to the shared notifications.
 
 **Status:** Implemented. Test: `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts` (synthetic profile).
 
@@ -308,3 +308,21 @@ When displaying the electric briefing, the system shall include the current adde
 When M&B normalizes a fuel tank whose first permissible fuel type is missing or unknown, the system shall emit a WARNING (`WARN-FE-002`) identifying the fallback density.
 
 **Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.int.spec.ts`.
+
+### REQ-FE-051: Added electric reserve warning
+
+If estimated remaining energy after trip and pilot-added reserve is below the profile reserve floor, the system shall display a warning and emit a WARNING (`WARN-FE-004`) to the shared notifications.
+
+**Status:** Implemented. Test: `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts` (synthetic profile).
+
+### REQ-FE-052: Electric warning lifecycle
+
+The system shall keep each electric reserve warning in the shared notifications once while its shortfall exists, through independent Mass & Balance recalculation, and clear it on correction, aircraft switch, loss of the electric budget or Flight Preparation exit.
+
+**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts` (synthetic profile) and `frontend/tests/offline-production/electric-energy.spec.ts`.
+
+### REQ-FE-053: Conservative electric rounding
+
+The system shall round displayed electric remaining energy, margins and endurance times down, and trip and added reserve energy up, and shall never display a negative margin as zero.
+
+**Status:** Implemented. Test: `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts` (synthetic profile).

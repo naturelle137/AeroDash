@@ -62,6 +62,8 @@ Benachrichtigungen zeigen einen Code. Die Tabelle nennt jeden Code, den die App 
 | `WARN-AC-001` | Doppelte Kennung | Die Kennung existiert bereits in der Flotte. | Die Kennung jedes Profils. |
 | `WARN-AC-002` | Entwurfsprofil in Verwendung | Eine Berechnung nutzt ein ungeprüftes Entwurfsprofil (Draft). | Das Profil gegen das POH/AFM prüfen, dann in Fleet verifizieren. |
 | `WARN-FE-001` | Kraftstoff für den geplanten Flug nicht ausreichend | Die geplante Flugzeit einschließlich Reserve überschreitet die berechnete Flugdauer. | Flugdauer, Verbrauch, Reserve und verfügbarer Kraftstoff. |
+| `WARN-FE-003` | Elektrische Energie unter der Reservegrenze | Die geschätzte Restenergie nach dem Flug liegt unter der Reservegrenze des Flugzeugprofils. | Verfügbare Energie, mittlerer Verbrauch und Flugdauer. |
+| `WARN-FE-004` | Elektrische Energie nach zusätzlicher Reserve unter der Reservegrenze | Die geschätzte Restenergie nach Flug und zusätzlicher Reserve liegt unter der Reservegrenze. | Dauer der zusätzlichen Reserve und die Flugangaben. |
 | `WARN-FE-002` | Unbekannte Kraftstoffsorte | Die erste zulässige Kraftstoffsorte eines Tanks fehlt oder wird nicht erkannt; es wird eine konservative Ersatzdichte verwendet. | Zulässige Kraftstoffsorte im Profil und die resultierende Kraftstoffmasse. |
 | `WARN-MB-005` | Stationsgrenze überschritten | Die Beladung einer Station überschreitet deren definierte Grenze. | Beladung und Einheit der genannten Station gegen die Profilgrenze. |
 | `WARN-PF-001` | Ungeprüfte Hindernisdaten in Verwendung | Ein vom Piloten definiertes Hindernis ist aktiv. | Entfernung und Höhe des Hindernisses gegen offizielle Quellen. |
