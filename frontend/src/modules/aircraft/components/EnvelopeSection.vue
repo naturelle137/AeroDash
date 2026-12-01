@@ -45,10 +45,11 @@
           :id="`${sectionId}-mtom-${catIdx}`"
           :model-value="cat.mtom"
           :min="0.001"
+          required
           thousands-ambiguous
           ambiguity-label="MTOM"
           placeholder="e.g. 650"
-          @update:model-value="(v) => patchCategory(catIdx, { mtom: v ?? 0.001 })"
+          @update:model-value="(v) => patchCategory(catIdx, { mtom: v ?? Number.NaN })"
         />
         <span v-if="cat.mtom <= 0" class="field-error" role="alert">
           MTOM must be greater than 0.
@@ -119,10 +120,11 @@
                   :id="`${sectionId}-env-arm-${catIdx}-${ptIdx}`"
                   :model-value="pt.armOrMoment"
                   :aria-label="(cat.graphType === 'arm' ? 'Arm' : 'Moment') + ' for point ' + (ptIdx + 1) + unitSuffix(armOrMomentUnit(cat))"
+                  required
                   :thousands-ambiguous="cat.graphType !== 'arm'"
                   ambiguity-label="Envelope moment"
                   placeholder="0.000"
-                  @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { armOrMoment: v ?? 0 })"
+                  @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { armOrMoment: v ?? Number.NaN })"
                 />
               </td>
               <td>
@@ -130,10 +132,11 @@
                   :id="`${sectionId}-env-mass-${catIdx}-${ptIdx}`"
                   :model-value="pt.mass"
                   :aria-label="'Mass for point ' + (ptIdx + 1) + unitSuffix(units?.mass)"
+                  required
                   thousands-ambiguous
                   ambiguity-label="Envelope mass"
                   placeholder="0"
-                  @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { mass: v ?? 0 })"
+                  @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { mass: v ?? Number.NaN })"
                 />
               </td>
               <td>
@@ -225,7 +228,7 @@ function patchEnvelopePoint(
 function addEnvelopePoint(catIdx: number): void {
   const cat = props.modelValue[catIdx]
   if (!cat || cat.envelope.length >= 20) return
-  patchCategory(catIdx, { envelope: [...cat.envelope, { armOrMoment: 0, mass: 0 }] })
+  patchCategory(catIdx, { envelope: [...cat.envelope, { armOrMoment: Number.NaN, mass: Number.NaN }] })
 }
 
 function removeEnvelopePoint(catIdx: number, ptIdx: number): void {
@@ -237,15 +240,10 @@ function removeEnvelopePoint(catIdx: number, ptIdx: number): void {
 function addCategory(): void {
   const newCat: AircraftProfileCertificationCategory = {
     category: 'Normal',
-    mtom: 1,
+    mtom: Number.NaN,
     maxZeroFuelMass: null,
     graphType: 'arm',
-    envelope: [
-      { armOrMoment: 0, mass: 0 },
-      { armOrMoment: 0, mass: 1 },
-      { armOrMoment: 1, mass: 1 },
-      { armOrMoment: 1, mass: 0 },
-    ],
+    envelope: Array.from({ length: 4 }, () => ({ armOrMoment: Number.NaN, mass: Number.NaN })),
   }
   emit('update:modelValue', [...props.modelValue, newCat])
 }
