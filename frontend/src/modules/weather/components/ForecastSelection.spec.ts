@@ -542,6 +542,25 @@ it('sends comma-typed coordinates to the model service with a decimal point', as
   vi.useRealTimers()
 })
 
+it('converts forecast temperature units and preserves Fahrenheit when applied', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2030-01-01T00:00:00'))
+  const view = mount(ForecastSelection)
+  const label = (name: string) => view.findAll('label').find(item => item.text().includes(name))!
+  await label('Location').get('input').setValue('Test airfield')
+  await label('Local date').get('input').setValue('2030-06-01T12:30')
+  await label('Forecast temperature (').get('input').setValue('15')
+  await label('Forecast temperature unit').get('select').setValue('°F')
+  expect((label('Forecast temperature (').get('input').element as HTMLInputElement).value).toBe('59')
+  await view.findAll('button').find(button => button.text() === 'Apply forecast temperature')!.trigger('click')
+  expect(view.emitted('apply')![0]![1]).toMatchObject({ temperature: '59', temperatureUnit: '°F' })
+  await label('Forecast temperature (').get('input').setValue('bad')
+  await label('Forecast temperature unit').get('select').setValue('°C')
+  expect((label('Forecast temperature (').get('input').element as HTMLInputElement).value).toBe('bad')
+  view.unmount()
+  vi.useRealTimers()
+})
+
 it('applies nothing for non-decimal temperature, QNH, wind direction and speed', async () => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2030-01-01T00:00:00'))

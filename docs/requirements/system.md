@@ -18,7 +18,7 @@ When equivalent physical inputs are expressed in different supported units, the 
 
 ### REQ-SYS-004: Supported Units
 
-The system shall accept input in these units: volume L/US gal; mass kg/lb; speed km/h, mph, kt, m/s; arm m/in/ft; moment kg·m/in-lb/ft-lb; temperature °C/°F; altitude ft/m; distance km/mi/nm; pressure hPa/inHg/mmHg.
+The system shall accept input in these units: volume L/US gal; mass kg/lb; speed km/h, mph, kt, m/s; arm m/in/ft; moment kg·m/in-lb/ft-lb; temperature °C/°F (Weather and Performance pilot entries); altitude ft/m; distance km/mi/nm; pressure hPa/inHg/mmHg.
 
 ### REQ-SYS-005: Update Available Notification
 

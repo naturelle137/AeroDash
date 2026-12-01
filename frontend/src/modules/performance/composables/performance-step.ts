@@ -1,3 +1,5 @@
+import { temperatureC, convertTemperatureText } from '@/core/logic/temperature'
+import type { TemperatureUnit } from '@/core/domain/units'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { assessCorrectionSources, OPERATIONS, profileFacts, type ManualConfiguration, type Operation, type RunwayFacts } from '@/core/logic/performance.correction-sources'
@@ -44,11 +46,17 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
   const weather = useWeatherInputsStore()
   // The field is an override; blank means the shared Weather temperature is used.
   const temperature = ref('')
+  const temperatureUnit = ref<TemperatureUnit>('°C')
+  function setTemperatureUnit(unit: TemperatureUnit): void {
+    const converted = convertTemperatureText(temperature.value, temperatureUnit.value, unit)
+    temperatureUnit.value = unit
+    if (converted !== null) temperature.value = converted
+  }
   const temperatureResolved = computed(() => {
     const entered = resolveScalar(temperature.value, weather.temperature)
     const metar = weather.currentMetar
-    if (entered.source !== 'none' || !metar?.values.temperature || runway.current?.record.runway.aerodrome !== metar.station) return entered
-    return { value: metar.values.temperature, source: 'metar' as const, station: metar.station, time: metar.time }
+    if (entered.source !== 'none' || !metar?.values.temperature || runway.current?.record.runway.aerodrome !== metar.station) return { ...entered, unit: entered.source === 'weather' ? weather.temperatureUnit : temperatureUnit.value }
+    return { value: metar.values.temperature, unit: '°C' as const, source: 'metar' as const, station: metar.station, time: metar.time }
   })
   const temperatureProvenance = computed(() => {
     const { source } = temperatureResolved.value
@@ -61,8 +69,8 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
   // Only a valid, explicitly entered value is judged; blank or invalid text keeps the existing input validation.
   const temperatureWarnings = computed(() => {
     const value = parseLookupNumber(temperatureResolved.value.value)
-    return value !== null && (value < TEMPERATURE_ADVISORY_C.min || value > TEMPERATURE_ADVISORY_C.max)
-      ? [`WARNING WARN-UI-001: Temperature ${value} °C is outside the standard ${TEMPERATURE_ADVISORY_C.min}–${TEMPERATURE_ADVISORY_C.max} °C range. Check the value.`] : []
+    return value !== null && (temperatureC(value, temperatureResolved.value.unit) < TEMPERATURE_ADVISORY_C.min || temperatureC(value, temperatureResolved.value.unit) > TEMPERATURE_ADVISORY_C.max)
+      ? [`WARNING WARN-UI-001: Temperature ${value} ${temperatureResolved.value.unit} is outside the standard ${TEMPERATURE_ADVISORY_C.min}–${TEMPERATURE_ADVISORY_C.max} °C range. Check the value.`] : []
   })
   const temperatureConfirmation = useRangeConfirmation(() => temperatureWarnings.value.length
     ? JSON.stringify([ctx.value.profile?.id ?? null, temperatureResolved.value]) : null)
@@ -74,11 +82,12 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
   watch(() => JSON.stringify(ctx.value.profile), () => { manualConfiguration.value = '' }, { flush: 'sync' })
 
   useDemoScratch(
-    () => plainCopy({ pa: pa.snapshot(), temperature: temperature.value, corrections, safetyFactors, obstacle, manualConfiguration: manualConfiguration.value }),
+    () => plainCopy({ pa: pa.snapshot(), temperature: temperature.value, temperatureUnit: temperatureUnit.value, corrections, safetyFactors, obstacle, manualConfiguration: manualConfiguration.value }),
     (saved) => {
       pa.restore(saved.pa)
       temperatureConfirmation.clear()
       temperature.value = saved.temperature
+      temperatureUnit.value = saved.temperatureUnit
       Object.assign(corrections, saved.corrections)
       Object.assign(safetyFactors, saved.safetyFactors)
       Object.assign(obstacle, saved.obstacle)
@@ -129,7 +138,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     if (!profile) return block('profile', 'Select an aircraft profile before computing.')
     const resolved = pa.resolution.value
     if (resolved.status === 'blocked') return block('input', resolved.message)
-    const assessment = assessPerformance(profile, { takeoff, landing, pressureAltitude: resolved.value, temperature: temperatureResolved.value.value }, new Date())
+    const assessment = assessPerformance(profile, { takeoff, landing, pressureAltitude: resolved.value, temperature: (() => { const n = parseLookupNumber(temperatureResolved.value.value); return n === null ? temperatureResolved.value.value : String(temperatureC(n, temperatureResolved.value.unit)) })() }, new Date())
     const basis = resolved.method === 'direct'
       ? `${resolved.entered}${resolved.displayFt === null ? '' : ` (${resolved.displayFt} ft, rounded up; unrounded value used)`}, entered directly`
       : `${resolved.displayFt} ft, derived from QNH and field elevation (unrounded value used)`
@@ -215,7 +224,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
             { label: 'Field elevation', value: `${pa.draft.elevation.trim() || 'Not entered'} ${pa.draft.elevationUnit}` },
             { label: 'Field elevation source', value: pa.elevationProvenance.value },
           ] : []),
-        { label: 'Outside air temperature', value: `${temperatureResolved.value.value.trim() || 'Not entered'} °C`, warnings: temperatureWarnings.value },
+        { label: 'Outside air temperature', value: `${temperatureResolved.value.value.trim() || 'Not entered'} ${temperatureResolved.value.unit}`, warnings: temperatureWarnings.value },
         { label: 'Outside air temperature source', value: temperatureProvenance.value },
         ...OPERATIONS.flatMap((operation) => [
           { label: `${OPERATION_LABELS[operation]} headwind component`, value: `${corrections[operation].headwind.trim() || 'Not entered'} kt` },
@@ -259,6 +268,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     ] : []),
   ])])
 
-  return { pa, temperatureConfirmation, temperature, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, safetyFactors, obstacle, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
+  return { pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, safetyFactors, obstacle, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>

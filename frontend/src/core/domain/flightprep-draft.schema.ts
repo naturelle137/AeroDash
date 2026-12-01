@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { TEMPERATURE_UNITS } from './units'
 import { LENGTH_UNITS } from '../logic/unit-preferences'
 import { FUEL_ENTRY_UNITS } from '../logic/fuel-mass'
 import { QNH_UNITS } from '../logic/pressure-altitude'
@@ -30,8 +31,10 @@ export const FlightPrepDraftSchema = z.object({
     reserve: text,
   }),
   electric: z.object({ available: text, power: text, minutes: text, reserveMinutes: text }).strict().optional(),
+  weather: z.object({ temperature: text, temperatureUnit: z.enum(TEMPERATURE_UNITS).optional(), source: z.string().max(1000).optional() }).strict().optional(),
   performance: z.object({
     temperature: text,
+    temperatureUnit: z.enum(TEMPERATURE_UNITS).optional(),
     pressureAltitude: z.object({
       method: z.enum(['', 'direct', 'qnh-elevation']),
       direct: text,

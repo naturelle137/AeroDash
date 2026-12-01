@@ -6,14 +6,14 @@ import TafView from './TafView.vue'
 import type { TafWind } from './taf-surface'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { metarLiquid, metarHeavyRain } from './metar-surface'
-import { useWeatherInputsStore } from './stores/weather-inputs.store'
+import { useWeatherInputsStore, type WeatherField } from './stores/weather-inputs.store'
 import { WIND_SPEED_UNITS } from '@/core/logic/wind-components'
 import { QNH_UNITS } from '@/core/logic/pressure-altitude'
 import { metarValues, type MetarValues } from './metar-values'
 
 const inputs = useWeatherInputsStore()
 const props = defineProps<{ selection?: { location: string; time: number; forecast: MetarValues } | null }>()
-const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; observation: [value: { station: string; time: string; source?: 'manual METAR'; liquid: boolean; heavy?: boolean } | null]; apply: [field: keyof MetarValues, values: MetarValues, source: string] }>()
+const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; observation: [value: { station: string; time: string; source?: 'manual METAR'; liquid: boolean; heavy?: boolean } | null]; apply: [field: WeatherField, values: MetarValues, source: string] }>()
 type TafSource = { station: string; issued: string; validFrom: string; validTo: string; wind: TafWind }
 const taf = ref<TafSource | null>(null)
 const applicableTaf = computed(() => taf.value && props.selection && taf.value.station === props.selection.location ? taf.value : null)
@@ -32,7 +32,7 @@ function applyTaf(): void {
   emit('apply', 'wind', { wind: current.wind }, `TAF ${current.station} via wxdecoder.com, issued ${current.issued}, valid ${current.validFrom} to ${current.validTo}, forecast for ${new Date(selected).toISOString()}`)
 }
 const values = computed(() => report.value && !report.value.stale ? metarValues(report.value.raw) : {})
-function apply(field: keyof MetarValues): void {
+function apply(field: WeatherField): void {
   const current = report.value
   if (!current || current.stale || Date.now() - Date.parse(current.time) > 60 * 60 * 1000 || !values.value[field]) return
   emit('apply', field, values.value, `METAR ${current.station} via wxdecoder.com, observed ${current.time}`)
@@ -156,7 +156,8 @@ async function check(): Promise<void> {
       <legend>Weather inputs for Flight Prep (this session only)</legend>
       <p>Enter temperature, wind and QNH once; Performance reuses them unless you enter a value there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast are retrieved and unverified.</p>
       <div class="grid">
-        <label>Temperature (°C)<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
+        <label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
+        <label>Weather temperature unit<select :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
         <label>Wind from (°, 1–360)<input id="weather-wind-direction" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label>
         <label>Wind speed<input id="weather-wind-speed" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
         <label>Wind speed unit<select id="weather-wind-unit" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
