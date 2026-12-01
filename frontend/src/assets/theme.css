@@ -238,8 +238,6 @@
   --color-nav-active-bg:   var(--teal-50);
   --color-nav-active-text: var(--teal-700);
   --color-nav-text:        var(--neutral-700);
-  --color-tag-soon-bg:     var(--neutral-200);
-  --color-tag-soon-text:   var(--neutral-700);
 }
 
 [data-theme="dark"] {
@@ -251,8 +249,6 @@
   --color-nav-active-bg:   rgba(77, 182, 172, 0.12);
   --color-nav-active-text: var(--teal-300);
   --color-nav-text:        #b0b0b0;
-  --color-tag-soon-bg:     #2e2e2e;
-  --color-tag-soon-text:   #b0b0b0;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
