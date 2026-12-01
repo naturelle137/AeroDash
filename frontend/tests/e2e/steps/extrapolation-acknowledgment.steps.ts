@@ -23,7 +23,7 @@ Given('the verified synthetic Test POH aircraft is open in Performance', async (
   const select = page.getByLabel('Aircraft profile', { exact: true })
   await select.selectOption(await select.locator('option').nth(1).getAttribute('value'))
   await page.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await page.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+  await page.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await page.locator('#performance-temperature').fill('10')
 })
 
