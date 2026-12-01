@@ -253,9 +253,9 @@ if (!runway.loaded) runway.load()
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-tora">TORA — takeoff run available</label>
+          <InputHelp :label="infoTerm('tora').label">{{ infoTerm('tora').explanation }}</InputHelp>
           <input id="manual-runway-tora" v-model="runway.draft.tora" type="text" inputmode="decimal"
             :aria-invalid="!!error('tora')" :aria-describedby="describedBy('tora')" />
-          <InputHelp :label="infoTerm('tora').label">{{ infoTerm('tora').explanation }}</InputHelp>
         </div>
         <div class="field">
           <label class="sr-only" for="manual-runway-tora-unit">TORA unit</label>
@@ -269,9 +269,9 @@ if (!runway.loaded) runway.load()
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-lda">LDA — landing distance available</label>
+          <InputHelp :label="infoTerm('lda').label">{{ infoTerm('lda').explanation }}</InputHelp>
           <input id="manual-runway-lda" v-model="runway.draft.lda" type="text" inputmode="decimal"
             :aria-invalid="!!error('lda')" :aria-describedby="describedBy('lda')" />
-          <InputHelp :label="infoTerm('lda').label">{{ infoTerm('lda').explanation }}</InputHelp>
         </div>
         <div class="field">
           <label class="sr-only" for="manual-runway-lda-unit">LDA unit</label>
@@ -285,9 +285,9 @@ if (!runway.loaded) runway.load()
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-toda">TODA — takeoff distance available (optional)</label>
+          <InputHelp :label="infoTerm('toda').label">{{ infoTerm('toda').explanation }}</InputHelp>
           <input id="manual-runway-toda" v-model="runway.draft.toda" type="text" inputmode="decimal"
             :aria-invalid="!!error('toda')" :aria-describedby="describedBy('toda')" />
-          <InputHelp :label="infoTerm('toda').label">{{ infoTerm('toda').explanation }}</InputHelp>
         </div>
         <div class="field">
           <label class="sr-only" for="manual-runway-toda-unit">TODA unit</label>
