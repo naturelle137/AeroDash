@@ -612,8 +612,9 @@ describe('fuel plan with live M&B store', () => {
       return wrapper.find('[aria-label="Estimated trip arrival"]').text()
     }
     const kg = await arrival('7.2', 'kg')
-    expect(await arrival('7.2', 'L')).toBe(kg)
+    expect(await arrival('7.2', 'L')).not.toBe(kg)
     expect((wrapper.get('#fe-direct-trip').element as HTMLInputElement).value).toBe('7.2')
+    expect(await arrival(String(7.2 / 0.72), 'L')).toBe(kg)
     expect(await arrival(String(7.2 / 0.72 / 3.785411784), 'USG')).toBe(kg)
     expect(await arrival(String(7.2 / 0.45359237), 'lb')).toBe(kg)
     expect(wrapper.get('[data-testid="fuel-density-used"]').text()).toContain('0.72 kg/L')
