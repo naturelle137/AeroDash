@@ -159,11 +159,18 @@ async function check(): Promise<void> {
         <label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
         <label>Weather temperature unit<select :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
         <label>Wind from (°, 1–360)<input id="weather-wind-direction" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label>
-        <label>Wind speed<input id="weather-wind-speed" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
-        <label>Wind speed unit<select id="weather-wind-unit" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
-        <label>Gust speed (optional)<input id="weather-wind-gust" v-model="inputs.wind.gustSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
-        <label>QNH<input id="weather-qnh" v-model="inputs.qnh.qnh" type="text" inputmode="decimal" autocomplete="off" /></label>
-        <label>QNH unit<select id="weather-qnh-unit" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
+        <div class="value-unit">
+          <label>Wind speed<input id="weather-wind-speed" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
+          <label>Wind speed unit<select id="weather-wind-unit" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
+        </div>
+        <div class="value-unit">
+          <label>Gust speed (optional)<input id="weather-wind-gust" v-model="inputs.wind.gustSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
+          <span class="unit-note" data-testid="weather-gust-unit">{{ inputs.wind.unit }}</span>
+        </div>
+        <div class="value-unit">
+          <label>QNH<input id="weather-qnh" v-model="inputs.qnh.qnh" type="text" inputmode="decimal" autocomplete="off" /></label>
+          <label>QNH unit<select id="weather-qnh-unit" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
+        </div>
       </div>
       <p v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
         <template v-if="inputs.sourceOf(field)">{{ field }} source: {{ inputs.sourceOf(field) }} (retrieved, unverified)<template v-if="field === 'wind'"> — wind direction is true (reference of METAR, TAF and model wind)</template></template>
@@ -216,6 +223,8 @@ form { display: grid; gap: .4rem; }
 fieldset.inputs { display: grid; gap: .5rem; border: 1px solid var(--color-border); border-radius: 8px; margin: 0; min-width: 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: .75rem; }
 label { display: grid; gap: .25rem; }
+.value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
+.unit-note { min-height: 44px; display: flex; align-items: center; }
 .grid input, .grid select { max-width: none; text-transform: none; }
 input { max-width: 8rem; text-transform: uppercase; }
 textarea { width: 100%; padding: .5rem; min-height: 44px; box-sizing: border-box; }

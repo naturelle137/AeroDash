@@ -313,7 +313,7 @@ function applyPassengerProfile(event: Event): void {
     </p>
 
     <div v-if="showSlider" class="mass-station-input__slider-row">
-      <span class="mass-station-input__slider-bound">{{ minWeight }}</span>
+      <span class="mass-station-input__slider-bound">{{ minWeight }}{{ unitSuffix }}</span>
       <input
         type="range"
         class="mass-station-input__slider"
@@ -325,7 +325,7 @@ function applyPassengerProfile(event: Event): void {
         step="1"
         @input="onSliderInput"
       />
-      <span class="mass-station-input__slider-bound">{{ maxCapacity }}</span>
+      <span class="mass-station-input__slider-bound">{{ maxCapacity }}{{ unitSuffix }}</span>
     </div>
   </div>
 </template>

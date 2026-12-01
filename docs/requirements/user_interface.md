@@ -268,13 +268,13 @@ The system shall overlay the landing CG point on the loading chart.
 
 When displaying Flight Preparation, the system shall place Fuel/Endurance before Performance in visual, DOM, keyboard and sticky navigation order.
 
-**Status:** Implemented. The Flight Preparation view orders Fuel/Endurance (03) before Performance (04) in DOM and sticky navigation (`MassBalanceView.vue`); the homepage Flight Preparation section lists Fuel & Endurance before Performance. Test: `frontend/src/views/__tests__/HomeView.spec.ts` (homepage); the view order has no test.
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts`; the homepage Flight Preparation order is also tested in `frontend/src/views/__tests__/HomeView.spec.ts`.
 
 ### REQ-UI-043: Inline units
 
 When displaying QNH, pressure-altitude field elevation or manual runway quantities, the system shall place the accessibly named unit selector directly right of its numeric field without a separate visible unit heading.
 
-**Status:** Implemented for QNH and pressure-altitude field elevation (`frontend/src/modules/performance/views/PerformanceView.spec.ts`). Manual runway quantities use the same markup (`ManualRunwayPanel.vue`) without a placement test.
+**Status:** Implemented for manual runway quantities, tested in `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`; QNH and pressure-altitude field elevation in `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts` and `frontend/src/modules/performance/views/PerformanceView.spec.ts`.
 
 ### REQ-UI-044: Pressure-altitude method details
 

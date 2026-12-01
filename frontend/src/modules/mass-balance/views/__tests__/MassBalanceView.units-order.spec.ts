@@ -1,0 +1,174 @@
+/**
+ * Flight Preparation — card order and visible units across every numeric
+ * input and result (REQ-UI-042, REQ-UI-043, REQ-UQ-005). Synthetic aircraft.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createRouter, createMemoryHistory } from 'vue-router'
+import MassBalanceView from '../MassBalanceView.vue'
+import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
+import type { AircraftContext } from '@/modules/mass-balance/stores/mass-balance.types'
+import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
+
+vi.mock('@/modules/aircraft/services/fleet.repository', () => ({
+  fleetRepository: {
+    findAll: vi.fn<() => Promise<AircraftProfile[]>>().mockResolvedValue([]),
+    create: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    update: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    deleteById: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    findById: vi.fn<() => Promise<AircraftProfile | undefined>>().mockResolvedValue(undefined),
+    openDB: vi.fn<() => Promise<IDBDatabase>>().mockResolvedValue({} as IDBDatabase),
+  },
+}))
+
+const envelope = [
+  { armOrMoment: 1.7, mass: 400 }, { armOrMoment: 1.7, mass: 700 },
+  { armOrMoment: 2.0, mass: 700 }, { armOrMoment: 2.0, mass: 400 },
+]
+const profile: AircraftContext = {
+  id: 'units-order',
+  registration: 'D-TEST',
+  manufacturer: 'TestCo',
+  model: 'Synthetic',
+  sourceUnit: 'kg-m',
+  weighingReports: [{ basicEmptyMass: 433, emptyCg: 1.877, weighingDate: '2025-01-01', validFrom: '2025-01-01' }],
+  loadPoints: [
+    { name: 'Pilot', arm: 1.8, armLookup: [], operationalLimit: 200, defaultQuantity: 80, unit: 'kg', allowableCategories: ['Normal'], fuelTank: null },
+    { name: 'Fuel', arm: 2, armLookup: [], operationalLimit: 100, defaultQuantity: 50, unit: 'L', allowableCategories: ['Normal'],
+      fuelTank: { unusableFuel: 1, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } },
+  ],
+  certificationCategories: [{ category: 'Normal', maxTakeoffMass: 630, maxZeroFuelMass: 600, graphType: 'arm', envelope }],
+}
+
+const UNIT = /(?:^|[\s(/,])(?:kg|lb|lbs|L|USG|kWh|kW|min|kt|km\/h|mph|m\/s|hPa|inHg|mmHg|ft|m)(?=$|[\s),/;.:])|°|%|multiplier|factor/i
+
+// Fields that hold text, dates or identifiers, not quantities.
+const NON_NUMERIC = /^(?:performance-takeoff-\w+-source|performance-landing-\w+-source|manual-runway-(?:aerodrome|designator|surface-\w+)|runway-source|weather-icao|taf-icao)$/
+
+function textOf(element: Element): string {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  const parts: string[] = []
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) parts.push(node.textContent ?? '')
+  return parts.join(' ').replace(/\s+/g, ' ')
+}
+function quantityFields(root: Element): HTMLInputElement[] {
+  return [...root.querySelectorAll<HTMLInputElement>('input')].filter(input =>
+    (input.type === 'text' || input.type === 'range') && !NON_NUMERIC.test(input.id) &&
+    (input.getAttribute('inputmode') !== null || input.type === 'range'))
+}
+/** The smallest ancestor holding this quantity field and no other, so a
+ *  neighbour's unit cannot satisfy it. */
+function fieldContainer(input: HTMLInputElement, all: HTMLInputElement[]): Element {
+  // A loading station's slider shares the station's unit with its field.
+  const station = input.closest('.mass-station-input')
+  if (station) return station
+  let node: Element = input
+  while (node.parentElement && !all.some(other => other !== input && node.parentElement!.contains(other))) node = node.parentElement
+  return node
+}
+
+function mountView(electric = false) {
+  const store = useMassBalanceStore()
+  store.loadProfile(electric ? { ...profile, id: 'units-electric', powertrain: 'electric', loadPoints: [profile.loadPoints[0]!], batteryPack: { usableEnergyKwh: 30, reserveFloorKwh: 5 } } as AircraftContext : profile)
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }, { path: '/fleet', name: 'fleet', component: { template: '<div />' } }] })
+  return mount(MassBalanceView, { global: { plugins: [router] }, attachTo: document.body })
+}
+
+beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
+
+describe('Flight Preparation card order', () => {
+  it('places Fuel/Endurance before Performance in DOM and sticky navigation order', async () => {
+    const view = mountView()
+    await flushPromises()
+    const cards = [...view.element.querySelectorAll('section[id^="prep-card-"]')].map(card => card.id)
+    expect(cards.indexOf('prep-card-fuel')).toBeGreaterThan(-1)
+    expect(cards.indexOf('prep-card-fuel')).toBeLessThan(cards.indexOf('prep-card-performance'))
+    const strips = [...view.element.querySelectorAll('.prep-sticky-strip__title')].map(title => title.textContent?.trim())
+    expect(strips.indexOf('Fuel & Endurance')).toBeGreaterThan(-1)
+    expect(strips.indexOf('Fuel & Endurance')).toBeLessThan(strips.indexOf('Performance'))
+    view.unmount()
+  })
+})
+
+async function chooseMethod(view: VueWrapper, method: 'duration' | 'direct') {
+  await view.get('#fe-method').setValue(method)
+}
+
+describe('Flight Preparation units', () => {
+  it('places the QNH and pressure-altitude elevation unit selectors directly right of their fields', async () => {
+    const view = mountView()
+    await view.vm.$nextTick()
+    await view.get('input[name="pa-method"][value="qnh-elevation"]').setValue(true)
+    for (const id of ['pa-qnh', 'pa-elevation']) {
+      const row = view.get(`#${id}`).element.closest('.value-unit')!
+      const [field, unit] = [...row.children]
+      expect(field!.querySelector(`#${id}`)).not.toBeNull()
+      expect(unit!.querySelector(`select#${id}-unit`)).not.toBeNull()
+      expect(unit!.querySelector('label')?.classList.contains('sr-only')).toBe(true)
+    }
+    view.unmount()
+  })
+
+  it('shows a unit or dimensionless description at every numeric input', async () => {
+    const view = mountView()
+    await view.vm.$nextTick()
+    const missing: string[] = []
+    for (const method of ['duration', 'direct'] as const) {
+      await chooseMethod(view, method)
+      const all = quantityFields(view.element)
+      expect(all.length).toBeGreaterThan(30)
+      for (const input of all) {
+        if (!UNIT.test(textOf(fieldContainer(input, all)))) missing.push(`${input.id || input.getAttribute("aria-label") || input.outerHTML.slice(0, 200)} :: ${textOf(fieldContainer(input, all)).slice(0, 120)}`)
+      }
+    }
+    expect(missing).toEqual([])
+    view.unmount()
+  })
+
+  it('covers loading, fuel, runway, wind, performance and weather inputs', async () => {
+    const view = mountView()
+    await view.vm.$nextTick()
+    await chooseMethod(view, 'duration')
+    const ids = quantityFields(view.element).map(input => input.id)
+    for (const id of ['station-0', 'station-1', 'fe-consumption', 'fe-trip', 'fe-reserve', 'manual-runway-tora', 'manual-runway-elevation', 'wind-speed', 'performance-temperature', 'performance-obstacle-height', 'weather-qnh']) {
+      expect(ids).toContain(id)
+    }
+    view.unmount()
+  })
+
+  it('shows a unit at every electric planning input and result', async () => {
+    const view = mountView(true)
+    await view.vm.$nextTick()
+    const all = quantityFields(view.element)
+    for (const id of ['energy-available', 'energy-power', 'energy-trip', 'energy-reserve']) {
+      const input = all.find(field => field.id === id)
+      expect(input).toBeDefined()
+      expect(UNIT.test(textOf(fieldContainer(input!, all)))).toBe(true)
+    }
+    await view.get('#energy-available').setValue('20')
+    await view.get('#energy-power').setValue('10')
+    await view.get('#energy-trip').setValue('30')
+    await view.get('#energy-reserve').setValue('10')
+    const rows = [...view.element.querySelectorAll('[aria-label="Estimated energy budget"] dd')]
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) expect(row.textContent).toMatch(/ (?:min|kWh|kW)$/)
+    view.unmount()
+  })
+
+  it('shows a unit at every loading and fuel result', async () => {
+    const view = mountView()
+    await view.vm.$nextTick()
+    await chooseMethod(view, 'duration')
+    await view.get('#fe-consumption').setValue('20')
+    await view.get('#fe-trip').setValue('60')
+    await view.get('#fe-reserve').setValue('30')
+    const loading = [...view.element.querySelectorAll('.result-summary dd')]
+    expect(loading.length).toBeGreaterThan(0)
+    for (const dd of loading) expect(textOf(dd)).toMatch(/(?:kg|m)(?:\s|$)/)
+    const fuel = [...view.element.querySelectorAll('[aria-label="Fuel planning results"] dd')]
+    expect(fuel.length).toBeGreaterThan(0)
+    for (const dd of fuel) expect(textOf(dd)).toMatch(/ (?:kg|min|m|h)(?:\s|$)/)
+    view.unmount()
+  })
+})

@@ -35,6 +35,19 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('ManualRunwayPanel', () => {
+  it.each([['tora', 'TORA unit'], ['lda', 'LDA unit'], ['toda', 'TODA unit'], ['elevation', 'Field elevation unit']])(
+    'places the %s unit selector directly right of its field without a visible unit heading', (name, unitName) => {
+      const view = mount(ManualRunwayPanel)
+      const field = view.get(`#manual-runway-${name}`).element
+      const select = view.get(`#manual-runway-${name}-unit`).element
+      // Same row: the field's wrapper is immediately followed by the selector's wrapper.
+      expect(field.parentElement!.nextElementSibling).toBe(select.parentElement)
+      expect(field.parentElement!.parentElement).toBe(select.parentElement!.parentElement)
+      const label = view.get(`label[for="manual-runway-${name}-unit"]`)
+      expect(label.text()).toBe(unitName)
+      expect(label.classes()).toContain('sr-only')
+      view.unmount()
+    })
   it('shows the five most recently saved distinct aerodromes in order', () => {
     for (const aerodrome of ['A', 'B', 'C', 'D', 'E', 'F']) {
       saveRecentAirport(createManualRunwayRecord({ aerodrome, designator: '27', tora: { value: 1000, unit: 'm' }, lda: { value: 900, unit: 'm' }, fieldElevation: { value: 0, unit: 'ft' }, surface: { type: 'paved', condition: 'dry' } }, new Date('2026-01-01T00:00:00Z')))
