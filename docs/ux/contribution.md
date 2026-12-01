@@ -36,7 +36,7 @@ three large buttons stacked vertically (mobile) or in a 3-column grid
 (§5).
 
 Each button has: icon, label, one-sentence plain-language description,
-and an info tooltip (icon `(i)` with `aria-describedby`).
+and an info control (`InfoPopover`, ⓘ, at least 44 px) that reveals the tooltip body on click, tap or keyboard and closes on Escape. Activating it never selects the channel.
 
 | ID | Label | One-sentence description | Tooltip body |
 | --- | --- | --- | --- |
@@ -218,10 +218,13 @@ under `src/modules/ src/shared/ src/stores/`.
 - The category buttons (§2) have `role="button"`, a 44 × 44 px
   minimum touch target, and visible focus ring per
   [`design_system.md §3`](design_system.md#3-accessibility-a11y-standards).
-- Tooltips use `aria-describedby` pointing at a visually-hidden
-  `<span>` containing the full tooltip body, so screen readers
-  receive the long explanation even though only the `(i)` icon is
-  rendered.
+- Each tooltip is an `InfoPopover` whose button has a unique accessible
+  name ("<channel label> info") and `aria-expanded`/`aria-controls`.
+- After the GitHub tab opens, the form is unmounted (values discarded), the
+  view returns to the category screen and a polite status says the report
+  was handed to GitHub and must be submitted there. When the popup is
+  blocked the values and the fallback link stay; activating the link
+  discards the values.
 - Each form field has an associated `<label>`, an inline `aria-describedby`
   to its help text, and `aria-required="true"` when required.
 - The "Open GitHub to submit ↗" primary button announces its target
