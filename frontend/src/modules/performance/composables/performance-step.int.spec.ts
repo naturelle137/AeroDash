@@ -508,3 +508,30 @@ it('yields no distances for invalid Fahrenheit, slope or ASDA entries and recove
   })
   scope.stop()
 })
+
+it('uses the saved temperature and pressure altitude units only for empty fields and keeps results unchanged', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const units = useUnitPreferencesStore(); units.load()
+    const run = () => {
+      const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 900, origin: 'M&B' } }))
+      step.pa.method.value = 'direct'
+      return step
+    }
+    const step = run()
+    expect(step.temperatureUnit.value).toBe('°C'); expect(step.pa.directUnit.value).toBe('ft')
+    units.set('temperature', '°F'); units.set('pressureAltitude', 'm')
+    expect(step.temperatureUnit.value).toBe('°F'); expect(step.pa.directUnit.value).toBe('m')
+    step.temperature.value = '59'; step.pa.direct.value = '304.8'
+    const fahrenheit = JSON.stringify(step.temperatureResolved.value)
+    units.set('temperature', '°C'); units.set('pressureAltitude', 'ft')
+    expect(step.temperatureUnit.value).toBe('°F'); expect(step.temperature.value).toBe('59')
+    expect(step.pa.directUnit.value).toBe('m'); expect(step.pa.direct.value).toBe('304.8')
+    expect(fahrenheit).toContain('59')
+    expect(step.pa.resolution.value).toMatchObject({ status: 'ready', entered: '304.8 m' })
+    step.temperature.value = ''; step.pa.direct.value = ''
+    units.set('temperature', '°F'); units.set('pressureAltitude', 'm')
+    expect(run().temperatureUnit.value).toBe('°F')
+  })
+  scope.stop()
+})

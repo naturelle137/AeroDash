@@ -9,6 +9,9 @@ import {
   airacCyclesSinceSave,
   describeAiracAge,
   runwayFreshness,
+  runwayVerification,
+  canVerifyRunway,
+  verifyManualRunwayRecord,
   daysToDeclaredExpiry,
   daysToDeclaredEffect,
   draftFromManualRunway,
@@ -288,7 +291,7 @@ describe('storage record recovery', () => {
     expect(recoverManualRunwayRecord(null)).toEqual({ status: 'empty' })
     expect(recoverManualRunwayRecord('{not json')).toEqual({ status: 'corrupt' })
     expect(recoverManualRunwayRecord('null')).toEqual({ status: 'corrupt' })
-    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 5 }))).toEqual({ status: 'unsupported-version', schemaVersion: 5 })
+    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 6 }))).toEqual({ status: 'unsupported-version', schemaVersion: 6 })
     expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 0 }))).toEqual({ status: 'corrupt' })
   })
 
@@ -460,9 +463,9 @@ describe('optional airport name, ASDA and slope', () => {
   })
   it('migrates stored records of every earlier version with the fields undeclared', () => {
     const record = createManualRunwayRecord(valid(base), new Date('2026-01-01T00:00:00Z'))
-    for (const schemaVersion of [1, 2, 3]) {
+    for (const schemaVersion of [1, 2, 3, 4]) {
       const recovered = recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion }))
-      expect(recovered).toMatchObject({ status: 'loaded', record: { schemaVersion: 4 } })
+      expect(recovered).toMatchObject({ status: 'loaded', record: { schemaVersion: 5 } })
       expect(JSON.stringify(recovered)).not.toMatch(/slope|asda|airportName/)
     }
   })
@@ -476,5 +479,31 @@ describe('optional airport name, ASDA and slope', () => {
     expect(sameManualRunway(a, valid({ ...base, slope: '1', slopeDirection: 'down' }))).toBe(false)
     expect(sameManualRunway(a, valid({ ...base, slope: '1', slopeDirection: 'up' }))).toBe(true)
     expect(sameManualRunway(valid(base), valid({ ...base, airportName: 'X' }))).toBe(false)
+  })
+})
+
+describe('pilot verification of a saved runway declaration', () => {
+  const runway = valid({ ...EMPTY_MANUAL_RUNWAY_DRAFT, aerodrome: 'EDXX', designator: '09', tora: '900', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '100', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', source: 'AIP EDXX AD 2.12', effectiveDate: '2026-01-01', expiryDate: '2026-12-31' })
+  const record = createManualRunwayRecord(runway, new Date('2026-03-01T10:00:00Z'))
+  it('is unverified until the pilot confirms and is stored with UTC time bound to the record', () => {
+    expect(runwayVerification(record, '2026-06-01')).toEqual({ state: 'unverified' })
+    const verified = verifyManualRunwayRecord(record, new Date('2026-06-01T08:30:00Z'))
+    expect(runwayVerification(verified, '2026-06-01')).toEqual({ state: 'verified', verifiedAt: '2026-06-01T08:30:00.000Z' })
+    expect(recoverManualRunwayRecord(JSON.stringify(verified))).toMatchObject({ status: 'loaded', record: { verification: { verifiedAt: '2026-06-01T08:30:00.000Z' } } })
+  })
+  it('expires with the inclusive declared expiry date', () => {
+    const verified = verifyManualRunwayRecord(record, new Date('2026-06-01T08:30:00Z'))
+    expect(runwayVerification(verified, '2026-12-31').state).toBe('verified')
+    expect(runwayVerification(verified, '2027-01-01').state).toBe('expired')
+    expect(canVerifyRunway(record, '2027-01-01')).toBe(false)
+  })
+  it('needs an entered source and drops a verification that names another record', () => {
+    const noSource = createManualRunwayRecord({ ...runway, source: undefined }, new Date('2026-03-01T10:00:00Z'))
+    expect(canVerifyRunway(noSource, '2026-06-01')).toBe(false)
+    expect(canVerifyRunway(record, '2026-06-01')).toBe(true)
+    expect(canVerifyRunway(verifyManualRunwayRecord(record, new Date()), '2026-06-01')).toBe(false)
+    const foreign = { ...verifyManualRunwayRecord(record, new Date('2026-06-01T08:30:00Z')), savedAt: '2026-04-01T10:00:00.000Z' }
+    const recovered = recoverManualRunwayRecord(JSON.stringify(foreign))
+    expect(recovered.status === 'loaded' && recovered.record.verification).toBeUndefined()
   })
 })

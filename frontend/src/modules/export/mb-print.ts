@@ -55,8 +55,9 @@ export function canPrintMb(source: MbPrintSource): boolean {
 
 /** CRIT-UI-001 payload; fields name the sections whose values carry the inline [UNVERIFIED] marker. */
 export function unverifiedGate(snapshot: MbPrintSnapshot) {
-  if (!snapshot.unverified && !snapshot.weather.some(row => row.value.includes('[UNVERIFIED]'))) return null
+  if (!snapshot.unverified && !snapshot.runwayUnverified && !snapshot.weather.some(row => row.value.includes('[UNVERIFIED]'))) return null
   const parameters = ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope',
+    ...(snapshot.runwayUnverified ? ['airport.runway'] : []),
     ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) ? ['weather.inputs'] : []),
     ...(snapshot.fuel?.rows.length ? ['fuel.plan'] : []),
     ...(snapshot.energy?.rows.length ? ['energy.plan'] : []),
@@ -92,6 +93,10 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
   for (const row of snapshot.envelope) add('Envelope', `Envelope point at ${row.mass.replace(/ \[UNVERIFIED\]/, '')}`, row.horizontal, profile)
   for (const row of snapshot.fuel?.rows ?? []) add('Fuel plan', row.label, row.value, profile)
   for (const row of snapshot.energy?.rows ?? []) add('Energy plan', row.label, row.value, 'Pilot-entered consumption (manual estimate)')
+  if (snapshot.runwayUnverified && snapshot.performance?.runway.status === 'declared') {
+    const source = snapshot.performance.runway.rows.find(row => row.label === 'Source reference')?.value ?? 'Unknown'
+    for (const row of snapshot.performance.runway.rows) add('Airport runway', row.label, row.value, source)
+  }
   for (const row of snapshot.weather) add('Weather', row.label, row.value, row.source)
   for (const group of snapshot.performance?.groups ?? []) {
     for (const row of group.rows) add('Performance', `${group.title} ${row.label}`, row.value, profile)
@@ -107,6 +112,19 @@ function valueWarnings(source: MbPrintSource, contexts: readonly string[]): Noti
 }
 
 const briefingWarning = (warning: string) => warning.replace(/^WARNING WARN-UI-001: /, 'WARNING: ')
+
+const MARKED_RUNWAY_ROWS = ['TORA', 'LDA', 'TODA', 'ASDA (as declared)', 'Declared slope', 'Field elevation']
+
+function runwayIsUnverified(runway: PerformancePresentation['runway'] | undefined): boolean {
+  return runway?.status === 'declared' && !runway.verifiedAt
+}
+
+/** Declared runway values print as unverified until the pilot has verified the saved declaration. */
+function markRunway(runway: PerformancePresentation['runway']): PerformancePresentation['runway'] {
+  const copy = JSON.parse(JSON.stringify(runway)) as PerformancePresentation['runway']
+  if (copy.status !== 'declared' || copy.verifiedAt) return copy
+  return { ...copy, rows: copy.rows.map(row => MARKED_RUNWAY_ROWS.includes(row.label) ? { ...row, value: `${row.value} [UNVERIFIED]` } : row) }
+}
 
 /** Presentation only: retain the store's results and notification text without recalculation. */
 export function assembleMbPrint(source: MbPrintSource, now: Date) {
@@ -125,6 +143,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource) } : null,
     performance: source.performance ? {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
+      runway: markRunway(source.performance.runway),
       inputs: source.performance.inputs.map(row => ({ ...row, warnings: row.warnings?.map(briefingWarning) })),
       groups: source.performance.groups.map(group => ({ ...group, rows: group.rows.map(row => ({ ...row,
         warnings: [...(row.warnings ?? []).map(briefingWarning), ...(group.mass
@@ -152,6 +171,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     category: category.category,
     marker,
     unverified,
+    runwayUnverified: runwayIsUnverified(source.performance?.runway),
     lowSafetyMargin: !!source.performance?.corrected.some(item => item.status === 'applied' && item.safetyFactorWarning),
     status: `${profile.status}; ${freshness.state}${marker}`,
     provenance: freshness.provenance ? {
