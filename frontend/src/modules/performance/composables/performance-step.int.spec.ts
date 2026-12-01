@@ -48,6 +48,21 @@ it('exposes active QNH and temperature advisories on the corresponding briefing 
   scope.stop()
 })
 
+it('presents the saved source reference as user-declared and unverified', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
+    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry', source: 'Synthetic chart' })
+    expect(runway.save()).toBe(true)
+    expect(step.presentation.value.runway).toMatchObject({ status: 'declared', rows: expect.arrayContaining([{ label: 'Source reference', value: 'Synthetic chart (user-declared, unverified)' }]) })
+    runway.draft.source = ''
+    runway.save()
+    expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([{ label: 'Source reference', value: 'Unknown (user-declared, unverified)' }]) })
+  })
+  scope.stop()
+})
+
 it('carries the selected declared-date check into performance and invalidates its snapshot key', () => {
   const scope = effectScope()
   scope.run(() => {

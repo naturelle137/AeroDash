@@ -239,6 +239,26 @@ describe('ManualRunwayPanel', () => {
     expect(recent.findAll('li')).toHaveLength(2)
     expect(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)).toBe(saved)
   })
+  it('reports unreadable recent declarations and preserves their stored data', () => {
+    const damaged = '{not json'
+    localStorage.setItem('aerodash.performance.recent-airports.v1', damaged)
+    const view = mount(ManualRunwayPanel)
+    expect(view.get('[role="alert"]').text()).toContain('Recent runway declarations could not be read or saved')
+    expect(view.find('[aria-label="Recently used airports"]').exists()).toBe(false)
+    expect(localStorage.getItem('aerodash.performance.recent-airports.v1')).toBe(damaged)
+    view.unmount()
+  })
+  it('shows the days to the declared effective date of the saved runway for the selected date', async () => {
+    const view = mount(ManualRunwayPanel)
+    await fill(view)
+    await view.get('#runway-effective').setValue('2026-06-10')
+    await view.get('form').trigger('submit')
+    await view.get('#runway-assessment-date').setValue('2026-06-01')
+    expect(summary(view).text()).toContain('Days to declared effect: 9')
+    await view.get('#runway-assessment-date').setValue('2026-06-12')
+    expect(summary(view).text()).toContain('Days to declared effect: -2')
+    view.unmount()
+  })
   it('removes one recent declaration without changing the saved runway or draft', async () => {
     const view = mount(ManualRunwayPanel)
     await fill(view)
