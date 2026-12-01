@@ -7,7 +7,7 @@ import { SAFETY_FACTOR_PRESETS } from '../services/corrected-distances'
 import type { PerformanceStep } from '../composables/performance-step'
 
 const props = defineProps<{ step: PerformanceStep; canCompute: boolean }>()
-const { temperature, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, safetyFactors, showPaErrors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment } = props.step
+const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, safetyFactors, showPaErrors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment } = props.step
 </script>
 
 <template>
@@ -30,7 +30,11 @@ const { temperature, temperatureProvenance, temperatureResolved, temperatureWarn
       <div><label>Headwind component (kt, negative = tailwind)<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
         <InputHelp :label="`${operation === 'takeoff' ? 'Takeoff' : 'Landing'} headwind`">Enter the wind component along the runway in knots: positive for headwind, negative for tailwind, and zero for calm.</InputHelp></div>
       <div><label>Runway slope (%, positive = uphill)<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
-        <InputHelp :label="`${operation === 'takeoff' ? 'Takeoff' : 'Landing'} runway slope`">Enter runway slope in percent in the direction of use: positive uphill, negative downhill, and zero for level.</InputHelp></div>
+        <InputHelp :label="`${operation === 'takeoff' ? 'Takeoff' : 'Landing'} runway slope`">Enter runway slope in percent in the direction of use: positive uphill, negative downhill, and zero for level.</InputHelp>
+        <template v-if="declaredSlope">
+          <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">Use declared slope {{ declaredSlope.label }} for {{ operation }}</button>
+          <p class="hint">Declared in the direction of the saved runway; unverified. Check it matches your direction of use.<span v-if="appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]"> Copied from the declared runway slope.</span></p>
+        </template></div>
       <label>Manual POH wind multiplier (optional)<input v-model="corrections[operation].windFactor" :id="`performance-${operation}-wind-factor`" type="text" inputmode="decimal" /></label>
       <label>Manual additive wind correction to both distances (m, optional)<input v-model="corrections[operation].windAddend" :id="`performance-${operation}-wind-addend`" type="text" inputmode="text" /></label>
       <label>Wind factor source and section<input v-model="corrections[operation].windSource" :id="`performance-${operation}-wind-source`" type="text" /></label>

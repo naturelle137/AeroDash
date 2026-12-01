@@ -107,7 +107,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     if (!options.some((option) => option.value === draft.surfaceCondition)) draft.surfaceCondition = ''
   }, { flush: 'sync' })
   watch(draft, () => { notice.value = null }, { flush: 'sync' })
-  for (const [value, unit] of [['tora', 'toraUnit'], ['lda', 'ldaUnit'], ['toda', 'todaUnit'], ['fieldElevation', 'fieldElevationUnit']] as const) {
+  for (const [value, unit] of [['tora', 'toraUnit'], ['lda', 'ldaUnit'], ['toda', 'todaUnit'], ['asda', 'asdaUnit'], ['fieldElevation', 'fieldElevationUnit']] as const) {
     convertOnLengthUnitChange(draft, value, unit, () => filling)
   }
   function applyPreferences(): void {
@@ -115,6 +115,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     applyPreferredUnit(draft, 'tora', 'toraUnit', runwayDistance)
     applyPreferredUnit(draft, 'lda', 'ldaUnit', runwayDistance)
     applyPreferredUnit(draft, 'toda', 'todaUnit', runwayDistance)
+    applyPreferredUnit(draft, 'asda', 'asdaUnit', runwayDistance)
     applyPreferredUnit(draft, 'fieldElevation', 'fieldElevationUnit', fieldElevation)
   }
   watch(() => units.preferences, applyPreferences, { flush: 'sync' })

@@ -69,7 +69,7 @@ Given('the pilot opens Performance', async ({ page }) => {
 Given('the browser holds {word} manual runway data', async ({ page }, kind: string) => {
   const raw = kind === 'damaged'
     ? '{"schemaVersion":1,"runway":'
-    : JSON.stringify({ schemaVersion: 4, savedAt: '2026-11-12T10:00:00.000Z', runway: { aerodrome: 'TEST' } })
+    : JSON.stringify({ schemaVersion: 5, savedAt: '2026-11-12T10:00:00.000Z', runway: { aerodrome: 'TEST' } })
   await page.goto('/')
   await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, raw])
 })
@@ -214,4 +214,31 @@ Then('the recent airport {string} is first and its manual runway is restored', a
   await expect(summary(page)).toContainText(`${airport} — runway 09`)
   await expect(summary(page)).toContainText('User-entered, not airport-validated')
   await expect(summary(page)).toContainText('1000 m')
+})
+
+When('the pilot declares airport name {string}, ASDA {string} {string} and slope {string} {string}', async ({ page }, name: string, asda: string, unit: string, slope: string, direction: string) => {
+  const form = panel(page)
+  await form.getByLabel('Airport name (optional)', { exact: true }).fill(name)
+  await form.getByLabel('ASDA unit', { exact: true }).selectOption(unit)
+  await form.getByLabel('ASDA — accelerate-stop distance available (optional)', { exact: true }).fill(asda)
+  await form.getByLabel('Declared runway slope (optional, %)', { exact: true }).fill(slope)
+  await form.getByLabel('Slope direction in the direction of this runway', { exact: true }).selectOption({ label: direction === 'Down' ? 'Down (downhill)' : 'Up (uphill)' })
+})
+
+Then('the saved runway shows airport name {string}, ASDA {string} and slope {string}', async ({ page }, name: string, asda: string, slope: string) => {
+  await expect(summary(page).getByRole('heading')).toContainText(name)
+  await expect(summary(page).locator('div').filter({ has: page.getByText('ASDA (as declared)', { exact: true }) }).locator('dd')).toHaveText(asda)
+  await expect(summary(page).locator('div').filter({ has: page.getByText('Declared slope', { exact: true }) }).locator('dd')).toHaveText(slope)
+})
+
+When('the pilot uses the declared slope for takeoff', async ({ page }) => {
+  await page.getByRole('button', { name: /Use declared slope .* for takeoff/ }).click()
+})
+
+Then('the takeoff runway slope is empty', async ({ page }) => {
+  await expect(page.locator('#performance-takeoff-slope')).toHaveValue('')
+})
+
+Then('the takeoff runway slope is {string}', async ({ page }, value: string) => {
+  await expect(page.locator('#performance-takeoff-slope')).toHaveValue(value)
 })
