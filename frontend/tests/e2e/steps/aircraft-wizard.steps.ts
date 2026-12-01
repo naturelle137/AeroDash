@@ -419,3 +419,19 @@ export async function completeWizardFlow(
   await savedDraftChooser(page).getByRole('button', { name: 'Back to Fleet', exact: true }).click()
   await expect(page).toHaveURL(/\/fleet$/)
 }
+
+Then('the BEM field is flagged as invalid', async ({ page }) => {
+  await expect(page.getByLabel('BEM')).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('alert').filter({ hasText: 'complete number' })).toBeVisible()
+})
+
+Then('the BEM field is not flagged as invalid', async ({ page }) => {
+  await expect(page.getByLabel('BEM')).not.toHaveAttribute('aria-invalid', 'true')
+})
+
+Then('the BEM field is rejected as ambiguous between {string} and {string}', async ({ page }, first: string, second: string) => {
+  await expect(page.getByLabel('BEM')).toHaveAttribute('aria-invalid', 'true')
+  const alert = page.getByRole('alert').filter({ hasText: 'ambiguous' })
+  await expect(alert).toContainText(first)
+  await expect(alert).toContainText(second)
+})

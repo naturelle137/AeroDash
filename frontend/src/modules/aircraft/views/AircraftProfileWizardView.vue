@@ -270,6 +270,7 @@ import { useFleetStore } from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { validateIcaoRegistration } from '../services/profile.validator'
 import IdentitySection, { type IdentityFields } from '../components/IdentitySection.vue'
+import { provideDecimalValidity } from '@/shared/composables/useDecimalValidity'
 import EnvelopeSection from '../components/EnvelopeSection.vue'
 import WeighingReportsSection from '../components/WeighingReportsSection.vue'
 import LoadPointsSection from '../components/LoadPointsSection.vue'
@@ -467,9 +468,12 @@ function isStepValid(id: StepId): boolean {
 
 const stepNumber = computed(() => currentStep.value + 1)
 
-const canContinue = computed(() => isStepValid(stepId.value))
+const { hasInvalid: hasInvalidNumber } = provideDecimalValidity()
+
+const canContinue = computed(() => !hasInvalidNumber.value && isStepValid(stepId.value))
 
 const continueHint = computed(() => {
+  if (hasInvalidNumber.value) return 'Correct the highlighted number fields to continue.'
   switch (stepId.value) {
     case 'identity': {
       const f = identityFields.value
@@ -494,6 +498,7 @@ const continueHint = computed(() => {
 
 const canSave = computed(
   () =>
+    !hasInvalidNumber.value &&
     identityValid.value &&
     envelopeValid.value &&
     weighingValid.value &&

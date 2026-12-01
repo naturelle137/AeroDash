@@ -240,7 +240,7 @@ test('lookup fuel M&B uses total-moment differences on screen, chart, print and 
   await card.getByLabel('Planning method').selectOption('direct')
   await card.getByLabel('Trip Fuel (kg)', { exact: true }).fill('10')
   const arrival = page.getByRole('region', { name: 'Estimated trip arrival', exact: true })
-  await expect(arrival).toContainText('570 kg')
+  await expect(arrival).toContainText('570.0 kg')
   await expect(card.getByTestId('arrival-cg')).toHaveText('2.009 m')
   await action.click()
   const section = preview.getByRole('region', {

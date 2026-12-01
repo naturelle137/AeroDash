@@ -104,7 +104,9 @@ function onFieldInput(value: number | null): void {
 }
 
 function onReject(detail: DecimalRejection): void {
-  if (detail.reason === 'min') {
+  if (detail.reason === 'ambiguous') {
+    rejectionHint.value = detail.message ?? 'Ambiguous comma. Enter a decimal point or no separator.'
+  } else if (detail.reason === 'min') {
     rejectionHint.value = `Minimum is ${minWeight.value}${unitSuffix.value}.`
   } else if (detail.reason === 'max') {
     rejectionHint.value =
@@ -225,6 +227,8 @@ function applyPassengerProfile(event: Event): void {
         :model-value="Number.isFinite(station.weight) ? station.weight : null"
         allow-null
         preserve-invalid
+        thousands-ambiguous
+        :ambiguity-label="station.name"
         :min="0"
         :max="fieldMax"
         :disabled="disabled"

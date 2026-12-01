@@ -1,4 +1,6 @@
-import { FT_TO_M } from './unit-conversion-constants'
+import { PRESSURE_UNITS } from '../domain/units'
+import { ambiguousCommaMessage, parseDecimalNumber } from './decimal-text'
+import { FT_TO_M, INHG_TO_HPA, MMHG_TO_HPA } from './unit-conversion-constants'
 
 /**
  * QNH inversion of the ICAO Doc 9837 §9.2.2 standard-atmosphere relationship,
@@ -14,7 +16,7 @@ export const STANDARD_LAPSE_RATE_K_PER_M = 0.0065 as const
 /** Pressure exponent in the cited QNH equation. */
 export const QNH_PRESSURE_EXPONENT = 5.25588 as const
 
-export const QNH_UNITS = ['hPa'] as const
+export const QNH_UNITS = PRESSURE_UNITS
 export type QnhUnit = (typeof QNH_UNITS)[number]
 export const PA_ELEVATION_UNITS = ['ft', 'm'] as const
 export type PaElevationUnit = (typeof PA_ELEVATION_UNITS)[number]
@@ -42,6 +44,7 @@ export type PressureAltitudeField = keyof PressureAltitudeDraft
 export type DerivedPressureAltitude = {
   status: 'valid'
   qnh: { value: number; unit: QnhUnit }
+  qnhHpa: number
   elevation: { value: number; unit: PaElevationUnit }
   elevationFt: number
   /** Unrounded; lookups use this value. */
@@ -54,14 +57,22 @@ export type PressureAltitudeDerivation =
   | DerivedPressureAltitude
   | { status: 'invalid'; errors: Partial<Record<PressureAltitudeField, string>> }
 
-// Decimal/scientific notation only; Number() also accepts hexadecimal, binary and blank text.
-const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
+const HPA_PER_UNIT: Record<QnhUnit, number> = { hPa: 1, inHg: INHG_TO_HPA, mmHg: MMHG_TO_HPA }
 
-function parseDecimal(text: string): number | null {
+/** Normalizes entered QNH to hPa; range checks and the formula use this value. */
+export function qnhToHpa(value: number, unit: QnhUnit): number {
+  return value * HPA_PER_UNIT[unit]
+}
+
+/** Converts entered QNH text to another unit; null for blank or non-numeric text, which the caller keeps for validation. */
+export function convertQnhText(text: string, from: string, to: string): string | null {
   const trimmed = text.trim()
-  if (!DECIMAL.test(trimmed)) return null
-  const value = Number(trimmed)
-  return Number.isFinite(value) ? value : null
+  const a = QNH_UNITS.find((u) => u === from)
+  const b = QNH_UNITS.find((u) => u === to)
+  const value = parseDecimalNumber(trimmed, from === 'hPa')
+  if (!a || !b || value === null) return null
+  if (a === b) return trimmed
+  return String(Number((qnhToHpa(value, a) / HPA_PER_UNIT[b]).toFixed(b === 'inHg' ? 3 : b === 'mmHg' ? 2 : 1)) + 0)
 }
 
 /** QNH relationship for already validated inputs inside the supported domain. */
@@ -73,21 +84,23 @@ export function pressureAltitudeFromQnh(qnhHpa: number, elevationFt: number): nu
 /** Validates the raw text form; an empty field or missing unit never becomes a default. */
 export function derivePressureAltitude(draft: PressureAltitudeDraft): PressureAltitudeDerivation {
   const errors: Partial<Record<PressureAltitudeField, string>> = {}
-  const qnh = parseDecimal(draft.qnh)
-  const elevation = parseDecimal(draft.elevation)
+  const qnhUnitText = draft.qnhUnit
+  const qnh = parseDecimalNumber(draft.qnh, qnhUnitText === 'hPa')
+  const elevation = parseDecimalNumber(draft.elevation, true)
   const qnhUnit = (QNH_UNITS as readonly string[]).includes(draft.qnhUnit) ? draft.qnhUnit as QnhUnit : null
   const elevationUnit = (PA_ELEVATION_UNITS as readonly string[]).includes(draft.elevationUnit)
     ? draft.elevationUnit as PaElevationUnit
     : null
 
-  if (!qnhUnit) errors.qnhUnit = 'Select the QNH unit (hPa).'
-  if (qnh === null) errors.qnh = 'Enter QNH as a finite decimal number.'
-  else if (qnh < QNH_SUPPORTED_HPA.min || qnh > QNH_SUPPORTED_HPA.max) {
-    errors.qnh = `QNH ${qnh} hPa is outside the supported ${QNH_SUPPORTED_HPA.min}–${QNH_SUPPORTED_HPA.max} hPa model range.`
+  if (!qnhUnit) errors.qnhUnit = 'Select the QNH unit (hPa, inHg or mmHg).'
+  const qnhHpa = qnh !== null && qnhUnit ? qnhToHpa(qnh, qnhUnit) : null
+  if (qnh === null) errors.qnh = (qnhUnitText === 'hPa' ? ambiguousCommaMessage(draft.qnh, 'QNH in hPa') : null) ?? 'Enter QNH as a finite decimal number.'
+  else if (qnhHpa !== null && (qnhHpa < QNH_SUPPORTED_HPA.min || qnhHpa > QNH_SUPPORTED_HPA.max)) {
+    errors.qnh = `QNH ${qnh} ${qnhUnit} (${qnhHpa.toFixed(1)} hPa) is outside the supported ${QNH_SUPPORTED_HPA.min}–${QNH_SUPPORTED_HPA.max} hPa model range.`
   }
 
   if (!elevationUnit) errors.elevationUnit = 'Select the field elevation unit (ft or m).'
-  if (elevation === null) errors.elevation = 'Enter field elevation as a finite decimal number.'
+  if (elevation === null) errors.elevation = ambiguousCommaMessage(draft.elevation, 'field elevation') ?? 'Enter field elevation as a finite decimal number.'
   let elevationFt: number | null = null
   if (elevation !== null && elevationUnit) {
     elevationFt = elevationUnit === 'ft' ? elevation : elevation / FT_TO_M
@@ -96,18 +109,19 @@ export function derivePressureAltitude(draft: PressureAltitudeDraft): PressureAl
     }
   }
 
-  if (Object.keys(errors).length || qnh === null || !qnhUnit || elevation === null || !elevationUnit || elevationFt === null) {
+  if (Object.keys(errors).length || qnh === null || qnhHpa === null || !qnhUnit || elevation === null || !elevationUnit || elevationFt === null) {
     return { status: 'invalid', errors }
   }
-  const pressureAltitudeFt = pressureAltitudeFromQnh(qnh, elevationFt)
+  const pressureAltitudeFt = pressureAltitudeFromQnh(qnhHpa, elevationFt)
   return {
     status: 'valid',
     qnh: { value: qnh, unit: qnhUnit },
+    qnhHpa,
     elevation: { value: elevation, unit: elevationUnit },
     elevationFt,
     pressureAltitudeFt,
     // Adding zero normalizes −0 so a display never shows "-0".
     displayPressureAltitudeFt: Math.ceil(pressureAltitudeFt) + 0,
-    warnings: { qnhOutsideAdvisoryRange: qnh < QNH_ADVISORY_HPA.min || qnh > QNH_ADVISORY_HPA.max },
+    warnings: { qnhOutsideAdvisoryRange: qnhHpa < QNH_ADVISORY_HPA.min || qnhHpa > QNH_ADVISORY_HPA.max },
   }
 }

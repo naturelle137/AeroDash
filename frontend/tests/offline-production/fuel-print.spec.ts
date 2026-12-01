@@ -86,12 +86,12 @@ test('complete current fuel in cached offline native print with synchronous stal
   await method.selectOption('duration')
   await rate.fill('10'); await trip.fill('120'); await reserve.fill('300')
   await action.click()
-  await expect(section).toContainText('520 kg [UNVERIFIED]')
+  await expect(section).toContainText('520.0 kg [UNVERIFIED]')
   await expect(section).not.toContainText('WARN-FE-001')
-  await expect(section.locator('td.briefing-warning').filter({ hasText: '30 kg [UNVERIFIED]' })).toContainText('Insufficient fuel for the entered trip plus reserve.')
+  await expect(section.locator('td.briefing-warning').filter({ hasText: '30.0 kg [UNVERIFIED]' })).toContainText('Insufficient fuel for the entered trip plus reserve.')
   await expect(section).toContainText('insufficient even for the reserve alone')
   await expect(section).toContainText('Fuel shortfall')
-  await expect(section).toContainText('30 kg [UNVERIFIED]')
+  await expect(section).toContainText('30.0 kg [UNVERIFIED]')
   await expect(section).toContainText('1 m [UNVERIFIED]')
   await page.evaluate(() => {
     document.documentElement.dataset.printEvents = '0'
@@ -212,7 +212,7 @@ test('complete current fuel in cached offline native print with synchronous stal
     await expect(page.getByTestId('arrival-cg')).toHaveText('1.057 m')
       await action.click()
     // BEM 500 kg·m + F(50) 150; burn 20 removes F(50) − F(30) = 90: 560 / 530.
-    await expect(section).toContainText('530 kg [UNVERIFIED]')
+    await expect(section).toContainText('530.0 kg [UNVERIFIED]')
     await expect(section).toContainText('1.057 m [UNVERIFIED]')
     await expect(section).not.toContainText('Estimated arrival CG unavailable')
     await expect(preview).toContainText('UNVERIFIED')

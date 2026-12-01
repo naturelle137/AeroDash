@@ -1,5 +1,6 @@
 import { obstacleGradient } from '@/core/logic/obstacle-gradient'
 import type { Notification } from '@/core/domain/notification.schema'
+import { ambiguousCommaMessage } from '@/core/logic/decimal-text'
 import { parseLookupNumber } from './poh-inspection'
 
 export const OBSTACLE_UNITS = ['ft', 'm'] as const
@@ -15,8 +16,8 @@ export type ObstacleAssessment =
   | { status: 'active'; height: number; heightUnit: ObstacleUnit; distance: number; distanceUnit: ObstacleUnit }
 
 function field(raw: string, label: string): { value: number } | { error: string } {
-  const value = parseLookupNumber(raw)
-  if (value === null) return { error: `${label} must be a number, for example 150.` }
+  const value = parseLookupNumber(raw, true)
+  if (value === null) return { error: ambiguousCommaMessage(raw, label.toLowerCase()) ?? `${label} must be a number, for example 150.` }
   if (value <= 0) return { error: `${label} must be greater than zero.` }
   return { value }
 }

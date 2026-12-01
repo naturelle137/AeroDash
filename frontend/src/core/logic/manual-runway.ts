@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ambiguousCommaMessage, parseDecimalNumber } from './decimal-text'
 import { FT_TO_M } from './unit-conversion-constants'
 
 /**
@@ -197,34 +198,7 @@ export type ManualRunwayValidation =
   | { status: 'valid'; runway: ManualRunway }
   | { status: 'invalid'; errors: Partial<Record<ManualRunwayField, string>> }
 
-// Decimal/scientific notation only; Number() also accepts hexadecimal, binary and blank text.
-const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
-
-const AMBIGUOUS_COMMA = /^([+-]?\d+),(\d{3})$/
-
-/**
- * Accepts one decimal comma or point with equal results. Repeated separators, or a
- * comma together with a point, are rejected. With `thousandsAmbiguous`, a comma followed
- * by exactly three digits could be a decimal or a grouping separator, so it is not guessed.
- */
-function parseDecimal(text: string, thousandsAmbiguous = false): number | null {
-  let trimmed = text.trim()
-  if (trimmed.includes(',')) {
-    if (trimmed.includes('.') || trimmed.indexOf(',') !== trimmed.lastIndexOf(',')) return null
-    if (thousandsAmbiguous && AMBIGUOUS_COMMA.test(trimmed)) return null
-    trimmed = trimmed.replace(',', '.')
-  }
-  if (!DECIMAL.test(trimmed)) return null
-  const value = Number(trimmed)
-  return Number.isFinite(value) ? value : null
-}
-
-function ambiguousCommaMessage(text: string, label: string): string | null {
-  const match = AMBIGUOUS_COMMA.exec(text.trim())
-  if (!match) return null
-  const [, whole, fraction] = match
-  return `"${text.trim()}" is ambiguous for ${label}: it could mean ${whole}.${fraction} or ${whole}${fraction}. Enter it with a decimal point or without a separator.`
-}
+const parseDecimal = parseDecimalNumber
 
 function isUnit<T extends string>(units: readonly T[], value: string): value is T {
   return (units as readonly string[]).includes(value)

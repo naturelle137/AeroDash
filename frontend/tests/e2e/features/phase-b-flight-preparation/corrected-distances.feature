@@ -25,7 +25,7 @@ Feature: Corrected takeoff and landing distances
     And the pilot selects manual configuration "<configuration>"
     And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     Then the corrected takeoff distances are <state>
-    When the pilot enters takeoff headwind "-2" kt and slope "1" %
+    When the pilot enters takeoff headwind "-2,0" kt and slope "1,0" %
     Then the corrected takeoff distances are <outcome>
     And the corrected distance evidence is captured as "<registration>-<width>"
 

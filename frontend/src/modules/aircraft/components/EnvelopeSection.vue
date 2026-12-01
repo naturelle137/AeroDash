@@ -45,6 +45,8 @@
           :id="`${sectionId}-mtom-${catIdx}`"
           :model-value="cat.mtom"
           :min="0.001"
+          thousands-ambiguous
+          ambiguity-label="MTOM"
           placeholder="e.g. 650"
           @update:model-value="(v) => patchCategory(catIdx, { mtom: v ?? 0.001 })"
         />
@@ -63,6 +65,8 @@
           :model-value="cat.maxZeroFuelMass"
           :allow-null="true"
           :min="0.001"
+          thousands-ambiguous
+          ambiguity-label="MZFM"
           placeholder="optional"
           @update:model-value="(v) => patchCategory(catIdx, { maxZeroFuelMass: v })"
         />
@@ -115,6 +119,8 @@
                   :id="`${sectionId}-env-arm-${catIdx}-${ptIdx}`"
                   :model-value="pt.armOrMoment"
                   :aria-label="(cat.graphType === 'arm' ? 'Arm' : 'Moment') + ' for point ' + (ptIdx + 1)"
+                  :thousands-ambiguous="cat.graphType !== 'arm'"
+                  ambiguity-label="Envelope moment"
                   placeholder="0.000"
                   @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { armOrMoment: v ?? 0 })"
                 />
@@ -124,6 +130,8 @@
                   :id="`${sectionId}-env-mass-${catIdx}-${ptIdx}`"
                   :model-value="pt.mass"
                   :aria-label="'Mass for point ' + (ptIdx + 1)"
+                  thousands-ambiguous
+                  ambiguity-label="Envelope mass"
                   placeholder="0"
                   @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { mass: v ?? 0 })"
                 />
