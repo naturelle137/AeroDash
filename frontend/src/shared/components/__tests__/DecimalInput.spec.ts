@@ -262,3 +262,55 @@ describe('DecimalInput — strict entry inside a validity registry', () => {
     expect(hasInvalid.value).toBe(false)
   })
 })
+
+describe('DecimalInput — ambiguous thousands comma (explicit opt-in)', () => {
+  it('rejects "1,200" in strict mode, names both readings and never stores it', async () => {
+    let hasInvalid!: { value: boolean }
+    const Host = defineComponent({
+      setup() {
+        hasInvalid = provideDecimalValidity().hasInvalid
+        return () => h(DecimalInput, { modelValue: 5, thousandsAmbiguous: true, ambiguityLabel: 'BEM' })
+      },
+    })
+    const wrapper = mount(Host)
+    const input = wrapper.find('input')
+    await input.setValue('1,200')
+    const alert = wrapper.find('[role="alert"]').text()
+    expect(alert).toContain('1.200')
+    expect(alert).toContain('1200')
+    expect(hasInvalid.value).toBe(true)
+    const inner = wrapper.findComponent(DecimalInput)
+    expect(inner.emitted('update:modelValue')).toBeUndefined()
+    expect(inner.emitted('reject')?.[0]?.[0]).toMatchObject({ reason: 'ambiguous' })
+    await input.setValue('1.200')
+    expect(inner.emitted('update:modelValue')?.slice(-1)[0]).toEqual([1.2])
+    expect(hasInvalid.value).toBe(false)
+  })
+
+  it('emits null (not 1.2) in preserve-invalid mode', async () => {
+    const wrapper = mount(DecimalInput, {
+      props: { modelValue: 80, allowNull: true, preserveInvalid: true, thousandsAmbiguous: true },
+    })
+    await typeValue(wrapper, '1,200')
+    expect(wrapper.emitted('update:modelValue')?.slice(-1)[0]).toEqual([null])
+    expect(wrapper.emitted('reject')?.[0]?.[0]).toMatchObject({ reason: 'ambiguous' })
+    expect((wrapper.find('input').element as HTMLInputElement).value).toBe('1,200')
+  })
+
+  it('keeps 1,234 as 1.234 where the caller does not opt in', async () => {
+    const wrapper = mount(DecimalInput, { props: { modelValue: null, allowNull: true } })
+    await typeValue(wrapper, '1,234')
+    expect(wrapper.emitted('update:modelValue')?.slice(-1)[0]).toEqual([1.234])
+    expect(wrapper.emitted('reject')).toBeUndefined()
+  })
+
+  it('still reads a point as a decimal point and 1200 as 1200', async () => {
+    const wrapper = mount(DecimalInput, {
+      props: { modelValue: null, allowNull: true, preserveInvalid: true, thousandsAmbiguous: true },
+    })
+    await typeValue(wrapper, '1.200')
+    expect(wrapper.emitted('update:modelValue')?.slice(-1)[0]).toEqual([1.2])
+    await typeValue(wrapper, '1200')
+    expect(wrapper.emitted('update:modelValue')?.slice(-1)[0]).toEqual([1200])
+  })
+})

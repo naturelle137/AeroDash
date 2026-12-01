@@ -6,7 +6,7 @@
       <label :for="`${sectionId}-name-${index}`">Name</label>
       <input :id="`${sectionId}-name-${index}`" :value="profile.name" @input="patch(index, { name: ($event.target as HTMLInputElement).value })" />
       <label :for="`${sectionId}-weight-${index}`">Standard weight</label>
-      <DecimalInput :id="`${sectionId}-weight-${index}`" :model-value="profile.standardWeight" :min="0" :max="500000" preserve-invalid @update:model-value="value => patch(index, { standardWeight: value ?? 0 })" />
+      <DecimalInput :id="`${sectionId}-weight-${index}`" :model-value="profile.standardWeight" :min="0" :max="500000" preserve-invalid thousands-ambiguous ambiguity-label="Standard weight" @update:model-value="value => patch(index, { standardWeight: value ?? 0 })" />
       <label :for="`${sectionId}-unit-${index}`">Unit</label>
       <select :id="`${sectionId}-unit-${index}`" :value="profile.unit" @change="patch(index, { unit: ($event.target as HTMLSelectElement).value as 'kg' | 'lbs' })">
         <option value="kg">kg</option><option value="lbs">lb</option>
