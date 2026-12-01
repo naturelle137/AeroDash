@@ -10,12 +10,24 @@ describe('ContributeCategoryGrid', () => {
     expect(w.find('[data-testid="category-security"]').text()).toContain('Report a security vulnerability')
   })
 
-  it('exposes the tooltip text via aria-describedby for screen readers', () => {
+  it('shows a one-sentence description under each label (REQ-SYS-034)', () => {
     const w = mount(ContributeCategoryGrid)
-    const defectBtn = w.find('[data-testid="category-defect"]')
-    const describedBy = defectBtn.attributes('aria-describedby')
-    expect(describedBy).toBe('tooltip-defect')
-    expect(w.find('#tooltip-defect').text()).toMatch(/wrong number|button does nothing|crashes/i)
+    expect(w.find('[data-testid="category-defect"]').text()).toContain("Something doesn't work the way it should.")
+    expect(w.find('[data-testid="category-feature"]').text()).toContain('Suggest something new or an improvement.')
+    expect(w.find('[data-testid="category-security"]').text()).toContain("You've found a way the app could be abused.")
+  })
+
+  it('shows each channel help only after its uniquely named info control is activated', async () => {
+    const w = mount(ContributeCategoryGrid)
+    const buttons = w.findAll('.info-popover__button')
+    const names = buttons.map((b) => b.attributes('aria-label'))
+    expect(new Set(names).size).toBe(3)
+    expect((w.find('[role="note"]').element as HTMLElement).style.display).toBe('none')
+    await buttons[0]!.trigger('click')
+    const note = w.findAll('[role="note"]')[0]!
+    expect((note.element as HTMLElement).style.display).not.toBe('none')
+    expect(note.text()).toMatch(/wrong number/i)
+    expect(w.emitted('pick')).toBeUndefined()
   })
 
   it.each([

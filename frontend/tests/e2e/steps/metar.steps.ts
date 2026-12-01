@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
-const { When, Then } = createBdd()
+const { Given, When, Then } = createBdd()
 
 When('a synthetic METAR is retrieved', async ({ page }) => {
   const time = new Date()
@@ -61,7 +61,7 @@ Then('the synthetic METAR is displayed at {string}', async ({ page, $testInfo },
   await panel.getByLabel('Paste METAR for runway surface').fill(`EDDF ${stamp} 17004KT 9999 -RA BKN020 12/08 Q1013`)
   await panel.getByRole('button', { name: 'Use pasted METAR' }).click()
   await expect(panel).toContainText('Manual METAR EDDF')
-  await expect(runway.getByLabel('Surface condition')).toHaveValue('wet')
+  await expect(runway.getByLabel('Surface condition', { exact: true })).toHaveValue('wet')
   await expect(runway).toContainText('Wet suggested by manual METAR EDDF')
   const surfacePath = $testInfo.outputPath(`metar-surface-${width}.png`)
   await runway.screenshot({ path: surfacePath })
@@ -69,7 +69,7 @@ Then('the synthetic METAR is displayed at {string}', async ({ page, $testInfo },
   await runway.getByRole('button', { name: 'Save runway inputs' }).click()
   const saved = page.getByRole('region', { name: 'Saved manual runway' })
   await expect(saved).toContainText('manual METAR EDDF')
-  await runway.getByLabel('Surface condition').selectOption('dry')
+  await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
   await runway.getByRole('button', { name: 'Save runway inputs' }).click()
   await expect(saved).not.toContainText('manual METAR EDDF')
 })
@@ -121,6 +121,18 @@ Then('the forecast wind is applied and the observation values are labelled as ME
   const path = $testInfo.outputPath(`taf-fallback-${width}.png`)
   await panel.locator('.weather-panel').screenshot({ path })
   await $testInfo.attach(`TAF wind with METAR fallback ${width}`, { path, contentType: 'image/png' })
+})
+
+Given('the browser clock is controlled', async ({ page }) => {
+  await page.clock.install({ time: new Date() })
+})
+
+When('ten minutes pass', async ({ page }) => {
+  await page.clock.runFor(10 * 60 * 1000)
+})
+
+Then('the displayed METAR age has advanced', async ({ page }) => {
+  await expect(page.locator('#prep-card-weather')).toContainText(/\((9|10|11) min ago\)/)
 })
 
 When('a synthetic METAR with a trend wind only is retrieved', async ({ page }) => {

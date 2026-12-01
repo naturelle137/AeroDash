@@ -10,7 +10,7 @@ import InfoPopover from '@/shared/components/InfoPopover.vue'
 
 const props = defineProps<{ pa: ReturnType<typeof usePressureAltitudeInput>; showErrors: boolean }>()
 // Destructured refs so the template unwraps them; the composable instance itself is not reactive.
-const { warnings, qnhProvenance, effectiveDraft, method, direct, draft, derivation, savedRunway, notice, elevationProvenance, useRunwayElevation } = props.pa
+const { warnings, qnhConfirmation, qnhProvenance, effectiveDraft, method, direct, directUnit, draft, derivation, savedRunway, notice, elevationProvenance, useRunwayElevation } = props.pa
 
 function paError(field: PressureAltitudeField): string | undefined {
   const result = derivation.value
@@ -24,14 +24,21 @@ function paError(field: PressureAltitudeField): string | undefined {
 <template>
   <fieldset class="pa-method">
     <legend>Pressure altitude source <InfoPopover term="pressureAltitude" /></legend>
-    <InputHelp label="Pressure altitude">Pressure altitude is the altitude in the standard atmosphere corresponding to the pressure at the location. Enter it in feet directly, or derive it from QNH and field elevation.</InputHelp>
+    <InputHelp label="Pressure altitude">Pressure altitude is the altitude in the standard atmosphere corresponding to the pressure at the location. Enter it in ft or m directly, or derive it from QNH and field elevation.</InputHelp>
     <label class="choice"><input v-model="method" type="radio" name="pa-method" value="direct" />
       Enter pressure altitude directly</label>
     <label class="choice"><input v-model="method" type="radio" name="pa-method" value="qnh-elevation" />
       Derive from QNH and field elevation</label>
     <p v-if="!method">No method selected. Choose one; nothing is assumed.</p>
     <div v-if="method === 'direct'" class="fields">
-      <label>Pressure altitude (ft)<input id="pa-direct" v-model="direct" type="text" inputmode="text" /></label>
+      <div class="value-unit"><label for="pa-direct">Pressure altitude<input id="pa-direct" v-model="direct" type="text" inputmode="text" /></label>
+        <div class="field unit-field">
+          <label class="sr-only" for="pa-direct-unit">Pressure altitude unit</label>
+          <select id="pa-direct-unit" v-model="directUnit">
+            <option v-for="unit in PA_ELEVATION_UNITS" :key="unit" :value="unit">{{ unit }}</option>
+          </select>
+        </div>
+      </div>
     </div>
     <p v-if="method === 'direct'">Used exactly as entered. Field elevation is never treated as pressure altitude.</p>
     <section v-if="method === 'qnh-elevation'" aria-label="QNH and field elevation">
@@ -62,7 +69,11 @@ function paError(field: PressureAltitudeField): string | undefined {
       <p v-if="!savedRunway">No saved, unchanged manual runway is available to copy from.</p>
       <p v-if="notice" role="status">{{ notice }}</p>
       <p v-if="draft.elevation">Field elevation source: {{ elevationProvenance }}</p>
-      <p v-for="warning in warnings" :key="warning" role="alert">{{ warning }}</p>
+      <div v-for="warning in warnings" :key="warning" role="alert" class="range-warning">
+        <p>{{ warning }}</p>
+        <p v-if="qnhConfirmation.confirmed.value">Confirmed by pilot: this QNH entry is kept. The warning stays active.</p>
+        <button v-else type="button" @click="qnhConfirmation.confirm()">Confirm QNH {{ effectiveDraft.qnh.trim() }} {{ effectiveDraft.qnhUnit }} entry</button>
+      </div>
       <div v-if="derivation.status === 'valid'" aria-label="Derived pressure altitude" class="derived">
         <p>Derived pressure altitude: <strong>{{ derivation.displayPressureAltitudeFt }} ft</strong></p>
 
@@ -102,5 +113,7 @@ button:disabled { opacity: .5; cursor: default; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .method-limits { font-size: .9rem; overflow-wrap: anywhere; }
 p { line-height: 1.6; }
+[role="alert"] p { margin: 0; }
+.range-warning { display: grid; gap: .5rem; }
 [role="alert"] { padding: .75rem; border-left: 4px solid var(--color-warning, #ba7b24); }
 </style>

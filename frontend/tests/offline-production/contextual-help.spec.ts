@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { testPohAircraft } from '../fixtures/poh-aircraft'
 
 test('performance help opens and closes with the keyboard online and offline', async ({ page, context }, info) => {
   await page.goto('/performance')
@@ -38,4 +39,130 @@ test('performance help opens and closes with the keyboard online and offline', a
     await info.attach(`help-${offline ? 'offline' : 'online'}`, { path, contentType: 'image/png' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
+})
+
+test('weather and runway help opens with the keyboard offline, keeps values and fits 390 px', async ({ page, context }, info) => {
+  await page.goto('/mass-balance')
+  const accept = page.getByTestId('disclaimer-gate-accept')
+  if (await accept.isVisible()) await accept.click()
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  const runway = page.getByRole('form', { name: 'Manual runway', exact: true })
+  await runway.getByLabel('Aerodrome', { exact: true }).fill('EDDF')
+  await runway.locator('#manual-runway-tora').fill('1000')
+  await runway.getByLabel('Surface type', { exact: true }).selectOption('paved')
+  await context.setOffline(true)
+  for (const [name, content] of [
+    ['METAR', 'observed weather'],
+    ['TAF', 'validity period'],
+    ['QNH source and validity time', 'issue time or the retrieval time'],
+    ['True or magnetic direction', 'true north'],
+    ['TORA', 'Take-off run available'],
+    ['TODA', 'clearway'],
+    ['LDA', 'Landing distance available'],
+    ['Surface condition', 'state of the runway surface'],
+  ]) {
+    const summary = page.getByLabel(`${name} help`, { exact: true })
+    const details = summary.locator('..')
+    await summary.scrollIntoViewIfNeeded()
+    expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await summary.focus()
+    await page.keyboard.press('Enter')
+    await expect(details).toHaveAttribute('open', '')
+    await expect(details).toContainText(content!)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.keyboard.press('Space')
+    await expect(details).not.toHaveAttribute('open', '')
+  }
+  await expect(runway.locator('#manual-runway-tora')).toHaveValue('1000')
+  await expect(runway.getByLabel('Aerodrome', { exact: true })).toHaveValue('EDDF')
+  const help = page.getByLabel('TORA help', { exact: true })
+  await help.click()
+  const path = info.outputPath(`weather-runway-help-${info.project.name}.png`)
+  await page.screenshot({ path, animations: 'disabled' })
+  await info.attach('weather-runway-help', { path, contentType: 'image/png' })
+})
+
+// Synthetic arithmetic profiles only, never POH/AFM data.
+async function importVerified(page: Page, profile: ReturnType<typeof testPohAircraft>) {
+  await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({ name: 'synthetic-help.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })) })
+  await page.getByRole('button', { name: `Verify ${profile.registration}`, exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Verifier initials').fill('TS')
+  await dialog.getByLabel('POH revision').fill('Synthetic arithmetic only')
+  await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
+  await expect(dialog).toBeHidden()
+}
+
+async function expectInfo(page: Page, name: string, content: string) {
+  const button = page.getByRole('button', { name, exact: true })
+  await button.scrollIntoViewIfNeeded()
+  const box = await button.boundingBox()
+  expect(box!.width).toBeGreaterThanOrEqual(44)
+  expect(box!.height).toBeGreaterThanOrEqual(44)
+  await button.focus()
+  await page.keyboard.press('Enter')
+  const note = page.getByRole('note').filter({ hasText: content })
+  await expect(note).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(note).toBeHidden()
+}
+
+test('mass-balance, fuel and energy help is operable on touch and keyboard offline without changing values', async ({ page, context }, info) => {
+  await page.goto('/fleet')
+  await page.getByTestId('disclaimer-gate-accept').click()
+  const fuel = testPohAircraft()
+  fuel.registration = 'D-HELPF'
+  fuel.weighingReports[0]!.bem = 560
+  fuel.weighingReports[0]!.emptyCg = 1080 / 560
+  fuel.loadPoints = [1, 3].map((arm, i) => ({
+    name: `Synthetic tank ${i + 1}`, kind: 'fuel' as const, arm, armLookup: [],
+    operationalLimit: 100, defaultQuantity: 30, unit: 'kg', allowableCategories: null,
+    fuelTank: { unusableFuel: 10, permissibleFuelTypes: ['AvGas 100LL' as const], burnSequences: [
+      { sequenceName: 'A first', ordinalPosition: i + 1 }, { sequenceName: 'B first', ordinalPosition: 2 - i },
+    ] },
+  }))
+  await importVerified(page, fuel)
+  const electric = testPohAircraft()
+  electric.id = '00000000-0000-4000-a000-000000000612'
+  electric.registration = 'D-HELPE'
+  electric.powertrain = 'electric'
+  electric.batteryPack = { usableEnergyKwh: 30, reserveFloorKwh: 5 }
+  electric.loadPoints = []
+  await importVerified(page, electric)
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
+  await context.setOffline(true)
+  expect((await page.goto('/mass-balance'))?.fromServiceWorker()).toBe(true)
+  const picker = page.getByLabel('Select aircraft', { exact: true })
+  const choose = async (registration: string) => picker.selectOption((await picker.locator('option').filter({ hasText: registration }).first().getAttribute('value'))!)
+
+  await choose('D-HELPF')
+  const card = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
+  await card.getByLabel('Planning method').selectOption('direct')
+  await card.getByLabel('Trip Fuel (kg)', { exact: true }).fill('30')
+  await card.getByLabel('Arrival CG burn sequence').selectOption('A first')
+  const before = await page.locator('main').innerText()
+  await expectInfo(page, 'Synthetic tank 1 1: Loading station info', 'moment is mass times that arm')
+  await expectInfo(page, 'Zero Fuel Mass info', 'unusable fuel remains included')
+  await expectInfo(page, 'Center of gravity info', 'distance from the reference datum')
+  await expectInfo(page, 'Usable and unusable fuel info', 'aircraft profile and the POH/AFM')
+  await expectInfo(page, 'Burn sequence info', 'defined in the aircraft profile')
+  expect(await page.locator('main').innerText()).toBe(before)
+  await card.getByLabel('Planning method').selectOption('duration')
+  await expectInfo(page, 'Reserve duration info', 'no regulatory minimum')
+  const shot = info.outputPath(`help-mb-fuel-${info.project.name}.png`)
+  await page.screenshot({ path: shot, animations: 'disabled' })
+  await info.attach(`help-mb-fuel-${info.project.name}`, { path: shot, contentType: 'image/png' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+  await choose('D-HELPE')
+  const energy = page.getByRole('region', { name: 'Energy & Endurance' })
+  await energy.getByLabel('Current available energy (kWh)').fill('20')
+  await energy.getByLabel('Average consumption (kW)').fill('20')
+  await expectInfo(page, 'Available energy info', 'kilowatt-hours')
+  await expectInfo(page, 'Energy budget info', 'reserve floor defined in the aircraft profile')
+  await expectInfo(page, 'Reserve duration info', 'no regulatory minimum')
 })

@@ -1,16 +1,19 @@
 <script setup lang="ts">
+import { ambiguousCommaMessage } from '../services/planning-decimal'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
-import { useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
+import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
+import { FUEL_UNIT_LABELS, useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
+const units = Object.entries(FUEL_UNIT_LABELS) as [keyof typeof FUEL_UNIT_LABELS, string][]
 const props = defineProps<{ planning?: FuelPlanning }>()
-const { method, directTripFuel, consumption, trip, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, format, presentation } = props.planning ?? useFuelPlanning()
+const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, format, presentation } = props.planning ?? useFuelPlanning()
 </script>
 
 <template>
   <div class="fuel-planner">
 
     <p v-if="fuel.ok" data-testid="usable-fuel">
-      Usable fuel <InfoPopover term="usableFuel" />: {{ format(fuel.usableFuelKg) }} kg. Excluded unusable fuel:
-      {{ format(fuel.excludedUnusableKg) }} kg.
+      Usable fuel <InfoPopover term="usableFuel" />: {{ formatFuelConservativeNonZero(fuel.usableFuelKg) }} kg. Excluded unusable fuel:
+      {{ formatMassConservativeNonZero(fuel.excludedUnusableKg) }} kg.
     </p>
     <p v-else role="status">{{ fuel.reason }}</p>
     <p role="status" data-testid="trip-path">Trip burn path: {{ pathAssessment.replace(/\.$/, '') }}. Based on the selected burn sequence and entered tank geometry; verify against the aircraft POH/AFM. This does not determine operational or landing suitability.</p>
@@ -22,7 +25,7 @@ const { method, directTripFuel, consumption, trip, reserve, sequence, sequences,
         <select id="fe-method" v-model="method">
           <option value="" disabled>Choose a planning method</option>
           <option value="duration">Duration and consumption</option>
-          <option value="direct">Direct Trip Fuel (kg)</option>
+          <option value="direct">Direct Trip Fuel</option>
         </select>
       </div>
       <div v-if="sequences.length" class="plan-field">
@@ -33,13 +36,23 @@ const { method, directTripFuel, consumption, trip, reserve, sequence, sequences,
         </select>
       </div>
       <div v-if="method === 'direct'" class="plan-field">
-        <label for="fe-direct-trip">Trip Fuel (kg)</label> <InfoPopover term="tripFuel" />
-        <input id="fe-direct-trip" v-model="directTripFuel" type="text" inputmode="decimal" />
+        <label for="fe-direct-trip">Trip Fuel ({{ FUEL_UNIT_LABELS[directTripFuelUnit] }})</label> <InfoPopover term="tripFuel" />
+        <div class="with-unit">
+          <input id="fe-direct-trip" v-model="directTripFuel" type="text" inputmode="decimal" />
+          <select v-model="directTripFuelUnit" aria-label="Trip Fuel unit">
+            <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="(unit === 'L' || unit === 'USG') && !density?.ok">{{ label }}</option>
+          </select>
+        </div>
       </div>
       <template v-if="method === 'duration'">
         <div class="plan-field">
-          <label for="fe-consumption">Planned average consumption (kg/h)</label> <InfoPopover term="consumption" />
-          <input id="fe-consumption" v-model="consumption" type="text" inputmode="decimal" />
+          <label for="fe-consumption">Planned average consumption ({{ FUEL_UNIT_LABELS[consumptionUnit] }}/h)</label> <InfoPopover term="consumption" />
+          <div class="with-unit">
+            <input id="fe-consumption" v-model="consumption" type="text" inputmode="decimal" />
+            <select v-model="consumptionUnit" aria-label="Planned average consumption unit">
+              <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="(unit === 'L' || unit === 'USG') && !density?.ok">{{ label }}/h</option>
+            </select>
+          </div>
         </div>
         <div class="plan-field">
           <label for="fe-trip">Planned flight duration (min)</label> <InfoPopover term="flightDuration" />
@@ -51,16 +64,17 @@ const { method, directTripFuel, consumption, trip, reserve, sequence, sequences,
         </div>
       </template>
     </fieldset>
+    <p v-if="fuel.ok && method && density?.ok" data-testid="fuel-density-used">Volume entries use {{ density.densityKgPerL }} kg/L ({{ density.fuelType }}).</p>
+    <p v-else-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ volumeUnavailableReason }}</p>
     <p v-if="method === 'duration'">
       User-supplied consumption is assumed constant. Choose your own reserve; no regulatory minimum
-      is supplied. Inputs last only while this preparation view is open; changing aircraft or
-      reloading clears them.
+      is supplied.
     </p>
     <p v-else>
       Enter the fuel mass expected to be burned during the trip. No duration, consumption or reserve
-      budget is calculated. Inputs last only while this preparation view is open; changing aircraft
-      or reloading clears them.
+      budget is calculated.
     </p>
+    <p>Inputs are saved locally per aircraft. Review restored inputs and results.</p>
     <div
       v-if="fuel.ok && (plan || (method === 'direct' && arrival?.ok))"
       role="region"
@@ -78,13 +92,13 @@ const { method, directTripFuel, consumption, trip, reserve, sequence, sequences,
         <h3>Estimated trip arrival <InfoPopover term="arrivalEstimate" /></h3>
         <dl>
           <dt>Takeoff mass</dt>
-          <dd>{{ format(arrival.takeoffMassKg) }} kg</dd>
+          <dd>{{ formatMassConservativeNonZero(arrival.takeoffMassKg) }} kg</dd>
           <dt>Trip fuel burned</dt>
-          <dd>{{ format(arrival.tripFuelKg) }} kg</dd>
+          <dd>{{ formatMassConservativeNonZero(arrival.tripFuelKg) }} kg</dd>
           <dt>Estimated arrival mass</dt>
-          <dd>{{ format(arrival.arrivalMassKg) }} kg</dd>
+          <dd>{{ formatMassConservativeNonZero(arrival.arrivalMassKg) }} kg</dd>
           <dt>Usable fuel remaining on arrival</dt>
-          <dd>{{ format(arrival.remainingFuelKg) }} kg</dd>
+          <dd>{{ formatFuelConservativeNonZero(arrival.remainingFuelKg) }} kg</dd>
           <template v-if="arrivalCg?.ok">
             <dt>Estimated arrival CG</dt>
             <dd data-testid="arrival-cg">{{ format(arrivalCg.arrivalCgM) }} m</dd>
@@ -118,6 +132,7 @@ const { method, directTripFuel, consumption, trip, reserve, sequence, sequences,
         separate from that all-usable-burned point.
       </p>
     </div>
+    <p v-else-if="fuel.ok && presentation.reason === ambiguousCommaMessage" role="status">{{ presentation.reason }}</p>
     <p v-else-if="fuel.ok && arrival && !arrival.ok" role="status">
       Arrival estimate unavailable: {{ arrival.reason }}
     </p>
@@ -144,6 +159,7 @@ fieldset {
   border-radius: var(--radius-md);
   padding: var(--space-3);
 }
+.with-unit { display: grid; grid-template-columns: 1fr 7rem; gap: var(--space-2); }
 .plan-field {
   display: flex;
   flex-direction: column;

@@ -1,3 +1,4 @@
+import { ambiguousComma, ambiguousCommaMessage, planningDecimal as decimal } from './planning-decimal'
 import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vue'
 import { plainCopy, useDemoScratch } from '@/shared/composables/useDemoScratch'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -6,7 +7,12 @@ import { arrivalCgForPlanning, arrivalSequenceChoices } from './arrival-cg'
 import { usableFuelForPlanning } from './usable-fuel'
 import { calculateTripArrival } from '@/core/logic/trip-arrival'
 import { calculateFuelEndurance } from '@/core/logic/fuel-endurance'
+import { formatFuelConservativeNonZero as down, formatMassConservativeNonZero as up } from '@/core/logic/display-rounding'
+import { fuelEntryToKg, uniformFuelEntryDensity, type FuelEntryUnit } from '@/core/logic/fuel-mass'
 import { NotificationSchema } from '@/core/domain/notification.schema'
+
+export const FUEL_UNIT_LABELS: Record<FuelEntryUnit, string> = { kg: 'kg', lb: 'lb', L: 'L', USG: 'US gal' }
+const unitLabel = (unit: FuelEntryUnit) => FUEL_UNIT_LABELS[unit]
 
 export function useFuelPlanning() {
   const store = useMassBalanceStore()
@@ -22,6 +28,8 @@ export function useFuelPlanning() {
   const method = ref('')
   const directTripFuel = ref('')
   const consumption = ref('')
+  const directTripFuelUnit = ref<FuelEntryUnit>('kg')
+  const consumptionUnit = ref<FuelEntryUnit>('kg')
   const trip = ref('')
   const reserve = ref('')
   watch(
@@ -29,7 +37,9 @@ export function useFuelPlanning() {
     () => {
       method.value = ''
       directTripFuel.value = ''
+      directTripFuelUnit.value = 'kg'
       consumption.value = ''
+      consumptionUnit.value = 'kg'
       trip.value = ''
       reserve.value = ''
     },
@@ -40,19 +50,23 @@ export function useFuelPlanning() {
     () => {
       sequence.value = ''
       directTripFuel.value = ''
+      directTripFuelUnit.value = 'kg'
       consumption.value = ''
+      consumptionUnit.value = 'kg'
       trip.value = ''
       reserve.value = ''
     },
     { flush: 'sync' },
   )
   useDemoScratch(
-    () => plainCopy({ method: method.value, directTripFuel: directTripFuel.value, consumption: consumption.value, trip: trip.value, reserve: reserve.value, sequence: sequence.value }),
+    () => plainCopy({ method: method.value, directTripFuel: directTripFuel.value, directTripFuelUnit: directTripFuelUnit.value, consumption: consumption.value, consumptionUnit: consumptionUnit.value, trip: trip.value, reserve: reserve.value, sequence: sequence.value }),
     (saved) => {
       // Method first: changing it clears the dependent fields, which are then restored.
       method.value = saved.method
       directTripFuel.value = saved.directTripFuel
+      directTripFuelUnit.value = saved.directTripFuelUnit ?? 'kg'
       consumption.value = saved.consumption
+      consumptionUnit.value = saved.consumptionUnit ?? 'kg'
       trip.value = saved.trip
       reserve.value = saved.reserve
       sequence.value = saved.sequence
@@ -61,14 +75,19 @@ export function useFuelPlanning() {
   const fuel = computed(() =>
     usableFuelForPlanning(store.aircraft, store.activeCategory, store.stations),
   )
-  function decimal(raw: string): number {
-    return /^\d+(?:[.,]\d+)?$/.test(raw.trim()) ? Number(raw.trim().replace(',', '.')) : NaN
-  }
+  const density = computed(() =>
+    fuel.value.ok ? uniformFuelEntryDensity(fuel.value.permissibleFuelTypes) : null,
+  )
+  const volumeUnavailableReason = computed(() =>
+    density.value && !density.value.ok ? `Litres and US gallons are unavailable: ${density.value.reason}; no fallback density is used.` : null,
+  )
+  const densityKgPerL = computed(() => (density.value?.ok ? density.value.densityKgPerL : undefined))
+  const toKg = (raw: string, unit: FuelEntryUnit) => fuelEntryToKg(decimal(raw), unit, densityKgPerL.value)
   const result = computed(() =>
     method.value === 'duration' && fuel.value.ok
       ? calculateFuelEndurance({
           usableFuelKg: fuel.value.usableFuelKg,
-          consumptionKgPerHour: decimal(consumption.value),
+          consumptionKgPerHour: toKg(consumption.value, consumptionUnit.value),
           tripMinutes: decimal(trip.value),
           reserveMinutes: decimal(reserve.value),
         })
@@ -94,12 +113,14 @@ export function useFuelPlanning() {
   const arrival = computed(() => {
     if (!fuel.value.ok || !method.value) return null
     const tripFuelKg =
-      method.value === 'direct' ? decimal(directTripFuel.value) : plan.value?.tripFuelKg
+      method.value === 'direct' ? toKg(directTripFuel.value, directTripFuelUnit.value) : plan.value?.tripFuelKg
     if (tripFuelKg === undefined) return null
     if (!Number.isFinite(tripFuelKg) || tripFuelKg < 0) {
       return {
         ok: false as const,
-        reason: 'Enter explicit finite nonnegative Trip Fuel in kg. Blank fields are unconfigured.',
+        reason: volumeUnavailableReason.value && [directTripFuelUnit.value, consumptionUnit.value].some((u) => u === 'L' || u === 'USG')
+          ? volumeUnavailableReason.value
+          : 'Enter explicit finite nonnegative Trip Fuel. Blank fields are unconfigured.',
       }
     }
     const mb = store.lastResult
@@ -147,12 +168,15 @@ export function useFuelPlanning() {
     const inputKey = JSON.stringify([
       method.value,
       directTripFuel.value,
+      directTripFuelUnit.value,
       consumption.value,
+      consumptionUnit.value,
       trip.value,
       reserve.value,
       sequence.value,
     ])
-    const reason = !fuel.value.ok
+    const ambiguous = (method.value === 'direct' ? [directTripFuel.value] : method.value === 'duration' ? [consumption.value, trip.value, reserve.value] : []).some(ambiguousComma)
+    const reason = ambiguous ? ambiguousCommaMessage : !fuel.value.ok
       ? fuel.value.reason
       : !method.value
         ? 'Choose a planning method to configure the plan.'
@@ -163,25 +187,25 @@ export function useFuelPlanning() {
             : null
     const rows: FuelPresentation['rows'][number][] = []
     const warnings: string[] = []
-    const row = (label: string, value: number, unit: string) =>
-      rows.push({ label, value: `${format(value)} ${unit}` })
+    const row = (label: string, value: string, unit: string) =>
+      rows.push({ label, value: `${value} ${unit}` })
+    // Pilot-entered inputs keep the entered precision.
+    const entered = (raw: string) => raw.trim().replace(',', '.')
     if (fuel.value.ok) {
-      row('Usable fuel', fuel.value.usableFuelKg, 'kg')
-      row('Excluded unusable fuel', fuel.value.excludedUnusableKg, 'kg')
+      row('Usable fuel', down(fuel.value.usableFuelKg), 'kg')
+      row('Excluded unusable fuel', up(fuel.value.excludedUnusableKg), 'kg')
     }
     if (plan.value) {
-      row('Planned average consumption', decimal(consumption.value), 'kg/h')
-      row('Planned flight duration', decimal(trip.value), 'min')
-      row('Reserve duration', decimal(reserve.value), 'min')
-      row('Total endurance', plan.value.enduranceMinutes, 'min')
-      row('Trip fuel', plan.value.tripFuelKg, 'kg')
-      row('Required reserve fuel', plan.value.reserveFuelKg, 'kg')
-      row('Trip + reserve fuel', plan.value.requiredFuelKg, 'kg')
-      row(
-        plan.value.marginKg < 0 ? 'Fuel shortfall' : 'Remaining after trip + reserve',
-        Math.abs(plan.value.marginKg),
-        'kg',
-      )
+      row('Planned average consumption', entered(consumption.value), `${unitLabel(consumptionUnit.value)}/h`)
+      if (consumptionUnit.value !== 'kg') row('Consumption converted', up(toKg(consumption.value, consumptionUnit.value)), 'kg/h')
+      row('Planned flight duration', entered(trip.value), 'min')
+      row('Reserve duration', entered(reserve.value), 'min')
+      row('Total endurance', down(plan.value.enduranceMinutes), 'min')
+      row('Trip fuel', up(plan.value.tripFuelKg), 'kg')
+      row('Required reserve fuel', up(plan.value.reserveFuelKg), 'kg')
+      row('Trip + reserve fuel', up(plan.value.requiredFuelKg), 'kg')
+      if (plan.value.marginKg < 0) row('Fuel shortfall', up(-plan.value.marginKg), 'kg')
+      else row('Remaining after trip + reserve', down(plan.value.marginKg), 'kg')
       if (plan.value.warning)
         warnings.push('WARN-FE-001 — Insufficient fuel for the entered trip plus reserve.')
       if (plan.value.reserveShortfall)
@@ -189,13 +213,17 @@ export function useFuelPlanning() {
       if (plan.value.marginKg === 0)
         warnings.push('Zero margin: exactly the entered arithmetic budget.')
     }
+    if (method.value === 'direct' && directTripFuelUnit.value !== 'kg' && arrival.value?.ok)
+      row('Trip fuel entered', entered(directTripFuel.value), unitLabel(directTripFuelUnit.value))
+    if (density.value?.ok && [directTripFuelUnit.value, consumptionUnit.value].some((u) => u === 'L' || u === 'USG'))
+      row('Fuel density used', `${density.value.densityKgPerL} (${density.value.fuelType})`, 'kg/L')
     if (arrival.value?.ok) {
-      row('Takeoff mass', arrival.value.takeoffMassKg, 'kg')
-      row('Trip fuel burned', arrival.value.tripFuelKg, 'kg')
-      row('Estimated arrival mass', arrival.value.arrivalMassKg, 'kg')
-      row('Usable fuel remaining on arrival', arrival.value.remainingFuelKg, 'kg')
+      row('Takeoff mass', up(arrival.value.takeoffMassKg), 'kg')
+      row('Trip fuel burned', up(arrival.value.tripFuelKg), 'kg')
+      row('Estimated arrival mass', up(arrival.value.arrivalMassKg), 'kg')
+      row('Usable fuel remaining on arrival', down(arrival.value.remainingFuelKg), 'kg')
     }
-    if (arrivalCg.value?.ok) row('Estimated arrival CG', arrivalCg.value.arrivalCgM, 'm')
+    if (arrivalCg.value?.ok) row('Estimated arrival CG', format(arrivalCg.value.arrivalCgM), 'm')
     return {
       inputKey,
       reason,
@@ -211,7 +239,11 @@ export function useFuelPlanning() {
   return {
     method,
     directTripFuel,
+    directTripFuelUnit,
     consumption,
+    consumptionUnit,
+    density,
+    volumeUnavailableReason,
     trip,
     reserve,
     sequence,

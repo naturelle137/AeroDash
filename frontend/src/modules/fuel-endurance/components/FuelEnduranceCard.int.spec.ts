@@ -23,8 +23,8 @@ describe('fuel plan with live M&B store', () => {
     await wrapper.get('#fe-consumption').setValue('10')
     await wrapper.get('#fe-trip').setValue('120')
     await wrapper.get('#fe-reserve').setValue('30')
-    expect(results().text()).toContain('240 min')
-    expect(results().text()).toContain('15 kg')
+    expect(results().text()).toContain('240.0 min')
+    expect(results().text()).toContain('15.0 kg')
     store.updateStationWeight(0, 20)
     await nextTick()
     expect(results().text()).toContain('WARN-FE-001')
@@ -139,12 +139,12 @@ describe('fuel plan with live M&B store', () => {
     await wrapper.get('#fe-consumption').setValue('10')
     await wrapper.get('#fe-trip').setValue('120')
     await wrapper.get('#fe-reserve').setValue('30')
-    expect(values()).toEqual(['600 kg', '20 kg', '580 kg', '20 kg'])
+    expect(values()).toEqual(['600.0 kg', '20.0 kg', '580.0 kg', '20.0 kg'])
     expect(store.lastResult!.landingCenterOfGravityPoint.mass).toBe(560)
     await wrapper.get('#fe-trip').setValue('0')
-    expect(values()).toEqual(['600 kg', '0 kg', '600 kg', '40 kg'])
+    expect(values()).toEqual(['600.0 kg', '0.0 kg', '600.0 kg', '40.0 kg'])
     await wrapper.get('#fe-trip').setValue('240')
-    expect(values()).toEqual(['600 kg', '40 kg', '560 kg', '0 kg'])
+    expect(values()).toEqual(['600.0 kg', '40.0 kg', '560.0 kg', '0.0 kg'])
     expect(wrapper.text()).toContain('WARN-FE-001')
     await wrapper.get('#fe-trip').setValue('241')
     expect(arrival().exists()).toBe(false)
@@ -152,11 +152,11 @@ describe('fuel plan with live M&B store', () => {
     expect(wrapper.text()).toContain('WARN-FE-001')
     await wrapper.get('#fe-trip').setValue('120')
     await wrapper.get('#fe-reserve').setValue('180')
-    expect(values()).toEqual(['600 kg', '20 kg', '580 kg', '20 kg'])
+    expect(values()).toEqual(['600.0 kg', '20.0 kg', '580.0 kg', '20.0 kg'])
     expect(wrapper.text()).toContain('WARN-FE-001')
     store.updateStationWeight(0, 60)
     await nextTick()
-    expect(values()).toEqual(['610 kg', '20 kg', '590 kg', '30 kg'])
+    expect(values()).toEqual(['610.0 kg', '20.0 kg', '590.0 kg', '30.0 kg'])
     store.lastResult = null
     await nextTick()
     expect(arrival().exists()).toBe(false)
@@ -192,16 +192,16 @@ describe('fuel plan with live M&B store', () => {
       wrapper
         .findAll('[aria-label="Estimated trip arrival"] dd:not([data-testid="arrival-cg"])')
         .map((dd) => dd.text())
-    expect(values()).toEqual(['620 kg', '20 kg', '600 kg', '40 kg'])
+    expect(values()).toEqual(['620.0 kg', '20.0 kg', '600.0 kg', '40.0 kg'])
     expect(wrapper.find('[data-testid="arrival-cg"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Choose an explicit named burn sequence')
     store.changeCertificationCategory('Utility')
     await nextTick()
-    expect(values()).toEqual(['600 kg', '20 kg', '580 kg', '20 kg'])
+    expect(values()).toEqual(['600.0 kg', '20.0 kg', '580.0 kg', '20.0 kg'])
     expect(wrapper.find('[data-testid="arrival-cg"]').exists()).toBe(true)
     store.updateStationWeight(1, NaN)
     await nextTick()
-    expect(values()).toEqual(['600 kg', '20 kg', '580 kg', '20 kg'])
+    expect(values()).toEqual(['600.0 kg', '20.0 kg', '580.0 kg', '20.0 kg'])
     store.changeCertificationCategory('Normal')
     await nextTick()
     expect(wrapper.find('[aria-label="Estimated trip arrival"]').exists()).toBe(false)
@@ -283,7 +283,7 @@ describe('fuel plan with live M&B store', () => {
     expect(wrapper.text()).toContain('explicit finite nonnegative Trip Fuel')
     expect(wrapper.find('#fe-consumption').exists()).toBe(false)
     await wrapper.get('#fe-direct-trip').setValue('20')
-    expect(arrival().findAll('dd:not([data-testid="arrival-cg"])')[3]!.text()).toBe('20 kg')
+    expect(arrival().findAll('dd:not([data-testid="arrival-cg"])')[3]!.text()).toBe('20.0 kg')
     for (const text of [
       'Total endurance',
       'Required reserve fuel',
@@ -314,22 +314,22 @@ describe('fuel plan with live M&B store', () => {
         .findAll('[aria-label="Estimated trip arrival"] dd:not([data-testid="arrival-cg"])')
         .map((dd) => dd.text())
     await input.setValue('0')
-    expect(values()).toEqual(['600 kg', '0 kg', '600 kg', '40 kg'])
+    expect(values()).toEqual(['600.0 kg', '0.0 kg', '600.0 kg', '40.0 kg'])
     await input.setValue('40')
-    expect(values()).toEqual(['600 kg', '40 kg', '560 kg', '0 kg'])
-    await input.setValue('40,001')
+    expect(values()).toEqual(['600.0 kg', '40.0 kg', '560.0 kg', '0.0 kg'])
+    await input.setValue('40.001')
     expect(values()).toEqual([])
     expect(wrapper.text()).toContain('Trip fuel exceeds available usable fuel')
     await input.setValue('20')
     store.updateStationWeight(0, 60)
     await nextTick()
-    expect(values()).toEqual(['610 kg', '20 kg', '590 kg', '30 kg'])
+    expect(values()).toEqual(['610.0 kg', '20.0 kg', '590.0 kg', '30.0 kg'])
     store.activeCategory = null
     await nextTick()
     expect(values()).toEqual([])
     store.activeCategory = aircraft.certificationCategories[0]!.category
     await nextTick()
-    expect(values()).toEqual(['610 kg', '20 kg', '590 kg', '30 kg'])
+    expect(values()).toEqual(['610.0 kg', '20.0 kg', '590.0 kg', '30.0 kg'])
     store.lastResult = null
     await nextTick()
     expect(values()).toEqual([])
@@ -399,7 +399,7 @@ describe('fuel plan with live M&B store', () => {
       await nextTick()
       expect(cg().exists()).toBe(false)
       expect(wrapper.text()).toContain('both a fixed arm and a lookup table')
-      expect(wrapper.text()).toContain('580 kg')
+      expect(wrapper.text()).toContain('580.0 kg')
       store.aircraft!.loadPoints[0]!.armLookup = []
       store.updateStationWeight(0, 50)
       await nextTick()
@@ -475,7 +475,7 @@ describe('fuel plan with live M&B store', () => {
         ['B first #1', 580, 1100],
       ])
       expect(cg().exists()).toBe(false)
-      expect(wrapper.text()).toContain('570 kg')
+      expect(wrapper.text()).toContain('570.0 kg')
       expect(wrapper.get<HTMLSelectElement>('#fe-sequence').element.value).toBe('')
       await wrapper.get('#fe-sequence').setValue('A first')
       expect(cg().text()).toBe('1.947 m')
@@ -497,7 +497,7 @@ describe('fuel plan with live M&B store', () => {
       store.aircraft!.loadPoints[1]!.fuelTank!.burnSequences = []
       await nextTick()
       expect(cg().exists()).toBe(false)
-      expect(wrapper.text()).toContain('580 kg')
+      expect(wrapper.text()).toContain('580.0 kg')
       await wrapper.get('#fe-sequence').setValue('A first')
       expect(cg().exists()).toBe(false)
       expect(wrapper.text()).toContain('distinct positive integer positions')
@@ -556,7 +556,7 @@ describe('fuel plan with live M&B store', () => {
       const arrival = () => wrapper.get('[aria-label="Estimated trip arrival"]').text()
       // (1270 − (150 − 105)) / 600
       expect(cg().text()).toBe('2.042 m')
-      expect(arrival()).toContain('600 kg')
+      expect(arrival()).toContain('600.0 kg')
       store.updateStationWeight(0, 30)
       await nextTick()
       // (1180 − (60 − 35)) / 580
@@ -569,13 +569,13 @@ describe('fuel plan with live M&B store', () => {
       expect(wrapper.text()).toContain(
         'Arrival estimate unavailable: Valid current Mass & Balance loading is required.',
       )
-      expect(wrapper.text()).not.toContain('610 kg')
+      expect(wrapper.text()).not.toContain('610.0 kg')
       await reload()
       expect(cg().text()).toBe('2.042 m')
       store.aircraft!.loadPoints[0]!.fuelTank!.unusableFuel = 10
       await reload()
       expect(cg().text()).toBe('2.059 m')
-      expect(arrival()).toContain('590 kg')
+      expect(arrival()).toContain('590.0 kg')
       store.aircraft!.loadPoints[0]!.fuelTank!.unusableFuel = 0
       store.aircraft!.loadPoints[0]!.armLookup.reverse()
       await reload()
@@ -603,4 +603,88 @@ describe('fuel plan with live M&B store', () => {
       expect(cg().exists()).toBe(false)
     },
   )
+  it('treats equivalent direct trip fuel in kg, lb, L and US gal alike and never reinterprets the number', async () => {
+    const { wrapper } = await setup()
+    await wrapper.get('#fe-method').setValue('direct')
+    const arrival = async (value: string, unit: string) => {
+      await wrapper.get('#fe-direct-trip').setValue(value)
+      await wrapper.get('select[aria-label="Trip Fuel unit"]').setValue(unit)
+      return wrapper.find('[aria-label="Estimated trip arrival"]').text()
+    }
+    const kg = await arrival('7.2', 'kg')
+    expect(await arrival('7.2', 'L')).not.toBe(kg)
+    expect((wrapper.get('#fe-direct-trip').element as HTMLInputElement).value).toBe('7.2')
+    expect(await arrival(String(7.2 / 0.72), 'L')).toBe(kg)
+    expect(await arrival(String(7.2 / 0.72 / 3.785411784), 'USG')).toBe(kg)
+    expect(await arrival(String(7.2 / 0.45359237), 'lb')).toBe(kg)
+    expect(wrapper.get('[data-testid="fuel-density-used"]').text()).toContain('0.72 kg/L')
+  })
+  it('disables volume units without a single known density', async () => {
+    const { store, wrapper } = await setup()
+    const ctx = syntheticFuelContext()
+    ctx.loadPoints[0]!.fuelTank!.permissibleFuelTypes = ['AvGas 100LL', 'Jet A-1']
+    store.loadProfile(AircraftContextSchema.parse(ctx))
+    await wrapper.get('#fe-method').setValue('direct')
+    const options = wrapper.findAll('select[aria-label="Trip Fuel unit"] option')
+    expect(options.filter((o: { element: Element }) => (o.element as HTMLOptionElement).disabled).map((o: { text(): string }) => o.text())).toEqual(['L', 'US gal'])
+    expect(wrapper.get('[data-testid="fuel-volume-unavailable"]').text()).toContain('different densities')
+  })
+})
+
+describe('conservative fuel display rounding', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+  it('rounds trip, reserve and required fuel up, endurance and margin down, keeping entered inputs', async () => {
+    const store = useMassBalanceStore()
+    store.loadProfile(AircraftContextSchema.parse(syntheticFuelContext()))
+    const wrapper = mount(FuelEnduranceCard)
+    await wrapper.get('#fe-method').setValue('duration')
+    await wrapper.get('#fe-consumption').setValue('7')
+    await wrapper.get('#fe-trip').setValue('13')
+    await wrapper.get('#fe-reserve').setValue('7')
+    const rows = Object.fromEntries(
+      wrapper.findAll('[aria-label="Fuel planning results"] dl:first-of-type dt').map((dt) => [dt.text().replace(/ ⓘ.*$/, ''), dt.element.nextElementSibling!.textContent!.trim()]),
+    )
+    // 40 kg usable: endurance 342.857 min, trip 1.5166 kg, reserve 0.8166 kg, required 2.3333 kg, margin 37.6666 kg
+    expect(rows['Total endurance']).toBe('342.8 min')
+    expect(rows['Trip fuel']).toBe('1.6 kg')
+    expect(rows['Required reserve fuel']).toContain('0.9 kg')
+    expect(rows['Trip + reserve fuel']).toBe('2.4 kg')
+    expect(rows['Remaining after trip + reserve']).toBe('37.6 kg')
+    expect(wrapper.get('[data-testid="usable-fuel"]').text()).toContain('40.0 kg')
+  })
+  it('shows a positive shortfall below 0.1 kg as <0.1 kg', async () => {
+    useMassBalanceStore().loadProfile(AircraftContextSchema.parse(syntheticFuelContext()))
+    const wrapper = mount(FuelEnduranceCard)
+    await wrapper.get('#fe-method').setValue('duration')
+    await wrapper.get('#fe-consumption').setValue('10')
+    await wrapper.get('#fe-trip').setValue('239.99')
+    await wrapper.get('#fe-reserve').setValue('0')
+    expect(wrapper.text()).not.toContain('Fuel shortfall')
+    // 40 kg usable, required 40.0017 kg: a positive shortfall is never shown as 0.0
+    await wrapper.get('#fe-trip').setValue('240.01')
+    expect(wrapper.text()).toMatch(/Fuel shortfall[^]*<0\.1 kg/)
+  })
+})
+
+describe('ambiguous fuel inputs', () => {
+  it.each(['#fe-consumption', '#fe-trip', '#fe-reserve', '#fe-direct-trip'])('rejects %s and accepts unambiguous decimals', async (field) => {
+    setActivePinia(createPinia())
+    useMassBalanceStore().loadProfile(AircraftContextSchema.parse(syntheticFuelContext()))
+    const wrapper = mount(FuelEnduranceCard)
+    await wrapper.get('#fe-method').setValue(field === '#fe-direct-trip' ? 'direct' : 'duration')
+    if (field !== '#fe-direct-trip') {
+      await wrapper.get('#fe-consumption').setValue('10')
+      await wrapper.get('#fe-trip').setValue('12')
+      await wrapper.get('#fe-reserve').setValue('12')
+    }
+    await wrapper.get(field).setValue('1,200')
+    expect(wrapper.text()).toContain('decimal separator or a thousands separator')
+    expect(wrapper.find('[aria-label="Fuel planning results"]').exists()).toBe(false)
+    for (const value of ['12,5', '12,50', '12.500']) {
+      await wrapper.get(field).setValue(value)
+      expect(wrapper.text()).not.toContain('decimal separator or a thousands separator')
+      expect(wrapper.find('[aria-label="Fuel planning results"]').exists()).toBe(true)
+    }
+    wrapper.unmount()
+  })
 })

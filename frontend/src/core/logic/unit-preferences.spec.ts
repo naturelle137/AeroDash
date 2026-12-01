@@ -3,13 +3,21 @@ import { convertLengthText, DEFAULT_UNIT_PREFERENCES, isLengthUnit, recoverUnitP
 
 describe('unit preferences and physical lengths', () => {
   it('uses the fixed fallback and accepts explicit saved overrides', () => {
-    expect(DEFAULT_UNIT_PREFERENCES).toEqual({ schemaVersion: 1, qnh: 'hPa', pressureAltitude: 'ft', fieldElevation: 'ft', runwayDistance: 'm' })
+    expect(DEFAULT_UNIT_PREFERENCES).toEqual({ schemaVersion: 2, qnh: 'hPa', temperature: '°C', pressureAltitude: 'ft', fieldElevation: 'ft', runwayDistance: 'm', resultMass: 'kg', resultArm: 'm' })
     expect(recoverUnitPreferences(null)).toEqual({ status: 'empty' })
     const saved = { ...DEFAULT_UNIT_PREFERENCES, fieldElevation: 'm', runwayDistance: 'ft' }
     expect(recoverUnitPreferences(JSON.stringify(saved))).toEqual({ status: 'loaded', preferences: saved })
   })
-  it.each(['{', '{}', 'null', JSON.stringify({ ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg' }), JSON.stringify({ ...DEFAULT_UNIT_PREFERENCES, schemaVersion: 2 }), JSON.stringify({ ...DEFAULT_UNIT_PREFERENCES, numericPa: 1000 })])('rejects unsupported storage %s', (raw) => {
+  it.each(['{', '{}', 'null', JSON.stringify({ ...DEFAULT_UNIT_PREFERENCES, qnh: 'psi' }), JSON.stringify({ ...DEFAULT_UNIT_PREFERENCES, schemaVersion: 3 }), JSON.stringify({ ...DEFAULT_UNIT_PREFERENCES, numericPa: 1000 })])('rejects unsupported storage %s', (raw) => {
     expect(recoverUnitPreferences(raw)).toEqual({ status: 'invalid' })
+  })
+  it('migrates version 1 and falls back per field without losing other choices', () => {
+    const v1 = { schemaVersion: 1, qnh: 'inHg', pressureAltitude: 'ft', fieldElevation: 'm', runwayDistance: 'ft' }
+    expect(recoverUnitPreferences(JSON.stringify(v1))).toEqual({ status: 'loaded', preferences: { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg', fieldElevation: 'm', runwayDistance: 'ft' } })
+    const bad = { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg', temperature: 'K', pressureAltitude: 'km' }
+    expect(recoverUnitPreferences(JSON.stringify(bad))).toEqual({ status: 'loaded', preferences: { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg' } })
+    const saved = { ...DEFAULT_UNIT_PREFERENCES, temperature: '°F', pressureAltitude: 'm' }
+    expect(recoverUnitPreferences(JSON.stringify(saved))).toEqual({ status: 'loaded', preferences: saved })
   })
   it('converts positive and negative quantities without relabelling', () => {
     expect(convertLengthText('1000', 'ft', 'm')).toBe('304.8')

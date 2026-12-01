@@ -60,3 +60,20 @@ describe('massLimitDifference', () => {
     expect(massLimitDifferenceText({ relation: 'above', magnitude: '0.1' }, 'MTOM')).toBe('Above MTOM by 0.1 kg')
   })
 })
+
+describe('massLimitDifference in lb', () => {
+  const lb = 0.45359237
+  it('is exactly at the limit when mass equals the limit', () => {
+    expect(massLimitDifference(1000 * lb, 1000 * lb, 'lb')?.relation).toBe('at')
+  })
+  it('never understates an excess and never overstates a margin', () => {
+    // 0.25 lb above and below, rounded in lb
+    expect(massLimitDifference(1000 * lb + 0.25 * lb, 1000 * lb, 'lb')).toEqual({ relation: 'above', magnitude: '0.3' })
+    expect(massLimitDifference(1000 * lb - 0.25 * lb, 1000 * lb, 'lb')).toEqual({ relation: 'below', magnitude: '0.2' })
+    expect(massLimitDifference(1000 * lb - 0.01 * lb, 1000 * lb, 'lb')).toEqual({ relation: 'below', magnitude: '<0.1' })
+  })
+  it('states the unit in the text', () => {
+    const d = massLimitDifference(10, 20, 'lb')!
+    expect(massLimitDifferenceText(d, 'MTOM', 'lb')).toMatch(/ lb$/)
+  })
+})

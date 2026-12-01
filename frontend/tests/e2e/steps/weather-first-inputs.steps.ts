@@ -17,7 +17,7 @@ When('the pilot enters runway heading {string} in Performance', async ({ page },
 
 Then('Performance shows the Weather temperature, wind and QNH as coming from Weather', async ({ page }) => {
   await expect(page.locator('#performance-temperature')).toHaveValue('')
-  await expect(page.locator('#performance-temperature')).toHaveAttribute('placeholder', '15')
+  await expect(page.locator('#performance-temperature')).toHaveAttribute('placeholder', '15 °C')
   await expect(page.locator('#performance-temperature-source')).toContainText('From Weather')
   await expect(page.getByText('Wind from Weather (manual entry)')).toBeVisible()
   await expect(page.locator('[aria-label="Wind components"]')).toContainText('Headwind10.0 kt')
@@ -40,4 +40,20 @@ Then('the weather-first evidence is captured as {string}', async ({ page, $testI
   await page.locator('#prep-card-performance').scrollIntoViewIfNeeded()
   await page.screenshot({ path })
   await $testInfo.attach(`weather-first-${name}`, { path, contentType: 'image/png' })
+})
+
+When('the pilot changes the Weather wind unit to {string} and QNH unit to {string}', async ({ page }, windUnit: string, qnhUnit: string) => {
+  await page.locator('#weather-wind-unit').selectOption(windUnit)
+  await page.locator('#weather-qnh-unit').selectOption(qnhUnit)
+})
+
+Then('the Weather wind speed reads {string} and the QNH reads {string}', async ({ page }, speed: string, qnh: string) => {
+  await expect(page.locator('#weather-wind-speed')).toHaveValue(speed)
+  await expect(page.locator('#weather-qnh')).toHaveValue(qnh)
+})
+
+Then('the weather units evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
+  const path = $testInfo.outputPath(`weather-units-${name}.png`)
+  await page.screenshot({ path, fullPage: true })
+  await $testInfo.attach(`Weather units ${name}`, { path, contentType: 'image/png' })
 })

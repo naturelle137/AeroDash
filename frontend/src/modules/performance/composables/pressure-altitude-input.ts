@@ -1,16 +1,20 @@
 import { computed, reactive, ref, watch } from 'vue'
-import { QNH_ADVISORY_HPA, derivePressureAltitude, type PressureAltitudeDraft } from '@/core/logic/pressure-altitude'
+import { QNH_ADVISORY_HPA, convertQnhText, derivePressureAltitude, type PressureAltitudeDraft } from '@/core/logic/pressure-altitude'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { plainCopy } from '@/shared/composables/useDemoScratch'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { resolveQnh } from '@/core/logic/weather-inputs'
-import { convertLengthText, isLengthUnit } from '@/core/logic/unit-preferences'
+import { useRangeConfirmation } from './range-confirmation'
+import { convertLengthText, isLengthUnit, type LengthUnit } from '@/core/logic/unit-preferences'
+import { parseDecimalNumber } from '@/core/logic/decimal-text'
+import { FT_TO_M } from '@/core/logic/unit-conversion-constants'
 
 export type PressureAltitudeMethod = '' | 'direct' | 'qnh-elevation'
 export type PressureAltitudeResolution =
   | { status: 'blocked'; message: string }
-  | { status: 'ready'; method: 'direct'; value: string }
+  // `value` is the unrounded ft text for the lookup; `entered` names what the pilot typed and in which unit.
+  | { status: 'ready'; method: 'direct'; value: string; entered: string; displayFt: number | null }
   | { status: 'ready'; method: 'qnh-elevation'; value: number; displayFt: number }
 
 type RunwayCopy = { text: string; unit: string; savedAt: string; label: string }
@@ -20,7 +24,7 @@ type RunwayCopy = { text: string; unit: string; savedAt: string; label: string }
  * mounting view; only the raw entries are stored as a per-aircraft draft, so a derived
  * value is always recomputed from restored text and never restored itself. The formula and validation stay in the core.
  */
-export function usePressureAltitudeInput() {
+export function usePressureAltitudeInput(aircraftId: () => string | null = () => null) {
   const runway = useManualRunwayStore()
   if (!runway.loaded) runway.load()
   const units = useLoadedUnitPreferences()
@@ -29,6 +33,7 @@ export function usePressureAltitudeInput() {
   const method = ref<PressureAltitudeMethod>('')
   // Kept while the derived method is active so switching back never overwrites it.
   const direct = ref('')
+  const directUnit = ref<LengthUnit>(units.preferences.pressureAltitude)
   // Only units come from preferences; the numbers start blank every session.
   const draft = reactive<PressureAltitudeDraft>({
     qnh: '', qnhUnit: units.preferences.qnh, elevation: '', elevationUnit: units.preferences.fieldElevation,
@@ -86,6 +91,22 @@ export function usePressureAltitudeInput() {
     draft.elevation = converted
     if (wasCopied) runwayCopy.value = { ...runwayCopy.value!, text: converted, unit: to }
   }, { flush: 'sync' })
+  // Same for the directly entered pressure altitude; the draft restore sets the unit first and skips this.
+  watch(directUnit, (to, from) => {
+    if (copying) return
+    const converted = convertLengthText(direct.value, from, to)
+    if (converted !== null) direct.value = converted
+  }, { flush: 'sync' })
+  // Same for QNH: the entered pressure keeps its meaning when the unit changes.
+  watch(() => draft.qnhUnit, (to, from) => {
+    if (copying) return
+    const converted = convertQnhText(draft.qnh, from, to)
+    if (converted !== null) draft.qnh = converted
+  }, { flush: 'sync' })
+  // A preference change only sets the unit of a blank field; typed text is never converted.
+  watch(() => units.preferences.pressureAltitude, (unit) => {
+    if (direct.value.trim() === '') { copying = true; directUnit.value = unit; copying = false }
+  }, { flush: 'sync' })
   watch(() => units.preferences.fieldElevation, (unit) => {
     if (draft.elevation.trim() === '') draft.elevationUnit = unit
   }, { flush: 'sync' })
@@ -103,7 +124,15 @@ export function usePressureAltitudeInput() {
   }, { flush: 'sync' })
 
   const resolution = computed<PressureAltitudeResolution>(() => {
-    if (method.value === 'direct') return { status: 'ready', method: 'direct', value: direct.value }
+    if (method.value === 'direct') {
+      const entered = direct.value.trim()
+      // Unparseable or ambiguous text is passed on unchanged so the lookup rejects it with its own message.
+      const entry = parseDecimalNumber(entered, true)
+      if (entry === null) return { status: 'ready', method: 'direct', value: direct.value, entered: `${entered} ${directUnit.value}`, displayFt: null }
+      if (directUnit.value === 'ft') return { status: 'ready', method: 'direct', value: direct.value, entered: `${entered} ft`, displayFt: null }
+      const ft = entry / FT_TO_M
+      return { status: 'ready', method: 'direct', value: String(ft), entered: `${entered} m`, displayFt: Math.ceil(ft) }
+    }
     if (method.value !== 'qnh-elevation') {
       return { status: 'blocked', message: 'Choose how pressure altitude is provided: enter it directly, or derive it from QNH and field elevation.' }
     }
@@ -117,21 +146,29 @@ export function usePressureAltitudeInput() {
   const warnings = computed(() => {
     const result = derivation.value
     return method.value === 'qnh-elevation' && result.status === 'valid' && result.warnings.qnhOutsideAdvisoryRange
-      ? [`WARNING WARN-UI-001: QNH ${result.qnh.value} hPa is outside the standard ${QNH_ADVISORY_HPA.min}–${QNH_ADVISORY_HPA.max} hPa range. Check the value.`] : []
+      ? [`WARNING WARN-UI-001: QNH ${result.qnh.value} ${result.qnh.unit}${result.qnh.unit === 'hPa' ? '' : ` (${result.qnhHpa.toFixed(1)} hPa)`} is outside the standard ${QNH_ADVISORY_HPA.min}–${QNH_ADVISORY_HPA.max} hPa range. Check the value.`] : []
+  })
+
+  const qnhConfirmation = useRangeConfirmation(() => {
+    const result = derivation.value
+    return method.value === 'qnh-elevation' && result.status === 'valid' && result.warnings.qnhOutsideAdvisoryRange
+      ? JSON.stringify([aircraftId(), qnhResolved.value]) : null
   })
 
   /** Any change of method, source text, unit or provenance makes prior results stale. */
-  const revision = computed(() => JSON.stringify([method.value, direct.value, effectiveDraft.value, qnhResolved.value, copiedFromRunway.value]))
+  const revision = computed(() => JSON.stringify([method.value, direct.value, directUnit.value, effectiveDraft.value, qnhResolved.value, copiedFromRunway.value]))
 
   /** Plain copy of every pilot-entered field, for demo scratch restore. */
   function snapshot() {
-    return plainCopy({ method: method.value, direct: direct.value, draft: { ...draft }, runwayCopy: runwayCopy.value, notice: notice.value })
+    return plainCopy({ method: method.value, direct: direct.value, directUnit: directUnit.value, draft: { ...draft }, runwayCopy: runwayCopy.value, notice: notice.value })
   }
   /** Writes the copy back without the unit-change conversion running on it. */
   function restore(saved: ReturnType<typeof snapshot>): void {
     copying = true
+    qnhConfirmation.clear()
     try {
       method.value = saved.method
+      directUnit.value = saved.directUnit ?? 'ft'
       direct.value = saved.direct
       Object.assign(draft, saved.draft)
       // Provenance is only valid while it still names the current saved runway declaration.
@@ -147,5 +184,5 @@ export function usePressureAltitudeInput() {
     }
   }
 
-  return { warnings, method, direct, draft, effectiveDraft, qnhProvenance, notice, derivation, savedRunway, copiedFromRunway, elevationProvenance, resolution, revision, useRunwayElevation, snapshot, restore }
+  return { warnings, qnhConfirmation, method, direct, directUnit, draft, effectiveDraft, qnhProvenance, notice, derivation, savedRunway, copiedFromRunway, elevationProvenance, resolution, revision, useRunwayElevation, snapshot, restore }
 }

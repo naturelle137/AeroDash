@@ -4,7 +4,7 @@ AeroDash’s goal is an understandable, aircraft-specific flight preparation wor
 
 ## Milestones and releases
 
-GitHub is the source of truth: [milestones](https://github.com/naturelle137/AeroDash/milestones?state=all) show scope and state, [releases](https://github.com/naturelle137/AeroDash/releases) show what is published. [v0.4.0-alpha.1](https://github.com/naturelle137/AeroDash/releases/tag/v0.4.0-alpha.1) is the latest published pre-release. A milestone without open issues is not automatically closed or released. The [changelog](../../CHANGELOG.md) records released and unreleased changes.
+GitHub is the source of truth: [milestones](https://github.com/naturelle137/AeroDash/milestones?state=all) show scope and state, [releases](https://github.com/naturelle137/AeroDash/releases) show what is published. A milestone without open issues is not automatically closed or released. The [changelog](../../CHANGELOG.md) records released and unreleased changes.
 
 ## Available workflows and limits
 
@@ -12,7 +12,7 @@ At the docs-reset baseline `4aaba7e` (2026-11-12), source includes a local fleet
 
 Historical integrated [M&B evidence](mb-qa-293.md) and [occupancy evidence](../testing/evidence/optional-occupancy/README.md) use synthetic aircraft; they do not establish aircraft-specific POH validation or a current-head pass. Fleet imports and reviews four raw POH distance tables with explicit source units. Flight Preparation uses the current valid M&B takeoff mass for takeoff and current valid trip-arrival mass for landing; an unavailable arrival blocks landing independently and never substitutes the all-usable-fuel-burned endpoint. Below a table's minimum mass, a positive mass is capped at the minimum only when every mass row is nondecreasing and pressure altitude and temperature are in range. Lower pressure-altitude and temperature excursions remain blocked. Upper-axis excursions may use the bounded, acknowledged extrapolation described in the contract when the source and table permit it. This cap does not establish aircraft applicability outside the manual range. See [Performance evidence](../testing/evidence/flight-prep-performance/README.md) and the [contract](../architecture/performance-flight-prep.md).
 
-Combustion fuel/endurance planning uses available M&B tank loads and either explicit manual consumption and trip/reserve minutes or direct trip fuel, with shortage arithmetic and estimated trip-arrival mass. Arrival CG supports fixed-arm tanks with one tank or an explicitly selected complete named multi-tank sequence, and explicit complete sequences combining fixed-arm and lookup tanks; lookup contributions use total-load moment differences with strict table validation. Inputs are session-only. Electric planning includes a manual energy budget and constant-consumption endurance estimates. Weather provides read-only METAR retrieval for education and situational awareness.
+Combustion fuel/endurance planning uses available M&B tank loads and either explicit manual consumption and trip/reserve minutes or direct trip fuel, with shortage arithmetic and estimated trip-arrival mass. Arrival CG supports fixed-arm tanks with one tank or an explicitly selected complete named multi-tank sequence, and explicit complete sequences combining fixed-arm and lookup tanks; lookup contributions use total-load moment differences with strict table validation. Combustion and electric planning inputs are saved locally per aircraft and restored when that aircraft is loaded; a saved burn sequence is restored only if still available. Electric planning includes a manual energy budget and constant-consumption endurance estimates. Weather provides read-only METAR retrieval for education and situational awareness.
 
 Flight Preparation assembles the complete current native-browser briefing pack: loading and chart, current fuel/arrival, manual runway and per-phase Performance or their unavailable reasons, with warnings and profile markers. Changed inputs invalidate the preview. A client-side PDF download of the same current snapshot is available next to print, with the same invalidation and unverified-data acknowledgement gate and an offline path (unit coverage in `briefing-pdf.int.spec.ts`, production offline coverage in `frontend/tests/offline-production/briefing-pack.spec.ts`; no physical-device evidence). [Browser evidence](../testing/evidence/briefing-pack/README.md) covers native print and browser-rendered PDFs. The integrated software acceptance used synthetic fixtures, not operational validation or physical-device proof.
 
@@ -25,6 +25,14 @@ Temperature, wind and QNH are entered once in Weather and reused by Performance.
 The app offers a light/dark theme switch (`theme.css`, contrast covered by `theme-contrast.spec.ts`) and 44 px minimum touch targets for the Fuel, Weather, Airport and Briefing Pack controls (`briefing-pack.touch-targets.spec.ts`); narrow layouts are covered by the 375/768/1024 px computation-layout test and `narrow-layout.feature`. These are software checks, not physical-device evidence.
 
 Browser connectivity is visible throughout Fleet and preparation; it does not verify Internet access, cache readiness or source freshness. After a successful online load and caching, the production app can reopen persisted Fleet and manual runway data offline for local M&B and raw table inspection (#283). METAR retrieval requires connectivity; airport queries and sync remain future scope.
+
+### Further delivered capabilities
+
+- Supported fixed-arm and lookup-tank trip fuel-burn paths are assessed against the current envelope through tank switches and lookup knots; unavailable paths are identified. Tests: `frontend/src/core/logic/trip-envelope.spec.ts`, `frontend/src/modules/fuel-endurance/services/trip-envelope.spec.ts`, `frontend/tests/offline-production/fuel-endurance.spec.ts`. This does not establish operational suitability.
+- Pilot-entered obstacle height and distance produce a geometric gradient and persistent unverified-data warning; clearance cannot be determined. Tests: `frontend/src/modules/performance/services/obstacle-constraint.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+- Performance provides contextual input help online and offline, including keyboard access. Test: `frontend/tests/offline-production/contextual-help.spec.ts`.
+- Flight Preparation summarizes active warnings and critical notifications alongside unavailable assessments as advisory information, not flight approval. Test: `frontend/tests/offline-production/live-warning-pack.spec.ts`.
+- Cached offline workflows are exercised at mobile and desktop viewport sizes in Chromium, including fuel planning and the briefing pack. Tests: `frontend/tests/offline-production/fuel-endurance.spec.ts`, `frontend/tests/offline-production/briefing-pack.spec.ts`. Viewport tests do not establish physical-device coverage.
 
 ## Next product delivery
 
@@ -40,14 +48,14 @@ Airport-data integration remains open under [#284](https://github.com/naturelle1
 
 ## Further capabilities
 
-- **Offline preparation:** full-flight fuel-burn path assessment, obstacle constraints and a consolidated Go/No-Go advisory; additional electric-aircraft planning capabilities.
+- **Offline preparation:** a consolidated Go/No-Go advisory and additional electric-aircraft planning capabilities remain open; the delivered trip burn-path and obstacle calculations have the limits above.
 - **Weather and airports:** airport queries and further offline behavior remain future scope.
-- **Decision summary:** Flight Preparation shows current takeoff/zero-fuel mass differences to entered MTOM/MZFM as an arithmetic comparison (#521), with neutral within-limit styling and a raw exact-limit cross-check (#527); it adds no margin threshold, payload advice or suitability verdict. [#110](https://github.com/naturelle137/AeroDash/issues/110) is closed under the current documented M&B presentation; no aircraft validation or pilot-behavior claim is implied.
+- **Decision summary:** Payload advice, margin thresholds and a suitability verdict remain open. Flight Preparation shows current takeoff/zero-fuel mass differences to entered MTOM/MZFM as an arithmetic comparison (#521), with neutral within-limit styling and a raw exact-limit cross-check (#527); it adds no margin threshold, payload advice or suitability verdict. [#110](https://github.com/naturelle137/AeroDash/issues/110) is closed under the current documented M&B presentation; no aircraft validation or pilot-behavior claim is implied.
 - **User profiles:** when user profiles become available, move Performance unit preferences into them; retain current preferences until then. Aircraft profiles do not provide user accounts.
 - **Briefing pack:** the complete current assembly is available through native browser print and a client-side PDF download, including current Performance and its unavailable states, unverified markers, warnings and disclaimers. The all-usable-fuel-burned endpoint is not trip arrival or a suitability verdict. Broader airport-source coverage remains future work.
 - **Connected pilot:** OIDC authentication, personal/organization workspaces, role-based permissions, sharing and offline-first synchronization. No backend is shipped by the current frontend-only app.
-- **Usability:** contextual help and cross-device offline verification.
-- **Release maturity:** reliable integrated workflows, domain-reference validation, security testing and bilingual user help. A release number does not imply certification or approved aviation data.
+- **Usability:** broader contextual help and physical cross-device offline verification remain open.
+- **Release maturity:** broader integrated-workflow reliability, domain-reference validation, security testing and bilingual user help remain open. A release number does not imply certification or approved aviation data.
 
 Trainer/instructor ideas #331–337 remain far-future backlog outside active milestones; the [discovery proposal](../journeys/discovery/230-training-personas.md) is not a delivered training mode. Cosmetic tooling and release research do not displace performance delivery.
 

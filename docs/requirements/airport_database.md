@@ -22,37 +22,55 @@ accepted source/consumer contract.
 
 The system shall store an airport record comprising Metadata (ICAO, Name, Elevation) and Runway Infrastructure (Designator, Magnetic Heading, Base Surface Type, Slope, TORA, TODA, ASDA, LDA).
 
+**Status:** Partial. Manual entry stores the aerodrome identifier (free text, not a validated ICAO code), optional airport name, designator, optional heading, TORA, LDA, optional TODA, ASDA and slope, field elevation and surface; a database record is missing. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/stores/personal-data-export.spec.ts`.
+
 ### REQ-AP-002: Database Auto-population
 
 When a valid ICAO code is entered, the system shall populate the Airport Data Object from the integrated external aviation database.
+
+**Status:** Not implemented. No airport database or lookup exists; it needs an accepted source.
 
 ### REQ-AP-003: Manual Entry Fallback
 
 If an ICAO code is not found in the database, then the system shall set the Airport Mode to `ManualEntry`.
 
+**Status:** Not implemented. There is no ICAO lookup or Airport Mode; manual entry is the only path.
+
 ### REQ-AP-004: Surface Condition Selection
 
 When a paved runway is selected, the system shall require a surface condition from Dry, Wet, Standing Water, Slush, Snow or Ice.
+
+**Status:** Implemented. Test: `frontend/src/core/logic/manual-runway.spec.ts`.
 
 ### REQ-AP-005: Unverified State for External Data
 
 When the system retrieves airport data from an external source, the system shall set the verification status of all retrieved parameters to `Unverified`.
 
+**Status:** Partial. Imported airport source records are stored as `unverified`, but nothing is retrieved from an external source. Tests: `frontend/src/core/logic/airport-source.spec.ts`, `frontend/src/modules/airport/services/airport-source.repository.spec.ts`.
+
 ### REQ-AP-006: Manual Override Fields
 
 The system shall provide editable input fields for all auto-populated airport and runway parameters to enable manual pilot overrides.
+
+**Status:** Partial. The manual runway form offers an editable field for every parameter the app stores, including optional airport name, ASDA and slope; there is no auto-population to override. Tests: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
 
 ### REQ-AP-007: Populate runway choices
 
 When airport data is retrieved, the system shall populate the available-runways selection from that data.
 
+**Status:** Not implemented. No airport data is retrieved, so no runway choices are populated.
+
 ### REQ-AP-008: Unpaved conditions
 
 When a grass/unpaved runway is selected, the system shall require a surface condition from Dry (short grass ≤3 cm), Long Grass (>3–8 cm), Wet/Soft Ground, Damaged Turf or Snow/Ice.
 
+**Status:** Partial. A condition is required, but the offered list differs: grass splits Wet/Soft Ground into Wet and Soft ground, and unpaved adds a separate Wet. Test: `frontend/src/core/logic/manual-runway.spec.ts`.
+
 ### REQ-AP-009: Manual runway inputs
 
 The system shall let the pilot enter an aerodrome identifier, runway designator, TORA, LDA, field elevation, surface type and surface condition without network access.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-156: Manual runway navigation
 
@@ -64,17 +82,25 @@ The system shall provide an Airport navigation entry to manual runway inputs.
 
 The system shall use an explicit m or ft unit for each of TORA, LDA and field elevation.
 
+**Status:** Implemented. Test: `frontend/src/core/logic/manual-runway.spec.ts`.
+
 ### REQ-AP-011: Available distance validation
 
 If TORA or LDA is empty, nonfinite, zero or negative, then the system shall reject the manual runway inputs.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-012: Field elevation scope
 
 The system shall accept any finite field elevation, including zero and negative values, and shall not use it as pressure altitude.
 
+**Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/modules/performance/composables/pressure-altitude-input.int.spec.ts`.
+
 ### REQ-AP-013: Required manual surface
 
 If surface type or a surface condition belonging to that type is missing, then the system shall reject the manual runway inputs.
+
+**Status:** Implemented. Test: `frontend/src/core/logic/manual-runway.spec.ts`.
 
 ### REQ-AP-014: Manual runway persistence
 
@@ -86,6 +112,8 @@ When valid manual runway inputs are saved, the system shall persist their origin
 
 If a stored manual runway record is damaged, invalid or of an unsupported version, then the system shall not use it and shall display a storage problem.
 
+**Status:** Implemented. Tests: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `frontend/src/core/logic/manual-runway.spec.ts`.
+
 ### REQ-AP-016: Manual runway storage failure
 
 If saving or clearing manual runway inputs fails, then the system shall display the storage failure.
@@ -95,6 +123,8 @@ If saving or clearing manual runway inputs fails, then the system shall display 
 ### REQ-AP-017: Manual runway provenance
 
 While saved manual runway inputs are displayed, the system shall label them user-entered and not airport-validated.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-018: Manual runway invalidation
 
@@ -106,119 +136,177 @@ When a manual runway input changes, the system shall immediately stop displaying
 
 If the saved runway or an applicable correction source is unavailable, then the system shall not display a runway comparison.
 
+**Status:** Implemented. Test: `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
+
 The [manual runway contract](../architecture/manual-runway-entry.md) defines units, conversion and storage. REQ-AP-001, -002, -005 and -007 (airport database) remain future scope.
 
 ### REQ-AP-020: Manual source dates
 
 When the pilot supplies effective or expiry dates, the system shall retain them with the manual runway.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-021: Declared date check
 
 When displaying a saved runway, the system shall compare its declared dates with a pilot-selectable date.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-022: AIRAC calendar
 
 When displaying a saved runway, the system shall display the AIRAC cycle start for a selected date within the supported published calendar.
 
+**Status:** Implemented. Tests: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `frontend/src/core/logic/manual-runway.spec.ts`.
+
 ### REQ-AP-023: Unsupported AIRAC date
 
 If the selected date is outside the supported published calendar or invalid, then the system shall indicate that the AIRAC cycle is unavailable.
+
+**Status:** Implemented. Tests: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `frontend/src/core/logic/manual-runway.spec.ts`.
 
 ### REQ-AP-024: Shared declared date check
 
 When displaying a saved runway in Performance or the briefing, the system shall include the selected date and declared date check with its unverified source status.
 
+**Status:** Implemented. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+
 ### REQ-AP-025: Manual source reference
 
 When the pilot supplies a source reference, the system shall retain it with the manual runway and display it as unverified in Performance and the briefing.
+
+**Status:** Implemented. Tests: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`, `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-026: Saved declaration dates
 
 When displaying a saved manual runway, the system shall display its declared effective and expiry dates or indicate when either is unknown.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-027: Reset check date
 
 When the pilot selects today for the declared date check, the system shall use the device's current local date.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-028: Selected date limitation
 
 When displaying the declared date check in Performance or the briefing, the system shall indicate that the selected date does not advance automatically.
 
+**Status:** Implemented. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+
 ### REQ-AP-151: Automatic local check date
 
 While the automatic local date is selected, the system shall update the check date when the device local date changes.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-152: Fixed check date
 
 When the pilot selects a check date, the system shall retain it until the pilot selects the automatic local date.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-029: Recent declaration date checks
 
 When displaying a recent manual runway declaration, the system shall show its declared date check for the selected date.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-031: Recent runway date selection
 
 While recent runway declarations are displayed, the system shall allow the pilot to change their check date.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-032: Recent runway directions
 
 When saving a manual runway declaration, the system shall retain recent declarations for other runway directions at the same aerodrome.
+
+**Status:** Implemented. Tests: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `frontend/src/modules/airport/services/recent-airports.repository.spec.ts`.
 
 ### REQ-AP-033: Recent declaration sources and dates
 
 When displaying a recent manual runway declaration, the system shall display its unverified source reference and declared effective and expiry dates, indicating unknown values.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-035: Recent declared expiry countdown
 
 When displaying a recent manual runway declaration, the system shall show the days from the selected check date to its declared inclusive expiry, or unknown when unavailable.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-034: Declared expiry interval
 
 When displaying a saved runway, the system shall show the signed number of calendar days until its declared expiry, or unknown when unavailable.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-036: Declared effective interval
 
 When displaying a saved or recent runway or its briefing, the system shall show the signed number of calendar days until its declared effective date, or unknown when unavailable.
+
+**Status:** Implemented. Tests: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
 
 ### REQ-AP-037: Automatic date disclosure
 
 While the automatic local date is selected, the briefing shall identify the device date as the source of the check date.
 
+**Status:** Implemented. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+
 ### REQ-AP-038: Unsaved declaration date check
 
 When an unsaved manual runway declaration has valid, consistent declared dates, the system shall compare them with the selected check date even if other fields are incomplete.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-039: Unsaved declared date intervals
 
 When displaying a valid unsaved declaration date check, the system shall show signed days to each declared date or indicate that it is unknown.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-040: Invalid unsaved dates
 
 If an unsaved runway declaration has invalid or contradictory source dates, then the system shall explain why its date check is unavailable.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-041: Device-date comparison
 
 While a fixed check date is selected, the system shall also show the saved runway's declared date check against the device local date in the runway panel, Performance and briefing.
 
+**Status:** Implemented. Tests: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+
 ### REQ-AP-042: Unsaved and recent device-date comparison
 
 While a fixed check date is selected, the system shall also compare valid unsaved and recent runway declarations with the device local date.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-043: Exported runway date checks
 
 When exporting flight preparation JSON, the system shall include the selected and device-date checks for the current saved runway or unknown if none is current.
 
+**Status:** Implemented. Test: `frontend/src/modules/export/flight-prep-json.spec.ts`.
+
 ### REQ-AP-044: Briefing unsaved runway date checks
 
 When a runway draft with declared dates is not current, the briefing shall show its selected and device-date checks as unverified pilot declarations.
+
+**Status:** Implemented. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
 
 ### REQ-AP-045: Exported declared date intervals
 
 When exporting flight preparation JSON, the system shall include signed days to declared effective and inclusive expiry dates for saved and draft runways against the selected and device dates, or null when unavailable.
 
+**Status:** Implemented. Test: `frontend/src/modules/export/flight-prep-json.spec.ts`.
+
 ### REQ-AP-046: Briefing device-date intervals
 
 While a fixed runway check date is selected, the briefing shall show signed days from the device date to the current saved runway's declared effective and inclusive expiry dates, or unknown when unavailable.
+
+**Status:** Implemented. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
 
 ### REQ-AP-047: Remove a recent runway
 
@@ -230,25 +318,37 @@ The system shall let the pilot remove an individual recent runway declaration of
 
 The system shall let the pilot filter recent runway declarations by their declared date check for the selected date.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-049: Recent date check totals
 
 When displaying recent runway declarations, the system shall show the count for each declared date check for the selected date across all recent declarations.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-050: Recent device date totals
 
 While a fixed check date is selected, the system shall show the count for each declared date check against the device local date across all recent runway declarations.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-051: Recent device-date filter
 
 While a fixed check date is selected, the system shall let the pilot filter recent declarations by their device-date check.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-052: Different date checks
 
 While a fixed check date is selected, the system shall let the pilot filter recent declarations to those with different selected-date and device-date checks.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-053: Unsaved runway source in briefing
 
 While a runway declaration has unsaved changes, the briefing shall show its unverified source reference and declared dates, or unknown where absent.
+
+**Status:** Implemented. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
 
 ### REQ-AP-054: Search recent declarations
 
@@ -260,89 +360,133 @@ While recent runway declarations are displayed, the system shall allow filtering
 
 If recent runway declarations cannot be read, then the system shall indicate that the history is unavailable while preserving its stored data.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-056: Search recent sources
 
 While recent runway declarations are displayed, the system shall allow filtering them by their user-declared source reference without network access.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-057: Order recent declarations by expiry
 
 While recent runway declarations are displayed, the system shall allow ordering them by declared expiry date with missing dates last.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-058: Order recent declarations by effective date
 
 While recent runway declarations are displayed, the system shall allow ordering them by declared effective date with missing dates last.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-059: Unknown draft dates
 
 While an unsaved runway has an aerodrome or designator and no declared dates, the system shall display an unknown date-check state.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-060: Briefing unknown draft dates
 
 While an unsaved runway has an aerodrome or designator and no declared dates, the briefing shall show its unknown date checks as unverified pilot declarations.
+
+**Status:** Implemented. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
 
 ### REQ-AP-061: Briefing invalid draft dates
 
 If an unsaved runway declaration has invalid or contradictory source dates, then the briefing shall explain why its date check is unavailable.
 
+**Status:** Implemented. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+
 ### REQ-AP-062: Recent device-date offsets
 
 While a fixed check date is selected, the system shall show days to declared effect and inclusive expiry from the device date for each recent runway, or unknown where unavailable.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-063: Saved runway device-date offsets
 
 While a fixed check date is selected, the system shall show days to declared effect and inclusive expiry from the device date for the saved runway, or unknown where unavailable.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-064: Unsaved runway device-date offsets
 
 While a fixed check date is selected, the system shall show days to declared effect and inclusive expiry from the device date for a valid unsaved runway date check, or unknown where unavailable.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-065: Incomplete source details
 
 While recent runway declarations are displayed, the system shall allow filtering for missing source reference, effective date or expiry date.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-066: Filter by missing source detail
 
 While filtering incomplete recent declarations, the system shall allow selecting a specific missing source reference, effective date or expiry date.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-067: Source-only draft date check
 
 While an unsaved runway has a source reference and no declared dates, the system shall show an unknown date check in the runway panel and briefing.
 
+**Status:** Implemented. Tests: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+
 ### REQ-AP-068: Value-only draft date check
 
 While an unsaved runway contains a distance, elevation or surface and no declared dates, the system shall show an unknown date check in the runway panel and briefing.
+
+**Status:** Implemented. Tests: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
 
 ### REQ-AP-070: Differing runway date checks
 
 While the selected and device date checks differ, the system shall highlight the difference in the runway panel and briefing.
 
+**Status:** Implemented. Tests: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+
 ### REQ-AP-071: Differing recent runway date checks
 
 While a recent runway declaration has different selected and device date checks, the system shall highlight the difference beside that declaration.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-072: Declared expiry deadline filter
 
 While recent runway declarations are displayed, the system shall allow filtering for known declared expiry dates on or before a pilot-selected date.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-073: Recent declaration selection check
 
 When selecting a recent runway declaration, the system shall show its declared date checks before replacing the current form.
+
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
 
 ### REQ-AP-074: Date check at save
 
 While an unsaved runway declaration has content, the system shall show its declared date checks or date error beside the save action.
 
+**Status:** Implemented. Test: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
 ### REQ-AP-075: AIRAC age before saving
 
 If the selected date precedes the saved runway's UTC save date, then the system shall report its AIRAC age as unknown.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/modules/export/flight-prep-json.spec.ts`.
 
 ### REQ-AP-153: Airport source replacement
 
 When an import would replace stored airport source records, the system shall require explicit confirmation before replacement.
 
+**Status:** Implemented. Tests: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `frontend/src/modules/airport/services/airport-source.repository.spec.ts`.
+
 ### REQ-AP-154: Airport source preservation
 
 If an airport source import is cancelled or cannot be safely stored, then the system shall preserve the existing stored records.
+
+**Status:** Implemented. Tests: `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `frontend/src/modules/airport/services/airport-source.repository.spec.ts`.
 
 ### REQ-AP-155: Standing water and slush depth
 

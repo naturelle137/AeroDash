@@ -39,12 +39,14 @@
       <!-- MTOM -->
       <div class="field-group">
         <label :for="`${sectionId}-mtom-${catIdx}`">
-          MTOM (Maximum Take-Off Mass) <span class="required-tag">*</span>
+          MTOM (Maximum Take-Off Mass){{ unitSuffix(units?.mass) }} <span class="required-tag">*</span>
         </label>
         <DecimalInput
           :id="`${sectionId}-mtom-${catIdx}`"
           :model-value="cat.mtom"
           :min="0.001"
+          thousands-ambiguous
+          ambiguity-label="MTOM"
           placeholder="e.g. 650"
           @update:model-value="(v) => patchCategory(catIdx, { mtom: v ?? 0.001 })"
         />
@@ -56,13 +58,15 @@
       <!-- MZFM -->
       <div class="field-group">
         <label :for="`${sectionId}-mzfm-${catIdx}`">
-          MZFM (Maximum Zero Fuel Mass) <span class="optional-tag">(optional)</span>
+          MZFM (Maximum Zero Fuel Mass){{ unitSuffix(units?.mass) }} <span class="optional-tag">(optional)</span>
         </label>
         <DecimalInput
           :id="`${sectionId}-mzfm-${catIdx}`"
           :model-value="cat.maxZeroFuelMass"
           :allow-null="true"
           :min="0.001"
+          thousands-ambiguous
+          ambiguity-label="MZFM"
           placeholder="optional"
           @update:model-value="(v) => patchCategory(catIdx, { maxZeroFuelMass: v })"
         />
@@ -100,8 +104,8 @@
         <table class="envelope-table">
           <thead>
             <tr>
-              <th>{{ cat.graphType === 'arm' ? 'Arm' : 'Moment' }}</th>
-              <th>Mass</th>
+              <th>{{ cat.graphType === 'arm' ? 'Arm' : 'Moment' }}{{ unitSuffix(armOrMomentUnit(cat)) }}</th>
+              <th>Mass{{ unitSuffix(units?.mass) }}</th>
               <th></th>
             </tr>
           </thead>
@@ -114,7 +118,9 @@
                 <DecimalInput
                   :id="`${sectionId}-env-arm-${catIdx}-${ptIdx}`"
                   :model-value="pt.armOrMoment"
-                  :aria-label="(cat.graphType === 'arm' ? 'Arm' : 'Moment') + ' for point ' + (ptIdx + 1)"
+                  :aria-label="(cat.graphType === 'arm' ? 'Arm' : 'Moment') + ' for point ' + (ptIdx + 1) + unitSuffix(armOrMomentUnit(cat))"
+                  :thousands-ambiguous="cat.graphType !== 'arm'"
+                  ambiguity-label="Envelope moment"
                   placeholder="0.000"
                   @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { armOrMoment: v ?? 0 })"
                 />
@@ -123,7 +129,9 @@
                 <DecimalInput
                   :id="`${sectionId}-env-mass-${catIdx}-${ptIdx}`"
                   :model-value="pt.mass"
-                  :aria-label="'Mass for point ' + (ptIdx + 1)"
+                  :aria-label="'Mass for point ' + (ptIdx + 1) + unitSuffix(units?.mass)"
+                  thousands-ambiguous
+                  ambiguity-label="Envelope mass"
                   placeholder="0"
                   @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { mass: v ?? 0 })"
                 />
@@ -175,11 +183,21 @@
 <script setup lang="ts">
 import type { AircraftProfileCertificationCategory } from '@/core/adapters/aircraft.schema'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
+import { computed } from 'vue'
+import { sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
 
 const props = defineProps<{
   modelValue: AircraftProfileCertificationCategory[]
   sectionId: string
+  /** Profile source unit (e.g. 'lb-in'); display only. */
+  sourceUnit?: string
 }>()
+
+const units = computed(() => sourceUnitLabels(props.sourceUnit))
+
+function armOrMomentUnit(cat: AircraftProfileCertificationCategory): string | undefined {
+  return cat.graphType === 'arm' ? units.value?.arm : units.value?.moment
+}
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: AircraftProfileCertificationCategory[]): void

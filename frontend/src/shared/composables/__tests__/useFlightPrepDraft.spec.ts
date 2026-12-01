@@ -8,19 +8,22 @@ import { syntheticFuelContext } from '@/modules/fuel-endurance/services/syntheti
 import { useFuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-planning'
 import { usePerformanceStep } from '@/modules/performance/composables/performance-step'
 import { massSourceFromText } from '@/modules/performance/services/poh-inspection'
+import { useElectricPlanning } from '@/modules/fuel-endurance/services/use-electric-planning'
+import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
 import { useFlightPrepDraft } from '../useFlightPrepDraft'
 
 const KEY = 'aerodash:flightprep:draft'
 
 function harness() {
-  let api!: { fuel: ReturnType<typeof useFuelPlanning>; step: ReturnType<typeof usePerformanceStep>; draft: ReturnType<typeof useFlightPrepDraft> }
+  let api!: { electric: ReturnType<typeof useElectricPlanning>; fuel: ReturnType<typeof useFuelPlanning>; step: ReturnType<typeof usePerformanceStep>; draft: ReturnType<typeof useFlightPrepDraft> }
   const wrapper = mount(defineComponent({
     setup() {
       const fuel = useFuelPlanning()
       const source = massSourceFromText('', 'test')
       const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: source, landing: source }))
-      api = { fuel, step, draft: useFlightPrepDraft(fuel, step) }
+      const electric = useElectricPlanning()
+      api = { electric, fuel, step, draft: useFlightPrepDraft(fuel, step, electric) }
       return () => null
     },
   }))
@@ -65,6 +68,27 @@ describe('flight preparation draft', () => {
     wrapper.unmount()
   }
 
+  it('round-trips both temperature units and restores older entries as Celsius', async () => {
+    load('plane-a')
+    const { api, wrapper } = harness()
+    await nextTick()
+    const weather = useWeatherInputsStore()
+    weather.copyRetrieved('temperature', { temperature: '59', temperatureUnit: '°F' }, 'Synthetic forecast')
+    api.step.temperature.value = '68'; api.step.temperatureUnit.value = '°F'
+    await nextTick(); vi.advanceTimersByTime(400)
+    const entries = api.draft.snapshotEntries()
+    expect(entries.weather).toEqual({ temperature: '59', temperatureUnit: '°F', source: 'Synthetic forecast' })
+    expect(entries.performance.temperatureUnit).toBe('°F')
+    api.draft.applyEntries({ ...entries, weather: { temperature: '15' }, performance: { ...entries.performance, temperature: '20', temperatureUnit: undefined } })
+    expect(weather.temperatureUnit).toBe('°C')
+    expect(api.step.temperatureUnit.value).toBe('°C')
+    api.draft.applyEntries(entries)
+    expect(weather.temperatureUnit).toBe('°F')
+    expect(weather.sourceOf('temperature')).toBe('Synthetic forecast')
+    expect(api.step.temperatureUnit.value).toBe('°F')
+    wrapper.unmount()
+  })
+
   it('saves per aircraft and restores after a reload without acknowledgements', async () => {
     await enterAndSave()
     const stored = JSON.parse(localStorage.getItem(KEY)!)
@@ -77,6 +101,8 @@ describe('flight preparation draft', () => {
     await nextTick()
     expect(api.fuel.method.value).toBe('duration')
     expect(api.fuel.consumption.value).toBe('10')
+    expect(api.fuel.trip.value).toBe('120')
+    expect(api.fuel.reserve.value).toBe('30')
     expect(api.step.temperature.value).toBe('15')
     expect(api.step.pa.direct.value).toBe('1500')
     expect(api.step.corrections.takeoff.headwind).toBe('5')
@@ -86,6 +112,89 @@ describe('flight preparation draft', () => {
     expect(api.step.manualConfiguration.value).toBe('')
     expect(api.step.extrapolationAcknowledged.value).toBe(false)
     expect(useFlightPrepDraftStore().restored?.aircraftId).toBe('plane-a')
+  })
+
+  it('restores direct fuel and an available sequence, and clears a sequence that is no longer available', async () => {
+    const context = syntheticFuelContext()
+    const tank = context.loadPoints[0]!
+    tank.fuelTank!.burnSequences = [{ sequenceName: 'Main', ordinalPosition: 1 }]
+    context.loadPoints.push({ ...structuredClone(tank), name: 'Second tank' })
+    const profile = { ...AircraftContextSchema.parse(context), id: 'plane-a' }
+    load('plane-a').loadProfile(profile)
+    const first = harness()
+    await nextTick()
+    first.api.fuel.method.value = 'direct'
+    first.api.fuel.directTripFuel.value = '12'
+    first.api.fuel.sequence.value = 'Main'
+    await nextTick()
+    vi.advanceTimersByTime(400)
+    first.wrapper.unmount()
+
+    setActivePinia(createPinia())
+    load('plane-a').loadProfile(profile)
+    const restored = harness()
+    await nextTick()
+    expect(restored.api.fuel.method.value).toBe('direct')
+    expect(restored.api.fuel.directTripFuel.value).toBe('12')
+    expect(restored.api.fuel.sequence.value).toBe('Main')
+    restored.wrapper.unmount()
+
+    setActivePinia(createPinia())
+    load('plane-a')
+    const unavailable = harness()
+    await nextTick()
+    expect(unavailable.api.fuel.method.value).toBe('direct')
+    expect(unavailable.api.fuel.directTripFuel.value).toBe('12')
+    expect(unavailable.api.fuel.sequence.value).toBe('')
+  })
+
+  it('restores electric text per aircraft and clears it on discard', async () => {
+    const store = load('plane-a')
+    store.aircraft!.powertrain = 'electric'
+    const { api } = harness()
+    await nextTick()
+    api.electric.available.value = '22,5'
+    api.electric.power.value = 'invalid'
+    api.electric.minutes.value = '40'
+    api.electric.reserveMinutes.value = '10'
+    await nextTick()
+    vi.advanceTimersByTime(400)
+    const saved = JSON.parse(localStorage.getItem(KEY)!).drafts['plane-a']
+    expect(saved.electric).toEqual({ available: '22,5', power: 'invalid', minutes: '40', reserveMinutes: '10' })
+    expect(api.electric.presentation.value.reason).not.toBeNull()
+    load('plane-b')
+    await nextTick()
+    expect(api.electric.available.value).toBe('')
+    expect(api.draft.snapshotEntries().electric).toBeUndefined()
+    load('plane-a').aircraft!.powertrain = 'electric'
+    await nextTick()
+    expect(api.electric.power.value).toBe('invalid')
+    api.draft.clearDraft()
+    expect(api.electric.available.value).toBe('')
+  })
+
+  it('keeps electric entries out of a demo and restores them after discard', async () => {
+    const store = load('plane-a')
+    store.aircraft!.powertrain = 'electric'
+    const { api } = harness()
+    await nextTick()
+    api.electric.available.value = '20'
+    api.electric.power.value = '12'
+    api.electric.minutes.value = '45'
+    api.electric.reserveMinutes.value = '15'
+    await nextTick()
+    store.enterDemo()
+    api.electric.available.value = '29'
+    api.electric.power.value = '99'
+    await nextTick()
+    vi.advanceTimersByTime(400)
+    expect(JSON.parse(localStorage.getItem(KEY)!).drafts['plane-a'].electric.available).toBe('20')
+    store.exitDemo()
+    await nextTick()
+    vi.advanceTimersByTime(400)
+    expect(api.electric.available.value).toBe('20')
+    expect(api.electric.power.value).toBe('12')
+    expect(JSON.parse(localStorage.getItem(KEY)!).drafts['plane-a'].electric).toEqual({ available: '20', power: '12', minutes: '45', reserveMinutes: '15' })
   })
 
   it('retains earlier aircraft drafts when more than 50 are saved', async () => {

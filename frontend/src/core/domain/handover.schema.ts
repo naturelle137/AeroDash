@@ -10,7 +10,7 @@ import { FlightPrepDraftSchema } from './flightprep-draft.schema'
  * deliberately absent: the receiver must verify every value themselves.
  */
 export const HANDOVER_FORMAT = 'aerodash-flightprep-handover' as const
-export const CURRENT_HANDOVER_VERSION = 2 as const
+export const CURRENT_HANDOVER_VERSION = 3 as const
 export const MAX_HANDOVER_BYTES = 256 * 1024
 
 const fuel = FlightPrepDraftSchema.shape.fuel.strict()
@@ -43,7 +43,7 @@ export const HandoverFileSchema = z.object({
       touched: z.boolean(),
     }).strict()).max(50),
   }).strict(),
-  entries: z.object({ fuel, performance: handoverPerformance }).strict(),
+  entries: z.object({ fuel, electric: FlightPrepDraftSchema.shape.electric, weather: FlightPrepDraftSchema.shape.weather, performance: handoverPerformance }).strict(),
 }).strict()
 
 export type HandoverFile = z.infer<typeof HandoverFileSchema>

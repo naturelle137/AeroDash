@@ -432,4 +432,73 @@ describe('ResultSummary — exact-limit cross-check', () => {
     await w.setProps({ result: valid })
     expect(w.findAll(prompt)).toHaveLength(1)
   })
+
+  describe('load station table', () => {
+    const loadStations = [
+      { index: 0, kind: 'station' as const, mass: 80, arm: 1.5, moment: 120 },
+      { index: 3, kind: 'fuel' as const, mass: 45, arm: 2.4, moment: 108 },
+    ]
+
+    it('lists mass, arm and moment with units per loaded station', () => {
+      const wrapper = mount(ResultSummary, {
+        props: {
+          result: buildResult({ loadStations }),
+          limits: null,
+          canExport: false,
+          stationName: (i: number) => (i === 0 ? 'Pilot' : 'Main tank'),
+        },
+      })
+      const table = wrapper.get('[data-testid="load-station-table"]')
+      expect(table.findAll('thead th').map((h) => h.text())).toEqual([
+        'Station', 'Mass (kg)', 'Arm (m)', 'Moment (kg·m)',
+      ])
+      const rows = table.findAll('tbody tr').map((r) => [r.get('th').text(), ...r.findAll('td').map((d) => d.text())])
+      expect(rows).toEqual([
+        ['Pilot', '80.0', '1.500', '120.0'],
+        ['Main tank', '45.0', '2.400', '108.0'],
+      ])
+    })
+
+    it('shows no table without load stations or for a failed result', () => {
+      const none = mount(ResultSummary, { props: { result: buildResult(), limits: null, canExport: false } })
+      expect(none.find('[data-testid="load-station-table"]').exists()).toBe(false)
+      const failed = mount(ResultSummary, {
+        props: { result: buildResult({ success: false, loadStations }), limits: null, canExport: false },
+      })
+      expect(failed.find('[data-testid="load-station-table"]').exists()).toBe(false)
+    })
+  })
+})
+
+describe('ResultSummary display units', () => {
+  const lbResult = buildResult({
+    takeoffCenterOfGravityPoint: { arm: 0.0254 * 40, mass: 0.45359237 * 2000, moment: 0.45359237 * 2000 * 0.0254 * 40 },
+    loadStations: [{ kind: 'station' as const, index: 0, mass: 0.45359237 * 100, arm: 0.0254 * 50, moment: 0.45359237 * 100 * 0.0254 * 50 }],
+  })
+
+  it('shows mass, arm, limit and moment in the selected units', () => {
+    const w = mount(ResultSummary, {
+      props: { result: lbResult, limits: { maxTakeoffMass: 0.45359237 * 2000, maxZeroFuelMass: null }, canExport: false, massUnit: 'lb', armUnit: 'in' },
+    })
+    const text = w.text()
+    expect(text).toContain('2000.0')
+    expect(text).toContain('MTOM 2000.0 lb')
+    expect(text).toContain('Exactly at MTOM')
+    expect(text).toContain('Mass (lb)')
+    expect(text).toContain('Arm (in)')
+    expect(text).toContain('Moment (in-lb)')
+    const row = w.find('[data-testid="load-station-table"] tbody').text()
+    expect(row).toContain('100.0')
+    expect(row).toContain('50.00')
+    expect(row).toContain('5000.0')
+  })
+
+  it('keeps kg / m / kg·m by default and emits unit changes', async () => {
+    const w = mount(ResultSummary, { props: { result: lbResult, limits: defaultLimits, canExport: false } })
+    expect(w.text()).toContain('Moment (kg·m)')
+    await w.get('[data-testid="result-mass-unit"]').setValue('lb')
+    await w.get('[data-testid="result-arm-unit"]').setValue('ft')
+    expect(w.emitted('update:massUnit')![0]).toEqual(['lb'])
+    expect(w.emitted('update:armUnit')![0]).toEqual(['ft'])
+  })
 })

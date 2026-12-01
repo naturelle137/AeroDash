@@ -49,6 +49,7 @@
         <EnvelopeSection
           v-model="certificationCategories"
           section-id="wizard-envelope"
+          :source-unit="identityFields.sourceUnit"
         />
       </section>
 
@@ -84,6 +85,7 @@
           :available-categories="availableCategoryNames"
           :powertrain="identityFields.powertrain"
           section-id="wizard-loadpoints"
+          :source-unit="identityFields.sourceUnit"
         />
         <h3>Passenger Profiles</h3>
         <PassengerProfilesSection v-model="passengerProfiles" section-id="wizard-passengers" />
@@ -270,6 +272,7 @@ import { useFleetStore } from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { validateIcaoRegistration } from '../services/profile.validator'
 import IdentitySection, { type IdentityFields } from '../components/IdentitySection.vue'
+import { provideDecimalValidity } from '@/shared/composables/useDecimalValidity'
 import EnvelopeSection from '../components/EnvelopeSection.vue'
 import WeighingReportsSection from '../components/WeighingReportsSection.vue'
 import LoadPointsSection from '../components/LoadPointsSection.vue'
@@ -324,13 +327,13 @@ const identityFields = ref<IdentityFields>({
   shareCode: null,
 })
 
-// Battery pack draft. Seeded with zero so DecimalInput has a number to bind to;
+// Battery pack draft. Seeded empty (NaN) so the pilot must enter both values;
 // schema validation (`usableEnergyKwh > 0`, `reserveFloorKwh < usableEnergyKwh`)
 // is the final guard at save time. The field-level validations in
 // BatteryPackSection catch the obvious cases earlier in the flow.
 const batteryPack = ref<AircraftProfileBatteryPack>({
-  usableEnergyKwh: 0,
-  reserveFloorKwh: 0,
+  usableEnergyKwh: Number.NaN,
+  reserveFloorKwh: Number.NaN,
 })
 
 const isElectric = computed(() => identityFields.value.powertrain === 'electric')
@@ -360,7 +363,7 @@ const certificationCategories = ref<AircraftProfileCertificationCategory[]>([
 ])
 
 const weighingReports = ref<AircraftProfileWeighingReport[]>([
-  { bem: 0, emptyCg: 0, weighingDate: today, validFrom: today },
+  { bem: Number.NaN, emptyCg: Number.NaN, weighingDate: today, validFrom: today },
 ])
 
 const loadPoints = ref<AircraftProfileLoadPoint[]>([])
@@ -383,7 +386,7 @@ const isDirty = computed(() => {
     identityFields.value.registration !== '' ||
     identityFields.value.manufacturer !== '' ||
     identityFields.value.model !== '' ||
-    weighingReports.value.some((r) => r.bem > 0) ||
+    weighingReports.value.some((r) => r.bem > 0 || (Number.isFinite(r.emptyCg) && r.emptyCg !== 0)) ||
     loadPoints.value.length > 0 ||
     passengerProfiles.value.length > 0
   )
@@ -423,7 +426,7 @@ const weighingValid = computed(() => {
   return (
     weighingReports.value.length >= 1 &&
     weighingReports.value.every(
-      (r) => Number.isFinite(r.bem) && r.bem > 0 && !!r.weighingDate && !!r.validFrom,
+      (r) => Number.isFinite(r.bem) && r.bem > 0 && Number.isFinite(r.emptyCg) && !!r.weighingDate && !!r.validFrom,
     )
   )
 })
@@ -467,9 +470,12 @@ function isStepValid(id: StepId): boolean {
 
 const stepNumber = computed(() => currentStep.value + 1)
 
-const canContinue = computed(() => isStepValid(stepId.value))
+const { hasInvalid: hasInvalidNumber } = provideDecimalValidity()
+
+const canContinue = computed(() => !hasInvalidNumber.value && isStepValid(stepId.value))
 
 const continueHint = computed(() => {
+  if (hasInvalidNumber.value) return 'Correct the highlighted number fields to continue.'
   switch (stepId.value) {
     case 'identity': {
       const f = identityFields.value
@@ -494,6 +500,7 @@ const continueHint = computed(() => {
 
 const canSave = computed(
   () =>
+    !hasInvalidNumber.value &&
     identityValid.value &&
     envelopeValid.value &&
     weighingValid.value &&

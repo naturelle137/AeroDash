@@ -463,4 +463,60 @@ describe('MassStationInput — "e"/out-of-range rejection feedback', () => {
       vi.useRealTimers()
     }
   })
+
+  it('rejects a thousands comma, names both readings and stores NaN so results stay blocked', async () => {
+    const wrapper = mount(MassStationInput, { props: { station: makeStation({ weight: 80 }), unit: 'kg' } })
+    await field(wrapper).setValue('1,200')
+    expect(wrapper.find('[role="alert"]').text()).toMatch(/1\.200.*1200/)
+    expect(weightEmissions(wrapper).slice(-1)[0]).toBeNaN()
+    await field(wrapper).setValue('1.5')
+    expect(weightEmissions(wrapper).slice(-1)[0]).toBe(1.5)
+  })
+})
+
+describe('MassStationInput — steppers on a rejected entry', () => {
+  const labels = ['Decrease by 5', 'Decrease', 'Increase', 'Increase by 5']
+
+  it.each(['1,500', '1,'])('disables all four steppers and emits nothing for %s', async (text) => {
+    const wrapper = mount(MassStationInput, {
+      props: { station: makeStation({ weight: 80 }), unit: 'kg' },
+    })
+    await field(wrapper).setValue(text)
+    await wrapper.setProps({ station: makeStation({ weight: Number.NaN }) })
+
+    for (const label of labels) {
+      const button = wrapper.find(`button[aria-label="${label}"]`)
+      expect(button.attributes('disabled')).toBeDefined()
+      await button.trigger('click')
+    }
+    expect(weightEmissions(wrapper).filter((w) => w === 0)).toEqual([])
+    expect((field(wrapper).element as HTMLInputElement).value).toBe(text)
+    expect(wrapper.find('.mass-station-input__reject-hint').exists()).toBe(true)
+  })
+
+  it('keeps the error visible past the transient timeout while the value is unusable', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(MassStationInput, {
+      props: { station: makeStation({ weight: 80 }), unit: 'kg' },
+    })
+    await field(wrapper).setValue('1,500')
+    await wrapper.setProps({ station: makeStation({ weight: Number.NaN }) })
+    vi.advanceTimersByTime(5000)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.mass-station-input__reject-hint').exists()).toBe(true)
+
+    await wrapper.setProps({ station: makeStation({ weight: 90 }) })
+    expect(wrapper.find('.mass-station-input__reject-hint').exists()).toBe(false)
+    vi.useRealTimers()
+  })
+
+  it('still lets a preset replace a rejected entry and re-enables steppers on a valid value', async () => {
+    const wrapper = mount(MassStationInput, {
+      props: { station: makeStation({ weight: Number.NaN }), presets: [75] },
+    })
+    await wrapper.find('.mass-station-input__preset-chip').trigger('click')
+    expect(weightEmissions(wrapper)).toContain(75)
+    await wrapper.setProps({ station: makeStation({ weight: 75 }) })
+    expect(wrapper.find('button[aria-label="Increase"]').attributes('disabled')).toBeUndefined()
+  })
 })

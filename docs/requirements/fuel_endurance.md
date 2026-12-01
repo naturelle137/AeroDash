@@ -57,13 +57,13 @@ While the selected aircraft is electric, the system shall hide fuel-tank rows, b
 
 ### REQ-FE-009: Direct trip arrival mass
 
-When direct Trip Fuel mode has explicit finite nonnegative fuel mass in kg and valid current M&B and usable inventory, the system shall calculate estimated arrival mass as takeoff mass minus that trip fuel.
+When direct Trip Fuel mode has explicit finite nonnegative fuel quantity (REQ-FE-054) and valid current M&B and usable inventory, the system shall calculate estimated arrival mass as takeoff mass minus that trip fuel.
 
 **Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
 
 ### REQ-FE-010: Explicit manual plan
 
-When using duration-based combustion planning, the system shall require explicit positive finite average consumption in kg/h.
+When using duration-based combustion planning, the system shall require explicit positive finite average consumption (kg/h by default, REQ-FE-054).
 
 **Status:** Implemented. Tests (cited by ID in test names): `frontend/src/core/logic/fuel-endurance.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`. Synthetic arithmetic only; constant consumption assumed.
 
@@ -85,17 +85,17 @@ If a tank load, fuel unit or fuel type is unsupported or invalid, then the syste
 
 **Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/services/usable-fuel.spec.ts`.
 
-### REQ-FE-014: Aircraft reset
+### REQ-FE-014: Aircraft without a draft
 
-When the selected aircraft changes, the system shall clear manual fuel planning inputs.
+When an aircraft without a saved preparation draft is selected, the system shall start manual combustion fuel planning unconfigured.
 
-**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
+**Status:** Implemented. Tests: `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts`.
 
-### REQ-FE-015: Session lifetime
+### REQ-FE-015: Per-aircraft draft restoration
 
-When the preparation view is reopened or reloaded, the system shall start manual fuel planning unconfigured.
+When an aircraft with a valid saved preparation draft is loaded, the system shall restore its manual combustion fuel planning method and inputs.
 
-**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts` (remount starts unconfigured).
+**Status:** Implemented. The saved sequence is restored only if it remains available; restored inputs undergo normal validation. Tests: `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts`.
 
 ### REQ-FE-016: Arrival fuel
 
@@ -117,7 +117,7 @@ If trip fuel exceeds usable fuel, then the system shall block the arrival estima
 
 ### REQ-FE-019: Explicit planning method
 
-When configuring a manual fuel plan, the system shall require selection of duration-based planning or direct Trip Fuel in kg.
+When configuring a manual fuel plan, the system shall require selection of duration-based planning or direct Trip Fuel.
 
 **Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
 
@@ -239,7 +239,7 @@ While a valid electric battery profile is selected, the system shall calculate e
 
 ### REQ-FE-039: Electric reserve warning
 
-If estimated remaining energy is below the profile reserve floor, the system shall display a warning.
+If estimated remaining energy is below the profile reserve floor, the system shall display a warning and emit a WARNING (`WARN-FE-003`) to the shared notifications.
 
 **Status:** Implemented. Test: `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts` (synthetic profile).
 
@@ -308,3 +308,39 @@ When displaying the electric briefing, the system shall include the current adde
 When M&B normalizes a fuel tank whose first permissible fuel type is missing or unknown, the system shall emit a WARNING (`WARN-FE-002`) identifying the fallback density.
 
 **Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.int.spec.ts`.
+
+### REQ-FE-051: Added electric reserve warning
+
+If estimated remaining energy after trip and pilot-added reserve is below the profile reserve floor, the system shall display a warning and emit a WARNING (`WARN-FE-004`) to the shared notifications.
+
+**Status:** Implemented. Test: `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts` (synthetic profile).
+
+### REQ-FE-052: Electric warning lifecycle
+
+The system shall keep each electric reserve warning in the shared notifications once while its shortfall exists, through independent Mass & Balance recalculation, and clear it on correction, aircraft switch, loss of the electric budget or Flight Preparation exit.
+
+**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts` (synthetic profile) and `frontend/tests/offline-production/electric-energy.spec.ts`.
+
+### REQ-FE-053: Conservative electric rounding
+
+The system shall round displayed electric remaining energy, margins and endurance times down, and trip and added reserve energy up, and shall never display a negative margin as zero.
+
+**Status:** Implemented. Test: `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts` (synthetic profile).
+
+### REQ-FE-054: Fuel entry units
+
+When entering direct Trip Fuel or average consumption, the system shall accept kg (default), lb, L and US gal (per hour for consumption) beside the field, convert in the P1 core without rounding, and never reinterpret an entered number when the unit changes. Volume units shall use the single density of the fuel types the available tanks may hold, show that density, and be unavailable with a reason when a type is unknown or densities differ; no fallback density applies. Drafts and handover files keep the units (absent means kg) and the Briefing Pack shows the entered value with its unit next to the kg result.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/fuel-mass.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
+
+### REQ-FE-055: Ambiguous planning input
+
+When a fuel or electric planning input contains a comma followed by exactly three digits, the system shall reject it as ambiguous between decimal and thousands separators.
+
+**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/services/planning-decimal.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`, `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts`.
+
+### REQ-FE-056: Ambiguous input explanation
+
+When rejecting an ambiguous planning input, the system shall explain both possible readings.
+
+**Status:** Implemented. Tests: fuel and electric card integration specs and offline draft and handover scenarios.

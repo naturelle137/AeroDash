@@ -1,3 +1,4 @@
+import { formatFuelConservative, formatMassConservative } from '@/core/logic/display-rounding'
 import type { SourceAssessment } from '@/core/logic/performance.correction-sources'
 import type { Notification } from '@/core/domain/notification.schema'
 import { BLOCKER_MESSAGES, CORRECTION_LABELS, INPUT_GAP_MESSAGES, OPERATION_LABELS, SUMMARY_MESSAGES, reasonMessage } from './correction-source-messages'
@@ -104,8 +105,25 @@ export function formatNumber(value: number, digits = 1): string {
   return value.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
+/** Masses and raw distances: rounded up (REQ-UQ-004, REQ-UQ-007), grouped like {@link formatNumber}. */
+export function formatNumberUp(value: number, digits = 1): string {
+  return formatNumber(Number(formatMassConservative(value, digits)), digits)
+}
+
+/** Available distances: rounded down, grouped like {@link formatNumber}. */
+export function formatNumberDown(value: number, digits = 1): string {
+  return formatNumber(Number(formatFuelConservative(value, digits)), digits)
+}
+
+/** Signed margin: positive rounds down, negative away from zero, so a shortfall never shows 0.0. */
+export function formatSignedMargin(value: number, digits = 1): string {
+  return value >= 0
+    ? `+${formatNumberDown(value, digits)}`
+    : `−${formatNumberUp(-value, digits)}`
+}
+
 function massLabel(source: MassSource): string | null {
-  return source.status === 'ready' ? `${formatNumber(source.massKg)} kg — ${source.origin}` : null
+  return source.status === 'ready' ? `${formatNumberUp(source.massKg)} kg — ${source.origin}` : null
 }
 
 function extrapolationDetails(group: Extract<GroupAssessment, { status: 'success' }>, title: string): string[] {
@@ -127,7 +145,7 @@ function groupPresentation(id: PerformanceGroupId, source: MassSource, group: Gr
     reason: null,
     rows: group.distances.map((row) => ({
       label: row.label,
-      value: `${formatNumber(row.distance)} m`,
+      value: `${formatNumberUp(row.distance)} m`,
       note: [row.lowerAxisCaps.length ? LOWER_AXIS_ESTIMATE : '', row.extrapolation ? 'ESTIMATED — EXTRAPOLATED (+20 % penalty)' : '', row.provenance === 'estimated' ? 'ESTIMATED (CAA SSL 07)' : ''].filter(Boolean).join(' · ') || null,
     })),
   }

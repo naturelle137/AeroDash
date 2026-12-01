@@ -18,27 +18,37 @@ The system shall adapt the layout to ensure all critical flight data (Envelope, 
 
 The system shall display numerical values with decimal places `m=3, cm=1, mm=0, in=2, kg/lb/L/gal=1`.
 
+**Status:** Fuel & Endurance results show kg with one decimal; a positive value below 0.1 shows as `<0.1`. Pilot-entered inputs keep the entered precision. Test: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
+
 ### REQ-UQ-004: Conservative Rounding Strategy
 
 When displaying a safety-critical mass, the system shall round upward.
 
-**Status:** Implemented. Test: `frontend/src/core/logic/display-rounding.spec.ts`.
+**Status:** Implemented, including trip, reserve, required and shortfall fuel and displayed takeoff and arrival mass in Fuel & Endurance, and the Performance masses used. Test: `frontend/src/core/logic/display-rounding.spec.ts`.
 
 ### REQ-UQ-005: Active Unit Display
 
 The system shall statically display the active unit of measurement adjacent to every numerical input and output field.
 
+**Status:** Implemented for loading, Fuel/Endurance, electric planning, Weather, Wind, Runway and Performance inputs and results, for loading, fuel and energy results and for Fleet editor and wizard envelope columns, envelope inputs and load-station arms (source-unit mass, arm and moment unit, or stated missing); dimensionless values state what they are. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts`, `frontend/src/modules/aircraft/services/source-unit-labels.spec.ts`; Mass & Balance station input units also in `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts`.
+
 ### REQ-UQ-006: Zero-Value Plausibility Check
 
 When a required occupant station has numeric mass zero, the system shall emit WARNING `WARN-UQ-001` identifying the affected station by name.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.
 
 ### REQ-UQ-007: Distance rounding
 
 When displaying a required distance, the system shall round upward.
 
+**Status:** Implemented for Performance raw table distances (up) the runway margin in metres and percent (positive down, negative away from zero; an insufficient runway never shows `0.0`) and declared TORA/TODA/LDA (down). Calculations stay unrounded. Test: `frontend/src/modules/performance/services/performance-presentation.spec.ts`.
+
 ### REQ-UQ-008: Endurance rounding
 
 When displaying endurance, the system shall round downward.
+
+**Status:** Implemented for electric endurance (`use-electric-planning.ts`, rounded down) and fuel endurance values (`frontend/src/core/logic/display-rounding.spec.ts`).
 
 ### REQ-UQ-009: Remaining fuel rounding
 
@@ -56,29 +66,43 @@ When an explicitly optional occupant station has numeric mass zero, the system s
 
 While an occupant station omits occupancy, the system shall treat it as required.
 
+**Status:** Implemented. Test: `frontend/src/core/logic/station-kind.spec.ts`.
+
 ### REQ-UQ-012: Invalid empty-seat inputs
 
 If an occupant input is blank, invalid, negative or nonfinite, then the system shall reject it as an empty-seat value.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/occupancy.int.spec.ts`.
 
 ### REQ-UQ-013: Occupancy editing
 
 When a station’s occupancy is edited, the system shall preserve that choice independently of station kind.
 
+**Status:** Implemented. Test: `frontend/src/modules/aircraft/__tests__/LoadPointsSection.spec.ts` (occupancy configuration).
+
 ### REQ-UQ-014: Occupancy persistence
 
 When a profile is saved and reloaded, the system shall retain each station’s configured occupancy.
+
+**Status:** Implemented. Test: `frontend/src/modules/aircraft/__tests__/fleet.repository.int.spec.ts`.
 
 ### REQ-UQ-015: Occupancy exchange
 
 When a profile is exported and imported, the system shall retain each station’s configured occupancy.
 
+**Status:** Implemented. Test: `frontend/src/modules/aircraft/__tests__/profile.import.spec.ts`.
+
 ### REQ-UQ-016: No inferred occupancy
 
 The system shall determine occupancy from the configured value rather than the station label or position.
 
+**Status:** Implemented. Test: `frontend/src/core/logic/station-kind.spec.ts` (label-independent).
+
 ### REQ-UQ-017: Combined occupant station
 
 While a station represents combined crew/passenger seating, the system shall require only the aggregate occupant mass.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/occupancy.int.spec.ts`.
 
 ### REQ-UQ-018: Non-occupant zero
 
@@ -90,9 +114,13 @@ When a fuel or baggage/cargo station has mass zero, the system shall not emit th
 
 While a station has no kind, the system shall apply occupant-station plausibility rules.
 
+**Status:** Implemented. Test: `frontend/src/core/logic/station-kind.spec.ts`.
+
 ### REQ-UQ-020: Positive occupant validation
 
 When an occupant station has positive mass, the system shall apply the existing positive-mass input safeguards regardless of occupancy.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts` (invalid and capacity input), `frontend/src/modules/mass-balance/stores/occupancy.int.spec.ts`.
 
 ## Design References
 

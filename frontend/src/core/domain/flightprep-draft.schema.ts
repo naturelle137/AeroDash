@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { TEMPERATURE_UNITS } from './units'
 import { LENGTH_UNITS } from '../logic/unit-preferences'
+import { FUEL_ENTRY_UNITS } from '../logic/fuel-mass'
 import { QNH_UNITS } from '../logic/pressure-altitude'
 
 /**
@@ -22,15 +24,22 @@ export const FlightPrepDraftSchema = z.object({
     method: z.enum(['', 'duration', 'direct']),
     sequence: text,
     directTripFuel: text,
+    directTripFuelUnit: z.enum(FUEL_ENTRY_UNITS).optional(),
     consumption: text,
+    consumptionUnit: z.enum(FUEL_ENTRY_UNITS).optional(),
     trip: text,
     reserve: text,
   }),
+  electric: z.object({ available: text, power: text, minutes: text, reserveMinutes: text }).strict().optional(),
+  weather: z.object({ temperature: text, temperatureUnit: z.enum(TEMPERATURE_UNITS).optional(), source: z.string().max(1000).optional() }).strict().optional(),
   performance: z.object({
     temperature: text,
+    temperatureUnit: z.enum(TEMPERATURE_UNITS).optional(),
     pressureAltitude: z.object({
       method: z.enum(['', 'direct', 'qnh-elevation']),
       direct: text,
+      // Absent in drafts saved before the unit selector; those were always ft.
+      directUnit: z.enum(LENGTH_UNITS).optional(),
       qnh: text,
       qnhUnit: z.enum(QNH_UNITS),
       elevation: text,

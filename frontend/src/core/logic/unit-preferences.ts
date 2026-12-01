@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { parseDecimalNumber } from './decimal-text'
+import { ARM_UNITS, MASS_UNITS, PRESSURE_UNITS, TEMPERATURE_UNITS } from '../domain/units'
 import { FT_TO_M } from './unit-conversion-constants'
 
 /**
@@ -11,22 +13,28 @@ export const LENGTH_UNITS = ['m', 'ft'] as const
 export type LengthUnit = (typeof LENGTH_UNITS)[number]
 
 export const UnitPreferencesSchema = z.object({
-  schemaVersion: z.literal(1),
-  /** Only hPa is supported for QNH input. */
-  qnh: z.literal('hPa'),
-  /** Direct pressure altitude is always entered in ft. */
-  pressureAltitude: z.literal('ft'),
+  schemaVersion: z.literal(2),
+  qnh: z.enum(PRESSURE_UNITS),
+  /** Entry units only; core values stay °C and ft. An unknown or missing unit falls back without discarding the other choices. */
+  temperature: z.enum(TEMPERATURE_UNITS).catch('°C'),
+  pressureAltitude: z.enum(LENGTH_UNITS).catch('ft'),
   fieldElevation: z.enum(LENGTH_UNITS),
   runwayDistance: z.enum(LENGTH_UNITS),
+  /** M&B result display only; absent in earlier saved preferences. */
+  resultMass: z.enum(MASS_UNITS).default('kg'),
+  resultArm: z.enum(ARM_UNITS).default('m'),
 }).strict()
 export type UnitPreferences = z.infer<typeof UnitPreferencesSchema>
 
 export const DEFAULT_UNIT_PREFERENCES: Readonly<UnitPreferences> = Object.freeze({
-  schemaVersion: 1,
+  schemaVersion: 2,
   qnh: 'hPa',
+  temperature: '°C',
   pressureAltitude: 'ft',
   fieldElevation: 'ft',
   runwayDistance: 'm',
+  resultMass: 'kg',
+  resultArm: 'm',
 })
 
 export type UnitPreferencesRecovery =
@@ -37,7 +45,11 @@ export type UnitPreferencesRecovery =
 export function recoverUnitPreferences(raw: string | null): UnitPreferencesRecovery {
   if (raw === null) return { status: 'empty' }
   try {
-    const parsed = UnitPreferencesSchema.safeParse(JSON.parse(raw))
+    const json: unknown = JSON.parse(raw)
+    // Version 1 had no temperature and a fixed ft pressure altitude; both default on migration.
+    const migrated = typeof json === 'object' && json !== null && (json as { schemaVersion?: unknown }).schemaVersion === 1
+      ? { ...json, schemaVersion: 2 } : json
+    const parsed = UnitPreferencesSchema.safeParse(migrated)
     return parsed.success ? { status: 'loaded', preferences: parsed.data } : { status: 'invalid' }
   } catch {
     return { status: 'invalid' }
@@ -47,17 +59,14 @@ export function recoverUnitPreferences(raw: string | null): UnitPreferencesRecov
 /** Fractional digits kept after converting entered text; error ≤ 0.00005 of the target unit. */
 export const CONVERTED_TEXT_DECIMALS = 4
 
-const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
-
 /**
  * Converts the same physical length when the pilot changes a unit. Returns null
  * for blank or non-numeric text, which the caller keeps unchanged for validation.
  */
 export function convertLengthText(text: string, from: LengthUnit, to: LengthUnit): string | null {
   const trimmed = text.trim()
-  if (!DECIMAL.test(trimmed)) return null
-  const value = Number(trimmed)
-  if (!Number.isFinite(value)) return null
+  const value = parseDecimalNumber(trimmed, true)
+  if (value === null) return null
   if (from === to) return trimmed
   const converted = from === 'm' ? value / FT_TO_M : value * FT_TO_M
   // Number() removes trailing zeros; adding 0 turns -0 into 0.

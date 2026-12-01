@@ -193,7 +193,7 @@ describe('Briefing Pack PDF download', () => {
     const wind = text.split('Manual wind components')[1]!.split('Disclaimer')[0]!
     expect(strip(wind)).toContain(strip('Runway heading: 270°; wind from: 330; speed: 20 kt.'))
     expect(strip(wind)).toContain(strip('Headwind: 10.0 kt.'))
-    expect(strip(wind)).toContain(strip('Crosswind: 17.3 kt from the right. CRITICAL: Crosswind exceeds Limit 10 kt (manual wind).'))
+    expect(strip(wind)).toContain(strip('Crosswind: 17.4 kt from the right. CRITICAL: Crosswind exceeds Limit 10 kt (manual wind).'))
   })
 
   it('states unreconciled references and keeps the limit warning, never a common reference', async () => {
@@ -296,7 +296,7 @@ describe('Briefing Pack PDF download', () => {
     input.wind = { input: entries, result: computeWindComponents(entries) }
     const { text, sheet } = await pdfFor(input)
     for (const content of [text, sheet]) {
-      expect(strip(content)).toContain(strip('Crosswind: 17.3 kt'))
+      expect(strip(content)).toContain(strip('Crosswind: 17.4 kt'))
       expect(content).toContain('CRITICAL')
       expect(content).not.toContain('CRIT-WX-001')
     }
@@ -351,6 +351,33 @@ describe('Briefing Pack PDF download', () => {
     await vi.waitFor(() => expect(blobs).toHaveLength(1))
     expect(strip(pdfText(await readBlob(blobs[0]!)))).toContain(strip('Student handover copy - UNAPPROVED. Instructor review and authenticated counter-signature are not recorded by AeroDash.'))
     expect(strip(pdfText(await readBlob(blobs[0]!)))).toContain(strip('Check fuel reserve'))
+    wrapper.unmount()
+  })
+
+  it('neither stores handover names and note nor keeps them after the preview is reopened', async () => {
+    localStorage.clear()
+    sessionStorage.clear()
+    const wrapper = mount(MbPrintPreview, { props: { source: source() }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    buttonByText('Prepare unapproved handover copy').click()
+    await nextTick()
+    const input = document.querySelector<HTMLInputElement>('input[type=text]')!
+    input.value = 'A. Student'
+    input.dispatchEvent(new Event('input'))
+    const note = document.querySelector<HTMLTextAreaElement>('textarea')!
+    note.value = 'Check fuel reserve'
+    note.dispatchEvent(new Event('input'))
+    await nextTick()
+    const stored = JSON.stringify({ ...localStorage, ...sessionStorage })
+    expect(stored).not.toContain('A. Student')
+    expect(stored).not.toContain('Check fuel reserve')
+    buttonByText('Back to preparation').click()
+    await nextTick()
+    await wrapper.get('button').trigger('click')
+    buttonByText('Prepare unapproved handover copy').click()
+    await nextTick()
+    expect(document.querySelector<HTMLInputElement>('input[type=text]')!.value).toBe('')
+    expect(document.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('')
     wrapper.unmount()
   })
 

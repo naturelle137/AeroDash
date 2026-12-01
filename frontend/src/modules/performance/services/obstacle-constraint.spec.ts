@@ -34,3 +34,12 @@ it('rounds the displayed gradient up at four significant digits, exact values un
   expect(describeGradient(active)).toBe('Approximately 3.334%') // 3.3333… never shown as 3.333
   expect(describeGradient(assessObstacle(input({ height: '5', distance: '100', heightUnit: 'm', distanceUnit: 'm' })))).toBe('Approximately 5.000%')
 })
+
+it('accepts a decimal comma and rejects ambiguous or malformed obstacle entries', () => {
+  const base = { heightUnit: 'ft', distanceUnit: 'm' } as const
+  expect(assessObstacle({ ...base, height: '15,5', distance: '300.0' })).toMatchObject({ status: 'active', height: 15.5, distance: 300 })
+  expect(assessObstacle({ ...base, height: '1,500', distance: '2,5,0' })).toMatchObject({
+    status: 'invalid',
+    errors: { height: expect.stringContaining('1.500 or 1500'), distance: expect.stringContaining('must be a number') },
+  })
+})

@@ -129,6 +129,13 @@ When('the viewport for occupancy is {int} pixels wide', async ({ page }, width: 
   await page.setViewportSize({ width, height: 900 })
 })
 
+When('the combined front station states that its mass is the total of all occupants', async ({ page, $testInfo }) => {
+  const front = page.locator('.mass-station-input').filter({ hasText: 'Front Seats' })
+  await expect(front.getByText('Total mass of all occupants at this station')).toBeVisible()
+  await expect(front.getByRole('textbox')).toHaveCount(1)
+  await $testInfo.attach('combined-occupant-station', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
 When('occupant presets exclude baggage and update the front mass', async ({ page, $testInfo }) => {
   const front = page.getByRole('group', { name: 'Front Seats quick presets' })
   await expect(front.getByRole('button')).toHaveCount(3)
@@ -200,7 +207,6 @@ Then('saving is blocked pending acknowledgment of unverified data', async ({ pag
   const gate = page.getByRole('alertdialog')
   await expect(gate).toContainText('CRIT-UI-001')
   await expect(gate.getByRole('list', { name: 'Unverified fields' })).toContainText('aircraft.profile.status')
-  await gate.getByRole('button', { name: 'Acknowledge unverified data and continue' }).scrollIntoViewIfNeeded()
   await $testInfo.attach(`Save warning ${page.viewportSize()!.width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
@@ -276,7 +282,6 @@ Then('the review lists each unverified value with its unit and source', async ({
   const review = page.getByRole('region', { name: 'Unverified data review' })
   await expect(review.getByRole('columnheader')).toHaveText(['Parameter', 'Value', 'Unit', 'Source'])
   await expect(review.getByRole('cell', { name: /Aircraft profile \(draft/ }).first()).toBeVisible()
-  await review.scrollIntoViewIfNeeded()
 })
 
 When('the pilot acknowledges the unverified data', async ({ page }) => {
@@ -312,4 +317,54 @@ When('the pilot acknowledges the unverified data for the PDF download', async ({
 
 Then('the downloaded PDF states {string}', async ({ page: _page }, text: string) => {
   expect(downloadedPdfText).toContain(text)
+})
+
+// ─── Rejected station entry (#1213) ────────────────────────────────────────
+
+When('the pilot enters the ambiguous value {string} for {string}', async ({ page }, value: string, label: string) => {
+  const input = page.locator('.mass-station-input').getByLabel(label, { exact: true })
+  await input.fill(value)
+  await input.blur()
+})
+
+Then('the steppers of {string} are unavailable', async ({ page }, label: string) => {
+  const station = page.locator('.mass-station-input').filter({ has: page.getByLabel(label, { exact: true }) })
+  for (const name of [/^Decrease/, /^Increase/]) {
+    const buttons = station.getByRole('button', { name })
+    await expect(buttons).toHaveCount(2)
+    for (const button of await buttons.all()) await expect(button).toBeDisabled()
+  }
+})
+
+Then('{string} still shows {string} with its error', async ({ page }, label: string, value: string) => {
+  const input = page.locator('.mass-station-input').getByLabel(label, { exact: true })
+  await expect(input).toHaveValue(value)
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await page.waitForTimeout(3000)
+  await expect(input).toHaveValue(value)
+  await expect(page.locator('.mass-station-input').filter({ has: page.getByLabel(label, { exact: true }) }).getByRole('alert')).toBeVisible()
+})
+
+Then(
+  'the load station table lists {string} and {string} but not {string}',
+  async ({ page }, listed: string, alsoListed: string, absent: string) => {
+    const table = page.getByTestId('load-station-table')
+    await expect(table.getByRole('columnheader')).toHaveText([
+      'Station', 'Mass (kg)', 'Arm (m)', 'Moment (kg·m)',
+    ])
+    await expect(table.getByRole('rowheader', { name: listed, exact: true })).toBeVisible()
+    await expect(table.getByRole('rowheader', { name: alsoListed, exact: true })).toBeVisible()
+    await expect(table.getByRole('rowheader', { name: absent, exact: true })).toHaveCount(0)
+  },
+)
+
+When('the pilot shows the results in pounds and inches', async ({ page }) => {
+  await page.getByLabel('Result mass unit', { exact: true }).selectOption('lb')
+  await page.getByLabel('Result arm unit', { exact: true }).selectOption('in')
+})
+
+Then('the load station table is headed in pounds, inches and inch-pounds', async ({ page }) => {
+  await expect(page.getByTestId('load-station-table').getByRole('columnheader')).toHaveText([
+    'Station', 'Mass (lb)', 'Arm (in)', 'Moment (in-lb)',
+  ])
 })

@@ -1,5 +1,6 @@
 <template>
   <input
+    v-bind="$attrs"
     :id="id"
     type="text"
     :inputmode="min !== undefined && min >= 0 ? 'decimal' : 'text'"
@@ -9,20 +10,31 @@
     :placeholder="placeholder"
     :disabled="disabled"
     :aria-label="ariaLabel"
+    :aria-invalid="errorMessage ? 'true' : ($attrs['aria-invalid'] as boolean | 'true' | 'false' | undefined)"
+    :aria-describedby="errorMessage ? errorId : undefined"
     @input="onInput"
     @blur="onBlur"
   />
+  <span v-if="errorMessage" :id="errorId" class="decimal-input-error" role="alert">{{
+    errorMessage
+  }}</span>
 </template>
 
 <script lang="ts">
 /** Why a typed value was blocked: a non-decimal character, or out of [min,max]. */
 export interface DecimalRejection {
-  reason: 'invalid' | 'min' | 'max'
+  reason: 'invalid' | 'min' | 'max' | 'ambiguous'
+  /** For `ambiguous`: message naming both readings of the comma. */
+  message?: string
 }
 </script>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
+import { ambiguousCommaMessage } from '@/core/logic/decimal-text'
+import { useDecimalValidity } from '@/shared/composables/useDecimalValidity'
+
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -34,10 +46,27 @@ const props = withDefaults(
     disabled?: boolean
     ariaLabel?: string
     allowNull?: boolean
+    /**
+     * Inside a validity registry an empty field is flagged and emits null
+     * instead of 0, so a cleared mandatory value is never stored as 0.
+     * A typed 0 is unaffected.
+     */
+    required?: boolean
     preserveInvalid?: boolean
+    /**
+     * Mass, fuel quantity and moment fields: a comma followed by exactly three digits
+     * ("1,200") is ambiguous (1.2 or 1200), so it is rejected and never stored.
+     * Callers state this explicitly; length fields keep accepting "1,234".
+     */
+    thousandsAmbiguous?: boolean
+    /** Field name used in the ambiguity message. */
+    ambiguityLabel?: string
   }>(),
   {
     allowNull: false,
+    required: false,
+    thousandsAmbiguous: false,
+    ambiguityLabel: 'this field',
     disabled: false,
   },
 )
@@ -47,6 +76,72 @@ const emit = defineEmits<{
   (e: 'reject', detail: DecimalRejection): void
 }>()
 
+// Inside a form that provides a validity registry (Fleet wizard/editor) the
+// field is strict: text that is not a complete in-range number stays visible,
+// is flagged, and is never committed — not as 0, a clamped bound, or the
+// previous value. The form blocks save/continue while any field is flagged.
+const registry = useDecimalValidity()
+const validityKey = Symbol('decimal-input')
+const errorMessage = ref<string | null>(null)
+const errorId = `decimal-input-error-${getCurrentInstance()?.uid ?? 0}`
+const strict = computed(() => registry !== null)
+
+function setError(message: string | null): void {
+  errorMessage.value = message
+  registry?.set(validityKey, message !== null)
+}
+
+onBeforeUnmount(() => registry?.remove(validityKey))
+
+const REQUIRED_MESSAGE = 'Enter a value.'
+const isEmptyModel = (v: number | null | undefined): boolean => v === null || v === undefined || !Number.isFinite(v)
+function flagMissing(): void {
+  if (strict.value && props.required) setError(REQUIRED_MESSAGE)
+}
+
+function ambiguity(raw: string): string | null {
+  return props.thousandsAmbiguous ? ambiguousCommaMessage(raw, props.ambiguityLabel) : null
+}
+
+function commitFlagged(raw: string): void {
+  rawString.value = raw
+  if (raw.trim() === '') {
+    if (props.required) {
+      setError(REQUIRED_MESSAGE)
+      emit('update:modelValue', null)
+      return
+    }
+    setError(null)
+    emit('update:modelValue', props.allowNull ? null : 0)
+    return
+  }
+  const ambiguous = ambiguity(raw)
+  if (ambiguous) {
+    setError(ambiguous)
+    emit('reject', { reason: 'ambiguous', message: ambiguous })
+    return
+  }
+  if (!/^-?\d+(?:[.,]\d+)?$/.test(raw.trim())) {
+    setError('Enter a complete number, e.g. 12.5 or 12,5.')
+    emit('reject', { reason: 'invalid' })
+    return
+  }
+  const parsed = Number(raw.trim().replace(',', '.'))
+  if (!Number.isFinite(parsed)) {
+    setError('Enter a complete number, e.g. 12.5 or 12,5.')
+    emit('reject', { reason: 'invalid' })
+  } else if (props.min !== undefined && parsed < props.min) {
+    setError(`Minimum is ${props.min}.`)
+    emit('reject', { reason: 'min' })
+  } else if (props.max !== undefined && parsed > props.max) {
+    setError(`Maximum is ${props.max}.`)
+    emit('reject', { reason: 'max' })
+  } else {
+    setError(null)
+    emit('update:modelValue', parsed)
+  }
+}
+
 // Characters that are NOT part of a plain decimal number. The critical ones are
 // "e"/"E"/"+", which a native `type=number` field accepted and `Number()` would
 // expand ("1e2" → 100), silently corrupting a safety-critical value with no
@@ -55,7 +150,9 @@ const emit = defineEmits<{
 const NON_DECIMAL = /[^0-9.,-]/g
 
 // Raw string the user is currently typing — preserved verbatim during input
-const rawString = ref<string>(props.modelValue !== null && props.modelValue !== undefined ? String(props.modelValue) : '')
+const rawString = ref<string>(isEmptyModel(props.modelValue) ? '' : String(props.modelValue))
+// A mandatory field that starts empty (new row) blocks save until entered.
+if (isEmptyModel(props.modelValue)) flagMissing()
 
 // When the parent resets modelValue externally (e.g., after form reset), sync rawString
 watch(
@@ -64,17 +161,20 @@ watch(
     const parsed = parseRaw(rawString.value)
     // Only reset rawString if external value differs from current parsed value
     // to avoid destroying in-progress typing
-    if (newVal === null || newVal === undefined) {
+    if (isEmptyModel(newVal)) {
       if (rawString.value !== '' && parsed === null) return
       rawString.value = ''
+      flagMissing()
     } else if (parsed !== newVal) {
       rawString.value = String(newVal)
+      if (strict.value) setError(null)
     }
   },
 )
 
 function parseRaw(raw: string): number | null {
   if (raw.trim() === '' || raw === '-' || raw.endsWith('.') || raw.endsWith(',')) return null
+  if (ambiguity(raw)) return null
   const normalized = raw.replace(',', '.')
   const n = Number(normalized)
   if (!Number.isFinite(n)) return null
@@ -83,6 +183,12 @@ function parseRaw(raw: string): number | null {
 
 function commitStrict(raw: string): void {
   rawString.value = raw
+  const ambiguous = ambiguity(raw)
+  if (ambiguous) {
+    emit('update:modelValue', null)
+    emit('reject', { reason: 'ambiguous', message: ambiguous })
+    return
+  }
   const parsed = /^-?\d*(?:[.,]\d*)?$/.test(raw) ? parseRaw(raw) : null
   if (parsed === null) {
     emit('update:modelValue', null)
@@ -100,6 +206,10 @@ function commitStrict(raw: string): void {
 
 function onInput(event: Event): void {
   const input = event.target as HTMLInputElement
+  if (strict.value) {
+    commitFlagged(input.value)
+    return
+  }
   if (props.preserveInvalid) {
     commitStrict(input.value)
     return
@@ -135,6 +245,11 @@ function onInput(event: Event): void {
     return
   }
 
+  const ambiguous = ambiguity(raw)
+  if (ambiguous) {
+    emit('reject', { reason: 'ambiguous', message: ambiguous })
+    return
+  }
   const parsed = parseRaw(raw)
   if (parsed === null) return
 
@@ -156,6 +271,10 @@ function onInput(event: Event): void {
 }
 
 function onBlur(): void {
+  if (strict.value) {
+    commitFlagged(rawString.value)
+    return
+  }
   if (props.preserveInvalid) {
     commitStrict(rawString.value)
     return
@@ -186,3 +305,11 @@ function onBlur(): void {
   }
 }
 </script>
+
+<style scoped>
+.decimal-input-error {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--color-critical, #dc2626);
+}
+</style>

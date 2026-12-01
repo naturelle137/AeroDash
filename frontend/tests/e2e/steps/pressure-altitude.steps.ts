@@ -26,15 +26,22 @@ Then('raw distances are refused until a pressure-altitude method is chosen', asy
 
 When('the pilot enters pressure altitude {string} ft directly', async ({ page }, value: string) => {
   await radio(page, 'Enter pressure altitude directly').check()
-  await page.getByLabel('Pressure altitude (ft)', { exact: true }).fill(value)
+  await page.getByLabel('Pressure altitude', { exact: true }).fill(value)
+})
+
+When('the pilot enters pressure altitude {string} m directly', async ({ page }, value: string) => {
+  await radio(page, 'Enter pressure altitude directly').check()
+  await page.getByLabel('Pressure altitude unit', { exact: true }).selectOption('m')
+  await page.getByLabel('Pressure altitude', { exact: true }).fill(value)
 })
 
 When('the pilot derives pressure altitude from QNH {string} {string} and field elevation {string} {string}',
   async ({ page }, qnh: string, qnhUnit: string, elevation: string, elevationUnit: string) => {
     await radio(page, 'Derive from QNH and field elevation').check()
     const section = qnhSection(page)
-    await section.getByLabel('QNH', { exact: true }).fill(qnh)
+    // Unit first: changing the unit converts any number already entered.
     await section.getByLabel('QNH unit', { exact: true }).selectOption(qnhUnit)
+    await section.getByLabel('QNH', { exact: true }).fill(qnh)
     await section.getByLabel('Pressure-altitude field elevation unit', { exact: true }).selectOption(elevationUnit)
     await section.getByLabel('Pressure-altitude field elevation', { exact: true }).fill(elevation)
   })
@@ -75,7 +82,7 @@ Then('the derived pressure altitude is {string} from field elevation {string} co
 })
 
 Then('the direct pressure altitude still reads {string}', async ({ page }, value: string) => {
-  await expect(page.getByLabel('Pressure altitude (ft)', { exact: true })).toHaveValue(value)
+  await expect(page.getByLabel('Pressure altitude', { exact: true })).toHaveValue(value)
 })
 
 Then('no derived pressure altitude is shown', async ({ page }) => {
@@ -93,6 +100,24 @@ Then('no derived pressure altitude is shown and the pilot is told {string}', asy
 
 Then('the pilot is warned {string}', async ({ page }, id: string) => {
   await expect(qnhSection(page).getByRole('alert')).toContainText(id)
+})
+
+When('the pilot confirms the QNH entry {string} {string}', async ({ page }, value: string, unit: string) => {
+  const button = qnhSection(page).getByRole('button', { name: `Confirm QNH ${value} ${unit} entry`, exact: true })
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await button.focus()
+  await page.keyboard.press('Enter')
+})
+
+Then('the QNH warning is confirmed by the pilot and still active', async ({ page }) => {
+  await expect(qnhSection(page).getByRole('alert')).toContainText('WARN-UI-001')
+  await expect(qnhSection(page).getByRole('alert')).toContainText('Confirmed by pilot')
+})
+
+Then('the QNH warning is not confirmed', async ({ page }) => {
+  await expect(qnhSection(page).getByRole('alert')).toContainText('WARN-UI-001')
+  await expect(qnhSection(page).getByRole('alert')).not.toContainText('Confirmed by pilot')
+  await expect(qnhSection(page).getByRole('button', { name: /^Confirm QNH / })).toBeVisible()
 })
 
 Then('the copied field elevation has been removed', async ({ page }) => {
@@ -116,6 +141,13 @@ Then('no pressure-altitude method or derived value remains', async ({ page }) =>
   expect(keys).toEqual([])
 })
 
+Then('the direct pressure-altitude evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
+  expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+  const path = $testInfo.outputPath(`pressure-altitude-${name}.png`)
+  await page.screenshot({ path, fullPage: true })
+  await $testInfo.attach(`Pressure altitude ${name}`, { path, contentType: 'image/png' })
+})
+
 Then('the pressure-altitude evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
   await radio(page, 'Derive from QNH and field elevation').check()
   expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
@@ -127,7 +159,7 @@ Then('the pressure-altitude evidence is captured as {string}', async ({ page, $t
 })
 
 Then('the QNH edit updates raw distances live', async ({ page }) => {
-  await expect(result(page).locator('dd').first()).not.toHaveText('228.6 m')
+  await expect(result(page).locator('dd').first()).not.toHaveText('228.7 m')
   await expect(result(page).locator('dd')).toHaveCount(4)
 })
 
@@ -149,6 +181,29 @@ Then('the temperature advisory evidence is captured as {string}', async ({ page,
   const path = $testInfo.outputPath(`temperature-advisory-${name}.png`)
   await page.screenshot({ path, fullPage: true })
   await $testInfo.attach(`Temperature advisory ${name}`, { path, contentType: 'image/png' })
+})
+
+When('the pilot confirms the temperature entry {string} °C', async ({ page }, value: string) => {
+  const button = page.getByRole('button', { name: `Confirm temperature ${value} °C entry`, exact: true })
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await button.focus()
+  await page.keyboard.press('Enter')
+})
+
+Then('the temperature advisory is confirmed by the pilot and still active', async ({ page }) => {
+  await expect(temperatureAdvisory(page)).toContainText('WARN-UI-001')
+  await expect(temperatureAdvisory(page)).toContainText('Confirmed by pilot')
+})
+
+Then('the temperature advisory is not confirmed', async ({ page }) => {
+  await expect(temperatureAdvisory(page)).toContainText('WARN-UI-001')
+  await expect(temperatureAdvisory(page)).not.toContainText('Confirmed by pilot')
+})
+
+Then('the temperature confirmation evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
+  const path = $testInfo.outputPath(`temperature-confirmation-${name}.png`)
+  await page.screenshot({ path, fullPage: true })
+  await $testInfo.attach(`Temperature confirmation ${name}`, { path, contentType: 'image/png' })
 })
 
 When('the pilot clears the temperature', async ({ page }) => {

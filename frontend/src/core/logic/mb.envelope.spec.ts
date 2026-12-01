@@ -120,3 +120,25 @@ describe('doesSegmentCrossEnvelope', () => {
     expect(doesSegmentCrossEnvelope(1.7, 540, 2.1, 540, RECTANGULAR_ENVELOPE)).toBe(true)
   })
 })
+
+describe('isCgWithinEnvelope — sloped and non-linear boundaries (REQ-MB-007, synthetic polygon)', () => {
+  // Aft limit slopes from arm 2.0 at 400 kg to 2.4 at 800 kg; forward limit has a notch at 600 kg.
+  const sloped: EnvelopePoint[] = [
+    { armOrMoment: 1.0, mass: 400 },
+    { armOrMoment: 2.0, mass: 400 },
+    { armOrMoment: 2.4, mass: 800 },
+    { armOrMoment: 1.4, mass: 800 },
+    { armOrMoment: 1.4, mass: 600 },
+    { armOrMoment: 1.0, mass: 600 },
+  ]
+
+  it('classifies points either side of the sloped aft edge', () => {
+    expect(isCgWithinEnvelope(2.2, 700, sloped)).toBe(true)
+    expect(isCgWithinEnvelope(2.3, 500, sloped)).toBe(false)
+  })
+
+  it('classifies points either side of the forward notch', () => {
+    expect(isCgWithinEnvelope(1.2, 500, sloped)).toBe(true)
+    expect(isCgWithinEnvelope(1.2, 700, sloped)).toBe(false)
+  })
+})

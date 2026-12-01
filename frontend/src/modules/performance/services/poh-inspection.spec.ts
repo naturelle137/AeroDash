@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { testPohAircraft } from '../../../../tests/fixtures/poh-aircraft'
 import { presentOperationalAssessment, presentPerformance } from './performance-presentation'
-import { assessPerformance, inspectTables, massSourceFromText, type PerformanceAssessment } from './poh-inspection'
+import { assessPerformance, inspectTables, massSourceFromText, parseLookupNumber, type PerformanceAssessment } from './poh-inspection'
 
 /** Standalone shape: one entered mass for both groups. */
 function inspectPohDistances(profile: unknown, values: { mass: string; pressureAltitude: string; temperature: string }, at: Date) {
@@ -328,5 +328,17 @@ describe('missing distance estimates', () => {
     if (result.status !== 'assessed' || result.takeoff.status !== 'success' || result.landing.status !== 'success') throw new Error('Expected result')
     expect(result.takeoff.distances.map(row => [row.distance, row.provenance])).toEqual([[220, 'poh'], [320, 'poh']])
     expect(result.landing.distances.map(row => [row.distance, row.provenance])).toEqual([[420, 'poh'], [520, 'poh']])
+  })
+})
+
+describe('decimal comma in lookup entries', () => {
+  it('parses comma and point alike and rejects mixed or repeated separators', () => {
+    expect(parseLookupNumber('12,5')).toBe(12.5)
+    expect(parseLookupNumber('12,5')).toBe(parseLookupNumber('12.5'))
+    for (const text of ['1,2,3', '1,2.3', '1.2,3']) expect(parseLookupNumber(text)).toBeNull()
+  })
+  it('refuses an ambiguous mass naming both readings', () => {
+    expect(massSourceFromText('850,5', 'x')).toMatchObject({ status: 'ready', massKg: 850.5 })
+    expect(massSourceFromText('1,200', 'x')).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('1.200 or 1200') })
   })
 })

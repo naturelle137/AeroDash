@@ -8,9 +8,10 @@ export interface BurnPoint { mass: number; moment: number }
 export function tripPathWithinEnvelope(
   path: BurnPoint[], envelope: EnvelopePoint[], graphType: 'arm' | 'moment',
 ): boolean | null {
-  if (path.length === 0 || envelope.length < 3 ||
-    !path.every(p => Number.isFinite(p.mass) && p.mass > 0 && Number.isFinite(p.moment)) ||
-    !envelope.every(p => Number.isFinite(p.mass) && Number.isFinite(p.armOrMoment))) return null
+  if ((graphType !== 'arm' && graphType !== 'moment') || !Array.isArray(path) || !Array.isArray(envelope) ||
+    path.length === 0 || envelope.length < 3 ||
+    !path.every(p => typeof p === 'object' && p !== null && Number.isFinite(p.mass) && p.mass > 0 && Number.isFinite(p.moment)) ||
+    !envelope.every(p => typeof p === 'object' && p !== null && Number.isFinite(p.mass) && Number.isFinite(p.armOrMoment))) return null
   // A degenerate or self-intersecting polygon has no unambiguous interior.
   let area = 0
   const orient = (a: EnvelopePoint, b: EnvelopePoint, c: EnvelopePoint) =>

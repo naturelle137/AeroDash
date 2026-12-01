@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import DecimalInput, { type DecimalRejection } from '@/shared/components/DecimalInput.vue'
 import type { StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
@@ -39,6 +39,8 @@ const props = defineProps<{
    */
   presets?: readonly number[]
   optionalOccupant?: boolean
+  /** Occupant seat station; its single mass is the total of everyone seated there. */
+  occupantStation?: boolean
   passengerProfiles?: readonly AircraftProfilePassengerProfile[]
 }>()
 
@@ -46,6 +48,8 @@ const emit = defineEmits<{
   'update:weight': [weight: number]
 }>()
 
+/** False after a rejected/incomplete entry (NaN): steppers must not invent a value. */
+const hasFiniteWeight = computed(() => Number.isFinite(props.station.weight))
 const minWeight = computed(() => props.unusableFuel ?? 0)
 const hasUnusable = computed(() => (props.unusableFuel ?? 0) > 0)
 const showSlider = computed(
@@ -104,7 +108,9 @@ function onFieldInput(value: number | null): void {
 }
 
 function onReject(detail: DecimalRejection): void {
-  if (detail.reason === 'min') {
+  if (detail.reason === 'ambiguous') {
+    rejectionHint.value = detail.message ?? 'Ambiguous comma. Enter a decimal point or no separator.'
+  } else if (detail.reason === 'min') {
     rejectionHint.value = `Minimum is ${minWeight.value}${unitSuffix.value}.`
   } else if (detail.reason === 'max') {
     rejectionHint.value =
@@ -114,10 +120,16 @@ function onReject(detail: DecimalRejection): void {
   }
   clearRejectionTimer()
   rejectionTimer = setTimeout(() => {
-    rejectionHint.value = null
     rejectionTimer = null
+    // While the station has no finite value the rejected text and its error
+    // stay visible; the hint clears once a valid value replaces it.
+    if (hasFiniteWeight.value) rejectionHint.value = null
   }, REJECTION_HINT_MS)
 }
+
+watch(hasFiniteWeight, (finite) => {
+  if (finite && rejectionTimer === null) rejectionHint.value = null
+})
 
 onBeforeUnmount(clearRejectionTimer)
 
@@ -129,6 +141,7 @@ function onSliderInput(event: Event): void {
 }
 
 function adjust(delta: number): void {
+  if (!hasFiniteWeight.value) return
   emit('update:weight', clamp(props.station.weight + delta))
 }
 
@@ -180,6 +193,10 @@ function applyPassengerProfile(event: Event): void {
       <span v-if="unit" class="mass-station-input__unit" aria-label="unit">{{ unit }}</span>
     </div>
 
+    <p v-if="occupantStation" class="mass-station-input__unusable">
+      Total mass of all occupants at this station
+    </p>
+
     <p v-if="optionalOccupant" class="mass-station-input__unusable">Optional passenger — enter 0 when empty</p>
 
     <label v-if="passengerProfiles?.length" :for="`passenger-profile-${station.index}`">Passenger profile</label>
@@ -202,7 +219,7 @@ function applyPassengerProfile(event: Event): void {
       <button
         type="button"
         class="mass-station-input__stepper mass-station-input__stepper--coarse"
-        :disabled="disabled || station.weight <= minWeight"
+        :disabled="disabled || !hasFiniteWeight || station.weight <= minWeight"
         :aria-label="`Decrease by ${coarseStepValue}`"
         @click="decrementCoarse"
       >
@@ -212,7 +229,7 @@ function applyPassengerProfile(event: Event): void {
       <button
         type="button"
         class="mass-station-input__stepper"
-        :disabled="disabled || station.weight <= minWeight"
+        :disabled="disabled || !hasFiniteWeight || station.weight <= minWeight"
         aria-label="Decrease"
         @click="decrement"
       >
@@ -225,6 +242,8 @@ function applyPassengerProfile(event: Event): void {
         :model-value="Number.isFinite(station.weight) ? station.weight : null"
         allow-null
         preserve-invalid
+        thousands-ambiguous
+        :ambiguity-label="station.name"
         :min="0"
         :max="fieldMax"
         :disabled="disabled"
@@ -236,7 +255,7 @@ function applyPassengerProfile(event: Event): void {
       <button
         type="button"
         class="mass-station-input__stepper"
-        :disabled="disabled"
+        :disabled="disabled || !hasFiniteWeight"
         aria-label="Increase"
         @click="increment"
       >
@@ -246,7 +265,7 @@ function applyPassengerProfile(event: Event): void {
       <button
         type="button"
         class="mass-station-input__stepper mass-station-input__stepper--coarse"
-        :disabled="disabled"
+        :disabled="disabled || !hasFiniteWeight"
         :aria-label="`Increase by ${coarseStepValue}`"
         @click="incrementCoarse"
       >
@@ -294,7 +313,7 @@ function applyPassengerProfile(event: Event): void {
     </p>
 
     <div v-if="showSlider" class="mass-station-input__slider-row">
-      <span class="mass-station-input__slider-bound">{{ minWeight }}</span>
+      <span class="mass-station-input__slider-bound">{{ minWeight }}{{ unitSuffix }}</span>
       <input
         type="range"
         class="mass-station-input__slider"
@@ -306,7 +325,7 @@ function applyPassengerProfile(event: Event): void {
         step="1"
         @input="onSliderInput"
       />
-      <span class="mass-station-input__slider-bound">{{ maxCapacity }}</span>
+      <span class="mass-station-input__slider-bound">{{ maxCapacity }}{{ unitSuffix }}</span>
     </div>
   </div>
 </template>

@@ -5,7 +5,8 @@ import { applyTecnamS9Corrections, TECNAM_S9_RULES, TECNAM_S9_SOURCE_IDS, type S
 import { isDampGrassCondition, isDepthCondition, isSnowCondition } from '@/core/logic/manual-runway'
 import { estimateFsmTakeoff, type FsmNotCredited } from '@/core/logic/performance.fsm-estimates'
 import { OPERATION_LABELS } from './correction-source-messages'
-import { formatFactorDown, formatNumber, LOWER_AXIS_ESTIMATE } from './performance-presentation'
+import { formatFactorDown, formatNumber, formatNumberDown, formatNumberUp, formatSignedMargin, LOWER_AXIS_ESTIMATE } from './performance-presentation'
+import { ambiguousCommaMessage } from '@/core/logic/decimal-text'
 import { parseLookupNumber, type GroupAssessment } from './poh-inspection'
 
 /** Pilot-entered conditions for one operation; raw text so an empty field is never zero. */
@@ -96,9 +97,13 @@ export function presentCorrectedOperation(
   }
   if (group?.status !== 'success') return unavailable('No base distance for this operation, so nothing can be corrected.')
   if (sources?.status !== 'assessed') return unavailable('Correction sources cannot be assessed for this profile. Distances stay uncorrected.')
+  for (const [text, label] of [[inputs.windAddend, 'the additive wind correction'], [inputs.surfaceAddend, 'the additive surface correction'], [inputs.slopeAddend, `the additive ${operation} slope correction`]] as const) {
+    const ambiguous = ambiguousCommaMessage(text?.trim() ?? '', label)
+    if (ambiguous) return unavailable(`${ambiguous} Nothing was applied.`)
+  }
   const windFactorText = inputs.windFactor?.trim() ?? ''
   const windAddendText = inputs.windAddend?.trim() ?? ''
-  const windAddend = windAddendText ? parseLookupNumber(windAddendText) : null
+  const windAddend = windAddendText ? parseLookupNumber(windAddendText, true) : null
   const windSource = inputs.windSource?.trim() ?? ''
   const windFactor = windFactorText ? parseLookupNumber(windFactorText) : null
   if (windFactorText && windAddendText) return unavailable('Enter either a manual wind multiplier or an additive wind correction, not both.')
@@ -106,7 +111,7 @@ export function presentCorrectedOperation(
   const pilotWind = windFactor !== null || windAddend !== null
   const surfaceFactorText = inputs.surfaceFactor?.trim() ?? ''
   const surfaceAddendText = inputs.surfaceAddend?.trim() ?? ''
-  const surfaceAddend = surfaceAddendText ? parseLookupNumber(surfaceAddendText) : null
+  const surfaceAddend = surfaceAddendText ? parseLookupNumber(surfaceAddendText, true) : null
   const surfaceSource = inputs.surfaceSource?.trim() ?? ''
   const surfaceFactor = surfaceFactorText ? parseLookupNumber(surfaceFactorText) : null
   if (surfaceFactorText && surfaceAddendText) return unavailable('Enter either a surface multiplier or an additive correction, not both.')
@@ -114,7 +119,7 @@ export function presentCorrectedOperation(
   const pilotSurface = surfaceFactor !== null || surfaceAddend !== null
   const slopeFactorText = inputs.slopeFactor?.trim() ?? ''
   const slopeAddendText = inputs.slopeAddend?.trim() ?? ''
-  const slopeAddend = slopeAddendText ? parseLookupNumber(slopeAddendText) : null
+  const slopeAddend = slopeAddendText ? parseLookupNumber(slopeAddendText, true) : null
   const slopeSource = inputs.slopeSource?.trim() ?? ''
   const slopeFactor = slopeFactorText ? parseLookupNumber(slopeFactorText) : null
   if (slopeFactorText && slopeAddendText) return unavailable(`Enter either a ${operation} slope multiplier or an additive correction, not both.`)
@@ -231,8 +236,8 @@ export function presentCorrectedOperation(
     operation, title, status: 'applied', partial,
     source: selected ? `${selected.document.title}, ${selected.document.identifier}, ${selected.document.revision}; ${selected.section}${estimating && manual.length ? `; ${manual[0]!.selected!.document.title}, ${manual[0]!.selected!.document.revision}; ${manual[0]!.selected!.section}` : ''}` : pilotSurface ? 'Pilot-entered surface correction; source and applicability unverified' : pilotSlope ? `Pilot-entered ${operation} slope correction; source and applicability unverified` : pilotWind ? 'Pilot-entered wind correction; source and applicability unverified' : 'No applicable wind, surface or slope correction source',
     rows: [
-      { label: roll.label, raw: `${formatNumber(roll.distance)} m${baseRollMarker}`, corrected: up(result.groundRoll) + rollMarker, factored: up(result.groundRoll * factor) + rollMarker },
-      { label: over50.label, raw: `${formatNumber(over50.distance)} m${over50Marker}`, corrected: up(result.distanceOver50ft) + correctedOver50Marker, factored: up(result.distanceOver50ft * factor) + correctedOver50Marker },
+      { label: roll.label, raw: `${formatNumberUp(roll.distance)} m${baseRollMarker}`, corrected: up(result.groundRoll) + rollMarker, factored: up(result.groundRoll * factor) + rollMarker },
+      { label: over50.label, raw: `${formatNumberUp(over50.distance)} m${over50Marker}`, corrected: up(result.distanceOver50ft) + correctedOver50Marker, factored: up(result.distanceOver50ft * factor) + correctedOver50Marker },
     ],
     comparison: { ...comparison, status: partial && comparison.status === 'sufficient' ? 'unavailable' : comparison.status,
       required: comparison.required + correctedOver50Marker, margin: partial ? 'Not available' : comparison.margin === 'Not available' ? comparison.margin : comparison.margin + correctedOver50Marker,
@@ -270,7 +275,7 @@ export function presentCorrectedOperation(
 /**
  * Compares the final distance over 50 ft with TORA (take-off) or LDA (landing). Equal distances are sufficient with zero margin.
  */
-function compareWithRunway(operation: Operation, requiredM: number, rollM: number, available: AvailableDistancesM | null): RunwayComparison {
+export function compareWithRunway(operation: Operation, requiredM: number, rollM: number, available: AvailableDistancesM | null): RunwayComparison {
   const takeoff = operation === 'takeoff'
   const useToda = takeoff && available?.toda !== undefined
   const availableLabel = takeoff ? (useToda ? 'TODA' : 'TORA') : 'LDA'
@@ -284,14 +289,14 @@ function compareWithRunway(operation: Operation, requiredM: number, rollM: numbe
   // With a clearway the 50 ft distance may use TODA, but the ground roll must still fit TORA.
   const rollFits = !useToda || rollM <= available!.tora
   const sufficient = absolute >= 0 && rollFits
-  const signed = `${absolute >= 0 ? '+' : '−'}${formatNumber(Math.abs(absolute), 1)} m`
-  const pct = percent === null ? '' : ` (${percent >= 0 ? '+' : '−'}${formatNumber(Math.abs(percent), 1)} %)`
+  const signed = `${formatSignedMargin(absolute)} m`
+  const pct = percent === null ? '' : ` (${formatSignedMargin(percent)} %)`
   return {
     status: sufficient ? 'sufficient' : 'insufficient', availableLabel, required,
-    available: `${formatNumber(availableM, 1)} m`, margin: `${signed}${pct}`,
+    available: `${formatNumberDown(availableM)} m`, margin: `${signed}${pct}`,
     summary: sufficient
       ? `Final distance over 50 ft fits the declared ${availableLabel}.`
-      : !rollFits ? `Runway insufficient: the final ground roll of ${formatNumber(rollM, 0)} m exceeds the declared TORA of ${formatNumber(available!.tora, 1)} m.`
+      : !rollFits ? `Runway insufficient: the final ground roll of ${formatNumber(rollM, 0)} m exceeds the declared TORA of ${formatNumberDown(available!.tora)} m.`
       : `Runway insufficient: the final distance over 50 ft exceeds the declared ${availableLabel}.`,
   }
 }

@@ -1,33 +1,43 @@
 import { watch } from 'vue'
 import type { FlightPrepDraft } from '@/core/domain/flightprep-draft.schema'
+import type { QnhUnit } from '@/core/logic/pressure-altitude'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
+import type { ElectricPlanning } from '@/modules/fuel-endurance/services/use-electric-planning'
 import type { FuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-planning'
 import type { PerformanceStep } from '@/modules/performance/composables/performance-step'
 import { emptyCorrectionInputs, defaultSafetyFactors } from '@/modules/performance/services/corrected-distances'
 import { emptyObstacleInput } from '@/modules/performance/services/obstacle-constraint'
 import { OPERATIONS } from '@/core/logic/performance.correction-sources'
+import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
 
-type Fields = Pick<FlightPrepDraft, 'fuel' | 'performance'>
+type Fields = Pick<FlightPrepDraft, 'fuel' | 'electric' | 'weather' | 'performance'>
 
-function collect(fuel: FuelPlanning, step: PerformanceStep): Fields {
+function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPlanning, isElectric: boolean): Fields {
   const { pa } = step
+  const weather = useWeatherInputsStore()
   return {
-    fuel: {
+    weather: { temperature: weather.temperature, temperatureUnit: weather.temperatureUnit, ...(weather.sourceOf('temperature') ? { source: weather.sourceOf('temperature')! } : {}) },
+    fuel: isElectric ? { method: '', sequence: '', directTripFuel: '', consumption: '', trip: '', reserve: '' } : {
       method: fuel.method.value as Fields['fuel']['method'],
       sequence: fuel.sequence.value,
       directTripFuel: fuel.directTripFuel.value,
+      directTripFuelUnit: fuel.directTripFuelUnit.value,
       consumption: fuel.consumption.value,
+      consumptionUnit: fuel.consumptionUnit.value,
       trip: fuel.trip.value,
       reserve: fuel.reserve.value,
     },
+    ...(isElectric ? { electric: { available: electric.available.value, power: electric.power.value, minutes: electric.minutes.value, reserveMinutes: electric.reserveMinutes.value } } : {}),
     performance: {
       temperature: step.temperature.value,
+      temperatureUnit: step.temperatureUnit.value,
       pressureAltitude: {
         method: pa.method.value,
         direct: pa.direct.value,
+        directUnit: pa.directUnit.value,
         qnh: pa.draft.qnh,
-        qnhUnit: pa.draft.qnhUnit as 'hPa',
+        qnhUnit: pa.draft.qnhUnit as QnhUnit,
         elevation: pa.draft.elevation,
         elevationUnit: pa.draft.elevationUnit as 'm' | 'ft',
       },
@@ -46,9 +56,9 @@ function collect(fuel: FuelPlanning, step: PerformanceStep): Fields {
 
 /** True when the pilot has entered nothing; units alone are preferences, not input. */
 function isBlank(f: Fields): boolean {
-  const { fuel, performance: p } = f
+  const { fuel, electric, weather, performance: p } = f
   const blank = (...values: string[]) => values.every((v) => v === '')
-  return blank(fuel.method, fuel.sequence, fuel.directTripFuel, fuel.consumption, fuel.trip, fuel.reserve,
+  return (!weather || blank(weather.temperature)) && (!electric || blank(electric.available, electric.power, electric.minutes, electric.reserveMinutes)) && blank(fuel.method, fuel.sequence, fuel.directTripFuel, fuel.consumption, fuel.trip, fuel.reserve,
       p.temperature, p.pressureAltitude.method, p.pressureAltitude.direct, p.pressureAltitude.qnh, p.pressureAltitude.elevation,
       p.obstacle.height, p.obstacle.distance)
     && OPERATIONS.every((op) => blank(p.corrections[op].headwind, p.corrections[op].slope, p.safetyFactors[op].custom)
@@ -61,29 +71,46 @@ function isBlank(f: Fields): boolean {
  * validation; acknowledgements are never stored, and any restore changes the
  * inputs, which already invalidates a prior acknowledgement.
  */
-export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep) {
+export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPlanning) {
   const mb = useMassBalanceStore()
   const drafts = useFlightPrepDraftStore()
 
   function current(): FlightPrepDraft | null {
     // Never called with demo inputs: nothing is scheduled while a demo runs and starting one flushes first.
     if (!mb.aircraft) return null
-    const fields = collect(fuel, step)
+    const fields = collect(fuel, step, electric, mb.aircraft?.powertrain === 'electric')
     return isBlank(fields) ? null : { aircraftId: mb.aircraft.id, savedAt: new Date().toISOString(), ...fields }
   }
 
   function apply(draft: FlightPrepDraft): void {
     const { fuel: f, performance: p } = draft
     // Method first: changing it clears the dependent fuel fields.
-    fuel.method.value = f.method
-    fuel.sequence.value = fuel.sequences.value.includes(f.sequence) ? f.sequence : ''
-    fuel.directTripFuel.value = f.directTripFuel
-    fuel.consumption.value = f.consumption
-    fuel.trip.value = f.trip
-    fuel.reserve.value = f.reserve
+    const isElectric = mb.aircraft?.powertrain === 'electric'
+    electric.available.value = isElectric ? draft.electric?.available ?? '' : ''
+    electric.power.value = isElectric ? draft.electric?.power ?? '' : ''
+    electric.minutes.value = isElectric ? draft.electric?.minutes ?? '' : ''
+    electric.reserveMinutes.value = isElectric ? draft.electric?.reserveMinutes ?? '' : ''
+    fuel.method.value = isElectric ? '' : f.method
+    fuel.sequence.value = !isElectric && fuel.sequences.value.includes(f.sequence) ? f.sequence : ''
+    fuel.directTripFuel.value = isElectric ? '' : f.directTripFuel
+    fuel.directTripFuelUnit.value = isElectric ? 'kg' : f.directTripFuelUnit ?? 'kg'
+    fuel.consumption.value = isElectric ? '' : f.consumption
+    fuel.consumptionUnit.value = isElectric ? 'kg' : f.consumptionUnit ?? 'kg'
+    fuel.trip.value = isElectric ? '' : f.trip
+    fuel.reserve.value = isElectric ? '' : f.reserve
+    const weather = useWeatherInputsStore()
+    if (draft.weather) {
+      weather.temperature = draft.weather.temperature
+      weather.temperatureUnit = draft.weather.temperatureUnit ?? '°C'
+      if (draft.weather.source) weather.sources.temperature = { source: draft.weather.source, value: JSON.stringify([weather.temperature, weather.temperatureUnit]) }
+      else delete weather.sources.temperature
+    }
     const { pa } = step
     step.temperature.value = p.temperature
+    step.temperatureUnit.value = p.temperatureUnit ?? '°C'
     pa.method.value = p.pressureAltitude.method
+    // Unit before text: a unit change converts the existing text.
+    pa.directUnit.value = p.pressureAltitude.directUnit ?? 'ft'
     pa.direct.value = p.pressureAltitude.direct
     pa.draft.qnhUnit = p.pressureAltitude.qnhUnit
     pa.draft.qnh = p.pressureAltitude.qnh
@@ -104,7 +131,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep) {
       fuel: { method: '', sequence: '', directTripFuel: '', consumption: '', trip: '', reserve: '' },
       performance: {
         temperature: '',
-        pressureAltitude: { method: '', direct: '', qnh: '', qnhUnit: 'hPa', elevation: '', elevationUnit: step.pa.draft.elevationUnit as 'm' | 'ft' },
+        pressureAltitude: { method: '', direct: '', qnh: '', qnhUnit: step.pa.draft.qnhUnit as QnhUnit, elevation: '', elevationUnit: step.pa.draft.elevationUnit as 'm' | 'ft' },
         corrections: emptyCorrectionInputs(),
         safetyFactors: defaultSafetyFactors(),
         obstacle: emptyObstacleInput(),
@@ -133,7 +160,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep) {
   // Keep what was typed before the demo copy replaces the inputs; nothing is scheduled while it runs.
   watch(() => mb.isDemoActive, (active) => { if (active) drafts.flushPendingSave() }, { flush: 'sync' })
 
-  watch(() => JSON.stringify([mb.aircraft?.id, collect(fuel, step)]), () => {
+  watch(() => JSON.stringify([mb.aircraft?.id, collect(fuel, step, electric, mb.aircraft?.powertrain === 'electric')]), () => {
     const id = mb.aircraft?.id
     if (id && !mb.isDemoActive) drafts.scheduleSave(id, current())
   })
@@ -147,7 +174,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep) {
 
   /** The entries as typed now, for a handover file. */
   function snapshotEntries(): Fields {
-    return collect(fuel, step)
+    return collect(fuel, step, electric, mb.aircraft?.powertrain === 'electric')
   }
 
   /** Put received entries into the inputs; the autosave then keeps them as this device's own draft. */

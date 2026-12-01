@@ -19,7 +19,7 @@ function field(view: VueWrapper, caption: string) {
 async function fillLookup(view: VueWrapper, mass: string, pressureAltitude: string, temperature: string) {
   await field(view, 'Enter pressure altitude directly').setValue(true)
   await field(view, 'Mass (kg)').setValue(mass)
-  await field(view, 'Pressure altitude (ft)').setValue(pressureAltitude)
+  await field(view, 'Pressure altitude').setValue(pressureAltitude)
   await field(view, 'Temperature (°C)').setValue(temperature)
 }
 const results = (view: VueWrapper) => view.find('[aria-label="Base performance distances"]')
@@ -53,18 +53,18 @@ it('formats supported ranges without rounding lookup boundaries', async () => {
   await field(view, 'Mass (kg)').setValue('999.97')
   expect(results(view).exists()).toBe(false)
   await field(view, 'Mass (kg)').setValue('999.96')
-  await field(view, 'Pressure altitude (ft)').setValue('2000')
+  await field(view, 'Pressure altitude').setValue('2000')
   expect(results(view).exists()).toBe(false)
-  await field(view, 'Pressure altitude (ft)').setValue('1999.96')
+  await field(view, 'Pressure altitude').setValue('1999.96')
   await field(view, 'Temperature (°C)').setValue('20')
   expect(results(view).exists()).toBe(false)
   await field(view, 'Temperature (°C)').setValue('0.04')
-  await field(view, 'Pressure altitude (ft)').setValue('0.04')
+  await field(view, 'Pressure altitude').setValue('0.04')
   await field(view, 'Mass (kg)').setValue('800.04')
   expect(results(view).exists()).toBe(true)
-  await field(view, 'Pressure altitude (ft)').setValue('0.03')
+  await field(view, 'Pressure altitude').setValue('0.03')
   expect(results(view).exists()).toBe(true)
-  await field(view, 'Pressure altitude (ft)').setValue('0.04')
+  await field(view, 'Pressure altitude').setValue('0.04')
   await field(view, 'Temperature (°C)').setValue('0.03')
   expect(results(view).exists()).toBe(true)
 })
@@ -149,7 +149,7 @@ it('composes the manual runway panel without letting runway entry create raw dis
   // Field elevation is never copied into pressure altitude, and no method is preselected.
   expect(view.text()).toContain('No method selected')
   await field(view, 'Enter pressure altitude directly').setValue(true)
-  expect((field(view, 'Pressure altitude (ft)').element as HTMLInputElement).value).toBe('')
+  expect((field(view, 'Pressure altitude').element as HTMLInputElement).value).toBe('')
 })
 
 async function mountReady() {
@@ -185,13 +185,12 @@ it('derives pressure altitude from QNH and elevation and uses the unrounded valu
   expect(view.get('[aria-label="Derived pressure altitude"]').text()).toContain('1864 ft')
   expect(view.text()).not.toContain('The lookup uses the unrounded value.')
   expect(view.text()).toContain('Field elevation source: Entered by you.')
-  expect(results(view).text()).toContain('228.6 m')
+  expect(results(view).text()).toContain('228.7 m')
   expect(results(view).text()).toContain('1864 ft, derived from QNH and field elevation')
-  // Raw PA 1854.494043 ft gives 228.544940 m; using displayed 1855 ft would give 228.6 m.
+  // Raw PA 1854.494043 ft gives 228.544940 m, displayed rounded up as 228.6 m.
   await field(view, 'Pressure-altitude field elevation').setValue('454.36536')
   expect(view.get('[aria-label="Derived pressure altitude"]').text()).toContain('1855 ft')
-  expect(results(view).text()).toContain('228.5 m')
-
+  expect(results(view).text()).toContain('228.6 m')
 })
 
 it('keeps the direct entry untouched across method changes and clears results on every change', async () => {
@@ -207,7 +206,7 @@ it('keeps the direct entry untouched across method changes and clears results on
   await fillDerived(view, '1013.25', 'hPa', '100', 'ft')
   await field(view, 'Enter pressure altitude directly').setValue(true)
   expect(results(view).exists()).toBe(true)
-  expect((field(view, 'Pressure altitude (ft)').element as HTMLInputElement).value).toBe('1000')
+  expect((field(view, 'Pressure altitude').element as HTMLInputElement).value).toBe('1000')
   expect(results(view).text()).toContain('220.0 m')
 })
 
@@ -393,4 +392,23 @@ it('refuses source assessment for a Draft or a profile without complete base tab
   await view.get('#performance-aircraft').setValue(fleet.profiles[1]!.id)
   await assessButton(view).trigger('click')
   expect(assessment(view).text()).toContain('This profile is a Draft')
+})
+
+it('collapses the pressure-altitude method details and places each unit selector right after its numeric field', async () => {
+  const view = await mountReady()
+  await field(view, 'Derive from QNH and field elevation').setValue(true)
+  const method = view.get('details.method-limits')
+  expect(method.attributes('open')).toBeUndefined()
+  for (const [valueId, unitId] of [['pa-qnh', 'pa-qnh-unit'], ['pa-elevation', 'pa-elevation-unit']]) {
+    const numericLabel = view.get(`#${valueId}`).element.closest('label')!
+    expect(numericLabel.nextElementSibling?.querySelector(`select#${unitId}`)).not.toBeNull()
+    expect(view.get(`label[for="${unitId}"]`).text()).toContain('unit')
+  }
+})
+
+it.each(['takeoff', 'landing'])('offers a minus-capable keyboard for %s headwind and runway slope', async (operation) => {
+  const view = await mountReady()
+  for (const name of ['headwind', 'slope']) {
+    expect(view.get(`#performance-${operation}-${name}`).attributes('inputmode')).toBe('text')
+  }
 })

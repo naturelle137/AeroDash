@@ -40,6 +40,8 @@ When a passenger profile is selected, the system shall copy its mass into that s
 
 When a station mass is edited manually, the system shall retain the entered mass until another explicit change.
 
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts` (copy in station unit, manual replacement).
+
 ### REQ-UI-007
 
 Retired ID; reserved for historical references.
@@ -47,6 +49,8 @@ Retired ID; reserved for historical references.
 ### REQ-UI-008: Input Out of Range Warning
 
 If QNH is outside 950–1100 hPa or temperature is outside −40–50 °C, then the system shall emit WARNING `WARN-UI-001` identifying the out-of-range input.
+
+**Status:** Implemented for Performance QNH (950–1100 hPa) and temperature (−40–50 °C). Tests: `frontend/src/modules/performance/views/PerformanceView.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
 
 ### REQ-UI-009: Category Change Recalculation
 
@@ -72,7 +76,7 @@ When the user activates the dedicated information icon adjacent to a complex dat
 
 When Flight Preparation presents contextual explanations, the system shall provide English and German text for the supported terms.
 
-**Status:** Implemented. Test: `frontend/src/shared/components/__tests__/InfoPopover.spec.ts` (activation and explanation).
+**Status:** Implemented for Performance, Weather and the manual runway entry (METAR, TAF, QNH source and validity time, true or magnetic direction, model QNH estimate, TORA, TODA, LDA, surface condition), Mass & Balance (loading stations, zero-fuel mass, CG, landing CG) and Fuel & Endurance (usable fuel, reserve, burn sequence, energy budget and results). Tests: `frontend/src/shared/components/__tests__/InfoPopover.spec.ts` (activation and explanation), `frontend/tests/offline-production/contextual-help.spec.ts` (keyboard, touch target, offline).
 
 ### REQ-UI-013: SemVer and Date Display
 
@@ -80,9 +84,13 @@ The system shall display its current semantic version in the About view.
 
 The system shall display the release date of the current version in the About view, or “unknown” when unavailable.
 
+**Status:** Implemented. Test: `frontend/src/views/__tests__/AboutView.spec.ts`.
+
 ### REQ-UI-014: Unverified Data Toggle
 
 The system shall provide a toggle control adjacent to each Unverified data field that transitions the status to Verified upon user activation.
+
+**Status:** Partial. Aircraft profiles are verified through the sign-off dialog (`frontend/src/modules/aircraft/components/VerifyProfileDialog.vue`), not an inline toggle per field. Airport runway fields (`ManualRunwayPanel.vue`) and weather fields (`WeatherPanel.vue`, `TafView.vue`, `ManualWindComponentPanel.vue`) are labelled unverified but have no toggle; verification is not persisted for them (see REQ-UI-016).
 
 ### REQ-UI-015: Unverified Data Export Warning
 
@@ -107,6 +115,8 @@ When Save or Export is triggered with a factor below the greater of the POH mini
 ### REQ-UI-018: Severity-Based Notification Rendering
 
 When an INFO notification is active, the system shall render it as a toast or banner.
+
+**Status:** Implemented for the session-restore INFO banner, which the pilot can dismiss. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
 
 ### REQ-UI-019: CG Envelope Polygon Rendering
 
@@ -142,9 +152,17 @@ While editing a persisted aircraft profile, the system shall display its powertr
 
 While an operational-range warning is active, the system shall allow entry confirmation.
 
+When a QNH or temperature entry is confirmed, the system shall mark its `WARN-UI-001` notice as confirmed by the pilot while keeping the warning active in the summary and Briefing Pack.
+
+When the confirmed value, its unit or source, or the aircraft changes, or the draft is restored or the page reloads, the system shall clear the confirmation.
+
+**Status:** Implemented for Performance QNH and temperature. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+
 ### REQ-UI-025: Category display
 
 When category-dependent limits change, the system shall update their displayed values.
+
+**Status:** Implemented. Test: `frontend/tests/e2e/features/phase-a-fleet-management/certification-category-switch.feature`.
 
 ### REQ-UI-026: Multi-sequence trend
 
@@ -156,6 +174,8 @@ While an aircraft has multiple fuel sequences, the system shall render the burn-
 
 The system shall display its release date in the About view.
 
+**Status:** Implemented. Test: `frontend/src/views/__tests__/AboutView.spec.ts`.
+
 ### REQ-UI-028: Unverified review action
 
 While the unverified-data warning is displayed, the system shall offer a review action listing every unverified parameter.
@@ -166,17 +186,25 @@ While the unverified-data warning is displayed, the system shall offer a review 
 
 While the low-factor export warning is active, the system shall offer a confirmation action.
 
+**Status:** Implemented for Briefing Pack print and PDF: the `CRIT-UI-002` dialog offers continue or return. Test: `frontend/src/modules/export/mb-print.int.spec.ts`.
+
 ### REQ-UI-030: Warning rendering
 
 When a WARNING notification is active, the system shall render it as a dismissible alert or field indicator.
+
+**Status:** Implemented for the Mass & Balance banner. Dismissal is not stored and hides only that banner; a changed, or resolved and recurring, WARNING shows again; calculation, notifications list, export gate and summary are unchanged. Performance `WARN-UI-001` renders as a field alert. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`; `frontend/src/modules/performance/views/PerformanceView.spec.ts`; `frontend/tests/e2e/features/phase-b-flight-preparation/severity-rendering.feature`.
 
 ### REQ-UI-031: Critical rendering
 
 When a CRITICAL notification is active, the system shall render it as a blocking modal or flashing alert.
 
+**Status:** Implemented for the Mass & Balance banner as a flashing alert (1 flash per second) without dismiss control; with `prefers-reduced-motion` it is static, and a text label and thicker border carry the meaning. Export `CRIT-UI-001` and `CRIT-UI-002` render as blocking modal dialogs. Tests: as REQ-UI-030; `frontend/src/modules/export/mb-print.int.spec.ts`.
+
 ### REQ-UI-032: Flight-state points
 
 The system shall overlay the ZFM CG point on the loading chart.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (ZFM, TOM and LM markers).
 
 ### REQ-UI-033: Burn-region overlay
 
@@ -188,33 +216,49 @@ While an aircraft has multiple fuel sequences, the system shall overlay the burn
 
 When a selected catalogue model declares an electric powertrain during profile creation, the system shall preselect `Electric`.
 
+**Status:** Implemented. Test: `frontend/src/modules/aircraft/components/__tests__/IdentitySection.spec.ts` (catalogue hint).
+
 ### REQ-UI-035: Powertrain override
 
 When creating an aircraft profile, the system shall allow the pilot to override the preselected powertrain.
+
+**Status:** Implemented. Test: `frontend/src/modules/aircraft/components/__tests__/IdentitySection.spec.ts` (radio choice after a hint).
 
 ### REQ-UI-036: Electric battery section
 
 While an aircraft is electric, the wizard and editor shall show the Battery Pack section.
 
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts` (editor), `frontend/tests/e2e/features/phase-a-fleet-management/electric-aircraft-wizard.feature` (wizard).
+
 ### REQ-UI-037: Combustion battery section
 
 While an aircraft is combustion-powered, the wizard and editor shall hide the Battery Pack section.
+
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts` (editor), `frontend/tests/e2e/features/phase-a-fleet-management/electric-aircraft-wizard.feature` (wizard).
 
 ### REQ-UI-038: Editor powertrain controls
 
 While editing a persisted aircraft profile, the system shall provide no input control that writes to powertrain.
 
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts`, `frontend/src/modules/aircraft/components/__tests__/IdentitySection.spec.ts` (locked powertrain).
+
 ### REQ-UI-039: Editor catalogue mismatch
 
 When a different-powertrain catalogue model is selected while editing a persisted profile, the system shall retain the stored powertrain value.
+
+**Status:** Implemented. Test: `frontend/src/modules/aircraft/components/__tests__/IdentitySection.spec.ts` (hints ignored while locked).
 
 ### REQ-UI-040: Takeoff point overlay
 
 The system shall overlay the takeoff CG point on the loading chart.
 
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (TOM marker).
+
 ### REQ-UI-041: Landing point overlay
 
 The system shall overlay the landing CG point on the loading chart.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (LM marker).
 
 ## Design References
 
@@ -224,70 +268,113 @@ The system shall overlay the landing CG point on the loading chart.
 
 When displaying Flight Preparation, the system shall place Fuel/Endurance before Performance in visual, DOM, keyboard and sticky navigation order.
 
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts`; the homepage Flight Preparation order is also tested in `frontend/src/views/__tests__/HomeView.spec.ts`.
+
 ### REQ-UI-043: Inline units
 
 When displaying QNH, pressure-altitude field elevation or manual runway quantities, the system shall place the accessibly named unit selector directly right of its numeric field without a separate visible unit heading.
+
+**Status:** Implemented for manual runway quantities, tested in `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`; QNH and pressure-altitude field elevation in `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts` and `frontend/src/modules/performance/views/PerformanceView.spec.ts`.
 
 ### REQ-UI-044: Pressure-altitude method details
 
 When displaying QNH-derived pressure-altitude inputs, the system shall initially collapse the expandable NOAA/NWS method explanation.
 
+**Status:** Implemented. Test: `frontend/src/modules/performance/views/PerformanceView.spec.ts`.
+
 ### REQ-UI-046: Performance navigation
 
 The system shall expose Performance through the homepage Flight Preparation section and its standalone route without a separate top-level navigation entry.
+
+**Status:** Implemented. Test: `frontend/src/views/__tests__/HomeView.spec.ts`; the navigation list of `App.vue` has no Performance entry in the navigation list of `App.vue`.
 
 ### REQ-UI-047: Performance icon
 
 When displaying the homepage Performance entry, the system shall show its icon with the same size, alignment and visual treatment as Mass & Balance.
 
+**Status:** Implemented. Test: `frontend/src/views/__tests__/HomeView.spec.ts`.
+
 ### REQ-UI-048: Demo start
 
 When the pilot starts a demo on a loaded Mass & Balance plan, the system shall edit an in-memory copy of the plan and show a persistent "DEMO" indicator with a discard control.
+
+**Status:** Implemented. Test: `frontend/tests/e2e/features/phase-b-flight-preparation/demo-what-if.feature`.
 
 ### REQ-UI-049: Demo isolation
 
 While a demo is active, the system shall not write the demo copy to local storage and shall not offer printing of the briefing pack.
 
+**Status:** Implemented. Test: `frontend/tests/e2e/features/phase-b-flight-preparation/demo-what-if.feature` (no write to the saved plan); the Briefing Pack is not rendered while a demo is active (`MassBalanceView.vue`) without a dedicated test.
+
 ### REQ-UI-050: Demo discard
 
 When the pilot discards the demo, the system shall restore the saved plan and its results unchanged.
+
+**Status:** Implemented. Test: `frontend/tests/e2e/features/phase-b-flight-preparation/demo-what-if.feature`.
 
 ### REQ-UI-051: Demo session inputs
 
 When the pilot discards a demo, the system shall restore the fuel burn sequence, fuel planning inputs and Performance inputs to their values from before the demo started.
 
+**Status:** Implemented. Test: `frontend/src/shared/composables/useDemoScratch.int.spec.ts`.
+
 ### REQ-UI-052: Demo unit preferences
 
 While a demo is active, the system shall keep unit preference changes in memory and restore the previous preferences when the demo ends.
+
+**Status:** Implemented. Tests: `frontend/src/shared/composables/useDemoScratch.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/demo-what-if.feature`.
 
 ### REQ-UI-053: Signed Performance inputs
 
 When entering headwind or runway slope for takeoff or landing, the system shall allow negative values with the device keyboard.
 
+**Status:** Implemented for Performance headwind and runway slope. Test: `frontend/src/modules/performance/views/PerformanceView.spec.ts`; `DecimalInput` offers a minus-capable keyboard (`frontend/src/shared/components/__tests__/DecimalInput.spec.ts`).
+
 ### REQ-UI-054: Instructor notes
 
 When the user adds, edits or deletes an instructor note anchored to a Mass & Balance result, takeoff or landing distance, or displayed result warning, the system shall store it on the device with its self-declared author and show it beside the results.
+
+**Status:** Implemented. Tests: `frontend/src/modules/annotations/annotations.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/instructor-notes.feature`.
 
 ### REQ-UI-055: Notes never mask warnings
 
 The system shall display instructor notes separately from system notifications and shall not let a note clear, hide or alter any system notification.
 
+**Status:** Implemented. Tests: `frontend/src/modules/annotations/annotations.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/instructor-notes.feature`.
+
 ### REQ-UI-056: Mobile Wind focus
 
 When a Flight Prep wind input receives keyboard focus on a mobile viewport, the system shall keep it visible above the fixed navigation and Briefing Pack action.
+
+**Status:** Implemented. Tests: `manual-wind-components.feature` (wind controls reachable), `mobile-input-visibility.feature` (390x844 and 375x667).
 
 ### REQ-UI-057: Mobile Flight Prep visibility
 
 When a pilot scrolls or focuses Flight Prep fields and active obstacle warnings on a mobile viewport, the system shall allow them to appear fully clear of fixed navigation and actions.
 
+**Status:** Implemented. Tests: `obstacle-constraint.feature` (obstacle fields and warning), `mobile-input-visibility.feature` (390x844 and 375x667: Mass & Balance loading, fuel, performance, runway, pressure altitude, wind and weather inputs).
+
 ### REQ-UI-058: Active preparation notifications
 
 The Flight Preparation view shall display current WARNING and CRITICAL notifications from shared preparation state.
+
+**Status:** Implemented. Tests: `frontend/tests/offline-production/live-warning-pack.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
 
 ### REQ-UI-059: Unavailable assessments
 
 The Flight Preparation view shall identify unavailable assessments alongside the notification summary.
 
+**Status:** Implemented. Tests: `frontend/tests/offline-production/live-warning-pack.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
+
 ### REQ-UI-060: Advisory summary
 
 The Flight Preparation view shall identify the notification summary as advisory and not a flight approval or suitability verdict.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
+
+
+### REQ-UI-061: Unsaved aircraft edits
+
+If the pilot leaves the aircraft editor with unsaved changes, then the system shall ask in an in-app dialog, focused on keeping the edits, before discarding them.
+
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts`, `frontend/tests/e2e/features/phase-a-fleet-management/editor-unsaved-changes.feature`.

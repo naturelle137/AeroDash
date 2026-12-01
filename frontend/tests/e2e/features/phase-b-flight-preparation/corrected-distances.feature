@@ -25,7 +25,7 @@ Feature: Corrected takeoff and landing distances
     And the pilot selects manual configuration "<configuration>"
     And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     Then the corrected takeoff distances are <state>
-    When the pilot enters takeoff headwind "-2" kt and slope "1" %
+    When the pilot enters takeoff headwind "-2,0" kt and slope "1,0" %
     Then the corrected takeoff distances are <outcome>
     And the corrected distance evidence is captured as "<registration>-<width>"
 
@@ -301,6 +301,22 @@ Feature: Corrected takeoff and landing distances
     And pilot-entered additive wind corrections work for both operations
     And the pilot-entered landing wind correction order changes the corrected distances
     And the corrected distance evidence is captured as "pilot-wind-<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
+  Scenario Outline: An ambiguous thousands comma in an additive correction is not applied
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
+    And the pilot opens Performance
+    And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "2000" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot enters takeoff headwind "-2" kt and slope "1" %
+    And the pilot enters landing headwind "-2" kt and slope "-1" %
+    Then an additive wind correction of "1,200" metres is refused with both readings for both operations
 
     Examples:
       | width | height |

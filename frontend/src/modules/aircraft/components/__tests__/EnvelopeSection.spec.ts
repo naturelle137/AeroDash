@@ -136,7 +136,7 @@ describe('EnvelopeSection — graph type', () => {
       props: { modelValue: [makeCategory({ graphType: 'arm' })], sectionId: 'test' },
     })
     const th = wrapper.find('.envelope-table th')
-    expect(th.text()).toBe('Arm')
+    expect(th.text()).toBe('Arm (unit missing)')
   })
 
   it('shows "Moment" as column header when graphType is moment', () => {
@@ -144,7 +144,7 @@ describe('EnvelopeSection — graph type', () => {
       props: { modelValue: [makeCategory({ graphType: 'moment' })], sectionId: 'test' },
     })
     const th = wrapper.find('.envelope-table th')
-    expect(th.text()).toBe('Moment')
+    expect(th.text()).toBe('Moment (unit missing)')
   })
 
   it('switching graph type to moment emits updated category', async () => {

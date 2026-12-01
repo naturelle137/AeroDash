@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ambiguousCommaMessage, parseDecimalNumber } from './decimal-text'
 import { FT_TO_M } from './unit-conversion-constants'
 
 /**
@@ -68,10 +69,17 @@ export function isDampGrassCondition(type: string, condition: string): boolean {
 
 export const MAX_AERODROME_LENGTH = 40
 export const MAX_DESIGNATOR_LENGTH = 20
+export const MAX_AIRPORT_NAME_LENGTH = 60
+/** Upper bound for a declared slope; anything steeper is far outside a usable runway and is more likely a typo. */
+export const MAX_DECLARED_SLOPE_PERCENT = 20
+export const SLOPE_DIRECTIONS = ['up', 'down'] as const
+export type SlopeDirection = (typeof SLOPE_DIRECTIONS)[number]
 
 /** Raw form state: every field is text so an empty field can never become zero. */
 export type ManualRunwayDraft = {
   aerodrome: string
+  /** Optional full airport name; blank means not declared. */
+  airportName: string
   designator: string
   /** Optional pilot-entered runway heading in degrees (1–360); never derived from the designator. */
   heading: string
@@ -82,6 +90,12 @@ export type ManualRunwayDraft = {
   /** Optional; blank means no TODA is declared. */
   toda: string
   todaUnit: string
+  /** Optional; blank means no ASDA is declared. Shown as declared, never compared. */
+  asda: string
+  asdaUnit: string
+  /** Optional slope magnitude in percent in the direction of the designator; needs an explicit direction. */
+  slope: string
+  slopeDirection: string
   fieldElevation: string
   fieldElevationUnit: string
   surfaceType: string
@@ -99,12 +113,12 @@ export type ManualRunwayDraft = {
 export type ManualRunwayField = keyof ManualRunwayDraft
 
 export const EMPTY_MANUAL_RUNWAY_DRAFT: Readonly<ManualRunwayDraft> = Object.freeze({
-  aerodrome: '', designator: '', heading: '', tora: '', toraUnit: '', lda: '', ldaUnit: '', toda: '', todaUnit: '',
+  aerodrome: '', airportName: '', designator: '', heading: '', tora: '', toraUnit: '', lda: '', ldaUnit: '', toda: '', todaUnit: '', asda: '', asdaUnit: '', slope: '', slopeDirection: '',
   fieldElevation: '', fieldElevationUnit: '', surfaceType: '', surfaceCondition: '', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '',
 })
 
 export function hasManualRunwayDraftContent(draft: ManualRunwayDraft): boolean {
-  return (['aerodrome', 'designator', 'heading', 'tora', 'lda', 'toda', 'fieldElevation', 'surfaceType', 'surfaceCondition', 'surfaceDepthCm', 'snowType', 'source', 'effectiveDate', 'expiryDate'] as const).some((field) => draft[field].trim() !== '')
+  return (['aerodrome', 'airportName', 'designator', 'heading', 'tora', 'lda', 'toda', 'asda', 'slope', 'slopeDirection', 'fieldElevation', 'surfaceType', 'surfaceCondition', 'surfaceDepthCm', 'snowType', 'source', 'effectiveDate', 'expiryDate'] as const).some((field) => draft[field].trim() !== '')
 }
 
 /** Control characters are never part of a runway or aerodrome identity. */
@@ -127,11 +141,17 @@ const date = z.iso.date()
 
 export const ManualRunwaySchema = z.object({
   aerodrome: identity(MAX_AERODROME_LENGTH),
+  airportName: identity(MAX_AIRPORT_NAME_LENGTH).optional(),
   designator: identity(MAX_DESIGNATOR_LENGTH),
   heading: z.number().finite().min(1).max(360).optional(),
   tora: positiveDistance,
   lda: positiveDistance,
   toda: positiveDistance.optional(),
+  asda: positiveDistance.optional(),
+  slope: z.object({
+    percent: z.number().finite().positive().max(MAX_DECLARED_SLOPE_PERCENT),
+    direction: z.enum(SLOPE_DIRECTIONS),
+  }).strict().optional(),
   fieldElevation: z.object({
     value: z.number().finite(),
     unit: z.enum(FIELD_ELEVATION_UNITS),
@@ -161,6 +181,7 @@ export const ManualRunwaySchema = z.object({
 }).strict()
 export type ManualRunway = {
   aerodrome: string
+  airportName?: string
   designator: string
   /** Pilot-entered heading in degrees (1–360); absent when not entered. */
   heading?: number
@@ -171,12 +192,18 @@ export type ManualRunway = {
   lda: { value: number; unit: RunwayLengthUnit }
   /** Declared take-off distance available (clearway included); absent when not declared. */
   toda?: { value: number; unit: RunwayLengthUnit }
+  /** Declared accelerate-stop distance available; informational only, never used in a calculation. */
+  asda?: { value: number; unit: RunwayLengthUnit }
+  /** Declared slope magnitude and direction of the designated runway direction; unverified. */
+  slope?: { percent: number; direction: SlopeDirection }
   fieldElevation: { value: number; unit: FieldElevationUnit }
   /** `depthCm` is pilot-entered, only for paved standing water and slush, and always > 0. */
   surface: { type: SurfaceType; condition: SurfaceCondition; depthCm?: number; snowType?: SnowType; dampConfirmed?: true }
 }
 
-export const MANUAL_RUNWAY_RECORD_VERSION = 3 as const
+/** Fields introduced in record version 4; earlier versions load with them undeclared. */
+const UNDECLARED_IN_V3 = { airportName: true, asda: true, slope: true } as const
+export const MANUAL_RUNWAY_RECORD_VERSION = 4 as const
 export const ManualRunwayRecordSchema = z.object({
   schemaVersion: z.literal(MANUAL_RUNWAY_RECORD_VERSION),
   savedAt: z.iso.datetime(),
@@ -197,34 +224,7 @@ export type ManualRunwayValidation =
   | { status: 'valid'; runway: ManualRunway }
   | { status: 'invalid'; errors: Partial<Record<ManualRunwayField, string>> }
 
-// Decimal/scientific notation only; Number() also accepts hexadecimal, binary and blank text.
-const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
-
-const AMBIGUOUS_COMMA = /^([+-]?\d+),(\d{3})$/
-
-/**
- * Accepts one decimal comma or point with equal results. Repeated separators, or a
- * comma together with a point, are rejected. With `thousandsAmbiguous`, a comma followed
- * by exactly three digits could be a decimal or a grouping separator, so it is not guessed.
- */
-function parseDecimal(text: string, thousandsAmbiguous = false): number | null {
-  let trimmed = text.trim()
-  if (trimmed.includes(',')) {
-    if (trimmed.includes('.') || trimmed.indexOf(',') !== trimmed.lastIndexOf(',')) return null
-    if (thousandsAmbiguous && AMBIGUOUS_COMMA.test(trimmed)) return null
-    trimmed = trimmed.replace(',', '.')
-  }
-  if (!DECIMAL.test(trimmed)) return null
-  const value = Number(trimmed)
-  return Number.isFinite(value) ? value : null
-}
-
-function ambiguousCommaMessage(text: string, label: string): string | null {
-  const match = AMBIGUOUS_COMMA.exec(text.trim())
-  if (!match) return null
-  const [, whole, fraction] = match
-  return `"${text.trim()}" is ambiguous for ${label}: it could mean ${whole}.${fraction} or ${whole}${fraction}. Enter it with a decimal point or without a separator.`
-}
+const parseDecimal = parseDecimalNumber
 
 function isUnit<T extends string>(units: readonly T[], value: string): value is T {
   return (units as readonly string[]).includes(value)
@@ -245,9 +245,13 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
   if (!isIdentity(designator, MAX_DESIGNATOR_LENGTH)) {
     errors.designator = `Enter a runway designator (1–${MAX_DESIGNATOR_LENGTH} characters).`
   }
+  const airportName = draft.airportName.trim()
+  if (airportName && !isIdentity(airportName, MAX_AIRPORT_NAME_LENGTH)) {
+    errors.airportName = `Enter an airport name of at most ${MAX_AIRPORT_NAME_LENGTH} characters without control characters, or leave it blank.`
+  }
   const heading = draft.heading.trim() === '' ? null : parseDecimal(draft.heading)
   if (draft.heading.trim() !== '' && (heading === null || heading < 1 || heading > 360)) errors.heading = 'Enter the runway heading as a number from 1 to 360 degrees, or leave it blank.'
-  const distance = (field: 'tora' | 'lda' | 'toda', unitField: 'toraUnit' | 'ldaUnit' | 'todaUnit', label: string) => {
+  const distance = (field: 'tora' | 'lda' | 'toda' | 'asda', unitField: 'toraUnit' | 'ldaUnit' | 'todaUnit' | 'asdaUnit', label: string) => {
     const value = parseDecimal(draft[field], true)
     if (value === null) errors[field] = ambiguousCommaMessage(draft[field], label) ?? `Enter ${label} as a finite decimal number.`
     else if (value <= 0) errors[field] = `${label} must be greater than zero.`
@@ -259,6 +263,25 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
   let toda: number | null = null
   if (draft.toda.trim() !== '') {
     toda = distance('toda', 'todaUnit', 'TODA')
+  }
+  let asda: number | null = null
+  if (draft.asda.trim() !== '') {
+    asda = distance('asda', 'asdaUnit', 'ASDA')
+  } else if (draft.asdaUnit !== '' && !isUnit(RUNWAY_LENGTH_UNITS, draft.asdaUnit)) {
+    errors.asdaUnit = 'Select the ASDA unit (m or ft), or leave it blank.'
+  }
+  let slopePercent: number | null = null
+  const slopeText = draft.slope.trim()
+  if (slopeText !== '') {
+    slopePercent = parseDecimal(slopeText, true)
+    if (slopePercent === null) errors.slope = ambiguousCommaMessage(slopeText, 'slope') ?? 'Enter the slope as a finite decimal number in percent.'
+    else if (slopePercent <= 0 || slopePercent > MAX_DECLARED_SLOPE_PERCENT) {
+      slopePercent = null
+      errors.slope = `Enter the slope as a percentage above 0 and up to ${MAX_DECLARED_SLOPE_PERCENT}; choose the direction separately, or leave it blank.`
+    }
+    if (!isUnit(SLOPE_DIRECTIONS, draft.slopeDirection)) errors.slopeDirection = 'Select whether the runway slopes up or down in the direction of the designator.'
+  } else if (draft.slopeDirection !== '') {
+    errors.slope = 'Enter the slope percentage for the selected direction, or clear the direction.'
   }
   const elevation = parseDecimal(draft.fieldElevation, true)
   if (elevation === null) errors.fieldElevation = ambiguousCommaMessage(draft.fieldElevation, 'field elevation') ?? 'Enter field elevation as a finite decimal number (zero and negative values are allowed).'
@@ -297,6 +320,7 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
   if (Object.keys(errors).length) return { status: 'invalid', errors }
   const runway = {
     aerodrome,
+    ...(airportName ? { airportName } : {}),
     designator,
     ...(heading !== null && !errors.heading ? { heading } : {}),
     ...(source ? { source } : {}),
@@ -305,6 +329,8 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
     tora: { value: tora!, unit: draft.toraUnit },
     lda: { value: lda!, unit: draft.ldaUnit },
     ...(toda !== null ? { toda: { value: toda, unit: draft.todaUnit } } : {}),
+    ...(asda !== null ? { asda: { value: asda, unit: draft.asdaUnit } } : {}),
+    ...(slopePercent !== null ? { slope: { percent: slopePercent, direction: draft.slopeDirection } } : {}),
     fieldElevation: { value: elevation!, unit: draft.fieldElevationUnit },
     surface: { type: surfaceType, condition: draft.surfaceCondition, ...(depthCm !== null ? { depthCm } : {}), ...(snowType !== null ? { snowType } : {}), ...(draft.surfaceDampConfirmed && isDampGrassCondition(draft.surfaceType, draft.surfaceCondition) ? { dampConfirmed: true as const } : {}) },
   }
@@ -318,6 +344,7 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
 export function draftFromManualRunway(runway: ManualRunway): ManualRunwayDraft {
   return {
     aerodrome: runway.aerodrome,
+    airportName: runway.airportName ?? '',
     designator: runway.designator,
     heading: runway.heading === undefined ? '' : String(runway.heading),
     source: runway.source ?? '',
@@ -329,6 +356,10 @@ export function draftFromManualRunway(runway: ManualRunway): ManualRunwayDraft {
     ldaUnit: runway.lda.unit,
     toda: runway.toda ? String(runway.toda.value) : '',
     todaUnit: runway.toda?.unit ?? '',
+    asda: runway.asda ? String(runway.asda.value) : '',
+    asdaUnit: runway.asda?.unit ?? '',
+    slope: runway.slope ? String(runway.slope.percent) : '',
+    slopeDirection: runway.slope?.direction ?? '',
     fieldElevation: String(runway.fieldElevation.value),
     fieldElevationUnit: runway.fieldElevation.unit,
     surfaceType: runway.surface.type,
@@ -340,11 +371,13 @@ export function draftFromManualRunway(runway: ManualRunway): ManualRunwayDraft {
 }
 
 export function sameManualRunway(a: ManualRunway, b: ManualRunway): boolean {
-  return a.aerodrome === b.aerodrome && a.designator === b.designator && a.heading === b.heading
+  return a.aerodrome === b.aerodrome && a.designator === b.designator && a.heading === b.heading && a.airportName === b.airportName
     && a.source === b.source && a.effectiveDate === b.effectiveDate && a.expiryDate === b.expiryDate
     && a.tora.value === b.tora.value && a.tora.unit === b.tora.unit
     && a.lda.value === b.lda.value && a.lda.unit === b.lda.unit
     && a.toda?.value === b.toda?.value && a.toda?.unit === b.toda?.unit
+    && a.asda?.value === b.asda?.value && a.asda?.unit === b.asda?.unit
+    && a.slope?.percent === b.slope?.percent && a.slope?.direction === b.slope?.direction
     && a.fieldElevation.value === b.fieldElevation.value && a.fieldElevation.unit === b.fieldElevation.unit
     && a.surface.type === b.surface.type && a.surface.condition === b.surface.condition
     && a.surface.depthCm === b.surface.depthCm && a.surface.snowType === b.surface.snowType && a.surface.dampConfirmed === b.surface.dampConfirmed
@@ -405,12 +438,17 @@ export function recoverManualRunwayRecord(raw: string | null): ManualRunwayRecov
     }
   }
   if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === 1) {
-    const legacy = z.object({ schemaVersion: z.literal(1), savedAt: z.iso.datetime(), runway: ManualRunwaySchema.omit({ effectiveDate: true, expiryDate: true, source: true }) }).strict().safeParse(value)
+    const legacy = z.object({ schemaVersion: z.literal(1), savedAt: z.iso.datetime(), runway: ManualRunwaySchema.omit({ effectiveDate: true, expiryDate: true, source: true, ...UNDECLARED_IN_V3 }) }).strict().safeParse(value)
     if (!legacy.success) return { status: 'corrupt' }
     value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION }
   }
   if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === 2) {
-    const legacy = z.object({ schemaVersion: z.literal(2), savedAt: z.iso.datetime(), runway: ManualRunwaySchema }).strict().safeParse(value)
+    const legacy = z.object({ schemaVersion: z.literal(2), savedAt: z.iso.datetime(), runway: ManualRunwaySchema.omit(UNDECLARED_IN_V3) }).strict().safeParse(value)
+    if (!legacy.success) return { status: 'corrupt' }
+    value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION }
+  }
+  if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === 3) {
+    const legacy = z.object({ schemaVersion: z.literal(3), savedAt: z.iso.datetime(), runway: ManualRunwaySchema.omit(UNDECLARED_IN_V3), weatherSurface: ManualRunwayRecordSchema.shape.weatherSurface }).strict().safeParse(value)
     if (!legacy.success) return { status: 'corrupt' }
     value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION }
   }
