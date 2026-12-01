@@ -76,7 +76,7 @@ When the user activates the dedicated information icon adjacent to a complex dat
 
 When Flight Preparation presents contextual explanations, the system shall provide English and German text for the supported terms.
 
-**Status:** Implemented. Test: `frontend/src/shared/components/__tests__/InfoPopover.spec.ts` (activation and explanation); Performance, Weather and the manual runway entry (METAR, TAF, QNH source and validity time, true or magnetic direction, model QNH estimate, TORA, TODA, LDA, surface condition) carry help controls, tested offline in `frontend/tests/offline-production/contextual-help.spec.ts`.
+**Status:** Implemented for Performance, Weather and the manual runway entry (METAR, TAF, QNH source and validity time, true or magnetic direction, model QNH estimate, TORA, TODA, LDA, surface condition), Mass & Balance (loading stations, zero-fuel mass, CG, landing CG) and Fuel & Endurance (usable fuel, reserve, burn sequence, energy budget and results). Tests: `frontend/src/shared/components/__tests__/InfoPopover.spec.ts` (activation and explanation), `frontend/tests/offline-production/contextual-help.spec.ts` (keyboard, touch target, offline).
 
 ### REQ-UI-013: SemVer and Date Display
 
