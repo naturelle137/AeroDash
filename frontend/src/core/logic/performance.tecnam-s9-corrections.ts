@@ -58,7 +58,7 @@ export function applyTecnamS9Corrections(input: S9CorrectionInput): S9Correction
   for (const value of [groundRoll, distanceOver50ft, headwindKt, slopePercent]) {
     if (!Number.isFinite(value)) throw new RangeError('S9 correction inputs must be finite numbers')
   }
-  if (!Object.hasOwn(TECNAM_S9_RULES, input.operation)) throw new RangeError('S9 operation must be takeoff or landing')
+  if (input.operation !== 'takeoff' && input.operation !== 'landing') throw new RangeError('S9 operation must be takeoff or landing')
   if (input.surface !== 'grass' && input.surface !== 'paved') throw new RangeError('S9 surface must be grass or paved')
   if (Math.abs(slopePercent) >= 100) throw new RangeError('Runway slope must be between -100 and 100 percent')
   if (groundRoll < 0 || distanceOver50ft < groundRoll) throw new RangeError('Distances must satisfy 0 <= ground roll <= distance over 50 ft')
