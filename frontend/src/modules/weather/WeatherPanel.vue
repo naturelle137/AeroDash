@@ -17,7 +17,14 @@ const emit = defineEmits<{ forecast: [value: { station: string; time: string; so
 type TafSource = { station: string; issued: string; validFrom: string; validTo: string; wind: TafWind }
 const taf = ref<TafSource | null>(null)
 const applicableTaf = computed(() => taf.value && props.selection && taf.value.station === props.selection.location ? taf.value : null)
-const age = (time: string): string => `${Math.max(0, Math.round((Date.now() - Date.parse(time)) / 60000))} min ago`
+const now = ref(Date.now())
+const age = (time: string): string => {
+  const minutes = Math.ceil((now.value - Date.parse(time)) / 60000)
+  return minutes < 1 ? 'less than 1 min ago' : `${minutes} min ago`
+}
+let ageTimer: ReturnType<typeof setInterval> | undefined
+const refreshAge = (): void => { now.value = Date.now() }
+function refreshWhenVisible(): void { if (document.visibilityState === 'visible') refreshAge() }
 function applyTaf(): void {
   const current = applicableTaf.value
   const selected = props.selection?.time
@@ -62,8 +69,17 @@ function offline(): void {
   loading.value = false
   message.value = 'Offline: METAR retrieval is unavailable.'
 }
-onMounted(() => window.addEventListener('offline', offline))
-onUnmounted(() => { clearReport(); window.removeEventListener('offline', offline) })
+onMounted(() => {
+  window.addEventListener('offline', offline)
+  document.addEventListener('visibilitychange', refreshWhenVisible)
+  ageTimer = setInterval(refreshAge, 30000)
+})
+onUnmounted(() => {
+  clearReport()
+  window.removeEventListener('offline', offline)
+  document.removeEventListener('visibilitychange', refreshWhenVisible)
+  clearInterval(ageTimer)
+})
 
 function clearReport(): void {
   clearTimeout(expiry)
@@ -104,6 +120,7 @@ async function check(): Promise<void> {
     const rawMatch = metar.raw.match(/^(?:METAR |SPECI )?([A-Z]{4}) (\d{2})(\d{2})(\d{2})Z\b/)
     const observed = new Date(time)
     if (!Number.isFinite(time) || time > Date.now() || !rawMatch || rawMatch[1] !== station || Number(rawMatch[2]) !== observed.getUTCDate() || Number(rawMatch[3]) !== observed.getUTCHours() || Number(rawMatch[4]) !== observed.getUTCMinutes()) throw new Error('malformed')
+    refreshAge()
     report.value = { raw: metar.raw, station, time: observed.toISOString(), stale: Date.now() - time > 60 * 60 * 1000 }
     if (!report.value.stale) {
       const parsed = metarValues(metar.raw)
