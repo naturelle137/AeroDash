@@ -23,12 +23,15 @@
 <script lang="ts">
 /** Why a typed value was blocked: a non-decimal character, or out of [min,max]. */
 export interface DecimalRejection {
-  reason: 'invalid' | 'min' | 'max'
+  reason: 'invalid' | 'min' | 'max' | 'ambiguous'
+  /** For `ambiguous`: message naming both readings of the comma. */
+  message?: string
 }
 </script>
 
 <script setup lang="ts">
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
+import { ambiguousCommaMessage } from '@/core/logic/decimal-text'
 import { useDecimalValidity } from '@/shared/composables/useDecimalValidity'
 
 defineOptions({ inheritAttrs: false })
@@ -44,9 +47,19 @@ const props = withDefaults(
     ariaLabel?: string
     allowNull?: boolean
     preserveInvalid?: boolean
+    /**
+     * Mass, fuel quantity and moment fields: a comma followed by exactly three digits
+     * ("1,200") is ambiguous (1.2 or 1200), so it is rejected and never stored.
+     * Callers state this explicitly; length fields keep accepting "1,234".
+     */
+    thousandsAmbiguous?: boolean
+    /** Field name used in the ambiguity message. */
+    ambiguityLabel?: string
   }>(),
   {
     allowNull: false,
+    thousandsAmbiguous: false,
+    ambiguityLabel: 'this field',
     disabled: false,
   },
 )
@@ -73,11 +86,21 @@ function setError(message: string | null): void {
 
 onBeforeUnmount(() => registry?.remove(validityKey))
 
+function ambiguity(raw: string): string | null {
+  return props.thousandsAmbiguous ? ambiguousCommaMessage(raw, props.ambiguityLabel) : null
+}
+
 function commitFlagged(raw: string): void {
   rawString.value = raw
   if (raw.trim() === '') {
     setError(null)
     emit('update:modelValue', props.allowNull ? null : 0)
+    return
+  }
+  const ambiguous = ambiguity(raw)
+  if (ambiguous) {
+    setError(ambiguous)
+    emit('reject', { reason: 'ambiguous', message: ambiguous })
     return
   }
   if (!/^-?\d+(?:[.,]\d+)?$/.test(raw.trim())) {
@@ -130,6 +153,7 @@ watch(
 
 function parseRaw(raw: string): number | null {
   if (raw.trim() === '' || raw === '-' || raw.endsWith('.') || raw.endsWith(',')) return null
+  if (ambiguity(raw)) return null
   const normalized = raw.replace(',', '.')
   const n = Number(normalized)
   if (!Number.isFinite(n)) return null
@@ -138,6 +162,12 @@ function parseRaw(raw: string): number | null {
 
 function commitStrict(raw: string): void {
   rawString.value = raw
+  const ambiguous = ambiguity(raw)
+  if (ambiguous) {
+    emit('update:modelValue', null)
+    emit('reject', { reason: 'ambiguous', message: ambiguous })
+    return
+  }
   const parsed = /^-?\d*(?:[.,]\d*)?$/.test(raw) ? parseRaw(raw) : null
   if (parsed === null) {
     emit('update:modelValue', null)
@@ -194,6 +224,11 @@ function onInput(event: Event): void {
     return
   }
 
+  const ambiguous = ambiguity(raw)
+  if (ambiguous) {
+    emit('reject', { reason: 'ambiguous', message: ambiguous })
+    return
+  }
   const parsed = parseRaw(raw)
   if (parsed === null) return
 

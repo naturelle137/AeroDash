@@ -51,3 +51,13 @@ Feature: Decimal input precision in the aircraft wizard
 
     When the pilot types "12,5" into the BEM field and tabs away
     Then the BEM field is not flagged as invalid
+
+  @phase-A @e2e
+  Scenario: A thousands comma in a mass is rejected as ambiguous and blocks the next step
+    When the pilot types "1,200" into the BEM field and tabs away
+    Then the BEM field retains the value "1,200"
+    And the BEM field is rejected as ambiguous between "1.200" and "1200"
+    And the "Continue" button is disabled
+
+    When the pilot types "1200" into the BEM field and tabs away
+    Then the BEM field is not flagged as invalid

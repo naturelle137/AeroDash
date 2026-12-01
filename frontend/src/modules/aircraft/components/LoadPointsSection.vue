@@ -62,6 +62,8 @@
             :model-value="lp.operationalLimit"
             :allow-null="true"
             :min="0"
+            thousands-ambiguous
+            ambiguity-label="Operational limit"
             placeholder="optional"
             @update:model-value="(v) => patchRow(idx, { operationalLimit: v })"
           />
@@ -74,6 +76,8 @@
             :id="`${sectionId}-qty-${idx}`"
             :model-value="lp.defaultQuantity"
             :min="0"
+            thousands-ambiguous
+            ambiguity-label="Default quantity"
             @update:model-value="(v) => patchRow(idx, { defaultQuantity: v ?? 0 })"
           />
           <span
@@ -197,6 +201,8 @@
                 :id="`${sectionId}-unusable-${idx}`"
                 :model-value="lp.fuelTank.unusableFuel"
                 :min="0"
+                thousands-ambiguous
+                ambiguity-label="Unusable fuel"
                 @update:model-value="(v) => patchFuelTank(idx, { unusableFuel: v ?? 0 })"
               />
               <span class="field-hint">Quantity (in this station's unit) that cannot be burned.</span>
