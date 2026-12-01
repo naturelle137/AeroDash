@@ -203,11 +203,12 @@ export type ManualRunway = {
 
 /** Fields introduced in record version 4; earlier versions load with them undeclared. */
 const UNDECLARED_IN_V3 = { airportName: true, asda: true, slope: true } as const
-export const MANUAL_RUNWAY_RECORD_VERSION = 4 as const
+export const MANUAL_RUNWAY_RECORD_VERSION = 5 as const
 export const ManualRunwayRecordSchema = z.object({
   schemaVersion: z.literal(MANUAL_RUNWAY_RECORD_VERSION),
   savedAt: z.iso.datetime(),
   runway: ManualRunwaySchema,
+  verification: z.object({ verifiedAt: z.iso.datetime(), savedAt: z.iso.datetime() }).strict().optional(),
   weatherSurface: z.union([
     z.object({ station: z.string().regex(/^[A-Z]{4}$/), time: z.iso.datetime(), source: z.literal('manual METAR').optional() }).strict(),
     z.object({ station: z.string().regex(/^[A-Z]{4}$/), time: z.iso.datetime(), source: z.literal('TAF'), validFrom: z.iso.datetime(), validTo: z.iso.datetime() }).strict(),
@@ -217,6 +218,8 @@ export type ManualRunwayRecord = {
   schemaVersion: typeof MANUAL_RUNWAY_RECORD_VERSION
   savedAt: string
   runway: ManualRunway
+  /** Pilot confirmation against the entered source; valid only for the record whose `savedAt` it names. */
+  verification?: { verifiedAt: string; savedAt: string }
   weatherSurface?: { station: string; time: string; source?: 'TAF' | 'manual METAR'; validFrom?: string; validTo?: string }
 }
 
@@ -416,6 +419,24 @@ export function createManualRunwayRecord(runway: ManualRunway, savedAt: Date): M
   return { schemaVersion: MANUAL_RUNWAY_RECORD_VERSION, savedAt: savedAt.toISOString(), runway }
 }
 
+export type RunwayVerification = { state: 'unverified' } | { state: 'verified'; verifiedAt: string } | { state: 'expired'; verifiedAt: string }
+
+/** A stored verification ends with the declared inclusive expiry date; an edit writes a new record without it. */
+export function runwayVerification(record: ManualRunwayRecord, today: string): RunwayVerification {
+  if (!record.verification || record.verification.savedAt !== record.savedAt) return { state: 'unverified' }
+  const { verifiedAt } = record.verification
+  return runwayFreshness(record.runway, today) === 'expired' ? { state: 'expired', verifiedAt } : { state: 'verified', verifiedAt }
+}
+
+/** Pilot confirmation is possible only against an entered source and not past the declared expiry. */
+export function canVerifyRunway(record: ManualRunwayRecord, today: string): boolean {
+  return !!record.runway.source?.trim() && runwayFreshness(record.runway, today) !== 'expired' && runwayVerification(record, today).state === 'unverified'
+}
+
+export function verifyManualRunwayRecord(record: ManualRunwayRecord, verifiedAt: Date): ManualRunwayRecord {
+  return { ...record, verification: { verifiedAt: verifiedAt.toISOString(), savedAt: record.savedAt } }
+}
+
 export type ManualRunwayRecovery =
   | { status: 'empty' }
   | { status: 'loaded'; record: ManualRunwayRecord }
@@ -452,7 +473,13 @@ export function recoverManualRunwayRecord(raw: string | null): ManualRunwayRecov
     if (!legacy.success) return { status: 'corrupt' }
     value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION }
   }
+  if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === 4) {
+    const legacy = z.object({ schemaVersion: z.literal(4), savedAt: z.iso.datetime(), runway: ManualRunwaySchema, weatherSurface: ManualRunwayRecordSchema.shape.weatherSurface }).strict().safeParse(value)
+    if (!legacy.success) return { status: 'corrupt' }
+    value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION }
+  }
   const parsed = ManualRunwayRecordSchema.safeParse(value)
+  if (parsed.success && parsed.data.verification && parsed.data.verification.savedAt !== parsed.data.savedAt) delete parsed.data.verification
   if (!parsed.success || (parsed.data.runway.effectiveDate && parsed.data.runway.expiryDate && parsed.data.runway.effectiveDate > parsed.data.runway.expiryDate)) return { status: 'corrupt' }
   return { status: 'loaded', record: parsed.data as ManualRunwayRecord }
 }

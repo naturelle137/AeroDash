@@ -1,6 +1,7 @@
 import {
   createManualRunwayRecord,
   recoverManualRunwayRecord,
+  verifyManualRunwayRecord,
   type ManualRunway,
   type ManualRunwayRecord,
 } from '@/core/logic/manual-runway'
@@ -53,6 +54,19 @@ export function saveManualRunway(runway: ManualRunway, now: Date, weatherSurface
     return { status: 'ok', record }
   } catch {
     return { status: 'error', message: 'Could not save manual runway inputs to browser storage. They are not persisted; check storage permissions or free space.' }
+  }
+}
+
+/** Stores the pilot's verification on the record that is already saved; any later save writes a fresh, unverified record. */
+export function verifyManualRunway(record: ManualRunwayRecord, now: Date): ManualRunwayWrite {
+  const verified = verifyManualRunwayRecord(record, now)
+  try {
+    const store = storage()
+    if (!store) throw new Error('unavailable')
+    store.setItem(MANUAL_RUNWAY_STORAGE_KEY, JSON.stringify(verified))
+    return { status: 'ok', record: verified }
+  } catch {
+    return { status: 'error', message: 'Could not save the verification to browser storage. The runway stays unverified.' }
   }
 }
 
