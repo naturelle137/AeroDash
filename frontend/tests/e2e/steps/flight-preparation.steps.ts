@@ -207,7 +207,6 @@ Then('saving is blocked pending acknowledgment of unverified data', async ({ pag
   const gate = page.getByRole('alertdialog')
   await expect(gate).toContainText('CRIT-UI-001')
   await expect(gate.getByRole('list', { name: 'Unverified fields' })).toContainText('aircraft.profile.status')
-  await gate.getByRole('button', { name: 'Acknowledge unverified data and continue' }).scrollIntoViewIfNeeded()
   await $testInfo.attach(`Save warning ${page.viewportSize()!.width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
@@ -283,7 +282,6 @@ Then('the review lists each unverified value with its unit and source', async ({
   const review = page.getByRole('region', { name: 'Unverified data review' })
   await expect(review.getByRole('columnheader')).toHaveText(['Parameter', 'Value', 'Unit', 'Source'])
   await expect(review.getByRole('cell', { name: /Aircraft profile \(draft/ }).first()).toBeVisible()
-  await review.scrollIntoViewIfNeeded()
 })
 
 When('the pilot acknowledges the unverified data', async ({ page }) => {
@@ -346,3 +344,16 @@ Then('{string} still shows {string} with its error', async ({ page }, label: str
   await expect(input).toHaveValue(value)
   await expect(page.locator('.mass-station-input').filter({ has: page.getByLabel(label, { exact: true }) }).getByRole('alert')).toBeVisible()
 })
+
+Then(
+  'the load station table lists {string} and {string} but not {string}',
+  async ({ page }, listed: string, alsoListed: string, absent: string) => {
+    const table = page.getByTestId('load-station-table')
+    await expect(table.getByRole('columnheader')).toHaveText([
+      'Station', 'Mass (kg)', 'Arm (m)', 'Moment (kg·m)',
+    ])
+    await expect(table.getByRole('rowheader', { name: listed, exact: true })).toBeVisible()
+    await expect(table.getByRole('rowheader', { name: alsoListed, exact: true })).toBeVisible()
+    await expect(table.getByRole('rowheader', { name: absent, exact: true })).toHaveCount(0)
+  },
+)

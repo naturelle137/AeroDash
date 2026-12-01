@@ -1436,6 +1436,7 @@ function onStartDemo(): void {
               :result="lastResult"
               :limits="categoryLimits"
               :can-export="viewModel.canExport"
+              :station-name="(i: number) => store.aircraft?.loadPoints[i]?.name ?? `Station ${i + 1}`"
               :show-limit-difference="!pendingSelection && !viewModel.isLoading"
               :export-requires-confirmation="viewModel.exportRequiresConfirmation"
             />
