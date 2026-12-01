@@ -354,6 +354,33 @@ describe('Briefing Pack PDF download', () => {
     wrapper.unmount()
   })
 
+  it('neither stores handover names and note nor keeps them after the preview is reopened', async () => {
+    localStorage.clear()
+    sessionStorage.clear()
+    const wrapper = mount(MbPrintPreview, { props: { source: source() }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    buttonByText('Prepare unapproved handover copy').click()
+    await nextTick()
+    const input = document.querySelector<HTMLInputElement>('input[type=text]')!
+    input.value = 'A. Student'
+    input.dispatchEvent(new Event('input'))
+    const note = document.querySelector<HTMLTextAreaElement>('textarea')!
+    note.value = 'Check fuel reserve'
+    note.dispatchEvent(new Event('input'))
+    await nextTick()
+    const stored = JSON.stringify({ ...localStorage, ...sessionStorage })
+    expect(stored).not.toContain('A. Student')
+    expect(stored).not.toContain('Check fuel reserve')
+    buttonByText('Back to preparation').click()
+    await nextTick()
+    await wrapper.get('button').trigger('click')
+    buttonByText('Prepare unapproved handover copy').click()
+    await nextTick()
+    expect(document.querySelector<HTMLInputElement>('input[type=text]')!.value).toBe('')
+    expect(document.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('')
+    wrapper.unmount()
+  })
+
   it('creates no file when the snapshot was invalidated', async () => {
     const input = source()
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
