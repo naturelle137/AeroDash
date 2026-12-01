@@ -19,7 +19,7 @@ function field(view: VueWrapper, caption: string) {
 async function fillLookup(view: VueWrapper, mass: string, pressureAltitude: string, temperature: string) {
   await field(view, 'Enter pressure altitude directly').setValue(true)
   await field(view, 'Mass (kg)').setValue(mass)
-  await field(view, 'Pressure altitude (ft)').setValue(pressureAltitude)
+  await field(view, 'Pressure altitude').setValue(pressureAltitude)
   await field(view, 'Temperature (°C)').setValue(temperature)
 }
 const results = (view: VueWrapper) => view.find('[aria-label="Base performance distances"]')
@@ -53,18 +53,18 @@ it('formats supported ranges without rounding lookup boundaries', async () => {
   await field(view, 'Mass (kg)').setValue('999.97')
   expect(results(view).exists()).toBe(false)
   await field(view, 'Mass (kg)').setValue('999.96')
-  await field(view, 'Pressure altitude (ft)').setValue('2000')
+  await field(view, 'Pressure altitude').setValue('2000')
   expect(results(view).exists()).toBe(false)
-  await field(view, 'Pressure altitude (ft)').setValue('1999.96')
+  await field(view, 'Pressure altitude').setValue('1999.96')
   await field(view, 'Temperature (°C)').setValue('20')
   expect(results(view).exists()).toBe(false)
   await field(view, 'Temperature (°C)').setValue('0.04')
-  await field(view, 'Pressure altitude (ft)').setValue('0.04')
+  await field(view, 'Pressure altitude').setValue('0.04')
   await field(view, 'Mass (kg)').setValue('800.04')
   expect(results(view).exists()).toBe(true)
-  await field(view, 'Pressure altitude (ft)').setValue('0.03')
+  await field(view, 'Pressure altitude').setValue('0.03')
   expect(results(view).exists()).toBe(true)
-  await field(view, 'Pressure altitude (ft)').setValue('0.04')
+  await field(view, 'Pressure altitude').setValue('0.04')
   await field(view, 'Temperature (°C)').setValue('0.03')
   expect(results(view).exists()).toBe(true)
 })
@@ -149,7 +149,7 @@ it('composes the manual runway panel without letting runway entry create raw dis
   // Field elevation is never copied into pressure altitude, and no method is preselected.
   expect(view.text()).toContain('No method selected')
   await field(view, 'Enter pressure altitude directly').setValue(true)
-  expect((field(view, 'Pressure altitude (ft)').element as HTMLInputElement).value).toBe('')
+  expect((field(view, 'Pressure altitude').element as HTMLInputElement).value).toBe('')
 })
 
 async function mountReady() {
@@ -206,7 +206,7 @@ it('keeps the direct entry untouched across method changes and clears results on
   await fillDerived(view, '1013.25', 'hPa', '100', 'ft')
   await field(view, 'Enter pressure altitude directly').setValue(true)
   expect(results(view).exists()).toBe(true)
-  expect((field(view, 'Pressure altitude (ft)').element as HTMLInputElement).value).toBe('1000')
+  expect((field(view, 'Pressure altitude').element as HTMLInputElement).value).toBe('1000')
   expect(results(view).text()).toContain('220.0 m')
 })
 
