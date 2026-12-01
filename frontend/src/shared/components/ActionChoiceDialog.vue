@@ -64,7 +64,8 @@ export interface DialogAction {
 </script>
 
 <script setup lang="ts">
-import { nextTick, ref, watch, type ComponentPublicInstance } from 'vue'
+import { ref, type ComponentPublicInstance } from 'vue'
+import { useModalFocus } from '../composables/useModalFocus'
 
 let uid = 0
 const localId = `action-choice-${++uid}`
@@ -85,29 +86,19 @@ const emit = defineEmits<{
 
 const dialogEl = ref<HTMLElement | null>(null)
 const actionEls = ref<(HTMLButtonElement | null)[]>([])
-let lastFocused: HTMLElement | null = null
 
 function registerActionRef(el: Element | ComponentPublicInstance | null, idx: number): void {
   actionEls.value[idx] = (el as HTMLButtonElement | null) ?? null
 }
 
-watch(
-  () => props.open,
-  async (isOpen) => {
-    if (isOpen) {
-      lastFocused = document.activeElement as HTMLElement | null
-      await nextTick()
-      // Prefer the action explicitly flagged `default`; otherwise the first.
-      // Never auto-focus a destructive action.
-      const defaultIdx = props.actions.findIndex((a) => a.default)
-      const focusIdx = defaultIdx >= 0 ? defaultIdx : 0
-      actionEls.value[focusIdx]?.focus()
-    } else {
-      lastFocused?.focus?.()
-      lastFocused = null
-    }
+// Prefer the action explicitly flagged `default`; otherwise the first.
+// Never auto-focus a destructive action.
+useModalFocus(dialogEl, {
+  initialFocus: () => {
+    const defaultIdx = props.actions.findIndex((a) => a.default)
+    return actionEls.value[defaultIdx >= 0 ? defaultIdx : 0]
   },
-)
+})
 
 function onChoose(id: string): void {
   emit('choose', id)
