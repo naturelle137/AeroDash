@@ -9,6 +9,7 @@ import { useFuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-plan
 import { usePerformanceStep } from '@/modules/performance/composables/performance-step'
 import { massSourceFromText } from '@/modules/performance/services/poh-inspection'
 import { useElectricPlanning } from '@/modules/fuel-endurance/services/use-electric-planning'
+import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
 import { useFlightPrepDraft } from '../useFlightPrepDraft'
 
@@ -66,6 +67,27 @@ describe('flight preparation draft', () => {
     vi.advanceTimersByTime(400)
     wrapper.unmount()
   }
+
+  it('round-trips both temperature units and restores older entries as Celsius', async () => {
+    load('plane-a')
+    const { api, wrapper } = harness()
+    await nextTick()
+    const weather = useWeatherInputsStore()
+    weather.copyRetrieved('temperature', { temperature: '59', temperatureUnit: '°F' }, 'Synthetic forecast')
+    api.step.temperature.value = '68'; api.step.temperatureUnit.value = '°F'
+    await nextTick(); vi.advanceTimersByTime(400)
+    const entries = api.draft.snapshotEntries()
+    expect(entries.weather).toEqual({ temperature: '59', temperatureUnit: '°F', source: 'Synthetic forecast' })
+    expect(entries.performance.temperatureUnit).toBe('°F')
+    api.draft.applyEntries({ ...entries, weather: { temperature: '15' }, performance: { ...entries.performance, temperature: '20', temperatureUnit: undefined } })
+    expect(weather.temperatureUnit).toBe('°C')
+    expect(api.step.temperatureUnit.value).toBe('°C')
+    api.draft.applyEntries(entries)
+    expect(weather.temperatureUnit).toBe('°F')
+    expect(weather.sourceOf('temperature')).toBe('Synthetic forecast')
+    expect(api.step.temperatureUnit.value).toBe('°F')
+    wrapper.unmount()
+  })
 
   it('saves per aircraft and restores after a reload without acknowledgements', async () => {
     await enterAndSave()

@@ -7,21 +7,22 @@ import { SAFETY_FACTOR_PRESETS } from '../services/corrected-distances'
 import type { PerformanceStep } from '../composables/performance-step'
 
 const props = defineProps<{ step: PerformanceStep; canCompute: boolean }>()
-const { temperature, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, safetyFactors, showPaErrors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment } = props.step
+const { temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, safetyFactors, showPaErrors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment } = props.step
 </script>
 
 <template>
   <form class="performance-step" novalidate aria-label="Performance lookup conditions" @submit.prevent>
     <slot name="masses" />
     <div class="fields">
-      <label>Temperature (°C)<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperatureResolved.source === 'weather' || temperatureResolved.source === 'metar' ? temperatureResolved.value : ''" aria-describedby="performance-temperature-source" /></label>
+      <label>Temperature ({{ temperatureUnit }})<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperatureResolved.source === 'weather' || temperatureResolved.source === 'metar' ? `${temperatureResolved.value} ${temperatureResolved.unit}` : ''" aria-describedby="performance-temperature-source" /></label>
+      <label>Performance temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
       <InfoPopover term="temperature" />
       <p id="performance-temperature-source" class="source-note">{{ temperatureProvenance }}</p>
     </div>
     <div v-for="warning in temperatureWarnings" :key="warning" role="alert" data-warning="WARN-UI-001" class="range-warning">
       <p>{{ warning }}</p>
       <p v-if="temperatureConfirmation.confirmed.value">Confirmed by pilot: this temperature entry is kept. The warning stays active.</p>
-      <button v-else type="button" @click="temperatureConfirmation.confirm()">Confirm temperature {{ temperatureResolved.value.trim() }} °C entry</button>
+      <button v-else type="button" @click="temperatureConfirmation.confirm()">Confirm temperature {{ temperatureResolved.value.trim() }} {{ temperatureResolved.unit }} entry</button>
     </div>
     <PressureAltitudeFieldset :pa="step.pa" :show-errors="showPaErrors" />
     <fieldset v-for="operation in (['takeoff', 'landing'] as const)" :key="operation" class="fields correction-inputs">

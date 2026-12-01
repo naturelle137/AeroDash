@@ -1,3 +1,4 @@
+import { temperatureC } from '../logic/temperature'
 import { FT_TO_M, LB_TO_KG } from '../logic/unit-conversion-constants'
 import {
   PerformanceProfileSchema,
@@ -30,7 +31,7 @@ export function normalizePerformanceTable(raw: unknown): PerformanceNormalizatio
   const dataPoints = source.dataPoints.map((point) => ({
     mass: units.mass === 'lb' ? point.mass * LB_TO_KG : point.mass,
     pressureAltitude: units.pressureAltitude === 'm' ? point.pressureAltitude / FT_TO_M : point.pressureAltitude,
-    temperature: units.temperature === '°F' ? (point.temperature - 32) / 1.8 : point.temperature,
+    temperature: units.temperature === '°F' ? temperatureC(point.temperature, '°F') : point.temperature,
     distance: units.distance === 'ft' ? point.distance * FT_TO_M : point.distance,
   }))
   if (dataPoints.some((point) => Object.values(point).some((value) => !Number.isFinite(value)))) {

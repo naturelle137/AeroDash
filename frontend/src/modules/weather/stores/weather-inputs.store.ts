@@ -1,10 +1,12 @@
+import { convertTemperatureText } from '@/core/logic/temperature'
+import type { TemperatureUnit } from '@/core/domain/units'
 import { defineStore } from 'pinia'
 import { reactive, ref, watch } from 'vue'
 import { convertQnhText } from '@/core/logic/pressure-altitude'
 import { convertWindSpeedText } from '@/core/logic/wind-components'
 import type { MetarValues } from '../metar-values'
 
-export type WeatherField = keyof MetarValues
+export type WeatherField = Exclude<keyof MetarValues, 'temperatureUnit'>
 export type WeatherSource = { source: string; value: string }
 
 /**
@@ -14,6 +16,12 @@ export type WeatherSource = { source: string; value: string }
  */
 export const useWeatherInputsStore = defineStore('weatherInputs', () => {
   const temperature = ref('')
+  const temperatureUnit = ref<TemperatureUnit>('°C')
+  function setTemperatureUnit(unit: TemperatureUnit): void {
+    const converted = convertTemperatureText(temperature.value, temperatureUnit.value, unit)
+    temperatureUnit.value = unit
+    if (converted !== null) temperature.value = converted
+  }
   const wind = reactive({ windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' })
   const qnh = reactive({ qnh: '', qnhUnit: 'hPa' })
   const sources = ref<Partial<Record<WeatherField, WeatherSource>>>({})
@@ -22,7 +30,7 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
 
   function fieldValue(field: WeatherField): string {
     if (field === 'wind') return JSON.stringify([wind.windDirection, wind.windSpeed, wind.unit, wind.gustSpeed])
-    return field === 'temperature' ? temperature.value : JSON.stringify([qnh.qnh, qnh.qnhUnit])
+    return field === 'temperature' ? JSON.stringify([temperature.value, temperatureUnit.value]) : JSON.stringify([qnh.qnh, qnh.qnhUnit])
   }
   // A source note describes exactly the copied text; any later edit removes it.
   watch(() => (['wind', 'temperature', 'qnh'] as const).map(fieldValue), (current) => {
@@ -48,13 +56,14 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
 
   function copyRetrieved(field: WeatherField, values: MetarValues, source: string): void {
     if (field === 'wind' && values.wind) Object.assign(wind, { windDirection: values.wind.direction, windSpeed: values.wind.speed, unit: values.wind.unit, gustSpeed: values.wind.gust ?? '' })
-    else if (field === 'temperature' && values.temperature !== undefined) temperature.value = values.temperature
+    else if (field === 'temperature' && values.temperature !== undefined) { temperatureUnit.value = values.temperatureUnit ?? '°C'; temperature.value = values.temperature }
     else if (field === 'qnh' && values.qnh !== undefined) Object.assign(qnh, { qnh: values.qnh, qnhUnit: 'hPa' })
     else return
     sources.value[field] = { source, value: fieldValue(field) }
   }
   function clear(): void {
     temperature.value = ''
+    temperatureUnit.value = '°C'
     Object.assign(wind, { windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' })
     Object.assign(qnh, { qnh: '', qnhUnit: 'hPa' })
     sources.value = {}
@@ -64,5 +73,5 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
     return note && note.value === fieldValue(field) ? note.source : null
   }
 
-  return { temperature, wind, qnh, sources, currentMetar, currentMetarWind, copyRetrieved, clear, sourceOf, setWindUnit, setQnhUnit }
+  return { temperature, temperatureUnit, setTemperatureUnit, wind, qnh, sources, currentMetar, currentMetarWind, copyRetrieved, clear, sourceOf, setWindUnit, setQnhUnit }
 })

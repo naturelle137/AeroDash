@@ -369,3 +369,27 @@ it('confirms an out-of-range QNH or temperature for that exact value and aircraf
   })
   scope.stop()
 })
+
+it('uses unrounded Fahrenheit input and retains its unit in warnings and briefing', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const weather = useWeatherInputsStore()
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 900, origin: 'M&B' } }))
+    step.pa.method.value = 'direct'; step.pa.direct.value = '1000'
+    weather.temperature = '59'; weather.temperatureUnit = '°F'
+    expect(step.temperatureResolved.value).toMatchObject({ value: '59', unit: '°F', source: 'weather' })
+    expect(step.presentation.value.inputs.find(row => row.label === 'Outside air temperature')?.value).toBe('59 °F')
+    expect(step.presentation.value.conditions?.temperature).toBe('15.0 °C')
+    weather.temperature = '122.1'
+    expect(step.temperatureWarnings.value[0]).toContain('122.1 °F')
+    weather.temperature = '122'
+    expect(step.temperatureWarnings.value).toEqual([])
+    step.temperature.value = 'bad'
+    step.setTemperatureUnit('°F')
+    expect(step.temperature.value).toBe('bad')
+    step.temperature.value = '59'
+    step.setTemperatureUnit('°C')
+    expect(step.temperature.value).toBe('15')
+  })
+  scope.stop()
+})
