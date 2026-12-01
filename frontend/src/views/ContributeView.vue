@@ -16,6 +16,7 @@ type Screen = 'category' | 'defect' | 'feature' | 'security'
 
 const screen = ref<Screen>('category')
 const blockedUrl = ref<string | null>(null)
+const handedOff = ref(false)
 const heading = computed(() => {
   switch (screen.value) {
     case 'defect':
@@ -31,6 +32,7 @@ const heading = computed(() => {
 
 function pickCategory(next: Screen): void {
   blockedUrl.value = null
+  handedOff.value = false
   screen.value = next
 }
 
@@ -50,7 +52,18 @@ function openInNewTab(url: string): void {
   // hand-off path. `opened === null` therefore now means "the popup was
   // actually blocked" and we surface the in-page fallback link.
   const opened = window.open(url, '_blank')
-  blockedUrl.value = opened === null ? url : null
+  if (opened === null) {
+    blockedUrl.value = url
+    return
+  }
+  discardReport()
+}
+
+// Unmounting the form drops the typed values; nothing is kept once GitHub has them.
+function discardReport(): void {
+  blockedUrl.value = null
+  screen.value = 'category'
+  handedOff.value = true
 }
 
 function onSubmitBug(input: BugReportInput): void {
@@ -72,6 +85,17 @@ function onSubmitFeature(input: FeatureRequestInput): void {
         through what to write, then hand off to GitHub for submission.
       </p>
     </header>
+
+    <p
+      v-if="handedOff && screen === 'category'"
+      class="contribute-view__handoff"
+      role="status"
+      aria-live="polite"
+      data-testid="contribute-handoff-status"
+    >
+      Your report was handed to GitHub and has been cleared here. Submit it
+      there to send it.
+    </p>
 
     <ContributeCategoryGrid
       v-if="screen === 'category'"
@@ -114,6 +138,7 @@ function onSubmitFeature(input: FeatureRequestInput): void {
         target="_blank"
         rel="noopener noreferrer"
         data-testid="contribute-popup-blocked-link"
+        @click="discardReport"
       >
         Open GitHub submission ↗
       </a>
@@ -155,6 +180,14 @@ function onSubmitFeature(input: FeatureRequestInput): void {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+.contribute-view__handoff {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--color-border, #e5e7eb);
+  background: var(--color-surface-card, #f9fafb);
 }
 
 .contribute-view__popup-blocked p {

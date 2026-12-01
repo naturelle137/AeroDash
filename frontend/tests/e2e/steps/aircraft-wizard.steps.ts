@@ -435,3 +435,13 @@ Then('the BEM field is rejected as ambiguous between {string} and {string}', asy
   await expect(alert).toContainText(first)
   await expect(alert).toContainText(second)
 })
+
+Then('the Empty CG field is empty and flagged as missing', async ({ page }) => {
+  const cg = page.getByLabel('Empty CG')
+  await expect(cg).toHaveValue('')
+  await expect(cg).toHaveAttribute('aria-invalid', 'true')
+})
+
+Then('the pilot cannot continue', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Continue', exact: false })).toBeDisabled()
+})
