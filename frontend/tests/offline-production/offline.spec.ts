@@ -16,7 +16,7 @@ async function selectProfile(page: Page) {
 async function rawLookup(page: Page) {
   await page.getByLabel('Mass (kg)', { exact: true }).fill('900')
   await page.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-  await page.getByLabel('Pressure altitude (ft)', { exact: true }).fill('1000')
+  await page.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await page.getByLabel('Temperature (°C)', { exact: true }).fill('10')
 
   await expect(distances(page).locator('dd')).toHaveText(['220.0 m', '320.0 m', '420.0 m', '520.0 m'])

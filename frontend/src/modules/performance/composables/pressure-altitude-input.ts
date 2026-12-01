@@ -6,12 +6,15 @@ import { plainCopy } from '@/shared/composables/useDemoScratch'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { resolveQnh } from '@/core/logic/weather-inputs'
 import { useRangeConfirmation } from './range-confirmation'
-import { convertLengthText, isLengthUnit } from '@/core/logic/unit-preferences'
+import { convertLengthText, isLengthUnit, type LengthUnit } from '@/core/logic/unit-preferences'
+import { parseDecimalNumber } from '@/core/logic/decimal-text'
+import { FT_TO_M } from '@/core/logic/unit-conversion-constants'
 
 export type PressureAltitudeMethod = '' | 'direct' | 'qnh-elevation'
 export type PressureAltitudeResolution =
   | { status: 'blocked'; message: string }
-  | { status: 'ready'; method: 'direct'; value: string }
+  // `value` is the unrounded ft text for the lookup; `entered` names what the pilot typed and in which unit.
+  | { status: 'ready'; method: 'direct'; value: string; entered: string; displayFt: number | null }
   | { status: 'ready'; method: 'qnh-elevation'; value: number; displayFt: number }
 
 type RunwayCopy = { text: string; unit: string; savedAt: string; label: string }
@@ -30,6 +33,7 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
   const method = ref<PressureAltitudeMethod>('')
   // Kept while the derived method is active so switching back never overwrites it.
   const direct = ref('')
+  const directUnit = ref<LengthUnit>('ft')
   // Only units come from preferences; the numbers start blank every session.
   const draft = reactive<PressureAltitudeDraft>({
     qnh: '', qnhUnit: units.preferences.qnh, elevation: '', elevationUnit: units.preferences.fieldElevation,
@@ -87,6 +91,12 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
     draft.elevation = converted
     if (wasCopied) runwayCopy.value = { ...runwayCopy.value!, text: converted, unit: to }
   }, { flush: 'sync' })
+  // Same for the directly entered pressure altitude; the draft restore sets the unit first and skips this.
+  watch(directUnit, (to, from) => {
+    if (copying) return
+    const converted = convertLengthText(direct.value, from, to)
+    if (converted !== null) direct.value = converted
+  }, { flush: 'sync' })
   // Same for QNH: the entered pressure keeps its meaning when the unit changes.
   watch(() => draft.qnhUnit, (to, from) => {
     if (copying) return
@@ -110,7 +120,15 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
   }, { flush: 'sync' })
 
   const resolution = computed<PressureAltitudeResolution>(() => {
-    if (method.value === 'direct') return { status: 'ready', method: 'direct', value: direct.value }
+    if (method.value === 'direct') {
+      const entered = direct.value.trim()
+      // Unparseable or ambiguous text is passed on unchanged so the lookup rejects it with its own message.
+      const entry = parseDecimalNumber(entered, true)
+      if (entry === null) return { status: 'ready', method: 'direct', value: direct.value, entered: `${entered} ${directUnit.value}`, displayFt: null }
+      if (directUnit.value === 'ft') return { status: 'ready', method: 'direct', value: direct.value, entered: `${entered} ft`, displayFt: null }
+      const ft = entry / FT_TO_M
+      return { status: 'ready', method: 'direct', value: String(ft), entered: `${entered} m`, displayFt: Math.ceil(ft) }
+    }
     if (method.value !== 'qnh-elevation') {
       return { status: 'blocked', message: 'Choose how pressure altitude is provided: enter it directly, or derive it from QNH and field elevation.' }
     }
@@ -134,11 +152,11 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
   })
 
   /** Any change of method, source text, unit or provenance makes prior results stale. */
-  const revision = computed(() => JSON.stringify([method.value, direct.value, effectiveDraft.value, qnhResolved.value, copiedFromRunway.value]))
+  const revision = computed(() => JSON.stringify([method.value, direct.value, directUnit.value, effectiveDraft.value, qnhResolved.value, copiedFromRunway.value]))
 
   /** Plain copy of every pilot-entered field, for demo scratch restore. */
   function snapshot() {
-    return plainCopy({ method: method.value, direct: direct.value, draft: { ...draft }, runwayCopy: runwayCopy.value, notice: notice.value })
+    return plainCopy({ method: method.value, direct: direct.value, directUnit: directUnit.value, draft: { ...draft }, runwayCopy: runwayCopy.value, notice: notice.value })
   }
   /** Writes the copy back without the unit-change conversion running on it. */
   function restore(saved: ReturnType<typeof snapshot>): void {
@@ -146,6 +164,7 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
     qnhConfirmation.clear()
     try {
       method.value = saved.method
+      directUnit.value = saved.directUnit ?? 'ft'
       direct.value = saved.direct
       Object.assign(draft, saved.draft)
       // Provenance is only valid while it still names the current saved runway declaration.
@@ -161,5 +180,5 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
     }
   }
 
-  return { warnings, qnhConfirmation, method, direct, draft, effectiveDraft, qnhProvenance, notice, derivation, savedRunway, copiedFromRunway, elevationProvenance, resolution, revision, useRunwayElevation, snapshot, restore }
+  return { warnings, qnhConfirmation, method, direct, directUnit, draft, effectiveDraft, qnhProvenance, notice, derivation, savedRunway, copiedFromRunway, elevationProvenance, resolution, revision, useRunwayElevation, snapshot, restore }
 }
