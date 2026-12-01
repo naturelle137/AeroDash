@@ -676,8 +676,14 @@ const performanceStep = usePerformanceStep(() => performanceContext.value)
 const sharedNotifications = useNotificationsStore()
 watch(() => store.notifications, (list) => {
   sharedNotifications.replace('massBalance', list.filter(n => !ENERGY_WARNING_IDS.includes(n.id)))
-  sharedNotifications.replace('fuelEnergy', list.filter(n => ENERGY_WARNING_IDS.includes(n.id)))
 }, { immediate: true, flush: 'sync' })
+// Input-validation errors are derived from the entries and published beside the energy warnings,
+// for the active planner only; they are not stored in the Mass & Balance list.
+watch(
+  () => [store.notifications, isElectric.value ? electricPlanning.validationNotifications.value : fuelPlanning.validationNotifications.value] as const,
+  ([list, validation]) => sharedNotifications.replace('fuelEnergy', [...list.filter(n => ENERGY_WARNING_IDS.includes(n.id)), ...validation]),
+  { immediate: true, flush: 'sync' },
+)
 watch(() => performanceStep.presentation.value.notifications, list => sharedNotifications.replace('performance', list), { immediate: true, flush: 'sync' })
 onScopeDispose(() => (['massBalance', 'fuelEnergy', 'performance'] as const).forEach(m => sharedNotifications.clear(m)))
 const activeSummaryNotifications = computed(() => sharedNotifications.forModules(['massBalance', 'fuelEnergy', 'performance']).filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
