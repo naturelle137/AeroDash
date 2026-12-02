@@ -1,9 +1,29 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUnitPreferencesStore } from '@/modules/performance/stores/unit-preferences.store'
 import { computeWindComponents } from '@/core/logic/wind-components'
 import ForecastSelection from './ForecastSelection.vue'
 
+beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 afterEach(() => vi.restoreAllMocks())
+
+it('uses the preferred wind unit for an empty forecast wind entry only', async () => {
+  useUnitPreferencesStore().set('windSpeed', 'mph')
+  const view = mount(ForecastSelection)
+  const select = () => view.findAll('label').find(item => item.text().includes('Forecast wind unit'))!.get('select').element as HTMLSelectElement
+  const speed = () => view.findAll('label').find(item => item.text().includes('Forecast wind speed'))!.get('input')
+  expect(select().value).toBe('mph')
+  useUnitPreferencesStore().set('windSpeed', 'm/s')
+  await view.vm.$nextTick()
+  expect(select().value).toBe('m/s')
+  await speed().setValue('10')
+  useUnitPreferencesStore().set('windSpeed', 'km/h')
+  await view.vm.$nextTick()
+  expect(select().value).toBe('m/s')
+  expect((speed().element as HTMLInputElement).value).toBe('10')
+  view.unmount()
+})
 
 it('keeps a synthetic selection when browser connectivity changes', async () => {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
