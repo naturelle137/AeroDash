@@ -1478,6 +1478,8 @@ function onStartDemo(): void {
               :envelope="envelope"
               :graph-type="graphType"
               :severity="viewModel.bannerSeverity"
+              :mass-unit="resultUnits.preferences.resultMass"
+              :arm-unit="resultUnits.preferences.resultArm"
             />
 
             <ResultSummary
