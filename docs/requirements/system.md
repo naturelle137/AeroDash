@@ -44,7 +44,7 @@ When the application initializes online, the system shall compare the local vers
 
 When a functional module emits a notification, the system shall make it available through the application’s shared notification interface.
 
-**Status:** Partial. M&B, fuel/electric planning, Performance and wind limit notes, the session-restore notice and the update-available notice (both INFO `INFO-SYS-001`, kept out of the warning summary, export gate and print) share the `Notification` schema (`frontend/src/core/domain/notification.schema.ts`) and publish through `useNotificationsStore`; fleet notices remain separate. Tests: `frontend/src/stores/__tests__/notifications.store.spec.ts`, `frontend/src/stores/__tests__/notices-shared.spec.ts`, `frontend/src/core/domain/notification.schema.spec.ts`.
+**Status:** Implemented. M&B, fuel/electric planning, Performance and wind limit notes, fleet notices (WARN-AC-001, WARN-AC-002, INFO-AC-001, shown on the Fleet page only), the session-restore notice and the update-available notice (both INFO `INFO-SYS-001`, kept out of the warning summary, export gate and print) share the `Notification` schema (`frontend/src/core/domain/notification.schema.ts`) and publish through `useNotificationsStore`. Tests: `frontend/src/stores/__tests__/notifications.store.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.store.spec.ts`, `frontend/src/stores/__tests__/notices-shared.spec.ts`, `frontend/src/core/domain/notification.schema.spec.ts`.
 
 ### REQ-SYS-008: Uniform Notification Model
 
