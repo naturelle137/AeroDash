@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareWindLimits } from './wind-limits'
+import { compareWindLimits, convertWindLimitValue } from './wind-limits'
 import type { AircraftProfileWindLimit } from '../adapters/aircraft.schema'
 
 const limits: AircraftProfileWindLimit[] = [
@@ -33,6 +33,21 @@ describe('manual wind limit comparison', () => {
     expect(compareWindLimits(input('VRB'), limits)).toEqual([])
     expect(compareWindLimits(input('180'), undefined)).toEqual([])
     expect(compareWindLimits(input('180'), [{ ...limits[0]!, value: NaN }, limits[3]!])).toEqual([])
+  })
+})
+
+describe('wind limit units', () => {
+  it('treats a limit without unit as kt and names the stored unit in the message', () => {
+    const km = [{ component: 'MaxCrosswind' as const, value: 18.52, unit: 'km/h' as const, classification: 'Limit' as const }]
+    expect(compareWindLimits(input('180', '10'), km)).toEqual([])
+    expect(compareWindLimits(input('180', '10.1'), km)[0]!.message).toContain('18.52 km/h')
+    expect(compareWindLimits(input('180', '10.1'), [{ ...km[0]!, value: 10, unit: undefined }])[0]!.message).toContain('10 kt')
+  })
+  it('converts through the selector rounding down and keeps blanks', () => {
+    expect(convertWindLimitValue(10, 'km/h', 'kt')).toBe(5.39)
+    expect(convertWindLimitValue(15, 'kt', 'km/h')).toBe(27.78)
+    expect(convertWindLimitValue(15, 'kt', 'kt')).toBe(15)
+    expect(convertWindLimitValue(Number.NaN, 'kt', 'mph')).toBeNaN()
   })
 })
 

@@ -121,6 +121,8 @@ const WeighingReportSchema = z.object({
 const WindLimitSchema = z.object({
   component: z.enum(['MaxCrosswind', 'MaxTailwind', 'MaxTotalWind', 'MaxGust']),
   value: finiteNum().nonnegative(),
+  // Absent in profiles saved before the unit was stored; read as kt.
+  unit: z.enum(['kt', 'km/h', 'mph', 'm/s']).optional(),
   classification: z.enum(['Demonstrated', 'Limit']),
 })
 

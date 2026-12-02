@@ -1302,6 +1302,29 @@ describe('AircraftProfileSchema — stored aircraft data', () => {
     expect(result.data.windLimits).toEqual(limits)
   })
 
+  it('loads a legacy wind limit without unit unchanged and keeps a stored unit through an export/import round trip', () => {
+    const legacy = { component: 'MaxCrosswind', value: 15, classification: 'Demonstrated' }
+    const stored = { component: 'MaxCrosswind', value: 24, unit: 'km/h', classification: 'Limit' }
+    const result = parse((p) => {
+      p.windLimits = [legacy, stored]
+    })
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.windLimits).toEqual([legacy, stored])
+    expect(result.data.windLimits![0]).not.toHaveProperty('unit')
+    const again = parse((p) => {
+      p.windLimits = JSON.parse(JSON.stringify(result.data.windLimits))
+    })
+    expect(again.success && again.data.windLimits).toEqual([legacy, stored])
+  })
+
+  it('rejects an unknown wind limit unit', () => {
+    const result = parse((p) => {
+      p.windLimits = [{ component: 'MaxCrosswind', value: 15, unit: 'knots', classification: 'Limit' }]
+    })
+    expect(result.success).toBe(false)
+  })
+
   it('rejects a negative wind limit value (REQ-AD-017)', () => {
     const result = parse((p) => {
       p.windLimits = [{ component: 'MaxCrosswind', value: -1, classification: 'Limit' }]

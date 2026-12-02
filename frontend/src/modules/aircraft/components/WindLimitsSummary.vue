@@ -13,7 +13,7 @@
         :class="`wind-limits-summary__item--${wl.classification.toLowerCase()}`"
       >
         <span class="wind-limits-summary__component">{{ componentLabel(wl.component) }}</span>
-        <span class="wind-limits-summary__value">{{ wl.value }} kt</span>
+        <span class="wind-limits-summary__value">{{ wl.value }} {{ windLimitUnit(wl) }}</span>
         <span class="wind-limits-summary__classification">{{ classificationLabel(wl.classification) }}</span>
       </li>
     </ul>
@@ -32,6 +32,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
+import { windLimitUnit } from '@/core/logic/wind-limits'
 
 
 type Component = AircraftProfileWindLimit['component']

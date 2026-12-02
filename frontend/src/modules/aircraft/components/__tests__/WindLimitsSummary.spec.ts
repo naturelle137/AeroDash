@@ -3,6 +3,14 @@ import { mount } from '@vue/test-utils'
 import WindLimitsSummary from '../WindLimitsSummary.vue'
 import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 
+describe('WindLimitsSummary unit', () => {
+  it('shows the stored unit and kt for legacy limits', () => {
+    const w = mount(WindLimitsSummary, { props: { windLimits: [{ component: 'MaxCrosswind', value: 25, unit: 'km/h', classification: 'Limit' }, { component: 'MaxGust', value: 30, classification: 'Limit' }] } })
+    expect(w.text()).toContain('25 km/h')
+    expect(w.text()).toContain('30 kt')
+  })
+})
+
 describe('WindLimitsSummary — empty', () => {
   it('shows the empty hint when windLimits is undefined', () => {
     const wrapper = mount(WindLimitsSummary, { props: {} })

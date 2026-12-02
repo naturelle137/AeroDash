@@ -26,7 +26,7 @@ When equivalent physical inputs are expressed in different supported units, the 
 
 The system shall accept input in these units: volume L/US gal; mass kg/lb; speed km/h, mph, kt, m/s; arm m/in/ft; moment kg·m/in-lb/ft-lb; temperature °C/°F (Weather and Performance pilot entries); altitude ft/m; distance km/mi/nm; pressure hPa/inHg/mmHg.
 
-**Status:** Partial. Symbols for every listed kind are pinned in `frontend/src/core/domain/units.spec.ts`. Inputs exist for volume and mass (fuel and station entry), wind speed (all four units, including Weather forecast entries; `frontend/src/modules/weather/components/ForecastSelection.spec.ts`), runway and field elevation (m/ft), QNH (hPa/inHg/mmHg, including Weather forecast entries) and Weather and Performance temperature (°C/°F; `frontend/src/core/logic/temperature.spec.ts`). No input accepts moment in-lb/ft-lb, distance km/mi/nm, or speed other than wind.
+**Status:** Partial. Symbols for every listed kind are pinned in `frontend/src/core/domain/units.spec.ts`. Inputs exist for volume and mass (fuel and station entry), wind speed (all four units, including Weather forecast entries; `frontend/src/modules/weather/components/ForecastSelection.spec.ts`), runway and field elevation (m/ft), QNH (hPa/inHg/mmHg, including Weather forecast entries) and Weather and Performance temperature (°C/°F; `frontend/src/core/logic/temperature.spec.ts`). Aircraft wind limits accept kt, km/h, mph and m/s (`frontend/src/core/logic/unit-equivalence.spec.ts`). No input accepts moment in-lb/ft-lb or distance km/mi/nm, or speed other than wind.
 
 ### REQ-SYS-005: Update Available Notification
 
@@ -244,7 +244,7 @@ The system shall provide no in-app field for collecting security-report content.
 
 The system shall preserve aircraft values expressed in these supported units: volume L/US gal; mass kg/lb; speed km/h, mph, kt, m/s; arm m/in/ft; moment kg·m/in-lb/ft-lb; temperature °C/°F; altitude ft/m; distance km/mi/nm; pressure hPa/inHg/mmHg.
 
-**Status:** Partial. Aircraft profiles keep mass and arm in kg/lb and m/in/ft source units and performance tables in kg/lb, ft/m, °C/°F and m/ft (`frontend/src/core/adapters/aircraft.schema.ts`, `frontend/src/core/adapters/performance-source-units.spec.ts`). No profile field stores volume gal, speed, moment in-lb/ft-lb, distance km/mi/nm or pressure.
+**Status:** Partial. Aircraft profiles keep mass and arm in kg/lb and m/in/ft source units and performance tables in kg/lb, ft/m, °C/°F and m/ft (`frontend/src/core/adapters/aircraft.schema.ts`, `frontend/src/core/adapters/performance-source-units.spec.ts`). Aircraft wind limits keep their entered kt, km/h, mph or m/s unit, and limits without one load as kt (`frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/src/core/logic/wind-limits.spec.ts`). No profile field stores volume gal, moment in-lb/ft-lb, distance km/mi/nm or pressure.
 
 ### REQ-SYS-051: Unit display
 
