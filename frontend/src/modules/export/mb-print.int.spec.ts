@@ -175,6 +175,47 @@ describe('M&B print presentation with real store calculation', () => {
     expect(draft.points[0]!.mass).toBe('680.4 kg [UNVERIFIED]')
     expect(draft.mzfm).toBe('Not specified')
   })
+  it('adds the selected lb/in result units next to kg/m, rounded separately at and just above a limit', () => {
+    const build = (bem: number, mtom: number) => {
+      setActivePinia(createPinia())
+      const profile = testPohAircraft()
+      profile.sourceUnit = 'lb-in'
+      profile.status = 'verified'
+      profile.verification = { verifiedOn: '2026-11-01', verifiedBy: 'TEST', pohRevision: 'Synthetic', sourceWeighingDate: '2026-01-01' }
+      profile.weighingReports[0]!.bem = bem
+      profile.weighingReports[0]!.emptyCg = 40
+      profile.certificationCategories = [{ category: 'Normal', mtom, maxZeroFuelMass: null, graphType: 'arm', envelope: [
+        { mass: 1000, armOrMoment: 20 }, { mass: 2600, armOrMoment: 20 }, { mass: 2600, armOrMoment: 60 }, { mass: 1000, armOrMoment: 60 }] }]
+      const store = useMassBalanceStore()
+      store.loadProfile(mapFleetProfileToContext(profile))
+      return { state: store.uiState, ready: true, profile, aircraft: store.aircraft, category: store.activeCategoryDef, result: store.lastResult,
+        chartEnvelope: store.activeEnvelopeSI, stations: store.availableStations, notifications: store.notifications } as MbPrintSource
+    }
+    const now = new Date('2026-11-14')
+    const at = build(1500, 2400)
+    expect(assembleMbPrint(at, now)!.points[0]).toMatchObject({ mass: '680.4 kg', cg: '1.016 m', limit: 'MTOM: 1088.6 kg' })
+    const plain = assembleMbPrint({ ...at, resultUnits: { mass: 'kg', arm: 'm' } }, now)!
+    expect(plain.points[0]!.mass).toBe('680.4 kg')
+    expect(plain.envelope[0]!.horizontal).toBe('0.508 m')
+    const atLb = assembleMbPrint({ ...at, resultUnits: { mass: 'lb', arm: 'in' } }, now)!
+    expect(atLb.points[0]).toMatchObject({ mass: '680.4 kg (1500.0 lb)', cg: '1.016 m (40.00 in)', limit: 'MTOM: 1088.6 kg (2400.0 lb)' })
+    expect(atLb.envelope[0]!.horizontal).toBe('0.508 m (20.00 in)')
+    const above = build(1500.04, 2400.04)
+    const aboveLb = assembleMbPrint({ ...above, resultUnits: { mass: 'lb', arm: 'ft' } }, now)!
+    expect(aboveLb.points[0]!.mass).toBe('680.5 kg (1500.1 lb)')
+    expect(aboveLb.points[0]!.limit).toBe('MTOM: 1088.6 kg (2400.0 lb)')
+    expect(aboveLb.points[0]!.cg).toBe('1.016 m (3.333 ft)')
+  })
+  it('invalidates an open preview when the result units change', async () => {
+    const input = source()
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    expect(document.querySelector('.mb-print-sheet')).not.toBeNull()
+    input.resultUnits = { mass: 'lb', arm: 'in' }
+    await nextTick()
+    expect(document.body.textContent).toContain('Preview invalidated')
+    wrapper.unmount()
+  })
   it('prints lb-in moment envelope rows in kg·m from the real store calculation', () => {
     // Synthetic vectors: 1 lb = 0.45359237 kg, 1 in = 0.0254 m. 50000 / 100000 lb·in =
     // 576.0623099 / 1152.1246198 kg·m; BEM 1500 lb × 40 in = 691.27477188 kg·m.
