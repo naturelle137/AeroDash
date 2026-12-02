@@ -239,4 +239,19 @@ function removeRow(idx: number): void {
   font-size: 0.8125rem;
   color: var(--color-critical, #dc2626);
 }
+
+.field-group :deep(input),
+.field-group :deep(select) {
+  box-sizing: border-box;
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 1rem;
+}
+
+.btn-remove-row,
+.btn-add-row {
+  box-sizing: border-box;
+  min-height: 44px;
+  min-width: 44px;
+}
 </style>
