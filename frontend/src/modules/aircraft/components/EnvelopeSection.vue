@@ -315,8 +315,12 @@ function removeCategory(idx: number): void {
   color: var(--color-text, #111827);
 }
 
-.field-group input,
+.field-group :deep(input),
 .field-group select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
   padding: 0.375rem 0.5rem;
   border: 1px solid var(--color-border, #d1d5db);
   border-radius: 4px;
@@ -348,6 +352,13 @@ function removeCategory(idx: number): void {
   font-size: 0.875rem;
   color: var(--color-text, #111827);
   cursor: pointer;
+  min-height: 44px;
+}
+
+.radio-label input {
+  width: 1.5rem;
+  height: 1.5rem;
+  min-height: 0;
 }
 
 .envelope-table-wrap {
@@ -358,8 +369,20 @@ function removeCategory(idx: number): void {
 
 .envelope-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.875rem;
+}
+
+.envelope-table th:last-child,
+.envelope-table td:last-child {
+  width: 44px;
+  padding-inline: 0.25rem;
+}
+
+.envelope-table th:not(:last-child),
+.envelope-table td:not(:last-child) {
+  padding-inline: 0.25rem;
 }
 
 .envelope-table th,
@@ -375,8 +398,11 @@ function removeCategory(idx: number): void {
   background: var(--color-surface, #ffffff);
 }
 
-.envelope-table td input {
+.envelope-table td :deep(input) {
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  min-height: 44px;
   padding: 0.25rem 0.375rem;
   border: 1px solid var(--color-border, #d1d5db);
   border-radius: 3px;
@@ -393,6 +419,8 @@ function removeCategory(idx: number): void {
   color: var(--color-critical, #dc2626);
   cursor: pointer;
   font-size: 0.75rem;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .btn-remove-row:disabled {
@@ -409,6 +437,7 @@ function removeCategory(idx: number): void {
   color: var(--color-text, #111827);
   cursor: pointer;
   font-size: 0.875rem;
+  min-height: 44px;
 }
 
 .btn-add-row:disabled {
@@ -426,6 +455,7 @@ function removeCategory(idx: number): void {
   cursor: pointer;
   font-size: 0.875rem;
   font-weight: 500;
+  min-height: 44px;
 }
 
 .btn-remove-cat {
@@ -436,6 +466,7 @@ function removeCategory(idx: number): void {
   color: var(--color-critical, #dc2626);
   cursor: pointer;
   font-size: 0.8125rem;
+  min-height: 44px;
 }
 
 .btn-remove-cat:disabled {

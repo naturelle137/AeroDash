@@ -214,6 +214,9 @@ watch(
 
 .field-group select,
 .field-group input[type='text'] {
+  min-height: 44px;
+  box-sizing: border-box;
+  scroll-margin-bottom: 9rem;
   padding: 0.5rem;
   border: 1px solid var(--color-border, #ccc);
   border-radius: 4px;
