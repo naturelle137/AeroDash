@@ -44,8 +44,10 @@
           <label :for="`${sectionId}-arm-${idx}`">Arm{{ unitSuffix(units?.arm) }}</label>
           <DecimalInput
             :id="`${sectionId}-arm-${idx}`"
+            :key="lp.armLookup.length > 0 ? 'table' : 'single'"
             :model-value="lp.arm"
             :allow-null="true"
+            :required="lp.armLookup.length === 0"
             :disabled="lp.armLookup.length > 0"
             :placeholder="lp.armLookup.length > 0 ? 'Uses arm table' : '1.900'"
             @update:model-value="(v) => patchRow(idx, { arm: v })"
