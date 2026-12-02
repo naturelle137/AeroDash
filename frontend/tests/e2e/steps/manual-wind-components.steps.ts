@@ -39,6 +39,14 @@ When('the pilot enters wind from {string} and speed {string} {string} without a 
     await panel(page).getByLabel('Wind speed', { exact: true }).fill(speed)
   })
 
+When('the pilot prefers wind speed unit {string}', async ({ page }, unit: string) => {
+  await page.getByRole('group', { name: 'Unit preferences' }).getByLabel('Wind speed preference', { exact: true }).selectOption(unit)
+})
+
+Then('the empty manual wind entry uses the unit {string}', async ({ page }, unit: string) => {
+  await expect(panel(page).getByLabel('Wind speed unit', { exact: true })).toHaveValue(unit)
+})
+
 Then('the wind components show {string} {string} and crosswind {string}', async ({ page }, label: string, value: string, cross: string) => {
   await expect(result(page).locator('dt').nth(0)).toHaveText(label)
   await expect(result(page).locator('dd').nth(0)).toHaveText(value)

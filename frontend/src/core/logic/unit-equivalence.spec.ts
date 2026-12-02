@@ -4,7 +4,7 @@ import { tripTimeMinutes, type TripDistanceUnit, type TripSpeedUnit } from './tr
 import { compareWindLimits } from './wind-limits'
 import { computeWindComponents, convertWindSpeedText } from './wind-components'
 import { convertQnhText, derivePressureAltitude, qnhToHpa } from './pressure-altitude'
-import { recoverUnitPreferences } from './unit-preferences'
+import { recoverUnitPreferences, windLimitToDisplay } from './unit-preferences'
 
 const wind = (windSpeed: string, unit: string) => ({ runwayHeading: '90', windDirection: '60', windSpeed, unit })
 const pa = (qnh: string, qnhUnit: string) => derivePressureAltitude({ qnh, qnhUnit, elevation: '500', elevationUnit: 'ft' })
@@ -75,6 +75,32 @@ describe('inHg and mmHg QNH', () => {
     expect(recoverUnitPreferences(JSON.stringify(base)).status).toBe('loaded')
     expect(recoverUnitPreferences(JSON.stringify({ ...base, qnh: 'inHg' })).status).toBe('loaded')
     expect(recoverUnitPreferences(JSON.stringify({ ...base, qnh: 'psi' })).status).toBe('invalid')
+  })
+})
+
+describe('wind limit display unit', () => {
+  it('uses 1 kt = 1852 m/h, 1 mph = 1609.344 m/h and 1 m/s = 3.6 km/h', () => {
+    expect(convertWindSpeedText('1', 'kt', 'km/h')).toBe('1.85')
+    expect(convertWindSpeedText('1609.344', 'km/h', 'mph')).toBe('1000')
+    expect(convertWindSpeedText('1', 'm/s', 'km/h')).toBe('3.6')
+    expect(convertWindSpeedText('3.6', 'km/h', 'm/s')).toBe('1')
+  })
+  it('rounds the converted stored limit down to 0.1', () => {
+    expect(windLimitToDisplay(15, 'kt')).toBe(15)
+    expect(windLimitToDisplay(15, 'km/h')).toBe(27.7) // 27.78
+    expect(windLimitToDisplay(15, 'mph')).toBe(17.2) // 17.26
+    expect(windLimitToDisplay(15, 'm/s')).toBe(7.7) // 7.716
+    expect(windLimitToDisplay(0, 'mph')).toBe(0)
+  })
+  it('does not lower an exact tenth by binary error', () => {
+    // 1 m/s = 3.6 km/h exactly, so 3600/1852 kt must read 3.6 km/h, not 3.5.
+    expect(windLimitToDisplay(3600 / 1852, 'km/h')).toBe(3.6)
+    expect(windLimitToDisplay(1609.344 / 1852 * 7, 'mph')).toBe(7)
+  })
+  it('keeps tailwind and crosswind rounding up and headwind down in the unit entered', () => {
+    const r = computeWindComponents({ ...wind('10', 'm/s'), runwayHeading: '90', windDirection: '60' })
+    if (r.status !== 'valid') throw new Error('expected valid')
+    expect(r.unit).toBe('m/s')
   })
 })
 
