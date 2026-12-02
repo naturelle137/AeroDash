@@ -2,8 +2,14 @@
 import { ambiguousCommaMessage } from '../services/planning-decimal'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
+import { massToDisplay } from '@/core/logic/mb-display-units'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { FUEL_UNIT_LABELS, useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
 const units = Object.entries(FUEL_UNIT_LABELS) as [keyof typeof FUEL_UNIT_LABELS, string][]
+const resultUnits = useLoadedUnitPreferences()
+// Display only (REQ-SYS-051): rounded from the unrounded kg value in the selected unit.
+const up = (kg: number) => `${formatMassConservativeNonZero(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
+const down = (kg: number) => `${formatFuelConservativeNonZero(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
 const props = defineProps<{ planning?: FuelPlanning }>()
 const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, format, presentation } = props.planning ?? useFuelPlanning()
 </script>
@@ -92,13 +98,13 @@ const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit
         <h3>Estimated trip arrival <InfoPopover term="arrivalEstimate" /></h3>
         <dl>
           <dt>Takeoff mass</dt>
-          <dd>{{ formatMassConservativeNonZero(arrival.takeoffMassKg) }} kg</dd>
+          <dd>{{ up(arrival.takeoffMassKg) }}</dd>
           <dt>Trip fuel burned</dt>
-          <dd>{{ formatMassConservativeNonZero(arrival.tripFuelKg) }} kg</dd>
+          <dd>{{ up(arrival.tripFuelKg) }}</dd>
           <dt>Estimated arrival mass</dt>
-          <dd>{{ formatMassConservativeNonZero(arrival.arrivalMassKg) }} kg</dd>
+          <dd>{{ up(arrival.arrivalMassKg) }}</dd>
           <dt>Usable fuel remaining on arrival</dt>
-          <dd>{{ formatFuelConservativeNonZero(arrival.remainingFuelKg) }} kg</dd>
+          <dd>{{ down(arrival.remainingFuelKg) }}</dd>
           <template v-if="arrivalCg?.ok">
             <dt>Estimated arrival CG</dt>
             <dd data-testid="arrival-cg">{{ format(arrivalCg.arrivalCgM) }} m</dd>
