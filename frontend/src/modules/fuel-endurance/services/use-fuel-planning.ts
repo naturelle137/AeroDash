@@ -12,6 +12,7 @@ import { fuelEntryToKg, uniformFuelEntryDensity, type FuelEntryUnit } from '@/co
 import { planningValidationNotifications } from './planning-validation'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { ARM_DISPLAY_DECIMALS, armToDisplay } from '@/core/logic/mb-display-units'
+import { tripTimeHelperChecks, useTripTimeHelper } from './use-trip-time-helper'
 import { NotificationSchema } from '@/core/domain/notification.schema'
 
 export const FUEL_UNIT_LABELS: Record<FuelEntryUnit, string> = { kg: 'kg', lb: 'lb', L: 'L', USG: 'US gal' }
@@ -36,6 +37,7 @@ export function useFuelPlanning() {
   const consumptionUnit = ref<FuelEntryUnit>('kg')
   const trip = ref('')
   const reserve = ref('')
+  const tripHelper = useTripTimeHelper(trip)
   watch(
     () => store.aircraft?.id,
     () => {
@@ -45,6 +47,7 @@ export function useFuelPlanning() {
       consumption.value = ''
       consumptionUnit.value = 'kg'
       trip.value = ''
+      tripHelper.restore()
       reserve.value = ''
     },
     { flush: 'sync' },
@@ -58,12 +61,13 @@ export function useFuelPlanning() {
       consumption.value = ''
       consumptionUnit.value = 'kg'
       trip.value = ''
+      tripHelper.restore()
       reserve.value = ''
     },
     { flush: 'sync' },
   )
   useDemoScratch(
-    () => plainCopy({ method: method.value, directTripFuel: directTripFuel.value, directTripFuelUnit: directTripFuelUnit.value, consumption: consumption.value, consumptionUnit: consumptionUnit.value, trip: trip.value, reserve: reserve.value, sequence: sequence.value }),
+    () => plainCopy({ method: method.value, directTripFuel: directTripFuel.value, directTripFuelUnit: directTripFuelUnit.value, consumption: consumption.value, consumptionUnit: consumptionUnit.value, trip: trip.value, tripHelper: tripHelper.entries(), reserve: reserve.value, sequence: sequence.value }),
     (saved) => {
       // Method first: changing it clears the dependent fields, which are then restored.
       method.value = saved.method
@@ -72,6 +76,7 @@ export function useFuelPlanning() {
       consumption.value = saved.consumption
       consumptionUnit.value = saved.consumptionUnit ?? 'kg'
       trip.value = saved.trip
+      tripHelper.restore(saved.tripHelper)
       reserve.value = saved.reserve
       sequence.value = saved.sequence
     },
@@ -122,6 +127,7 @@ export function useFuelPlanning() {
       : method.value === 'duration'
         ? [
             { path: 'fuelEndurance.consumption', raw: consumption.value, isValid: v => v > 0, unitUnavailable: volumeUnit(consumptionUnit.value) },
+            ...tripTimeHelperChecks('fuelEndurance', tripHelper),
             { path: 'fuelEndurance.trip', raw: trip.value, isValid: v => v >= 0 },
             { path: 'fuelEndurance.reserve', raw: reserve.value, isValid: v => v >= 0 },
           ]
@@ -197,10 +203,11 @@ export function useFuelPlanning() {
       consumption.value,
       consumptionUnit.value,
       trip.value,
+      tripHelper.entries(),
       reserve.value,
       sequence.value,
     ])
-    const ambiguous = (method.value === 'direct' ? [directTripFuel.value] : method.value === 'duration' ? [consumption.value, trip.value, reserve.value] : []).some(ambiguousComma)
+    const ambiguous = (method.value === 'direct' ? [directTripFuel.value] : method.value === 'duration' ? [consumption.value, trip.value, reserve.value, tripHelper.distance.value, tripHelper.speed.value] : []).some(ambiguousComma)
     const reason = ambiguous ? ambiguousCommaMessage : !fuel.value.ok
       ? fuel.value.reason
       : !method.value
@@ -224,6 +231,10 @@ export function useFuelPlanning() {
       row('Planned average consumption', entered(consumption.value), `${unitLabel(consumptionUnit.value)}/h`)
       if (consumptionUnit.value !== 'kg') row('Consumption converted', up(toKg(consumption.value, consumptionUnit.value)), 'kg/h')
       row('Planned flight duration', entered(trip.value), 'min')
+      if (tripHelper.applied.value) {
+        row('Trip distance', entered(tripHelper.distance.value), tripHelper.distanceUnit.value)
+        row('Ground speed', entered(tripHelper.speed.value), tripHelper.speedUnit.value)
+      }
       row('Reserve duration', entered(reserve.value), 'min')
       row('Total endurance', down(plan.value.enduranceMinutes), 'min')
       row('Trip fuel', up(plan.value.tripFuelKg), 'kg')
@@ -273,6 +284,7 @@ export function useFuelPlanning() {
     density,
     volumeUnavailableReason,
     trip,
+    tripHelper,
     reserve,
     sequence,
     sequences,

@@ -148,6 +148,39 @@ describe('flight preparation draft', () => {
     expect(unavailable.api.fuel.sequence.value).toBe('')
   })
 
+  it('saves and restores the trip time helper, and hands it over only once applied', async () => {
+    load('plane-a')
+    const { api, wrapper } = harness()
+    await nextTick()
+    api.fuel.method.value = 'duration'
+    const helper = api.fuel.tripHelper
+    helper.distance.value = '185,2'
+    helper.distanceUnit.value = 'km'
+    helper.speed.value = '100'
+    helper.speedUnit.value = 'kt'
+    await nextTick(); vi.advanceTimersByTime(400)
+    const entries = api.draft.snapshotEntries()
+    expect(JSON.parse(localStorage.getItem(KEY)!).drafts['plane-a'].fuel.tripHelper).toEqual({ distance: '185,2', distanceUnit: 'km', speed: '100', speedUnit: 'kt' })
+    expect(entries.fuel.tripHelper).toBeUndefined()
+    helper.apply()
+    expect(api.fuel.trip.value).toBe('60')
+    expect(api.draft.snapshotEntries().fuel.tripHelper).toEqual({ distance: '185,2', distanceUnit: 'km', speed: '100', speedUnit: 'kt' })
+    api.fuel.trip.value = '70'
+    expect(api.draft.snapshotEntries().fuel.tripHelper).toBeUndefined()
+    expect(helper.distance.value).toBe('185,2')
+    await nextTick(); vi.advanceTimersByTime(400)
+    wrapper.unmount()
+
+    setActivePinia(createPinia())
+    load('plane-a')
+    const restored = harness().api
+    await nextTick()
+    expect(restored.fuel.trip.value).toBe('70')
+    expect(restored.fuel.tripHelper.entries()).toEqual({ distance: '185,2', distanceUnit: 'km', speed: '100', speedUnit: 'kt' })
+    restored.draft.clearDraft()
+    expect(restored.fuel.tripHelper.entries()).toEqual({ distance: '', distanceUnit: 'nm', speed: '', speedUnit: 'kt' })
+  })
+
   it('restores electric text per aircraft and clears it on discard', async () => {
     const store = load('plane-a')
     store.aircraft!.powertrain = 'electric'
@@ -160,7 +193,7 @@ describe('flight preparation draft', () => {
     await nextTick()
     vi.advanceTimersByTime(400)
     const saved = JSON.parse(localStorage.getItem(KEY)!).drafts['plane-a']
-    expect(saved.electric).toEqual({ available: '22,5', power: 'invalid', minutes: '40', reserveMinutes: '10' })
+    expect(saved.electric).toEqual({ available: '22,5', power: 'invalid', minutes: '40', tripHelper: { distance: '', distanceUnit: 'nm', speed: '', speedUnit: 'kt' }, reserveMinutes: '10' })
     expect(api.electric.presentation.value.reason).not.toBeNull()
     load('plane-b')
     await nextTick()
@@ -194,7 +227,7 @@ describe('flight preparation draft', () => {
     vi.advanceTimersByTime(400)
     expect(api.electric.available.value).toBe('20')
     expect(api.electric.power.value).toBe('12')
-    expect(JSON.parse(localStorage.getItem(KEY)!).drafts['plane-a'].electric).toEqual({ available: '20', power: '12', minutes: '45', reserveMinutes: '15' })
+    expect(JSON.parse(localStorage.getItem(KEY)!).drafts['plane-a'].electric).toEqual({ available: '20', power: '12', minutes: '45', tripHelper: { distance: '', distanceUnit: 'nm', speed: '', speedUnit: 'kt' }, reserveMinutes: '15' })
   })
 
   it('retains earlier aircraft drafts when more than 50 are saved', async () => {
