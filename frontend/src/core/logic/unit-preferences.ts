@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { parseDecimalNumber } from './decimal-text'
 import { ARM_UNITS, MASS_UNITS, PRESSURE_UNITS, TEMPERATURE_UNITS } from '../domain/units'
 import { FT_TO_M } from './unit-conversion-constants'
+import { TRIP_DISTANCE_UNITS, TRIP_SPEED_UNITS } from './trip-time'
 import { WIND_SPEED_UNITS, knotsPerUnit, type WindSpeedUnit } from './wind-components'
 
 /**
@@ -26,6 +27,9 @@ export const UnitPreferencesSchema = z.object({
   resultArm: z.enum(ARM_UNITS).default('m'),
   /** Unit of an empty wind entry and the converted wind-limit display; absent in earlier saved preferences. */
   windSpeed: z.enum(WIND_SPEED_UNITS).catch('kt'),
+  /** Unit of an empty trip-time helper distance and ground-speed entry; absent in earlier saved preferences. */
+  tripDistance: z.enum(TRIP_DISTANCE_UNITS).catch('nm'),
+  tripSpeed: z.enum(TRIP_SPEED_UNITS).catch('kt'),
 }).strict()
 export type UnitPreferences = z.infer<typeof UnitPreferencesSchema>
 
@@ -39,6 +43,8 @@ export const DEFAULT_UNIT_PREFERENCES: Readonly<UnitPreferences> = Object.freeze
   resultMass: 'kg',
   resultArm: 'm',
   windSpeed: 'kt',
+  tripDistance: 'nm',
+  tripSpeed: 'kt',
 })
 
 export type UnitPreferencesRecovery =
