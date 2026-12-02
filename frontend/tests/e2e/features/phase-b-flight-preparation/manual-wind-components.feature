@@ -8,6 +8,12 @@ Feature: Offline manual wind components
     When the pilot enters runway heading "270", wind from "330" and speed "20" "mph"
     Then the wind components show "Headwind" "10.0 mph" and crosswind "17.4 mph from the right"
 
+  Scenario: The preferred wind unit sets the unit of an empty wind entry
+    Given the manual runway viewport is 390 by 844
+    And the pilot opens Performance and then loses connectivity
+    When the pilot prefers wind speed unit "km/h"
+    Then the empty manual wind entry uses the unit "km/h"
+
   Scenario Outline: Compute wind components while offline
     Given the manual runway viewport is <width> by <height>
     And the pilot opens Performance and then loses connectivity
