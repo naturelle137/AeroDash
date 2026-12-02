@@ -422,7 +422,7 @@ describe('fuel plan with live M&B store', () => {
     useLoadedUnitPreferences().set('resultArm', unit)
     expect(useFuelPlanning().arrivalCgDisplay(m)).toEqual({ value: expected, unit })
   })
-  it.each([['m', 'm'], ['in', 'in'], ['ft', 'ft']] as const)('labels the card and the briefing row with the %s arm selection', async (unit) => {
+  it.each(['m', 'in', 'ft'] as const)('labels the card and the briefing row with the %s arm selection', async (unit) => {
     const store = useMassBalanceStore()
     const aircraft = AircraftContextSchema.parse(syntheticFuelContext())
     aircraft.sourceUnit = 'kg'
