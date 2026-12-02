@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { MI_TO_M, NM_TO_M } from './unit-conversion-constants'
+import { tripTimeMinutes, type TripDistanceUnit, type TripSpeedUnit } from './trip-time'
 import { compareWindLimits } from './wind-limits'
 import { computeWindComponents, convertWindSpeedText } from './wind-components'
 import { convertQnhText, derivePressureAltitude, qnhToHpa } from './pressure-altitude'
@@ -63,5 +65,27 @@ describe('inHg and mmHg QNH', () => {
     expect(recoverUnitPreferences(JSON.stringify(base)).status).toBe('loaded')
     expect(recoverUnitPreferences(JSON.stringify({ ...base, qnh: 'inHg' })).status).toBe('loaded')
     expect(recoverUnitPreferences(JSON.stringify({ ...base, qnh: 'psi' })).status).toBe('invalid')
+  })
+})
+
+describe('trip time distance and ground speed units', () => {
+  const t = (d: number, du: TripDistanceUnit, s: number, su: TripSpeedUnit) => {
+    const r = tripTimeMinutes(d, du, s, su)
+    if (!r.ok) throw new Error(r.reason)
+    return r.minutes
+  }
+  it('uses 1 nm = 1852 m, 1 mi = 1609.344 m, 1 kt = 1852 m/h, 1 mph = 1609.344 m/h', () => {
+    expect(NM_TO_M).toBe(1852)
+    expect(MI_TO_M).toBe(1609.344)
+    expect(t(1, 'nm', 1, 'kt')).toBe(60)
+    expect(t(1, 'mi', 1, 'mph')).toBe(60)
+    expect(t(1.852, 'km', 1, 'kt')).toBe(60)
+    expect(t(1.609344, 'km', 1, 'mph')).toBe(60)
+  })
+  it('gives the same time for equivalent distance and speed in different units', () => {
+    const base = t(120, 'nm', 110, 'kt')
+    expect(t(120 * 1.852, 'km', 110 * 1.852, 'km/h')).toBe(base)
+    expect(t(120 * 1852 / 1609.344, 'mi', 110 * 1852 / 1609.344, 'mph')).toBe(base)
+    expect(t(120 * 1.852, 'km', 110 * 1852 / 3600, 'm/s')).toBe(base)
   })
 })
