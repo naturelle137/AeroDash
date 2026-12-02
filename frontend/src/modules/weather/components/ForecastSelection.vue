@@ -4,6 +4,7 @@ import type { TemperatureUnit } from '@/core/domain/units'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { QNH_SUPPORTED_HPA, QNH_UNITS, qnhToHpa, type QnhUnit } from '@/core/logic/pressure-altitude'
 import { WIND_SPEED_UNITS, type WindSpeedUnit } from '@/core/logic/wind-components'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 import type { MetarValues } from '../metar-values'
@@ -41,7 +42,11 @@ const qnhValidFrom = computed({ get: () => draft.value.validFrom, set: value => 
 const qnhValidTo = computed({ get: () => draft.value.validTo, set: value => { draft.value.validTo = value } })
 const direction = ref('')
 const speed = ref('')
-const unit = ref<WindSpeedUnit>('kt')
+const units = useLoadedUnitPreferences()
+const unit = ref<WindSpeedUnit>(units.preferences.windSpeed)
+watch(() => units.preferences.windSpeed, (preferred) => {
+  if (!speed.value.trim()) unit.value = preferred
+}, { flush: 'sync' })
 const online = ref(navigator.onLine)
 const forecast = ref<ReturnType<typeof parseForecast>>(null)
 const forecastMessage = ref('Select a US ICAO station and an exact hour to retrieve a forecast.')
