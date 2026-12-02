@@ -3,6 +3,7 @@ import { parseDecimalNumber } from './decimal-text'
 import { ARM_UNITS, MASS_UNITS, PRESSURE_UNITS, TEMPERATURE_UNITS } from '../domain/units'
 import { FT_TO_M, US_GAL_TO_L } from './unit-conversion-constants'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from './display-rounding'
+import { WIND_SPEED_UNITS, knotsPerUnit, type WindSpeedUnit } from './wind-components'
 
 /**
  * Pilot display-unit preferences for Performance inputs. Pure validation and
@@ -30,6 +31,8 @@ export const UnitPreferencesSchema = z.object({
   resultArm: z.enum(ARM_UNITS).default('m'),
   /** Fuel & Endurance volume display only; absent means mass only. An unknown value is ignored. */
   fuelVolume: z.enum(FUEL_VOLUME_UNITS).optional().catch(undefined),
+  /** Unit of an empty wind entry and the converted wind-limit display; absent in earlier saved preferences. */
+  windSpeed: z.enum(WIND_SPEED_UNITS).catch('kt'),
 }).strict()
 export type UnitPreferences = z.infer<typeof UnitPreferencesSchema>
 
@@ -42,6 +45,7 @@ export const DEFAULT_UNIT_PREFERENCES: Readonly<UnitPreferences> = Object.freeze
   runwayDistance: 'm',
   resultMass: 'kg',
   resultArm: 'm',
+  windSpeed: 'kt',
 })
 
 export type UnitPreferencesRecovery =
@@ -91,4 +95,14 @@ export function isLengthUnit(value: string): value is LengthUnit {
 export function formatFuelVolume(kg: number, densityKgPerL: number, unit: FuelVolumeUnit, round: 'down' | 'up'): string {
   const volume = kg / densityKgPerL / (unit === 'USG' ? US_GAL_TO_L : 1)
   return `${round === 'down' ? formatFuelConservativeNonZero(volume) : formatMassConservativeNonZero(volume)} ${FUEL_VOLUME_LABELS[unit]}`
+}
+
+/**
+ * Stored wind limits are in kt. Shows the same speed in the preferred unit, rounded down to
+ * 0.1 from the unrounded value so a limit never reads higher than it is.
+ */
+export function windLimitToDisplay(kt: number, unit: WindSpeedUnit): number {
+  const converted = kt * knotsPerUnit('kt') / knotsPerUnit(unit)
+  // 1e-9 absorbs binary error on exact tenths (a value that is exactly a tenth must not read one tenth lower).
+  return Math.floor(converted * 10 + 1e-9) / 10
 }

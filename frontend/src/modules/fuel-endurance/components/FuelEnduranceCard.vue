@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ambiguousCommaMessage } from '../services/planning-decimal'
+import TripTimeHelper from './TripTimeHelper.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
 import { FUEL_VOLUME_LABELS, FUEL_VOLUME_UNITS, formatFuelVolume, type FuelVolumeUnit } from '@/core/logic/unit-preferences'
@@ -7,7 +8,7 @@ import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-pref
 import { FUEL_UNIT_LABELS, useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
 const units = Object.entries(FUEL_UNIT_LABELS) as [keyof typeof FUEL_UNIT_LABELS, string][]
 const props = defineProps<{ planning?: FuelPlanning }>()
-const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, format, presentation } = props.planning ?? useFuelPlanning()
+const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, format, presentation } = props.planning ?? useFuelPlanning()
 const unitPrefs = useLoadedUnitPreferences()
 function chooseVolume(event: Event): void {
   const value = (event.target as HTMLSelectElement).value
@@ -87,6 +88,7 @@ function rowVolume(label: string): string {
           <label for="fe-trip">Planned flight duration (min)</label> <InfoPopover term="flightDuration" />
           <input id="fe-trip" v-model="trip" type="text" inputmode="decimal" />
         </div>
+        <TripTimeHelper :helper="tripHelper" id-prefix="fe-helper" duration-label="planned flight duration" />
         <div class="plan-field">
           <label for="fe-reserve">Reserve duration (min)</label> <InfoPopover term="reserveDuration" />
           <input id="fe-reserve" v-model="reserve" type="text" inputmode="decimal" />

@@ -47,7 +47,7 @@ const profile: AircraftContext = {
   certificationCategories: [{ category: 'Normal', maxTakeoffMass: 630, maxZeroFuelMass: 600, graphType: 'arm', envelope }],
 }
 
-const UNIT = /(?:^|[\s(/,])(?:kg|lb|lbs|L|USG|kWh|kW|min|kt|km\/h|mph|m\/s|hPa|inHg|mmHg|ft|m)(?=$|[\s),/;.:])|°|%|multiplier|factor/i
+const UNIT = /(?:^|[\s(/,])(?:kg|lb|nm|km|mi|lbs|L|USG|kWh|kW|min|kt|km\/h|mph|m\/s|hPa|inHg|mmHg|ft|m)(?=$|[\s),/;.:])|°|%|multiplier|factor/i
 
 // Fields that hold text, dates or identifiers, not quantities.
 const NON_NUMERIC = /^(?:performance-takeoff-\w+-source|performance-landing-\w+-source|manual-runway-(?:aerodrome|designator|surface-\w+)|runway-source|weather-icao|taf-icao)$/
