@@ -187,6 +187,38 @@ export const INFO_TERMS = {
     en: { label: 'Surface condition', explanation: 'The state of the runway surface, for example dry, wet or covered. Choose the surface type first. The current condition comes from the aerodrome operator, a runway condition report or your own observation.' },
     de: { label: 'Bahnzustand', explanation: 'Der Zustand der Bahnoberfläche, zum Beispiel trocken, nass oder bedeckt. Wähle zuerst die Oberflächenart. Den aktuellen Zustand liefern der Flugplatzbetreiber, ein Bahnzustandsbericht oder deine eigene Beobachtung.' },
   },
+  basicEmptyMass: {
+    en: { label: 'Basic empty mass', explanation: 'Basic empty mass (BEM) is the mass of the aircraft as weighed, including the fixed equipment and the unusable fluids defined by the manufacturer, without crew, payload or usable fuel. Find it in the weighing report and the weight and balance section of the POH/AFM.' },
+    de: { label: 'Rüstmasse', explanation: 'Die Rüstmasse (BEM) ist die gewogene Masse des Flugzeugs mit fester Ausrüstung und den vom Hersteller festgelegten nicht ausfliegbaren Betriebsstoffen, ohne Besatzung, Zuladung und ausfliegbaren Kraftstoff. Sie steht im Wägebericht und im Abschnitt Masse und Schwerpunkt des Flughandbuchs (POH/AFM).' },
+  },
+  emptyCg: {
+    en: { label: 'Empty center of gravity', explanation: 'The empty CG is the balance point of the aircraft in its basic empty condition, given as an arm from the reference datum. Find it in the weighing report and the weight and balance section of the POH/AFM, in the same length unit as the station arms.' },
+    de: { label: 'Leerschwerpunkt', explanation: 'Der Leerschwerpunkt ist der Gleichgewichtspunkt des Flugzeugs im Rüstzustand, angegeben als Hebelarm von der Bezugsebene (Datum). Er steht im Wägebericht und im Abschnitt Masse und Schwerpunkt des Flughandbuchs (POH/AFM), in derselben Längeneinheit wie die Hebelarme der Stationen.' },
+  },
+  envelopeBasis: {
+    en: { label: 'Envelope basis', explanation: 'The CG envelope is the polygon of mass and balance position within which the aircraft is certified. It is published either with the arm (CG position) or with the moment on its horizontal axis; choose the form used in the POH/AFM chart and enter the points in that form and its units. Moment is mass multiplied by arm.' },
+    de: { label: 'Bezugsgröße der Schwerpunktgrenzen', explanation: 'Der Schwerpunktbereich ist das Polygon aus Masse und Schwerpunktlage, in dem das Flugzeug zugelassen ist. Er wird entweder mit dem Hebelarm (Schwerpunktlage) oder mit dem Moment auf der waagerechten Achse veröffentlicht. Die im Diagramm des Flughandbuchs (POH/AFM) verwendete Form wählen und die Punkte in dieser Form und Einheit eingeben. Das Moment ist Masse mal Hebelarm.' },
+  },
+  maxTakeoffMass: {
+    en: { label: 'Maximum take-off mass', explanation: 'Maximum take-off mass (MTOM) is the highest mass at which the aircraft may take off in the selected certification category. Find it in the limitations section of the POH/AFM; it can differ between categories.' },
+    de: { label: 'Höchstabflugmasse', explanation: 'Die Höchstabflugmasse (MTOM) ist die höchste Masse, mit der das Flugzeug in der gewählten Zulassungskategorie starten darf. Sie steht im Abschnitt Betriebsgrenzen des Flughandbuchs (POH/AFM) und kann je Kategorie verschieden sein.' },
+  },
+  unusableFuel: {
+    en: { label: 'Unusable fuel', explanation: 'The fuel quantity of this tank that cannot be used reliably by the engine. It is part of the basic empty mass or stated separately, depending on the manufacturer. Find it in the weighing report and the weight and balance or fuel system section of the POH/AFM, in the unit of this station.' },
+    de: { label: 'Nicht ausfliegbarer Kraftstoff', explanation: 'Die Kraftstoffmenge dieses Tanks, die das Triebwerk nicht zuverlässig nutzen kann. Je nach Hersteller ist sie in der Rüstmasse enthalten oder gesondert angegeben. Sie steht im Wägebericht und im Abschnitt Masse und Schwerpunkt oder Kraftstoffanlage des Flughandbuchs (POH/AFM), in der Einheit dieser Station.' },
+  },
+  usableEnergy: {
+    en: { label: 'Usable energy', explanation: 'The energy of the battery pack that can be drawn in operation, in kilowatt-hours, after the manufacturer-defined unusable portion. Find it in the POH/AFM limitations or systems section.' },
+    de: { label: 'Nutzbare Energie', explanation: 'Die Energie des Batteriepakets in Kilowattstunden, die im Betrieb entnommen werden kann, nach Abzug des vom Hersteller festgelegten nicht nutzbaren Anteils. Sie steht im Abschnitt Betriebsgrenzen oder Systeme des Flughandbuchs (POH/AFM).' },
+  },
+  reserveFloor: {
+    en: { label: 'Reserve floor', explanation: 'The remaining energy, in kilowatt-hours, below which the profile flags the energy budget. Enter the value stated for this aircraft in the POH/AFM; it must be lower than the usable energy.' },
+    de: { label: 'Reserveuntergrenze', explanation: 'Die verbleibende Energie in Kilowattstunden, unterhalb derer das Profil die Energiebilanz kennzeichnet. Den im Flughandbuch (POH/AFM) für dieses Flugzeug genannten Wert eingeben; er muss unter der nutzbaren Energie liegen.' },
+  },
+  windClassification: {
+    en: { label: 'Demonstrated and limit wind', explanation: 'A demonstrated wind value is the highest wind shown in certification flight testing and is advisory. A limit is a limitation stated in the POH/AFM. Use the classification the POH/AFM gives for the value; find it in the limitations or performance section.' },
+    de: { label: 'Demonstrierter Wind und Windgrenze', explanation: 'Ein demonstrierter Windwert ist der höchste in der Zulassungsflugerprobung gezeigte Wind und gilt als Hinweis. Eine Grenze ist eine im Flughandbuch (POH/AFM) genannte Betriebsgrenze. Die Einstufung des Flughandbuchs für den Wert übernehmen; sie steht im Abschnitt Betriebsgrenzen oder Flugleistungen.' },
+  },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
 export type InfoTermId = keyof typeof INFO_TERMS
