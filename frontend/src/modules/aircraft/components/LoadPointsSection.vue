@@ -199,7 +199,10 @@
         <div v-if="lp.fuelTank" class="fuel-tank-fields">
           <div class="fuel-tank-grid">
             <div class="field-group">
-              <label :for="`${sectionId}-unusable-${idx}`">Unusable Fuel</label>
+              <span class="label-row">
+                <label :for="`${sectionId}-unusable-${idx}`">Unusable Fuel</label>
+                <InfoPopover term="unusableFuel" :context="`Station ${idx + 1}`" />
+              </span>
               <DecimalInput
                 :id="`${sectionId}-unusable-${idx}`"
                 :model-value="lp.fuelTank.unusableFuel"
@@ -344,6 +347,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { computed } from 'vue'
 import { sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
 import type {
@@ -593,6 +597,13 @@ function removeRow(idx: number): void {
 </script>
 
 <style scoped>
+.label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.25rem;
+}
+
 .load-points-section {
   display: flex;
   flex-direction: column;
