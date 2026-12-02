@@ -166,3 +166,54 @@ test('mass-balance, fuel and energy help is operable on touch and keyboard offli
   await expectInfo(page, 'Energy budget info', 'reserve floor defined in the aircraft profile')
   await expectInfo(page, 'Reserve duration info', 'no regulatory minimum')
 })
+
+test('fleet editor help is operable on touch and keyboard offline without changing values', async ({ page, context }, info) => {
+  await page.goto('/fleet')
+  await page.getByTestId('disclaimer-gate-accept').click()
+  const fuel = testPohAircraft()
+  fuel.registration = 'D-HELPG'
+  fuel.windLimits = [{ component: 'MaxCrosswind', value: 10, classification: 'Demonstrated' }]
+  fuel.loadPoints = [{
+    name: 'Synthetic tank', kind: 'fuel' as const, arm: 1, armLookup: [],
+    operationalLimit: 100, defaultQuantity: 30, unit: 'kg', allowableCategories: null,
+    fuelTank: { unusableFuel: 10, permissibleFuelTypes: ['AvGas 100LL' as const], burnSequences: [{ sequenceName: 'A', ordinalPosition: 1 }] },
+  }]
+  await importVerified(page, fuel)
+  const electric = testPohAircraft()
+  electric.id = '00000000-0000-4000-a000-000000000613'
+  electric.registration = 'D-HELPH'
+  electric.powertrain = 'electric'
+  electric.batteryPack = { usableEnergyKwh: 30, reserveFloorKwh: 5 }
+  electric.loadPoints = []
+  await importVerified(page, electric)
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
+  await context.setOffline(true)
+
+  const open = async (title: string) => {
+    const header = page.getByRole('button', { name: new RegExp(`^${title}`) }).first()
+    if ((await header.getAttribute('aria-expanded')) === 'false') await header.click()
+  }
+  await page.getByRole('button', { name: 'Edit D-HELPG', exact: true }).click()
+  for (const title of ['Certification', 'Weighing Reports', 'Load Stations', 'Wind Limits']) await open(title)
+  const before = await page.locator('main').innerText()
+  await expectInfo(page, 'Category 1: Maximum take-off mass info', 'highest mass at which the aircraft may take off')
+  await expectInfo(page, 'Category 1: Envelope basis info', 'moment on its horizontal axis')
+  await expectInfo(page, 'Report 1: Basic empty mass info', 'weighing report')
+  await expectInfo(page, 'Report 1: Empty center of gravity info', 'reference datum')
+  await expectInfo(page, 'Station 1: Unusable fuel info', 'cannot be used reliably')
+  await expectInfo(page, 'Wind limit 1: Demonstrated and limit wind info', 'certification flight testing')
+  expect(await page.locator('main').innerText()).toBe(before)
+  await expect(page.getByLabel('BEM', { exact: true })).toHaveValue(/\d/)
+  const shot = info.outputPath(`help-fleet-${info.project.name}.png`)
+  await page.screenshot({ path: shot, animations: 'disabled' })
+  await info.attach(`help-fleet-${info.project.name}`, { path: shot, contentType: 'image/png' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+  await page.goto('/fleet')
+  await page.getByRole('button', { name: 'Edit D-HELPH', exact: true }).click()
+  await open('Battery Pack')
+  await expectInfo(page, 'Usable energy info', 'manufacturer-defined unusable portion')
+  await expectInfo(page, 'Reserve floor info', 'must be lower than the usable energy')
+})

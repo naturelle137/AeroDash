@@ -155,7 +155,7 @@ async function addFuelTank(page: Page): Promise<void> {
   await page.getByRole('button', { name: '+ Add Fuel Tank' }).click()
   const row = page.locator('.load-point-row').last()
   await row.getByLabel('Arm').fill('1.1')
-  await row.getByLabel('Unusable Fuel').fill('2')
+  await row.getByRole('textbox', { name: 'Unusable Fuel' }).fill('2')
 }
 
 // ─── Step 4: Load Stations ─────────────────────────────────────────────────
