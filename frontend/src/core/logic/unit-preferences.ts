@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { parseDecimalNumber } from './decimal-text'
 import { ARM_UNITS, MASS_UNITS, PRESSURE_UNITS, TEMPERATURE_UNITS } from '../domain/units'
-import { FT_TO_M } from './unit-conversion-constants'
+import { FT_TO_M, US_GAL_TO_L } from './unit-conversion-constants'
+import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from './display-rounding'
 
 /**
  * Pilot display-unit preferences for Performance inputs. Pure validation and
@@ -11,6 +12,10 @@ import { FT_TO_M } from './unit-conversion-constants'
 
 export const LENGTH_UNITS = ['m', 'ft'] as const
 export type LengthUnit = (typeof LENGTH_UNITS)[number]
+
+export const FUEL_VOLUME_UNITS = ['L', 'USG'] as const
+export type FuelVolumeUnit = (typeof FUEL_VOLUME_UNITS)[number]
+export const FUEL_VOLUME_LABELS: Record<FuelVolumeUnit, string> = { L: 'L', USG: 'US gal' }
 
 export const UnitPreferencesSchema = z.object({
   schemaVersion: z.literal(2),
@@ -23,6 +28,8 @@ export const UnitPreferencesSchema = z.object({
   /** M&B result display only; absent in earlier saved preferences. */
   resultMass: z.enum(MASS_UNITS).default('kg'),
   resultArm: z.enum(ARM_UNITS).default('m'),
+  /** Fuel & Endurance volume display only; absent means mass only. An unknown value is ignored. */
+  fuelVolume: z.enum(FUEL_VOLUME_UNITS).optional().catch(undefined),
 }).strict()
 export type UnitPreferences = z.infer<typeof UnitPreferencesSchema>
 
@@ -75,4 +82,13 @@ export function convertLengthText(text: string, from: LengthUnit, to: LengthUnit
 
 export function isLengthUnit(value: string): value is LengthUnit {
   return (LENGTH_UNITS as readonly string[]).includes(value)
+}
+
+/**
+ * Fuel volume text from the unrounded mass: `down` for usable and remaining
+ * fuel, `up` for required fuel and shortage. A positive value never shows as 0.
+ */
+export function formatFuelVolume(kg: number, densityKgPerL: number, unit: FuelVolumeUnit, round: 'down' | 'up'): string {
+  const volume = kg / densityKgPerL / (unit === 'USG' ? US_GAL_TO_L : 1)
+  return `${round === 'down' ? formatFuelConservativeNonZero(volume) : formatMassConservativeNonZero(volume)} ${FUEL_VOLUME_LABELS[unit]}`
 }
