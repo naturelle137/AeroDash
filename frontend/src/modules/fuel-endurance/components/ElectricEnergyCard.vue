@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import TripTimeHelper from './TripTimeHelper.vue'
 import type { ElectricPlanning } from '../services/use-electric-planning'
 const props = defineProps<{ planning: ElectricPlanning }>()
-const { available, power, minutes, reserveMinutes, presentation } = props.planning
+const { available, power, minutes, tripHelper, reserveMinutes, presentation } = props.planning
 </script>
 
 <template>
@@ -14,6 +15,7 @@ const { available, power, minutes, reserveMinutes, presentation } = props.planni
       <p><label for="energy-available">Current available energy (kWh)</label> <InfoPopover term="availableEnergy" /> <input id="energy-available" v-model="available" type="text" inputmode="decimal" /></p>
       <p><label for="energy-power">Average consumption (kW)</label> <InfoPopover term="averagePower" /> <input id="energy-power" v-model="power" type="text" inputmode="decimal" /></p>
       <p><label for="energy-trip">Planned trip duration (min)</label> <InfoPopover term="flightDuration" /> <input id="energy-trip" v-model="minutes" type="text" inputmode="decimal" /></p>
+      <TripTimeHelper :helper="tripHelper" id-prefix="energy-helper" duration-label="planned trip duration" />
       <p><label for="energy-reserve">Pilot-added reserve duration (min)</label> <InfoPopover term="reserveDuration" /> <input id="energy-reserve" v-model="reserveMinutes" type="text" inputmode="decimal" /></p>
     </fieldset>
     <p v-if="presentation.enduranceReason" role="status">Endurance estimate unavailable: {{ presentation.enduranceReason }}</p>

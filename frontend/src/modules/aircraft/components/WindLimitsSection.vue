@@ -189,6 +189,16 @@ function removeRow(idx: number): void {
   background: var(--color-surface-alt, #f9fafb);
 }
 
+.wind-limit-row > * {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .wind-limit-row {
+    grid-template-columns: 1fr auto;
+  }
+}
+
 .field-group {
   display: flex;
   flex-direction: column;
@@ -232,5 +242,20 @@ function removeRow(idx: number): void {
   background: transparent;
   color: var(--color-text, #111827);
   cursor: pointer;
+}
+
+.field-group :deep(input),
+.field-group :deep(select) {
+  box-sizing: border-box;
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 1rem;
+}
+
+.btn-remove-row,
+.btn-add-row {
+  box-sizing: border-box;
+  min-height: 44px;
+  min-width: 44px;
 }
 </style>
