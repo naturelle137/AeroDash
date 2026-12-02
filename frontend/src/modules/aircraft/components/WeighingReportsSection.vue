@@ -13,7 +13,10 @@
       :class="{ 'weighing-report-row--invalid': rowErrors[idx] }"
     >
       <div class="field-group">
-        <label :for="`${sectionId}-bem-${idx}`">BEM{{ unitSuffix(units?.mass) }}</label>
+        <span class="label-row">
+          <label :for="`${sectionId}-bem-${idx}`">BEM{{ unitSuffix(units?.mass) }}</label>
+          <InfoPopover term="basicEmptyMass" :context="`Report ${idx + 1}`" />
+        </span>
         <DecimalInput
           :id="`${sectionId}-bem-${idx}`"
           :model-value="report.bem"
@@ -26,7 +29,10 @@
         />
       </div>
       <div class="field-group">
-        <label :for="`${sectionId}-cg-${idx}`">Empty CG{{ unitSuffix(units?.arm) }}</label>
+        <span class="label-row">
+          <label :for="`${sectionId}-cg-${idx}`">Empty CG{{ unitSuffix(units?.arm) }}</label>
+          <InfoPopover term="emptyCg" :context="`Report ${idx + 1}`" />
+        </span>
         <DecimalInput
           :id="`${sectionId}-cg-${idx}`"
           :model-value="report.emptyCg"
@@ -82,6 +88,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { computed } from 'vue'
 import type { AircraftProfileWeighingReport } from '@/core/adapters/aircraft.schema'
 import { isWeighingReportValidOn } from '@/core/logic/weighing-report-selection'
@@ -137,6 +144,13 @@ function removeRow(idx: number): void {
 </script>
 
 <style scoped>
+.label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.25rem;
+}
+
 .not-yet-valid {
   font-size: 0.8125rem;
   font-weight: 600;
