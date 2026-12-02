@@ -38,9 +38,12 @@
 
       <!-- MTOM -->
       <div class="field-group">
-        <label :for="`${sectionId}-mtom-${catIdx}`">
-          MTOM (Maximum Take-Off Mass){{ unitSuffix(units?.mass) }} <span class="required-tag">*</span>
-        </label>
+        <span class="label-row">
+          <label :for="`${sectionId}-mtom-${catIdx}`">
+            MTOM (Maximum Take-Off Mass){{ unitSuffix(units?.mass) }} <span class="required-tag">*</span>
+          </label>
+          <InfoPopover term="maxTakeoffMass" :context="`Category ${catIdx + 1}`" />
+        </span>
         <DecimalInput
           :id="`${sectionId}-mtom-${catIdx}`"
           :model-value="cat.mtom"
@@ -75,7 +78,10 @@
 
       <!-- Graph type -->
       <div class="field-group">
-        <span class="field-label">Envelope Graph Type</span>
+        <span class="label-row">
+          <span class="field-label">Envelope Graph Type</span>
+          <InfoPopover term="envelopeBasis" :context="`Category ${catIdx + 1}`" />
+        </span>
         <div class="radio-group">
           <label class="radio-label">
             <input
@@ -184,6 +190,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import type { AircraftProfileCertificationCategory } from '@/core/adapters/aircraft.schema'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
 import { computed } from 'vue'
@@ -258,6 +265,13 @@ function removeCategory(idx: number): void {
 </script>
 
 <style scoped>
+.label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.25rem;
+}
+
 .envelope-section {
   display: flex;
   flex-direction: column;

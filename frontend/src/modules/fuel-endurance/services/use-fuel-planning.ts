@@ -9,6 +9,7 @@ import { calculateTripArrival } from '@/core/logic/trip-arrival'
 import { calculateFuelEndurance } from '@/core/logic/fuel-endurance'
 import { formatFuelConservativeNonZero as down, formatMassConservativeNonZero as up } from '@/core/logic/display-rounding'
 import { fuelEntryToKg, uniformFuelEntryDensity, type FuelEntryUnit } from '@/core/logic/fuel-mass'
+import { planningValidationNotifications } from './planning-validation'
 import { NotificationSchema } from '@/core/domain/notification.schema'
 
 export const FUEL_UNIT_LABELS: Record<FuelEntryUnit, string> = { kg: 'kg', lb: 'lb', L: 'L', USG: 'US gal' }
@@ -110,6 +111,19 @@ export function useFuelPlanning() {
   if (getCurrentScope()) onScopeDispose(() => {
     store.notifications = toRaw(store.notifications).filter(n => n.id !== 'WARN-FE-001')
   })
+  const volumeUnit = (unit: FuelEntryUnit) => (unit === 'L' || unit === 'USG') && densityKgPerL.value === undefined
+  // Only the entries of the selected method count; blank entries stay unconfigured.
+  const validationNotifications = computed(() => planningValidationNotifications(
+    method.value === 'direct'
+      ? [{ path: 'fuelEndurance.directTripFuel', raw: directTripFuel.value, isValid: v => v >= 0, unitUnavailable: volumeUnit(directTripFuelUnit.value) }]
+      : method.value === 'duration'
+        ? [
+            { path: 'fuelEndurance.consumption', raw: consumption.value, isValid: v => v > 0, unitUnavailable: volumeUnit(consumptionUnit.value) },
+            { path: 'fuelEndurance.trip', raw: trip.value, isValid: v => v >= 0 },
+            { path: 'fuelEndurance.reserve', raw: reserve.value, isValid: v => v >= 0 },
+          ]
+        : [],
+  ))
   const arrival = computed(() => {
     if (!fuel.value.ok || !method.value) return null
     const tripFuelKg =
@@ -256,6 +270,7 @@ export function useFuelPlanning() {
     pathAssessment,
     format,
     presentation,
+    validationNotifications,
   }
 }
 export type FuelPlanning = ReturnType<typeof useFuelPlanning>
