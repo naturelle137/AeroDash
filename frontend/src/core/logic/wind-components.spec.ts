@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { computeWindComponents } from './wind-components'
+import { computeWindComponents, knotsPerUnit, windComponentsInUnit } from './wind-components'
+import { windLimitToDisplay } from './unit-preferences'
 
 const calc = (runwayHeading: string, windDirection: string, windSpeed: string, unit = 'kt') =>
   computeWindComponents({ runwayHeading, windDirection, windSpeed, unit })
@@ -120,5 +121,29 @@ describe('wind reference reconciliation', () => {
   })
   it('rejects an invalid variation', () => {
     expect(ref({ runwayReference: 'magnetic', windReference: 'true', variation: 'abc', variationDirection: 'E' })).toMatchObject({ status: 'invalid', errors: { variation: expect.any(String) } })
+  })
+})
+
+describe('components in a display unit', () => {
+  const valid = (speed: string, unit: string, direction = '180') => {
+    const r = computeWindComponents({ runwayHeading: '90', windDirection: direction, windSpeed: speed, unit })
+    if (r.status !== 'valid') throw new Error('expected valid')
+    return r
+  }
+  // Crosswind of exactly 10 kt, then just above, shown in each unit: never below the exact value; limit never above.
+  it.each(['kt', 'km/h', 'mph', 'm/s'] as const)('rounds the crosswind up and the limit down from the unrounded value in %s', (unit) => {
+    for (const kt of [10, 10.01]) {
+      const shown = windComponentsInUnit(valid(String(kt), 'kt'), unit)
+      expect(shown.unit).toBe(unit)
+      expect(shown.crosswind * knotsPerUnit(unit)).toBeGreaterThanOrEqual(kt - 1e-9)
+      expect(shown.crosswind * knotsPerUnit(unit)).toBeLessThan(kt + 0.1 * knotsPerUnit(unit) + 1e-9)
+    }
+    expect(windLimitToDisplay(10, unit) * knotsPerUnit(unit)).toBeLessThanOrEqual(10 + 1e-9)
+  })
+  it('converts before rounding and rounds headwind down, tailwind magnitude up', () => {
+    expect(windComponentsInUnit(valid('10', 'kt'), 'km/h')).toEqual({ unit: 'km/h', headwind: 0, crosswind: 18.6 })
+    expect(windComponentsInUnit(valid('10', 'kt', '90'), 'km/h').headwind).toBe(18.5)
+    expect(windComponentsInUnit(valid('10', 'kt', '270'), 'km/h').headwind).toBe(-18.6)
+    expect(windComponentsInUnit(valid('10', 'kt'), 'kt')).toEqual({ unit: 'kt', headwind: 0, crosswind: 10 })
   })
 })
