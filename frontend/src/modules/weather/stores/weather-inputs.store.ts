@@ -5,6 +5,7 @@ import { reactive, ref, watch } from 'vue'
 import { convertQnhText } from '@/core/logic/pressure-altitude'
 import { convertWindSpeedText } from '@/core/logic/wind-components'
 import type { MetarValues } from '../metar-values'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 
 export type WeatherField = Exclude<keyof MetarValues, 'temperatureUnit'>
 export type WeatherSource = { source: string; value: string }
@@ -23,7 +24,12 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
     temperatureUnit.value = unit
     if (converted !== null) temperature.value = converted
   }
-  const wind = reactive({ windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' })
+  const units = useLoadedUnitPreferences()
+  const wind = reactive<{ windDirection: string; windSpeed: string; unit: string; gustSpeed: string }>({ windDirection: '', windSpeed: '', unit: units.preferences.windSpeed, gustSpeed: '' })
+  // The saved preference sets only the unit of an empty wind entry; typed text converts through the selector.
+  watch(() => units.preferences.windSpeed, (unit) => {
+    if (!wind.windSpeed.trim() && !wind.gustSpeed.trim()) wind.unit = unit
+  }, { flush: 'sync' })
   const qnh = reactive({ qnh: '', qnhUnit: 'hPa' })
   const sources = ref<Partial<Record<WeatherField, WeatherSource>>>({})
   const currentMetar = ref<{ station: string; time: string; values: MetarValues } | null>(null)
@@ -65,7 +71,7 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
   function clear(): void {
     temperature.value = ''
     temperatureUnit.value = '°C'
-    Object.assign(wind, { windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' })
+    Object.assign(wind, { windDirection: '', windSpeed: '', unit: units.preferences.windSpeed, gustSpeed: '' })
     Object.assign(qnh, { qnh: '', qnhUnit: 'hPa' })
     sources.value = {}
   }

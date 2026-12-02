@@ -71,7 +71,7 @@ When using duration-based combustion planning, the system shall require explicit
 
 When using duration-based combustion planning, the system shall require explicit finite nonnegative trip and user-chosen reserve durations in minutes.
 
-**Status:** Implemented. Tests (cited by ID in test names): `frontend/src/core/logic/fuel-endurance.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`. Synthetic arithmetic only; constant consumption assumed.
+**Status:** Implemented. Tests (cited by ID in test names): `frontend/src/core/logic/fuel-endurance.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`. Synthetic arithmetic only; constant consumption assumed. The optional trip time helper (distance and ground speed) fills the trip duration only on explicit apply (`frontend/src/modules/fuel-endurance/components/TripTimeHelper.int.spec.ts`).
 
 ### REQ-FE-012: Usable inventory
 
