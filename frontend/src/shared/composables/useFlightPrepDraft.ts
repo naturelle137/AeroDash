@@ -26,9 +26,10 @@ function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPl
       consumption: fuel.consumption.value,
       consumptionUnit: fuel.consumptionUnit.value,
       trip: fuel.trip.value,
+      tripHelper: fuel.tripHelper.entries(),
       reserve: fuel.reserve.value,
     },
-    ...(isElectric ? { electric: { available: electric.available.value, power: electric.power.value, minutes: electric.minutes.value, reserveMinutes: electric.reserveMinutes.value } } : {}),
+    ...(isElectric ? { electric: { available: electric.available.value, power: electric.power.value, minutes: electric.minutes.value, tripHelper: electric.tripHelper.entries(), reserveMinutes: electric.reserveMinutes.value } } : {}),
     performance: {
       temperature: step.temperature.value,
       temperatureUnit: step.temperatureUnit.value,
@@ -58,7 +59,7 @@ function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPl
 function isBlank(f: Fields): boolean {
   const { fuel, electric, weather, performance: p } = f
   const blank = (...values: string[]) => values.every((v) => v === '')
-  return (!weather || blank(weather.temperature)) && (!electric || blank(electric.available, electric.power, electric.minutes, electric.reserveMinutes)) && blank(fuel.method, fuel.sequence, fuel.directTripFuel, fuel.consumption, fuel.trip, fuel.reserve,
+  return (!weather || blank(weather.temperature)) && (!electric || blank(electric.available, electric.power, electric.minutes, electric.tripHelper?.distance ?? '', electric.tripHelper?.speed ?? '', electric.reserveMinutes)) && blank(fuel.method, fuel.sequence, fuel.directTripFuel, fuel.consumption, fuel.trip, fuel.tripHelper?.distance ?? '', fuel.tripHelper?.speed ?? '', fuel.reserve,
       p.temperature, p.pressureAltitude.method, p.pressureAltitude.direct, p.pressureAltitude.qnh, p.pressureAltitude.elevation,
       p.obstacle.height, p.obstacle.distance)
     && OPERATIONS.every((op) => blank(p.corrections[op].headwind, p.corrections[op].slope, p.safetyFactors[op].custom)
@@ -89,6 +90,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     electric.available.value = isElectric ? draft.electric?.available ?? '' : ''
     electric.power.value = isElectric ? draft.electric?.power ?? '' : ''
     electric.minutes.value = isElectric ? draft.electric?.minutes ?? '' : ''
+    electric.tripHelper.restore(isElectric ? draft.electric?.tripHelper : undefined)
     electric.reserveMinutes.value = isElectric ? draft.electric?.reserveMinutes ?? '' : ''
     fuel.method.value = isElectric ? '' : f.method
     fuel.sequence.value = !isElectric && fuel.sequences.value.includes(f.sequence) ? f.sequence : ''
@@ -97,6 +99,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     fuel.consumption.value = isElectric ? '' : f.consumption
     fuel.consumptionUnit.value = isElectric ? 'kg' : f.consumptionUnit ?? 'kg'
     fuel.trip.value = isElectric ? '' : f.trip
+    fuel.tripHelper.restore(isElectric ? undefined : f.tripHelper)
     fuel.reserve.value = isElectric ? '' : f.reserve
     const weather = useWeatherInputsStore()
     if (draft.weather) {
@@ -174,7 +177,18 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
 
   /** The entries as typed now, for a handover file. */
   function snapshotEntries(): Fields {
-    return collect(fuel, step, electric, mb.aircraft?.powertrain === 'electric')
+    const fields = collect(fuel, step, electric, mb.aircraft?.powertrain === 'electric')
+    // Distance and ground speed travel only when they produced the duration.
+    const unlessApplied = <T extends { tripHelper?: unknown }>(entries: T, applied: boolean): T => {
+      const copy = { ...entries }
+      if (!applied) delete copy.tripHelper
+      return copy
+    }
+    return {
+      ...fields,
+      fuel: unlessApplied(fields.fuel, fuel.tripHelper.applied.value),
+      ...(fields.electric ? { electric: unlessApplied(fields.electric, electric.tripHelper.applied.value) } : {}),
+    }
   }
 
   /** Put received entries into the inputs; the autosave then keeps them as this device's own draft. */

@@ -267,7 +267,11 @@ function onPowertrainHint(hint: CataloguePowertrainHint | undefined): void {
   color: var(--color-text, #111827);
 }
 
-.field-group input {
+.field-group input,
+.field-group select {
+  min-height: 44px;
+  box-sizing: border-box;
+  scroll-margin-bottom: 9rem;
   padding: 0.5rem;
   border: 1px solid var(--color-border, #d1d5db);
   border-radius: 4px;
@@ -323,6 +327,8 @@ function onPowertrainHint(hint: CataloguePowertrainHint | undefined): void {
   grid-template-rows: auto auto;
   align-items: center;
   gap: 0.25rem 0.5rem;
+  min-height: 44px;
+  box-sizing: border-box;
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--color-border, #d1d5db);
   border-radius: 4px;
