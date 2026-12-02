@@ -20,13 +20,13 @@ The system shall provide aircraft profiles in a portable structured format.
 
 When equivalent physical inputs are expressed in different supported units, the system shall return physically equivalent calculation results.
 
-**Status:** Partial. Equivalence of kg/lb, m/in/ft, L/gal, wind speed units hPa/inHg/mmHg QNH, °C/°F temperature and direct pressure altitude ft/m (`frontend/src/modules/performance/composables/performance-step.int.spec.ts`) is tested in `frontend/src/core/logic/unit-equivalence.spec.ts`, `frontend/src/core/logic/unit-normalization.spec.ts` and `frontend/src/core/logic/temperature.spec.ts`. No input path exists for moment or distance (km/mi/nm), so no equivalence is checked for them.
+**Status:** Partial. Equivalence of kg/lb, m/in/ft, L/gal, wind speed units hPa/inHg/mmHg QNH, °C/°F temperature and direct pressure altitude ft/m (`frontend/src/modules/performance/composables/performance-step.int.spec.ts`) is tested in `frontend/src/core/logic/unit-equivalence.spec.ts`, `frontend/src/core/logic/unit-normalization.spec.ts` and `frontend/src/core/logic/temperature.spec.ts`. Trip distance km/mi/nm with ground speed kt/km/h/mph/m/s is also covered in `frontend/src/core/logic/unit-equivalence.spec.ts`. No input path exists for moment, so no equivalence is checked for it.
 
 ### REQ-SYS-004: Supported Units
 
 The system shall accept input in these units: volume L/US gal; mass kg/lb; speed km/h, mph, kt, m/s; arm m/in/ft; moment kg·m/in-lb/ft-lb; temperature °C/°F (Weather and Performance pilot entries); altitude ft/m; distance km/mi/nm; pressure hPa/inHg/mmHg.
 
-**Status:** Partial. Symbols for every listed kind are pinned in `frontend/src/core/domain/units.spec.ts`. Inputs exist for volume and mass (fuel and station entry), wind speed (all four units, including Weather forecast entries; the saved wind-speed preference sets the unit of an empty entry; `frontend/src/modules/weather/components/ForecastSelection.spec.ts`), runway and field elevation (m/ft), QNH (hPa/inHg/mmHg, including Weather forecast entries) and Weather and Performance temperature (°C/°F; `frontend/src/core/logic/temperature.spec.ts`). No input accepts moment in-lb/ft-lb, distance km/mi/nm, or speed other than wind.
+**Status:** Partial. Symbols for every listed kind are pinned in `frontend/src/core/domain/units.spec.ts`. Inputs exist for volume and mass (fuel and station entry), wind speed (all four units, including Weather forecast entries; the saved wind-speed preference sets the unit of an empty entry; `frontend/src/modules/weather/components/ForecastSelection.spec.ts`), runway and field elevation (m/ft), QNH (hPa/inHg/mmHg, including Weather forecast entries) and Weather and Performance temperature (°C/°F; `frontend/src/core/logic/temperature.spec.ts`). The trip time helper in duration-based fuel and electric planning accepts distance km/mi/nm and ground speed kt, km/h, mph, m/s (`frontend/src/core/logic/trip-time.spec.ts`, `frontend/src/modules/fuel-endurance/components/TripTimeHelper.int.spec.ts`). No input accepts moment in-lb/ft-lb.
 
 ### REQ-SYS-005: Update Available Notification
 

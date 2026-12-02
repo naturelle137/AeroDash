@@ -3,6 +3,7 @@ import { TEMPERATURE_UNITS } from './units'
 import { LENGTH_UNITS } from '../logic/unit-preferences'
 import { FUEL_ENTRY_UNITS } from '../logic/fuel-mass'
 import { QNH_UNITS } from '../logic/pressure-altitude'
+import { TRIP_DISTANCE_UNITS, TRIP_SPEED_UNITS } from '../logic/trip-time'
 
 /**
  * Per-aircraft draft of the fuel and performance inputs of a flight preparation.
@@ -15,6 +16,7 @@ import { QNH_UNITS } from '../logic/pressure-altitude'
 export const CURRENT_FLIGHTPREP_DRAFT_VERSION = 1 as const
 
 const text = z.string().max(40)
+const tripHelper = z.object({ distance: text, distanceUnit: z.enum(TRIP_DISTANCE_UNITS), speed: text, speedUnit: z.enum(TRIP_SPEED_UNITS) }).strict().optional()
 const operation = <T extends z.ZodRawShape>(shape: T) => z.object({ takeoff: z.object(shape), landing: z.object(shape) })
 
 export const FlightPrepDraftSchema = z.object({
@@ -28,9 +30,10 @@ export const FlightPrepDraftSchema = z.object({
     consumption: text,
     consumptionUnit: z.enum(FUEL_ENTRY_UNITS).optional(),
     trip: text,
+    tripHelper,
     reserve: text,
   }),
-  electric: z.object({ available: text, power: text, minutes: text, reserveMinutes: text }).strict().optional(),
+  electric: z.object({ available: text, power: text, minutes: text, tripHelper, reserveMinutes: text }).strict().optional(),
   weather: z.object({ temperature: text, temperatureUnit: z.enum(TEMPERATURE_UNITS).optional(), source: z.string().max(1000).optional() }).strict().optional(),
   performance: z.object({
     temperature: text,
