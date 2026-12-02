@@ -9,7 +9,7 @@ import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.s
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { resolveWind } from '@/core/logic/weather-inputs'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
-import { computeWindComponents, convertWindSpeedText, WIND_SPEED_UNITS, type WindReference, type VariationDirection, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
+import { computeWindComponents, convertWindSpeedText, windComponentsInUnit, WIND_SPEED_UNITS, type WindReference, type VariationDirection, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
 
 const units = useLoadedUnitPreferences()
 const props = defineProps<{ windLimits?: AircraftProfileWindLimit[] }>()
@@ -60,8 +60,12 @@ const unitModel = computed({ get: () => effective.value.unit, set: (unit: string
     input.value.unit = unit
     if (converted !== null) input.value.windSpeed = converted
   } })
+// A non-kt preference shows components and limits in that unit; kt keeps the entered unit.
+const displayUnit = computed(() => units.preferences.windSpeed === 'kt' ? undefined : units.preferences.windSpeed)
+const shown = computed(() => result.value.status === 'valid' ? windComponentsInUnit(result.value, displayUnit.value ?? result.value.unit) : null)
+const gustShown = computed(() => gustResult.value?.status === 'valid' ? windComponentsInUnit(gustResult.value, displayUnit.value ?? gustResult.value.unit) : null)
 const gustSource = computed<'pilot' | 'retrieved'>(() => !input.value.gustSpeed?.trim() && retrieved.value && effective.value.gustSpeed?.trim() ? 'retrieved' : 'pilot')
-const notifications = computed(() => compareWindLimits(effective.value, props.windLimits, gustSource.value))
+const notifications = computed(() => compareWindLimits(effective.value, props.windLimits, gustSource.value, displayUnit.value))
 const input = defineModel<WindComponentInput>({ default: () => reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' }) })
 // The saved preference sets only the unit of an empty wind entry; typed text converts through the selector.
 const entryEmpty = () => !input.value.windSpeed.trim() && !input.value.gustSpeed?.trim()
@@ -152,26 +156,26 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
     <div role="status" aria-label="Wind components" class="result">
       <template v-if="result.status === 'valid'">
         <p v-if="Number(effective.windSpeed.replace(',', '.')) === 0">Calm wind (0 {{ result.unit }}).</p>
-        <dl>
+        <dl v-if="shown">
           <div>
-            <dt>{{ result.headwind >= 0 ? 'Headwind' : 'Tailwind' }}</dt>
-            <dd>{{ abs(result.headwind) }} {{ result.unit }}</dd>
+            <dt>{{ shown.headwind >= 0 ? 'Headwind' : 'Tailwind' }}</dt>
+            <dd>{{ abs(shown.headwind) }} {{ shown.unit }}</dd>
           </div>
           <div>
             <dt>Crosswind</dt>
-            <dd v-if="result.crosswind === 0">0.0 {{ result.unit }}</dd>
-            <dd v-else>{{ abs(result.crosswind) }} {{ result.unit }} from the {{ result.crosswind > 0 ? 'right' : 'left' }}</dd>
+            <dd v-if="shown.crosswind === 0">0.0 {{ shown.unit }}</dd>
+            <dd v-else>{{ abs(shown.crosswind) }} {{ shown.unit }} from the {{ shown.crosswind > 0 ? 'right' : 'left' }}</dd>
           </div>
         </dl>
-        <dl v-if="gustResult?.status === 'valid'" aria-label="Gust components">
+        <dl v-if="gustShown" aria-label="Gust components">
           <div>
-            <dt>Gust {{ gustResult.headwind >= 0 ? 'headwind' : 'tailwind' }}</dt>
-            <dd>{{ abs(gustResult.headwind) }} {{ gustResult.unit }}</dd>
+            <dt>Gust {{ gustShown.headwind >= 0 ? 'headwind' : 'tailwind' }}</dt>
+            <dd>{{ abs(gustShown.headwind) }} {{ gustShown.unit }}</dd>
           </div>
           <div>
             <dt>Gust crosswind</dt>
-            <dd v-if="gustResult.crosswind === 0">0.0 {{ gustResult.unit }}</dd>
-            <dd v-else>{{ abs(gustResult.crosswind) }} {{ gustResult.unit }} from the {{ gustResult.crosswind > 0 ? 'right' : 'left' }}</dd>
+            <dd v-if="gustShown.crosswind === 0">0.0 {{ gustShown.unit }}</dd>
+            <dd v-else>{{ abs(gustShown.crosswind) }} {{ gustShown.unit }} from the {{ gustShown.crosswind > 0 ? 'right' : 'left' }}</dd>
           </div>
         </dl>
         <p v-if="reference?.status === 'unreconciled'" class="warning" role="alert">Calculated with unreconciled references: heading and wind direction are not both declared true or magnetic, or no variation is entered. Components may be wrong by the magnetic variation. Limit warnings stay active.</p>
