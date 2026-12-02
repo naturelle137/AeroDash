@@ -626,7 +626,9 @@ async function onSave(): Promise<void> {
   color: var(--color-primary, #3b82f6);
   font-size: 0.875rem;
   cursor: pointer;
-  padding: 0;
+  padding: 0 0.5rem 0 0;
+  min-height: 44px;
+  min-width: 44px;
 }
 
 h1 {
@@ -719,6 +721,7 @@ h1 {
 }
 
 .btn {
+  min-height: 44px;
   padding: 0.5rem 1rem;
   border: none;
   border-radius: 4px;
@@ -745,5 +748,10 @@ h1 {
   background: var(--color-surface-alt, #f3f4f6);
   color: var(--color-text, #212121);
   border: 1px solid var(--color-border, #d1d5db);
+}
+
+/* Keep focused fields clear of the sticky footer (and bottom nav on mobile). */
+:global(html:has(.editor-footer)) {
+  scroll-padding-bottom: calc(10rem + var(--nav-bottom-height, 0px));
 }
 </style>
