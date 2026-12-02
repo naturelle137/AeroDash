@@ -5,7 +5,7 @@ import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/
 import { FUEL_UNIT_LABELS, useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
 const units = Object.entries(FUEL_UNIT_LABELS) as [keyof typeof FUEL_UNIT_LABELS, string][]
 const props = defineProps<{ planning?: FuelPlanning }>()
-const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, format, presentation } = props.planning ?? useFuelPlanning()
+const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, arrivalCgDisplay, presentation } = props.planning ?? useFuelPlanning()
 </script>
 
 <template>
@@ -101,7 +101,7 @@ const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit
           <dd>{{ formatFuelConservativeNonZero(arrival.remainingFuelKg) }} kg</dd>
           <template v-if="arrivalCg?.ok">
             <dt>Estimated arrival CG</dt>
-            <dd data-testid="arrival-cg">{{ format(arrivalCg.arrivalCgM) }} m</dd>
+            <dd data-testid="arrival-cg">{{ arrivalCgDisplay(arrivalCg.arrivalCgM).value }} {{ arrivalCgDisplay(arrivalCg.arrivalCgM).unit }}</dd>
           </template>
         </dl>
         <p v-if="arrivalCg && !arrivalCg.ok" role="status">
