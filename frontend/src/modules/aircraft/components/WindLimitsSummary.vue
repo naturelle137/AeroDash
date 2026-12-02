@@ -13,7 +13,7 @@
         :class="`wind-limits-summary__item--${wl.classification.toLowerCase()}`"
       >
         <span class="wind-limits-summary__component">{{ componentLabel(wl.component) }}</span>
-        <span class="wind-limits-summary__value">{{ wl.value }} kt</span>
+        <span class="wind-limits-summary__value">{{ wl.value }} kt<span v-if="preferred !== 'kt'" class="wind-limits-summary__converted"> ({{ converted(wl.value) }} {{ preferred }})</span></span>
         <span class="wind-limits-summary__classification">{{ classificationLabel(wl.classification) }}</span>
       </li>
     </ul>
@@ -32,6 +32,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
+import { windLimitToDisplay } from '@/core/logic/unit-preferences'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
+
+const units = useLoadedUnitPreferences()
+const preferred = computed(() => units.preferences.windSpeed)
+const converted = (kt: number) => windLimitToDisplay(kt, preferred.value).toFixed(1)
 
 
 type Component = AircraftProfileWindLimit['component']
@@ -130,6 +136,10 @@ function classificationLabel(classification: Classification): string {
 .wind-limits-summary__value {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+}
+
+.wind-limits-summary__converted {
+  font-weight: 400;
 }
 
 .wind-limits-summary__classification {

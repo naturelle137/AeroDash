@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { LENGTH_UNITS, isLengthUnit } from '@/core/logic/unit-preferences'
 import { TEMPERATURE_UNITS, type TemperatureUnit } from '@/core/domain/units'
+import { WIND_SPEED_UNITS, type WindSpeedUnit } from '@/core/logic/wind-components'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 
@@ -9,6 +10,10 @@ const massBalance = useMassBalanceStore()
 
 function chooseTemperature(event: Event): void {
   units.set('temperature', (event.target as HTMLSelectElement).value as TemperatureUnit)
+}
+
+function chooseWindSpeed(event: Event): void {
+  units.set('windSpeed', (event.target as HTMLSelectElement).value as WindSpeedUnit)
 }
 
 function choose(field: 'fieldElevation' | 'runwayDistance' | 'pressureAltitude', event: Event): void {
@@ -28,6 +33,12 @@ function choose(field: 'fieldElevation' | 'runwayDistance' | 'pressureAltitude',
         <label for="unit-pref-temperature">Temperature preference</label>
         <select id="unit-pref-temperature" :value="units.preferences.temperature" @change="chooseTemperature($event)">
           <option v-for="unit in TEMPERATURE_UNITS" :key="unit" :value="unit">{{ unit }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="unit-pref-wind-speed">Wind speed preference</label>
+        <select id="unit-pref-wind-speed" :value="units.preferences.windSpeed" @change="chooseWindSpeed($event)">
+          <option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
       </div>
       <div class="field">
@@ -53,7 +64,7 @@ function choose(field: 'fieldElevation' | 'runwayDistance' | 'pressureAltitude',
       ? 'Demo unit choices are temporary and will be discarded.'
       : units.origin === 'saved'
       ? 'Saved on this device. They set the units of empty fields; entered values and saved runways keep their own units.'
-      : 'Defaults: AeroDash reads no locale or region, so it uses hPa, °C, ft and m until you choose.' }}
+      : 'Defaults: AeroDash reads no locale or region, so it uses hPa, °C, kt, ft and m until you choose.' }}
       Numeric QNH and pressure altitude are never saved.</p>
     <p v-if="units.notice" role="alert">{{ units.notice }}</p>
   </fieldset>

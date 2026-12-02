@@ -8,8 +8,10 @@ import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { resolveWind } from '@/core/logic/weather-inputs'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { computeWindComponents, convertWindSpeedText, WIND_SPEED_UNITS, type WindReference, type VariationDirection, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
 
+const units = useLoadedUnitPreferences()
 const props = defineProps<{ windLimits?: AircraftProfileWindLimit[] }>()
 const weather = useWeatherInputsStore()
 const runwayStore = useManualRunwayStore()
@@ -61,6 +63,10 @@ const unitModel = computed({ get: () => effective.value.unit, set: (unit: string
 const gustSource = computed<'pilot' | 'retrieved'>(() => !input.value.gustSpeed?.trim() && retrieved.value && effective.value.gustSpeed?.trim() ? 'retrieved' : 'pilot')
 const notifications = computed(() => compareWindLimits(effective.value, props.windLimits, gustSource.value))
 const input = defineModel<WindComponentInput>({ default: () => reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' }) })
+// The saved preference sets only the unit of an empty wind entry; typed text converts through the selector.
+const entryEmpty = () => !input.value.windSpeed.trim() && !input.value.gustSpeed?.trim()
+if (entryEmpty()) input.value.unit = units.preferences.windSpeed
+watch(() => units.preferences.windSpeed, (unit) => { if (entryEmpty()) input.value.unit = unit }, { flush: 'sync' })
 const shared = useNotificationsStore()
 watch(notifications, list => shared.replace('wind', list.map(({ id, severity, message }) => ({ id, severity: severity as Notification['severity'], message, context: 'Wind.Limits', persistent: false, dismissible: true }))), { immediate: true, flush: 'sync' })
 onScopeDispose(() => shared.clear('wind'))
