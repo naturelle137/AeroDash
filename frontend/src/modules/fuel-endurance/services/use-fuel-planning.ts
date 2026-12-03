@@ -7,9 +7,11 @@ import { arrivalCgForPlanning, arrivalSequenceChoices } from './arrival-cg'
 import { usableFuelForPlanning } from './usable-fuel'
 import { calculateTripArrival } from '@/core/logic/trip-arrival'
 import { calculateFuelEndurance } from '@/core/logic/fuel-endurance'
-import { formatFuelConservativeNonZero as down, formatMassConservativeNonZero as up } from '@/core/logic/display-rounding'
+import { formatArm, formatFuelConservativeNonZero as down, formatMassConservativeNonZero as up } from '@/core/logic/display-rounding'
 import { fuelEntryToKg, uniformFuelEntryDensity, type FuelEntryUnit } from '@/core/logic/fuel-mass'
 import { planningValidationNotifications } from './planning-validation'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
+import { ARM_DISPLAY_DECIMALS, armToDisplay } from '@/core/logic/mb-display-units'
 import { tripTimeHelperChecks, useTripTimeHelper } from './use-trip-time-helper'
 import { NotificationSchema } from '@/core/domain/notification.schema'
 
@@ -18,6 +20,7 @@ const unitLabel = (unit: FuelEntryUnit) => FUEL_UNIT_LABELS[unit]
 
 export function useFuelPlanning() {
   const store = useMassBalanceStore()
+  const unitPreferences = useLoadedUnitPreferences()
   const sequence = ref('')
   const sequences = computed(() => arrivalSequenceChoices(store.aircraft, store.activeCategory))
   watch(
@@ -184,6 +187,14 @@ export function useFuelPlanning() {
       ? '<0.001'
       : value.toLocaleString('en-GB', { maximumFractionDigits: 3 })
 
+  /** Arrival CG in metres, plus the saved result arm unit when it differs; converted from the unrounded SI arm. */
+  const armUnit = computed(() => unitPreferences.preferences.resultArm)
+  const arrivalCgDisplay = (m: number) => {
+    const unit = armUnit.value
+    if (unit === 'm') return { value: format(m), unit }
+    return { value: formatArm(armToDisplay(m, unit), ARM_DISPLAY_DECIMALS[unit]), unit }
+  }
+
   const presentation = computed<FuelPresentation>(() => {
     const inputKey = JSON.stringify([
       method.value,
@@ -248,7 +259,10 @@ export function useFuelPlanning() {
       row('Estimated arrival mass', up(arrival.value.arrivalMassKg), 'kg')
       row('Usable fuel remaining on arrival', down(arrival.value.remainingFuelKg), 'kg')
     }
-    if (arrivalCg.value?.ok) row('Estimated arrival CG', format(arrivalCg.value.arrivalCgM), 'm')
+    if (arrivalCg.value?.ok) {
+      const shown = arrivalCgDisplay(arrivalCg.value.arrivalCgM)
+      row('Estimated arrival CG', format(arrivalCg.value.arrivalCgM), shown.unit === 'm' ? 'm' : `m (${shown.value} ${shown.unit})`)
+    }
     return {
       inputKey,
       reason,
@@ -281,6 +295,7 @@ export function useFuelPlanning() {
     arrivalCg,
     pathAssessment,
     format,
+    arrivalCgDisplay,
     presentation,
     validationNotifications,
   }

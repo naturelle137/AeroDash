@@ -27,7 +27,7 @@
       </div>
 
       <div class="field-group">
-        <label :for="`${sectionId}-value-${idx}`">Value (kt)</label>
+        <label :for="`${sectionId}-value-${idx}`">Value</label>
         <DecimalInput
           :id="`${sectionId}-value-${idx}`"
           :model-value="wl.value"
@@ -36,6 +36,17 @@
           placeholder="e.g. 15"
           @update:model-value="(v) => patchRow(idx, { value: v ?? Number.NaN })"
         />
+      </div>
+
+      <div class="field-group">
+        <label :for="`${sectionId}-unit-${idx}`">Unit</label>
+        <select
+          :id="`${sectionId}-unit-${idx}`"
+          :value="windLimitUnit(wl)"
+          @change="changeUnit(idx, ($event.target as HTMLSelectElement).value as WindSpeedUnit)"
+        >
+          <option v-for="u in WIND_SPEED_UNITS" :key="u" :value="u">{{ u }}</option>
+        </select>
       </div>
 
       <div class="field-group">
@@ -75,6 +86,8 @@
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { computed } from 'vue'
 import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
+import { WIND_SPEED_UNITS, type WindSpeedUnit } from '@/core/logic/wind-components'
+import { convertWindLimitValue, windLimitUnit } from '@/core/logic/wind-limits'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
 
 
@@ -112,12 +125,18 @@ function patchRow(idx: number, changes: Partial<AircraftProfileWindLimit>): void
   emit('update:modelValue', next)
 }
 
+function changeUnit(idx: number, unit: WindSpeedUnit): void {
+  const row = props.modelValue[idx]!
+  patchRow(idx, { unit, value: convertWindLimitValue(row.value, windLimitUnit(row), unit) })
+}
+
 function addRow(): void {
   // Crosswind is the value almost every GA POH publishes, so seed it as the
   // default component to minimise pilot input for the common case.
   const next: AircraftProfileWindLimit = {
     component: 'MaxCrosswind',
     value: Number.NaN,
+    unit: 'kt',
     classification: 'Demonstrated',
   }
   emit('update:modelValue', [...props.modelValue, next])
@@ -161,7 +180,7 @@ function removeRow(idx: number): void {
 
 .wind-limit-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.8fr) auto;
   gap: 0.5rem;
   align-items: end;
   padding: 0.75rem;
@@ -176,7 +195,14 @@ function removeRow(idx: number): void {
 
 @media (max-width: 640px) {
   .wind-limit-row {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  /* Value and unit share a line; the long option texts get the full width. */
+  .wind-limit-row > :nth-child(1),
+  .wind-limit-row > :nth-child(4),
+  .wind-limit-row > :nth-child(5) {
+    grid-column: 1 / -1;
   }
 }
 

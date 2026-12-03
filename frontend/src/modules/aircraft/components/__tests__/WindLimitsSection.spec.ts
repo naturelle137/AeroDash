@@ -74,7 +74,7 @@ describe('WindLimitsSection — emits', () => {
     await wrapper.find('.btn-add-row').trigger('click')
     const next = lastEmit(wrapper)
     expect(next).toHaveLength(1)
-    expect(next[0]).toEqual({ component: 'MaxCrosswind', value: Number.NaN, classification: 'Demonstrated' })
+    expect(next[0]).toEqual({ component: 'MaxCrosswind', value: Number.NaN, unit: 'kt', classification: 'Demonstrated' })
   })
 
   it('removes the targeted row', async () => {
@@ -120,5 +120,25 @@ describe('WindLimitsSection — emits', () => {
     })
     await wrapper.find('#test-value-0').setValue('')
     expect(lastEmit(wrapper)[0]!.value).toBe(0)
+  })
+})
+
+describe('WindLimitsSection — unit', () => {
+  it('shows a legacy limit in kt without changing its value', () => {
+    const wrapper = mount(WindLimitsSection, { props: { modelValue: [makeLimit()], sectionId: 'test' } })
+    expect((wrapper.find('#test-unit-0').element as HTMLSelectElement).value).toBe('kt')
+    expect(wrapper.find('#test-value-0').exists()).toBe(true)
+  })
+
+  it('stores the chosen unit and converts the value only through the selector, rounding down', async () => {
+    const wrapper = mount(WindLimitsSection, { props: { modelValue: [makeLimit({ value: 15 })], sectionId: 'test' } })
+    await wrapper.find('#test-unit-0').setValue('km/h')
+    expect(lastEmit(wrapper)[0]).toMatchObject({ unit: 'km/h', value: 27.78 })
+  })
+
+  it('keeps the entered number when only the value is edited in another unit', async () => {
+    const wrapper = mount(WindLimitsSection, { props: { modelValue: [makeLimit({ value: 24, unit: 'km/h' })], sectionId: 'test' } })
+    await wrapper.find('#test-value-0').setValue('25')
+    expect(lastEmit(wrapper)[0]).toMatchObject({ unit: 'km/h', value: 25 })
   })
 })

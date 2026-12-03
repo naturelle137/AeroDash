@@ -359,7 +359,7 @@ describe('AircraftProfileEditorView — wind limits', () => {
     expect(updateProfile).toHaveBeenCalledTimes(1)
     const changes = updateProfile.mock.calls[0]![1]
     expect(changes.windLimits).toEqual([
-      { component: 'MaxCrosswind', value: 15, classification: 'Demonstrated' },
+      { component: 'MaxCrosswind', value: 15, unit: 'kt', classification: 'Demonstrated' },
     ])
   })
 })
