@@ -5,7 +5,7 @@ import InfoPopover from '@/shared/components/InfoPopover.vue'
 import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
-import { FUEL_VOLUME_LABELS, FUEL_VOLUME_UNITS, formatFuelVolume, type FuelVolumeUnit } from '@/core/logic/unit-preferences'
+import { FUEL_VOLUME_LABELS, FUEL_VOLUME_UNITS, type FuelVolumeUnit } from '@/core/logic/unit-preferences'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { FUEL_UNIT_LABELS, useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
@@ -16,27 +16,12 @@ const store = useMassBalanceStore()
 const up = (kg: number) => `${formatMassConservativeNonZero(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
 const down = (kg: number) => `${formatFuelConservativeNonZero(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
 const props = defineProps<{ planning?: FuelPlanning }>()
-const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, arrivalCgDisplay, presentation } = props.planning ?? useFuelPlanning()
+const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, arrivalCgDisplay, volumeText, presentation } = props.planning ?? useFuelPlanning()
 // A different aircraft or shortfall is a changed warning, so it reappears after dismissal.
 const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find(row => row.label === 'Fuel shortfall')?.value}`
 function chooseVolume(event: Event): void {
   const value = (event.target as HTMLSelectElement).value
   resultUnits.set('fuelVolume', (FUEL_VOLUME_UNITS as readonly string[]).includes(value) ? value as FuelVolumeUnit : undefined)
-}
-// Volume is shown only with the selected unit and a valid uniform density; mass stays the basis.
-function volume(kg: number, round: 'down' | 'up'): string {
-  const unit = resultUnits.preferences.fuelVolume
-  return unit && density.value?.ok ? ` (${formatFuelVolume(kg, density.value.densityKgPerL, unit, round)})` : ''
-}
-function rowVolume(label: string): string {
-  if (!plan.value) return ''
-  switch (label) {
-    case 'Trip fuel': return volume(plan.value.tripFuelKg, 'up')
-    case 'Required reserve fuel': return volume(plan.value.reserveFuelKg, 'up')
-    case 'Fuel shortfall': return volume(-plan.value.marginKg, 'up')
-    case 'Remaining after trip + reserve': return volume(plan.value.marginKg, 'down')
-    default: return ''
-  }
 }
 </script>
 
@@ -44,7 +29,7 @@ function rowVolume(label: string): string {
   <div class="fuel-planner">
 
     <p v-if="fuel.ok" data-testid="usable-fuel">
-      Usable fuel <InfoPopover term="usableFuel" />: {{ formatFuelConservativeNonZero(fuel.usableFuelKg) }} kg{{ volume(fuel.usableFuelKg, 'down') }}. Excluded unusable fuel:
+      Usable fuel <InfoPopover term="usableFuel" />: {{ formatFuelConservativeNonZero(fuel.usableFuelKg) }} kg{{ volumeText(fuel.usableFuelKg, 'down') }}. Excluded unusable fuel:
       {{ formatMassConservativeNonZero(fuel.excludedUnusableKg) }} kg.
     </p>
     <p v-else role="status">{{ fuel.reason }}</p>
@@ -125,7 +110,7 @@ function rowVolume(label: string): string {
       <dl v-if="plan">
         <template v-for="row in presentation.rows.filter(r => ['Total endurance', 'Trip fuel', 'Required reserve fuel', 'Trip + reserve fuel', 'Fuel shortfall', 'Remaining after trip + reserve'].includes(r.label))" :key="row.label">
           <dt>{{ row.label }} <InfoPopover v-if="row.label === 'Required reserve fuel'" term="reserveFuel" /></dt>
-          <dd :class="{ warned: row.warnings?.length }">{{ row.value }}{{ rowVolume(row.label) }}<p v-for="warning in row.warnings" :key="warning">{{ warning }}</p></dd>
+          <dd :class="{ warned: row.warnings?.length }">{{ row.value }}{{ row.volume }}<p v-for="warning in row.warnings" :key="warning">{{ warning }}</p></dd>
         </template>
       </dl>
       <section v-if="arrival?.ok" aria-label="Estimated trip arrival" aria-live="polite">
@@ -138,7 +123,7 @@ function rowVolume(label: string): string {
           <dt>Estimated arrival mass</dt>
           <dd>{{ up(arrival.arrivalMassKg) }}</dd>
           <dt>Usable fuel remaining on arrival</dt>
-          <dd>{{ down(arrival.remainingFuelKg) }}{{ volume(arrival.remainingFuelKg, 'down') }}</dd>
+          <dd>{{ down(arrival.remainingFuelKg) }}{{ volumeText(arrival.remainingFuelKg, 'down') }}</dd>
           <template v-if="arrivalCg?.ok">
             <dt>Estimated arrival CG</dt>
             <dd data-testid="arrival-cg">{{ arrivalCgDisplay(arrivalCg.arrivalCgM).value }} {{ arrivalCgDisplay(arrivalCg.arrivalCgM).unit }}</dd>
