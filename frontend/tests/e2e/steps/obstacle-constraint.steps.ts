@@ -87,3 +87,16 @@ Then('the obstacle evidence is captured as {string}', async ({ page, $testInfo }
   await page.locator('.obstacle-inputs').screenshot({ path })
   await $testInfo.attach(`obstacle-${name}`, { path, contentType: 'image/png' })
 })
+
+When('the pilot prefers field elevation in {string} and runway distances in {string}', async ({ page }, elevation: string, runway: string) => {
+  const units = page.getByRole('group', { name: 'Unit preferences' })
+  await units.getByLabel('Field elevation', { exact: true }).selectOption(elevation)
+  await units.getByLabel('Declared runway distances', { exact: true }).selectOption(runway)
+})
+
+Then('the empty obstacle entry starts in height unit {string} and distance unit {string}', async ({ page }, height: string, distance: string) => {
+  await expect(page.locator('#performance-obstacle-height')).toHaveValue('')
+  await expect(page.locator('#performance-obstacle-height-unit')).toHaveValue(height)
+  await expect(page.locator('#performance-obstacle-distance')).toHaveValue('')
+  await expect(page.locator('#performance-obstacle-distance-unit')).toHaveValue(distance)
+})
