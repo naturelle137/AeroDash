@@ -13,6 +13,8 @@
  * @see docs/architecture/aircraft-fleet-module.md
  */
 
+import { useNotificationsStore } from '@/stores/notifications.store'
+import type { Notification } from '@/core/domain/notification.schema'
 import { CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
 import { isVerificationDateValid } from '@/core/logic/profile-verification'
 import {
@@ -49,12 +51,6 @@ export class InvalidRegistrationError extends Error {
     )
     this.name = 'InvalidRegistrationError'
   }
-}
-
-export type FleetNotification = {
-  type: 'WARNING' | 'INFO'
-  code: string
-  message: string
 }
 
 /** Thrown when a verification sign-off is missing its mandatory provenance. */
@@ -125,27 +121,43 @@ export const useFleetStore = defineStore('fleet', () => {
   /** Start LOADING so fleet UI never shows an empty list before the first `loadAll()`. */
   const fleetLoadState = ref<FleetLoadState>('LOADING')
   const fleetLoadError = ref<string | null>(null)
-  const notifications = ref<FleetNotification[]>([])
+  const notificationsStore = useNotificationsStore()
 
   /** @deprecated Prefer `fleetLoadState === 'LOADING'` for new code. */
   const isLoading = computed(() => fleetLoadState.value === 'LOADING')
 
   // ─── Internal helpers ─────────────────────────────────────────────────────
 
+  /** Entry ids read `<code>` or `<code>:<subject>`; the banner shows the code part. */
+  function publish(entries: readonly Notification[], replaceCode?: string): void {
+    const kept = notificationsStore.forModules(['fleet']).filter(
+      (n) => !entries.some((e) => e.id === n.id) && (!replaceCode || !n.id.startsWith(`${replaceCode}:`)),
+    )
+    notificationsStore.replace('fleet', [...kept, ...entries])
+  }
+
   function emitDraftWarning(profile: AircraftProfile): void {
-    notifications.value.push({
-      type: 'WARNING',
-      code: 'WARN-AC-002',
-      message: `Draft Profile Active — "${profile.registration}" is unverified; verify data before safety-critical use.`,
-    })
+    publish([
+      {
+        id: `WARN-AC-002:${profile.id}`,
+        severity: 'WARNING',
+        message: `Draft Profile Active — "${profile.registration}" is unverified; verify data before safety-critical use.`,
+        persistent: false,
+        dismissible: true,
+      },
+    ])
   }
 
   function emitDuplicateWarning(registration: string): void {
-    notifications.value.push({
-      type: 'WARNING',
-      code: 'WARN-AC-001',
-      message: `Registration "${registration}" already exists in your fleet. Check for duplicate entries.`,
-    })
+    publish([
+      {
+        id: `WARN-AC-001:${registration}`,
+        severity: 'WARNING',
+        message: `Registration "${registration}" already exists in your fleet. Check for duplicate entries.`,
+        persistent: false,
+        dismissible: true,
+      },
+    ])
   }
 
   /**
@@ -155,21 +167,24 @@ export const useFleetStore = defineStore('fleet', () => {
    * build can read (PWA-cache rollback) or (b) structurally corrupt at the
    * storage layer. Without this, dropped profiles would silently disappear
    * from the pilot's fleet view — they need to know the aircraft was not
-   * deleted, only skipped for this load.
+   * deleted, only skipped for this load. Each load recomputes the set, so a
+   * profile that now loads no longer shows its notice.
    */
   function emitMigrationDiagnostics(diagnostics: readonly MigrationDiagnostic[]): void {
-    for (const d of diagnostics) {
-      const detailWithId = d.id ? `${d.detail} (id: ${d.id})` : d.detail
-      notifications.value.push({
-        type: 'INFO',
-        code: 'INFO-AC-001',
-        message: detailWithId,
-      })
-    }
+    publish(
+      diagnostics.map((d, i) => ({
+        id: `INFO-AC-001:${d.id ?? `row-${i}`}`,
+        severity: 'INFO' as const,
+        message: d.id ? `${d.detail} (id: ${d.id})` : d.detail,
+        persistent: false,
+        dismissible: true,
+      })),
+      'INFO-AC-001',
+    )
   }
 
   function clearNotifications(): void {
-    notifications.value = []
+    notificationsStore.clear('fleet')
   }
 
   // ─── Actions ──────────────────────────────────────────────────────────────
@@ -464,7 +479,6 @@ export const useFleetStore = defineStore('fleet', () => {
     fleetLoadState,
     fleetLoadError,
     isLoading,
-    notifications,
     // Actions
     loadAll,
     createProfile,
