@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { ArmUnit, MassUnit } from '@/core/domain/units'
 import { formatMassConservative } from '@/core/logic/display-rounding'
+import {
+  armToDisplay,
+  massToDisplay,
+  momentToDisplay,
+  momentUnitLabel,
+} from '@/core/logic/mb-display-units'
 import type {
   MathCoreResult,
   EnvelopePoint,
@@ -9,6 +16,9 @@ import { useTheme } from '@/shared/composables/useTheme'
 
 const props = defineProps<{
   print?: boolean
+  /** Label units only; geometry stays SI. Default kg and m. */
+  massUnit?: MassUnit
+  armUnit?: ArmUnit
   result: MathCoreResult | null
   envelope: EnvelopePoint[]
   graphType: 'arm' | 'moment'
@@ -16,6 +26,9 @@ const props = defineProps<{
 }>()
 
 const { theme } = useTheme()
+
+const massUnitOf = computed(() => props.massUnit ?? 'kg')
+const armUnitOf = computed(() => props.armUnit ?? 'm')
 
 // ─── SVG layout constants ──────────────────────────────────────────────────
 
@@ -124,10 +137,23 @@ function fmtTick(v: number, step: number): string {
   return v.toFixed(3)
 }
 
-const xTicks = computed(() => niceTicks(bounds.value.xMin, bounds.value.xMax))
-const yTicks = computed(() => niceTicks(bounds.value.yMin, bounds.value.yMax))
-const xStep = computed(() => (xTicks.value.length >= 2 ? xTicks.value[1]! - xTicks.value[0]! : 1))
-const yStep = computed(() => (yTicks.value.length >= 2 ? yTicks.value[1]! - yTicks.value[0]! : 1))
+// Display units per SI unit; ticks are nice numbers in display units and are
+// placed at their SI position, so plotted geometry is unchanged.
+const xPerSi = computed(() =>
+  props.graphType === 'moment'
+    ? momentToDisplay(1, massUnitOf.value, armUnitOf.value)
+    : armToDisplay(1, armUnitOf.value),
+)
+const yPerSi = computed(() => massToDisplay(1, massUnitOf.value))
+
+function displayTicks(min: number, max: number, perSi: number): { v: number; si: number }[] {
+  return niceTicks(min * perSi, max * perSi).map((v) => ({ v, si: v / perSi }))
+}
+
+const xTicks = computed(() => displayTicks(bounds.value.xMin, bounds.value.xMax, xPerSi.value))
+const yTicks = computed(() => displayTicks(bounds.value.yMin, bounds.value.yMax, yPerSi.value))
+const xStep = computed(() => (xTicks.value.length >= 2 ? xTicks.value[1]!.v - xTicks.value[0]!.v : 1))
+const yStep = computed(() => (yTicks.value.length >= 2 ? yTicks.value[1]!.v - yTicks.value[0]!.v : 1))
 
 // ─── Derived SVG geometry ──────────────────────────────────────────────────
 
@@ -297,7 +323,11 @@ function trianglePoints(cx: number, cy: number): string {
 }
 
 // Inputs are SI: the store normalizes the envelope and results before charting.
-const xAxisLabel = computed(() => (props.graphType === 'moment' ? 'CG Moment (kg·m)' : 'CG Arm (m)'))
+const xAxisLabel = computed(() =>
+  props.graphType === 'moment'
+    ? `CG Moment (${momentUnitLabel(massUnitOf.value, armUnitOf.value)})`
+    : `CG Arm (${armUnitOf.value})`,
+)
 
 // ─── Accessibility ─────────────────────────────────────────────────────────
 
@@ -312,7 +342,7 @@ const ariaLabel = computed(() => {
   const region = multiSequence.value
     ? `. Burn sequences ${sequenceNames.value.join(', ')}; the shaded burn-down region is a convex drawing aid that may cover positions no sequence reaches and does not decide any violation`
     : ''
-  return `CG Envelope Chart — ${tag}, TOM ${formatMassConservative(props.result.takeoffCenterOfGravityPoint.mass, 1)} kg${region}`
+  return `CG Envelope Chart — ${tag}, TOM ${formatMassConservative(massToDisplay(props.result.takeoffCenterOfGravityPoint.mass, massUnitOf.value), 1)} ${massUnitOf.value}${region}`
 })
 </script>
 
@@ -371,19 +401,19 @@ const ariaLabel = computed(() => {
       <g class="grid" aria-hidden="true">
         <line
           v-for="t in xTicks"
-          :key="'gx' + t"
-          :x1="sx(t)"
+          :key="'gx' + t.v"
+          :x1="sx(t.si)"
           :y1="PAD.top"
-          :x2="sx(t)"
+          :x2="sx(t.si)"
           :y2="PAD.top + PLOT_H"
         />
         <line
           v-for="t in yTicks"
-          :key="'gy' + t"
+          :key="'gy' + t.v"
           :x1="PAD.left"
-          :y1="sy(t)"
+          :y1="sy(t.si)"
           :x2="PAD.left + PLOT_W"
-          :y2="sy(t)"
+          :y2="sy(t.si)"
         />
       </g>
 
@@ -400,35 +430,35 @@ const ariaLabel = computed(() => {
 
       <!-- ─── Tick labels ──────────────────────────────────────────────── -->
       <g class="tick-labels" aria-hidden="true">
-        <g v-for="t in xTicks" :key="'xt' + t">
+        <g v-for="t in xTicks" :key="'xt' + t.v">
           <line
-            :x1="sx(t)"
+            :x1="sx(t.si)"
             :y1="PAD.top + PLOT_H"
-            :x2="sx(t)"
+            :x2="sx(t.si)"
             :y2="PAD.top + PLOT_H + 4"
             class="tick-mark"
           />
-          <text :x="sx(t)" :y="PAD.top + PLOT_H + 17" text-anchor="middle" class="tick-text">
-            {{ fmtTick(t, xStep) }}
+          <text :x="sx(t.si)" :y="PAD.top + PLOT_H + 17" text-anchor="middle" class="tick-text">
+            {{ fmtTick(t.v, xStep) }}
           </text>
         </g>
 
-        <g v-for="t in yTicks" :key="'yt' + t">
+        <g v-for="t in yTicks" :key="'yt' + t.v">
           <line
             :x1="PAD.left - 4"
-            :y1="sy(t)"
+            :y1="sy(t.si)"
             :x2="PAD.left"
-            :y2="sy(t)"
+            :y2="sy(t.si)"
             class="tick-mark"
           />
           <text
             :x="PAD.left - 7"
-            :y="sy(t)"
+            :y="sy(t.si)"
             text-anchor="end"
             dominant-baseline="middle"
             class="tick-text"
           >
-            {{ fmtTick(t, yStep) }}
+            {{ fmtTick(t.v, yStep) }}
           </text>
         </g>
       </g>
@@ -449,7 +479,7 @@ const ariaLabel = computed(() => {
         class="axis-label"
         :transform="`rotate(-90,14,${PAD.top + PLOT_H / 2})`"
       >
-        Mass (kg)
+        Mass ({{ massUnitOf }})
       </text>
 
       <!-- ─── Envelope polygon ─────────────────────────────────────────── -->
