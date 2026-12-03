@@ -114,4 +114,14 @@ describe('trip time distance and ground speed units', () => {
     expect(t(120 * 1852 / 1609.344, 'mi', 110 * 1852 / 1609.344, 'mph')).toBe(base)
     expect(t(120 * 1.852, 'km', 110 * 1852 / 3600, 'm/s')).toBe(base)
   })
+  it('gives the same trip time for every preferred distance and speed unit pair', () => {
+    const base = t(120, 'nm', 110, 'kt')
+    const metresPerDistance = { km: 1000, mi: 1609.344, nm: 1852 }
+    const metresPerHour = { kt: 1852, 'km/h': 1000, mph: 1609.344, 'm/s': 3600 }
+    for (const du of ['km', 'mi', 'nm'] as const) {
+      for (const su of ['kt', 'km/h', 'mph', 'm/s'] as const) {
+        expect(t(120 * 1852 / metresPerDistance[du], du, 110 * 1852 / metresPerHour[su], su), `${du} ${su}`).toBe(base)
+      }
+    }
+  })
 })

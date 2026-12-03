@@ -35,6 +35,8 @@ export type WindComponentResult =
       headwind: number
       /** Positive = wind from the right of the runway heading, negative = from the left; magnitude rounds up to 0.1 for display only. */
       crosswind: number
+      /** Unrounded values in the entered unit, for converting to another display unit before rounding. */
+      exact: { headwind: number; crosswind: number }
       reference: ReferenceStatus
     }
 
@@ -136,7 +138,18 @@ export function computeWindComponents(input: WindComponentInput): WindComponentR
   }
   if (Object.keys(errors).length || !unit || speed === undefined || runway.value === undefined) return { status: 'invalid', errors }
   const reconciled = reconcileReferences(input, wind.value ?? 0)
-  if (calm) return { status: 'valid', unit, headwind: 0, crosswind: 0, reference: reconciled.reference }
+  if (calm) return { status: 'valid', unit, headwind: 0, crosswind: 0, exact: { headwind: 0, crosswind: 0 }, reference: reconciled.reference }
   const angle = ((reconciled.direction! - runway.value) * Math.PI) / 180
-  return { status: 'valid', unit, headwind: floorTenth(speed * Math.cos(angle)), crosswind: ceilTenth(speed * Math.sin(angle)), reference: reconciled.reference }
+  const exact = { headwind: speed * Math.cos(angle), crosswind: speed * Math.sin(angle) }
+  return { status: 'valid', unit, headwind: floorTenth(exact.headwind), crosswind: ceilTenth(exact.crosswind), exact, reference: reconciled.reference }
+}
+
+/**
+ * Components in another unit, rounded from the unrounded value so a conversion never hides an
+ * exceedance: headwind down, tailwind and crosswind magnitude up, to 0.1.
+ */
+export function windComponentsInUnit(result: Extract<WindComponentResult, { status: 'valid' }>, unit: WindSpeedUnit): { unit: WindSpeedUnit; headwind: number; crosswind: number } {
+  if (unit === result.unit) return { unit, headwind: result.headwind, crosswind: result.crosswind }
+  const factor = knotsPerUnit(result.unit) / knotsPerUnit(unit)
+  return { unit, headwind: floorTenth(result.exact.headwind * factor), crosswind: ceilTenth(result.exact.crosswind * factor) }
 }
