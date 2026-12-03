@@ -1,0 +1,1 @@
+- Correct the supported-unit input and storage status of REQ-SYS-004 and REQ-SYS-050.
