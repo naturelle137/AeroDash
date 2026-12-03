@@ -142,6 +142,13 @@ describe('Briefing Pack PDF download', () => {
     }
   })
 
+  it.each(['55.5 L', '14.6 US gal'])('carries the fuel volume %s beside the mass in preview and PDF', async (volume) => {
+    const input = source()
+    input.fuel = { inputKey: 'synthetic', reason: null, method: 'duration', sequence: '', pathAssessment: 'Inside envelope', cgReason: null, warnings: [], rows: [{ label: 'Usable fuel', value: '40.0 kg', volume: ` (${volume})` }] }
+    const { text, sheet } = await pdfFor(input)
+    for (const content of [sheet, text]) expect(strip(content)).toContain(strip(`40.0 kg (${volume}) [UNVERIFIED]`))
+  })
+
   it('preserves aggregate CG warnings at trajectory level in the PDF', async () => {
     const input = source()
     input.notifications.push({ id: 'CRIT-MB-003', severity: 'WARNING', message: 'CG Migration Limit Exceeded', context: 'MassBalance.CG', persistent: false, dismissible: true })

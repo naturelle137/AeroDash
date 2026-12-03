@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 import { printBriefingPack } from './print-gate'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
@@ -119,6 +120,31 @@ test('complete current fuel in cached offline native print with synchronous stal
   }
   await capture('offline-duration-reserve-shortfall')
   await back.click()
+  const volumeUnit = page.getByLabel('Show fuel volumes in', { exact: true })
+  await volumeUnit.selectOption('L')
+  await action.click()
+  await expect(section).toContainText('40.0 kg (55.5 L) [UNVERIFIED]')
+  await expect(section).toContainText('30.0 kg (41.7 L) [UNVERIFIED]')
+  await section.evaluate(element => element.scrollIntoView({ block: 'start' }))
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(page.viewportSize()!.width)
+  await page.screenshot({ path: info.outputPath('fuel-volume-briefing.png') })
+  const download = page.waitForEvent('download')
+  await preview.getByRole('button', { name: 'Download PDF' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Acknowledge unverified data and download PDF' }).click()
+  const volumePdf = info.outputPath('fuel-volume.pdf')
+  await (await download).saveAs(volumePdf)
+  const volumeText = execFileSync('pdftotext', ['-layout', volumePdf, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
+  expect(volumeText).toContain('(55.5 L)')
+  expect(volumeText).toContain('(41.7 L)')
+  await volumeUnit.evaluate((input: HTMLSelectElement) => {
+    input.value = 'USG'; input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await expect(preview).toContainText('Preview invalidated')
+  await back.click()
+  await action.click()
+  await expect(section).toContainText('40.0 kg (14.6 US gal) [UNVERIFIED]')
+  await back.click()
+  await volumeUnit.selectOption('')
   await expect(reserve).toHaveValue('300')
   await reserve.fill('0'); await trip.fill('240')
   await action.click()
