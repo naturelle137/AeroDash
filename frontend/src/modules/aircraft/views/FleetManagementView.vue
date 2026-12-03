@@ -4,18 +4,18 @@
 
     <!-- Notifications banner -->
     <div
-      v-if="fleetStore.notifications.length > 0"
+      v-if="fleetNotices.length > 0"
       class="notifications-banner"
       role="alert"
       aria-live="polite"
     >
       <div
-        v-for="(note, idx) in fleetStore.notifications"
-        :key="idx"
+        v-for="note in fleetNotices"
+        :key="note.id"
         class="notification"
-        :class="`notification--${note.type.toLowerCase()}`"
+        :class="`notification--${note.severity.toLowerCase()}`"
       >
-        <strong>{{ note.code }}</strong>: {{ note.message }}
+        <strong>{{ note.id.split(':')[0] }}</strong>: {{ note.message }}
       </div>
       <button class="btn-clear-notifications" @click="fleetStore.clearNotifications()">
         Dismiss
@@ -111,16 +111,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { useFleetStore } from '../stores/fleet.store'
+import { useNotificationsStore } from '@/stores/notifications.store'
 import { importProfileFromJson, validateImportFile, ImportError } from '../services/profile.import'
 import FleetList from '../components/FleetList.vue'
 import { previewFleetRestore, validateFleetImportFile, assertNoRegistrationConflicts } from '../services/fleet.import'
 
 
 const fleetStore = useFleetStore()
+const fleetNotices = computed(() => useNotificationsStore().forModules(['fleet']))
 const router = useRouter()
 
 const importError = ref('')
