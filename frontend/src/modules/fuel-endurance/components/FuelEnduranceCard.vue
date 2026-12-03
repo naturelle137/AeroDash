@@ -4,19 +4,23 @@ import TripTimeHelper from './TripTimeHelper.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
 import { FUEL_VOLUME_LABELS, FUEL_VOLUME_UNITS, formatFuelVolume, type FuelVolumeUnit } from '@/core/logic/unit-preferences'
+import { massToDisplay } from '@/core/logic/mb-display-units'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { FUEL_UNIT_LABELS, useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
 const units = Object.entries(FUEL_UNIT_LABELS) as [keyof typeof FUEL_UNIT_LABELS, string][]
+const resultUnits = useLoadedUnitPreferences()
+// Display only (REQ-SYS-051): rounded from the unrounded kg value in the selected unit.
+const up = (kg: number) => `${formatMassConservativeNonZero(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
+const down = (kg: number) => `${formatFuelConservativeNonZero(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
 const props = defineProps<{ planning?: FuelPlanning }>()
 const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, format, presentation } = props.planning ?? useFuelPlanning()
-const unitPrefs = useLoadedUnitPreferences()
 function chooseVolume(event: Event): void {
   const value = (event.target as HTMLSelectElement).value
-  unitPrefs.set('fuelVolume', (FUEL_VOLUME_UNITS as readonly string[]).includes(value) ? value as FuelVolumeUnit : undefined)
+  resultUnits.set('fuelVolume', (FUEL_VOLUME_UNITS as readonly string[]).includes(value) ? value as FuelVolumeUnit : undefined)
 }
 // Volume is shown only with the selected unit and a valid uniform density; mass stays the basis.
 function volume(kg: number, round: 'down' | 'up'): string {
-  const unit = unitPrefs.preferences.fuelVolume
+  const unit = resultUnits.preferences.fuelVolume
   return unit && density.value?.ok ? ` (${formatFuelVolume(kg, density.value.densityKgPerL, unit, round)})` : ''
 }
 function rowVolume(label: string): string {
@@ -42,7 +46,7 @@ function rowVolume(label: string): string {
     <p role="status" data-testid="trip-path">Trip burn path: {{ pathAssessment.replace(/\.$/, '') }}. Based on the selected burn sequence and entered tank geometry; verify against the aircraft POH/AFM. This does not determine operational or landing suitability.</p>
     <div v-if="fuel.ok" class="plan-field">
       <label for="fe-volume-display">Show fuel volumes in</label>
-      <select id="fe-volume-display" :value="unitPrefs.preferences.fuelVolume ?? ''" @change="chooseVolume($event)">
+      <select id="fe-volume-display" :value="resultUnits.preferences.fuelVolume ?? ''" @change="chooseVolume($event)">
         <option value="">Mass only</option>
         <option v-for="unit in FUEL_VOLUME_UNITS" :key="unit" :value="unit">{{ FUEL_VOLUME_LABELS[unit] }}</option>
       </select>
@@ -123,13 +127,13 @@ function rowVolume(label: string): string {
         <h3>Estimated trip arrival <InfoPopover term="arrivalEstimate" /></h3>
         <dl>
           <dt>Takeoff mass</dt>
-          <dd>{{ formatMassConservativeNonZero(arrival.takeoffMassKg) }} kg</dd>
+          <dd>{{ up(arrival.takeoffMassKg) }}</dd>
           <dt>Trip fuel burned</dt>
-          <dd>{{ formatMassConservativeNonZero(arrival.tripFuelKg) }} kg</dd>
+          <dd>{{ up(arrival.tripFuelKg) }}</dd>
           <dt>Estimated arrival mass</dt>
-          <dd>{{ formatMassConservativeNonZero(arrival.arrivalMassKg) }} kg</dd>
+          <dd>{{ up(arrival.arrivalMassKg) }}</dd>
           <dt>Usable fuel remaining on arrival</dt>
-          <dd>{{ formatFuelConservativeNonZero(arrival.remainingFuelKg) }} kg{{ volume(arrival.remainingFuelKg, 'down') }}</dd>
+          <dd>{{ down(arrival.remainingFuelKg) }}{{ volume(arrival.remainingFuelKg, 'down') }}</dd>
           <template v-if="arrivalCg?.ok">
             <dt>Estimated arrival CG</dt>
             <dd data-testid="arrival-cg">{{ format(arrivalCg.arrivalCgM) }} m</dd>

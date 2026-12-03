@@ -5,6 +5,7 @@ import { nextTick } from 'vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
 import { syntheticFuelContext } from '../services/synthetic-fuel.fixture'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import FuelEnduranceCard from './FuelEnduranceCard.vue'
 
 beforeEach(() => localStorage.clear())
@@ -163,6 +164,32 @@ describe('fuel plan with live M&B store', () => {
     await nextTick()
     expect(arrival().exists()).toBe(false)
     expect(wrapper.text()).toContain('Valid current Mass & Balance loading is required')
+  })
+  it('shows arrival masses in the selected result mass unit, up for masses and down for fuel (REQ-SYS-051)', async () => {
+    const store = useMassBalanceStore()
+    const aircraft = AircraftContextSchema.parse(syntheticFuelContext())
+    aircraft.sourceUnit = 'kg'
+    aircraft.weighingReports[0]!.basicEmptyMass = 560
+    store.loadProfile(aircraft)
+    useLoadedUnitPreferences().set('resultMass', 'lb')
+    const wrapper = mount(FuelEnduranceCard)
+    await wrapper.get('#fe-method').setValue('duration')
+    const values = () => wrapper.findAll('[aria-label="Estimated trip arrival"] dd:not([data-testid="arrival-cg"])').map((dd) => dd.text())
+    await wrapper.get('#fe-consumption').setValue('10')
+    await wrapper.get('#fe-trip').setValue('120')
+    await wrapper.get('#fe-reserve').setValue('30')
+    // 600 kg = 1322.77 lb, 20 kg = 44.09 lb, 580 kg = 1278.68 lb
+    expect(values()).toEqual(['1322.8 lb', '44.1 lb', '1278.7 lb', '44.0 lb'])
+    // 600.01 kg = 1322.7967 lb: one step above 1322.7 shows 1322.8 up; remaining 20.01 kg = 44.1 lb stays floored
+    // 600.0001 kg = 1322.7706 lb: a value just across the 1322.7 step rounds up to 1322.8
+    store.updateStationWeight(0, 50.0001)
+    await nextTick()
+    expect(values()[0]).toBe('1322.8 lb')
+    // remaining fuel just below 44.1 lb (20.0000 kg = 44.0924 lb) floors to 44.0, never up
+    expect(values()[3]).toBe('44.0 lb')
+    useLoadedUnitPreferences().set('resultMass', 'kg')
+    await nextTick()
+    expect(values()[0]).toBe('600.1 kg')
   })
   it.each(['duration', 'direct'])('uses category-filtered tanks in %s mode', async (method) => {
     const store = useMassBalanceStore()

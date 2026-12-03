@@ -1,5 +1,6 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 import { tripTimeMinutes, type TripDistanceUnit, type TripSpeedUnit } from '@/core/logic/trip-time'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { ambiguousComma, planningDecimal } from './planning-decimal'
 
 export interface TripTimeHelperEntries {
@@ -15,10 +16,14 @@ export interface TripTimeHelperEntries {
  * edited afterwards without touching the helper inputs.
  */
 export function useTripTimeHelper(duration: Ref<string>) {
+  const units = useLoadedUnitPreferences()
   const distance = ref('')
-  const distanceUnit = ref<TripDistanceUnit>('nm')
+  const distanceUnit = ref<TripDistanceUnit>(units.preferences.tripDistance)
   const speed = ref('')
-  const speedUnit = ref<TripSpeedUnit>('kt')
+  const speedUnit = ref<TripSpeedUnit>(units.preferences.tripSpeed)
+  // A saved preference sets only the unit of an empty entry; typed text converts through its selector.
+  watch(() => units.preferences.tripDistance, (unit) => { if (!distance.value.trim()) distanceUnit.value = unit }, { flush: 'sync' })
+  watch(() => units.preferences.tripSpeed, (unit) => { if (!speed.value.trim()) speedUnit.value = unit }, { flush: 'sync' })
   const result = computed(() => {
     // Blank is never 0 and an ambiguous comma is never guessed.
     if (distance.value.trim() === '' || speed.value.trim() === '' || ambiguousComma(distance.value) || ambiguousComma(speed.value)) return null
@@ -36,9 +41,9 @@ export function useTripTimeHelper(duration: Ref<string>) {
   }
   function restore(saved?: Partial<TripTimeHelperEntries>): void {
     distance.value = saved?.distance ?? ''
-    distanceUnit.value = saved?.distanceUnit ?? 'nm'
+    distanceUnit.value = saved?.distanceUnit ?? units.preferences.tripDistance
     speed.value = saved?.speed ?? ''
-    speedUnit.value = saved?.speedUnit ?? 'kt'
+    speedUnit.value = saved?.speedUnit ?? units.preferences.tripSpeed
   }
   return { distance, distanceUnit, speed, speedUnit, minutes, applied, apply, entries, restore }
 }
