@@ -21,7 +21,7 @@
  */
 
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { onScopeDispose, ref, watch } from 'vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import {
   CURRENT_SESSION_PAYLOAD_VERSION,
@@ -219,6 +219,16 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
       saveSession()
     }, DEBOUNCE_MS)
   }
+
+  function flushPendingSave(): void {
+    if (_debounceTimer === null) return
+    cancelPendingSave()
+    saveSession()
+  }
+
+  // A reload or close inside the debounce window must not bring back the superseded entry.
+  window.addEventListener('pagehide', flushPendingSave)
+  onScopeDispose(() => window.removeEventListener('pagehide', flushPendingSave))
 
   /**
    * Cancel any pending debounced save **without** removing the persisted
