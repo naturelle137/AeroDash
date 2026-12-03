@@ -10,6 +10,7 @@ import { usePerformanceStep } from '@/modules/performance/composables/performanc
 import { massSourceFromText } from '@/modules/performance/services/poh-inspection'
 import { useElectricPlanning } from '@/modules/fuel-endurance/services/use-electric-planning'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
+import { useUnitPreferencesStore } from '@/modules/performance/stores/unit-preferences.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
 import { useFlightPrepDraft } from '../useFlightPrepDraft'
 
@@ -387,5 +388,31 @@ describe('flight preparation draft', () => {
     await nextTick()
     expect(api.step.temperature.value).toBe('15')
     expect(Object.keys(JSON.parse(localStorage.getItem(KEY)!).drafts)).toEqual(['plane-a'])
+  })
+
+  it('keeps empty obstacle entries in the preferred units after loading, restoring and clearing (REQ-SYS-051)', async () => {
+    const prefs = useUnitPreferencesStore()
+    prefs.set('fieldElevation', 'm'); prefs.set('runwayDistance', 'ft')
+    const preferred = { height: '', heightUnit: 'm', distance: '', distanceUnit: 'ft' }
+    load('plane-a')
+    const { api, wrapper } = harness()
+    await nextTick()
+    expect(api.step.obstacle).toEqual(preferred)
+
+    // A typed value keeps its unit; the empty one is saved with the preference of that moment.
+    api.step.obstacle.distance = '600'
+    await nextTick(); vi.advanceTimersByTime(400)
+    load('plane-b')
+    await nextTick()
+    expect(api.step.obstacle).toEqual(preferred)
+
+    prefs.set('fieldElevation', 'ft'); prefs.set('runwayDistance', 'm')
+    load('plane-a')
+    await nextTick()
+    expect(api.step.obstacle).toEqual({ height: '', heightUnit: 'ft', distance: '600', distanceUnit: 'ft' })
+
+    api.draft.clearDraft()
+    expect(api.step.obstacle).toEqual({ height: '', heightUnit: 'ft', distance: '', distanceUnit: 'm' })
+    wrapper.unmount()
   })
 })
