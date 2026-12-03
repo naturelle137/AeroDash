@@ -5,8 +5,9 @@ import { applyTecnamS9Corrections, TECNAM_S9_RULES, TECNAM_S9_SOURCE_IDS, type S
 import { isDampGrassCondition, isDepthCondition, isSnowCondition } from '@/core/logic/manual-runway'
 import { estimateFsmTakeoff, type FsmNotCredited } from '@/core/logic/performance.fsm-estimates'
 import { OPERATION_LABELS } from './correction-source-messages'
-import { formatFactorDown, formatNumber, formatNumberDown, formatNumberUp, formatSignedMargin, LOWER_AXIS_ESTIMATE } from './performance-presentation'
+import { formatFactorDown, formatNumber, formatNumberDown, formatFeetSuffix, formatNumberUp, formatSignedMargin, LOWER_AXIS_ESTIMATE } from './performance-presentation'
 import { ambiguousCommaMessage } from '@/core/logic/decimal-text'
+import type { LengthUnit } from '@/core/logic/unit-preferences'
 import { parseLookupNumber, type GroupAssessment } from './poh-inspection'
 
 /** Pilot-entered conditions for one operation; raw text so an empty field is never zero. */
@@ -85,6 +86,7 @@ export function presentCorrectedOperation(
   inputs: CorrectionConditions,
   available: AvailableDistancesM | null,
   safetyFactor: SafetyFactorSelection = { preset: 'poh-afm', custom: '' },
+  lengthUnit?: LengthUnit,
 ): CorrectedOperationPresentation {
   const title = OPERATION_LABELS[operation]
   const unavailable = (reason: string): CorrectedOperationPresentation => {
@@ -215,10 +217,10 @@ export function presentCorrectedOperation(
   const factor = resolveOsf(osf, operation)
   if (!Number.isFinite(result.groundRoll * factor) || !Number.isFinite(result.distanceOver50ft * factor)) return unavailable('Corrected distances exceed the supported numeric range.')
   const threshold = osfThreshold(osf, operation)
-  const up = (value: number) => `${formatNumber(Math.ceil(value), 0)} m`
+  const up = (value: number) => `${formatNumber(Math.ceil(value), 0)} m${formatFeetSuffix(value, 'up', lengthUnit)}`
   const selected = estimating ? fsm[0]!.selected! : manual[0]?.selected
   const sourceId = estimating ? 'fsm' : selected?.id ?? ''
-  const comparison = compareWithRunway(operation, Math.ceil(result.distanceOver50ft * factor), Math.ceil(result.groundRoll * factor), available)
+  const comparison = compareWithRunway(operation, Math.ceil(result.distanceOver50ft * factor), Math.ceil(result.groundRoll * factor), available, lengthUnit)
   const missing = rows.filter((row) => !manual.includes(row) && !fsm.includes(row) && !(row.correction === 'wind' && pilotWind) && !(row.correction === 'surface' && pilotSurface) && !(row.correction === 'slope' && pilotSlope) && (row.correction !== 'wind' || headwindKt < 0 || !estimating)).map((row) => row.correction)
   const partial = pilotSurface || pilotSlope || pilotWind || result.notCredited.length > 0 || missing.length > 0
   const marker = ' ESTIMATED (CAA SSL 07)'
@@ -236,8 +238,8 @@ export function presentCorrectedOperation(
     operation, title, status: 'applied', partial,
     source: selected ? `${selected.document.title}, ${selected.document.identifier}, ${selected.document.revision}; ${selected.section}${estimating && manual.length ? `; ${manual[0]!.selected!.document.title}, ${manual[0]!.selected!.document.revision}; ${manual[0]!.selected!.section}` : ''}` : pilotSurface ? 'Pilot-entered surface correction; source and applicability unverified' : pilotSlope ? `Pilot-entered ${operation} slope correction; source and applicability unverified` : pilotWind ? 'Pilot-entered wind correction; source and applicability unverified' : 'No applicable wind, surface or slope correction source',
     rows: [
-      { label: roll.label, raw: `${formatNumberUp(roll.distance)} m${baseRollMarker}`, corrected: up(result.groundRoll) + rollMarker, factored: up(result.groundRoll * factor) + rollMarker },
-      { label: over50.label, raw: `${formatNumberUp(over50.distance)} m${over50Marker}`, corrected: up(result.distanceOver50ft) + correctedOver50Marker, factored: up(result.distanceOver50ft * factor) + correctedOver50Marker },
+      { label: roll.label, raw: `${formatNumberUp(roll.distance)} m${formatFeetSuffix(roll.distance, 'up', lengthUnit)}${baseRollMarker}`, corrected: up(result.groundRoll) + rollMarker, factored: up(result.groundRoll * factor) + rollMarker },
+      { label: over50.label, raw: `${formatNumberUp(over50.distance)} m${formatFeetSuffix(over50.distance, 'up', lengthUnit)}${over50Marker}`, corrected: up(result.distanceOver50ft) + correctedOver50Marker, factored: up(result.distanceOver50ft * factor) + correctedOver50Marker },
     ],
     comparison: { ...comparison, status: partial && comparison.status === 'sufficient' ? 'unavailable' : comparison.status,
       required: comparison.required + correctedOver50Marker, margin: partial ? 'Not available' : comparison.margin === 'Not available' ? comparison.margin : comparison.margin + correctedOver50Marker,
@@ -275,12 +277,12 @@ export function presentCorrectedOperation(
 /**
  * Compares the final distance over 50 ft with TORA (take-off) or LDA (landing). Equal distances are sufficient with zero margin.
  */
-export function compareWithRunway(operation: Operation, requiredM: number, rollM: number, available: AvailableDistancesM | null): RunwayComparison {
+export function compareWithRunway(operation: Operation, requiredM: number, rollM: number, available: AvailableDistancesM | null, lengthUnit?: LengthUnit): RunwayComparison {
   const takeoff = operation === 'takeoff'
   const useToda = takeoff && available?.toda !== undefined
   const availableLabel = takeoff ? (useToda ? 'TODA' : 'TORA') : 'LDA'
   const availableM = available ? (takeoff ? (available.toda ?? available.tora) : available.lda) : null
-  const required = `${formatNumber(requiredM, 0)} m`
+  const required = `${formatNumber(requiredM, 0)} m${formatFeetSuffix(requiredM, 'up', lengthUnit)}`
   if (availableM === null || !Number.isFinite(availableM) || availableM <= 0) {
     return { status: 'unavailable', availableLabel, required, available: 'Not available', margin: 'Not available',
       summary: `Runway ${availableLabel} is not available, so the distance cannot be compared.` }
@@ -289,11 +291,11 @@ export function compareWithRunway(operation: Operation, requiredM: number, rollM
   // With a clearway the 50 ft distance may use TODA, but the ground roll must still fit TORA.
   const rollFits = !useToda || rollM <= available!.tora
   const sufficient = absolute >= 0 && rollFits
-  const signed = `${formatSignedMargin(absolute)} m`
+  const signed = `${formatSignedMargin(absolute)} m${formatFeetSuffix(absolute, 'margin', lengthUnit)}`
   const pct = percent === null ? '' : ` (${formatSignedMargin(percent)} %)`
   return {
     status: sufficient ? 'sufficient' : 'insufficient', availableLabel, required,
-    available: `${formatNumberDown(availableM)} m`, margin: `${signed}${pct}`,
+    available: `${formatNumberDown(availableM)} m${formatFeetSuffix(availableM, 'down', lengthUnit)}`, margin: `${signed}${pct}`,
     summary: sufficient
       ? `Final distance over 50 ft fits the declared ${availableLabel}.`
       : !rollFits ? `Runway insufficient: the final ground roll of ${formatNumber(rollM, 0)} m exceeds the declared TORA of ${formatNumberDown(available!.tora)} m.`

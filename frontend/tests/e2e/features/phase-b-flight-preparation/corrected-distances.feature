@@ -186,6 +186,18 @@ Feature: Corrected takeoff and landing distances
       | 2000 | Fits declared runway |
       | 100  | Insufficient runway  |
 
+  Scenario: With runway distance in feet the comparison also shows feet
+    Given the raw POH workflow viewport is 1440 by 1000
+    When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
+    And the pilot opens Performance
+    And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot selects manual configuration "s9"
+    And the pilot selects runway distance unit "ft"
+    And the pilot saves runway "TEST" "27" with TORA "2000" "ft", LDA "550" "ft", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
+    Then the takeoff runway comparison shows feet
+
   Scenario Outline: The pilot is warned when the selected safety factor is below the recommended minimum
     Given the raw POH workflow viewport is 1440 by 1000
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
