@@ -180,7 +180,7 @@ function removeRow(idx: number): void {
 
 .wind-limit-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.8fr) auto;
   gap: 0.5rem;
   align-items: end;
   padding: 0.75rem;
@@ -195,7 +195,14 @@ function removeRow(idx: number): void {
 
 @media (max-width: 640px) {
   .wind-limit-row {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  /* Value and unit share a line; the long option texts get the full width. */
+  .wind-limit-row > :nth-child(1),
+  .wind-limit-row > :nth-child(4),
+  .wind-limit-row > :nth-child(5) {
+    grid-column: 1 / -1;
   }
 }
 
