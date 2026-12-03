@@ -25,8 +25,24 @@
           thousands-ambiguous
           ambiguity-label="BEM"
           placeholder="e.g. 432.5"
-          @update:model-value="(v) => patchRow(idx, { bem: v ?? Number.NaN })"
+          @update:model-value="(v) => updateBem(idx, v)"
+          @reject="invalidateBem(idx)"
         />
+      </div>
+      <div class="field-group">
+        <label :for="`${sectionId}-mode-${idx}`">CG entry method</label>
+        <select :id="`${sectionId}-mode-${idx}`" :value="entries[idx]?.mode ?? 'cg'" @change="setMode(idx, ($event.target as HTMLSelectElement).value)">
+          <option value="cg">Direct CG</option>
+          <option value="moment">Empty moment</option>
+        </select>
+      </div>
+      <div v-if="entries[idx]?.mode === 'moment'" class="field-group">
+        <label :for="`${sectionId}-moment-unit-${idx}`">Moment unit</label>
+        <select :id="`${sectionId}-moment-unit-${idx}`" :value="entries[idx]?.unit" @change="setMomentUnit(idx, ($event.target as HTMLSelectElement).value as MomentUnit)">
+          <option v-for="unit in MOMENT_UNITS" :key="unit" :value="unit">{{ unit }}</option>
+        </select>
+        <label :for="`${sectionId}-moment-${idx}`">Empty moment</label>
+        <DecimalInput :key="entries[idx]?.key" :id="`${sectionId}-moment-${idx}`" :model-value="entries[idx]?.moment ?? null" required thousands-ambiguous ambiguity-label="Empty moment" @update:model-value="(v) => updateMoment(idx, v)" @reject="invalidateMoment(idx)" />
       </div>
       <div class="field-group">
         <span class="label-row">
@@ -34,12 +50,14 @@
           <InfoPopover term="emptyCg" :context="`Report ${idx + 1}`" />
         </span>
         <DecimalInput
+          v-if="entries[idx]?.mode !== 'moment'"
           :id="`${sectionId}-cg-${idx}`"
           :model-value="report.emptyCg"
           required
           placeholder="e.g. 1.882"
           @update:model-value="(v) => patchRow(idx, { emptyCg: v ?? Number.NaN })"
         />
+        <output v-else :id="`${sectionId}-cg-${idx}`" :aria-invalid="!Number.isFinite(report.emptyCg)">{{ Number.isFinite(report.emptyCg) ? report.emptyCg : 'Enter a valid moment and BEM' }}{{ unitSuffix(units?.arm) }}</output>
       </div>
       <div class="field-group">
         <label :for="`${sectionId}-wdate-${idx}`">Weighing Date</label>
@@ -89,7 +107,9 @@
 
 <script setup lang="ts">
 import InfoPopover from '@/shared/components/InfoPopover.vue'
-import { computed } from 'vue'
+import { computed, reactive, watch } from 'vue'
+import { MOMENT_UNITS, type MomentUnit } from '@/core/domain/units'
+import { armMToUnit, normalizeMassToKg, normalizeMomentToSI, parseSourceUnit } from '@/core/logic/unit-normalization'
 import type { AircraftProfileWeighingReport } from '@/core/adapters/aircraft.schema'
 import { isWeighingReportValidOn } from '@/core/logic/weighing-report-selection'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
@@ -101,11 +121,67 @@ const props = defineProps<{
   modelValue: AircraftProfileWeighingReport[]
   sectionId: string
   sourceUnit?: string
+  entryStates?: { mode: 'cg' | 'moment'; unit: MomentUnit; moment: number | null; key: number; bemInvalid: boolean }[]
 }>()
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: AircraftProfileWeighingReport[]): void
 }>()
+
+const entries = props.entryStates ?? reactive<{ mode: 'cg' | 'moment'; unit: MomentUnit; moment: number | null; key: number; bemInvalid: boolean }[]>([])
+function entry(idx: number) {
+  return entries[idx] ?? (entries[idx] = { mode: 'cg', unit: 'kg·m', moment: null, key: 0, bemInvalid: false })
+}
+function updateBem(idx: number, value: number | null): void {
+  const bem = value ?? Number.NaN
+  entry(idx).bemInvalid = !Number.isFinite(bem) || bem <= 0
+  patchRow(idx, { bem, ...(entry(idx).mode === 'moment' ? { emptyCg: derivedCg(idx, bem) } : {}) })
+}
+function derivedCg(idx: number, bem: number): number {
+  const state = entry(idx)
+  const source = props.sourceUnit
+  if (state.bemInvalid || !source || !/^(kg|lb)(-(m|in|ft))?$/.test(source) || !Number.isFinite(bem) || bem <= 0 || state.moment === null || !Number.isFinite(state.moment)) return Number.NaN
+  const { massUnit, armUnit } = parseSourceUnit(source)
+  const moment = state.unit === 'kg·m' ? normalizeMomentToSI(state.moment, 'kg', 'm') : normalizeMomentToSI(state.moment, 'lb', state.unit === 'in-lb' ? 'in' : 'ft')
+  const result = armMToUnit(moment / normalizeMassToKg(bem, massUnit), armUnit)
+  return Number.isFinite(result) ? result : Number.NaN
+}
+function updateMoment(idx: number, value: number | null): void {
+  entry(idx).moment = value
+  patchRow(idx, { emptyCg: derivedCg(idx, props.modelValue[idx]!.bem) })
+}
+function invalidateBem(idx: number): void {
+  entry(idx).bemInvalid = true
+  if (entry(idx).mode === 'moment') patchRow(idx, { emptyCg: Number.NaN })
+}
+function invalidateMoment(idx: number): void {
+  if (entry(idx).mode === 'moment') updateMoment(idx, null)
+}
+function setMode(idx: number, mode: string): void {
+  document.getElementById(`${props.sectionId}-moment-${idx}`)?.blur()
+  const state = entry(idx)
+  state.mode = mode === 'moment' ? 'moment' : 'cg'
+  state.moment = null
+  state.key++
+  patchRow(idx, { emptyCg: Number.NaN })
+}
+function setMomentUnit(idx: number, unit: MomentUnit): void {
+  document.getElementById(`${props.sectionId}-moment-${idx}`)?.blur()
+  const state = entry(idx)
+  state.unit = unit
+  state.moment = null
+  state.key++
+  patchRow(idx, { emptyCg: Number.NaN })
+}
+watch(() => props.sourceUnit, () => {
+  const rows = props.modelValue.map((row, idx) => {
+    if (entry(idx).mode !== 'moment') return row
+    entry(idx).moment = null
+    entry(idx).key++
+    return { ...row, emptyCg: Number.NaN }
+  })
+  emit('update:modelValue', rows)
+})
 
 const rowErrors = computed(() =>
   props.modelValue.map(
@@ -136,6 +212,7 @@ function addRow(): void {
 
 function removeRow(idx: number): void {
   if (props.modelValue.length <= 1) return
+  entries.splice(idx, 1)
   emit(
     'update:modelValue',
     props.modelValue.filter((_, i) => i !== idx),
