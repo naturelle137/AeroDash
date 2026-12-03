@@ -342,6 +342,34 @@ describe('useSessionPersistenceStore — startWatching() debounced auto-save', (
     expect(restored!.stations[0]!.weight).toBe(90)
   })
 
+  it('writes an edit still waiting for the debounce when the page is left', async () => {
+    loadProfile(MOCK_PROFILE_A)
+    const store = useSessionPersistenceStore()
+    store.startWatching()
+    store.saveSession()
+
+    useMassBalanceStore().updateStationWeight(0, 95)
+    await nextTick()
+    window.dispatchEvent(new Event('pagehide'))
+
+    expect(store.restoreSession()!.stations[0]!.weight).toBe(95)
+    store.$dispose()
+  })
+
+  it('does not write on page leave after the pending save was cancelled', async () => {
+    loadProfile(MOCK_PROFILE_A)
+    const store = useSessionPersistenceStore()
+    store.startWatching()
+
+    useMassBalanceStore().updateStationWeight(0, 95)
+    await nextTick()
+    store.cancelPendingSave()
+    window.dispatchEvent(new Event('pagehide'))
+
+    expect(localStorage.getItem('aerodash:session:payload')).toBeNull()
+    store.$dispose()
+  })
+
   it('clears prior aircraft session when aircraft is switched', async () => {
     loadProfile(MOCK_PROFILE_A)
     const store = useSessionPersistenceStore()
