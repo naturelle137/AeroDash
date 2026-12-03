@@ -132,4 +132,4 @@ A pilot changes a preparation input while the Briefing Pack is open. The previou
 
 ### UJ-STRESS-003: Reload during preparation
 
-A pilot reloads after saving a runway and making an unsaved edit. The saved runway returns, the unsaved edit does not, and no previous Performance result is presented as current. Evidence: `stress-invalidation.feature`, UJ-STRESS-003 (Chromium). Synthetic data verifies software wiring only.
+A pilot reloads immediately after saving a runway, editing its designator without saving and changing mass and temperature. The saved runway returns, the unsaved runway edit does not, the autosaved mass and temperature return with their latest values, and Performance is recomputed from them rather than from superseded entries. Evidence: `stress-invalidation.feature`, UJ-STRESS-003 (Chromium). Synthetic data verifies software wiring only.

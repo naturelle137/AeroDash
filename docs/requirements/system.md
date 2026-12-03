@@ -74,7 +74,7 @@ When a core calculation is requested, the system shall validate all module input
 
 If input validation fails, then the system shall emit an ERROR notification (`ERR-SYS-001`) containing the invalid field path and validation failure code.
 
-**Status:** Implemented for Mass & Balance, fuel and electric planning (published to the shared notifications) and the Performance adapter (no performance screen presents it yet). Test: `frontend/src/modules/fuel-endurance/services/planning-validation.int.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.
+**Status:** Implemented for Mass & Balance, fuel and electric planning (published to the shared notifications), the Performance adapter (no performance screen presents it yet), and the wind components and manual runway inputs (one notification per module, field and code, no entered value). Test: `frontend/src/modules/fuel-endurance/services/planning-validation.int.spec.ts`, `frontend/src/modules/performance/components/ManualWindComponentPanel.validation.spec.ts`, `frontend/src/modules/airport/stores/manual-runway.validation.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.
 
 ### REQ-SYS-013: Session Payload Persistence
 
@@ -82,7 +82,9 @@ When preflight values change, the system shall save the active session locally a
 
 When an electric aircraft’s planning entries change, the system shall save the typed energy, power, trip and reserve entries in its local draft.
 
-**Status:** Implemented. Tests: `frontend/src/stores/__tests__/session-persistence.store.spec.ts` (debounced save), `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts` (electric entries).
+If the page is left while a local save is pending, then the system shall write that save immediately.
+
+**Status:** Implemented. Tests: `frontend/src/stores/__tests__/session-persistence.store.spec.ts` (debounced save, page leave), `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts` (electric entries, page leave), `stress-invalidation.feature` UJ-STRESS-003.
 
 ### REQ-SYS-014: Erasure of All Personal Data
 
@@ -166,7 +168,7 @@ If input validation fails, then the system shall prevent the core calculation fr
 
 When an input-validation error is reported, the system shall identify its originating module in the notification context.
 
-**Status:** Implemented (`MassBalance.Validation`, `Performance.Validation`, `FuelEndurance.Validation`). Test: `frontend/src/modules/fuel-endurance/services/planning-validation.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`.
+**Status:** Implemented (`MassBalance.Validation`, `Performance.Validation`, `FuelEndurance.Validation`, `Wind.Validation`, `Runway.Validation`). Test: `frontend/src/modules/fuel-endurance/services/planning-validation.spec.ts`, `frontend/src/modules/performance/components/ManualWindComponentPanel.validation.spec.ts`, `frontend/src/modules/airport/stores/manual-runway.validation.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`, `frontend/src/core/adapters/performance.safety-factor.adapter.spec.ts`.
 
 ### REQ-SYS-028: Session restoration
 
