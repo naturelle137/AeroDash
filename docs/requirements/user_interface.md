@@ -200,7 +200,7 @@ When a WARNING notification is active, the system shall render it as a dismissib
 
 When a CRITICAL notification is active, the system shall render it as a blocking modal or flashing alert.
 
-**Status:** Implemented for the Mass & Balance banner as a flashing alert (1 flash per second) without dismiss control; with `prefers-reduced-motion` it is static, and a text label and thicker border carry the meaning. Export `CRIT-UI-001` and `CRIT-UI-002` render as blocking modal dialogs. Tests: as REQ-UI-030; `frontend/src/modules/export/mb-print.int.spec.ts`.
+**Status:** Implemented for the Mass & Balance banner, Performance and Flight Prep Performance `CRIT-PF-002` (notification and runway comparison) and CRITICAL wind notes as a flashing alert (1 flash per second) without dismiss control; with `prefers-reduced-motion` it is static, and a text label and thicker border carry the meaning. Export `CRIT-UI-001` and `CRIT-UI-002` render as blocking modal dialogs. Tests: as REQ-UI-030; `frontend/src/modules/export/mb-print.int.spec.ts`; `frontend/src/assets/__tests__/critical-alert.spec.ts`; `frontend/src/modules/performance/services/corrected-distances.spec.ts`; `frontend/src/modules/performance/components/ManualWindComponentPanel.spec.ts`; `frontend/tests/e2e/features/phase-b-flight-preparation/corrected-distances.feature`; `frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature`.
 
 ### REQ-UI-032: Flight-state points
 

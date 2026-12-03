@@ -75,7 +75,7 @@ const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatur
 
     <section class="results" :aria-label="presentation.status === 'assessed' ? 'Base performance distances' : 'Performance results'" :data-status="presentation.status" aria-live="polite">
       <section v-if="presentation.notifications.length" aria-label="Performance notifications">
-        <p v-for="note in presentation.notifications" :key="note.id" role="alert" :data-notification="note.id"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ note.message }}</p>
+        <p v-for="note in presentation.notifications" :key="note.id" role="alert" :data-notification="note.id" :class="{ 'banner--critical banner--flashing': note.severity === 'CRITICAL' }"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ note.message }}</p>
       </section>
       <p v-if="presentation.status !== 'assessed'" :role="presentation.status === 'blocked' ? 'alert' : 'status'">
         {{ presentation.reason }}</p>
@@ -101,7 +101,8 @@ const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatur
           </dl>
           <p>Safety factor: {{ item.safetyFactor }}</p>
           <p v-if="item.safetyFactorWarning" data-warning="WARN-PF-002" role="alert">{{ item.safetyFactorWarning }}</p>
-          <p class="comparison" :data-comparison="item.comparison.status" :role="item.comparison.status === 'insufficient' ? 'alert' : 'status'">
+          <p class="comparison" :class="{ 'banner--critical banner--flashing': item.comparison.status === 'insufficient' }" :data-comparison="item.comparison.status" :role="item.comparison.status === 'insufficient' ? 'alert' : 'status'">
+            <strong v-if="item.comparison.status === 'insufficient'">CRITICAL · </strong>
             <strong>{{ item.comparison.status === 'insufficient' ? 'CRIT-PF-002: Insufficient runway' : item.comparison.status === 'sufficient' ? 'Fits declared runway' : 'Runway comparison unavailable' }}</strong>:
             {{ item.comparison.summary }} Required {{ item.comparison.required }} · {{ item.comparison.availableLabel }}
             {{ item.comparison.available }} · margin {{ item.comparison.margin }}.</p>
@@ -148,12 +149,13 @@ dd { margin: .25rem 0; font-size: 1.4rem; font-weight: 700; }
 .acknowledge { display: flex; align-items: center; gap: .75rem; }
 .acknowledge input { min-width: 24px; min-height: 24px; }
 .obstacle-active { border-left: 4px solid var(--color-warning); padding-left: .5rem; font-weight: 600; }
-.comparison { border-left: 4px solid var(--color-border); padding-left: .5rem; }
-.comparison[data-comparison="insufficient"] { border-left-color: var(--color-critical); font-weight: 600; }
+.comparison:not(.banner--critical) { border-left: 4px solid var(--color-border); padding-left: .5rem; }
+.comparison.banner--critical { padding: .75rem; font-weight: 600; }
 .warned { border-left: 4px solid var(--color-warning); padding-left: .5rem; color: var(--color-warning-text); }
 .note { display: block; font-size: .9rem; font-weight: 400; }
 .scope { margin: 0; padding-left: 1.25rem; font-size: .95rem; }
 [role="alert"] p { margin: 0; }
 .range-warning { display: grid; gap: .5rem; }
-[role="alert"] { padding: .75rem; border-left: 4px solid var(--color-warning, #ba7b24); }
+[role="alert"]:not(.banner--critical) { border-left: 4px solid var(--color-warning, #ba7b24); }
+[role="alert"] { padding: .75rem; }
 </style>
