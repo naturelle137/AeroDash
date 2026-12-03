@@ -8,7 +8,6 @@ import { syntheticFuelContext } from '../services/synthetic-fuel.fixture'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import FuelEnduranceCard from './FuelEnduranceCard.vue'
 import { useFuelPlanning } from '../services/use-fuel-planning'
-import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 
 describe('fuel plan with live M&B store', () => {
   beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
