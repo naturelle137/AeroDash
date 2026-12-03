@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
+import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import TripTimeHelper from './TripTimeHelper.vue'
 import type { ElectricPlanning } from '../services/use-electric-planning'
 const props = defineProps<{ planning: ElectricPlanning }>()
 const { available, power, minutes, tripHelper, reserveMinutes, presentation } = props.planning
+const store = useMassBalanceStore()
+// A different aircraft or reserve deficit is a changed warning, so it reappears after dismissal.
+const warningKey = (label: string) => `${label} ${store.aircraft?.id} ${presentation.value.rows.find(row => row.label === label)?.value}`
 </script>
 
 <template>
@@ -24,8 +29,8 @@ const { available, power, minutes, tripHelper, reserveMinutes, presentation } = 
     <div v-if="presentation.rows.length" aria-label="Estimated energy budget" aria-live="polite">
       <p>Energy results <InfoPopover term="energyResults" /></p>
       <dl><template v-for="row in presentation.rows" :key="row.label"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></template></dl>
-      <p v-if="presentation.reserveWarning" role="alert">{{ presentation.reserveWarning }}</p>
-      <p v-if="presentation.warning" role="alert">{{ presentation.warning }}</p>
+      <DismissibleWarning v-if="presentation.reserveWarning" :key="warningKey('Difference to reserve floor after trip and added reserve')" :message="presentation.reserveWarning" dismiss-label="Dismiss added reserve warning" />
+      <DismissibleWarning v-if="presentation.warning" :key="warningKey('Difference to reserve floor')" :message="presentation.warning" dismiss-label="Dismiss energy reserve warning" />
     </div>
   </div>
 </template>

@@ -219,6 +219,27 @@ it('persists preferences while new sessions clear numeric PA/QNH and preserves r
   scope.stop()
 })
 
+it('starts the obstacle entry in the saved units and changes only an empty entry (REQ-SYS-051)', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const context = reactive<PerformanceStepContext>({
+      ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', revision: '',
+      takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 850, origin: 'M&B' },
+    })
+    const prefs = useUnitPreferencesStore(); prefs.set('fieldElevation', 'm'); prefs.set('runwayDistance', 'ft')
+    const step = usePerformanceStep(() => context)
+    expect(step.obstacle).toMatchObject({ heightUnit: 'm', distanceUnit: 'ft' })
+    prefs.set('fieldElevation', 'ft'); prefs.set('runwayDistance', 'm')
+    expect(step.obstacle).toMatchObject({ heightUnit: 'ft', distanceUnit: 'm' })
+    step.obstacle.height = '50'; step.obstacle.distance = '600'
+    prefs.set('fieldElevation', 'm'); prefs.set('runwayDistance', 'ft')
+    expect(step.obstacle).toMatchObject({ height: '50', heightUnit: 'ft', distance: '600', distanceUnit: 'm' })
+    step.obstacle.height = ''; step.obstacle.distance = ''
+    expect(step.obstacle).toMatchObject({ heightUnit: 'm', distanceUnit: 'ft' })
+  })
+  scope.stop()
+})
+
 it('withholds extrapolated results until acknowledged and revokes the acknowledgment on every input change (REQ-PF-012)', () => {
   const scope = effectScope()
   scope.run(() => {
@@ -327,7 +348,7 @@ it('records an unverified obstacle, shows its geometric gradient, invalidates on
     const ids = () => step.presentation.value.notifications.map((n) => n.id)
     expect(ids()).not.toContain('WARN-PF-001')
     const keyBefore = step.presentation.value.inputKey
-    step.obstacle.height = '50'; step.obstacle.distance = '600'
+    step.obstacle.height = '50'; step.obstacle.distance = '600'; step.obstacle.distanceUnit = 'ft'
     expect(ids()).toContain('WARN-PF-001')
     expect(step.presentation.value.inputKey).not.toBe(keyBefore)
     expect(step.presentation.value.inputs).toContainEqual({ label: 'Unverified obstacle constraint', value: '50 ft above the runway at 600 ft from the runway' })
