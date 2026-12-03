@@ -25,6 +25,16 @@ describe('mph wind', () => {
     expect(compareWindLimits(wind('20.9', 'kt'), limits)).toHaveLength(1)
     expect(compareWindLimits(wind('10.4', 'm/s'), limits)).toHaveLength(1)
   })
+  it('compares a limit entered in each unit as the same limit, at it and just above it', () => {
+    // 10 kt = 18.52 km/h = 11.5078 mph = 5.1444 m/s.
+    const entered: [number, string][] = [[10, 'kt'], [18.52, 'km/h'], [10 * 1852 / 1609.344, 'mph'], [18.52 / 3.6, 'm/s']]
+    for (const [value, unit] of entered) {
+      const limits = [{ component: 'MaxTotalWind' as const, value, unit: unit as 'kt', classification: 'Limit' as const }]
+      expect(compareWindLimits(wind('10', 'kt'), limits)).toEqual([])
+      expect(compareWindLimits(wind('10.01', 'kt'), limits)).toHaveLength(1)
+    }
+    expect(compareWindLimits(wind('10.2', 'kt'), [{ component: 'MaxTotalWind', value: 10, classification: 'Limit' }])).toHaveLength(1)
+  })
   it('converts text on a unit change and leaves invalid text unchanged', () => {
     expect(convertWindSpeedText('20', 'kt', 'mph')).toBe('23.02')
     expect(convertWindSpeedText('23,02', 'mph', 'kt')).toBe('20')
