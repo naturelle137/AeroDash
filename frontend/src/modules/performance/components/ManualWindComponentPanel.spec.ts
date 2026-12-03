@@ -47,6 +47,22 @@ describe('ManualWindComponentPanel preferred unit', () => {
   })
 })
 
+describe('ManualWindComponentPanel display unit', () => {
+  it('shows components in the preferred unit from the unrounded value; kt keeps the entered unit', async () => {
+    const view = mount(ManualWindComponentPanel)
+    await enter(view, '90', '180', '10')
+    expect(result(view)).toContain('Crosswind10.0 kt from the right')
+    await view.get('#wind-speed-unit').setValue('mph')
+    await view.get('#wind-speed').setValue('20')
+    expect(result(view)).toContain('mph')
+    useUnitPreferencesStore().set('windSpeed', 'km/h')
+    await view.vm.$nextTick()
+    // 20 mph = 17.38 kt = 32.19 km/h, rounded up from the unrounded value.
+    expect(result(view)).toContain('Crosswind32.2 km/h from the right')
+    expect(result(view)).not.toContain('mph')
+  })
+})
+
 describe('ManualWindComponentPanel', () => {
   it('uses the pilot-entered heading of the saved runway and follows runway changes', async () => {
     saveRunway('09', '92')
