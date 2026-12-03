@@ -64,6 +64,7 @@
           v-model="weighingReports"
           section-id="wizard-weighing"
           :source-unit="identityFields.sourceUnit"
+          :entry-states="weighingEntries"
         />
       </section>
 
@@ -258,6 +259,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import type { MomentUnit } from '@/core/domain/units'
 import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import type {
   AircraftProfile,
@@ -375,6 +377,17 @@ const weighingReports = ref<AircraftProfileWeighingReport[]>([
 const loadPoints = ref<AircraftProfileLoadPoint[]>([])
 
 const windLimits = ref<AircraftProfileWindLimit[]>([])
+const weighingEntries = ref<{ mode: 'cg' | 'moment'; unit: MomentUnit; moment: number | null; key: number; bemInvalid: boolean }[]>([])
+watch(() => identityFields.value.sourceUnit, () => {
+  weighingReports.value = weighingReports.value.map((row, idx) => {
+    const state = weighingEntries.value[idx]
+    if (state?.mode !== 'moment') return row
+    state.moment = null
+    state.key++
+    return { ...row, emptyCg: Number.NaN }
+  })
+})
+
 const summaryUnits = computed(() => sourceUnitLabels(identityFields.value.sourceUnit))
 const passengerProfiles = ref<AircraftProfilePassengerProfile[]>([])
 

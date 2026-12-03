@@ -9,6 +9,8 @@ import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-pref
 import FuelEnduranceCard from './FuelEnduranceCard.vue'
 import { useFuelPlanning } from '../services/use-fuel-planning'
 
+beforeEach(() => localStorage.clear())
+
 describe('fuel plan with live M&B store', () => {
   beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
   async function setup() {
@@ -682,6 +684,27 @@ describe('fuel plan with live M&B store', () => {
     const options = wrapper.findAll('select[aria-label="Trip Fuel unit"] option')
     expect(options.filter((o: { element: Element }) => (o.element as HTMLOptionElement).disabled).map((o: { text(): string }) => o.text())).toEqual(['L', 'US gal'])
     expect(wrapper.get('[data-testid="fuel-volume-unavailable"]').text()).toContain('different densities')
+  })
+  it('shows fuel volumes only after the volume unit is chosen and restores the choice', async () => {
+    const { wrapper } = await setup()
+    await wrapper.get('#fe-consumption').setValue('10')
+    await wrapper.get('#fe-trip').setValue('120')
+    await wrapper.get('#fe-reserve').setValue('30')
+    const results = () => wrapper.get('[aria-label="Fuel planning results"]').text()
+    expect(wrapper.get('[data-testid="usable-fuel"]').text()).not.toMatch(/\(.* L\)/)
+    expect(results()).not.toMatch(/\((.*) (L|US gal)\)/)
+    await wrapper.get('#fe-volume-display').setValue('L')
+    expect(results()).toMatch(/Trip fuel\s*\d+\.\d kg \(\d+\.\d L\)/)
+    expect(wrapper.get('[data-testid="usable-fuel"]').text()).toMatch(/kg \(\d+\.\d L\)/)
+    await wrapper.get('#fe-volume-display').setValue('USG')
+    expect(results()).toMatch(/Required reserve fuel[\s\S]*?5\.0 kg \(1\.9 US gal\)/)
+    wrapper.unmount()
+    setActivePinia(createPinia())
+    const store = useMassBalanceStore()
+    store.loadProfile(AircraftContextSchema.parse(syntheticFuelContext()))
+    const reopened = mount(FuelEnduranceCard)
+    expect(reopened.get<HTMLSelectElement>('#fe-volume-display').element.value).toBe('USG')
+    localStorage.clear()
   })
 })
 

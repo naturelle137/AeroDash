@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { convertLengthText, DEFAULT_UNIT_PREFERENCES, isLengthUnit, recoverUnitPreferences } from './unit-preferences'
+import { formatFuelVolume, convertLengthText, DEFAULT_UNIT_PREFERENCES, isLengthUnit, recoverUnitPreferences } from './unit-preferences'
 
 describe('unit preferences and physical lengths', () => {
   it('uses the fixed fallback and accepts explicit saved overrides', () => {
@@ -54,4 +54,23 @@ describe('unit preferences and physical lengths', () => {
 
 it('keeps conversion overflow invalid instead of silently relabelling a finite input', () => {
   expect(convertLengthText('1e308', 'm', 'ft')).toBe('Infinity')
+})
+
+describe('fuel volume display', () => {
+  it('restores the fuel volume preference and ignores an unknown one', () => {
+    const saved = { ...DEFAULT_UNIT_PREFERENCES, fuelVolume: 'USG' }
+    expect(recoverUnitPreferences(JSON.stringify(saved))).toEqual({ status: 'loaded', preferences: saved })
+    const bad = { ...DEFAULT_UNIT_PREFERENCES, fuelVolume: 'gal', qnh: 'inHg' }
+    expect(recoverUnitPreferences(JSON.stringify(bad))).toEqual({ status: 'loaded', preferences: { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg' } })
+  })
+  it.each(['L', 'USG'] as const)('rounds %s volumes from the unrounded value and never shows a shortage as 0', (unit) => {
+    const perUnit = unit === 'L' ? 1 : 3.785411784
+    const step = (n: number) => n * perUnit * 0.72
+    // 10.04 and 10.06 display units straddle the 10.0 / 10.1 step.
+    expect(formatFuelVolume(step(10.04), 0.72, unit, 'down')).toBe(`10.0 ${unit === 'L' ? 'L' : 'US gal'}`)
+    expect(formatFuelVolume(step(10.04), 0.72, unit, 'up')).toBe(`10.1 ${unit === 'L' ? 'L' : 'US gal'}`)
+    expect(formatFuelVolume(step(10.06), 0.72, unit, 'down')).toBe(`10.0 ${unit === 'L' ? 'L' : 'US gal'}`)
+    expect(formatFuelVolume(step(0.01), 0.72, unit, 'up')).toMatch(/^<0\.1|^0\.1/)
+    expect(formatFuelVolume(step(0.01), 0.72, unit, 'down')).toMatch(/^<0\.1/)
+  })
 })

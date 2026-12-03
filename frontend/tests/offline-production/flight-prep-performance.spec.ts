@@ -154,12 +154,12 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await performance.getByRole('button', { name: 'Use saved manual runway elevation' }).click()
 
   // Exact standard QNH preserves the copied 1000 ft elevation.
-  await expect(takeoff.locator('dd')).toHaveText(['220.0 m', '320.0 m'])
+  await expect(takeoff.locator('dd')).toHaveText([/^220.0 m \(/, /^320.0 m \(/])
   await performance.getByLabel('Derived pressure altitude', { exact: true }).scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('qnh-standard.png') })
   await performance.getByLabel('Pressure-altitude field elevation unit', { exact: true }).selectOption('ft')
   await expect(performance.getByLabel('Pressure-altitude field elevation', { exact: true })).toHaveValue('1000')
-  await expect(takeoff.locator('dd')).toHaveText(['220.0 m', '320.0 m'])
+  await expect(takeoff.locator('dd')).toHaveText([/^220.0 m \(/, /^320.0 m \(/])
   // Ordinary Flight Prep, no store injection: negative/zero/positive elevations,
   // exact standard versus rounded setting, and a case exposing display-before-lookup rounding.
   const qnh = performance.getByLabel('QNH', { exact: true })
@@ -175,16 +175,16 @@ test('Flight Prep shares current phase masses and converted units online and cac
     evidence.push({ qnh: pressure, elevationFt: height, displayedPa: await derived.innerText(), distances: await takeoff.locator('dd').allTextContents() })
   }
   // Independent Decimal reference PA 1854.494043220 ft, TOR 228.544940432 m.
-  await expect(takeoff.locator('dd')).toHaveText(['228.6 m', '328.6 m'])
+  await expect(takeoff.locator('dd')).toHaveText([/^228.6 m \(/, /^328.6 m \(/])
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await expect(pa).toHaveValue('1000')
   await pa.fill('1855')
-  await expect(takeoff.locator('dd')).toHaveText(['228.6 m', '328.6 m'])
+  await expect(takeoff.locator('dd')).toHaveText([/^228.6 m \(/, /^328.6 m \(/])
   await performance.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
-  await expect(takeoff.locator('dd')).toHaveText(['228.6 m', '328.6 m'])
+  await expect(takeoff.locator('dd')).toHaveText([/^228.6 m \(/, /^328.6 m \(/])
   await performance.getByLabel('Pressure-altitude field elevation unit', { exact: true }).selectOption('m')
   await expect(elevation).toHaveValue('454.3654')
-  await expect(takeoff.locator('dd')).toHaveText(['228.6 m', '328.6 m'])
+  await expect(takeoff.locator('dd')).toHaveText([/^228.6 m \(/, /^328.6 m \(/])
   for (const invalid of ['', '849.99', '1100.01', 'Infinity']) {
     await qnh.fill(invalid)
     await expect(takeoff.locator('dd')).toHaveCount(0)
@@ -226,13 +226,13 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await expect(performance.getByLabel('Pressure-altitude field elevation', { exact: true })).toHaveValue('')
   await expect(performance.getByLabel('Pressure-altitude field elevation unit', { exact: true })).toHaveValue('m')
   await conditions(); await method.selectOption('direct'); await burn.fill('20');
-  await expect(takeoff.locator('dd')).toHaveText(['220.0 m', '320.0 m'])
-  await expect(landing.locator('dd')).toHaveText(['400.0 m', '500.0 m'])
+  await expect(takeoff.locator('dd')).toHaveText([/^220.0 m \(/, /^320.0 m \(/])
+  await expect(landing.locator('dd')).toHaveText([/^400.0 m \(/, /^500.0 m \(/])
   await shot('shared-masses-offline')
   await performance.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
   await qnh.fill('1013'); await elevation.fill('0')
   await expect(derived).toContainText('Derived pressure altitude: 7 ft')
-  await expect(takeoff.locator('dd')).toHaveText(['210.1 m', '310.1 m'])
+  await expect(takeoff.locator('dd')).toHaveText([/^210.1 m \(/, /^310.1 m \(/])
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 440, height: 894 }, { width: 320, height: 894 }]) {
     await page.setViewportSize(viewport)
     await derived.evaluate(node => node.scrollIntoView({ block: 'center' }))
@@ -252,7 +252,7 @@ test('Flight Prep shares current phase masses and converted units online and cac
   for (const [load, expected] of [['200', '320.0 m'], ['400', null], ['0', '120.0 m']] as const) {
     await payload.fill(load); await payload.blur();
     if (expected === null) { await expect(takeoff).toContainText('10 % extrapolation limit'); await expect(takeoff.locator('dd')).toHaveCount(0) }
-    else await expect(takeoff.locator('dd').first()).toHaveText(expected)
+    else await expect(takeoff.locator('dd').first()).toContainText(expected)
   }
   await tank.fill('0'); await tank.blur(); await burn.fill('0');
   await expect(takeoff.locator('dd').first()).toContainText('120.0 m')
