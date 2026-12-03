@@ -104,7 +104,7 @@ export function formatFuelVolume(kg: number, densityKgPerL: number, unit: FuelVo
 }
 
 /**
- * Stored wind limits are in kt. Shows the same speed in the preferred unit, rounded down to
+ * Takes a speed in kt (wind limits pass their stored unit through kt first). Shows it in the preferred unit, rounded down to
  * 0.1 from the unrounded value so a limit never reads higher than it is.
  */
 export function windLimitToDisplay(kt: number, unit: WindSpeedUnit): number {

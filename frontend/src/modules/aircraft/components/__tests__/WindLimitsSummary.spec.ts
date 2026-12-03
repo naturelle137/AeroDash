@@ -8,6 +8,14 @@ import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 
 beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
 
+describe('WindLimitsSummary unit', () => {
+  it('shows the stored unit and kt for legacy limits', () => {
+    const w = mount(WindLimitsSummary, { props: { windLimits: [{ component: 'MaxCrosswind', value: 25, unit: 'km/h', classification: 'Limit' }, { component: 'MaxGust', value: 30, classification: 'Limit' }] } })
+    expect(w.text()).toContain('25 km/h')
+    expect(w.text()).toContain('30 kt')
+  })
+})
+
 describe('WindLimitsSummary — empty', () => {
   it('shows the empty hint when windLimits is undefined', () => {
     const wrapper = mount(WindLimitsSummary, { props: {} })
@@ -75,5 +83,12 @@ describe('WindLimitsSummary — preferred wind unit', () => {
     const wrapper = mount(WindLimitsSummary, { props: { windLimits: limits } })
     expect(wrapper.find('.wind-limits-summary__value').text()).toBe(`15 kt (${text} ${unit})`)
     expect(limits[0]?.value).toBe(15)
+  })
+  it('converts a limit stored in another unit and omits the bracket when units match', () => {
+    useUnitPreferencesStore().set('windSpeed', 'kt')
+    const stored: AircraftProfileWindLimit[] = [{ component: 'MaxCrosswind', value: 25, unit: 'km/h', classification: 'Limit' }]
+    expect(mount(WindLimitsSummary, { props: { windLimits: stored } }).find('.wind-limits-summary__value').text()).toBe('25 km/h (13.4 kt)')
+    useUnitPreferencesStore().set('windSpeed', 'km/h')
+    expect(mount(WindLimitsSummary, { props: { windLimits: stored } }).find('.wind-limits-summary__value').text()).toBe('25 km/h')
   })
 })
