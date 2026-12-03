@@ -196,6 +196,22 @@ describe('Briefing Pack PDF download', () => {
     expect(strip(wind)).toContain(strip('Crosswind: 17.4 kt from the right. CRITICAL: Crosswind exceeds Limit 10 kt (manual wind).'))
   })
 
+  it.each([
+    ['km/h', '18.5 km/h', '32.1 km/h'],
+    ['mph', '11.5 mph', '20.0 mph'],
+    ['m/s', '5.1 m/s', '9.0 m/s'],
+  ] as const)('exports wind components and the limit with the selected %s value', async (windSpeedUnit, along, across) => {
+    const input = source()
+    const entries = { runwayHeading: '270', windDirection: '330', windSpeed: '20', unit: 'kt' }
+    input.profile!.windLimits = [{ component: 'MaxCrosswind', value: 10, classification: 'Limit' }]
+    input.wind = { input: entries, result: computeWindComponents(entries) }
+    input.windSpeedUnit = windSpeedUnit
+    const { text } = await pdfFor(input)
+    const wind = strip(text.split('Manual wind components')[1]!.split('Disclaimer')[0]!)
+    expect(wind).toContain(strip(`Headwind: 10.0 kt (${along}).`))
+    expect(wind).toContain(strip(`Crosswind: 17.4 kt (${across}) from the right. CRITICAL: Crosswind exceeds Limit 10 kt (${along}) (manual wind).`))
+  })
+
   it('states unreconciled references and keeps the limit warning, never a common reference', async () => {
     const input = source()
     const entries = { runwayHeading: '270', windDirection: '330', windSpeed: '20', unit: 'kt', runwayReference: 'magnetic' as const, windReference: 'true' as const }

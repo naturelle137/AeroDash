@@ -119,6 +119,29 @@ Feature: Offline manual wind components
       | 1440  | 1000   |
       | 390   | 844    |
 
+  Scenario Outline: Briefing adds the preferred wind unit to components and limits
+    Given the raw POH workflow viewport is <width> by <height>
+    When the pilot imports a synthetic aircraft with wind limits
+    And the pilot selects the imported aircraft "D-WIND" in Flight Prep
+    And the pilot prefers wind speed unit "km/h"
+    And the pilot enters runway heading "270", wind from "150" and speed "20" "kt"
+    And the pilot opens the briefing pack
+    Then the briefing pack states "Tailwind: 10.0 kt (18.6 km/h)."
+    And the briefing pack states "Crosswind: 17.4 kt (32.1 km/h) from the left."
+    And the briefing pack states "Crosswind exceeds Demonstrated 10 kt (18.5 km/h) (manual wind)"
+    And the briefing pack states "Tailwind exceeds Limit 5 kt (9.2 km/h) (manual wind)"
+    And the briefing wind section evidence is captured as "wind-units-<width>"
+    When the pilot returns from the briefing pack
+    And the pilot prefers wind speed unit "kt"
+    And the pilot opens the briefing pack
+    Then the briefing pack states "Tailwind: 10.0 kt."
+    And the briefing pack states "Tailwind exceeds Limit 5 kt (manual wind)"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
   Scenario Outline: Compare manual gusts and clear stale warnings
     Given the raw POH workflow viewport is <width> by <height>
     When the pilot imports a synthetic aircraft with wind limits

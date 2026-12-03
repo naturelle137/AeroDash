@@ -1,5 +1,5 @@
 import { compareWindLimits } from '@/core/logic/wind-limits'
-import type { WindComponentInput, WindComponentResult } from '@/core/logic/wind-components'
+import { windComponentsInUnit, type WindComponentInput, type WindComponentResult, type WindSpeedUnit } from '@/core/logic/wind-components'
 import type { PerformancePresentation } from '@/modules/performance/services/performance-presentation'
 import type { ElectricPresentation } from '@/modules/fuel-endurance/services/use-electric-planning'
 import type { FuelPresentation } from '@/modules/fuel-endurance/services/use-fuel-planning'
@@ -29,6 +29,8 @@ export interface MbPrintSource {
   energy?: ElectricPresentation
   /** Saved M&B result units (REQ-SYS-051); kg and m when absent. */
   resultUnits?: { mass: MassUnit; arm: ArmUnit }
+  /** Saved wind-speed unit (REQ-SYS-051); kt when absent. */
+  windSpeedUnit?: WindSpeedUnit
 }
 
 const computedExceedances: Readonly<Record<string, string>> = {
@@ -130,6 +132,14 @@ function markRunway(runway: PerformancePresentation['runway']): PerformancePrese
   return { ...copy, rows: copy.rows.map(row => MARKED_RUNWAY_ROWS.includes(row.label) ? { ...row, value: `${row.value} [UNVERIFIED]` } : row) }
 }
 
+/** Bracketed components in the selected unit, rounded from the unrounded value; empty when already printed in it. */
+function alsoWind(result: Extract<WindComponentResult, { status: 'valid' }>, unit: WindSpeedUnit | undefined) {
+  if (!unit || unit === result.unit) return { headwind: '', crosswind: '' }
+  const shown = windComponentsInUnit(result, unit)
+  const text = (value: number) => ` (${Math.abs(value).toFixed(1)} ${unit})`
+  return { headwind: text(shown.headwind), crosswind: text(shown.crosswind) }
+}
+
 /** Presentation only: retain the store's results and notification text without recalculation. */
 export function assembleMbPrint(source: MbPrintSource, now: Date) {
   if (!canPrintMb(source) || !source.profile || !source.aircraft || !source.category || !source.result) return null
@@ -150,10 +160,12 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     return shown.mass === 'kg' && shown.arm === 'm' ? text
       : `${text} (${formatArm(momentToDisplay(value, shown.mass, shown.arm), 1)} ${momentUnitLabel(shown.mass, shown.arm)})`
   }
+  // As in Performance, a kt selection adds nothing, whatever the entered unit.
+  const windUnit = source.windSpeedUnit === 'kt' ? undefined : source.windSpeedUnit
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
   return {
     weather: source.weather?.map(row => ({ ...row })) ?? [],
-    wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource) } : null,
+    wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', also: alsoWind(source.wind.result, windUnit), notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource, windUnit) } : null,
     performance: source.performance ? {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
       runway: markRunway(source.performance.runway),
