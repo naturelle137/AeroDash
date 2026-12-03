@@ -7,11 +7,12 @@ import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-cont
 import { syntheticFuelContext } from '../services/synthetic-fuel.fixture'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import FuelEnduranceCard from './FuelEnduranceCard.vue'
+import { useFuelPlanning } from '../services/use-fuel-planning'
 
 beforeEach(() => localStorage.clear())
 
 describe('fuel plan with live M&B store', () => {
-  beforeEach(() => setActivePinia(createPinia()))
+  beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
   async function setup() {
     const store = useMassBalanceStore()
     store.loadProfile(AircraftContextSchema.parse(syntheticFuelContext()))
@@ -441,6 +442,32 @@ describe('fuel plan with live M&B store', () => {
       expect(cg().exists()).toBe(false)
     },
   )
+  it.each([
+    ['m', 1.0004, '1'], ['m', 1.0006, '1.001'],
+    ['in', 0.0254 * 40.004, '40.00'], ['in', 0.0254 * 40.006, '40.01'],
+    ['ft', 0.3048 * 2.0004, '2.000'], ['ft', 0.3048 * 2.0006, '2.001'],
+  ] as const)('shows the arrival CG in %s from the unrounded metre value (%s m -> %s)', (unit, m, expected) => {
+    useLoadedUnitPreferences().set('resultArm', unit)
+    expect(useFuelPlanning().arrivalCgDisplay(m)).toEqual({ value: expected, unit })
+  })
+  it.each(['m', 'in', 'ft'] as const)('labels the card and the briefing row with the %s arm selection', async (unit) => {
+    const store = useMassBalanceStore()
+    const aircraft = AircraftContextSchema.parse(syntheticFuelContext())
+    aircraft.sourceUnit = 'kg'
+    aircraft.weighingReports[0]!.basicEmptyMass = 560
+    aircraft.weighingReports[0]!.emptyCg = 2
+    store.loadProfile(aircraft)
+    useLoadedUnitPreferences().set('resultArm', unit)
+    const planning = useFuelPlanning()
+    const wrapper = mount(FuelEnduranceCard, { props: { planning } })
+    await wrapper.get('#fe-method').setValue('direct')
+    await wrapper.get('#fe-direct-trip').setValue('20')
+    const cgM = (planning.arrivalCg.value as { arrivalCgM: number }).arrivalCgM
+    const shown = planning.arrivalCgDisplay(cgM)
+    expect(wrapper.get('[data-testid="arrival-cg"]').text()).toBe(`${shown.value} ${unit}`)
+    const row = planning.presentation.value.rows.find(r => r.label === 'Estimated arrival CG')!
+    expect(row.value).toBe(unit === 'm' ? `${planning.format(cgM)} m` : `${planning.format(cgM)} m (${shown.value} ${unit})`)
+  })
   it('labels arrival CG in metres and separates arrival from the full-burn endpoint', async () => {
     const store = useMassBalanceStore()
     const aircraft = AircraftContextSchema.parse(syntheticFuelContext())
