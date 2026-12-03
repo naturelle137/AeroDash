@@ -93,3 +93,19 @@ describe('wind limits with reference conversion', () => {
     expect(compareWindLimits(base, limits)).toHaveLength(1)
   })
 })
+
+describe('wind limit message in the display unit', () => {
+  it('names the stored kt limit and its converted value, comparison unchanged', () => {
+    const lim = [{ component: 'MaxCrosswind', value: 10, classification: 'Limit' }] as never
+    expect(compareWindLimits(input('180', '10'), lim, 'pilot', 'km/h')).toEqual([])
+    expect(compareWindLimits(input('180', '10.01'), lim, 'pilot', 'km/h')[0]?.message).toContain('Limit 10 kt (18.5 km/h)')
+    expect(compareWindLimits(input('180', '10.01'), lim)[0]?.message).toContain('Limit 10 kt (manual wind)')
+  })
+  it('converts a limit from its stored unit and omits a repeat of that unit', () => {
+    const km = [{ component: 'MaxCrosswind' as const, value: 18.52, unit: 'km/h' as const, classification: 'Limit' as const }]
+    const message = (unit?: 'kt' | 'km/h' | 'mph') => compareWindLimits(input('180', '10.1'), km, 'pilot', unit)[0]?.message
+    expect(message('mph')).toContain('Limit 18.52 km/h (11.5 mph) (manual wind)')
+    expect(message('km/h')).toContain('Limit 18.52 km/h (manual wind)')
+    expect(message()).toContain('Limit 18.52 km/h (manual wind)')
+  })
+})
