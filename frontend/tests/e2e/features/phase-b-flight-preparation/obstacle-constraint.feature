@@ -63,3 +63,18 @@ Feature: Unverified obstacle constraint
       | 1440  | 1000   |
       | 390   | 844    |
       | 320   | 700    |
+
+  Scenario Outline: An empty obstacle entry keeps the preferred units for a loaded aircraft
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
+    And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
+    And the pilot prefers field elevation in "m" and runway distances in "ft"
+    Then the empty obstacle entry starts in height unit "m" and distance unit "ft"
+    When the pilot reloads the obstacle entry
+    Then the empty obstacle entry starts in height unit "m" and distance unit "ft"
+    And the obstacle evidence is captured as "preferred-units-<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |

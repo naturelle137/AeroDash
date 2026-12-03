@@ -125,6 +125,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
       Object.assign(step.safetyFactors[op], p.safetyFactors[op])
     }
     Object.assign(step.obstacle, p.obstacle)
+    step.applyObstacleUnits()
   }
 
   /** Reset every covered input to its empty default. */
