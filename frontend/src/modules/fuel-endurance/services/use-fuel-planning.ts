@@ -7,6 +7,7 @@ import { arrivalCgForPlanning, arrivalSequenceChoices } from './arrival-cg'
 import { usableFuelForPlanning } from './usable-fuel'
 import { calculateTripArrival } from '@/core/logic/trip-arrival'
 import { calculateFuelEndurance } from '@/core/logic/fuel-endurance'
+import { formatFuelVolume } from '@/core/logic/unit-preferences'
 import { formatArm, formatFuelConservativeNonZero as down, formatMassConservativeNonZero as up } from '@/core/logic/display-rounding'
 import { fuelEntryToKg, uniformFuelEntryDensity, type FuelEntryUnit } from '@/core/logic/fuel-mass'
 import { planningValidationNotifications } from './planning-validation'
@@ -195,6 +196,12 @@ export function useFuelPlanning() {
     return { value: formatArm(armToDisplay(m, unit), ARM_DISPLAY_DECIMALS[unit]), unit }
   }
 
+  /** Bracketed volume in the selected unit, from the unrounded mass; empty without a selection or uniform density. */
+  const volumeText = (kg: number, round: 'down' | 'up') => {
+    const unit = unitPreferences.preferences.fuelVolume
+    return unit && densityKgPerL.value !== undefined ? ` (${formatFuelVolume(kg, densityKgPerL.value, unit, round)})` : ''
+  }
+
   const presentation = computed<FuelPresentation>(() => {
     const inputKey = JSON.stringify([
       method.value,
@@ -219,12 +226,12 @@ export function useFuelPlanning() {
             : null
     const rows: FuelPresentation['rows'][number][] = []
     const warnings: string[] = []
-    const row = (label: string, value: string, unit: string) =>
-      rows.push({ label, value: `${value} ${unit}` })
+    const row = (label: string, value: string, unit: string, volume?: string) =>
+      rows.push({ label, value: `${value} ${unit}`, ...(volume ? { volume } : {}) })
     // Pilot-entered inputs keep the entered precision.
     const entered = (raw: string) => raw.trim().replace(',', '.')
     if (fuel.value.ok) {
-      row('Usable fuel', down(fuel.value.usableFuelKg), 'kg')
+      row('Usable fuel', down(fuel.value.usableFuelKg), 'kg', volumeText(fuel.value.usableFuelKg, 'down'))
       row('Excluded unusable fuel', up(fuel.value.excludedUnusableKg), 'kg')
     }
     if (plan.value) {
@@ -237,11 +244,11 @@ export function useFuelPlanning() {
       }
       row('Reserve duration', entered(reserve.value), 'min')
       row('Total endurance', down(plan.value.enduranceMinutes), 'min')
-      row('Trip fuel', up(plan.value.tripFuelKg), 'kg')
-      row('Required reserve fuel', up(plan.value.reserveFuelKg), 'kg')
+      row('Trip fuel', up(plan.value.tripFuelKg), 'kg', volumeText(plan.value.tripFuelKg, 'up'))
+      row('Required reserve fuel', up(plan.value.reserveFuelKg), 'kg', volumeText(plan.value.reserveFuelKg, 'up'))
       row('Trip + reserve fuel', up(plan.value.requiredFuelKg), 'kg')
-      if (plan.value.marginKg < 0) row('Fuel shortfall', up(-plan.value.marginKg), 'kg')
-      else row('Remaining after trip + reserve', down(plan.value.marginKg), 'kg')
+      if (plan.value.marginKg < 0) row('Fuel shortfall', up(-plan.value.marginKg), 'kg', volumeText(-plan.value.marginKg, 'up'))
+      else row('Remaining after trip + reserve', down(plan.value.marginKg), 'kg', volumeText(plan.value.marginKg, 'down'))
       if (plan.value.warning)
         warnings.push('WARN-FE-001 — Insufficient fuel for the entered trip plus reserve.')
       if (plan.value.reserveShortfall)
@@ -257,7 +264,7 @@ export function useFuelPlanning() {
       row('Takeoff mass', up(arrival.value.takeoffMassKg), 'kg')
       row('Trip fuel burned', up(arrival.value.tripFuelKg), 'kg')
       row('Estimated arrival mass', up(arrival.value.arrivalMassKg), 'kg')
-      row('Usable fuel remaining on arrival', down(arrival.value.remainingFuelKg), 'kg')
+      row('Usable fuel remaining on arrival', down(arrival.value.remainingFuelKg), 'kg', volumeText(arrival.value.remainingFuelKg, 'down'))
     }
     if (arrivalCg.value?.ok) {
       const shown = arrivalCgDisplay(arrivalCg.value.arrivalCgM)
@@ -296,6 +303,7 @@ export function useFuelPlanning() {
     pathAssessment,
     format,
     arrivalCgDisplay,
+    volumeText,
     presentation,
     validationNotifications,
   }
@@ -306,7 +314,7 @@ export interface FuelPresentation {
   readonly reason: string | null
   readonly method: string
   readonly sequence: string
-  readonly rows: readonly { readonly label: string; readonly value: string; readonly warnings?: readonly string[] }[]
+  readonly rows: readonly { readonly label: string; readonly value: string; readonly volume?: string; readonly warnings?: readonly string[] }[]
   readonly warnings: readonly string[]
   readonly pathAssessment: string
   readonly cgReason: string | null
