@@ -56,6 +56,30 @@ describe('electric energy budget', () => {
     for (const [id, v] of [['#energy-available', values[0]], ['#energy-power', values[1]], ['#energy-trip', values[2]], ['#energy-reserve', values[3]]] as const) await wrapper.get(id).setValue(v)
   }
 
+  it('dismisses each reserve alert separately and shows changed or recurring ones again (REQ-UI-030)', async () => {
+    const { store, wrapper, ids, scope } = setup()
+    const alerts = () => wrapper.findAll('.dismissible-warning')
+    const dismiss = (label: string) => wrapper.findAll('button').find(b => b.text() === label)!.trigger('click')
+    await fill(wrapper, ['20', '20', '60', '15'])
+    expect(alerts().map(a => a.get('strong').text())).toEqual(['WARNING', 'WARNING'])
+    await dismiss('Dismiss energy reserve warning')
+    expect(alerts()).toHaveLength(1)
+    expect(alerts()[0]!.text()).toContain('after trip and added reserve')
+    await dismiss('Dismiss added reserve warning')
+    expect(alerts()).toHaveLength(0)
+    expect(ids().sort()).toEqual(['WARN-FE-003', 'WARN-FE-004'])
+    expect(store.hasCriticalNotification || store.hasErrorNotification).toBe(false)
+    await wrapper.get('#energy-reserve').setValue('30')
+    expect(alerts()).toHaveLength(1)
+    await wrapper.get('#energy-trip').setValue('63')
+    expect(alerts()).toHaveLength(2)
+    await dismiss('Dismiss energy reserve warning')
+    await wrapper.get('#energy-trip').setValue('30')
+    await wrapper.get('#energy-trip').setValue('63')
+    expect(alerts()).toHaveLength(2)
+    scope.stop()
+  })
+
   it('emits each electric shortfall once as a cloneable WARNING and clears it on correction', async () => {
     const { store, wrapper, ids } = setup()
     await fill(wrapper, ['20', '20', '45', '15'])
