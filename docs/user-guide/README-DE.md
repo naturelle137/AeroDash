@@ -79,3 +79,5 @@ Benachrichtigungen zeigen einen Code. Die Tabelle nennt jeden Code, den die App 
 | `WARN-WX-001` | Wind oder Böe überschreitet einen demonstrierten Grenzwert | Eine Wind- oder Böenkomponente überschreitet einen gespeicherten Demonstrated-Wert. | Windeingaben und Richtungsbezug; Grenzwert und Quelle im Profil. |
 
 Bei elektrischen Flugzeugen werden Energie, Leistung, Flugzeit und Reserve im lokalen Flugzeugentwurf gespeichert und in Übergabedateien übernommen. Wiederhergestellte Eingaben müssen geprüft werden; Ergebnisse und Bestätigungen werden nicht gespeichert. Das Löschen des Entwurfs entfernt diese Eingaben.
+
+Im Wägebericht kann statt der direkten Leerschwerpunkt-Eingabe **Empty moment** gewählt werden. Einheit kg·m, in-lb oder ft-lb auswählen und das vorzeichenbehaftete Moment eingeben. Der berechnete Leerschwerpunkt erscheint in der Arm-Einheit des Profils und wird bei Änderungen der Leermasse neu berechnet. Bei Änderung der Moment- oder Profilquelleneinheit muss das Moment erneut eingegeben und das Ergebnis mit dem Bericht verglichen werden.
