@@ -38,6 +38,7 @@ Feature: Explain flight preparation results
     And loads four heavy adults with reduced baggage
     And the pilot shows the results in pounds and inches
     Then the load station table is headed in pounds, inches and inch-pounds
+    And the envelope chart is labelled in pounds and inches
 
     Examples:
       | width |
