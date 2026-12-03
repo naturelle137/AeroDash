@@ -149,10 +149,17 @@ test('current mass-limit differences update without stale values, cached offline
   // Returning to D-LIMA restores its own stashed payload (450 kg, Utility): 900 − 950 = 50.0 above.
   await expect(takeoff).toHaveText('Above MTOM by 50.0 kg')
 
-  // Cached offline reload: session inputs are not persisted; re-enter them.
+  // Cached offline reload with the autosave still pending: the latest entries return
+  // once the draft profile is acknowledged again, and are recalculated.
   await context.setOffline(true)
   await page.reload()
   await select('D-LIMA')
+  await expect(input).toHaveValue('450')
+  await expect(page.locator('#category-select')).toHaveValue('Utility')
+  await expect(takeoff).toHaveText('Above MTOM by 50.0 kg')
+  await expect(zeroFuel).toHaveCount(0)
+  await page.locator('#category-select').selectOption('Normal')
+  await load('0')
   await expect(takeoff).toHaveText('Below MTOM by 500.0 kg')
   await expect(zeroFuel).toHaveText('Below MZFM by 400.0 kg')
   await load('400')
