@@ -162,6 +162,14 @@ Then('the takeoff runway comparison is {string}', async ({ page }, verdict: stri
   await expect(takeoff(page).locator('.comparison')).toContainText(verdict)
 })
 
+When('the pilot selects runway distance unit {string}', async ({ page }, unit: string) => {
+  await page.getByRole('group', { name: 'Unit preferences' }).getByLabel('Declared runway distances').selectOption(unit)
+})
+
+Then('the takeoff runway comparison shows feet', async ({ page }) => {
+  await expect(takeoff(page).locator('.comparison')).toContainText(/margin \+[\d,.]+ m \(\+[\d,]+ ft\)/)
+})
+
 When('the pilot selects the takeoff safety factor {string}', async ({ page }, preset: string) => {
   await page.getByRole('combobox', { name: 'Safety factor', exact: true }).first().selectOption({ label: preset })
 })
