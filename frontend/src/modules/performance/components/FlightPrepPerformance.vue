@@ -9,10 +9,14 @@ import PerformanceTableBounds from './PerformanceTableBounds.vue'
 import UnitPreferencesFieldset from './UnitPreferencesFieldset.vue'
 import type { PerformanceStep, PerformanceStepContext } from '../composables/performance-step'
 import type { WindComponentInput } from '@/core/logic/wind-components'
+import { massToDisplay } from '@/core/logic/mb-display-units'
+import { useLoadedUnitPreferences } from '../stores/unit-preferences.store'
 import { formatNumberUp } from '../services/performance-presentation'
 
 const wind = defineModel<WindComponentInput>('wind', { required: true })
 const props = defineProps<{ step: PerformanceStep; context: PerformanceStepContext; notesEnabled: boolean }>()
+const massUnit = useLoadedUnitPreferences()
+const shownMass = (kg: number) => `${formatNumberUp(massToDisplay(kg, massUnit.preferences.resultMass))} ${massUnit.preferences.resultMass}`
 const { tables, inputKey, manualConfiguration } = props.step
 </script>
 
@@ -35,12 +39,12 @@ const { tables, inputKey, manualConfiguration } = props.step
           <dl class="masses" aria-label="Masses used">
             <div>
               <dt>Takeoff mass (TOR, TOD)</dt>
-              <dd v-if="context.takeoff.status === 'ready'">{{ formatNumberUp(context.takeoff.massKg) }} kg — {{ context.takeoff.origin }}</dd>
+              <dd v-if="context.takeoff.status === 'ready'">{{ shownMass(context.takeoff.massKg) }} — {{ context.takeoff.origin }}</dd>
               <dd v-else class="unavailable">Unavailable: {{ context.takeoff.reason }}</dd>
             </div>
             <div>
               <dt>Landing mass (LR, LD)</dt>
-              <dd v-if="context.landing.status === 'ready'">{{ formatNumberUp(context.landing.massKg) }} kg — {{ context.landing.origin }}</dd>
+              <dd v-if="context.landing.status === 'ready'">{{ shownMass(context.landing.massKg) }} — {{ context.landing.origin }}</dd>
               <dd v-else class="unavailable">Unavailable: {{ context.landing.reason }}</dd>
             </div>
           </dl>

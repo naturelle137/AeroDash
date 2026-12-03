@@ -1,13 +1,14 @@
 import type { AircraftProfileWindLimit } from '../adapters/aircraft.schema'
-import { computeWindComponents, knotsPerUnit, reconcileReferences, type WindComponentInput } from './wind-components'
+import { windLimitToDisplay } from './unit-preferences'
+import { computeWindComponents, knotsPerUnit, reconcileReferences, type WindComponentInput, type WindSpeedUnit } from './wind-components'
 
-export function compareWindLimits(input: WindComponentInput, limits?: AircraftProfileWindLimit[], gustSource: 'pilot' | 'retrieved' = 'pilot') {
-  const steady = compare(input, limits, 'manual wind')
+export function compareWindLimits(input: WindComponentInput, limits?: AircraftProfileWindLimit[], gustSource: 'pilot' | 'retrieved' = 'pilot', displayUnit?: WindSpeedUnit) {
+  const steady = compare(input, limits, 'manual wind', displayUnit)
   const gust = computeWindComponents(input).status === 'valid' ? input.gustSpeed?.trim() : undefined
-  return gust ? [...steady, ...compare({ ...input, windSpeed: gust }, limits, gustSource === 'retrieved' ? 'retrieved gust' : 'manual gust')] : steady
+  return gust ? [...steady, ...compare({ ...input, windSpeed: gust }, limits, gustSource === 'retrieved' ? 'retrieved gust' : 'manual gust', displayUnit)] : steady
 }
 
-function compare(input: WindComponentInput, limits: AircraftProfileWindLimit[] | undefined, provenance: string) {
+function compare(input: WindComponentInput, limits: AircraftProfileWindLimit[] | undefined, provenance: string, displayUnit?: WindSpeedUnit) {
   const result = computeWindComponents(input)
   if (result.status !== 'valid' || !limits) return []
   const speed = Number(input.windSpeed.replace(',', '.'))
@@ -21,6 +22,6 @@ function compare(input: WindComponentInput, limits: AircraftProfileWindLimit[] |
     const value = values[component]
     if (value === undefined || value <= limit.value + 1e-10) return []
     const severity = limit.classification === 'Limit' ? 'CRITICAL' : 'WARNING'
-    return [{ id: severity === 'CRITICAL' ? 'CRIT-WX-001' : 'WARN-WX-001', severity, component, provenance, message: `${labels[component]} exceeds ${limit.classification} ${limit.value} kt (${provenance}).` }]
+    return [{ id: severity === 'CRITICAL' ? 'CRIT-WX-001' : 'WARN-WX-001', severity, component, provenance, message: `${labels[component]} exceeds ${limit.classification} ${limit.value} kt${displayUnit && displayUnit !== 'kt' ? ` (${windLimitToDisplay(limit.value, displayUnit).toFixed(1)} ${displayUnit})` : ''} (${provenance}).` }]
   })
 }
