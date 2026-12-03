@@ -82,7 +82,9 @@ When preflight values change, the system shall save the active session locally a
 
 When an electric aircraft’s planning entries change, the system shall save the typed energy, power, trip and reserve entries in its local draft.
 
-**Status:** Implemented. Tests: `frontend/src/stores/__tests__/session-persistence.store.spec.ts` (debounced save), `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts` (electric entries).
+If the page is left while a local save is pending, then the system shall write that save immediately.
+
+**Status:** Implemented. Tests: `frontend/src/stores/__tests__/session-persistence.store.spec.ts` (debounced save, page leave), `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts` (electric entries, page leave), `stress-invalidation.feature` UJ-STRESS-003.
 
 ### REQ-SYS-014: Erasure of All Personal Data
 
