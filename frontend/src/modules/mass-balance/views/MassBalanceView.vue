@@ -2237,12 +2237,6 @@ function onStartDemo(): void {
   border: 2px dashed var(--color-warning);
 }
 
-/* Border width and the text label carry severity without colour or motion. */
-.banner--critical {
-  background: var(--color-critical-bg);
-  border: 3px solid var(--color-critical);
-}
-
 .state-banner__label {
   font-size: var(--text-sm);
   letter-spacing: 0.05em;
@@ -2259,23 +2253,6 @@ function onStartDemo(): void {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-}
-
-/* One 1 s cycle: at most 1 flash per second, below the 2 Hz ceiling. */
-.banner--flashing {
-  animation: banner-flash 1s steps(1, end) infinite;
-}
-
-@keyframes banner-flash {
-  50% {
-    opacity: 0.55;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .banner--flashing {
-    animation: none;
-  }
 }
 
 .notification {

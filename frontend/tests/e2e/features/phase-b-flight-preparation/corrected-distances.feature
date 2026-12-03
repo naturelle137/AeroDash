@@ -186,6 +186,26 @@ Feature: Corrected takeoff and landing distances
       | 2000 | Fits declared runway |
       | 100  | Insufficient runway  |
 
+  @REQ-UI-031
+  Scenario Outline: A runway shortfall flashes only without reduced motion
+    Given the raw POH workflow viewport is <width> by <height>
+    And the pilot prefers <motion> motion
+    When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
+    And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    And the pilot selects manual configuration "s9"
+    And the pilot saves runway "TEST" "27" with TORA "100" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
+    Then the CRITICAL alert "CRIT-PF-002: Insufficient runway" is <rendering> without a dismiss control
+
+    Examples:
+      | width | height | motion  | rendering |
+      | 1440  | 1000   | normal  | flashing  |
+      | 1440  | 1000   | reduced | static    |
+      | 390   | 844    | normal  | flashing  |
+      | 390   | 844    | reduced | static    |
+
   Scenario: With runway distance in feet the comparison also shows feet
     Given the raw POH workflow viewport is 1440 by 1000
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg

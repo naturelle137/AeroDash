@@ -36,3 +36,15 @@ Then('the critical banner is {word}', async ({ page }, rendering: string) => {
   if (rendering === 'flashing') expect(animation).toMatch(/^banner-flash/)
   else expect(animation).toBe('none')
 })
+
+Then('the CRITICAL alert {string} is {word} without a dismiss control', async ({ page, $testInfo }, text: string, rendering: string) => {
+  const alert = page.getByRole('alert').filter({ hasText: text }).last()
+  await expect(alert).toBeVisible()
+  await expect(alert.getByRole('button')).toHaveCount(0)
+  await expect(alert).toHaveCSS('border-left-width', '3px')
+  await expect(alert).toHaveCSS('animation-name', rendering === 'flashing' ? 'banner-flash' : 'none')
+  await alert.scrollIntoViewIfNeeded()
+  const path = $testInfo.outputPath(`critical-${text.split(/[ :]/).join('-')}-${rendering}-${page.viewportSize()!.width}.png`)
+  await page.screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach('critical-alert', { path, contentType: 'image/png' })
+})
