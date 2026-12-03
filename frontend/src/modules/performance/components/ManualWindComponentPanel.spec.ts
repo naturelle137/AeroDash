@@ -122,6 +122,22 @@ describe('ManualWindComponentPanel', () => {
     expect(result(view)).toContain('No wind components')
   })
 
+  it('renders a CRITICAL wind note as a flashing alert without dismiss control', async () => {
+    const view = mount(ManualWindComponentPanel, { props: { windLimits: [
+      { component: 'MaxGust', value: 20, classification: 'Limit' },
+      { component: 'MaxCrosswind', value: 1, classification: 'Demonstrated' },
+    ] } })
+    await enter(view, '90', '180', '10')
+    expect(view.findAll('.banner--flashing')).toHaveLength(0)
+    await view.get('#wind-gust').setValue('25')
+    const alert = view.get('.banner--flashing')
+    expect(alert.classes()).toContain('banner--critical')
+    expect(alert.attributes('role')).toBe('alert')
+    expect(alert.text()).toMatch(/^CRITICAL CRIT-WX-001: /)
+    expect(alert.find('button').exists()).toBe(false)
+    expect(view.findAll('p.warning').filter(p => p.text().startsWith('WARNING')).every(p => !p.classes().includes('banner--flashing'))).toBe(true)
+  })
+
   it('assesses a pilot-entered gust with matching METAR wind', async () => {
     saveRunway('09', '92')
     useWeatherInputsStore().currentMetarWind = { station: 'TEST', time: '2026-11-21T17:00:00Z', wind: { direction: '92', speed: '10', unit: 'kt' } }

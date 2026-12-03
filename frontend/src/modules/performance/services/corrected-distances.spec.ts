@@ -1,5 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, reactive } from 'vue'
+import { mount } from '@vue/test-utils'
+import PerformanceStepPanel from '../components/PerformanceStepPanel.vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { testPohAircraft } from '../../../../tests/fixtures/poh-aircraft'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
@@ -784,6 +786,30 @@ describe('corrected distances in the performance step', () => {
       expect(corrected(step, 0).status).toBe('unavailable')
       expect(step.presentation.value.notifications).toEqual([])
     })
+    effect.stop()
+  })
+
+  it('renders CRIT-PF-002 as a flashing alert without dismiss control', async () => {
+    const effect = effectScope()
+    const { step, runway } = effect.run(() => setup())!
+    Object.assign(step.corrections.takeoff, { headwind: '0', slope: '0' })
+    const view = mount(PerformanceStepPanel, { props: { step, canCompute: true }, global: { stubs: { RouterLink: true } } })
+    expect(view.findAll('.banner--flashing')).toHaveLength(0)
+    runway.draft.tora = '100'; runway.save()
+    await view.vm.$nextTick()
+    const alerts = view.findAll('.banner--flashing')
+    expect(alerts.map(a => a.attributes('data-notification') ?? a.attributes('data-comparison'))).toEqual(['CRIT-PF-002', 'insufficient'])
+    for (const alert of alerts) {
+      expect(alert.classes()).toContain('banner--critical')
+      expect(alert.attributes('role')).toBe('alert')
+      expect(alert.text()).toMatch(/^CRITICAL · /)
+      expect(alert.find('button').exists()).toBe(false)
+    }
+    expect(view.get('[data-notification="WARN-PF-002"]').classes()).not.toContain('banner--flashing')
+    runway.draft.tora = '1000'; runway.save()
+    await view.vm.$nextTick()
+    expect(view.findAll('.banner--flashing')).toHaveLength(0)
+    view.unmount()
     effect.stop()
   })
 

@@ -105,6 +105,9 @@ Feature: Offline manual wind components
     And the pilot selects the imported aircraft "D-WIND" in Flight Prep
     And the pilot enters runway heading "270", wind from "150" and speed "20" "kt"
     Then the manual wind warnings show both exceedances
+    And the CRITICAL alert "CRITICAL CRIT-WX-001" is flashing without a dismiss control
+    When the pilot prefers reduced motion
+    Then the CRITICAL alert "CRITICAL CRIT-WX-001" is static without a dismiss control
     When the pilot opens the briefing pack
     Then the briefing pack states "WARNING: Crosswind exceeds Demonstrated 10 kt"
     And the briefing pack states "CRITICAL: Tailwind exceeds Limit 5 kt"
