@@ -8,7 +8,7 @@
  * Key: `aerodash:flightprep:draft` (inside the `aerodash:` erase namespace).
  */
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { onScopeDispose, ref } from 'vue'
 import {
   CURRENT_FLIGHTPREP_DRAFT_VERSION,
   FlightPrepDraftSchema,
@@ -100,6 +100,10 @@ export const useFlightPrepDraftStore = defineStore('flightPrepDraft', () => {
     }
     timer = setTimeout(flushPendingSave, DEBOUNCE_MS)
   }
+
+  // A reload or close inside the debounce window must not bring back the superseded entry.
+  window.addEventListener('pagehide', flushPendingSave)
+  onScopeDispose(() => window.removeEventListener('pagehide', flushPendingSave))
 
   function clear(aircraftId: string): void {
     cancelPendingSave()

@@ -20,4 +20,4 @@ Feature: Current results under rapid preparation changes
   Scenario: UJ-STRESS-003 Reload restores persisted preparation only
     Given a synthetic preparation at 1440 pixels wide
     When the pilot reloads during preparation
-    Then persisted runway data returns without the stale result
+    Then the saved runway and the latest preparation entries return
