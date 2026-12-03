@@ -79,6 +79,9 @@ import { GITHUB_ISSUES_URL, GITHUB_REPO_URL } from '@/core/logic/github-issue-ur
 }
 
 .promotion-panel__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--color-primary, #1d4ed8);
   font-weight: 600;
   text-decoration: none;
