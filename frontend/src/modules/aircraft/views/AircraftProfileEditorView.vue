@@ -92,6 +92,7 @@
         <WeighingReportsSection
           v-model="weighingReports"
           :section-id="`${profileId}-weighing`"
+          :source-unit="draft?.sourceUnit"
         />
       </AccordionSection>
 

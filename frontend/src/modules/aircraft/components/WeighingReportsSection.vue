@@ -14,7 +14,7 @@
     >
       <div class="field-group">
         <span class="label-row">
-          <label :for="`${sectionId}-bem-${idx}`">BEM</label>
+          <label :for="`${sectionId}-bem-${idx}`">BEM{{ unitSuffix(units?.mass) }}</label>
           <InfoPopover term="basicEmptyMass" :context="`Report ${idx + 1}`" />
         </span>
         <DecimalInput
@@ -30,7 +30,7 @@
       </div>
       <div class="field-group">
         <span class="label-row">
-          <label :for="`${sectionId}-cg-${idx}`">Empty CG</label>
+          <label :for="`${sectionId}-cg-${idx}`">Empty CG{{ unitSuffix(units?.arm) }}</label>
           <InfoPopover term="emptyCg" :context="`Report ${idx + 1}`" />
         </span>
         <DecimalInput
@@ -94,11 +94,13 @@ import type { AircraftProfileWeighingReport } from '@/core/adapters/aircraft.sch
 import { isWeighingReportValidOn } from '@/core/logic/weighing-report-selection'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
 import { useUtcClock } from '@/shared/composables/useUtcClock'
+import { sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
 
 
 const props = defineProps<{
   modelValue: AircraftProfileWeighingReport[]
   sectionId: string
+  sourceUnit?: string
 }>()
 
 const emit = defineEmits<{
@@ -110,6 +112,8 @@ const rowErrors = computed(() =>
     (r) => !r.weighingDate || !r.validFrom || !Number.isFinite(r.bem) || r.bem <= 0 || !Number.isFinite(r.emptyCg),
   ),
 )
+
+const units = computed(() => sourceUnitLabels(props.sourceUnit))
 
 const now = useUtcClock()
 const notYetValid = computed(() => {

@@ -28,3 +28,14 @@ describe('WeighingReportsSection — validity across UTC midnight', () => {
     expect(wrapper.find('#wr-future-0').exists()).toBe(false)
   })
 })
+
+describe('WeighingReportsSection — unit labels', () => {
+  const labels = (sourceUnit?: string) => {
+    const w = mount(WeighingReportsSection, { props: { modelValue: [report], sectionId: 'wr', sourceUnit } })
+    return [w.find('label[for="wr-bem-0"]').text(), w.find('label[for="wr-cg-0"]').text()]
+  }
+  it('shows kg and m', () => expect(labels('kg-m')).toEqual(['BEM (kg)', 'Empty CG (m)']))
+  it('shows lb and in', () => expect(labels('lb-in')).toEqual(['BEM (lb)', 'Empty CG (in)']))
+  it('states a missing unit', () =>
+    expect(labels('')).toEqual(['BEM (unit missing)', 'Empty CG (unit missing)']))
+})
