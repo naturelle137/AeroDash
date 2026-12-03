@@ -1,7 +1,10 @@
 import { computeWindComponents } from '@/core/logic/wind-components'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { reactive, nextTick } from 'vue'
+import { reactive, nextTick, computed, effectScope } from 'vue'
+import type { CanonicalFuelType } from '@/core/logic/fuel-density'
+import { useFuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-planning'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { createPinia, setActivePinia } from 'pinia'
 import { testPohAircraft } from '../../../tests/fixtures/poh-aircraft'
 import { mapFleetProfileToContext } from '@/modules/mass-balance/services/fleet-profile.mapper'
@@ -753,5 +756,82 @@ describe('M&B print presentation with real store calculation', () => {
       expect(document.body.textContent).not.toContain('Mark all as Verified')
       wrapper.unmount()
     })
+  })
+})
+
+describe('Briefing Pack fuel volumes', () => {
+  afterEach(() => localStorage.clear())
+
+  // Synthetic tank: 50 kg loaded, 10 kg unusable.
+  function fuelSource(permissibleFuelTypes: CanonicalFuelType[] = ['AvGas 100LL']) {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    const profile = testPohAircraft()
+    profile.status = 'draft'
+    profile.loadPoints = [{ name: 'Synthetic tank', arm: 1, armLookup: [], operationalLimit: 100,
+      defaultQuantity: 50, unit: 'kg', allowableCategories: null,
+      fuelTank: { unusableFuel: 10, permissibleFuelTypes, burnSequences: [] } }]
+    const store = useMassBalanceStore()
+    store.loadProfile(mapFleetProfileToContext(profile))
+    const scope = effectScope()
+    const planning = scope.run(() => useFuelPlanning())!
+    planning.method.value = 'duration'
+    planning.consumption.value = '10'
+    planning.trip.value = '120'
+    planning.reserve.value = '30'
+    const source = computed<MbPrintSource>(() => ({ state: store.uiState, ready: true, profile, aircraft: store.aircraft,
+      category: store.activeCategoryDef, result: store.lastResult, chartEnvelope: store.activeEnvelopeSI,
+      stations: store.availableStations, notifications: store.notifications, fuel: planning.presentation.value }))
+    return { planning, source, scope }
+  }
+  const values = (source: MbPrintSource) => Object.fromEntries(assembleMbPrint(source, new Date())!.fuel!.rows.map(r => [r.label, r.value]))
+
+  it.each([
+    ['L', '55.5 L', '27.8 L', '7.0 L', '20.8 L', '27.7 L', '41.7 L'],
+    ['USG', '14.6 US gal', '7.4 US gal', '1.9 US gal', '5.5 US gal', '7.3 US gal', '11.1 US gal'],
+  ] as const)('adds %s volumes in brackets with the fuel card rounding', (unit, usable, trip, reserve, remaining, arrival, shortfall) => {
+    const { planning, source, scope } = fuelSource()
+    const massOnly = values(source.value)
+    useLoadedUnitPreferences().set('fuelVolume', unit)
+    const expected: Record<string, string> = { ...massOnly,
+      'Usable fuel': `40.0 kg (${usable}) [UNVERIFIED]`,
+      'Trip fuel': `20.0 kg (${trip}) [UNVERIFIED]`,
+      'Required reserve fuel': `5.0 kg (${reserve}) [UNVERIFIED]`,
+      'Remaining after trip + reserve': `15.0 kg (${remaining}) [UNVERIFIED]`,
+      'Usable fuel remaining on arrival': `20.0 kg (${arrival}) [UNVERIFIED]` }
+    expect(values(source.value)).toEqual(expected)
+    planning.reserve.value = '300'
+    expect(values(source.value)['Fuel shortfall']).toBe(`30.0 kg (${shortfall}) [UNVERIFIED]`)
+    scope.stop()
+  })
+
+  it.each([
+    ['no selection', undefined, ['AvGas 100LL']],
+    ['mixed density', 'L', ['AvGas 100LL', 'Jet A-1']],
+  ] as const)('keeps mass only with %s', (_case, unit, types) => {
+    const { source, scope } = fuelSource([...types])
+    if (unit) useLoadedUnitPreferences().set('fuelVolume', unit)
+    expect(values(source.value)).toMatchObject({ 'Usable fuel': '40.0 kg [UNVERIFIED]', 'Trip fuel': '20.0 kg [UNVERIFIED]',
+      'Required reserve fuel': '5.0 kg [UNVERIFIED]', 'Remaining after trip + reserve': '15.0 kg [UNVERIFIED]',
+      'Usable fuel remaining on arrival': '20.0 kg [UNVERIFIED]' })
+    scope.stop()
+  })
+
+  it('invalidates an open preview when the fuel volume unit changes and keeps the export gate', async () => {
+    const { source, scope } = fuelSource()
+    const before = assembleMbPrint(source.value, new Date())!
+    const wrapper = mount(MbPrintPreview, { props: { source: source.value }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    expect(document.body.textContent).not.toContain('(55.5 L)')
+    useLoadedUnitPreferences().set('fuelVolume', 'L')
+    await wrapper.setProps({ source: source.value })
+    expect(document.querySelector('.mb-print-root')!.getAttribute('data-print-invalid')).toBe('true')
+    await wrapper.get('button').trigger('click')
+    expect(document.body.textContent).toContain('40.0 kg (55.5 L) [UNVERIFIED]')
+    const after = assembleMbPrint(source.value, new Date())!
+    expect(after.fuel!.warnings).toEqual(before.fuel!.warnings)
+    expect(unverifiedGate(after)!.parameters).toEqual(unverifiedGate(before)!.parameters)
+    wrapper.unmount()
+    scope.stop()
   })
 })
