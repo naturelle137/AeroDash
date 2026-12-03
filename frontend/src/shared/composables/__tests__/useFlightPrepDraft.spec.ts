@@ -68,6 +68,20 @@ describe('flight preparation draft', () => {
     wrapper.unmount()
   }
 
+  it('writes an entry still waiting for the debounce when the page is left', async () => {
+    await enterAndSave()
+    setActivePinia(createPinia())
+    load('plane-a')
+    const { api, wrapper } = harness()
+    await nextTick()
+    api.step.temperature.value = '16'
+    await nextTick()
+    window.dispatchEvent(new Event('pagehide'))
+    expect(JSON.parse(localStorage.getItem(KEY)!).drafts['plane-a'].performance.temperature).toBe('16')
+    wrapper.unmount()
+    useFlightPrepDraftStore().$dispose()
+  })
+
   it('round-trips both temperature units and restores older entries as Celsius', async () => {
     load('plane-a')
     const { api, wrapper } = harness()

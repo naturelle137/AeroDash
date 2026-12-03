@@ -89,14 +89,28 @@ When('the pilot reloads during preparation', async ({ page }) => {
   await form.getByLabel('Surface condition', { exact: true }).selectOption('dry')
   await form.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
   await form.getByLabel('Runway designator', { exact: true }).fill('27')
+  const payload = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
+  await payload.fill('120')
+  await payload.blur()
   await performance(page).getByLabel('Temperature (°C)', { exact: true }).fill('11')
-  await expect(takeoff(page).locator('dd').first()).toHaveText('221.0 m')
+  await expect(takeoff(page).locator('dd').first()).toHaveText('241.0 m')
+  // No settling wait: the autosave debounce is still pending when the page is left.
   await page.reload()
 })
 
-Then('persisted runway data returns without the stale result', async ({ page }) => {
+Then('the saved runway and the latest preparation entries return', async ({ page, $testInfo }) => {
+  // The banner marks the finished restore; entry fields are empty before it.
+  await expect(page.getByTestId('restored-draft-banner')).toBeVisible()
   await expect(runway(page).getByLabel('Runway designator', { exact: true })).toHaveValue('18')
-  await expect(performance(page).getByLabel('Temperature (°C)', { exact: true })).toHaveValue('')
-  await expect(takeoff(page).locator('dd')).toHaveCount(0)
+  await expect(performance(page).getByLabel('Temperature (°C)', { exact: true })).toHaveValue('11')
+  await expect(page.getByRole('textbox', { name: 'Synthetic payload', exact: true })).toHaveValue('120')
+  await expect(takeoff(page).locator('dd').first()).toHaveText('241.0 m')
   await expect(preview(page)).toHaveCount(0)
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await performance(page).getByLabel('Temperature (°C)', { exact: true }).scrollIntoViewIfNeeded()
+    const path = $testInfo.outputPath(`reload-${width}.png`)
+    await page.screenshot({ path, animations: 'disabled' })
+    await $testInfo.attach(`restored after reload ${width}`, { path, contentType: 'image/png' })
+  }
 })
