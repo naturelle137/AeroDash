@@ -168,6 +168,23 @@ describe('AircraftProfileWizardView — post-save chooser & exit modal', () => {
     valid.wrapper.unmount()
   })
 
+  it.each([
+    ['kg-m', 'BEM 433 (kg), Empty CG 1.877 (m)'],
+    ['lb-in', 'BEM 433 (lb), Empty CG 1.877 (in)'],
+    ['', 'BEM 433 (unit missing), Empty CG 1.877 (unit missing)'],
+  ])('states the source unit %j in the weighing summary', async (sourceUnit, expected) => {
+    const original = h.identityValue.sourceUnit
+    h.identityValue.sourceUnit = sourceUnit
+    try {
+      const { wrapper } = await mountWizard()
+      await advanceToReview(wrapper)
+      expect(wrapper.text()).toContain(expected)
+      wrapper.unmount()
+    } finally {
+      h.identityValue.sourceUnit = original
+    }
+  })
+
   it('opens the post-save chooser instead of routing straight back to the fleet', async () => {
     const fleet = useFleetStore()
     vi.spyOn(fleet, 'createProfile').mockResolvedValue(newDraft())

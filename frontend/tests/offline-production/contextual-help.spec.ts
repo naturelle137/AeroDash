@@ -205,7 +205,7 @@ test('fleet editor help is operable on touch and keyboard offline without changi
   await expectInfo(page, 'Station 1: Unusable fuel info', 'cannot be used reliably')
   await expectInfo(page, 'Wind limit 1: Demonstrated and limit wind info', 'certification flight testing')
   expect(await page.locator('main').innerText()).toBe(before)
-  await expect(page.getByLabel('BEM', { exact: true })).toHaveValue(/\d/)
+  await expect(page.getByLabel(/^BEM/)).toHaveValue(/\d/)
   const shot = info.outputPath(`help-fleet-${info.project.name}.png`)
   await page.screenshot({ path: shot, animations: 'disabled' })
   await info.attach(`help-fleet-${info.project.name}`, { path: shot, contentType: 'image/png' })
