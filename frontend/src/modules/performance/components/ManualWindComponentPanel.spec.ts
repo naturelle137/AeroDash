@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import { useUnitPreferencesStore } from '@/modules/performance/stores/unit-preferences.store'
 import ManualWindComponentPanel from './ManualWindComponentPanel.vue'
 
 async function enter(view: ReturnType<typeof mount>, heading: string, direction: string, speed: string) {
@@ -20,6 +21,47 @@ function saveRunway(designator: string, heading: string) {
   Object.assign(store.draft, { aerodrome: 'TEST', designator, heading, tora: '800', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
   expect(store.save()).toBe(true)
 }
+
+describe('ManualWindComponentPanel preferred unit', () => {
+  const unit = (view: ReturnType<typeof mount>) => (view.get('#wind-speed-unit').element as HTMLSelectElement).value
+  it('sets the unit of an empty entry and follows a changed preference', async () => {
+    const view = mount(ManualWindComponentPanel)
+    expect(unit(view)).toBe('kt')
+    useUnitPreferencesStore().set('windSpeed', 'km/h')
+    await view.vm.$nextTick()
+    expect(unit(view)).toBe('km/h')
+  })
+  it('never converts or relabels typed text; only the selector converts', async () => {
+    const view = mount(ManualWindComponentPanel)
+    await view.get('#wind-speed').setValue('10')
+    useUnitPreferencesStore().set('windSpeed', 'mph')
+    await view.vm.$nextTick()
+    expect(unit(view)).toBe('kt')
+    expect((view.get('#wind-speed').element as HTMLInputElement).value).toBe('10')
+    await view.get('#wind-speed-unit').setValue('km/h')
+    expect((view.get('#wind-speed').element as HTMLInputElement).value).toBe('18.52')
+  })
+  it('starts with the saved preference', () => {
+    useUnitPreferencesStore().set('windSpeed', 'm/s')
+    expect(unit(mount(ManualWindComponentPanel))).toBe('m/s')
+  })
+})
+
+describe('ManualWindComponentPanel display unit', () => {
+  it('shows components in the preferred unit from the unrounded value; kt keeps the entered unit', async () => {
+    const view = mount(ManualWindComponentPanel)
+    await enter(view, '90', '180', '10')
+    expect(result(view)).toContain('Crosswind10.0 kt from the right')
+    await view.get('#wind-speed-unit').setValue('mph')
+    await view.get('#wind-speed').setValue('20')
+    expect(result(view)).toContain('mph')
+    useUnitPreferencesStore().set('windSpeed', 'km/h')
+    await view.vm.$nextTick()
+    // 20 mph = 17.38 kt = 32.19 km/h, rounded up from the unrounded value.
+    expect(result(view)).toContain('Crosswind32.2 km/h from the right')
+    expect(result(view)).not.toContain('mph')
+  })
+})
 
 describe('ManualWindComponentPanel', () => {
   it('uses the pilot-entered heading of the saved runway and follows runway changes', async () => {

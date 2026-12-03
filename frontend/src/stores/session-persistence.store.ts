@@ -21,13 +21,14 @@
  */
 
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { onScopeDispose, ref, watch } from 'vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import {
   CURRENT_SESSION_PAYLOAD_VERSION,
   type SessionPayload,
 } from '@/core/domain/session.schema'
 import { migrateSessionPayload } from '@/core/logic/session-migrations'
+import { useNotificationsStore } from '@/stores/notifications.store'
 
 
 const STORAGE_KEY = 'aerodash:session:payload' as const
@@ -84,6 +85,15 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
 
   /** Most-recent drop notification, drained by callers after `restoreSession()`. */
   const lastDropNotification = ref<SessionDropNotification | null>(null)
+
+  /** Publish (or, with `null`, remove) the restore notice on the shared interface. */
+  function publishDrop(n: SessionDropNotification | null): void {
+    const shared = useNotificationsStore()
+    if (!n) return shared.clear('session')
+    shared.replace('session', [
+      { id: n.code, severity: 'INFO', message: n.message, context: n.reason, persistent: false, dismissible: true },
+    ])
+  }
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
@@ -210,6 +220,16 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
     }, DEBOUNCE_MS)
   }
 
+  function flushPendingSave(): void {
+    if (_debounceTimer === null) return
+    cancelPendingSave()
+    saveSession()
+  }
+
+  // A reload or close inside the debounce window must not bring back the superseded entry.
+  window.addEventListener('pagehide', flushPendingSave)
+  onScopeDispose(() => window.removeEventListener('pagehide', flushPendingSave))
+
   /**
    * Cancel any pending debounced save **without** removing the persisted
    * payload. Unlike {@link clearSession}, the stored key is left in place.
@@ -260,6 +280,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
    */
   function restoreSession(): SessionPayload | null {
     lastDropNotification.value = null
+    publishDrop(null)
 
     let raw: string | null = null
     try {
@@ -281,6 +302,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
       // unified INFO message rather than the silent-clear behaviour.
       clearSession()
       lastDropNotification.value = buildDropNotification('corrupt', 0)
+      publishDrop(lastDropNotification.value)
       return null
     }
 
@@ -298,6 +320,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
     // and a fresh session was started.
     clearSession()
     lastDropNotification.value = buildDropNotification(outcome.kind, outcome.storedVersion)
+    publishDrop(lastDropNotification.value)
     return null
   }
 
@@ -310,6 +333,12 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
     const n = lastDropNotification.value
     lastDropNotification.value = null
     return n
+  }
+
+  /** The pilot dismissed the restore notice: remove it from the shared interface. */
+  function dismissDropNotification(): void {
+    lastDropNotification.value = null
+    publishDrop(null)
   }
 
   // ── Watchers ──────────────────────────────────────────────────────────────
@@ -382,6 +411,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
     clearSession,
     restoreSession,
     consumeDropNotification,
+    dismissDropNotification,
     lastDropNotification,
     startWatching,
   }

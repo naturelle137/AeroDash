@@ -63,6 +63,8 @@
         <WeighingReportsSection
           v-model="weighingReports"
           section-id="wizard-weighing"
+          :source-unit="identityFields.sourceUnit"
+          :entry-states="weighingEntries"
         />
       </section>
 
@@ -143,7 +145,7 @@
           <div class="review-section">
             <h3>Weighing Reports</h3>
             <div v-for="(rep, i) in weighingReports" :key="i" class="review-item">
-              BEM {{ rep.bem }}, Empty CG {{ rep.emptyCg }}, valid from {{ rep.validFrom }}
+              BEM {{ rep.bem }}{{ unitSuffix(summaryUnits?.mass) }}, Empty CG {{ rep.emptyCg }}{{ unitSuffix(summaryUnits?.arm) }}, valid from {{ rep.validFrom }}
             </div>
           </div>
 
@@ -164,7 +166,7 @@
             <h3>Wind Limits</h3>
             <div v-if="windLimits.length === 0" class="review-empty">None entered.</div>
             <div v-for="(wl, i) in windLimits" :key="i" class="review-item">
-              {{ wl.component }} — {{ wl.value }} kt ({{ wl.classification }})
+              {{ wl.component }} — {{ wl.value }} {{ wl.unit ?? 'kt' }} ({{ wl.classification }})
             </div>
           </div>
 
@@ -257,6 +259,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import type { MomentUnit } from '@/core/domain/units'
 import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import type {
   AircraftProfile,
@@ -270,7 +273,11 @@ import type {
 import { sortEnvelopeCcw } from '@/core/logic/envelope-sort'
 import { useFleetStore } from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
-import { validateIcaoRegistration } from '../services/profile.validator'
+import {
+  envelopeComplete,
+  loadPointNumbersComplete,
+  validateIcaoRegistration,
+} from '../services/profile.validator'
 import IdentitySection, { type IdentityFields } from '../components/IdentitySection.vue'
 import { provideDecimalValidity } from '@/shared/composables/useDecimalValidity'
 import EnvelopeSection from '../components/EnvelopeSection.vue'
@@ -280,6 +287,7 @@ import BatteryPackSection from '../components/BatteryPackSection.vue'
 import WindLimitsSection from '../components/WindLimitsSection.vue'
 import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
 import { validPassengerProfile } from '../services/passenger-profile.validator'
+import { sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
 
 const router = useRouter()
@@ -350,14 +358,14 @@ const stepId = computed<StepId>(() => STEPS.value[currentStep.value]?.id ?? 'ide
 const certificationCategories = ref<AircraftProfileCertificationCategory[]>([
   {
     category: 'Normal',
-    mtom: 0,
+    mtom: Number.NaN,
     maxZeroFuelMass: null,
     graphType: 'arm',
     envelope: [
-      { armOrMoment: 0, mass: 0 },
-      { armOrMoment: 0, mass: 1 },
-      { armOrMoment: 1, mass: 1 },
-      { armOrMoment: 1, mass: 0 },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
+      { armOrMoment: Number.NaN, mass: Number.NaN },
     ],
   },
 ])
@@ -369,6 +377,18 @@ const weighingReports = ref<AircraftProfileWeighingReport[]>([
 const loadPoints = ref<AircraftProfileLoadPoint[]>([])
 
 const windLimits = ref<AircraftProfileWindLimit[]>([])
+const weighingEntries = ref<{ mode: 'cg' | 'moment'; unit: MomentUnit; moment: number | null; key: number; bemInvalid: boolean }[]>([])
+watch(() => identityFields.value.sourceUnit, () => {
+  weighingReports.value = weighingReports.value.map((row, idx) => {
+    const state = weighingEntries.value[idx]
+    if (state?.mode !== 'moment') return row
+    state.moment = null
+    state.key++
+    return { ...row, emptyCg: Number.NaN }
+  })
+})
+
+const summaryUnits = computed(() => sourceUnitLabels(identityFields.value.sourceUnit))
 const passengerProfiles = ref<AircraftProfilePassengerProfile[]>([])
 
 // Distinct certification category names (Normal / Utility / Aerobatic) feeding
@@ -418,7 +438,7 @@ const identityValid = computed(() => {
 
 const envelopeValid = computed(() => {
   return certificationCategories.value.every(
-    (cat) => cat.mtom > 0 && cat.envelope.length >= 4 && cat.envelope.length <= 20,
+    (cat) => envelopeComplete(cat),
   )
 })
 
@@ -432,7 +452,9 @@ const weighingValid = computed(() => {
 })
 
 // Load stations is optional.
-const loadStationsValid = computed(() => passengerProfiles.value.every(validPassengerProfile))
+const loadStationsValid = computed(
+  () => passengerProfiles.value.every(validPassengerProfile) && loadPoints.value.every(loadPointNumbersComplete),
+)
 
 // Battery pack only needs to validate when present (electric). Usable energy
 // must be > 0 and reserve must be strictly below usable energy — mirrors the
@@ -765,7 +787,9 @@ async function onSave(): Promise<void> {
   color: var(--color-primary, #3b82f6);
   font-size: 0.875rem;
   cursor: pointer;
-  padding: 0;
+  padding: 0 0.5rem 0 0;
+  min-height: 44px;
+  min-width: 44px;
   align-self: flex-start;
 }
 
@@ -793,6 +817,7 @@ h1 {
   align-items: center;
   gap: 0.25rem;
   padding: 0.625rem 0.5rem;
+  min-height: 44px;
   background: none;
   border: none;
   border-right: 1px solid var(--color-border, #e5e7eb);
@@ -983,6 +1008,7 @@ h1 {
 }
 
 .btn {
+  min-height: 44px;
   padding: 0.5rem 1.25rem;
   border: none;
   border-radius: 4px;
@@ -1024,5 +1050,10 @@ h1 {
   .wizard-footer {
     bottom: var(--nav-bottom-height);
   }
+}
+
+/* Keep focused fields clear of the sticky footer (and bottom nav on mobile). */
+:global(html:has(.wizard-footer)) {
+  scroll-padding-bottom: calc(10rem + var(--nav-bottom-height, 0px));
 }
 </style>

@@ -8,7 +8,10 @@
     </p>
 
     <div class="field-group">
-      <label :for="`${sectionId}-usable-energy`">Usable Energy (kWh)</label>
+      <span class="label-row">
+        <label :for="`${sectionId}-usable-energy`">Usable Energy (kWh)</label>
+        <InfoPopover term="usableEnergy" />
+      </span>
       <DecimalInput
         :id="`${sectionId}-usable-energy`"
         :model-value="modelValue.usableEnergyKwh"
@@ -25,7 +28,10 @@
     </div>
 
     <div class="field-group">
-      <label :for="`${sectionId}-reserve-floor`">Reserve Floor (kWh)</label>
+      <span class="label-row">
+        <label :for="`${sectionId}-reserve-floor`">Reserve Floor (kWh)</label>
+        <InfoPopover term="reserveFloor" />
+      </span>
       <DecimalInput
         :id="`${sectionId}-reserve-floor`"
         :model-value="modelValue.reserveFloorKwh"
@@ -70,6 +76,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { computed } from 'vue'
 import type { AircraftProfileBatteryPack } from '@/core/adapters/aircraft.schema'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
@@ -119,6 +126,13 @@ const reserveFloorError = computed<string>(() => {
 </script>
 
 <style scoped>
+.label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.25rem;
+}
+
 .battery-pack-section {
   display: flex;
   flex-direction: column;
@@ -167,4 +181,13 @@ const reserveFloorError = computed<string>(() => {
   font-size: 0.75rem;
   color: var(--color-text-secondary, #6b7280);
 }
+
+.field-group :deep(input),
+.field-group :deep(select) {
+  box-sizing: border-box;
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 1rem;
+}
+
 </style>

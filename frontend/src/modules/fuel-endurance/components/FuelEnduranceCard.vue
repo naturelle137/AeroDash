@@ -1,22 +1,61 @@
 <script setup lang="ts">
 import { ambiguousCommaMessage } from '../services/planning-decimal'
+import TripTimeHelper from './TripTimeHelper.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
+import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
+import { FUEL_VOLUME_LABELS, FUEL_VOLUME_UNITS, formatFuelVolume, type FuelVolumeUnit } from '@/core/logic/unit-preferences'
+import { massToDisplay } from '@/core/logic/mb-display-units'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { FUEL_UNIT_LABELS, useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
 const units = Object.entries(FUEL_UNIT_LABELS) as [keyof typeof FUEL_UNIT_LABELS, string][]
+const resultUnits = useLoadedUnitPreferences()
+const store = useMassBalanceStore()
+// Display only (REQ-SYS-051): rounded from the unrounded kg value in the selected unit.
+const up = (kg: number) => `${formatMassConservativeNonZero(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
+const down = (kg: number) => `${formatFuelConservativeNonZero(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
 const props = defineProps<{ planning?: FuelPlanning }>()
-const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, format, presentation } = props.planning ?? useFuelPlanning()
+const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, arrivalCgDisplay, presentation } = props.planning ?? useFuelPlanning()
+// A different aircraft or shortfall is a changed warning, so it reappears after dismissal.
+const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find(row => row.label === 'Fuel shortfall')?.value}`
+function chooseVolume(event: Event): void {
+  const value = (event.target as HTMLSelectElement).value
+  resultUnits.set('fuelVolume', (FUEL_VOLUME_UNITS as readonly string[]).includes(value) ? value as FuelVolumeUnit : undefined)
+}
+// Volume is shown only with the selected unit and a valid uniform density; mass stays the basis.
+function volume(kg: number, round: 'down' | 'up'): string {
+  const unit = resultUnits.preferences.fuelVolume
+  return unit && density.value?.ok ? ` (${formatFuelVolume(kg, density.value.densityKgPerL, unit, round)})` : ''
+}
+function rowVolume(label: string): string {
+  if (!plan.value) return ''
+  switch (label) {
+    case 'Trip fuel': return volume(plan.value.tripFuelKg, 'up')
+    case 'Required reserve fuel': return volume(plan.value.reserveFuelKg, 'up')
+    case 'Fuel shortfall': return volume(-plan.value.marginKg, 'up')
+    case 'Remaining after trip + reserve': return volume(plan.value.marginKg, 'down')
+    default: return ''
+  }
+}
 </script>
 
 <template>
   <div class="fuel-planner">
 
     <p v-if="fuel.ok" data-testid="usable-fuel">
-      Usable fuel <InfoPopover term="usableFuel" />: {{ formatFuelConservativeNonZero(fuel.usableFuelKg) }} kg. Excluded unusable fuel:
+      Usable fuel <InfoPopover term="usableFuel" />: {{ formatFuelConservativeNonZero(fuel.usableFuelKg) }} kg{{ volume(fuel.usableFuelKg, 'down') }}. Excluded unusable fuel:
       {{ formatMassConservativeNonZero(fuel.excludedUnusableKg) }} kg.
     </p>
     <p v-else role="status">{{ fuel.reason }}</p>
     <p role="status" data-testid="trip-path">Trip burn path: {{ pathAssessment.replace(/\.$/, '') }}. Based on the selected burn sequence and entered tank geometry; verify against the aircraft POH/AFM. This does not determine operational or landing suitability.</p>
+    <div v-if="fuel.ok" class="plan-field">
+      <label for="fe-volume-display">Show fuel volumes in</label>
+      <select id="fe-volume-display" :value="resultUnits.preferences.fuelVolume ?? ''" @change="chooseVolume($event)">
+        <option value="">Mass only</option>
+        <option v-for="unit in FUEL_VOLUME_UNITS" :key="unit" :value="unit">{{ FUEL_VOLUME_LABELS[unit] }}</option>
+      </select>
+    </div>
     <fieldset :disabled="!fuel.ok">
       <legend>Manual fuel plan</legend>
       <InfoPopover term="fuelPlan" />
@@ -58,6 +97,7 @@ const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit
           <label for="fe-trip">Planned flight duration (min)</label> <InfoPopover term="flightDuration" />
           <input id="fe-trip" v-model="trip" type="text" inputmode="decimal" />
         </div>
+        <TripTimeHelper :helper="tripHelper" id-prefix="fe-helper" duration-label="planned flight duration" />
         <div class="plan-field">
           <label for="fe-reserve">Reserve duration (min)</label> <InfoPopover term="reserveDuration" />
           <input id="fe-reserve" v-model="reserve" type="text" inputmode="decimal" />
@@ -85,23 +125,23 @@ const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit
       <dl v-if="plan">
         <template v-for="row in presentation.rows.filter(r => ['Total endurance', 'Trip fuel', 'Required reserve fuel', 'Trip + reserve fuel', 'Fuel shortfall', 'Remaining after trip + reserve'].includes(r.label))" :key="row.label">
           <dt>{{ row.label }} <InfoPopover v-if="row.label === 'Required reserve fuel'" term="reserveFuel" /></dt>
-          <dd :class="{ warned: row.warnings?.length }">{{ row.value }}<p v-for="warning in row.warnings" :key="warning">{{ warning }}</p></dd>
+          <dd :class="{ warned: row.warnings?.length }">{{ row.value }}{{ rowVolume(row.label) }}<p v-for="warning in row.warnings" :key="warning">{{ warning }}</p></dd>
         </template>
       </dl>
       <section v-if="arrival?.ok" aria-label="Estimated trip arrival" aria-live="polite">
         <h3>Estimated trip arrival <InfoPopover term="arrivalEstimate" /></h3>
         <dl>
           <dt>Takeoff mass</dt>
-          <dd>{{ formatMassConservativeNonZero(arrival.takeoffMassKg) }} kg</dd>
+          <dd>{{ up(arrival.takeoffMassKg) }}</dd>
           <dt>Trip fuel burned</dt>
-          <dd>{{ formatMassConservativeNonZero(arrival.tripFuelKg) }} kg</dd>
+          <dd>{{ up(arrival.tripFuelKg) }}</dd>
           <dt>Estimated arrival mass</dt>
-          <dd>{{ formatMassConservativeNonZero(arrival.arrivalMassKg) }} kg</dd>
+          <dd>{{ up(arrival.arrivalMassKg) }}</dd>
           <dt>Usable fuel remaining on arrival</dt>
-          <dd>{{ formatFuelConservativeNonZero(arrival.remainingFuelKg) }} kg</dd>
+          <dd>{{ down(arrival.remainingFuelKg) }}{{ volume(arrival.remainingFuelKg, 'down') }}</dd>
           <template v-if="arrivalCg?.ok">
             <dt>Estimated arrival CG</dt>
-            <dd data-testid="arrival-cg">{{ format(arrivalCg.arrivalCgM) }} m</dd>
+            <dd data-testid="arrival-cg">{{ arrivalCgDisplay(arrivalCg.arrivalCgM).value }} {{ arrivalCgDisplay(arrivalCg.arrivalCgM).unit }}</dd>
           </template>
         </dl>
         <p v-if="arrivalCg && !arrivalCg.ok" role="status">
@@ -120,7 +160,10 @@ const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit
         Endurance = usable kg ÷ kg/h × 60. Required fuel = (trip min + reserve min) ÷ 60 × kg/h.
         Margin = usable − required kg.
       </p>
-      <p v-for="warning in presentation.warnings" :key="warning" role="alert">{{ warning }}</p>
+      <template v-for="warning in presentation.warnings" :key="warning">
+        <DismissibleWarning v-if="warning.startsWith('WARN-FE-001')" :key="shortfallKey()" :message="warning" dismiss-label="Dismiss fuel shortfall warning" />
+        <p v-else role="alert">{{ warning }}</p>
+      </template>
       <p>
         Arithmetic planning aid only. Verify against your aircraft POH/AFM. This does not assess
         operational or landing suitability. Estimated
@@ -195,7 +238,7 @@ dd {
 p {
   line-height: 1.5;
 }
-[role='alert'] {
+p[role='alert'] {
   padding: var(--space-3);
   background: var(--color-warning-bg);
   color: var(--color-text);

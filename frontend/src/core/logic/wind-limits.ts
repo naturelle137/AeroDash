@@ -1,13 +1,26 @@
 import type { AircraftProfileWindLimit } from '../adapters/aircraft.schema'
-import { computeWindComponents, knotsPerUnit, reconcileReferences, type WindComponentInput } from './wind-components'
+import { windLimitToDisplay } from './unit-preferences'
+import { computeWindComponents, knotsPerUnit, reconcileReferences, type WindComponentInput, type WindSpeedUnit } from './wind-components'
 
-export function compareWindLimits(input: WindComponentInput, limits?: AircraftProfileWindLimit[], gustSource: 'pilot' | 'retrieved' = 'pilot') {
-  const steady = compare(input, limits, 'manual wind')
-  const gust = computeWindComponents(input).status === 'valid' ? input.gustSpeed?.trim() : undefined
-  return gust ? [...steady, ...compare({ ...input, windSpeed: gust }, limits, gustSource === 'retrieved' ? 'retrieved gust' : 'manual gust')] : steady
+/** Stored unit of a wind limit; profiles saved without one are in kt. */
+export const windLimitUnit = (limit: Pick<AircraftProfileWindLimit, 'unit'>): WindSpeedUnit => limit.unit ?? 'kt'
+
+/** Limit in knots, for comparison only. */
+export const windLimitKnots = (limit: Pick<AircraftProfileWindLimit, 'value' | 'unit'>): number => limit.value * knotsPerUnit(windLimitUnit(limit))
+
+/** Selector conversion of a stored limit; rounds down to 0.01 so a converted limit is never higher than the entered one. */
+export function convertWindLimitValue(value: number, from: WindSpeedUnit, to: WindSpeedUnit): number {
+  if (!Number.isFinite(value) || from === to) return value
+  return Math.floor(value * knotsPerUnit(from) / knotsPerUnit(to) * 100 + 1e-9) / 100
 }
 
-function compare(input: WindComponentInput, limits: AircraftProfileWindLimit[] | undefined, provenance: string) {
+export function compareWindLimits(input: WindComponentInput, limits?: AircraftProfileWindLimit[], gustSource: 'pilot' | 'retrieved' = 'pilot', displayUnit?: WindSpeedUnit) {
+  const steady = compare(input, limits, 'manual wind', displayUnit)
+  const gust = computeWindComponents(input).status === 'valid' ? input.gustSpeed?.trim() : undefined
+  return gust ? [...steady, ...compare({ ...input, windSpeed: gust }, limits, gustSource === 'retrieved' ? 'retrieved gust' : 'manual gust', displayUnit)] : steady
+}
+
+function compare(input: WindComponentInput, limits: AircraftProfileWindLimit[] | undefined, provenance: string, displayUnit?: WindSpeedUnit) {
   const result = computeWindComponents(input)
   if (result.status !== 'valid' || !limits) return []
   const speed = Number(input.windSpeed.replace(',', '.'))
@@ -19,8 +32,10 @@ function compare(input: WindComponentInput, limits: AircraftProfileWindLimit[] |
     if (!(limit.component in values) || !Number.isFinite(limit.value) || limit.value < 0 || !['Limit', 'Demonstrated'].includes(limit.classification)) return []
     const component = limit.component as keyof typeof values
     const value = values[component]
-    if (value === undefined || value <= limit.value + 1e-10) return []
+    if (value === undefined || value <= windLimitKnots(limit) + 1e-10) return []
     const severity = limit.classification === 'Limit' ? 'CRITICAL' : 'WARNING'
-    return [{ id: severity === 'CRITICAL' ? 'CRIT-WX-001' : 'WARN-WX-001', severity, component, provenance, message: `${labels[component]} exceeds ${limit.classification} ${limit.value} kt (${provenance}).` }]
+    const unit = windLimitUnit(limit)
+    const converted = displayUnit && displayUnit !== 'kt' && displayUnit !== unit ? ` (${windLimitToDisplay(windLimitKnots(limit), displayUnit).toFixed(1)} ${displayUnit})` : ''
+    return [{ id: severity === 'CRITICAL' ? 'CRIT-WX-001' : 'WARN-WX-001', severity, component, provenance, message: `${labels[component]} exceeds ${limit.classification} ${limit.value} ${unit}${converted} (${provenance}).` }]
   })
 }

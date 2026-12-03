@@ -75,6 +75,8 @@ function mountChart(opts: {
   graphType?: 'arm' | 'moment'
   severity?: Severity
   print?: boolean
+  massUnit?: 'kg' | 'lb'
+  armUnit?: 'm' | 'in' | 'ft'
 }) {
   return mount(CGEnvelopeChart, {
     props: {
@@ -83,6 +85,8 @@ function mountChart(opts: {
       graphType: opts.graphType ?? 'arm',
       severity: opts.severity ?? null,
       print: opts.print,
+      massUnit: opts.massUnit,
+      armUnit: opts.armUnit,
     },
   })
 }
@@ -752,5 +756,32 @@ describe('CGEnvelopeChart — burn sequences', () => {
     const result = buildResult({ burnPaths: [path('A', 1.9), path('B', 1.92)], burnDownRegion: region })
     const wrapper = mountChart({ result, severity: 'success', print: true })
     expect(wrapper.find('[data-testid="cg-burn-region"]').attributes('fill')).toBe('url(#print-cg-burn-region)')
+  })
+})
+
+describe('CGEnvelopeChart — display units', () => {
+  const texts = (w: ReturnType<typeof mountChart>, sel: string) => w.findAll(sel).map((t) => t.text())
+
+  it.each([
+    ['kg', 'm', 'arm', 'CG Arm (m)', 'Mass (kg)', 'TOM 520.0 kg'],
+    ['lb', 'in', 'arm', 'CG Arm (in)', 'Mass (lb)', 'TOM 1146.5 lb'],
+    ['lb', 'ft', 'arm', 'CG Arm (ft)', 'Mass (lb)', 'TOM 1146.5 lb'],
+    ['lb', 'in', 'moment', 'CG Moment (in-lb)', 'Mass (lb)', 'TOM 1146.5 lb'],
+    ['lb', 'ft', 'moment', 'CG Moment (ft-lb)', 'Mass (lb)', 'TOM 1146.5 lb'],
+  ] as const)('labels %s/%s %s', (massUnit, armUnit, graphType, x, y, tom) => {
+    const w = mountChart({ result: buildResult(), severity: 'success', massUnit, armUnit, graphType })
+    const axis = texts(w, 'text.axis-label')
+    expect(axis).toEqual([x, y])
+    expect(w.find('svg').attributes('aria-label')).toContain(tom)
+  })
+
+  it('keeps geometry unchanged and places converted ticks at their SI position', () => {
+    const si = mountChart({ result: buildResult(), severity: 'success' })
+    const lb = mountChart({ result: buildResult(), severity: 'success', massUnit: 'lb', armUnit: 'in' })
+    expect(lb.find('[data-testid="cg-envelope-polygon"]').attributes('points')).toBe(
+      si.find('[data-testid="cg-envelope-polygon"]').attributes('points'),
+    )
+    const yTicks = texts(lb, 'text.tick-text').map(Number)
+    expect(yTicks.some((v) => v >= 1000)).toBe(true)
   })
 })

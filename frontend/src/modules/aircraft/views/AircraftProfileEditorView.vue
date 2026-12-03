@@ -92,6 +92,7 @@
         <WeighingReportsSection
           v-model="weighingReports"
           :section-id="`${profileId}-weighing`"
+          :source-unit="draft?.sourceUnit"
         />
       </AccordionSection>
 
@@ -182,7 +183,11 @@ import type {
 import { sortEnvelopeCcw } from '@/core/logic/envelope-sort'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
 import { useFleetStore } from '../stores/fleet.store'
-import { validateIcaoRegistration } from '../services/profile.validator'
+import {
+  envelopeComplete,
+  loadPointNumbersComplete,
+  validateIcaoRegistration,
+} from '../services/profile.validator'
 import AccordionSection from '../components/AccordionSection.vue'
 import IdentitySection, { type IdentityFields } from '../components/IdentitySection.vue'
 import OperatingCostSection from '../components/OperatingCostSection.vue'
@@ -416,15 +421,14 @@ const canSave = computed(() => {
   if (!weighingOk) return false
   const loadPointsOk = d.loadPoints.every((lp) => {
     if (lp.name.trim() === '') return false
-    const armOk = (lp.arm !== null) !== (lp.armLookup.length > 0)
-    if (!armOk) return false
+    if (!loadPointNumbersComplete(lp)) return false
     if (lp.fuelTank && lp.fuelTank.permissibleFuelTypes.length === 0) return false
     return true
   })
   if (!loadPointsOk) return false
   // Validate certificationCategories
   const envelopeOk = d.certificationCategories.every(
-    (cat) => cat.mtom > 0 && cat.envelope.length >= 4 && cat.envelope.length <= 20,
+    (cat) => envelopeComplete(cat),
   )
   if (!envelopeOk) return false
   // Electric profiles must carry a valid battery pack — mirrors the Zod
@@ -622,7 +626,9 @@ async function onSave(): Promise<void> {
   color: var(--color-primary, #3b82f6);
   font-size: 0.875rem;
   cursor: pointer;
-  padding: 0;
+  padding: 0 0.5rem 0 0;
+  min-height: 44px;
+  min-width: 44px;
 }
 
 h1 {
@@ -715,6 +721,7 @@ h1 {
 }
 
 .btn {
+  min-height: 44px;
   padding: 0.5rem 1rem;
   border: none;
   border-radius: 4px;
@@ -741,5 +748,10 @@ h1 {
   background: var(--color-surface-alt, #f3f4f6);
   color: var(--color-text, #212121);
   border: 1px solid var(--color-border, #d1d5db);
+}
+
+/* Keep focused fields clear of the sticky footer (and bottom nav on mobile). */
+:global(html:has(.editor-footer)) {
+  scroll-padding-bottom: calc(10rem + var(--nav-bottom-height, 0px));
 }
 </style>

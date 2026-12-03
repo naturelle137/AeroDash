@@ -213,6 +213,7 @@ const modules: Module[] = [
 }
 
 .hero__inner {
+  position: relative; /* Keeps logo and copy above the decorative glow. */
   display: flex;
   align-items: flex-start;
   gap: var(--space-5);
@@ -220,7 +221,6 @@ const modules: Module[] = [
 
 .hero__logo-wrap {
   flex-shrink: 0;
-  /* No filter here: it would isolate the logo from blend-mode backdrop merging. */
 }
 
 .hero__copy {

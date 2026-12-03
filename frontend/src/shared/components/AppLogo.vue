@@ -47,15 +47,8 @@ const src = (theme: 'light' | 'dark'): string => `${base}brand/${kind()}-${theme
   flex-shrink: 0;
 }
 
-/* The artwork ships on an opaque light/dark backdrop; blending lets that backdrop
-   merge into the themed surface instead of showing as a box. */
-.app-logo__img--light {
-  mix-blend-mode: multiply;
-}
-
 .app-logo__img--dark {
   display: none;
-  mix-blend-mode: screen;
 }
 </style>
 

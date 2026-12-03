@@ -1,6 +1,7 @@
 import { obstacleGradient } from '@/core/logic/obstacle-gradient'
 import type { Notification } from '@/core/domain/notification.schema'
 import { ambiguousCommaMessage } from '@/core/logic/decimal-text'
+import { DEFAULT_UNIT_PREFERENCES, type UnitPreferences } from '@/core/logic/unit-preferences'
 import { parseLookupNumber } from './poh-inspection'
 
 export const OBSTACLE_UNITS = ['ft', 'm'] as const
@@ -8,7 +9,10 @@ export type ObstacleUnit = typeof OBSTACLE_UNITS[number]
 
 export type ObstacleInput = { height: string; heightUnit: ObstacleUnit; distance: string; distanceUnit: ObstacleUnit }
 
-export const emptyObstacleInput = (): ObstacleInput => ({ height: '', heightUnit: 'ft', distance: '', distanceUnit: 'ft' })
+/** An empty entry starts in the saved field-elevation (height) and runway-distance (distance) units. */
+export const emptyObstacleInput = (
+  { fieldElevation, runwayDistance }: Pick<UnitPreferences, 'fieldElevation' | 'runwayDistance'> = DEFAULT_UNIT_PREFERENCES,
+): ObstacleInput => ({ height: '', heightUnit: fieldElevation, distance: '', distanceUnit: runwayDistance })
 
 export type ObstacleAssessment =
   | { status: 'none' }

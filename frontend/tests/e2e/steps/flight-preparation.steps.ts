@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
-const { When, Then } = createBdd()
+const { Given, When, Then } = createBdd()
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
@@ -367,4 +367,45 @@ Then('the load station table is headed in pounds, inches and inch-pounds', async
   await expect(page.getByTestId('load-station-table').getByRole('columnheader')).toHaveText([
     'Station', 'Mass (lb)', 'Arm (in)', 'Moment (in-lb)',
   ])
+})
+
+Given('the pilot has saved the runway {string} {string} with source {string}', async ({ page }, aerodrome: string, designator: string, source: string) => {
+  const record = { schemaVersion: 5, savedAt: '2026-11-12T10:00:00.000Z', runway: {
+    aerodrome, designator, tora: { value: 900, unit: 'm' }, lda: { value: 800, unit: 'm' }, fieldElevation: { value: 100, unit: 'm' },
+    surface: { type: 'paved', condition: 'dry' }, source } }
+  await page.evaluate((value) => localStorage.setItem('aerodash.performance.manual-runway.v1', value), JSON.stringify(record))
+  await page.reload()
+})
+
+Then('the review lists the saved runway as unverified', async ({ page }) => {
+  const review = page.getByRole('region', { name: 'Unverified data review' })
+  await expect(review.getByRole('cell', { name: 'Airport runway · TORA' })).toBeVisible()
+})
+
+When('the pilot marks all as verified', async ({ page }) => {
+  await page.getByRole('button', { name: 'Mark all as Verified' }).click()
+})
+
+Then('the briefing pack preview is invalidated without acknowledgment', async ({ page }) => {
+  await expect(page.getByText('Preview invalidated')).toBeVisible()
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+})
+
+When('the pilot opens the briefing pack again', async ({ page }) => {
+  await page.getByRole('button', { name: 'Back to preparation' }).click()
+  await page.getByRole('button', { name: 'Briefing Pack' }).click()
+})
+
+Then('the saved runway is printed as verified and the aircraft profile stays unverified', async ({ page }) => {
+  const sheet = page.getByRole('dialog', { name: 'Briefing Pack preview' })
+  await expect(sheet.getByRole('region', { name: 'Current manual runway' })).toContainText('Verified against the entered source')
+  await expect(sheet.getByRole('region', { name: 'Current manual runway' })).not.toContainText('[UNVERIFIED]')
+  await expect(sheet).toContainText('Calculation based on unverified external data')
+})
+
+Then('the envelope chart is labelled in pounds and inches', async ({ page }) => {
+  const chart = page.getByRole('img', { name: /^CG Envelope Chart.* lb/ })
+  await expect(chart).toBeVisible()
+  await expect(chart.getByText('CG Arm (in)', { exact: true })).toBeVisible()
+  await expect(chart.getByText('Mass (lb)', { exact: true })).toBeVisible()
 })

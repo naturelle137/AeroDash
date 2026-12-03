@@ -441,7 +441,7 @@ When saved preferences or runway declarations reopen, the system shall preserve 
 
 ### REQ-PF-078: Session numeric conditions
 
-When the page reloads, the system shall start numeric pressure-altitude and QNH inputs empty.
+When the page reloads without a saved preparation draft to restore, the system shall start numeric pressure-altitude and QNH inputs empty.
 
 **Status:** Implemented. Tests: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`, `frontend/src/modules/performance/composables/pressure-altitude-input.int.spec.ts`.
 

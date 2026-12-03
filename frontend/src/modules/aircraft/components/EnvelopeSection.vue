@@ -38,17 +38,21 @@
 
       <!-- MTOM -->
       <div class="field-group">
-        <label :for="`${sectionId}-mtom-${catIdx}`">
-          MTOM (Maximum Take-Off Mass){{ unitSuffix(units?.mass) }} <span class="required-tag">*</span>
-        </label>
+        <span class="label-row">
+          <label :for="`${sectionId}-mtom-${catIdx}`">
+            MTOM (Maximum Take-Off Mass){{ unitSuffix(units?.mass) }} <span class="required-tag">*</span>
+          </label>
+          <InfoPopover term="maxTakeoffMass" :context="`Category ${catIdx + 1}`" />
+        </span>
         <DecimalInput
           :id="`${sectionId}-mtom-${catIdx}`"
           :model-value="cat.mtom"
           :min="0.001"
+          required
           thousands-ambiguous
           ambiguity-label="MTOM"
           placeholder="e.g. 650"
-          @update:model-value="(v) => patchCategory(catIdx, { mtom: v ?? 0.001 })"
+          @update:model-value="(v) => patchCategory(catIdx, { mtom: v ?? Number.NaN })"
         />
         <span v-if="cat.mtom <= 0" class="field-error" role="alert">
           MTOM must be greater than 0.
@@ -74,7 +78,10 @@
 
       <!-- Graph type -->
       <div class="field-group">
-        <span class="field-label">Envelope Graph Type</span>
+        <span class="label-row">
+          <span class="field-label">Envelope Graph Type</span>
+          <InfoPopover term="envelopeBasis" :context="`Category ${catIdx + 1}`" />
+        </span>
         <div class="radio-group">
           <label class="radio-label">
             <input
@@ -119,10 +126,11 @@
                   :id="`${sectionId}-env-arm-${catIdx}-${ptIdx}`"
                   :model-value="pt.armOrMoment"
                   :aria-label="(cat.graphType === 'arm' ? 'Arm' : 'Moment') + ' for point ' + (ptIdx + 1) + unitSuffix(armOrMomentUnit(cat))"
+                  required
                   :thousands-ambiguous="cat.graphType !== 'arm'"
                   ambiguity-label="Envelope moment"
                   placeholder="0.000"
-                  @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { armOrMoment: v ?? 0 })"
+                  @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { armOrMoment: v ?? Number.NaN })"
                 />
               </td>
               <td>
@@ -130,10 +138,11 @@
                   :id="`${sectionId}-env-mass-${catIdx}-${ptIdx}`"
                   :model-value="pt.mass"
                   :aria-label="'Mass for point ' + (ptIdx + 1) + unitSuffix(units?.mass)"
+                  required
                   thousands-ambiguous
                   ambiguity-label="Envelope mass"
                   placeholder="0"
-                  @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { mass: v ?? 0 })"
+                  @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { mass: v ?? Number.NaN })"
                 />
               </td>
               <td>
@@ -181,6 +190,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import type { AircraftProfileCertificationCategory } from '@/core/adapters/aircraft.schema'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
 import { computed } from 'vue'
@@ -225,7 +235,7 @@ function patchEnvelopePoint(
 function addEnvelopePoint(catIdx: number): void {
   const cat = props.modelValue[catIdx]
   if (!cat || cat.envelope.length >= 20) return
-  patchCategory(catIdx, { envelope: [...cat.envelope, { armOrMoment: 0, mass: 0 }] })
+  patchCategory(catIdx, { envelope: [...cat.envelope, { armOrMoment: Number.NaN, mass: Number.NaN }] })
 }
 
 function removeEnvelopePoint(catIdx: number, ptIdx: number): void {
@@ -237,15 +247,10 @@ function removeEnvelopePoint(catIdx: number, ptIdx: number): void {
 function addCategory(): void {
   const newCat: AircraftProfileCertificationCategory = {
     category: 'Normal',
-    mtom: 1,
+    mtom: Number.NaN,
     maxZeroFuelMass: null,
     graphType: 'arm',
-    envelope: [
-      { armOrMoment: 0, mass: 0 },
-      { armOrMoment: 0, mass: 1 },
-      { armOrMoment: 1, mass: 1 },
-      { armOrMoment: 1, mass: 0 },
-    ],
+    envelope: Array.from({ length: 4 }, () => ({ armOrMoment: Number.NaN, mass: Number.NaN })),
   }
   emit('update:modelValue', [...props.modelValue, newCat])
 }
@@ -260,6 +265,13 @@ function removeCategory(idx: number): void {
 </script>
 
 <style scoped>
+.label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.25rem;
+}
+
 .envelope-section {
   display: flex;
   flex-direction: column;
@@ -303,8 +315,12 @@ function removeCategory(idx: number): void {
   color: var(--color-text, #111827);
 }
 
-.field-group input,
+.field-group :deep(input),
 .field-group select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
   padding: 0.375rem 0.5rem;
   border: 1px solid var(--color-border, #d1d5db);
   border-radius: 4px;
@@ -336,6 +352,13 @@ function removeCategory(idx: number): void {
   font-size: 0.875rem;
   color: var(--color-text, #111827);
   cursor: pointer;
+  min-height: 44px;
+}
+
+.radio-label input {
+  width: 1.5rem;
+  height: 1.5rem;
+  min-height: 0;
 }
 
 .envelope-table-wrap {
@@ -346,8 +369,20 @@ function removeCategory(idx: number): void {
 
 .envelope-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.875rem;
+}
+
+.envelope-table th:last-child,
+.envelope-table td:last-child {
+  width: 44px;
+  padding-inline: 0.25rem;
+}
+
+.envelope-table th:not(:last-child),
+.envelope-table td:not(:last-child) {
+  padding-inline: 0.25rem;
 }
 
 .envelope-table th,
@@ -363,8 +398,11 @@ function removeCategory(idx: number): void {
   background: var(--color-surface, #ffffff);
 }
 
-.envelope-table td input {
+.envelope-table td :deep(input) {
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  min-height: 44px;
   padding: 0.25rem 0.375rem;
   border: 1px solid var(--color-border, #d1d5db);
   border-radius: 3px;
@@ -381,6 +419,8 @@ function removeCategory(idx: number): void {
   color: var(--color-critical, #dc2626);
   cursor: pointer;
   font-size: 0.75rem;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .btn-remove-row:disabled {
@@ -397,6 +437,7 @@ function removeCategory(idx: number): void {
   color: var(--color-text, #111827);
   cursor: pointer;
   font-size: 0.875rem;
+  min-height: 44px;
 }
 
 .btn-add-row:disabled {
@@ -414,6 +455,7 @@ function removeCategory(idx: number): void {
   cursor: pointer;
   font-size: 0.875rem;
   font-weight: 500;
+  min-height: 44px;
 }
 
 .btn-remove-cat {
@@ -424,6 +466,7 @@ function removeCategory(idx: number): void {
   color: var(--color-critical, #dc2626);
   cursor: pointer;
   font-size: 0.8125rem;
+  min-height: 44px;
 }
 
 .btn-remove-cat:disabled {

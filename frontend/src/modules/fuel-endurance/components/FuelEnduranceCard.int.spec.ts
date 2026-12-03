@@ -5,10 +5,14 @@ import { nextTick } from 'vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
 import { syntheticFuelContext } from '../services/synthetic-fuel.fixture'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import FuelEnduranceCard from './FuelEnduranceCard.vue'
+import { useFuelPlanning } from '../services/use-fuel-planning'
+
+beforeEach(() => localStorage.clear())
 
 describe('fuel plan with live M&B store', () => {
-  beforeEach(() => setActivePinia(createPinia()))
+  beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
   async function setup() {
     const store = useMassBalanceStore()
     store.loadProfile(AircraftContextSchema.parse(syntheticFuelContext()))
@@ -162,6 +166,32 @@ describe('fuel plan with live M&B store', () => {
     expect(arrival().exists()).toBe(false)
     expect(wrapper.text()).toContain('Valid current Mass & Balance loading is required')
   })
+  it('shows arrival masses in the selected result mass unit, up for masses and down for fuel (REQ-SYS-051)', async () => {
+    const store = useMassBalanceStore()
+    const aircraft = AircraftContextSchema.parse(syntheticFuelContext())
+    aircraft.sourceUnit = 'kg'
+    aircraft.weighingReports[0]!.basicEmptyMass = 560
+    store.loadProfile(aircraft)
+    useLoadedUnitPreferences().set('resultMass', 'lb')
+    const wrapper = mount(FuelEnduranceCard)
+    await wrapper.get('#fe-method').setValue('duration')
+    const values = () => wrapper.findAll('[aria-label="Estimated trip arrival"] dd:not([data-testid="arrival-cg"])').map((dd) => dd.text())
+    await wrapper.get('#fe-consumption').setValue('10')
+    await wrapper.get('#fe-trip').setValue('120')
+    await wrapper.get('#fe-reserve').setValue('30')
+    // 600 kg = 1322.77 lb, 20 kg = 44.09 lb, 580 kg = 1278.68 lb
+    expect(values()).toEqual(['1322.8 lb', '44.1 lb', '1278.7 lb', '44.0 lb'])
+    // 600.01 kg = 1322.7967 lb: one step above 1322.7 shows 1322.8 up; remaining 20.01 kg = 44.1 lb stays floored
+    // 600.0001 kg = 1322.7706 lb: a value just across the 1322.7 step rounds up to 1322.8
+    store.updateStationWeight(0, 50.0001)
+    await nextTick()
+    expect(values()[0]).toBe('1322.8 lb')
+    // remaining fuel just below 44.1 lb (20.0000 kg = 44.0924 lb) floors to 44.0, never up
+    expect(values()[3]).toBe('44.0 lb')
+    useLoadedUnitPreferences().set('resultMass', 'kg')
+    await nextTick()
+    expect(values()[0]).toBe('600.1 kg')
+  })
   it.each(['duration', 'direct'])('uses category-filtered tanks in %s mode', async (method) => {
     const store = useMassBalanceStore()
     const aircraft = AircraftContextSchema.parse(syntheticFuelContext())
@@ -261,6 +291,34 @@ describe('fuel plan with live M&B store', () => {
       expect(wrapper.find('[aria-label="Fuel planning results"]').exists()).toBe(false)
     },
   )
+  it('dismisses the shortfall alert and shows it again when changed or recurring (REQ-UI-030)', async () => {
+    const { store, wrapper } = await setup()
+    const alert = () => wrapper.find('.dismissible-warning')
+    const dismiss = () => alert().get('button').trigger('click')
+    await wrapper.get('#fe-consumption').setValue('10')
+    await wrapper.get('#fe-trip').setValue('0')
+    await wrapper.get('#fe-reserve').setValue('300')
+    expect(alert().attributes('role')).toBe('alert')
+    expect(alert().get('strong').text()).toBe('WARNING')
+    expect(alert().text()).toContain('WARN-FE-001')
+    const notifications = JSON.stringify(store.notifications)
+    const canExport = () => !store.hasErrorNotification && !store.hasCriticalNotification
+    const gate = canExport()
+    await dismiss()
+    expect(alert().exists()).toBe(false)
+    expect(JSON.stringify(store.notifications)).toBe(notifications)
+    expect(canExport()).toBe(gate)
+    expect(wrapper.get('[aria-label="Fuel planning results"]').text()).toContain('WARN-FE-001')
+    expect(wrapper.text()).toContain('reserve alone')
+    await wrapper.get('#fe-reserve').setValue('360')
+    expect(alert().exists()).toBe(true)
+    await dismiss()
+    await wrapper.get('#fe-reserve').setValue('30')
+    await wrapper.get('#fe-reserve').setValue('360')
+    expect(alert().exists()).toBe(true)
+    await dismiss()
+    wrapper.unmount()
+  })
   it('renders equality and reserve-only insufficiency without a success claim (REQ-FE-003)', async () => {
     const { wrapper } = await setup()
     await wrapper.get('#fe-consumption').setValue('10')
@@ -412,6 +470,32 @@ describe('fuel plan with live M&B store', () => {
       expect(cg().exists()).toBe(false)
     },
   )
+  it.each([
+    ['m', 1.0004, '1'], ['m', 1.0006, '1.001'],
+    ['in', 0.0254 * 40.004, '40.00'], ['in', 0.0254 * 40.006, '40.01'],
+    ['ft', 0.3048 * 2.0004, '2.000'], ['ft', 0.3048 * 2.0006, '2.001'],
+  ] as const)('shows the arrival CG in %s from the unrounded metre value (%s m -> %s)', (unit, m, expected) => {
+    useLoadedUnitPreferences().set('resultArm', unit)
+    expect(useFuelPlanning().arrivalCgDisplay(m)).toEqual({ value: expected, unit })
+  })
+  it.each(['m', 'in', 'ft'] as const)('labels the card and the briefing row with the %s arm selection', async (unit) => {
+    const store = useMassBalanceStore()
+    const aircraft = AircraftContextSchema.parse(syntheticFuelContext())
+    aircraft.sourceUnit = 'kg'
+    aircraft.weighingReports[0]!.basicEmptyMass = 560
+    aircraft.weighingReports[0]!.emptyCg = 2
+    store.loadProfile(aircraft)
+    useLoadedUnitPreferences().set('resultArm', unit)
+    const planning = useFuelPlanning()
+    const wrapper = mount(FuelEnduranceCard, { props: { planning } })
+    await wrapper.get('#fe-method').setValue('direct')
+    await wrapper.get('#fe-direct-trip').setValue('20')
+    const cgM = (planning.arrivalCg.value as { arrivalCgM: number }).arrivalCgM
+    const shown = planning.arrivalCgDisplay(cgM)
+    expect(wrapper.get('[data-testid="arrival-cg"]').text()).toBe(`${shown.value} ${unit}`)
+    const row = planning.presentation.value.rows.find(r => r.label === 'Estimated arrival CG')!
+    expect(row.value).toBe(unit === 'm' ? `${planning.format(cgM)} m` : `${planning.format(cgM)} m (${shown.value} ${unit})`)
+  })
   it('labels arrival CG in metres and separates arrival from the full-burn endpoint', async () => {
     const store = useMassBalanceStore()
     const aircraft = AircraftContextSchema.parse(syntheticFuelContext())
@@ -628,6 +712,27 @@ describe('fuel plan with live M&B store', () => {
     const options = wrapper.findAll('select[aria-label="Trip Fuel unit"] option')
     expect(options.filter((o: { element: Element }) => (o.element as HTMLOptionElement).disabled).map((o: { text(): string }) => o.text())).toEqual(['L', 'US gal'])
     expect(wrapper.get('[data-testid="fuel-volume-unavailable"]').text()).toContain('different densities')
+  })
+  it('shows fuel volumes only after the volume unit is chosen and restores the choice', async () => {
+    const { wrapper } = await setup()
+    await wrapper.get('#fe-consumption').setValue('10')
+    await wrapper.get('#fe-trip').setValue('120')
+    await wrapper.get('#fe-reserve').setValue('30')
+    const results = () => wrapper.get('[aria-label="Fuel planning results"]').text()
+    expect(wrapper.get('[data-testid="usable-fuel"]').text()).not.toMatch(/\(.* L\)/)
+    expect(results()).not.toMatch(/\((.*) (L|US gal)\)/)
+    await wrapper.get('#fe-volume-display').setValue('L')
+    expect(results()).toMatch(/Trip fuel\s*\d+\.\d kg \(\d+\.\d L\)/)
+    expect(wrapper.get('[data-testid="usable-fuel"]').text()).toMatch(/kg \(\d+\.\d L\)/)
+    await wrapper.get('#fe-volume-display').setValue('USG')
+    expect(results()).toMatch(/Required reserve fuel[\s\S]*?5\.0 kg \(1\.9 US gal\)/)
+    wrapper.unmount()
+    setActivePinia(createPinia())
+    const store = useMassBalanceStore()
+    store.loadProfile(AircraftContextSchema.parse(syntheticFuelContext()))
+    const reopened = mount(FuelEnduranceCard)
+    expect(reopened.get<HTMLSelectElement>('#fe-volume-display').element.value).toBe('USG')
+    localStorage.clear()
   })
 })
 

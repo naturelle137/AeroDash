@@ -79,7 +79,13 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     ? JSON.stringify([ctx.value.profile?.id ?? null, temperatureResolved.value]) : null)
   const corrections = reactive(emptyCorrectionInputs())
   const safetyFactors = reactive(defaultSafetyFactors())
-  const obstacle = reactive(emptyObstacleInput())
+  const obstacle = reactive(emptyObstacleInput(units.preferences))
+  // A preference (or a cleared entry) sets only the unit of an empty field; typed text keeps its unit.
+  function applyObstacleUnits(): void {
+    if (obstacle.height.trim() === '') obstacle.heightUnit = units.preferences.fieldElevation
+    if (obstacle.distance.trim() === '') obstacle.distanceUnit = units.preferences.runwayDistance
+  }
+  watch(() => [units.preferences.fieldElevation, units.preferences.runwayDistance, obstacle.height.trim() === '', obstacle.distance.trim() === ''], applyObstacleUnits, { flush: 'sync' })
   const obstacleAssessment = computed(() => assessObstacle(obstacle))
   const manualConfiguration = ref<ManualConfiguration>('')
   watch(() => JSON.stringify(ctx.value.profile), () => { manualConfiguration.value = '' }, { flush: 'sync' })
@@ -189,6 +195,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     const elevationOther = fieldElevation.unit === 'ft' ? `${declared.display.fieldElevationM} m` : `${declared.display.fieldElevationFt} ft`
     return {
       status: 'declared',
+      ...(runway.verification.state === 'verified' ? { verifiedAt: runway.verification.verifiedAt } : {}),
       label: `${aerodrome}${airportName ? ` (${airportName})` : ''} — runway ${designator}`,
       rows: [
         { label: 'TORA', value: `${tora.value} ${tora.unit} (${declared.display.toraM} m)` },
@@ -198,6 +205,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
         ...(slope ? [{ label: 'Declared slope', value: `${slope.percent} % ${slope.direction} (pilot-declared, unverified)` }] : []),
         { label: 'Field elevation', value: `${fieldElevation.value} ${fieldElevation.unit} (${elevationOther})` },
         { label: 'Source reference', value: `${source ?? 'Unknown'} (user-declared, unverified)` },
+        { label: 'Pilot verification', value: runway.verification.state === 'verified' ? `Verified against the entered source on ${runway.verification.verifiedAt} (UTC)` : runway.verification.state === 'expired' ? `Expired with the declared expiry date (verified ${runway.verification.verifiedAt} UTC)` : 'Not verified' },
         { label: 'Declared effective date', value: effectiveDate ?? 'Unknown' },
         { label: 'Declared expiry date (inclusive)', value: expiryDate ?? 'Unknown' },
         { label: 'Declared date check', value: `${runway.assessmentDate || 'Invalid date'}: ${runwayFreshness(declared.record.runway, runway.assessmentDate)}; source currency unverified` },
@@ -275,10 +283,11 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
       pendingReason: !ready ? notReadyReason
         : !profile ? 'Select an aircraft profile.'
           : 'Choose the pressure-altitude method and enter the current conditions.',
+      lengthUnit: units.preferences.runwayDistance,
       runway: runwayPresentation.value,
       operational: presentOperationalAssessment(sources.value, !ready ? notReadyReason : 'Select an aircraft profile.'),
       corrected: current.value ? OPERATIONS.map((operation) => presentCorrectedOperation(
-        operation, groupOf(operation), sources.value, runwayFacts.value, corrections[operation], availableM.value, safetyFactors[operation])) : [],
+        operation, groupOf(operation), sources.value, runwayFacts.value, corrections[operation], availableM.value, safetyFactors[operation], units.preferences.runwayDistance)) : [],
     })
   })
 
@@ -292,6 +301,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     ] : []),
   ])])
 
-  return { pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
+  return { pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>

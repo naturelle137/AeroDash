@@ -7,6 +7,8 @@ import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { normalizeMassToKg, normalizeArmToM, normalizeMomentToSI, parseSourceUnit } from '@/core/logic/unit-normalization'
 import { requiresOccupancy } from '@/core/logic/station-kind'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
+import { massToDisplay, armToDisplay, momentToDisplay, momentUnitLabel, ARM_DISPLAY_DECIMALS } from '@/core/logic/mb-display-units'
+import type { ArmUnit, MassUnit } from '@/core/domain/units'
 import { formatArm, formatMassConservative, formatMassLimitConservative } from '@/core/logic/display-rounding'
 import type { AircraftContext, CategoryDefinition, EnvelopePoint, MathCoreResult, MassBalanceState, Notification, StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
 
@@ -25,6 +27,8 @@ export interface MbPrintSource {
   result: MathCoreResult | null
   notifications: Notification[]
   energy?: ElectricPresentation
+  /** Saved M&B result units (REQ-SYS-051); kg and m when absent. */
+  resultUnits?: { mass: MassUnit; arm: ArmUnit }
 }
 
 const computedExceedances: Readonly<Record<string, string>> = {
@@ -55,8 +59,9 @@ export function canPrintMb(source: MbPrintSource): boolean {
 
 /** CRIT-UI-001 payload; fields name the sections whose values carry the inline [UNVERIFIED] marker. */
 export function unverifiedGate(snapshot: MbPrintSnapshot) {
-  if (!snapshot.unverified && !snapshot.weather.some(row => row.value.includes('[UNVERIFIED]'))) return null
+  if (!snapshot.unverified && !snapshot.runwayUnverified && !snapshot.weather.some(row => row.value.includes('[UNVERIFIED]'))) return null
   const parameters = ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope',
+    ...(snapshot.runwayUnverified ? ['airport.runway'] : []),
     ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) ? ['weather.inputs'] : []),
     ...(snapshot.fuel?.rows.length ? ['fuel.plan'] : []),
     ...(snapshot.energy?.rows.length ? ['energy.plan'] : []),
@@ -92,6 +97,10 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
   for (const row of snapshot.envelope) add('Envelope', `Envelope point at ${row.mass.replace(/ \[UNVERIFIED\]/, '')}`, row.horizontal, profile)
   for (const row of snapshot.fuel?.rows ?? []) add('Fuel plan', row.label, row.value, profile)
   for (const row of snapshot.energy?.rows ?? []) add('Energy plan', row.label, row.value, 'Pilot-entered consumption (manual estimate)')
+  if (snapshot.runwayUnverified && snapshot.performance?.runway.status === 'declared') {
+    const source = snapshot.performance.runway.rows.find(row => row.label === 'Source reference')?.value ?? 'Unknown'
+    for (const row of snapshot.performance.runway.rows) add('Airport runway', row.label, row.value, source)
+  }
   for (const row of snapshot.weather) add('Weather', row.label, row.value, row.source)
   for (const group of snapshot.performance?.groups ?? []) {
     for (const row of group.rows) add('Performance', `${group.title} ${row.label}`, row.value, profile)
@@ -108,6 +117,19 @@ function valueWarnings(source: MbPrintSource, contexts: readonly string[]): Noti
 
 const briefingWarning = (warning: string) => warning.replace(/^WARNING WARN-UI-001: /, 'WARNING: ')
 
+const MARKED_RUNWAY_ROWS = ['TORA', 'LDA', 'TODA', 'ASDA (as declared)', 'Declared slope', 'Field elevation']
+
+function runwayIsUnverified(runway: PerformancePresentation['runway'] | undefined): boolean {
+  return runway?.status === 'declared' && !runway.verifiedAt
+}
+
+/** Declared runway values print as unverified until the pilot has verified the saved declaration. */
+function markRunway(runway: PerformancePresentation['runway']): PerformancePresentation['runway'] {
+  const copy = JSON.parse(JSON.stringify(runway)) as PerformancePresentation['runway']
+  if (copy.status !== 'declared' || copy.verifiedAt) return copy
+  return { ...copy, rows: copy.rows.map(row => MARKED_RUNWAY_ROWS.includes(row.label) ? { ...row, value: `${row.value} [UNVERIFIED]` } : row) }
+}
+
 /** Presentation only: retain the store's results and notification text without recalculation. */
 export function assembleMbPrint(source: MbPrintSource, now: Date) {
   if (!canPrintMb(source) || !source.profile || !source.aircraft || !source.category || !source.result) return null
@@ -116,15 +138,25 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   const freshness = evaluateVerificationFreshness(profile, now)
   const unverified = freshness.state !== 'fresh'
   const marker = unverified ? ' [UNVERIFIED]' : ''
-  const mass = (value: number) => `${formatMassConservative(value, 1)} kg${marker}`
-  const massLimit = (value: number) => `${formatMassLimitConservative(value, 1)} kg${marker}`
-  const arm = (value: number) => `${formatArm(value, 3)} m${marker}`
+  const shown = source.resultUnits ?? { mass: 'kg' as const, arm: 'm' as const }
+  // The selected unit is added next to kg / m, rounded from the unrounded SI value; kg and m stay as before.
+  const alsoMass = (value: number, round: (v: number, d: number) => string) =>
+    shown.mass === 'kg' ? '' : ` (${round(massToDisplay(value, shown.mass), 1)} ${shown.mass})`
+  const mass = (value: number) => `${formatMassConservative(value, 1)} kg${alsoMass(value, formatMassConservative)}${marker}`
+  const massLimit = (value: number) => `${formatMassLimitConservative(value, 1)} kg${alsoMass(value, formatMassLimitConservative)}${marker}`
+  const arm = (value: number) => `${formatArm(value, 3)} m${shown.arm === 'm' ? '' : ` (${formatArm(armToDisplay(value, shown.arm), ARM_DISPLAY_DECIMALS[shown.arm])} ${shown.arm})`}${marker}`
+  const moment = (value: number) => {
+    const text = `${formatArm(value, 3)} kg·m`
+    return shown.mass === 'kg' && shown.arm === 'm' ? text
+      : `${text} (${formatArm(momentToDisplay(value, shown.mass, shown.arm), 1)} ${momentUnitLabel(shown.mass, shown.arm)})`
+  }
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
   return {
     weather: source.weather?.map(row => ({ ...row })) ?? [],
     wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource) } : null,
     performance: source.performance ? {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
+      runway: markRunway(source.performance.runway),
       inputs: source.performance.inputs.map(row => ({ ...row, warnings: row.warnings?.map(briefingWarning) })),
       groups: source.performance.groups.map(group => ({ ...group, rows: group.rows.map(row => ({ ...row,
         warnings: [...(row.warnings ?? []).map(briefingWarning), ...(group.mass
@@ -152,6 +184,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     category: category.category,
     marker,
     unverified,
+    runwayUnverified: runwayIsUnverified(source.performance?.runway),
     lowSafetyMargin: !!source.performance?.corrected.some(item => item.status === 'applied' && item.safetyFactorWarning),
     status: `${profile.status}; ${freshness.state}${marker}`,
     provenance: freshness.provenance ? {
@@ -188,7 +221,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     graphType: category.graphType,
     envelope: category.envelope.map(p => ({
       mass: mass(normalizeMassToKg(p.mass, massUnit)),
-      horizontal: `${formatArm(category.graphType === 'arm' ? normalizeArmToM(p.armOrMoment, armUnit) : normalizeMomentToSI(p.armOrMoment, massUnit, armUnit), 3)} ${category.graphType === 'arm' ? 'm' : 'kg·m'}${marker}`,
+      horizontal: category.graphType === 'arm' ? arm(normalizeArmToM(p.armOrMoment, armUnit)) : `${moment(normalizeMomentToSI(p.armOrMoment, massUnit, armUnit))}${marker}`,
     })),
     notifications: source.notifications.map(n => ({ id: n.id, severity: n.severity, message: n.message, context: n.context })),
   }

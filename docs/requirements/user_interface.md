@@ -76,7 +76,7 @@ When the user activates the dedicated information icon adjacent to a complex dat
 
 When Flight Preparation presents contextual explanations, the system shall provide English and German text for the supported terms.
 
-**Status:** Implemented for Performance, Weather and the manual runway entry (METAR, TAF, QNH source and validity time, true or magnetic direction, model QNH estimate, TORA, TODA, LDA, surface condition), Mass & Balance (loading stations, zero-fuel mass, CG, landing CG) and Fuel & Endurance (usable fuel, reserve, burn sequence, energy budget and results). Tests: `frontend/src/shared/components/__tests__/InfoPopover.spec.ts` (activation and explanation), `frontend/tests/offline-production/contextual-help.spec.ts` (keyboard, touch target, offline).
+**Status:** Implemented for Performance, Weather and the manual runway entry (METAR, TAF, QNH source and validity time, true or magnetic direction, model QNH estimate, TORA, TODA, LDA, surface condition), Mass & Balance (loading stations, zero-fuel mass, CG, landing CG) and Fuel & Endurance (usable fuel, reserve, burn sequence, energy budget and results), and the Fleet editor (basic empty mass, empty CG, envelope basis, MTOM, unusable fuel, usable energy, reserve floor, demonstrated versus limit wind). Tests: `frontend/src/shared/components/__tests__/InfoPopover.spec.ts` (activation and explanation), `frontend/src/modules/aircraft/components/__tests__/FleetHelp.spec.ts` (fleet fields, labels, EN/DE), `frontend/tests/offline-production/contextual-help.spec.ts` (keyboard, touch target, offline).
 
 ### REQ-UI-013: SemVer and Date Display
 
@@ -90,7 +90,7 @@ The system shall display the release date of the current version in the About vi
 
 The system shall provide a toggle control adjacent to each Unverified data field that transitions the status to Verified upon user activation.
 
-**Status:** Partial. Aircraft profiles are verified through the sign-off dialog (`frontend/src/modules/aircraft/components/VerifyProfileDialog.vue`), not an inline toggle per field. Airport runway fields (`ManualRunwayPanel.vue`) and weather fields (`WeatherPanel.vue`, `TafView.vue`, `ManualWindComponentPanel.vue`) are labelled unverified but have no toggle; verification is not persisted for them (see REQ-UI-016).
+**Status:** Partial. The saved manual runway declaration has a pilot verification against its entered source (`ManualRunwayPanel.vue`, REQ-UI-016). Aircraft profiles are verified through the sign-off dialog (`frontend/src/modules/aircraft/components/VerifyProfileDialog.vue`), not an inline toggle per field. Airport runway fields (`ManualRunwayPanel.vue`) and weather fields (`WeatherPanel.vue`, `TafView.vue`, `ManualWindComponentPanel.vue`) are labelled unverified but have no toggle; verification is not persisted for them (see REQ-UI-016).
 
 ### REQ-UI-015: Unverified Data Export Warning
 
@@ -102,9 +102,11 @@ Until the pilot explicitly acknowledges `CRIT-UI-001`, the system shall block Br
 
 ### REQ-UI-016: Mark All as Verified Option
 
-While the [unverified-data confirmation dialog](#req-ui-015-unverified-data-export-warning) is displayed, the system shall offer a "Mark all as Verified" action that sets all current airport parameters to `Verified` in the local database.
+While the [unverified-data confirmation dialog](#req-ui-015-unverified-data-export-warning) is displayed and the saved manual runway declaration is unverified, the system shall offer a "Mark all as Verified" action that stores the pilot's verification of that declaration against its entered source with a UTC time, bound to the saved record.
 
-**Status:** Not implemented. No stored airport parameter carries a persisted verification state: airport source records are re-assessed as unverified on every load and stored verification is deliberately discarded. The action stays hidden until a persisted, source-attributed verification model is decided.
+Any edit or new save of the declaration, or its declared inclusive expiry date, shall end the verification. Aircraft profiles, weather, estimated results and imported airport source records stay unverified. The action is hidden when nothing can be marked (no saved declaration, no entered source, expired or already verified); on a persistence failure the state is unchanged and an error is shown. Marking invalidates the open preview and never acknowledges `CRIT-UI-001`.
+
+**Status:** Implemented for the saved manual runway declaration (`frontend/src/core/logic/manual-runway.ts`, `frontend/src/modules/airport/stores/manual-runway.store.ts`, `frontend/src/modules/export/MbPrintPreview.vue`; tests in `manual-runway.spec.ts`, `manual-runway.int.spec.ts`, `mb-print.int.spec.ts` and the Briefing Pack scenario in `happy-path.feature`). Imported airport source records are re-assessed as unverified on every load and have no verification.
 
 ### REQ-UI-017: Low Safety Factor Export Warning
 
@@ -192,7 +194,7 @@ While the low-factor export warning is active, the system shall offer a confirma
 
 When a WARNING notification is active, the system shall render it as a dismissible alert or field indicator.
 
-**Status:** Implemented for the Mass & Balance banner. Dismissal is not stored and hides only that banner; a changed, or resolved and recurring, WARNING shows again; calculation, notifications list, export gate and summary are unchanged. Performance `WARN-UI-001` renders as a field alert. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`; `frontend/src/modules/performance/views/PerformanceView.spec.ts`; `frontend/tests/e2e/features/phase-b-flight-preparation/severity-rendering.feature`.
+**Status:** Implemented for the Mass & Balance banner. Dismissal is not stored and hides only that banner; a changed, or resolved and recurring, WARNING shows again; calculation, notifications list, export gate and summary are unchanged. Fuel & Endurance `WARN-FE-001`, `WARN-FE-003` and `WARN-FE-004` render as labelled dismissible alerts with the same rules, each dismissed separately; a changed shortfall, reserve deficit or aircraft shows the alert again, and the Briefing Pack still lists a dismissed warning. Performance `WARN-UI-001` renders as a field alert. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`; `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts`; `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`; `frontend/src/modules/performance/views/PerformanceView.spec.ts`; `frontend/tests/e2e/features/phase-b-flight-preparation/severity-rendering.feature`.
 
 ### REQ-UI-031: Critical rendering
 

@@ -1,3 +1,5 @@
+import { FT_TO_M } from '@/core/logic/unit-conversion-constants'
+import type { LengthUnit } from '@/core/logic/unit-preferences'
 import { formatFuelConservative, formatMassConservative } from '@/core/logic/display-rounding'
 import type { SourceAssessment } from '@/core/logic/performance.correction-sources'
 import type { Notification } from '@/core/domain/notification.schema'
@@ -86,7 +88,7 @@ export interface PerformanceGroupPresentation {
 }
 
 export type RunwayPresentation =
-  | { readonly status: 'declared'; readonly label: string; readonly rows: readonly { readonly label: string; readonly value: string }[]; readonly note: string }
+  | { readonly status: 'declared'; readonly label: string; readonly verifiedAt?: string; readonly rows: readonly { readonly label: string; readonly value: string }[]; readonly note: string }
   | { readonly status: 'unavailable'; readonly reason: string }
 
 const TITLES: Record<PerformanceGroupId, string> = { takeoff: 'Takeoff', landing: 'Landing' }
@@ -122,6 +124,15 @@ export function formatSignedMargin(value: number, digits = 1): string {
     : `−${formatNumberUp(-value, digits)}`
 }
 
+/** Feet shown next to a metre value when the runway distance preference is ft; empty for m. Conversion uses the unrounded metres, conservative like the metre value: required distances up, available distances down, a margin down when positive and away from zero when negative so a shortfall never reads 0 ft. The tolerance keeps exact conversions such as 121.92 m = 400 ft exact despite floating point. */
+export function formatFeetSuffix(valueM: number, rounding: 'up' | 'down' | 'margin', unit: LengthUnit | undefined): string {
+  if (unit !== 'ft' || !Number.isFinite(valueM)) return ''
+  const ft = valueM / FT_TO_M
+  const shortfall = rounding === 'margin' && ft < 0
+  const whole = rounding === 'up' || shortfall ? Math.max(Math.ceil(Math.abs(ft) - 1e-9), shortfall ? 1 : 0) : Math.floor(ft + 1e-9)
+  return ` (${rounding === 'margin' ? (shortfall ? '−' : '+') : ''}${formatNumber(whole, 0)} ft)`
+}
+
 function massLabel(source: MassSource): string | null {
   return source.status === 'ready' ? `${formatNumberUp(source.massKg)} kg — ${source.origin}` : null
 }
@@ -130,7 +141,7 @@ function extrapolationDetails(group: Extract<GroupAssessment, { status: 'success
   return group.distances.flatMap((row) => row.extrapolation ? [`${title} ${row.label}: ${row.extrapolation.axes.map(({ axis, value, max, fraction }) => `${AXIS_LABELS[axis][0]} ${formatNumber(value)} ${AXIS_LABELS[axis][1]} is ${formatNumber(fraction * 100)} % above the table maximum ${formatNumber(max)} ${AXIS_LABELS[axis][1]}`).join(', ')}`] : [])
 }
 
-function groupPresentation(id: PerformanceGroupId, source: MassSource, group: GroupAssessment | null, acknowledged = true): PerformanceGroupPresentation {
+function groupPresentation(id: PerformanceGroupId, source: MassSource, group: GroupAssessment | null, acknowledged = true, lengthUnit?: LengthUnit): PerformanceGroupPresentation {
   const base = { id, title: TITLES[id], mass: massLabel(source) }
   if (!group) {
     return { ...base, status: source.status === 'ready' ? 'not-computed' : 'blocked', reason: source.status === 'ready' ? null : source.reason, rows: [] }
@@ -145,7 +156,7 @@ function groupPresentation(id: PerformanceGroupId, source: MassSource, group: Gr
     reason: null,
     rows: group.distances.map((row) => ({
       label: row.label,
-      value: `${formatNumberUp(row.distance)} m`,
+      value: `${formatNumberUp(row.distance)} m${formatFeetSuffix(row.distance, 'up', lengthUnit)}`,
       note: [row.lowerAxisCaps.length ? LOWER_AXIS_ESTIMATE : '', row.extrapolation ? 'ESTIMATED — EXTRAPOLATED (+20 % penalty)' : '', row.provenance === 'estimated' ? 'ESTIMATED (CAA SSL 07)' : ''].filter(Boolean).join(' · ') || null,
     })),
   }
@@ -171,6 +182,8 @@ export type PresentationInput = {
   obstacleActive?: boolean
   /** Pilot acknowledgment of exactly `inputKey`'s extrapolated data. */
   extrapolationAcknowledged?: boolean
+  /** Runway distance preference; ft adds feet beside the metre distances. */
+  lengthUnit?: LengthUnit
 }
 
 export function presentPerformance(input: PresentationInput): PerformancePresentation {
@@ -203,8 +216,8 @@ export function presentPerformance(input: PresentationInput): PerformancePresent
     }
   }
   const groups = [
-    groupPresentation('takeoff', input.takeoff, assessment.takeoff, acknowledged),
-    groupPresentation('landing', input.landing, assessment.landing, acknowledged),
+    groupPresentation('takeoff', input.takeoff, assessment.takeoff, acknowledged, input.lengthUnit),
+    groupPresentation('landing', input.landing, assessment.landing, acknowledged, input.lengthUnit),
   ]
   const details = (['takeoff', 'landing'] as const).flatMap((id) => {
     const group = assessment[id]

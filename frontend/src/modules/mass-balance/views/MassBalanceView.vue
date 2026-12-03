@@ -70,6 +70,7 @@ const sessionDropBanner = ref<SessionDropNotification | null>(null)
 
 function dismissSessionDropBanner(): void {
   sessionDropBanner.value = null
+  sessionPersistenceStore.dismissDropNotification()
 }
 
 // ---------------------------------------------------------------------------
@@ -675,8 +676,14 @@ const performanceStep = usePerformanceStep(() => performanceContext.value)
 const sharedNotifications = useNotificationsStore()
 watch(() => store.notifications, (list) => {
   sharedNotifications.replace('massBalance', list.filter(n => !ENERGY_WARNING_IDS.includes(n.id)))
-  sharedNotifications.replace('fuelEnergy', list.filter(n => ENERGY_WARNING_IDS.includes(n.id)))
 }, { immediate: true, flush: 'sync' })
+// Input-validation errors are derived from the entries and published beside the energy warnings,
+// for the active planner only; they are not stored in the Mass & Balance list.
+watch(
+  () => [store.notifications, isElectric.value ? electricPlanning.validationNotifications.value : fuelPlanning.validationNotifications.value] as const,
+  ([list, validation]) => sharedNotifications.replace('fuelEnergy', [...list.filter(n => ENERGY_WARNING_IDS.includes(n.id)), ...validation]),
+  { immediate: true, flush: 'sync' },
+)
 watch(() => performanceStep.presentation.value.notifications, list => sharedNotifications.replace('performance', list), { immediate: true, flush: 'sync' })
 onScopeDispose(() => (['massBalance', 'fuelEnergy', 'performance'] as const).forEach(m => sharedNotifications.clear(m)))
 const activeSummaryNotifications = computed(() => sharedNotifications.forModules(['massBalance', 'fuelEnergy', 'performance']).filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
@@ -795,6 +802,11 @@ function exportFlightPreparation(): void {
   }, new Date()))
 }
 
+const runwayStore = useManualRunwayStore()
+function markRunwayVerified(): string | null {
+  return runwayStore.verifyCurrent() ? null : runwayStore.verifyError ?? 'The saved runway cannot be verified now.'
+}
+
 const printSource = computed(() => {
   const runway = useManualRunwayStore().current?.record.runway
   const entered = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
@@ -809,7 +821,7 @@ const printSource = computed(() => {
   const windSource = fallback ? `METAR ${fallback.station} via wxdecoder.com, observed ${fallback.time}` : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? 'Manual Weather entry; time unavailable' : entered.source === 'manual' ? 'Manual Performance entry; time unavailable' : 'Unavailable'
   const temperature = performanceStep.temperatureResolved.value.value.trim()
   const qnh = performanceStep.pa.effectiveDraft.value
-  return { ...mbSource.value, performance: performanceStep.presentation.value,
+  return { ...mbSource.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, performance: performanceStep.presentation.value,
     wind: { input, result: computeWindComponents(input), gustSource },
     weather: [
       { label: 'Temperature', value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit} [UNVERIFIED]` : 'Unavailable', source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('unverified') ? '' : 'Source time unavailable.'}` : 'Unavailable' },
@@ -1074,7 +1086,7 @@ function onStartDemo(): void {
     </div>
 
     <!-- Hidden during a demo so a what-if copy is never printed as the real plan. -->
-    <MbPrintPreview v-if="!store.isDemoActive" :source="printSource" :read-source="() => printSource" :annotations="annotationStore.forAircraft(store.aircraft?.id)" />
+    <MbPrintPreview v-if="!store.isDemoActive" :source="printSource" :read-source="() => printSource" :annotations="annotationStore.forAircraft(store.aircraft?.id)" :can-mark-verified="runwayStore.canVerify" :mark-verified="markRunwayVerified" />
 
     <!-- Demo / what-if: edits run on a scratch copy; autosave is suspended and
          discarding restores the saved plan unchanged. Local only; no approval. -->
@@ -1466,6 +1478,8 @@ function onStartDemo(): void {
               :envelope="envelope"
               :graph-type="graphType"
               :severity="viewModel.bannerSeverity"
+              :mass-unit="resultUnits.preferences.resultMass"
+              :arm-unit="resultUnits.preferences.resultArm"
             />
 
             <ResultSummary

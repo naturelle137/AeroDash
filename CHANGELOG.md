@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0-alpha.4] - 2026-12-03
+
+### Added
+
+- Verify the saved manual runway against its entered source, from Runway or from "Mark all as Verified" in the Briefing Pack confirmation; any edit or the declared expiry ends it.
+- Information icons with English and German help on Fleet BEM, Empty CG, envelope basis, MTOM, unusable fuel, usable energy, reserve floor and demonstrated-versus-limit wind fields.
+- Derive a weighing report's empty CG from its entered empty moment and unit.
+- Fuel & Endurance: choose L or US gal to show usable, trip, reserve, shortfall and remaining fuel volumes beside the fuel mass.
+- Duration-based fuel and electric planning offer an optional trip time helper: distance (km, mi, nm) and ground speed (kt, km/h, mph, m/s) give the trip time rounded up to a whole minute, filled into the duration only when applied.
+- Unit preferences gain a wind-speed unit (kt, km/h, mph, m/s; default kt). It sets the unit of an empty wind entry in Performance and Weather, and the Wind Limits summary shows the stored kt limit converted to it, rounded down to 0.1, next to the stored value. Stored limits and the comparison are unchanged.
+- Unit preferences gain a trip distance unit (km, mi, nm; default nm) and a ground-speed unit (kt, km/h, mph, m/s; default kt) that set the unit of an empty trip time helper entry.
+
+### Changed
+
+- Invalid fuel or electric planning entries now raise one input-validation error naming the field path, failure code and `FuelEndurance.Validation` context in the shared notifications, without the entered value.
+- Wind and manual runway: a rejected entry now raises one `ERR-SYS-001` per module in the shared notifications, naming the field and code (never the value); inline messages, results and saved declarations are unchanged.
+- The session-restore and update-available notices now use the shared notification interface as INFO notices; banners and actions are unchanged.
+- Fleet shows the unit of weighing-report BEM and Empty CG, the wizard weighing summary and the passenger standard weight; an unset source unit is stated as "unit missing". Display only.
+- Fleet wizard, editor and Identity step buttons, inputs and selects keep a 44 px minimum hit target on narrow screens.
+- Privacy buttons and the report link, and the Contribute GitHub links, are at least 44 px high on narrow screens.
+- Briefing Pack: preview, print and PDF show the selected M&B result mass and arm unit (lb, in, ft) next to kg and m; verdict, chart and gate are unchanged.
+- Flight Prep: Performance takeoff and landing mass and the fuel card takeoff, trip fuel, arrival mass and remaining fuel follow the selected result mass unit (kg, lb); masses round up, remaining fuel down; entries and lookup are unchanged.
+- Performance manual wind: with a wind-speed preference other than kt, headwind, tailwind, crosswind, gust components and the limit in a wind-limit warning show in that unit, rounded from the unrounded value (headwind down, tailwind and crosswind up). kt keeps today's display; stored limits, entries and comparison are unchanged.
+- The M&B CG envelope chart labels its axes, ticks and accessible name in the selected result mass and arm unit; geometry and verdict are unchanged.
+- With runway distance set to ft, calculated take-off and landing distances, the declared available distance and the runway margin also show feet in Performance, Flight Prep and the Briefing Pack.
+- Fleet notices (duplicate registration, draft profile, skipped profile) publish through the shared notification service; the Fleet banner looks the same and warning summary, export gate and print are unchanged.
+- Aircraft wind limits keep the speed unit they were entered in (kt, km/h, mph or m/s); limits saved earlier stay kt.
+- Fuel & Endurance shows the estimated arrival CG in the selected result arm unit; the Briefing Pack adds a differing unit in brackets next to the m value.
+- An empty Performance obstacle entry starts its height in the saved field-elevation unit and its distance in the saved runway-distance unit; typed values keep their unit.
+- Fuel & Endurance warnings render as labelled, separately dismissible alerts; a changed or recurring warning shows again, and a dismissed one stays in the notification summary and Briefing Pack.
+- Show page logos and favicons with a transparent background; installed app icons stay opaque.
+
+### Fixed
+
+- Fleet: a cleared MTOM, envelope arm, moment or mass, or unusable fuel is flagged and blocks save and continue instead of becoming 0; new envelope points, categories and fuel tanks start empty. A typed 0 is still accepted and an emptied default quantity shows its default of 0.
+- Fleet: the envelope points table fits 320 and 390 px without horizontal scrolling, and its inputs, selects, radios and buttons are at least 44 px high.
+- Fleet: a load station or fuel tank with neither an arm nor an arm table flags Arm as missing; entering an arm or an arm table clears it.
+- Weighing, Wind Limits and Battery Pack inputs, selects and buttons in the aircraft editor are at least 44 px high for touch use on narrow screens.
+- Reloading or closing right after an edit no longer restores the previous mass, fuel or performance entry.
+- Loading an aircraft, restoring a draft or discarding it keeps empty Performance obstacle entries in the saved field-elevation and runway-distance units.
+
 ## [0.4.0-alpha.3] - 2026-12-01
 
 ### Added
