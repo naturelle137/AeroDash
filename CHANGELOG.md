@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fleet: a load station or fuel tank with neither an arm nor an arm table flags Arm as missing; entering an arm or an arm table clears it.
 - Weighing, Wind Limits and Battery Pack inputs, selects and buttons in the aircraft editor are at least 44 px high for touch use on narrow screens.
 - Reloading or closing right after an edit no longer restores the previous mass, fuel or performance entry.
+- Loading an aircraft, restoring a draft or discarding it keeps empty Performance obstacle entries in the saved field-elevation and runway-distance units.
 
 ## [0.4.0-alpha.3] - 2026-12-01
 
