@@ -3,7 +3,7 @@ import { convertLengthText, DEFAULT_UNIT_PREFERENCES, isLengthUnit, recoverUnitP
 
 describe('unit preferences and physical lengths', () => {
   it('uses the fixed fallback and accepts explicit saved overrides', () => {
-    expect(DEFAULT_UNIT_PREFERENCES).toEqual({ schemaVersion: 2, qnh: 'hPa', temperature: '°C', pressureAltitude: 'ft', fieldElevation: 'ft', runwayDistance: 'm', resultMass: 'kg', resultArm: 'm' })
+    expect(DEFAULT_UNIT_PREFERENCES).toEqual({ schemaVersion: 2, qnh: 'hPa', temperature: '°C', pressureAltitude: 'ft', fieldElevation: 'ft', runwayDistance: 'm', resultMass: 'kg', resultArm: 'm', windSpeed: 'kt', tripDistance: 'nm', tripSpeed: 'kt' })
     expect(recoverUnitPreferences(null)).toEqual({ status: 'empty' })
     const saved = { ...DEFAULT_UNIT_PREFERENCES, fieldElevation: 'm', runwayDistance: 'ft' }
     expect(recoverUnitPreferences(JSON.stringify(saved))).toEqual({ status: 'loaded', preferences: saved })
@@ -17,6 +17,22 @@ describe('unit preferences and physical lengths', () => {
     const bad = { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg', temperature: 'K', pressureAltitude: 'km' }
     expect(recoverUnitPreferences(JSON.stringify(bad))).toEqual({ status: 'loaded', preferences: { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg' } })
     const saved = { ...DEFAULT_UNIT_PREFERENCES, temperature: '°F', pressureAltitude: 'm' }
+    expect(recoverUnitPreferences(JSON.stringify(saved))).toEqual({ status: 'loaded', preferences: saved })
+  })
+  it('loads a version-2 record without a wind-speed unit with kt and keeps the other choices', () => {
+    const { windSpeed: _omitted, ...older } = { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg', resultMass: 'lb', fieldElevation: 'm' }
+    expect(recoverUnitPreferences(JSON.stringify(older))).toEqual({ status: 'loaded', preferences: { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg', resultMass: 'lb', fieldElevation: 'm', windSpeed: 'kt' } })
+    const bad = { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg', windSpeed: 'knots' }
+    expect(recoverUnitPreferences(JSON.stringify(bad))).toEqual({ status: 'loaded', preferences: { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg' } })
+    const saved = { ...DEFAULT_UNIT_PREFERENCES, windSpeed: 'm/s' }
+    expect(recoverUnitPreferences(JSON.stringify(saved))).toEqual({ status: 'loaded', preferences: saved })
+  })
+  it('loads a record without trip units with nm and kt and keeps the other choices', () => {
+    const { tripDistance: _d, tripSpeed: _s, ...older } = { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg', windSpeed: 'm/s' }
+    expect(recoverUnitPreferences(JSON.stringify(older))).toEqual({ status: 'loaded', preferences: { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg', windSpeed: 'm/s' } })
+    const bad = { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg', tripDistance: 'furlong', tripSpeed: 'knots' }
+    expect(recoverUnitPreferences(JSON.stringify(bad))).toEqual({ status: 'loaded', preferences: { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg' } })
+    const saved = { ...DEFAULT_UNIT_PREFERENCES, tripDistance: 'km', tripSpeed: 'mph' }
     expect(recoverUnitPreferences(JSON.stringify(saved))).toEqual({ status: 'loaded', preferences: saved })
   })
   it('converts positive and negative quantities without relabelling', () => {
