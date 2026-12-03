@@ -402,3 +402,10 @@ Then('the saved runway is printed as verified and the aircraft profile stays unv
   await expect(sheet.getByRole('region', { name: 'Current manual runway' })).not.toContainText('[UNVERIFIED]')
   await expect(sheet).toContainText('Calculation based on unverified external data')
 })
+
+Then('the envelope chart is labelled in pounds and inches', async ({ page }) => {
+  const chart = page.getByRole('img', { name: /^CG Envelope Chart.* lb/ })
+  await expect(chart).toBeVisible()
+  await expect(chart.getByText('CG Arm (in)', { exact: true })).toBeVisible()
+  await expect(chart.getByText('Mass (lb)', { exact: true })).toBeVisible()
+})

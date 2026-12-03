@@ -15,6 +15,7 @@ import {
   IncompleteSignoffError,
   InvalidVerificationDateError,
 } from '../stores/fleet.store'
+import { useNotificationsStore } from '@/stores/notifications.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
@@ -44,6 +45,8 @@ vi.mock('../services/fleet.repository', () => ({
 }))
 
 /** Minimal valid profile data (omitting id/status/schemaVersion). */
+const fleetNotices = () => useNotificationsStore().forModules(['fleet'])
+
 function minimalProfileData(): Omit<AircraftProfile, 'id' | 'status' | 'schemaVersion'> {
   return {
     ownerId: 'user-test',
@@ -220,14 +223,14 @@ describe('useFleetStore', () => {
     // Add a second with the same registration
     await store.createProfile({ ...minimalProfileData(), registration: 'D-EBPN' })
 
-    expect(store.notifications.some((n) => n.code === 'WARN-AC-001')).toBe(true)
+    expect(fleetNotices().some((n) => n.id.startsWith('WARN-AC-001'))).toBe(true)
   })
 
   it('emits draft warning when checkDraftWarning is called with Draft profile', async () => {
     const store = useFleetStore()
     const profile = await store.createProfile(minimalProfileData())
     store.checkDraftWarning(profile)
-    expect(store.notifications.some((n) => n.code === 'WARN-AC-002')).toBe(true)
+    expect(fleetNotices().some((n) => n.id.startsWith('WARN-AC-002'))).toBe(true)
   })
 
   it('does not emit draft warning when profile is Verified', async () => {
@@ -236,7 +239,7 @@ describe('useFleetStore', () => {
     const verified = await store.verifyProfile(draft.id, SIGNOFF)
     store.clearNotifications()
     store.checkDraftWarning(verified)
-    expect(store.notifications.some((n) => n.code === 'WARN-AC-002')).toBe(false)
+    expect(fleetNotices().some((n) => n.id.startsWith('WARN-AC-002'))).toBe(false)
   })
 
   it('deleteProfile removes the profile from the store', async () => {
@@ -401,9 +404,9 @@ describe('useFleetStore', () => {
     const store = useFleetStore()
     await store.loadAll()
 
-    const infos = store.notifications.filter((n) => n.code === 'INFO-AC-001')
+    const infos = fleetNotices().filter((n) => n.id.startsWith('INFO-AC-001'))
     expect(infos).toHaveLength(1)
-    expect(infos[0]!.type).toBe('INFO')
+    expect(infos[0]!.severity).toBe('INFO')
     expect(infos[0]!.message).toContain('aircraft-from-future')
     expect(infos[0]!.message).toContain('newer than this build')
   })
@@ -432,9 +435,9 @@ describe('useFleetStore', () => {
     const store = useFleetStore()
     await store.loadAll()
 
-    const infos = store.notifications.filter((n) => n.code === 'INFO-AC-001')
+    const infos = fleetNotices().filter((n) => n.id.startsWith('INFO-AC-001'))
     expect(infos).toHaveLength(2)
-    expect(infos.every((n) => n.type === 'INFO')).toBe(true)
+    expect(infos.every((n) => n.severity === 'INFO')).toBe(true)
     // The dropped-row count is retained so the data-rights view can warn that
     // these rows are excluded from an export yet erased by a wipe (DES-ARCH-011).
     expect(store.unreadableProfileCount).toBe(2)
@@ -449,7 +452,37 @@ describe('useFleetStore', () => {
     const store = useFleetStore()
     await store.loadAll()
 
-    expect(store.notifications.some((n) => n.code === 'INFO-AC-001')).toBe(false)
+    expect(fleetNotices().some((n) => n.id.startsWith('INFO-AC-001'))).toBe(false)
+  })
+
+  it('fleet notices are cloneable, not duplicated by repeated loads and resolved by a clean reload', async () => {
+    const dropped = {
+      profiles: [],
+      diagnostics: [
+        { id: 'x1', reason: 'corrupt' as const, storedVersion: 1, detail: 'Aircraft profile dropped: corrupt.' },
+      ],
+    }
+    vi.mocked(fleetRepository.findAllWithDiagnostics).mockResolvedValueOnce(dropped).mockResolvedValueOnce(dropped)
+    const store = useFleetStore()
+    await store.loadAll()
+    await store.loadAll()
+    expect(fleetNotices()).toHaveLength(1)
+    expect(() => structuredClone(fleetNotices())).not.toThrow()
+
+    vi.mocked(fleetRepository.findAllWithDiagnostics).mockResolvedValueOnce({ profiles: [], diagnostics: [] })
+    await store.loadAll()
+    expect(fleetNotices()).toHaveLength(0)
+  })
+
+  it('fleet notices stay out of the warning summary, export gate and print selection', async () => {
+    const store = useFleetStore()
+    const draft = await store.createProfile(minimalProfileData())
+    store.checkDraftWarning(draft)
+    store.checkDraftWarning(draft)
+    const shared = useNotificationsStore()
+    expect(shared.byModule.fleet).toHaveLength(1)
+    expect(shared.forModules(['massBalance', 'fuelEnergy', 'performance'])).toEqual([])
+    expect(shared.forModules(['massBalance', 'fuelEnergy', 'performance', 'wind'])).toEqual([])
   })
 
   // ── ICAO registration validation ──
@@ -476,7 +509,7 @@ describe('useFleetStore', () => {
     store.clearNotifications()
 
     await store.updateProfile(second.id, { registration: 'D-EBPN' })
-    expect(store.notifications.some((n) => n.code === 'WARN-AC-001')).toBe(true)
+    expect(fleetNotices().some((n) => n.id.startsWith('WARN-AC-001'))).toBe(true)
   })
 
   it('updateProfile throws when profile not found', async () => {
@@ -495,9 +528,9 @@ describe('useFleetStore', () => {
 
     store.checkDraftWarning(draftProfile)
 
-    const warning = store.notifications.find((n) => n.code === 'WARN-AC-002')
+    const warning = fleetNotices().find((n) => n.id.startsWith('WARN-AC-002'))
     expect(warning).toBeDefined()
-    expect(warning!.type).toBe('WARNING')
+    expect(warning!.severity).toBe('WARNING')
     expect(warning!.message).toContain(draftProfile.registration)
   })
 
@@ -663,9 +696,9 @@ describe('useFleetStore', () => {
     const store = useFleetStore()
     const profile = await store.createProfile(minimalProfileData())
     store.checkDraftWarning(profile)
-    expect(store.notifications.length).toBeGreaterThan(0)
+    expect(fleetNotices().length).toBeGreaterThan(0)
     store.clearNotifications()
-    expect(store.notifications).toHaveLength(0)
+    expect(fleetNotices()).toHaveLength(0)
   })
 
   // ── Branch coverage: updateProfile registration-change guard ──
@@ -679,7 +712,7 @@ describe('useFleetStore', () => {
 
     expect(updated.model).toBe('P2010')
     expect(updated.registration).toBe('D-EBPN')
-    expect(store.notifications).toHaveLength(0)
+    expect(fleetNotices()).toHaveLength(0)
   })
 
   it('updateProfile succeeds with a valid new registration that is not a duplicate', async () => {
@@ -690,7 +723,7 @@ describe('useFleetStore', () => {
     const updated = await store.updateProfile(profile.id, { registration: 'D-NEW' })
 
     expect(updated.registration).toBe('D-NEW')
-    expect(store.notifications).toHaveLength(0)
+    expect(fleetNotices()).toHaveLength(0)
   })
 
   // ── notifications cleared on aircraft context switch ────────────────────
@@ -706,13 +739,13 @@ describe('useFleetStore', () => {
 
     // Generate a notification (duplicate warning)
     await store.createProfile({ ...minimalProfileData(), registration: 'D-EBPN' })
-    expect(store.notifications.some((n) => n.code === 'WARN-AC-001')).toBe(true)
+    expect(fleetNotices().some((n) => n.id.startsWith('WARN-AC-001'))).toBe(true)
 
     // Switch active aircraft and explicitly clear notifications (simulates context switch handler)
     activeStore.setActiveProfile(draft2)
     store.clearNotifications()
 
-    expect(store.notifications).toHaveLength(0)
+    expect(fleetNotices()).toHaveLength(0)
     expect(activeStore.activeProfile?.id).toBe(draft2.id)
 
     void draft1
