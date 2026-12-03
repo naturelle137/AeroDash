@@ -282,10 +282,11 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
       pendingReason: !ready ? notReadyReason
         : !profile ? 'Select an aircraft profile.'
           : 'Choose the pressure-altitude method and enter the current conditions.',
+      lengthUnit: units.preferences.runwayDistance,
       runway: runwayPresentation.value,
       operational: presentOperationalAssessment(sources.value, !ready ? notReadyReason : 'Select an aircraft profile.'),
       corrected: current.value ? OPERATIONS.map((operation) => presentCorrectedOperation(
-        operation, groupOf(operation), sources.value, runwayFacts.value, corrections[operation], availableM.value, safetyFactors[operation])) : [],
+        operation, groupOf(operation), sources.value, runwayFacts.value, corrections[operation], availableM.value, safetyFactors[operation], units.preferences.runwayDistance)) : [],
     })
   })
 
