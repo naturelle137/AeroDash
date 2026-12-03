@@ -103,6 +103,53 @@ describe('M&B print presentation with real store calculation', () => {
     expect(paragraphs.find(p => p.startsWith('Headwind:'))).not.toContain('exceeds')
     wrapper.unmount()
   })
+  // Hand-computed for 20 kt at 60° / 120° off the runway: headwind 10, crosswind 17.3205 kt; 1 kt = 1.852 km/h = 1.150779 mph = 0.514444 m/s.
+  it.each([
+    ['km/h', '330', 'Headwind: 10.0 kt (18.5 km/h).', 'Crosswind: 17.4 kt (32.1 km/h) from the right.', '10 kt (18.5 km/h)'],
+    ['mph', '330', 'Headwind: 10.0 kt (11.5 mph).', 'Crosswind: 17.4 kt (20.0 mph) from the right.', '10 kt (11.5 mph)'],
+    ['m/s', '330', 'Headwind: 10.0 kt (5.1 m/s).', 'Crosswind: 17.4 kt (9.0 m/s) from the right.', '10 kt (5.1 m/s)'],
+    ['km/h', '150', 'Tailwind: 10.0 kt (18.6 km/h).', 'Crosswind: 17.4 kt (32.1 km/h) from the left.', '10 kt (18.5 km/h)'],
+    ['mph', '150', 'Tailwind: 10.0 kt (11.6 mph).', 'Crosswind: 17.4 kt (20.0 mph) from the left.', '10 kt (11.5 mph)'],
+    ['m/s', '150', 'Tailwind: 10.0 kt (5.2 m/s).', 'Crosswind: 17.4 kt (9.0 m/s) from the left.', '10 kt (5.1 m/s)'],
+    ['kt', '330', 'Headwind: 10.0 kt.', 'Crosswind: 17.4 kt from the right.', '10 kt'],
+  ] as const)('adds the selected wind unit %s to printed components and limits (wind from %s)', async (windSpeedUnit, windDirection, along, across, limit) => {
+    const input = source()
+    const entries = { runwayHeading: '270', windDirection, windSpeed: '20', gustSpeed: '30', unit: 'kt' }
+    input.profile!.windLimits = [{ component: 'MaxCrosswind', value: 10, classification: 'Limit' }, { component: 'MaxGust', value: 10, classification: 'Demonstrated' }]
+    input.wind = { input: entries, result: computeWindComponents(entries) }
+    const plain = assembleMbPrint(input, new Date('2026-11-14'))!
+    input.windSpeedUnit = windSpeedUnit
+    const selected = assembleMbPrint(input, new Date('2026-11-14'))!
+    expect(selected.wind!.result).toEqual(plain.wind!.result)
+    expect(selected.wind!.notifications.map(n => n.id)).toEqual(plain.wind!.notifications.map(n => n.id))
+    expect(unverifiedGate(selected)).toEqual(unverifiedGate(plain))
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const text = document.querySelector('[aria-label="Manual wind components"]')!.textContent!
+    for (const expected of [along, across, `Crosswind exceeds Limit ${limit} (manual wind).`, `Gust exceeds Demonstrated ${limit} (manual gust).`]) expect(text).toContain(expected)
+    wrapper.unmount()
+  })
+  it('adds nothing when components and limit are already in the selected unit', () => {
+    const input = source()
+    const entries = { runwayHeading: '270', windDirection: '330', windSpeed: '40', unit: 'km/h' }
+    input.profile!.windLimits = [{ component: 'MaxCrosswind', value: 20, unit: 'km/h', classification: 'Limit' }]
+    input.wind = { input: entries, result: computeWindComponents(entries) }
+    input.windSpeedUnit = 'km/h'
+    const wind = assembleMbPrint(input, new Date())!.wind!
+    expect(wind.also).toEqual({ headwind: '', crosswind: '' })
+    expect(wind.notifications[0]!.message).toBe('Crosswind exceeds Limit 20 km/h (manual wind).')
+  })
+  it('invalidates an open preview when the wind-speed unit changes', async () => {
+    const input = source()
+    input.windSpeedUnit = 'kt'
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    expect(document.querySelector('.mb-print-sheet')).not.toBeNull()
+    input.windSpeedUnit = 'km/h'
+    await nextTick()
+    expect(document.body.textContent).toContain('Preview invalidated')
+    wrapper.unmount()
+  })
   it('retains warnings, honest endpoints, units and draft markers without mutating verification (REQ-DOC-002)', () => {
     const input = source()
     const before = JSON.stringify(input)
