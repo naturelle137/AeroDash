@@ -5,6 +5,7 @@ import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.
 import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
 import { syntheticFuelContext } from '../services/synthetic-fuel.fixture'
 import { useElectricPlanning } from '../services/use-electric-planning'
+import { useUnitPreferencesStore } from '@/modules/performance/stores/unit-preferences.store'
 import { useFuelPlanning } from '../services/use-fuel-planning'
 import FuelEnduranceCard from './FuelEnduranceCard.vue'
 import ElectricEnergyCard from './ElectricEnergyCard.vue'
@@ -114,5 +115,48 @@ describe('trip time helper in the electric card', () => {
     store.aircraft = { ...store.aircraft!, id: 'two' }
     expect(planning.tripHelper.distance.value).toBe('')
     expect(planning.tripHelper.distanceUnit.value).toBe('nm')
+  })
+})
+
+describe('trip time helper preferred units', () => {
+  beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
+  function setup() {
+    useMassBalanceStore().loadProfile(AircraftContextSchema.parse(syntheticFuelContext()))
+    const prefs = useUnitPreferencesStore()
+    prefs.load()
+    return prefs
+  }
+  it('starts empty entries in nm and kt, then in the saved preference', async () => {
+    const prefs = setup()
+    const planning = useFuelPlanning()
+    expect(planning.tripHelper.distanceUnit.value).toBe('nm')
+    expect(planning.tripHelper.speedUnit.value).toBe('kt')
+    prefs.set('tripDistance', 'km')
+    prefs.set('tripSpeed', 'm/s')
+    expect(planning.tripHelper.distanceUnit.value).toBe('km')
+    expect(planning.tripHelper.speedUnit.value).toBe('m/s')
+  })
+  it('keeps the unit of an entry with typed text and leaves the minutes unchanged', () => {
+    const prefs = setup()
+    const { tripHelper } = useFuelPlanning()
+    tripHelper.distance.value = '100'
+    tripHelper.speed.value = '100'
+    const before = tripHelper.minutes.value
+    prefs.set('tripDistance', 'mi')
+    prefs.set('tripSpeed', 'mph')
+    expect(tripHelper.distanceUnit.value).toBe('nm')
+    expect(tripHelper.speedUnit.value).toBe('kt')
+    expect(tripHelper.minutes.value).toBe(before)
+  })
+  it('keeps the saved units of a restored draft and applies the preference to an unsaved one', () => {
+    const prefs = setup()
+    prefs.set('tripDistance', 'km')
+    const electric = useElectricPlanning()
+    electric.tripHelper.restore({ distance: '50', distanceUnit: 'mi', speed: '100', speedUnit: 'mph' })
+    expect(electric.tripHelper.distanceUnit.value).toBe('mi')
+    expect(electric.tripHelper.speedUnit.value).toBe('mph')
+    electric.tripHelper.restore()
+    expect(electric.tripHelper.distanceUnit.value).toBe('km')
+    expect(electric.tripHelper.speedUnit.value).toBe('kt')
   })
 })

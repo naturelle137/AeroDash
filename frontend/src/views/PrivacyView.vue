@@ -551,6 +551,9 @@ function onCancelWipe(): void {
 }
 
 .privacy-view__contribute a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--color-primary, #1d4ed8);
   text-decoration: none;
   font-weight: 600;
@@ -589,6 +592,7 @@ function onCancelWipe(): void {
 
 .btn {
   align-self: flex-start;
+  min-height: 44px;
   padding: 0.5rem 1rem;
   border-radius: 6px;
   font-weight: 600;
