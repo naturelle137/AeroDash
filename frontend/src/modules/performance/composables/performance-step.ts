@@ -81,10 +81,11 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
   const safetyFactors = reactive(defaultSafetyFactors())
   const obstacle = reactive(emptyObstacleInput(units.preferences))
   // A preference (or a cleared entry) sets only the unit of an empty field; typed text keeps its unit.
-  watch(() => [units.preferences.fieldElevation, units.preferences.runwayDistance, obstacle.height.trim() === '', obstacle.distance.trim() === ''], () => {
+  function applyObstacleUnits(): void {
     if (obstacle.height.trim() === '') obstacle.heightUnit = units.preferences.fieldElevation
     if (obstacle.distance.trim() === '') obstacle.distanceUnit = units.preferences.runwayDistance
-  }, { flush: 'sync' })
+  }
+  watch(() => [units.preferences.fieldElevation, units.preferences.runwayDistance, obstacle.height.trim() === '', obstacle.distance.trim() === ''], applyObstacleUnits, { flush: 'sync' })
   const obstacleAssessment = computed(() => assessObstacle(obstacle))
   const manualConfiguration = ref<ManualConfiguration>('')
   watch(() => JSON.stringify(ctx.value.profile), () => { manualConfiguration.value = '' }, { flush: 'sync' })
@@ -300,6 +301,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     ] : []),
   ])])
 
-  return { pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
+  return { pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>
