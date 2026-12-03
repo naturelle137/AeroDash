@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { obstacleGradient } from '@/core/logic/obstacle-gradient'
 import { assessObstacle, describeGradient, emptyObstacleInput, obstacleNotification, roundUpFourSignificant } from './obstacle-constraint'
 
 const input = (over: Partial<ReturnType<typeof emptyObstacleInput>>) => ({ ...emptyObstacleInput(), ...over })
@@ -42,4 +43,16 @@ it('accepts a decimal comma and rejects ambiguous or malformed obstacle entries'
     status: 'invalid',
     errors: { height: expect.stringContaining('1.500 or 1500'), distance: expect.stringContaining('must be a number') },
   })
+})
+
+it('starts an empty entry in the preferred units and falls back to the defaults (REQ-SYS-051)', () => {
+  expect(emptyObstacleInput({ fieldElevation: 'm', runwayDistance: 'ft' })).toMatchObject({ heightUnit: 'm', distanceUnit: 'ft' })
+  expect(emptyObstacleInput()).toMatchObject({ heightUnit: 'ft', distanceUnit: 'm' })
+})
+
+it('gives the same gradient for equivalent metre and foot entries', () => {
+  const ft = assessObstacle(input({ height: '328.084', heightUnit: 'ft', distance: '3280.84', distanceUnit: 'ft' }))
+  const m = assessObstacle(input({ height: '100', heightUnit: 'm', distance: '1000', distanceUnit: 'm' }))
+  expect(describeGradient(ft)).toBe(describeGradient(m))
+  expect(obstacleGradient(328.084, 'ft', 3280.84, 'ft')).toBeCloseTo(obstacleGradient(100, 'm', 1000, 'm')!, 6)
 })

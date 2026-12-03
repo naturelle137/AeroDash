@@ -79,7 +79,12 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
     ? JSON.stringify([ctx.value.profile?.id ?? null, temperatureResolved.value]) : null)
   const corrections = reactive(emptyCorrectionInputs())
   const safetyFactors = reactive(defaultSafetyFactors())
-  const obstacle = reactive(emptyObstacleInput())
+  const obstacle = reactive(emptyObstacleInput(units.preferences))
+  // A preference (or a cleared entry) sets only the unit of an empty field; typed text keeps its unit.
+  watch(() => [units.preferences.fieldElevation, units.preferences.runwayDistance, obstacle.height.trim() === '', obstacle.distance.trim() === ''], () => {
+    if (obstacle.height.trim() === '') obstacle.heightUnit = units.preferences.fieldElevation
+    if (obstacle.distance.trim() === '') obstacle.distanceUnit = units.preferences.runwayDistance
+  }, { flush: 'sync' })
   const obstacleAssessment = computed(() => assessObstacle(obstacle))
   const manualConfiguration = ref<ManualConfiguration>('')
   watch(() => JSON.stringify(ctx.value.profile), () => { manualConfiguration.value = '' }, { flush: 'sync' })
