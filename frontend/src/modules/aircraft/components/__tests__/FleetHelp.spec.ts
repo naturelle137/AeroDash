@@ -21,10 +21,10 @@ function buttons(wrapper: ReturnType<typeof mount>) {
 describe('fleet contextual help', () => {
   it('adds a named help button to each complex field and keeps the field labels unchanged', () => {
     const report = { bem: 400, emptyCg: 1.8, weighingDate: '2025-01-01', validFrom: '2025-01-01' }
-    const weighing = mount(WeighingReportsSection, { props: { modelValue: [report], sectionId: 'w' } as never })
+    const weighing = mount(WeighingReportsSection, { props: { modelValue: [report], sectionId: 'w', sourceUnit: 'kg-m' } as never })
     expect(buttons(weighing)).toEqual(['Report 1: Basic empty mass info', 'Report 1: Empty center of gravity info'])
-    expect(weighing.get('label[for="w-bem-0"]').text()).toBe('BEM')
-    expect(weighing.get('label[for="w-cg-0"]').text()).toBe('Empty CG')
+    expect(weighing.get('label[for="w-bem-0"]').text()).toBe('BEM (kg)')
+    expect(weighing.get('label[for="w-cg-0"]').text()).toBe('Empty CG (m)')
 
     const envelope = mount(EnvelopeSection, { props: { modelValue: [category], sectionId: 'e' } })
     expect(buttons(envelope)).toEqual(['Category 1: Maximum take-off mass info', 'Category 1: Envelope basis info'])
