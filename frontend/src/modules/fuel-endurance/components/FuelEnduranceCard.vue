@@ -2,6 +2,8 @@
 import { ambiguousCommaMessage } from '../services/planning-decimal'
 import TripTimeHelper from './TripTimeHelper.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
+import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
 import { FUEL_VOLUME_LABELS, FUEL_VOLUME_UNITS, formatFuelVolume, type FuelVolumeUnit } from '@/core/logic/unit-preferences'
 import { massToDisplay } from '@/core/logic/mb-display-units'
@@ -9,11 +11,14 @@ import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-pref
 import { FUEL_UNIT_LABELS, useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
 const units = Object.entries(FUEL_UNIT_LABELS) as [keyof typeof FUEL_UNIT_LABELS, string][]
 const resultUnits = useLoadedUnitPreferences()
+const store = useMassBalanceStore()
 // Display only (REQ-SYS-051): rounded from the unrounded kg value in the selected unit.
 const up = (kg: number) => `${formatMassConservativeNonZero(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
 const down = (kg: number) => `${formatFuelConservativeNonZero(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
 const props = defineProps<{ planning?: FuelPlanning }>()
-const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, format, presentation } = props.planning ?? useFuelPlanning()
+const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, arrivalCgDisplay, presentation } = props.planning ?? useFuelPlanning()
+// A different aircraft or shortfall is a changed warning, so it reappears after dismissal.
+const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find(row => row.label === 'Fuel shortfall')?.value}`
 function chooseVolume(event: Event): void {
   const value = (event.target as HTMLSelectElement).value
   resultUnits.set('fuelVolume', (FUEL_VOLUME_UNITS as readonly string[]).includes(value) ? value as FuelVolumeUnit : undefined)
@@ -136,7 +141,7 @@ function rowVolume(label: string): string {
           <dd>{{ down(arrival.remainingFuelKg) }}{{ volume(arrival.remainingFuelKg, 'down') }}</dd>
           <template v-if="arrivalCg?.ok">
             <dt>Estimated arrival CG</dt>
-            <dd data-testid="arrival-cg">{{ format(arrivalCg.arrivalCgM) }} m</dd>
+            <dd data-testid="arrival-cg">{{ arrivalCgDisplay(arrivalCg.arrivalCgM).value }} {{ arrivalCgDisplay(arrivalCg.arrivalCgM).unit }}</dd>
           </template>
         </dl>
         <p v-if="arrivalCg && !arrivalCg.ok" role="status">
@@ -155,7 +160,10 @@ function rowVolume(label: string): string {
         Endurance = usable kg ÷ kg/h × 60. Required fuel = (trip min + reserve min) ÷ 60 × kg/h.
         Margin = usable − required kg.
       </p>
-      <p v-for="warning in presentation.warnings" :key="warning" role="alert">{{ warning }}</p>
+      <template v-for="warning in presentation.warnings" :key="warning">
+        <DismissibleWarning v-if="warning.startsWith('WARN-FE-001')" :key="shortfallKey()" :message="warning" dismiss-label="Dismiss fuel shortfall warning" />
+        <p v-else role="alert">{{ warning }}</p>
+      </template>
       <p>
         Arithmetic planning aid only. Verify against your aircraft POH/AFM. This does not assess
         operational or landing suitability. Estimated
@@ -230,7 +238,7 @@ dd {
 p {
   line-height: 1.5;
 }
-[role='alert'] {
+p[role='alert'] {
   padding: var(--space-3);
   background: var(--color-warning-bg);
   color: var(--color-text);

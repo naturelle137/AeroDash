@@ -7,11 +7,12 @@ import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-cont
 import { syntheticFuelContext } from '../services/synthetic-fuel.fixture'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import FuelEnduranceCard from './FuelEnduranceCard.vue'
+import { useFuelPlanning } from '../services/use-fuel-planning'
 
 beforeEach(() => localStorage.clear())
 
 describe('fuel plan with live M&B store', () => {
-  beforeEach(() => setActivePinia(createPinia()))
+  beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
   async function setup() {
     const store = useMassBalanceStore()
     store.loadProfile(AircraftContextSchema.parse(syntheticFuelContext()))
@@ -290,6 +291,34 @@ describe('fuel plan with live M&B store', () => {
       expect(wrapper.find('[aria-label="Fuel planning results"]').exists()).toBe(false)
     },
   )
+  it('dismisses the shortfall alert and shows it again when changed or recurring (REQ-UI-030)', async () => {
+    const { store, wrapper } = await setup()
+    const alert = () => wrapper.find('.dismissible-warning')
+    const dismiss = () => alert().get('button').trigger('click')
+    await wrapper.get('#fe-consumption').setValue('10')
+    await wrapper.get('#fe-trip').setValue('0')
+    await wrapper.get('#fe-reserve').setValue('300')
+    expect(alert().attributes('role')).toBe('alert')
+    expect(alert().get('strong').text()).toBe('WARNING')
+    expect(alert().text()).toContain('WARN-FE-001')
+    const notifications = JSON.stringify(store.notifications)
+    const canExport = () => !store.hasErrorNotification && !store.hasCriticalNotification
+    const gate = canExport()
+    await dismiss()
+    expect(alert().exists()).toBe(false)
+    expect(JSON.stringify(store.notifications)).toBe(notifications)
+    expect(canExport()).toBe(gate)
+    expect(wrapper.get('[aria-label="Fuel planning results"]').text()).toContain('WARN-FE-001')
+    expect(wrapper.text()).toContain('reserve alone')
+    await wrapper.get('#fe-reserve').setValue('360')
+    expect(alert().exists()).toBe(true)
+    await dismiss()
+    await wrapper.get('#fe-reserve').setValue('30')
+    await wrapper.get('#fe-reserve').setValue('360')
+    expect(alert().exists()).toBe(true)
+    await dismiss()
+    wrapper.unmount()
+  })
   it('renders equality and reserve-only insufficiency without a success claim (REQ-FE-003)', async () => {
     const { wrapper } = await setup()
     await wrapper.get('#fe-consumption').setValue('10')
@@ -441,6 +470,32 @@ describe('fuel plan with live M&B store', () => {
       expect(cg().exists()).toBe(false)
     },
   )
+  it.each([
+    ['m', 1.0004, '1'], ['m', 1.0006, '1.001'],
+    ['in', 0.0254 * 40.004, '40.00'], ['in', 0.0254 * 40.006, '40.01'],
+    ['ft', 0.3048 * 2.0004, '2.000'], ['ft', 0.3048 * 2.0006, '2.001'],
+  ] as const)('shows the arrival CG in %s from the unrounded metre value (%s m -> %s)', (unit, m, expected) => {
+    useLoadedUnitPreferences().set('resultArm', unit)
+    expect(useFuelPlanning().arrivalCgDisplay(m)).toEqual({ value: expected, unit })
+  })
+  it.each(['m', 'in', 'ft'] as const)('labels the card and the briefing row with the %s arm selection', async (unit) => {
+    const store = useMassBalanceStore()
+    const aircraft = AircraftContextSchema.parse(syntheticFuelContext())
+    aircraft.sourceUnit = 'kg'
+    aircraft.weighingReports[0]!.basicEmptyMass = 560
+    aircraft.weighingReports[0]!.emptyCg = 2
+    store.loadProfile(aircraft)
+    useLoadedUnitPreferences().set('resultArm', unit)
+    const planning = useFuelPlanning()
+    const wrapper = mount(FuelEnduranceCard, { props: { planning } })
+    await wrapper.get('#fe-method').setValue('direct')
+    await wrapper.get('#fe-direct-trip').setValue('20')
+    const cgM = (planning.arrivalCg.value as { arrivalCgM: number }).arrivalCgM
+    const shown = planning.arrivalCgDisplay(cgM)
+    expect(wrapper.get('[data-testid="arrival-cg"]').text()).toBe(`${shown.value} ${unit}`)
+    const row = planning.presentation.value.rows.find(r => r.label === 'Estimated arrival CG')!
+    expect(row.value).toBe(unit === 'm' ? `${planning.format(cgM)} m` : `${planning.format(cgM)} m (${shown.value} ${unit})`)
+  })
   it('labels arrival CG in metres and separates arrival from the full-burn endpoint', async () => {
     const store = useMassBalanceStore()
     const aircraft = AircraftContextSchema.parse(syntheticFuelContext())

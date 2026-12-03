@@ -194,7 +194,7 @@ While the low-factor export warning is active, the system shall offer a confirma
 
 When a WARNING notification is active, the system shall render it as a dismissible alert or field indicator.
 
-**Status:** Implemented for the Mass & Balance banner. Dismissal is not stored and hides only that banner; a changed, or resolved and recurring, WARNING shows again; calculation, notifications list, export gate and summary are unchanged. Performance `WARN-UI-001` renders as a field alert. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`; `frontend/src/modules/performance/views/PerformanceView.spec.ts`; `frontend/tests/e2e/features/phase-b-flight-preparation/severity-rendering.feature`.
+**Status:** Implemented for the Mass & Balance banner. Dismissal is not stored and hides only that banner; a changed, or resolved and recurring, WARNING shows again; calculation, notifications list, export gate and summary are unchanged. Fuel & Endurance `WARN-FE-001`, `WARN-FE-003` and `WARN-FE-004` render as labelled dismissible alerts with the same rules, each dismissed separately; a changed shortfall, reserve deficit or aircraft shows the alert again, and the Briefing Pack still lists a dismissed warning. Performance `WARN-UI-001` renders as a field alert. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`; `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts`; `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`; `frontend/src/modules/performance/views/PerformanceView.spec.ts`; `frontend/tests/e2e/features/phase-b-flight-preparation/severity-rendering.feature`.
 
 ### REQ-UI-031: Critical rendering
 
