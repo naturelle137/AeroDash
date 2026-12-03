@@ -165,7 +165,7 @@
             <h3>Wind Limits</h3>
             <div v-if="windLimits.length === 0" class="review-empty">None entered.</div>
             <div v-for="(wl, i) in windLimits" :key="i" class="review-item">
-              {{ wl.component }} — {{ wl.value }} kt ({{ wl.classification }})
+              {{ wl.component }} — {{ wl.value }} {{ wl.unit ?? 'kt' }} ({{ wl.classification }})
             </div>
           </div>
 
