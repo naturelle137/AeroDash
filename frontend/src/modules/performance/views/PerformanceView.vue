@@ -10,6 +10,7 @@ import UnitPreferencesFieldset from '../components/UnitPreferencesFieldset.vue'
 import PerformanceTableBounds from '../components/PerformanceTableBounds.vue'
 import { usePerformanceStep } from '../composables/performance-step'
 import { massSourceFromText } from '../services/poh-inspection'
+import { numericInputCode } from '@/core/logic/input-validation-code'
 
 const fleet = useFleetStore()
 const selectedId = ref('')
@@ -26,7 +27,8 @@ const step = usePerformanceStep(() => {
     takeoff: source,
     landing: source,
   }
-})
+}, () => mass.value.trim() && massSourceFromText(mass.value, '').status === 'unavailable'
+  ? [{ field: 'performance.mass', code: numericInputCode(mass.value, true) }] : [])
 onMounted(() => fleet.loadAll())
 </script>
 

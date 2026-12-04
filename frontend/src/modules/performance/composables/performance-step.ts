@@ -16,6 +16,8 @@ import { assessPerformance, inspectTables, parseLookupNumber, type MassSource, t
 import { OPERATION_LABELS } from '../services/correction-source-messages'
 import { defaultSafetyFactors, emptyCorrectionInputs, presentCorrectedOperation } from '../services/corrected-distances'
 import { assessObstacle, describeGradient, describeObstacle, emptyObstacleInput, obstacleNotification } from '../services/obstacle-constraint'
+import { rejectedPerformanceEntries } from '../services/performance-input-validation'
+import { useValidationNotification, type RejectedField } from '@/shared/composables/useValidationNotification'
 import { presentOperationalAssessment, presentPerformance, type PerformancePresentation, type RunwayPresentation } from '../services/performance-presentation'
 
 /** Everything outside this step that a result depends on. */
@@ -38,7 +40,9 @@ type ComputedResult = { key: string; assessment: PerformanceAssessment; basis: s
  * key, so a changed profile, category, mass, runway, condition or unit preference
  * can never display an older result.
  */
-export function usePerformanceStep(context: () => PerformanceStepContext) {
+export function usePerformanceStep(context: () => PerformanceStepContext,
+  /** Rejected entries owned by the mounting view, published with the step's own. */
+  viewRejected: () => readonly RejectedField[] = () => []) {
   const ctx = computed(context)
   const pa = usePressureAltitudeInput(() => ctx.value.profile?.id ?? null)
   const runway = useManualRunwayStore()
@@ -87,6 +91,18 @@ export function usePerformanceStep(context: () => PerformanceStepContext) {
   }
   watch(() => [units.preferences.fieldElevation, units.preferences.runwayDistance, obstacle.height.trim() === '', obstacle.distance.trim() === ''], applyObstacleUnits, { flush: 'sync' })
   const obstacleAssessment = computed(() => assessObstacle(obstacle))
+  useValidationNotification('performanceInput', 'Performance.Validation', () => [...viewRejected(), ...rejectedPerformanceEntries({
+    temperature: temperatureResolved.value.value,
+    method: pa.method.value,
+    direct: pa.direct.value,
+    draft: pa.draft,
+    effectiveDraft: pa.effectiveDraft.value,
+    derivation: pa.derivation.value,
+    corrections,
+    safetyFactors,
+    obstacle,
+    obstacleAssessment: obstacleAssessment.value,
+  })])
   const manualConfiguration = ref<ManualConfiguration>('')
   watch(() => JSON.stringify(ctx.value.profile), () => { manualConfiguration.value = '' }, { flush: 'sync' })
 

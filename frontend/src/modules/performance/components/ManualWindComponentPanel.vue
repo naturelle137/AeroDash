@@ -93,10 +93,15 @@ const WIND_FIELD_TEXT: Record<WindComponentField, () => string> = {
   unit: () => '',
   variation: () => effective.value.variation ?? '',
 }
-const rejected = computed<RejectedField[]>(() => (Object.keys(errors.value) as WindComponentField[]).map((field) => ({
-  field: `wind.${field}`,
-  code: (field === 'unit' ? 'INVALID_SELECTION' : numericInputCode(WIND_FIELD_TEXT[field]())) as InputValidationCode,
-})))
+const rejected = computed<RejectedField[]>(() => [
+  ...(Object.keys(errors.value) as WindComponentField[]).map((field) => ({
+    field: `wind.${field}`,
+    code: (field === 'unit' ? 'INVALID_SELECTION' : numericInputCode(WIND_FIELD_TEXT[field]())) as InputValidationCode,
+  })),
+  // The gust is checked as a wind speed; heading and direction errors are already named above.
+  ...(gustResult.value?.status === 'invalid' && gustResult.value.errors.windSpeed
+    ? [{ field: 'wind.gustSpeed', code: numericInputCode(effective.value.gustSpeed ?? '') }] : []),
+])
 useValidationNotification('windInput', 'Wind.Validation', rejected)
 // A dismissed limit warning returns for another aircraft, another limit text or another exceeding wind.
 const warningKey = (note: ReturnType<typeof compareWindLimits>[number]) => JSON.stringify([props.aircraftId, note.message, note.provenance.endsWith(' gust') ? gustResult.value : result.value])
