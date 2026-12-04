@@ -1,3 +1,4 @@
+@advanced-open
 Feature: Warnings can be dismissed or stay at their field and critical notifications stay
   As a pilot
   I want a warning to be dismissible and a critical notification to stay in view

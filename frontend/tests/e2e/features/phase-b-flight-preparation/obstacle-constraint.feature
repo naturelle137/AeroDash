@@ -1,4 +1,4 @@
-@performance @offline
+@performance @offline @advanced-open
 Feature: Unverified obstacle constraint
   Synthetic entries prove browser wiring only; no obstacle clearance is ever claimed.
 

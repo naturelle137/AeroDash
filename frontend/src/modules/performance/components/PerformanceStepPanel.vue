@@ -4,12 +4,15 @@ import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import PressureAltitudeFieldset from './PressureAltitudeFieldset.vue'
 import InputHelp from './InputHelp.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { describeGradient, OBSTACLE_SCOPE, OBSTACLE_UNITS } from '../services/obstacle-constraint'
 import { SAFETY_FACTOR_PRESETS } from '../services/corrected-distances'
 import type { PerformanceStep } from '../composables/performance-step'
 
 const props = defineProps<{ step: PerformanceStep; canCompute: boolean }>()
 const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, safetyFactors, showPaErrors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment, aircraftId } = props.step
+const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfaceFactor', 'surfaceAddend', 'surfaceSource', 'slopeFactor', 'slopeAddend', 'slopeSource'] as const
+const hasManualCorrections = (operation: 'takeoff' | 'landing') => MANUAL_CORRECTION_KEYS.some(key => String(corrections[operation][key] ?? '').trim() !== '')
 const obstacleWarning = computed(() => presentation.value.notifications.find(note => note.id === 'WARN-PF-001'))
 // WARN-PF-001 renders at the obstacle entry and WARN-PF-002 beside each operation's safety factor.
 const listedNotifications = computed(() => presentation.value.notifications.filter(note => note.id !== 'WARN-PF-001' && note.id !== 'WARN-PF-002'))
@@ -42,6 +45,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
           <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">Use declared slope {{ declaredSlope.label }} for {{ operation }}</button>
           <p class="hint">Declared in the direction of the saved runway; unverified. Check it matches your direction of use.<span v-if="appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]"> Copied from the declared runway slope.</span></p>
         </template></div>
+      <AdvancedSection summary="POH correction factors (optional)" :active="hasManualCorrections(operation)">
       <label>Manual POH wind multiplier (optional)<input v-model="corrections[operation].windFactor" :id="`performance-${operation}-wind-factor`" type="text" inputmode="decimal" /></label>
       <label>Manual additive wind correction to both distances (m, optional)<input v-model="corrections[operation].windAddend" :id="`performance-${operation}-wind-addend`" type="text" inputmode="text" /></label>
       <label>Wind factor source and section<input v-model="corrections[operation].windSource" :id="`performance-${operation}-wind-source`" type="text" /></label>
@@ -58,12 +62,14 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
         <select v-model="corrections[operation].groundOrder"><option value="surface-first">Surface then slope</option><option value="slope-first">Slope then surface</option></select></label>
       <label v-if="(corrections[operation].windFactor || corrections[operation].windAddend) && (corrections[operation].surfaceFactor || corrections[operation].surfaceAddend || corrections[operation].slopeFactor || corrections[operation].slopeAddend)">Pilot-entered wind correction order
         <select v-model="corrections[operation].windOrder"><option value="after-ground">After ground corrections</option><option value="before-ground">Before ground corrections</option></select></label>
+      </AdvancedSection>
       <div><label>Safety factor
         <select v-model="safetyFactors[operation].preset" :id="`performance-${operation}-safety-factor`">
           <option v-for="preset in SAFETY_FACTOR_PRESETS" :key="preset.value" :value="preset.value">{{ preset.label }}</option>
         </select></label><InfoPopover term="safetyFactor" :context="operation" /></div>
       <label v-if="safetyFactors[operation].preset === 'custom'">Custom safety factor (1.00–3.00)<input v-model="safetyFactors[operation].custom" :id="`performance-${operation}-safety-factor-custom`" type="text" inputmode="decimal" /></label>
     </fieldset>
+    <AdvancedSection summary="Obstacle constraint (optional)" :active="!!(obstacle.height || obstacle.distance)">
     <fieldset class="fields obstacle-inputs">
       <legend>Obstacle constraint (optional, unverified)</legend>
       <div><InfoPopover term="obstacle" /> <InfoPopover term="unverified" /></div>
@@ -79,6 +85,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <p v-if="obstacleWarning" id="performance-obstacle-warning" class="obstacle-warning" role="status" data-notification="WARN-PF-001"><strong>{{ obstacleWarning.severity }} · {{ obstacleWarning.id }}</strong>: {{ obstacleWarning.message }}</p>
       <p v-if="obstacleAssessment.status === 'active'" class="obstacle-active" data-obstacle-active>Active obstacle: {{ obstacleAssessment.height }} {{ obstacleAssessment.heightUnit }} at {{ obstacleAssessment.distance }} {{ obstacleAssessment.distanceUnit }}. Unverified, not checked for clearance. Required geometric gradient: {{ describeGradient(obstacleAssessment) }}. {{ OBSTACLE_SCOPE }}</p>
     </fieldset>
+    </AdvancedSection>
 
     <section class="results" :aria-label="presentation.status === 'assessed' ? 'Base performance distances' : 'Performance results'" :data-status="presentation.status" aria-live="polite">
       <section v-if="listedNotifications.length" aria-label="Performance notifications">
@@ -117,6 +124,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
           <ul class="scope"><li v-for="note in item.notes" :key="note">{{ note }}</li></ul>
         </template>
       </section>
+      <AdvancedSection summary="Uncorrected table distances" :start-open="!presentation.corrected.some(item => item.status === 'applied')">
       <p v-if="presentation.groups.some(group => group.status === 'success')">Base distances are uncorrected table values without operational factors or runway assessment.</p>
       <div v-for="group in presentation.groups" :key="group.id" class="group" :data-group="group.id"
         :aria-label="`${group.title} raw distances`" role="group">
@@ -131,9 +139,10 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
           </div>
         </dl>
       </div>
-      <ul class="scope">
-        <li v-for="line in presentation.scope" :key="line">{{ line }}</li>
-      </ul>
+        <ul class="scope">
+          <li v-for="line in presentation.scope" :key="line">{{ line }}</li>
+        </ul>
+      </AdvancedSection>
     </section>
   </form>
 </template>

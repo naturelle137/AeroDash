@@ -54,3 +54,14 @@ Feature: Clear flight preparation guidance
       | 390   |
       | 900   |
       | 1440  |
+
+  Scenario Outline: Flight Prep sections stay within their input and text budget
+    Given the cockpit viewport width is <width>
+    And the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-ECSM"
+    Then each Flight Prep section shows at most its budgeted fields and words
+    Examples:
+      | width |
+      | 390   |
+      | 1440  |

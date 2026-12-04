@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import InputHelp from './InputHelp.vue'
 import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import { computed, onScopeDispose, reactive, watch } from 'vue'
 import { useNotificationsStore } from '@/stores/notifications.store'
@@ -116,9 +117,10 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
   <section class="panel" aria-labelledby="manual-wind-heading">
     <h3 id="manual-wind-heading">Manual wind components</h3>
     <InfoPopover term="windComponents" />
-    <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong> Enter the runway heading and the wind you obtained from an
+    <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong></p>
+    <InputHelp label="Wind components">Enter the runway heading and the wind you obtained from an
       official source. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
-      heading is not derived from the designator, and nothing here changes performance results.</p>
+      heading is not derived from the designator, and nothing here changes performance results.</InputHelp>
     <div class="fields">
       <div class="field">
         <label for="wind-runway-heading">Runway heading (°, 1–360)</label> <InfoPopover term="runwayHeading" />

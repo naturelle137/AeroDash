@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 import {
   airacCycleStart,
@@ -130,12 +131,13 @@ if (!runway.loaded) runway.load()
 <template>
   <form class="panel manual-runway" novalidate aria-labelledby="manual-runway-heading" @submit.prevent="runway.save()">
     <h2 id="manual-runway-heading">Manual runway</h2>
-    <p class="provenance"><strong>User-entered — not validated against airport data.</strong>
-      Copy declared distances, elevation and the current surface condition from official sources
-      (AIP/aerodrome chart, NOTAM). No airport database or online lookup is used.</p>
+    <p class="provenance"><strong>User-entered — not validated against airport data.</strong></p>
+    <InputHelp label="Runway source">Copy declared distances, elevation and the current surface condition from official sources
+      (AIP/aerodrome chart, NOTAM). No airport database or online lookup is used.</InputHelp>
     <p v-if="runway.storageError" role="alert" class="storage-error">{{ runway.storageError }}</p>
     <p v-if="runway.recentError" role="alert" class="storage-error">Recent runway declarations could not be read or saved. Existing data was not replaced; manual runway entry remains available.</p>
 
+    <AdvancedSection summary="Runway date check" :active="!runway.automaticDate">
     <section aria-label="Runway date check">
       <div class="field"><label for="runway-assessment-date">Check date</label><input id="runway-assessment-date" :value="runway.assessmentDate" type="date" @input="runway.selectAssessmentDate(($event.target as HTMLInputElement).value)" /></div>
       <button type="button" @click="runway.useToday()">Use today’s local date</button>
@@ -151,6 +153,8 @@ if (!runway.loaded) runway.load()
         <p v-if="!runway.automaticDate">Unsaved declaration from device date {{ runway.today }}: days to declared effect: {{ daysToDeclaredEffect(runway.draft, runway.today) ?? 'Unknown' }} · days to inclusive expiry: {{ daysToDeclaredExpiry(runway.draft, runway.today) ?? 'Unknown' }}. Source remains unverified.</p>
       </template>
     </section>
+    </AdvancedSection>
+    <AdvancedSection summary="Stored airport source records">
     <section aria-label="Stored airport source records">
       <h3>Stored airport source records</h3>
       <p class="hint">Records you import are kept apart from the manual runway and never fill its fields. Dates are rechecked on every load; distances and currency remain unverified. No data source is built in.</p>
@@ -172,7 +176,9 @@ if (!runway.loaded) runway.load()
       <p v-else-if="sourceSaveStatus === 'invalid'" role="alert">The file is not a valid airport source file; nothing was stored.</p>
       <p v-else-if="sourceSaveStatus === 'unavailable'" role="alert">Airport source records could not be stored; existing data was not replaced.</p>
     </section>
-    <section v-if="runway.recent.length" aria-label="Recently used airports">
+    </AdvancedSection>
+    <AdvancedSection v-if="runway.recent.length" :summary="`Recently used airports (${runway.recent.length})`">
+    <section aria-label="Recently used airports">
       <h3>Recently used airports</h3>
       <label for="recent-search">Search aerodrome, runway or source reference</label>
       <input id="recent-search" v-model="recentSearch" type="search" />
@@ -228,6 +234,7 @@ if (!runway.loaded) runway.load()
         <p v-if="!runway.automaticDate">From device date {{ runway.today }}: days to declared effect: {{ daysToDeclaredEffect(record.runway, runway.today) ?? 'Unknown' }} · days to inclusive expiry: {{ daysToDeclaredExpiry(record.runway, runway.today) ?? 'Unknown' }}. Source remains unverified.</p>
       </li></ul>
     </section>
+    </AdvancedSection>
     <div class="fields">
       <div class="field">
         <label for="manual-runway-aerodrome">Aerodrome</label>
@@ -320,7 +327,7 @@ if (!runway.loaded) runway.load()
       </div>
       <p v-if="error('asda')" :id="describedBy('asda')" class="field-error">{{ error('asda') }}</p>
       <p v-if="error('asdaUnit')" :id="describedBy('asdaUnit')" class="field-error">{{ error('asdaUnit') }}</p>
-      <p class="hint">ASDA is stored and shown as declared. No accelerate-stop distance is calculated or compared.</p>
+      <InputHelp label="ASDA">ASDA is stored and shown as declared. No accelerate-stop distance is calculated or compared.</InputHelp>
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-slope">Declared runway slope (optional, %)</label>
@@ -355,8 +362,8 @@ if (!runway.loaded) runway.load()
       </div>
       <p v-if="error('fieldElevation')" :id="describedBy('fieldElevation')" class="field-error">{{ error('fieldElevation') }}</p>
       <p v-if="error('fieldElevationUnit')" :id="describedBy('fieldElevationUnit')" class="field-error">{{ error('fieldElevationUnit') }}</p>
-      <p class="hint">Elevation above mean sea level; values below sea level are allowed. It is not pressure
-        altitude and is not used for the table lookup.</p>
+      <InputHelp label="Field elevation">Elevation above mean sea level; values below sea level are allowed. It is not pressure
+        altitude and is not used for the table lookup.</InputHelp>
     </fieldset>
 
     <fieldset>
@@ -406,6 +413,7 @@ if (!runway.loaded) runway.load()
       <p v-if="error('surfaceDepthCm')" :id="describedBy('surfaceDepthCm')" class="field-error">{{ error('surfaceDepthCm') }}</p>
     </fieldset>
 
+    <AdvancedSection summary="Source details (optional)">
     <fieldset>
       <legend>Source details (optional)</legend>
       <div class="field"><label for="runway-source">Source reference</label><input id="runway-source" v-model="runway.draft.source" maxlength="200" :aria-invalid="!!error('source')" :aria-describedby="describedBy('source')" /><p v-if="error('source')" :id="describedBy('source')" class="field-error">{{ error('source') }}</p></div>
@@ -415,6 +423,7 @@ if (!runway.loaded) runway.load()
         <div class="field"><label for="runway-expiry">Expiry date</label><input id="runway-expiry" v-model="runway.draft.expiryDate" type="date" :aria-invalid="!!error('expiryDate')" :aria-describedby="describedBy('expiryDate')" /><p v-if="error('expiryDate')" :id="describedBy('expiryDate')" class="field-error">{{ error('expiryDate') }}</p></div>
       </div>
     </fieldset>
+    </AdvancedSection>
 
     <p v-if="runway.showErrors && errorCount" role="alert">Runway inputs not saved: correct {{ errorCount }}
       {{ errorCount === 1 ? 'field' : 'fields' }}.</p>

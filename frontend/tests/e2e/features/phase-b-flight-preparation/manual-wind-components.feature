@@ -1,4 +1,4 @@
-@performance @offline
+@performance @offline @advanced-open
 Feature: Offline manual wind components
   Synthetic entries prove browser wiring only, never weather or a runway assessment.
 
