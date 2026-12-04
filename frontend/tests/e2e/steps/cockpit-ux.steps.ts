@@ -114,3 +114,23 @@ Then('each Flight Prep section shows at most its budgeted fields and words', asy
     expect.soft(measured[id].words, `${id} words`).toBeLessThanOrEqual(budget.words)
   }
 })
+
+Then('every load station shows its steppers beside a centred mass field', async ({ page, $testInfo }) => {
+  const controls = page.locator('.mass-station-input__control')
+  await expect(controls.first()).toBeVisible()
+  for (const control of await controls.all()) {
+    const layout = await control.evaluate((element) => {
+      const box = element.getBoundingClientRect()
+      const field = element.querySelector('input')!
+      return {
+        textAlign: getComputedStyle(field).textAlign,
+        borderTop: getComputedStyle(field).borderTopWidth,
+        clipped: [...element.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().right > box.right + 1).length,
+      }
+    })
+    expect(layout).toEqual({ textAlign: 'center', borderTop: '0px', clipped: 0 })
+  }
+  await controls.first().scrollIntoViewIfNeeded()
+  await page.screenshot({ path: $testInfo.outputPath('station-steppers.png') })
+  await $testInfo.attach('station-steppers', { path: $testInfo.outputPath('station-steppers.png'), contentType: 'image/png' })
+})

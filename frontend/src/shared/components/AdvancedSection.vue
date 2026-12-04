@@ -6,10 +6,15 @@ import { ref, watch } from 'vue'
 const props = defineProps<{ summary: string; active?: boolean; startOpen?: boolean }>()
 const open = ref(!!props.active || !!props.startOpen)
 watch(() => props.active, (active) => { if (active) open.value = true })
+function onToggle(event: Event) {
+  const details = event.target as HTMLDetailsElement
+  if (props.active) details.open = true
+  open.value = details.open
+}
 </script>
 
 <template>
-  <details class="advanced-section" :open="open" @toggle="open = ($event.target as HTMLDetailsElement).open">
+  <details class="advanced-section" :open="open" @toggle="onToggle">
     <summary>{{ summary }}<span v-if="active" class="advanced-section__active"> · active</span></summary>
     <div class="advanced-section__body"><slot /></div>
   </details>

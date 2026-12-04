@@ -44,6 +44,11 @@ describe('session-restore and update notices on the shared interface (REQ-SYS-00
     pwa.onNeedsRefresh()
     expect(shared.byModule.appUpdate.map(n => [n.id, n.severity])).toEqual([['INFO-SYS-001', 'INFO']])
     expect(() => structuredClone(shared.byModule.appUpdate)).not.toThrow()
+    expect(shared.byModule.appUpdate[0]?.dismissible).toBe(true)
+    pwa.dismissUpdate()
+    expect(shared.byModule.appUpdate).toEqual([])
+    expect(reload).not.toHaveBeenCalled()
+    pwa.onNeedsRefresh()
     await pwa.applyUpdate()
     expect(shared.byModule.appUpdate).toEqual([])
     pwa.onNeedsRefresh()
@@ -52,7 +57,8 @@ describe('session-restore and update notices on the shared interface (REQ-SYS-00
 
   it('keeps INFO notices out of the warning summary selection', () => {
     const shared = useNotificationsStore()
-    shared.replace('appUpdate', [{ id: 'INFO-SYS-001', severity: 'INFO', message: 'u', persistent: true, dismissible: false }])
-    expect(shared.forModules(['massBalance', 'fuelEnergy', 'performance'])).toEqual([])
+    usePwaUpdateStore().onNeedsRefresh()
+    shared.replace('fleet', [{ id: 'INFO-AC-001:test', severity: 'INFO', message: 'skipped', persistent: false, dismissible: true }])
+    expect(shared.forModules(['massBalance', 'fuelEnergy', 'performance', 'wind'])).toEqual([])
   })
 })

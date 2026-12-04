@@ -118,7 +118,7 @@ When Save or Export is triggered with a factor below the greater of the POH mini
 
 When an INFO notification is active, the system shall render it as a toast or banner.
 
-**Status:** Implemented for the session-restore INFO banner, which the pilot can dismiss. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
+**Status:** Implemented for dismissible session-restore, skipped-profile and update-available INFO banners. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/src/modules/aircraft/views/__tests__/FleetManagementView.spec.ts`, `frontend/src/__tests__/App.session-storage-advisory.int.spec.ts`, `frontend/src/stores/__tests__/notices-shared.spec.ts`.
 
 ### REQ-UI-019: CG Envelope Polygon Rendering
 

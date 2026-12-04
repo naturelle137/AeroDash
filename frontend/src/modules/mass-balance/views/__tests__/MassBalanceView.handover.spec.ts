@@ -6,6 +6,8 @@ import MassBalanceView from '../MassBalanceView.vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
+import { useNotificationsStore } from '@/stores/notifications.store'
+import { usePwaUpdateStore } from '@/stores/pwa-update.store'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import type { MathCoreResult } from '@/modules/mass-balance/stores/mass-balance.types'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
@@ -225,6 +227,19 @@ describe('MassBalanceView — handover file', () => {
   })
 
   describe.each([['flight-prep-export', 'JSON export'], ['handover-export', 'handover file']])('CRIT-UI-001 on %s', (testId) => {
+    it.each(['fleet', 'appUpdate'] as const)('does not gate a verified export for an INFO notice from %s', async (module) => {
+      const today = new Date().toISOString().slice(0, 10)
+      const { wrapper, profile } = mountWithAircraft({ verification: { verifiedOn: today, verifiedBy: 'TS', pohRevision: 'Synthetic', sourceWeighingDate: '2025-01-01' } })
+      await wrapper.find('select#aircraft-select').setValue(profile.id)
+      const notices = useNotificationsStore()
+      if (module === 'appUpdate') usePwaUpdateStore().onNeedsRefresh()
+      else notices.replace('fleet', [{ id: 'INFO-AC-001:test', severity: 'INFO', message: 'skipped', persistent: false, dismissible: true }])
+      expect(notices.byModule[module]).toHaveLength(1)
+      await wrapper.find(`[data-testid="${testId}"]`).trigger('click')
+      expect(wrapper.find('[data-testid="export-gate"]').exists()).toBe(false)
+      expect(downloaded.text).not.toBe('')
+    })
+
     it('exports a freshly verified profile without a warning', async () => {
       const today = new Date().toISOString().slice(0, 10)
       const { wrapper, profile } = mountWithAircraft({ verification: { verifiedOn: today, verifiedBy: 'TS', pohRevision: 'Synthetic', sourceWeighingDate: '2025-01-01' } })
