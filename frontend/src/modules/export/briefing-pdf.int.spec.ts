@@ -142,6 +142,13 @@ describe('Briefing Pack PDF download', () => {
     }
   })
 
+  it.each(['55.5 L', '14.6 US gal'])('carries the fuel volume %s beside the mass in preview and PDF', async (volume) => {
+    const input = source()
+    input.fuel = { inputKey: 'synthetic', reason: null, method: 'duration', sequence: '', pathAssessment: 'Inside envelope', cgReason: null, warnings: [], rows: [{ label: 'Usable fuel', value: '40.0 kg', volume: ` (${volume})` }] }
+    const { text, sheet } = await pdfFor(input)
+    for (const content of [sheet, text]) expect(strip(content)).toContain(strip(`40.0 kg (${volume}) [UNVERIFIED]`))
+  })
+
   it('preserves aggregate CG warnings at trajectory level in the PDF', async () => {
     const input = source()
     input.notifications.push({ id: 'CRIT-MB-003', severity: 'WARNING', message: 'CG Migration Limit Exceeded', context: 'MassBalance.CG', persistent: false, dismissible: true })
@@ -194,6 +201,22 @@ describe('Briefing Pack PDF download', () => {
     expect(strip(wind)).toContain(strip('Runway heading: 270°; wind from: 330; speed: 20 kt.'))
     expect(strip(wind)).toContain(strip('Headwind: 10.0 kt.'))
     expect(strip(wind)).toContain(strip('Crosswind: 17.4 kt from the right. CRITICAL: Crosswind exceeds Limit 10 kt (manual wind).'))
+  })
+
+  it.each([
+    ['km/h', '18.5 km/h', '32.1 km/h'],
+    ['mph', '11.5 mph', '20.0 mph'],
+    ['m/s', '5.1 m/s', '9.0 m/s'],
+  ] as const)('exports wind components and the limit with the selected %s value', async (windSpeedUnit, along, across) => {
+    const input = source()
+    const entries = { runwayHeading: '270', windDirection: '330', windSpeed: '20', unit: 'kt' }
+    input.profile!.windLimits = [{ component: 'MaxCrosswind', value: 10, classification: 'Limit' }]
+    input.wind = { input: entries, result: computeWindComponents(entries) }
+    input.windSpeedUnit = windSpeedUnit
+    const { text } = await pdfFor(input)
+    const wind = strip(text.split('Manual wind components')[1]!.split('Disclaimer')[0]!)
+    expect(wind).toContain(strip(`Headwind: 10.0 kt (${along}).`))
+    expect(wind).toContain(strip(`Crosswind: 17.4 kt (${across}) from the right. CRITICAL: Crosswind exceeds Limit 10 kt (${along}) (manual wind).`))
   })
 
   it('states unreconciled references and keeps the limit warning, never a common reference', async () => {

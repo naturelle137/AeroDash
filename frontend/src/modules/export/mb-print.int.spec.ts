@@ -1,7 +1,10 @@
 import { computeWindComponents } from '@/core/logic/wind-components'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { reactive, nextTick } from 'vue'
+import { reactive, nextTick, computed, effectScope } from 'vue'
+import type { CanonicalFuelType } from '@/core/logic/fuel-density'
+import { useFuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-planning'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { createPinia, setActivePinia } from 'pinia'
 import { testPohAircraft } from '../../../tests/fixtures/poh-aircraft'
 import { mapFleetProfileToContext } from '@/modules/mass-balance/services/fleet-profile.mapper'
@@ -101,6 +104,53 @@ describe('M&B print presentation with real store calculation', () => {
     expect(paragraphs.findIndex(p => p.includes('manual gust'))).toBeGreaterThan(paragraphs.findIndex(p => p.includes('Pilot-entered gust')))
     expect(paragraphs.findIndex(p => p.includes('manual wind'))).toBe(paragraphs.findIndex(p => p.startsWith('Crosswind:')) + 1)
     expect(paragraphs.find(p => p.startsWith('Headwind:'))).not.toContain('exceeds')
+    wrapper.unmount()
+  })
+  // Hand-computed for 20 kt at 60° / 120° off the runway: headwind 10, crosswind 17.3205 kt; 1 kt = 1.852 km/h = 1.150779 mph = 0.514444 m/s.
+  it.each([
+    ['km/h', '330', 'Headwind: 10.0 kt (18.5 km/h).', 'Crosswind: 17.4 kt (32.1 km/h) from the right.', '10 kt (18.5 km/h)'],
+    ['mph', '330', 'Headwind: 10.0 kt (11.5 mph).', 'Crosswind: 17.4 kt (20.0 mph) from the right.', '10 kt (11.5 mph)'],
+    ['m/s', '330', 'Headwind: 10.0 kt (5.1 m/s).', 'Crosswind: 17.4 kt (9.0 m/s) from the right.', '10 kt (5.1 m/s)'],
+    ['km/h', '150', 'Tailwind: 10.0 kt (18.6 km/h).', 'Crosswind: 17.4 kt (32.1 km/h) from the left.', '10 kt (18.5 km/h)'],
+    ['mph', '150', 'Tailwind: 10.0 kt (11.6 mph).', 'Crosswind: 17.4 kt (20.0 mph) from the left.', '10 kt (11.5 mph)'],
+    ['m/s', '150', 'Tailwind: 10.0 kt (5.2 m/s).', 'Crosswind: 17.4 kt (9.0 m/s) from the left.', '10 kt (5.1 m/s)'],
+    ['kt', '330', 'Headwind: 10.0 kt.', 'Crosswind: 17.4 kt from the right.', '10 kt'],
+  ] as const)('adds the selected wind unit %s to printed components and limits (wind from %s)', async (windSpeedUnit, windDirection, along, across, limit) => {
+    const input = source()
+    const entries = { runwayHeading: '270', windDirection, windSpeed: '20', gustSpeed: '30', unit: 'kt' }
+    input.profile!.windLimits = [{ component: 'MaxCrosswind', value: 10, classification: 'Limit' }, { component: 'MaxGust', value: 10, classification: 'Demonstrated' }]
+    input.wind = { input: entries, result: computeWindComponents(entries) }
+    const plain = assembleMbPrint(input, new Date('2026-11-14'))!
+    input.windSpeedUnit = windSpeedUnit
+    const selected = assembleMbPrint(input, new Date('2026-11-14'))!
+    expect(selected.wind!.result).toEqual(plain.wind!.result)
+    expect(selected.wind!.notifications.map(n => n.id)).toEqual(plain.wind!.notifications.map(n => n.id))
+    expect(unverifiedGate(selected)).toEqual(unverifiedGate(plain))
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const text = document.querySelector('[aria-label="Manual wind components"]')!.textContent!
+    for (const expected of [along, across, `Crosswind exceeds Limit ${limit} (manual wind).`, `Gust exceeds Demonstrated ${limit} (manual gust).`]) expect(text).toContain(expected)
+    wrapper.unmount()
+  })
+  it('adds nothing when components and limit are already in the selected unit', () => {
+    const input = source()
+    const entries = { runwayHeading: '270', windDirection: '330', windSpeed: '40', unit: 'km/h' }
+    input.profile!.windLimits = [{ component: 'MaxCrosswind', value: 20, unit: 'km/h', classification: 'Limit' }]
+    input.wind = { input: entries, result: computeWindComponents(entries) }
+    input.windSpeedUnit = 'km/h'
+    const wind = assembleMbPrint(input, new Date())!.wind!
+    expect(wind.also).toEqual({ headwind: '', crosswind: '' })
+    expect(wind.notifications[0]!.message).toBe('Crosswind exceeds Limit 20 km/h (manual wind).')
+  })
+  it('invalidates an open preview when the wind-speed unit changes', async () => {
+    const input = source()
+    input.windSpeedUnit = 'kt'
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    expect(document.querySelector('.mb-print-sheet')).not.toBeNull()
+    input.windSpeedUnit = 'km/h'
+    await nextTick()
+    expect(document.body.textContent).toContain('Preview invalidated')
     wrapper.unmount()
   })
   it('retains warnings, honest endpoints, units and draft markers without mutating verification (REQ-DOC-002)', () => {
@@ -706,5 +756,82 @@ describe('M&B print presentation with real store calculation', () => {
       expect(document.body.textContent).not.toContain('Mark all as Verified')
       wrapper.unmount()
     })
+  })
+})
+
+describe('Briefing Pack fuel volumes', () => {
+  afterEach(() => localStorage.clear())
+
+  // Synthetic tank: 50 kg loaded, 10 kg unusable.
+  function fuelSource(permissibleFuelTypes: CanonicalFuelType[] = ['AvGas 100LL']) {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    const profile = testPohAircraft()
+    profile.status = 'draft'
+    profile.loadPoints = [{ name: 'Synthetic tank', arm: 1, armLookup: [], operationalLimit: 100,
+      defaultQuantity: 50, unit: 'kg', allowableCategories: null,
+      fuelTank: { unusableFuel: 10, permissibleFuelTypes, burnSequences: [] } }]
+    const store = useMassBalanceStore()
+    store.loadProfile(mapFleetProfileToContext(profile))
+    const scope = effectScope()
+    const planning = scope.run(() => useFuelPlanning())!
+    planning.method.value = 'duration'
+    planning.consumption.value = '10'
+    planning.trip.value = '120'
+    planning.reserve.value = '30'
+    const source = computed<MbPrintSource>(() => ({ state: store.uiState, ready: true, profile, aircraft: store.aircraft,
+      category: store.activeCategoryDef, result: store.lastResult, chartEnvelope: store.activeEnvelopeSI,
+      stations: store.availableStations, notifications: store.notifications, fuel: planning.presentation.value }))
+    return { planning, source, scope }
+  }
+  const values = (source: MbPrintSource) => Object.fromEntries(assembleMbPrint(source, new Date())!.fuel!.rows.map(r => [r.label, r.value]))
+
+  it.each([
+    ['L', '55.5 L', '27.8 L', '7.0 L', '20.8 L', '27.7 L', '41.7 L'],
+    ['USG', '14.6 US gal', '7.4 US gal', '1.9 US gal', '5.5 US gal', '7.3 US gal', '11.1 US gal'],
+  ] as const)('adds %s volumes in brackets with the fuel card rounding', (unit, usable, trip, reserve, remaining, arrival, shortfall) => {
+    const { planning, source, scope } = fuelSource()
+    const massOnly = values(source.value)
+    useLoadedUnitPreferences().set('fuelVolume', unit)
+    const expected: Record<string, string> = { ...massOnly,
+      'Usable fuel': `40.0 kg (${usable}) [UNVERIFIED]`,
+      'Trip fuel': `20.0 kg (${trip}) [UNVERIFIED]`,
+      'Required reserve fuel': `5.0 kg (${reserve}) [UNVERIFIED]`,
+      'Remaining after trip + reserve': `15.0 kg (${remaining}) [UNVERIFIED]`,
+      'Usable fuel remaining on arrival': `20.0 kg (${arrival}) [UNVERIFIED]` }
+    expect(values(source.value)).toEqual(expected)
+    planning.reserve.value = '300'
+    expect(values(source.value)['Fuel shortfall']).toBe(`30.0 kg (${shortfall}) [UNVERIFIED]`)
+    scope.stop()
+  })
+
+  it.each([
+    ['no selection', undefined, ['AvGas 100LL']],
+    ['mixed density', 'L', ['AvGas 100LL', 'Jet A-1']],
+  ] as const)('keeps mass only with %s', (_case, unit, types) => {
+    const { source, scope } = fuelSource([...types])
+    if (unit) useLoadedUnitPreferences().set('fuelVolume', unit)
+    expect(values(source.value)).toMatchObject({ 'Usable fuel': '40.0 kg [UNVERIFIED]', 'Trip fuel': '20.0 kg [UNVERIFIED]',
+      'Required reserve fuel': '5.0 kg [UNVERIFIED]', 'Remaining after trip + reserve': '15.0 kg [UNVERIFIED]',
+      'Usable fuel remaining on arrival': '20.0 kg [UNVERIFIED]' })
+    scope.stop()
+  })
+
+  it('invalidates an open preview when the fuel volume unit changes and keeps the export gate', async () => {
+    const { source, scope } = fuelSource()
+    const before = assembleMbPrint(source.value, new Date())!
+    const wrapper = mount(MbPrintPreview, { props: { source: source.value }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    expect(document.body.textContent).not.toContain('(55.5 L)')
+    useLoadedUnitPreferences().set('fuelVolume', 'L')
+    await wrapper.setProps({ source: source.value })
+    expect(document.querySelector('.mb-print-root')!.getAttribute('data-print-invalid')).toBe('true')
+    await wrapper.get('button').trigger('click')
+    expect(document.body.textContent).toContain('40.0 kg (55.5 L) [UNVERIFIED]')
+    const after = assembleMbPrint(source.value, new Date())!
+    expect(after.fuel!.warnings).toEqual(before.fuel!.warnings)
+    expect(unverifiedGate(after)!.parameters).toEqual(unverifiedGate(before)!.parameters)
+    wrapper.unmount()
+    scope.stop()
   })
 })
