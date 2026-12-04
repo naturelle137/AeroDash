@@ -126,6 +126,13 @@ describe('App.vue ↔ pwaUpdateStore update banner (REQ-SYS-005)', () => {
     expect(banner.attributes('role')).toBe('status')
     expect(banner.text()).toContain('A new version of AeroDash is available.')
     expect(banner.find('button').text()).toBe('Reload to update')
+    expect(store.needsUpdate).toBe(true)
+    await banner.findAll('button')[1]!.trigger('click')
+    expect(wrapper.find('.pwa-update-banner').exists()).toBe(false)
+    expect(store.needsUpdate).toBe(false)
+    store.onNeedsRefresh()
+    await flushPromises()
+    expect(wrapper.find('.pwa-update-banner').exists()).toBe(true)
   })
 })
 
