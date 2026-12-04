@@ -7,10 +7,12 @@ import { join, resolve } from 'node:path';
 
 const script = resolve('scripts/prepare-release.mjs');
 for (const [branch, expected] of [
-  ['release/v0.4.0-alpha.1', '0.4.0-alpha.1'],
+  ['release/v0.5.0-alpha', '0.5.0-alpha'],
+  ['hotfix/v0.4.1-alpha', '0.4.1-alpha'],
   ['hotfix/v1.2.3', '1.2.3'],
+  ['release/v0.4.0-alpha.1', null],
   ['release/v0.4.0-rc.01', null],
-  ['release/v1.2.3-0.01a.123-foo', '1.2.3-0.01a.123-foo'],
+  ['release/v1.2.3-01a.foo-bar', '1.2.3-01a.foo-bar'],
   [`release/v1.2.3-${'a'.repeat(200)}!`, null],
   ['release/v01.2.3', null],
   ['feature/v1.2.3', null],
@@ -99,3 +101,28 @@ for (const [name, text] of [
     }
   });
 }
+
+test('release merges Unreleased headings with fragments into one heading per category', () => {
+  const cwd = releaseRepo({ 'a.md': '### Fixed\n\n- Fix a.\n', 'b.md': '### Added\n\n- Add b.\n' });
+  try {
+    writeFileSync(join(cwd, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- One.\n\n### Fixed\n\n- Two.\n\n### Added\n\n- Three.\n\n## [0.9.0] - 2026-01-01\n\n- Old.\n');
+    const result = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const log = readFileSync(join(cwd, 'CHANGELOG.md'), 'utf8');
+    assert.match(log, /## \[1\.0\.0\] - \d{4}-\d{2}-\d{2}\n\n### Added\n\n- One\.\n- Three\.\n- Add b\.\n\n### Fixed\n\n- Two\.\n- Fix a\.\n\n## \[0\.9\.0\]/);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('release rejects a fragment bullet over the length limit and writes nothing', () => {
+  const cwd = releaseRepo({ 'long.md': `### Added\n\n- ${'word '.repeat(45)}\n` });
+  try {
+    const result = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /long\.md: bullet exceeds 200 characters/);
+    assert.deepEqual(readdirSync(join(cwd, 'changelog.d')).sort(), ['README.md', 'long.md']);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
