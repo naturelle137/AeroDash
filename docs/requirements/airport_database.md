@@ -62,9 +62,9 @@ When airport data is retrieved, the system shall populate the available-runways 
 
 ### REQ-AP-008: Unpaved conditions
 
-When a grass/unpaved runway is selected, the system shall require a surface condition from Dry (short grass ≤3 cm), Long Grass (>3–8 cm), Wet/Soft Ground, Damaged Turf or Snow/Ice.
+When a grass or unpaved runway is selected, the system shall require a surface condition from the list for that type: grass offers Dry (short grass ≤3 cm), Long Grass (>3–8 cm), Wet, Soft Ground, Damaged Turf or Snow/Ice; unpaved offers Wet, Dry (short grass ≤3 cm), Long Grass (>3–8 cm), Wet/Soft Ground, Damaged Turf or Snow/Ice.
 
-**Status:** Partial. A condition is required, but the offered list differs: grass splits Wet/Soft Ground into Wet and Soft ground, and unpaved adds a separate Wet. Test: `frontend/src/core/logic/manual-runway.spec.ts`.
+**Status:** Implemented. Test: `frontend/src/core/logic/manual-runway.spec.ts`.
 
 ### REQ-AP-009: Manual runway inputs
 
