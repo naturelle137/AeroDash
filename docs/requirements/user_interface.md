@@ -90,7 +90,7 @@ The system shall display the release date of the current version in the About vi
 
 The system shall provide a toggle control adjacent to each Unverified data field that transitions the status to Verified upon user activation.
 
-**Status:** Partial. The saved manual runway declaration has a pilot verification against its entered source (`ManualRunwayPanel.vue`, REQ-UI-016). Aircraft profiles are verified through the sign-off dialog (`frontend/src/modules/aircraft/components/VerifyProfileDialog.vue`), not an inline toggle per field. Copied Weather inputs have individual pilot verification controls, persisted with the source and value in the flight preparation draft; editing the copied value or its unit or replacing the source clears verification. Automatic METAR fallbacks and manual entries remain unverified. Airport runway fields without a saved manual declaration do not have a per-field toggle (see REQ-UI-016).
+**Status:** Partial. The saved manual runway declaration has a pilot verification against its entered source (`ManualRunwayPanel.vue`, REQ-UI-016). Aircraft profiles are verified through the sign-off dialog (`frontend/src/modules/aircraft/components/VerifyProfileDialog.vue`), not an inline toggle per field. Copied Weather inputs have individual pilot verification controls, persisted with the source and value in the flight preparation draft; editing the copied value or its unit clears its verification; replacing the source clears all affected confirmations. Editing a gust preserves unchanged steady-wind confirmations. Automatic METAR fallbacks and manual entries remain unverified. Airport runway fields without a saved manual declaration do not have a per-field toggle (see REQ-UI-016).
 
 ### REQ-UI-015: Unverified Data Export Warning
 
