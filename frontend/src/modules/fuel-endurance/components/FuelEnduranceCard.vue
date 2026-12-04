@@ -119,7 +119,7 @@ function chooseVolume(event: Event): void {
           <dt>Takeoff mass</dt>
           <dd>{{ up(arrival.takeoffMassKg) }}</dd>
           <dt>Trip fuel burned</dt>
-          <dd>{{ up(arrival.tripFuelKg) }}</dd>
+          <dd>{{ up(arrival.tripFuelKg) }}{{ volumeText(arrival.tripFuelKg, 'up') }}</dd>
           <dt>Estimated arrival mass</dt>
           <dd>{{ up(arrival.arrivalMassKg) }}</dd>
           <dt>Usable fuel remaining on arrival</dt>

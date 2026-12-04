@@ -243,7 +243,7 @@ export function useFuelPlanning() {
       row('Total endurance', down(plan.value.enduranceMinutes), 'min')
       row('Trip fuel', up(plan.value.tripFuelKg), 'kg', volumeText(plan.value.tripFuelKg, 'up'))
       row('Required reserve fuel', up(plan.value.reserveFuelKg), 'kg', volumeText(plan.value.reserveFuelKg, 'up'))
-      row('Trip + reserve fuel', up(plan.value.requiredFuelKg), 'kg')
+      row('Trip + reserve fuel', up(plan.value.requiredFuelKg), 'kg', volumeText(plan.value.requiredFuelKg, 'up'))
       if (plan.value.marginKg < 0) row('Fuel shortfall', up(-plan.value.marginKg), 'kg', volumeText(-plan.value.marginKg, 'up'))
       else row('Remaining after trip + reserve', down(plan.value.marginKg), 'kg', volumeText(plan.value.marginKg, 'down'))
       if (plan.value.warning)
@@ -259,7 +259,7 @@ export function useFuelPlanning() {
       row('Fuel density used', `${density.value.densityKgPerL} (${density.value.fuelType})`, 'kg/L')
     if (arrival.value?.ok) {
       row('Takeoff mass', up(arrival.value.takeoffMassKg), 'kg')
-      row('Trip fuel burned', up(arrival.value.tripFuelKg), 'kg')
+      row('Trip fuel burned', up(arrival.value.tripFuelKg), 'kg', volumeText(arrival.value.tripFuelKg, 'up'))
       row('Estimated arrival mass', up(arrival.value.arrivalMassKg), 'kg')
       row('Usable fuel remaining on arrival', down(arrival.value.remainingFuelKg), 'kg', volumeText(arrival.value.remainingFuelKg, 'down'))
     }

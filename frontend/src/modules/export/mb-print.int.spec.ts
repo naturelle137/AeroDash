@@ -802,21 +802,35 @@ describe('Briefing Pack fuel volumes', () => {
   const values = (source: MbPrintSource) => Object.fromEntries(assembleMbPrint(source, new Date())!.fuel!.rows.map(r => [r.label, r.value]))
 
   it.each([
-    ['L', '55.5 L', '27.8 L', '7.0 L', '20.8 L', '27.7 L', '41.7 L'],
-    ['USG', '14.6 US gal', '7.4 US gal', '1.9 US gal', '5.5 US gal', '7.3 US gal', '11.1 US gal'],
-  ] as const)('adds %s volumes in brackets with the fuel card rounding', (unit, usable, trip, reserve, remaining, arrival, shortfall) => {
+    ['L', '55.5 L', '27.8 L', '7.0 L', '20.8 L', '27.7 L', '41.7 L', '34.8 L'],
+    ['USG', '14.6 US gal', '7.4 US gal', '1.9 US gal', '5.5 US gal', '7.3 US gal', '11.1 US gal', '9.2 US gal'],
+  ] as const)('adds %s volumes in brackets with the fuel card rounding', (unit, usable, trip, reserve, remaining, arrival, shortfall, required) => {
     const { planning, source, scope } = fuelSource()
     const massOnly = values(source.value)
     useLoadedUnitPreferences().set('fuelVolume', unit)
     const expected: Record<string, string> = { ...massOnly,
       'Usable fuel': `40.0 kg (${usable}) [UNVERIFIED]`,
       'Trip fuel': `20.0 kg (${trip}) [UNVERIFIED]`,
+      'Trip fuel burned': `20.0 kg (${trip}) [UNVERIFIED]`,
       'Required reserve fuel': `5.0 kg (${reserve}) [UNVERIFIED]`,
+      'Trip + reserve fuel': `25.0 kg (${required}) [UNVERIFIED]`,
       'Remaining after trip + reserve': `15.0 kg (${remaining}) [UNVERIFIED]`,
       'Usable fuel remaining on arrival': `20.0 kg (${arrival}) [UNVERIFIED]` }
     expect(values(source.value)).toEqual(expected)
     planning.reserve.value = '300'
     expect(values(source.value)['Fuel shortfall']).toBe(`30.0 kg (${shortfall}) [UNVERIFIED]`)
+    scope.stop()
+  })
+
+  it('converts the unrounded mass into the display unit when the entry unit differs', () => {
+    const { planning, source, scope } = fuelSource()
+    useLoadedUnitPreferences().set('fuelVolume', 'L')
+    planning.method.value = 'direct'
+    planning.directTripFuelUnit.value = 'USG'
+    planning.directTripFuel.value = '2'
+    // 2 US gal = 7.5708 L, 5.4510 kg burned from 40 kg usable.
+    expect(values(source.value)).toMatchObject({ 'Trip fuel entered': '2 US gal [UNVERIFIED]',
+      'Trip fuel burned': '5.5 kg (7.6 L) [UNVERIFIED]', 'Usable fuel remaining on arrival': '34.5 kg (47.9 L) [UNVERIFIED]' })
     scope.stop()
   })
 
