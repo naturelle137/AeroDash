@@ -253,7 +253,10 @@ describe('profile facts and basis key', () => {
       verified: true, baseTablesComplete: true, legacySurfaceFactors: 1,
     })
     expect(profileFacts({ ...profile, sourceUnit: 'lb' }, true).mtomKg).toBeCloseTo(544.31, 2)
+    expect(profileFacts({ ...profile, sourceUnit: 'lb-in' }, true).mtomKg).toBeCloseTo(544.31, 2)
+    expect(profileFacts({ ...profile, sourceUnit: 'kg-m' }, true).mtomKg).toBe(profileFacts({ ...profile, sourceUnit: 'kg' }, true).mtomKg)
     expect(profileFacts({ ...profile, sourceUnit: 'stone' }, true).mtomKg).toBeNull()
+    expect(profileFacts({ ...profile, sourceUnit: 'lb-furlong' }, true).mtomKg).toBeNull()
   })
 
   it('changes whenever the profile snapshot, runway or lookup inputs change', () => {

@@ -174,9 +174,10 @@ function profileMtomKg(profile: AircraftProfile): number | null {
   const masses = profile.certificationCategories.map((category) => category.mtom)
   if (!masses.length) return null
   const max = Math.max(...masses)
-  if (profile.sourceUnit === 'kg') return max
-  if (profile.sourceUnit === 'lb' || profile.sourceUnit === 'lbs') return max * LB_TO_KG
-  return null
+  // The arm suffix does not change the mass unit.
+  const massUnit = /^(kg|lb|lbs)(?:-(?:m|in|ft))?$/.exec(profile.sourceUnit)?.[1]
+  if (!massUnit) return null
+  return massUnit === 'kg' ? max : max * LB_TO_KG
 }
 
 export function profileFacts(profile: AircraftProfile, baseTablesComplete: boolean): ProfileFacts {

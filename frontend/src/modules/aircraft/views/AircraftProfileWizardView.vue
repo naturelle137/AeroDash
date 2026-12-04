@@ -36,6 +36,7 @@
           v-model="identityFields"
           :registration-error="registrationError"
           section-id="wizard-identity"
+          :has-unit-values="hasSourceUnitValues({ certificationCategories, weighingReports, loadPoints })"
         />
       </section>
 
@@ -128,7 +129,9 @@
               <dt>ICAO Type</dt>
               <dd>{{ identityFields.icaoTypeDesignator || '—' }}</dd>
               <dt>POH Mass Unit</dt>
-              <dd>{{ identityFields.sourceUnit }}</dd>
+              <dd>{{ summaryUnits?.mass }}</dd>
+              <dt>POH Arm Unit</dt>
+              <dd>{{ summaryUnits?.arm }}</dd>
               <dt>Powertrain</dt>
               <dd>{{ isElectric ? 'Electric' : 'Combustion' }}</dd>
             </dl>
@@ -287,7 +290,7 @@ import BatteryPackSection from '../components/BatteryPackSection.vue'
 import WindLimitsSection from '../components/WindLimitsSection.vue'
 import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
 import { validPassengerProfile } from '../services/passenger-profile.validator'
-import { sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
+import { hasSourceUnitValues, sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
 
 const router = useRouter()
