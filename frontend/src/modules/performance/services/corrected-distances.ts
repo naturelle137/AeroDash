@@ -71,7 +71,7 @@ const FSM_NOT_CREDITED: Record<FsmNotCredited, string> = {
 }
 const FSM_ESTIMATE_MARKER = ' ESTIMATED (FSM 3/75)'
 const FSM_DISCLOSURE = 'Estimate from LBA FSM 3/75, not from the aircraft manual and not validated by it. The POH surface baseline is unknown; dry paved adds nothing. FSM does not credit downhill slope or headwind and supplies no wind correction. The source applies its percentages to total distance; this ground-roll adaptation can understate that surcharge and is not conservative against it.'
-const SLOPE_LIMIT_PERCENT = 100
+export const SLOPE_LIMIT_PERCENT = 100
 
 /**
  * Corrected distances for one operation from the accepted aircraft-manual rules.
