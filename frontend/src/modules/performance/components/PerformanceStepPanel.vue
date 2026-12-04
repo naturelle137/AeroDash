@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import PressureAltitudeFieldset from './PressureAltitudeFieldset.vue'
 import InputHelp from './InputHelp.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
@@ -7,7 +9,11 @@ import { SAFETY_FACTOR_PRESETS } from '../services/corrected-distances'
 import type { PerformanceStep } from '../composables/performance-step'
 
 const props = defineProps<{ step: PerformanceStep; canCompute: boolean }>()
-const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, safetyFactors, showPaErrors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment } = props.step
+const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, safetyFactors, showPaErrors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment, aircraftId } = props.step
+const obstacleWarning = computed(() => presentation.value.notifications.find(note => note.id === 'WARN-PF-001'))
+// WARN-PF-001 renders at the obstacle entry and WARN-PF-002 beside each operation's safety factor.
+const listedNotifications = computed(() => presentation.value.notifications.filter(note => note.id !== 'WARN-PF-001' && note.id !== 'WARN-PF-002'))
+const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obstacle-${field}-error`, ...(obstacleWarning.value ? ['performance-obstacle-warning'] : [])].join(' ')
 </script>
 
 <template>
@@ -62,20 +68,21 @@ const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatur
       <legend>Obstacle constraint (optional, unverified)</legend>
       <div><InfoPopover term="obstacle" /> <InfoPopover term="unverified" /></div>
       <div><label>Obstacle height above runway<input v-model="obstacle.height" id="performance-obstacle-height" type="text" inputmode="decimal"
-        :aria-invalid="obstacleAssessment.status === 'invalid' && !!obstacleAssessment.errors.height" aria-describedby="performance-obstacle-height-error" /></label>
+        :aria-invalid="obstacleAssessment.status === 'invalid' && !!obstacleAssessment.errors.height" :aria-describedby="obstacleDescribedBy('height')" :class="{ 'field-warned': obstacleWarning }" /></label>
         <label>Height unit<select v-model="obstacle.heightUnit" id="performance-obstacle-height-unit"><option v-for="unit in OBSTACLE_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
         <p id="performance-obstacle-height-error" v-if="obstacleAssessment.status === 'invalid' && obstacleAssessment.errors.height" role="alert">{{ obstacleAssessment.errors.height }}</p></div>
       <div><label>Obstacle distance from runway<input v-model="obstacle.distance" id="performance-obstacle-distance" type="text" inputmode="decimal"
-        :aria-invalid="obstacleAssessment.status === 'invalid' && !!obstacleAssessment.errors.distance" aria-describedby="performance-obstacle-distance-error" /></label>
+        :aria-invalid="obstacleAssessment.status === 'invalid' && !!obstacleAssessment.errors.distance" :aria-describedby="obstacleDescribedBy('distance')" :class="{ 'field-warned': obstacleWarning }" /></label>
         <label>Distance unit<select v-model="obstacle.distanceUnit" id="performance-obstacle-distance-unit"><option v-for="unit in OBSTACLE_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
         <p id="performance-obstacle-distance-error" v-if="obstacleAssessment.status === 'invalid' && obstacleAssessment.errors.distance" role="alert">{{ obstacleAssessment.errors.distance }}</p></div>
       <button type="button" :disabled="!obstacle.height && !obstacle.distance" @click="obstacle.height = ''; obstacle.distance = ''">Clear obstacle</button>
+      <p v-if="obstacleWarning" id="performance-obstacle-warning" class="obstacle-warning" role="status" data-notification="WARN-PF-001"><strong>{{ obstacleWarning.severity }} · {{ obstacleWarning.id }}</strong>: {{ obstacleWarning.message }}</p>
       <p v-if="obstacleAssessment.status === 'active'" class="obstacle-active" data-obstacle-active>Active obstacle: {{ obstacleAssessment.height }} {{ obstacleAssessment.heightUnit }} at {{ obstacleAssessment.distance }} {{ obstacleAssessment.distanceUnit }}. Unverified, not checked for clearance. Required geometric gradient: {{ describeGradient(obstacleAssessment) }}. {{ OBSTACLE_SCOPE }}</p>
     </fieldset>
 
     <section class="results" :aria-label="presentation.status === 'assessed' ? 'Base performance distances' : 'Performance results'" :data-status="presentation.status" aria-live="polite">
-      <section v-if="presentation.notifications.length" aria-label="Performance notifications">
-        <p v-for="note in presentation.notifications" :key="note.id" role="alert" :data-notification="note.id" :class="{ 'banner--critical banner--flashing': note.severity === 'CRITICAL' }"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ note.message }}</p>
+      <section v-if="listedNotifications.length" aria-label="Performance notifications">
+        <p v-for="note in listedNotifications" :key="note.id" role="alert" :data-notification="note.id" :class="{ 'banner--critical banner--flashing': note.severity === 'CRITICAL' }"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ note.message }}</p>
       </section>
       <p v-if="presentation.status !== 'assessed'" :role="presentation.status === 'blocked' ? 'alert' : 'status'">
         {{ presentation.reason }}</p>
@@ -100,7 +107,8 @@ const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatur
             </div>
           </dl>
           <p>Safety factor: {{ item.safetyFactor }}</p>
-          <p v-if="item.safetyFactorWarning" data-warning="WARN-PF-002" role="alert">{{ item.safetyFactorWarning }}</p>
+          <DismissibleWarning v-if="item.safetyFactorWarning" :key="`${aircraftId} ${item.safetyFactorWarning}`" data-warning="WARN-PF-002"
+            :message="`${item.title}: ${item.safetyFactorWarning}`" :dismiss-label="`Dismiss ${item.operation} safety factor warning`" />
           <p class="comparison" :class="{ 'banner--critical banner--flashing': item.comparison.status === 'insufficient' }" :data-comparison="item.comparison.status" :role="item.comparison.status === 'insufficient' ? 'alert' : 'status'">
             <strong v-if="item.comparison.status === 'insufficient'">CRITICAL · </strong>
             <strong>{{ item.comparison.status === 'insufficient' ? 'CRIT-PF-002: Insufficient runway' : item.comparison.status === 'sufficient' ? 'Fits declared runway' : 'Runway comparison unavailable' }}</strong>:
@@ -149,6 +157,8 @@ dd { margin: .25rem 0; font-size: 1.4rem; font-weight: 700; }
 .acknowledge { display: flex; align-items: center; gap: .75rem; }
 .acknowledge input { min-width: 24px; min-height: 24px; }
 .obstacle-active { border-left: 4px solid var(--color-warning); padding-left: .5rem; font-weight: 600; }
+.obstacle-warning { grid-column: 1 / -1; border: 2px solid var(--color-warning); border-radius: 8px; padding: .75rem; background: var(--color-warning-bg); }
+input.field-warned { border: 2px solid var(--color-warning); }
 .comparison:not(.banner--critical) { border-left: 4px solid var(--color-border); padding-left: .5rem; }
 .comparison.banner--critical { padding: .75rem; font-weight: 600; }
 .warned { border-left: 4px solid var(--color-warning); padding-left: .5rem; color: var(--color-warning-text); }

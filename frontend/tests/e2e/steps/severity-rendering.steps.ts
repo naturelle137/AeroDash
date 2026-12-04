@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test'
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
 const { When, Then } = createBdd()
@@ -48,3 +48,39 @@ Then('the CRITICAL alert {string} is {word} without a dismiss control', async ({
   await page.screenshot({ path, animations: 'disabled' })
   await $testInfo.attach('critical-alert', { path, contentType: 'image/png' })
 })
+
+const WARNING_CODES: Record<string, string> = { 'takeoff safety factor': 'WARN-PF-002', 'crosswind limit': 'WARN-WX-001' }
+const dismissControl = (page: Page, subject: string) => page.getByRole('button', { name: new RegExp(`^Dismiss ${subject} warning`) })
+
+Then('the warning {string} is a labelled dismissible alert', async ({ page, $testInfo }, subject: string) => {
+  const alert = page.getByRole('alert').filter({ has: dismissControl(page, subject) })
+  await expect(alert).toContainText('WARNING')
+  await expect(alert).toContainText(WARNING_CODES[subject]!)
+  await expect(alert).toHaveCSS('animation-name', 'none')
+  expect((await dismissControl(page, subject).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await capture(page, $testInfo, alert, WARNING_CODES[subject]!)
+})
+
+When('the pilot dismisses the {string} warning', async ({ page }, subject: string) => {
+  await dismissControl(page, subject).click()
+})
+
+Then('the warning {string} is not displayed', async ({ page }, subject: string) => {
+  await expect(dismissControl(page, subject)).toHaveCount(0)
+})
+
+Then('the unverified obstacle warning stays at the obstacle entry without a dismiss control', async ({ page, $testInfo }) => {
+  const indicator = page.getByRole('group', { name: 'Obstacle constraint (optional, unverified)' }).locator('[data-notification="WARN-PF-001"]')
+  await expect(indicator).toContainText('WARNING · WARN-PF-001')
+  await expect(indicator.getByRole('button')).toHaveCount(0)
+  await expect(page.locator('#performance-obstacle-height')).toHaveAccessibleDescription(/Unverified obstacle data in use/)
+  await capture(page, $testInfo, indicator, 'WARN-PF-001')
+})
+
+async function capture(page: Page, testInfo: TestInfo, target: Locator, code: string) {
+  await target.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  const name = `${code}-${page.viewportSize()!.width}`
+  const path = testInfo.outputPath(`${name}.png`)
+  await page.screenshot({ path, animations: 'disabled' })
+  await testInfo.attach(name, { path, contentType: 'image/png' })
+}

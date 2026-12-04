@@ -789,6 +789,68 @@ describe('corrected distances in the performance step', () => {
     effect.stop()
   })
 
+  it('renders WARN-PF-002 as a dismissible alert that returns when changed or recurring and stays listed', async () => {
+    const effect = effectScope()
+    const { step, runway } = effect.run(() => setup())!
+    Object.assign(step.corrections.takeoff, { headwind: '0', slope: '0' })
+    const view = mount(PerformanceStepPanel, { props: { step, canCompute: true }, global: { stubs: { RouterLink: true } } })
+    const alert = () => view.find('[data-warning="WARN-PF-002"]')
+    const dismiss = () => view.get('[data-warning="WARN-PF-002"] button').trigger('click')
+    expect(alert().attributes('role')).toBe('alert')
+    expect(alert().text()).toContain('WARNING')
+    expect(alert().get('button').text()).toBe('Dismiss takeoff safety factor warning')
+    expect(view.find('[data-notification="WARN-PF-002"]').exists()).toBe(false)
+    const listed = step.presentation.value.notifications
+    await dismiss()
+    expect(alert().exists()).toBe(false)
+    expect(step.presentation.value.notifications).toEqual(listed)
+    expect(step.annotationWarnings.value.join()).toContain('WARN-PF-002')
+    // Changed warning
+    Object.assign(step.safetyFactors.takeoff, { preset: 'custom', custom: '1.01' })
+    await view.vm.$nextTick()
+    expect(alert().text()).toContain('1.01')
+    await dismiss()
+    // Resolved and recurring with identical text
+    step.safetyFactors.takeoff.custom = '2'
+    await view.vm.$nextTick()
+    expect(alert().exists()).toBe(false)
+    step.safetyFactors.takeoff.custom = '1.01'
+    await view.vm.$nextTick()
+    expect(alert().exists()).toBe(true)
+    // Invalidated result and recurrence
+    await dismiss()
+    runway.draft.surfaceCondition = ''
+    await view.vm.$nextTick()
+    runway.draft.surfaceCondition = 'dry'; runway.save()
+    await view.vm.$nextTick()
+    expect(alert().exists()).toBe(true)
+    view.unmount()
+    effect.stop()
+  })
+
+  it('renders WARN-PF-001 as a persistent indicator at the obstacle entry without dismiss control', async () => {
+    const effect = effectScope()
+    const { step } = effect.run(() => setup())!
+    const view = mount(PerformanceStepPanel, { props: { step, canCompute: true }, global: { stubs: { RouterLink: true } } })
+    const indicator = () => view.find('.obstacle-inputs [data-notification="WARN-PF-001"]')
+    expect(indicator().exists()).toBe(false)
+    expect(view.get('#performance-obstacle-height').attributes('aria-describedby')).toBe('performance-obstacle-height-error')
+    Object.assign(step.obstacle, { height: '50', distance: '600' })
+    await view.vm.$nextTick()
+    expect(indicator().text()).toMatch(/^WARNING · WARN-PF-001: Unverified obstacle data in use/)
+    expect(indicator().find('button').exists()).toBe(false)
+    expect(view.findAll('[data-notification="WARN-PF-001"]')).toHaveLength(1)
+    for (const id of ['#performance-obstacle-height', '#performance-obstacle-distance']) {
+      expect(view.get(id).attributes('aria-describedby')).toContain('performance-obstacle-warning')
+      expect(view.get(id).classes()).toContain('field-warned')
+    }
+    step.obstacle.distance = ''
+    await view.vm.$nextTick()
+    expect(indicator().exists()).toBe(false)
+    view.unmount()
+    effect.stop()
+  })
+
   it('renders CRIT-PF-002 as a flashing alert without dismiss control', async () => {
     const effect = effectScope()
     const { step, runway } = effect.run(() => setup())!
@@ -805,7 +867,7 @@ describe('corrected distances in the performance step', () => {
       expect(alert.text()).toMatch(/^CRITICAL · /)
       expect(alert.find('button').exists()).toBe(false)
     }
-    expect(view.get('[data-notification="WARN-PF-002"]').classes()).not.toContain('banner--flashing')
+    expect(view.get('[data-warning="WARN-PF-002"]').classes()).not.toContain('banner--flashing')
     runway.draft.tora = '1000'; runway.save()
     await view.vm.$nextTick()
     expect(view.findAll('.banner--flashing')).toHaveLength(0)

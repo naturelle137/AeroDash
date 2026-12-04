@@ -54,7 +54,7 @@ const { tables, inputKey, manualConfiguration } = props.step
     </section>
     <UnitPreferencesFieldset />
     <ManualRunwayPanel />
-    <ManualWindComponentPanel v-model="wind" :wind-limits="context.profile?.windLimits" />
+    <ManualWindComponentPanel v-model="wind" :aircraft-id="context.profile?.id" :wind-limits="context.profile?.windLimits" />
     <CorrectionSourcePanel v-model:configuration="manualConfiguration" :profile="context.profile ?? undefined" :tables-complete="tables?.status === 'ready'"
       :ready="context.ready" :inputs-revision="inputKey" />
   </div>
