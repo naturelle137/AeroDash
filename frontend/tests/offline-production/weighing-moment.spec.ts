@@ -21,7 +21,7 @@ test('synthetic weighing moment derives CG and requires confirmation after unit 
   await page.getByLabel('CG entry method').selectOption('moment')
   await expect(page.getByRole('button', { name: 'Continue →', exact: true })).toBeDisabled()
   await page.getByLabel('Empty moment', { exact: true }).fill('1000')
-  await expect(page.locator('output')).toContainText('2 (m)')
+  await expect(page.locator('output')).toContainText('2.000 (m)')
   if (process.env.CAPTURE_WEIGHING) for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     await page.screenshot({ path: resolve(`../docs/pr-artifacts/agent-7348/weighing-${width}.png`), fullPage: true })
