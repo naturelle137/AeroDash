@@ -1,4 +1,5 @@
 import type { ArmUnit, MassUnit } from '../domain/units'
+import { formatArm } from './display-rounding'
 import { FT_TO_M, IN_TO_M, LB_TO_KG } from './unit-conversion-constants'
 
 /**
@@ -12,6 +13,11 @@ const ARM_TO_M: Record<ArmUnit, number> = { m: 1, in: IN_TO_M, ft: FT_TO_M }
 
 /** Decimal places shown for an arm in each unit (about 1 mm or finer). */
 export const ARM_DISPLAY_DECIMALS: Record<ArmUnit, number> = { m: 3, in: 2, ft: 3 }
+
+/** An arm already expressed in `unit`, at that unit's display precision. */
+export function formatArmInUnit(value: number, unit: ArmUnit): string {
+  return formatArm(value, ARM_DISPLAY_DECIMALS[unit])
+}
 
 export function massToDisplay(kg: number, unit: MassUnit): number {
   return kg / MASS_TO_KG[unit]

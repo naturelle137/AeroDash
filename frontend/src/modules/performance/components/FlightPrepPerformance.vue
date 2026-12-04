@@ -15,6 +15,7 @@ import { formatNumberUp } from '../services/performance-presentation'
 
 const wind = defineModel<WindComponentInput>('wind', { required: true })
 const props = defineProps<{ step: PerformanceStep; context: PerformanceStepContext; notesEnabled: boolean }>()
+defineEmits<{ windCompared: [complete: boolean] }>()
 const massUnit = useLoadedUnitPreferences()
 const shownMass = (kg: number) => `${formatNumberUp(massToDisplay(kg, massUnit.preferences.resultMass))} ${massUnit.preferences.resultMass}`
 const { tables, inputKey, manualConfiguration } = props.step
@@ -54,7 +55,7 @@ const { tables, inputKey, manualConfiguration } = props.step
     </section>
     <UnitPreferencesFieldset />
     <ManualRunwayPanel />
-    <ManualWindComponentPanel v-model="wind" :wind-limits="context.profile?.windLimits" />
+    <ManualWindComponentPanel v-model="wind" :aircraft-id="context.profile?.id" :wind-limits="context.profile?.windLimits" @compared="$emit('windCompared', $event)" />
     <CorrectionSourcePanel v-model:configuration="manualConfiguration" :profile="context.profile ?? undefined" :tables-complete="tables?.status === 'ready'"
       :ready="context.ready" :inputs-revision="inputKey" />
   </div>

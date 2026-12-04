@@ -32,6 +32,17 @@ describe('weighing report moment entry', () => {
     await wrapper.find('#w-bem-0').setValue(String(bem * 2))
     expect(rows.value[0]!.emptyCg).toBeCloseTo(1, 10)
   })
+  it.each([
+    ['kg-m', '(m)', '1.667 (m)'],
+    ['kg-in', '(in)', '65.62 (in)'],
+    ['kg-ft', '(ft)', '5.468 (ft)'],
+  ])('shows the CG derived in %s at the %s display precision', async (source, _unit, shown) => {
+    const { wrapper, rows } = setup(source, 600)
+    await wrapper.find('#w-mode-0').setValue('moment')
+    await wrapper.find('#w-moment-0').setValue('1000')
+    expect(wrapper.find('output').text()).toBe(shown)
+    expect(String(rows.value[0]!.emptyCg).length).toBeGreaterThan(8)
+  })
   it('invalidates stale results on bad entries, mode, unit and source changes', async () => {
     const { wrapper, rows, units } = setup()
     await wrapper.find('#w-mode-0').setValue('moment')

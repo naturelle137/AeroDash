@@ -194,7 +194,7 @@ While the low-factor export warning is active, the system shall offer a confirma
 
 When a WARNING notification is active, the system shall render it as a dismissible alert or field indicator.
 
-**Status:** Implemented for the Mass & Balance banner. Dismissal is not stored and hides only that banner; a changed, or resolved and recurring, WARNING shows again; calculation, notifications list, export gate and summary are unchanged. Fuel & Endurance `WARN-FE-001`, `WARN-FE-003` and `WARN-FE-004` render as labelled dismissible alerts with the same rules, each dismissed separately; a changed shortfall, reserve deficit or aircraft shows the alert again, and the Briefing Pack still lists a dismissed warning. Performance `WARN-UI-001` renders as a field alert. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`; `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts`; `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`; `frontend/src/modules/performance/views/PerformanceView.spec.ts`; `frontend/tests/e2e/features/phase-b-flight-preparation/severity-rendering.feature`.
+**Status:** Implemented for the Mass & Balance banner. Dismissal is not stored and hides only that banner; a changed, or resolved and recurring, WARNING shows again; calculation, notifications list, export gate and summary are unchanged. Fuel & Endurance `WARN-FE-001`, `WARN-FE-003` and `WARN-FE-004` render as labelled dismissible alerts with the same rules, each dismissed separately; a changed shortfall, reserve deficit or aircraft shows the alert again, and the Briefing Pack still lists a dismissed warning. Performance `WARN-UI-001` renders as a field alert. Performance `WARN-PF-001` renders as a persistent field indicator at the obstacle entry without dismiss control (REQ-PF-009). `WARN-PF-002` (beside each operation's safety factor) and wind-limit `WARN-WX-001` (per exceeded limit) render as labelled dismissible alerts with the same rules; another aircraft or a changed exceeding wind shows them again, and the notification list, export gate and Briefing Pack are unchanged. `WARN-AC-002`, `WARN-FE-002`, `WARN-MB-005` and `WARN-UQ-001` render in the Mass & Balance banner; `WARN-AC-001` and `WARN-AC-002` render in the Fleet page alert. Tests: `frontend/src/modules/performance/services/corrected-distances.spec.ts`; `frontend/src/modules/performance/components/ManualWindComponentPanel.spec.ts`; `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`; `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts`; `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`; `frontend/src/modules/performance/views/PerformanceView.spec.ts`; `frontend/tests/e2e/features/phase-b-flight-preparation/severity-rendering.feature`.
 
 ### REQ-UI-031: Critical rendering
 
@@ -358,7 +358,7 @@ When a pilot scrolls or focuses Flight Prep fields and active obstacle warnings 
 
 ### REQ-UI-058: Active preparation notifications
 
-The Flight Preparation view shall display current WARNING and CRITICAL notifications from shared preparation state.
+The Flight Preparation view shall display current Mass & Balance, fuel/energy, Performance and wind-limit WARNING and CRITICAL notifications from shared preparation state.
 
 **Status:** Implemented. Tests: `frontend/tests/offline-production/live-warning-pack.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
 
@@ -380,3 +380,27 @@ The Flight Preparation view shall identify the notification summary as advisory 
 If the pilot leaves the aircraft editor with unsaved changes, then the system shall ask in an in-app dialog, focused on keeping the edits, before discarding them.
 
 **Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts`, `frontend/tests/e2e/features/phase-a-fleet-management/editor-unsaved-changes.feature`.
+
+### REQ-UI-062: No-Go overall status
+
+While a CRITICAL notification is displayed in the preparation summary, the Flight Preparation view shall show the overall status "No-Go" with highest active severity CRITICAL.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
+
+### REQ-UI-063: Caution overall status
+
+While WARNING notifications and no CRITICAL notification are displayed in the preparation summary, the Flight Preparation view shall show the overall status "Caution" with highest active severity WARNING.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
+
+### REQ-UI-064: No favourable verdict
+
+The Flight Preparation view shall never show a "Go" overall status.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
+
+### REQ-UI-065: Unassessed wind limits
+
+While the selected aircraft has stored wind limits and the wind components or an entered gust cannot be computed, the Flight Preparation view shall list "Wind limits" as an unavailable assessment.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.

@@ -8,11 +8,11 @@ import { usableFuelForPlanning } from './usable-fuel'
 import { calculateTripArrival } from '@/core/logic/trip-arrival'
 import { calculateFuelEndurance } from '@/core/logic/fuel-endurance'
 import { formatFuelVolume } from '@/core/logic/unit-preferences'
-import { formatArm, formatFuelConservativeNonZero as down, formatMassConservativeNonZero as up } from '@/core/logic/display-rounding'
+import { formatFuelConservativeNonZero as down, formatMassConservativeNonZero as up } from '@/core/logic/display-rounding'
 import { fuelEntryToKg, uniformFuelEntryDensity, type FuelEntryUnit } from '@/core/logic/fuel-mass'
 import { planningValidationNotifications } from './planning-validation'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
-import { ARM_DISPLAY_DECIMALS, armToDisplay } from '@/core/logic/mb-display-units'
+import { formatArmInUnit, armToDisplay } from '@/core/logic/mb-display-units'
 import { tripTimeHelperChecks, useTripTimeHelper } from './use-trip-time-helper'
 import { NotificationSchema } from '@/core/domain/notification.schema'
 
@@ -180,20 +180,17 @@ export function useFuelPlanning() {
       sequence.value,
     )
   })
+  const tripArrivalPoint = computed(() => arrival.value?.ok && arrivalCg.value?.ok
+    ? { mass: arrival.value.arrivalMassKg, arm: arrivalCg.value.arrivalCgM, moment: arrivalCg.value.arrivalMomentKgM }
+    : null)
   const pathAssessment = computed(() => arrival.value?.ok
     ? assessTripEnvelope(store.aircraft, store.activeCategory, store.stations, store.lastResult, arrival.value.tripFuelKg, sequence.value, store.activeEnvelopeSI, store.activeCategoryDef?.graphType)
     : `Unavailable: ${arrival.value && !arrival.value.ok ? arrival.value.reason : !fuel.value.ok ? fuel.value.reason : 'Configure a valid fuel plan.'}`)
-  const format = (value: number) =>
-    value > 0 && value < 0.001
-      ? '<0.001'
-      : value.toLocaleString('en-GB', { maximumFractionDigits: 3 })
-
   /** Arrival CG in metres, plus the saved result arm unit when it differs; converted from the unrounded SI arm. */
   const armUnit = computed(() => unitPreferences.preferences.resultArm)
   const arrivalCgDisplay = (m: number) => {
     const unit = armUnit.value
-    if (unit === 'm') return { value: format(m), unit }
-    return { value: formatArm(armToDisplay(m, unit), ARM_DISPLAY_DECIMALS[unit]), unit }
+    return { value: formatArmInUnit(armToDisplay(m, unit), unit), unit }
   }
 
   /** Bracketed volume in the selected unit, from the unrounded mass; empty without a selection or uniform density. */
@@ -246,7 +243,7 @@ export function useFuelPlanning() {
       row('Total endurance', down(plan.value.enduranceMinutes), 'min')
       row('Trip fuel', up(plan.value.tripFuelKg), 'kg', volumeText(plan.value.tripFuelKg, 'up'))
       row('Required reserve fuel', up(plan.value.reserveFuelKg), 'kg', volumeText(plan.value.reserveFuelKg, 'up'))
-      row('Trip + reserve fuel', up(plan.value.requiredFuelKg), 'kg')
+      row('Trip + reserve fuel', up(plan.value.requiredFuelKg), 'kg', volumeText(plan.value.requiredFuelKg, 'up'))
       if (plan.value.marginKg < 0) row('Fuel shortfall', up(-plan.value.marginKg), 'kg', volumeText(-plan.value.marginKg, 'up'))
       else row('Remaining after trip + reserve', down(plan.value.marginKg), 'kg', volumeText(plan.value.marginKg, 'down'))
       if (plan.value.warning)
@@ -262,13 +259,13 @@ export function useFuelPlanning() {
       row('Fuel density used', `${density.value.densityKgPerL} (${density.value.fuelType})`, 'kg/L')
     if (arrival.value?.ok) {
       row('Takeoff mass', up(arrival.value.takeoffMassKg), 'kg')
-      row('Trip fuel burned', up(arrival.value.tripFuelKg), 'kg')
+      row('Trip fuel burned', up(arrival.value.tripFuelKg), 'kg', volumeText(arrival.value.tripFuelKg, 'up'))
       row('Estimated arrival mass', up(arrival.value.arrivalMassKg), 'kg')
       row('Usable fuel remaining on arrival', down(arrival.value.remainingFuelKg), 'kg', volumeText(arrival.value.remainingFuelKg, 'down'))
     }
     if (arrivalCg.value?.ok) {
       const shown = arrivalCgDisplay(arrivalCg.value.arrivalCgM)
-      row('Estimated arrival CG', format(arrivalCg.value.arrivalCgM), shown.unit === 'm' ? 'm' : `m (${shown.value} ${shown.unit})`)
+      row('Estimated arrival CG', formatArmInUnit(arrivalCg.value.arrivalCgM, 'm'), shown.unit === 'm' ? 'm' : `m (${shown.value} ${shown.unit})`)
     }
     return {
       inputKey,
@@ -300,8 +297,8 @@ export function useFuelPlanning() {
     plan,
     arrival,
     arrivalCg,
+    tripArrivalPoint,
     pathAssessment,
-    format,
     arrivalCgDisplay,
     volumeText,
     presentation,

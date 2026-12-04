@@ -32,6 +32,14 @@ describe('wind input validation notification', () => {
     expect(notices()[0]!.message).not.toMatch(/400|999|Infinity|abc/)
     expect(useNotificationsStore().byModule.runwayInput).toEqual([])
   })
+  it('reports a rejected gust once, resolved by clearing it', async () => {
+    const view = mount(ManualWindComponentPanel)
+    await enter(view, '90', '90', '10')
+    await view.get('#wind-gust').setValue('abc')
+    expect(notices()).toEqual([expect.objectContaining({ context: 'Wind.Validation', message: 'Invalid input: wind.gustSpeed (NOT_A_NUMBER)' })])
+    await view.get('#wind-gust').setValue('')
+    expect(notices()).toEqual([])
+  })
   it('is removed by correction and by clearing', async () => {
     const view = mount(ManualWindComponentPanel)
     await enter(view, '90', '400', '10')

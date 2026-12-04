@@ -103,7 +103,7 @@ describe('shared current fuel print presentation', () => {
     const takeoff = store.lastResult!.takeoffCenterOfGravityPoint
     expect(result.arrivalMomentKgM).toBeCloseTo(takeoff.moment - (150 - 60), 9)
     const screen = p.presentation.value.rows.find(r => r.label === 'Estimated arrival CG')!
-    expect(screen.value).toBe(`${p.format(result.arrivalCgM)} m`)
+    expect(screen.value).toBe(`${result.arrivalCgM.toFixed(3)} m`)
     const fuel = assembleMbPrint(source.value, new Date())!.fuel!
     expect(fuel.cgReason).toBeNull()
     expect(fuel.rows).toContainEqual(expect.objectContaining({ label: 'Estimated arrival CG', value: `${screen.value} [UNVERIFIED]` }))

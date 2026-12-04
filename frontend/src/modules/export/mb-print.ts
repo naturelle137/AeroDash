@@ -9,7 +9,7 @@ import { requiresOccupancy } from '@/core/logic/station-kind'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
 import { massToDisplay, armToDisplay, momentToDisplay, momentUnitLabel, ARM_DISPLAY_DECIMALS } from '@/core/logic/mb-display-units'
 import type { ArmUnit, MassUnit } from '@/core/domain/units'
-import { formatArm, formatMassConservative, formatMassLimitConservative } from '@/core/logic/display-rounding'
+import { formatArm, formatFuelConservativeNonZero, formatMassConservative, formatMassLimitConservative, getDecimalPrecision } from '@/core/logic/display-rounding'
 import type { AircraftContext, CategoryDefinition, EnvelopePoint, MathCoreResult, MassBalanceState, Notification, StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
 
 export interface MbPrintSource {
@@ -23,6 +23,7 @@ export interface MbPrintSource {
   profile: AircraftProfile | null
   category: CategoryDefinition | null
   stations: StationInput[]
+  tripArrival?: { arm: number; moment: number; mass: number } | null
   chartEnvelope: EnvelopePoint[]
   result: MathCoreResult | null
   notifications: Notification[]
@@ -140,6 +141,14 @@ function alsoWind(result: Extract<WindComponentResult, { status: 'valid' }>, uni
   return { headwind: text(shown.headwind), crosswind: text(shown.crosswind) }
 }
 
+/** Masses round up; a fuel tank loaded by volume rounds down so fuel on board is never overstated. */
+function loadingQuantity(quantity: number, station: AircraftContext['loadPoints'][number] | undefined): string {
+  const unit = station?.unit ?? ''
+  return station?.fuelTank && ['L', 'gal', 'USG', 'IMPgal'].includes(unit)
+    ? formatFuelConservativeNonZero(quantity, getDecimalPrecision(unit))
+    : formatMassConservative(quantity, getDecimalPrecision(unit))
+}
+
 /** Presentation only: retain the store's results and notification text without recalculation. */
 export function assembleMbPrint(source: MbPrintSource, now: Date) {
   if (!canPrintMb(source) || !source.profile || !source.aircraft || !source.category || !source.result) return null
@@ -177,6 +186,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     } : null,
     chart: {
       result: JSON.parse(JSON.stringify(result)) as MathCoreResult,
+      tripArrival: source.tripArrival ? { ...source.tripArrival } : null,
       envelope: source.chartEnvelope.map(point => ({ ...point })),
       severity: source.notifications.some(n => n.severity === 'CRITICAL') ? 'critical' as const
         : source.state === 'WARNING' ? 'warning' as const : 'success' as const,
@@ -215,7 +225,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
       warnings: valueWarnings(source, []).concat(source.notifications.filter(n =>
         (n.id === 'WARN-MB-005' && n.message === `Station ${s.index} limit exceeded`) ||
         (n.id === 'WARN-UQ-001' && s.weight === 0 && !!aircraft.loadPoints[s.index] && requiresOccupancy(aircraft.loadPoints[s.index]!)))),
-      name: s.name, quantity: `${s.weight} ${aircraft.loadPoints[s.index]?.unit ?? ''}${marker}`,
+      name: s.name, quantity: `${loadingQuantity(s.weight, aircraft.loadPoints[s.index])} ${aircraft.loadPoints[s.index]?.unit ?? ''}${marker}`,
     })),
     cgTrajectoryWarnings: source.notifications.filter(n => n.severity !== 'INFO' && n.context === 'MassBalance.CG' &&
       !(n.id === 'CRIT-MB-001' && result.violations.some(v => v.type === 'CG_OUT_OF_ENVELOPE'))),

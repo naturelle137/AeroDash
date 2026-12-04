@@ -37,6 +37,7 @@
           :registration-error="registrationError"
           :section-id="`${profileId}-identity`"
           :lock-powertrain="true"
+          :has-unit-values="!!draft && hasSourceUnitValues(draft)"
         />
       </AccordionSection>
 
@@ -203,6 +204,7 @@ import ChecklistsSection from '../components/ChecklistsSection.vue'
 import { normalizeChecklists, validChecklists } from '../services/checklist-editor'
 import { validPassengerProfile } from '../services/passenger-profile.validator'
 import ProfileStatusBadge from '../components/ProfileStatusBadge.vue'
+import { hasSourceUnitValues } from '../services/source-unit-labels'
 import { useUtcClock } from '@/shared/composables/useUtcClock'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
 

@@ -54,13 +54,22 @@ const h = vi.hoisted(() => {
       this.$emit('update:modelValue', value)
     },
   })
-  return { identityValue, envelopeValue, weighingValue, makeStub }
+  const entryModes: ('cg' | 'moment')[] = []
+  const weighingStub = {
+    ...makeStub(weighingValue),
+    props: ['modelValue', 'entryStates'],
+    mounted(this: { $emit: (event: string, payload: unknown) => void; entryStates: unknown[] }) {
+      entryModes.forEach((mode, i) => { this.entryStates[i] = { mode, unit: 'kg·m', moment: 0, key: 0, bemInvalid: false } })
+      this.$emit('update:modelValue', weighingValue)
+    },
+  }
+  return { identityValue, envelopeValue, weighingValue, entryModes, weighingStub, makeStub }
 })
 
 vi.mock('../../components/IdentitySection.vue', () => ({ default: h.makeStub(h.identityValue) }))
 vi.mock('../../components/EnvelopeSection.vue', () => ({ default: h.makeStub(h.envelopeValue) }))
 vi.mock('../../components/WeighingReportsSection.vue', () => ({
-  default: h.makeStub(h.weighingValue),
+  default: h.weighingStub,
 }))
 vi.mock('../../components/LoadPointsSection.vue', () => ({ default: h.makeStub([]) }))
 vi.mock('../../components/BatteryPackSection.vue', () => ({
@@ -182,6 +191,23 @@ describe('AircraftProfileWizardView — post-save chooser & exit modal', () => {
       wrapper.unmount()
     } finally {
       h.identityValue.sourceUnit = original
+    }
+  })
+
+  it.each([
+    ['moment', 'Empty CG 1.877 (m)'],
+    ['cg', 'Empty CG 1.87654321 (m)'],
+  ] as const)('reviews a %s-entry Empty CG as %s', async (mode, expected) => {
+    const original = h.weighingValue[0]!.emptyCg
+    h.weighingValue[0]!.emptyCg = 1.87654321
+    h.entryModes.push(mode)
+    try {
+      const { wrapper } = await mountWizard()
+      await advanceToReview(wrapper)
+      expect(wrapper.text()).toContain(expected)
+    } finally {
+      h.weighingValue[0]!.emptyCg = original
+      h.entryModes.length = 0
     }
   })
 

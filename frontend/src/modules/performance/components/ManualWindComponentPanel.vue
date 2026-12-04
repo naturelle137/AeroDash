@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import { computed, onScopeDispose, reactive, watch } from 'vue'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import type { Notification } from '@/core/domain/notification.schema'
@@ -14,7 +15,8 @@ import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-pref
 import { computeWindComponents, convertWindSpeedText, windComponentsInUnit, WIND_SPEED_UNITS, type WindReference, type VariationDirection, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
 
 const units = useLoadedUnitPreferences()
-const props = defineProps<{ windLimits?: AircraftProfileWindLimit[] }>()
+const props = defineProps<{ aircraftId?: string; windLimits?: AircraftProfileWindLimit[] }>()
+const emit = defineEmits<{ compared: [complete: boolean] }>()
 const weather = useWeatherInputsStore()
 const runwayStore = useManualRunwayStore()
 if (!runwayStore.loaded) runwayStore.load()
@@ -83,6 +85,8 @@ watch([() => wind.value.source, () => wind.value.value.windDirection, () => wind
 const gustResult = computed(() => effective.value.gustSpeed?.trim() ? computeWindComponents({ ...effective.value, windSpeed: effective.value.gustSpeed ?? '' }) : null)
 // Computed, so results recompute or clear synchronously with every edit.
 const result = computed(() => computeWindComponents(effective.value))
+// Reported from the comparison inputs themselves: input errors can be suppressed or never raised.
+watch(() => result.value.status === 'valid' && gustResult.value?.status !== 'invalid', complete => emit('compared', complete), { immediate: true, flush: 'sync' })
 const errors = computed<Partial<Record<WindComponentField, string>>>(() => result.value.status === 'invalid' ? result.value.errors : {})
 const describedBy = (field: WindComponentField) => errors.value[field] ? `wind-${field}-error` : undefined
 const WIND_FIELD_TEXT: Record<WindComponentField, () => string> = {
@@ -92,11 +96,19 @@ const WIND_FIELD_TEXT: Record<WindComponentField, () => string> = {
   unit: () => '',
   variation: () => effective.value.variation ?? '',
 }
-const rejected = computed<RejectedField[]>(() => (Object.keys(errors.value) as WindComponentField[]).map((field) => ({
-  field: `wind.${field}`,
-  code: (field === 'unit' ? 'INVALID_SELECTION' : numericInputCode(WIND_FIELD_TEXT[field]())) as InputValidationCode,
-})))
+const rejected = computed<RejectedField[]>(() => [
+  ...(Object.keys(errors.value) as WindComponentField[]).map((field) => ({
+    field: `wind.${field}`,
+    code: (field === 'unit' ? 'INVALID_SELECTION' : numericInputCode(WIND_FIELD_TEXT[field]())) as InputValidationCode,
+  })),
+  // The gust is checked as a wind speed; heading and direction errors are already named above.
+  ...(gustResult.value?.status === 'invalid' && gustResult.value.errors.windSpeed
+    ? [{ field: 'wind.gustSpeed', code: numericInputCode(effective.value.gustSpeed ?? '') }] : []),
+])
 useValidationNotification('windInput', 'Wind.Validation', rejected)
+// A dismissed limit warning returns for another aircraft, another limit text or another exceeding wind.
+const warningKey = (note: ReturnType<typeof compareWindLimits>[number]) => JSON.stringify([props.aircraftId, note.message, note.provenance.endsWith(' gust') ? gustResult.value : result.value])
+const COMPONENT_LABEL = { MaxTotalWind: 'total wind', MaxTailwind: 'tailwind', MaxCrosswind: 'crosswind', MaxGust: 'gust' }
 const abs = (value: number) => Math.abs(value).toFixed(1)
 </script>
 
@@ -196,7 +208,11 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
         <p v-else-if="reference?.status === 'converted'" class="hint">Wind direction converted from {{ reference.from }} to {{ reference.to }} with pilot-entered variation {{ reference.variation }}°{{ reference.direction }} (unverified).</p>
         <p v-else-if="reference" class="hint">Heading and wind direction both {{ reference.reference }}.</p>
         <p class="hint">Computed from your entries; headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</p>
-        <p v-for="(note, index) in notifications" :key="index" :role="note.severity === 'CRITICAL' ? 'alert' : undefined" :class="note.severity === 'CRITICAL' ? 'critical banner--critical banner--flashing' : 'warning'">{{ note.severity }} {{ note.id }}: {{ note.message }}</p>
+        <template v-for="(note, index) in notifications" :key="index">
+          <p v-if="note.severity === 'CRITICAL'" role="alert" class="critical banner--critical banner--flashing">{{ note.severity }} {{ note.id }}: {{ note.message }}</p>
+          <DismissibleWarning v-else :key="warningKey(note)" data-warning="WARN-WX-001" :message="`${note.id}: ${note.message}`"
+            :dismiss-label="`Dismiss ${COMPONENT_LABEL[note.component]} limit warning (${note.provenance})`" />
+        </template>
       </template>
       <p v-else-if="result.status === 'invalid'">No wind components: correct the highlighted entries.</p>
       <p v-else>Enter runway heading, wind direction and speed to see the components.</p>

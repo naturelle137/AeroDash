@@ -70,7 +70,7 @@ function profile(registration: string, unusable: number) {
 // Expected CG strings are [lookup first 10 kg, fixed first 10 kg, fixed first 40 kg, 0 kg, empty lookup tank].
 const cases = [
   { unusable: 0, registration: 'D-MIXED', cg: ['1.958', '1.983', '1.982', '1.967', '1.982'] },
-  { unusable: 10, registration: 'D-MIXU', cg: ['1.975', '2', '2', '1.983', '1.982'] },
+  { unusable: 10, registration: 'D-MIXU', cg: ['1.975', '2.000', '2.000', '1.983', '1.982'] },
 ] as const
 for (const { unusable, registration, cg: expected } of cases) {
   test(`mixed-geometry arrival CG with ${unusable} kg unusable online and cached offline`, async ({ page, context }, info) => {
@@ -112,6 +112,7 @@ for (const { unusable, registration, cg: expected } of cases) {
 
     const card = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
     const cg = card.getByTestId('arrival-cg')
+    const marker = page.getByTestId('cg-trip-arrival-marker')
     const sequence = card.getByLabel('Arrival CG burn sequence')
     const lookupTank = page.locator('#station-0')
     const run = async () => {
@@ -120,16 +121,21 @@ for (const { unusable, registration, cg: expected } of cases) {
       await direct.fill('10')
       await expect(card).toContainText('Choose an explicit named burn sequence')
       await expect(cg).toHaveCount(0)
+      await expect(marker).toHaveCount(0)
       await sequence.selectOption('Lookup first')
       await expect(cg).toHaveText(`${expected[0]} m`)
+      await expect(marker).toHaveCount(1)
+      const firstX = await marker.locator('rect').getAttribute('x')
       await sequence.selectOption('Fixed first')
       await expect(cg).toHaveText(`${expected[1]} m`)
+      await expect(marker.locator('rect')).not.toHaveAttribute('x', firstX!)
       await direct.fill('40')
       await expect(cg).toHaveText(`${expected[2]} m`)
       await direct.fill('0')
       await expect(cg).toHaveText(`${expected[3]} m`)
       await direct.fill('51')
       await expect(cg).toHaveCount(0)
+      await expect(marker).toHaveCount(0)
       await direct.fill('10')
       await lookupTank.fill(String(unusable))
       await lookupTank.blur()
@@ -155,8 +161,17 @@ for (const { unusable, registration, cg: expected } of cases) {
     await expect(cg).toHaveCount(0)
     await sequence.selectOption('Lookup first')
     await expect(cg).toHaveText(`${expected[0]} m`)
+    await expect(marker).toHaveCount(1)
     expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width)
     await shot('mixed-arrival-cg-offline')
+    const screenRect = await marker.locator('rect').evaluate(el => [el.getAttribute('x'), el.getAttribute('y')])
+    await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
+    const preview = page.getByRole('dialog', { name: 'Briefing Pack preview', exact: true })
+    const printMarker = preview.getByTestId('cg-trip-arrival-marker')
+    await expect(printMarker).toHaveCount(1)
+    expect(await printMarker.locator('rect').evaluate(el => [el.getAttribute('x'), el.getAttribute('y')])).toEqual(screenRect)
+    await shot('trip-arrival-briefing-offline')
+    await preview.getByRole('button', { name: 'Back to preparation' }).click()
     await context.setOffline(false)
   })
 }

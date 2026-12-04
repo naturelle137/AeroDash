@@ -13,6 +13,7 @@ When(
     await page.setViewportSize({ width, height: 900 })
     await page.getByRole('button', { name: `Edit ${registration}`, exact: true }).click()
     await page.getByLabel('POH Mass Unit').selectOption('lb')
+    await page.getByRole('button', { name: 'Change unit, keep numbers', exact: true }).click()
     await expect(page.getByText('Unsaved changes')).toBeVisible()
   },
 )

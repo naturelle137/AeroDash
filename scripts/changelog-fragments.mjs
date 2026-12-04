@@ -3,6 +3,9 @@ import { join } from 'node:path';
 
 export const CATEGORIES = ['Added', 'Changed', 'Fixed', 'Engineering'];
 
+export const MAX_BULLET = 200;
+const ORDER = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security', 'Engineering'];
+
 function parseFragment(name, text) {
   const lines = text.split(/\r?\n/).map((line) => line.trimEnd());
   const heading = /^### (Added|Changed|Fixed|Engineering)$/.exec(lines.find((line) => line.trim()) ?? '');
@@ -11,7 +14,43 @@ function parseFragment(name, text) {
   if (!body.length || !/^- \S/.test(body[0]) || body.some((line) => !/^(- \S|  \S)/.test(line))) {
     throw new Error(`${name}: expected "- " bullets after the heading`);
   }
-  return { category: heading[1], bullets: body.join('\n').split(/\n(?=- )/) };
+  const bullets = body.join('\n').split(/\n(?=- )/);
+  const long = bullets.find((bullet) => bullet.replace(/\n\s+/g, ' ').length > MAX_BULLET);
+  if (long) throw new Error(`${name}: bullet exceeds ${MAX_BULLET} characters; state the user-visible outcome only`);
+  return { category: heading[1], bullets };
+}
+
+/** Splits changelog section text into loose text and one item list per `### ` category. */
+function parseSections(text) {
+  const preamble = [];
+  const sections = new Map();
+  let current = preamble;
+  for (const line of text.split(/\r?\n/)) {
+    const heading = /^### (.+)$/.exec(line);
+    if (heading) {
+      const name = heading[1].trim();
+      if (!sections.has(name)) sections.set(name, []);
+      current = sections.get(name);
+    } else if (line.trim()) {
+      if (/^- /.test(line) || !current.length) current.push(line.trimEnd());
+      else current[current.length - 1] += `\n${line.trimEnd()}`;
+    }
+  }
+  return { preamble, sections };
+}
+
+/** Returns section text with one heading per category in Keep a Changelog order plus the extra items. */
+export function groupSections(text, extra = new Map()) {
+  const { preamble, sections } = parseSections(text);
+  for (const [category, items] of extra) {
+    if (!items.length) continue;
+    if (!sections.has(category)) sections.set(category, []);
+    sections.get(category).push(...items);
+  }
+  const names = [...ORDER.filter((name) => sections.has(name)), ...[...sections.keys()].filter((name) => !ORDER.includes(name))];
+  const parts = preamble.length ? [preamble.join('\n')] : [];
+  for (const name of names) if (sections.get(name).length) parts.push(`### ${name}\n\n${sections.get(name).join('\n')}`);
+  return parts.join('\n\n');
 }
 
 /** Reads `<dir>/*.md` (except README.md) in file-name order; throws on the first malformed file. */
@@ -34,12 +73,8 @@ export function rollChangelog(changelog, sections, version, date) {
   const bodyStart = start + marker.length;
   const next = changelog.slice(bodyStart).search(/^## \[/m);
   const end = next < 0 ? changelog.length : bodyStart + next;
-  const existing = changelog.slice(bodyStart, end).trim();
-  const parts = existing ? [existing] : [];
-  for (const [category, bullets] of sections) {
-    if (bullets.length) parts.push(`### ${category}\n\n${bullets.join('\n')}`);
-  }
-  const dated = `## [${version}] - ${date}\n\n${parts.join('\n\n')}\n\n`;
+  const body = groupSections(changelog.slice(bodyStart, end), sections);
+  const dated = `## [${version}] - ${date}\n\n${body}\n\n`;
   return `${changelog.slice(0, start)}${marker}\n\n${dated}${changelog.slice(end)}`;
 }
 

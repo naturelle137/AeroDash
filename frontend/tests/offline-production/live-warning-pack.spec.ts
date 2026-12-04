@@ -20,6 +20,7 @@ test('live partial edits recover, warnings follow their values and inline units 
     { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: 1, armLookup: [], operationalLimit: 1000, defaultQuantity: 100, unit: 'kg', allowableCategories: null, fuelTank: null },
     { name: 'Synthetic tank', kind: 'fuel', arm: 1, armLookup: [], operationalLimit: 100, defaultQuantity: 50, unit: 'kg', allowableCategories: null, fuelTank: { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } },
   ]
+  profile.windLimits = [{ component: 'MaxTotalWind', value: 15, classification: 'Limit' }]
   await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({ name: 'synthetic-live.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })) })
   await page.getByRole('button', { name: 'Verify D-TEST', exact: true }).click()
   const verification = page.getByRole('dialog')
@@ -43,6 +44,21 @@ test('live partial edits recover, warnings follow their values and inline units 
     await expect(perf.locator('.bounds')).toContainText('757.5 to 1000.0 kg')
     await expect(perf).not.toContainText('757.4992579000001')
     await expect(perf.getByRole('button', { name: /Compute|Calculate/ })).toHaveCount(0)
+    const windUnassessed = /Unavailable assessments: [^.]*Wind limits/
+    await expect(summary).toContainText(windUnassessed)
+    await perf.getByLabel('Wind from (°, 1–360)').fill('270')
+    await perf.getByLabel('Wind speed', { exact: true }).fill('40')
+    await expect(summary).toContainText(windUnassessed)
+    await expect(summary).not.toContainText('CRIT-WX-001')
+    await summary.screenshot({ path: info.outputPath(`wind-unassessed-${info.project.name}-${offline}.png`) })
+    await perf.getByLabel('Runway heading (°, 1–360)').fill('270')
+    await expect(summary).not.toContainText(windUnassessed)
+    await expect(summary).toContainText('CRIT-WX-001')
+    await expect(summary.getByTestId('overall-status')).toContainText('Overall status: No-Go')
+    for (const label of ['Runway heading (°, 1–360)', 'Wind from (°, 1–360)']) await perf.getByLabel(label).fill('')
+    await perf.getByLabel('Wind speed', { exact: true }).fill('')
+    await expect(summary).toContainText(windUnassessed)
+    await expect(summary).not.toContainText('CRIT-WX-001')
     const ids = await page.locator('.fp-view > section[id^="prep-card-"]').evaluateAll(nodes => nodes.map(n => n.id))
     // The DOM order is also the natural focus order; sticky metadata is checked after scrolling.
     expect(ids.indexOf('prep-card-fuel')).toBeLessThan(ids.indexOf('prep-card-performance'))
@@ -51,6 +67,8 @@ test('live partial edits recover, warnings follow their values and inline units 
     await fuel.getByLabel('Planned flight duration (min)').fill('60')
     await fuel.getByLabel('Reserve duration (min)').fill('120')
     await expect(summary).toContainText('WARN-FE-001')
+    const overall = summary.getByTestId('overall-status')
+    await expect(overall).toContainText('Overall status: Caution')
     await fuel.getByLabel('Reserve duration (min)').fill('0')
     await expect(summary).not.toContainText('WARN-FE-001')
     await fuel.getByLabel('Reserve duration (min)').fill('120')
@@ -65,8 +83,14 @@ test('live partial edits recover, warnings follow their values and inline units 
     await payload.fill('500'); await payload.blur()
     await expect(summary).toContainText('CRIT-MB-002')
     await expect(summary).toContainText('WARN-PF-001')
+    await expect(overall).toContainText('Overall status: No-Go')
+    await expect(summary).toContainText('not flight approval')
+    await summary.scrollIntoViewIfNeeded()
+    await summary.screenshot({ path: info.outputPath(`overall-nogo-${info.project.name}-${offline}.png`) })
     await payload.fill('100'); await payload.blur()
     await expect(summary).not.toContainText('CRIT-MB-002')
+    await expect(overall).toContainText('Overall status: Caution')
+    await summary.screenshot({ path: info.outputPath(`overall-caution-${info.project.name}-${offline}.png`) })
     await expect(summary).toContainText('WARN-FE-001')
     await perf.getByLabel('Obstacle distance from runway').fill('')
     await expect(summary).not.toContainText('WARN-PF-001')
