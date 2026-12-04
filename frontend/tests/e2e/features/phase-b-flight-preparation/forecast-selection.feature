@@ -1,4 +1,4 @@
-@weather
+@weather @advanced-open
 Feature: Time-specific forecast selection
   Scenario Outline: Preserve manual wind and the selection when offline
     Given the raw POH workflow viewport is <width> by <height>

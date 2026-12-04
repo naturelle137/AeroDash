@@ -156,7 +156,7 @@ async function check(): Promise<void> {
     <p>For education and situational awareness only, not an official briefing or a go/no-go authority. Obtain required weather from an authorised briefing source.</p>
     <fieldset class="inputs">
       <legend>Weather inputs for Flight Prep (this session only)</legend>
-      <p>Enter temperature, wind and QNH once; Performance reuses them unless you enter a value there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast are retrieved and unverified.</p>
+      <p>Enter temperature, wind and QNH once; Performance reuses them unless you set an override there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast are retrieved and unverified.</p>
       <div class="grid">
         <label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
         <label>Weather temperature unit<select :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>

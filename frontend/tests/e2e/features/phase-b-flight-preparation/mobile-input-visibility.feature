@@ -1,4 +1,4 @@
-@performance @offline @narrow-layout
+@performance @offline @narrow-layout @advanced-open
 Feature: Flight Prep inputs stay clear of fixed navigation
   Synthetic aircraft entries test layout only.
 

@@ -23,7 +23,7 @@ Then('current METAR wind is used for the runway at {string}', async ({ page, $te
   await expect(panel).toContainText('retrieved, unverified')
   await expect(page.locator('#weather-wind-speed')).toHaveValue('')
   await page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
-  await expect(page.locator('#performance-temperature')).toHaveAttribute('placeholder', '12 °C')
+  await expect(page.locator('#performance-temperature-used')).toHaveText('Temperature used: 12 °C')
   await expect(page.locator('#performance-temperature-source')).toContainText('METAR EDDF via wxdecoder.com')
   await expect(page.locator('#pa-qnh-source')).toContainText('QNH used: 1013 hPa')
   await expect(page.locator('#pa-qnh-source')).toContainText('retrieved, unverified')

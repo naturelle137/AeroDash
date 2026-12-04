@@ -16,8 +16,10 @@ When('the pilot enters runway heading {string} in Performance', async ({ page },
 })
 
 Then('Performance shows the Weather temperature, wind and QNH as coming from Weather', async ({ page }) => {
-  await expect(page.locator('#performance-temperature')).toHaveValue('')
-  await expect(page.locator('#performance-temperature')).toHaveAttribute('placeholder', '15 °C')
+  await expect(page.locator('#performance-temperature-used')).toHaveText('Temperature used: 15 °C')
+  await expect(page.locator('#performance-temperature')).toBeHidden()
+  await expect(page.locator('#wind-used')).toHaveText('Wind used: from 330°, 20 kt')
+  await expect(page.locator('#wind-speed')).toBeHidden()
   await expect(page.locator('#performance-temperature-source')).toContainText('From Weather')
   await expect(page.getByText('Wind from Weather (manual entry)')).toBeVisible()
   await expect(page.locator('[aria-label="Wind components"]')).toContainText('Headwind10.0 kt')
@@ -27,12 +29,35 @@ Then('Performance shows the Weather temperature, wind and QNH as coming from Wea
 })
 
 When('the pilot types temperature {string} in Performance', async ({ page }, value: string) => {
+  await page.locator('#prep-card-performance summary', { hasText: 'Temperature override' }).click()
   await page.locator('#performance-temperature').fill(value)
 })
 
 Then('Performance states that its temperature overrides Weather', async ({ page }) => {
   await expect(page.locator('#performance-temperature-source')).toContainText('overrides the Weather value')
+  await expect(page.locator('#performance-temperature-used')).toHaveText('Temperature used: 30 °C')
+  await expect(page.locator('#prep-card-performance summary', { hasText: 'Temperature override' })).toContainText('active')
   await expect(page.locator('#weather-temperature')).toHaveValue('15')
+})
+
+When('the pilot overrides the takeoff headwind with {string} kt in Performance', async ({ page }, value: string) => {
+  await page.getByRole('group', { name: 'Takeoff wind and slope' }).locator('summary', { hasText: 'Headwind override' }).click()
+  await page.locator('#performance-takeoff-headwind').fill(value)
+})
+
+Then('Performance shows {string} kt as the active takeoff headwind override', async ({ page }, value: string) => {
+  const group = page.getByRole('group', { name: 'Takeoff wind and slope' })
+  await expect(group.locator('[data-headwind-used]')).toHaveText(`Headwind used: ${value} kt (override)`)
+  await expect(group.locator('summary', { hasText: 'Headwind override' })).toContainText('active')
+  await expect(page.getByRole('group', { name: 'Landing wind and slope' }).locator('[data-headwind-used]')).toContainText('Not entered')
+})
+
+When('the pilot follows the temperature link to Weather', async ({ page }) => {
+  await page.getByRole('link', { name: 'Edit temperature in Weather', exact: true }).click()
+})
+
+Then('the Weather temperature field has focus', async ({ page }) => {
+  await expect(page.locator('#weather-temperature')).toBeFocused()
 })
 
 Then('the weather-first evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {

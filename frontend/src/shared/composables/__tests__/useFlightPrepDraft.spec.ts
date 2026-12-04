@@ -129,6 +129,18 @@ describe('flight preparation draft', () => {
     expect(useFlightPrepDraftStore().restored?.aircraftId).toBe('plane-a')
   })
 
+  it('restores a temperature typed in Performance as the active override over Weather', async () => {
+    await enterAndSave()
+    setActivePinia(createPinia())
+    useWeatherInputsStore().temperature = '5'
+    load('plane-a')
+    const { api, wrapper } = harness()
+    await nextTick()
+    expect(api.step.temperatureResolved.value).toMatchObject({ value: '15', source: 'manual' })
+    expect(api.step.corrections.takeoff.headwind).toBe('5')
+    wrapper.unmount()
+  })
+
   it('restores direct fuel and an available sequence, and clears a sequence that is no longer available', async () => {
     const context = syntheticFuelContext()
     const tank = context.loadPoints[0]!
