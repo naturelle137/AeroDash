@@ -63,3 +63,24 @@ describe('weather inputs store', () => {
     expect(store.sources).toEqual({})
   })
 })
+
+describe('copied weather verification', () => {
+  it('clears confirmation on edits, unit changes, replacement and clear', () => {
+    const store = useWeatherInputsStore()
+    store.copyRetrieved('temperature', { temperature: '15' }, 'METAR TEST')
+    store.verified.temperature = true
+    store.temperature = '16'
+    expect(store.verified.temperature).toBeUndefined()
+    store.copyRetrieved('qnh', { qnh: '1013' }, 'METAR TEST')
+    store.verified.qnh = true
+    store.setQnhUnit('inHg')
+    expect(store.verified.qnh).toBeUndefined()
+    store.copyRetrieved('wind', { wind: { direction: '180', speed: '10', unit: 'kt', gust: '20' } }, 'METAR TEST')
+    Object.assign(store.verified, { windDirection: true, windSpeed: true, gustSpeed: true })
+    store.copyRetrieved('wind', { wind: { direction: '180', speed: '10', unit: 'kt', gust: '20' } }, 'TAF TEST')
+    expect(store.verified).toEqual({})
+    store.verified.windSpeed = true
+    store.clear()
+    expect(store.verified).toEqual({})
+  })
+})
