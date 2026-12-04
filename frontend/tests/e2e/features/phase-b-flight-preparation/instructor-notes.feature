@@ -1,3 +1,4 @@
+@advanced-open
 Feature: Instructor notes on results
   As an instructor
   I want to leave a teaching note on a result

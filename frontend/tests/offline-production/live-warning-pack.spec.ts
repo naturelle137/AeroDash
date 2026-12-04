@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 // Synthetic data establishes software wiring only, never aircraft applicability.
 test('live partial edits recover, warnings follow their values and inline units fit 320px', async ({ page, context }, info) => {

@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { readFile } from 'node:fs/promises'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('exports current inputs locally online and cached offline', async ({ page, context }, info) => {
   await page.clock.setFixedTime(new Date(2026, 7, 1, 12))

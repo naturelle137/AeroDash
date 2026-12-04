@@ -69,7 +69,7 @@ Then('the wind component evidence is captured as {string}', async ({ page, $test
 })
 
 Then('the Flight Prep wind controls are reachable by keyboard at {string}', async ({ page, $testInfo }, width: string) => {
-  const controls = panel(page).locator('input, select, button')
+  const controls = panel(page).locator('input, select, button, summary')
   if (width === '1440') await controls.first().evaluate(el => el.scrollIntoView({ block: 'center' }))
   await controls.first().focus()
   for (let i = 0; i < await controls.count(); i++) {

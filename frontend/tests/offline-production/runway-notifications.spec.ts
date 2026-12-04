@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 // Synthetic data exercises software wiring, not aircraft performance.
 test('current phase notifications and runway comparisons survive cached offline Flight Prep', async ({ page, context }, info) => {

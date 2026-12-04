@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('checks an unsaved runway declaration after a cached offline reload', async ({ page, context }, info) => {
   await page.clock.setFixedTime(new Date(2026, 7, 1, 12))

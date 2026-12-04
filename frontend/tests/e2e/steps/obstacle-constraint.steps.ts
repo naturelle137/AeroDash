@@ -16,6 +16,35 @@ When('the pilot clears the obstacle', async ({ page }) => {
   await page.getByRole('button', { name: 'Clear obstacle' }).click()
 })
 
+const obstacleSection = (page: Page) => page.locator('details.advanced-section', { has: page.locator('.obstacle-inputs') })
+const obstacleSummary = (page: Page) => obstacleSection(page).locator('summary').filter({ hasText: 'Obstacle constraint' })
+
+When('the pilot expands the obstacle constraint', async ({ page }) => {
+  await obstacleSummary(page).click()
+})
+
+When('the pilot tries to collapse the obstacle constraint', async ({ page }) => {
+  // The toggle event is asynchronous; wait for it so a reopen has happened.
+  const toggled = obstacleSection(page).evaluate((details) => new Promise<void>((resolve) => {
+    details.addEventListener('toggle', () => setTimeout(resolve), { once: true })
+  }))
+  await obstacleSummary(page).click()
+  await toggled
+})
+
+Then('the obstacle constraint stays expanded with its unverified warning', async ({ page, $testInfo }) => {
+  await expect(obstacleSection(page)).toHaveAttribute('open', '')
+  await expect(warning(page)).toBeVisible()
+  const path = $testInfo.outputPath('obstacle-stays-open.png')
+  await obstacleSection(page).screenshot({ path })
+  await $testInfo.attach('obstacle-stays-open', { path, contentType: 'image/png' })
+})
+
+Then('the obstacle constraint is collapsed', async ({ page }) => {
+  await expect(obstacleSection(page)).not.toHaveAttribute('open')
+  await expect(page.locator('#performance-obstacle-height')).toBeHidden()
+})
+
 When('the pilot reloads the obstacle entry', async ({ page }) => {
   await page.waitForTimeout(500)
   await page.reload()
