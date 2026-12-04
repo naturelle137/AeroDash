@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0-alpha] - 2026-12-04
+
+### Added
+
+- **Overall status:** Flight Preparation shows No-Go for critical and Caution for warning-only notifications, including wind limits; it never shows Go and is no flight approval.
+- **Arrival CG:** the estimated trip arrival is marked separately on the CG envelope chart and in the Briefing Pack.
+- **Arm unit:** declare the POH arm unit (m, in, ft) in Fleet; changing the mass or arm unit on entered values needs confirmation and converts nothing.
+- **Rejected entries:** invalid Performance entries, including the wind gust, appear as errors in the shared notifications.
+
+### Changed
+
+- Obstacle warnings stay at the obstacle entry; safety-factor and wind-limit alerts can be dismissed until they change and remain in the Briefing Pack.
+
+### Fixed
+
+- Briefing Pack loading quantities, arrival CG in metres and an Empty CG derived from moment show consistent decimal places.
+- The fuel card and Briefing Pack show trip fuel burned and trip plus reserve fuel in the selected fuel volume unit.
+
 ## [0.4.0-alpha] - 2026-12-04
 
 ### Added
