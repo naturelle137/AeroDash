@@ -98,6 +98,12 @@ The system shall store aircraft profile data (POH/AFM values and units of the va
 
 **Status:** Implemented. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.import.spec.ts`.
 
+### REQ-AD-029: Confirmed POH unit change
+
+If the pilot changes the declared POH mass or arm unit of an aircraft with entered values, then the system shall apply the change only after explicit confirmation, without converting the entered numbers.
+
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/poh-units.spec.ts`, `frontend/tests/e2e/features/phase-a-fleet-management/poh-units.feature`.
+
 ### REQ-AD-015: Surface Condition Factors
 
 The system shall store surface condition definitions that include a distinct performance correction factor for Take-off and Landing distances.

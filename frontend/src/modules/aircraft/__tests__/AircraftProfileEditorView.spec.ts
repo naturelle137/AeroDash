@@ -51,6 +51,15 @@ function makeProfile(overrides: Partial<AircraftProfile> = {}): AircraftProfile 
   }
 }
 
+/** A unit change on a profile with values only applies after the pilot confirms it. */
+async function confirmMassUnit(select: { setValue: (value: string) => Promise<unknown> }, unit: string) {
+  await select.setValue(unit)
+  const confirm = [...document.body.querySelectorAll<HTMLElement>('.action-choice__btn')]
+    .find((b) => b.textContent?.trim() === 'Change unit, keep numbers')!
+  confirm.click()
+  await flushPromises()
+}
+
 interface FleetStubOverrides {
   profiles?: AircraftProfile[]
   updateProfile?: ReturnType<typeof vi.fn>
@@ -199,7 +208,7 @@ describe('AircraftProfileEditorView — save dispatch', () => {
     })
     // Change source-unit to mark dirty
     const source = wrapper.find(`[id="${draft.id}-identity-sourceUnit"]`)
-    await source.setValue('lb')
+    await confirmMassUnit(source, 'lb')
     await wrapper.find('.btn-primary').trigger('click')
     await flushPromises()
     expect(updateProfile).toHaveBeenCalledTimes(1)
@@ -221,7 +230,7 @@ describe('AircraftProfileEditorView — save dispatch', () => {
       fleetOverrides: { updateProfile, editVerifiedProfile },
     })
     const source = wrapper.find(`[id="${verified.id}-identity-sourceUnit"]`)
-    await source.setValue('lb')
+    await confirmMassUnit(source, 'lb')
     await wrapper.find('.btn-primary').trigger('click')
     await flushPromises()
     expect(editVerifiedProfile).toHaveBeenCalledTimes(1)
@@ -240,7 +249,7 @@ describe('AircraftProfileEditorView — save dispatch', () => {
     const draft = makeProfile({ status: 'draft' })
     const { wrapper } = await mountEditor({ profile: draft })
     const source = wrapper.find(`[id="${draft.id}-identity-sourceUnit"]`)
-    await source.setValue('lb')
+    await confirmMassUnit(source, 'lb')
     const save = wrapper.find('.btn-primary')
     expect(save.attributes('disabled')).toBeUndefined()
     expect(wrapper.text()).toContain('Unsaved changes')
@@ -491,7 +500,7 @@ describe('AircraftProfileEditorView — leave guard', () => {
     const draft = makeProfile({ status: 'draft' })
     const updateProfile = vi.fn<() => Promise<AircraftProfile>>().mockResolvedValue(draft)
     const ctx = await mountEditor({ profile: draft, fleetOverrides: { updateProfile } })
-    await ctx.wrapper.find(`[id="${draft.id}-identity-sourceUnit"]`).setValue('lb')
+    await confirmMassUnit(ctx.wrapper.find(`[id="${draft.id}-identity-sourceUnit"]`), 'lb')
     return { ...ctx, draft, updateProfile }
   }
   const dialog = () => document.body.querySelector('[role="dialog"]')

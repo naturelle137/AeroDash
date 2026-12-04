@@ -100,9 +100,10 @@
       <label :for="`${sectionId}-sourceUnit`">POH Mass Unit</label>
       <select
         :id="`${sectionId}-sourceUnit`"
-        :value="local.sourceUnit"
-        @change="patch({ sourceUnit: ($event.target as HTMLSelectElement).value })"
+        :value="declared?.massUnit ?? ''"
+        @change="onUnitChange($event, 'massUnit')"
       >
+        <option v-if="!declared" value="" disabled>Not declared — select from POH</option>
         <option value="kg">kg (kilograms)</option>
         <option value="lb">lb (pounds)</option>
       </select>
@@ -111,6 +112,33 @@
         are configured in <strong>Load Stations</strong>.
       </span>
     </div>
+
+    <div class="field-group">
+      <label :for="`${sectionId}-armUnit`">POH Arm Unit</label>
+      <select
+        :id="`${sectionId}-armUnit`"
+        :value="declared?.armUnit ?? ''"
+        :disabled="!declared"
+        @change="onUnitChange($event, 'armUnit')"
+      >
+        <option v-if="!declared" value="" disabled>Select the mass unit first</option>
+        <option value="m">m (metres)</option>
+        <option value="in">in (inches)</option>
+        <option value="ft">ft (feet)</option>
+      </select>
+      <span class="field-hint">
+        Length unit of POH/AFM arms and CG positions. Moments use the mass unit × this unit.
+      </span>
+    </div>
+
+    <ActionChoiceDialog
+      :open="pendingUnit !== null"
+      title="Change the POH unit?"
+      :message="unitChangeMessage"
+      :actions="unitChangeActions"
+      @choose="onUnitChoice"
+      @dismiss="pendingUnit = null"
+    />
 
     <div class="field-group">
       <label :for="`${sectionId}-refDatumDesc`">Reference Datum — Description</label>
@@ -139,8 +167,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AircraftModelSelector from './AircraftModelSelector.vue'
+import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
+import { composeSourceUnit, declaredSourceUnit, sourceUnitLabels } from '../services/source-unit-labels'
 import type { PowertrainType } from '@/core/domain/aircraft.types'
 import type { CataloguePowertrainHint } from '../data/aircraft-model-catalogue'
 
@@ -174,8 +204,10 @@ const props = withDefaults(
      * edit-existing-aircraft flow (see REQ-AD-022).
      */
     lockPowertrain?: boolean
+    /** Numbers already entered in the source unit; changing it then needs confirmation. */
+    hasUnitValues?: boolean
   }>(),
-  { lockPowertrain: false },
+  { lockPowertrain: false, hasUnitValues: false },
 )
 
 const emit = defineEmits<{
@@ -218,6 +250,45 @@ function isSameIdentity(a: IdentityFields, b: IdentityFields): boolean {
 function patch(changes: Partial<IdentityFields>): void {
   local.value = { ...local.value, ...changes }
   emit('update:modelValue', local.value)
+}
+
+const declared = computed(() => declaredSourceUnit(local.value.sourceUnit))
+const pendingUnit = ref<string | null>(null)
+
+// Keeping the current unit takes focus so a stray tap cannot reinterpret the numbers.
+const unitChangeActions: DialogAction[] = [
+  { id: 'change', label: 'Change unit, keep numbers', variant: 'danger' },
+  { id: 'keep', label: 'Keep current unit', variant: 'secondary', default: true },
+]
+
+function describeUnit(sourceUnit: string): string {
+  const units = declaredSourceUnit(sourceUnit) && sourceUnitLabels(sourceUnit)
+  return units ? `mass ${units.mass}, arm ${units.arm}, moment ${units.moment}` : 'an undeclared unit'
+}
+
+const unitChangeMessage = computed(() =>
+  pendingUnit.value === null
+    ? ''
+    : `Entered numbers are not converted. Envelope, weighing and load station values stay as typed and will be read as ${describeUnit(pendingUnit.value)} instead of ${describeUnit(local.value.sourceUnit)}. Weighing entries made as a moment are cleared. Check every value against the POH/AFM.`,
+)
+
+function onUnitChange(event: Event, dimension: 'massUnit' | 'armUnit'): void {
+  const select = event.target as HTMLSelectElement
+  const current = declared.value ?? { massUnit: 'kg', armUnit: 'm' }
+  const next = { ...current, [dimension]: select.value }
+  const sourceUnit = composeSourceUnit(next.massUnit, next.armUnit, local.value.sourceUnit)
+  if (!props.hasUnitValues) {
+    patch({ sourceUnit })
+    return
+  }
+  // Show the stored unit until the pilot confirms.
+  select.value = declared.value?.[dimension] ?? ''
+  pendingUnit.value = sourceUnit
+}
+
+function onUnitChoice(id: string): void {
+  if (id === 'change' && pendingUnit.value !== null) patch({ sourceUnit: pendingUnit.value })
+  pendingUnit.value = null
 }
 
 function onRegistrationInput(event: Event): void {
