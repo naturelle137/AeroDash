@@ -26,7 +26,7 @@ describe('MassStationInput touch targets', () => {
   it.each([
     ['.mass-station-input__stepper', 'min-width'],
     ['.mass-station-input__stepper', 'min-height'],
-    ['.mass-station-input__field', 'min-height'],
+    ['.mass-station-input__control :deep(.mass-station-input__field)', 'min-height'],
     ['.mass-station-input__preset-chip', 'min-height'],
     ['.mass-station-input__slider', 'min-height'],
   ])('%s %s is at least 44 px', (selector, property) => {
