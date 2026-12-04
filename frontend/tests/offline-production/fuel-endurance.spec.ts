@@ -172,7 +172,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
     '560.0 kg',
     '0.0 kg',
   ])
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2 m')
+  await expect(card.getByTestId('arrival-cg')).toHaveText('2.000 m')
   await reserve.fill('1')
   await expect(results).toContainText('WARN-FE-001')
   await expect(fuelNotice).toHaveCount(1)
@@ -241,7 +241,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
     '560.0 kg',
     '0.0 kg',
   ])
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2 m')
+  await expect(card.getByTestId('arrival-cg')).toHaveText('2.000 m')
   await direct.fill('40.001')
   await expect(arrival).toHaveCount(0)
   await expect(card).toContainText('Trip fuel exceeds available usable fuel')
@@ -297,7 +297,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   await page.getByRole('alertdialog').getByRole('button', { name: 'Reset', exact: true }).click()
   await expect(arrival).toHaveCount(0)
   await direct.fill('0')
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2 m')
+  await expect(card.getByTestId('arrival-cg')).toHaveText('2.000 m')
   await tank.fill('50')
   await tank.blur()
   await direct.fill('20')
@@ -540,14 +540,14 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   await trip.fill('300')
   await reserve.fill('0')
   await expect(masses()).toHaveText(['610.0 kg', '50.0 kg', '560.0 kg', '0.0 kg'])
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2 m')
+  await expect(card.getByTestId('arrival-cg')).toHaveText('2.000 m')
   await expect(results).toContainText('Zero margin')
   await method.selectOption('direct')
   await expect(direct).toHaveValue('')
   await expect(arrival).toHaveCount(0)
   for (const [burn, cg] of [
     ['0', '2.082 m'],
-    ['50', '2 m'],
+    ['50', '2.000 m'],
     ['30', '1.991 m'],
   ]) {
     await direct.fill(burn!)

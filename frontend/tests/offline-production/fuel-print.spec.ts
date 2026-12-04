@@ -93,7 +93,7 @@ test('complete current fuel in cached offline native print with synchronous stal
   await expect(section).toContainText('insufficient even for the reserve alone')
   await expect(section).toContainText('Fuel shortfall')
   await expect(section).toContainText('30.0 kg [UNVERIFIED]')
-  await expect(section).toContainText('1 m [UNVERIFIED]')
+  await expect(section).toContainText('1.000 m [UNVERIFIED]')
   await page.evaluate(() => {
     document.documentElement.dataset.printEvents = '0'
     window.addEventListener('beforeprint', () => {
@@ -202,7 +202,7 @@ test('complete current fuel in cached offline native print with synchronous stal
       } else await direct.fill('20')
       await action.click()
       await expect(section).toContainText('Estimated arrival mass')
-      await expect(section).toContainText(registration === 'D-VARY' ? '1 m [UNVERIFIED]' : 'Choose an explicit named burn sequence')
+      await expect(section).toContainText(registration === 'D-VARY' ? '1.000 m [UNVERIFIED]' : 'Choose an explicit named burn sequence')
       await capture(`${registration}-${planning}-arrival`)
       await back.click()
     }
