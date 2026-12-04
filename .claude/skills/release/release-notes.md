@@ -16,7 +16,9 @@ or `REQ-AC-005` is. Write so a current AeroDash user understands what changed fo
 Build the notes from these, in order:
 
 1. **The dated `## [<version>]` section of `CHANGELOG.md`** — the authoritative change set.
-   Never invent entries that aren't there.
+   Never invent entries that aren't there. A milestone release (`X.Y.0`) covers every
+   section since the previous milestone release, including patch releases in between;
+   `What's Included` describes the milestone's scope, not only the last fragments.
 2. **The GitHub milestone** for this version (`gh api repos/naturelle137/AeroDash/milestones?state=all`)
    — its title gives the release *theme / codename*; its description frames the goal.
 3. **`docs/development/roadmap.md`** — for an accurate "What's Next" tied to the next milestone.

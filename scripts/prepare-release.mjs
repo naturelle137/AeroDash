@@ -4,8 +4,8 @@ import { collectFragments, removeFragments, rollChangelog } from './changelog-fr
 
 const branch = execFileSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).trim();
 const match = /^(?:release|hotfix)\/v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/.exec(branch);
-if (!match || match[4]?.split('.').some((part) => /^0\d+$/.test(part))) {
-  throw new Error('Expected a release/v<semver> or hotfix/v<semver> branch without build metadata');
+if (!match || match[4]?.split('.').some((part) => /^\d+$/.test(part))) {
+  throw new Error('Expected release/v<X.Y.Z>[-<pre>] or hotfix/v<X.Y.Z>[-<pre>]: no numeric prerelease counter (-alpha.N), no build metadata');
 }
 const version = branch.slice(branch.indexOf('/v') + 2);
 const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
