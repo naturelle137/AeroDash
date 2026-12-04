@@ -5,6 +5,7 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import MassBalanceView from '../MassBalanceView.vue'
 import { OCCUPANT_PRESET_MASSES_KG, OCCUPANT_PRESET_MASSES_LB } from '@/modules/mass-balance/data/occupant-presets'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
+import { useNotificationsStore } from '@/stores/notifications.store'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import type {
   AircraftContext,
@@ -249,6 +250,55 @@ describe('MassBalanceView integration', () => {
     const summary = wrapper.get('section[aria-labelledby="active-notifications-heading"]')
     expect(summary.text()).toContain('Advisory only. This summary is not flight approval or a flight-suitability verdict.')
     expect(summary.text()).toContain('Unavailable assessments:')
+  })
+
+  it('shows no overall status and never a Go verdict without active warnings, keeping unavailable assessments', () => {
+    const wrapper = mountView()
+    const summary = wrapper.get('section[aria-labelledby="active-notifications-heading"]')
+    expect(summary.find('[data-testid="overall-status"]').exists()).toBe(false)
+    expect(summary.text()).not.toMatch(/(?<!No-)\bGo\b/)
+    expect(summary.text()).toContain('Unavailable assessments:')
+    wrapper.unmount()
+  })
+
+  it('shows the highest active severity as overall status and follows resolution', async () => {
+    const wrapper = mountView()
+    const shared = useNotificationsStore()
+    const summary = wrapper.get('section[aria-labelledby="active-notifications-heading"]')
+    const status = () => summary.find('[data-testid="overall-status"]')
+    const note = (id: string, severity: 'WARNING' | 'CRITICAL') => ({ id, severity, message: 'Synthetic', persistent: false, dismissible: true })
+
+    shared.replace('performance', [note('WARN-PF-001', 'WARNING')])
+    await wrapper.vm.$nextTick()
+    expect(status().text()).toBe('Overall status: Caution — highest active severity WARNING.')
+    expect(summary.text()).toContain('Unavailable assessments:')
+
+    shared.replace('wind', [note('CRIT-WX-001', 'CRITICAL')])
+    await wrapper.vm.$nextTick()
+    expect(status().text()).toBe('Overall status: No-Go — highest active severity CRITICAL.')
+    expect(summary.text()).toContain('CRIT-WX-001')
+    expect(summary.text()).toContain('Unavailable assessments:')
+    expect(summary.text()).toContain('not flight approval')
+
+    shared.clear('wind')
+    await wrapper.vm.$nextTick()
+    expect(status().text()).toContain('Caution')
+
+    shared.clear('performance')
+    await wrapper.vm.$nextTick()
+    expect(status().exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('lists wind limits as unavailable while a wind entry is rejected', async () => {
+    const wrapper = mountView()
+    const summary = wrapper.get('section[aria-labelledby="active-notifications-heading"]')
+    expect(summary.text()).not.toContain('Wind limits,')
+    useNotificationsStore().replace('windInput', [{ id: 'ERR-SYS-001', severity: 'ERROR', message: 'Synthetic', persistent: false, dismissible: true }])
+    await wrapper.vm.$nextTick()
+    expect(summary.text()).toMatch(/Unavailable assessments: [^.]*Wind limits/)
+    expect(summary.find('[data-testid="overall-status"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('renders LOADING state with busy indicator and no inputs', () => {

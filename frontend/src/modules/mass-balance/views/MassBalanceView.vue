@@ -672,8 +672,7 @@ const performanceContext = computed<PerformanceStepContext>(() => ({
 }))
 const performanceStep = usePerformanceStep(() => performanceContext.value)
 // Each module replaces its own key on every recalculation; an emptied list clears it, so reset,
-// aircraft switch and invalidation need no separate path. Wind limit notes are published for
-// consumers but are not part of the active-warning summary.
+// aircraft switch and invalidation need no separate path.
 const sharedNotifications = useNotificationsStore()
 watch(() => store.notifications, (list) => {
   sharedNotifications.replace('massBalance', list.filter(n => !ENERGY_WARNING_IDS.includes(n.id)))
@@ -687,11 +686,17 @@ watch(
 )
 watch(() => performanceStep.presentation.value.notifications, list => sharedNotifications.replace('performance', list), { immediate: true, flush: 'sync' })
 onScopeDispose(() => (['massBalance', 'fuelEnergy', 'performance'] as const).forEach(m => sharedNotifications.clear(m)))
-const activeSummaryNotifications = computed(() => sharedNotifications.forModules(['massBalance', 'fuelEnergy', 'performance']).filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
+const activeSummaryNotifications = computed(() => sharedNotifications.forModules(['massBalance', 'fuelEnergy', 'performance', 'wind']).filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
+// Never a favourable verdict: partial assessments cannot establish flight suitability.
+const overallStatus = computed(() => {
+  if (activeSummaryNotifications.value.some(n => n.severity === 'CRITICAL')) return { verdict: 'No-Go', severity: 'CRITICAL' }
+  return activeSummaryNotifications.value.length ? { verdict: 'Caution', severity: 'WARNING' } : null
+})
 const unavailableAssessments = computed(() => [
   ...(!store.lastResult || store.hasErrorNotification || !performanceContext.value.ready ? ['Mass & Balance'] : []),
   ...((isElectric.value ? electricPlanning.presentation.value.reason : fuelPlanning.presentation.value.reason) ? [energySectionTitle.value] : []),
   ...performanceStep.presentation.value.groups.filter(group => group.status !== 'success').map(group => `${group.title} performance`),
+  ...(sharedNotifications.forModules(['windInput']).length ? ['Wind limits'] : []),
 ])
 const draftStore = useFlightPrepDraftStore()
 const flightPrepDraft = useFlightPrepDraft(fuelPlanning, performanceStep, electricPlanning)
@@ -1169,6 +1174,9 @@ function onStartDemo(): void {
       <h2 id="active-notifications-heading">Active preparation notifications</h2>
       <p>Advisory only. This summary is not flight approval or a flight-suitability verdict.</p>
       <div aria-live="polite">
+        <p v-if="overallStatus" data-testid="overall-status" :class="`notification--${overallStatus.severity.toLowerCase()}`">
+          <strong>Overall status: {{ overallStatus.verdict }}</strong> — highest active severity {{ overallStatus.severity }}.
+        </p>
         <ul v-if="activeSummaryNotifications.length">
           <li v-for="(note, index) in activeSummaryNotifications" :key="`${note.id}-${index}`" :class="`notification--${note.severity.toLowerCase()}`">
             <strong>{{ note.severity }} · {{ note.id }}</strong> — {{ note.message }}
@@ -1177,7 +1185,7 @@ function onStartDemo(): void {
         <p v-else>No active WARNING or CRITICAL notifications in the shared preparation state.</p>
         <p v-if="unavailableAssessments.length">Unavailable assessments: {{ unavailableAssessments.join(', ') }}. Complete or correct the inputs in those sections.</p>
       </div>
-      <p>Other assessments, including wind, may have additional limitations shown in their sections.</p>
+      <p>Wind limits are compared only for an entered wind and stored aircraft limits. Other limitations may be shown in each section.</p>
     </section>
 
     <!-- ═══ AIRCRAFT SELECTION CARD (always visible) ══════════════════════ -->
