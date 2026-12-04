@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 // Synthetic 750 kg BEM + 100 kg payload + 50 kg fuel. Linear table formula:
 // 100 + phaseIndex*100 + mass-800 + PA/100 + temperature (metres).

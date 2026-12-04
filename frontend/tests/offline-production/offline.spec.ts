@@ -1,5 +1,8 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 const connectivity = (page: Page) => page.getByRole('banner').getByRole('status')
 const distances = (page: Page) => page.getByRole('region', { name: 'Base performance distances', exact: true })

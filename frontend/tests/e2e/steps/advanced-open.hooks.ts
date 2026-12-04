@@ -1,14 +1,9 @@
-// Features tagged @advanced-open exercise controls inside collapsed
-// "advanced" sections; open every such section as soon as it renders.
+// Features tagged @advanced-open exercise controls inside collapsed sections.
 // Default visibility is covered by the cockpit-ux budget scenario.
 
 import { createBdd } from 'playwright-bdd'
+import { openAdvancedSections } from '../../fixtures/advanced-open'
 
 const { Before } = createBdd()
 
-Before({ tags: '@advanced-open' }, async ({ page }) => {
-  await page.addInitScript(() => {
-    const openAll = () => document.querySelectorAll<HTMLDetailsElement>('details.advanced-section:not([open])').forEach((d) => { d.open = true })
-    new MutationObserver(openAll).observe(document, { childList: true, subtree: true })
-  })
-})
+Before({ tags: '@advanced-open' }, ({ page }) => openAdvancedSections(page))

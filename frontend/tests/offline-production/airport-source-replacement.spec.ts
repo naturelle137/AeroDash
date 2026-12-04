@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 const exchange = (aerodrome: string) => JSON.stringify({ format: 'aerodash-airport-sources', version: 1, records: [{
   schemaVersion: 1, retrievedAt: '2026-01-01T00:00:00.000Z', source: {

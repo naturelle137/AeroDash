@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 for (const phase of ['TakeoffRoll', 'TakeoffDistance50ft'] as const) {
   test(`corrected provenance with missing ${phase}`, async ({ page }, info) => {
