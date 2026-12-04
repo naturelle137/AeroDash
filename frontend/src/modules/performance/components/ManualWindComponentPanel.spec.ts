@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useUnitPreferencesStore } from '@/modules/performance/stores/unit-preferences.store'
+import { useNotificationsStore } from '@/stores/notifications.store'
 import ManualWindComponentPanel from './ManualWindComponentPanel.vue'
 
 async function enter(view: ReturnType<typeof mount>, heading: string, direction: string, speed: string) {
@@ -135,7 +136,37 @@ describe('ManualWindComponentPanel', () => {
     expect(alert.attributes('role')).toBe('alert')
     expect(alert.text()).toMatch(/^CRITICAL CRIT-WX-001: /)
     expect(alert.find('button').exists()).toBe(false)
-    expect(view.findAll('p.warning').filter(p => p.text().startsWith('WARNING')).every(p => !p.classes().includes('banner--flashing'))).toBe(true)
+    expect(view.findAll('[data-warning="WARN-WX-001"]').every(p => !p.classes().includes('banner--flashing'))).toBe(true)
+  })
+
+  it('renders WARN-WX-001 as a dismissible alert that returns when changed or recurring and stays listed', async () => {
+    const view = mount(ManualWindComponentPanel, { props: { aircraftId: 'a', windLimits: [{ component: 'MaxCrosswind', value: 1, classification: 'Demonstrated' }] } })
+    const alert = () => view.find('[data-warning="WARN-WX-001"]')
+    const dismiss = () => alert().get('button').trigger('click')
+    await enter(view, '90', '180', '10')
+    expect(alert().attributes('role')).toBe('alert')
+    expect(alert().text()).toMatch(/^WARNING\s*WARN-WX-001: Crosswind exceeds Demonstrated 1 kt/)
+    expect(alert().get('button').text()).toBe('Dismiss crosswind limit warning (manual wind)')
+    await dismiss()
+    expect(alert().exists()).toBe(false)
+    expect(useNotificationsStore().forModules(['wind']).map(n => n.id)).toEqual(['WARN-WX-001'])
+    // A changed exceedance with the same message text
+    await view.get('#wind-speed').setValue('12')
+    expect(alert().exists()).toBe(true)
+    await dismiss()
+    // Resolved and recurring
+    await view.get('#wind-speed').setValue('0')
+    await view.get('#wind-speed').setValue('12')
+    expect(alert().exists()).toBe(true)
+    // Invalidated and recurring
+    await dismiss()
+    await view.get('#wind-direction').setValue('VRB')
+    await view.get('#wind-direction').setValue('180')
+    expect(alert().exists()).toBe(true)
+    // Another aircraft with the same limit
+    await dismiss()
+    await view.setProps({ aircraftId: 'b' })
+    expect(alert().exists()).toBe(true)
   })
 
   it('assesses a pilot-entered gust with matching METAR wind', async () => {
