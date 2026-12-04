@@ -180,6 +180,9 @@ export function useFuelPlanning() {
       sequence.value,
     )
   })
+  const tripArrivalPoint = computed(() => arrival.value?.ok && arrivalCg.value?.ok
+    ? { mass: arrival.value.arrivalMassKg, arm: arrivalCg.value.arrivalCgM, moment: arrivalCg.value.arrivalMomentKgM }
+    : null)
   const pathAssessment = computed(() => arrival.value?.ok
     ? assessTripEnvelope(store.aircraft, store.activeCategory, store.stations, store.lastResult, arrival.value.tripFuelKg, sequence.value, store.activeEnvelopeSI, store.activeCategoryDef?.graphType)
     : `Unavailable: ${arrival.value && !arrival.value.ok ? arrival.value.reason : !fuel.value.ok ? fuel.value.reason : 'Configure a valid fuel plan.'}`)
@@ -294,6 +297,7 @@ export function useFuelPlanning() {
     plan,
     arrival,
     arrivalCg,
+    tripArrivalPoint,
     pathAssessment,
     arrivalCgDisplay,
     volumeText,

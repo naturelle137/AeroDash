@@ -20,6 +20,7 @@ const props = defineProps<{
   massUnit?: MassUnit
   armUnit?: ArmUnit
   result: MathCoreResult | null
+  tripArrival?: { arm: number; moment: number; mass: number } | null
   envelope: EnvelopePoint[]
   graphType: 'arm' | 'moment'
   severity: 'success' | 'warning' | 'critical' | null
@@ -74,6 +75,7 @@ const dataPoints = computed((): { x: number; y: number }[] => {
     for (const rp of props.result.burnDownRegion ?? []) pts.push({ x: rp.x, y: rp.mass })
   }
 
+  if (props.result && props.tripArrival) pts.push({ x: xValOf(props.tripArrival), y: props.tripArrival.mass })
   return pts
 })
 
@@ -342,7 +344,8 @@ const ariaLabel = computed(() => {
   const region = multiSequence.value
     ? `. Burn sequences ${sequenceNames.value.join(', ')}; the shaded burn-down region is a convex drawing aid that may cover positions no sequence reaches and does not decide any violation`
     : ''
-  return `CG Envelope Chart — ${tag}, TOM ${formatMassConservative(massToDisplay(props.result.takeoffCenterOfGravityPoint.mass, massUnitOf.value), 1)} ${massUnitOf.value}${region}`
+  const arrival = props.tripArrival ? '. Estimated trip arrival marker shown' : ''
+  return `CG Envelope Chart — ${tag}${arrival}, TOM ${formatMassConservative(massToDisplay(props.result.takeoffCenterOfGravityPoint.mass, massUnitOf.value), 1)} ${massUnitOf.value}${region}`
 })
 </script>
 
@@ -538,6 +541,11 @@ const ariaLabel = computed(() => {
       >
         {{ l.name }}
       </text>
+
+      <g v-if="result && tripArrival" data-testid="cg-trip-arrival-marker">
+        <rect :x="sx(xValOf(tripArrival)) - 5" :y="sy(tripArrival.mass) - 5" width="10" height="10" :fill="palette.pt" />
+        <text :x="sx(xValOf(tripArrival)) - 9" :y="sy(tripArrival.mass) - 12" text-anchor="end" class="point-label" :fill="palette.pt">Estimated trip arrival</text>
+      </g>
 
       <!-- ─── CG point markers ────────────────────────────────────────── -->
       <template v-if="cgMarkers">

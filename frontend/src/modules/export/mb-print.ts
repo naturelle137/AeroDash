@@ -23,6 +23,7 @@ export interface MbPrintSource {
   profile: AircraftProfile | null
   category: CategoryDefinition | null
   stations: StationInput[]
+  tripArrival?: { arm: number; moment: number; mass: number } | null
   chartEnvelope: EnvelopePoint[]
   result: MathCoreResult | null
   notifications: Notification[]
@@ -185,6 +186,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     } : null,
     chart: {
       result: JSON.parse(JSON.stringify(result)) as MathCoreResult,
+      tripArrival: source.tripArrival ? { ...source.tripArrival } : null,
       envelope: source.chartEnvelope.map(point => ({ ...point })),
       severity: source.notifications.some(n => n.severity === 'CRITICAL') ? 'critical' as const
         : source.state === 'WARNING' ? 'warning' as const : 'success' as const,

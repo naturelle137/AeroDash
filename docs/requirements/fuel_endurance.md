@@ -344,3 +344,9 @@ When a fuel or electric planning input contains a comma followed by exactly thre
 When rejecting an ambiguous planning input, the system shall explain both possible readings.
 
 **Status:** Implemented. Tests: fuel and electric card integration specs and offline draft and handover scenarios.
+
+### REQ-FE-057: Trip arrival chart marker
+
+When a current trip arrival CG is available, the system shall display its estimated arrival mass and CG as a separately labelled point on the screen and briefing pack envelope charts.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts`, `frontend/tests/offline-production/mixed-arrival-cg.spec.ts`.
