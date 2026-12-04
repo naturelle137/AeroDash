@@ -102,6 +102,7 @@ const mbSource = computed(() => ({
       stations: store.availableStations,
       result: store.lastResult,
       chartEnvelope: store.activeEnvelopeSI,
+      tripArrival: store.aircraft?.powertrain === 'electric' ? null : fuelPlanning.tripArrivalPoint.value,
       notifications: store.notifications,
       fuel: store.aircraft?.powertrain === 'electric' ? undefined : fuelPlanning.presentation.value,
       energy: store.aircraft?.powertrain === 'electric' ? electricPlanning.presentation.value : undefined,
@@ -1475,6 +1476,7 @@ function onStartDemo(): void {
             <CGEnvelopeChart
               v-if="viewModel.showChart"
               :result="lastResult"
+              :trip-arrival="isElectric ? null : fuelPlanning.tripArrivalPoint.value"
               :envelope="envelope"
               :graph-type="graphType"
               :severity="viewModel.bannerSeverity"

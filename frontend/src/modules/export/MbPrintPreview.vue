@@ -224,7 +224,7 @@ onBeforeUnmount(() => {
           </section>
           <figure class="briefing-chart">
             <h2>Loading envelope chart</h2>
-            <CGEnvelopeChart :result="currentSnapshot.chart.result" :envelope="currentSnapshot.chart.envelope" :graph-type="currentSnapshot.graphType" :severity="currentSnapshot.chart.severity" print />
+            <CGEnvelopeChart :result="currentSnapshot.chart.result" :trip-arrival="currentSnapshot.chart.tripArrival" :envelope="currentSnapshot.chart.envelope" :graph-type="currentSnapshot.graphType" :severity="currentSnapshot.chart.severity" print />
             <figcaption>TOM: takeoff · ZFM: zero fuel · LM: all usable fuel burned endpoint. Mass in kg; {{ currentSnapshot.graphType === 'arm' ? 'CG arm in m' : 'moment in kg·m' }}{{ currentSnapshot.marker }}. The line joins calculated burn points.</figcaption>
           </figure>
           <section v-if="currentSnapshot.notifications.length" aria-label="Current M&B notifications">

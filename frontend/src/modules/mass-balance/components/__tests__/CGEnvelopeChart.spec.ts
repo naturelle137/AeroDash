@@ -785,3 +785,23 @@ describe('CGEnvelopeChart — display units', () => {
     expect(yTicks.some((v) => v >= 1000)).toBe(true)
   })
 })
+
+
+describe('estimated trip arrival marker', () => {
+  it('uses SI geometry for arm and moment charts, updates and clears', async () => {
+    const wrapper = mountChart({ result: buildResult() })
+    const point = { arm: 1.9, moment: 950, mass: 500 }
+    await wrapper.setProps({ tripArrival: point })
+    const marker = wrapper.get('[data-testid="cg-trip-arrival-marker"]')
+    expect(marker.text()).toContain('Estimated trip arrival')
+    const armX = marker.get('rect').attributes('x')
+    await wrapper.setProps({ tripArrival: { ...point, arm: 1.95 } })
+    expect(marker.get('rect').attributes('x')).not.toBe(armX)
+    await wrapper.setProps({ graphType: 'moment' })
+    const momentX = marker.get('rect').attributes('x')
+    await wrapper.setProps({ tripArrival: { ...point, moment: 970 } })
+    expect(marker.get('rect').attributes('x')).not.toBe(momentX)
+    await wrapper.setProps({ tripArrival: null })
+    expect(wrapper.find('[data-testid="cg-trip-arrival-marker"]').exists()).toBe(false)
+  })
+})
