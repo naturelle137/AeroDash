@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0-alpha.5] - 2026-12-04
+
+### Added
+
+- Briefing Pack preview, print and PDF add a non-kt wind-speed selection in brackets next to the printed wind components and wind-limit warning values (components rounded as in Performance, limits down); changing the selection invalidates an open preview.
+- Briefing Pack preview, print and PDF show usable, trip, reserve, shortfall and remaining fuel volumes in brackets beside the mass in the selected volume unit; changing the selection invalidates an open preview.
+
+### Fixed
+
+- CRITICAL runway and wind notifications in Performance and Flight Prep flash like the Mass & Balance banner and are static under reduced motion.
+
+### Engineering
+
+- Correct the supported-unit input and storage status of REQ-SYS-004 and REQ-SYS-050.
+
 ## [0.4.0-alpha.4] - 2026-12-03
 
 ### Added
