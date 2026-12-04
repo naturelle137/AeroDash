@@ -398,3 +398,9 @@ While WARNING notifications and no CRITICAL notification are displayed in the pr
 The Flight Preparation view shall never show a "Go" overall status.
 
 **Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
+
+### REQ-UI-065: Unassessed wind limits
+
+While the selected aircraft has stored wind limits and the wind components or an entered gust cannot be computed, the Flight Preparation view shall list "Wind limits" as an unavailable assessment.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.

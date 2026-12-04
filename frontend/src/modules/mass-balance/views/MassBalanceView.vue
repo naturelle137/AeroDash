@@ -687,6 +687,7 @@ watch(
 watch(() => performanceStep.presentation.value.notifications, list => sharedNotifications.replace('performance', list), { immediate: true, flush: 'sync' })
 onScopeDispose(() => (['massBalance', 'fuelEnergy', 'performance'] as const).forEach(m => sharedNotifications.clear(m)))
 const activeSummaryNotifications = computed(() => sharedNotifications.forModules(['massBalance', 'fuelEnergy', 'performance', 'wind']).filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
+const windCompared = ref(false)
 // Never a favourable verdict: partial assessments cannot establish flight suitability.
 const overallStatus = computed(() => {
   if (activeSummaryNotifications.value.some(n => n.severity === 'CRITICAL')) return { verdict: 'No-Go', severity: 'CRITICAL' }
@@ -696,7 +697,7 @@ const unavailableAssessments = computed(() => [
   ...(!store.lastResult || store.hasErrorNotification || !performanceContext.value.ready ? ['Mass & Balance'] : []),
   ...((isElectric.value ? electricPlanning.presentation.value.reason : fuelPlanning.presentation.value.reason) ? [energySectionTitle.value] : []),
   ...performanceStep.presentation.value.groups.filter(group => group.status !== 'success').map(group => `${group.title} performance`),
-  ...(sharedNotifications.forModules(['windInput']).length ? ['Wind limits'] : []),
+  ...(performanceContext.value.profile?.windLimits?.length && !windCompared.value ? ['Wind limits'] : []),
 ])
 const draftStore = useFlightPrepDraftStore()
 const flightPrepDraft = useFlightPrepDraft(fuelPlanning, performanceStep, electricPlanning)
@@ -1531,7 +1532,7 @@ function onStartDemo(): void {
         <span class="prep-card__badge">04</span>
         <h2 id="prep-performance-title" class="prep-card__title">Performance</h2>
       </div>
-      <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" :notes-enabled="!store.isDemoActive" />
+      <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" :notes-enabled="!store.isDemoActive" @wind-compared="windCompared = $event" />
     </section>
 
     <section id="prep-card-weather" class="prep-card" aria-labelledby="prep-weather-title">

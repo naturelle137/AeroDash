@@ -36,7 +36,7 @@ Takeoff uses current valid M&B takeoff mass; landing uses the valid trip-arrival
 
 ## 5. Warnings, units and briefing
 
-**Active preparation notifications** in Flight Preparation lists current Mass & Balance, fuel/energy, Performance and wind-limit warnings. The overall status is **No-Go** while any CRITICAL notification is active and **Caution** while only WARNING notifications are active. There is never a **Go** status: without an active warning no status is shown, which does not mean the flight is suitable. Check the listed unavailable assessments. The summary is not a flight approval.
+**Active preparation notifications** in Flight Preparation lists current Mass & Balance, fuel/energy, Performance and wind-limit warnings. The overall status is **No-Go** while any CRITICAL notification is active and **Caution** while only WARNING notifications are active. There is never a **Go** status: without an active warning no status is shown, which does not mean the flight is suitable. Check the listed unavailable assessments. **Wind limits** is listed while the selected aircraft has stored wind limits and the wind components or an entered gust cannot be computed. The summary is not a flight approval.
 
 Read and resolve input errors and critical warnings before relying on any result. Warnings identify conditions needing attention; acknowledgement does not make data correct or replace pilot judgement. Draft, expired or unattributed profile data and applicable external values may be marked unverified. The briefing marks affected values **[UNVERIFIED]** and estimated performance values **ESTIMATED**. Check the displayed provenance and assumptions, including any low-margin or incomplete-correction warning.
 
