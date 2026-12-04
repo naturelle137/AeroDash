@@ -70,7 +70,7 @@ function profile(registration: string, unusable: number) {
 // Expected CG strings are [lookup first 10 kg, fixed first 10 kg, fixed first 40 kg, 0 kg, empty lookup tank].
 const cases = [
   { unusable: 0, registration: 'D-MIXED', cg: ['1.958', '1.983', '1.982', '1.967', '1.982'] },
-  { unusable: 10, registration: 'D-MIXU', cg: ['1.975', '2', '2', '1.983', '1.982'] },
+  { unusable: 10, registration: 'D-MIXU', cg: ['1.975', '2.000', '2.000', '1.983', '1.982'] },
 ] as const
 for (const { unusable, registration, cg: expected } of cases) {
   test(`mixed-geometry arrival CG with ${unusable} kg unusable online and cached offline`, async ({ page, context }, info) => {

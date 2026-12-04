@@ -9,8 +9,8 @@ import type { ArmUnit, MassUnit } from '@/core/domain/units'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 
 export interface SourceUnitLabels {
-  mass: string
-  arm: string
+  mass: MassUnit
+  arm: ArmUnit
   moment: string
 }
 

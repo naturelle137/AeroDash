@@ -57,7 +57,7 @@
           placeholder="e.g. 1.882"
           @update:model-value="(v) => patchRow(idx, { emptyCg: v ?? Number.NaN })"
         />
-        <output v-else :id="`${sectionId}-cg-${idx}`" :aria-invalid="!Number.isFinite(report.emptyCg)">{{ Number.isFinite(report.emptyCg) ? report.emptyCg : 'Enter a valid moment and BEM' }}{{ unitSuffix(units?.arm) }}</output>
+        <output v-else :id="`${sectionId}-cg-${idx}`" :aria-invalid="!Number.isFinite(report.emptyCg)">{{ Number.isFinite(report.emptyCg) && units ? formatArmInUnit(report.emptyCg, units.arm) : 'Enter a valid moment and BEM' }}{{ unitSuffix(units?.arm) }}</output>
       </div>
       <div class="field-group">
         <label :for="`${sectionId}-wdate-${idx}`">Weighing Date</label>
@@ -112,6 +112,7 @@ import { MOMENT_UNITS, type MomentUnit } from '@/core/domain/units'
 import { armMToUnit, normalizeMassToKg, normalizeMomentToSI, parseSourceUnit } from '@/core/logic/unit-normalization'
 import type { AircraftProfileWeighingReport } from '@/core/adapters/aircraft.schema'
 import { isWeighingReportValidOn } from '@/core/logic/weighing-report-selection'
+import { formatArmInUnit } from '@/core/logic/mb-display-units'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
 import { useUtcClock } from '@/shared/composables/useUtcClock'
 import { sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
