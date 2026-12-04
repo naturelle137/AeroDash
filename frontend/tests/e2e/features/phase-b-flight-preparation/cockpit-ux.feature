@@ -54,3 +54,14 @@ Feature: Clear flight preparation guidance
       | 390   |
       | 900   |
       | 1440  |
+
+  Scenario Outline: Load station steppers stay usable on narrow screens
+    Given the cockpit viewport width is <width>
+    And the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-ECSM"
+    Then every load station shows its steppers beside a centred mass field
+    Examples:
+      | width |
+      | 390   |
+      | 1440  |
