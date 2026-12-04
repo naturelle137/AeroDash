@@ -16,6 +16,7 @@ import { computeWindComponents, convertWindSpeedText, windComponentsInUnit, WIND
 
 const units = useLoadedUnitPreferences()
 const props = defineProps<{ aircraftId?: string; windLimits?: AircraftProfileWindLimit[] }>()
+const emit = defineEmits<{ compared: [complete: boolean] }>()
 const weather = useWeatherInputsStore()
 const runwayStore = useManualRunwayStore()
 if (!runwayStore.loaded) runwayStore.load()
@@ -84,6 +85,8 @@ watch([() => wind.value.source, () => wind.value.value.windDirection, () => wind
 const gustResult = computed(() => effective.value.gustSpeed?.trim() ? computeWindComponents({ ...effective.value, windSpeed: effective.value.gustSpeed ?? '' }) : null)
 // Computed, so results recompute or clear synchronously with every edit.
 const result = computed(() => computeWindComponents(effective.value))
+// Reported from the comparison inputs themselves: input errors can be suppressed or never raised.
+watch(() => result.value.status === 'valid' && gustResult.value?.status !== 'invalid', complete => emit('compared', complete), { immediate: true, flush: 'sync' })
 const errors = computed<Partial<Record<WindComponentField, string>>>(() => result.value.status === 'invalid' ? result.value.errors : {})
 const describedBy = (field: WindComponentField) => errors.value[field] ? `wind-${field}-error` : undefined
 const WIND_FIELD_TEXT: Record<WindComponentField, () => string> = {

@@ -358,7 +358,7 @@ When a pilot scrolls or focuses Flight Prep fields and active obstacle warnings 
 
 ### REQ-UI-058: Active preparation notifications
 
-The Flight Preparation view shall display current WARNING and CRITICAL notifications from shared preparation state.
+The Flight Preparation view shall display current Mass & Balance, fuel/energy, Performance and wind-limit WARNING and CRITICAL notifications from shared preparation state.
 
 **Status:** Implemented. Tests: `frontend/tests/offline-production/live-warning-pack.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
 
@@ -380,3 +380,27 @@ The Flight Preparation view shall identify the notification summary as advisory 
 If the pilot leaves the aircraft editor with unsaved changes, then the system shall ask in an in-app dialog, focused on keeping the edits, before discarding them.
 
 **Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts`, `frontend/tests/e2e/features/phase-a-fleet-management/editor-unsaved-changes.feature`.
+
+### REQ-UI-062: No-Go overall status
+
+While a CRITICAL notification is displayed in the preparation summary, the Flight Preparation view shall show the overall status "No-Go" with highest active severity CRITICAL.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
+
+### REQ-UI-063: Caution overall status
+
+While WARNING notifications and no CRITICAL notification are displayed in the preparation summary, the Flight Preparation view shall show the overall status "Caution" with highest active severity WARNING.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
+
+### REQ-UI-064: No favourable verdict
+
+The Flight Preparation view shall never show a "Go" overall status.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
+
+### REQ-UI-065: Unassessed wind limits
+
+While the selected aircraft has stored wind limits and the wind components or an entered gust cannot be computed, the Flight Preparation view shall list "Wind limits" as an unavailable assessment.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.

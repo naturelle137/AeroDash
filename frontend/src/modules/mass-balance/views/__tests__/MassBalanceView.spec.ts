@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import MassBalanceView from '../MassBalanceView.vue'
 import { OCCUPANT_PRESET_MASSES_KG, OCCUPANT_PRESET_MASSES_LB } from '@/modules/mass-balance/data/occupant-presets'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
+import { useNotificationsStore } from '@/stores/notifications.store'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import type {
   AircraftContext,
@@ -249,6 +250,111 @@ describe('MassBalanceView integration', () => {
     const summary = wrapper.get('section[aria-labelledby="active-notifications-heading"]')
     expect(summary.text()).toContain('Advisory only. This summary is not flight approval or a flight-suitability verdict.')
     expect(summary.text()).toContain('Unavailable assessments:')
+  })
+
+  it('shows no overall status and never a Go verdict without active warnings, keeping unavailable assessments', () => {
+    const wrapper = mountView()
+    const summary = wrapper.get('section[aria-labelledby="active-notifications-heading"]')
+    expect(summary.find('[data-testid="overall-status"]').exists()).toBe(false)
+    expect(summary.text()).not.toMatch(/(?<!No-)\bGo\b/)
+    expect(summary.text()).toContain('Unavailable assessments:')
+    wrapper.unmount()
+  })
+
+  it('shows the highest active severity as overall status and follows resolution', async () => {
+    const wrapper = mountView()
+    const shared = useNotificationsStore()
+    const summary = wrapper.get('section[aria-labelledby="active-notifications-heading"]')
+    const status = () => summary.find('[data-testid="overall-status"]')
+    const note = (id: string, severity: 'WARNING' | 'CRITICAL') => ({ id, severity, message: 'Synthetic', persistent: false, dismissible: true })
+
+    shared.replace('performance', [note('WARN-PF-001', 'WARNING')])
+    await wrapper.vm.$nextTick()
+    expect(status().text()).toBe('Overall status: Caution — highest active severity WARNING.')
+    expect(summary.text()).toContain('Unavailable assessments:')
+
+    shared.replace('wind', [note('CRIT-WX-001', 'CRITICAL')])
+    await wrapper.vm.$nextTick()
+    expect(status().text()).toBe('Overall status: No-Go — highest active severity CRITICAL.')
+    expect(summary.text()).toContain('CRIT-WX-001')
+    expect(summary.text()).toContain('Unavailable assessments:')
+    expect(summary.text()).toContain('not flight approval')
+
+    shared.clear('wind')
+    await wrapper.vm.$nextTick()
+    expect(status().text()).toContain('Caution')
+
+    shared.clear('performance')
+    await wrapper.vm.$nextTick()
+    expect(status().exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  describe('wind limit availability', () => {
+    const hardLimit = { component: 'MaxTotalWind' as const, value: 15, classification: 'Limit' as const }
+    const summaryOf = (w: ReturnType<typeof mountView>) => w.get('section[aria-labelledby="active-notifications-heading"]')
+    const unavailable = /Unavailable assessments: [^.]*Wind limits/
+    function limitedView() {
+      seedFleet([
+        { ...toFleetProfile(mockProfile), windLimits: [hardLimit] },
+        { ...toFleetProfile(mockProfile), id: 'synthetic-second', registration: 'D-ETWO', windLimits: [hardLimit] },
+      ])
+      return mountView()
+    }
+    async function select(w: ReturnType<typeof mountView>, id: string) {
+      await w.get('select#aircraft-select').setValue(id)
+      const confirm = w.findAll('button').find(b => b.text() === 'Switch aircraft')
+      if (confirm) await confirm.trigger('click')
+      await flushPromises()
+    }
+    async function enter(w: ReturnType<typeof mountView>, values: Record<string, string>) {
+      for (const [id, value] of Object.entries(values)) await w.get(`#wind-${id}`).setValue(value)
+    }
+
+    it('lists wind limits without any wind entry, also after an aircraft change', async () => {
+      const wrapper = limitedView()
+      for (const id of [mockProfile.id, 'synthetic-second']) {
+        await select(wrapper, id)
+        expect(useMassBalanceStore().aircraft?.id).toBe(id)
+        expect(summaryOf(wrapper).text()).toMatch(unavailable)
+        expect(summaryOf(wrapper).text()).not.toContain('CRIT-WX-001')
+      }
+      wrapper.unmount()
+    })
+
+    it('keeps wind limits listed when wind without runway heading precedes aircraft selection and change', async () => {
+      const wrapper = limitedView()
+      await select(wrapper, mockProfile.id)
+      await enter(wrapper, { direction: '270', speed: '40' })
+      for (const id of [mockProfile.id, 'synthetic-second']) {
+        await select(wrapper, id)
+        expect(useMassBalanceStore().aircraft?.id).toBe(id)
+        expect(summaryOf(wrapper).text()).toMatch(unavailable)
+        expect(summaryOf(wrapper).text()).not.toContain('CRIT-WX-001')
+      }
+      wrapper.unmount()
+    })
+
+    it('drops the listing for a complete wind, shows No-Go on exceedance and lists a rejected gust', async () => {
+      const wrapper = limitedView()
+      await select(wrapper, mockProfile.id)
+      await enter(wrapper, { 'runway-heading': '270', direction: '270', speed: '10' })
+      expect(summaryOf(wrapper).text()).not.toMatch(unavailable)
+      await enter(wrapper, { speed: '40' })
+      expect(summaryOf(wrapper).text()).not.toMatch(unavailable)
+      expect(summaryOf(wrapper).text()).toContain('Overall status: No-Go')
+      expect(summaryOf(wrapper).text()).toContain('CRIT-WX-001')
+      await enter(wrapper, { gust: 'x' })
+      expect(summaryOf(wrapper).text()).toMatch(unavailable)
+      wrapper.unmount()
+    })
+
+    it('does not list wind limits for an aircraft without stored limits', async () => {
+      const wrapper = mountView()
+      await select(wrapper, mockProfile.id)
+      expect(summaryOf(wrapper).text()).not.toMatch(unavailable)
+      wrapper.unmount()
+    })
   })
 
   it('renders LOADING state with busy indicator and no inputs', () => {
