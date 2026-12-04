@@ -58,7 +58,7 @@ const provenance = computed(() => {
   if (wind.value.source === 'metar') return `METAR ${weather.currentMetarWind!.station} via wxdecoder.com, observed ${weather.currentMetarWind!.time} (retrieved, unverified).`
   if (wind.value.source === 'none') return 'No wind entered. Enter it here or in Weather.'
   const note = weather.sourceOf('wind')
-  return `Wind from Weather (${note ?? 'manual entry'}${note ? '; retrieved, unverified' : ''}).`
+  return `Wind from Weather (${note ?? 'manual entry'}${note ? weather.verified.windDirection && weather.verified.windSpeed ? '; retrieved, verified by pilot' : '; retrieved, unverified' : ''}).`
 })
 // While the Weather wind is shown, its unit is shown too; the unit is edited in Weather.
 const unitModel = computed({ get: () => effective.value.unit, set: (unit: string) => {
@@ -165,7 +165,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
     <div class="used-wind">
       <p id="wind-used">Wind used: <strong>{{ usedWind }}</strong></p>
       <p class="source-note">{{ provenance }}</p>
-      <p v-if="gustSource === 'retrieved'" id="wind-gust-help">METAR gust (retrieved, unverified); type a gust to replace it.</p>
+      <p v-if="gustSource === 'retrieved'" id="wind-gust-help">{{ weather.verified.gustSpeed && wind.source === 'weather' ? 'Retrieved gust verified by pilot' : 'METAR gust (retrieved, unverified)' }}; type a gust to replace it.</p>
       <p v-if="errors.windDirection" id="wind-windDirection-error" class="field-error">{{ errors.windDirection }}</p>
       <p v-if="errors.windSpeed" id="wind-windSpeed-error" class="field-error">{{ errors.windSpeed }}</p>
       <p v-if="errors.unit" id="wind-unit-error" class="field-error">{{ errors.unit }}</p>

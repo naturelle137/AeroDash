@@ -57,6 +57,23 @@ describe('WeatherPanel', () => {
     vi.useRealTimers()
   })
 
+  it('offers verification only for copied values and keeps fields independent', async () => {
+    const store = useWeatherInputsStore()
+    const view = mount(WeatherPanel)
+    expect(view.find('input[type=checkbox]').exists()).toBe(false)
+    store.copyRetrieved('wind', { wind: { direction: '180', speed: '10', unit: 'kt', gust: '20' } }, 'Synthetic METAR')
+    await view.vm.$nextTick()
+    const boxes = view.findAll('input[type=checkbox]')
+    expect(boxes).toHaveLength(3)
+    await boxes[1]!.setValue(true)
+    expect(store.verified.windSpeed).toBe(true)
+    expect(store.verified.windDirection).toBeUndefined()
+    await view.get('#weather-wind-speed').setValue('11')
+    expect(view.find('input[type=checkbox]').exists()).toBe(false)
+    expect(store.verified.windSpeed).toBeUndefined()
+    view.unmount()
+  })
+
   it('retains the applied METAR source and observation time until wind is edited', async () => {
     vi.useFakeTimers().setSystemTime(new Date('2026-11-21T17:00:00Z'))
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ metar: { raw: 'EDDF 211620Z 17004KT 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }) }))
@@ -66,7 +83,7 @@ describe('WeatherPanel', () => {
     await view.get('form').trigger('submit')
     await flushPromises()
     await view.findAll('button').find(button => button.text().includes('Replace wind: METAR'))!.trigger('click')
-    expect(view.text()).toContain('wind source: METAR EDDF via wxdecoder.com, observed 2026-11-21T16:20:00.000Z (retrieved, unverified)')
+    expect(view.text()).toContain('wind source: METAR EDDF via wxdecoder.com, observed 2026-11-21T16:20:00.000Z (retrieved)')
     await view.get('#weather-wind-speed').setValue('5')
     expect(view.text()).not.toContain('wind source:')
     view.unmount()

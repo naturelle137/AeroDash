@@ -828,13 +828,16 @@ const printSource = computed(() => {
   const windSource = fallback ? `METAR ${fallback.station} via wxdecoder.com, observed ${fallback.time}` : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? 'Manual Weather entry; time unavailable' : entered.source === 'manual' ? 'Manual Performance entry; time unavailable' : 'Unavailable'
   const temperature = performanceStep.temperatureResolved.value.value.trim()
   const qnh = performanceStep.pa.effectiveDraft.value
+  const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'
+  const copiedWind = entered.source === 'weather' && !!weatherInputs.sourceOf('wind')
   return { ...mbSource.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: computeWindComponents(input), gustSource },
     weather: [
-      { label: 'Temperature', value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit} [UNVERIFIED]` : 'Unavailable', source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('unverified') ? '' : 'Source time unavailable.'}` : 'Unavailable' },
-      { label: 'QNH', value: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit} [UNVERIFIED]` : 'Unavailable or not used', source: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('unverified') ? '' : 'Source time unavailable.'}` : 'Unavailable or not used' },
-      { label: 'Wind', value: wind.windSpeed.trim() ? `${wind.windDirection ? `${wind.windDirection}°` : Number(wind.windSpeed.replace(',', '.')) === 0 ? 'Calm' : 'Direction unavailable'} / ${wind.windSpeed} ${wind.unit} [UNVERIFIED]` : 'Unavailable', source: windSource },
-      { label: 'Gust', value: wind.gustSpeed.trim() ? `${wind.gustSpeed} ${wind.unit} [UNVERIFIED]` : 'Unavailable', source: wind.gustSpeed.trim() ? (gustSource === 'retrieved' ? `${windSource} (retrieved, unverified)` : 'Manual entry; time unavailable') : 'Unavailable' },
+      { label: 'Temperature', value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit}${marker(performanceStep.temperatureResolved.value.source === 'weather' && !!weatherInputs.sourceOf('temperature') && weatherInputs.verified.temperature)}` : 'Unavailable', source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('retrieved') ? '' : 'Source time unavailable.'}` : 'Unavailable' },
+      { label: 'QNH', value: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}${marker(!performanceStep.pa.draft.qnh.trim() && !!weatherInputs.sourceOf('qnh') && weatherInputs.verified.qnh)}` : 'Unavailable or not used', source: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('retrieved') ? '' : 'Source time unavailable.'}` : 'Unavailable or not used' },
+      { label: 'Wind direction', value: wind.windSpeed.trim() ? wind.windDirection ? `${wind.windDirection}°${marker(copiedWind && weatherInputs.verified.windDirection)}` : Number(wind.windSpeed.replace(',', '.')) === 0 ? 'Calm' : 'Direction unavailable' : 'Unavailable', source: windSource },
+      { label: 'Wind speed', value: wind.windSpeed.trim() ? `${wind.windSpeed} ${wind.unit}${marker(copiedWind && weatherInputs.verified.windSpeed)}` : 'Unavailable', source: windSource },
+      { label: 'Gust', value: wind.gustSpeed.trim() ? `${wind.gustSpeed} ${wind.unit}${marker(copiedWind && gustSource === 'retrieved' && weatherInputs.verified.gustSpeed)}` : 'Unavailable', source: wind.gustSpeed.trim() ? (gustSource === 'retrieved' ? `${windSource} (retrieved)` : 'Manual entry; time unavailable') : 'Unavailable' },
     ] }
 })
 

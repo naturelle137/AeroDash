@@ -8,13 +8,12 @@ import type { MetarValues } from '../metar-values'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 
 export type WeatherField = Exclude<keyof MetarValues, 'temperatureUnit'>
+export type VerifyField = 'temperature' | 'qnh' | 'windDirection' | 'windSpeed' | 'gustSpeed'
 export type WeatherSource = { source: string; value: string }
 
 /**
- * One session-only set of temperature, wind and QNH, entered by the pilot in Weather and
- * read by Performance. The flight preparation draft can persist temperature and its source.
- * A retrieved value is copied only by an explicit
- * action and keeps its source note until the pilot edits it; it is never verified here.
+ * Weather inputs are read by Performance and stored with their source and pilot verification
+ * in the flight preparation draft. A copied source remains valid only until the entry changes.
  */
 export const useWeatherInputsStore = defineStore('weatherInputs', () => {
   const temperature = ref('')
@@ -32,6 +31,7 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
   }, { flush: 'sync' })
   const qnh = reactive({ qnh: '', qnhUnit: 'hPa' })
   const sources = ref<Partial<Record<WeatherField, WeatherSource>>>({})
+  const verified = ref<Partial<Record<VerifyField, boolean>>>({})
   const currentMetar = ref<{ station: string; time: string; values: MetarValues } | null>(null)
   const currentMetarWind = ref<{ station: string; time: string; wind: NonNullable<MetarValues['wind']> } | null>(null)
 
@@ -42,7 +42,11 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
   // A source note describes exactly the copied text; any later edit removes it.
   watch(() => (['wind', 'temperature', 'qnh'] as const).map(fieldValue), (current) => {
     (['wind', 'temperature', 'qnh'] as const).forEach((field, index) => {
-      if (sources.value[field] && sources.value[field].value !== current[index]) delete sources.value[field]
+      if (sources.value[field] && sources.value[field].value !== current[index]) {
+        delete sources.value[field]
+        if (field === 'wind') { delete verified.value.windDirection; delete verified.value.windSpeed; delete verified.value.gustSpeed }
+        else delete verified.value[field]
+      }
     })
   }, { flush: 'sync' })
 
@@ -66,6 +70,8 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
     else if (field === 'temperature' && values.temperature !== undefined) { temperatureUnit.value = values.temperatureUnit ?? '°C'; temperature.value = values.temperature }
     else if (field === 'qnh' && values.qnh !== undefined) Object.assign(qnh, { qnh: values.qnh, qnhUnit: 'hPa' })
     else return
+    if (field === 'wind') { delete verified.value.windDirection; delete verified.value.windSpeed; delete verified.value.gustSpeed }
+    else delete verified.value[field]
     sources.value[field] = { source, value: fieldValue(field) }
   }
   function clear(): void {
@@ -74,11 +80,12 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
     Object.assign(wind, { windDirection: '', windSpeed: '', unit: units.preferences.windSpeed, gustSpeed: '' })
     Object.assign(qnh, { qnh: '', qnhUnit: 'hPa' })
     sources.value = {}
+    verified.value = {}
   }
   function sourceOf(field: WeatherField): string | null {
     const note = sources.value[field]
     return note && note.value === fieldValue(field) ? note.source : null
   }
 
-  return { temperature, temperatureUnit, setTemperatureUnit, wind, qnh, sources, currentMetar, currentMetarWind, copyRetrieved, clear, sourceOf, setWindUnit, setQnhUnit }
+  return { temperature, temperatureUnit, setTemperatureUnit, wind, qnh, sources, verified, currentMetar, currentMetarWind, copyRetrieved, clear, sourceOf, setWindUnit, setQnhUnit }
 })

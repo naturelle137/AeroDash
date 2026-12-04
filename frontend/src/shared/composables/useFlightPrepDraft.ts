@@ -11,13 +11,14 @@ import { OPERATIONS } from '@/core/logic/performance.correction-sources'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
 
-type Fields = Pick<FlightPrepDraft, 'fuel' | 'electric' | 'weather' | 'performance'>
+type Fields = Pick<FlightPrepDraft, 'fuel' | 'electric' | 'weather' | 'weatherDetails' | 'performance'>
 
 function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPlanning, isElectric: boolean): Fields {
   const { pa } = step
   const weather = useWeatherInputsStore()
   return {
     weather: { temperature: weather.temperature, temperatureUnit: weather.temperatureUnit, ...(weather.sourceOf('temperature') ? { source: weather.sourceOf('temperature')! } : {}) },
+    weatherDetails: { wind: { ...weather.wind }, qnh: { ...weather.qnh }, sources: { ...(weather.sourceOf('wind') ? { wind: weather.sources.wind } : {}), ...(weather.sourceOf('qnh') ? { qnh: weather.sources.qnh } : {}) }, verified: { ...weather.verified } },
     fuel: isElectric ? { method: '', sequence: '', directTripFuel: '', consumption: '', trip: '', reserve: '' } : {
       method: fuel.method.value as Fields['fuel']['method'],
       sequence: fuel.sequence.value,
@@ -57,9 +58,9 @@ function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPl
 
 /** True when the pilot has entered nothing; units alone are preferences, not input. */
 function isBlank(f: Fields): boolean {
-  const { fuel, electric, weather, performance: p } = f
+  const { fuel, electric, weather, weatherDetails, performance: p } = f
   const blank = (...values: string[]) => values.every((v) => v === '')
-  return (!weather || blank(weather.temperature)) && (!electric || blank(electric.available, electric.power, electric.minutes, electric.tripHelper?.distance ?? '', electric.tripHelper?.speed ?? '', electric.reserveMinutes)) && blank(fuel.method, fuel.sequence, fuel.directTripFuel, fuel.consumption, fuel.trip, fuel.tripHelper?.distance ?? '', fuel.tripHelper?.speed ?? '', fuel.reserve,
+  return (!weather || blank(weather.temperature)) && (!weatherDetails || blank(weatherDetails.wind.windDirection, weatherDetails.wind.windSpeed, weatherDetails.wind.gustSpeed, weatherDetails.qnh.qnh)) && (!electric || blank(electric.available, electric.power, electric.minutes, electric.tripHelper?.distance ?? '', electric.tripHelper?.speed ?? '', electric.reserveMinutes)) && blank(fuel.method, fuel.sequence, fuel.directTripFuel, fuel.consumption, fuel.trip, fuel.tripHelper?.distance ?? '', fuel.tripHelper?.speed ?? '', fuel.reserve,
       p.temperature, p.pressureAltitude.method, p.pressureAltitude.direct, p.pressureAltitude.qnh, p.pressureAltitude.elevation,
       p.obstacle.height, p.obstacle.distance)
     && OPERATIONS.every((op) => blank(p.corrections[op].headwind, p.corrections[op].slope, p.safetyFactors[op].custom)
@@ -102,11 +103,21 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     fuel.tripHelper.restore(isElectric ? undefined : f.tripHelper)
     fuel.reserve.value = isElectric ? '' : f.reserve
     const weather = useWeatherInputsStore()
+    weather.clear()
     if (draft.weather) {
       weather.temperature = draft.weather.temperature
       weather.temperatureUnit = draft.weather.temperatureUnit ?? '°C'
       if (draft.weather.source) weather.sources.temperature = { source: draft.weather.source, value: JSON.stringify([weather.temperature, weather.temperatureUnit]) }
       else delete weather.sources.temperature
+    }
+    if (draft.weatherDetails) {
+      Object.assign(weather.wind, draft.weatherDetails.wind)
+      Object.assign(weather.qnh, draft.weatherDetails.qnh)
+      Object.assign(weather.sources, draft.weatherDetails.sources)
+      for (const field of ['temperature', 'qnh', 'windDirection', 'windSpeed', 'gustSpeed'] as const) {
+        const source = field === 'windDirection' || field === 'windSpeed' || field === 'gustSpeed' ? 'wind' : field
+        if (draft.weatherDetails.verified[field] && weather.sourceOf(source)) weather.verified[field] = true
+      }
     }
     const { pa } = step
     step.temperature.value = p.temperature
@@ -185,8 +196,9 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
       if (!applied) delete copy.tripHelper
       return copy
     }
+    const { weatherDetails: _weatherDetails, ...handoverFields } = fields
     return {
-      ...fields,
+      ...handoverFields,
       fuel: unlessApplied(fields.fuel, fuel.tripHelper.applied.value),
       ...(fields.electric ? { electric: unlessApplied(fields.electric, electric.tripHelper.applied.value) } : {}),
     }
