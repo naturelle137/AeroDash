@@ -148,7 +148,7 @@
           <div class="review-section">
             <h3>Weighing Reports</h3>
             <div v-for="(rep, i) in weighingReports" :key="i" class="review-item">
-              BEM {{ rep.bem }}{{ unitSuffix(summaryUnits?.mass) }}, Empty CG {{ rep.emptyCg }}{{ unitSuffix(summaryUnits?.arm) }}, valid from {{ rep.validFrom }}
+              BEM {{ rep.bem }}{{ unitSuffix(summaryUnits?.mass) }}, Empty CG {{ reviewEmptyCg(rep.emptyCg, i) }}{{ unitSuffix(summaryUnits?.arm) }}, valid from {{ rep.validFrom }}
             </div>
           </div>
 
@@ -273,6 +273,7 @@ import type {
   AircraftProfileWeighingReport,
   AircraftProfileWindLimit,
 } from '@/core/adapters/aircraft.schema'
+import { formatArmInUnit } from '@/core/logic/mb-display-units'
 import { sortEnvelopeCcw } from '@/core/logic/envelope-sort'
 import { useFleetStore } from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
@@ -392,6 +393,13 @@ watch(() => identityFields.value.sourceUnit, () => {
 })
 
 const summaryUnits = computed(() => sourceUnitLabels(identityFields.value.sourceUnit))
+/** A CG derived from a moment is rounded for display; a typed CG keeps the entered precision. */
+function reviewEmptyCg(value: number, index: number): string {
+  const units = summaryUnits.value
+  return weighingEntries.value[index]?.mode === 'moment' && units && Number.isFinite(value)
+    ? formatArmInUnit(value, units.arm)
+    : String(value)
+}
 const passengerProfiles = ref<AircraftProfilePassengerProfile[]>([])
 
 // Distinct certification category names (Normal / Utility / Aerobatic) feeding

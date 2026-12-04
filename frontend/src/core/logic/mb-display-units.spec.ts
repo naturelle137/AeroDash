@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { armToDisplay, massToDisplay, momentToDisplay, momentUnitLabel } from './mb-display-units'
+import { armToDisplay, formatArmInUnit, massToDisplay, momentToDisplay, momentUnitLabel } from './mb-display-units'
 import { LB_TO_KG } from './unit-conversion-constants'
 
 describe('M&B display units', () => {
   it('converts a mass at the limit and back without drift', () => {
     expect(massToDisplay(LB_TO_KG * 2000, 'lb')).toBeCloseTo(2000, 9)
     expect(massToDisplay(750, 'kg')).toBe(750)
+  })
+  it.each([
+    ['m', 2, '2.000'], ['in', 40.1234, '40.12'], ['ft', 3.5, '3.500'],
+  ] as const)('formats an arm in %s at its display precision', (unit, value, shown) => {
+    expect(formatArmInUnit(value, unit)).toBe(shown)
   })
   it('converts arm and moment', () => {
     expect(armToDisplay(0.0254 * 40, 'in')).toBeCloseTo(40, 9)

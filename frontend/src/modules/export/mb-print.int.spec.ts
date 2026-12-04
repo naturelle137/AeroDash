@@ -322,6 +322,21 @@ describe('M&B print presentation with real store calculation', () => {
     input.notifications.push({ id: 'CRIT-SYS-002', severity: 'CRITICAL', message: 'Adapter failed', persistent: false, dismissible: false })
     expect(canPrintMb(input)).toBe(false)
   })
+  it.each([
+    ['kg', false, 50, '50.0 kg'],
+    ['kg', false, 77.1107029, '77.2 kg'],
+    ['lb', false, 165.3466965, '165.4 lb'],
+    ['kg', true, 20.25, '20.3 kg'],
+    ['L', true, 55.55, '55.5 L'],
+    ['USG', true, 14.69, '14.6 USG'],
+  ] as const)('prints a loading quantity in %s (fuel tank: %s) %s as %s', (unit, fuel, weight, shown) => {
+    const input = source()
+    const station = input.aircraft!.loadPoints[0]!
+    input.aircraft = { ...input.aircraft!, loadPoints: [{ ...station, unit,
+      fuelTank: fuel ? { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } : null }] }
+    input.stations = [{ index: 0, name: 'Synthetic load', weight, mandatory: false, touched: true, verified: false, hasError: false }]
+    expect(assembleMbPrint(input, new Date())!.loading[0]!.quantity).toBe(`${shown} [UNVERIFIED]`)
+  })
   it('associates a real synthetic takeoff-only exceedance with takeoff', () => {
     setActivePinia(createPinia())
     const profile = testPohAircraft()
