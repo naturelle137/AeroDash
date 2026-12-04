@@ -7,7 +7,7 @@ const source = props.field === 'windDirection' || props.field === 'windSpeed' ||
 </script>
 
 <template>
-  <label v-if="weather.sourceOf(source) && (field !== 'gustSpeed' || weather.wind.gustSpeed.trim()) && (field !== 'windDirection' || weather.wind.windDirection.trim())" class="verify">
+  <label v-if="(source === 'wind' ? weather.windFieldSource(field as 'windDirection' | 'windSpeed' | 'gustSpeed') : weather.sourceOf(source)) && (field !== 'gustSpeed' || weather.wind.gustSpeed.trim()) && (field !== 'windDirection' || weather.wind.windDirection.trim())" class="verify">
     <input v-model="weather.verified[field]" type="checkbox" /> Verify {{ label }}
   </label>
 </template>

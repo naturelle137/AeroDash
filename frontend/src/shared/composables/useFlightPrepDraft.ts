@@ -116,7 +116,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
       Object.assign(weather.sources, draft.weatherDetails.sources)
       for (const field of ['temperature', 'qnh', 'windDirection', 'windSpeed', 'gustSpeed'] as const) {
         const source = field === 'windDirection' || field === 'windSpeed' || field === 'gustSpeed' ? 'wind' : field
-        if (draft.weatherDetails.verified[field] && weather.sourceOf(source)) weather.verified[field] = true
+        if (draft.weatherDetails.verified[field] && (source === 'wind' ? weather.windFieldSource(field as 'windDirection' | 'windSpeed' | 'gustSpeed') : weather.sourceOf(source))) weather.verified[field] = true
       }
     }
     const { pa } = step
