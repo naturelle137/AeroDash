@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
 test('wind verification survives gust edits and calm is marked in briefing outputs', async ({ page }, info) => {
+  await openAdvancedSections(page)
   let raw = 'EDDF 211620Z 17004G09KT 12/08 Q1013'
   await page.route('https://wxdecoder.com/api/wx/EDDF', route => route.fulfill({ json: {
     metar: { raw, station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true },
@@ -29,7 +31,7 @@ test('wind verification survives gust edits and calm is marked in briefing outpu
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
   await page.locator('#weather-icao').fill('EDDF')
   await page.getByRole('button', { name: 'Check METAR' }).click()
-  await page.getByRole('button', { name: 'Replace wind with METAR' }).click()
+  await page.getByRole('button', { name: 'Replace wind: METAR' }).click()
   await page.getByLabel('Verify wind direction', { exact: true }).check()
   await page.getByLabel('Verify wind speed', { exact: true }).check()
   await page.locator('#weather-wind-gust').fill('10')
@@ -62,7 +64,7 @@ test('wind verification survives gust edits and calm is marked in briefing outpu
   raw = 'EDDF 211620Z 00000KT 12/08 Q1013'
   await page.locator('#weather-icao').fill('EDDF')
   await page.getByRole('button', { name: 'Check METAR' }).click()
-  await page.getByRole('button', { name: 'Replace wind with METAR' }).click()
+  await page.getByRole('button', { name: 'Replace wind: METAR' }).click()
   await page.getByLabel('Verify wind speed', { exact: true }).check()
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   await expect(weather).toContainText('Calm')
