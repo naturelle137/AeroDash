@@ -34,7 +34,7 @@ const { tables, inputKey, manualConfiguration } = props.step
     </template>
     <section class="panel" aria-labelledby="fp-performance-lookup">
       <h3 id="fp-performance-lookup">Performance lookup</h3>
-      <PerformanceStepPanel :step="step" :can-compute="context.ready && !!context.profile">
+      <PerformanceStepPanel weather-on-page :step="step" :can-compute="context.ready && !!context.profile">
         <template #masses>
           <p>Masses used <InfoPopover term="lookupMasses" /></p>
           <dl class="masses" aria-label="Masses used">
@@ -56,7 +56,7 @@ const { tables, inputKey, manualConfiguration } = props.step
       </AdvancedSection>
     </section>
     <ManualRunwayPanel />
-    <ManualWindComponentPanel v-model="wind" :aircraft-id="context.profile?.id" :wind-limits="context.profile?.windLimits" @compared="$emit('windCompared', $event)" />
+    <ManualWindComponentPanel v-model="wind" weather-on-page :aircraft-id="context.profile?.id" :wind-limits="context.profile?.windLimits" @compared="$emit('windCompared', $event)" />
     <AdvancedSection summary="Units and correction sources" :active="!!manualConfiguration">
       <UnitPreferencesFieldset />
       <CorrectionSourcePanel v-model:configuration="manualConfiguration" :profile="context.profile ?? undefined" :tables-complete="tables?.status === 'ready'"

@@ -404,3 +404,17 @@ The Flight Preparation view shall never show a "Go" overall status.
 While the selected aircraft has stored wind limits and the wind components or an entered gust cannot be computed, the Flight Preparation view shall list "Wind limits" as an unavailable assessment.
 
 **Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
+
+### REQ-UI-066: Used temperature and wind in Performance
+
+The Flight Preparation view shall show the temperature and wind used in Performance read-only with their source and a link to the matching Weather entry.
+
+**Status:** Implemented. Tests: `frontend/src/modules/performance/components/FlightPrepWeatherOnce.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/weather-first-inputs.feature`.
+
+### REQ-UI-067: Performance weather overrides
+
+While a temperature, headwind component or wind override is entered in Flight Preparation Performance, including one restored from a saved draft, the system shall keep its override section open and marked active.
+
+The Weather wind shall not be applied to takeoff or landing distances as a headwind component without a pilot entry.
+
+**Status:** Implemented. Tests: `frontend/src/modules/performance/components/FlightPrepWeatherOnce.spec.ts`, `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts`, `frontend/tests/offline-production/flight-prep-draft.spec.ts`.

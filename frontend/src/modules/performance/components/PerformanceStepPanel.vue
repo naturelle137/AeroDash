@@ -3,13 +3,15 @@ import { computed } from 'vue'
 import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import PressureAltitudeFieldset from './PressureAltitudeFieldset.vue'
 import InputHelp from './InputHelp.vue'
+import WeatherLink from './WeatherLink.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { describeGradient, OBSTACLE_SCOPE, OBSTACLE_UNITS } from '../services/obstacle-constraint'
 import { SAFETY_FACTOR_PRESETS } from '../services/corrected-distances'
 import type { PerformanceStep } from '../composables/performance-step'
 
-const props = defineProps<{ step: PerformanceStep; canCompute: boolean }>()
+// Without a Weather card on the page (standalone lookup) the override fields start open and carry no Weather link.
+const props = defineProps<{ step: PerformanceStep; canCompute: boolean; weatherOnPage?: boolean }>()
 const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, safetyFactors, showPaErrors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment, aircraftId } = props.step
 const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfaceFactor', 'surfaceAddend', 'surfaceSource', 'slopeFactor', 'slopeAddend', 'slopeSource'] as const
 const hasManualCorrections = (operation: 'takeoff' | 'landing') => MANUAL_CORRECTION_KEYS.some(key => String(corrections[operation][key] ?? '').trim() !== '')
@@ -22,23 +24,30 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
 <template>
   <form class="performance-step" novalidate aria-label="Performance lookup conditions" @submit.prevent>
     <slot name="masses" />
-    <div class="fields">
-      <label>Temperature ({{ temperatureUnit }})<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperatureResolved.source === 'weather' || temperatureResolved.source === 'metar' ? `${temperatureResolved.value} ${temperatureResolved.unit}` : ''" aria-describedby="performance-temperature-source" /></label>
-      <label>Performance temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
+    <div class="used-value">
+      <p id="performance-temperature-used">Temperature used: <strong>{{ temperatureResolved.value.trim() ? `${temperatureResolved.value.trim()} ${temperatureResolved.unit}` : 'Not entered' }}</strong></p>
       <InfoPopover term="temperature" />
       <p id="performance-temperature-source" class="source-note">{{ temperatureProvenance }}</p>
+      <WeatherLink v-if="weatherOnPage" target="weather-temperature">Edit temperature in Weather</WeatherLink>
     </div>
     <div v-for="warning in temperatureWarnings" :key="warning" role="alert" data-warning="WARN-UI-001" class="range-warning">
       <p>{{ warning }}</p>
       <p v-if="temperatureConfirmation.confirmed.value">Confirmed by pilot: this temperature entry is kept. The warning stays active.</p>
       <button v-else type="button" @click="temperatureConfirmation.confirm()">Confirm temperature {{ temperatureResolved.value.trim() }} {{ temperatureResolved.unit }} entry</button>
     </div>
+    <AdvancedSection summary="Temperature override (optional)" :active="temperatureResolved.source === 'manual'" :start-open="!weatherOnPage">
+      <label>Temperature ({{ temperatureUnit }})<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperatureResolved.source === 'weather' || temperatureResolved.source === 'metar' ? `${temperatureResolved.value} ${temperatureResolved.unit}` : ''" aria-describedby="performance-temperature-source" /></label>
+      <label>Performance temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
+    </AdvancedSection>
     <PressureAltitudeFieldset :pa="step.pa" :show-errors="showPaErrors" />
     <fieldset v-for="operation in (['takeoff', 'landing'] as const)" :key="operation" class="fields correction-inputs">
       <legend>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} wind and slope</legend>
       <InfoPopover term="performanceCorrections" :context="operation" />
+      <p class="used-headwind" :data-headwind-used="operation">Headwind used: <strong>{{ corrections[operation].headwind.trim() ? `${corrections[operation].headwind.trim()} kt (override)` : 'Not entered (Weather wind not applied)' }}</strong></p>
+      <AdvancedSection summary="Headwind override (optional)" :active="!!corrections[operation].headwind.trim()" :start-open="!weatherOnPage">
       <div><label>Headwind component (kt, negative = tailwind)<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
         <InputHelp :label="`${operation === 'takeoff' ? 'Takeoff' : 'Landing'} headwind`">Enter the wind component along the runway in knots: positive for headwind, negative for tailwind, and zero for calm.</InputHelp></div>
+      </AdvancedSection>
       <div><label>Runway slope (%, positive = uphill)<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
         <InputHelp :label="`${operation === 'takeoff' ? 'Takeoff' : 'Landing'} runway slope`">Enter runway slope in percent in the direction of use: positive uphill, negative downhill, and zero for level.</InputHelp>
         <template v-if="declaredSlope">
@@ -157,6 +166,8 @@ button { cursor: pointer; font-weight: 600; justify-self: start; }
 button:disabled { opacity: .5; cursor: default; }
 p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
 .results { display: grid; gap: .75rem; }
+.used-value { display: grid; gap: .25rem; justify-items: start; }
+.used-headwind { grid-column: 1 / -1; }
 .group { border: 1px solid var(--color-border); border-radius: 8px; padding: .75rem 1rem; display: grid; gap: .5rem; }
 h3 { margin: 0; }
 .distances { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: .75rem; margin: 0; }

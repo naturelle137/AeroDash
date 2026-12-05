@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('estimated distances appear in the briefing online and offline', async ({ page, context }, info) => {
   await page.goto('/fleet')
