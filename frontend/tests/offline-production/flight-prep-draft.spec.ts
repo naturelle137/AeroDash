@@ -46,6 +46,7 @@ test('performance entries survive an offline reload as a restored draft and can 
   await expect(page.getByLabel('Planning method', { exact: true })).toHaveValue('duration')
   await expect(page.getByLabel('Planned average consumption (kg/h)', { exact: true })).toHaveValue('1,200')
   await expect(fuelCard).toContainText('decimal separator or a thousands separator')
+  await page.getByText('Export and hand over', { exact: true }).click()
   const downloadPromise = page.waitForEvent('download')
   await page.getByTestId('handover-export').click()
   const handover = await readFile((await (await downloadPromise).path())!)

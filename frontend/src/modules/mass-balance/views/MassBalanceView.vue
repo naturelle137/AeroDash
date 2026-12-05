@@ -2,6 +2,8 @@
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { resolveWind } from '@/core/logic/weather-inputs'
 import WeatherPanel from '@/modules/weather/WeatherPanel.vue'
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
+import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import type { MetarValues } from '@/modules/weather/metar-values'
 import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind'
@@ -262,10 +264,8 @@ const pendingAck = computed(() => {
 // with a custom eased animation so it feels natural — not the snap-fast
 // `scrollIntoView({behavior: 'smooth'})` that Safari produces.
 //
-// Each strip is `--prep-sticky-h` tall. The stack pins below the app header
-// (`--nav-header-height`). Card N (0-indexed) docks at the strip line
-// `navHeader + (N+1) × STRIP_HEIGHT_PX` — that's where its strip's *bottom*
-// would land once N strips above it are already docked.
+// The stack is one `--prep-sticky-h` row pinned below the app header
+// (`--nav-header-height`); every card docks at `navHeader + STRIP_HEIGHT_PX`.
 
 interface CardMeta {
   id: string
@@ -277,8 +277,8 @@ const CARD_ORDER = computed<readonly CardMeta[]>(() => [
   { id: 'aircraft', badge: '01', title: 'Aircraft' },
   { id: 'mb', badge: '02', title: 'Mass & Balance' },
   { id: 'fuel', badge: '03', title: energySectionTitle.value },
-  { id: 'performance', badge: '04', title: 'Performance' },
-  { id: 'weather', badge: '05', title: 'Weather' },
+  { id: 'weather', badge: '04', title: 'Weather' },
+  { id: 'performance', badge: '05', title: 'Performance' },
   // `title` follows the electric/combustion discriminator so the sticky
   // strip chip reads "Energy & Endurance" on a Velis Electro profile.
 ])
@@ -310,10 +310,10 @@ let stickyCleanup: (() => void) | null = null
 function setupStickyStackObserver(): void {
   if (typeof window === 'undefined') return
   void nextTick(() => {
-    const cards = CARD_ORDER.value.map((meta, idx) => ({
+    const cards = CARD_ORDER.value.map((meta) => ({
       id: meta.id,
       el: document.getElementById(`prep-card-${meta.id}`),
-      offset: (idx + 1) * STRIP_HEIGHT_PX,
+      offset: STRIP_HEIGHT_PX,
     }))
     let frame = 0
     const update = (): void => {
@@ -393,12 +393,10 @@ function onStripTap(meta: CardMeta): void {
   const el = document.getElementById(`prep-card-${meta.id}`)
   if (!el) return
 
-  // Strips above the tapped one stay pinned, so the card needs to land just
-  // below them. Index in the current stack determines how many strips remain.
+  // Cards above the tapped one keep the single strip row pinned.
   const idxInStack = stuckCards.value.findIndex((c) => c.id === meta.id)
-  const remainingStripsAbove = Math.max(0, idxInStack)
   const navHeader = getNavHeaderHeightPx()
-  const offsetFromTop = navHeader + remainingStripsAbove * STRIP_HEIGHT_PX
+  const offsetFromTop = navHeader + (idxInStack > 0 ? STRIP_HEIGHT_PX : 0)
 
   const absTop = el.getBoundingClientRect().top + window.scrollY
   smoothScrollTo(absTop - offsetFromTop)
@@ -1038,12 +1036,13 @@ function onStartDemo(): void {
       aria-label="Scrolled-past sections"
     >
       <button
-        v-for="card in stuckCards"
+        v-for="(card, index) in stuckCards"
         :key="card.id"
         type="button"
         class="prep-sticky-strip"
         :class="{
           'prep-sticky-strip--accent': stripIsAccented(card),
+          'prep-sticky-strip--compact': index < stuckCards.length - 1,
         }"
         :aria-label="`Scroll to ${card.title}`"
         @click="onStripTap(card)"
@@ -1132,20 +1131,22 @@ function onStartDemo(): void {
       </span>
     </div>
 
-    <section v-if="!store.isDemoActive" class="local-export" aria-label="Local preparation export">
+    <AdvancedSection v-if="!store.isDemoActive" summary="Export and hand over">
+    <section class="local-export" aria-label="Local preparation export">
       <button type="button" data-testid="flight-prep-export" @click="gateExport(exportFlightPreparation, 'The JSON export')">Export preparation as JSON</button>
       <p>Local file only. Entries are unverified; check them against authoritative sources. Import is not supported.</p>
     </section>
-
-    <UnverifiedExportGate v-if="pendingExport && exportGate" :gate="exportGate" :action="pendingExport.label" @acknowledge="acknowledgeExport" @cancel="pendingExport = null" />
-
     <HandoverExchange
-      v-if="store.aircraft && !store.isDemoActive"
+      v-if="store.aircraft"
       :notice="handoverNotice"
       @export="gateExport(onExportHandover, 'Saving the handover file')"
       @import="onImportHandover"
       @dismiss="handoverNotice = null"
     />
+    </AdvancedSection>
+
+    <UnverifiedExportGate v-if="pendingExport && exportGate" :gate="exportGate" :action="pendingExport.label" @acknowledge="acknowledgeExport" @cancel="pendingExport = null" />
+
 
     <!-- ═══ Session restore banner (INFO-SYS-001) ════════════════════════════
          Shown when the persisted preflight session could not be restored on
@@ -1173,7 +1174,6 @@ function onStartDemo(): void {
 
     <section class="prep-card" aria-labelledby="active-notifications-heading">
       <h2 id="active-notifications-heading">Active preparation notifications</h2>
-      <p>Advisory only. This summary is not flight approval or a flight-suitability verdict.</p>
       <div aria-live="polite">
         <p v-if="overallStatus" data-testid="overall-status" :class="`notification--${overallStatus.severity.toLowerCase()}`">
           <strong>Overall status: {{ overallStatus.verdict }}</strong> — highest active severity {{ overallStatus.severity }}.
@@ -1186,7 +1186,7 @@ function onStartDemo(): void {
         <p v-else>No active WARNING or CRITICAL notifications in the shared preparation state.</p>
         <p v-if="unavailableAssessments.length">Unavailable assessments: {{ unavailableAssessments.join(', ') }}. Complete or correct the inputs in those sections.</p>
       </div>
-      <p>Wind limits are compared only for an entered wind and stored aircraft limits. Other limitations may be shown in each section.</p>
+      <InputHelp label="Notification summary">Advisory only. This summary is not flight approval or a flight-suitability verdict. Wind limits are compared only for an entered wind and stored aircraft limits. Other limitations may be shown in each section.</InputHelp>
     </section>
 
     <!-- ═══ AIRCRAFT SELECTION CARD (always visible) ══════════════════════ -->
@@ -1526,22 +1526,22 @@ function onStartDemo(): void {
       <FuelEnduranceCard v-else :planning="fuelPlanning" />
     </section>
 
-    <!-- ═══ Performance ═══════════════════════════════════════════════════ -->
-    <section id="prep-card-performance" class="prep-card" aria-labelledby="prep-performance-title">
-      <div class="prep-card__header">
-        <span class="prep-card__badge">04</span>
-        <h2 id="prep-performance-title" class="prep-card__title">Performance</h2>
-      </div>
-      <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" :notes-enabled="!store.isDemoActive" @wind-compared="windCompared = $event" />
-    </section>
-
     <section id="prep-card-weather" class="prep-card" aria-labelledby="prep-weather-title">
       <div class="prep-card__header">
-        <span class="prep-card__badge">05</span>
+        <span class="prep-card__badge">04</span>
         <h2 id="prep-weather-title" class="prep-card__title">Weather</h2>
       </div>
       <WeatherPanel :selection="forecastSelection" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
       <ForecastSelection @selection="forecastSelection = $event" :current-qnh="weatherInputs.qnh.qnh" :current-qnh-unit="weatherInputs.qnh.qnhUnit" @apply="weatherInputs.copyRetrieved" />
+    </section>
+
+    <!-- ═══ Performance ═══════════════════════════════════════════════════ -->
+    <section id="prep-card-performance" class="prep-card" aria-labelledby="prep-performance-title">
+      <div class="prep-card__header">
+        <span class="prep-card__badge">05</span>
+        <h2 id="prep-performance-title" class="prep-card__title">Performance</h2>
+      </div>
+      <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" :notes-enabled="!store.isDemoActive" @wind-compared="windCompared = $event" />
     </section>
 
     <!-- ═══ Operational disclaimer (bottom, non-blocking) ═════════════════ -->
@@ -1603,7 +1603,9 @@ function onStartDemo(): void {
   right: 0;
   z-index: 150; /* below app header (200) + PWA banner (150), above main content */
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  background: var(--color-surface-card);
+  border-bottom: 1px solid var(--color-divider);
   pointer-events: none; /* let the underlying scroll show through gaps */
 }
 
@@ -1635,6 +1637,11 @@ function onStartDemo(): void {
     background var(--transition-fast, 120ms) ease,
     color var(--transition-fast, 120ms) ease;
 }
+
+/* One row: passed cards collapse to their badge, the current card keeps its title. */
+.prep-sticky-strip { flex: 1 1 auto; min-width: 0; }
+.prep-sticky-strip--compact { flex: 0 0 auto; width: auto; padding: 0 var(--space-2); }
+.prep-sticky-strip--compact > :not(.prep-sticky-strip__badge) { display: none; }
 
 .prep-sticky-strip--accent {
   box-shadow: inset 3px 0 0 0 var(--color-primary);
@@ -1755,7 +1762,7 @@ function onStartDemo(): void {
  * also behave correctly.
  */
 .prep-card {
-  scroll-margin-top: calc(var(--nav-header-height) + 5 * var(--prep-sticky-h));
+  scroll-margin-top: calc(var(--nav-header-height) + var(--prep-sticky-h));
 }
 
 /* ─── Page header ─────────────────────────────────────────────────────────── */

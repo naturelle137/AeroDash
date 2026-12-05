@@ -1,3 +1,4 @@
+@advanced-open
 Feature: Complete a textbook flight preparation within all limits
   As a pilot
   I want to prepare a flight without limit violations or inconsistencies

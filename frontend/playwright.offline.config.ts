@@ -10,6 +10,11 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:4278', headless: true, trace: 'on' },
   webServer: { command: 'pnpm run preview --port 4278 --strictPort', port: 4278, reuseExistingServer: false },
   projects: [
+    {
+      name: 'chromium-320',
+      testMatch: ['sticky-stack.spec.ts'],
+      use: { ...devices['Desktop Chrome'], viewport: { width: 320, height: 1000 } },
+    },
     ...[390, 1440].map((width) => ({
       name: `chromium-${width}`,
       use: { ...devices['Desktop Chrome'], viewport: { width, height: 1000 } },

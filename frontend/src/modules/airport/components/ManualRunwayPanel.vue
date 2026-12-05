@@ -296,6 +296,7 @@ if (!runway.loaded) runway.load()
       </div>
       <p v-if="error('lda')" :id="describedBy('lda')" class="field-error">{{ error('lda') }}</p>
       <p v-if="error('ldaUnit')" :id="describedBy('ldaUnit')" class="field-error">{{ error('ldaUnit') }}</p>
+      <AdvancedSection summary="TODA, ASDA and slope (optional)" stack :active="!!(runway.draft.toda || runway.draft.asda || runway.draft.slope || runway.draft.slopeDirection || error('toda') || error('asda') || error('slope') || error('slopeDirection'))">
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-toda">TODA — takeoff distance available (optional)</label>
@@ -343,6 +344,7 @@ if (!runway.loaded) runway.load()
       </div>
       <p v-if="error('slope')" :id="describedBy('slope')" class="field-error">{{ error('slope') }}</p>
       <p v-if="error('slopeDirection')" :id="describedBy('slopeDirection')" class="field-error">{{ error('slopeDirection') }}</p>
+      </AdvancedSection>
     </fieldset>
 
     <fieldset>
