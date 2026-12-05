@@ -74,7 +74,7 @@ describe('WeatherPanel', () => {
     view.unmount()
   })
 
-  it('retains the applied METAR source and observation time until wind is edited', async () => {
+  it('retains the applied METAR source and observation time for unedited wind fields', async () => {
     vi.useFakeTimers().setSystemTime(new Date('2026-11-21T17:00:00Z'))
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ metar: { raw: 'EDDF 211620Z 17004KT 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }) }))
     const store = useWeatherInputsStore()
@@ -86,6 +86,9 @@ describe('WeatherPanel', () => {
     expect(view.text()).toContain('wind source: METAR EDDF via wxdecoder.com, observed 2026-11-21T16:20:00.000Z (retrieved)')
     await view.get('#weather-wind-speed').setValue('5')
     expect(view.text()).toContain('wind source:')
+    expect(view.text()).toContain('wind direction is true')
+    await view.get('#weather-wind-direction').setValue('180')
+    expect(view.text()).not.toContain('wind direction is true')
     view.unmount()
     vi.useRealTimers()
   })
