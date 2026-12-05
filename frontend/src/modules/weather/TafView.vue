@@ -4,6 +4,7 @@ import { useConnectivityStore } from '@/modules/connectivity/connectivity.store'
 const { online } = useConnectivityStore()
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 import { tafLiquid, tafWind, type TafWind } from './taf-surface'
 
@@ -83,7 +84,7 @@ async function check(): Promise<void> {
     <h1 v-if="!embedded">Weather</h1>
     <section aria-labelledby="taf-heading">
       <h2 id="taf-heading">TAF forecast</h2>
-      <p>For education and situational awareness only, not an official briefing or a go/no-go authority. Obtain required weather from an authorised briefing source.</p>
+      <p v-if="!embedded">For education and situational awareness only, not an official briefing or a go/no-go authority. Obtain required weather from an authorised briefing source.</p>
       <form @submit.prevent="check">
         <label for="taf-icao">ICAO station code</label>
         <div class="entry">
@@ -94,14 +95,18 @@ async function check(): Promise<void> {
       </form>
       <p role="status">{{ online ? message : 'Offline: TAF retrieval is unavailable.' }}</p>
       <div v-if="report">
-        <p>Unverified · Station: {{ report.station }} · Issued: {{ report.issued }} · Valid: {{ report.from }} to {{ report.to }}</p>
+        <p>Unverified · Station: {{ report.station }} · Issued: {{ report.issued }} · Valid: {{ report.from }} to {{ report.to }} · forecast, not an observation</p>
         <p v-if="now < report.start">Forecast validity has not started.</p>
         <p v-if="now >= report.end" role="alert">EXPIRED forecast — obtain current weather.</p>
-        <p>{{ report.raw }}</p>
-        <p>Weather data via <a href="https://wxdecoder.com">wxdecoder.com</a>. Sources: NOAA/NWS Aviation Weather Center, National Weather Service and FAA.</p>
+        <AdvancedSection summary="Raw TAF and sources">
+          <div class="details">
+            <p>{{ report.raw }}</p>
+            <p>Weather data via <a href="https://wxdecoder.com">wxdecoder.com</a>. Sources: NOAA/NWS Aviation Weather Center, National Weather Service and FAA.</p>
+          </div>
+        </AdvancedSection>
       </div>
       <p v-if="report && !applicable">No applicable surface suggestion: the forecast is outside its validity or contains unsupported or ambiguous groups.</p>
-      <p>Applicable liquid precipitation may suggest Wet for the matching runway in Flight Prep. Verify the actual condition; manual and saved choices take precedence. An eligible forecast wind for the selected station and flight time can be copied to Flight Prep only when you choose to replace it. Copied wind is retrieved and unverified. Temperature and QNH are not taken from the TAF.</p>
+      <InputHelp label="TAF use">Applicable liquid precipitation may suggest Wet for the matching runway in Flight Prep. Verify the actual condition; manual and saved choices take precedence. An eligible forecast wind for the selected station and flight time can be copied to Flight Prep only when you choose to replace it. Copied wind is retrieved and unverified. Temperature and QNH are not taken from the TAF.</InputHelp>
     </section>
   </component>
 </template>
@@ -111,6 +116,7 @@ async function check(): Promise<void> {
 section, form { display: grid; gap: .75rem; }
 section { padding: 1.25rem; border: 1px solid var(--color-border, #999); border-radius: .5rem; }
 p, h2 { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.details { grid-column: 1 / -1; display: grid; gap: .5rem; min-width: 0; }
 .entry { display: flex; flex-wrap: wrap; gap: .5rem; }
 input { max-width: 8rem; text-transform: uppercase; }
 input, button { min-height: 44px; padding: .5rem; }

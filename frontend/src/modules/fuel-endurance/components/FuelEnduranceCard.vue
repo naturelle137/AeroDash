@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ambiguousCommaMessage } from '../services/planning-decimal'
 import TripTimeHelper from './TripTimeHelper.vue'
+import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -33,7 +34,7 @@ function chooseVolume(event: Event): void {
       {{ formatMassConservativeNonZero(fuel.excludedUnusableKg) }} kg.
     </p>
     <p v-else role="status">{{ fuel.reason }}</p>
-    <p role="status" data-testid="trip-path">Trip burn path: {{ pathAssessment.replace(/\.$/, '') }}. Based on the selected burn sequence and entered tank geometry; verify against the aircraft POH/AFM. This does not determine operational or landing suitability.</p>
+    <p role="status" data-testid="trip-path">Trip burn path: {{ pathAssessment.replace(/\.$/, '') }}. Verify against the aircraft POH/AFM.</p>
     <div v-if="fuel.ok" class="plan-field">
       <label for="fe-volume-display">Show fuel volumes in</label>
       <select id="fe-volume-display" :value="resultUnits.preferences.fuelVolume ?? ''" @change="chooseVolume($event)">
@@ -91,15 +92,11 @@ function chooseVolume(event: Event): void {
     </fieldset>
     <p v-if="fuel.ok && method && density?.ok" data-testid="fuel-density-used">Volume entries use {{ density.densityKgPerL }} kg/L ({{ density.fuelType }}).</p>
     <p v-else-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ volumeUnavailableReason }}</p>
-    <p v-if="method === 'duration'">
-      User-supplied consumption is assumed constant. Choose your own reserve; no regulatory minimum
-      is supplied.
-    </p>
-    <p v-else>
-      Enter the fuel mass expected to be burned during the trip. No duration, consumption or reserve
-      budget is calculated.
-    </p>
-    <p>Inputs are saved locally per aircraft. Review restored inputs and results.</p>
+    <InputHelp label="Fuel planning">
+      <template v-if="method === 'duration'">User-supplied consumption is assumed constant. Choose your own reserve; no regulatory minimum is supplied.</template>
+      <template v-else>Enter the fuel mass expected to be burned during the trip. No duration, consumption or reserve budget is calculated.</template>
+      Inputs are saved locally per aircraft. Review restored inputs and results. The trip burn path is based on the selected burn sequence and entered tank geometry. This does not determine operational or landing suitability.
+    </InputHelp>
     <div
       v-if="fuel.ok && (plan || (method === 'direct' && arrival?.ok))"
       role="region"
@@ -132,33 +129,25 @@ function chooseVolume(event: Event): void {
         <p v-if="arrivalCg && !arrivalCg.ok" role="status">
           Estimated arrival CG unavailable: {{ arrivalCg.reason }}
         </p>
-        <p>
-          Arrival CG supports fixed-arm tanks and lookup tanks; multiple tanks require an
-          explicit complete named burn sequence. A lookup table is supported only for tanks with
-          no fixed arm and a strictly ascending table from zero quantity and zero moment that
-          covers the current load.
-          Empty available tanks count too.
-        </p>
+        <InputHelp label="Arrival estimate">
+          Estimated arrival mass = validated M&amp;B takeoff mass − trip fuel burned. Reserve remains on board;
+          fuel remaining on arrival differs from the budget margin after trip + reserve. The separate
+          M&amp;B landing point assumes all usable fuel is burned. Estimated trip arrival CG subtracts
+          the burned fuel moment from the current M&amp;B takeoff moment; for a lookup table this is
+          the table moment at the takeoff load minus the table moment at the remaining load. It is
+          separate from that all-usable-burned point. Arrival CG supports fixed-arm tanks and lookup
+          tanks; multiple tanks require an explicit complete named burn sequence. A lookup table is
+          supported only for tanks with no fixed arm and a strictly ascending table from zero
+          quantity and zero moment that covers the current load. Empty available tanks count too.
+        </InputHelp>
       </section>
       <p v-else-if="arrival" role="status">Arrival estimate unavailable: {{ arrival.reason }}</p>
-      <p v-if="plan">
-        Endurance = usable kg ÷ kg/h × 60. Required fuel = (trip min + reserve min) ÷ 60 × kg/h.
-        Margin = usable − required kg.
-      </p>
+      <InputHelp v-if="plan" label="Fuel budget formulas">Endurance = usable kg ÷ kg/h × 60. Required fuel = (trip min + reserve min) ÷ 60 × kg/h. Margin = usable − required kg.</InputHelp>
       <template v-for="warning in presentation.warnings" :key="warning">
         <DismissibleWarning v-if="warning.startsWith('WARN-FE-001')" :key="shortfallKey()" :message="warning" dismiss-label="Dismiss fuel shortfall warning" />
         <p v-else role="alert">{{ warning }}</p>
       </template>
-      <p>
-        Arithmetic planning aid only. Verify against your aircraft POH/AFM. This does not assess
-        operational or landing suitability. Estimated
-        arrival mass = validated M&amp;B takeoff mass − trip fuel burned. Reserve remains on board;
-        fuel remaining on arrival differs from the budget margin after trip + reserve. The separate
-        M&amp;B landing point assumes all usable fuel is burned. Estimated trip arrival CG subtracts
-        the burned fuel moment from the current M&amp;B takeoff moment; for a lookup table this is
-        the table moment at the takeoff load minus the table moment at the remaining load. It is
-        separate from that all-usable-burned point.
-      </p>
+      <p>Arithmetic planning aid only. Verify against your aircraft POH/AFM. This does not assess operational or landing suitability.</p>
     </div>
     <p v-else-if="fuel.ok && presentation.reason === ambiguousCommaMessage" role="status">{{ presentation.reason }}</p>
     <p v-else-if="fuel.ok && arrival && !arrival.ok" role="status">

@@ -1,3 +1,4 @@
+@advanced-open
 Feature: Read-only METAR retrieval
   Scenario Outline: Show a synthetic observation in Flight Prep
     Given the manual runway viewport is <width> by <height>

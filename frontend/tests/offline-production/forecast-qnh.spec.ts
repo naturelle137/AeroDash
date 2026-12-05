@@ -159,7 +159,7 @@ test.describe('clock changes', () => {
     await info.attach('forecast-repeated-time', { path, contentType: 'image/png' })
     await confirm.check()
     await retrieve.click()
-    const apply = forecast.getByRole('button', { name: 'Replace temperature with global forecast' })
+    const apply = forecast.getByRole('button', { name: 'Replace temperature: global forecast' })
     await expect(apply).toBeEnabled()
     await expect(forecast).toContainText('Requested coordinates: 50, 8 · Model grid coordinates: 50.1, 8.1')
     await forecast.getByText('Requested coordinates:', { exact: false }).scrollIntoViewIfNeeded()
