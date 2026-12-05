@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { QNH_SUPPORTED_HPA, QNH_UNITS, qnhToHpa, type QnhUnit } from '@/core/logic/pressure-altitude'
 import { WIND_SPEED_UNITS, type WindSpeedUnit } from '@/core/logic/wind-components'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 import type { MetarValues } from '../metar-values'
@@ -233,6 +234,14 @@ function clearQnh(): void {
   Object.assign(qnhDrafts.mmHg, emptyQnhDraft())
 }
 
+const pilotEntryActive = computed(() => [temperature.value, direction.value, speed.value].some(Boolean) || Object.values(qnhDrafts).some(draft => Object.values(draft).some(Boolean)))
+const qnhRecordActive = computed(() => !!qnhUtcTime.value || Object.values(qnhDrafts).some(d => [d.source, d.sourceTime, d.timeKind, d.validFrom, d.validTo].some(Boolean)))
+function focusQnh(): void {
+  const section = qnhInput.value?.closest('details')
+  if (section) section.open = true
+  qnhInput.value?.focus()
+}
+
 function apply(field: WeatherField): void {
   if (!selectionValid.value || Date.parse(time.value) <= Date.now() || !values.value[field] || (field === 'qnh' && ((ambiguousQnhTimes.value && !confirmQnhTimes.value) || !qnhValidityValid.value || (qnhSourceTime.value && (!qnhSourceTimeValid.value || Date.parse(qnhSourceTime.value) > Date.now()))))) return
   const source = field === 'qnh' && qnhSource.value.trim() ? `; pilot-declared QNH source: ${qnhSource.value.trim()}` : ''
@@ -247,7 +256,7 @@ function apply(field: WeatherField): void {
 <template>
   <section class="forecast" aria-labelledby="forecast-heading">
     <h3 id="forecast-heading">Time-specific forecast</h3>
-    <p>Enter your own forecast values for the selected location and device local time. These pilot-entered values are not an official forecast. Entries are not saved or sent. Changing the selection clears these entries.</p>
+    <InputHelp label="Time-specific forecast">Enter your own forecast values for the selected location and device local time. These pilot-entered values are not an official forecast. Entries are not saved or sent. Changing the selection, including the flight time, clears these entries.</InputHelp>
     <div class="fields">
       <label>Flight phase
         <select v-model="phase"><option value="departure">Departure</option><option value="arrival">Arrival</option></select>
@@ -259,122 +268,138 @@ function apply(field: WeatherField): void {
         <input v-model="time" type="datetime-local" />
       </label>
     </div>
-    <label>Flight date and time in UTC<input v-model="flightUtcTime" type="datetime-local" /></label>
-    <button type="button" @click="useFlightUtcTime">Use UTC flight time</button>
-    <p>Changing the flight time clears pilot-entered forecast values.</p>
-    <p aria-live="polite">{{ flightUtcMessage }}</p>
-    <label v-if="ambiguousFlightTime"><input v-model="confirmFlightTime" type="checkbox" /> This flight time occurs twice during a clock change. The browser uses {{ new Date(time).toISOString() }}; I checked this UTC time.</label>
-    <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieve">Retrieve US forecast</button>
-    <p role="status" aria-live="polite">{{ online ? forecastMessage : 'Browser offline: forecast retrieval is unavailable.' }}</p>
-    <div v-if="forecast">
-      <p>US airport coverage · NWS via <a href="https://wxdecoder.com">wxdecoder.com</a> · Sources: NOAA/NWS Aviation Weather Center, National Weather Service and FAA.</p>
-      <p>Forecast hour: {{ forecast.valid }} · Source fetched: {{ forecast.fetched }} · Retrieved: {{ retrieved }}{{ stale ? ' · OUTDATED' : '' }}</p>
-      <p>Temperature: {{ forecast.values.temperature ?? 'unavailable' }} °C · Wind: {{ forecast.values.wind ? `${forecast.values.wind.direction || 'calm'}° true / ${forecast.values.wind.speed} kt` : 'unavailable' }} · Forecast QNH: unavailable.</p>
-      <button type="button" :disabled="!selectionValid || stale || !forecast.values.temperature" @click="applyRetrieved('temperature')">Replace temperature with retrieved forecast</button>
-      <button type="button" :disabled="!selectionValid || stale || !forecast.values.wind" @click="applyRetrieved('wind')">Replace wind with retrieved forecast</button>
-    </div>
-    <div class="fields">
-      <label>Latitude (°)<input v-model="latitude" type="text" inputmode="decimal" min="-90" max="90" step="any" /></label>
-      <label>Longitude (°)<input v-model="longitude" type="text" inputmode="decimal" min="-180" max="180" step="any" /></label>
-    </div>
-    <p>Coordinates are sent to Open-Meteo on request; its free API is for non-commercial use.</p>
-
-    <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieveGlobal('dwd')">Retrieve DWD ICON forecast</button>
-    <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieveGlobal('global')">Retrieve global model forecast</button>
-
-    <p aria-live="polite">{{ online ? globalMessage : 'Browser offline: forecast retrieval is unavailable.' }}</p>
-    <div v-if="globalForecast">
-      <p>Weather data by <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Model data and derived estimates are identified below.</p>
-      <p>{{ globalSource === 'dwd' ? 'DWD ICON' : 'Global model' }} forecast hour: {{ new Date(time).toISOString() }} · Retrieved: {{ globalRetrieved }} · Model issue time: unavailable{{ globalStale ? ' · OUTDATED' : '' }}</p>
-      <p>Requested coordinates: {{ latitudeValue }}, {{ longitudeValue }} · Model grid coordinates: {{ globalForecast.latitude }}, {{ globalForecast.longitude }}. Grid location may differ from the selected location.</p>
-      <p>Temperature: {{ globalForecast.values.temperature ?? 'unavailable' }} °C · Wind: {{ globalForecast.values.wind ? `${globalForecast.values.wind.direction || 'calm'}° true / ${globalForecast.values.wind.speed} kt` : 'unavailable' }}.</p>
-      <p v-if="globalSource === 'dwd'">ISA-derived model altimeter-setting estimate: {{ globalForecast.modelQnh === null ? 'unavailable' : `${globalForecast.modelQnh} hPa` }} (model surface elevation: {{ globalForecast.modelElevation ?? 'unavailable' }} m). This is an estimate from model data, not official aviation QNH; verify with an authorised source.</p>
-      <p>Model total precipitation in the preceding hour: {{ globalForecast.precipitation === null ? 'unavailable' : `${globalForecast.precipitation} mm` }} (rain, showers and snow water equivalent). This is not a runway condition and is not applied to calculations.</p>
-      <p>Model freezing level: {{ globalForecast.freezingLevel === null ? 'unavailable' : `${globalForecast.freezingLevel} m above mean sea level` }}. This is not an icing forecast or an observation and is not applied to calculations.</p>
-      <p>Model convective available potential energy (CAPE): {{ globalForecast.cape === null ? 'unavailable' : `${globalForecast.cape} J/kg` }}. It is an instantaneous model value, not a thunderstorm forecast or observation, and is not applied to calculations.</p>
-      <p>Model boundary layer height: {{ globalForecast.boundaryLayer === null ? 'unavailable' : `${globalForecast.boundaryLayer} m` }}. It is an instantaneous model value, not a turbulence or thermal forecast or observation, and is not applied to calculations.</p>
-      <p>Model relative humidity at 2 m: {{ globalForecast.humidity === null ? 'unavailable' : `${globalForecast.humidity}%` }}. It is an instantaneous model value, not an observation, and is not applied to calculations.</p>
-      <p>Model lifted index: {{ globalForecast.liftedIndex === null ? 'unavailable' : globalForecast.liftedIndex }}. It is an instantaneous model stability value, not a thunderstorm or turbulence forecast or observation, and is not applied to calculations.</p>
-      <p>Model convective inhibition (CIN): {{ globalForecast.inhibition === null ? 'unavailable' : `${globalForecast.inhibition} J/kg` }}. It is an instantaneous model value, not a thunderstorm forecast or observation, and is not applied to calculations.</p>
-      <p>Model wind at 80 m above ground: {{ globalForecast.wind80 === null ? 'unavailable' : globalForecast.wind80.speed === 0 ? 'calm' : globalForecast.wind80.direction === null ? `${globalForecast.wind80.speed} kt, direction unavailable` : `${String(globalForecast.wind80.direction).padStart(3, '0')}° true at ${globalForecast.wind80.speed} kt` }}. It is an instantaneous model value, not a wind-shear forecast or observation, and is not applied to calculations.</p>
-      <p>Model wind aloft at 850 hPa{{ globalForecast.wind850?.height == null ? '' : ` (model height ${globalForecast.wind850.height} m)` }}: {{ globalForecast.wind850 === null ? 'unavailable' : globalForecast.wind850.speed === 0 ? 'calm' : globalForecast.wind850.direction === null ? `${globalForecast.wind850.speed} kt, direction unavailable` : `${String(globalForecast.wind850.direction).padStart(3, '0')}° true at ${globalForecast.wind850.speed} kt` }}{{ globalForecast.wind850?.temperature == null ? '' : `, ${globalForecast.wind850.temperature} °C` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
-      <p>Model wind aloft at 700 hPa{{ globalForecast.wind700?.height == null ? '' : ` (model height ${globalForecast.wind700.height} m)` }}: {{ globalForecast.wind700 === null ? 'unavailable' : globalForecast.wind700.speed === 0 ? 'calm' : globalForecast.wind700.direction === null ? `${globalForecast.wind700.speed} kt, direction unavailable` : `${String(globalForecast.wind700.direction).padStart(3, '0')}° true at ${globalForecast.wind700.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
-      <p>Model wind aloft at 500 hPa{{ globalForecast.wind500?.height == null ? '' : ` (model height ${globalForecast.wind500.height} m)` }}: {{ globalForecast.wind500 === null ? 'unavailable' : globalForecast.wind500.speed === 0 ? 'calm' : globalForecast.wind500.direction === null ? `${globalForecast.wind500.speed} kt, direction unavailable` : `${String(globalForecast.wind500.direction).padStart(3, '0')}° true at ${globalForecast.wind500.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
-      <p>Model wind aloft at 600 hPa{{ globalForecast.wind600?.height == null ? '' : ` (model height ${globalForecast.wind600.height} m)` }}: {{ globalForecast.wind600 === null ? 'unavailable' : globalForecast.wind600.speed === 0 ? 'calm' : globalForecast.wind600.direction === null ? `${globalForecast.wind600.speed} kt, direction unavailable` : `${String(globalForecast.wind600.direction).padStart(3, '0')}° true at ${globalForecast.wind600.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
-      <p>Model wind aloft at 925 hPa{{ globalForecast.wind925?.height == null ? '' : ` (model height ${globalForecast.wind925.height} m)` }}: {{ globalForecast.wind925 === null ? 'unavailable' : globalForecast.wind925.speed === 0 ? 'calm' : globalForecast.wind925.direction === null ? `${globalForecast.wind925.speed} kt, direction unavailable` : `${String(globalForecast.wind925.direction).padStart(3, '0')}° true at ${globalForecast.wind925.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
-      <p>Model wind aloft at 800 hPa{{ globalForecast.wind800?.height == null ? '' : ` (model height ${globalForecast.wind800.height} m)` }}: {{ globalForecast.wind800 === null ? 'unavailable' : globalForecast.wind800.speed === 0 ? 'calm' : globalForecast.wind800.direction === null ? `${globalForecast.wind800.speed} kt, direction unavailable` : `${String(globalForecast.wind800.direction).padStart(3, '0')}° true at ${globalForecast.wind800.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
-      <p>Model cloud cover by layer: low {{ globalForecast.cloudLayers.low === null ? 'unavailable' : `${globalForecast.cloudLayers.low}%` }} · mid {{ globalForecast.cloudLayers.mid === null ? 'unavailable' : `${globalForecast.cloudLayers.mid}%` }} · high {{ globalForecast.cloudLayers.high === null ? 'unavailable' : `${globalForecast.cloudLayers.high}%` }}. These are not cloud base, ceiling, METAR or TAF values and are not applied to calculations.</p>
-      <p>Model snowfall in the preceding hour: {{ globalForecast.snowfall === null ? 'unavailable' : `${globalForecast.snowfall} cm` }}. It is a model value, not a runway condition or observation, and is not applied to calculations.</p>
-      <p>Model snow depth: {{ globalForecast.snowDepth === null ? 'unavailable' : `${globalForecast.snowDepth} m` }}. It is a model value for the grid cell, not a runway condition or observation, and is not applied to calculations.</p>
-      <p>Model daylight flag: {{ globalForecast.daylight === null ? 'unavailable' : globalForecast.daylight ? 'day' : 'night' }} at the selected hour. It is a model sun-position flag, not sunrise, sunset or legal night, and is not applied to calculations.</p>
-      <p>Model weather: {{ globalForecast.weather ?? 'unavailable' }}. This is a model classification (WMO code) for the selected hour, not an observation or forecast product, and is not applied to calculations.</p>
-      <p>Model mean sea-level pressure: {{ globalForecast.seaLevelPressure === null ? 'unavailable' : `${globalForecast.seaLevelPressure} hPa` }}. This is not aviation QNH, is not applied to calculations and is never substituted for QNH.</p>
-      <p>Model dew point at 2 m: {{ globalForecast.dewPoint === null ? 'unavailable' : `${globalForecast.dewPoint} °C` }}, temperature–dew point spread: {{ globalForecast.dewPointSpread === null ? 'unavailable' : `${globalForecast.dewPointSpread} °C` }}. This is not an observation and is not applied to calculations.</p>
-      <p>Model probability of more than 0.1 mm precipitation during the preceding hour: {{ globalForecast.precipitationProbability === null ? 'unavailable' : `${globalForecast.precipitationProbability}%` }}. This does not establish runway conditions.</p>
-      <p>Model total cloud cover: {{ globalForecast.cloudCover === null ? 'unavailable' : `${globalForecast.cloudCover}%` }} · Model visibility: {{ globalForecast.visibility === null ? 'unavailable' : `${globalForecast.visibility} m` }}. These are not ceiling, METAR or TAF values and are not applied to calculations.</p>
-      <p>Model gust maximum during the preceding hour: {{ globalForecast.gust === null ? 'unavailable' : `${globalForecast.gust} kt` }}. Gusts are not applied to calculations.</p>
-      <p v-if="globalSource === 'dwd'">Current Flight Prep QNH: {{ currentQnh ? `${currentQnh} ${currentQnhUnit}` : 'empty' }}.</p>
-      <InputHelp v-if="globalSource === 'dwd'" :label="infoTerm('modelQnh').label">{{ infoTerm('modelQnh').explanation }}</InputHelp>
-      <button v-if="globalSource === 'dwd'" type="button" :disabled="!selectionValid || globalStale || globalForecast.modelQnh === null" @click="applyGlobal('qnh')">Replace QNH with derived model estimate</button>
-      <button type="button" :disabled="!selectionValid || globalStale || !globalForecast.values.temperature" @click="applyGlobal('temperature')">Replace temperature with {{ globalSource === 'dwd' ? 'DWD ICON' : 'global' }} forecast</button>
-      <button type="button" :disabled="!selectionValid || globalStale || !globalForecast.values.wind" @click="applyGlobal('wind')">Replace wind with {{ globalSource === 'dwd' ? 'DWD ICON' : 'global' }} forecast</button>
-    </div>
-    <p>For education and situational awareness only, not an official briefing or go/no-go authority. Obtain required weather from an authorised source.</p>
-    <p>Official forecast QNH is unavailable from these services. Obtain aviation QNH from an authorised source and enter it below; do not substitute model sea-level pressure. Wind direction is true; gusts are not applied. Values require a future time and are applied only when selected.</p>
-    <button type="button" @click="qnhInput?.focus()">Enter aviation QNH manually</button>
-    <div class="fields">
-      <label>Forecast temperature ({{ temperatureUnit }})<input v-model="temperature" type="text" inputmode="decimal" min="-100" max="100" step="any" /></label>
-      <label>Forecast temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
-      <label>Forecast QNH ({{ qnhUnit }})<input ref="qnhInput" v-model="qnh" type="text" inputmode="decimal" /></label>
-      <label>QNH unit<select v-model="qnhUnit"><option v-for="item in QNH_UNITS" :key="item" :value="item">{{ item }}</option></select></label>
-      <label>QNH source (optional)<input v-model="qnhSource" type="text" autocomplete="off" /></label>
-      <label>QNH time type (optional)<select v-model="qnhTimeKind"><option value="">Not specified</option><option value="issue">Issue time</option><option value="retrieval">Retrieval time</option></select></label>
-      <label>QNH source time (optional, local)<input v-model="qnhSourceTime" type="datetime-local" /></label>
-      <label>QNH valid from (optional, local)<input v-model="qnhValidFrom" type="datetime-local" /></label>
-      <label>QNH valid until (optional, local)<input v-model="qnhValidTo" type="datetime-local" /></label>
-      <InputHelp :label="infoTerm('qnhSource').label">{{ infoTerm('qnhSource').explanation }}</InputHelp>
-      <label>Forecast wind direction (° true)<input v-model="direction" type="text" inputmode="decimal" min="1" max="360" step="any" /></label>
-      <div class="value-unit">
-        <label>Forecast wind speed<input v-model="speed" type="text" inputmode="decimal" min="0" max="200" step="any" /></label>
-        <label>Forecast wind unit<select v-model="unit"><option v-for="item in WIND_SPEED_UNITS" :key="item" :value="item">{{ item }}</option></select></label>
+    <AdvancedSection summary="Flight time in UTC (optional)" :active="!!flightUtcTime">
+      <div class="stack">
+        <label>Flight date and time in UTC<input v-model="flightUtcTime" type="datetime-local" /></label>
+        <button type="button" @click="useFlightUtcTime">Use UTC flight time</button>
+        <p aria-live="polite">{{ flightUtcMessage }}</p>
       </div>
-    </div>
-    <label>QNH source or validity time in UTC<input v-model="qnhUtcTime" type="datetime-local" /></label>
-    <div class="fields">
-      <button type="button" @click="useQnhUtcTime('sourceTime')">Copy UTC to QNH source time</button>
-      <button type="button" @click="useQnhUtcTime('validFrom')">Copy UTC to QNH valid from</button>
-      <button type="button" @click="useQnhUtcTime('validTo')">Copy UTC to QNH valid until</button>
-    </div>
-    <p aria-live="polite">{{ qnhUtcMessage }}</p>
-    <p>QNH entries and their source details are kept separately for each unit; switching units does not convert the entry.</p>
-    <p>QNH drafts: hPa {{ Object.values(qnhDrafts.hPa).some(Boolean) ? 'present' : 'empty' }} · inHg {{ Object.values(qnhDrafts.inHg).some(Boolean) ? 'present' : 'empty' }} · mmHg {{ Object.values(qnhDrafts.mmHg).some(Boolean) ? 'present' : 'empty' }}.</p>
-    <button type="button" :disabled="!Object.values(draft).some(Boolean)" @click="Object.assign(draft, emptyQnhDraft())">Clear current {{ qnhUnit }} QNH draft</button>
-    <p v-if="qnh.trim() && values.qnh">QNH to apply: {{ values.qnh }} hPa. Applying replaces the current Flight Prep QNH.</p>
-    <p v-else-if="qnhUnit === 'hPa' && looksLikeThousands(qnh)" role="alert">QNH in hPa has no thousands separator; a comma is a decimal comma. Enter 1013, not 1,013.</p>
-    <p v-else-if="qnh.trim()" role="alert">QNH is outside the supported range or is not a valid number; check the value and unit.</p>
-    <p v-if="qnh.trim()">Current Flight Prep QNH: {{ currentQnh?.trim() ? `${currentQnh} ${currentQnhUnit}` : 'not entered' }}.</p>
-    <p v-if="qnh.trim() && selectionValid">QNH selection: {{ phase }} · {{ location.trim() }} · {{ time.replace('T', ' ') }} device local time ({{ new Date(time).toISOString() }}). Verify that the source applies to this location and time; check the UTC time when clocks change.</p>
-    <button type="button" :disabled="!Object.values(qnhDrafts).some(draft => Object.values(draft).some(Boolean))" @click="clearQnh">Clear QNH entry and source</button>
-    <p>Optional QNH validity: enter both local times; the selected flight time must be within the interval (end excluded). The pilot declares and verifies this interval.</p>
-    <p v-if="qnhSourceTime && qnhSourceTimeValid">QNH source time in UTC: {{ new Date(qnhSourceTime).toISOString() }}.</p>
-    <p v-if="qnhValidFrom && qnhValidTo && qnhValidityValid">QNH validity in UTC: {{ new Date(qnhValidFrom).toISOString() }} to {{ new Date(qnhValidTo).toISOString() }} (end excluded).</p>
-    <label v-if="ambiguousQnhTimes"><input v-model="confirmQnhTimes" type="checkbox" /> Some QNH times occur twice during a clock change. I checked the displayed UTC interpretations against the source.</label>
-    <p v-if="qnhValidityError" role="alert">{{ qnhValidityError }}</p>
-    <p v-if="qnh.trim() && !qnhSource.trim()">QNH source not recorded; verify its origin.</p>
-    <p v-if="qnh.trim() && !qnhSourceTime">QNH source time not recorded; its age is unknown.</p>
-    <p v-else-if="qnh.trim() && qnhSourceTimeValid">Pilot-declared QNH source time was {{ qnhSourceAge }} ago; this does not establish freshness.</p>
-    <p v-if="qnh.trim() && qnhSourceTime && !qnhTimeKind">QNH source time type not recorded; issue and retrieval times are different.</p>
-    <p v-if="qnh.trim() && !qnhValidFrom && !qnhValidTo">QNH validity not recorded; verify it covers the selected flight time.</p>
-    <p v-if="!qnhSourceTimeValid" role="alert">QNH source time must exist in the device time zone and must not be in the future.</p>
+    </AdvancedSection>
+    <label v-if="ambiguousFlightTime"><input v-model="confirmFlightTime" type="checkbox" /> This flight time occurs twice during a clock change. The browser uses {{ new Date(time).toISOString() }}; I checked this UTC time.</label>
     <p v-if="time && !validLocalTime(time)" role="alert">Selected local time does not exist in the device time zone; check the clock change.</p>
     <p v-if="time && Number.isFinite(Date.parse(time)) && Date.parse(time) <= now">Selected time has passed; pilot-entered forecast values are outdated.</p>
-    <p v-else-if="!selectionValid">Choose a location and future local time to apply values.</p>
-    <p>Available pilot entries: temperature {{ values.temperature ? 'entered' : 'missing or invalid' }}, QNH {{ values.qnh ? 'entered' : 'missing or invalid' }}, wind {{ values.wind ? 'entered' : 'missing or invalid' }}.</p>
-    <div class="fields">
-      <button type="button" :disabled="!selectionValid || !values.temperature" @click="apply('temperature')">Apply forecast temperature</button>
-      <button type="button" :disabled="!selectionValid || !values.qnh || !qnhSourceTimeValid || !qnhValidityValid || (ambiguousQnhTimes && !confirmQnhTimes)" @click="apply('qnh')">Apply forecast QNH</button>
-      <button type="button" :disabled="!selectionValid || !values.wind" @click="apply('wind')">Apply forecast wind</button>
+    <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieve">Retrieve US forecast</button>
+    <p role="status" aria-live="polite">{{ online ? forecastMessage : 'Browser offline: forecast retrieval is unavailable.' }}</p>
+    <div v-if="forecast" class="stack">
+      <p>NWS via <a href="https://wxdecoder.com">wxdecoder.com</a> (US airports) · forecast, not an observation · Forecast hour: {{ forecast.valid }} · Source fetched: {{ forecast.fetched }} · Retrieved: {{ retrieved }}{{ stale ? ' · OUTDATED' : '' }}</p>
+      <p>Temperature: {{ forecast.values.temperature ?? 'unavailable' }} °C · Wind: {{ forecast.values.wind ? `${forecast.values.wind.direction || 'calm'}° true / ${forecast.values.wind.speed} kt` : 'unavailable' }} · Forecast QNH: unavailable.</p>
+      <button type="button" :disabled="!selectionValid || stale || !forecast.values.temperature" @click="applyRetrieved('temperature')">Replace temperature: US forecast</button>
+      <button type="button" :disabled="!selectionValid || stale || !forecast.values.wind" @click="applyRetrieved('wind')">Replace wind: US forecast</button>
+      <InputHelp label="US forecast sources">Sources: NOAA/NWS Aviation Weather Center, National Weather Service and FAA.</InputHelp>
     </div>
+    <AdvancedSection summary="Model forecasts by coordinates (optional)" :active="!!latitude || !!longitude || !!globalForecast">
+      <div class="stack">
+        <div class="fields">
+          <label>Latitude (°)<input v-model="latitude" type="text" inputmode="decimal" min="-90" max="90" step="any" /></label>
+          <label>Longitude (°)<input v-model="longitude" type="text" inputmode="decimal" min="-180" max="180" step="any" /></label>
+        </div>
+        <p>Coordinates are sent to Open-Meteo on request; its free API is for non-commercial use.</p>
+        <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieveGlobal('dwd')">Retrieve DWD ICON forecast</button>
+        <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieveGlobal('global')">Retrieve global model forecast</button>
+        <p aria-live="polite">{{ online ? globalMessage : 'Browser offline: forecast retrieval is unavailable.' }}</p>
+        <div v-if="globalForecast" class="stack">
+          <p>Weather data by <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · {{ globalSource === 'dwd' ? 'DWD ICON' : 'Global model' }} forecast hour: {{ new Date(time).toISOString() }} · Retrieved: {{ globalRetrieved }} · Model issue time: unavailable · forecast, not an observation{{ globalStale ? ' · OUTDATED' : '' }}</p>
+          <p>Temperature: {{ globalForecast.values.temperature ?? 'unavailable' }} °C · Wind: {{ globalForecast.values.wind ? `${globalForecast.values.wind.direction || 'calm'}° true / ${globalForecast.values.wind.speed} kt` : 'unavailable' }}.</p>
+          <p v-if="globalSource === 'dwd'">ISA-derived model altimeter-setting estimate: {{ globalForecast.modelQnh === null ? 'unavailable' : `${globalForecast.modelQnh} hPa` }} (model surface elevation: {{ globalForecast.modelElevation ?? 'unavailable' }} m). This is an estimate from model data, not official aviation QNH; verify with an authorised source.</p>
+          <p>Model gust maximum during the preceding hour: {{ globalForecast.gust === null ? 'unavailable' : `${globalForecast.gust} kt` }}. Gusts are not applied to calculations.</p>
+          <p v-if="globalSource === 'dwd'">Current Flight Prep QNH: {{ currentQnh ? `${currentQnh} ${currentQnhUnit}` : 'empty' }}.</p>
+          <InputHelp v-if="globalSource === 'dwd'" :label="infoTerm('modelQnh').label">{{ infoTerm('modelQnh').explanation }}</InputHelp>
+          <button v-if="globalSource === 'dwd'" type="button" :disabled="!selectionValid || globalStale || globalForecast.modelQnh === null" @click="applyGlobal('qnh')">Replace QNH: derived model estimate</button>
+          <button type="button" :disabled="!selectionValid || globalStale || !globalForecast.values.temperature" @click="applyGlobal('temperature')">Replace temperature: {{ globalSource === 'dwd' ? 'DWD ICON' : 'global' }} forecast</button>
+          <button type="button" :disabled="!selectionValid || globalStale || !globalForecast.values.wind" @click="applyGlobal('wind')">Replace wind: {{ globalSource === 'dwd' ? 'DWD ICON' : 'global' }} forecast</button>
+          <AdvancedSection summary="Model grid and other values (not applied)">
+            <div class="stack">
+              <p>Requested coordinates: {{ latitudeValue }}, {{ longitudeValue }} · Model grid coordinates: {{ globalForecast.latitude }}, {{ globalForecast.longitude }}. Grid location may differ from the selected location.</p>
+              <p>Model total precipitation in the preceding hour: {{ globalForecast.precipitation === null ? 'unavailable' : `${globalForecast.precipitation} mm` }} (rain, showers and snow water equivalent). This is not a runway condition and is not applied to calculations.</p>
+              <p>Model freezing level: {{ globalForecast.freezingLevel === null ? 'unavailable' : `${globalForecast.freezingLevel} m above mean sea level` }}. This is not an icing forecast or an observation and is not applied to calculations.</p>
+              <p>Model convective available potential energy (CAPE): {{ globalForecast.cape === null ? 'unavailable' : `${globalForecast.cape} J/kg` }}. It is an instantaneous model value, not a thunderstorm forecast or observation, and is not applied to calculations.</p>
+              <p>Model boundary layer height: {{ globalForecast.boundaryLayer === null ? 'unavailable' : `${globalForecast.boundaryLayer} m` }}. It is an instantaneous model value, not a turbulence or thermal forecast or observation, and is not applied to calculations.</p>
+              <p>Model relative humidity at 2 m: {{ globalForecast.humidity === null ? 'unavailable' : `${globalForecast.humidity}%` }}. It is an instantaneous model value, not an observation, and is not applied to calculations.</p>
+              <p>Model lifted index: {{ globalForecast.liftedIndex === null ? 'unavailable' : globalForecast.liftedIndex }}. It is an instantaneous model stability value, not a thunderstorm or turbulence forecast or observation, and is not applied to calculations.</p>
+              <p>Model convective inhibition (CIN): {{ globalForecast.inhibition === null ? 'unavailable' : `${globalForecast.inhibition} J/kg` }}. It is an instantaneous model value, not a thunderstorm forecast or observation, and is not applied to calculations.</p>
+              <p>Model wind at 80 m above ground: {{ globalForecast.wind80 === null ? 'unavailable' : globalForecast.wind80.speed === 0 ? 'calm' : globalForecast.wind80.direction === null ? `${globalForecast.wind80.speed} kt, direction unavailable` : `${String(globalForecast.wind80.direction).padStart(3, '0')}° true at ${globalForecast.wind80.speed} kt` }}. It is an instantaneous model value, not a wind-shear forecast or observation, and is not applied to calculations.</p>
+              <p>Model wind aloft at 850 hPa{{ globalForecast.wind850?.height == null ? '' : ` (model height ${globalForecast.wind850.height} m)` }}: {{ globalForecast.wind850 === null ? 'unavailable' : globalForecast.wind850.speed === 0 ? 'calm' : globalForecast.wind850.direction === null ? `${globalForecast.wind850.speed} kt, direction unavailable` : `${String(globalForecast.wind850.direction).padStart(3, '0')}° true at ${globalForecast.wind850.speed} kt` }}{{ globalForecast.wind850?.temperature == null ? '' : `, ${globalForecast.wind850.temperature} °C` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
+              <p>Model wind aloft at 700 hPa{{ globalForecast.wind700?.height == null ? '' : ` (model height ${globalForecast.wind700.height} m)` }}: {{ globalForecast.wind700 === null ? 'unavailable' : globalForecast.wind700.speed === 0 ? 'calm' : globalForecast.wind700.direction === null ? `${globalForecast.wind700.speed} kt, direction unavailable` : `${String(globalForecast.wind700.direction).padStart(3, '0')}° true at ${globalForecast.wind700.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
+              <p>Model wind aloft at 500 hPa{{ globalForecast.wind500?.height == null ? '' : ` (model height ${globalForecast.wind500.height} m)` }}: {{ globalForecast.wind500 === null ? 'unavailable' : globalForecast.wind500.speed === 0 ? 'calm' : globalForecast.wind500.direction === null ? `${globalForecast.wind500.speed} kt, direction unavailable` : `${String(globalForecast.wind500.direction).padStart(3, '0')}° true at ${globalForecast.wind500.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
+              <p>Model wind aloft at 600 hPa{{ globalForecast.wind600?.height == null ? '' : ` (model height ${globalForecast.wind600.height} m)` }}: {{ globalForecast.wind600 === null ? 'unavailable' : globalForecast.wind600.speed === 0 ? 'calm' : globalForecast.wind600.direction === null ? `${globalForecast.wind600.speed} kt, direction unavailable` : `${String(globalForecast.wind600.direction).padStart(3, '0')}° true at ${globalForecast.wind600.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
+              <p>Model wind aloft at 925 hPa{{ globalForecast.wind925?.height == null ? '' : ` (model height ${globalForecast.wind925.height} m)` }}: {{ globalForecast.wind925 === null ? 'unavailable' : globalForecast.wind925.speed === 0 ? 'calm' : globalForecast.wind925.direction === null ? `${globalForecast.wind925.speed} kt, direction unavailable` : `${String(globalForecast.wind925.direction).padStart(3, '0')}° true at ${globalForecast.wind925.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
+              <p>Model wind aloft at 800 hPa{{ globalForecast.wind800?.height == null ? '' : ` (model height ${globalForecast.wind800.height} m)` }}: {{ globalForecast.wind800 === null ? 'unavailable' : globalForecast.wind800.speed === 0 ? 'calm' : globalForecast.wind800.direction === null ? `${globalForecast.wind800.speed} kt, direction unavailable` : `${String(globalForecast.wind800.direction).padStart(3, '0')}° true at ${globalForecast.wind800.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
+              <p>Model cloud cover by layer: low {{ globalForecast.cloudLayers.low === null ? 'unavailable' : `${globalForecast.cloudLayers.low}%` }} · mid {{ globalForecast.cloudLayers.mid === null ? 'unavailable' : `${globalForecast.cloudLayers.mid}%` }} · high {{ globalForecast.cloudLayers.high === null ? 'unavailable' : `${globalForecast.cloudLayers.high}%` }}. These are not cloud base, ceiling, METAR or TAF values and are not applied to calculations.</p>
+              <p>Model snowfall in the preceding hour: {{ globalForecast.snowfall === null ? 'unavailable' : `${globalForecast.snowfall} cm` }}. It is a model value, not a runway condition or observation, and is not applied to calculations.</p>
+              <p>Model snow depth: {{ globalForecast.snowDepth === null ? 'unavailable' : `${globalForecast.snowDepth} m` }}. It is a model value for the grid cell, not a runway condition or observation, and is not applied to calculations.</p>
+              <p>Model daylight flag: {{ globalForecast.daylight === null ? 'unavailable' : globalForecast.daylight ? 'day' : 'night' }} at the selected hour. It is a model sun-position flag, not sunrise, sunset or legal night, and is not applied to calculations.</p>
+              <p>Model weather: {{ globalForecast.weather ?? 'unavailable' }}. This is a model classification (WMO code) for the selected hour, not an observation or forecast product, and is not applied to calculations.</p>
+              <p>Model mean sea-level pressure: {{ globalForecast.seaLevelPressure === null ? 'unavailable' : `${globalForecast.seaLevelPressure} hPa` }}. This is not aviation QNH, is not applied to calculations and is never substituted for QNH.</p>
+              <p>Model dew point at 2 m: {{ globalForecast.dewPoint === null ? 'unavailable' : `${globalForecast.dewPoint} °C` }}, temperature–dew point spread: {{ globalForecast.dewPointSpread === null ? 'unavailable' : `${globalForecast.dewPointSpread} °C` }}. This is not an observation and is not applied to calculations.</p>
+              <p>Model probability of more than 0.1 mm precipitation during the preceding hour: {{ globalForecast.precipitationProbability === null ? 'unavailable' : `${globalForecast.precipitationProbability}%` }}. This does not establish runway conditions.</p>
+              <p>Model total cloud cover: {{ globalForecast.cloudCover === null ? 'unavailable' : `${globalForecast.cloudCover}%` }} · Model visibility: {{ globalForecast.visibility === null ? 'unavailable' : `${globalForecast.visibility} m` }}. These are not ceiling, METAR or TAF values and are not applied to calculations.</p>
+            </div>
+          </AdvancedSection>
+        </div>
+      </div>
+    </AdvancedSection>
+    <p>Official forecast QNH is unavailable from these services.</p>
+    <button type="button" @click="focusQnh">Enter aviation QNH manually</button>
+    <AdvancedSection summary="Pilot-entered forecast values (optional)" :active="pilotEntryActive">
+      <div class="stack">
+        <InputHelp label="Pilot-entered forecast values">Obtain aviation QNH from an authorised source and enter it here; do not substitute model sea-level pressure. Wind direction is true; gusts are not applied. Values require a future time and are applied only when selected. QNH entries and their source details are kept separately for each unit; switching units does not convert the entry. Optional QNH validity: enter both local times; the selected flight time must be within the interval (end excluded). The pilot declares and verifies this interval.</InputHelp>
+        <div class="fields">
+          <label>Forecast temperature ({{ temperatureUnit }})<input v-model="temperature" type="text" inputmode="decimal" min="-100" max="100" step="any" /></label>
+          <label>Forecast temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
+          <label>Forecast QNH ({{ qnhUnit }})<input ref="qnhInput" v-model="qnh" type="text" inputmode="decimal" /></label>
+          <label>QNH unit<select v-model="qnhUnit"><option v-for="item in QNH_UNITS" :key="item" :value="item">{{ item }}</option></select></label>
+          <label>Forecast wind direction (° true)<input v-model="direction" type="text" inputmode="decimal" min="1" max="360" step="any" /></label>
+          <div class="value-unit">
+            <label>Forecast wind speed<input v-model="speed" type="text" inputmode="decimal" min="0" max="200" step="any" /></label>
+            <label>Forecast wind unit<select v-model="unit"><option v-for="item in WIND_SPEED_UNITS" :key="item" :value="item">{{ item }}</option></select></label>
+          </div>
+        </div>
+        <AdvancedSection summary="QNH source and validity record (optional)" :active="qnhRecordActive">
+          <div class="stack">
+            <div class="fields">
+              <label>QNH source (optional)<input v-model="qnhSource" type="text" autocomplete="off" /></label>
+              <label>QNH time type (optional)<select v-model="qnhTimeKind"><option value="">Not specified</option><option value="issue">Issue time</option><option value="retrieval">Retrieval time</option></select></label>
+              <label>QNH source time (optional, local)<input v-model="qnhSourceTime" type="datetime-local" /></label>
+              <label>QNH valid from (optional, local)<input v-model="qnhValidFrom" type="datetime-local" /></label>
+              <label>QNH valid until (optional, local)<input v-model="qnhValidTo" type="datetime-local" /></label>
+              <InputHelp :label="infoTerm('qnhSource').label">{{ infoTerm('qnhSource').explanation }}</InputHelp>
+            </div>
+            <label>QNH source or validity time in UTC<input v-model="qnhUtcTime" type="datetime-local" /></label>
+            <div class="fields">
+              <button type="button" @click="useQnhUtcTime('sourceTime')">Copy UTC to QNH source time</button>
+              <button type="button" @click="useQnhUtcTime('validFrom')">Copy UTC to QNH valid from</button>
+              <button type="button" @click="useQnhUtcTime('validTo')">Copy UTC to QNH valid until</button>
+            </div>
+            <p aria-live="polite">{{ qnhUtcMessage }}</p>
+            <p>QNH drafts: hPa {{ Object.values(qnhDrafts.hPa).some(Boolean) ? 'present' : 'empty' }} · inHg {{ Object.values(qnhDrafts.inHg).some(Boolean) ? 'present' : 'empty' }} · mmHg {{ Object.values(qnhDrafts.mmHg).some(Boolean) ? 'present' : 'empty' }}.</p>
+            <button type="button" :disabled="!Object.values(draft).some(Boolean)" @click="Object.assign(draft, emptyQnhDraft())">Clear current {{ qnhUnit }} QNH draft</button>
+          </div>
+        </AdvancedSection>
+        <p v-if="qnh.trim() && values.qnh">QNH to apply: {{ values.qnh }} hPa. Applying replaces the current Flight Prep QNH.</p>
+        <p v-else-if="qnhUnit === 'hPa' && looksLikeThousands(qnh)" role="alert">QNH in hPa has no thousands separator; a comma is a decimal comma. Enter 1013, not 1,013.</p>
+        <p v-else-if="qnh.trim()" role="alert">QNH is outside the supported range or is not a valid number; check the value and unit.</p>
+        <p v-if="qnh.trim()">Current Flight Prep QNH: {{ currentQnh?.trim() ? `${currentQnh} ${currentQnhUnit}` : 'not entered' }}.</p>
+        <p v-if="qnh.trim() && selectionValid">QNH selection: {{ phase }} · {{ location.trim() }} · {{ time.replace('T', ' ') }} device local time ({{ new Date(time).toISOString() }}). Verify that the source applies to this location and time; check the UTC time when clocks change.</p>
+        <button type="button" :disabled="!Object.values(qnhDrafts).some(draft => Object.values(draft).some(Boolean))" @click="clearQnh">Clear QNH entry and source</button>
+        <p v-if="qnhSourceTime && qnhSourceTimeValid">QNH source time in UTC: {{ new Date(qnhSourceTime).toISOString() }}.</p>
+        <p v-if="qnhValidFrom && qnhValidTo && qnhValidityValid">QNH validity in UTC: {{ new Date(qnhValidFrom).toISOString() }} to {{ new Date(qnhValidTo).toISOString() }} (end excluded).</p>
+        <label v-if="ambiguousQnhTimes"><input v-model="confirmQnhTimes" type="checkbox" /> Some QNH times occur twice during a clock change. I checked the displayed UTC interpretations against the source.</label>
+        <p v-if="qnhValidityError" role="alert">{{ qnhValidityError }}</p>
+        <p v-if="qnh.trim() && !qnhSource.trim()">QNH source not recorded; verify its origin.</p>
+        <p v-if="qnh.trim() && !qnhSourceTime">QNH source time not recorded; its age is unknown.</p>
+        <p v-else-if="qnh.trim() && qnhSourceTimeValid">Pilot-declared QNH source time was {{ qnhSourceAge }} ago; this does not establish freshness.</p>
+        <p v-if="qnh.trim() && qnhSourceTime && !qnhTimeKind">QNH source time type not recorded; issue and retrieval times are different.</p>
+        <p v-if="qnh.trim() && !qnhValidFrom && !qnhValidTo">QNH validity not recorded; verify it covers the selected flight time.</p>
+        <p v-if="!qnhSourceTimeValid" role="alert">QNH source time must exist in the device time zone and must not be in the future.</p>
+        <p v-if="!selectionValid && !(time && Date.parse(time) <= now)">Choose a location and future local time to apply values.</p>
+        <p>Available pilot entries: temperature {{ values.temperature ? 'entered' : 'missing or invalid' }}, QNH {{ values.qnh ? 'entered' : 'missing or invalid' }}, wind {{ values.wind ? 'entered' : 'missing or invalid' }}.</p>
+        <div class="fields">
+          <button type="button" :disabled="!selectionValid || !values.temperature" @click="apply('temperature')">Apply forecast temperature</button>
+          <button type="button" :disabled="!selectionValid || !values.qnh || !qnhSourceTimeValid || !qnhValidityValid || (ambiguousQnhTimes && !confirmQnhTimes)" @click="apply('qnh')">Apply forecast QNH</button>
+          <button type="button" :disabled="!selectionValid || !values.wind" @click="apply('wind')">Apply forecast wind</button>
+        </div>
+      </div>
+    </AdvancedSection>
   </section>
 </template>
 
@@ -383,6 +408,7 @@ function apply(field: WeatherField): void {
 h3, p { margin: 0; }
 button { min-height: 44px; }
 p { line-height: 1.6; }
+.stack { grid-column: 1 / -1; display: grid; gap: .75rem; min-width: 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
 label { display: grid; gap: .5rem; min-width: 0; }
 .value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }

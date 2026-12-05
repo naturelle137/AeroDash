@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('pilot enters forecast QNH offline with its source', async ({ page, context }, info) => {
   await page.goto('/mass-balance')
@@ -159,7 +162,7 @@ test.describe('clock changes', () => {
     await info.attach('forecast-repeated-time', { path, contentType: 'image/png' })
     await confirm.check()
     await retrieve.click()
-    const apply = forecast.getByRole('button', { name: 'Replace temperature with global forecast' })
+    const apply = forecast.getByRole('button', { name: 'Replace temperature: global forecast' })
     await expect(apply).toBeEnabled()
     await expect(forecast).toContainText('Requested coordinates: 50, 8 · Model grid coordinates: 50.1, 8.1')
     await forecast.getByText('Requested coordinates:', { exact: false }).scrollIntoViewIfNeeded()

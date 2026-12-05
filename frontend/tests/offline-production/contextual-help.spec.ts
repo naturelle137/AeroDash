@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { openAdvancedSections } from '../fixtures/advanced-open'
 
 test('performance help opens and closes with the keyboard online and offline', async ({ page, context }, info) => {
   await page.goto('/performance')
@@ -42,6 +43,7 @@ test('performance help opens and closes with the keyboard online and offline', a
 })
 
 test('weather and runway help opens with the keyboard offline, keeps values and fits 390 px', async ({ page, context }, info) => {
+  await openAdvancedSections(page)
   await page.goto('/mass-balance')
   const accept = page.getByTestId('disclaimer-gate-accept')
   if (await accept.isVisible()) await accept.click()

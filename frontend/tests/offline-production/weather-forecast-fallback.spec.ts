@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('flight time and location govern TAF wind and observation fallback', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-11-21T17:00:00Z'))
@@ -17,7 +20,7 @@ test('flight time and location govern TAF wind and observation fallback', async 
   await page.getByRole('button', { name: 'Check METAR' }).click()
   await page.locator('#taf-icao').fill('EDDF')
   await page.getByRole('button', { name: 'Check TAF' }).click()
-  const tafWind = page.getByRole('button', { name: 'Replace wind with TAF forecast (300 / 12 kt)' })
+  const tafWind = page.getByRole('button', { name: 'Replace wind: TAF 300 / 12 kt' })
   await expect(tafWind).toBeVisible()
   await tafWind.scrollIntoViewIfNeeded()
   const path = info.outputPath('forecast-fallback.png')
@@ -27,5 +30,5 @@ test('flight time and location govern TAF wind and observation fallback', async 
   await expect(page.getByText('wind source: TAF EDDF', { exact: false })).toContainText('forecast for 2026-11-21T19:00:00.000Z')
   await forecast.getByLabel('Location', { exact: true }).fill('EDDM')
   await expect(tafWind).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /Replace wind with METAR/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Replace wind: METAR/ })).toBeVisible()
 })
