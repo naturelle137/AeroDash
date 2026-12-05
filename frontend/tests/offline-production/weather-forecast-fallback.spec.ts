@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('flight time and location govern TAF wind and observation fallback', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-11-21T17:00:00Z'))

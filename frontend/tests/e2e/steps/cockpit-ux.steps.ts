@@ -101,7 +101,7 @@ const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-weather': { fields: 13, words: 190 },
 }
 
-Then('each Flight Prep section shows at most its budgeted fields and words', async ({ page }) => {
+Then('each Flight Prep section shows at most its budgeted fields and words', async ({ page, $testInfo }) => {
   await expect(page.locator('#prep-card-performance')).toBeVisible()
   const measured = await page.evaluate((ids) => Object.fromEntries(ids.map((id) => {
     const section = document.getElementById(id)!
@@ -112,6 +112,13 @@ Then('each Flight Prep section shows at most its budgeted fields and words', asy
   for (const [id, budget] of Object.entries(SECTION_BUDGETS)) {
     expect.soft(measured[id].fields, `${id} visible fields`).toBeLessThanOrEqual(budget.fields)
     expect.soft(measured[id].words, `${id} words`).toBeLessThanOrEqual(budget.words)
+  }
+  // Tall viewport keeps sticky bars from covering the stitched card captures.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 4000 })
+  for (const id of ['prep-card-fuel', 'prep-card-weather']) {
+    const path = $testInfo.outputPath(`${id}.png`)
+    await page.locator(`#${id}`).screenshot({ path, animations: 'disabled' })
+    await $testInfo.attach(id, { path, contentType: 'image/png' })
   }
 })
 

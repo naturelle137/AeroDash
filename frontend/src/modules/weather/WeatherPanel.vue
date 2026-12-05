@@ -242,11 +242,11 @@ form { display: grid; gap: .4rem; }
 .taf-applicable > .advanced-section { justify-self: stretch; }
 .details { grid-column: 1 / -1; display: grid; gap: .5rem; min-width: 0; }
 fieldset.inputs { display: grid; gap: .5rem; border: 1px solid var(--color-border); border-radius: 8px; margin: 0; min-width: 0; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: .75rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .75rem; }
 label { display: grid; gap: .25rem; }
 .value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
 .unit-note { min-height: 44px; display: flex; align-items: center; }
-.grid input, .grid select { max-width: none; text-transform: none; }
+.grid input, .grid select { max-width: none; min-width: 0; width: 100%; box-sizing: border-box; text-transform: none; }
 input { max-width: 8rem; text-transform: uppercase; }
 textarea { width: 100%; padding: .5rem; min-height: 44px; box-sizing: border-box; }
 select, input, button { min-height: 44px; padding: .5rem; }

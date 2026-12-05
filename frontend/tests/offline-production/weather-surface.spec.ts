@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('fresh METAR suggests a surface and the pilot override survives refresh and offline', async ({ page, context }, info) => {
   await page.route('https://wxdecoder.com/api/wx/EDDF', async (route) => {
