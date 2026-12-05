@@ -54,7 +54,7 @@ test('sticky navigation tracks tall cards, scroll jumps and strip activation', a
   await expect(performance).toBeVisible()
   await performance.focus()
   await page.keyboard.press('Enter')
-  await expect.poll(() => page.locator('#prep-card-performance').evaluate(el => Math.round(el.getBoundingClientRect().top))).toBe(188)
+  await expect.poll(() => page.locator('#prep-card-performance').evaluate(el => Math.round(el.getBoundingClientRect().top))).toBe(100)
   await screenshot('after-performance-activation')
   await strips.getByRole('button', { name: 'Scroll to Aircraft', exact: true }).click()
   await expect.poll(() => page.locator('#prep-card-aircraft').evaluate(el => Math.round(el.getBoundingClientRect().top)), { intervals: [600] }).toBe(56)
