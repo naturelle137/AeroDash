@@ -212,6 +212,20 @@ jobs:
       - name: Run E2E tests
         run: pnpm --filter frontend test:e2e
 
+      - name: V&V execution report
+        if: ${{ !cancelled() }}
+        continue-on-error: ${{ !(startsWith(github.ref, 'refs/heads/release/') || github.ref == 'refs/heads/main' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main') }}
+        run: node scripts/vv-report.mjs
+
+      - name: Upload V&V execution report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: vv-report
+          path: frontend/test-results/vv-report.md
+          retention-days: 90
+          if-no-files-found: warn
+
       - name: Run production cached offline workflow
         run: pnpm --filter frontend exec playwright test --config playwright.offline.config.ts
 
