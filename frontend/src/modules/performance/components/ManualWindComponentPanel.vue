@@ -241,7 +241,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
         </template>
       </template>
       <p v-else-if="result.status === 'invalid'">No wind components: correct the highlighted entries.<template v-if="errors.runwayHeading && !referencesActive"> Enter the runway heading under “Runway heading and references”.</template></p>
-      <p v-else>Enter wind direction and speed{{ referencesActive ? ' and runway heading' : '; the runway heading is under “Runway heading and references”' }}.</p>
+      <p v-else>Enter wind direction and speed{{ referencesActive ? ' and runway heading' : '' }}.</p>
     </div>
   </section>
 </template>
