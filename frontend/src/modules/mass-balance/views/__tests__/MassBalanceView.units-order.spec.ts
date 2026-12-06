@@ -219,7 +219,7 @@ describe('Flight Preparation units', () => {
     await view.vm.$nextTick()
     const rows = [...view.element.querySelectorAll('[aria-label="Saved manual runway"] dl > div')]
     for (const name of ['TORA', 'LDA', 'TODA', 'ASDA (as declared)', 'Declared slope', 'Field elevation']) {
-      const row = rows.find(item => item.querySelector('dt')?.textContent === name)
+      const row = rows.find(item => item.querySelector('dt')?.textContent?.startsWith(name))
       expect([name, textOf(row!.querySelector('dd')!)]).toEqual([name, expect.stringMatching(/\d (?:m|ft|%)(?:\s|$)/)])
     }
     view.unmount()

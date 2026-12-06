@@ -90,7 +90,7 @@ The system shall display the release date of the current version in the About vi
 
 The system shall provide a toggle control adjacent to each Unverified data field that transitions the status to Verified upon user activation.
 
-**Status:** Partial. The saved manual runway declaration has a pilot verification against its entered source (`ManualRunwayPanel.vue`, REQ-UI-016). Aircraft profiles are verified through the sign-off dialog (`frontend/src/modules/aircraft/components/VerifyProfileDialog.vue`), not an inline toggle per field. Airport runway fields (`ManualRunwayPanel.vue`) and weather fields (`WeatherPanel.vue`, `TafView.vue`, `ManualWindComponentPanel.vue`) are labelled unverified but have no toggle; verification is not persisted for them (see REQ-UI-016).
+**Status:** Partial. The saved manual runway declaration has a pilot verification against its entered source (`ManualRunwayPanel.vue`, REQ-UI-016). Aircraft profiles are verified through the sign-off dialog (`frontend/src/modules/aircraft/components/VerifyProfileDialog.vue`), not an inline toggle per field. Saved manual runway fields have individual persisted verification controls. Weather fields (`WeatherPanel.vue`, `TafView.vue`, `ManualWindComponentPanel.vue`) have no such toggle (see REQ-UI-016).
 
 ### REQ-UI-015: Unverified Data Export Warning
 
@@ -104,7 +104,7 @@ Until the pilot explicitly acknowledges `CRIT-UI-001`, the system shall block Br
 
 While the [unverified-data confirmation dialog](#req-ui-015-unverified-data-export-warning) is displayed and the saved manual runway declaration is unverified, the system shall offer a "Mark all as Verified" action that stores the pilot's verification of that declaration against its entered source with a UTC time, bound to the saved record.
 
-Any edit or new save of the declaration, or its declared inclusive expiry date, shall end the verification. Aircraft profiles, weather, estimated results and imported airport source records stay unverified. The action is hidden when nothing can be marked (no saved declaration, no entered source, expired or already verified); on a persistence failure the state is unchanged and an error is shown. Marking invalidates the open preview and never acknowledges `CRIT-UI-001`.
+An edit to a runway field shall end that field’s verification. An edit to the runway identity or source details, or the declared inclusive expiry date, shall end verification of all fields. Aircraft profiles, weather, estimated results and imported airport source records stay unverified. The action is hidden when nothing can be marked (no saved declaration, no entered source, expired or already verified); on a persistence failure the state is unchanged and an error is shown. Marking invalidates the open preview and never acknowledges `CRIT-UI-001`.
 
 **Status:** Implemented for the saved manual runway declaration (`frontend/src/core/logic/manual-runway.ts`, `frontend/src/modules/airport/stores/manual-runway.store.ts`, `frontend/src/modules/export/MbPrintPreview.vue`; tests in `manual-runway.spec.ts`, `manual-runway.int.spec.ts`, `mb-print.int.spec.ts` and the Briefing Pack scenario in `happy-path.feature`). Imported airport source records are re-assessed as unverified on every load and have no verification.
 

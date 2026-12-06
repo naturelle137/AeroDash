@@ -735,6 +735,23 @@ describe('M&B print presentation with real store calculation', () => {
       expect(done.runwayUnverified).toBe(false)
       expect(unverifiedGate(done)).toBeNull()
     })
+    it('marks and lists only runway fields still unverified', () => {
+      const input = withRunway()
+      const runway = input.performance!.runway
+      if (runway.status !== 'declared') throw new Error('Expected declared runway')
+      input.performance = { ...input.performance!, runway: { ...runway, rows: [
+        { label: 'TORA', value: '900 m', verified: true },
+        { label: 'LDA', value: '800 m', verified: false },
+        { label: 'Surface', value: 'Paved', verified: false },
+      ] } }
+      const snapshot = assembleMbPrint(input, new Date())!
+      expect(snapshot.performance!.runway.status === 'declared' && snapshot.performance!.runway.rows).toEqual([
+        { label: 'TORA', value: '900 m', verified: true },
+        { label: 'LDA', value: '800 m [UNVERIFIED]', verified: false },
+        { label: 'Surface', value: 'Paved [UNVERIFIED]', verified: false },
+      ])
+      expect(unverifiedGate(snapshot)!.items.map(item => item.label)).toEqual(['LDA', 'Surface'])
+    })
     it('marks all as verified only on request, invalidates the preview, never acknowledges, and reports failure', async () => {
       const input = withRunway()
       vi.setSystemTime(new Date('2026-11-14T12:00:00Z'))

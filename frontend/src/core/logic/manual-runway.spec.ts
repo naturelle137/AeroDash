@@ -291,7 +291,7 @@ describe('storage record recovery', () => {
     expect(recoverManualRunwayRecord(null)).toEqual({ status: 'empty' })
     expect(recoverManualRunwayRecord('{not json')).toEqual({ status: 'corrupt' })
     expect(recoverManualRunwayRecord('null')).toEqual({ status: 'corrupt' })
-    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 6 }))).toEqual({ status: 'unsupported-version', schemaVersion: 6 })
+    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 7 }))).toEqual({ status: 'unsupported-version', schemaVersion: 7 })
     expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 0 }))).toEqual({ status: 'corrupt' })
   })
 
@@ -465,7 +465,7 @@ describe('optional airport name, ASDA and slope', () => {
     const record = createManualRunwayRecord(valid(base), new Date('2026-01-01T00:00:00Z'))
     for (const schemaVersion of [1, 2, 3, 4]) {
       const recovered = recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion }))
-      expect(recovered).toMatchObject({ status: 'loaded', record: { schemaVersion: 5 } })
+      expect(recovered).toMatchObject({ status: 'loaded', record: { schemaVersion: 6 } })
       expect(JSON.stringify(recovered)).not.toMatch(/slope|asda|airportName/)
     }
   })
@@ -489,7 +489,14 @@ describe('pilot verification of a saved runway declaration', () => {
     expect(runwayVerification(record, '2026-06-01')).toEqual({ state: 'unverified' })
     const verified = verifyManualRunwayRecord(record, new Date('2026-06-01T08:30:00Z'))
     expect(runwayVerification(verified, '2026-06-01')).toEqual({ state: 'verified', verifiedAt: '2026-06-01T08:30:00.000Z' })
-    expect(recoverManualRunwayRecord(JSON.stringify(verified))).toMatchObject({ status: 'loaded', record: { verification: { verifiedAt: '2026-06-01T08:30:00.000Z' } } })
+    expect(recoverManualRunwayRecord(JSON.stringify(verified))).toMatchObject({ status: 'loaded', record: { verifiedFields: { tora: '2026-06-01T08:30:00.000Z', lda: '2026-06-01T08:30:00.000Z' } } })
+  })
+  it('migrates only a valid legacy whole-record confirmation', () => {
+    const legacy = { ...record, schemaVersion: 5, verification: { verifiedAt: '2026-06-01T08:30:00.000Z', savedAt: record.savedAt } }
+    const loaded = recoverManualRunwayRecord(JSON.stringify(legacy))
+    expect(loaded.status === 'loaded' && runwayVerification(loaded.record, '2026-06-01').state).toBe('verified')
+    const invalid = recoverManualRunwayRecord(JSON.stringify({ ...legacy, verification: { ...legacy.verification, savedAt: '2026-04-01T00:00:00.000Z' } }))
+    expect(invalid.status === 'loaded' && runwayVerification(invalid.record, '2026-06-01').state).toBe('unverified')
   })
   it('expires with the inclusive declared expiry date', () => {
     const verified = verifyManualRunwayRecord(record, new Date('2026-06-01T08:30:00Z'))
