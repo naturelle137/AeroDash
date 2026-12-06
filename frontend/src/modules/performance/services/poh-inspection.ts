@@ -1,3 +1,4 @@
+import { formatFuelConservative, formatMassConservative } from '@/core/logic/display-rounding'
 import { resolveDistance } from '@/core/logic/performance.estimation'
 import { ambiguousCommaMessage, parseDecimalNumber } from '@/core/logic/decimal-text'
 import { AircraftProfileSchema, type AircraftProfile } from '@/core/adapters/aircraft.schema'
@@ -164,16 +165,20 @@ function lookupMessage(label: string, massKg: number, origin: string, result: Ex
     case 'temperature-outside':
       return { reason: 'envelope', message: `${label}: temperature ${fmt(conditions.temperatureC)} °C is outside the table (${r!.min} to ${r!.max} °C). The boundary cap is unsupported or upper extrapolation is unavailable.` }
     case 'mass-above-table':
-      return { reason: 'envelope', message: `${label}: ${origin} ${fmt(massKg)} kg is above the table maximum ${fmt(r!.max)} kg.` }
+      return { reason: 'envelope', message: `${label}: ${origin} ${formatMassConservative(massKg)} kg is above the table maximum ${formatFuelConservative(r!.max)} kg.` }
     case 'extrapolation-beyond-cap': {
       const axis = AXIS_TEXT[result.axis!]
-      const value = result.axis === 'mass' ? massKg : result.axis === 'pressureAltitude' ? conditions.pressureAltitudeFt : conditions.temperatureC
-      return { reason: 'envelope', message: `${label}: ${axis.name} ${fmt(value)} ${axis.unit} exceeds the table maximum ${fmt(r!.max)} ${axis.unit} by more than the fixed ${EXTRAPOLATION_CAP_FRACTION * 100} % extrapolation limit. No distance is calculated.` }
+      const isMass = result.axis === 'mass'
+      const value = isMass ? massKg : result.axis === 'pressureAltitude' ? conditions.pressureAltitudeFt : conditions.temperatureC
+      // Mass shows rounded up and its table limit rounded down, so neither understates the excess.
+      const shown = isMass ? formatMassConservative(value) : fmt(value)
+      const shownMax = isMass ? formatFuelConservative(r!.max) : fmt(r!.max)
+      return { reason: 'envelope', message: `${label}: ${axis.name} ${shown} ${axis.unit} exceeds the table maximum ${shownMax} ${axis.unit} by more than the fixed ${EXTRAPOLATION_CAP_FRACTION * 100} % extrapolation limit. No distance is calculated.` }
     }
     case 'extrapolation-unsupported-table':
       return { reason: 'tables', message: `${label}: the requested conditions exceed the table maximum, but the table decreases along at least one axis, so a conservative extrapolation is not defined. Review the source table.` }
     case 'mass-below-table-unsupported':
-      return { reason: 'tables', message: `${label}: ${origin} ${fmt(massKg)} kg is below the table minimum ${fmt(r!.min)} kg, and the table decreases with mass somewhere, so no documented best case can be capped. Review the source table.` }
+      return { reason: 'tables', message: `${label}: ${origin} ${formatFuelConservative(massKg)} kg is below the table minimum ${formatMassConservative(r!.min)} kg, and the table decreases with mass somewhere, so no documented best case can be capped. Review the source table.` }
     case 'invalid-input':
       return { reason: 'mass', message: `${label}: ${origin} must be a finite positive mass in kg.` }
     case 'invalid-distance':
