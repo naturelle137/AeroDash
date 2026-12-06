@@ -1,6 +1,39 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeFuelQuantityToKg, isFuelQuantityUnit, fuelEntryToKg, uniformFuelEntryDensity } from './fuel-mass'
+import {
+  normalizeFuelQuantityToKg,
+  isFuelQuantityUnit,
+  fuelEntryToKg,
+  uniformFuelEntryDensity,
+  hasMixedFuelDensity,
+  mixedFuelDensityReason,
+} from './fuel-mass'
 import { LB_TO_KG, US_GAL_TO_L } from './unit-conversion-constants'
+
+describe('hasMixedFuelDensity', () => {
+  it('is false for a single fuel type or types of equal density', () => {
+    expect(hasMixedFuelDensity(['AvGas 100LL'])).toBe(false)
+    expect(hasMixedFuelDensity(['AvGas 100LL', 'MoGas'])).toBe(false)
+  })
+
+  it('is true when known fuel types differ in density', () => {
+    expect(hasMixedFuelDensity(['AvGas 100LL', 'Jet A-1'])).toBe(true)
+  })
+
+  it('ignores unknown fuel types and is false for an empty list', () => {
+    expect(hasMixedFuelDensity(['AvGas 100LL', 'Unobtanium'])).toBe(false)
+    expect(hasMixedFuelDensity([])).toBe(false)
+  })
+})
+
+describe('mixedFuelDensityReason', () => {
+  it('names the tank and points to the Fleet editor and mass units', () => {
+    const reason = mixedFuelDensityReason('Left wing')
+    expect(reason.startsWith('Left wing: ')).toBe(true)
+    expect(reason).toContain('differ in density')
+    expect(reason).toContain('Fleet editor')
+    expect(reason).toContain('kg/lb')
+  })
+})
 
 describe('isFuelQuantityUnit', () => {
   it.each(['kg', 'lb', 'L', 'USG', 'IMPgal', 'gal'])('accepts %s', (u) => {
