@@ -1,0 +1,84 @@
+/**
+ * Fetch with a wall-clock timeout, abort and response byte cap.
+ * Throws on timeout, oversize, network failure and non-2xx so callers map
+ * every failure to their existing retrieval-failed state.
+ */
+
+export class BoundedFetchError extends Error {
+  constructor(readonly reason: 'timeout' | 'oversize' | 'http' | 'network') {
+    super(reason)
+    this.name = 'BoundedFetchError'
+  }
+}
+
+export interface BoundedFetchOptions {
+  readonly timeoutMs: number
+  readonly maxBytes: number
+  /** Injected for tests; defaults to the global `fetch`. */
+  readonly fetchImpl?: typeof fetch
+}
+
+/** Fetch `input` and resolve with the response body text, within time and size limits. */
+export async function boundedFetchText(
+  input: string,
+  init: RequestInit,
+  { timeoutMs, maxBytes, fetchImpl }: BoundedFetchOptions,
+): Promise<string> {
+  const doFetch = fetchImpl ?? (typeof fetch === 'function' ? fetch : undefined)
+  if (!doFetch) throw new BoundedFetchError('network')
+  const controller = typeof AbortController === 'function' ? new AbortController() : null
+
+  // One timer both aborts the request and rejects, so the budget holds even
+  // when the fetch implementation ignores the signal.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      try { controller?.abort() } catch { /* abort is best-effort */ }
+      reject(new BoundedFetchError('timeout'))
+    }, timeoutMs)
+  })
+
+  const run = async (): Promise<string> => {
+    let response: Response
+    try {
+      response = await doFetch(input, { ...init, signal: controller?.signal })
+    } catch {
+      throw new BoundedFetchError('network')
+    }
+    if (!response.ok) throw new BoundedFetchError('http')
+    // Content-Length is `1*DIGIT` (RFC 9110); anything else is untrusted.
+    const header = response.headers?.get?.('content-length') ?? null
+    if (header !== null) {
+      const trimmed = header.trim()
+      if (!/^\d+$/.test(trimmed) || Number(trimmed) > maxBytes) throw new BoundedFetchError('oversize')
+    }
+    let text: string
+    try {
+      text = await response.text()
+    } catch {
+      throw new BoundedFetchError('network')
+    }
+    // Chunked or service-worker responses omit Content-Length: measure UTF-8 bytes.
+    const bytes = typeof TextEncoder === 'function' ? new TextEncoder().encode(text).length : text.length
+    if (bytes > maxBytes) throw new BoundedFetchError('oversize')
+    return text
+  }
+
+  const work = run()
+  // The losing branch must not surface as an unhandled rejection.
+  work.catch(() => undefined)
+  try {
+    return await Promise.race([work, timeout])
+  } finally {
+    clearTimeout(timer)
+    timeout.catch(() => undefined)
+  }
+}
+
+/** Weather limits: generous for Open-Meteo's 16-day multi-level forecast, far below memory risk. */
+export const WEATHER_FETCH_LIMITS = { timeoutMs: 15_000, maxBytes: 2_000_000 } as const
+
+/** Fetch weather JSON within the shared limits. JSON syntax errors surface as `SyntaxError`. */
+export async function fetchWeatherJson(input: string, init: RequestInit): Promise<unknown> {
+  return JSON.parse(await boundedFetchText(input, init, WEATHER_FETCH_LIMITS)) as unknown
+}

@@ -228,7 +228,7 @@ describe('Flight Preparation units', () => {
   it('shows a unit at every Weather result offered for Flight Prep', async () => {
     const time = new Date().toISOString()
     const day = time.slice(8, 10) + time.slice(11, 13) + time.slice(14, 16)
-    vi.stubGlobal('fetch', vi.fn<() => Promise<unknown>>().mockResolvedValue({ ok: true, json: async () => ({ metar: { raw: `EDDF ${day}Z 17004KT 12/08 Q1013`, station: 'EDDF', reportTime: time, reportTimeKnown: true } }) }))
+    vi.stubGlobal('fetch', vi.fn<() => Promise<unknown>>().mockResolvedValue({ ok: true, text: async () => JSON.stringify({ metar: { raw: `EDDF ${day}Z 17004KT 12/08 Q1013`, station: 'EDDF', reportTime: time, reportTimeKnown: true } }) }))
     const panel = mount(WeatherPanel)
     await panel.get('#weather-icao').setValue('EDDF')
     await panel.get('form').trigger('submit')
