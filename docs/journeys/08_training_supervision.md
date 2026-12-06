@@ -10,6 +10,8 @@ record the review or establish either person's identity.
 
 ## <a name="UJ-H-001"></a>UJ-H-001: Instructor counter-sign review
 
+**Status:** not in scope (deferred, not implemented)
+
 **Personas:** Student pilot and flight instructor (FI).
 
 **Goal:** The instructor reviews the student's prepared flight and either returns
@@ -25,6 +27,8 @@ it for changes or records an auditable approval of the reviewed plan.
 **Dependency:** [Counter-sign and handover capability #335](https://github.com/naturelle137/AeroDash/issues/335), including its future requirements. [REQ-SC-004](../requirements/cloud_sync_collaboration.md#req-sc-004-role-based-access-control) is related role-model context; it does not define instructor approval. E2E coverage awaits the capability and its requirements.
 
 ## <a name="UJ-H-002"></a>UJ-H-002: Instructor demo / what-if
+
+**Status:** not in scope (deferred, not implemented)
 
 **Personas:** Student pilot and FI or class rating instructor (CRI).
 
