@@ -4,6 +4,7 @@ import {
   verifyManualRunwayRecord,
   type ManualRunway,
   type ManualRunwayRecord,
+  type RunwayVerifyField,
 } from '@/core/logic/manual-runway'
 
 /** Erased by "Delete all local data" through the shared `aerodash` prefix. */
@@ -45,8 +46,8 @@ export function loadManualRunway(): ManualRunwayLoad {
   }
 }
 
-export function saveManualRunway(runway: ManualRunway, now: Date, weatherSurface?: ManualRunwayRecord['weatherSurface']): ManualRunwayWrite {
-  const record = { ...createManualRunwayRecord(runway, now), ...(weatherSurface ? { weatherSurface } : {}) }
+export function saveManualRunway(runway: ManualRunway, now: Date, weatherSurface?: ManualRunwayRecord['weatherSurface'], verifiedFields?: ManualRunwayRecord['verifiedFields']): ManualRunwayWrite {
+  const record = { ...createManualRunwayRecord(runway, now), ...(weatherSurface ? { weatherSurface } : {}), ...(verifiedFields ? { verifiedFields } : {}) }
   try {
     const store = storage()
     if (!store) throw new Error('unavailable')
@@ -58,8 +59,8 @@ export function saveManualRunway(runway: ManualRunway, now: Date, weatherSurface
 }
 
 /** Stores the pilot's verification on the record that is already saved; any later save writes a fresh, unverified record. */
-export function verifyManualRunway(record: ManualRunwayRecord, now: Date): ManualRunwayWrite {
-  const verified = verifyManualRunwayRecord(record, now)
+export function verifyManualRunway(record: ManualRunwayRecord, now: Date, field?: RunwayVerifyField): ManualRunwayWrite {
+  const verified = verifyManualRunwayRecord(record, now, field)
   try {
     const store = storage()
     if (!store) throw new Error('unavailable')

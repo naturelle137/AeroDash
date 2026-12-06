@@ -9,6 +9,9 @@ import {
   sameManualRunway,
   canVerifyRunway,
   runwayVerification,
+  runwayFieldVerified,
+  runwayFreshness,
+  type RunwayVerifyField,
   validateManualRunway,
   type ManualRunwayDraft,
   type ManualRunwayField,
@@ -116,14 +119,32 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   /** Verification applies to the current declaration only and ends with its declared expiry date. */
   const verification = computed(() => current.value ? runwayVerification(current.value.record, today.value) : { state: 'unverified' as const })
   const canVerify = computed(() => !massBalance.isDemoActive && !storageError.value && !!current.value && canVerifyRunway(current.value.record, today.value))
-  // Any edit ends the verification, even if the form is later restored to the saved values.
-  watch(draft, () => {
-    if (filling || !hasUnsavedChanges.value || !saved.value?.verification) return
-    const { verification: _ended, ...unverified } = saved.value
-    saved.value = unverified
-    const written = saveManualRunway(unverified.runway, new Date(unverified.savedAt), unverified.weatherSurface)
-    if (written.status === 'error') verifyError.value = written.message
-  }, { flush: 'sync' })
+  const draftFields: Record<RunwayVerifyField, (keyof ManualRunwayDraft)[]> = {
+    tora: ['tora', 'toraUnit'], lda: ['lda', 'ldaUnit'], toda: ['toda', 'todaUnit'], asda: ['asda', 'asdaUnit'],
+    heading: ['heading'], slope: ['slope', 'slopeDirection'], fieldElevation: ['fieldElevation', 'fieldElevationUnit'],
+    surface: ['surfaceType', 'surfaceCondition', 'surfaceDepthCm', 'snowType', 'surfaceDampConfirmed'],
+  }
+  for (const [field, keys] of Object.entries(draftFields) as [RunwayVerifyField, (keyof ManualRunwayDraft)[]][]) {
+    watch(() => keys.map(key => draft[key]), () => {
+      if (filling || massBalance.isDemoActive || !saved.value?.verifiedFields?.[field]) return
+      const verifiedFields = { ...saved.value.verifiedFields }
+      delete verifiedFields[field]
+      saved.value = { ...saved.value, verifiedFields }
+      const written = saveManualRunway(saved.value.runway, new Date(saved.value.savedAt), saved.value.weatherSurface, verifiedFields)
+      if (written.status === 'error') { storageError.value = written.message; verifyError.value = written.message }
+    }, { flush: 'sync' })
+  }
+  for (const key of ['aerodrome', 'airportName', 'designator', 'source', 'effectiveDate', 'expiryDate'] as const) {
+    watch(() => draft[key], () => {
+      if (filling || massBalance.isDemoActive || !saved.value?.verifiedFields) return
+      saved.value = { ...saved.value, verifiedFields: {} }
+      const written = saveManualRunway(saved.value.runway, new Date(saved.value.savedAt), saved.value.weatherSurface, {})
+      if (written.status === 'error') { storageError.value = written.message; verifyError.value = written.message }
+    }, { flush: 'sync' })
+  }
+  function isFieldVerified(field: RunwayVerifyField): boolean {
+    return !!current.value && runwayFieldVerified(current.value.record, field, today.value)
+  }
 
   // A condition from the other surface family must never survive a type change.
   watch(() => draft.surfaceType, (type) => {
@@ -192,7 +213,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     }
     const previous = saved.value
     const provenance = weatherSurface.value ?? (!pilotSurfaceChoice && previous?.runway.aerodrome === result.runway.aerodrome && previous.runway.surface.type === result.runway.surface.type && previous.runway.surface.condition === result.runway.surface.condition ? previous.weatherSurface : undefined)
-    const written = saveManualRunway(result.runway, now, provenance)
+    const written = saveManualRunway(result.runway, now, provenance, previous?.verifiedFields)
     if (written.status === 'error') {
       storageError.value = written.message
       return false
@@ -210,17 +231,29 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   }
 
   /** Records the pilot's confirmation of the saved declaration against its entered source; false leaves everything unchanged. */
-  function verifyCurrent(now = new Date()): boolean {
+  function verifyCurrent(now = new Date(), field?: RunwayVerifyField): boolean {
     if (!canVerify.value || !current.value) return false
-    const written = verifyManualRunway(current.value.record, now)
+    const written = verifyManualRunway(current.value.record, now, field)
     if (written.status === 'error') {
       verifyError.value = written.message
       return false
     }
     saved.value = written.record
     verifyError.value = null
-    notice.value = `Runway declaration marked as verified against its entered source at ${written.record!.verification!.verifiedAt} (UTC).`
+    notice.value = 'Runway verification saved against its entered source.'
     return true
+  }
+
+  const canToggleFields = computed(() => !massBalance.isDemoActive && !storageError.value && !!current.value?.record.runway.source && runwayFreshness(current.value.record.runway, today.value) !== 'expired')
+  function toggleField(field: RunwayVerifyField): void {
+    if (!current.value || !canToggleFields.value) return
+    if (!isFieldVerified(field)) { verifyCurrent(new Date(), field); return }
+    const fields = { ...current.value.record.verifiedFields }
+    delete fields[field]
+    const written = saveManualRunway(current.value.record.runway, new Date(current.value.record.savedAt), current.value.record.weatherSurface, fields)
+    if (written.status === 'error') { verifyError.value = written.message; return }
+    saved.value = written.record
+    verifyError.value = null
   }
 
   function selectRecent(record: ManualRunwayRecord): void {
@@ -283,5 +316,5 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return true
   }
 
-  return { draft, saved, recent, recentError, selectRecent, removeRecent, weatherSurface, updateWeather, updateForecast, chooseSurface, storageError, notice, showErrors, loaded, assessmentDate, today, automaticDate, selectAssessmentDate, useToday, validation, errors, current, hasUnsavedChanges, verifyError, verification, canVerify, verifyCurrent, load, save, revert, clear }
+  return { draft, saved, recent, recentError, selectRecent, removeRecent, weatherSurface, updateWeather, updateForecast, chooseSurface, storageError, notice, showErrors, loaded, assessmentDate, today, automaticDate, selectAssessmentDate, useToday, validation, errors, current, hasUnsavedChanges, verifyError, verification, canVerify, verifyCurrent, isFieldVerified, canToggleFields, toggleField, load, save, revert, clear }
 })
