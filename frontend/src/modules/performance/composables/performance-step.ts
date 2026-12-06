@@ -70,7 +70,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (source === 'manual') return 'Manual entry here overrides the Weather value.'
     if (source === 'metar' && temperatureResolved.value.source === 'metar') return `METAR ${temperatureResolved.value.station} via wxdecoder.com, observed ${temperatureResolved.value.time} (retrieved, unverified).`
     if (source === 'none') return 'Not entered. Enter temperature here or in Weather.'
-    return `From Weather (${weather.sourceOf('temperature') ?? 'manual entry'}${weather.sourceOf('temperature') ? '; retrieved, unverified' : ''}).`
+    return `From Weather (${weather.sourceOf('temperature') ?? 'manual entry'}${weather.sourceOf('temperature') ? weather.verified.temperature ? '; retrieved, verified by pilot' : '; retrieved, unverified' : ''}).`
   })
   const showPaErrors = ref(false)
   // Only a valid, explicitly entered value is judged; blank or invalid text keeps the existing input validation.
