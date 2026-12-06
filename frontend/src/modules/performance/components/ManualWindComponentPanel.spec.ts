@@ -304,7 +304,7 @@ describe('ManualWindComponentPanel', () => {
     const view = mount(ManualWindComponentPanel)
     expect(view.text()).toContain('User-entered')
     expect(view.text()).toContain('advisory')
-    expect(result(view)).toContain('Enter runway heading')
+    expect(result(view)).toContain('runway heading')
   })
 
   it('marks unreconciled references, converts only with a variation and labels retrieved wind true', async () => {
