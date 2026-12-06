@@ -338,7 +338,7 @@ it('assesses correction sources on request and clears the assessment when any ba
   expect(caa.text()).toContain('Safety Sense 09, August 2024')
   expect(caa.text()).toContain('Section: Page 15, surface factors')
   expect(caa.text()).toContain('Origin: Regulator-hosted UK general-aviation guidance.')
-  expect(text).toContain('Written for 630 kg; this profile\'s maximum mass is 650 kg.')
+  expect(text).toContain('Written for 630 kg; this profile\'s maximum mass is 650.0 kg.')
   expect(text).toContain('No saved, unchanged manual runway')
   expect(text).not.toMatch(/selected source|approved source|×\s?\d/)
   expect(view.find('[aria-label="Base performance distances"]').exists()).toBe(false)

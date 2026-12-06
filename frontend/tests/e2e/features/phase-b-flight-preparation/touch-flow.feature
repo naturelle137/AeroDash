@@ -21,6 +21,7 @@ Feature: Reachable flight preparation controls
     Then no raw distances are shown
     And the workflow targets are measured as "qnh-choices"
 
+  @advanced-open
   Scenario: Saved runway and unsupported sources stay usable
     When I import the synthetic Test POH exchange file
     And I explicitly verify the Test POH profile in Fleet

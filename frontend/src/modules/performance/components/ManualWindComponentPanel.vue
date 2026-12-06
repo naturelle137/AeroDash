@@ -48,6 +48,9 @@ const effective = computed<WindComponentInput>(() => ({
   variationDirection: input.value.variationDirection,
 }))
 const needsVariation = computed(() => runwayReference.value !== 'not-stated' && windReference.value !== 'not-stated' && runwayReference.value !== windReference.value)
+// Heading or references that shape the components stay visible; only an untouched, blank set is folded away.
+const referencesActive = computed(() => !!(input.value.runwayHeading.trim() || runwayHeading.value || input.value.runwayReference !== 'not-stated' || input.value.windReference !== 'not-stated'
+  || needsVariation.value || errors.value.variation))
 const reference = computed(() => result.value.status === 'valid' ? result.value.reference : null)
 const REFERENCE_LABEL: Record<WindReference, string> = { true: 'True', magnetic: 'Magnetic', 'not-stated': 'Not stated' }
 const windReferenceModel = computed({ get: () => windReference.value, set: (value: WindReference) => { input.value.windReference = value } })
@@ -131,6 +134,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
     <InputHelp label="Wind components">Enter the runway heading, and the wind you obtained from an
       official source in Weather or as an override here. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
       heading is not derived from the designator, and nothing here changes performance results.</InputHelp>
+    <AdvancedSection summary="Runway heading and references" :active="referencesActive">
     <div class="fields">
       <div class="field">
         <label for="wind-runway-heading">Runway heading (°, 1–360)</label> <InfoPopover term="runwayHeading" />
@@ -162,6 +166,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
         <p v-if="errors.variation" id="wind-variation-error" class="field-error">{{ errors.variation }}</p>
       </div>
     </div>
+    </AdvancedSection>
     <div class="used-wind">
       <p id="wind-used">Wind used: <strong>{{ usedWind }}</strong></p>
       <p class="source-note">{{ provenance }}</p>
@@ -235,8 +240,8 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
             :dismiss-label="`Dismiss ${COMPONENT_LABEL[note.component]} limit warning (${note.provenance})`" />
         </template>
       </template>
-      <p v-else-if="result.status === 'invalid'">No wind components: correct the highlighted entries.</p>
-      <p v-else>Enter runway heading, wind direction and speed to see the components.</p>
+      <p v-else-if="result.status === 'invalid'">No wind components: correct the highlighted entries.<template v-if="errors.runwayHeading && !referencesActive"> Enter the runway heading under “Runway heading and references”.</template></p>
+      <p v-else>Enter wind direction and speed{{ referencesActive ? ' and runway heading' : '; the runway heading is under “Runway heading and references”' }}.</p>
     </div>
   </section>
 </template>

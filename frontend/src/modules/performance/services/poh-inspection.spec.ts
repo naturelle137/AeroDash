@@ -180,7 +180,13 @@ describe('takeoff and landing assessment with separate masses', () => {
     const result = assess(ready(1100.01), ready(900))
     expect(result).toMatchObject({ takeoff: { status: 'blocked', reason: 'envelope', massKg: 1100.01 }, landing: { status: 'success' } })
     if (result.status !== 'assessed' || result.takeoff.status !== 'blocked') throw new Error('Expected blocked takeoff')
-    expect(result.takeoff.message).toContain('exceeds the table maximum 1000 kg by more than the fixed 10 % extrapolation limit')
+    expect(result.takeoff.message).toContain('exceeds the table maximum 1000.0 kg by more than the fixed 10 % extrapolation limit')
+  })
+
+  it('rounds an excess mass up and its table limit down, never understating the excess', () => {
+    const result = assess(ready(1100.01), ready(900))
+    if (result.status !== 'assessed' || result.takeoff.status !== 'blocked') throw new Error('Expected blocked takeoff')
+    expect(result.takeoff.message).toContain('mass 1100.1 kg exceeds')
   })
 
   it('blocks an upper excursion when a source prohibits extrapolation', () => {

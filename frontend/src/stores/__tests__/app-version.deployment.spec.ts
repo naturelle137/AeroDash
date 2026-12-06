@@ -34,6 +34,10 @@ const versionManifest = readJson('../../../public/version.json')
 const shippedMinSafeVersion = String(versionManifest.minSafeVersion)
 
 describe('deployment guard — runtime floors vs app version', () => {
+  it('bakes the same floor into the bundle as /version.json serves', () => {
+    expect(__MIN_SAFE_VERSION__).toBe(shippedMinSafeVersion)
+  })
+
   it('ships structurally valid floors and app version', () => {
     expect(isValidSemVer(shippedMinSafeVersion)).toBe(true) // /version.json remote floor
     expect(isValidSemVer(__MIN_SAFE_VERSION__)).toBe(true) // build-time floor
