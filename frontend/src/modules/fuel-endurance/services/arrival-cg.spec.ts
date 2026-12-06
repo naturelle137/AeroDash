@@ -3,6 +3,7 @@ import { calculateMassBalance } from '@/core/adapters/mass-balance.adapter'
 import { syntheticFuelContext, stations } from './synthetic-fuel.fixture'
 import { arrivalCgForPlanning, normalizedLookup } from './arrival-cg'
 import { normalizeFuelQuantityToKg } from '@/core/logic/fuel-mass'
+import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
 import {
   normalizeArmToM,
   normalizeMomentToSI,
@@ -238,7 +239,8 @@ const cg = (r: ReturnType<typeof arrivalCgForPlanning>) => {
 }
 describe('mixed-density tank lookup (H-003)', () => {
   it('names the Fleet editor for a volume tank and leaves kg tanks alone', () => {
-    const { aircraft } = variable()
+    const { aircraft: context } = variable()
+    const aircraft = AircraftContextSchema.parse(context)
     const tank = aircraft.loadPoints[0]!
     tank.fuelTank!.permissibleFuelTypes = ['AvGas 100LL', 'Jet A-1']
     tank.unit = 'L'
