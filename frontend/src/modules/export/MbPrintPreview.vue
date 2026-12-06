@@ -185,7 +185,7 @@ onBeforeUnmount(() => {
             </tbody></table>
           </section>
           <template v-if="canMarkVerified && markVerified && currentSnapshot?.runwayUnverified">
-            <p>Mark all as Verified confirms the saved manual runway against its entered source. Aircraft profiles, weather and estimated results stay unverified. The preview closes and must be reopened; nothing is acknowledged.</p>
+            <p>Mark all as Verified confirms the saved manual runway against its entered source. Aircraft profiles, weather and estimated results keep their own verification status. The preview closes and must be reopened; nothing is acknowledged.</p>
             <button type="button" @click="markAllVerified">Mark all as Verified</button>
             <p v-if="markError" role="alert">{{ markError }}</p>
           </template>
