@@ -579,14 +579,14 @@ describe('M&B print presentation with real store calculation', () => {
       { label: 'Outside air temperature', value: '45 °C', warnings: ['WARNING WARN-UI-001: Temperature advisory'] },
       { label: 'Field elevation', value: '100 ft' },
     ], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x') })
-    input.performance = { ...base, conditions: { pressureAltitude: '1800 ft', temperature: '45 °C' } }
+    input.performance = { ...base, conditions: { pressureAltitude: '1800 ft', temperature: '45 °C', densityAltitude: '4,000 ft' } }
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     const rows = [...document.querySelectorAll('tr')]
     expect(rows.find(row => row.textContent?.startsWith('QNH'))!.textContent).toContain('QNH advisory')
     expect(rows.find(row => row.textContent?.startsWith('Outside air temperature'))!.textContent).toContain('Temperature advisory')
     expect(rows.find(row => row.textContent?.startsWith('Field elevation'))!.textContent).not.toContain('advisory')
-    expect(document.querySelector('[aria-label="Current Performance"]')!.textContent).toContain('Calculation basis: 1800 ft · 45 °C · WARNING: QNH advisory · WARNING: Temperature advisory')
+    expect(document.querySelector('[aria-label="Current Performance"]')!.textContent).toContain('Calculation basis: 1800 ft · 45 °C · Density altitude 4,000 ft · WARNING: QNH advisory · WARNING: Temperature advisory')
     expect(document.querySelector('.mb-print-sheet')!.textContent).not.toContain('WARN-UI-001')
     input.performance = { ...input.performance, conditions: null }
     await nextTick()
