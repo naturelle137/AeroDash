@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { calculateMassBalance } from '@/core/adapters/mass-balance.adapter'
 import { syntheticFuelContext, stations } from './synthetic-fuel.fixture'
-import { arrivalCgForPlanning } from './arrival-cg'
+import { arrivalCgForPlanning, normalizedLookup } from './arrival-cg'
 import { normalizeFuelQuantityToKg } from '@/core/logic/fuel-mass'
 import {
   normalizeArmToM,
@@ -236,6 +236,18 @@ const cg = (r: ReturnType<typeof arrivalCgForPlanning>) => {
   if (!r.ok) throw new Error(r.reason)
   return r
 }
+describe('mixed-density tank lookup (H-003)', () => {
+  it('names the Fleet editor for a volume tank and leaves kg tanks alone', () => {
+    const { aircraft } = variable()
+    const tank = aircraft.loadPoints[0]!
+    tank.fuelTank!.permissibleFuelTypes = ['AvGas 100LL', 'Jet A-1']
+    tank.unit = 'L'
+    const blocked = normalizedLookup(aircraft, tank)
+    expect(typeof blocked === 'string' && blocked).toContain('Fleet editor')
+    tank.unit = 'kg'
+    expect(Array.isArray(normalizedLookup(aircraft, tank))).toBe(true)
+  })
+})
 describe('single variable-arm tank adapter (zero unusable fuel)', () => {
   it.each([
     [0, 1270, 610],

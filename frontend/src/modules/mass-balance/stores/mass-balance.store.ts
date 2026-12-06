@@ -31,7 +31,7 @@ import {
   normalizeMomentToSI,
   parseSourceUnit,
 } from '@/core/logic/unit-normalization'
-import { normalizeFuelQuantityToKg, isFuelQuantityUnit } from '@/core/logic/fuel-mass'
+import { normalizeFuelQuantityToKg, isFuelQuantityUnit, hasMixedFuelDensity, mixedFuelDensityReason } from '@/core/logic/fuel-mass'
 import { isKnownFuelType } from '@/core/logic/fuel-density'
 import {
   selectActiveWeighingReport,
@@ -560,6 +560,32 @@ export const useMassBalanceStore = defineStore('massBalance', {
       // silently substituting the conservative fallback density. Collected here
       // and merged into the notification set below.
       const fuelFallbackNotes: Notification[] = []
+
+      // H-003: a volume quantity on a tank whose fuel types differ in density
+      // is not converted; the result is unavailable with a named reason.
+      const mixedDensityNotes: Notification[] = this.availableStations.flatMap((s) => {
+        const def = this.aircraft!.loadPoints[s.index]
+        const unit = def?.unit || profileMassUnit
+        return def?.fuelTank && unit !== 'kg' && unit !== 'lb' &&
+          hasMixedFuelDensity(def.fuelTank.permissibleFuelTypes)
+          ? [{
+              id: 'ERR-FE-003',
+              severity: 'ERROR' as const,
+              message: mixedFuelDensityReason(def.name),
+              context: 'FuelEndurance.Density',
+              persistent: false,
+              dismissible: true,
+            }]
+          : []
+      })
+      if (mixedDensityNotes.length > 0) {
+        this.notifications = [
+          ...(draftProfileWarning ? [draftProfileWarning] : []),
+          ...mixedDensityNotes,
+        ]
+        this.lastResult = null
+        return
+      }
 
       // Normalize an armLookup table (mass/volume axis → kg via the station's
       // unit; moment → kg·m via the profile sourceUnit mass × length).

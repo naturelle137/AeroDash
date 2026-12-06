@@ -57,7 +57,13 @@ describe('normalizeFuelQuantityToKg', () => {
   it('picks the first permissible fuel type when multiple are allowed', () => {
     // 100 L of AvGas (listed first) = 72 kg; MoGas happens to match, but the
     // test ensures index-0 selection semantics regardless of identical values.
-    expect(normalizeFuelQuantityToKg(100, 'L', ['AvGas 100LL', 'Jet A-1'])).toBeCloseTo(72, 6)
+    expect(normalizeFuelQuantityToKg(100, 'L', ['AvGas 100LL', 'MoGas'])).toBeCloseTo(72, 6)
+  })
+
+  it('returns NaN for a volume on a mixed-density tank, either order (H-003)', () => {
+    expect(normalizeFuelQuantityToKg(100, 'L', ['AvGas 100LL', 'Jet A-1'])).toBeNaN()
+    expect(normalizeFuelQuantityToKg(10, 'USG', ['Jet A-1', 'AvGas 100LL'])).toBeNaN()
+    expect(normalizeFuelQuantityToKg(100, 'kg', ['AvGas 100LL', 'Jet A-1'])).toBe(100)
   })
 
   it('falls back to Jet A-1 (0.84 kg/L, heaviest / conservative) when permissibleFuelTypes is empty', () => {
