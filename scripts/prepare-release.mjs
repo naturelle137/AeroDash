@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { collectFragments, removeFragments, rollChangelog } from './changelog-fragments.mjs';
 
 const branch = execFileSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).trim();
@@ -10,6 +10,9 @@ if (!match || match[4]?.split('.').some((part) => /^\d+$/.test(part))) {
 const version = branch.slice(branch.indexOf('/v') + 2);
 const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
 manifest.version = version;
+const frontendPath = 'frontend/package.json';
+const frontend = existsSync(frontendPath) ? JSON.parse(readFileSync(frontendPath, 'utf8')) : null;
+if (frontend) frontend.version = version;
 // Validate every fragment before any file is written.
 const fragments = collectFragments('changelog.d');
 let changelog = null;
@@ -24,4 +27,5 @@ const rolled = changelog === null
 if (rolled) writeFileSync('CHANGELOG.md', rolled);
 removeFragments('changelog.d', fragments.files);
 writeFileSync('package.json', `${JSON.stringify(manifest, null, 2)}\n`);
-console.log(`Prepared package.json and CHANGELOG.md for v${version}`);
+if (frontend) writeFileSync(frontendPath, `${JSON.stringify(frontend, null, 2)}\n`);
+console.log(`Prepared package manifests and CHANGELOG.md for v${version}`);
