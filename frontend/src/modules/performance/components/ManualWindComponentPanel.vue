@@ -36,7 +36,7 @@ const wind = computed(() => {
   return { value: { windDirection: metar.wind.direction, windSpeed: metar.wind.speed, unit: metar.wind.unit, gustSpeed: input.value.gustSpeed?.trim() ? input.value.gustSpeed : metar.wind.gust ?? '' }, source: 'metar' as const }
 })
 // Retrieved METAR, TAF and model wind is true; a manual wind has only the reference the pilot declares.
-const retrieved = computed(() => wind.value.source === 'metar' || (wind.value.source === 'weather' && weather.sourceOf('wind') !== null))
+const retrieved = computed(() => wind.value.source === 'metar' || (wind.value.source === 'weather' && weather.windFieldSource('windDirection') !== null))
 const windReference = computed(() => (retrieved.value ? 'true' : input.value.windReference ?? 'not-stated') as WindReference)
 const runwayReference = computed(() => input.value.runwayReference ?? 'not-stated')
 const effective = computed<WindComponentInput>(() => ({
@@ -58,7 +58,7 @@ const provenance = computed(() => {
   if (wind.value.source === 'metar') return `METAR ${weather.currentMetarWind!.station} via wxdecoder.com, observed ${weather.currentMetarWind!.time} (retrieved, unverified).`
   if (wind.value.source === 'none') return 'No wind entered. Enter it here or in Weather.'
   const note = weather.sourceOf('wind')
-  return `Wind from Weather (${note ?? 'manual entry'}${note ? '; retrieved, unverified' : ''}).`
+  return `Wind from Weather (${note ?? 'manual entry'}${note ? weather.verified.windDirection && weather.verified.windSpeed ? '; retrieved, verified by pilot' : '; retrieved, unverified' : ''}).`
 })
 // While the Weather wind is shown, its unit is shown too; the unit is edited in Weather.
 const unitModel = computed({ get: () => effective.value.unit, set: (unit: string) => {
@@ -71,7 +71,7 @@ const unitModel = computed({ get: () => effective.value.unit, set: (unit: string
 const displayUnit = computed(() => units.preferences.windSpeed === 'kt' ? undefined : units.preferences.windSpeed)
 const shown = computed(() => result.value.status === 'valid' ? windComponentsInUnit(result.value, displayUnit.value ?? result.value.unit) : null)
 const gustShown = computed(() => gustResult.value?.status === 'valid' ? windComponentsInUnit(gustResult.value, displayUnit.value ?? gustResult.value.unit) : null)
-const gustSource = computed<'pilot' | 'retrieved'>(() => !input.value.gustSpeed?.trim() && retrieved.value && effective.value.gustSpeed?.trim() ? 'retrieved' : 'pilot')
+const gustSource = computed<'pilot' | 'retrieved'>(() => !input.value.gustSpeed?.trim() && (wind.value.source === 'metar' || (wind.value.source === 'weather' && !!weather.windFieldSource('gustSpeed'))) && effective.value.gustSpeed?.trim() ? 'retrieved' : 'pilot')
 const notifications = computed(() => compareWindLimits(effective.value, props.windLimits, gustSource.value, displayUnit.value))
 const input = defineModel<WindComponentInput>({ default: () => reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' }) })
 // The saved preference sets only the unit of an empty wind entry; typed text converts through the selector.
@@ -165,7 +165,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
     <div class="used-wind">
       <p id="wind-used">Wind used: <strong>{{ usedWind }}</strong></p>
       <p class="source-note">{{ provenance }}</p>
-      <p v-if="gustSource === 'retrieved'" id="wind-gust-help">METAR gust (retrieved, unverified); type a gust to replace it.</p>
+      <p v-if="gustSource === 'retrieved'" id="wind-gust-help">{{ weather.verified.gustSpeed && wind.source === 'weather' ? 'Retrieved gust verified by pilot' : 'METAR gust (retrieved, unverified)' }}; type a gust to replace it.</p>
       <p v-if="errors.windDirection" id="wind-windDirection-error" class="field-error">{{ errors.windDirection }}</p>
       <p v-if="errors.windSpeed" id="wind-windSpeed-error" class="field-error">{{ errors.windSpeed }}</p>
       <p v-if="errors.unit" id="wind-unit-error" class="field-error">{{ errors.unit }}</p>

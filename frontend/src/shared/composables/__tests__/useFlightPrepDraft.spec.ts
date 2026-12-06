@@ -104,6 +104,32 @@ describe('flight preparation draft', () => {
     wrapper.unmount()
   })
 
+  it('restores copied weather and independent verification per aircraft', async () => {
+    load('plane-a')
+    const first = harness()
+    await nextTick()
+    const weather = useWeatherInputsStore()
+    weather.copyRetrieved('temperature', { temperature: '15' }, 'METAR TEST')
+    weather.copyRetrieved('qnh', { qnh: '1013' }, 'METAR TEST')
+    weather.copyRetrieved('wind', { wind: { direction: '180', speed: '10', unit: 'kt', gust: '20' } }, 'METAR TEST')
+    Object.assign(weather.verified, { temperature: true, windSpeed: true })
+    await nextTick(); vi.advanceTimersByTime(400)
+    expect(first.api.draft.snapshotEntries()).not.toHaveProperty('weatherDetails')
+    first.wrapper.unmount()
+    setActivePinia(createPinia())
+    load('plane-a')
+    const second = harness()
+    await nextTick()
+    const restored = useWeatherInputsStore()
+    expect(restored.sourceOf('qnh')).toBe('METAR TEST')
+    expect(restored.sourceOf('wind')).toBe('METAR TEST')
+    expect(restored.verified).toEqual({ temperature: true, windSpeed: true })
+    restored.wind.windSpeed = '11'
+    expect(restored.verified.windSpeed).toBeUndefined()
+    expect(restored.verified.temperature).toBe(true)
+    second.wrapper.unmount()
+  })
+
   it('saves per aircraft and restores after a reload without acknowledgements', async () => {
     await enterAndSave()
     const stored = JSON.parse(localStorage.getItem(KEY)!)
