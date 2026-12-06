@@ -27,7 +27,7 @@ These hazards guide calculation and UX checks; listing a requirement does not pr
 **Hazard:** Incorrect fuel values due to unit confusion (L, Gal, kg, lbs).
 **Severity:** S1
 **Cause:** Aircraft manufacturers use different units for fuel mass and volume.
-**Relevant requirements:** REQ-FE-001, REQ-SYS-003
+**Relevant requirements:** REQ-SYS-003, REQ-UQ-005, REQ-FE-054
 
 ### H-003: Fuel density confusion
 
@@ -63,7 +63,7 @@ These hazards guide calculation and UX checks; listing a requirement does not pr
 **Hazard:** Misjudgment of Density Altitude (Hot & High).
 **Severity:** S1
 **Cause:** Critical for P2008/DA40 in summer scenarios.
-**Relevant requirements:** REQ-PF-010, REQ-PF-013, REQ-PF-092
+**Relevant requirements:** REQ-PF-010, REQ-PF-092
 
 ### H-008: Runway length errors
 
@@ -84,7 +84,7 @@ These hazards guide calculation and UX checks; listing a requirement does not pr
 **Hazard:** Fuel starvation due to ignorance of Unusable Fuel.
 **Severity:** S1
 **Cause:** Most aircraft tanks have unusable fuel amounts.
-**Relevant requirements:** REQ-FE-002, REQ-UQ-006
+**Relevant requirements:** REQ-FE-012, REQ-MB-033, REQ-MB-036
 
 ### H-011: Aircraft data integrity errors
 
@@ -92,7 +92,7 @@ These hazards guide calculation and UX checks; listing a requirement does not pr
 **Severity:** S1
 **Cause:** Garbage In, Garbage Out (e.g., wrong MTOM entered), including future-dated sign-offs extending the verification window.
 **Date mitigation evidence:** REQ-AC-007 rejects future/invalid sign-offs in the store and dialog; the pure evaluator also expires persisted suspect provenance. Deterministic calendar/UTC-boundary tests and browser re-verification cover this path; legacy unattributed records remain a documented residual risk. This is software evidence, not validation of aircraft data.
-**Relevant requirements:** REQ-AC-005, REQ-AC-007, REQ-UI-023, REQ-UQ-006
+**Relevant requirements:** REQ-AC-005, REQ-AC-007, REQ-DOC-011
 
 ### H-012: Performance data extrapolation errors
 
@@ -150,7 +150,7 @@ These hazards guide calculation and UX checks; listing a requirement does not pr
 **Hazard:** Operation with outdated or erroneous calculation logic due to PWA caching latency.
 **Severity:** S2
 **Cause:** Critical bug fixes might not be active immediately due to Service Worker caching if not enforced.
-**Relevant requirements:** REQ-SYS-005, REQ-SYS-006, REQ-UI-013
+**Relevant requirements:** REQ-SYS-005, REQ-SYS-006, REQ-SYS-024, REQ-SYS-061
 
 ---
 
