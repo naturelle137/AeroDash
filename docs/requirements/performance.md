@@ -74,6 +74,12 @@ When a distance uses a below-minimum pressure-altitude or temperature boundary, 
 
 **Status:** Implemented. Tests: `frontend/src/modules/performance/services/corrected-distances.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/tests/offline-production/flight-prep-performance.spec.ts`.
 
+### REQ-PF-092: High Density Altitude Notification
+
+While a performance result is assessed, the system shall show the density altitude (`PA + 118.8 ft/°C × (OAT − ISA)`, ISA = 15 °C − 1.98 °C/1000 ft × PA) marked as an approximation, and if it is 5000 ft or higher, the system shall emit a persistent, non-dismissible WARNING notification (`WARN-PF-003`).
+
+**Status:** Implemented. The 5000 ft threshold is a software advisory, not an aircraft limit; density altitude is never used for table lookups. Tests: `frontend/src/core/logic/density-altitude.spec.ts`, `frontend/src/modules/performance/services/density-altitude-notification.spec.ts`.
+
 ### REQ-PF-012: Extrapolation Acknowledgment
 
 While a result uses extrapolated data, the system shall withhold acceptance of that result until explicit pilot acknowledgement.
