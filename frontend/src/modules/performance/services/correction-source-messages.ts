@@ -1,3 +1,4 @@
+import { formatMassLimitConservative } from '@/core/logic/display-rounding'
 import { SURFACE_CONDITIONS, type SurfaceCondition } from '@/core/logic/manual-runway'
 import type {
   AssessmentBlocker,
@@ -71,7 +72,7 @@ export function reasonMessage(reason: UnsupportedReason): string {
     case 'target-unresolved': return 'The source does not state whether the correction applies to the ground roll or the whole distance.'
     case 'range-undefined': return 'The source states no valid range for this correction.'
     case 'numeric-contract-unaccepted': return 'Its correction values have not been accepted for use in AeroDash.'
-    case 'mass-configuration-mismatch': return `Written for ${reason.sourceMtomKg} kg; this profile's maximum mass is ${Number(reason.profileMtomKg.toFixed(1))} kg.`
+    case 'mass-configuration-mismatch': return `Written for ${reason.sourceMtomKg} kg; this profile's maximum mass is ${formatMassLimitConservative(reason.profileMtomKg)} kg.`
     case 'profile-mass-unknown': return "The profile's maximum mass could not be read in kg, so the mass configuration cannot be matched."
     case 'registration-not-covered': return `Accepted only for specific airframes; ${reason.registration || 'this profile'} is not one of them.`
     case 'operation-not-covered': return `It contains no ${OPERATION_LABELS[reason.operation].toLowerCase()} correction.`
