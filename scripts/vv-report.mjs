@@ -73,13 +73,12 @@ export function evaluate({ journeys, tests, featuresDir }) {
     const files = j.evidence.map((e) => e.feature);
     const missing = files.find((f) => !findFeature(featuresDir, f));
     if (missing) return { ...j, result: 'fail', reason: `missing feature file ${missing}`, scenarios: [], files };
-    const matched = tests.filter((t) =>
-      j.evidence.some(
-        (e) => basename(t.file).startsWith(`${e.feature}.`) && t.titles.some((title) => title === e.scenarioId || title.startsWith(`${e.scenarioId} `)),
-      ),
-    );
-    if (matched.length === 0) return { ...j, result: 'fail', reason: 'no scenario executed', scenarios: [], files };
+    const matches = j.evidence.map((e) => tests.filter((t) =>
+      basename(t.file).startsWith(`${e.feature}.`) && t.titles.some((title) => title === e.scenarioId || title.startsWith(`${e.scenarioId} `)),
+    ));
+    const matched = [...new Set(matches.flat())];
     const scenarios = matched.map((t) => ({ title: t.titles.at(-1), ok: passed(t), status: t.status }));
+    if (matches.some((m) => m.length === 0)) return { ...j, result: 'fail', reason: 'no scenario executed', scenarios, files };
     const ok = scenarios.every((s) => s.ok);
     return { ...j, result: ok ? 'pass' : 'fail', reason: ok ? undefined : 'scenario did not pass', scenarios, files };
   });
