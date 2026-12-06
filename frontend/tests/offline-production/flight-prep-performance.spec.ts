@@ -93,6 +93,23 @@ test('Flight Prep shares current phase masses and converted units online and cac
     await info.attach(`lower-axis-briefing-${width}`, { path, contentType: 'image/png' })
     await page.keyboard.press('Escape')
   }
+  // Synthetic hot-and-high: density altitude ~6,700 ft stays warned even though the table blocks the result.
+  await pa.fill('3000')
+  await performance.getByLabel('Temperature (°C)', { exact: true }).fill('40')
+  const daWarning = performance.locator('[data-notification="WARN-PF-003"]')
+  await expect(daWarning).toContainText('High density altitude')
+  await expect(performance).toContainText('Density altitude: 6,')
+  await expect(daWarning.getByRole('button')).toHaveCount(0)
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await daWarning.scrollIntoViewIfNeeded()
+    const path = info.outputPath(`high-density-altitude-${width}.png`)
+    await page.screenshot({ path, animations: 'disabled' })
+    await info.attach(`high-density-altitude-${width}`, { path, contentType: 'image/png' })
+  }
+  await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('High density altitude')
+  await page.keyboard.press('Escape')
   await conditions()
   await shot('shared-masses-online')
   async function checkEstimate(name: string) {
