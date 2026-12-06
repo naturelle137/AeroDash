@@ -29,7 +29,7 @@ function paError(field: PressureAltitudeField): string | undefined {
       Enter pressure altitude directly</label>
     <label class="choice"><input v-model="method" type="radio" name="pa-method" value="qnh-elevation" />
       Derive from QNH and field elevation</label>
-    <p v-if="!method">No method selected. Choose one; nothing is assumed.</p>
+    <p v-if="!method">No method selected.</p>
     <div v-if="method === 'direct'" class="fields">
       <div class="value-unit"><label for="pa-direct">Pressure altitude<input id="pa-direct" v-model="direct" type="text" inputmode="text" /></label>
         <div class="field unit-field">
