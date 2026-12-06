@@ -126,3 +126,61 @@ test('release rejects a fragment bullet over the length limit and writes nothing
     rmSync(cwd, { recursive: true, force: true });
   }
 });
+
+function run(cwd) {
+  return spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
+}
+
+test('invalid frontend manifest fails before changing release files', () => {
+  const cwd = releaseRepo({ 'a.md': '### Added\n\n- Add a.\n' });
+  try {
+    mkdirSync(join(cwd, 'frontend'));
+    writeFileSync(join(cwd, 'frontend/package.json'), '{invalid');
+    assert.notEqual(run(cwd).status, 0);
+    assert.equal(JSON.parse(readFileSync(join(cwd, 'package.json'))).version, '0.9.0');
+    assert.ok(readdirSync(join(cwd, 'changelog.d')).includes('a.md'));
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('rerun keeps one section, then merges a new fragment and keeps both manifests in step', () => {
+  const cwd = releaseRepo({ 'a.md': '### Added\n\n- Add a.\n' });
+  try {
+    mkdirSync(join(cwd, 'frontend'));
+    writeFileSync(join(cwd, 'frontend/package.json'), '{"name":"fe","version":"0.9.0"}\n');
+    assert.equal(run(cwd).status, 0);
+    const first = readFileSync(join(cwd, 'CHANGELOG.md'), 'utf8');
+
+    const again = run(cwd);
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(readFileSync(join(cwd, 'CHANGELOG.md'), 'utf8'), first);
+
+    writeFileSync(join(cwd, 'changelog.d/b.md'), '### Fixed\n\n- Fix b.\n');
+    writeFileSync(join(cwd, 'changelog.d/c.md'), '### Added\n\n- Add c.\n');
+    assert.equal(run(cwd).status, 0);
+    const log = readFileSync(join(cwd, 'CHANGELOG.md'), 'utf8');
+    assert.equal(log.match(/^## \[1\.0\.0\]/gm).length, 1);
+    assert.match(log, /## \[Unreleased\]\n\n## \[1\.0\.0\] - \d{4}-\d{2}-\d{2}\n\n- Existing bullet\.\n\n### Added\n\n- Add a\.\n- Add c\.\n\n### Fixed\n\n- Fix b\.\n\n## \[0\.9\.0\]/);
+    assert.equal(JSON.parse(readFileSync(join(cwd, 'package.json'))).version, '1.0.0');
+    assert.equal(JSON.parse(readFileSync(join(cwd, 'frontend/package.json'))).version, '1.0.0');
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('rerun with duplicate version sections fails and changes nothing', () => {
+  const cwd = releaseRepo({ 'a.md': '### Added\n\n- Add a.\n' });
+  try {
+    const log = '# Changelog\n\n## [Unreleased]\n\n## [1.0.0] - 2026-02-01\n\n- A.\n\n## [1.0.0] - 2026-02-02\n\n- B.\n';
+    writeFileSync(join(cwd, 'CHANGELOG.md'), log);
+    const result = run(cwd);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /2 sections for 1\.0\.0/);
+    assert.equal(readFileSync(join(cwd, 'CHANGELOG.md'), 'utf8'), log);
+    assert.equal(JSON.parse(readFileSync(join(cwd, 'package.json'))).version, '0.9.0');
+    assert.ok(readdirSync(join(cwd, 'changelog.d')).includes('a.md'));
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
