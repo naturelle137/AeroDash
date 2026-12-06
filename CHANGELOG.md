@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2-alpha] - 2026-12-06
+
+### Engineering
+
+- Update the affected build-time matcher dependency to its patched version.
+
+## [0.5.1-alpha] - 2026-12-06
+
+### Changed
+
+- Allow pilots to dismiss update notices and verify INFO banner rendering.
+- Flight Prep takes temperature and wind once in Weather; Performance shows the used values and source, with optional overrides that stay open while active (#1386).
+- Flight Prep Weather, TAF and Fuel show fewer fields and less text: optional inputs and report details are collapsed, explanations moved into help (#1387).
+- Flight Prep shows Weather before Performance, keeps export, handover and optional runway distances collapsed, and pins scrolled-past sections in one compact row.
+- Performance and manual runway keep correction factors, obstacle, raw distances, units, sources and notes collapsed until needed; a section with an entry opens itself.
+
+### Fixed
+
+- Load station mass fields on phones are styled again and keep the + and +5 steppers on screen.
+
 ## [0.5.0-alpha] - 2026-12-04
 
 ### Added
