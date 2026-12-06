@@ -107,6 +107,7 @@ Feature: Explicit pressure-altitude method
       | 1440  | 1000   |
       | 390   | 844    |
 
+  @advanced-open
   Scenario Outline: A saved runway elevation is used only on request and never outlives its runway
     Given the manual runway viewport is <width> by <height>
     And the pilot opens Performance

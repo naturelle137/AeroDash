@@ -3,6 +3,7 @@ import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 
 test('performance help opens and closes with the keyboard online and offline', async ({ page, context }, info) => {
+  await openAdvancedSections(page)
   await page.goto('/performance')
   await page.getByTestId('disclaimer-gate-accept').click()
   await page.evaluate(async () => { await navigator.serviceWorker.ready })

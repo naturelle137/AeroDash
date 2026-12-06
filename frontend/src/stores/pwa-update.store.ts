@@ -48,7 +48,7 @@ export const usePwaUpdateStore = defineStore('pwaUpdate', () => {
    * ## INFO-SYS-001 — Notification Strategy
    * The notice is published as INFO to the shared notification interface
    * (module `appUpdate`, REQ-SYS-007); `App.vue` still renders the banner at
-   * app-shell level from `needsUpdate`. It is removed when dismissed or the update is applied.
+   * app-shell level from `needsUpdate`. It cannot be dismissed: an outdated build keeps running until the pilot reloads, so the prompt stays visible until the update is applied.
    */
   function onNeedsRefresh(): void {
     needsUpdate.value = true
@@ -58,15 +58,10 @@ export const usePwaUpdateStore = defineStore('pwaUpdate', () => {
         severity: 'INFO',
         message: 'A new version of AeroDash is available.',
         persistent: true,
-        dismissible: true,
+        dismissible: false,
         action: { label: 'Reload to update', event: 'pwa-update-apply' },
       },
     ])
-  }
-
-  function dismissUpdate(): void {
-    needsUpdate.value = false
-    useNotificationsStore().clear('appUpdate')
   }
 
   function setUpdateSW(fn: (reloadPage?: boolean) => Promise<void>): void {
@@ -122,7 +117,6 @@ export const usePwaUpdateStore = defineStore('pwaUpdate', () => {
     sessionStorageAdvisoryDismissed,
     onOfflineReady,
     onNeedsRefresh,
-    dismissUpdate,
     setUpdateSW,
     applyUpdate,
     applyColdStartUpdate,

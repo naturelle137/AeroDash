@@ -120,7 +120,7 @@ function valueWarnings(source: MbPrintSource, contexts: readonly string[]): Noti
 
 const briefingWarning = (warning: string) => warning.replace(/^WARNING WARN-UI-001: /, 'WARNING: ')
 
-const MARKED_RUNWAY_ROWS = ['TORA', 'LDA', 'TODA', 'ASDA (as declared)', 'Declared slope', 'Field elevation']
+const MARKED_RUNWAY_ROWS = ['TORA', 'LDA', 'TODA', 'ASDA (as declared)', 'Declared slope', 'Field elevation', 'Heading', 'Surface']
 
 function runwayIsUnverified(runway: PerformancePresentation['runway'] | undefined): boolean {
   return runway?.status === 'declared' && !runway.verifiedAt
@@ -130,7 +130,7 @@ function runwayIsUnverified(runway: PerformancePresentation['runway'] | undefine
 function markRunway(runway: PerformancePresentation['runway']): PerformancePresentation['runway'] {
   const copy = JSON.parse(JSON.stringify(runway)) as PerformancePresentation['runway']
   if (copy.status !== 'declared' || copy.verifiedAt) return copy
-  return { ...copy, rows: copy.rows.map(row => MARKED_RUNWAY_ROWS.includes(row.label) ? { ...row, value: `${row.value} [UNVERIFIED]` } : row) }
+  return { ...copy, rows: copy.rows.map(row => MARKED_RUNWAY_ROWS.includes(row.label) && !row.verified ? { ...row, value: `${row.value} [UNVERIFIED]` } : row) }
 }
 
 /** Bracketed components in the selected unit, rounded from the unrounded value; empty when already printed in it. */

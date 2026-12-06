@@ -1,3 +1,4 @@
+import { densityAltitudeFt, HIGH_DENSITY_ALTITUDE_FT, isHighDensityAltitude } from '@/core/logic/density-altitude'
 import { FT_TO_M } from '@/core/logic/unit-conversion-constants'
 import type { LengthUnit } from '@/core/logic/unit-preferences'
 import { formatFuelConservative, formatMassConservative } from '@/core/logic/display-rounding'
@@ -24,7 +25,7 @@ export interface PerformancePresentation {
   /** Current entered conditions, including blocked/uncomputed input text. */
   readonly inputs: readonly { readonly label: string; readonly value: string; readonly warnings?: readonly string[] }[]
   /** Conditions actually used; null until assessed. */
-  readonly conditions: { readonly pressureAltitude: string; readonly temperature: string } | null
+  readonly conditions: { readonly pressureAltitude: string; readonly temperature: string; readonly densityAltitude: string } | null
   readonly groups: readonly PerformanceGroupPresentation[]
   readonly operational: OperationalPresentation
   /** Corrected distances per operation; empty until a result exists. Raw groups stay uncorrected. */
@@ -88,7 +89,7 @@ export interface PerformanceGroupPresentation {
 }
 
 export type RunwayPresentation =
-  | { readonly status: 'declared'; readonly label: string; readonly verifiedAt?: string; readonly rows: readonly { readonly label: string; readonly value: string }[]; readonly note: string }
+  | { readonly status: 'declared'; readonly label: string; readonly verifiedAt?: string; readonly rows: readonly { readonly label: string; readonly value: string; readonly verified?: boolean }[]; readonly note: string }
   | { readonly status: 'unavailable'; readonly reason: string }
 
 const TITLES: Record<PerformanceGroupId, string> = { takeoff: 'Takeoff', landing: 'Landing' }
@@ -223,15 +224,23 @@ export function presentPerformance(input: PresentationInput): PerformancePresent
     const group = assessment[id]
     return group.status === 'success' ? extrapolationDetails(group, TITLES[id]) : []
   })
+  const densityAlt = densityAltitudeFt(assessment.conditions.pressureAltitudeFt, assessment.conditions.temperatureC)
+  const densityAltitude = `${formatNumber(Math.ceil(densityAlt), 0)} ft`
+  const highDa: Notification[] = isHighDensityAltitude(densityAlt) ? [{
+    id: 'WARN-PF-003', severity: 'WARNING', context: 'Performance.DensityAltitude', persistent: true, dismissible: false,
+    message: `High density altitude: about ${densityAltitude} (advisory from ${formatNumber(HIGH_DENSITY_ALTITUDE_FT, 0)} ft). Aircraft performance, climb and engine power are reduced; check the POH/AFM for hot-and-high conditions.`,
+  }] : []
   const anySuccess = groups.some((group) => group.status === 'success')
   return {
     ...common,
+    notifications: [...common.notifications, ...highDa],
     status: anySuccess ? 'assessed' : 'blocked',
     reason: anySuccess ? null : 'No takeoff or landing distance is available; see each reason.',
     extrapolation: details.length ? { acknowledged, details, warning: EXTRAPOLATION_WARNING } : null,
     conditions: {
       pressureAltitude: input.pressureAltitudeBasis,
       temperature: `${formatNumber(assessment.conditions.temperatureC)} °C`,
+      densityAltitude: `${densityAltitude} (approximation, not a POH value)`,
     },
     groups: groups.map(group => ({ ...group, rows: group.rows.map(row => ({ ...row, warnings: [...(input.warnings ?? [])] })) })),
   }

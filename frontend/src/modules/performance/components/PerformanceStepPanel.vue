@@ -50,12 +50,14 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <div><label>Headwind component (kt, negative = tailwind)<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
         <InputHelp :label="`${operation === 'takeoff' ? 'Takeoff' : 'Landing'} headwind`">Enter the wind component along the runway in knots: positive for headwind, negative for tailwind, and zero for calm.</InputHelp></div>
       </AdvancedSection>
+      <AdvancedSection summary="Runway slope (optional)" :active="!!corrections[operation].slope.trim() || !!declaredSlope">
       <div><label>Runway slope (%, positive = uphill)<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
         <InputHelp :label="`${operation === 'takeoff' ? 'Takeoff' : 'Landing'} runway slope`">Enter runway slope in percent in the direction of use: positive uphill, negative downhill, and zero for level.</InputHelp>
         <template v-if="declaredSlope">
           <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">Use declared slope {{ declaredSlope.label }} for {{ operation }}</button>
           <p class="hint">Declared in the direction of the saved runway; unverified. Check it matches your direction of use.<span v-if="appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]"> Copied from the declared runway slope.</span></p>
         </template></div>
+      </AdvancedSection>
       <AdvancedSection summary="POH correction factors (optional)" :active="hasManualCorrections(operation)">
       <label>Manual POH wind multiplier (optional)<input v-model="corrections[operation].windFactor" :id="`performance-${operation}-wind-factor`" type="text" inputmode="decimal" /></label>
       <label>Manual additive wind correction to both distances (m, optional)<input v-model="corrections[operation].windAddend" :id="`performance-${operation}-wind-addend`" type="text" inputmode="text" /></label>
@@ -111,7 +113,8 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
           Pilot-in-Command acknowledges extrapolated data</label>
       </section>
       <p v-if="presentation.conditions">Pressure altitude used: {{ presentation.conditions.pressureAltitude }} ·
-        Temperature: {{ presentation.conditions.temperature }}</p>
+        Temperature: {{ presentation.conditions.temperature }} ·
+        Density altitude: {{ presentation.conditions.densityAltitude }}</p>
       <section v-for="item in shownCorrected" :key="item.operation" class="group corrected" :data-corrected="item.operation"
         :aria-label="`${item.title} corrected distances`">
         <h3>{{ item.title }} {{ item.status === 'applied' && item.partial ? 'partially corrected' : 'corrected' }} distances <InfoPopover term="distanceBasis" :context="item.title" /></h3>
@@ -150,9 +153,10 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
           </div>
         </dl>
       </div>
-        <ul class="scope">
+        <ul v-if="presentation.status === 'assessed'" class="scope">
           <li v-for="line in presentation.scope" :key="line">{{ line }}</li>
         </ul>
+        <InputHelp v-else label="Uncorrected distances scope">{{ presentation.scope.join(' ') }}</InputHelp>
       </AdvancedSection>
     </section>
   </form>
