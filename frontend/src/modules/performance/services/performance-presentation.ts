@@ -89,7 +89,7 @@ export interface PerformanceGroupPresentation {
 }
 
 export type RunwayPresentation =
-  | { readonly status: 'declared'; readonly label: string; readonly verifiedAt?: string; readonly rows: readonly { readonly label: string; readonly value: string }[]; readonly note: string }
+  | { readonly status: 'declared'; readonly label: string; readonly verifiedAt?: string; readonly rows: readonly { readonly label: string; readonly value: string; readonly verified?: boolean }[]; readonly note: string }
   | { readonly status: 'unavailable'; readonly reason: string }
 
 const TITLES: Record<PerformanceGroupId, string> = { takeoff: 'Takeoff', landing: 'Landing' }

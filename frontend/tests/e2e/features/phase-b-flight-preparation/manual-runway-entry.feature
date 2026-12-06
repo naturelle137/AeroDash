@@ -97,7 +97,7 @@ Feature: Offline manual runway entry
     When the pilot enters runway "TEST" "09" with TORA "1000" "m", LDA "900" "m", elevation "0" "m" and surface "Paved" "Dry"
     And the pilot declares airport name "Testfield", ASDA "950" "m" and slope "1.5" "Down"
     And the pilot saves the runway inputs
-    Then the saved runway shows airport name "Testfield", ASDA "950 m" and slope "1.5 % down (pilot-declared, unverified)"
+    Then the saved runway shows airport name "Testfield", ASDA "950 m" and slope "1.5 % down (pilot-declared)"
     And the takeoff runway slope is empty
     When the pilot uses the declared slope for takeoff
     Then the takeoff runway slope is "-1.5"
@@ -123,7 +123,7 @@ Feature: Offline manual runway entry
     Examples:
       | stored  | message                                     |
       | damaged | damaged or invalid                          |
-      | newer   | newer format version 6                      |
+      | newer   | newer format version 7                      |
 
   Scenario Outline: Recall recent manual airports without connectivity
     Given the manual runway viewport is <width> by <height>
