@@ -97,7 +97,7 @@ Then('the result describes entered limits without claiming flight safety', async
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 9, words: 300 },
   'prep-card-fuel': { fields: 1, words: 58 },
-  'prep-card-performance': { fields: 21, words: 550 },
+  'prep-card-performance': { fields: 12, words: 441 },
   'prep-card-weather': { fields: 13, words: 175 },
 }
 
@@ -115,7 +115,7 @@ Then('each Flight Prep section shows at most its budgeted fields and words', asy
   }
   // Tall viewport keeps sticky bars from covering the stitched card captures.
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 4000 })
-  for (const id of ['prep-card-fuel', 'prep-card-weather']) {
+  for (const id of ['prep-card-fuel', 'prep-card-weather', 'prep-card-performance']) {
     const path = $testInfo.outputPath(`${id}.png`)
     await page.locator(`#${id}`).screenshot({ path, animations: 'disabled' })
     await $testInfo.attach(id, { path, contentType: 'image/png' })

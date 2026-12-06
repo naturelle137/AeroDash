@@ -327,7 +327,6 @@ const themeLabel = computed(() =>
     <div v-if="pwaStore.needsUpdate" class="pwa-update-banner" role="status" aria-live="polite">
       <span>A new version of AeroDash is available.</span>
       <button class="pwa-update-btn" @click="pwaStore.applyUpdate()">Reload to update</button>
-      <button class="pwa-update-btn" @click="pwaStore.dismissUpdate()">Dismiss</button>
     </div>
 
     <!-- ═══ Session-storage advisory ════════════════════════════════════════

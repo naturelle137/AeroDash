@@ -93,7 +93,7 @@ describe('wind entered once in Weather', () => {
     expect(view.get('#wind-used').text()).toBe('Wind used: from 330°, 20 kt')
     expect(view.text()).toContain('Wind from Weather (manual entry)')
     expect(view.get('a[href="#weather-wind-direction"]').text()).toBe('Edit wind in Weather')
-    expect((view.get('details.advanced-section').element as HTMLDetailsElement).open).toBe(false)
+    expect((view.findAll('details.advanced-section').find(d => d.text().includes('Wind override'))!.element as HTMLDetailsElement).open).toBe(false)
   })
 
   it('lets a typed wind override Weather and stay open', async () => {
@@ -102,7 +102,7 @@ describe('wind entered once in Weather', () => {
     await view.get('#wind-speed').setValue('8')
     expect(view.get('#wind-used').text()).toBe('Wind used: direction not entered, 8 kt')
     expect(view.text()).toContain('overrides the Weather wind')
-    expect(view.get('details.advanced-section summary').text()).toContain('· active')
+    expect(view.findAll('details.advanced-section summary').find(s => s.text().startsWith('Wind override'))!.text()).toContain('· active')
   })
 
   it('shows errors in the Weather wind outside the collapsed override', () => {
