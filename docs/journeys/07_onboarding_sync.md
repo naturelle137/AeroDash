@@ -6,6 +6,8 @@ Focus: Cloud synchronization, collaboration, and offline resilience.
 
 ## <a name="UJ-G-001"></a>UJ-G-001: New Club Member Onboarding (Organization Sync)
 
+**Status:** not in scope (deferred, not implemented)
+
 **Persona:** Student Pilot (New User)
 
 **Context:** A student pilot has just joined a flying club and needs access to the club's trainer aircraft profiles for flight planning.
@@ -26,6 +28,8 @@ Focus: Cloud synchronization, collaboration, and offline resilience.
 
 ## <a name="UJ-G-002"></a>UJ-G-002: Ad-Hoc Aircraft Sharing (Share-Code)
 
+**Status:** not in scope (deferred, not implemented)
+
 **Persona:** Independent Aircraft Owner
 
 **Context:** An owner of a Cessna 172 wants to share their customized aircraft profile with a friend who occasionally rents the same tiedown.
@@ -44,6 +48,8 @@ Focus: Cloud synchronization, collaboration, and offline resilience.
 **Outcome:** Two independent pilots efficiently share complex aircraft data using a simple alphanumeric code, without needing a formal organization. Each pilot maintains full independence over their own copy.
 
 ## <a name="UJ-G-003"></a>UJ-G-003: The "Offline" Fallback
+
+**Status:** not in scope (deferred, not implemented)
 
 **Persona:** Pilot (In Flight / Remote Strip)
 

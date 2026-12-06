@@ -111,7 +111,8 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
           Pilot-in-Command acknowledges extrapolated data</label>
       </section>
       <p v-if="presentation.conditions">Pressure altitude used: {{ presentation.conditions.pressureAltitude }} ·
-        Temperature: {{ presentation.conditions.temperature }}</p>
+        Temperature: {{ presentation.conditions.temperature }} ·
+        Density altitude: {{ presentation.conditions.densityAltitude }}</p>
       <section v-for="item in shownCorrected" :key="item.operation" class="group corrected" :data-corrected="item.operation"
         :aria-label="`${item.title} corrected distances`">
         <h3>{{ item.title }} {{ item.status === 'applied' && item.partial ? 'partially corrected' : 'corrected' }} distances <InfoPopover term="distanceBasis" :context="item.title" /></h3>
