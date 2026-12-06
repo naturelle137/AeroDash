@@ -141,7 +141,7 @@ describe('useAppVersionStore.checkMinSafeVersion — online, cache empty (first 
 
   it('does not block when current meets the build-time constant', async () => {
     const store = useAppVersionStore()
-    store.currentVersion = '0.3.0'
+    store.currentVersion = __APP_VERSION__
     await store.checkMinSafeVersion()
     expect(store.versionBlocked).toBe(false)
   })
@@ -183,11 +183,11 @@ describe('useAppVersionStore.checkMinSafeVersion — OFFLINE enforcement', () =>
     mockedInspect.mockResolvedValue({ kind: 'absent' })
 
     const store = useAppVersionStore()
-    store.currentVersion = '0.3.0'
+    store.currentVersion = __APP_VERSION__
 
     await store.checkMinSafeVersion()
 
-    // Build-time constant is >= 0.3.0, so a fresh install is NOT blocked.
+    // The shipped floor never exceeds the running build, so a fresh install is NOT blocked.
     expect(store.versionBlocked).toBe(false)
     expect(store.cacheFetchedAt).toBeNull()
   })
