@@ -96,9 +96,9 @@ Then('the result describes entered limits without claiming flight safety', async
 // section gets leaner; raising one needs an equal cut elsewhere.
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 9, words: 300 },
-  'prep-card-fuel': { fields: 1, words: 61 },
-  'prep-card-performance': { fields: 27, words: 709 },
-  'prep-card-weather': { fields: 13, words: 190 },
+  'prep-card-fuel': { fields: 1, words: 58 },
+  'prep-card-performance': { fields: 21, words: 550 },
+  'prep-card-weather': { fields: 13, words: 175 },
 }
 
 Then('each Flight Prep section shows at most its budgeted fields and words', async ({ page, $testInfo }) => {

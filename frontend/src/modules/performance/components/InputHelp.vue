@@ -4,7 +4,7 @@ defineProps<{ label: string }>()
 
 <template>
   <details class="input-help">
-    <summary :aria-label="`${label} help`"><span aria-hidden="true">ⓘ</span> <span>Help: {{ label }}</span></summary>
+    <summary :aria-label="`${label} help`" :title="`Help: ${label}`"><span aria-hidden="true">ⓘ</span></summary>
     <p><slot /></p>
   </details>
 </template>
