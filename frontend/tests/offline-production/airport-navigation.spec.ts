@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('Airport navigation saves and edits a manual runway offline', async ({ page, context }, info) => {
   await page.goto('/')
