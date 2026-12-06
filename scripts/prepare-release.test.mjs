@@ -131,6 +131,19 @@ function run(cwd) {
   return spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
 }
 
+test('invalid frontend manifest fails before changing release files', () => {
+  const cwd = releaseRepo({ 'a.md': '### Added\n\n- Add a.\n' });
+  try {
+    mkdirSync(join(cwd, 'frontend'));
+    writeFileSync(join(cwd, 'frontend/package.json'), '{invalid');
+    assert.notEqual(run(cwd).status, 0);
+    assert.equal(JSON.parse(readFileSync(join(cwd, 'package.json'))).version, '0.9.0');
+    assert.ok(readdirSync(join(cwd, 'changelog.d')).includes('a.md'));
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test('rerun keeps one section, then merges a new fragment and keeps both manifests in step', () => {
   const cwd = releaseRepo({ 'a.md': '### Added\n\n- Add a.\n' });
   try {

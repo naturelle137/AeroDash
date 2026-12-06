@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { collectFragments, removeFragments, rollChangelog } from './changelog-fragments.mjs';
 
 const branch = execFileSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).trim();
@@ -11,7 +11,12 @@ const version = branch.slice(branch.indexOf('/v') + 2);
 const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
 manifest.version = version;
 const frontendPath = 'frontend/package.json';
-const frontend = existsSync(frontendPath) ? JSON.parse(readFileSync(frontendPath, 'utf8')) : null;
+let frontend = null;
+try {
+  frontend = JSON.parse(readFileSync(frontendPath, 'utf8'));
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
 if (frontend) frontend.version = version;
 // Validate every fragment before any file is written.
 const fragments = collectFragments('changelog.d');
