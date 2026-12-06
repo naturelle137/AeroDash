@@ -52,16 +52,27 @@ export async function boundedFetchText(
       const trimmed = header.trim()
       if (!/^\d+$/.test(trimmed) || Number(trimmed) > maxBytes) throw new BoundedFetchError('oversize')
     }
-    let text: string
+    if (!response.body) return ''
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let text = ''
+    let bytes = 0
     try {
-      text = await response.text()
-    } catch {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) return text + decoder.decode()
+        bytes += value.byteLength
+        if (bytes > maxBytes) {
+          void reader.cancel().catch(() => undefined)
+          controller?.abort()
+          throw new BoundedFetchError('oversize')
+        }
+        text += decoder.decode(value, { stream: true })
+      }
+    } catch (error) {
+      if (error instanceof BoundedFetchError) throw error
       throw new BoundedFetchError('network')
     }
-    // Chunked or service-worker responses omit Content-Length: measure UTF-8 bytes.
-    const bytes = typeof TextEncoder === 'function' ? new TextEncoder().encode(text).length : text.length
-    if (bytes > maxBytes) throw new BoundedFetchError('oversize')
-    return text
   }
 
   const work = run()

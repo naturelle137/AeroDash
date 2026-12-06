@@ -213,7 +213,7 @@ it('marks a retrieved forecast outdated when its fetch age crosses the limit', a
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2030-01-01T00:00:00Z'))
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, text: async () => JSON.stringify(({ airportIdent: 'KDFW', freshness: { forecastFetchedAt: '2029-12-31T20:00:01Z', stale: false }, hourly: [{ time: '2030-01-01T02:00:00Z', tempF: 68, windDir: 'N', windSpeedKt: 10 }] })) }))
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(({ airportIdent: 'KDFW', freshness: { forecastFetchedAt: '2029-12-31T20:00:01Z', stale: false }, hourly: [{ time: '2030-01-01T02:00:00Z', tempF: 68, windDir: 'N', windSpeedKt: 10 }] }))).body }))
   const view = mount(ForecastSelection)
   await view.get('input[type="text"]').setValue('KDFW')
   const local = new Date('2030-01-01T02:00:00Z')
@@ -233,7 +233,7 @@ it('retrieves DWD ICON separately and preserves missing values', async () => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2030-01-01T00:00:00Z'))
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
-  const fetchMock = vi.fn<(url: string) => Promise<unknown>>().mockResolvedValue({ ok: true, text: async () => JSON.stringify(({ latitude: 50, longitude: 8, elevation: 1000, utc_offset_seconds: 0, hourly_units: { time: 'iso8601', temperature_2m: '°C', dew_point_2m: '°C', wind_speed_10m: 'kn', wind_direction_10m: '°', wind_gusts_10m: 'kn', precipitation: 'mm', precipitation_probability: '%', cloud_cover: '%', visibility: 'm', surface_pressure: 'hPa' }, hourly: { time: ['2030-01-01T02:00'], surface_pressure: [898.75], temperature_2m: [12], wind_speed_10m: [null], wind_direction_10m: [null], dew_point_2m: [null], wind_gusts_10m: [null], precipitation: [null], precipitation_probability: [null], cloud_cover: [null], visibility: [null] } })) })
+  const fetchMock = vi.fn<(url: string) => Promise<unknown>>().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(({ latitude: 50, longitude: 8, elevation: 1000, utc_offset_seconds: 0, hourly_units: { time: 'iso8601', temperature_2m: '°C', dew_point_2m: '°C', wind_speed_10m: 'kn', wind_direction_10m: '°', wind_gusts_10m: 'kn', precipitation: 'mm', precipitation_probability: '%', cloud_cover: '%', visibility: 'm', surface_pressure: 'hPa' }, hourly: { time: ['2030-01-01T02:00'], surface_pressure: [898.75], temperature_2m: [12], wind_speed_10m: [null], wind_direction_10m: [null], dew_point_2m: [null], wind_gusts_10m: [null], precipitation: [null], precipitation_probability: [null], cloud_cover: [null], visibility: [null] } }))).body })
   vi.stubGlobal('fetch', fetchMock)
   const view = mount(ForecastSelection)
   const label = (name: string) => view.findAll('label').find(item => item.text().startsWith(name))!
@@ -300,19 +300,19 @@ it('keeps independent requests and rejects obsolete responses', async () => {
   await button('Retrieve global model forecast').trigger('click')
   const us = { airportIdent: 'KDFW', freshness: { forecastFetchedAt: new Date().toISOString(), stale: false }, hourly: [{ time: '2099-06-01T12:00:00Z', tempF: 68, windDir: 'N', windSpeedKt: 10 }] }
   const global = { latitude: 32, longitude: -97, utc_offset_seconds: 0, hourly_units: { time: 'iso8601', temperature_2m: '°C', dew_point_2m: '°C', wind_speed_10m: 'kn', wind_direction_10m: '°', wind_gusts_10m: 'kn', precipitation: 'mm', precipitation_probability: '%', cloud_cover: '%', visibility: 'm', freezing_level_height: 'm' }, hourly: { time: ['2099-06-01T12:00'], temperature_2m: [12], dew_point_2m: [8], wind_speed_10m: [10], wind_direction_10m: [180], wind_gusts_10m: [18], precipitation: [1.2], precipitation_probability: [40], cloud_cover: [75], visibility: [9000], freezing_level_height: [2400] } }
-  responses[0]!({ ok: true, text: async () => JSON.stringify(us) })
-  responses[1]!({ ok: true, text: async () => JSON.stringify(global) })
+  responses[0]!({ ok: true, body: new Response(JSON.stringify(us)).body })
+  responses[1]!({ ok: true, body: new Response(JSON.stringify(global)).body })
   await vi.waitFor(() => expect(view.text()).toContain('Requested coordinates: 32, -97'))
   expect(view.text()).toContain('Temperature: 20 °C')
   expect(view.text()).toContain('Model dew point at 2 m: 8 °C, temperature–dew point spread: 4 °C. This is not an observation and is not applied to calculations.')
   expect(view.text()).toContain('Model gust maximum during the preceding hour: 18 kt. Gusts are not applied to calculations.')
   await button('Retrieve US forecast').trigger('click')
   await input('Latitude').setValue('33')
-  responses[2]!({ ok: true, text: async () => JSON.stringify(us) })
+  responses[2]!({ ok: true, body: new Response(JSON.stringify(us)).body })
   await vi.waitFor(() => expect(view.text()).toContain('Temperature: 20 °C'))
   await button('Retrieve global model forecast').trigger('click')
   await input('Location').setValue('KJFK')
-  responses[3]!({ ok: true, text: async () => JSON.stringify(global) })
+  responses[3]!({ ok: true, body: new Response(JSON.stringify(global)).body })
   await vi.waitFor(() => expect(view.text()).not.toContain('Requested coordinates:'))
   expect(view.text()).toContain('Selection changed; retrieve the forecast again.')
   view.unmount()
@@ -342,7 +342,7 @@ it('shows each available model value for the selected hour as model data, applyi
     Object.assign(units, { [`wind_speed_${level}hPa`]: 'kn', [`wind_direction_${level}hPa`]: '°', [`geopotential_height_${level}hPa`]: 'm' })
     Object.assign(hourly, { [`wind_speed_${level}hPa`]: [30 + index], [`wind_direction_${level}hPa`]: [270], [`geopotential_height_${level}hPa`]: [heights[index]] })
   })
-  const { view, button } = await prepare({ ok: true, text: async () => JSON.stringify(({ latitude: 32, longitude: -97, utc_offset_seconds: 0, hourly_units: units, hourly })) })
+  const { view, button } = await prepare({ ok: true, body: new Response(JSON.stringify(({ latitude: 32, longitude: -97, utc_offset_seconds: 0, hourly_units: units, hourly }))).body })
   await button('Retrieve global model forecast').trigger('click')
   await vi.waitFor(() => expect(view.text()).toContain('Requested coordinates: 32, -97'))
   const text = view.text()
@@ -382,7 +382,7 @@ it.each([
   ['US', 'Retrieve US forecast'],
   ['global', 'Retrieve global model forecast'],
 ])('reports a malformed %s forecast response without showing values', async (_name, label) => {
-  const { view, button } = await prepare({ ok: true, text: async () => JSON.stringify(({ unexpected: true })) })
+  const { view, button } = await prepare({ ok: true, body: new Response(JSON.stringify(({ unexpected: true }))).body })
   await button(label).trigger('click')
   await vi.waitFor(() => expect(view.text()).toContain('Malformed forecast response.'))
   expect(view.text()).not.toContain('Replace wind:')
@@ -403,7 +403,7 @@ it.each([
 
 it('shows source, validity and retrieval time and offers no forecast QNH', async () => {
   const us = { airportIdent: 'KDFW', freshness: { forecastFetchedAt: new Date().toISOString(), stale: false }, hourly: [{ time: '2099-06-01T12:00:00Z', tempF: 68, windDir: 'N', windSpeedKt: 10 }] }
-  const { view, button } = await prepare({ ok: true, text: async () => JSON.stringify(us) })
+  const { view, button } = await prepare({ ok: true, body: new Response(JSON.stringify(us)).body })
   await button('Retrieve US forecast').trigger('click')
   await vi.waitFor(() => expect(view.text()).toContain('Forecast hour: 2099-06-01T12:00:00.000Z'))
   expect(view.text()).toContain('NWS via')
