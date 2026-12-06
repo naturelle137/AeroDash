@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2-alpha] - 2026-12-06
+
+### Engineering
+
+- Update the affected build-time matcher dependency to its patched version.
+
 ## [0.5.1-alpha] - 2026-12-06
 
 ### Changed
