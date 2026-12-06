@@ -12,7 +12,6 @@ import {
   daysToDeclaredEffect,
   runwayFreshness,
   validateManualRunway,
-  MAX_AERODROME_LENGTH,
   MAX_AIRPORT_NAME_LENGTH,
   MAX_DESIGNATOR_LENGTH,
   isDampGrassCondition,
@@ -237,9 +236,11 @@ if (!runway.loaded) runway.load()
     </AdvancedSection>
     <div class="fields">
       <div class="field">
-        <label for="manual-runway-aerodrome">Aerodrome</label>
-        <input id="manual-runway-aerodrome" v-model="runway.draft.aerodrome" type="text" autocomplete="off"
-          :maxlength="MAX_AERODROME_LENGTH" :aria-invalid="!!error('aerodrome')" :aria-describedby="describedBy('aerodrome')" />
+        <label for="manual-runway-icao">ICAO location indicator</label>
+        <input id="manual-runway-icao" :value="runway.draft.icao" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"
+          maxlength="4" :disabled="runway.draft.noIcao" :aria-invalid="!!error('icao')" :aria-describedby="describedBy('icao')"
+          @input="runway.draft.icao = ($event.target as HTMLInputElement).value.toUpperCase()" />
+        <label class="inline-check"><input id="manual-runway-no-icao" v-model="runway.draft.noIcao" type="checkbox" @change="runway.draft.icao = ''" /> No ICAO indicator</label>
       </div>
       <div class="field">
         <label for="manual-runway-designator">Runway designator</label>
@@ -247,9 +248,10 @@ if (!runway.loaded) runway.load()
           :maxlength="MAX_DESIGNATOR_LENGTH" :aria-invalid="!!error('designator')" :aria-describedby="describedBy('designator')" />
       </div>
     </div>
-    <AdvancedSection summary="Airport name and runway bearing (optional)" :active="!!(runway.draft.airportName || runway.draft.heading || error('airportName') || error('heading'))">
+    <p v-if="runway.saved?.runway.needsReview" class="field-error" role="alert">This saved runway was stored as “{{ runway.saved.runway.aerodrome }}” beside the airport name “{{ runway.saved.runway.airportName }}”. Enter its ICAO location indicator or choose “No ICAO indicator”, then save.</p>
+    <AdvancedSection summary="Airport name and runway bearing" :active="!!(runway.draft.airportName || runway.draft.noIcao || runway.draft.heading || error('airportName') || error('heading'))">
       <div class="field">
-        <label for="manual-runway-airport-name">Airport name (optional)</label>
+        <label for="manual-runway-airport-name">{{ runway.draft.noIcao ? 'Airport name' : 'Airport name (optional)' }}</label>
         <input id="manual-runway-airport-name" v-model="runway.draft.airportName" type="text" autocomplete="off"
           :maxlength="MAX_AIRPORT_NAME_LENGTH" :aria-invalid="!!error('airportName')" :aria-describedby="describedBy('airportName')" />
       </div>
@@ -259,7 +261,7 @@ if (!runway.loaded) runway.load()
           :aria-invalid="!!error('heading')" :aria-describedby="describedBy('heading')" />
       </div>
     </AdvancedSection>
-    <p v-if="error('aerodrome')" :id="describedBy('aerodrome')" class="field-error">{{ error('aerodrome') }}</p>
+    <p v-if="error('icao')" :id="describedBy('icao')" class="field-error">{{ error('icao') }}</p>
     <p v-if="error('airportName')" :id="describedBy('airportName')" class="field-error">{{ error('airportName') }}</p>
     <p v-if="error('heading')" :id="describedBy('heading')" class="field-error">{{ error('heading') }}</p>
     <p v-if="error('designator')" :id="describedBy('designator')" class="field-error">{{ error('designator') }}</p>
@@ -451,7 +453,7 @@ if (!runway.loaded) runway.load()
       ({{ runway.saved?.runway.aerodrome }} {{ runway.saved?.runway.designator }}) is not shown as current until you save or discard.</p>
 
     <section v-if="runway.current" aria-label="Saved manual runway" class="summary">
-      <h3>{{ runway.current.record.runway.aerodrome }}<span v-if="runway.current.record.runway.airportName"> ({{ runway.current.record.runway.airportName }})</span> — runway {{ runway.current.record.runway.designator }}</h3>
+      <h3>{{ runway.current.record.runway.aerodrome }}<span v-if="runway.current.record.runway.airportName && runway.current.record.runway.airportName !== runway.current.record.runway.aerodrome"> ({{ runway.current.record.runway.airportName }})</span> — runway {{ runway.current.record.runway.designator }}</h3>
       <p class="provenance">User-entered, not airport-validated · saved {{ savedAt }}</p>
       <dl>
         <div><dt>Source reference</dt><dd>{{ runway.current.record.runway.source || 'Unknown' }} (user-declared, unverified)</dd></div>

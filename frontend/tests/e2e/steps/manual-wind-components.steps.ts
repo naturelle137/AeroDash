@@ -16,7 +16,7 @@ When('the pilot enters runway heading {string}, wind from {string} and speed {st
 
 When('the pilot saves runway {string} with bearing {string}', async ({ page }, designator: string, bearing: string) => {
   const form = page.locator('form[aria-labelledby="manual-runway-heading"]')
-  await form.getByLabel('Aerodrome', { exact: true }).fill('TEST')
+  await form.getByLabel('ICAO location indicator', { exact: true }).fill('TEST')
   await form.getByLabel('Runway designator', { exact: true }).fill(designator)
   await form.getByLabel('Bearing of this runway (optional, °, 1–360)', { exact: true }).fill(bearing)
   await form.getByLabel('TORA unit', { exact: true }).selectOption('m')

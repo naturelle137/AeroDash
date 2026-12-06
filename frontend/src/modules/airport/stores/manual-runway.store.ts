@@ -74,17 +74,18 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   function updateForecast(value: typeof forecast.value): void { forecast.value = value }
 
   function updateWeather(value: typeof weather.value): void { weather.value = value }
-  watch([weather, forecast, () => draft.aerodrome, () => draft.surfaceType], () => {
+  watch([weather, forecast, () => draft.icao, () => draft.noIcao, () => draft.surfaceType], () => {
     if (weatherSurface.value) {
       applyingWeather = true
       draft.surfaceCondition = ''
       applyingWeather = false
       weatherSurface.value = null
     }
-    const station = draft.aerodrome.trim().toUpperCase()
-    const candidates = [weather.value, forecast.value].filter(value => value?.station === station)
+    // Only a validated ICAO indicator may select another aerodrome's weather.
+    const station = draft.noIcao ? '' : draft.icao.trim().toUpperCase()
+    const candidates = station.length === 4 ? [weather.value, forecast.value].filter(value => value?.station === station) : []
     const observation = (draft.surfaceType === 'grass' ? candidates.find(value => value?.heavy) : undefined) ?? candidates.find(value => value?.liquid)
-    if (!observation || (!observation.liquid && !observation.heavy) || draft.aerodrome.trim().toUpperCase() !== observation.station || draft.surfaceCondition || pilotSurfaceChoice || saved.value) return
+    if (!observation || (!observation.liquid && !observation.heavy) || draft.surfaceCondition || pilotSurfaceChoice || saved.value) return
     const condition = draft.surfaceType === 'paved' ? 'wet' : draft.surfaceType === 'grass' ? (observation.heavy ? 'soft-ground' : 'wet-grass') : draft.surfaceType === 'unpaved' ? 'wet-unpaved' : ''
     if (!condition) return
     applyingWeather = true
@@ -134,7 +135,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
       if (written.status === 'error') { storageError.value = written.message; verifyError.value = written.message }
     }, { flush: 'sync' })
   }
-  for (const key of ['aerodrome', 'airportName', 'designator', 'source', 'effectiveDate', 'expiryDate'] as const) {
+  for (const key of ['icao', 'noIcao', 'airportName', 'designator', 'source', 'effectiveDate', 'expiryDate'] as const) {
     watch(() => draft[key], () => {
       if (filling || massBalance.isDemoActive || !saved.value?.verifiedFields) return
       saved.value = { ...saved.value, verifiedFields: {} }
@@ -212,7 +213,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
       return false
     }
     const previous = saved.value
-    const provenance = weatherSurface.value ?? (!pilotSurfaceChoice && previous?.runway.aerodrome === result.runway.aerodrome && previous.runway.surface.type === result.runway.surface.type && previous.runway.surface.condition === result.runway.surface.condition ? previous.weatherSurface : undefined)
+    const provenance = weatherSurface.value ?? (!pilotSurfaceChoice && previous?.runway.icao === result.runway.icao && previous?.runway.aerodrome === result.runway.aerodrome && previous.runway.surface.type === result.runway.surface.type && previous.runway.surface.condition === result.runway.surface.condition ? previous.weatherSurface : undefined)
     const written = saveManualRunway(result.runway, now, provenance, previous?.verifiedFields)
     if (written.status === 'error') {
       storageError.value = written.message

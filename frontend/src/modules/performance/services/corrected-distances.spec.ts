@@ -22,7 +22,7 @@ function setup(registration?: string, surface: 'paved' | 'unpaved' = 'paved', sa
     landing: { status: 'ready', massKg: 900, origin: 'M&B' },
   })
   const runway = useManualRunwayStore(); runway.load()
-  Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', lda: '900', fieldElevation: '100',
+  Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', lda: '900', fieldElevation: '100',
     surfaceType: surface, surfaceCondition: surface === 'paved' ? 'dry' : 'dry-short-grass' })
   if (save) runway.save()
   const step = usePerformanceStep(() => context)

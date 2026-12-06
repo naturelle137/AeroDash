@@ -214,7 +214,7 @@ describe('Flight Preparation units', () => {
     expect(wind.length).toBeGreaterThan(1)
     for (const dd of wind) expect(textOf(dd)).toMatch(/\d (?:kt|km\/h|mph|m\/s)(?:\s|$)/)
     const runway = useManualRunwayStore()
-    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', toda: '1100', todaUnit: 'm', asda: '950', asdaUnit: 'm', slope: '1', slopeDirection: 'up', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
+    Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', toda: '1100', todaUnit: 'm', asda: '950', asdaUnit: 'm', slope: '1', slopeDirection: 'up', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
     expect(runway.save()).toBe(true)
     await view.vm.$nextTick()
     const rows = [...view.element.querySelectorAll('[aria-label="Saved manual runway"] dl > div')]

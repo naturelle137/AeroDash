@@ -28,7 +28,7 @@ import { FT_TO_M } from './unit-conversion-constants'
 
 // Synthetic runway; not a real aerodrome or published declaration.
 const draft = (patch: Partial<ManualRunwayDraft> = {}): ManualRunwayDraft => ({
-  aerodrome: 'TEST', airportName: '', designator: '09L', heading: '', tora: '1000', toraUnit: 'ft', lda: '600', ldaUnit: 'm', toda: '', todaUnit: '', asda: '', asdaUnit: '', slope: '', slopeDirection: '',
+  icao: 'TEST', noIcao: false, airportName: '', designator: '09L', heading: '', tora: '1000', toraUnit: 'ft', lda: '600', ldaUnit: 'm', toda: '', todaUnit: '', asda: '', asdaUnit: '', slope: '', slopeDirection: '',
   fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '', ...patch,
 })
 function valid(input: ManualRunwayDraft): ManualRunway {
@@ -39,8 +39,8 @@ function valid(input: ManualRunwayDraft): ManualRunway {
 
 describe('validateManualRunway', () => {
   it('keeps distinct original TORA/LDA values and explicit units', () => {
-    expect(valid(draft({ aerodrome: '  TEST  ', designator: ' 09L ' }))).toEqual({
-      aerodrome: 'TEST', designator: '09L',
+    expect(valid(draft({ icao: '  test  ', designator: ' 09L ' }))).toEqual({
+      aerodrome: 'TEST', icao: 'TEST', designator: '09L',
       tora: { value: 1000, unit: 'ft' }, lda: { value: 600, unit: 'm' },
       fieldElevation: { value: -30.48, unit: 'm' },
       surface: { type: 'unpaved', condition: 'long-grass' },
@@ -52,7 +52,7 @@ describe('validateManualRunway', () => {
     expect(result.status).toBe('invalid')
     if (result.status !== 'invalid') return
     expect(Object.keys(result.errors).sort()).toEqual([
-      'aerodrome', 'designator', 'fieldElevation', 'fieldElevationUnit', 'lda', 'ldaUnit',
+      'designator', 'fieldElevation', 'fieldElevationUnit', 'icao', 'lda', 'ldaUnit',
       'surfaceCondition', 'surfaceType', 'tora', 'toraUnit',
     ])
   })
@@ -183,7 +183,7 @@ describe('validateManualRunway', () => {
   })
 
   it('rejects overlong or control-character identities', () => {
-    for (const patch of [{ aerodrome: 'x'.repeat(41) }, { designator: 'x'.repeat(21) }, { designator: '09\nL' }]) {
+    for (const patch of [{ noIcao: true, icao: '', airportName: 'x'.repeat(61) }, { designator: 'x'.repeat(21) }, { designator: '09\nL' }]) {
       expect(validateManualRunway(draft(patch)).status).toBe('invalid')
     }
   })
@@ -229,7 +229,7 @@ describe('decimal comma entry', () => {
 })
 
 describe('optional TODA', () => {
-  const base = { ...EMPTY_MANUAL_RUNWAY_DRAFT, aerodrome: 'EDXX', designator: '09', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm',
+  const base = { ...EMPTY_MANUAL_RUNWAY_DRAFT, icao: 'EDXX', designator: '09', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm',
     fieldElevation: '10', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' }
   it('is optional, stored with its unit and normalized', () => {
     expect(validateManualRunway({ ...base, todaUnit: 'ft' })).toMatchObject({ status: 'valid' })
@@ -273,6 +273,12 @@ describe('normalizeManualRunway', () => {
   })
 })
 
+/** Earlier versions stored the aerodrome as one free-text field. */
+const asLegacy = <T extends { runway: Record<string, unknown> }>(value: T, schemaVersion: number) => {
+  const { icao: _icao, needsReview: _needsReview, ...runway } = value.runway
+  return { ...value, schemaVersion, runway }
+}
+
 describe('storage record recovery', () => {
   const runway = valid(draft())
   const record = createManualRunwayRecord(runway, new Date('2026-11-12T10:00:00.000Z'))
@@ -286,19 +292,19 @@ describe('storage record recovery', () => {
   })
 
   it('distinguishes empty, corrupt and future records', () => {
-    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 1 }))).toEqual({ status: 'loaded', record })
-    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 2 }))).toEqual({ status: 'loaded', record })
+    expect(recoverManualRunwayRecord(JSON.stringify(asLegacy(record, 1)))).toEqual({ status: 'loaded', record })
+    expect(recoverManualRunwayRecord(JSON.stringify(asLegacy(record, 2)))).toEqual({ status: 'loaded', record })
     expect(recoverManualRunwayRecord(null)).toEqual({ status: 'empty' })
     expect(recoverManualRunwayRecord('{not json')).toEqual({ status: 'corrupt' })
     expect(recoverManualRunwayRecord('null')).toEqual({ status: 'corrupt' })
-    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 7 }))).toEqual({ status: 'unsupported-version', schemaVersion: 7 })
+    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 8 }))).toEqual({ status: 'unsupported-version', schemaVersion: 8 })
     expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 0 }))).toEqual({ status: 'corrupt' })
   })
 
   it('recovers a version 2 declaration with its source and dates intact', () => {
     const sourced = { ...record, runway: { ...runway, source: 'AIP TEST', effectiveDate: '2026-11-01', expiryDate: '2026-12-01' } }
-    expect(recoverManualRunwayRecord(JSON.stringify({ ...sourced, schemaVersion: 2 }))).toEqual({ status: 'loaded', record: sourced })
-    expect(recoverManualRunwayRecord(JSON.stringify({ ...sourced, schemaVersion: 2, runway: { ...sourced.runway, source: 'bad\nsource' } }))).toEqual({ status: 'corrupt' })
+    expect(recoverManualRunwayRecord(JSON.stringify(asLegacy(sourced, 2)))).toEqual({ status: 'loaded', record: sourced })
+    expect(recoverManualRunwayRecord(JSON.stringify({ ...asLegacy(sourced, 2), runway: { ...asLegacy(sourced, 2).runway, source: 'bad\nsource' } }))).toEqual({ status: 'corrupt' })
   })
 
   it.each([
@@ -464,15 +470,15 @@ describe('optional airport name, ASDA and slope', () => {
   it('migrates stored records of every earlier version with the fields undeclared', () => {
     const record = createManualRunwayRecord(valid(base), new Date('2026-01-01T00:00:00Z'))
     for (const schemaVersion of [1, 2, 3, 4]) {
-      const recovered = recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion }))
-      expect(recovered).toMatchObject({ status: 'loaded', record: { schemaVersion: 6 } })
+      const recovered = recoverManualRunwayRecord(JSON.stringify(asLegacy(record, schemaVersion)))
+      expect(recovered).toMatchObject({ status: 'loaded', record: { schemaVersion: 7 } })
       expect(JSON.stringify(recovered)).not.toMatch(/slope|asda|airportName/)
     }
   })
   it('does not accept the new fields in an earlier-version record and keeps them in the current one', () => {
     const declared = createManualRunwayRecord(valid({ ...base, airportName: 'T', asda: '900', asdaUnit: 'm', slope: '1', slopeDirection: 'up' }), new Date('2026-01-01T00:00:00Z'))
     expect(recoverManualRunwayRecord(JSON.stringify(declared))).toEqual({ status: 'loaded', record: declared })
-    for (const schemaVersion of [1, 2, 3]) expect(recoverManualRunwayRecord(JSON.stringify({ ...declared, schemaVersion }))).toEqual({ status: 'corrupt' })
+    for (const schemaVersion of [1, 2, 3]) expect(recoverManualRunwayRecord(JSON.stringify(asLegacy(declared, schemaVersion)))).toEqual({ status: 'corrupt' })
   })
   it('treats a changed field as a different declaration', () => {
     const a = valid({ ...base, slope: '1', slopeDirection: 'up' })
@@ -483,7 +489,7 @@ describe('optional airport name, ASDA and slope', () => {
 })
 
 describe('pilot verification of a saved runway declaration', () => {
-  const runway = valid({ ...EMPTY_MANUAL_RUNWAY_DRAFT, aerodrome: 'EDXX', designator: '09', tora: '900', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '100', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', source: 'AIP EDXX AD 2.12', effectiveDate: '2026-01-01', expiryDate: '2026-12-31' })
+  const runway = valid({ ...EMPTY_MANUAL_RUNWAY_DRAFT, icao: 'EDXX', designator: '09', tora: '900', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '100', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', source: 'AIP EDXX AD 2.12', effectiveDate: '2026-01-01', expiryDate: '2026-12-31' })
   const record = createManualRunwayRecord(runway, new Date('2026-03-01T10:00:00Z'))
   it('is unverified until the pilot confirms and is stored with UTC time bound to the record', () => {
     expect(runwayVerification(record, '2026-06-01')).toEqual({ state: 'unverified' })
@@ -492,7 +498,7 @@ describe('pilot verification of a saved runway declaration', () => {
     expect(recoverManualRunwayRecord(JSON.stringify(verified))).toMatchObject({ status: 'loaded', record: { verifiedFields: { tora: '2026-06-01T08:30:00.000Z', lda: '2026-06-01T08:30:00.000Z' } } })
   })
   it('migrates only a valid legacy whole-record confirmation', () => {
-    const legacy = { ...record, schemaVersion: 5, verification: { verifiedAt: '2026-06-01T08:30:00.000Z', savedAt: record.savedAt } }
+    const legacy = { ...asLegacy(record, 5), verification: { verifiedAt: '2026-06-01T08:30:00.000Z', savedAt: record.savedAt } }
     const loaded = recoverManualRunwayRecord(JSON.stringify(legacy))
     expect(loaded.status === 'loaded' && runwayVerification(loaded.record, '2026-06-01').state).toBe('verified')
     const invalid = recoverManualRunwayRecord(JSON.stringify({ ...legacy, verification: { ...legacy.verification, savedAt: '2026-04-01T00:00:00.000Z' } }))
@@ -514,3 +520,82 @@ describe('pilot verification of a saved runway declaration', () => {
     expect(recovered.status === 'loaded' && recovered.record.verification).toBeUndefined()
   })
 })
+
+describe('ICAO location indicator', () => {
+  const base = draft({ icao: 'EDXX' })
+  it.each([['edxx', 'EDXX'], ['  edxx  ', 'EDXX']])('uppercases and trims %j', (input, expected) => {
+    expect(valid(draft({ icao: input })).icao).toBe(expected)
+  })
+  it.each(['', 'EDX', 'EDXXX', 'ED1X', 'ED X', 'ÄDXX', 'ED\nX', 'ED-X', 'ED\u0000X'])('rejects %j without an explicit No ICAO choice', (icao) => {
+    expect(validateManualRunway(draft({ icao }))).toMatchObject({ status: 'invalid', errors: { icao: expect.any(String) } })
+  })
+  it('records the ICAO indicator as the aerodrome label and leaves the name optional', () => {
+    expect(valid(base)).toMatchObject({ aerodrome: 'EDXX', icao: 'EDXX' })
+    expect(valid(draft({ icao: 'EDXX', airportName: 'Testfield' }))).toMatchObject({ aerodrome: 'EDXX', icao: 'EDXX', airportName: 'Testfield' })
+  })
+  it('accepts a strip without an indicator only with an airport name and no ICAO text', () => {
+    const none = { icao: '', noIcao: true, airportName: 'Grass Strip' }
+    const runway = valid(draft(none))
+    expect(runway).toMatchObject({ aerodrome: 'Grass Strip', airportName: 'Grass Strip' })
+    expect(runway.icao).toBeUndefined()
+    expect(validateManualRunway(draft({ ...none, airportName: '' }))).toMatchObject({ status: 'invalid', errors: { airportName: expect.any(String) } })
+    expect(validateManualRunway(draft({ ...none, airportName: '  ' }))).toMatchObject({ status: 'invalid', errors: { airportName: expect.any(String) } })
+    expect(validateManualRunway(draft({ ...none, icao: 'EDXX' }))).toMatchObject({ status: 'invalid', errors: { icao: expect.any(String) } })
+  })
+  it('round-trips through the draft in both modes', () => {
+    for (const patch of [{ icao: 'EDXX' }, { icao: '', noIcao: true, airportName: 'Grass Strip' }]) {
+      const runway = valid(draft(patch))
+      expect(draftFromManualRunway(runway)).toMatchObject(patch)
+      expect(sameManualRunway(valid(draftFromManualRunway(runway)), runway)).toBe(true)
+    }
+  })
+  it('does not mix a runway with and without an indicator', () => {
+    expect(sameManualRunway(valid(base), valid(draft({ icao: '', noIcao: true, airportName: 'EDXX' })))).toBe(false)
+  })
+})
+
+describe('migration of the free-text aerodrome (record version 6)', () => {
+  const stored = (runwayPatch: Record<string, unknown>) => {
+    const { icao: _icao, ...runway } = valid(draft({ icao: 'EDXX' }))
+    return JSON.stringify({ ...createManualRunwayRecord(runway as ManualRunway, new Date('2026-11-12T10:00:00.000Z')), schemaVersion: 6, runway: { ...runway, ...runwayPatch } })
+  }
+  const migrated = (runwayPatch: Record<string, unknown>) => {
+    const result = recoverManualRunwayRecord(stored(runwayPatch))
+    if (result.status !== 'loaded') throw new Error(result.status)
+    return result.record
+  }
+  it('turns a four-letter alphabetic aerodrome into the ICAO indicator and keeps the name', () => {
+    expect(migrated({ aerodrome: 'EDXX' }).runway).toMatchObject({ aerodrome: 'EDXX', icao: 'EDXX' })
+    expect(migrated({ aerodrome: 'edxx' }).runway).toMatchObject({ aerodrome: 'EDXX', icao: 'EDXX' })
+    expect(migrated({ aerodrome: 'EDXX', airportName: 'Testfield' }).runway).toMatchObject({ icao: 'EDXX', airportName: 'Testfield' })
+  })
+  it.each(['EDX', 'EDXXX', 'ED1X', 'Testfield', 'ÄDXX'])('moves %j to the airport name without an indicator', (aerodrome) => {
+    const { runway } = migrated({ aerodrome })
+    expect(runway).toMatchObject({ aerodrome, airportName: aerodrome })
+    expect(runway.icao).toBeUndefined()
+    expect(runway.needsReview).toBeUndefined()
+    expect(draftFromManualRunway(runway)).toMatchObject({ icao: '', noIcao: true, airportName: aerodrome })
+  })
+  it('flags a record whose old text and name both exist and keeps both', () => {
+    const { runway } = migrated({ aerodrome: 'Old field', airportName: 'Testfield' })
+    expect(runway).toMatchObject({ aerodrome: 'Old field', airportName: 'Testfield', needsReview: true })
+    expect(runway.icao).toBeUndefined()
+    // Neither choice is preselected, so the record is not a valid current declaration until reviewed.
+    expect(validateManualRunway(draftFromManualRunway(runway)).status).toBe('invalid')
+  })
+  it('never changes distances, surface or verification', () => {
+    const before = JSON.parse(stored({ aerodrome: 'Testfield' }))
+    const record = migrated({ aerodrome: 'Testfield' })
+    for (const key of ['tora', 'lda', 'toda', 'asda', 'slope', 'fieldElevation', 'surface', 'designator', 'heading'] as const) expect(record.runway[key]).toEqual(before.runway[key])
+    expect(record.savedAt).toBe(before.savedAt)
+  })
+  it('rejects a current record whose label contradicts the indicator', () => {
+    const record = JSON.parse(JSON.stringify(createManualRunwayRecord(valid(base0()), new Date('2026-11-12T10:00:00.000Z'))))
+    record.runway.aerodrome = 'OTHR'
+    expect(recoverManualRunwayRecord(JSON.stringify(record))).toEqual({ status: 'corrupt' })
+    record.runway.aerodrome = 'EDXX'
+    record.runway.icao = 'edxx'
+    expect(recoverManualRunwayRecord(JSON.stringify(record))).toEqual({ status: 'corrupt' })
+  })
+})
+function base0() { return draft({ icao: 'EDXX' }) }

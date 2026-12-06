@@ -11,7 +11,7 @@ import ManualRunwayPanel from './ManualRunwayPanel.vue'
 
 // Synthetic runway values; not a real aerodrome.
 const valid = {
-  '#manual-runway-aerodrome': 'TEST',
+  '#manual-runway-icao': 'TEST',
   '#manual-runway-designator': '27',
   '#manual-runway-tora-unit': 'ft',
   '#manual-runway-tora': '2000',
@@ -50,7 +50,7 @@ describe('ManualRunwayPanel', () => {
     })
   it('shows the five most recently saved distinct aerodromes in order', () => {
     for (const aerodrome of ['A', 'B', 'C', 'D', 'E', 'F']) {
-      saveRecentAirport(createManualRunwayRecord({ aerodrome, designator: '27', tora: { value: 1000, unit: 'm' }, lda: { value: 900, unit: 'm' }, fieldElevation: { value: 0, unit: 'ft' }, surface: { type: 'paved', condition: 'dry' } }, new Date('2026-01-01T00:00:00Z')))
+      saveRecentAirport(createManualRunwayRecord({ aerodrome, airportName: aerodrome, designator: '27', tora: { value: 1000, unit: 'm' }, lda: { value: 900, unit: 'm' }, fieldElevation: { value: 0, unit: 'ft' }, surface: { type: 'paved', condition: 'dry' } }, new Date('2026-01-01T00:00:00Z')))
     }
     const view = mount(ManualRunwayPanel)
     const names = view.get('[aria-label="Recently used airports"]').findAll('.select-recent').map(button => button.text().split(' — ')[0])
@@ -287,10 +287,53 @@ describe('ManualRunwayPanel', () => {
     await view.get('#runway-expiry').setValue('2026-01-01')
     expect(view.text()).not.toContain('Unsaved declaration date check:')
   })
+  it('uppercases the ICAO indicator, limits it to four letters and offers a no-indicator choice', async () => {
+    const view = mount(ManualRunwayPanel)
+    const icao = view.get<HTMLInputElement>('#manual-runway-icao')
+    await icao.setValue('eddf')
+    expect(icao.element.value).toBe('EDDF')
+    expect(icao.attributes('maxlength')).toBe('4')
+    await view.get('#manual-runway-no-icao').setValue(true)
+    expect(icao.element.value).toBe('')
+    expect(icao.element.disabled).toBe(true)
+    expect(view.get<HTMLInputElement>('#manual-runway-airport-name').element.labels?.[0]?.textContent).toBe('Airport name')
+    view.unmount()
+  })
+  it('requires an ICAO indicator or the explicit choice, and then the airport name', async () => {
+    const view = mount(ManualRunwayPanel)
+    await fill(view, { ...valid, '#manual-runway-icao': 'ED1X' })
+    await view.get('form').trigger('submit')
+    expect(view.text()).toContain('four-letter ICAO location indicator')
+    expect(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)).toBeNull()
+    await view.get('#manual-runway-no-icao').setValue(true)
+    await view.get('form').trigger('submit')
+    expect(view.text()).toContain('Enter the airport name')
+    expect(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)).toBeNull()
+    await view.get('#manual-runway-airport-name').setValue('Grass Strip')
+    await view.get('form').trigger('submit')
+    const stored = JSON.parse(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)!)
+    expect(stored.runway).toMatchObject({ aerodrome: 'Grass Strip', airportName: 'Grass Strip' })
+    expect(stored.runway.icao).toBeUndefined()
+    view.unmount()
+  })
+  it('asks the pilot to review a migrated record that held both a name and other aerodrome text', async () => {
+    const runway = { aerodrome: 'Old field', airportName: 'Testfield', designator: '09', tora: { value: 900, unit: 'm' }, lda: { value: 800, unit: 'm' }, fieldElevation: { value: 10, unit: 'm' }, surface: { type: 'paved', condition: 'dry' } }
+    localStorage.setItem(MANUAL_RUNWAY_STORAGE_KEY, JSON.stringify({ schemaVersion: 6, savedAt: '2026-11-12T10:00:00.000Z', runway }))
+    const view = mount(ManualRunwayPanel)
+    await view.vm.$nextTick()
+    expect(view.text()).toContain('Enter its ICAO location indicator or choose')
+    expect(view.text()).toContain('Old field')
+    expect(summary(view).exists()).toBe(false)
+    await view.get('#manual-runway-icao').setValue('EDXX')
+    await view.get('form').trigger('submit')
+    expect(JSON.parse(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)!).runway).toMatchObject({ aerodrome: 'EDXX', icao: 'EDXX', airportName: 'Testfield' })
+    expect(view.text()).not.toContain('Enter its ICAO location indicator or choose')
+    view.unmount()
+  })
   it('shows unknown dates for a runway draft without declared dates', async () => {
     const view = mount(ManualRunwayPanel)
     expect(view.text()).not.toContain('Unsaved declaration date check:')
-    await view.get('#manual-runway-aerodrome').setValue('TEST')
+    await view.get('#manual-runway-icao').setValue('TEST')
     expect(view.get('[aria-label="Runway date check"]').text()).toContain('Unknown: declared dates are incomplete')
     expect(view.text()).toContain('Source and currency remain unverified; NOTAM/SUP coverage is unknown')
     expect(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)).toBeNull()
@@ -375,7 +418,7 @@ describe('ManualRunwayPanel', () => {
     await fill(view)
     await view.get('form').trigger('submit')
     const stored = JSON.parse(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)!)
-    expect(stored.schemaVersion).toBe(6)
+    expect(stored.schemaVersion).toBe(7)
     expect(stored.runway.tora).toEqual({ value: 2000, unit: 'ft' })
     expect(stored.runway.lda).toEqual({ value: 550, unit: 'm' })
     expect(stored.runway.fieldElevation).toEqual({ value: -12, unit: 'ft' })
@@ -420,7 +463,7 @@ describe('ManualRunwayPanel', () => {
     await view.get('#runway-source').setValue('Test source')
     await view.get('form').trigger('submit')
     const original = JSON.parse(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)!)
-    await view.get('#manual-runway-aerodrome').setValue('OTHER')
+    await view.get('#manual-runway-icao').setValue('OTHR')
     await view.get('form').trigger('submit')
     await view.get('[aria-label="Recently used airports"]').findAll('.select-recent')[1]!.trigger('click')
     expect(summary(view).text()).toContain('Test source (user-declared, unverified)')
@@ -516,7 +559,7 @@ describe('ManualRunwayPanel', () => {
   it.each([
     ['damaged JSON', '{oops', 'damaged or invalid'],
     ['tampered values', JSON.stringify({ schemaVersion: 1, savedAt: '2026-11-12T10:00:00.000Z', runway: { aerodrome: 'TEST' } }), 'damaged or invalid'],
-    ['future version', JSON.stringify({ schemaVersion: 7, savedAt: '2026-11-12T10:00:00.000Z', runway: {} }), 'newer format version 7'],
+    ['future version', JSON.stringify({ schemaVersion: 8, savedAt: '2026-11-12T10:00:00.000Z', runway: {} }), 'newer format version 8'],
   ])('visibly ignores %s storage and lets the pilot clear it', async (_name, raw, message) => {
     localStorage.setItem(MANUAL_RUNWAY_STORAGE_KEY, raw)
     const view = mount(ManualRunwayPanel)

@@ -19,7 +19,8 @@ With a fixed check date, separate totals use the device local date for compariso
 
 | Field | Contract |
 | :--- | :--- |
-| Aerodrome, runway designator | Required trimmed text, 1–40 and 1–20 characters, no control characters |
+| ICAO location indicator | Exactly four letters A–Z, entered text is trimmed and uppercased; or the explicit "No ICAO indicator" choice, which requires the airport name |
+| Runway designator | Required trimmed text, 1–20 characters, no control characters |
 | TORA, LDA | Separate required decimal values, finite and > 0, each with explicit `m` or `ft`; optional TODA uses the same validation |
 | Decimal separator | TORA, LDA, TODA, field elevation, depth and heading accept one comma or point; repeated or mixed separators are rejected; a comma plus exactly three digits in a distance or elevation is rejected as ambiguous |
 | Airport name | Optional trimmed text, 1–60 characters, no control characters; blank means not declared |
@@ -53,6 +54,14 @@ the shared `aerodash` prefix; afterwards the Privacy view re-reads the live runw
 store from storage, so the same tab never keeps showing an erased runway as
 saved/current, while a key that could not be removed stays visible next to the
 "Erasure incomplete" alert.
+
+The saved `aerodrome` is a display and identity label: the ICAO indicator, else the airport name. Only the ICAO
+indicator selects weather: METAR/TAF surface suggestions and the saved-runway METAR wind, temperature and QNH match
+a station by it, and a runway without one never matches automatically. Record version 7 migrates version 6: a
+four-letter alphabetic aerodrome becomes the ICAO indicator; other text moves to the airport name when that is empty;
+when both exist the record is flagged `needsReview`, keeps both texts, and is not a current declaration until the pilot
+enters an indicator or chooses "No ICAO indicator". Distances, surface and verification are never changed. No airport
+database or lookup is involved.
 
 The five most recently saved or selected aerodrome and runway combinations are stored locally as complete
 manual declarations. Selecting one replaces the form after confirmation and retains

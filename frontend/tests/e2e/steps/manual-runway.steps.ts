@@ -15,7 +15,7 @@ type Entry = {
 
 async function enter(page: Page, entry: Entry) {
   const form = panel(page)
-  await form.getByLabel('Aerodrome', { exact: true }).fill(entry.aerodrome)
+  await form.getByLabel('ICAO location indicator', { exact: true }).fill(entry.aerodrome)
   await form.getByLabel('Runway designator', { exact: true }).fill(entry.designator)
   await form.getByLabel('TORA unit', { exact: true }).selectOption(entry.toraUnit)
   await form.getByLabel('TORA — takeoff run available', { exact: true }).fill(entry.tora)
@@ -69,7 +69,7 @@ Given('the pilot opens Performance', async ({ page }) => {
 Given('the browser holds {word} manual runway data', async ({ page }, kind: string) => {
   const raw = kind === 'damaged'
     ? '{"schemaVersion":1,"runway":'
-    : JSON.stringify({ schemaVersion: 7, savedAt: '2026-11-12T10:00:00.000Z', runway: { aerodrome: 'TEST' } })
+    : JSON.stringify({ schemaVersion: 8, savedAt: '2026-11-12T10:00:00.000Z', runway: { aerodrome: 'TEST' } })
   await page.goto('/')
   await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, raw])
 })
@@ -177,7 +177,7 @@ Then('no saved runway is shown', async ({ page }) => {
 
 Then('the runway form is empty', async ({ page }) => {
   const form = panel(page)
-  for (const label of ['Aerodrome', 'Runway designator', 'TORA — takeoff run available', 'LDA — landing distance available', 'Field elevation']) {
+  for (const label of ['ICAO location indicator', 'Runway designator', 'TORA — takeoff run available', 'LDA — landing distance available', 'Field elevation']) {
     await expect(form.getByLabel(label, { exact: true })).toHaveValue('')
   }
   await expect(form.getByText('Unsaved changes')).toHaveCount(0)

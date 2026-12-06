@@ -19,7 +19,7 @@ beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 function saveRunway(designator: string, heading: string) {
   const store = useManualRunwayStore()
   store.load()
-  Object.assign(store.draft, { aerodrome: 'TEST', designator, heading, tora: '800', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
+  Object.assign(store.draft, { icao: 'TEST', designator, heading, tora: '800', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
   expect(store.save()).toBe(true)
 }
 

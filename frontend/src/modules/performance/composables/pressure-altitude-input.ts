@@ -46,7 +46,7 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
   const qnhResolved = computed(() => {
     const entered = resolveQnh({ qnh: draft.qnh, qnhUnit: draft.qnhUnit }, weather.qnh)
     const metar = weather.currentMetar
-    if (entered.source !== 'none' || !metar?.values.qnh || runway.current?.record.runway.aerodrome !== metar.station) return entered
+    if (entered.source !== 'none' || !metar?.values.qnh || runway.current?.record.runway.icao !== metar.station) return entered
     return { value: { qnh: metar.values.qnh, qnhUnit: 'hPa' }, source: 'metar' as const, station: metar.station, time: metar.time }
   })
   const effectiveDraft = computed<PressureAltitudeDraft>(() => ({ ...draft, ...qnhResolved.value.value }))

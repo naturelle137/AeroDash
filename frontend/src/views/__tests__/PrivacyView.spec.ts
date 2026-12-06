@@ -450,7 +450,7 @@ describe('PrivacyView — delete-all resets the live manual runway', () => {
     const runway = useManualRunwayStore()
     runway.load()
     Object.assign(runway.draft, {
-      aerodrome: 'TEST', designator: '09', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm',
+      icao: 'TEST', designator: '09', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm',
       fieldElevation: '-12', fieldElevationUnit: 'ft', surfaceType: 'paved', surfaceCondition: 'dry',
     })
     expect(runway.save()).toBe(true)
@@ -487,7 +487,7 @@ describe('PrivacyView — delete-all resets the live manual runway', () => {
     expect(runway.saved).toBeNull()
     expect(runway.current).toBeNull()
     expect(runway.hasUnsavedChanges).toBe(false)
-    expect(runway.draft.aerodrome).toBe('')
+    expect(runway.draft.icao).toBe('')
     expect(runway.draft.tora).toBe('')
     expect(runway.storageError).toBeNull()
   })

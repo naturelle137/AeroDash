@@ -42,7 +42,7 @@ test('checks an unsaved runway declaration after a cached offline reload', async
   const path = info.outputPath(`runway-draft-${info.project.name}.png`)
   await page.screenshot({ path, animations: 'disabled' })
   await info.attach('runway-draft', { path, contentType: 'image/png' })
-  await runway.locator('#manual-runway-aerodrome').fill('TEST')
+  await runway.locator('#manual-runway-icao').fill('TEST')
   await runway.locator('#manual-runway-designator').fill('27')
   await runway.locator('#manual-runway-tora').fill('1000')
   await runway.locator('#manual-runway-lda').fill('900')
