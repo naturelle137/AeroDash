@@ -97,7 +97,7 @@ Then('the result describes entered limits without claiming flight safety', async
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 9, words: 300 },
   'prep-card-fuel': { fields: 1, words: 58 },
-  'prep-card-performance': { fields: 12, words: 441 },
+  'prep-card-performance': { fields: 12, words: 432 },
   'prep-card-weather': { fields: 13, words: 175 },
 }
 
