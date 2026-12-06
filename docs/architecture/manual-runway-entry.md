@@ -118,3 +118,5 @@ With a fixed date, the saved declaration is also checked against the device date
 The saved summary, Performance and briefing show calendar days from the check date to the pilot-declared inclusive expiry. Zero is the expiry date; negative values are past it. A missing expiry or invalid check date leaves the interval unknown. This is not a source-currency verdict.
 
 The saved summary, recent list, Performance and briefing show days to the declared effective date. Zero is that date; negative values are after it. Missing or invalid dates remain unknown. This interval does not verify the source.
+
+Saved declaration fields retain independent pilot verification against the entered source. Editing a field clears its verification; changing identity or source details clears all. Declared expiry ends all verification. Legacy whole-declaration confirmation migrates to the declared fields; unconfirmed legacy values remain unverified. Briefing output marks each unverified field.

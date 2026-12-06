@@ -239,8 +239,32 @@ it('persists a pilot verification with UTC time, bound to the record, and restor
   setActivePinia(createPinia())
   const reloaded = useManualRunwayStore()
   reloaded.load()
-  expect(reloaded.saved?.verification).toEqual({ verifiedAt: '2026-06-01T09:30:00.000Z', savedAt: '2026-06-01T08:00:00.000Z' })
+  expect(reloaded.saved?.verifiedFields?.tora).toBe('2026-06-01T09:30:00.000Z')
   expect(reloaded.verification.state).toBe('verified')
+})
+
+it('preserves other fields across a field edit, save and reload', () => {
+  const store = useManualRunwayStore()
+  store.load()
+  enterSourced(store)
+  store.save(new Date('2026-06-01T08:00:00.000Z'))
+  expect(store.verifyCurrent(new Date('2026-06-01T09:30:00.000Z'), 'tora')).toBe(true)
+  expect(store.isFieldVerified('tora')).toBe(true)
+  expect(store.isFieldVerified('lda')).toBe(false)
+  store.toggleField('tora')
+  expect(store.isFieldVerified('tora')).toBe(false)
+  store.toggleField('tora')
+  expect(store.isFieldVerified('tora')).toBe(true)
+  expect(store.verifyCurrent(new Date('2026-06-01T09:31:00.000Z'))).toBe(true)
+  store.draft.tora = '1100'
+  store.save(new Date('2026-06-01T10:00:00.000Z'))
+  expect(store.isFieldVerified('tora')).toBe(false)
+  expect(store.isFieldVerified('lda')).toBe(true)
+  setActivePinia(createPinia())
+  const reloaded = useManualRunwayStore()
+  reloaded.load()
+  expect(reloaded.isFieldVerified('tora')).toBe(false)
+  expect(reloaded.isFieldVerified('lda')).toBe(true)
 })
 
 it('clears the verification on any edit, even when the form is restored, and on a new save', () => {

@@ -203,12 +203,15 @@ export type ManualRunway = {
 
 /** Fields introduced in record version 4; earlier versions load with them undeclared. */
 const UNDECLARED_IN_V3 = { airportName: true, asda: true, slope: true } as const
-export const MANUAL_RUNWAY_RECORD_VERSION = 5 as const
+export const RUNWAY_VERIFY_FIELDS = ['tora', 'lda', 'toda', 'asda', 'heading', 'slope', 'fieldElevation', 'surface'] as const
+export type RunwayVerifyField = typeof RUNWAY_VERIFY_FIELDS[number]
+export const MANUAL_RUNWAY_RECORD_VERSION = 6 as const
 export const ManualRunwayRecordSchema = z.object({
   schemaVersion: z.literal(MANUAL_RUNWAY_RECORD_VERSION),
   savedAt: z.iso.datetime(),
   runway: ManualRunwaySchema,
   verification: z.object({ verifiedAt: z.iso.datetime(), savedAt: z.iso.datetime() }).strict().optional(),
+  verifiedFields: z.partialRecord(z.enum(RUNWAY_VERIFY_FIELDS), z.iso.datetime()).optional(),
   weatherSurface: z.union([
     z.object({ station: z.string().regex(/^[A-Z]{4}$/), time: z.iso.datetime(), source: z.literal('manual METAR').optional() }).strict(),
     z.object({ station: z.string().regex(/^[A-Z]{4}$/), time: z.iso.datetime(), source: z.literal('TAF'), validFrom: z.iso.datetime(), validTo: z.iso.datetime() }).strict(),
@@ -220,6 +223,7 @@ export type ManualRunwayRecord = {
   runway: ManualRunway
   /** Pilot confirmation against the entered source; valid only for the record whose `savedAt` it names. */
   verification?: { verifiedAt: string; savedAt: string }
+  verifiedFields?: Partial<Record<RunwayVerifyField, string>>
   weatherSurface?: { station: string; time: string; source?: 'TAF' | 'manual METAR'; validFrom?: string; validTo?: string }
 }
 
@@ -421,20 +425,27 @@ export function createManualRunwayRecord(runway: ManualRunway, savedAt: Date): M
 
 export type RunwayVerification = { state: 'unverified' } | { state: 'verified'; verifiedAt: string } | { state: 'expired'; verifiedAt: string }
 
-/** A stored verification ends with the declared inclusive expiry date; an edit writes a new record without it. */
+export function runwayFieldVerified(record: ManualRunwayRecord, field: RunwayVerifyField, today: string): boolean {
+  return runwayFreshness(record.runway, today) !== 'expired' && !!record.verifiedFields?.[field]
+}
+
 export function runwayVerification(record: ManualRunwayRecord, today: string): RunwayVerification {
-  if (!record.verification || record.verification.savedAt !== record.savedAt) return { state: 'unverified' }
-  const { verifiedAt } = record.verification
+  const fields = RUNWAY_VERIFY_FIELDS.filter(field => record.runway[field] !== undefined)
+  const times = fields.map(field => record.verifiedFields?.[field])
+  if (times.some(time => !time)) return { state: 'unverified' }
+  const verifiedAt = (times as string[]).reduce((latest, time) => time > latest ? time : latest)
   return runwayFreshness(record.runway, today) === 'expired' ? { state: 'expired', verifiedAt } : { state: 'verified', verifiedAt }
 }
 
-/** Pilot confirmation is possible only against an entered source and not past the declared expiry. */
 export function canVerifyRunway(record: ManualRunwayRecord, today: string): boolean {
   return !!record.runway.source?.trim() && runwayFreshness(record.runway, today) !== 'expired' && runwayVerification(record, today).state === 'unverified'
 }
 
-export function verifyManualRunwayRecord(record: ManualRunwayRecord, verifiedAt: Date): ManualRunwayRecord {
-  return { ...record, verification: { verifiedAt: verifiedAt.toISOString(), savedAt: record.savedAt } }
+export function verifyManualRunwayRecord(record: ManualRunwayRecord, verifiedAt: Date, field?: RunwayVerifyField): ManualRunwayRecord {
+  const fields = field ? [field] : RUNWAY_VERIFY_FIELDS.filter(key => record.runway[key] !== undefined)
+  const verifiedFields = { ...record.verifiedFields }
+  for (const key of fields) verifiedFields[key] = verifiedAt.toISOString()
+  return { ...record, verifiedFields }
 }
 
 export type ManualRunwayRecovery =
@@ -477,6 +488,14 @@ export function recoverManualRunwayRecord(raw: string | null): ManualRunwayRecov
     const legacy = z.object({ schemaVersion: z.literal(4), savedAt: z.iso.datetime(), runway: ManualRunwaySchema, weatherSurface: ManualRunwayRecordSchema.shape.weatherSurface }).strict().safeParse(value)
     if (!legacy.success) return { status: 'corrupt' }
     value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION }
+  }
+  if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === 5) {
+    const legacy = ManualRunwayRecordSchema.omit({ verifiedFields: true }).extend({ schemaVersion: z.literal(5) }).safeParse(value)
+    if (!legacy.success) return { status: 'corrupt' }
+    const { verification, ...rest } = legacy.data
+    const verifiedFields = verification?.savedAt === rest.savedAt
+      ? Object.fromEntries(RUNWAY_VERIFY_FIELDS.filter(field => rest.runway[field] !== undefined).map(field => [field, verification.verifiedAt])) : {}
+    value = { ...rest, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION, verifiedFields }
   }
   const parsed = ManualRunwayRecordSchema.safeParse(value)
   if (parsed.success && parsed.data.verification && parsed.data.verification.savedAt !== parsed.data.savedAt) delete parsed.data.verification
