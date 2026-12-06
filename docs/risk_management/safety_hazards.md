@@ -27,7 +27,7 @@ These hazards guide calculation and UX checks; listing a requirement does not pr
 **Hazard:** Incorrect fuel values due to unit confusion (L, Gal, kg, lbs).
 **Severity:** S1
 **Cause:** Aircraft manufacturers use different units for fuel mass and volume.
-**Relevant requirements:** REQ-SYS-003, REQ-UQ-005, REQ-FE-054, REQ-FE-055
+**Relevant requirements:** REQ-SYS-003, REQ-UQ-005, REQ-FE-054
 
 ### H-003: Fuel density confusion
 
@@ -149,7 +149,7 @@ These hazards guide calculation and UX checks; listing a requirement does not pr
 **Hazard:** Operation with outdated or erroneous calculation logic due to PWA caching latency.
 **Severity:** S2
 **Cause:** Critical bug fixes might not be active immediately due to Service Worker caching if not enforced.
-**Relevant requirements:** REQ-SYS-005, REQ-SYS-006, REQ-SYS-023, REQ-SYS-024
+**Relevant requirements:** REQ-SYS-005, REQ-SYS-006, REQ-SYS-024, REQ-SYS-061
 
 ---
 
