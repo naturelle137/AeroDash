@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
@@ -28,13 +29,12 @@ const { tables, inputKey, manualConfiguration } = props.step
       <p class="aircraft">{{ context.profile.registration }} — {{ context.profile.manufacturer }} {{ context.profile.model }}
         <template v-if="context.category"> · {{ context.category }}</template>
         · {{ context.profile.status === 'verified' ? 'Verified' : 'Draft' }}</p>
-      <p>Uses the aircraft, category and masses already entered in Flight Prep.
-        <RouterLink to="/fleet">Open Fleet</RouterLink> to import, review or verify performance tables.</p>
+      <p><RouterLink to="/fleet">Open Fleet</RouterLink> to import, review or verify performance tables.</p>
       <PerformanceTableBounds :tables="tables" />
     </template>
     <section class="panel" aria-labelledby="fp-performance-lookup">
       <h3 id="fp-performance-lookup">Performance lookup</h3>
-      <PerformanceStepPanel :step="step" :can-compute="context.ready && !!context.profile">
+      <PerformanceStepPanel weather-on-page :step="step" :can-compute="context.ready && !!context.profile">
         <template #masses>
           <p>Masses used <InfoPopover term="lookupMasses" /></p>
           <dl class="masses" aria-label="Masses used">
@@ -51,13 +51,17 @@ const { tables, inputKey, manualConfiguration } = props.step
           </dl>
         </template>
       </PerformanceStepPanel>
-      <AnnotationPanel v-if="notesEnabled && context.profile && context.ready" :key="context.profile.id" :aircraft-id="context.profile.id" :warnings="step.annotationWarnings.value" performance />
+      <AdvancedSection v-if="notesEnabled && context.profile && context.ready" summary="Instructor notes">
+        <AnnotationPanel v-if="notesEnabled && context.profile && context.ready" :key="context.profile.id" :aircraft-id="context.profile.id" :warnings="step.annotationWarnings.value" performance />
+      </AdvancedSection>
     </section>
-    <UnitPreferencesFieldset />
     <ManualRunwayPanel />
-    <ManualWindComponentPanel v-model="wind" :aircraft-id="context.profile?.id" :wind-limits="context.profile?.windLimits" @compared="$emit('windCompared', $event)" />
-    <CorrectionSourcePanel v-model:configuration="manualConfiguration" :profile="context.profile ?? undefined" :tables-complete="tables?.status === 'ready'"
+    <ManualWindComponentPanel v-model="wind" weather-on-page :aircraft-id="context.profile?.id" :wind-limits="context.profile?.windLimits" @compared="$emit('windCompared', $event)" />
+    <AdvancedSection summary="Units and correction sources" :active="!!manualConfiguration">
+      <UnitPreferencesFieldset />
+      <CorrectionSourcePanel v-model:configuration="manualConfiguration" :profile="context.profile ?? undefined" :tables-complete="tables?.status === 'ready'"
       :ready="context.ready" :inputs-revision="inputKey" />
+    </AdvancedSection>
   </div>
 </template>
 

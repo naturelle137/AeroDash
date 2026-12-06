@@ -78,7 +78,7 @@ When('the pilot retrieves a synthetic hourly forecast', async ({ page }) => {
   await expect(forecast).toContainText('Forecast QNH: unavailable')
   await expect(forecast).toContainText('Temperature: 20 °C')
   await expect(page.locator('#wind-speed')).toHaveValue('20')
-  await forecast.getByRole('button', { name: 'Replace wind with retrieved forecast' }).click()
+  await forecast.getByRole('button', { name: 'Replace wind: US forecast' }).click()
   await expect(page.locator('#weather-wind-speed')).toHaveValue('10')
   await expect(page.locator('#prep-card-weather')).toContainText('source fetched')
   await expect(page.locator('#prep-card-weather')).toContainText('source fetch time is not forecast issue time')
@@ -130,7 +130,7 @@ When('the pilot retrieves a synthetic global forecast', async ({ page }) => {
   await expect(forecast).toContainText('Model total cloud cover: 75% · Model visibility: 9000 m')
   await expect(forecast).toContainText('Model gust maximum during the preceding hour: 18 kt')
   await expect(page.locator('#wind-speed')).toHaveValue('20')
-  await forecast.getByRole('button', { name: 'Replace wind with global forecast' }).click()
+  await forecast.getByRole('button', { name: 'Replace wind: global forecast' }).click()
   await expect(page.locator('#weather-wind-speed')).toHaveValue('12')
 })
 Then('the global forecast evidence is captured as {string}', async ({ page, $testInfo }, width: string) => {
@@ -160,7 +160,7 @@ When('the pilot retrieves a malformed synthetic forecast', async ({ page }) => {
 Then('the malformed forecast is rejected and manual wind remains unchanged', async ({ page }) => {
   const forecast = page.getByRole('region', { name: 'Time-specific forecast' })
   await expect(forecast.getByRole('status').first()).toContainText('Malformed forecast response.')
-  await expect(forecast.getByRole('button', { name: 'Replace wind with retrieved forecast' })).toHaveCount(0)
+  await expect(forecast.getByRole('button', { name: 'Replace wind: US forecast' })).toHaveCount(0)
   await expect(page.locator('#wind-speed')).toHaveValue('20')
 })
 When('the pilot retrieves an outdated synthetic forecast', async ({ page }) => {
@@ -169,7 +169,7 @@ When('the pilot retrieves an outdated synthetic forecast', async ({ page }) => {
 Then('the outdated forecast cannot replace manual wind', async ({ page }) => {
   const forecast = page.getByRole('region', { name: 'Time-specific forecast' })
   await expect(forecast).toContainText('OUTDATED')
-  await expect(forecast.getByRole('button', { name: 'Replace wind with retrieved forecast' })).toBeDisabled()
+  await expect(forecast.getByRole('button', { name: 'Replace wind: US forecast' })).toBeDisabled()
   await expect(page.locator('#wind-speed')).toHaveValue('20')
 })
 Then('the outdated forecast evidence is captured as {string}', async ({ page, $testInfo }, width: string) => {
@@ -191,11 +191,11 @@ When('the pilot retrieves a synthetic DWD forecast', async ({ page }) => {
   await expect(forecast).toContainText('DWD ICON forecast hour')
   await expect(forecast).toContainText('ISA-derived model altimeter-setting estimate: 1013')
   await expect(forecast).toContainText('not official aviation QNH')
-  await forecast.getByRole('button', { name: 'Replace QNH with derived model estimate' }).click()
+  await forecast.getByRole('button', { name: 'Replace QNH: derived model estimate' }).click()
   await expect(page.getByText(/ISA-derived model estimate from surface pressure/).first()).toBeVisible()
   await expect(forecast).toContainText('Wind: unavailable')
   await expect(page.locator('#wind-speed')).toHaveValue('20')
-  await forecast.getByRole('button', { name: 'Replace temperature with DWD ICON forecast' }).click()
+  await forecast.getByRole('button', { name: 'Replace temperature: DWD ICON forecast' }).click()
 })
 Then('the DWD forecast evidence is captured as {string}', async ({ page, $testInfo }, width: string) => {
   const path = $testInfo.outputPath(`dwd-forecast-${width}.png`)

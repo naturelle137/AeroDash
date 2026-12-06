@@ -1,4 +1,4 @@
-@performance
+@performance @advanced-open
 Feature: Correction source assessment
   Synthetic Test aircraft and runway values prove browser wiring only. The type designator and
   mass match the supplied S4 manual; the data are not operational validation.

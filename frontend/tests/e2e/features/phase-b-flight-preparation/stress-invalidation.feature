@@ -1,4 +1,4 @@
-@performance @flight-prep
+@performance @flight-prep @advanced-open
 Feature: Current results under rapid preparation changes
   Synthetic aircraft and distances test software wiring only.
 

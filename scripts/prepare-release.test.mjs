@@ -22,9 +22,12 @@ for (const [branch, expected] of [
     try {
       execFileSync('git', ['init', '-q', '-b', branch], { cwd });
       writeFileSync(join(cwd, 'package.json'), '{"name":"test","version":"0.3.0-alpha"}\n');
+      mkdirSync(join(cwd, 'frontend'));
+      writeFileSync(join(cwd, 'frontend/package.json'), '{"name":"frontend","version":"0.3.0-alpha"}\n');
       const result = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
       assert.equal(result.status, expected ? 0 : 1, result.stderr);
       assert.equal(JSON.parse(readFileSync(join(cwd, 'package.json'))).version, expected ?? '0.3.0-alpha');
+      assert.equal(JSON.parse(readFileSync(join(cwd, 'frontend/package.json'))).version, expected ?? '0.3.0-alpha');
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
@@ -55,6 +58,8 @@ function releaseRepo(fragments) {
   const cwd = mkdtempSync(join(tmpdir(), 'aerodash-fragments-'));
   execFileSync('git', ['init', '-q', '-b', 'release/v1.0.0'], { cwd });
   writeFileSync(join(cwd, 'package.json'), '{"name":"test","version":"0.9.0"}\n');
+  mkdirSync(join(cwd, 'frontend'));
+  writeFileSync(join(cwd, 'frontend/package.json'), '{"name":"frontend","version":"0.9.0"}\n');
   writeFileSync(join(cwd, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n- Existing bullet.\n\n## [0.9.0] - 2026-01-01\n\n- Old.\n');
   mkdirSync(join(cwd, 'changelog.d'));
   writeFileSync(join(cwd, 'changelog.d/README.md'), 'Docs, not a fragment\n');
@@ -94,6 +99,7 @@ for (const [name, text] of [
       assert.notEqual(result.status, 0);
       assert.match(result.stderr, new RegExp(name.replace('.', '\\.')));
       assert.equal(JSON.parse(readFileSync(join(cwd, 'package.json'))).version, '0.9.0');
+      assert.equal(JSON.parse(readFileSync(join(cwd, 'frontend/package.json'))).version, '0.9.0');
       assert.ok(readFileSync(join(cwd, 'CHANGELOG.md'), 'utf8').includes('- Existing bullet.\n\n## [0.9.0]'));
       assert.ok(readdirSync(join(cwd, 'changelog.d')).includes('ok.md'));
     } finally {

@@ -355,7 +355,7 @@ function applyPassengerProfile(event: Event): void {
   box-shadow: 0 0 0 2px var(--color-critical-bg, #ffebee);
 }
 
-.mass-station-input--error .mass-station-input__field {
+.mass-station-input--error .mass-station-input__control :deep(.mass-station-input__field) {
   background: var(--color-critical-bg, #ffebee);
   color: var(--color-critical, #c62828);
 }
@@ -514,7 +514,7 @@ function applyPassengerProfile(event: Event): void {
   cursor: not-allowed;
 }
 
-.mass-station-input__field {
+.mass-station-input__control :deep(.mass-station-input__field) {
   /* widened from 5rem so 4+ digit loads (e.g. avgas in lb) read with
      tabular-nums without cramped precision typing under turbulence. */
   width: 7rem;
@@ -530,13 +530,13 @@ function applyPassengerProfile(event: Event): void {
   -moz-appearance: textfield;
 }
 
-.mass-station-input__field:focus {
+.mass-station-input__control :deep(.mass-station-input__field:focus) {
   outline: 2px solid var(--color-focus, #1976d2);
   outline-offset: -2px;
 }
 
-.mass-station-input__field::-webkit-inner-spin-button,
-.mass-station-input__field::-webkit-outer-spin-button {
+.mass-station-input__control :deep(.mass-station-input__field::-webkit-inner-spin-button),
+.mass-station-input__control :deep(.mass-station-input__field::-webkit-outer-spin-button) {
   -webkit-appearance: none;
   margin: 0;
 }
@@ -548,7 +548,7 @@ function applyPassengerProfile(event: Event): void {
     box-sizing: border-box;
   }
 
-  .mass-station-input__field {
+  .mass-station-input__control :deep(.mass-station-input__field) {
     flex: 1 1 auto;
     width: auto;
     min-width: 0;

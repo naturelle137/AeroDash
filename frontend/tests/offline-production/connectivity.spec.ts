@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('browser connectivity gates retrieval and preserves manual inputs', async ({ page, context }, info) => {
   await page.goto('/mass-balance')

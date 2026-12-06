@@ -13,6 +13,11 @@ Feature: Weather-first inputs
     And the weather-first evidence is captured as "online-<width>"
     When the pilot types temperature "30" in Performance
     Then Performance states that its temperature overrides Weather
+    When the pilot overrides the takeoff headwind with "-3" kt in Performance
+    Then Performance shows "-3" kt as the active takeoff headwind override
+    And the weather-first evidence is captured as "override-<width>"
+    When the pilot follows the temperature link to Weather
+    Then the Weather temperature field has focus
 
     Examples:
       | width | height |

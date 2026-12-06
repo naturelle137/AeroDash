@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 // Synthetic 750 kg BEM + 100 kg payload + 50 kg fuel. Linear table formula:
 // 100 + phaseIndex*100 + mass-800 + PA/100 + temperature (metres).
@@ -121,8 +124,8 @@ test('complete current briefing pack with chart, persistent action and native st
   }, { stamp, time: observed.toISOString() })
   await page.locator('#weather-icao').fill('EDDF')
   await page.getByRole('button', { name: 'Check METAR' }).click()
-  await page.getByRole('button', { name: 'Replace temperature with METAR' }).click()
-  await page.getByRole('button', { name: 'Replace wind with METAR' }).click()
+  await page.getByRole('button', { name: 'Replace temperature: METAR' }).click()
+  await page.getByRole('button', { name: 'Replace wind: METAR' }).click()
   await context.setOffline(true)
   await action.click()
   const weather = preview.getByRole('region', { name: 'Current weather' })

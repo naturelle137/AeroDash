@@ -1,0 +1,115 @@
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { defineComponent, h, nextTick } from 'vue'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
+import { usePerformanceStep, type PerformanceStep } from '../composables/performance-step'
+import ManualWindComponentPanel from './ManualWindComponentPanel.vue'
+import PerformanceStepPanel from './PerformanceStepPanel.vue'
+
+beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
+
+const stubs = { RouterLink: true }
+function render(weatherOnPage = true) {
+  let step!: PerformanceStep
+  const view = mount(defineComponent({
+    setup() {
+      step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
+      return () => h(PerformanceStepPanel, { step, canCompute: false, weatherOnPage })
+    },
+  }), { global: { stubs } })
+  const section = (summary: string) => view.findAll('details.advanced-section').filter((d) => d.get('summary').text().startsWith(summary))
+  return { view, step, section }
+}
+const isOpen = (d: { element: Element }) => (d.element as HTMLDetailsElement).open
+
+describe('temperature entered once in Weather', () => {
+  it('shows the Weather value and its source read-only, with the override collapsed', async () => {
+    const weather = useWeatherInputsStore()
+    weather.temperature = '15'
+    const { view, step, section } = render()
+    expect(view.get('#performance-temperature-used').text()).toBe('Temperature used: 15 °C')
+    expect(view.get('#performance-temperature-source').text()).toContain('From Weather (manual entry)')
+    expect(view.get('a[href="#weather-temperature"]').text()).toBe('Edit temperature in Weather')
+    const [override] = section('Temperature override')
+    expect(isOpen(override!)).toBe(false)
+    expect(override!.text()).not.toContain('active')
+    expect(step.temperatureResolved.value).toMatchObject({ value: '15', source: 'weather' })
+  })
+
+  it('lets the override win, keeps it visible and leaves Weather untouched', async () => {
+    const weather = useWeatherInputsStore()
+    weather.temperature = '15'
+    const { view, step, section } = render()
+    await view.get('#performance-temperature').setValue('30')
+    expect(view.get('#performance-temperature-used').text()).toBe('Temperature used: 30 °C')
+    expect(view.get('#performance-temperature-source').text()).toContain('overrides the Weather value')
+    expect(section('Temperature override')[0]!.get('summary').text()).toContain('· active')
+    expect(step.temperatureResolved.value).toMatchObject({ value: '30', source: 'manual' })
+    expect(weather.temperature).toBe('15')
+    await view.get('#performance-temperature').setValue('')
+    expect(view.get('#performance-temperature-used').text()).toBe('Temperature used: 15 °C')
+  })
+
+  it('opens the override for a restored Performance-typed temperature and headwind', async () => {
+    const { view, step, section } = render()
+    step.temperature.value = '21'
+    step.corrections.landing.headwind = '-3'
+    await nextTick()
+    expect(isOpen(section('Temperature override')[0]!)).toBe(true)
+    const [takeoff, landing] = section('Headwind override')
+    expect([isOpen(takeoff!), isOpen(landing!)]).toEqual([false, true])
+    expect(view.get('[data-headwind-used="takeoff"]').text()).toContain('Not entered')
+    expect(view.get('[data-headwind-used="landing"]').text()).toContain('-3 kt (override)')
+  })
+
+  it('never feeds the Weather wind into the headwind correction', () => {
+    Object.assign(useWeatherInputsStore().wind, { windDirection: '270', windSpeed: '20' })
+    const { step } = render()
+    expect([step.corrections.takeoff.headwind, step.corrections.landing.headwind]).toEqual(['', ''])
+  })
+
+  it('keeps the range warning and its confirmation outside the collapsed override', () => {
+    useWeatherInputsStore().temperature = '60'
+    const { view } = render()
+    const warning = view.get('[data-warning="WARN-UI-001"]')
+    expect(warning.text()).toContain('Confirm temperature 60 °C entry')
+    expect(warning.element.closest('details')).toBeNull()
+  })
+
+  it('starts the override open without a Weather link when no Weather card is on the page', () => {
+    const { view, section } = render(false)
+    expect(isOpen(section('Temperature override')[0]!)).toBe(true)
+    expect(view.find('.weather-link').exists()).toBe(false)
+  })
+})
+
+describe('wind entered once in Weather', () => {
+  const panel = () => mount(ManualWindComponentPanel, { props: { weatherOnPage: true }, global: { stubs } })
+
+  it('shows the Weather wind and its source read-only with the override collapsed', () => {
+    Object.assign(useWeatherInputsStore().wind, { windDirection: '330', windSpeed: '20' })
+    const view = panel()
+    expect(view.get('#wind-used').text()).toBe('Wind used: from 330°, 20 kt')
+    expect(view.text()).toContain('Wind from Weather (manual entry)')
+    expect(view.get('a[href="#weather-wind-direction"]').text()).toBe('Edit wind in Weather')
+    expect((view.get('details.advanced-section').element as HTMLDetailsElement).open).toBe(false)
+  })
+
+  it('lets a typed wind override Weather and stay open', async () => {
+    Object.assign(useWeatherInputsStore().wind, { windDirection: '330', windSpeed: '20' })
+    const view = panel()
+    await view.get('#wind-speed').setValue('8')
+    expect(view.get('#wind-used').text()).toBe('Wind used: direction not entered, 8 kt')
+    expect(view.text()).toContain('overrides the Weather wind')
+    expect(view.get('details.advanced-section summary').text()).toContain('· active')
+  })
+
+  it('shows errors in the Weather wind outside the collapsed override', () => {
+    Object.assign(useWeatherInputsStore().wind, { windDirection: '999', windSpeed: '20' })
+    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true }, global: { stubs } })
+    const error = view.find('#wind-windDirection-error')
+    expect(error.exists()).toBe(true)
+    expect(error.element.closest('details')).toBeNull()
+  })
+})

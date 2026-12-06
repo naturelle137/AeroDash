@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 // All numbers below are synthetic arithmetic inputs, not POH/AFM data.
 test('persisted fleet tank inputs feed the session-only fuel plan online and cached offline', async ({

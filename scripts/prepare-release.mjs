@@ -8,8 +8,10 @@ if (!match || match[4]?.split('.').some((part) => /^\d+$/.test(part))) {
   throw new Error('Expected release/v<X.Y.Z>[-<pre>] or hotfix/v<X.Y.Z>[-<pre>]: no numeric prerelease counter (-alpha.N), no build metadata');
 }
 const version = branch.slice(branch.indexOf('/v') + 2);
-const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
-manifest.version = version;
+const manifests = ['package.json', 'frontend/package.json'].map((path) => ({
+  path, value: JSON.parse(readFileSync(path, 'utf8')),
+}));
+for (const manifest of manifests) manifest.value.version = version;
 // Validate every fragment before any file is written.
 const fragments = collectFragments('changelog.d');
 let changelog = null;
@@ -23,5 +25,5 @@ const rolled = changelog === null
   : rollChangelog(changelog, fragments.sections, version, new Date().toISOString().slice(0, 10));
 if (rolled) writeFileSync('CHANGELOG.md', rolled);
 removeFragments('changelog.d', fragments.files);
-writeFileSync('package.json', `${JSON.stringify(manifest, null, 2)}\n`);
-console.log(`Prepared package.json and CHANGELOG.md for v${version}`);
+for (const { path, value } of manifests) writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+console.log(`Prepared root and frontend package versions and CHANGELOG.md for v${version}`);

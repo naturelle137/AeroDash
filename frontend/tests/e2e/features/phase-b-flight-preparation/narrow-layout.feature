@@ -1,4 +1,4 @@
-@performance @offline @narrow-layout
+@performance @offline @narrow-layout @advanced-open
 Feature: Flight preparation fits a narrow viewport
   Synthetic aircraft and obstacle entries test layout only.
 

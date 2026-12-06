@@ -235,7 +235,7 @@ describe('Flight Preparation units', () => {
     await flushPromises()
     const offered = panel.findAll('button').map(button => button.text()).filter(text => text.startsWith('Replace '))
     expect(offered).toHaveLength(3)
-    for (const text of offered) expect(text).toMatch(/\d (?:kt|m\/s|°C|hPa)\)$/)
+    for (const text of offered) expect(text).toMatch(/\d (?:kt|m\/s|°C|hPa)$/)
     panel.unmount()
     vi.unstubAllGlobals()
   })

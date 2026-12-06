@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import InputHelp from './InputHelp.vue'
+import WeatherLink from './WeatherLink.vue'
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import { computed, onScopeDispose, reactive, watch } from 'vue'
 import { useNotificationsStore } from '@/stores/notifications.store'
@@ -15,7 +18,7 @@ import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-pref
 import { computeWindComponents, convertWindSpeedText, windComponentsInUnit, WIND_SPEED_UNITS, type WindReference, type VariationDirection, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
 
 const units = useLoadedUnitPreferences()
-const props = defineProps<{ aircraftId?: string; windLimits?: AircraftProfileWindLimit[] }>()
+const props = defineProps<{ aircraftId?: string; windLimits?: AircraftProfileWindLimit[]; weatherOnPage?: boolean }>()
 const emit = defineEmits<{ compared: [complete: boolean] }>()
 const weather = useWeatherInputsStore()
 const runwayStore = useManualRunwayStore()
@@ -87,6 +90,14 @@ const gustResult = computed(() => effective.value.gustSpeed?.trim() ? computeWin
 const result = computed(() => computeWindComponents(effective.value))
 // Reported from the comparison inputs themselves: input errors can be suppressed or never raised.
 watch(() => result.value.status === 'valid' && gustResult.value?.status !== 'invalid', complete => emit('compared', complete), { immediate: true, flush: 'sync' })
+const overridden = computed(() => [input.value.windDirection, input.value.windSpeed, input.value.gustSpeed].some(text => !!text?.trim()))
+const usedWind = computed(() => {
+  const { windDirection, windSpeed, unit, gustSpeed } = effective.value
+  if (!windDirection.trim() && !windSpeed.trim()) return 'Not entered'
+  const direction = windDirection.trim() ? `from ${windDirection.trim()}°` : 'direction not entered'
+  const speed = windSpeed.trim() ? `${windSpeed.trim()} ${unit}` : 'speed not entered'
+  return `${direction}, ${speed}${gustSpeed?.trim() ? `, gust ${gustSpeed.trim()} ${unit}` : ''}`
+})
 const errors = computed<Partial<Record<WindComponentField, string>>>(() => result.value.status === 'invalid' ? result.value.errors : {})
 const describedBy = (field: WindComponentField) => errors.value[field] ? `wind-${field}-error` : undefined
 const WIND_FIELD_TEXT: Record<WindComponentField, () => string> = {
@@ -116,9 +127,10 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
   <section class="panel" aria-labelledby="manual-wind-heading">
     <h3 id="manual-wind-heading">Manual wind components</h3>
     <InfoPopover term="windComponents" />
-    <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong> Enter the runway heading and the wind you obtained from an
-      official source. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
-      heading is not derived from the designator, and nothing here changes performance results.</p>
+    <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong></p>
+    <InputHelp label="Wind components">Enter the runway heading, and the wind you obtained from an
+      official source in Weather or as an override here. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
+      heading is not derived from the designator, and nothing here changes performance results.</InputHelp>
     <div class="fields">
       <div class="field">
         <label for="wind-runway-heading">Runway heading (°, 1–360)</label> <InfoPopover term="runwayHeading" />
@@ -132,10 +144,6 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
         </select>
       </div>
       <div class="field">
-        <label for="wind-direction">Wind from (°, 1–360)</label> <InfoPopover term="windDirection" />
-        <input id="wind-direction" v-model="input.windDirection" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source !== 'manual' && wind.source !== 'none' ? wind.value.windDirection : ''"
-          :aria-invalid="!!errors.windDirection" :aria-describedby="describedBy('windDirection')" />
-        <p v-if="errors.windDirection" id="wind-windDirection-error" class="field-error">{{ errors.windDirection }}</p>
         <label for="wind-reference">Wind direction reference</label>
         <select id="wind-reference" v-model="windReferenceModel" :disabled="retrieved">
           <option v-for="ref in (['not-stated', 'magnetic', 'true'] as const)" :key="ref" :value="ref">{{ REFERENCE_LABEL[ref] }}</option>
@@ -153,6 +161,23 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
         </select>
         <p v-if="errors.variation" id="wind-variation-error" class="field-error">{{ errors.variation }}</p>
       </div>
+    </div>
+    <div class="used-wind">
+      <p id="wind-used">Wind used: <strong>{{ usedWind }}</strong></p>
+      <p class="source-note">{{ provenance }}</p>
+      <p v-if="gustSource === 'retrieved'" id="wind-gust-help">METAR gust (retrieved, unverified); type a gust to replace it.</p>
+      <p v-if="errors.windDirection" id="wind-windDirection-error" class="field-error">{{ errors.windDirection }}</p>
+      <p v-if="errors.windSpeed" id="wind-windSpeed-error" class="field-error">{{ errors.windSpeed }}</p>
+      <p v-if="errors.unit" id="wind-unit-error" class="field-error">{{ errors.unit }}</p>
+      <p v-if="gustResult?.status === 'invalid'" class="field-error">Gust comparison unavailable: check gust, direction and runway heading.</p>
+      <WeatherLink v-if="weatherOnPage" target="weather-wind-direction">Edit wind in Weather</WeatherLink>
+    </div>
+    <AdvancedSection summary="Wind override (optional)" :active="overridden" :start-open="!weatherOnPage">
+      <div class="field">
+        <label for="wind-direction">Wind from (°, 1–360)</label> <InfoPopover term="windDirection" />
+        <input id="wind-direction" v-model="input.windDirection" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source !== 'manual' && wind.source !== 'none' ? wind.value.windDirection : ''"
+          :aria-invalid="!!errors.windDirection" :aria-describedby="describedBy('windDirection')" />
+      </div>
       <div class="field value-unit">
         <div class="field">
           <label for="wind-speed">Wind speed</label> <InfoPopover term="windSpeed" />
@@ -165,8 +190,6 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
             <option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option>
           </select>
         </div>
-        <p v-if="errors.windSpeed" id="wind-windSpeed-error" class="field-error">{{ errors.windSpeed }}</p>
-        <p v-if="errors.unit" id="wind-unit-error" class="field-error">{{ errors.unit }}</p>
       </div>
       <div class="field">
         <label for="wind-gust">Gust speed (optional, same unit)</label>
@@ -174,11 +197,9 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
           <input id="wind-gust" v-model="input.gustSpeed" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source === 'weather' ? wind.value.gustSpeed : ''" :aria-invalid="gustResult?.status === 'invalid'" aria-describedby="wind-gust-help" />
           <span class="unit-note">{{ unitModel }}</span>
         </div>
-        <p id="wind-gust-help">{{ gustSource === 'retrieved' ? 'METAR gust (retrieved, unverified); type a gust to replace it.' : 'Pilot-entered gust; re-enter after changing wind direction, speed or unit.' }}</p>
-        <p v-if="gustResult?.status === 'invalid'" class="field-error">Gust comparison unavailable: check gust, direction and runway heading.</p>
+        <p v-if="gustSource !== 'retrieved'" id="wind-gust-help">Pilot-entered gust; re-enter after changing wind direction, speed or unit.</p>
       </div>
-    </div>
-    <p class="source-note">{{ provenance }}</p>
+    </AdvancedSection>
     <div role="status" aria-label="Wind components" class="result">
       <template v-if="result.status === 'valid'">
         <p v-if="Number(effective.windSpeed.replace(',', '.')) === 0">Calm wind (0 {{ result.unit }}).</p>
@@ -227,8 +248,8 @@ p { line-height: 1.6; overflow-wrap: anywhere; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
 .field { display: grid; gap: .5rem; align-content: start; min-width: 0; }
 .value-unit { display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.used-wind { display: grid; gap: .25rem; justify-items: start; }
 .unit-note { min-height: 44px; display: flex; align-items: center; }
-.value-unit > p { grid-column: 1 / -1; }
 .value-unit select { max-width: 6rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 input, select { font: inherit; padding: .75rem; min-height: 44px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-surface); color: inherit; min-width: 0; box-sizing: border-box; width: 100%; }
@@ -245,7 +266,6 @@ dd { margin: .25rem 0 0; font-size: 1.25rem; font-weight: 700; }
 </style>
 
 <style scoped>
-@media (max-width: 767.98px) {
-  input, select { scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
-}
+/* Keyboard focus must not leave a control under the floating briefing action. */
+a, input, select, .panel :deep(summary) { scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
 </style>

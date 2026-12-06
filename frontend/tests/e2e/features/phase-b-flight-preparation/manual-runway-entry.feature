@@ -1,4 +1,4 @@
-@performance @offline
+@performance @offline @advanced-open
 Feature: Offline manual runway entry
   Synthetic runway values prove browser wiring and storage, never airport data or a runway assessment.
 

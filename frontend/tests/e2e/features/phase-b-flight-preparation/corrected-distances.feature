@@ -1,4 +1,4 @@
-@performance
+@performance @advanced-open
 Feature: Corrected takeoff and landing distances
   Synthetic distances prove browser wiring only. The registration and mass match the one accepted
   manual excerpt so the correction rules are reachable; the table values are not POH data.

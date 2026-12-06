@@ -1,3 +1,4 @@
+@advanced-open
 Feature: Try an alternative load without changing the saved plan
   As an instructor
   I want to demonstrate an alternative load on a scratch copy

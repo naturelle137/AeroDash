@@ -91,3 +91,53 @@ Then('the result describes entered limits without claiming flight safety', async
   await page.screenshot({ path: $testInfo.outputPath('within-limits.png'), fullPage: false })
   await $testInfo.attach('within-limits', { path: $testInfo.outputPath('within-limits.png'), contentType: 'image/png' })
 })
+
+// Visible fields and words per section before any entry. Lower a budget when a
+// section gets leaner; raising one needs an equal cut elsewhere.
+const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
+  'prep-card-mb': { fields: 9, words: 300 },
+  'prep-card-fuel': { fields: 1, words: 58 },
+  'prep-card-performance': { fields: 21, words: 550 },
+  'prep-card-weather': { fields: 13, words: 175 },
+}
+
+Then('each Flight Prep section shows at most its budgeted fields and words', async ({ page, $testInfo }) => {
+  await expect(page.locator('#prep-card-performance')).toBeVisible()
+  const measured = await page.evaluate((ids) => Object.fromEntries(ids.map((id) => {
+    const section = document.getElementById(id)!
+    const visible = (element: Element) => element.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })
+    const fields = [...section.querySelectorAll('input:not([type=hidden]), select, textarea')].filter(visible).length
+    return [id, { fields, words: section.innerText.split(/\s+/).filter(Boolean).length }]
+  })), Object.keys(SECTION_BUDGETS))
+  for (const [id, budget] of Object.entries(SECTION_BUDGETS)) {
+    expect.soft(measured[id].fields, `${id} visible fields`).toBeLessThanOrEqual(budget.fields)
+    expect.soft(measured[id].words, `${id} words`).toBeLessThanOrEqual(budget.words)
+  }
+  // Tall viewport keeps sticky bars from covering the stitched card captures.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 4000 })
+  for (const id of ['prep-card-fuel', 'prep-card-weather']) {
+    const path = $testInfo.outputPath(`${id}.png`)
+    await page.locator(`#${id}`).screenshot({ path, animations: 'disabled' })
+    await $testInfo.attach(id, { path, contentType: 'image/png' })
+  }
+})
+
+Then('every load station shows its steppers beside a centred mass field', async ({ page, $testInfo }) => {
+  const controls = page.locator('.mass-station-input__control')
+  await expect(controls.first()).toBeVisible()
+  for (const control of await controls.all()) {
+    const layout = await control.evaluate((element) => {
+      const box = element.getBoundingClientRect()
+      const field = element.querySelector('input')!
+      return {
+        textAlign: getComputedStyle(field).textAlign,
+        borderTop: getComputedStyle(field).borderTopWidth,
+        clipped: [...element.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().right > box.right + 1).length,
+      }
+    })
+    expect(layout).toEqual({ textAlign: 'center', borderTop: '0px', clipped: 0 })
+  }
+  await controls.first().scrollIntoViewIfNeeded()
+  await page.screenshot({ path: $testInfo.outputPath('station-steppers.png') })
+  await $testInfo.attach('station-steppers', { path: $testInfo.outputPath('station-steppers.png'), contentType: 'image/png' })
+})

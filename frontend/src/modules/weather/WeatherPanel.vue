@@ -4,6 +4,7 @@ import { useConnectivityStore } from '@/modules/connectivity/connectivity.store'
 const { online } = useConnectivityStore()
 import TafView from './TafView.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 import type { TafWind } from './taf-surface'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
@@ -33,6 +34,12 @@ function applyTaf(): void {
   if (!current || !selected || selected <= Date.now() || selected < Date.parse(current.validFrom) || selected >= Date.parse(current.validTo)) return
   emit('apply', 'wind', { wind: current.wind }, `TAF ${current.station} via wxdecoder.com, issued ${current.issued}, valid ${current.validFrom} to ${current.validTo}, forecast for ${new Date(selected).toISOString()}`)
 }
+// METAR values shown only as observations: no applicable TAF or model forecast covers them.
+const observationOnly = computed(() => {
+  const current = report.value
+  if (!current || current.stale) return []
+  return (['wind', 'temperature', 'qnh'] as const).filter((field) => values.value[field] && !((field === 'wind' && applicableTaf.value && current.station === applicableTaf.value.station) || (props.selection?.location === current.station && props.selection.forecast[field])))
+})
 const values = computed(() => report.value && !report.value.stale ? metarValues(report.value.raw) : {})
 function apply(field: WeatherField): void {
   const current = report.value
@@ -156,7 +163,6 @@ async function check(): Promise<void> {
     <p>For education and situational awareness only, not an official briefing or a go/no-go authority. Obtain required weather from an authorised briefing source.</p>
     <fieldset class="inputs">
       <legend>Weather inputs for Flight Prep (this session only)</legend>
-      <p>Enter temperature, wind and QNH once; Performance reuses them unless you enter a value there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast are retrieved and unverified.</p>
       <div class="grid">
         <label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
         <label>Weather temperature unit<select :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
@@ -178,6 +184,7 @@ async function check(): Promise<void> {
         <template v-if="inputs.sourceOf(field)">{{ field }} source: {{ inputs.sourceOf(field) }} (retrieved, unverified)<template v-if="field === 'wind'"> — wind direction is true (reference of METAR, TAF and model wind)</template></template>
       </p>
       <InputHelp :label="infoTerm('windReference').label">{{ infoTerm('windReference').explanation }}</InputHelp>
+      <InputHelp label="Weather inputs">Enter temperature, wind and QNH once; Performance reuses them unless you set an override there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast are retrieved and unverified. Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR, TAF and model wind directions are true; declare the runway heading reference in Performance and enter a magnetic variation yourself if it is magnetic. Verify all values with an authorised source.</InputHelp>
       <button type="button" @click="inputs.clear()">Clear weather inputs</button>
     </fieldset>
     <form @submit.prevent="check">
@@ -190,32 +197,39 @@ async function check(): Promise<void> {
     </form>
     <p role="status">{{ online ? message : 'Offline: METAR retrieval is unavailable.' }}</p>
     <div v-if="report">
-      <p>Station: {{ report.station }} · Observed: {{ report.time }} UTC{{ report.stale ? ' · OUTDATED' : '' }}</p>
-      <p>{{ report.raw }}</p>
+      <p>METAR {{ report.station }} via wxdecoder.com · Observed: {{ report.time }} UTC ({{ age(report.time) }}){{ report.stale ? ' · OUTDATED' : '' }}</p>
       <div v-if="!report.stale" class="entry" aria-label="Apply observation to Flight Prep">
-        <button v-if="values.wind && !(applicableTaf && report.station === applicableTaf.station)" type="button" @click="apply('wind')">Replace wind with METAR ({{ values.wind.direction || 'calm' }} / {{ values.wind.speed }} {{ values.wind.unit }})</button>
-        <button v-if="values.temperature" type="button" @click="apply('temperature')">Replace temperature with METAR ({{ values.temperature }} °C)</button>
-        <button v-if="values.qnh" type="button" @click="apply('qnh')">Replace QNH with METAR ({{ values.qnh }} hPa)</button>
+        <button v-if="values.wind && !(applicableTaf && report.station === applicableTaf.station)" type="button" @click="apply('wind')">Replace wind: METAR {{ values.wind.direction || 'calm' }} / {{ values.wind.speed }} {{ values.wind.unit }}</button>
+        <button v-if="values.temperature" type="button" @click="apply('temperature')">Replace temperature: METAR {{ values.temperature }} °C</button>
+        <button v-if="values.qnh" type="button" @click="apply('qnh')">Replace QNH: METAR {{ values.qnh }} hPa</button>
       </div>
-      <template v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
-        <p v-if="!report.stale && values[field] && !((field === 'wind' && applicableTaf && report.station === applicableTaf.station) || (props.selection?.location === report.station && props.selection.forecast[field]))">{{ field }}: no forecast available — this is a METAR observation from {{ report.station }}, observed {{ report.time }} UTC ({{ age(report.time) }}).</p>
-      </template>
-      <p>Weather data via <a href="https://wxdecoder.com">wxdecoder.com</a>. Sources: NOAA/NWS Aviation Weather Center, National Weather Service and FAA.</p>
+      <p v-if="observationOnly.length">No forecast for {{ observationOnly.join(', ') }}: METAR observation only.</p>
+      <AdvancedSection summary="Raw METAR and sources">
+        <div class="details">
+          <p>{{ report.raw }}</p>
+          <p>Weather data via <a href="https://wxdecoder.com">wxdecoder.com</a>. Sources: NOAA/NWS Aviation Weather Center, National Weather Service and FAA.</p>
+        </div>
+      </AdvancedSection>
     </div>
-    <div v-if="applicableTaf" class="entry" aria-label="Apply forecast wind to Flight Prep">
-      <button type="button" @click="applyTaf">Replace wind with TAF forecast ({{ applicableTaf.wind.direction || 'calm' }} / {{ applicableTaf.wind.speed }} {{ applicableTaf.wind.unit }})</button>
-      <p>Forecast wind from TAF {{ applicableTaf.station }}, issued {{ applicableTaf.issued }} UTC ({{ age(applicableTaf.issued) }}), valid {{ applicableTaf.validFrom }} to {{ applicableTaf.validTo }} UTC, for selected flight time {{ new Date(props.selection!.time).toISOString() }}. Forecast, not an observation. Temperature and QNH are not taken from the TAF.</p>
+    <div v-if="applicableTaf" class="taf-applicable" aria-label="Apply forecast wind to Flight Prep">
+      <p>TAF {{ applicableTaf.station }} wind · issued {{ applicableTaf.issued }} UTC ({{ age(applicableTaf.issued) }}) · valid {{ applicableTaf.validFrom }} to {{ applicableTaf.validTo }} UTC · forecast, not an observation</p>
+      <button type="button" @click="applyTaf">Replace wind: TAF {{ applicableTaf.wind.direction || 'calm' }} / {{ applicableTaf.wind.speed }} {{ applicableTaf.wind.unit }}</button>
+      <AdvancedSection summary="TAF wind details">
+        <p class="details">Forecast wind for selected flight time {{ new Date(props.selection!.time).toISOString() }}. Temperature and QNH are not taken from the TAF.</p>
+      </AdvancedSection>
     </div>
     <p v-if="report && taf && report.station !== taf.station" role="alert">The METAR station {{ report.station }} differs from the TAF station {{ taf.station }}.</p>
     <TafView embedded :flight-time="props.selection?.time" @forecast="emit('forecast', $event)" @wind="taf = $event" />
-    <form @submit.prevent="useManualMetar">
-      <label for="manual-metar">Paste METAR for runway surface</label>
-      <textarea id="manual-metar" v-model="manualMetar" rows="3" @input="clearReport(); manualMessage = ''" />
-      <button type="submit">Use pasted METAR</button>
-      <p v-if="manualMessage" role="status">{{ manualMessage }}</p>
-    </form>
-    <p>Liquid precipitation may suggest a runway surface condition; verify the actual runway condition.</p>
-    <p>Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR, TAF and model wind directions are true; declare the runway heading reference in Performance and enter a magnetic variation yourself if it is magnetic. A retrieved METAR gust is compared with the aircraft gust limit only; gusts never change performance. Verify all values with an authorised source.</p>
+    <AdvancedSection summary="Runway surface from pasted METAR (optional)" :active="!!manualMetar || !!manualMessage">
+      <form class="details" @submit.prevent="useManualMetar">
+        <label for="manual-metar">Paste METAR for runway surface</label>
+        <textarea id="manual-metar" v-model="manualMetar" rows="3" @input="clearReport(); manualMessage = ''" />
+        <button type="submit">Use pasted METAR</button>
+        <p v-if="manualMessage" role="status">{{ manualMessage }}</p>
+        <InputHelp label="Pasted METAR">Liquid precipitation may suggest a runway surface condition; verify the actual runway condition.</InputHelp>
+      </form>
+    </AdvancedSection>
+    <p>A retrieved METAR gust is compared with the aircraft gust limit only; gusts never change performance.</p>
   </div>
 </template>
 
@@ -224,12 +238,15 @@ async function check(): Promise<void> {
 p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
 form { display: grid; gap: .4rem; }
 .entry { display: flex; flex-wrap: wrap; gap: .5rem; }
+.taf-applicable { display: grid; gap: .5rem; justify-items: start; }
+.taf-applicable > .advanced-section { justify-self: stretch; }
+.details { grid-column: 1 / -1; display: grid; gap: .5rem; min-width: 0; }
 fieldset.inputs { display: grid; gap: .5rem; border: 1px solid var(--color-border); border-radius: 8px; margin: 0; min-width: 0; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: .75rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .75rem; }
 label { display: grid; gap: .25rem; }
 .value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
 .unit-note { min-height: 44px; display: flex; align-items: center; }
-.grid input, .grid select { max-width: none; text-transform: none; }
+.grid input, .grid select { max-width: none; min-width: 0; width: 100%; box-sizing: border-box; text-transform: none; }
 input { max-width: 8rem; text-transform: uppercase; }
 textarea { width: 100%; padding: .5rem; min-height: 44px; box-sizing: border-box; }
 select, input, button { min-height: 44px; padding: .5rem; }

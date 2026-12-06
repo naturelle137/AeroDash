@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 // Synthetic software reference vectors only. Awaiting the published Verified UI is
 // diagnostic isolation of the separately owned Fleet completion race, not Draft acceptance.

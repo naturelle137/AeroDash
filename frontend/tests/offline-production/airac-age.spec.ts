@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test(`shows AIRAC age of the saved declaration offline`, async ({ page, context }, info) => {
   await page.clock.install({ time: new Date('2026-12-10T12:00:00Z') })
