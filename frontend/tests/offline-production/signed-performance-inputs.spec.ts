@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('signed wind and slope inputs accept keyboard entry in both phases', async ({ page }, info) => {
   await page.goto('/performance')

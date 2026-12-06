@@ -242,21 +242,23 @@ if (!runway.loaded) runway.load()
           :maxlength="MAX_AERODROME_LENGTH" :aria-invalid="!!error('aerodrome')" :aria-describedby="describedBy('aerodrome')" />
       </div>
       <div class="field">
-        <label for="manual-runway-airport-name">Airport name (optional)</label>
-        <input id="manual-runway-airport-name" v-model="runway.draft.airportName" type="text" autocomplete="off"
-          :maxlength="MAX_AIRPORT_NAME_LENGTH" :aria-invalid="!!error('airportName')" :aria-describedby="describedBy('airportName')" />
-      </div>
-      <div class="field">
         <label for="manual-runway-designator">Runway designator</label>
         <input id="manual-runway-designator" v-model="runway.draft.designator" type="text" autocomplete="off"
           :maxlength="MAX_DESIGNATOR_LENGTH" :aria-invalid="!!error('designator')" :aria-describedby="describedBy('designator')" />
+      </div>
+    </div>
+    <AdvancedSection summary="Airport name and runway bearing (optional)" :active="!!(runway.draft.airportName || runway.draft.heading || error('airportName') || error('heading'))">
+      <div class="field">
+        <label for="manual-runway-airport-name">Airport name (optional)</label>
+        <input id="manual-runway-airport-name" v-model="runway.draft.airportName" type="text" autocomplete="off"
+          :maxlength="MAX_AIRPORT_NAME_LENGTH" :aria-invalid="!!error('airportName')" :aria-describedby="describedBy('airportName')" />
       </div>
       <div class="field">
         <label for="manual-runway-bearing">Bearing of this runway (optional, °, 1–360)</label>
         <input id="manual-runway-bearing" v-model="runway.draft.heading" type="text" inputmode="decimal" autocomplete="off"
           :aria-invalid="!!error('heading')" :aria-describedby="describedBy('heading')" />
       </div>
-    </div>
+    </AdvancedSection>
     <p v-if="error('aerodrome')" :id="describedBy('aerodrome')" class="field-error">{{ error('aerodrome') }}</p>
     <p v-if="error('airportName')" :id="describedBy('airportName')" class="field-error">{{ error('airportName') }}</p>
     <p v-if="error('heading')" :id="describedBy('heading')" class="field-error">{{ error('heading') }}</p>
@@ -347,6 +349,7 @@ if (!runway.loaded) runway.load()
       </AdvancedSection>
     </fieldset>
 
+    <AdvancedSection summary="Field elevation (optional)" stack :active="!!(runway.draft.fieldElevation || error('fieldElevation') || error('fieldElevationUnit'))">
     <fieldset>
       <legend>Field elevation</legend>
       <div class="value-unit">
@@ -367,6 +370,7 @@ if (!runway.loaded) runway.load()
       <InputHelp label="Field elevation">Elevation above mean sea level; values below sea level are allowed. It is not pressure
         altitude and is not used for the table lookup.</InputHelp>
     </fieldset>
+    </AdvancedSection>
 
     <fieldset>
       <legend>Runway surface</legend>
@@ -485,8 +489,7 @@ if (!runway.loaded) runway.load()
       <p class="hint">Converted values use 1 ft = 0.3048 m; available distances are rounded down.</p>
     </section>
     <p role="status" class="assessment"><strong>Manual runway declaration.</strong>
-      Comparisons appear in Performance only when the source and current inputs support them.
-      Verify the declared distances and applicable aircraft manual; no Go/No-Go decision is provided.</p>
+      Verify distances against the POH/AFM; no Go/No-Go decision.</p>
   </form>
 </template>
 
