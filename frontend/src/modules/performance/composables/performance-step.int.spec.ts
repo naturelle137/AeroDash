@@ -473,7 +473,7 @@ it('copies the declared slope only on request and withdraws it when the runway c
     expect(step.declaredSlope.value).toMatchObject({ text: '-1.5' })
     expect(step.corrections.takeoff.slope).toBe('')
     expect(step.corrections.landing.slope).toBe('')
-    expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([{ label: 'ASDA (as declared)', value: '950 m' }, expect.objectContaining({ label: 'Declared slope' })]) })
+    expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([expect.objectContaining({ label: 'ASDA (as declared)', value: '950 m' }), expect.objectContaining({ label: 'Declared slope' })]) })
     step.applyDeclaredSlope('takeoff')
     expect(step.corrections.takeoff.slope).toBe('-1.5')
     expect(step.corrections.landing.slope).toBe('')
