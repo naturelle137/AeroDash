@@ -44,13 +44,13 @@ Then('fuel unit evidence is captured at {int} pixels', async ({ page, $testInfo 
   await $testInfo.attach(`fuel-units-${width}`, { body: await fuel(page).screenshot(), contentType: 'image/png' })
 })
 
-Given('a synthetic aircraft with a tank permitting fuels of different density is prepared at {int} pixels wide', async ({ page }, width: number) => {
+async function prepareTankAircraft(page: Page, width: number, unit: string, permissibleFuelTypes: string[]) {
   await page.setViewportSize({ width, height: 900 })
   const profile = testPohAircraft()
   profile.weighingReports[0]!.bem = 750
   profile.loadPoints = [
     { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: 1, armLookup: [], operationalLimit: 1000, defaultQuantity: 100, unit: 'kg', allowableCategories: null, fuelTank: null },
-    { name: 'Synthetic tank', kind: 'fuel', arm: 1, armLookup: [], operationalLimit: 100, defaultQuantity: 50, unit: 'L', allowableCategories: null, fuelTank: { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL', 'Jet A-1'], burnSequences: [] } },
+    { name: 'Synthetic tank', kind: 'fuel', arm: 1, armLookup: [], operationalLimit: 100, defaultQuantity: 50, unit, allowableCategories: null, fuelTank: { unusableFuel: 0, permissibleFuelTypes, burnSequences: [] } },
   ]
   await page.goto('/fleet')
   await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({ name: 'synthetic.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })) })
@@ -63,14 +63,34 @@ Given('a synthetic aircraft with a tank permitting fuels of different density is
   await page.goto('/mass-balance')
   const picker = page.getByLabel('Select aircraft', { exact: true })
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
+}
+
+Given('a synthetic aircraft with a tank permitting fuels of different density is prepared at {int} pixels wide', async ({ page }, width: number) => {
+  await prepareTankAircraft(page, width, 'L', ['AvGas 100LL', 'Jet A-1'])
 })
 
-When('the pilot loads {int} L in the tank', async ({ page }, quantity: number) => {
+Given('a synthetic aircraft with a single-fuel tank measured in {string} is prepared at {int} pixels wide', async ({ page }, unit: string, width: number) => {
+  await prepareTankAircraft(page, width, unit, ['AvGas 100LL'])
+})
+
+async function loadPayloadAndTank(page: Page, quantity: number) {
   for (const [name, text] of [['Synthetic payload', '100'], ['Synthetic tank', String(quantity)]]) {
     const input = page.getByRole('textbox', { name, exact: true })
     await input.fill(text!)
     await input.blur()
   }
+}
+
+When('the pilot loads a tank quantity of {float} and plans a consumption of {int} kg\\/h', async ({ page }, quantity: number, rate: number) => {
+  await loadPayloadAndTank(page, quantity)
+  await fuel(page).getByLabel('Planning method').selectOption('duration')
+  await fuel(page).getByLabel('Planned average consumption (kg/h)', { exact: true }).fill(String(rate))
+  await fuel(page).getByLabel('Planned flight duration (min)', { exact: true }).fill('30')
+  await fuel(page).getByLabel('Reserve duration (min)', { exact: true }).fill('0')
+})
+
+When('the pilot loads {int} L in the tank', async ({ page }, quantity: number) => {
+  await loadPayloadAndTank(page, quantity)
 })
 
 Then('volume conversion is unavailable for the tank with the Fleet editor reason', async ({ page }) => {

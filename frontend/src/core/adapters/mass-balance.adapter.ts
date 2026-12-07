@@ -4,12 +4,10 @@ import { computeMassBalanceCore } from '../logic/mass-balance.logic'
 import { mapZodErrorToViolations } from './mb.zod-violation-mapping'
 import { MAX_ARM_M, MAX_MASS_KG, MAX_MOMENT_KGM } from '../logic/si-bounds'
 import { fuelLookupUsableMoment } from '../logic/mb.arm-lookup'
-// Every numeric field feeding the math core is `.finite()`: Zod's
-// `z.number()` (and `.positive()`/`.nonnegative()`) accept ±Infinity, which
-// would propagate to `zeroFuelMoment = Infinity` → CG = NaN with
-// `success: true`. `.finite()` rejects ±Infinity as
-// NOT_A_NUMBER, and explicit SI domain bounds reject absurd magnitudes
-// (1e30 / 1e308) as OUT_OF_RANGE before they can corrupt a Go/No-Go advisory.
+// Zod 4 `z.number()` already rejects NaN and ±Infinity as `invalid_type`, which
+// the violation mapper reports as NOT_A_NUMBER; `.finite()` adds nothing.
+// Explicit SI domain bounds reject absurd magnitudes (1e30 / 1e308) as
+// OUT_OF_RANGE before they can corrupt a Go/No-Go advisory.
 //
 // All values reaching this adapter are already normalized to SI (kg, m, kg·m)
 // at the store boundary, so bounds below are in SI units.
