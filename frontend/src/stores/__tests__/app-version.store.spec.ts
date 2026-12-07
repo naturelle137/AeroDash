@@ -159,17 +159,17 @@ describe('useAppVersionStore.checkMinSafeVersion — OFFLINE enforcement', () =>
     vi.stubGlobal('navigator', { onLine: false })
     mockedInspect.mockResolvedValue({
       kind: 'hit',
-      value: '0.5.0',
+      value: '0.8.0',
       fetchedAt: Date.now() - 60_000, // 1 min ago — fresh cache
     })
 
     const store = useAppVersionStore()
-    store.currentVersion = '0.4.0'
+    store.currentVersion = '0.7.0'
 
     await store.checkMinSafeVersion()
 
     expect(store.versionBlocked).toBe(true)
-    expect(store.minSafeVersion).toBe('0.5.0')
+    expect(store.minSafeVersion).toBe('0.8.0')
     // Confirms the pre-fix bug — we did NOT short-circuit on !onLine.
     expect(mockedInspect).toHaveBeenCalledOnce()
     // Offline path never attempts the remote fetch (no point) and never
@@ -197,19 +197,19 @@ describe('useAppVersionStore.checkMinSafeVersion — OFFLINE enforcement', () =>
     const fixedNow = 10_000_000_000
     mockedInspect.mockResolvedValue({
       kind: 'hit',
-      value: '0.6.0',
+      value: '0.9.0',
       fetchedAt: fixedNow - CACHE_TTL_MS - 1, // just past the TTL
     })
 
     const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
     const store = useAppVersionStore()
-    store.currentVersion = '0.5.0'
+    store.currentVersion = '0.8.0'
 
     await store.checkMinSafeVersion(() => fixedNow)
 
     expect(store.versionBlocked).toBe(true)
-    expect(store.minSafeVersion).toBe('0.6.0')
+    expect(store.minSafeVersion).toBe('0.9.0')
     expect(consoleWarn).toHaveBeenCalled()
     consoleWarn.mockRestore()
   })
@@ -256,56 +256,56 @@ describe('useAppVersionStore.checkMinSafeVersion — online refresh', () => {
   it('uses the higher of (build-time, cached, remote)', async () => {
     mockedInspect.mockResolvedValue({
       kind: 'hit',
-      value: '0.4.0',
+      value: '0.7.0',
       fetchedAt: Date.now(),
     })
-    mockedRemote.mockResolvedValue('0.5.0')
+    mockedRemote.mockResolvedValue('0.8.0')
 
     const store = useAppVersionStore()
     store.currentVersion = '0.4.5'
 
     await store.checkMinSafeVersion()
 
-    expect(store.minSafeVersion).toBe('0.5.0')
+    expect(store.minSafeVersion).toBe('0.8.0')
     expect(store.versionBlocked).toBe(true)
-    expect(mockedPersist).toHaveBeenCalledWith('0.5.0', expect.any(Function))
+    expect(mockedPersist).toHaveBeenCalledWith('0.8.0', expect.any(Function))
   })
 
   it('does not regress to a lower remote value', async () => {
     mockedInspect.mockResolvedValue({
       kind: 'hit',
-      value: '0.6.0',
+      value: '0.9.0',
       fetchedAt: Date.now(),
     })
     mockedRemote.mockResolvedValue('0.3.0') // older — should be ignored
 
     const store = useAppVersionStore()
-    store.currentVersion = '0.5.0'
+    store.currentVersion = '0.8.0'
 
     await store.checkMinSafeVersion()
 
-    expect(store.minSafeVersion).toBe('0.6.0')
+    expect(store.minSafeVersion).toBe('0.9.0')
     expect(store.versionBlocked).toBe(true)
     // We still persist — refreshes the fetchedAt to keep the cache out of the stale path.
-    expect(mockedPersist).toHaveBeenCalledWith('0.6.0', expect.any(Function))
+    expect(mockedPersist).toHaveBeenCalledWith('0.9.0', expect.any(Function))
   })
 
   it('logs a warning when the remote refresh fails but keeps the existing floor', async () => {
     mockedInspect.mockResolvedValue({
       kind: 'hit',
-      value: '0.5.0',
+      value: '0.8.0',
       fetchedAt: Date.now(),
     })
     mockedRemote.mockResolvedValue(null)
     const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
     const store = useAppVersionStore()
-    store.currentVersion = '0.4.0'
+    store.currentVersion = '0.7.0'
 
     await store.checkMinSafeVersion()
 
     expect(store.versionBlocked).toBe(true)
-    expect(store.minSafeVersion).toBe('0.5.0')
+    expect(store.minSafeVersion).toBe('0.8.0')
     expect(consoleWarn).toHaveBeenCalled()
     consoleWarn.mockRestore()
   })

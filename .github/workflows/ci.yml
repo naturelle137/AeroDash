@@ -215,7 +215,13 @@ jobs:
       - name: V&V execution report
         if: ${{ !cancelled() }}
         continue-on-error: ${{ !(startsWith(github.ref, 'refs/heads/release/') || github.ref == 'refs/heads/main' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main') }}
-        run: node scripts/vv-report.mjs
+        # Journey evidence is a v1.0.0 criterion: for 0.x a gap (exit 1) only warns.
+        run: |
+          node scripts/vv-report.mjs || {
+            rc=$?
+            [[ $rc == 1 && $(node -p "require('./package.json').version") == 0.* ]] || exit "$rc"
+            echo "::warning::V&V journey evidence is incomplete; this blocks releases from v1.0.0."
+          }
 
       - name: Upload V&V execution report
         if: ${{ !cancelled() }}
