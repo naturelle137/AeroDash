@@ -31,7 +31,7 @@ function mockJsonResponse(body: unknown, init: MockResponseInit = {}): Response 
         return null
       },
     },
-    text: async () => text,
+    body: new Response(text).body,
   } as unknown as Response
 }
 

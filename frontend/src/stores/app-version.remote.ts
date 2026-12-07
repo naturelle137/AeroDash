@@ -42,6 +42,7 @@
  */
 
 
+import { boundedFetchText } from '@/shared/utils/bounded-fetch'
 import { SEMVER_RE } from '@/stores/app-version.semver'
 
 /** Canonical relative path served from the PWA `public/` directory. */
@@ -60,46 +61,6 @@ export interface FetchRemoteOptions {
 }
 
 /**
- * Race `promise` against a single wall-clock `setTimeout`. On timeout the
- * optional `onTimeout` hook fires (used to `abort()` the in-flight fetch) and
- * the result resolves to `null`. This guarantees the documented cold-start
- * budget holds even when `AbortController` is absent OR present-but-ignored by
- * a stubbed/sandboxed `fetchImpl` — and, because `onTimeout` still aborts, a
- * fetch that DOES honour the signal is cancelled rather than left running
- * detached. A single timer (no separate abort timer) means there is no race in
- * which the wall clock wins and silently cancels the abort.
- */
-function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout?: () => void): Promise<T | null> {
-  return new Promise((resolve) => {
-    let settled = false
-    const timer = setTimeout(() => {
-      if (settled) return
-      settled = true
-      try {
-        onTimeout?.()
-      } catch {
-        /* swallow — abort is best-effort */
-      }
-      resolve(null)
-    }, ms)
-    promise.then(
-      (value) => {
-        if (settled) return
-        settled = true
-        clearTimeout(timer)
-        resolve(value)
-      },
-      () => {
-        if (settled) return
-        settled = true
-        clearTimeout(timer)
-        resolve(null)
-      },
-    )
-  })
-}
-
-/**
  * Fetch the remote `minSafeVersion` if available.
  *
  * Returns the SemVer string when the endpoint reports a structurally-valid
@@ -115,80 +76,20 @@ export async function fetchRemoteMinSafeVersion(
 
   if (!fetchImpl) return null
 
-  const controller =
-    typeof AbortController === 'function' ? new AbortController() : null
-
-  const doFetch = async (): Promise<string | null> => {
-    try {
-      const response = await fetchImpl(endpoint, {
-        method: 'GET',
-        cache: 'no-store',
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-        signal: controller?.signal,
-      })
-
-      if (!response.ok) return null
-
-      // Pre-flight body cap: refuse to read a body the server is telling us is
-      // oversized. UTF-16-code-units != bytes, but Content-Length is bytes
-      // and is the authoritative pre-read signal. A hostile or misconfigured
-      // CDN serving an oversized `/version.json` cannot OOM/jank a low-RAM
-      // cockpit tablet because we never touch the body.
-      const lenHeader = response.headers?.get?.('content-length') ?? null
-      if (lenHeader !== null) {
-        // Content-Length per RFC 9110 §8.6 is `1*DIGIT` — a bare decimal. Parse
-        // strictly: anything else (non-numeric `abc`, hex `0x10`, padded/empty,
-        // comma-joined duplicate `42, 42`) is malformed, so we cannot trust the
-        // pre-flight size signal and reject rather than fall through to read an
-        // unbounded body. (`Number('abc')` is NaN, which the prior
-        // `Number.isFinite(len) && len > cap` test quietly skipped;
-        // `Number('0x10')`/`Number(' 4000 ')`/`Number('')` would also have
-        // sneaked through a looser numeric coercion.)
-        if (!/^\d+$/.test(lenHeader.trim())) return null
-        if (Number(lenHeader.trim()) > MAX_BODY_BYTES) return null
-      }
-
-      const text = await response.text()
-      if (typeof text !== 'string') return null
-      // Post-read cap for chunked / SW responses that omit Content-Length.
-      // Measure actual UTF-8 byte length (not UTF-16 code units) so a body of
-      // multi-byte codepoints cannot slip past a code-unit count that is 2–4×
-      // smaller than the transport size.
-      const byteLength =
-        typeof TextEncoder === 'function' ? new TextEncoder().encode(text).length : text.length
-      if (byteLength > MAX_BODY_BYTES) return null
-
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(text)
-      } catch {
-        return null
-      }
-
-      if (parsed === null || typeof parsed !== 'object') return null
-      const value = (parsed as Record<string, unknown>).minSafeVersion
-      if (typeof value !== 'string' || !SEMVER_RE.test(value)) return null
-      return value
-    } catch {
-      return null
-    }
+  try {
+    const text = await boundedFetchText(
+      endpoint,
+      { method: 'GET', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' },
+      { timeoutMs, maxBytes: MAX_BODY_BYTES, fetchImpl },
+    )
+    const parsed: unknown = JSON.parse(text)
+    if (parsed === null || typeof parsed !== 'object') return null
+    const value = (parsed as Record<string, unknown>).minSafeVersion
+    if (typeof value !== 'string' || !SEMVER_RE.test(value)) return null
+    return value
+  } catch {
+    return null
   }
-
-  // Single wall-clock timeout. On timeout we
-  // both abort the in-flight request (cancellation when the signal is honoured)
-  // AND resolve `null` (the budget guarantee when it is not — sandboxed WebView
-  // with no AbortController, or a `fetchImpl` that ignores the signal). Driving
-  // the abort from the same timer removes the earlier dual-timer race where the
-  // wall clock could win and `clearTimeout` the pending abort, leaving a
-  // signal-honouring fetch running detached.
-  return await withTimeout(doFetch(), timeoutMs, () => {
-    try {
-      controller?.abort()
-    } catch {
-      /* swallow — abort is best-effort */
-    }
-  })
 }
 
 export const appVersionRemote = {
