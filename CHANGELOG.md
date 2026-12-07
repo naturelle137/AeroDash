@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1-alpha] - 2026-12-07
+
+### Fixed
+
+- JSON export, handover save and Briefing Pack require acknowledgment of unverified runway, weather, energy, fuel-plan and pilot-typed values and imported loading, even with a verified profile.
+- The Briefing Pack PDF keeps €, œ and the other Windows-1252 characters instead of printing `?`.
+
+### Engineering
+
+- Update release-it to version 21.
+
 ## [0.7.0-alpha] - 2026-12-07
 
 ### Changed
