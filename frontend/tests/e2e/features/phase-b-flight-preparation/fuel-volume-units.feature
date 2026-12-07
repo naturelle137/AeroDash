@@ -15,3 +15,14 @@ Feature: Fuel volume units give the same fuel mass
       | width | height |
       | 390   | 844    |
       | 1440  | 1000   |
+
+  Scenario Outline: A volume quantity on a tank with fuels of different density is not converted
+    Given a synthetic aircraft with a tank permitting fuels of different density is prepared at <width> pixels wide
+    When the pilot loads 50 L in the tank
+    Then volume conversion is unavailable for the tank with the Fleet editor reason
+    And mixed density evidence is captured at <width> pixels
+
+    Examples:
+      | width |
+      | 390   |
+      | 1440  |
