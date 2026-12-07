@@ -154,7 +154,7 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await page.getByLabel('Certification category', { exact: true }).selectOption('Normal')
 
   // Same physical quantity through genuine field-unit conversion, save and reopen.
-  await runway.getByLabel('Aerodrome', { exact: true }).fill('Synthetic field')
+  await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
   await runway.getByLabel('Runway designator', { exact: true }).fill('18')
   await runway.getByLabel('TORA — takeoff run available', { exact: true }).fill('1000')
   await runway.getByLabel('TORA unit', { exact: true }).selectOption('ft')

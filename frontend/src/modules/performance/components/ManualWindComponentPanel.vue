@@ -26,13 +26,13 @@ if (!runwayStore.loaded) runwayStore.load()
 // Heading of the saved, current runway as the pilot entered it; never derived from the designator.
 const runwayHeading = computed(() => {
   const runway = runwayStore.current?.record.runway
-  return runway?.heading === undefined ? null : { text: String(runway.heading), label: `${runway.aerodrome} ${runway.designator}`, aerodrome: runway.aerodrome }
+  return runway?.heading === undefined ? null : { text: String(runway.heading), label: `${runway.aerodrome} ${runway.designator}`, icao: runway.icao }
 })
 // The wind fields here are an override; while both are blank the shared Weather wind is used.
 const wind = computed(() => {
   const entered = resolveWind({ ...input.value, gustSpeed: input.value.gustSpeed ?? '' }, weather.wind)
   const metar = weather.currentMetarWind
-  if (entered.source !== 'none' || !metar || runwayHeading.value?.aerodrome !== metar.station) return entered
+  if (entered.source !== 'none' || !metar || runwayHeading.value?.icao !== metar.station) return entered
   return { value: { windDirection: metar.wind.direction, windSpeed: metar.wind.speed, unit: metar.wind.unit, gustSpeed: input.value.gustSpeed?.trim() ? input.value.gustSpeed : metar.wind.gust ?? '' }, source: 'metar' as const }
 })
 // Retrieved METAR, TAF and model wind is true; a manual wind has only the reference the pilot declares.

@@ -6,7 +6,7 @@ import { useManualRunwayStore } from './manual-runway.store'
 
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 const notices = () => useNotificationsStore().byModule.runwayInput
-const VALID = { aerodrome: 'TEST', designator: '18', toraUnit: 'm', tora: '800', lda: '800', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' }
+const VALID = { icao: 'TEST', designator: '18', toraUnit: 'm', tora: '800', lda: '800', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' }
 
 function setup() {
   const store = useManualRunwayStore()

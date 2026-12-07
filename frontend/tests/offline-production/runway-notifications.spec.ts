@@ -42,7 +42,7 @@ test('current phase notifications and runway comparisons survive cached offline 
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   await fuel.getByLabel('Planning method').selectOption('direct')
   await fuel.getByLabel('Trip Fuel (kg)').fill('10')
-  await runway.getByLabel('Aerodrome', { exact: true }).fill('TEST')
+  await runway.getByLabel('ICAO location indicator', { exact: true }).fill('TEST')
   await runway.getByLabel('Runway designator', { exact: true }).fill('18')
   await runway.getByLabel('TORA — takeoff run available', { exact: true }).fill('2000')
   await runway.getByLabel('LDA — landing distance available', { exact: true }).fill('2000')

@@ -137,7 +137,7 @@ it('composes the manual runway panel without letting runway entry create raw dis
   await flushPromises()
   const panel = view.get('form[aria-labelledby="manual-runway-heading"]')
   for (const [selector, value] of [
-    ['#manual-runway-aerodrome', 'TEST'], ['#manual-runway-designator', '27'], ['#manual-runway-tora', '800'],
+    ['#manual-runway-icao', 'TEST'], ['#manual-runway-designator', '27'], ['#manual-runway-tora', '800'],
     ['#manual-runway-tora-unit', 'm'], ['#manual-runway-lda', '700'], ['#manual-runway-lda-unit', 'm'],
     ['#manual-runway-elevation', '1000'], ['#manual-runway-elevation-unit', 'ft'],
     ['#manual-runway-surface-type', 'paved'], ['#manual-runway-surface-condition', 'dry'],
@@ -261,7 +261,7 @@ it('recomputes the temperature advisory on every edit and clears it with the val
 it('copies the saved runway elevation only on request and drops it when the runway changes', async () => {
   const view = await mountReady()
   const runwayFields = [
-    ['#manual-runway-aerodrome', 'TEST'], ['#manual-runway-designator', '27'], ['#manual-runway-tora', '800'],
+    ['#manual-runway-icao', 'TEST'], ['#manual-runway-designator', '27'], ['#manual-runway-tora', '800'],
     ['#manual-runway-tora-unit', 'm'], ['#manual-runway-lda', '700'], ['#manual-runway-lda-unit', 'm'],
     ['#manual-runway-elevation-unit', 'm'], ['#manual-runway-elevation', '304.8'],
     ['#manual-runway-surface-type', 'paved'], ['#manual-runway-surface-condition', 'dry'],
@@ -346,7 +346,7 @@ it('assesses correction sources on request and clears the assessment when any ba
   await field(view, 'Mass (kg)').setValue('900')
   expect(assessment(view).exists()).toBe(false)
   await assessButton(view).trigger('click')
-  await view.get('#manual-runway-aerodrome').setValue('TEST')
+  await view.get('#manual-runway-icao').setValue('TEST')
   expect(assessment(view).exists()).toBe(false)
   await assessButton(view).trigger('click')
   fleet.profiles = [{ ...tecnamLike, registration: 'D-TESU' }]
