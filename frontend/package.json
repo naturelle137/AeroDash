@@ -1,6 +1,6 @@
 {
   "name": "@aerodash/frontend",
-  "version": "0.5.2-alpha",
+  "version": "0.6.0-alpha",
   "description": "AeroDash - Flight Preparation & Decision Support Tool for General Aviation",
   "private": true,
   "type": "module",
