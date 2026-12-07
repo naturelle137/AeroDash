@@ -7,6 +7,7 @@ import { anchorLabel, type Annotation } from '@/modules/annotations/annotations'
 import { assembleMbPrint, canPrintMb, unverifiedGate, type MbPrintSnapshot, type MbPrintSource } from './mb-print'
 
 const disclaimerContent = disclaimerBlocks()
+import { WIND_LIMITS_NOT_CHECKED_NOTE } from '@/core/logic/wind-limits'
 const warningText = (text: string) => text.replace(/\b(?:WARN|CRIT|ERR|INFO)-[A-Z0-9]+-\d+\b(?:\s*[—·:]\s*|\s+|$)/g, '')
 const props = defineProps<{ source: MbPrintSource; readSource?: () => MbPrintSource; annotations?: Annotation[]; canMarkVerified?: boolean; markVerified?: () => string | null }>()
 // Read live dependencies even when the parent render has not flushed before native print.
@@ -321,6 +322,10 @@ onBeforeUnmount(() => {
               <p v-for="scope in currentSnapshot.performance.scope" :key="scope">{{ scope }}</p>
             </template>
             <p v-else>Current Performance inputs and results are unavailable.</p>
+          </section>
+          <section v-if="currentSnapshot.windLimitsNotChecked" aria-label="Wind limits not checked">
+            <h2>Wind limits</h2>
+            <p class="briefing-warning">Wind limits: not checked — {{ currentSnapshot.windLimitsNotChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
           </section>
           <section v-if="currentSnapshot.wind" aria-label="Manual wind components">
             <h2>Manual wind components</h2>
