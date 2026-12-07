@@ -33,8 +33,7 @@ export async function exportPersonalData() {
     const profile = fleet.envelope.profiles.find(p => p.id === result.payload.aircraftId)
     const stations = result.payload.stations.map(station => {
       const point = profile?.loadPoints[station.index]
-      const source = profile?.sourceUnit.trim().toLowerCase() ?? ''
-      const unit = point?.unit || (point && /^(kg|lb)(-(m|ft|in))?$/.test(source) ? parseSourceUnit(source).massUnit : null)
+      const unit = point?.unit || (point && profile ? parseSourceUnit(profile.sourceUnit)?.massUnit : null) || null
       if (!unit) omissions.push(`${key}: station ${station.index} unit unavailable`)
       return { ...station, unit }
     })

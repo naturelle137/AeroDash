@@ -8,6 +8,7 @@ import {
   volumeLToUnit,
   normalizeMomentToSI,
   parseSourceUnit,
+  sourceUnitProblem,
 } from './unit-normalization'
 
 describe('normalizeMassToKg', () => {
@@ -157,9 +158,16 @@ describe('parseSourceUnit', () => {
     expect(parseSourceUnit('  LB-IN  ')).toEqual({ massUnit: 'lb', armUnit: 'in' })
   })
 
-  it('falls back to SI defaults for unknown components (never silently mis-scales)', () => {
-    expect(parseSourceUnit('stone-cubits')).toEqual({ massUnit: 'kg', armUnit: 'm' })
-    expect(parseSourceUnit('')).toEqual({ massUnit: 'kg', armUnit: 'm' })
-    expect(parseSourceUnit('lb-furlong')).toEqual({ massUnit: 'lb', armUnit: 'm' })
+  it.each(['stone-cubits', '', 'lbs-inch', 'lbs', 'lb-furlong', 'kg-', 'kg-m-x', '-in'])(
+    'rejects %j instead of defaulting to kg/m',
+    (unit) => {
+      expect(parseSourceUnit(unit)).toBeNull()
+      expect(sourceUnitProblem(unit)).toContain('Fleet editor')
+    },
+  )
+
+  it('reports no problem for supported spellings', () => {
+    for (const unit of ['kg', 'lb', 'kg-m', 'kg-in', 'kg-ft', 'lb-m', 'lb-in', 'lb-ft', ' LB-IN '])
+      expect(sourceUnitProblem(unit)).toBeNull()
   })
 })

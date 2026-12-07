@@ -19,7 +19,9 @@ export const MISSING_UNIT = 'unit missing'
 
 export function sourceUnitLabels(sourceUnit: string | undefined): SourceUnitLabels | null {
   if (!sourceUnit || sourceUnit.trim() === '') return null
-  const { massUnit, armUnit } = parseSourceUnit(sourceUnit)
+  const units = parseSourceUnit(sourceUnit)
+  if (!units) return null
+  const { massUnit, armUnit } = units
   return { mass: massUnit, arm: armUnit, moment: `${massUnit}·${armUnit}` }
 }
 
@@ -28,12 +30,9 @@ export function unitSuffix(unit: string | undefined): string {
   return ` (${unit ?? MISSING_UNIT})`
 }
 
-/**
- * Units a stored source unit actually declares; a bare mass unit means arm m.
- * Anything else is null: the parser's SI fallback must not look like a declaration.
- */
+/** Units a stored source unit declares; a bare mass unit means arm m. Unsupported text is null. */
 export function declaredSourceUnit(sourceUnit: string): { massUnit: MassUnit; armUnit: ArmUnit } | null {
-  return /^(kg|lb)(-(m|in|ft))?$/.test(sourceUnit.trim().toLowerCase()) ? parseSourceUnit(sourceUnit) : null
+  return parseSourceUnit(sourceUnit)
 }
 
 /** Metres stay implicit unless the current value already spells them out, so existing profiles keep their string. */

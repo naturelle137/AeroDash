@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CANONICAL_FUEL_TYPES } from '../logic/fuel-density'
+import { isSupportedSourceUnit } from '../logic/unit-normalization'
 import { OCCUPANCY_REQUIREMENTS, STATION_KINDS } from '../domain/aircraft.types'
 
 /**
@@ -210,7 +211,12 @@ const VerificationProvenanceSchema = z.object({
   sourceWeighingDate: z.string().min(1),
 })
 
-export const AircraftProfileSchema = z
+/**
+ * Shape of a stored profile. Accepts any non-empty `sourceUnit` so a legacy record with an
+ * unsupported unit still loads (flagged unusable) instead of being dropped. All new writes
+ * and imports use {@link AircraftProfileSchema}.
+ */
+export const StoredAircraftProfileSchema = z
   .object({
     id: z.string().uuid(),
     ownerId: z.string().nullable().default(null),
@@ -356,6 +362,12 @@ export const AircraftProfileSchema = z
       }
     }
   })
+
+export const AircraftProfileSchema = StoredAircraftProfileSchema.superRefine((data, ctx) => {
+  if (!isSupportedSourceUnit(data.sourceUnit)) {
+    ctx.addIssue({ code: 'custom', message: 'UNSUPPORTED_SOURCE_UNIT: use kg or lb, optionally with -m, -in or -ft', path: ['sourceUnit'] })
+  }
+})
 
 export type AircraftProfile = z.infer<typeof AircraftProfileSchema>
 export type AircraftProfileLoadPoint = z.infer<typeof LoadPointSchema>
