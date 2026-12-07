@@ -35,7 +35,7 @@
  */
 
 
-import { AircraftProfileSchema, type AircraftProfile } from '../adapters/aircraft.schema'
+import { AircraftProfileSchema, StoredAircraftProfileSchema, type AircraftProfile } from '../adapters/aircraft.schema'
 
 /**
  * Current `AircraftProfile` schema version.
@@ -89,6 +89,15 @@ const migrations: ReadonlyMap<number, ProfileMigration> = new Map<number, Profil
   ],
 ])
 
+export interface ProfileMigrationOptions {
+  /**
+   * Keep a record whose `sourceUnit` is outside the supported grammar instead of reporting it
+   * corrupt. Only for stored data and backups: consumers must treat such a profile as unusable
+   * (see `sourceUnitProblem`). Exchange-file import never sets this.
+   */
+  readonly keepUnsupportedSourceUnit?: boolean
+}
+
 /** Outcome of a single migration attempt. */
 export type ProfileMigrationOutcome =
   | {
@@ -139,6 +148,7 @@ export function runProfileMigrationWalker(
   raw: unknown,
   registry: ReadonlyMap<number, ProfileMigration>,
   currentVersion: number,
+  options: ProfileMigrationOptions = {},
 ): ProfileMigrationOutcome {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
     return { kind: 'corrupt', storedVersion: 0, reason: 'document is not an object' }
@@ -178,7 +188,7 @@ export function runProfileMigrationWalker(
   // Final structural validation. Zod's `.default()` clauses replace any field
   // an older document may have legitimately omitted (e.g. `passengerProfiles`,
   // `powertrain`) without requiring a dedicated up-function for each one.
-  const parsed = AircraftProfileSchema.safeParse(working)
+  const parsed = (options.keepUnsupportedSourceUnit ? StoredAircraftProfileSchema : AircraftProfileSchema).safeParse(working)
   if (!parsed.success) {
     const issues = parsed.error.issues
       .slice(0, 5)
@@ -198,6 +208,6 @@ export function runProfileMigrationWalker(
  * single throwing up-function cannot poison the whole fleet load (the
  * partial-migration crash recovery guarantee).
  */
-export function migrateProfileDocument(raw: unknown): ProfileMigrationOutcome {
-  return runProfileMigrationWalker(raw, migrations, CURRENT_PROFILE_SCHEMA_VERSION)
+export function migrateProfileDocument(raw: unknown, options?: ProfileMigrationOptions): ProfileMigrationOutcome {
+  return runProfileMigrationWalker(raw, migrations, CURRENT_PROFILE_SCHEMA_VERSION, options)
 }

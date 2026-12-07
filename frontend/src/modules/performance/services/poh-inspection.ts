@@ -1,4 +1,5 @@
 import { formatFuelConservative, formatMassConservative } from '@/core/logic/display-rounding'
+import { sourceUnitProblem } from '@/core/logic/unit-normalization'
 import { resolveDistance } from '@/core/logic/performance.estimation'
 import { ambiguousCommaMessage, parseDecimalNumber } from '@/core/logic/decimal-text'
 import { AircraftProfileSchema, type AircraftProfile } from '@/core/adapters/aircraft.schema'
@@ -93,6 +94,10 @@ function range(axis: readonly number[]): Range {
 /** Validate all grids before exposing their per-phase envelopes. Drafts may be inspected. */
 export function inspectTables(raw: unknown): TableInspection | InspectionFailure {
   const parsed = AircraftProfileSchema.safeParse(raw)
+  const unitProblem = typeof raw === 'object' && raw !== null && typeof (raw as { sourceUnit?: unknown }).sourceUnit === 'string'
+    ? sourceUnitProblem((raw as { sourceUnit: string }).sourceUnit)
+    : null
+  if (unitProblem) return blocked('profile', unitProblem)
   if (!parsed.success) return blocked('profile', 'Invalid aircraft profile or performance source-unit declarations. Review sourceUnits (all four axes: kg/lb, ft/m, °C/°F, m/ft) and re-import a valid Fleet exchange file.')
   const profile = parsed.data
   if (profile.schemaVersion > CURRENT_PROFILE_SCHEMA_VERSION) return blocked('profile', 'Unsupported profile version. Update AeroDash before using this profile.')

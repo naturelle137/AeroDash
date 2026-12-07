@@ -640,7 +640,8 @@ const categoryLimits = computed(() => {
   const def = store.activeCategoryDef
   const aircraft = store.aircraft
   if (!def || !aircraft) return null
-  const { massUnit } = parseSourceUnit(aircraft.sourceUnit)
+  const massUnit = parseSourceUnit(aircraft.sourceUnit)?.massUnit
+  if (!massUnit) return null
   return {
     maxTakeoffMass: normalizeMassToKg(def.maxTakeoffMass, massUnit),
     maxZeroFuelMass:
@@ -796,7 +797,7 @@ function exportFlightPreparation(): void {
     aircraft: aircraft ? { id: aircraft.id, registration: aircraft.registration, manufacturer: profile?.manufacturer ?? '', model: profile?.model ?? '' } : null,
     massBalance: {
       category: store.activeCategory,
-      stations: store.stations.map(s => ({ name: s.name, unit: aircraft?.loadPoints[s.index]?.unit || parseSourceUnit(aircraft?.sourceUnit ?? '').massUnit, weight: s.weight, touched: s.touched })),
+      stations: store.stations.map(s => ({ name: s.name, unit: aircraft?.loadPoints[s.index]?.unit || (parseSourceUnit(aircraft?.sourceUnit ?? '')?.massUnit ?? ''), weight: s.weight, touched: s.touched })),
     },
     entries: flightPrepDraft.snapshotEntries(),
     electric: isElectric.value ? { available: electricPlanning.available.value, power: electricPlanning.power.value, minutes: electricPlanning.minutes.value, reserveMinutes: electricPlanning.reserveMinutes.value } : null,
@@ -1446,7 +1447,7 @@ function onStartDemo(): void {
                 v-for="station in stations"
                 :key="station.index"
                 :station="station"
-                :unit="store.aircraft?.loadPoints[station.index]?.unit || parseSourceUnit(store.aircraft?.sourceUnit ?? '').massUnit"
+                :unit="store.aircraft?.loadPoints[station.index]?.unit || parseSourceUnit(store.aircraft?.sourceUnit ?? '')?.massUnit"
                 :unusable-fuel="store.aircraft?.loadPoints[station.index]?.fuelTank?.unusableFuel ?? 0"
                 :max-capacity="store.aircraft?.loadPoints[station.index]?.fuelTank
                   ? (store.aircraft?.loadPoints[station.index]?.operationalLimit ?? null)
