@@ -10,7 +10,7 @@ describe('TAF forecast', () => {
   it('shows the raw forecast and marks expiry at the validity boundary', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-11-22T17:59:59Z'))
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ taf: forecast }) }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(({ taf: forecast }))).body }))
     const view = mount(TafView)
     await view.get('#taf-icao').setValue('EDDF')
     await view.get('form').trigger('submit')
@@ -37,7 +37,7 @@ describe('TAF forecast', () => {
     [{}, 'Malformed TAF'],
   ])('rejects missing or inconsistent responses', async (data, expected) => {
     vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-21T13:00:00Z'))
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => data }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(data)).body }))
     const view = mount(TafView)
     await view.get('#taf-icao').setValue('EDDF')
     await view.get('form').trigger('submit'); await flushPromises()
@@ -47,7 +47,7 @@ describe('TAF forecast', () => {
 
   it('accepts amended forecasts issued during their validity', async () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-21T13:30:00Z'))
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ taf: { ...forecast, raw: 'TAF AMD EDDF 211300Z 2112/2218 21005KT 9999', issueTime: '2026-11-21T13:00:00.000Z' } }) }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(({ taf: { ...forecast, raw: 'TAF AMD EDDF 211300Z 2112/2218 21005KT 9999', issueTime: '2026-11-21T13:00:00.000Z' } }))).body }))
     const view = mount(TafView)
     await view.get('#taf-icao').setValue('EDDF')
     await view.get('form').trigger('submit'); await flushPromises()
@@ -74,7 +74,7 @@ describe('TAF forecast', () => {
 
 it('emits applicable forecast provenance, clears at change boundaries, offline and failed refresh', async () => {
   vi.useFakeTimers().setSystemTime(new Date('2026-11-21T13:59:59Z'))
-  const fetchMock = vi.fn<() => Promise<unknown>>().mockResolvedValue({ ok: true, json: async () => ({ taf: { ...forecast, raw: `${forecast.raw} BKN020 TEMPO 2114/2116 4000 RA BKN010` } }) })
+  const fetchMock = vi.fn<() => Promise<unknown>>().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(({ taf: { ...forecast, raw: `${forecast.raw} BKN020 TEMPO 2114/2116 4000 RA BKN010` } }))).body })
   vi.stubGlobal('fetch', fetchMock)
   const view = mount(TafView)
   await view.get('input').setValue('EDDF')
@@ -116,15 +116,28 @@ it('releases the form offline and ignores an older request after retry', async (
   expect((view.get('button').element as HTMLButtonElement).disabled).toBe(false)
   await view.get('form').trigger('submit')
   expect(view.get('[role=status]').text()).toContain('Loading TAF')
-  resolveOld({ ok: true, json: async () => ({ taf: forecast }) })
+  resolveOld({ ok: true, body: new Response(JSON.stringify(({ taf: forecast }))).body })
   await flushPromises()
   await view.vm.$nextTick()
   expect(view.get('[role=status]').text()).toContain('Loading TAF')
   expect((view.get('input').element as HTMLInputElement).disabled).toBe(true)
   expect(view.text()).not.toContain(forecast.raw)
-  resolveNew({ ok: true, json: async () => ({ taf: forecast }) })
+  resolveNew({ ok: true, body: new Response(JSON.stringify(({ taf: forecast }))).body })
   await flushPromises()
   expect(view.get('[role=status]').text()).toContain('Forecast retrieved')
   expect(view.text()).toContain(forecast.raw)
   view.unmount()
+})
+
+it('shows the retrieval-failed state when the request times out', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
+  const view = mount(TafView)
+  await view.get('#taf-icao').setValue('EDDF')
+  await view.get('form').trigger('submit')
+  expect(view.text()).toContain('Loading TAF')
+  await vi.advanceTimersByTimeAsync(15_000)
+  expect(view.text()).toContain('TAF retrieval failed or is unavailable.')
+  view.unmount()
+  vi.useRealTimers()
 })

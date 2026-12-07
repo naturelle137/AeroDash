@@ -101,6 +101,8 @@ export default defineConfig({
         // disclaimer gate's full-text link is cached offline without precaching
         // every stray .md/.txt that may land in dist.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}', 'DISCLAIMER.md', 'LICENSE.txt'],
+        // Opening a data or document file as a page must reach the network, not the SPA shell.
+        navigateFallbackDenylist: [/^\/version\.json$/, /\.(?:json|md|txt|webmanifest|xml)$/],
       },
       devOptions: { enabled: false },
     }),

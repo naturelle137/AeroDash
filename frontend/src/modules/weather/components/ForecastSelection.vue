@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fetchWeatherJson } from '@/shared/utils/bounded-fetch'
 import { convertTemperatureText, temperatureC } from '@/core/logic/temperature'
 import type { TemperatureUnit } from '@/core/domain/units'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -153,9 +154,7 @@ async function retrieve(): Promise<void> {
   forecast.value = null
   forecastMessage.value = 'Retrieving forecast…'
   try {
-    const response = await fetch(`https://wxdecoder.com/api/airports/${station.toLowerCase()}/weather/forecast`, { credentials: 'omit' })
-    if (!response.ok) throw new Error('unavailable')
-    const data: unknown = await response.json()
+    const data = await fetchWeatherJson(`https://wxdecoder.com/api/airports/${station.toLowerCase()}/weather/forecast`, { credentials: 'omit' })
     if (current !== forecastRequest) return
     const now = Date.now()
     forecast.value = parseForecast(data, station, selected, now)
@@ -177,9 +176,7 @@ async function retrieveGlobal(source: 'global' | 'dwd'): Promise<void> {
   const params = new URLSearchParams({ latitude: latitudeValue.value, longitude: longitudeValue.value, hourly: source === 'dwd' ? 'temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,precipitation_probability,cloud_cover,visibility,surface_pressure' : 'temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,precipitation_probability,cloud_cover,visibility,freezing_level_height,cape,boundary_layer_height,cloud_cover_low,cloud_cover_mid,cloud_cover_high,relative_humidity_2m,lifted_index,convective_inhibition,wind_speed_80m,wind_direction_80m,wind_speed_850hPa,wind_direction_850hPa,temperature_850hPa,geopotential_height_850hPa,wind_speed_700hPa,wind_direction_700hPa,geopotential_height_700hPa,wind_speed_500hPa,wind_direction_500hPa,geopotential_height_500hPa,wind_speed_600hPa,wind_direction_600hPa,geopotential_height_600hPa,wind_speed_925hPa,wind_direction_925hPa,geopotential_height_925hPa,wind_speed_800hPa,wind_direction_800hPa,geopotential_height_800hPa,snowfall,snow_depth,pressure_msl,weather_code,is_day', wind_speed_unit: 'kn', timezone: 'GMT', forecast_days: source === 'dwd' ? '7' : '16' })
   if (source === 'dwd') params.set('elevation', 'nan')
   try {
-    const response = await fetch(`https://api.open-meteo.com/v1/${source === 'dwd' ? 'dwd-icon' : 'forecast'}?${params}`, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
-    if (!response.ok) throw new Error('unavailable')
-    const data: unknown = await response.json()
+    const data = await fetchWeatherJson(`https://api.open-meteo.com/v1/${source === 'dwd' ? 'dwd-icon' : 'forecast'}?${params}`, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
     if (current !== globalRequest) return
     globalForecast.value = parseGlobalForecast(data, selected, source === 'dwd')
     globalRetrieved.value = new Date().toISOString()
