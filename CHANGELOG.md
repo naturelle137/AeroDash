@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Engineering
 
-- Add a journey evidence report for release checks and a v1.0.0 production-build audit with its open findings.
+- Add a journey evidence report, blocking releases from v1.0.0, and a v1.0.0 production-build audit with its open findings.
 
 ## [0.5.2-alpha] - 2026-12-06
 
