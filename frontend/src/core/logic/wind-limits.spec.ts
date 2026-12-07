@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareWindLimits, convertWindLimitValue } from './wind-limits'
+import { compareWindLimits, convertWindLimitValue, windLimitsNotChecked } from './wind-limits'
 import type { AircraftProfileWindLimit } from '../adapters/aircraft.schema'
 
 const limits: AircraftProfileWindLimit[] = [
@@ -107,5 +107,25 @@ describe('wind limit message in the display unit', () => {
     expect(message('mph')).toContain('Limit 18.52 km/h (11.5 mph) (manual wind)')
     expect(message('km/h')).toContain('Limit 18.52 km/h (manual wind)')
     expect(message()).toContain('Limit 18.52 km/h (manual wind)')
+  })
+})
+
+describe('wind limits not checked', () => {
+  const full = input('150')
+  it('names every missing input when nothing is entered', () => {
+    expect(windLimitsNotChecked({ ...full, runwayHeading: '', windDirection: '', windSpeed: '' }, limits)).toBe('runway heading missing, wind direction missing, wind speed missing')
+  })
+  it('names a missing heading, missing wind and invalid wind separately', () => {
+    expect(windLimitsNotChecked({ ...full, runwayHeading: '' }, limits)).toBe('runway heading missing')
+    expect(windLimitsNotChecked({ ...full, windSpeed: '' }, limits)).toBe('wind speed missing')
+    expect(windLimitsNotChecked({ ...full, windDirection: 'VRB' }, limits)).toBe('wind direction invalid')
+    expect(windLimitsNotChecked({ ...full, windSpeed: 'abc' }, limits)).toBe('wind speed invalid')
+  })
+  it('is silent without Limit or Demonstrated wind limits and when the comparison is valid', () => {
+    expect(windLimitsNotChecked({ ...full, runwayHeading: '' }, undefined)).toBeNull()
+    expect(windLimitsNotChecked({ ...full, runwayHeading: '' }, [])).toBeNull()
+    expect(windLimitsNotChecked({ ...full, runwayHeading: '' }, [{ component: 'MaxCrosswind', value: 10, classification: 'Reported' as never }])).toBeNull()
+    expect(windLimitsNotChecked(full, limits)).toBeNull()
+    expect(windLimitsNotChecked({ ...full, windDirection: '', windSpeed: '0' }, limits)).toBeNull()
   })
 })

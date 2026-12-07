@@ -122,6 +122,24 @@ Feature: Offline manual wind components
       | 1440  | 1000   |
       | 390   | 844    |
 
+  Scenario Outline: Signal when wind limits could not be checked
+    Given the raw POH workflow viewport is <width> by <height>
+    When the pilot imports a synthetic aircraft with wind limits
+    And the pilot selects the imported aircraft "D-WIND" in Flight Prep
+    And the pilot enters wind from "150" and speed "20" "kt" without a runway heading
+    Then the wind limits not checked advisory names "runway heading missing"
+    And the wind limits advisory evidence is captured
+    When the pilot opens the briefing pack
+    Then the briefing pack states "Wind limits: not checked — runway heading missing"
+    When the pilot returns from the briefing pack
+    And the pilot enters runway heading "270", wind from "150" and speed "20" "kt"
+    Then the wind limits not checked advisory is gone
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
   Scenario Outline: Briefing adds the preferred wind unit to components and limits
     Given the raw POH workflow viewport is <width> by <height>
     When the pilot imports a synthetic aircraft with wind limits
