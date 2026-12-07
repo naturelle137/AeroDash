@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0-alpha] - 2026-12-07
+
+### Changed
+
+- Milestone release for the Digital Briefing Pack, delivered in earlier alphas; no features or fixes are new since 0.6.0-alpha.
+
 ## [0.6.0-alpha] - 2026-12-07
 
 ### Added
