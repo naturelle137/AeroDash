@@ -785,7 +785,7 @@ describe('M&B print presentation with real store calculation', () => {
     })
     it('marks M&B, fuel and distance results derived from imported loading, but no profile limit', async () => {
       const input = verified()
-      input.stations[0]!.imported = true
+      input.stations.push({ index: 0, name: 'Synthetic load', weight: 10, mandatory: false, touched: true, verified: false, hasError: false, imported: true })
       const base = presentPerformance({ inputKey: 'k', inputs: [], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x') })
       input.performance = { ...base, groups: [{ id: 'takeoff', title: 'Takeoff', mass: '900 kg — M&B', status: 'success', reason: null, rows: [{ label: 'Ground roll', value: '100 m', note: null }] }] }
       input.fuel = { inputKey: 'f', reason: null, method: 'direct', sequence: '', warnings: [], pathAssessment: '', cgReason: null, rows: [{ label: 'Takeoff mass', value: '900 kg' }, { label: 'Fuel density used', value: '0.72 kg/L' }] }

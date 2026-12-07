@@ -354,11 +354,11 @@ describe('MassBalanceView — handover file', () => {
       await wrapper.find('select#aircraft-select').setValue(profile.id)
       useMassBalanceStore().updateStationWeight(0, 80)
       await pressureAltitude('qnh-elevation', '#pa-elevation')(wrapper)
-      for (const selector of ['#performance-obstacle-height', '#performance-takeoff-headwind', '#performance-landing-slope', '#performance-takeoff-surface-factor', '#wind-runway-heading']) await type(selector)(wrapper)
+      for (const selector of ['#performance-obstacle-height', '#performance-obstacle-distance', '#performance-takeoff-headwind', '#performance-landing-slope', '#performance-takeoff-surface-factor', '#wind-runway-heading']) await type(selector)(wrapper)
       await variation(wrapper)
       const snapshot = assembleMbPrint(wrapper.findComponent(MbPrintPreview).props('source'), new Date())!
       const marked = snapshot.performance!.inputs.filter(row => row.value.endsWith('[UNVERIFIED]')).map(row => row.label)
-      expect(marked).toEqual(['Field elevation', 'Takeoff headwind component', 'Takeoff pilot-entered surface multiplier', 'Landing runway slope', 'Unverified obstacle constraint'])
+      expect(marked).toEqual(['Field elevation', 'Takeoff headwind component', 'Takeoff pilot-entered surface multiplier', 'Landing runway slope', 'Unverified obstacle constraint', 'Required geometric gradient'])
       expect(unverifiedGate(snapshot)!.items.map(item => item.label)).toEqual(expect.arrayContaining(['Wind panel runway heading', 'Wind panel magnetic variation']))
     })
 

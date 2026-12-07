@@ -155,6 +155,8 @@ function markPerformanceInputs(performance: PerformancePresentation, entries: re
   for (const [source, row] of [['Temperature', 'Outside air temperature'], ['QNH', 'QNH']] as const) {
     if (weather.some(item => item.label === source && item.value.includes('[UNVERIFIED]'))) marked.add(row)
   }
+  // The gradient is computed from the typed obstacle.
+  if (marked.has('Unverified obstacle constraint')) marked.add('Required geometric gradient')
   const mark = (value: string, ...rows: string[]) => rows.some(row => marked.has(row)) ? `${value} [UNVERIFIED]` : value
   const altitude = ['Entered pressure altitude', 'Field elevation', 'QNH']
   const conditions = performance.conditions
