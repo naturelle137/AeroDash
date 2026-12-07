@@ -140,9 +140,9 @@ function updateBem(idx: number, value: number | null): void {
 }
 function derivedCg(idx: number, bem: number): number {
   const state = entry(idx)
-  const source = props.sourceUnit
-  if (state.bemInvalid || !source || !/^(kg|lb)(-(m|in|ft))?$/.test(source) || !Number.isFinite(bem) || bem <= 0 || state.moment === null || !Number.isFinite(state.moment)) return Number.NaN
-  const { massUnit, armUnit } = parseSourceUnit(source)
+  const units = props.sourceUnit ? parseSourceUnit(props.sourceUnit) : null
+  if (state.bemInvalid || !units || !Number.isFinite(bem) || bem <= 0 || state.moment === null || !Number.isFinite(state.moment)) return Number.NaN
+  const { massUnit, armUnit } = units
   const moment = state.unit === 'kg·m' ? normalizeMomentToSI(state.moment, 'kg', 'm') : normalizeMomentToSI(state.moment, 'lb', state.unit === 'in-lb' ? 'in' : 'ft')
   const result = armMToUnit(moment / normalizeMassToKg(bem, massUnit), armUnit)
   return Number.isFinite(result) ? result : Number.NaN
