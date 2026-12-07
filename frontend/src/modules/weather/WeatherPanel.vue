@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fetchWeatherJson } from '@/shared/utils/bounded-fetch'
 import { useConnectivityStore } from '@/modules/connectivity/connectivity.store'
 
 const { online } = useConnectivityStore()
@@ -115,9 +116,7 @@ async function check(): Promise<void> {
   loading.value = true
   message.value = 'Loading METAR…'
   try {
-    const response = await fetch(`https://wxdecoder.com/api/wx/${station}`, { credentials: 'omit' })
-    if (!response.ok) throw new Error('unavailable')
-    const data: unknown = await response.json()
+    const data = await fetchWeatherJson(`https://wxdecoder.com/api/wx/${station}`, { credentials: 'omit' })
     if (currentRequest !== request || !navigator.onLine) return
     if (!data || typeof data !== 'object' || !('metar' in data)) throw new Error('malformed')
     const metar: unknown = data.metar
