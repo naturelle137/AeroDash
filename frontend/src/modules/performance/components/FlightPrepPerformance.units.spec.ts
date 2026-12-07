@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { useLoadedUnitPreferences } from '../stores/unit-preferences.store'
 import FlightPrepPerformance from './FlightPrepPerformance.vue'
+import { RECENT_AIRPORTS_KEY } from '@/modules/airport/services/recent-airports.repository'
 
 // Masses used follow the saved result mass unit (REQ-SYS-051); lookup inputs stay in kg.
 const PanelStub = { template: '<div><slot name="masses" /></div>' }
@@ -27,5 +28,17 @@ describe('Performance masses used', () => {
     useLoadedUnitPreferences().set('resultMass', 'lb')
     // 453.59237 kg = 1000 lb exactly; 453.5924 kg is just across the step
     expect(mountWith(453.59237, 453.5924).findAll('dd').map((d) => d.text())).toEqual(['1,000.0 lb — M&B', '1,000.1 lb — M&B'])
+  })
+})
+
+describe('Manual runway fold', () => {
+  beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
+  const open = () => (mountWith(1, 1).get('details.runway-fold').element as HTMLDetailsElement).open
+  it('stays closed without saved data', () => {
+    expect(open()).toBe(false)
+  })
+  it('opens so the storage warning is visible when the recent history is damaged and nothing is saved', () => {
+    localStorage.setItem(RECENT_AIRPORTS_KEY, '{broken')
+    expect(open()).toBe(true)
   })
 })

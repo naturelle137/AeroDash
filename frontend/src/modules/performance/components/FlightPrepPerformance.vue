@@ -26,7 +26,7 @@ const { tables, inputKey, manualConfiguration } = props.step
 // Open while the form holds an entry, a saved declaration or an error so nothing feeding the runway comparison is hidden.
 const runway = useManualRunwayStore()
 if (!runway.loaded) runway.load()
-const runwayActive = computed(() => !!runway.saved || !!runway.storageError || hasManualRunwayDraftContent(runway.draft))
+const runwayActive = computed(() => !!runway.saved || !!runway.storageError || runway.recentError || hasManualRunwayDraftContent(runway.draft))
 </script>
 
 <template>
