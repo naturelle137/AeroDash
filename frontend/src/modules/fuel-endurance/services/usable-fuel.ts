@@ -1,6 +1,6 @@
 import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
 import type { StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
-import { isFuelQuantityUnit, normalizeFuelQuantityToKg } from '@/core/logic/fuel-mass'
+import { hasMixedFuelDensity, isFuelQuantityUnit, mixedFuelDensityReason, normalizeFuelQuantityToKg } from '@/core/logic/fuel-mass'
 import { isKnownFuelType } from '@/core/logic/fuel-density'
 
 export type UsableFuelResult =
@@ -55,6 +55,8 @@ export function usableFuelForPlanning(
         reason: `${tank.name}: unsupported fuel unit or type; fallback density cannot be used.`,
       }
     }
+    if (tank.unit !== 'kg' && tank.unit !== 'lb' && hasMixedFuelDensity(fuel.permissibleFuelTypes))
+      return { ok: false, reason: mixedFuelDensityReason(tank.name) }
     if (
       quantity === undefined ||
       !Number.isFinite(quantity) ||
