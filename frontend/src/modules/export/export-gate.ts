@@ -10,7 +10,11 @@ import type { ObstacleInput } from '@/modules/performance/services/obstacle-cons
 const profileParameters = ['aircraft.profile.status', 'massBalance.loading', 'fuel.entries', 'performance.entries']
 
 /** A pilot-typed calculation parameter that has no verification control, so it is never verified. */
-export type UnverifiedEntry = { parameter: 'performance.corrections' | 'performance.entries' | 'fuel.plan'; label: string; value: string; unit: string }
+export type UnverifiedEntry = { parameter: 'performance.corrections' | 'performance.entries' | 'fuel.plan'; label: string; value: string; unit: string
+  /** Label of the Performance input row that prints this value. */
+  row?: string }
+
+export const WIND_HEADING_ENTRY = 'Wind panel runway heading'
 
 export function unverifiedEntries(input: {
   corrections: CorrectionInputs
@@ -18,6 +22,8 @@ export function unverifiedEntries(input: {
   /** Only the values the selected pressure-altitude method uses. */
   pressureAltitude: { method: string; direct: string; directUnit: string; elevation: string; elevationUnit: string; elevationVerified: boolean }
   obstacle: ObstacleInput
+  /** Wind panel values that change the wind components. */
+  wind: { runwayHeading: string; variation: string; variationDirection?: string }
   /** Combustion fuel plan; distance and speed only when they produced the duration. */
   fuel: {
     method: string; directTripFuel: string; directTripFuelUnit: string; consumption: string; consumptionUnit: string
@@ -25,8 +31,8 @@ export function unverifiedEntries(input: {
   } | null
 }): UnverifiedEntry[] {
   const entries: UnverifiedEntry[] = []
-  const add = (parameter: UnverifiedEntry['parameter'], label: string, value: string | undefined, unit: string) => {
-    if (value?.trim()) entries.push({ parameter, label, value: value.trim(), unit })
+  const add = (parameter: UnverifiedEntry['parameter'], label: string, value: string | undefined, unit: string, row?: string) => {
+    if (value?.trim()) entries.push({ parameter, label, value: value.trim(), unit, ...(row ? { row } : {}) })
   }
   for (const operation of OPERATIONS) {
     const c = input.corrections[operation]
@@ -36,9 +42,10 @@ export function unverifiedEntries(input: {
       ['surface multiplier', c.surfaceFactor, ''], ['additive surface correction', c.surfaceAddend, 'm'],
       ['slope multiplier', c.slopeFactor, ''], ['additive slope correction', c.slopeAddend, 'm'],
       ['wind multiplier', c.windFactor, ''], ['additive wind correction', c.windAddend, 'm'],
-    ] as const) add('performance.corrections', `${title} ${label}`, value, unit)
+    ] as const) add('performance.corrections', `${title} ${label}`, value, unit,
+      label === 'headwind component' || label === 'runway slope' ? `${title} ${label}` : `${title} pilot-entered ${label}`)
     const factor = input.safetyFactors[operation]
-    if (factor.preset === 'custom') add('performance.corrections', `${title} custom safety factor`, factor.custom, '')
+    if (factor.preset === 'custom') add('performance.corrections', `${title} custom safety factor`, factor.custom, '', `${title} safety factor`)
   }
   const fuel = input.fuel
   if (fuel?.method === 'direct') add('fuel.plan', 'Direct trip fuel', fuel.directTripFuel, fuel.directTripFuelUnit)
@@ -50,10 +57,12 @@ export function unverifiedEntries(input: {
     add('fuel.plan', 'Ground speed', fuel.speed, fuel.speedUnit)
   }
   const pa = input.pressureAltitude
-  if (pa.method === 'direct') add('performance.entries', 'Pressure altitude', pa.direct, pa.directUnit)
-  if (pa.method === 'qnh-elevation' && !pa.elevationVerified) add('performance.entries', 'Field elevation', pa.elevation, pa.elevationUnit)
-  add('performance.entries', 'Obstacle height', input.obstacle.height, input.obstacle.heightUnit)
-  add('performance.entries', 'Obstacle distance', input.obstacle.distance, input.obstacle.distanceUnit)
+  if (pa.method === 'direct') add('performance.entries', 'Pressure altitude', pa.direct, pa.directUnit, 'Entered pressure altitude')
+  if (pa.method === 'qnh-elevation' && !pa.elevationVerified) add('performance.entries', 'Field elevation', pa.elevation, pa.elevationUnit, 'Field elevation')
+  add('performance.entries', 'Obstacle height', input.obstacle.height, input.obstacle.heightUnit, 'Unverified obstacle constraint')
+  add('performance.entries', 'Obstacle distance', input.obstacle.distance, input.obstacle.distanceUnit, 'Unverified obstacle constraint')
+  add('performance.entries', WIND_HEADING_ENTRY, input.wind.runwayHeading, '°')
+  add('performance.entries', 'Wind panel magnetic variation', input.wind.variation, `°${input.wind.variationDirection ? ` ${input.wind.variationDirection}` : ''}`)
   return entries
 }
 

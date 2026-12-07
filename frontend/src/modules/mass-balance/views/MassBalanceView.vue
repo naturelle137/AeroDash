@@ -720,6 +720,24 @@ async function onConfirmClearDraft(): Promise<void> {
 const runwayStore = useManualRunwayStore()
 const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
 
+const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
+
+const weatherInputs = useWeatherInputsStore()
+/** Wind that feeds the components: entered or shared wind, else the matching METAR. */
+const componentWind = computed(() => {
+  const runway = runwayStore.current?.record.runway
+  const entered = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
+  const metar = weatherInputs.currentMetarWind
+  const fallback = entered.source === 'none' && metar && runway?.icao === metar.station ? metar : null
+  const retrieved = fallback !== null || (entered.source === 'weather' && weatherInputs.windFieldSource('windDirection') !== null)
+  return { runway, entered, metar, fallback, windReference: retrieved ? 'true' as const : windInput.value.windReference ?? 'not-stated' }
+})
+/** The wind panel applies the typed variation only between two declared, differing references. */
+const variationApplies = computed(() => {
+  const references = [windInput.value.runwayReference ?? 'not-stated', componentWind.value.windReference]
+  return !references.includes('not-stated') && references[0] !== references[1]
+})
+
 // Save and Export proceed only after the pilot acknowledges CRIT-UI-001 for unverified data.
 const pendingExport = ref<{ run: () => void; label: string } | null>(null)
 const pilotEntries = computed(() => unverifiedEntries({
@@ -734,6 +752,7 @@ const pilotEntries = computed(() => unverifiedEntries({
     elevationVerified: performanceStep.pa.copiedFromRunway.value && runwayStore.isFieldVerified('fieldElevation'),
   },
   obstacle: performanceStep.obstacle,
+  wind: { runwayHeading: windInput.value.runwayHeading, variation: variationApplies.value ? windInput.value.variation ?? '' : '', variationDirection: windInput.value.variationDirection },
   fuel: isElectric.value ? null : {
     method: fuelPlanning.method.value,
     directTripFuel: fuelPlanning.directTripFuel.value,
@@ -820,9 +839,7 @@ function onImportHandover(text: string): void {
     text: 'Imported an unreviewed handover (saved ' + parsed.file.exportedAt + '). Not approved by any instructor. Check and verify every value; acknowledgements were not imported.',
   }
 }
-const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
 const forecastSelection = ref<{ location: string; time: number; forecast: MetarValues } | null>(null)
-const weatherInputs = useWeatherInputsStore()
 const effectiveWind = computed(() => {
   const resolved = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
   const retrieved = resolved.source === 'weather' && weatherInputs.windFieldSource('windDirection') !== null
@@ -853,16 +870,12 @@ function markRunwayVerified(): string | null {
 }
 
 const printSource = computed(() => {
-  const runway = useManualRunwayStore().current?.record.runway
-  const entered = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
-  const metar = weatherInputs.currentMetarWind
-  const fallback = entered.source === 'none' && metar && runway?.icao === metar.station ? metar : null
+  const { runway, entered, metar, fallback, windReference } = componentWind.value
   const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: windInput.value.gustSpeed?.trim() ? windInput.value.gustSpeed : metar!.wind.gust ?? '' } : entered.value
-  const retrieved = fallback !== null || (entered.source === 'weather' && weatherInputs.windFieldSource('windDirection') !== null)
   // A pilot-typed gust always wins; otherwise a gust is retrieved exactly when its wind is.
   const gustSource: 'pilot' | 'retrieved' = !windInput.value.gustSpeed?.trim() && (fallback !== null || (entered.source === 'weather' && !!weatherInputs.windFieldSource('gustSpeed'))) ? 'retrieved' : 'pilot'
   const input: WindComponentInput = { ...wind, runwayHeading: windInput.value.runwayHeading.trim() || (runway?.heading === undefined ? '' : String(runway.heading)),
-    runwayReference: windInput.value.runwayReference ?? 'not-stated', windReference: retrieved ? 'true' : windInput.value.windReference ?? 'not-stated', variation: windInput.value.variation ?? '', variationDirection: windInput.value.variationDirection }
+    runwayReference: windInput.value.runwayReference ?? 'not-stated', windReference, variation: windInput.value.variation ?? '', variationDirection: windInput.value.variationDirection }
   const windSource = fallback ? `METAR ${fallback.station} via wxdecoder.com, observed ${fallback.time}` : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? 'Manual Weather entry; time unavailable' : entered.source === 'manual' ? 'Manual Performance entry; time unavailable' : 'Unavailable'
   const temperature = performanceStep.temperatureResolved.value.value.trim()
   const qnh = performanceStep.pa.effectiveDraft.value

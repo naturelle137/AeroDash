@@ -284,6 +284,12 @@ describe('MassBalanceView — handover file', () => {
       await wrapper.find(selector).setValue('1')
     }
 
+    const variation = async (wrapper: Mounted) => {
+      await wrapper.find('#wind-runway-reference').setValue('magnetic')
+      await wrapper.find('#wind-reference').setValue('true')
+      await wrapper.find('#wind-variation').setValue('1')
+    }
+
     const fuelPlan = (method: string, values: Record<string, string>) => async (wrapper: Mounted) => {
       await wrapper.find('#fe-method').setValue(method)
       for (const [selector, value] of Object.entries(values)) await wrapper.find(selector).setValue(value)
@@ -309,6 +315,8 @@ describe('MassBalanceView — handover file', () => {
       ['a direct pressure altitude', 'performance.entries', verified, pressureAltitude('direct', '#pa-direct')],
       ['a typed field elevation', 'performance.entries', verified, pressureAltitude('qnh-elevation', '#pa-elevation')],
       ['an obstacle height', 'performance.entries', verified, type('#performance-obstacle-height')],
+      ['a wind-panel runway heading', 'performance.entries', verified, type('#wind-runway-heading')],
+      ['a wind-panel magnetic variation', 'performance.entries', verified, variation],
       ['a duration fuel plan', 'fuel.plan', verified, fuelPlan('duration', { '#fe-consumption': '1', '#fe-trip': '60', '#fe-reserve': '30' })],
       ['a direct trip fuel', 'fuel.plan', verified, fuelPlan('direct', { '#fe-direct-trip': '5' })],
     ])('blocks a verified profile with %s', async (_label, parameter, overrides, enter) => {
@@ -331,6 +339,27 @@ describe('MassBalanceView — handover file', () => {
       const gate = await requestExport(verified, enter)
       expect(gate.exists()).toBe(false)
       expect(downloaded.text).not.toBe('')
+    })
+
+    it('does not gate a leftover variation that is no longer applied', async () => {
+      const gate = await requestExport(verified, async wrapper => {
+        await variation(wrapper)
+        await wrapper.find('#wind-reference').setValue('magnetic')
+      })
+      expect(gate.exists()).toBe(false)
+    })
+
+    it('marks every typed Performance value inline on a verified profile', async () => {
+      const { wrapper, profile } = mountWithAircraft(verified)
+      await wrapper.find('select#aircraft-select').setValue(profile.id)
+      useMassBalanceStore().updateStationWeight(0, 80)
+      await pressureAltitude('qnh-elevation', '#pa-elevation')(wrapper)
+      for (const selector of ['#performance-obstacle-height', '#performance-takeoff-headwind', '#performance-landing-slope', '#performance-takeoff-surface-factor', '#wind-runway-heading']) await type(selector)(wrapper)
+      await variation(wrapper)
+      const snapshot = assembleMbPrint(wrapper.findComponent(MbPrintPreview).props('source'), new Date())!
+      const marked = snapshot.performance!.inputs.filter(row => row.value.endsWith('[UNVERIFIED]')).map(row => row.label)
+      expect(marked).toEqual(['Field elevation', 'Takeoff headwind component', 'Takeoff pilot-entered surface multiplier', 'Landing runway slope', 'Unverified obstacle constraint'])
+      expect(unverifiedGate(snapshot)!.items.map(item => item.label)).toEqual(expect.arrayContaining(['Wind panel runway heading', 'Wind panel magnetic variation']))
     })
 
     it('keeps imported loading gated across a reload until the pilot replaces it; typed loading is not gated', async () => {
@@ -361,7 +390,7 @@ describe('MassBalanceView — handover file', () => {
       await flushPromises()
       expect(useMassBalanceStore().stations[0]!.weight).toBe(95)
       await gated(second.wrapper)
-      expect(briefingGate(second.wrapper)!.parameters).toEqual(['massBalance.loading'])
+      expect(briefingGate(second.wrapper)!.parameters).toEqual(['massBalance.results', 'massBalance.loading'])
 
       useMassBalanceStore().updateStationWeight(0, 96)
       await second.wrapper.find(`[data-testid="${testId}"]`).trigger('click')
