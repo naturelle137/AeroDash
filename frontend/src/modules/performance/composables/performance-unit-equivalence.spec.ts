@@ -51,7 +51,7 @@ function evaluate(units: Units, toraM: number, ldaBaseM: number) {
   // Units first: changing a unit converts the text already entered.
   Object.assign(runway.draft, { toraUnit: imperial ? 'ft' : 'm', ldaUnit: imperial ? 'ft' : 'm', fieldElevationUnit: imperial ? 'ft' : 'm' })
   Object.assign(runway.draft, {
-    aerodrome: 'TEST', designator: '18', surfaceType: 'paved', surfaceCondition: 'dry',
+    icao: 'TEST', designator: '18', surfaceType: 'paved', surfaceCondition: 'dry',
     tora: String(imperial ? toraM / FT_TO_M : toraM),
     lda: String(imperial ? ldaBaseM / FT_TO_M : ldaBaseM),
     fieldElevation: imperial ? '150' : String(150 * FT_TO_M),
