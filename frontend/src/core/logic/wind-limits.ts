@@ -14,6 +14,26 @@ export function convertWindLimitValue(value: number, from: WindSpeedUnit, to: Wi
   return Math.floor(value * knotsPerUnit(from) / knotsPerUnit(to) * 100 + 1e-9) / 100
 }
 
+const COMPARABLE = ['MaxTotalWind', 'MaxTailwind', 'MaxCrosswind', 'MaxGust']
+const NOT_CHECKED_FIELDS = [['runwayHeading', 'runway heading'], ['windDirection', 'wind direction'], ['windSpeed', 'wind speed'], ['unit', 'wind speed unit'], ['variation', 'magnetic variation']] as const
+
+/**
+ * Names of the missing or invalid inputs when the profile carries a Limit or Demonstrated wind limit but the steady-wind comparison cannot run;
+ * null when there is nothing to check or the comparison is valid.
+ */
+export const WIND_LIMITS_NOT_CHECKED_NOTE = 'No limit warning does not mean the wind is within limits.'
+export function windLimitsNotChecked(input: WindComponentInput, limits?: AircraftProfileWindLimit[]): string | null {
+  if (!limits?.some(limit => COMPARABLE.includes(limit.component) && Number.isFinite(limit.value) && limit.value >= 0 && ['Limit', 'Demonstrated'].includes(limit.classification))) return null
+  const result = computeWindComponents(input)
+  if (result.status === 'valid') return null
+  const errors = result.status === 'invalid' ? result.errors : {}
+  const text = (field: string): unknown => (input as unknown as Record<string, unknown>)?.[field]
+  const named = result.status === 'incomplete'
+    ? ['runway heading missing', 'wind direction missing', 'wind speed missing']
+    : NOT_CHECKED_FIELDS.filter(([field]) => field in errors).map(([field, label]) => `${label} ${typeof text(field) === 'string' && !(text(field) as string).trim() ? 'missing' : 'invalid'}`)
+  return named.join(', ')
+}
+
 export function compareWindLimits(input: WindComponentInput, limits?: AircraftProfileWindLimit[], gustSource: 'pilot' | 'retrieved' = 'pilot', displayUnit?: WindSpeedUnit) {
   const steady = compare(input, limits, 'manual wind', displayUnit)
   const gust = computeWindComponents(input).status === 'valid' ? input.gustSpeed?.trim() : undefined
