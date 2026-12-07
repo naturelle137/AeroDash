@@ -32,6 +32,16 @@ export function isFuelQuantityUnit(unit: string): unit is FuelQuantityUnit {
     unit === 'IMPgal' || unit === 'gal'
 }
 
+/** True when the tank's known permissible fuel types differ in density (H-003). */
+export function hasMixedFuelDensity(permissibleFuelTypes: readonly string[]): boolean {
+  return new Set(permissibleFuelTypes.filter(isKnownFuelType).map(getFuelDensityKgPerL)).size > 1
+}
+
+/** Named reason for a mixed-density tank whose volume quantity cannot be converted. */
+export function mixedFuelDensityReason(tankName: string): string {
+  return `${tankName}: permissible fuel types differ in density, so a volume quantity cannot be converted to mass. Set a single fuel type or a mass unit (kg/lb) for this tank in the Fleet editor.`
+}
+
 /**
  * Convert a fuel quantity expressed in the tank's unit (volume or mass) to a
  * mass in kg, applying the appropriate density for volume units.
@@ -41,6 +51,8 @@ export function isFuelQuantityUnit(unit: string): unit is FuelQuantityUnit {
  * @param permissibleFuelTypes - the tank's permissible fuel types. The first
  *   entry's density is used for the conversion; if the array is empty, the
  *   heaviest fallback (Jet A-1, 0.84 kg/L) is applied as a conservative guard.
+ *   Volume units on a tank whose known fuel types differ in density (H-003)
+ *   are not converted: NaN is returned so no list-order-dependent mass leaks.
  * @returns mass in kg. Negative inputs clamp to 0 (mass cannot be negative).
  */
 export function normalizeFuelQuantityToKg(
@@ -58,6 +70,8 @@ export function normalizeFuelQuantityToKg(
     unit === 'L' ? value :
     unit === 'IMPgal' ? value * IMP_GAL_TO_L :
     /* USG or gal */ value * US_GAL_TO_L
+
+  if (hasMixedFuelDensity(permissibleFuelTypes)) return NaN
 
   const fuelType = permissibleFuelTypes[0] ?? 'Jet A-1'
   const density = getFuelDensityKgPerL(fuelType)

@@ -31,6 +31,11 @@ When('loads a pilot, a rear passenger, and training fuel', async ({ page }) => {
   takeoffMassBefore.set(page, await readTakeoffMass(page))
 })
 
+When('loads a heavy front-seat load and training fuel', async ({ page }) => {
+  await fillStation(page, 'Front Seats', '180')
+  await fillStation(page, 'Fuel Tanks', '100')
+})
+
 When(
   'the pilot switches the certification category to {string}',
   async ({ page }, category: string) => {

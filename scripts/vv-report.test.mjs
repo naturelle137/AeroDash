@@ -60,6 +60,13 @@ test('scenario that did not run fails', () => {
   assert.equal(r.status, 1);
 });
 
+test('each evidence reference must match an executed scenario', () => {
+  const journeys = `${ok}Evidence: \`a.feature\`, UJ-A-002\n`;
+  const r = run({ journeys, specs: [['UJ-A-001 works', 'expected']] });
+  assert.equal(r.status, 1);
+  assert.match(r.md, /1\/1 passed \| fail \(no scenario executed\)/);
+});
+
 test('out-of-scope journey does not fail', () => {
   const r = run({ journeys: `${ok}\n## UJ-G-001: Sync\n\nStatus: not in scope\n`, specs: [['UJ-A-001 works', 'expected']] });
   assert.equal(r.status, 0, r.stderr);

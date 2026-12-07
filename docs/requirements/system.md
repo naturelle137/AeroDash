@@ -313,3 +313,9 @@ When M&B finds no weighing report for the selected aircraft, the system shall em
 When the M&B calculation throws unexpectedly, the system shall emit a CRITICAL notification (`CRIT-SYS-002`).
 
 **Status:** Implemented. Test: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`.
+
+### REQ-SYS-061: Persistent update notification
+
+While an active-session update is waiting, the system shall keep its update notification visible until the update is applied.
+
+**Status:** Implemented. Tests: `frontend/src/__tests__/App.session-storage-advisory.int.spec.ts`, `frontend/tests/e2e/features/phase-sys-pwa/version-gate.feature`.
