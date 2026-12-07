@@ -15,7 +15,7 @@ function saveRunway(elevation: string, unit: string): void {
   const runway = useManualRunwayStore()
   runway.load()
   Object.assign(runway.draft, {
-    aerodrome: 'TEST', designator: '18', tora: '800', toraUnit: 'm', lda: '700', ldaUnit: 'm',
+    icao: 'TEST', designator: '18', tora: '800', toraUnit: 'm', lda: '700', ldaUnit: 'm',
     fieldElevationUnit: unit, fieldElevation: elevation, surfaceType: 'paved', surfaceCondition: 'dry',
   })
   expect(runway.save(new Date('2026-11-12T08:00:00.000Z'))).toBe(true)

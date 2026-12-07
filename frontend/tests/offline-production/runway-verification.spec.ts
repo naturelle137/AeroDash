@@ -10,7 +10,7 @@ test('verify one field, reload and mark all in the saved runway', async ({ page,
   await page.reload()
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   const form = page.getByRole('form', { name: 'Manual runway', exact: true })
-  await form.getByLabel('Aerodrome', { exact: true }).fill('TEST')
+  await form.getByLabel('ICAO location indicator', { exact: true }).fill('TEST')
   await form.getByLabel('Runway designator', { exact: true }).fill('09')
   await form.getByLabel('TORA — takeoff run available', { exact: true }).fill('1000')
   await form.getByLabel('LDA — landing distance available', { exact: true }).fill('900')

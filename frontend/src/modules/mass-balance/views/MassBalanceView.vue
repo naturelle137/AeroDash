@@ -817,7 +817,7 @@ const printSource = computed(() => {
   const runway = useManualRunwayStore().current?.record.runway
   const entered = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
   const metar = weatherInputs.currentMetarWind
-  const fallback = entered.source === 'none' && metar && runway?.aerodrome === metar.station ? metar : null
+  const fallback = entered.source === 'none' && metar && runway?.icao === metar.station ? metar : null
   const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: windInput.value.gustSpeed?.trim() ? windInput.value.gustSpeed : metar!.wind.gust ?? '' } : entered.value
   const retrieved = fallback !== null || (entered.source === 'weather' && weatherInputs.windFieldSource('windDirection') !== null)
   // A pilot-typed gust always wins; otherwise a gust is retrieved exactly when its wind is.

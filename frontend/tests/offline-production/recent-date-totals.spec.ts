@@ -14,7 +14,7 @@ test('summarizes recent declared date checks offline', async ({ page, context },
   await page.reload()
   const runway = page.getByRole('form', { name: 'Manual runway' })
   await runway.locator('#runway-assessment-date').fill('2026-08-01')
-  await runway.locator('#manual-runway-aerodrome').fill('TEST')
+  await runway.locator('#manual-runway-icao').fill('TEST')
   await expect(runway.getByRole('region', { name: 'Runway date check' })).toContainText('Unknown: declared dates are incomplete')
   await runway.getByRole('region', { name: 'Runway date check' }).scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('unknown-draft.png'), animations: 'disabled' })

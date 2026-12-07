@@ -104,7 +104,7 @@ it('never restores a runway-copied elevation whose saved runway changed during t
   const runway = useManualRunwayStore()
   runway.load()
   Object.assign(runway.draft, {
-    aerodrome: 'TEST', designator: '18', toraUnit: 'm', tora: '1000', lda: '900', ldaUnit: 'm',
+    icao: 'TEST', designator: '18', toraUnit: 'm', tora: '1000', lda: '900', ldaUnit: 'm',
     fieldElevation: '100', fieldElevationUnit: 'ft', surfaceType: 'paved', surfaceCondition: 'dry',
   })
   runway.save(new Date('2026-11-12T08:00:00.000Z'))

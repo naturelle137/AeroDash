@@ -59,7 +59,7 @@ for (const theme of ['light', 'dark'] as const) {
 
       const performance = page.getByRole('region', { name: 'Performance', exact: true })
       const runway = performance.getByRole('form', { name: 'Manual runway', exact: true })
-      await runway.getByLabel('Aerodrome', { exact: true }).fill('Synthetic field')
+      await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
       await runway.getByLabel('Runway designator', { exact: true }).fill('18')
       await runway.getByLabel('TORA — takeoff run available', { exact: true }).fill('1000')
       await runway.getByLabel('LDA — landing distance available', { exact: true }).fill('900')

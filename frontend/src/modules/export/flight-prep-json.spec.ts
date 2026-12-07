@@ -4,7 +4,7 @@ import { buildFlightPrepJson, type FlightPrepExport } from './flight-prep-json'
 
 describe('flight preparation JSON runway dates', () => {
   it('exports both date checks without treating an edited declaration as current', () => {
-    const validation = validateManualRunway({ ...EMPTY_MANUAL_RUNWAY_DRAFT, aerodrome: 'TEST', designator: '09', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '10', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', effectiveDate: '2026-07-01', expiryDate: '2026-07-31' })
+    const validation = validateManualRunway({ ...EMPTY_MANUAL_RUNWAY_DRAFT, icao: 'TEST', designator: '09', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '10', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', effectiveDate: '2026-07-01', expiryDate: '2026-07-31' })
     if (validation.status !== 'valid') throw new Error('Invalid synthetic runway')
     const runway: FlightPrepExport['runway'] = { draft: { ...EMPTY_MANUAL_RUNWAY_DRAFT }, saved: createManualRunwayRecord(validation.runway, new Date('2026-07-01T00:00:00Z')), weatherSurface: null, assessmentDate: '2026-07-01', deviceDate: '2026-08-01', automaticDate: false }
     const data = { runway } as FlightPrepExport

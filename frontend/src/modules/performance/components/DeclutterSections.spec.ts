@@ -32,7 +32,7 @@ describe('wind references section', () => {
 })
 
 describe('runway optional sections', () => {
-  const NAME = 'Airport name and runway bearing'
+  const NAME = 'Airport name and bearing'
   const ELEVATION = 'Field elevation (optional)'
 
   it('start closed when blank', () => {

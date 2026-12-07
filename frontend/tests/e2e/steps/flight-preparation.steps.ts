@@ -370,8 +370,8 @@ Then('the load station table is headed in pounds, inches and inch-pounds', async
 })
 
 Given('the pilot has saved the runway {string} {string} with source {string}', async ({ page }, aerodrome: string, designator: string, source: string) => {
-  const record = { schemaVersion: 5, savedAt: '2026-11-12T10:00:00.000Z', runway: {
-    aerodrome, designator, tora: { value: 900, unit: 'm' }, lda: { value: 800, unit: 'm' }, fieldElevation: { value: 100, unit: 'm' },
+  const record = { schemaVersion: 7, savedAt: '2026-11-12T10:00:00.000Z', runway: {
+    aerodrome, icao: aerodrome, designator, tora: { value: 900, unit: 'm' }, lda: { value: 800, unit: 'm' }, fieldElevation: { value: 100, unit: 'm' },
     surface: { type: 'paved', condition: 'dry' }, source } }
   await page.evaluate((value) => localStorage.setItem('aerodash.performance.manual-runway.v1', value), JSON.stringify(record))
   await page.reload()

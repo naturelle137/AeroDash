@@ -22,7 +22,7 @@ accepted source/consumer contract.
 
 The system shall store an airport record comprising Metadata (ICAO, Name, Elevation) and Runway Infrastructure (Designator, Magnetic Heading, Base Surface Type, Slope, TORA, TODA, ASDA, LDA).
 
-**Status:** Partial. Manual entry stores the aerodrome identifier (free text, not a validated ICAO code), optional airport name, designator, optional heading, TORA, LDA, optional TODA, ASDA and slope, field elevation and surface; a database record is missing. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/stores/personal-data-export.spec.ts`.
+**Status:** Partial. Manual entry stores a validated four-letter ICAO location indicator (or an explicit no-indicator choice with a required airport name), optional airport name, designator, optional heading, TORA, LDA, optional TODA, ASDA and slope, field elevation and surface; a database record is missing. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/stores/personal-data-export.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-runway-entry.feature`.
 
 ### REQ-AP-002: Database Auto-population
 

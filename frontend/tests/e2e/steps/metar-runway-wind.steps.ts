@@ -5,7 +5,7 @@ const { When, Then } = createBdd()
 
 When('the pilot saves a synthetic runway with a heading', async ({ page }) => {
   const form = page.locator('form[aria-labelledby="manual-runway-heading"]')
-  await form.getByLabel('Aerodrome', { exact: true }).fill('EDDF')
+  await form.getByLabel('ICAO location indicator', { exact: true }).fill('EDDF')
   await form.getByLabel('Runway designator').fill('17')
   await form.locator('#manual-runway-bearing').fill('170')
   await form.getByLabel('TORA — takeoff run available').fill('1000')

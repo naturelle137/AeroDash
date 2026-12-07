@@ -80,7 +80,7 @@ Then('the stale briefing cannot be printed or downloaded', async ({ page }) => {
 
 When('the pilot reloads during preparation', async ({ page }) => {
   const form = runway(page)
-  await form.getByLabel('Aerodrome', { exact: true }).fill('Synthetic field')
+  await form.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
   await form.getByLabel('Runway designator', { exact: true }).fill('18')
   await form.getByLabel('TORA — takeoff run available', { exact: true }).fill('1000')
   await form.getByLabel('LDA — landing distance available', { exact: true }).fill('900')

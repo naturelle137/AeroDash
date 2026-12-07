@@ -62,7 +62,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   const temperatureResolved = computed(() => {
     const entered = resolveScalar(temperature.value, weather.temperature)
     const metar = weather.currentMetar
-    if (entered.source !== 'none' || !metar?.values.temperature || runway.current?.record.runway.aerodrome !== metar.station) return { ...entered, unit: entered.source === 'weather' ? weather.temperatureUnit : temperatureUnit.value }
+    if (entered.source !== 'none' || !metar?.values.temperature || runway.current?.record.runway.icao !== metar.station) return { ...entered, unit: entered.source === 'weather' ? weather.temperatureUnit : temperatureUnit.value }
     return { value: metar.values.temperature, unit: '°C' as const, source: 'metar' as const, station: metar.station, time: metar.time }
   })
   const temperatureProvenance = computed(() => {
@@ -212,7 +212,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     return {
       status: 'declared',
       ...(runway.verification.state === 'verified' ? { verifiedAt: runway.verification.verifiedAt } : {}),
-      label: `${aerodrome}${airportName ? ` (${airportName})` : ''} — runway ${designator}`,
+      label: `${aerodrome}${airportName && airportName !== aerodrome ? ` (${airportName})` : ''} — runway ${designator}`,
       rows: [
         ...(heading ? [{ label: 'Heading', verified: runway.isFieldVerified('heading'), value: `${heading}°` }] : []),
         { label: 'TORA', verified: runway.isFieldVerified('tora'), value: `${tora.value} ${tora.unit} (${declared.display.toraM} m)` },
