@@ -1,7 +1,8 @@
 import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
+import { testPohAircraft } from '../../fixtures/poh-aircraft'
 
-const { When, Then } = createBdd()
+const { Given, When, Then } = createBdd()
 
 const fuel = (page: Page) => page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
 const plan = (page: Page) => fuel(page).getByRole('region', { name: 'Fuel planning results', exact: true })
@@ -41,4 +42,41 @@ Then('the fuel plan shows the same fuel mass and endurance', async ({ page }) =>
 
 Then('fuel unit evidence is captured at {int} pixels', async ({ page, $testInfo }, width: number) => {
   await $testInfo.attach(`fuel-units-${width}`, { body: await fuel(page).screenshot(), contentType: 'image/png' })
+})
+
+Given('a synthetic aircraft with a tank permitting fuels of different density is prepared at {int} pixels wide', async ({ page }, width: number) => {
+  await page.setViewportSize({ width, height: 900 })
+  const profile = testPohAircraft()
+  profile.weighingReports[0]!.bem = 750
+  profile.loadPoints = [
+    { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: 1, armLookup: [], operationalLimit: 1000, defaultQuantity: 100, unit: 'kg', allowableCategories: null, fuelTank: null },
+    { name: 'Synthetic tank', kind: 'fuel', arm: 1, armLookup: [], operationalLimit: 100, defaultQuantity: 50, unit: 'L', allowableCategories: null, fuelTank: { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL', 'Jet A-1'], burnSequences: [] } },
+  ]
+  await page.goto('/fleet')
+  await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({ name: 'synthetic.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })) })
+  await page.getByRole('button', { name: 'Verify D-TEST', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Verifier initials').fill('TS')
+  await dialog.getByLabel('POH revision').fill('Synthetic wiring only')
+  await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await page.goto('/mass-balance')
+  const picker = page.getByLabel('Select aircraft', { exact: true })
+  await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
+})
+
+When('the pilot loads {int} L in the tank', async ({ page }, quantity: number) => {
+  for (const [name, text] of [['Synthetic payload', '100'], ['Synthetic tank', String(quantity)]]) {
+    const input = page.getByRole('textbox', { name, exact: true })
+    await input.fill(text!)
+    await input.blur()
+  }
+})
+
+Then('volume conversion is unavailable for the tank with the Fleet editor reason', async ({ page }) => {
+  await expect(page.getByTestId('trip-path')).toContainText('Unavailable: Synthetic tank: permissible fuel types differ in density, so a volume quantity cannot be converted to mass. Set a single fuel type or a mass unit (kg/lb) for this tank in the Fleet editor.')
+})
+
+Then('mixed density evidence is captured at {int} pixels', async ({ page, $testInfo }, width: number) => {
+  await $testInfo.attach(`mixed-density-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 })
