@@ -1,0 +1,1 @@
+- Add BDD evidence that the same tank fuel load in L and US gal gives the same takeoff mass, usable fuel and endurance.
