@@ -18,7 +18,7 @@ The system shall adapt the layout to ensure all critical flight data (Envelope, 
 
 The system shall display numerical values with decimal places `m=3, cm=1, mm=0, in=2, kg/lb/L/gal=1`.
 
-**Status:** Implemented for Mass & Balance, Fleet editor and wizard, Briefing Pack, Fuel & Endurance, and Performance mass displays including table bounds, lookup messages and correction-source messages. Other units (kt, hPa, kWh, ft, °C) are outside this requirement.
+**Status:** Implemented for Mass & Balance, Fleet editor and wizard, Briefing Pack, Fuel & Endurance, and Performance mass displays including table bounds, lookup messages and correction-source messages, and Weather and Airport runway displays. Runway and performance distances and elevations in metres keep 0.1 resolution (see below). Other units (kt, hPa, kWh, ft, °C) are outside this requirement.
 
 - Mass & Balance results, load-station table, limits and chart description show kg/lb with one decimal and m/in with 3/2 decimals (ft arms: 3). Chart tick labels are axis scales, not values; their decimals follow the tick step. Test: `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`.
 - Briefing Pack preview and PDF show loading quantities (kg/lb/L/gal), results, limits, weighing reports and envelope points at these decimals; fuel tanks loaded by volume round down. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`.
