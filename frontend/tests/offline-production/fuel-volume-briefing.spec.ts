@@ -45,6 +45,7 @@ test('selected fuel volumes survive cached-offline preview, print and PDF', asyn
   await page.screenshot({ path: info.outputPath(`fuel-volume-${info.project.name}.png`), scale: 'css' })
   const download = page.waitForEvent('download')
   await preview.getByRole('button', { name: 'Download PDF' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Acknowledge unverified data and download PDF' }).click()
   const file = info.outputPath('fuel-volume.pdf')
   await (await download).saveAs(file)
   const pdf = execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')

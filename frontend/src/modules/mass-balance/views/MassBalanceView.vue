@@ -706,13 +706,15 @@ const massBalanceRestored = ref(false)
 const showDraftBanner = computed(() => draftStore.restored !== null || massBalanceRestored.value)
 const showClearDraftConfirm = ref(false)
 
-function onConfirmClearDraft(): void {
+async function onConfirmClearDraft(): Promise<void> {
   showClearDraftConfirm.value = false
   flightPrepDraft.clearDraft()
-  sessionPersistenceStore.clearSession()
   sessionPersistenceStore.clearStash()
   store.resetPayload()
   massBalanceRestored.value = false
+  // After the autosave watcher has seen the reset, so it cannot store the session again.
+  await nextTick()
+  sessionPersistenceStore.clearSession()
 }
 
 const runwayStore = useManualRunwayStore()
