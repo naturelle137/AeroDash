@@ -11,7 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Milestone release for the Digital Briefing Pack, delivered in earlier alphas; no features or fixes are new since 0.6.0-alpha.
+- Milestone release for the Digital Briefing Pack, delivered in earlier alphas; it adds no new features since 0.6.0-alpha.
+
+### Fixed
+
+- Briefing Pack: unverified energy values and pilot-entered corrections now need acknowledgment, and any unverified value adds the unverified-data disclaimer.
 
 ## [0.6.0-alpha] - 2026-12-07
 
