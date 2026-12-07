@@ -62,7 +62,8 @@ export function canPrintMb(source: MbPrintSource): boolean {
 
 /** CRIT-UI-001 payload; fields name the sections whose values carry the inline [UNVERIFIED] marker. */
 export function unverifiedGate(snapshot: MbPrintSnapshot) {
-  if (!snapshot.unverified && !snapshot.runwayUnverified && !snapshot.weather.some(row => row.value.includes('[UNVERIFIED]'))) return null
+  const items = unverifiedItems(snapshot)
+  if (!snapshot.unverified && !snapshot.runwayUnverified && !items.length) return null
   const parameters = ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope',
     ...(snapshot.runwayUnverified ? ['airport.runway'] : []),
     ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) ? ['weather.inputs'] : []),
@@ -72,7 +73,7 @@ export function unverifiedGate(snapshot: MbPrintSnapshot) {
   const notification: Notification = { id: 'CRIT-UI-001', severity: 'CRITICAL', message: 'Unverified Data Present',
     context: 'UI.Validation', persistent: true, dismissible: false,
     action: { label: 'Review', event: 'ui.review_unverified', payload: { parameters, canForceSave: true } } }
-  return { notification, parameters, status: snapshot.status, items: unverifiedItems(snapshot) }
+  return { notification, parameters, status: snapshot.status, items }
 }
 
 export interface UnverifiedItem { section: string; label: string; value: string; unit: string; source: string }
@@ -107,6 +108,10 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
   for (const row of snapshot.weather) add('Weather', row.label, row.value, row.source)
   for (const group of snapshot.performance?.groups ?? []) {
     for (const row of group.rows) add('Performance', `${group.title} ${row.label}`, row.value, profile)
+  }
+  for (const item of snapshot.performance?.corrected ?? []) {
+    if (item.status !== 'applied') continue
+    for (const row of item.rows) add('Performance', `${item.title} corrected ${row.label}`, `${row.factored}${snapshot.marker}`, item.source)
   }
   return items
 }

@@ -18,7 +18,7 @@ The system shall append the text marker `[UNVERIFIED]` to any parameter value in
 
 If the calculation contains `Unverified` data, then the system shall include a disclaimer section in the export stating: "Calculation based on unverified external data. Pilot in Command assumes full responsibility."
 
-**Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`.
+**Status:** Implemented for every value marked `[UNVERIFIED]` in the pack. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`.
 
 ### REQ-DOC-004: Low Safety Margin Disclaimer
 
