@@ -105,6 +105,18 @@ it('keeps the saved runway untouched by save/clear attempts during a demo and dr
   expect(store.saved?.savedAt).toBe('2026-11-12T08:00:00.000Z')
 })
 
+it('does not match station weather for rejected ICAO input', () => {
+  const store = useManualRunwayStore()
+  store.load()
+  store.draft.surfaceType = 'paved'
+  store.updateWeather({ station: 'SSAB', time: '2026-11-21T16:30:00Z', liquid: true })
+  for (const icao of ['ßab', 'ﬁab', '\u0000SSAB']) {
+    store.draft.icao = icao
+    expect(store.draft.surfaceCondition).toBe('')
+    expect(store.weatherSurface).toBeNull()
+  }
+})
+
 it('defaults only an empty matching runway and preserves a pilot override', () => {
   const store = useManualRunwayStore()
   store.load()

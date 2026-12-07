@@ -239,7 +239,7 @@ if (!runway.loaded) runway.load()
         <label for="manual-runway-icao">ICAO location indicator</label>
         <input id="manual-runway-icao" :value="runway.draft.icao" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"
           maxlength="4" :disabled="runway.draft.noIcao" :aria-invalid="!!error('icao')" :aria-describedby="describedBy('icao')"
-          @input="runway.draft.icao = ($event.target as HTMLInputElement).value.toUpperCase()" />
+          @input="runway.draft.icao = ($event.target as HTMLInputElement).value.replace(/[a-z]/g, (c) => c.toUpperCase())" />
       </div>
       <div class="field">
         <label for="manual-runway-designator">Runway designator</label>

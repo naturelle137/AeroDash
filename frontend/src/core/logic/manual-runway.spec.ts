@@ -8,6 +8,7 @@ import {
   airacCycleStart,
   airacCyclesSinceSave,
   describeAiracAge,
+  normalizeIcaoInput,
   runwayFreshness,
   runwayVerification,
   canVerifyRunway,
@@ -526,8 +527,13 @@ describe('ICAO location indicator', () => {
   it.each([['edxx', 'EDXX'], ['  edxx  ', 'EDXX']])('uppercases and trims %j', (input, expected) => {
     expect(valid(draft({ icao: input })).icao).toBe(expected)
   })
-  it.each(['', 'EDX', 'EDXXX', 'ED1X', 'ED X', 'ÄDXX', 'ED\nX', 'ED-X', 'ED\u0000X'])('rejects %j without an explicit No ICAO choice', (icao) => {
+  it.each(['', 'EDX', 'EDXXX', 'ED1X', 'ED X', 'ÄDXX', 'ED\nX', 'ED-X', 'ED\u0000X', 'ßab', 'ﬁab', 'ıdxx', 'İdxx', '\u0000EDXX', 'EDXX\u0007', '\tEDXX\u0000', 'ＥＤＸＸ'])('rejects %j without an explicit No ICAO choice', (icao) => {
     expect(validateManualRunway(draft({ icao }))).toMatchObject({ status: 'invalid', errors: { icao: expect.any(String) } })
+  })
+  it('never derives a code from Unicode case mapping', () => {
+    for (const text of ['ßab', 'ﬁab', 'ıdxx', 'İdxx']) expect(normalizeIcaoInput(text)).toBeNull()
+    expect(normalizeIcaoInput('eddf')).toBe('EDDF')
+    expect(valid(draft({ icao: 'eddf' })).icao).toBe('EDDF')
   })
   it('records the ICAO indicator as the aerodrome label and leaves the name optional', () => {
     expect(valid(base)).toMatchObject({ aerodrome: 'EDXX', icao: 'EDXX' })
@@ -569,12 +575,15 @@ describe('migration of the free-text aerodrome (record version 6)', () => {
     expect(migrated({ aerodrome: 'edxx' }).runway).toMatchObject({ aerodrome: 'EDXX', icao: 'EDXX' })
     expect(migrated({ aerodrome: 'EDXX', airportName: 'Testfield' }).runway).toMatchObject({ icao: 'EDXX', airportName: 'Testfield' })
   })
-  it.each(['EDX', 'EDXXX', 'ED1X', 'Testfield', 'ÄDXX'])('moves %j to the airport name without an indicator', (aerodrome) => {
+  it.each(['EDX', 'EDXXX', 'ED1X', 'Testfield', 'ÄDXX', 'ßab', 'ﬁab', 'ıdxx', 'İdxx'])('moves %j to the airport name without an indicator', (aerodrome) => {
     const { runway } = migrated({ aerodrome })
     expect(runway).toMatchObject({ aerodrome, airportName: aerodrome })
     expect(runway.icao).toBeUndefined()
     expect(runway.needsReview).toBeUndefined()
     expect(draftFromManualRunway(runway)).toMatchObject({ icao: '', noIcao: true, airportName: aerodrome })
+  })
+  it('does not use a stored aerodrome with control characters', () => {
+    expect(recoverManualRunwayRecord(stored({ aerodrome: '\u0000EDXX' }))).toEqual({ status: 'corrupt' })
   })
   it('flags a record whose old text and name both exist and keeps both', () => {
     const { runway } = migrated({ aerodrome: 'Old field', airportName: 'Testfield' })

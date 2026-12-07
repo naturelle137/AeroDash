@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import {
   EMPTY_MANUAL_RUNWAY_DRAFT,
+  normalizeIcaoInput,
   SURFACE_CONDITIONS,
   draftFromManualRunway,
   formatNormalizedManualRunway,
@@ -82,8 +83,8 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
       weatherSurface.value = null
     }
     // Only a validated ICAO indicator may select another aerodrome's weather.
-    const station = draft.noIcao ? '' : draft.icao.trim().toUpperCase()
-    const candidates = station.length === 4 ? [weather.value, forecast.value].filter(value => value?.station === station) : []
+    const station = draft.noIcao ? null : normalizeIcaoInput(draft.icao)
+    const candidates = station !== null ? [weather.value, forecast.value].filter(value => value?.station === station) : []
     const observation = (draft.surfaceType === 'grass' ? candidates.find(value => value?.heavy) : undefined) ?? candidates.find(value => value?.liquid)
     if (!observation || (!observation.liquid && !observation.heavy) || draft.surfaceCondition || pilotSurfaceChoice || saved.value) return
     const condition = draft.surfaceType === 'paved' ? 'wet' : draft.surfaceType === 'grass' ? (observation.heavy ? 'soft-ground' : 'wet-grass') : draft.surfaceType === 'unpaved' ? 'wet-unpaved' : ''

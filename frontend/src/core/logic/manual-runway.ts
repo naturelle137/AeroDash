@@ -69,6 +69,13 @@ export function isDampGrassCondition(type: string, condition: string): boolean {
 
 export const MAX_AERODROME_LENGTH = 40
 export const ICAO_INDICATOR = /^[A-Z]{4}$/
+/** Raw input check: exactly four ASCII letters, tested before any case mapping (Unicode toUpperCase turns "ßab" into "SSAB"). */
+const ICAO_RAW_INPUT = /^[A-Za-z]{4}$/
+/** Normalise typed text to an ICAO indicator, or null when it is not exactly four ASCII letters. Never derives a code via Unicode case mapping. */
+export function normalizeIcaoInput(text: string): string | null {
+  const raw = text.trim()
+  return ICAO_RAW_INPUT.test(raw) ? raw.toUpperCase() : null
+}
 export const MAX_DESIGNATOR_LENGTH = 20
 export const MAX_AIRPORT_NAME_LENGTH = 60
 /** Upper bound for a declared slope; anything steeper is far outside a usable runway and is more likely a typo. */
@@ -267,10 +274,11 @@ function isSurfaceType(value: string): value is SurfaceType {
 export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayValidation {
   const errors: Partial<Record<ManualRunwayField, string>> = {}
   const designator = draft.designator.trim()
-  const icao = draft.icao.trim().toUpperCase()
+  const typedIcao = draft.icao.trim()
+  const icao = normalizeIcaoInput(typedIcao)
   if (draft.noIcao) {
-    if (icao) errors.icao = 'Clear the ICAO indicator or remove the "No ICAO indicator" choice.'
-  } else if (!ICAO_INDICATOR.test(icao)) {
+    if (typedIcao) errors.icao = 'Clear the ICAO indicator or remove the "No ICAO indicator" choice.'
+  } else if (icao === null) {
     errors.icao = 'Enter the four-letter ICAO location indicator (A–Z), or choose "No ICAO indicator".'
   }
   if (!isIdentity(designator, MAX_DESIGNATOR_LENGTH)) {
@@ -490,8 +498,8 @@ export type ManualRunwayRecovery =
  * Distances, surface and verification are untouched.
  */
 function migrateAerodrome(runway: z.infer<typeof LegacyAerodromeRunwaySchema>) {
-  const icao = runway.aerodrome.toUpperCase()
-  if (ICAO_INDICATOR.test(icao)) return { ...runway, aerodrome: icao, icao }
+  const icao = normalizeIcaoInput(runway.aerodrome)
+  if (icao !== null) return { ...runway, aerodrome: icao, icao }
   if (runway.airportName === undefined) return { ...runway, airportName: runway.aerodrome }
   return { ...runway, needsReview: true as const }
 }
