@@ -92,6 +92,23 @@ describe('M&B print presentation with real store calculation', () => {
     expect(snapshot.wind?.input.gustSpeed).toBe('20')
     expect(assembleMbPrint(input, new Date())!.wind?.notifications).toEqual([])
   })
+  it('states that wind limits were not checked only when limits exist and the comparison is not valid', async () => {
+    const input = source()
+    const entries = { runwayHeading: '', windDirection: '330', windSpeed: '20', unit: 'kt' }
+    input.profile!.windLimits = [{ component: 'MaxCrosswind', value: 10, classification: 'Limit' }]
+    input.wind = { input: entries, result: computeWindComponents(entries) }
+    expect(assembleMbPrint(input, new Date())!.windLimitsNotChecked).toBe('runway heading missing')
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    expect(document.querySelector('[aria-label="Wind limits not checked"]')!.textContent).toContain('Wind limits: not checked — runway heading missing')
+    wrapper.unmount()
+    input.profile!.windLimits = []
+    expect(assembleMbPrint(input, new Date())!.windLimitsNotChecked).toBeNull()
+    input.profile!.windLimits = [{ component: 'MaxCrosswind', value: 10, classification: 'Limit' }]
+    entries.runwayHeading = '270'
+    input.wind = { input: entries, result: computeWindComponents(entries) }
+    expect(assembleMbPrint(input, new Date())!.windLimitsNotChecked).toBeNull()
+  })
   it('places steady and gust limit warnings beside the affected wind values', async () => {
     const input = source()
     const entries = { runwayHeading: '270', windDirection: '330', windSpeed: '20', gustSpeed: '30', unit: 'kt' }

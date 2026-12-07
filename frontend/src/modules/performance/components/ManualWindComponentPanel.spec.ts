@@ -123,6 +123,25 @@ describe('ManualWindComponentPanel', () => {
     expect(result(view)).toContain('No wind components')
   })
 
+  it('shows a non-dismissible advisory while the limits cannot be compared and clears it when they can', async () => {
+    const view = mount(ManualWindComponentPanel, { props: { windLimits: [{ component: 'MaxCrosswind', value: 10, classification: 'Limit' }] } })
+    const advisory = () => view.find('[data-advisory="wind-limits-not-checked"]')
+    expect(advisory().text()).toContain('Wind limits not checked: runway heading missing, wind direction missing, wind speed missing')
+    await view.get('#wind-direction').setValue('150')
+    await view.get('#wind-speed').setValue('20')
+    expect(advisory().text()).toContain('Wind limits not checked: runway heading missing.')
+    expect(advisory().find('button').exists()).toBe(false)
+    await view.get('#wind-direction').setValue('VRB')
+    expect(advisory().text()).toContain('wind direction invalid')
+    await enter(view, '270', '150', '20')
+    expect(advisory().exists()).toBe(false)
+  })
+
+  it('shows no advisory without wind limits', async () => {
+    expect(mount(ManualWindComponentPanel).find('[data-advisory]').exists()).toBe(false)
+    expect(mount(ManualWindComponentPanel, { props: { windLimits: [] } }).find('[data-advisory]').exists()).toBe(false)
+  })
+
   it('renders a CRITICAL wind note as a flashing alert without dismiss control', async () => {
     const view = mount(ManualWindComponentPanel, { props: { windLimits: [
       { component: 'MaxGust', value: 20, classification: 'Limit' },
