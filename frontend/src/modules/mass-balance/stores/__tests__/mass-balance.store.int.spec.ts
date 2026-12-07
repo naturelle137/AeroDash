@@ -329,6 +329,23 @@ describe('MassBalance store ↔ real adapter — unknown fuel fails closed (BUND
     expect(store.hasWarningNotification).toBe(true)
   })
 
+  it('H-003: mixed-density volume tank gives no result and a named Fleet-editor error', () => {
+    const store = useMassBalanceStore()
+    store.loadProfile({
+      ...metricBase,
+      id: 'mixed-density',
+      loadPoints: metricBase.loadPoints.map((lp) =>
+        lp.fuelTank
+          ? { ...lp, unit: 'L', fuelTank: { ...lp.fuelTank, permissibleFuelTypes: ['AvGas 100LL', 'Jet A-1'] } }
+          : lp,
+      ),
+    } as AircraftContext)
+    expect(store.lastResult).toBeNull()
+    expect(store.notifications).toContainEqual(expect.objectContaining({
+      id: 'ERR-FE-003', severity: 'ERROR', message: expect.stringContaining('Fleet editor'),
+    }))
+  })
+
   it('does NOT warn for each canonical fuel type', () => {
     for (const fuel of ['MoGas', 'AvGas 100LL', 'Jet A-1', 'AvGas UL91', 'Diesel'] as const) {
       setActivePinia(createPinia())
