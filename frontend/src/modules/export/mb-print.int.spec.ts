@@ -753,6 +753,43 @@ describe('M&B print presentation with real store calculation', () => {
       vi.useRealTimers()
     })
   })
+  describe('unverified values with a verified profile', () => {
+    function verified() {
+      const input = source()
+      input.profile!.status = 'verified'
+      input.profile!.verification = { verifiedOn: new Date().toISOString().slice(0, 10), verifiedBy: 'TEST', pohRevision: 'Synthetic', sourceWeighingDate: '2026-01-01' }
+      return input
+    }
+    const cases: [string, string, (input: MbPrintSource) => void][] = [
+      ['energy', 'energy.plan', input => { input.energy = { inputKey: 'e', reason: null, reserveReason: null, reserveWarning: null, enduranceReason: null, warning: null, rows: [{ label: 'Reserve floor', value: '2 kWh' }] } }],
+      ['weather', 'weather.inputs', input => { input.weather = [{ label: 'Temperature', value: '12 °C [UNVERIFIED]', source: 'METAR TEST' }] }],
+      ['pilot-entered correction factor', 'performance.results', input => {
+        const base = presentPerformance({ inputKey: 'k', inputs: [], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x') })
+        const value = '120 m [UNVERIFIED PILOT-ENTERED WIND FACTOR]'
+        input.performance = { ...base, corrected: [{ operation: 'takeoff', title: 'Takeoff', status: 'applied', source: 'Synthetic', rows: [{ label: 'Ground roll', raw: '100 m', corrected: value, factored: value }], safetyFactor: '1.25', safetyFactorWarning: null, comparison: { status: 'unavailable', availableLabel: 'TORA', required: value, available: 'Not available', margin: 'Not available', summary: 'x' }, notes: [] }] } as never
+      }],
+    ]
+    it.each(cases)('gates printing and states the disclaimer for %s', async (_name, parameter, add) => {
+      const input = verified()
+      add(input)
+      const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+      const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+      await wrapper.get('button').trigger('click')
+      expect(document.body.textContent).toContain('Calculation based on unverified external data. Pilot in Command assumes full responsibility.')
+      ;[...document.querySelectorAll('button')].find(b => b.textContent === 'Print Briefing Pack')!.click()
+      await nextTick()
+      expect(print).not.toHaveBeenCalled()
+      expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain('CRIT-UI-001')
+      expect(unverifiedGate(assembleMbPrint(input, new Date())!)?.parameters).toEqual([parameter])
+      wrapper.unmount()
+    })
+    it('omits the disclaimer when nothing is unverified', async () => {
+      const wrapper = mount(MbPrintPreview, { props: { source: verified() }, attachTo: document.body })
+      await wrapper.get('button').trigger('click')
+      expect(document.body.textContent).not.toContain('Calculation based on unverified external data')
+      wrapper.unmount()
+    })
+  })
   describe('airport runway verification in the review', () => {
     const declared = (verifiedAt?: string) => ({ status: 'declared' as const, label: 'TEST — runway 09', ...(verifiedAt ? { verifiedAt } : {}), note: 'n',
       rows: [{ label: 'TORA', value: '900 m (900 m)' }, { label: 'Source reference', value: 'Synthetic source (user-declared, unverified)' }, { label: 'Pilot verification', value: verifiedAt ? 'Verified' : 'Not verified' }] })

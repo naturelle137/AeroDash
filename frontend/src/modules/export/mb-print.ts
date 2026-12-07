@@ -64,21 +64,20 @@ export function canPrintMb(source: MbPrintSource): boolean {
 
 /** CRIT-UI-001 payload; fields name the sections whose values carry the inline [UNVERIFIED] marker. */
 export function unverifiedGate(snapshot: MbPrintSnapshot) {
-  const loadingUnverified = snapshot.loading.some(row => row.quantity.includes('[UNVERIFIED]'))
-  if (!snapshot.unverified && !loadingUnverified && !snapshot.runwayUnverified && !snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) &&
-    !snapshot.energy?.rows.length && !snapshot.pilotEntries.length) return null
+  const items = unverifiedItems(snapshot)
+  if (!snapshot.unverified && !snapshot.runwayUnverified && !items.length) return null
   const parameters = [...new Set([...(snapshot.unverified ? ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope'] : []),
-    ...(loadingUnverified ? ['massBalance.loading'] : []),
+    ...(items.some(item => item.section === 'Loading') ? ['massBalance.loading'] : []),
     ...(snapshot.runwayUnverified ? ['airport.runway'] : []),
     ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) ? ['weather.inputs'] : []),
     ...(snapshot.unverified && snapshot.fuel?.rows.length ? ['fuel.plan'] : []),
     ...(snapshot.energy?.rows.length ? ['energy.plan'] : []),
-    ...(snapshot.unverified && snapshot.performance?.groups.length ? ['performance.results'] : []),
+    ...((snapshot.unverified && snapshot.performance?.groups.length) || items.some(item => item.section === 'Performance') ? ['performance.results'] : []),
     ...snapshot.pilotEntries.map(entry => entry.parameter)])]
   const notification: Notification = { id: 'CRIT-UI-001', severity: 'CRITICAL', message: 'Unverified Data Present',
     context: 'UI.Validation', persistent: true, dismissible: false,
     action: { label: 'Review', event: 'ui.review_unverified', payload: { parameters, canForceSave: true } } }
-  return { notification, parameters, status: snapshot.status, items: unverifiedItems(snapshot) }
+  return { notification, parameters, status: snapshot.status, items }
 }
 
 export interface UnverifiedItem { section: string; label: string; value: string; unit: string; source: string }
@@ -114,6 +113,10 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
   for (const { label, value, unit } of snapshot.pilotEntries) items.push({ section: 'Pilot entries', label, value, unit, source: 'Pilot entry' })
   for (const group of snapshot.performance?.groups ?? []) {
     for (const row of group.rows) add('Performance', `${group.title} ${row.label}`, row.value, profile)
+  }
+  for (const item of snapshot.performance?.corrected ?? []) {
+    if (item.status !== 'applied') continue
+    for (const row of item.rows) add('Performance', `${item.title} corrected ${row.label}`, `${row.factored}${snapshot.marker}`, item.source)
   }
   return items
 }

@@ -51,7 +51,6 @@ test('a validated ICAO indicator is uppercased, saved, restored and matches the 
 
 test('a strip without an ICAO indicator needs a name and gets no automatic weather match', async ({ page }, info) => {
   const runway = await open(page)
-  await runway.locator('summary', { hasText: 'Airport name and bearing' }).click()
   await runway.getByLabel('No ICAO indicator', { exact: true }).check()
   await expect(runway.getByLabel('ICAO location indicator', { exact: true })).toBeDisabled()
   await declare(runway)
