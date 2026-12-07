@@ -240,7 +240,6 @@ if (!runway.loaded) runway.load()
         <input id="manual-runway-icao" :value="runway.draft.icao" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"
           maxlength="4" :disabled="runway.draft.noIcao" :aria-invalid="!!error('icao')" :aria-describedby="describedBy('icao')"
           @input="runway.draft.icao = ($event.target as HTMLInputElement).value.toUpperCase()" />
-        <label class="inline-check"><input id="manual-runway-no-icao" v-model="runway.draft.noIcao" type="checkbox" @change="runway.draft.icao = ''" /> No ICAO indicator</label>
       </div>
       <div class="field">
         <label for="manual-runway-designator">Runway designator</label>
@@ -249,7 +248,10 @@ if (!runway.loaded) runway.load()
       </div>
     </div>
     <p v-if="runway.saved?.runway.needsReview" class="field-error" role="alert">This saved runway was stored as “{{ runway.saved.runway.aerodrome }}” beside the airport name “{{ runway.saved.runway.airportName }}”. Enter its ICAO location indicator or choose “No ICAO indicator”, then save.</p>
-    <AdvancedSection summary="Airport name and runway bearing" :active="!!(runway.draft.airportName || runway.draft.noIcao || runway.draft.heading || error('airportName') || error('heading'))">
+    <AdvancedSection summary="Airport name and bearing" :active="!!(runway.draft.airportName || runway.draft.noIcao || runway.saved?.runway.needsReview || error('icao') || runway.draft.heading || error('airportName') || error('heading'))">
+      <div class="field">
+        <label class="inline-check"><input id="manual-runway-no-icao" v-model="runway.draft.noIcao" type="checkbox" @change="runway.draft.icao = ''" /> No ICAO indicator</label>
+      </div>
       <div class="field">
         <label for="manual-runway-airport-name">{{ runway.draft.noIcao ? 'Airport name' : 'Airport name (optional)' }}</label>
         <input id="manual-runway-airport-name" v-model="runway.draft.airportName" type="text" autocomplete="off"
