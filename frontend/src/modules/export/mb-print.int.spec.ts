@@ -713,6 +713,18 @@ describe('M&B print presentation with real store calculation', () => {
       expect(document.querySelector('.mb-print-root')?.getAttribute('data-print-invalid')).toBe('true')
       wrapper.unmount()
     })
+    it.each([
+      ['energy.plan', { energy: { inputKey: 'e', reason: null, reserveReason: null, reserveWarning: null, enduranceReason: null, warning: null, rows: [{ label: 'Estimated remaining energy', value: '1 kWh' }] } }],
+      ['performance.corrections', { pilotEntries: [{ parameter: 'performance.corrections' as const, label: 'Take-off headwind component', value: '5', unit: 'kt' }] }],
+      ['performance.entries', { pilotEntries: [{ parameter: 'performance.entries' as const, label: 'Pressure altitude', value: '1000', unit: 'ft' }] }],
+    ])('gates a verified profile and lists %s', (parameter, extra) => {
+      const input = Object.assign(source(), extra)
+      input.profile!.status = 'verified'
+      input.profile!.verification = { verifiedOn: '2026-01-01', verifiedBy: 'T', pohRevision: 'Test', sourceWeighingDate: '2026-01-01' }
+      const gate = unverifiedGate(assembleMbPrint(input, new Date('2026-01-02'))!)!
+      expect(gate.parameters).toEqual([parameter])
+      expect(gate.items).toHaveLength(1)
+    })
     it('passes without a gate when nothing is unverified', async () => {
       vi.useFakeTimers()
       vi.setSystemTime(new Date('2026-01-02'))

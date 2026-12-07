@@ -19,18 +19,24 @@ const HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 3
   333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584]
 const REPLACEMENTS: Record<string, string> = { '≤': '<=', '≥': '>=', '→': '->', '−': '-', '≈': '~', '–': '-', '—': '-', '…': '...', '•': '*', '’': "'", '‘': "'", '“': '"', '”': '"', ' ': ' ', ' ': ' ' }
 
-// Latin-1 passes through unchanged; anything else is replaced visibly so no glyph is silently dropped.
+// The fonts' WinAnsiEncoding puts these glyphs at bytes that Latin-1 leaves to control codes.
+const WIN_ANSI: Record<string, number> = { '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, 'Š': 0x8a, '‹': 0x8b, 'Œ': 0x8c, 'Ž': 0x8e, '˜': 0x98, '™': 0x99, 'š': 0x9a, '›': 0x9b, 'œ': 0x9c, 'ž': 0x9e, 'Ÿ': 0x9f }
+
+// Œ œ ‰ ™ are up to an em wide; the digit width would let them overrun a cell.
+const WIDE = new Set([0x89, 0x8c, 0x99, 0x9c])
+
+// Latin-1 and the WinAnsi glyphs are kept; anything else is replaced visibly so no glyph is silently dropped.
 export function toLatin1(text: string): string {
   let out = ''
   for (const ch of text) {
     const code = ch.codePointAt(0)!
-    out += REPLACEMENTS[ch] ?? (code >= 32 && code <= 255 && code !== 127 ? ch : code < 32 ? ' ' : '?')
+    out += WIN_ANSI[ch] ? String.fromCharCode(WIN_ANSI[ch]) : REPLACEMENTS[ch] ?? (code >= 32 && code <= 255 && code !== 127 ? ch : code < 32 ? ' ' : '?')
   }
   return out
 }
 function charWidth(ch: string, size: number): number {
   const code = ch.charCodeAt(0)
-  return ((code >= 32 && code <= 126 ? HELV[code - 32]! : 556) * size) / 1000
+  return ((code >= 32 && code <= 126 ? HELV[code - 32]! : WIDE.has(code) ? 1000 : 556) * size) / 1000
 }
 export function textWidth(text: string, size: number): number {
   let w = 0

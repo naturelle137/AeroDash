@@ -5,6 +5,7 @@ import WeatherPanel from '@/modules/weather/WeatherPanel.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import { hasManualRunwayDraftContent } from '@/core/logic/manual-runway'
 import type { MetarValues } from '@/modules/weather/metar-values'
 import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind'
 import { normalizeMassToKg, parseSourceUnit } from '@/core/logic/unit-normalization'
@@ -42,7 +43,7 @@ import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import { buildFlightPrepJson, downloadFlightPrepJson } from '@/modules/export/flight-prep-json'
 import UnverifiedExportGate from '@/modules/export/UnverifiedExportGate.vue'
-import { exportUnverifiedGate } from '@/modules/export/export-gate'
+import { exportUnverifiedGate, unverifiedEntries } from '@/modules/export/export-gate'
 import { downloadHandoverFile } from '@/modules/export/handover-file'
 import { buildHandoverFile, handoverMismatch, parseHandoverFile } from '@/core/logic/handover'
 import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
@@ -714,13 +715,37 @@ function onConfirmClearDraft(): void {
   massBalanceRestored.value = false
 }
 
+const runwayStore = useManualRunwayStore()
 const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
 
 // Save and Export proceed only after the pilot acknowledges CRIT-UI-001 for unverified data.
 const pendingExport = ref<{ run: () => void; label: string } | null>(null)
-const exportGate = computed(() => pendingExport.value ? exportUnverifiedGate(mbSource.value.profile, new Date()) : null)
+const pilotEntries = computed(() => unverifiedEntries({
+  corrections: performanceStep.corrections,
+  safetyFactors: performanceStep.safetyFactors,
+  pressureAltitude: {
+    method: performanceStep.pa.method.value,
+    direct: performanceStep.pa.direct.value,
+    directUnit: performanceStep.pa.directUnit.value,
+    elevation: performanceStep.pa.draft.elevation,
+    elevationUnit: performanceStep.pa.draft.elevationUnit,
+    elevationVerified: performanceStep.pa.copiedFromRunway.value && runwayStore.isFieldVerified('fieldElevation'),
+  },
+  obstacle: performanceStep.obstacle,
+}))
+function currentExportGate() {
+  return exportUnverifiedGate(mbSource.value.profile, new Date(), {
+    loading: store.uiState === 'UNVERIFIED',
+    runway: hasManualRunwayDraftContent(runwayStore.draft) && runwayStore.verification.state !== 'verified',
+    // Same markers as the Briefing Pack, so the two gates agree on weather.
+    weather: printSource.value.weather.some(row => row.value.includes('[UNVERIFIED]')),
+    energy: isElectric.value && [electricPlanning.available, electricPlanning.power, electricPlanning.minutes, electricPlanning.reserveMinutes].some(field => field.value.trim() !== ''),
+    entries: pilotEntries.value,
+  })
+}
+const exportGate = computed(() => pendingExport.value ? currentExportGate() : null)
 function gateExport(run: () => void, label: string): void {
-  if (exportUnverifiedGate(mbSource.value.profile, new Date())) pendingExport.value = { run, label }
+  if (currentExportGate()) pendingExport.value = { run, label }
   else run()
 }
 function acknowledgeExport(): void {
@@ -808,7 +833,6 @@ function exportFlightPreparation(): void {
   }, new Date()))
 }
 
-const runwayStore = useManualRunwayStore()
 function markRunwayVerified(): string | null {
   return runwayStore.verifyCurrent() ? null : runwayStore.verifyError ?? 'The saved runway cannot be verified now.'
 }
@@ -831,6 +855,7 @@ const printSource = computed(() => {
   const copiedWind = entered.source === 'weather' && !!weatherInputs.sourceOf('wind')
   return { ...mbSource.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: computeWindComponents(input), gustSource },
+    pilotEntries: pilotEntries.value,
     weather: [
       { label: 'Temperature', value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit}${marker(performanceStep.temperatureResolved.value.source === 'weather' && !!weatherInputs.sourceOf('temperature') && weatherInputs.verified.temperature)}` : 'Unavailable', source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('retrieved') ? '' : 'Source time unavailable.'}` : 'Unavailable' },
       { label: 'QNH', value: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}${marker(!performanceStep.pa.draft.qnh.trim() && !!weatherInputs.sourceOf('qnh') && weatherInputs.verified.qnh)}` : 'Unavailable or not used', source: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('retrieved') ? '' : 'Source time unavailable.'}` : 'Unavailable or not used' },

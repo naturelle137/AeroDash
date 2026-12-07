@@ -15,7 +15,7 @@ useModalFocus(gateEl, { initialFocus: () => cancelBtn.value, onEscape: () => emi
 <template>
   <section ref="gateEl" role="alertdialog" aria-modal="true" aria-labelledby="export-gate-title" class="export-gate" data-testid="export-gate">
     <h2 id="export-gate-title">CRITICAL {{ gate.notification.id }} · {{ gate.notification.message }}</h2>
-    <p>The file contains unverified data ({{ gate.status }}). {{ action }} proceeds only after acknowledgment; entries stay unverified in the file.</p>
+    <p>This preparation contains unverified data ({{ gate.status }}). {{ action }} proceeds only after acknowledgment; entries stay unverified in the file.</p>
     <ul aria-label="Unverified fields"><li v-for="field in gate.parameters" :key="field"><code>{{ field }}</code></li></ul>
     <button type="button" @click="$emit('acknowledge')">Acknowledge unverified data and continue</button>
     <button ref="cancelBtn" type="button" @click="$emit('cancel')">Cancel</button>

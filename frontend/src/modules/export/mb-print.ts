@@ -4,6 +4,7 @@ import type { PerformancePresentation } from '@/modules/performance/services/per
 import type { ElectricPresentation } from '@/modules/fuel-endurance/services/use-electric-planning'
 import type { FuelPresentation } from '@/modules/fuel-endurance/services/use-fuel-planning'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
+import type { UnverifiedEntry } from './export-gate'
 import { normalizeMassToKg, normalizeArmToM, normalizeMomentToSI, parseSourceUnit } from '@/core/logic/unit-normalization'
 import { requiresOccupancy } from '@/core/logic/station-kind'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
@@ -28,6 +29,7 @@ export interface MbPrintSource {
   result: MathCoreResult | null
   notifications: Notification[]
   energy?: ElectricPresentation
+  pilotEntries?: readonly UnverifiedEntry[]
   /** Saved M&B result units (REQ-SYS-051); kg and m when absent. */
   resultUnits?: { mass: MassUnit; arm: ArmUnit }
   /** Saved wind-speed unit (REQ-SYS-051); kt when absent. */
@@ -62,13 +64,15 @@ export function canPrintMb(source: MbPrintSource): boolean {
 
 /** CRIT-UI-001 payload; fields name the sections whose values carry the inline [UNVERIFIED] marker. */
 export function unverifiedGate(snapshot: MbPrintSnapshot) {
-  if (!snapshot.unverified && !snapshot.runwayUnverified && !snapshot.weather.some(row => row.value.includes('[UNVERIFIED]'))) return null
-  const parameters = ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope',
+  if (!snapshot.unverified && !snapshot.runwayUnverified && !snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) &&
+    !snapshot.energy?.rows.length && !snapshot.pilotEntries.length) return null
+  const parameters = [...new Set([...(snapshot.unverified ? ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope'] : []),
     ...(snapshot.runwayUnverified ? ['airport.runway'] : []),
     ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) ? ['weather.inputs'] : []),
-    ...(snapshot.fuel?.rows.length ? ['fuel.plan'] : []),
+    ...(snapshot.unverified && snapshot.fuel?.rows.length ? ['fuel.plan'] : []),
     ...(snapshot.energy?.rows.length ? ['energy.plan'] : []),
-    ...(snapshot.performance?.groups.length ? ['performance.results'] : [])]
+    ...(snapshot.unverified && snapshot.performance?.groups.length ? ['performance.results'] : []),
+    ...snapshot.pilotEntries.map(entry => entry.parameter)])]
   const notification: Notification = { id: 'CRIT-UI-001', severity: 'CRITICAL', message: 'Unverified Data Present',
     context: 'UI.Validation', persistent: true, dismissible: false,
     action: { label: 'Review', event: 'ui.review_unverified', payload: { parameters, canForceSave: true } } }
@@ -105,6 +109,7 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
     for (const row of snapshot.performance.runway.rows) add('Airport runway', row.label, row.value, source)
   }
   for (const row of snapshot.weather) add('Weather', row.label, row.value, row.source)
+  for (const { label, value, unit } of snapshot.pilotEntries) items.push({ section: 'Pilot entries', label, value, unit, source: 'Pilot entry' })
   for (const group of snapshot.performance?.groups ?? []) {
     for (const row of group.rows) add('Performance', `${group.title} ${row.label}`, row.value, profile)
   }
@@ -176,6 +181,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
   return {
     weather: source.weather?.map(row => ({ ...row })) ?? [],
+    pilotEntries: source.pilotEntries?.map(entry => ({ ...entry })) ?? [],
     wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', also: alsoWind(source.wind.result, windUnit), notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource, windUnit) } : null,
     windLimitsNotChecked: source.wind?.result.status === 'valid' ? null : source.wind ? windLimitsNotChecked(source.wind.input, profile.windLimits) : null,
     performance: source.performance ? {

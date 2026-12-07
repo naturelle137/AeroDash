@@ -1,17 +1,74 @@
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
+import { OPERATIONS } from '@/core/logic/performance.correction-sources'
 import type { Notification } from '@/modules/mass-balance/stores/mass-balance.types'
+import { OPERATION_LABELS } from '@/modules/performance/services/correction-source-messages'
+import type { CorrectionInputs, SafetyFactorSelections } from '@/modules/performance/services/corrected-distances'
+import type { ObstacleInput } from '@/modules/performance/services/obstacle-constraint'
 
-/** Parameters carried by a saved or exported preparation file. */
-const savedParameters = ['aircraft.profile.status', 'massBalance.loading', 'fuel.entries', 'performance.entries']
+/** Parameters that inherit the aircraft profile status. */
+const profileParameters = ['aircraft.profile.status', 'massBalance.loading', 'fuel.entries', 'performance.entries']
 
-/** CRIT-UI-001 for Save and non-Briefing-Pack Export; null when the profile verification is fresh. */
-export function exportUnverifiedGate(profile: AircraftProfile | null, now: Date) {
+/** A pilot-typed calculation parameter that has no verification control, so it is never verified. */
+export type UnverifiedEntry = { parameter: 'performance.corrections' | 'performance.entries'; label: string; value: string; unit: string }
+
+export function unverifiedEntries(input: {
+  corrections: CorrectionInputs
+  safetyFactors: SafetyFactorSelections
+  /** Only the values the selected pressure-altitude method uses. */
+  pressureAltitude: { method: string; direct: string; directUnit: string; elevation: string; elevationUnit: string; elevationVerified: boolean }
+  obstacle: ObstacleInput
+}): UnverifiedEntry[] {
+  const entries: UnverifiedEntry[] = []
+  const add = (parameter: UnverifiedEntry['parameter'], label: string, value: string | undefined, unit: string) => {
+    if (value?.trim()) entries.push({ parameter, label, value: value.trim(), unit })
+  }
+  for (const operation of OPERATIONS) {
+    const c = input.corrections[operation]
+    const title = OPERATION_LABELS[operation]
+    for (const [label, value, unit] of [
+      ['headwind component', c.headwind, 'kt'], ['runway slope', c.slope, '%'],
+      ['surface multiplier', c.surfaceFactor, ''], ['additive surface correction', c.surfaceAddend, 'm'],
+      ['slope multiplier', c.slopeFactor, ''], ['additive slope correction', c.slopeAddend, 'm'],
+      ['wind multiplier', c.windFactor, ''], ['additive wind correction', c.windAddend, 'm'],
+    ] as const) add('performance.corrections', `${title} ${label}`, value, unit)
+    const factor = input.safetyFactors[operation]
+    if (factor.preset === 'custom') add('performance.corrections', `${title} custom safety factor`, factor.custom, '')
+  }
+  const pa = input.pressureAltitude
+  if (pa.method === 'direct') add('performance.entries', 'Pressure altitude', pa.direct, pa.directUnit)
+  if (pa.method === 'qnh-elevation' && !pa.elevationVerified) add('performance.entries', 'Field elevation', pa.elevation, pa.elevationUnit)
+  add('performance.entries', 'Obstacle height', input.obstacle.height, input.obstacle.heightUnit)
+  add('performance.entries', 'Obstacle distance', input.obstacle.distance, input.obstacle.distanceUnit)
+  return entries
+}
+
+/** Verification state of the calculation parameters that do not come from the aircraft profile. */
+export type UnverifiedSources = {
+  loading: boolean
+  runway: boolean
+  weather: boolean
+  energy: boolean
+  entries: readonly UnverifiedEntry[]
+}
+
+/** CRIT-UI-001 for Save and non-Briefing-Pack Export; null when no calculation parameter is unverified. */
+export function exportUnverifiedGate(profile: AircraftProfile | null, now: Date, sources: UnverifiedSources) {
   const freshness = profile ? evaluateVerificationFreshness(profile, now) : null
-  if (profile && freshness?.state === 'fresh') return null
-  const status = profile ? `${profile.status}; ${freshness?.state}` : 'no aircraft profile'
+  const profileFresh = !!profile && freshness?.state === 'fresh'
+  const parameters = [...new Set([
+    ...(profileFresh ? [] : profileParameters),
+    ...(sources.loading ? ['massBalance.loading'] : []),
+    ...(sources.runway ? ['airport.runway'] : []),
+    ...(sources.weather ? ['weather.inputs'] : []),
+    ...(sources.energy ? ['energy.plan'] : []),
+    ...sources.entries.map(entry => entry.parameter),
+  ])]
+  if (!parameters.length) return null
+  const status = profileFresh ? 'entered values without pilot verification'
+    : profile ? `${profile.status}; ${freshness?.state}` : 'no aircraft profile'
   const notification: Notification = { id: 'CRIT-UI-001', severity: 'CRITICAL', message: 'Unverified Data Present',
     context: 'UI.Validation', persistent: true, dismissible: false,
-    action: { label: 'Review', event: 'ui.review_unverified', payload: { parameters: savedParameters, canForceSave: true } } }
-  return { notification, parameters: savedParameters, status }
+    action: { label: 'Review', event: 'ui.review_unverified', payload: { parameters, canForceSave: true } } }
+  return { notification, parameters, status }
 }

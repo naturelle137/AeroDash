@@ -8,6 +8,7 @@ import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.s
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { usePwaUpdateStore } from '@/stores/pwa-update.store'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import type { MathCoreResult } from '@/modules/mass-balance/stores/mass-balance.types'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
@@ -112,6 +113,14 @@ async function exportAcknowledged(wrapper: Mounted, testId: string): Promise<voi
   await wrapper.find(`[data-testid="${testId}"]`).trigger('click')
   const ack = wrapper.findAll('[data-testid="export-gate"] button').find(b => b.text().startsWith('Acknowledge'))
   if (ack) await ack.trigger('click')
+}
+
+/** Synthetic declaration; verifiable because it names a source. */
+function saveRunway() {
+  const runway = useManualRunwayStore()
+  Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '800', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', source: 'Synthetic' })
+  expect(runway.save()).toBe(true)
+  return runway
 }
 
 describe('MassBalanceView — handover file', () => {
@@ -260,6 +269,58 @@ describe('MassBalanceView — handover file', () => {
       await gate.findAll('button')[0]!.trigger('click')
       expect(downloaded.text).not.toBe('')
       expect(wrapper.find('[data-testid="export-gate"]').exists()).toBe(false)
+    })
+
+    const today = new Date().toISOString().slice(0, 10)
+    const verified = { verification: { verifiedOn: today, verifiedBy: 'TS', pohRevision: 'Synthetic', sourceWeighingDate: '2025-01-01' } }
+    const electric = { ...verified, powertrain: 'electric' as const, batteryPack: { usableEnergyKwh: 30, reserveFloorKwh: 5 } }
+    const type = (selector: string) => async (wrapper: Mounted) => { await wrapper.find(selector).setValue('1') }
+    const pressureAltitude = (method: string, selector: string) => async (wrapper: Mounted) => {
+      await wrapper.find(`input[name="pa-method"][value="${method}"]`).setValue(true)
+      await wrapper.find(selector).setValue('1')
+    }
+
+    async function requestExport(overrides: Partial<AircraftProfile>, enter: (wrapper: Mounted) => unknown) {
+      const { wrapper, profile } = mountWithAircraft(overrides)
+      await wrapper.find('select#aircraft-select').setValue(profile.id)
+      await enter(wrapper)
+      await wrapper.find(`[data-testid="${testId}"]`).trigger('click')
+      return wrapper.find('[data-testid="export-gate"]')
+    }
+
+    it.each([
+      ['an unsaved runway entry', 'airport.runway', verified, () => { useManualRunwayStore().draft.tora = '800' }],
+      ['a saved, unverified runway', 'airport.runway', verified, () => { saveRunway() }],
+      ['a typed temperature', 'weather.inputs', verified, type('#performance-temperature')],
+      ['retrieved, unconfirmed wind', 'weather.inputs', verified, () => { useWeatherInputsStore().copyRetrieved('wind', { wind: { direction: '240', speed: '12', unit: 'kt' } }, 'METAR TEST') }],
+      ['an energy entry', 'energy.plan', electric, type('#energy-available')],
+      ['a headwind correction', 'performance.corrections', verified, type('#performance-takeoff-headwind')],
+      ['a slope correction', 'performance.corrections', verified, type('#performance-landing-slope')],
+      ['a surface multiplier', 'performance.corrections', verified, type('#performance-takeoff-surface-factor')],
+      ['a direct pressure altitude', 'performance.entries', verified, pressureAltitude('direct', '#pa-direct')],
+      ['a typed field elevation', 'performance.entries', verified, pressureAltitude('qnh-elevation', '#pa-elevation')],
+      ['an obstacle height', 'performance.entries', verified, type('#performance-obstacle-height')],
+      ['unverified loading', 'massBalance.loading', verified, () => { useMassBalanceStore().uiState = 'UNVERIFIED' }],
+    ])('blocks a verified profile with %s', async (_label, parameter, overrides, enter) => {
+      const gate = await requestExport(overrides, enter)
+      expect(gate.text()).toContain('CRIT-UI-001')
+      expect(gate.findAll('li').map(li => li.text())).toEqual([parameter])
+      expect(downloaded.text).toBe('')
+      await gate.findAll('button')[0]!.trigger('click')
+      expect(downloaded.text).not.toBe('')
+    })
+
+    it.each([
+      ['a verified runway', () => { saveRunway().verifyCurrent() }],
+      ['pilot-confirmed retrieved temperature', () => {
+        const weather = useWeatherInputsStore()
+        weather.copyRetrieved('temperature', { temperature: '12' }, 'METAR TEST')
+        weather.verified.temperature = true
+      }],
+    ])('does not block %s', async (_label, enter) => {
+      const gate = await requestExport(verified, enter)
+      expect(gate.exists()).toBe(false)
+      expect(downloaded.text).not.toBe('')
     })
 
     it('saves nothing when the warning is cancelled', async () => {
