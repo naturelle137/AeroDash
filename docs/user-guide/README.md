@@ -72,6 +72,7 @@ Notifications show a code. The table lists every code the app can show, with its
 | `WARN-FE-001` | Insufficient fuel for the planned flight | The planned flight time including reserve exceeds the calculated endurance. | Trip duration, consumption, reserve and available fuel. |
 | `WARN-FE-003` | Electric energy below the reserve floor | The estimated remaining energy after the trip is below the aircraft profile reserve floor. | Available energy, average consumption and trip duration. |
 | `WARN-FE-004` | Electric energy below the reserve floor after added reserve | The estimated remaining energy after the trip and your added reserve is below the reserve floor. | Added reserve duration and the trip inputs. |
+| `ERR-FE-003` | Mixed-density fuel tank | A tank in litres or gallons permits fuel types of different density, so its volume cannot be converted to mass; mass and balance is unavailable. | The tank's fuel types and unit in the Fleet editor: use one fuel type or a mass unit (kg/lb). |
 | `WARN-FE-002` | Unknown fuel type | A tank's first permissible fuel type is missing or not recognised; a conservative fallback density is used. | The permissible fuel type in the profile and the resulting fuel mass. |
 | `WARN-MB-005` | Station limit exceeded | A station's load exceeds its defined limit. | The named station's load and unit against the profile limit. |
 | `WARN-PF-001` | Unverified obstacle data in use | A pilot-defined obstacle is active. | The obstacle's distance and height against official sources. |

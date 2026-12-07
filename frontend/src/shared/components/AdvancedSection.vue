@@ -26,4 +26,5 @@ function onToggle(event: Event) {
 .advanced-section__active { color: var(--color-warning-text, #8a5a00); font-weight: 700; }
 .advanced-section__body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; padding-top: .5rem; }
 .advanced-section__body--stack { grid-template-columns: minmax(0, 1fr); }
+.advanced-section__body > :slotted(*) { min-width: 0; }
 </style>

@@ -54,6 +54,16 @@ describe('existing tank inventory for fuel planning', () => {
     aircraft.loadPoints[0]!.fuelTank!.permissibleFuelTypes = []
     expect(usableFuelForPlanning(aircraft, category, stations).ok).toBe(false)
   })
+  it('blocks a volume tank with mixed-density fuel types, keeps mass units (H-003)', () => {
+    const aircraft = syntheticFuelContext()
+    const category = aircraft.certificationCategories[0]!.category
+    aircraft.loadPoints[0]!.fuelTank!.permissibleFuelTypes = ['AvGas 100LL', 'Jet A-1']
+    aircraft.loadPoints[0]!.unit = 'USG'
+    const blocked = usableFuelForPlanning(aircraft, category, stations)
+    expect(blocked).toMatchObject({ ok: false, reason: expect.stringContaining('Fleet editor') })
+    aircraft.loadPoints[0]!.unit = 'kg'
+    expect(usableFuelForPlanning(aircraft, category, stations).ok).toBe(true)
+  })
   it('sums mixed mass and volume tanks without counting non-fuel loads', () => {
     const aircraft = syntheticFuelContext()
     const category = aircraft.certificationCategories[0]!.category

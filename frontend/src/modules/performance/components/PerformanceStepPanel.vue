@@ -76,11 +76,13 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <label v-if="(corrections[operation].windFactor || corrections[operation].windAddend) && (corrections[operation].surfaceFactor || corrections[operation].surfaceAddend || corrections[operation].slopeFactor || corrections[operation].slopeAddend)">Pilot-entered wind correction order
         <select v-model="corrections[operation].windOrder"><option value="after-ground">After ground corrections</option><option value="before-ground">Before ground corrections</option></select></label>
       </AdvancedSection>
+      <AdvancedSection summary="Safety factor" :active="safetyFactors[operation].preset !== 'poh-afm'">
       <div><label>Safety factor
         <select v-model="safetyFactors[operation].preset" :id="`performance-${operation}-safety-factor`">
           <option v-for="preset in SAFETY_FACTOR_PRESETS" :key="preset.value" :value="preset.value">{{ preset.label }}</option>
         </select></label><InfoPopover term="safetyFactor" :context="operation" /></div>
       <label v-if="safetyFactors[operation].preset === 'custom'">Custom safety factor (1.00–3.00)<input v-model="safetyFactors[operation].custom" :id="`performance-${operation}-safety-factor-custom`" type="text" inputmode="decimal" /></label>
+      </AdvancedSection>
     </fieldset>
     <AdvancedSection summary="Obstacle constraint (optional)" :active="!!(obstacle.height || obstacle.distance)">
     <fieldset class="fields obstacle-inputs">

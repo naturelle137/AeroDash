@@ -1,4 +1,4 @@
-import { compareWindLimits } from '@/core/logic/wind-limits'
+import { compareWindLimits, windLimitsNotChecked } from '@/core/logic/wind-limits'
 import { windComponentsInUnit, type WindComponentInput, type WindComponentResult, type WindSpeedUnit } from '@/core/logic/wind-components'
 import type { PerformancePresentation } from '@/modules/performance/services/performance-presentation'
 import type { ElectricPresentation } from '@/modules/fuel-endurance/services/use-electric-planning'
@@ -175,6 +175,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   return {
     weather: source.weather?.map(row => ({ ...row })) ?? [],
     wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', also: alsoWind(source.wind.result, windUnit), notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource, windUnit) } : null,
+    windLimitsNotChecked: source.wind?.result.status === 'valid' ? null : source.wind ? windLimitsNotChecked(source.wind.input, profile.windLimits) : null,
     performance: source.performance ? {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
       runway: markRunway(source.performance.runway),

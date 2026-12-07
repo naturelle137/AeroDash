@@ -7,7 +7,7 @@ import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import { computed, onScopeDispose, reactive, watch } from 'vue'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import type { Notification } from '@/core/domain/notification.schema'
-import { compareWindLimits } from '@/core/logic/wind-limits'
+import { compareWindLimits, windLimitsNotChecked, WIND_LIMITS_NOT_CHECKED_NOTE } from '@/core/logic/wind-limits'
 import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
@@ -76,6 +76,7 @@ const shown = computed(() => result.value.status === 'valid' ? windComponentsInU
 const gustShown = computed(() => gustResult.value?.status === 'valid' ? windComponentsInUnit(gustResult.value, displayUnit.value ?? gustResult.value.unit) : null)
 const gustSource = computed<'pilot' | 'retrieved'>(() => !input.value.gustSpeed?.trim() && (wind.value.source === 'metar' || (wind.value.source === 'weather' && !!weather.windFieldSource('gustSpeed'))) && effective.value.gustSpeed?.trim() ? 'retrieved' : 'pilot')
 const notifications = computed(() => compareWindLimits(effective.value, props.windLimits, gustSource.value, displayUnit.value))
+const notChecked = computed(() => windLimitsNotChecked(effective.value, props.windLimits))
 const input = defineModel<WindComponentInput>({ default: () => reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' }) })
 // The saved preference sets only the unit of an empty wind entry; typed text converts through the selector.
 const entryEmpty = () => !input.value.windSpeed.trim() && !input.value.gustSpeed?.trim()
@@ -206,6 +207,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
       </div>
     </AdvancedSection>
     <div role="status" aria-label="Wind components" class="result">
+      <p v-if="notChecked" class="advisory" data-advisory="wind-limits-not-checked"><strong>Wind limits not checked:</strong> {{ notChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
       <template v-if="result.status === 'valid'">
         <p v-if="Number(effective.windSpeed.replace(',', '.')) === 0">Calm wind (0 {{ result.unit }}).</p>
         <dl v-if="shown">
@@ -268,6 +270,7 @@ dd { margin: .25rem 0 0; font-size: 1.25rem; font-weight: 700; }
 .critical { color: var(--color-critical, #b91c1c); font-weight: 700; padding: .75rem; }
 .warning { color: var(--color-warning, #805000); font-weight: 700; }
 .hint { font-size: .95rem; }
+.advisory { border: 2px solid var(--color-warning, #805000); border-radius: 6px; padding: .5rem .75rem; }
 </style>
 
 <style scoped>
