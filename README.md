@@ -123,6 +123,6 @@ Follow the [English user guide](docs/user-guide/README.md) or [German user guide
 
 ## Development and documentation
 
-Use Node >=22.12 and Corepack/pnpm. Run `pnpm install --frozen-lockfile`, then `pnpm dev` (port 5173). Validate with `pnpm lint && pnpm test:unit`; use `pnpm test:e2e --project=chromium` for browser checks.
+Use Node 22.22.2+, Node 24.15.0+, or Node 26+ and Corepack/pnpm. Run `pnpm install --frozen-lockfile`, then `pnpm dev` (port 5173). Validate with `pnpm lint && pnpm test:unit`; use `pnpm test:e2e --project=chromium` for browser checks.
 
 Start with [AGENTS.md](AGENTS.md), [Contributing](CONTRIBUTING.md), [Architecture](ARCHITECTURE.md), [Requirements](docs/requirements/README.md), [Testing](docs/testing/TESTING.md) and [user flows](docs/journeys/README.md). Developer docs and requirements are English; this README has a maintained [German version](README-DE.md).
