@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { saveHandover } from './print-gate'
 
 test('performance entries survive an offline reload as a restored draft and can be cleared', async ({ page, context }, info) => {
   await page.goto('/fleet')
@@ -48,7 +49,7 @@ test('performance entries survive an offline reload as a restored draft and can 
   await expect(fuelCard).toContainText('decimal separator or a thousands separator')
   await page.getByText('Export and hand over', { exact: true }).click()
   const downloadPromise = page.waitForEvent('download')
-  await page.getByTestId('handover-export').click()
+  await saveHandover(page)
   const handover = await readFile((await (await downloadPromise).path())!)
   await page.getByLabel('Planned average consumption (kg/h)', { exact: true }).fill('10')
   await page.getByTestId('handover-file').setInputFiles({ name: 'handover.json', mimeType: 'application/json', buffer: handover })

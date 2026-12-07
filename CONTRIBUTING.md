@@ -5,7 +5,7 @@ Code and developer docs are English; keep the German README aligned.
 
 ## 1. Development
 
-Use Node >=22.12 and Corepack/pnpm; install with `pnpm install --frozen-lockfile`.
+Use Node 22.22.2+, Node 24.15.0+, or Node 26+ and Corepack/pnpm; install with `pnpm install --frozen-lockfile`.
 `pnpm dev` serves the app on port 5173. The local `web-dev` toolbox and the optional [.devcontainer](.devcontainer/README.md) provide development environments.
 
 ## 2. Branches and commits

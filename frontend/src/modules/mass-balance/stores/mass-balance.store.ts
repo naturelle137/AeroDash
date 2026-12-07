@@ -293,6 +293,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
 
       station.weight = weight
       station.touched = true
+      delete station.imported
       this._runCalculation()
       this.evaluateState()
     },
@@ -364,6 +365,8 @@ export const useMassBalanceStore = defineStore('massBalance', {
         station.weight = sp.weight
         station.touched = sp.touched
         station.verified = sp.verified
+        if (sp.imported) station.imported = true
+        else delete station.imported
       }
 
       this._runCalculation()
@@ -441,6 +444,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
         station.verified = false
         station.touched = true
         station.hasError = false
+        delete station.imported
       }
       this._runCalculation()
       this.evaluateState()

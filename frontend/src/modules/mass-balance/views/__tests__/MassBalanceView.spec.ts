@@ -682,6 +682,23 @@ describe('MassBalanceView — Reset Payload confirm + undo', () => {
     expect(document.querySelector('.undo-toast')).not.toBeNull()
   })
 
+  it('undo restores the imported marker of a received weight', async () => {
+    const store = useMassBalanceStore()
+    store.loadProfile(mockProfile)
+    const wrapper = mountView()
+    await wrapper.find('input#station-0').setValue('80')
+    store.stations[0]!.imported = true
+
+    await findResetButton(wrapper).trigger('click')
+    ;(document.querySelector('.confirm-dialog__btn--danger') as HTMLButtonElement).click()
+    await wrapper.vm.$nextTick()
+    expect(store.stations[0]!.imported).toBeUndefined()
+    ;(document.querySelector('.undo-toast button') as HTMLButtonElement).click()
+    await wrapper.vm.$nextTick()
+
+    expect(store.stations[0]).toMatchObject({ weight: 80, imported: true })
+  })
+
   it('undo restores the pre-reset station weights', async () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)

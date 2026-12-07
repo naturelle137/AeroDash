@@ -8,3 +8,11 @@ export async function printBriefingPack(page: Page): Promise<void> {
   await expect(gate).toContainText('CRIT-UI-001')
   await gate.getByRole('button', { name: 'Acknowledge unverified data and print' }).click()
 }
+
+/** Save a handover file holding unverified entries: request it, then acknowledge the same gate. */
+export async function saveHandover(page: Page): Promise<void> {
+  await page.getByTestId('handover-export').click()
+  const gate = page.getByTestId('export-gate')
+  await expect(gate).toContainText('CRIT-UI-001')
+  await gate.getByRole('button', { name: 'Acknowledge unverified data and continue' }).click()
+}

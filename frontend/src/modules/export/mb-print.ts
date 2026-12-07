@@ -4,6 +4,7 @@ import type { PerformancePresentation } from '@/modules/performance/services/per
 import type { ElectricPresentation } from '@/modules/fuel-endurance/services/use-electric-planning'
 import type { FuelPresentation } from '@/modules/fuel-endurance/services/use-fuel-planning'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
+import type { UnverifiedEntry } from './export-gate'
 import { normalizeMassToKg, normalizeArmToM, normalizeMomentToSI, parseSourceUnit } from '@/core/logic/unit-normalization'
 import { requiresOccupancy } from '@/core/logic/station-kind'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
@@ -28,6 +29,7 @@ export interface MbPrintSource {
   result: MathCoreResult | null
   notifications: Notification[]
   energy?: ElectricPresentation
+  pilotEntries?: readonly UnverifiedEntry[]
   /** Saved M&B result units (REQ-SYS-051); kg and m when absent. */
   resultUnits?: { mass: MassUnit; arm: ArmUnit }
   /** Saved wind-speed unit (REQ-SYS-051); kt when absent. */
@@ -64,12 +66,14 @@ export function canPrintMb(source: MbPrintSource): boolean {
 export function unverifiedGate(snapshot: MbPrintSnapshot) {
   const items = unverifiedItems(snapshot)
   if (!snapshot.unverified && !snapshot.runwayUnverified && !items.length) return null
-  const parameters = ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope',
+  const parameters = [...new Set([...(snapshot.unverified ? ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope'] : []),
+    ...(items.some(item => item.section === 'Loading') ? ['massBalance.loading'] : []),
     ...(snapshot.runwayUnverified ? ['airport.runway'] : []),
     ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) ? ['weather.inputs'] : []),
-    ...(snapshot.fuel?.rows.length ? ['fuel.plan'] : []),
+    ...(snapshot.unverified && snapshot.fuel?.rows.length ? ['fuel.plan'] : []),
     ...(snapshot.energy?.rows.length ? ['energy.plan'] : []),
-    ...(snapshot.performance?.groups.length ? ['performance.results'] : [])]
+    ...((snapshot.unverified && snapshot.performance?.groups.length) || items.some(item => item.section === 'Performance') ? ['performance.results'] : []),
+    ...snapshot.pilotEntries.map(entry => entry.parameter)])]
   const notification: Notification = { id: 'CRIT-UI-001', severity: 'CRITICAL', message: 'Unverified Data Present',
     context: 'UI.Validation', persistent: true, dismissible: false,
     action: { label: 'Review', event: 'ui.review_unverified', payload: { parameters, canForceSave: true } } }
@@ -88,7 +92,7 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
     const match = /^([-+]?\d[\d.,]*)\s*(.*)$/.exec(clean)
     items.push({ section, label, value: match?.[1] ?? clean, unit: match?.[2] ?? '', source })
   }
-  for (const row of snapshot.loading) add('Loading', row.name, row.quantity, profile)
+  for (const row of snapshot.loading) add('Loading', row.name, row.quantity, snapshot.unverified ? profile : 'Imported handover file')
   for (const row of snapshot.points) {
     add('M&B results', `${row.label} mass`, row.mass, profile)
     add('M&B results', `${row.label} CG`, row.cg, profile)
@@ -99,13 +103,14 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
     add('Weighing reports', `Weighing ${row.date} CG`, row.cg, profile)
   }
   for (const row of snapshot.envelope) add('Envelope', `Envelope point at ${row.mass.replace(/ \[UNVERIFIED\]/, '')}`, row.horizontal, profile)
-  for (const row of snapshot.fuel?.rows ?? []) add('Fuel plan', row.label, row.value, profile)
+  for (const row of snapshot.fuel?.rows ?? []) add('Fuel plan', row.label, row.value, snapshot.unverified ? profile : 'Pilot-entered fuel plan')
   for (const row of snapshot.energy?.rows ?? []) add('Energy plan', row.label, row.value, 'Pilot-entered consumption (manual estimate)')
   if (snapshot.runwayUnverified && snapshot.performance?.runway.status === 'declared') {
     const source = snapshot.performance.runway.rows.find(row => row.label === 'Source reference')?.value ?? 'Unknown'
     for (const row of snapshot.performance.runway.rows) add('Airport runway', row.label, row.value, source)
   }
   for (const row of snapshot.weather) add('Weather', row.label, row.value, row.source)
+  for (const { label, value, unit } of snapshot.pilotEntries) items.push({ section: 'Pilot entries', label, value, unit, source: 'Pilot entry' })
   for (const group of snapshot.performance?.groups ?? []) {
     for (const row of group.rows) add('Performance', `${group.title} ${row.label}`, row.value, profile)
   }
@@ -124,6 +129,9 @@ function valueWarnings(source: MbPrintSource, contexts: readonly string[]): Noti
 }
 
 const briefingWarning = (warning: string) => warning.replace(/^WARNING WARN-UI-001: /, 'WARNING: ')
+
+/** Fuel rows that come from the loading and profile alone, not from the typed plan. */
+const PROFILE_FUEL_ROWS = ['Usable fuel', 'Excluded unusable fuel', 'Takeoff mass', 'Fuel density used']
 
 const MARKED_RUNWAY_ROWS = ['TORA', 'LDA', 'TODA', 'ASDA (as declared)', 'Declared slope', 'Field elevation', 'Heading', 'Surface']
 
@@ -176,11 +184,13 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     return shown.mass === 'kg' && shown.arm === 'm' ? text
       : `${text} (${formatArm(momentToDisplay(value, shown.mass, shown.arm), 1)} ${momentUnitLabel(shown.mass, shown.arm)})`
   }
+  const typedFuel = !!source.pilotEntries?.some(entry => entry.parameter === 'fuel.plan')
   // As in Performance, a kt selection adds nothing, whatever the entered unit.
   const windUnit = source.windSpeedUnit === 'kt' ? undefined : source.windSpeedUnit
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
   return {
     weather: source.weather?.map(row => ({ ...row })) ?? [],
+    pilotEntries: source.pilotEntries?.map(entry => ({ ...entry })) ?? [],
     wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', also: alsoWind(source.wind.result, windUnit), notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource, windUnit) } : null,
     windLimitsNotChecked: source.wind?.result.status === 'valid' ? null : source.wind ? windLimitsNotChecked(source.wind.input, profile.windLimits) : null,
     performance: source.performance ? {
@@ -202,7 +212,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     energy: source.energy ? { ...source.energy, rows: source.energy.rows.map(row => ({ ...row, value: `${row.value} [UNVERIFIED]` })) } : null,
     fuel: source.fuel ? {
       ...source.fuel,
-      rows: source.fuel.rows.filter(row => !source.fuel?.reason || ['Usable fuel', 'Excluded unusable fuel'].includes(row.label)).map(row => ({ ...row, value: `${row.value}${row.volume ?? ''}${marker}`,
+      rows: source.fuel.rows.filter(row => !source.fuel?.reason || ['Usable fuel', 'Excluded unusable fuel'].includes(row.label)).map(row => ({ ...row, value: `${row.value}${row.volume ?? ''}${typedFuel && !PROFILE_FUEL_ROWS.includes(row.label) ? ' [UNVERIFIED]' : marker}`,
         warnings: [...(row.warnings ?? []).map(fuelWarning), ...(['Usable fuel', 'Excluded unusable fuel', 'Total endurance', 'Fuel shortfall', 'Remaining after trip + reserve', 'Takeoff mass', 'Estimated arrival mass', 'Usable fuel remaining on arrival', 'Estimated arrival CG'].includes(row.label)
           ? source.notifications.filter(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO').map(n => n.message) : []),
         ...(row.label === 'Takeoff mass' ? source.notifications.filter(n => n.context === 'MassBalance.TotalMass' && n.severity !== 'INFO').map(n => n.message) : [])] })),
@@ -233,7 +243,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
       warnings: valueWarnings(source, []).concat(source.notifications.filter(n =>
         (n.id === 'WARN-MB-005' && n.message === `Station ${s.index} limit exceeded`) ||
         (n.id === 'WARN-UQ-001' && s.weight === 0 && !!aircraft.loadPoints[s.index] && requiresOccupancy(aircraft.loadPoints[s.index]!)))),
-      name: s.name, quantity: `${loadingQuantity(s.weight, aircraft.loadPoints[s.index])} ${aircraft.loadPoints[s.index]?.unit ?? ''}${marker}`,
+      name: s.name, quantity: `${loadingQuantity(s.weight, aircraft.loadPoints[s.index])} ${aircraft.loadPoints[s.index]?.unit ?? ''}${s.imported ? ' [UNVERIFIED]' : marker}`,
     })),
     cgTrajectoryWarnings: source.notifications.filter(n => n.severity !== 'INFO' && n.context === 'MassBalance.CG' &&
       !(n.id === 'CRIT-MB-001' && result.violations.some(v => v.type === 'CG_OUT_OF_ENVELOPE'))),
