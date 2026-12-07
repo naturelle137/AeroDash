@@ -34,6 +34,7 @@ These hazards guide calculation and UX checks; listing a requirement does not pr
 **Hazard:** Incorrect fuel density calculation (AvGas vs JET A-1/Diesel).
 **Severity:** S2
 **Cause:** Different aircraft use different fuel types.
+**Mitigation (#1412):** a volume quantity on a tank whose permissible fuel types differ in density is not converted (`hasMixedFuelDensity`); M&B, usable fuel and arrival CG are unavailable with a named Fleet-editor reason.
 **Relevant requirements:** REQ-AD-003
 
 ### H-004: Performance interpolation errors

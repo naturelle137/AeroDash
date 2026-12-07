@@ -6,7 +6,7 @@ import {
   normalizeMomentToSI,
   parseSourceUnit,
 } from '@/core/logic/unit-normalization'
-import { isFuelQuantityUnit, normalizeFuelQuantityToKg } from '@/core/logic/fuel-mass'
+import { hasMixedFuelDensity, isFuelQuantityUnit, mixedFuelDensityReason, normalizeFuelQuantityToKg } from '@/core/logic/fuel-mass'
 import {
   calculateLookupTripArrivalCg,
   calculateTripArrivalCg,
@@ -160,6 +160,8 @@ export function normalizedLookup(
     )
   )
     return LOOKUP_REASONS.INVALID_GEOMETRY!
+  if (tank.unit !== 'kg' && tank.unit !== 'lb' && hasMixedFuelDensity(tank.fuelTank!.permissibleFuelTypes))
+    return mixedFuelDensityReason(tank.name)
   const { massUnit, armUnit } = parseSourceUnit(profile.sourceUnit)
   const unit = tank.unit
   const lookup = tank.armLookup.map((e) => ({
