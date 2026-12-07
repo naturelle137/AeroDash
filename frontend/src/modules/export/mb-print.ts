@@ -64,9 +64,11 @@ export function canPrintMb(source: MbPrintSource): boolean {
 
 /** CRIT-UI-001 payload; fields name the sections whose values carry the inline [UNVERIFIED] marker. */
 export function unverifiedGate(snapshot: MbPrintSnapshot) {
-  if (!snapshot.unverified && !snapshot.runwayUnverified && !snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) &&
+  const loadingUnverified = snapshot.loading.some(row => row.quantity.includes('[UNVERIFIED]'))
+  if (!snapshot.unverified && !loadingUnverified && !snapshot.runwayUnverified && !snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) &&
     !snapshot.energy?.rows.length && !snapshot.pilotEntries.length) return null
   const parameters = [...new Set([...(snapshot.unverified ? ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope'] : []),
+    ...(loadingUnverified ? ['massBalance.loading'] : []),
     ...(snapshot.runwayUnverified ? ['airport.runway'] : []),
     ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) ? ['weather.inputs'] : []),
     ...(snapshot.unverified && snapshot.fuel?.rows.length ? ['fuel.plan'] : []),
@@ -91,7 +93,7 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
     const match = /^([-+]?\d[\d.,]*)\s*(.*)$/.exec(clean)
     items.push({ section, label, value: match?.[1] ?? clean, unit: match?.[2] ?? '', source })
   }
-  for (const row of snapshot.loading) add('Loading', row.name, row.quantity, profile)
+  for (const row of snapshot.loading) add('Loading', row.name, row.quantity, snapshot.unverified ? profile : 'Imported handover file')
   for (const row of snapshot.points) {
     add('M&B results', `${row.label} mass`, row.mass, profile)
     add('M&B results', `${row.label} CG`, row.cg, profile)
@@ -102,7 +104,7 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
     add('Weighing reports', `Weighing ${row.date} CG`, row.cg, profile)
   }
   for (const row of snapshot.envelope) add('Envelope', `Envelope point at ${row.mass.replace(/ \[UNVERIFIED\]/, '')}`, row.horizontal, profile)
-  for (const row of snapshot.fuel?.rows ?? []) add('Fuel plan', row.label, row.value, profile)
+  for (const row of snapshot.fuel?.rows ?? []) add('Fuel plan', row.label, row.value, snapshot.unverified ? profile : 'Pilot-entered fuel plan')
   for (const row of snapshot.energy?.rows ?? []) add('Energy plan', row.label, row.value, 'Pilot-entered consumption (manual estimate)')
   if (snapshot.runwayUnverified && snapshot.performance?.runway.status === 'declared') {
     const source = snapshot.performance.runway.rows.find(row => row.label === 'Source reference')?.value ?? 'Unknown'
@@ -124,6 +126,9 @@ function valueWarnings(source: MbPrintSource, contexts: readonly string[]): Noti
 }
 
 const briefingWarning = (warning: string) => warning.replace(/^WARNING WARN-UI-001: /, 'WARNING: ')
+
+/** Fuel rows that come from the loading and profile alone, not from the typed plan. */
+const PROFILE_FUEL_ROWS = ['Usable fuel', 'Excluded unusable fuel', 'Takeoff mass', 'Fuel density used']
 
 const MARKED_RUNWAY_ROWS = ['TORA', 'LDA', 'TODA', 'ASDA (as declared)', 'Declared slope', 'Field elevation', 'Heading', 'Surface']
 
@@ -176,6 +181,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     return shown.mass === 'kg' && shown.arm === 'm' ? text
       : `${text} (${formatArm(momentToDisplay(value, shown.mass, shown.arm), 1)} ${momentUnitLabel(shown.mass, shown.arm)})`
   }
+  const typedFuel = !!source.pilotEntries?.some(entry => entry.parameter === 'fuel.plan')
   // As in Performance, a kt selection adds nothing, whatever the entered unit.
   const windUnit = source.windSpeedUnit === 'kt' ? undefined : source.windSpeedUnit
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
@@ -203,7 +209,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     energy: source.energy ? { ...source.energy, rows: source.energy.rows.map(row => ({ ...row, value: `${row.value} [UNVERIFIED]` })) } : null,
     fuel: source.fuel ? {
       ...source.fuel,
-      rows: source.fuel.rows.filter(row => !source.fuel?.reason || ['Usable fuel', 'Excluded unusable fuel'].includes(row.label)).map(row => ({ ...row, value: `${row.value}${row.volume ?? ''}${marker}`,
+      rows: source.fuel.rows.filter(row => !source.fuel?.reason || ['Usable fuel', 'Excluded unusable fuel'].includes(row.label)).map(row => ({ ...row, value: `${row.value}${row.volume ?? ''}${typedFuel && !PROFILE_FUEL_ROWS.includes(row.label) ? ' [UNVERIFIED]' : marker}`,
         warnings: [...(row.warnings ?? []).map(fuelWarning), ...(['Usable fuel', 'Excluded unusable fuel', 'Total endurance', 'Fuel shortfall', 'Remaining after trip + reserve', 'Takeoff mass', 'Estimated arrival mass', 'Usable fuel remaining on arrival', 'Estimated arrival CG'].includes(row.label)
           ? source.notifications.filter(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO').map(n => n.message) : []),
         ...(row.label === 'Takeoff mass' ? source.notifications.filter(n => n.context === 'MassBalance.TotalMass' && n.severity !== 'INFO').map(n => n.message) : [])] })),
@@ -234,7 +240,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
       warnings: valueWarnings(source, []).concat(source.notifications.filter(n =>
         (n.id === 'WARN-MB-005' && n.message === `Station ${s.index} limit exceeded`) ||
         (n.id === 'WARN-UQ-001' && s.weight === 0 && !!aircraft.loadPoints[s.index] && requiresOccupancy(aircraft.loadPoints[s.index]!)))),
-      name: s.name, quantity: `${loadingQuantity(s.weight, aircraft.loadPoints[s.index])} ${aircraft.loadPoints[s.index]?.unit ?? ''}${marker}`,
+      name: s.name, quantity: `${loadingQuantity(s.weight, aircraft.loadPoints[s.index])} ${aircraft.loadPoints[s.index]?.unit ?? ''}${s.imported ? ' [UNVERIFIED]' : marker}`,
     })),
     cgTrajectoryWarnings: source.notifications.filter(n => n.severity !== 'INFO' && n.context === 'MassBalance.CG' &&
       !(n.id === 'CRIT-MB-001' && result.violations.some(v => v.type === 'CG_OUT_OF_ENVELOPE'))),

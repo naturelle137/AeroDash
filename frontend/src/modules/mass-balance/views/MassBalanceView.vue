@@ -31,7 +31,7 @@ import {
   evaluateVerificationFreshness,
   type VerificationFreshness,
 } from '@/core/logic/profile-verification'
-import { useFuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-planning'
+import { FUEL_UNIT_LABELS, useFuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-planning'
 import { ENERGY_WARNING_IDS, useElectricPlanning } from '@/modules/fuel-endurance/services/use-electric-planning'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import ElectricEnergyCard from '@/modules/fuel-endurance/components/ElectricEnergyCard.vue'
@@ -732,10 +732,23 @@ const pilotEntries = computed(() => unverifiedEntries({
     elevationVerified: performanceStep.pa.copiedFromRunway.value && runwayStore.isFieldVerified('fieldElevation'),
   },
   obstacle: performanceStep.obstacle,
+  fuel: isElectric.value ? null : {
+    method: fuelPlanning.method.value,
+    directTripFuel: fuelPlanning.directTripFuel.value,
+    directTripFuelUnit: FUEL_UNIT_LABELS[fuelPlanning.directTripFuelUnit.value],
+    consumption: fuelPlanning.consumption.value,
+    consumptionUnit: FUEL_UNIT_LABELS[fuelPlanning.consumptionUnit.value],
+    trip: fuelPlanning.trip.value,
+    reserve: fuelPlanning.reserve.value,
+    distance: fuelPlanning.tripHelper.applied.value ? fuelPlanning.tripHelper.distance.value : '',
+    distanceUnit: fuelPlanning.tripHelper.distanceUnit.value,
+    speed: fuelPlanning.tripHelper.applied.value ? fuelPlanning.tripHelper.speed.value : '',
+    speedUnit: fuelPlanning.tripHelper.speedUnit.value,
+  },
 }))
 function currentExportGate() {
   return exportUnverifiedGate(mbSource.value.profile, new Date(), {
-    loading: store.uiState === 'UNVERIFIED',
+    loading: store.stations.some(s => s.imported),
     runway: hasManualRunwayDraftContent(runwayStore.draft) && runwayStore.verification.state !== 'verified',
     // Same markers as the Briefing Pack, so the two gates agree on weather.
     weather: printSource.value.weather.some(row => row.value.includes('[UNVERIFIED]')),
@@ -796,7 +809,7 @@ function onImportHandover(text: string): void {
     version: 1,
     aircraftId: aircraft.id,
     activeCategory: parsed.file.massBalance.activeCategory,
-    stations: parsed.file.massBalance.stations.map((st, index) => ({ index, weight: st.weight, touched: st.touched, verified: false })),
+    stations: parsed.file.massBalance.stations.map((st, index) => ({ index, weight: st.weight, touched: st.touched, verified: false, imported: st.touched || st.weight > 0 })),
     savedAt: new Date().toISOString(),
   })
   flightPrepDraft.applyEntries(parsed.file.entries)
@@ -935,7 +948,7 @@ function onCategoryChange(category: string): void {
 // captured pre-reset weights via the public updateStationWeight action.
 
 const showResetConfirm = ref(false)
-const resetSnapshot = ref<{ index: number; weight: number }[] | null>(null)
+const resetSnapshot = ref<{ index: number; weight: number; imported?: boolean }[] | null>(null)
 
 /** Stations the pilot has actually entered a non-default weight for. */
 const resetCandidateCount = computed(
@@ -953,7 +966,7 @@ function onCancelReset(): void {
 function onConfirmReset(): void {
   showResetConfirm.value = false
   // Snapshot before wiping so undo can restore the exact prior load.
-  resetSnapshot.value = stations.value.map((s) => ({ index: s.index, weight: s.weight }))
+  resetSnapshot.value = store.stations.map((s) => ({ index: s.index, weight: s.weight, imported: s.imported }))
   store.resetPayload()
 }
 
@@ -963,6 +976,7 @@ function onUndoReset(): void {
   if (!snapshot) return
   for (const s of snapshot) {
     store.updateStationWeight(s.index, s.weight)
+    if (s.imported) store.stations[s.index]!.imported = true
   }
 }
 

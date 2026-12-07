@@ -10,7 +10,7 @@ import type { ObstacleInput } from '@/modules/performance/services/obstacle-cons
 const profileParameters = ['aircraft.profile.status', 'massBalance.loading', 'fuel.entries', 'performance.entries']
 
 /** A pilot-typed calculation parameter that has no verification control, so it is never verified. */
-export type UnverifiedEntry = { parameter: 'performance.corrections' | 'performance.entries'; label: string; value: string; unit: string }
+export type UnverifiedEntry = { parameter: 'performance.corrections' | 'performance.entries' | 'fuel.plan'; label: string; value: string; unit: string }
 
 export function unverifiedEntries(input: {
   corrections: CorrectionInputs
@@ -18,6 +18,11 @@ export function unverifiedEntries(input: {
   /** Only the values the selected pressure-altitude method uses. */
   pressureAltitude: { method: string; direct: string; directUnit: string; elevation: string; elevationUnit: string; elevationVerified: boolean }
   obstacle: ObstacleInput
+  /** Combustion fuel plan; distance and speed only when they produced the duration. */
+  fuel: {
+    method: string; directTripFuel: string; directTripFuelUnit: string; consumption: string; consumptionUnit: string
+    trip: string; reserve: string; distance: string; distanceUnit: string; speed: string; speedUnit: string
+  } | null
 }): UnverifiedEntry[] {
   const entries: UnverifiedEntry[] = []
   const add = (parameter: UnverifiedEntry['parameter'], label: string, value: string | undefined, unit: string) => {
@@ -34,6 +39,15 @@ export function unverifiedEntries(input: {
     ] as const) add('performance.corrections', `${title} ${label}`, value, unit)
     const factor = input.safetyFactors[operation]
     if (factor.preset === 'custom') add('performance.corrections', `${title} custom safety factor`, factor.custom, '')
+  }
+  const fuel = input.fuel
+  if (fuel?.method === 'direct') add('fuel.plan', 'Direct trip fuel', fuel.directTripFuel, fuel.directTripFuelUnit)
+  if (fuel?.method === 'duration') {
+    add('fuel.plan', 'Fuel consumption', fuel.consumption, `${fuel.consumptionUnit}/h`)
+    add('fuel.plan', 'Trip duration', fuel.trip, 'min')
+    add('fuel.plan', 'Reserve duration', fuel.reserve, 'min')
+    add('fuel.plan', 'Trip distance', fuel.distance, fuel.distanceUnit)
+    add('fuel.plan', 'Ground speed', fuel.speed, fuel.speedUnit)
   }
   const pa = input.pressureAltitude
   if (pa.method === 'direct') add('performance.entries', 'Pressure altitude', pa.direct, pa.directUnit)

@@ -725,6 +725,17 @@ describe('M&B print presentation with real store calculation', () => {
       expect(gate.parameters).toEqual([parameter])
       expect(gate.items).toHaveLength(1)
     })
+    it('marks the typed fuel plan rows, not the loading-derived ones, on a verified profile', () => {
+      const input = source()
+      input.profile!.status = 'verified'
+      input.profile!.verification = { verifiedOn: '2026-01-01', verifiedBy: 'T', pohRevision: 'Test', sourceWeighingDate: '2026-01-01' }
+      input.fuel = { inputKey: 'f', reason: null, method: 'direct', sequence: '', warnings: [], pathAssessment: '', cgReason: null,
+        rows: [{ label: 'Usable fuel', value: '40.0 kg' }, { label: 'Estimated arrival mass', value: '520.0 kg' }] }
+      input.pilotEntries = [{ parameter: 'fuel.plan', label: 'Direct trip fuel', value: '20', unit: 'kg' }]
+      const snapshot = assembleMbPrint(input, new Date('2026-01-02'))!
+      expect(snapshot.fuel!.rows.map(row => row.value)).toEqual(['40.0 kg', '520.0 kg [UNVERIFIED]'])
+      expect(unverifiedGate(snapshot)!.parameters).toEqual(['fuel.plan'])
+    })
     it('passes without a gate when nothing is unverified', async () => {
       vi.useFakeTimers()
       vi.setSystemTime(new Date('2026-01-02'))

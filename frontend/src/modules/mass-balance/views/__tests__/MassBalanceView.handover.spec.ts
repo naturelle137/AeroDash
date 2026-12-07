@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import MassBalanceView from '../MassBalanceView.vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -8,7 +8,10 @@ import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.s
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { usePwaUpdateStore } from '@/stores/pwa-update.store'
+import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
+import { assembleMbPrint, unverifiedGate } from '@/modules/export/mb-print'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import type { MathCoreResult } from '@/modules/mass-balance/stores/mass-balance.types'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
@@ -109,6 +112,7 @@ function mountWithAircraft(overrides: Partial<AircraftProfile> = {}) {
 }
 
 type Mounted = ReturnType<typeof mountWithAircraft>['wrapper']
+const briefingGate = (wrapper: Mounted) => unverifiedGate(assembleMbPrint(wrapper.findComponent(MbPrintPreview).props('source'), new Date())!)
 async function exportAcknowledged(wrapper: Mounted, testId: string): Promise<void> {
   await wrapper.find(`[data-testid="${testId}"]`).trigger('click')
   const ack = wrapper.findAll('[data-testid="export-gate"] button').find(b => b.text().startsWith('Acknowledge'))
@@ -280,6 +284,11 @@ describe('MassBalanceView — handover file', () => {
       await wrapper.find(selector).setValue('1')
     }
 
+    const fuelPlan = (method: string, values: Record<string, string>) => async (wrapper: Mounted) => {
+      await wrapper.find('#fe-method').setValue(method)
+      for (const [selector, value] of Object.entries(values)) await wrapper.find(selector).setValue(value)
+    }
+
     async function requestExport(overrides: Partial<AircraftProfile>, enter: (wrapper: Mounted) => unknown) {
       const { wrapper, profile } = mountWithAircraft(overrides)
       await wrapper.find('select#aircraft-select').setValue(profile.id)
@@ -300,7 +309,8 @@ describe('MassBalanceView — handover file', () => {
       ['a direct pressure altitude', 'performance.entries', verified, pressureAltitude('direct', '#pa-direct')],
       ['a typed field elevation', 'performance.entries', verified, pressureAltitude('qnh-elevation', '#pa-elevation')],
       ['an obstacle height', 'performance.entries', verified, type('#performance-obstacle-height')],
-      ['unverified loading', 'massBalance.loading', verified, () => { useMassBalanceStore().uiState = 'UNVERIFIED' }],
+      ['a duration fuel plan', 'fuel.plan', verified, fuelPlan('duration', { '#fe-consumption': '1', '#fe-trip': '60', '#fe-reserve': '30' })],
+      ['a direct trip fuel', 'fuel.plan', verified, fuelPlan('direct', { '#fe-direct-trip': '5' })],
     ])('blocks a verified profile with %s', async (_label, parameter, overrides, enter) => {
       const gate = await requestExport(overrides, enter)
       expect(gate.text()).toContain('CRIT-UI-001')
@@ -321,6 +331,55 @@ describe('MassBalanceView — handover file', () => {
       const gate = await requestExport(verified, enter)
       expect(gate.exists()).toBe(false)
       expect(downloaded.text).not.toBe('')
+    })
+
+    it('keeps imported loading gated across a reload until the pilot replaces it; typed loading is not gated', async () => {
+      const first = mountWithAircraft(verified)
+      await first.wrapper.find('select#aircraft-select').setValue(first.profile.id)
+      useMassBalanceStore().updateStationWeight(0, 120)
+      await first.wrapper.find(`[data-testid="${testId}"]`).trigger('click')
+      expect(first.wrapper.find('[data-testid="export-gate"]').exists()).toBe(false)
+
+      await first.wrapper.find('[data-testid="handover-export"]').trigger('click')
+      first.wrapper.findComponent(HandoverExchange).vm.$emit('import', downloaded.text.replace('"weight": 120', '"weight": 95'))
+      await first.wrapper.vm.$nextTick()
+      const gated = async (wrapper: Mounted) => {
+        downloaded.text = ''
+        await wrapper.find(`[data-testid="${testId}"]`).trigger('click')
+        const gate = wrapper.find('[data-testid="export-gate"]')
+        expect(gate.findAll('li').map(li => li.text())).toEqual(['massBalance.loading'])
+        expect(downloaded.text).toBe('')
+        await gate.findAll('button')[1]!.trigger('click')
+      }
+      await gated(first.wrapper)
+
+      // Reload: a fresh app restores the autosaved session from this device.
+      useSessionPersistenceStore().saveSession()
+      first.wrapper.unmount()
+      setActivePinia(createPinia())
+      const second = mountWithAircraft(verified)
+      await flushPromises()
+      expect(useMassBalanceStore().stations[0]!.weight).toBe(95)
+      await gated(second.wrapper)
+      expect(briefingGate(second.wrapper)!.parameters).toEqual(['massBalance.loading'])
+
+      useMassBalanceStore().updateStationWeight(0, 96)
+      await second.wrapper.find(`[data-testid="${testId}"]`).trigger('click')
+      expect(second.wrapper.find('[data-testid="export-gate"]').exists()).toBe(false)
+      expect(downloaded.text).not.toBe('')
+    })
+
+    it.each([
+      ['duration', { '#fe-consumption': '1', '#fe-trip': '60', '#fe-reserve': '30' }],
+      ['direct', { '#fe-direct-trip': '5' }],
+    ])('gates the Briefing Pack and marks the results for a %s fuel plan', async (method, values) => {
+      const { wrapper, profile } = mountWithAircraft(verified)
+      await wrapper.find('select#aircraft-select').setValue(profile.id)
+      expect(briefingGate(wrapper)).toBeNull()
+      await fuelPlan(method, values)(wrapper)
+      const gate = briefingGate(wrapper)!
+      expect(gate.parameters).toEqual(['fuel.plan'])
+      expect(gate.items.filter(item => item.section === 'Pilot entries')).toHaveLength(Object.keys(values).length)
     })
 
     it('saves nothing when the warning is cancelled', async () => {

@@ -98,7 +98,7 @@ When Save or Export is triggered with unverified calculation parameters, the sys
 
 Until the pilot explicitly acknowledges `CRIT-UI-001`, the system shall block Briefing Pack printing, Save and Export.
 
-**Status:** Implemented. Briefing Pack print and PDF, the JSON preparation export and the handover file save require acknowledgement for a non-fresh aircraft profile, unverified weather, energy entries and pilot-typed corrections, pressure altitude, field elevation or obstacle values. JSON and handover saves also gate unverified runway entries and unverified loading; the Briefing Pack gates its printed unverified runway. Trip-fuel, consumption, reserve and verified loading entries follow the profile status (`frontend/src/modules/export/export-gate.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`).
+**Status:** Implemented. Briefing Pack print and PDF, the JSON preparation export and the handover file save require acknowledgement for a non-fresh aircraft profile, unverified weather, energy entries, combustion fuel-plan entries (consumption, trip, reserve, direct trip fuel), loading imported from a handover file and not yet replaced, and pilot-typed corrections, pressure altitude, field elevation or obstacle values. JSON and handover saves also gate unverified runway entries; the Briefing Pack gates its printed unverified runway. Loading typed by the pilot follows the profile status (`frontend/src/modules/export/export-gate.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`).
 
 ### REQ-UI-016: Mark All as Verified Option
 
