@@ -1,5 +1,6 @@
 import type { AircraftProfile } from '../adapters/aircraft.schema'
 import type { SurfaceCondition, SurfaceType } from './manual-runway'
+import { parseSourceUnit } from './unit-normalization'
 import { LB_TO_KG } from './unit-conversion-constants'
 
 /**
@@ -175,7 +176,7 @@ function profileMtomKg(profile: AircraftProfile): number | null {
   if (!masses.length) return null
   const max = Math.max(...masses)
   // The arm suffix does not change the mass unit.
-  const massUnit = /^(kg|lb|lbs)(?:-(?:m|in|ft))?$/.exec(profile.sourceUnit)?.[1]
+  const massUnit = parseSourceUnit(profile.sourceUnit)?.massUnit
   if (!massUnit) return null
   return massUnit === 'kg' ? max : max * LB_TO_KG
 }

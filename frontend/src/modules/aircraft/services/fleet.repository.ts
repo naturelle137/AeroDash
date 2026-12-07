@@ -22,7 +22,7 @@ import {
   type ProfileMigrationOutcome,
 } from '@/core/logic/profile-migrations'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
-import { AircraftProfileSchema } from '@/core/adapters/aircraft.schema'
+import { AircraftProfileSchema, StoredAircraftProfileSchema } from '@/core/adapters/aircraft.schema'
 import { assertNoRegistrationConflicts, MAX_FLEET_IMPORT_PROFILES } from './fleet.import'
 
 
@@ -87,7 +87,7 @@ function openDBOnce(): Promise<IDBDatabase> {
           const normalized = normalizeLegacyProfileStatus(cursor.value)
           // Best-effort write: if the doc is corrupt at this point we skip it;
           // the on-read migration registry will catch and surface it later.
-          const parsed = AircraftProfileSchema.safeParse(normalized)
+          const parsed = StoredAircraftProfileSchema.safeParse(normalized)
           if (parsed.success) {
             cursor.update(parsed.data)
           }
@@ -222,7 +222,7 @@ function toDiagnostic(rawId: unknown, outcome: ProfileMigrationOutcome): Migrati
  * diagnostic is appended to the caller-supplied `diagnostics` buffer.
  */
 function applyMigration(raw: unknown, diagnostics: MigrationDiagnostic[]): AircraftProfile | undefined {
-  const outcome = migrateProfileDocument(raw)
+  const outcome = migrateProfileDocument(raw, { keepUnsupportedSourceUnit: true })
   if (outcome.kind === 'migrated') {
     return outcome.profile
   }
@@ -250,7 +250,8 @@ export async function restoreBatch(profiles: readonly AircraftProfile[]): Promis
   if (profiles.length < 1 || profiles.length > MAX_FLEET_IMPORT_PROFILES) {
     throw new Error('Restore requires 1–100 profiles.')
   }
-  const parsed = profiles.map((p) => AircraftProfileSchema.parse(p))
+  // Backups keep records with an unsupported unit; they load flagged, never as kg/m.
+  const parsed = profiles.map((p) => StoredAircraftProfileSchema.parse(p))
   if (parsed.some((p) => p.status !== 'draft' || p.verification !== undefined)) {
     throw new Error('Restored profiles must be unverified drafts.')
   }

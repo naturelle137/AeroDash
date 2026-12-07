@@ -54,7 +54,7 @@ export function previewFleetRestore(json: string): AircraftProfile[] {
   if (typeof envelope.exportedAt !== 'string' || !Number.isFinite(Date.parse(envelope.exportedAt))) {
     throw new ImportError('Restore failed: invalid export timestamp.')
   }
-  const profiles = envelope.profiles.map((p: unknown) => importProfileFromJson(JSON.stringify(p)))
+  const profiles = envelope.profiles.map((p: unknown) => importProfileFromJson(JSON.stringify(p), { keepUnsupportedSourceUnit: true }))
   assertNoRegistrationConflicts(profiles, [])
   return profiles
 }

@@ -31,20 +31,29 @@ import { FT_TO_M, IN_TO_M, LB_TO_KG, US_GAL_TO_L } from './unit-conversion-const
  * arm and moment are normalized to SI instead of being passed through as if
  * already metric — silent wrong-CG defect.
  *
- * Unknown / malformed components fall back to the SI default for that
- * dimension (`kg` / `m`), which is the fail-safe choice: it never silently
- * scales a value by a wrong factor.
+ * Anything outside this grammar (case and surrounding whitespace aside) is
+ * rejected with `null`. A silent kg/m default would scale an unrecognised
+ * `lbs-inch` profile by the wrong factor (~2.2 on mass).
  */
-export function parseSourceUnit(sourceUnit: string): { massUnit: MassUnit; armUnit: ArmUnit } {
-  const [rawMass, rawArm] = sourceUnit.trim().toLowerCase().split('-')
-  const massUnit: MassUnit = (MASS_UNITS as readonly string[]).includes(rawMass ?? '')
-    ? (rawMass as MassUnit)
-    : 'kg'
-  const armUnit: ArmUnit =
-    rawArm !== undefined && (ARM_UNITS as readonly string[]).includes(rawArm)
-      ? (rawArm as ArmUnit)
-      : 'm'
-  return { massUnit, armUnit }
+export function parseSourceUnit(sourceUnit: string): { massUnit: MassUnit; armUnit: ArmUnit } | null {
+  const parts = sourceUnit.trim().toLowerCase().split('-')
+  const [rawMass, rawArm] = parts
+  if (parts.length > 2 || !(MASS_UNITS as readonly string[]).includes(rawMass ?? '')) return null
+  if (rawArm === undefined) return { massUnit: rawMass as MassUnit, armUnit: 'm' }
+  if (!(ARM_UNITS as readonly string[]).includes(rawArm)) return null
+  return { massUnit: rawMass as MassUnit, armUnit: rawArm as ArmUnit }
+}
+
+/** True when the profile `sourceUnit` is a declaration {@link parseSourceUnit} accepts. */
+export function isSupportedSourceUnit(sourceUnit: string): boolean {
+  return parseSourceUnit(sourceUnit) !== null
+}
+
+/** Pilot-facing reason when a profile unit is unusable; null when supported. */
+export function sourceUnitProblem(sourceUnit: string): string | null {
+  return isSupportedSourceUnit(sourceUnit)
+    ? null
+    : 'The aircraft source unit is not supported. Declare the POH unit (kg or lb, optionally with -m, -in or -ft) in the Fleet editor.'
 }
 
 // ─── Mass normalization (→ kg) ────────────────────────────────────────────────

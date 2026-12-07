@@ -107,6 +107,7 @@
         <option value="kg">kg (kilograms)</option>
         <option value="lb">lb (pounds)</option>
       </select>
+      <span v-if="unitProblem" class="field-error" role="alert">{{ unitProblem }}</span>
       <span class="field-hint">
         Mass unit used by this aircraft's POH/AFM. Per-station quantities and fuel volume units
         are configured in <strong>Load Stations</strong>.
@@ -170,6 +171,7 @@
 import { computed, ref, watch } from 'vue'
 import AircraftModelSelector from './AircraftModelSelector.vue'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
+import { sourceUnitProblem } from '@/core/logic/unit-normalization'
 import { composeSourceUnit, declaredSourceUnit, sourceUnitLabels } from '../services/source-unit-labels'
 import type { PowertrainType } from '@/core/domain/aircraft.types'
 import type { CataloguePowertrainHint } from '../data/aircraft-model-catalogue'
@@ -253,6 +255,7 @@ function patch(changes: Partial<IdentityFields>): void {
 }
 
 const declared = computed(() => declaredSourceUnit(local.value.sourceUnit))
+const unitProblem = computed(() => (local.value.sourceUnit.trim() ? sourceUnitProblem(local.value.sourceUnit) : null))
 const pendingUnit = ref<string | null>(null)
 
 // Keeping the current unit takes focus so a stray tap cannot reinterpret the numbers.
