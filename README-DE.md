@@ -118,6 +118,6 @@ Das [deutsche Benutzerhandbuch](docs/user-guide/README-DE.md) und der [englische
 
 ## Entwicklung und Dokumentation
 
-Node >=22.12 und Corepack/pnpm verwenden: `pnpm install --frozen-lockfile`, danach `pnpm dev` (Port 5173). Prüfungen: `pnpm lint && pnpm test:unit`, Browser: `pnpm test:e2e --project=chromium`.
+Node 22.22.2+, Node 24.15.0+ oder Node 26+ und Corepack/pnpm verwenden: `pnpm install --frozen-lockfile`, danach `pnpm dev` (Port 5173). Prüfungen: `pnpm lint && pnpm test:unit`, Browser: `pnpm test:e2e --project=chromium`.
 
 [AGENTS.md](AGENTS.md), [Beitragen](CONTRIBUTING.md), [Architektur](ARCHITECTURE.md), [Anforderungen](docs/requirements/README.md) und [Tests](docs/testing/TESTING.md) sind die zentralen Entwicklerdokumente auf Englisch. README.md bleibt Englisch, README-DE.md Deutsch.
