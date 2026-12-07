@@ -54,10 +54,12 @@ persists. The briefing identifies unverified data and displays the safety
 disclaimers. Printing requires the pilot to review and acknowledge unverified
 data. This test does not establish operational aircraft performance.
 
-A student can use the same preparation for instructor review. An instructor
-counter-sign is outside this journey. Optional empty passenger stations can be
-entered as zero; the required crew aggregate and invalid or blank entries still
-need attention.
+A student preparing a supervised solo navigation can use a club-verified
+trainer profile, treated as read-only, and check each applicable limit against
+the official aircraft documentation before instructor review. In-app read-only
+access and instructor counter-sign are outside this journey. Optional empty
+passenger stations can be entered as zero; the required crew aggregate and
+invalid or blank entries still need attention.
 
 Evidence: `happy-path.feature`, UJ-B-005 (Chromium).
 
