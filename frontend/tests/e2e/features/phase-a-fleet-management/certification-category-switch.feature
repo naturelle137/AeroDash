@@ -22,3 +22,24 @@ Feature: Switch certification category and enforce utility constraints
     And no critical notifications are displayed
     And the baggage areas are available but left empty
     And the only warning is the unverified draft-profile notice
+
+  @phase-A @e2e @category-switch @module-mb
+  Scenario Outline: Utility category exposes an over-limit load in the briefing pack
+    When the viewport for occupancy is <width> pixels wide
+    And the pilot selects aircraft "D-ECSM"
+    And loads a heavy front-seat load and training fuel
+    Then the takeoff mass limit reflects the selected category
+    And the total mass is within MTOM
+    When the pilot switches the certification category to "Utility"
+    Then the takeoff mass limit reflects the selected category
+    And a critical notification "MTOM Exceeded" is displayed
+    When the pilot opens the briefing pack
+    Then the briefing pack states "CRITICAL: MTOM Exceeded"
+    And the briefing pack evidence is captured as "utility-over-limit-<width>"
+    When the pilot requests printing of the briefing pack
+    Then printing is blocked pending acknowledgment of unverified data
+
+    Examples:
+      | width |
+      | 390   |
+      | 1440  |
