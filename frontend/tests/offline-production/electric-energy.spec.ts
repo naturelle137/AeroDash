@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { saveHandover } from './print-gate'
 
 test('manual electric budget and briefing use current synthetic inputs (REQ-FE-006)', async ({ page, context }, info) => {
   await page.goto('/fleet')
@@ -68,7 +69,7 @@ test('manual electric budget and briefing use current synthetic inputs (REQ-FE-0
   await expect(card.getByLabel('Pilot-added reserve duration (min)')).toHaveValue('15')
   await page.getByText('Export and hand over', { exact: true }).click()
   const downloadPromise = page.waitForEvent('download')
-  await page.getByTestId('handover-export').click()
+  await saveHandover(page)
   const download = await downloadPromise
   const handover = await readFile((await download.path())!)
   expect(JSON.parse(handover.toString()).entries.electric).toEqual({ available: '20', power: '20', minutes: '60', reserveMinutes: '15' })
@@ -104,7 +105,7 @@ test('manual electric budget and briefing use current synthetic inputs (REQ-FE-0
   await expect(card).toContainText('decimal separator or a thousands separator')
   await page.getByText('Export and hand over', { exact: true }).click()
   const ambiguousDownload = page.waitForEvent('download')
-  await page.getByTestId('handover-export').click()
+  await saveHandover(page)
   const ambiguousHandover = await readFile((await (await ambiguousDownload).path())!)
   await card.getByLabel('Current available energy (kWh)').fill('20')
   await page.getByTestId('handover-file').setInputFiles({ name: 'ambiguous.json', mimeType: 'application/json', buffer: ambiguousHandover })

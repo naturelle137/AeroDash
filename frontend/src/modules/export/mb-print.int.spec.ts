@@ -713,6 +713,29 @@ describe('M&B print presentation with real store calculation', () => {
       expect(document.querySelector('.mb-print-root')?.getAttribute('data-print-invalid')).toBe('true')
       wrapper.unmount()
     })
+    it.each([
+      ['energy.plan', { energy: { inputKey: 'e', reason: null, reserveReason: null, reserveWarning: null, enduranceReason: null, warning: null, rows: [{ label: 'Estimated remaining energy', value: '1 kWh' }] } }],
+      ['performance.corrections', { pilotEntries: [{ parameter: 'performance.corrections' as const, label: 'Take-off headwind component', value: '5', unit: 'kt' }] }],
+      ['performance.entries', { pilotEntries: [{ parameter: 'performance.entries' as const, label: 'Pressure altitude', value: '1000', unit: 'ft' }] }],
+    ])('gates a verified profile and lists %s', (parameter, extra) => {
+      const input = Object.assign(source(), extra)
+      input.profile!.status = 'verified'
+      input.profile!.verification = { verifiedOn: '2026-01-01', verifiedBy: 'T', pohRevision: 'Test', sourceWeighingDate: '2026-01-01' }
+      const gate = unverifiedGate(assembleMbPrint(input, new Date('2026-01-02'))!)!
+      expect(gate.parameters).toEqual([parameter])
+      expect(gate.items).toHaveLength(1)
+    })
+    it('marks the typed fuel plan rows, not the loading-derived ones, on a verified profile', () => {
+      const input = source()
+      input.profile!.status = 'verified'
+      input.profile!.verification = { verifiedOn: '2026-01-01', verifiedBy: 'T', pohRevision: 'Test', sourceWeighingDate: '2026-01-01' }
+      input.fuel = { inputKey: 'f', reason: null, method: 'direct', sequence: '', warnings: [], pathAssessment: '', cgReason: null,
+        rows: [{ label: 'Usable fuel', value: '40.0 kg' }, { label: 'Estimated arrival mass', value: '520.0 kg' }] }
+      input.pilotEntries = [{ parameter: 'fuel.plan', label: 'Direct trip fuel', value: '20', unit: 'kg' }]
+      const snapshot = assembleMbPrint(input, new Date('2026-01-02'))!
+      expect(snapshot.fuel!.rows.map(row => row.value)).toEqual(['40.0 kg', '520.0 kg [UNVERIFIED]'])
+      expect(unverifiedGate(snapshot)!.parameters).toEqual(['fuel.plan'])
+    })
     it('passes without a gate when nothing is unverified', async () => {
       vi.useFakeTimers()
       vi.setSystemTime(new Date('2026-01-02'))
@@ -737,16 +760,16 @@ describe('M&B print presentation with real store calculation', () => {
       input.profile!.verification = { verifiedOn: new Date().toISOString().slice(0, 10), verifiedBy: 'TEST', pohRevision: 'Synthetic', sourceWeighingDate: '2026-01-01' }
       return input
     }
-    const cases: [string, (input: MbPrintSource) => void][] = [
-      ['energy', input => { input.energy = { inputKey: 'e', reason: null, reserveReason: null, reserveWarning: null, enduranceReason: null, warning: null, rows: [{ label: 'Reserve floor', value: '2 kWh' }] } }],
-      ['weather', input => { input.weather = [{ label: 'Temperature', value: '12 °C [UNVERIFIED]', source: 'METAR TEST' }] }],
-      ['pilot-entered correction factor', input => {
+    const cases: [string, string, (input: MbPrintSource) => void][] = [
+      ['energy', 'energy.plan', input => { input.energy = { inputKey: 'e', reason: null, reserveReason: null, reserveWarning: null, enduranceReason: null, warning: null, rows: [{ label: 'Reserve floor', value: '2 kWh' }] } }],
+      ['weather', 'weather.inputs', input => { input.weather = [{ label: 'Temperature', value: '12 °C [UNVERIFIED]', source: 'METAR TEST' }] }],
+      ['pilot-entered correction factor', 'performance.results', input => {
         const base = presentPerformance({ inputKey: 'k', inputs: [], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x') })
         const value = '120 m [UNVERIFIED PILOT-ENTERED WIND FACTOR]'
         input.performance = { ...base, corrected: [{ operation: 'takeoff', title: 'Takeoff', status: 'applied', source: 'Synthetic', rows: [{ label: 'Ground roll', raw: '100 m', corrected: value, factored: value }], safetyFactor: '1.25', safetyFactorWarning: null, comparison: { status: 'unavailable', availableLabel: 'TORA', required: value, available: 'Not available', margin: 'Not available', summary: 'x' }, notes: [] }] } as never
       }],
     ]
-    it.each(cases)('gates printing and states the disclaimer for %s', async (_name, add) => {
+    it.each(cases)('gates printing and states the disclaimer for %s', async (_name, parameter, add) => {
       const input = verified()
       add(input)
       const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
@@ -757,6 +780,7 @@ describe('M&B print presentation with real store calculation', () => {
       await nextTick()
       expect(print).not.toHaveBeenCalled()
       expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain('CRIT-UI-001')
+      expect(unverifiedGate(assembleMbPrint(input, new Date())!)?.parameters).toEqual([parameter])
       wrapper.unmount()
     })
     it('omits the disclaimer when nothing is unverified', async () => {

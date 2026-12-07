@@ -115,6 +115,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
         weight: s.weight,
         touched: s.touched,
         verified: s.verified,
+        ...(s.imported ? { imported: true } : {}),
       })),
       savedAt: new Date().toISOString(),
     }
@@ -369,7 +370,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
     // Watch station weights and category → debounced save.
     //
     // The getter projects only the four station fields the payload needs
-    // (`index`, `weight`, `touched`, `verified`) plus `activeCategory`.
+    // (`index`, `weight`, `touched`, `verified`, `imported`) plus `activeCategory`.
     // Because `.map(...)` returns a fresh array reference on every reactive
     // tick, Vue compares old vs new by reference and fires whenever any
     // tracked property changes — `deep: true` adds a redundant per-tick
@@ -391,7 +392,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
     // Re-profile if the station count grows (>20) or fields are added to the payload.
     watch(
       () => ({
-        stations: mbStore.stations.map((s) => ({ index: s.index, weight: s.weight, touched: s.touched, verified: s.verified })),
+        stations: mbStore.stations.map((s) => ({ index: s.index, weight: s.weight, touched: s.touched, verified: s.verified, imported: s.imported })),
         activeCategory: mbStore.activeCategory,
       }),
       () => {

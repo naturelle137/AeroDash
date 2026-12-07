@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import MassBalanceView from '../MassBalanceView.vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -8,6 +8,10 @@ import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.s
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { usePwaUpdateStore } from '@/stores/pwa-update.store'
+import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
+import { assembleMbPrint, unverifiedGate } from '@/modules/export/mb-print'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import type { MathCoreResult } from '@/modules/mass-balance/stores/mass-balance.types'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
@@ -108,10 +112,19 @@ function mountWithAircraft(overrides: Partial<AircraftProfile> = {}) {
 }
 
 type Mounted = ReturnType<typeof mountWithAircraft>['wrapper']
+const briefingGate = (wrapper: Mounted) => unverifiedGate(assembleMbPrint(wrapper.findComponent(MbPrintPreview).props('source'), new Date())!)
 async function exportAcknowledged(wrapper: Mounted, testId: string): Promise<void> {
   await wrapper.find(`[data-testid="${testId}"]`).trigger('click')
   const ack = wrapper.findAll('[data-testid="export-gate"] button').find(b => b.text().startsWith('Acknowledge'))
   if (ack) await ack.trigger('click')
+}
+
+/** Synthetic declaration; verifiable because it names a source. */
+function saveRunway() {
+  const runway = useManualRunwayStore()
+  Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '800', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', source: 'Synthetic' })
+  expect(runway.save()).toBe(true)
+  return runway
 }
 
 describe('MassBalanceView — handover file', () => {
@@ -260,6 +273,113 @@ describe('MassBalanceView — handover file', () => {
       await gate.findAll('button')[0]!.trigger('click')
       expect(downloaded.text).not.toBe('')
       expect(wrapper.find('[data-testid="export-gate"]').exists()).toBe(false)
+    })
+
+    const today = new Date().toISOString().slice(0, 10)
+    const verified = { verification: { verifiedOn: today, verifiedBy: 'TS', pohRevision: 'Synthetic', sourceWeighingDate: '2025-01-01' } }
+    const electric = { ...verified, powertrain: 'electric' as const, batteryPack: { usableEnergyKwh: 30, reserveFloorKwh: 5 } }
+    const type = (selector: string) => async (wrapper: Mounted) => { await wrapper.find(selector).setValue('1') }
+    const pressureAltitude = (method: string, selector: string) => async (wrapper: Mounted) => {
+      await wrapper.find(`input[name="pa-method"][value="${method}"]`).setValue(true)
+      await wrapper.find(selector).setValue('1')
+    }
+
+    const fuelPlan = (method: string, values: Record<string, string>) => async (wrapper: Mounted) => {
+      await wrapper.find('#fe-method').setValue(method)
+      for (const [selector, value] of Object.entries(values)) await wrapper.find(selector).setValue(value)
+    }
+
+    async function requestExport(overrides: Partial<AircraftProfile>, enter: (wrapper: Mounted) => unknown) {
+      const { wrapper, profile } = mountWithAircraft(overrides)
+      await wrapper.find('select#aircraft-select').setValue(profile.id)
+      await enter(wrapper)
+      await wrapper.find(`[data-testid="${testId}"]`).trigger('click')
+      return wrapper.find('[data-testid="export-gate"]')
+    }
+
+    it.each([
+      ['an unsaved runway entry', 'airport.runway', verified, () => { useManualRunwayStore().draft.tora = '800' }],
+      ['a saved, unverified runway', 'airport.runway', verified, () => { saveRunway() }],
+      ['a typed temperature', 'weather.inputs', verified, type('#performance-temperature')],
+      ['retrieved, unconfirmed wind', 'weather.inputs', verified, () => { useWeatherInputsStore().copyRetrieved('wind', { wind: { direction: '240', speed: '12', unit: 'kt' } }, 'METAR TEST') }],
+      ['an energy entry', 'energy.plan', electric, type('#energy-available')],
+      ['a headwind correction', 'performance.corrections', verified, type('#performance-takeoff-headwind')],
+      ['a slope correction', 'performance.corrections', verified, type('#performance-landing-slope')],
+      ['a surface multiplier', 'performance.corrections', verified, type('#performance-takeoff-surface-factor')],
+      ['a direct pressure altitude', 'performance.entries', verified, pressureAltitude('direct', '#pa-direct')],
+      ['a typed field elevation', 'performance.entries', verified, pressureAltitude('qnh-elevation', '#pa-elevation')],
+      ['an obstacle height', 'performance.entries', verified, type('#performance-obstacle-height')],
+      ['a duration fuel plan', 'fuel.plan', verified, fuelPlan('duration', { '#fe-consumption': '1', '#fe-trip': '60', '#fe-reserve': '30' })],
+      ['a direct trip fuel', 'fuel.plan', verified, fuelPlan('direct', { '#fe-direct-trip': '5' })],
+    ])('blocks a verified profile with %s', async (_label, parameter, overrides, enter) => {
+      const gate = await requestExport(overrides, enter)
+      expect(gate.text()).toContain('CRIT-UI-001')
+      expect(gate.findAll('li').map(li => li.text())).toEqual([parameter])
+      expect(downloaded.text).toBe('')
+      await gate.findAll('button')[0]!.trigger('click')
+      expect(downloaded.text).not.toBe('')
+    })
+
+    it.each([
+      ['a verified runway', () => { saveRunway().verifyCurrent() }],
+      ['pilot-confirmed retrieved temperature', () => {
+        const weather = useWeatherInputsStore()
+        weather.copyRetrieved('temperature', { temperature: '12' }, 'METAR TEST')
+        weather.verified.temperature = true
+      }],
+    ])('does not block %s', async (_label, enter) => {
+      const gate = await requestExport(verified, enter)
+      expect(gate.exists()).toBe(false)
+      expect(downloaded.text).not.toBe('')
+    })
+
+    it('keeps imported loading gated across a reload until the pilot replaces it; typed loading is not gated', async () => {
+      const first = mountWithAircraft(verified)
+      await first.wrapper.find('select#aircraft-select').setValue(first.profile.id)
+      useMassBalanceStore().updateStationWeight(0, 120)
+      await first.wrapper.find(`[data-testid="${testId}"]`).trigger('click')
+      expect(first.wrapper.find('[data-testid="export-gate"]').exists()).toBe(false)
+
+      await first.wrapper.find('[data-testid="handover-export"]').trigger('click')
+      first.wrapper.findComponent(HandoverExchange).vm.$emit('import', downloaded.text.replace('"weight": 120', '"weight": 95'))
+      await first.wrapper.vm.$nextTick()
+      const gated = async (wrapper: Mounted) => {
+        downloaded.text = ''
+        await wrapper.find(`[data-testid="${testId}"]`).trigger('click')
+        const gate = wrapper.find('[data-testid="export-gate"]')
+        expect(gate.findAll('li').map(li => li.text())).toEqual(['massBalance.loading'])
+        expect(downloaded.text).toBe('')
+        await gate.findAll('button')[1]!.trigger('click')
+      }
+      await gated(first.wrapper)
+
+      // Reload: a fresh app restores the autosaved session from this device.
+      useSessionPersistenceStore().saveSession()
+      first.wrapper.unmount()
+      setActivePinia(createPinia())
+      const second = mountWithAircraft(verified)
+      await flushPromises()
+      expect(useMassBalanceStore().stations[0]!.weight).toBe(95)
+      await gated(second.wrapper)
+      expect(briefingGate(second.wrapper)!.parameters).toEqual(['massBalance.loading'])
+
+      useMassBalanceStore().updateStationWeight(0, 96)
+      await second.wrapper.find(`[data-testid="${testId}"]`).trigger('click')
+      expect(second.wrapper.find('[data-testid="export-gate"]').exists()).toBe(false)
+      expect(downloaded.text).not.toBe('')
+    })
+
+    it.each([
+      ['duration', { '#fe-consumption': '1', '#fe-trip': '60', '#fe-reserve': '30' }],
+      ['direct', { '#fe-direct-trip': '5' }],
+    ])('gates the Briefing Pack and marks the results for a %s fuel plan', async (method, values) => {
+      const { wrapper, profile } = mountWithAircraft(verified)
+      await wrapper.find('select#aircraft-select').setValue(profile.id)
+      expect(briefingGate(wrapper)).toBeNull()
+      await fuelPlan(method, values)(wrapper)
+      const gate = briefingGate(wrapper)!
+      expect(gate.parameters).toEqual(['fuel.plan'])
+      expect(gate.items.filter(item => item.section === 'Pilot entries')).toHaveLength(Object.keys(values).length)
     })
 
     it('saves nothing when the warning is cancelled', async () => {

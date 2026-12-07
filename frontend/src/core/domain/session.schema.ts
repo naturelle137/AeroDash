@@ -40,6 +40,8 @@ export const StationPayloadSchema = z.object({
   touched: z.boolean(),
   /** Whether the pilot has explicitly verified this field. */
   verified: z.boolean(),
+  /** The weight came from a received file and the pilot has not replaced it. */
+  imported: z.boolean().optional(),
 })
 
 /**

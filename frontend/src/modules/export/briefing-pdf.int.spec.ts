@@ -437,6 +437,7 @@ describe('PDF writer', () => {
   it('maps non-Latin-1 glyphs visibly and wraps within the line width', () => {
     expect(toLatin1('≤ 5 kg → ok · 20°')).toBe('<= 5 kg -> ok · 20°')
     expect(toLatin1('日')).toBe('?')
+    expect(toLatin1('€ œ Š ž ™')).toBe('\x80 \x9c \x8a \x9e \x99')
     const lines = wrap('word '.repeat(60), 10, 200)
     expect(lines.length).toBeGreaterThan(1)
     expect(lines.every(l => textWidth(l, 10) <= 200)).toBe(true)
