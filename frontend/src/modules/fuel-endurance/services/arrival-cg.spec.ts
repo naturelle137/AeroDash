@@ -200,7 +200,7 @@ function variable(
   tank.armLookup = table.map(([massOrVolume, moment]) => ({ massOrVolume, moment }))
   const loads = [{ ...stations[0]!, weight: quantity }]
   // Mirrors the store's existing SI boundary for the M&B input.
-  const { massUnit, armUnit } = parseSourceUnit(sourceUnit)
+  const { massUnit, armUnit } = parseSourceUnit(sourceUnit)!
   const toKg = (v: number) =>
     normalizeFuelQuantityToKg(v, unit as 'kg', tank.fuelTank!.permissibleFuelTypes)
   const mb = calculateMassBalance({
@@ -346,7 +346,7 @@ describe('single variable-arm tank adapter (zero unusable fuel)', () => {
       })
       const all = [...loads, { ...loads[0]!, index: 1, weight: loadB }]
       const toKg = (v: number) => (unit === 'lb' ? v * LB : v)
-      const { massUnit, armUnit } = parseSourceUnit(sourceUnit)
+      const { massUnit, armUnit } = parseSourceUnit(sourceUnit)!
       const lookup = aircraft.loadPoints[0]!.armLookup.map((e) => ({
         massOrVolume: toKg(e.massOrVolume),
         moment: normalizeMomentToSI(e.moment, massUnit, armUnit),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { testPohAircraft } from '../../../../tests/fixtures/poh-aircraft'
+import { importProfileFromJson } from '../services/profile.import'
 import { MAX_FLEET_IMPORT_BYTES, previewFleetRestore, validateFleetImportFile } from '../services/fleet.import'
 
 const backup = (changes = {}) => JSON.stringify({
@@ -14,6 +15,16 @@ describe('fleet backup validation', () => {
     const [profile] = previewFleetRestore(backup({ profiles: [source] }))
     expect(profile!.id).not.toBe(source.id)
     expect(profile).toEqual({ ...source, schemaVersion: 3, id: profile!.id, status: 'draft', verification: undefined })
+  })
+
+  it('keeps a backup record with an unsupported unit instead of dropping or defaulting it', () => {
+    const [profile] = previewFleetRestore(backup({ profiles: [{ ...testPohAircraft(), sourceUnit: 'lbs-inch' }] }))
+    expect(profile!.sourceUnit).toBe('lbs-inch')
+  })
+
+  it('rejects an exchange file with an unsupported unit by name', () => {
+    expect(() => importProfileFromJson(JSON.stringify({ ...testPohAircraft(), sourceUnit: 'lbs-inch' })))
+      .toThrow(/sourceUnit: UNSUPPORTED_SOURCE_UNIT/)
   })
 
   it.each([

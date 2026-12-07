@@ -21,7 +21,7 @@
  */
 
 import { v4 as uuidv4 } from 'uuid'
-import { migrateProfileDocument, CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
+import { migrateProfileDocument, CURRENT_PROFILE_SCHEMA_VERSION, type ProfileMigrationOptions } from '@/core/logic/profile-migrations'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 
 
@@ -158,7 +158,10 @@ export function isExchangeEnvelope(value: unknown): value is ExchangeEnvelope {
  *
  * @throws ImportError if parsing or validation fails.
  */
-export function importProfileFromJson(jsonText: string): AircraftProfile {
+export function importProfileFromJson(
+  jsonText: string,
+  options?: ProfileMigrationOptions,
+): AircraftProfile {
   let parsed: unknown
 
   try {
@@ -181,7 +184,7 @@ export function importProfileFromJson(jsonText: string): AircraftProfile {
     profileDoc = parsed
   }
 
-  const result = migrateProfileDocument(profileDoc)
+  const result = migrateProfileDocument(profileDoc, options)
   if (result.kind === 'unsupported-future-version') {
     throw new ImportError('Import failed: profile version is newer than this build. Update the app.')
   }

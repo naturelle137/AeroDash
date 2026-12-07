@@ -76,7 +76,7 @@ export function arrivalCgForPlanning(
     const tank = profile.loadPoints[index]!
     const burnSequences = tank.fuelTank!.burnSequences
     if (tank.armLookup.length === 0) {
-      const tankArmM = normalizeArmToM(tank.arm!, parseSourceUnit(profile.sourceUnit).armUnit)
+      const tankArmM = normalizeArmToM(tank.arm!, parseSourceUnit(profile.sourceUnit)!.armUnit)
       geometry.push({ usableFuelKg, unusableFuelKg, tankArmM, burnSequences })
       continue
     }
@@ -160,7 +160,9 @@ export function normalizedLookup(
     )
   )
     return LOOKUP_REASONS.INVALID_GEOMETRY!
-  const { massUnit, armUnit } = parseSourceUnit(profile.sourceUnit)
+  const units = parseSourceUnit(profile.sourceUnit)
+  if (!units) return sourceUnitReason(profile.sourceUnit)!
+  const { massUnit, armUnit } = units
   const unit = tank.unit
   const lookup = tank.armLookup.map((e) => ({
     massOrVolume: normalizeFuelQuantityToKg(

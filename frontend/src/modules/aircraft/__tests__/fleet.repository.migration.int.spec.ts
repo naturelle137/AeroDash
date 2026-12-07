@@ -21,6 +21,7 @@ import { IDBFactory } from 'fake-indexeddb'
 import {
   _resetFleetDbHandleForTest,
   create,
+  restoreBatch,
   update,
   findById,
   findAll,
@@ -417,5 +418,26 @@ describe('nullable owner persistence and exchange', () => {
     })
     expect(keys).toEqual([])
     db.close()
+  })
+})
+
+describe('fleetRepository — unsupported sourceUnit', () => {
+  const id = '00000000-0000-4000-a000-0000000000a1'
+
+  it('loads a stored profile unchanged, without a drop diagnostic', async () => {
+    await seedRaw(buildProfile({ id, sourceUnit: 'lbs-inch' }))
+    const { profiles, diagnostics } = await findAllWithDiagnostics()
+    expect(diagnostics).toHaveLength(0)
+    expect(profiles.map((p) => p.sourceUnit)).toEqual(['lbs-inch'])
+  })
+
+  it('keeps a restored backup record and refuses to write a new or edited one with that unit', async () => {
+    const bad = buildProfile({ id, sourceUnit: 'lbs-inch', status: 'draft' })
+    await restoreBatch([bad])
+    expect((await findById(id))?.sourceUnit).toBe('lbs-inch')
+    await expect(update({ ...bad, model: 'edited' })).rejects.toThrow('UNSUPPORTED_SOURCE_UNIT')
+    await expect(create(buildProfile({ id: '00000000-0000-4000-a000-0000000000a2', registration: 'D-NEWX', sourceUnit: 'lbs' }))).rejects.toThrow('UNSUPPORTED_SOURCE_UNIT')
+    await update({ ...bad, sourceUnit: 'lb-in' })
+    expect((await findById(id))?.sourceUnit).toBe('lb-in')
   })
 })

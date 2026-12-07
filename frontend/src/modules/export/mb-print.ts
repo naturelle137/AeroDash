@@ -153,7 +153,9 @@ function loadingQuantity(quantity: number, station: AircraftContext['loadPoints'
 export function assembleMbPrint(source: MbPrintSource, now: Date) {
   if (!canPrintMb(source) || !source.profile || !source.aircraft || !source.category || !source.result) return null
   const { profile, aircraft, category, result } = source
-  const { massUnit, armUnit } = parseSourceUnit(aircraft.sourceUnit)
+  const units = parseSourceUnit(aircraft.sourceUnit)
+  if (!units) return null
+  const { massUnit, armUnit } = units
   const freshness = evaluateVerificationFreshness(profile, now)
   const unverified = freshness.state !== 'fresh'
   const marker = unverified ? ' [UNVERIFIED]' : ''

@@ -453,3 +453,32 @@ describe('nullable local owner migration', () => {
     }
   })
 })
+
+describe('unsupported sourceUnit', () => {
+  const doc = () => buildV1Document({ sourceUnit: 'lbs-inch' })
+
+  it('is rejected by default (import path)', () => {
+    expect(migrateProfileDocument(doc())).toMatchObject({
+      kind: 'corrupt',
+      reason: expect.stringContaining('sourceUnit: UNSUPPORTED_SOURCE_UNIT'),
+    })
+  })
+
+  it('keeps the record unchanged when the caller loads stored data', () => {
+    expect(migrateProfileDocument(doc(), { keepUnsupportedSourceUnit: true })).toMatchObject({
+      kind: 'migrated',
+      profile: { sourceUnit: 'lbs-inch' },
+    })
+  })
+
+  it.each(['kg', 'lb', 'KG-M', ' lb-in ', 'lb-ft', 'kg-in'])('still accepts %j', (sourceUnit) => {
+    expect(migrateProfileDocument(buildV1Document({ sourceUnit })).kind).toBe('migrated')
+  })
+
+  it('still reports other structural defects when keeping the unit', () => {
+    const outcome = migrateProfileDocument(buildV1Document({ sourceUnit: 'lbs-inch', registration: '' }), {
+      keepUnsupportedSourceUnit: true,
+    })
+    expect(outcome.kind).toBe('corrupt')
+  })
+})
