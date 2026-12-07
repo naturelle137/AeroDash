@@ -1,0 +1,53 @@
+import { mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
+import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
+import ManualWindComponentPanel from './ManualWindComponentPanel.vue'
+
+beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
+
+const isOpen = (view: VueWrapper, summary: string) =>
+  (view.findAll('details.advanced-section').find(d => d.get('summary').text().startsWith(summary))!.element as HTMLDetailsElement).open
+
+describe('wind references section', () => {
+  const panel = () => mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
+  const NAME = 'Runway heading and references'
+
+  it('starts closed while heading and references are blank', () => {
+    expect(isOpen(panel(), NAME)).toBe(false)
+  })
+
+  it('opens when a heading is entered', async () => {
+    const view = panel()
+    await view.get('#wind-runway-heading').setValue('270')
+    expect(isOpen(view, NAME)).toBe(true)
+  })
+
+  it('opens when a reference is declared', async () => {
+    const view = panel()
+    ;(view.get('details.advanced-section').element as HTMLDetailsElement).open = true
+    await view.get('#wind-reference').setValue('magnetic')
+    expect(view.get('details.advanced-section summary').text()).toContain('· active')
+  })
+})
+
+describe('runway optional sections', () => {
+  const NAME = 'Airport name and bearing'
+  const ELEVATION = 'Field elevation (optional)'
+
+  it('start closed when blank', () => {
+    const view = mount(ManualRunwayPanel)
+    expect(isOpen(view, NAME)).toBe(false)
+    expect(isOpen(view, ELEVATION)).toBe(false)
+  })
+
+  it('open once a value is entered', async () => {
+    const view = mount(ManualRunwayPanel)
+    ;(view.findAll('details.advanced-section').find(d => d.get('summary').text().startsWith(NAME))!.element as HTMLDetailsElement).open = true
+    await view.get('#manual-runway-bearing').setValue('270')
+    expect(view.findAll('details.advanced-section summary').find(s => s.text().startsWith(NAME))!.text()).toContain('· active')
+    ;(view.findAll('details.advanced-section').find(d => d.get('summary').text().startsWith(ELEVATION))!.element as HTMLDetailsElement).open = true
+    await view.get('#manual-runway-elevation').setValue('100')
+    expect(view.findAll('details.advanced-section summary').find(s => s.text().startsWith(ELEVATION))!.text()).toContain('· active')
+  })
+})

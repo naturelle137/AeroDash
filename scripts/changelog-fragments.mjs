@@ -65,7 +65,7 @@ export function collectFragments(dir) {
   return { files, sections };
 }
 
-/** Moves the Unreleased text and the fragments into a dated section; returns the new changelog text. */
+/** Moves the Unreleased text and the fragments into the dated section for `version`, merging into it when a rerun finds it; returns the new changelog text. */
 export function rollChangelog(changelog, sections, version, date) {
   const marker = '## [Unreleased]';
   const start = changelog.indexOf(marker);
@@ -73,9 +73,22 @@ export function rollChangelog(changelog, sections, version, date) {
   const bodyStart = start + marker.length;
   const next = changelog.slice(bodyStart).search(/^## \[/m);
   const end = next < 0 ? changelog.length : bodyStart + next;
-  const body = groupSections(changelog.slice(bodyStart, end), sections);
-  const dated = `## [${version}] - ${date}\n\n${body}\n\n`;
-  return `${changelog.slice(0, start)}${marker}\n\n${dated}${changelog.slice(end)}`;
+  const unreleased = changelog.slice(bodyStart, end);
+  const rest = changelog.slice(end);
+
+  const heading = new RegExp(`^## \\[${version.replace(/[.+*?^${}()|[\]\\]/g, '\\$&')}\\].*$`, 'gm');
+  const found = [...rest.matchAll(heading)];
+  if (found.length > 1) throw new Error(`CHANGELOG.md has ${found.length} sections for ${version}; merge them manually`);
+  if (!found.length) {
+    const body = groupSections(unreleased, sections);
+    return `${changelog.slice(0, start)}${marker}\n\n## [${version}] - ${date}\n\n${body}\n\n${rest}`;
+  }
+  const [existing] = found;
+  const afterHeading = existing.index + existing[0].length;
+  const tail = rest.slice(afterHeading).search(/^## \[/m);
+  const sectionEnd = tail < 0 ? rest.length : afterHeading + tail;
+  const body = groupSections(`${rest.slice(afterHeading, sectionEnd)}\n${unreleased}`, sections);
+  return `${changelog.slice(0, start)}${marker}\n\n${rest.slice(0, existing.index)}${existing[0]}\n\n${body}\n\n${rest.slice(sectionEnd)}`;
 }
 
 export function removeFragments(dir, files) {

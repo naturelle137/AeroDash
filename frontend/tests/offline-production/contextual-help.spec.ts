@@ -3,6 +3,7 @@ import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 
 test('performance help opens and closes with the keyboard online and offline', async ({ page, context }, info) => {
+  await openAdvancedSections(page)
   await page.goto('/performance')
   await page.getByTestId('disclaimer-gate-accept').click()
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
@@ -51,7 +52,7 @@ test('weather and runway help opens with the keyboard offline, keeps values and 
   await page.reload()
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   const runway = page.getByRole('form', { name: 'Manual runway', exact: true })
-  await runway.getByLabel('Aerodrome', { exact: true }).fill('EDDF')
+  await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDDF')
   await runway.locator('#manual-runway-tora').fill('1000')
   await runway.getByLabel('Surface type', { exact: true }).selectOption('paved')
   await context.setOffline(true)
@@ -78,7 +79,7 @@ test('weather and runway help opens with the keyboard offline, keeps values and 
     await expect(details).not.toHaveAttribute('open', '')
   }
   await expect(runway.locator('#manual-runway-tora')).toHaveValue('1000')
-  await expect(runway.getByLabel('Aerodrome', { exact: true })).toHaveValue('EDDF')
+  await expect(runway.getByLabel('ICAO location indicator', { exact: true })).toHaveValue('EDDF')
   const help = page.getByLabel('TORA help', { exact: true })
   await help.click()
   const path = info.outputPath(`weather-runway-help-${info.project.name}.png`)

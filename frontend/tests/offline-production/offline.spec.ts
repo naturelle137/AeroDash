@@ -61,7 +61,7 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await expect(dialog).toBeHidden()
   await page.goto('/performance')
   const runway = page.locator('form[aria-labelledby="manual-runway-heading"]')
-  await runway.getByLabel('Aerodrome', { exact: true }).fill('Synthetic offline field')
+  await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
   await runway.getByLabel('Runway designator', { exact: true }).fill('09')
   await runway.getByLabel('TORA — takeoff run available', { exact: true }).fill('1000')
   await runway.getByLabel('LDA — landing distance available', { exact: true }).fill('900')
@@ -74,13 +74,14 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await runway.getByLabel('Effective date', { exact: true }).fill('2026-01-01')
   await runway.getByLabel('Expiry date', { exact: true }).fill('2026-12-31')
   await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
-  await expect(page.getByRole('region', { name: 'Saved manual runway', exact: true })).toContainText('Synthetic offline field')
+  await expect(page.getByRole('region', { name: 'Saved manual runway', exact: true })).toContainText('EDXX')
 
   // Exercise recovery of an older declaration carrying its source reference.
   await page.evaluate(() => {
     const key = 'aerodash.performance.manual-runway.v1'
     const record = JSON.parse(localStorage.getItem(key)!)
     record.schemaVersion = 2
+    delete record.runway.icao
     record.runway.source = 'Synthetic source reference'
     localStorage.setItem(key, JSON.stringify(record))
   })
@@ -95,7 +96,7 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await expect(connectivity(page)).toBeInViewport()
   const saved = page.getByRole('region', { name: 'Saved manual runway', exact: true })
   const dateCheck = page.getByRole('region', { name: 'Runway date check', exact: true })
-  await expect(saved).toContainText('Synthetic offline field')
+  await expect(saved).toContainText('EDXX')
   await expect(saved).toContainText('User-entered, not airport-validated')
   await expect(saved).toContainText('Synthetic source reference (user-declared, unverified)')
   await saved.getByText('Synthetic source reference', { exact: false }).scrollIntoViewIfNeeded()
@@ -176,7 +177,7 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await recent.getByLabel('Filter by declared date check').selectOption('all')
   await recent.scrollIntoViewIfNeeded()
   await capture(page, info, 'offline-recent-runways')
-  await recent.getByRole('button', { name: 'Remove Synthetic offline field runway 09 from recent airports' }).click()
+  await recent.getByRole('button', { name: 'Remove EDXX runway 09 from recent airports' }).click()
   await expect(recent.getByRole('button', { name: /09: Within/ })).toHaveCount(0)
   await expect(saved).toContainText('runway 27')
   await recent.scrollIntoViewIfNeeded()

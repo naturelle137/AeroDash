@@ -16,7 +16,7 @@ When('the pilot enters runway heading {string}, wind from {string} and speed {st
 
 When('the pilot saves runway {string} with bearing {string}', async ({ page }, designator: string, bearing: string) => {
   const form = page.locator('form[aria-labelledby="manual-runway-heading"]')
-  await form.getByLabel('Aerodrome', { exact: true }).fill('TEST')
+  await form.getByLabel('ICAO location indicator', { exact: true }).fill('TEST')
   await form.getByLabel('Runway designator', { exact: true }).fill(designator)
   await form.getByLabel('Bearing of this runway (optional, °, 1–360)', { exact: true }).fill(bearing)
   await form.getByLabel('TORA unit', { exact: true }).selectOption('m')
@@ -209,4 +209,23 @@ Then('every Flight Prep input stays clear of the fixed strips when focused by ke
   }
   expect(seen.length).toBeGreaterThan(0)
   await $testInfo.attach(`flight-prep-inputs-${page.viewportSize()!.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+Then('the wind limits not checked advisory names {string}', async ({ page }, text: string) => {
+  const advisory = panel(page).locator('[data-advisory="wind-limits-not-checked"]')
+  await expect(advisory).toContainText('Wind limits not checked')
+  await expect(advisory).toContainText(text)
+  await expect(advisory.getByRole('button')).toHaveCount(0)
+})
+
+Then('the wind limits advisory evidence is captured', async ({ page, $testInfo }) => {
+  const advisory = panel(page).locator('[data-advisory="wind-limits-not-checked"]')
+  await advisory.scrollIntoViewIfNeeded()
+  const path = $testInfo.outputPath(`wind-limits-not-checked-${page.viewportSize()!.width}.png`)
+  await page.screenshot({ path })
+  await $testInfo.attach('Wind limits not checked', { path, contentType: 'image/png' })
+})
+
+Then('the wind limits not checked advisory is gone', async ({ page }) => {
+  await expect(panel(page).locator('[data-advisory="wind-limits-not-checked"]')).toHaveCount(0)
 })

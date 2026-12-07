@@ -24,7 +24,7 @@ import {
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
-import { AircraftProfileSchema } from '@/core/adapters/aircraft.schema'
+import { AircraftProfileSchema, StoredAircraftProfileSchema } from '@/core/adapters/aircraft.schema'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { fleetRepository, type MigrationDiagnostic } from '../services/fleet.repository'
 import { validateIcaoRegistration, hasDuplicateRegistration } from '../services/profile.validator'
@@ -242,7 +242,7 @@ export const useFleetStore = defineStore('fleet', () => {
 
   async function restoreProfiles(batch: readonly AircraftProfile[]): Promise<void> {
     // Snapshot before yielding so the reviewed records cannot change during persistence.
-    const restored = batch.map((p) => AircraftProfileSchema.parse(p))
+    const restored = batch.map((p) => StoredAircraftProfileSchema.parse(p))
     await fleetRepository.restoreBatch(restored)
     profiles.value.push(...restored)
   }

@@ -1,12 +1,10 @@
 import type { LoadPointDefinition } from '@/modules/mass-balance/stores/mass-balance.types'
 import type { Violation } from '@/core/domain/mass-balance.math-types'
+import { isSupportedSourceUnit } from '@/core/logic/unit-normalization'
 import { isFuelQuantityUnit } from '@/core/logic/fuel-mass'
 import { isKnownFuelType } from '@/core/logic/fuel-density'
 
-// The shared parser tolerates legacy unknown units; tank geometry must not guess them.
-export function isExplicitSourceUnit(sourceUnit: string): boolean {
-  return /^(kg|lb)(-(m|in|ft))?$/.test(sourceUnit.trim().toLowerCase())
-}
+export const isExplicitSourceUnit = isSupportedSourceUnit
 
 /**
  * Raw checks for a variable-geometry fuel tank, run before SI normalization can

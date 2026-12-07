@@ -19,7 +19,7 @@ beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 function saveRunway(designator: string, heading: string) {
   const store = useManualRunwayStore()
   store.load()
-  Object.assign(store.draft, { aerodrome: 'TEST', designator, heading, tora: '800', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
+  Object.assign(store.draft, { icao: 'TEST', designator, heading, tora: '800', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
   expect(store.save()).toBe(true)
 }
 
@@ -121,6 +121,25 @@ describe('ManualWindComponentPanel', () => {
     weather.currentMetarWind = { station: 'EDDF', time: '2026-11-21T17:00:00Z', wind: { direction: '92', speed: '10', unit: 'kt' } }
     await view.vm.$nextTick()
     expect(result(view)).toContain('No wind components')
+  })
+
+  it('shows a non-dismissible advisory while the limits cannot be compared and clears it when they can', async () => {
+    const view = mount(ManualWindComponentPanel, { props: { windLimits: [{ component: 'MaxCrosswind', value: 10, classification: 'Limit' }] } })
+    const advisory = () => view.find('[data-advisory="wind-limits-not-checked"]')
+    expect(advisory().text()).toContain('Wind limits not checked: runway heading missing, wind direction missing, wind speed missing')
+    await view.get('#wind-direction').setValue('150')
+    await view.get('#wind-speed').setValue('20')
+    expect(advisory().text()).toContain('Wind limits not checked: runway heading missing.')
+    expect(advisory().find('button').exists()).toBe(false)
+    await view.get('#wind-direction').setValue('VRB')
+    expect(advisory().text()).toContain('wind direction invalid')
+    await enter(view, '270', '150', '20')
+    expect(advisory().exists()).toBe(false)
+  })
+
+  it('shows no advisory without wind limits', async () => {
+    expect(mount(ManualWindComponentPanel).find('[data-advisory]').exists()).toBe(false)
+    expect(mount(ManualWindComponentPanel, { props: { windLimits: [] } }).find('[data-advisory]').exists()).toBe(false)
   })
 
   it('renders a CRITICAL wind note as a flashing alert without dismiss control', async () => {
@@ -304,7 +323,8 @@ describe('ManualWindComponentPanel', () => {
     const view = mount(ManualWindComponentPanel)
     expect(view.text()).toContain('User-entered')
     expect(view.text()).toContain('advisory')
-    expect(result(view)).toContain('Enter runway heading')
+    expect(result(view)).toContain('Enter wind direction and speed')
+    expect(view.text()).toContain('runway heading')
   })
 
   it('marks unreconciled references, converts only with a variation and labels retrieved wind true', async () => {

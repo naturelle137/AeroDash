@@ -68,6 +68,14 @@ export function isDampGrassCondition(type: string, condition: string): boolean {
 }
 
 export const MAX_AERODROME_LENGTH = 40
+export const ICAO_INDICATOR = /^[A-Z]{4}$/
+/** Raw input check: exactly four ASCII letters, tested before any case mapping (Unicode toUpperCase turns "ßab" into "SSAB"). */
+const ICAO_RAW_INPUT = /^[A-Za-z]{4}$/
+/** Normalise typed text to an ICAO indicator, or null when it is not exactly four ASCII letters. Never derives a code via Unicode case mapping. */
+export function normalizeIcaoInput(text: string): string | null {
+  const raw = text.trim()
+  return ICAO_RAW_INPUT.test(raw) ? raw.toUpperCase() : null
+}
 export const MAX_DESIGNATOR_LENGTH = 20
 export const MAX_AIRPORT_NAME_LENGTH = 60
 /** Upper bound for a declared slope; anything steeper is far outside a usable runway and is more likely a typo. */
@@ -77,8 +85,11 @@ export type SlopeDirection = (typeof SLOPE_DIRECTIONS)[number]
 
 /** Raw form state: every field is text so an empty field can never become zero. */
 export type ManualRunwayDraft = {
-  aerodrome: string
-  /** Optional full airport name; blank means not declared. */
+  /** ICAO location indicator, four letters A–Z; blank only while `noIcao` is chosen. */
+  icao: string
+  /** Pilot's explicit choice for a strip without an ICAO indicator; the airport name is then required. */
+  noIcao: boolean
+  /** Full airport name; blank means not declared and is only accepted with an ICAO indicator. */
   airportName: string
   designator: string
   /** Optional pilot-entered runway heading in degrees (1–360); never derived from the designator. */
@@ -113,12 +124,12 @@ export type ManualRunwayDraft = {
 export type ManualRunwayField = keyof ManualRunwayDraft
 
 export const EMPTY_MANUAL_RUNWAY_DRAFT: Readonly<ManualRunwayDraft> = Object.freeze({
-  aerodrome: '', airportName: '', designator: '', heading: '', tora: '', toraUnit: '', lda: '', ldaUnit: '', toda: '', todaUnit: '', asda: '', asdaUnit: '', slope: '', slopeDirection: '',
+  icao: '', noIcao: false, airportName: '', designator: '', heading: '', tora: '', toraUnit: '', lda: '', ldaUnit: '', toda: '', todaUnit: '', asda: '', asdaUnit: '', slope: '', slopeDirection: '',
   fieldElevation: '', fieldElevationUnit: '', surfaceType: '', surfaceCondition: '', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '',
 })
 
 export function hasManualRunwayDraftContent(draft: ManualRunwayDraft): boolean {
-  return (['aerodrome', 'airportName', 'designator', 'heading', 'tora', 'lda', 'toda', 'asda', 'slope', 'slopeDirection', 'fieldElevation', 'surfaceType', 'surfaceCondition', 'surfaceDepthCm', 'snowType', 'source', 'effectiveDate', 'expiryDate'] as const).some((field) => draft[field].trim() !== '')
+  return draft.noIcao || (['icao', 'airportName', 'designator', 'heading', 'tora', 'lda', 'toda', 'asda', 'slope', 'slopeDirection', 'fieldElevation', 'surfaceType', 'surfaceCondition', 'surfaceDepthCm', 'snowType', 'source', 'effectiveDate', 'expiryDate'] as const).some((field) => draft[field].trim() !== '')
 }
 
 /** Control characters are never part of a runway or aerodrome identity. */
@@ -139,7 +150,7 @@ const positiveDistance = z.object({
 
 const date = z.iso.date()
 
-export const ManualRunwaySchema = z.object({
+const runwayShape = z.object({
   aerodrome: identity(MAX_AERODROME_LENGTH),
   airportName: identity(MAX_AIRPORT_NAME_LENGTH).optional(),
   designator: identity(MAX_DESIGNATOR_LENGTH),
@@ -179,8 +190,24 @@ export const ManualRunwaySchema = z.object({
     { message: 'A damp-grass confirmation belongs only to grass Wet.' },
   ),
 }).strict()
+
+/** Version-6 runway shape: the aerodrome was free text. Kept to migrate older records. */
+export const LegacyAerodromeRunwaySchema = runwayShape
+
+export const ManualRunwaySchema = runwayShape.extend({
+  icao: z.string().regex(ICAO_INDICATOR).optional(),
+  needsReview: z.literal(true).optional(),
+}).strict().refine(
+  (runway) => runway.icao !== undefined ? runway.aerodrome === runway.icao && !runway.needsReview : runway.needsReview === true || (runway.airportName !== undefined && runway.aerodrome === runway.airportName),
+  { message: 'The aerodrome is the ICAO indicator, or the airport name when there is none.' },
+)
 export type ManualRunway = {
+  /** Display and identity label: the ICAO indicator, else the airport name (else the unreviewed legacy text). */
   aerodrome: string
+  /** Validated ICAO location indicator; the only key for automatic weather matching. */
+  icao?: string
+  /** A migrated record whose old aerodrome text could not be placed; the pilot must confirm the ICAO choice. */
+  needsReview?: true
   airportName?: string
   designator: string
   /** Pilot-entered heading in degrees (1–360); absent when not entered. */
@@ -203,23 +230,29 @@ export type ManualRunway = {
 
 /** Fields introduced in record version 4; earlier versions load with them undeclared. */
 const UNDECLARED_IN_V3 = { airportName: true, asda: true, slope: true } as const
-export const MANUAL_RUNWAY_RECORD_VERSION = 5 as const
-export const ManualRunwayRecordSchema = z.object({
-  schemaVersion: z.literal(MANUAL_RUNWAY_RECORD_VERSION),
+const LEGACY_RUNWAY_RECORD_VERSION = 6 as const
+export const RUNWAY_VERIFY_FIELDS = ['tora', 'lda', 'toda', 'asda', 'heading', 'slope', 'fieldElevation', 'surface'] as const
+export type RunwayVerifyField = typeof RUNWAY_VERIFY_FIELDS[number]
+export const MANUAL_RUNWAY_RECORD_VERSION = 7 as const
+const RecordV6Schema = z.object({
+  schemaVersion: z.literal(LEGACY_RUNWAY_RECORD_VERSION),
   savedAt: z.iso.datetime(),
-  runway: ManualRunwaySchema,
+  runway: LegacyAerodromeRunwaySchema,
   verification: z.object({ verifiedAt: z.iso.datetime(), savedAt: z.iso.datetime() }).strict().optional(),
+  verifiedFields: z.partialRecord(z.enum(RUNWAY_VERIFY_FIELDS), z.iso.datetime()).optional(),
   weatherSurface: z.union([
     z.object({ station: z.string().regex(/^[A-Z]{4}$/), time: z.iso.datetime(), source: z.literal('manual METAR').optional() }).strict(),
     z.object({ station: z.string().regex(/^[A-Z]{4}$/), time: z.iso.datetime(), source: z.literal('TAF'), validFrom: z.iso.datetime(), validTo: z.iso.datetime() }).strict(),
   ]).optional(),
 }).strict()
+export const ManualRunwayRecordSchema = RecordV6Schema.extend({ schemaVersion: z.literal(MANUAL_RUNWAY_RECORD_VERSION), runway: ManualRunwaySchema })
 export type ManualRunwayRecord = {
   schemaVersion: typeof MANUAL_RUNWAY_RECORD_VERSION
   savedAt: string
   runway: ManualRunway
   /** Pilot confirmation against the entered source; valid only for the record whose `savedAt` it names. */
   verification?: { verifiedAt: string; savedAt: string }
+  verifiedFields?: Partial<Record<RunwayVerifyField, string>>
   weatherSurface?: { station: string; time: string; source?: 'TAF' | 'manual METAR'; validFrom?: string; validTo?: string }
 }
 
@@ -240,17 +273,22 @@ function isSurfaceType(value: string): value is SurfaceType {
 /** Validate every field and report all failures; never fill a missing value. */
 export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayValidation {
   const errors: Partial<Record<ManualRunwayField, string>> = {}
-  const aerodrome = draft.aerodrome.trim()
   const designator = draft.designator.trim()
-  if (!isIdentity(aerodrome, MAX_AERODROME_LENGTH)) {
-    errors.aerodrome = `Enter an aerodrome identifier or name (1–${MAX_AERODROME_LENGTH} characters).`
+  const typedIcao = draft.icao.trim()
+  const icao = normalizeIcaoInput(typedIcao)
+  if (draft.noIcao) {
+    if (typedIcao) errors.icao = 'Clear the ICAO indicator or remove the "No ICAO indicator" choice.'
+  } else if (icao === null) {
+    errors.icao = 'Enter the four-letter ICAO location indicator (A–Z), or choose "No ICAO indicator".'
   }
   if (!isIdentity(designator, MAX_DESIGNATOR_LENGTH)) {
     errors.designator = `Enter a runway designator (1–${MAX_DESIGNATOR_LENGTH} characters).`
   }
   const airportName = draft.airportName.trim()
   if (airportName && !isIdentity(airportName, MAX_AIRPORT_NAME_LENGTH)) {
-    errors.airportName = `Enter an airport name of at most ${MAX_AIRPORT_NAME_LENGTH} characters without control characters, or leave it blank.`
+    errors.airportName = `Enter an airport name of at most ${MAX_AIRPORT_NAME_LENGTH} characters without control characters${draft.noIcao ? '' : ', or leave it blank'}.`
+  } else if (draft.noIcao && !airportName) {
+    errors.airportName = 'Enter the airport name; it identifies a strip without an ICAO indicator.'
   }
   const heading = draft.heading.trim() === '' ? null : parseDecimal(draft.heading)
   if (draft.heading.trim() !== '' && (heading === null || heading < 1 || heading > 360)) errors.heading = 'Enter the runway heading as a number from 1 to 360 degrees, or leave it blank.'
@@ -322,7 +360,8 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
   if (draft.effectiveDate && draft.expiryDate && draft.effectiveDate > draft.expiryDate) errors.expiryDate = 'Expiry must not precede the effective date.'
   if (Object.keys(errors).length) return { status: 'invalid', errors }
   const runway = {
-    aerodrome,
+    aerodrome: draft.noIcao ? airportName : icao,
+    ...(draft.noIcao ? {} : { icao }),
     ...(airportName ? { airportName } : {}),
     designator,
     ...(heading !== null && !errors.heading ? { heading } : {}),
@@ -339,14 +378,16 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
   }
   // The schema is the single persisted contract; validating here keeps both paths identical.
   const parsed = ManualRunwaySchema.safeParse(runway)
-  if (!parsed.success) return { status: 'invalid', errors: { aerodrome: 'Runway inputs could not be validated.' } }
+  if (!parsed.success) return { status: 'invalid', errors: { icao: 'Runway inputs could not be validated.' } }
   return { status: 'valid', runway: parsed.data as ManualRunway }
 }
 
 /** Render the stored original values back into editable text without unit conversion. */
 export function draftFromManualRunway(runway: ManualRunway): ManualRunwayDraft {
   return {
-    aerodrome: runway.aerodrome,
+    // A record awaiting review starts with neither choice made, so it is not current until resolved.
+    icao: runway.icao ?? '',
+    noIcao: runway.icao === undefined && !runway.needsReview,
     airportName: runway.airportName ?? '',
     designator: runway.designator,
     heading: runway.heading === undefined ? '' : String(runway.heading),
@@ -374,7 +415,7 @@ export function draftFromManualRunway(runway: ManualRunway): ManualRunwayDraft {
 }
 
 export function sameManualRunway(a: ManualRunway, b: ManualRunway): boolean {
-  return a.aerodrome === b.aerodrome && a.designator === b.designator && a.heading === b.heading && a.airportName === b.airportName
+  return a.aerodrome === b.aerodrome && a.icao === b.icao && a.needsReview === b.needsReview && a.designator === b.designator && a.heading === b.heading && a.airportName === b.airportName
     && a.source === b.source && a.effectiveDate === b.effectiveDate && a.expiryDate === b.expiryDate
     && a.tora.value === b.tora.value && a.tora.unit === b.tora.unit
     && a.lda.value === b.lda.value && a.lda.unit === b.lda.unit
@@ -421,20 +462,27 @@ export function createManualRunwayRecord(runway: ManualRunway, savedAt: Date): M
 
 export type RunwayVerification = { state: 'unverified' } | { state: 'verified'; verifiedAt: string } | { state: 'expired'; verifiedAt: string }
 
-/** A stored verification ends with the declared inclusive expiry date; an edit writes a new record without it. */
+export function runwayFieldVerified(record: ManualRunwayRecord, field: RunwayVerifyField, today: string): boolean {
+  return runwayFreshness(record.runway, today) !== 'expired' && !!record.verifiedFields?.[field]
+}
+
 export function runwayVerification(record: ManualRunwayRecord, today: string): RunwayVerification {
-  if (!record.verification || record.verification.savedAt !== record.savedAt) return { state: 'unverified' }
-  const { verifiedAt } = record.verification
+  const fields = RUNWAY_VERIFY_FIELDS.filter(field => record.runway[field] !== undefined)
+  const times = fields.map(field => record.verifiedFields?.[field])
+  if (times.some(time => !time)) return { state: 'unverified' }
+  const verifiedAt = (times as string[]).reduce((latest, time) => time > latest ? time : latest)
   return runwayFreshness(record.runway, today) === 'expired' ? { state: 'expired', verifiedAt } : { state: 'verified', verifiedAt }
 }
 
-/** Pilot confirmation is possible only against an entered source and not past the declared expiry. */
 export function canVerifyRunway(record: ManualRunwayRecord, today: string): boolean {
   return !!record.runway.source?.trim() && runwayFreshness(record.runway, today) !== 'expired' && runwayVerification(record, today).state === 'unverified'
 }
 
-export function verifyManualRunwayRecord(record: ManualRunwayRecord, verifiedAt: Date): ManualRunwayRecord {
-  return { ...record, verification: { verifiedAt: verifiedAt.toISOString(), savedAt: record.savedAt } }
+export function verifyManualRunwayRecord(record: ManualRunwayRecord, verifiedAt: Date, field?: RunwayVerifyField): ManualRunwayRecord {
+  const fields = field ? [field] : RUNWAY_VERIFY_FIELDS.filter(key => record.runway[key] !== undefined)
+  const verifiedFields = { ...record.verifiedFields }
+  for (const key of fields) verifiedFields[key] = verifiedAt.toISOString()
+  return { ...record, verifiedFields }
 }
 
 export type ManualRunwayRecovery =
@@ -442,6 +490,19 @@ export type ManualRunwayRecovery =
   | { status: 'loaded'; record: ManualRunwayRecord }
   | { status: 'corrupt' }
   | { status: 'unsupported-version'; schemaVersion: number }
+
+/**
+ * Version 6 stored one free-text aerodrome. A four-letter alphabetic value becomes the ICAO
+ * indicator; other text moves to the airport name when that is empty. When both exist the
+ * old text stays as the label and the record is flagged, so nothing is lost or guessed.
+ * Distances, surface and verification are untouched.
+ */
+function migrateAerodrome(runway: z.infer<typeof LegacyAerodromeRunwaySchema>) {
+  const icao = normalizeIcaoInput(runway.aerodrome)
+  if (icao !== null) return { ...runway, aerodrome: icao, icao }
+  if (runway.airportName === undefined) return { ...runway, airportName: runway.aerodrome }
+  return { ...runway, needsReview: true as const }
+}
 
 /** Recover a stored record; anything not exactly matching the versioned contract is not used. */
 export function recoverManualRunwayRecord(raw: string | null): ManualRunwayRecovery {
@@ -459,24 +520,37 @@ export function recoverManualRunwayRecord(raw: string | null): ManualRunwayRecov
     }
   }
   if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === 1) {
-    const legacy = z.object({ schemaVersion: z.literal(1), savedAt: z.iso.datetime(), runway: ManualRunwaySchema.omit({ effectiveDate: true, expiryDate: true, source: true, ...UNDECLARED_IN_V3 }) }).strict().safeParse(value)
+    const legacy = z.object({ schemaVersion: z.literal(1), savedAt: z.iso.datetime(), runway: LegacyAerodromeRunwaySchema.omit({ effectiveDate: true, expiryDate: true, source: true, ...UNDECLARED_IN_V3 }) }).strict().safeParse(value)
     if (!legacy.success) return { status: 'corrupt' }
-    value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION }
+    value = { ...legacy.data, schemaVersion: LEGACY_RUNWAY_RECORD_VERSION }
   }
   if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === 2) {
-    const legacy = z.object({ schemaVersion: z.literal(2), savedAt: z.iso.datetime(), runway: ManualRunwaySchema.omit(UNDECLARED_IN_V3) }).strict().safeParse(value)
+    const legacy = z.object({ schemaVersion: z.literal(2), savedAt: z.iso.datetime(), runway: LegacyAerodromeRunwaySchema.omit(UNDECLARED_IN_V3) }).strict().safeParse(value)
     if (!legacy.success) return { status: 'corrupt' }
-    value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION }
+    value = { ...legacy.data, schemaVersion: LEGACY_RUNWAY_RECORD_VERSION }
   }
   if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === 3) {
-    const legacy = z.object({ schemaVersion: z.literal(3), savedAt: z.iso.datetime(), runway: ManualRunwaySchema.omit(UNDECLARED_IN_V3), weatherSurface: ManualRunwayRecordSchema.shape.weatherSurface }).strict().safeParse(value)
+    const legacy = z.object({ schemaVersion: z.literal(3), savedAt: z.iso.datetime(), runway: LegacyAerodromeRunwaySchema.omit(UNDECLARED_IN_V3), weatherSurface: ManualRunwayRecordSchema.shape.weatherSurface }).strict().safeParse(value)
     if (!legacy.success) return { status: 'corrupt' }
-    value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION }
+    value = { ...legacy.data, schemaVersion: LEGACY_RUNWAY_RECORD_VERSION }
   }
   if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === 4) {
-    const legacy = z.object({ schemaVersion: z.literal(4), savedAt: z.iso.datetime(), runway: ManualRunwaySchema, weatherSurface: ManualRunwayRecordSchema.shape.weatherSurface }).strict().safeParse(value)
+    const legacy = z.object({ schemaVersion: z.literal(4), savedAt: z.iso.datetime(), runway: LegacyAerodromeRunwaySchema, weatherSurface: ManualRunwayRecordSchema.shape.weatherSurface }).strict().safeParse(value)
     if (!legacy.success) return { status: 'corrupt' }
-    value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION }
+    value = { ...legacy.data, schemaVersion: LEGACY_RUNWAY_RECORD_VERSION }
+  }
+  if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === 5) {
+    const legacy = RecordV6Schema.omit({ verifiedFields: true }).extend({ schemaVersion: z.literal(5) }).safeParse(value)
+    if (!legacy.success) return { status: 'corrupt' }
+    const { verification, ...rest } = legacy.data
+    const verifiedFields = verification?.savedAt === rest.savedAt
+      ? Object.fromEntries(RUNWAY_VERIFY_FIELDS.filter(field => rest.runway[field] !== undefined).map(field => [field, verification.verifiedAt])) : {}
+    value = { ...rest, schemaVersion: LEGACY_RUNWAY_RECORD_VERSION, verifiedFields }
+  }
+  if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === LEGACY_RUNWAY_RECORD_VERSION) {
+    const legacy = RecordV6Schema.safeParse(value)
+    if (!legacy.success) return { status: 'corrupt' }
+    value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION, runway: migrateAerodrome(legacy.data.runway) }
   }
   const parsed = ManualRunwayRecordSchema.safeParse(value)
   if (parsed.success && parsed.data.verification && parsed.data.verification.savedAt !== parsed.data.savedAt) delete parsed.data.verification

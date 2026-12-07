@@ -214,12 +214,12 @@ describe('Flight Preparation units', () => {
     expect(wind.length).toBeGreaterThan(1)
     for (const dd of wind) expect(textOf(dd)).toMatch(/\d (?:kt|km\/h|mph|m\/s)(?:\s|$)/)
     const runway = useManualRunwayStore()
-    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', toda: '1100', todaUnit: 'm', asda: '950', asdaUnit: 'm', slope: '1', slopeDirection: 'up', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
+    Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', toda: '1100', todaUnit: 'm', asda: '950', asdaUnit: 'm', slope: '1', slopeDirection: 'up', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
     expect(runway.save()).toBe(true)
     await view.vm.$nextTick()
     const rows = [...view.element.querySelectorAll('[aria-label="Saved manual runway"] dl > div')]
     for (const name of ['TORA', 'LDA', 'TODA', 'ASDA (as declared)', 'Declared slope', 'Field elevation']) {
-      const row = rows.find(item => item.querySelector('dt')?.textContent === name)
+      const row = rows.find(item => item.querySelector('dt')?.textContent?.startsWith(name))
       expect([name, textOf(row!.querySelector('dd')!)]).toEqual([name, expect.stringMatching(/\d (?:m|ft|%)(?:\s|$)/)])
     }
     view.unmount()
@@ -228,7 +228,7 @@ describe('Flight Preparation units', () => {
   it('shows a unit at every Weather result offered for Flight Prep', async () => {
     const time = new Date().toISOString()
     const day = time.slice(8, 10) + time.slice(11, 13) + time.slice(14, 16)
-    vi.stubGlobal('fetch', vi.fn<() => Promise<unknown>>().mockResolvedValue({ ok: true, json: async () => ({ metar: { raw: `EDDF ${day}Z 17004KT 12/08 Q1013`, station: 'EDDF', reportTime: time, reportTimeKnown: true } }) }))
+    vi.stubGlobal('fetch', vi.fn<() => Promise<unknown>>().mockResolvedValue({ ok: true, body: new Response(JSON.stringify({ metar: { raw: `EDDF ${day}Z 17004KT 12/08 Q1013`, station: 'EDDF', reportTime: time, reportTimeKnown: true } })).body }))
     const panel = mount(WeatherPanel)
     await panel.get('#weather-icao').setValue('EDDF')
     await panel.get('form').trigger('submit')

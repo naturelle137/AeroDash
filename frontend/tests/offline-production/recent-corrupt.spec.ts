@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('preserves unreadable recent declarations when saving offline', async ({ page, context }, info) => {
   await page.goto('/mass-balance')
@@ -13,7 +16,7 @@ test('preserves unreadable recent declarations when saving offline', async ({ pa
   await expect(runway.getByRole('alert')).toContainText('Recent runway declarations could not be read or saved')
   await runway.getByRole('alert').scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('recent-unreadable.png'), animations: 'disabled' })
-  await runway.locator('#manual-runway-aerodrome').fill('TEST')
+  await runway.locator('#manual-runway-icao').fill('TEST')
   await runway.locator('#manual-runway-designator').fill('27')
   await runway.locator('#manual-runway-tora').fill('1000')
   await runway.locator('#manual-runway-lda').fill('900')

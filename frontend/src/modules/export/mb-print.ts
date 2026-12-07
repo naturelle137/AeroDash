@@ -1,4 +1,4 @@
-import { compareWindLimits } from '@/core/logic/wind-limits'
+import { compareWindLimits, windLimitsNotChecked } from '@/core/logic/wind-limits'
 import { windComponentsInUnit, type WindComponentInput, type WindComponentResult, type WindSpeedUnit } from '@/core/logic/wind-components'
 import type { PerformancePresentation } from '@/modules/performance/services/performance-presentation'
 import type { ElectricPresentation } from '@/modules/fuel-endurance/services/use-electric-planning'
@@ -120,7 +120,7 @@ function valueWarnings(source: MbPrintSource, contexts: readonly string[]): Noti
 
 const briefingWarning = (warning: string) => warning.replace(/^WARNING WARN-UI-001: /, 'WARNING: ')
 
-const MARKED_RUNWAY_ROWS = ['TORA', 'LDA', 'TODA', 'ASDA (as declared)', 'Declared slope', 'Field elevation']
+const MARKED_RUNWAY_ROWS = ['TORA', 'LDA', 'TODA', 'ASDA (as declared)', 'Declared slope', 'Field elevation', 'Heading', 'Surface']
 
 function runwayIsUnverified(runway: PerformancePresentation['runway'] | undefined): boolean {
   return runway?.status === 'declared' && !runway.verifiedAt
@@ -130,7 +130,7 @@ function runwayIsUnverified(runway: PerformancePresentation['runway'] | undefine
 function markRunway(runway: PerformancePresentation['runway']): PerformancePresentation['runway'] {
   const copy = JSON.parse(JSON.stringify(runway)) as PerformancePresentation['runway']
   if (copy.status !== 'declared' || copy.verifiedAt) return copy
-  return { ...copy, rows: copy.rows.map(row => MARKED_RUNWAY_ROWS.includes(row.label) ? { ...row, value: `${row.value} [UNVERIFIED]` } : row) }
+  return { ...copy, rows: copy.rows.map(row => MARKED_RUNWAY_ROWS.includes(row.label) && !row.verified ? { ...row, value: `${row.value} [UNVERIFIED]` } : row) }
 }
 
 /** Bracketed components in the selected unit, rounded from the unrounded value; empty when already printed in it. */
@@ -153,7 +153,9 @@ function loadingQuantity(quantity: number, station: AircraftContext['loadPoints'
 export function assembleMbPrint(source: MbPrintSource, now: Date) {
   if (!canPrintMb(source) || !source.profile || !source.aircraft || !source.category || !source.result) return null
   const { profile, aircraft, category, result } = source
-  const { massUnit, armUnit } = parseSourceUnit(aircraft.sourceUnit)
+  const units = parseSourceUnit(aircraft.sourceUnit)
+  if (!units) return null
+  const { massUnit, armUnit } = units
   const freshness = evaluateVerificationFreshness(profile, now)
   const unverified = freshness.state !== 'fresh'
   const marker = unverified ? ' [UNVERIFIED]' : ''
@@ -175,6 +177,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   return {
     weather: source.weather?.map(row => ({ ...row })) ?? [],
     wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', also: alsoWind(source.wind.result, windUnit), notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource, windUnit) } : null,
+    windLimitsNotChecked: source.wind?.result.status === 'valid' ? null : source.wind ? windLimitsNotChecked(source.wind.input, profile.windLimits) : null,
     performance: source.performance ? {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
       runway: markRunway(source.performance.runway),

@@ -2,7 +2,7 @@ import type { EnvelopePoint } from '@/core/domain/aircraft.types'
 import type { MathCoreResult } from '@/core/domain/mass-balance.math-types'
 import { tripPathWithinEnvelope } from '@/core/logic/trip-envelope'
 import { interpolateMomentStrict } from '@/core/logic/mb.arm-lookup'
-import { normalizeArmToM, parseSourceUnit } from '@/core/logic/unit-normalization'
+import { normalizeArmToM, parseSourceUnit, sourceUnitProblem } from '@/core/logic/unit-normalization'
 import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
 import type { StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
 import { arrivalCgForPlanning, normalizedLookup } from './arrival-cg'
@@ -25,7 +25,8 @@ export function assessTripEnvelope(
   if (tanks.length > 1) tanks.sort((a, b) =>
     a.geometry.fuelTank!.burnSequences.find(entry => entry.sequenceName === sequence)!.ordinalPosition -
     b.geometry.fuelTank!.burnSequences.find(entry => entry.sequenceName === sequence)!.ordinalPosition)
-  const armUnit = parseSourceUnit(profile.data.sourceUnit).armUnit
+  const armUnit = parseSourceUnit(profile.data.sourceUnit)?.armUnit
+  if (!armUnit) return unavailable(sourceUnitProblem(profile.data.sourceUnit) ?? 'Unsupported source unit.')
   const path = [{ mass: mb.takeoffCenterOfGravityPoint.mass, moment: mb.takeoffCenterOfGravityPoint.moment }]
   let remaining = tripFuelKg
   for (const tank of tanks) {

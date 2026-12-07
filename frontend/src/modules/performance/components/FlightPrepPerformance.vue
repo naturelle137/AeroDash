@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import { hasManualRunwayDraftContent } from '@/core/logic/manual-runway'
 import CorrectionSourcePanel from './CorrectionSourcePanel.vue'
 import ManualWindComponentPanel from './ManualWindComponentPanel.vue'
 import PerformanceStepPanel from './PerformanceStepPanel.vue'
@@ -20,6 +23,10 @@ defineEmits<{ windCompared: [complete: boolean] }>()
 const massUnit = useLoadedUnitPreferences()
 const shownMass = (kg: number) => `${formatNumberUp(massToDisplay(kg, massUnit.preferences.resultMass))} ${massUnit.preferences.resultMass}`
 const { tables, inputKey, manualConfiguration } = props.step
+// Open while the form holds an entry, a saved declaration or an error so nothing feeding the runway comparison is hidden.
+const runway = useManualRunwayStore()
+if (!runway.loaded) runway.load()
+const runwayActive = computed(() => !!runway.saved || !!runway.storageError || runway.recentError || hasManualRunwayDraftContent(runway.draft))
 </script>
 
 <template>
@@ -55,7 +62,9 @@ const { tables, inputKey, manualConfiguration } = props.step
         <AnnotationPanel v-if="notesEnabled && context.profile && context.ready" :key="context.profile.id" :aircraft-id="context.profile.id" :warnings="step.annotationWarnings.value" performance />
       </AdvancedSection>
     </section>
-    <ManualRunwayPanel />
+    <AdvancedSection class="runway-fold" summary="Manual runway" stack :active="runwayActive">
+      <ManualRunwayPanel />
+    </AdvancedSection>
     <ManualWindComponentPanel v-model="wind" weather-on-page :aircraft-id="context.profile?.id" :wind-limits="context.profile?.windLimits" @compared="$emit('windCompared', $event)" />
     <AdvancedSection summary="Units and correction sources" :active="!!manualConfiguration">
       <UnitPreferencesFieldset />
@@ -75,6 +84,8 @@ h3 { margin: 0 0 .75rem; }
 dt { font-weight: 600; }
 dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
 .unavailable { padding-left: .5rem; border-left: 4px solid var(--color-warning, #ba7b24); }
+/* The fold already frames the form; a second border and padding would squeeze it on narrow screens. */
+.runway-fold :deep(.manual-runway) { padding: 0; border: 0; }
 a { color: var(--color-primary); text-decoration: underline; }
 [role="alert"] { padding: .75rem; border-left: 4px solid var(--color-warning, #ba7b24); }
 </style>

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { calculateMassBalance } from '@/core/adapters/mass-balance.adapter'
 import { syntheticFuelContext, stations } from './synthetic-fuel.fixture'
-import { arrivalCgForPlanning } from './arrival-cg'
+import { arrivalCgForPlanning, normalizedLookup } from './arrival-cg'
 import { normalizeFuelQuantityToKg } from '@/core/logic/fuel-mass'
+import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
 import {
   normalizeArmToM,
   normalizeMomentToSI,
@@ -200,7 +201,7 @@ function variable(
   tank.armLookup = table.map(([massOrVolume, moment]) => ({ massOrVolume, moment }))
   const loads = [{ ...stations[0]!, weight: quantity }]
   // Mirrors the store's existing SI boundary for the M&B input.
-  const { massUnit, armUnit } = parseSourceUnit(sourceUnit)
+  const { massUnit, armUnit } = parseSourceUnit(sourceUnit)!
   const toKg = (v: number) =>
     normalizeFuelQuantityToKg(v, unit as 'kg', tank.fuelTank!.permissibleFuelTypes)
   const mb = calculateMassBalance({
@@ -236,6 +237,19 @@ const cg = (r: ReturnType<typeof arrivalCgForPlanning>) => {
   if (!r.ok) throw new Error(r.reason)
   return r
 }
+describe('mixed-density tank lookup (H-003)', () => {
+  it('names the Fleet editor for a volume tank and leaves kg tanks alone', () => {
+    const { aircraft: context } = variable()
+    const aircraft = AircraftContextSchema.parse(context)
+    const tank = aircraft.loadPoints[0]!
+    tank.fuelTank!.permissibleFuelTypes = ['AvGas 100LL', 'Jet A-1']
+    tank.unit = 'L'
+    const blocked = normalizedLookup(aircraft, tank)
+    expect(typeof blocked === 'string' && blocked).toContain('Fleet editor')
+    tank.unit = 'kg'
+    expect(Array.isArray(normalizedLookup(aircraft, tank))).toBe(true)
+  })
+})
 describe('single variable-arm tank adapter (zero unusable fuel)', () => {
   it.each([
     [0, 1270, 610],
@@ -346,7 +360,7 @@ describe('single variable-arm tank adapter (zero unusable fuel)', () => {
       })
       const all = [...loads, { ...loads[0]!, index: 1, weight: loadB }]
       const toKg = (v: number) => (unit === 'lb' ? v * LB : v)
-      const { massUnit, armUnit } = parseSourceUnit(sourceUnit)
+      const { massUnit, armUnit } = parseSourceUnit(sourceUnit)!
       const lookup = aircraft.loadPoints[0]!.armLookup.map((e) => ({
         massOrVolume: toKg(e.massOrVolume),
         moment: normalizeMomentToSI(e.moment, massUnit, armUnit),

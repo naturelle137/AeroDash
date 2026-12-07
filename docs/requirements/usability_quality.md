@@ -18,13 +18,14 @@ The system shall adapt the layout to ensure all critical flight data (Envelope, 
 
 The system shall display numerical values with decimal places `m=3, cm=1, mm=0, in=2, kg/lb/L/gal=1`.
 
-**Status:** Partially implemented for Mass & Balance, Fleet editor and wizard, and Briefing Pack mass, arm, volume and length displays.
+**Status:** Implemented for Mass & Balance, Fleet editor and wizard, Briefing Pack, Fuel & Endurance, and Performance mass displays including table bounds, lookup messages and correction-source messages, and Weather and Airport runway displays. Runway and performance distances and elevations in metres keep 0.1 resolution (see below). Other units (kt, hPa, kWh, ft, °C) are outside this requirement.
 
 - Mass & Balance results, load-station table, limits and chart description show kg/lb with one decimal and m/in with 3/2 decimals (ft arms: 3). Chart tick labels are axis scales, not values; their decimals follow the tick step. Test: `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`.
 - Briefing Pack preview and PDF show loading quantities (kg/lb/L/gal), results, limits, weighing reports and envelope points at these decimals; fuel tanks loaded by volume round down. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`.
 - Estimated arrival CG shows metres with three decimals on screen and in the Briefing Pack. Test: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
 - An Empty CG derived from a moment in the Fleet editor and wizard shows at the arm precision. Tests: `frontend/src/modules/aircraft/components/__tests__/WeighingMoment.spec.ts`, `frontend/src/modules/aircraft/views/__tests__/AircraftProfileWizardView.spec.ts`.
 - Fuel & Endurance results show kg with one decimal; a positive value below 0.1 shows as `<0.1`. Test: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
+- Performance lookup and correction-source messages show kg with one decimal; a mass above a limit rounds up and the limit down. Tests: `frontend/src/modules/performance/services/poh-inspection.spec.ts`.
 - Input fields, and repeated profile, planning and declaration entries (including Fleet review values), keep the entered or stored precision; a converted passenger standard weight therefore shows unrounded in its input field.
 - Runway and performance distances and field elevations show metres with 0.1 resolution, not three decimals (rounding per REQ-UQ-007).
 - No supported arm unit is cm or mm.

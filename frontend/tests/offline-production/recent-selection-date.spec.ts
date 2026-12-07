@@ -10,7 +10,7 @@ test('checks dates before restoring a recent declaration offline', async ({ page
   await page.reload()
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   const runway = page.getByRole('form', { name: 'Manual runway' })
-  await runway.locator('#manual-runway-aerodrome').fill('TEST')
+  await runway.locator('#manual-runway-icao').fill('TEST')
   await runway.locator('#manual-runway-designator').fill('27')
   await runway.locator('#manual-runway-tora').fill('1000')
   await runway.locator('#manual-runway-lda').fill('900')

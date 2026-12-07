@@ -1,6 +1,39 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeFuelQuantityToKg, isFuelQuantityUnit, fuelEntryToKg, uniformFuelEntryDensity } from './fuel-mass'
+import {
+  normalizeFuelQuantityToKg,
+  isFuelQuantityUnit,
+  fuelEntryToKg,
+  uniformFuelEntryDensity,
+  hasMixedFuelDensity,
+  mixedFuelDensityReason,
+} from './fuel-mass'
 import { LB_TO_KG, US_GAL_TO_L } from './unit-conversion-constants'
+
+describe('hasMixedFuelDensity', () => {
+  it('is false for a single fuel type or types of equal density', () => {
+    expect(hasMixedFuelDensity(['AvGas 100LL'])).toBe(false)
+    expect(hasMixedFuelDensity(['AvGas 100LL', 'MoGas'])).toBe(false)
+  })
+
+  it('is true when known fuel types differ in density', () => {
+    expect(hasMixedFuelDensity(['AvGas 100LL', 'Jet A-1'])).toBe(true)
+  })
+
+  it('ignores unknown fuel types and is false for an empty list', () => {
+    expect(hasMixedFuelDensity(['AvGas 100LL', 'Unobtanium'])).toBe(false)
+    expect(hasMixedFuelDensity([])).toBe(false)
+  })
+})
+
+describe('mixedFuelDensityReason', () => {
+  it('names the tank and points to the Fleet editor and mass units', () => {
+    const reason = mixedFuelDensityReason('Left wing')
+    expect(reason.startsWith('Left wing: ')).toBe(true)
+    expect(reason).toContain('differ in density')
+    expect(reason).toContain('Fleet editor')
+    expect(reason).toContain('kg/lb')
+  })
+})
 
 describe('isFuelQuantityUnit', () => {
   it.each(['kg', 'lb', 'L', 'USG', 'IMPgal', 'gal'])('accepts %s', (u) => {
@@ -57,7 +90,13 @@ describe('normalizeFuelQuantityToKg', () => {
   it('picks the first permissible fuel type when multiple are allowed', () => {
     // 100 L of AvGas (listed first) = 72 kg; MoGas happens to match, but the
     // test ensures index-0 selection semantics regardless of identical values.
-    expect(normalizeFuelQuantityToKg(100, 'L', ['AvGas 100LL', 'Jet A-1'])).toBeCloseTo(72, 6)
+    expect(normalizeFuelQuantityToKg(100, 'L', ['AvGas 100LL', 'MoGas'])).toBeCloseTo(72, 6)
+  })
+
+  it('returns NaN for a volume on a mixed-density tank, either order (H-003)', () => {
+    expect(normalizeFuelQuantityToKg(100, 'L', ['AvGas 100LL', 'Jet A-1'])).toBeNaN()
+    expect(normalizeFuelQuantityToKg(10, 'USG', ['Jet A-1', 'AvGas 100LL'])).toBeNaN()
+    expect(normalizeFuelQuantityToKg(100, 'kg', ['AvGas 100LL', 'Jet A-1'])).toBe(100)
   })
 
   it('falls back to Jet A-1 (0.84 kg/L, heaviest / conservative) when permissibleFuelTypes is empty', () => {

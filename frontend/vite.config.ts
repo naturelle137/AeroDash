@@ -23,6 +23,15 @@ import { releaseDateForVersion } from './scripts/build/release-date'
 // silently dropped.
 const isProd = process.env.NODE_ENV === 'production'
 
+const minSafeVersion = (
+  JSON.parse(
+    readFileSync(fileURLToPath(new URL('./public/version.json', import.meta.url)), 'utf-8'),
+  ) as { minSafeVersion?: string }
+).minSafeVersion
+if (typeof minSafeVersion !== 'string') {
+  throw new Error('vite.config: public/version.json has no "minSafeVersion"')
+}
+
 // Source the app version from package.json directly. The disclaimer baseline
 // (REQ-SYS-016) is derived from this value, so a stale literal fallback could
 // silently defeat the milestone-bump re-prompt; reading the manifest keeps it
@@ -92,6 +101,8 @@ export default defineConfig({
         // disclaimer gate's full-text link is cached offline without precaching
         // every stray .md/.txt that may land in dist.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}', 'DISCLAIMER.md', 'LICENSE.txt'],
+        // Opening a data or document file as a page must reach the network, not the SPA shell.
+        navigateFallbackDenylist: [/^\/version\.json$/, /\.(?:json|md|txt|webmanifest|xml)$/],
       },
       devOptions: { enabled: false },
     }),
@@ -103,14 +114,10 @@ export default defineConfig({
       appVersion,
     )),
     __BUILD_DATE__: JSON.stringify(new Date().toISOString().split('T')[0]),
-    // Issue #271 / PR-review Major #2: this floor is evaluated per SemVer §11
-    // ordering (pre-release < release of the same MAJOR.MINOR.PATCH), so a
-    // `0.3.0` floor would now block the current `0.3.0-alpha` pre-release
-    // line. Align the floor with the actual minimum-acceptable build of
-    // this train — the alpha is the earliest currently-shippable cut.
-    // Operators raise this in `/version.json` to kill-switch newer defects;
-    // build-time bumps follow a real release.
-    __MIN_SAFE_VERSION__: JSON.stringify('0.3.0-alpha'),
+    // Floor shared with the runtime kill switch: public/version.json is the
+    // single source, so the build-time and served values cannot drift apart.
+    // Raising it is a release step (docs/development/min-safe-version.md).
+    __MIN_SAFE_VERSION__: JSON.stringify(minSafeVersion),
   },
   build: {
     // Pinned to Vite 7's previous `baseline-widely-available` resolution so the

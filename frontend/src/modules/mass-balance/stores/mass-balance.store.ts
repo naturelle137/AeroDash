@@ -30,8 +30,9 @@ import {
   normalizeArmToM,
   normalizeMomentToSI,
   parseSourceUnit,
+  sourceUnitProblem,
 } from '@/core/logic/unit-normalization'
-import { normalizeFuelQuantityToKg, isFuelQuantityUnit } from '@/core/logic/fuel-mass'
+import { normalizeFuelQuantityToKg, isFuelQuantityUnit, hasMixedFuelDensity, mixedFuelDensityReason } from '@/core/logic/fuel-mass'
 import { isKnownFuelType } from '@/core/logic/fuel-density'
 import {
   selectActiveWeighingReport,
@@ -160,7 +161,9 @@ export const useMassBalanceStore = defineStore('massBalance', {
     activeEnvelopeSI(): EnvelopePoint[] {
       const catDef = this.activeCategoryDef
       if (!catDef || !this.aircraft) return []
-      const { massUnit, armUnit } = parseSourceUnit(this.aircraft.sourceUnit)
+      const units = parseSourceUnit(this.aircraft.sourceUnit)
+      if (!units) return []
+      const { massUnit, armUnit } = units
       return catDef.envelope.map((p) => ({
         mass: normalizeMassToKg(p.mass, massUnit),
         armOrMoment:
@@ -473,6 +476,16 @@ export const useMassBalanceStore = defineStore('massBalance', {
         return
       }
 
+      // A stored profile with an unsupported unit loads flagged; it never calculates as kg/m.
+      const unitProblem = sourceUnitProblem(this.aircraft.sourceUnit)
+      if (unitProblem) {
+        this.notifications = [
+          { id: 'CRIT-SYS-001', severity: 'CRITICAL', message: unitProblem, context: 'System', persistent: true, dismissible: false },
+        ]
+        this.lastResult = null
+        return
+      }
+
       /** Draft fleet profiles may be used for planning but must surface H-011 / WARN-AC-002 (REQ-AC-005). */
       const draftProfileWarning: Notification | null =
         this.aircraft.status === 'draft'
@@ -554,12 +567,38 @@ export const useMassBalanceStore = defineStore('massBalance', {
       // hardcoded to metres: an imperial profile with
       // arms in inches would otherwise yield a wrong CG and a false in-envelope
       // verdict (H-005 / H-006 class defect).
-      const { massUnit: profileMassUnit, armUnit } = parseSourceUnit(this.aircraft!.sourceUnit)
+      const { massUnit: profileMassUnit, armUnit } = parseSourceUnit(this.aircraft!.sourceUnit)!
 
       // Fail-closed on an unrecognized fuel type: surface a WARNING instead of
       // silently substituting the conservative fallback density. Collected here
       // and merged into the notification set below.
       const fuelFallbackNotes: Notification[] = []
+
+      // H-003: a volume quantity on a tank whose fuel types differ in density
+      // is not converted; the result is unavailable with a named reason.
+      const mixedDensityNotes: Notification[] = this.availableStations.flatMap((s) => {
+        const def = this.aircraft!.loadPoints[s.index]
+        const unit = def?.unit || profileMassUnit
+        return def?.fuelTank && unit !== 'kg' && unit !== 'lb' &&
+          hasMixedFuelDensity(def.fuelTank.permissibleFuelTypes)
+          ? [{
+              id: 'ERR-FE-003',
+              severity: 'ERROR' as const,
+              message: mixedFuelDensityReason(def.name),
+              context: 'FuelEndurance.Density',
+              persistent: false,
+              dismissible: true,
+            }]
+          : []
+      })
+      if (mixedDensityNotes.length > 0) {
+        this.notifications = [
+          ...(draftProfileWarning ? [draftProfileWarning] : []),
+          ...mixedDensityNotes,
+        ]
+        this.lastResult = null
+        return
+      }
 
       // Normalize an armLookup table (mass/volume axis → kg via the station's
       // unit; moment → kg·m via the profile sourceUnit mass × length).

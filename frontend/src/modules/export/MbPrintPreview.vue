@@ -7,6 +7,7 @@ import { anchorLabel, type Annotation } from '@/modules/annotations/annotations'
 import { assembleMbPrint, canPrintMb, unverifiedGate, type MbPrintSnapshot, type MbPrintSource } from './mb-print'
 
 const disclaimerContent = disclaimerBlocks()
+import { WIND_LIMITS_NOT_CHECKED_NOTE } from '@/core/logic/wind-limits'
 const warningText = (text: string) => text.replace(/\b(?:WARN|CRIT|ERR|INFO)-[A-Z0-9]+-\d+\b(?:\s*[—·:]\s*|\s+|$)/g, '')
 const props = defineProps<{ source: MbPrintSource; readSource?: () => MbPrintSource; annotations?: Annotation[]; canMarkVerified?: boolean; markVerified?: () => string | null }>()
 // Read live dependencies even when the parent render has not flushed before native print.
@@ -185,7 +186,7 @@ onBeforeUnmount(() => {
             </tbody></table>
           </section>
           <template v-if="canMarkVerified && markVerified && currentSnapshot?.runwayUnverified">
-            <p>Mark all as Verified confirms the saved manual runway against its entered source. Aircraft profiles, weather and estimated results stay unverified. The preview closes and must be reopened; nothing is acknowledged.</p>
+            <p>Mark all as Verified confirms the saved manual runway against its entered source. Aircraft profiles, weather and estimated results keep their own verification status. The preview closes and must be reopened; nothing is acknowledged.</p>
             <button type="button" @click="markAllVerified">Mark all as Verified</button>
             <p v-if="markError" role="alert">{{ markError }}</p>
           </template>
@@ -291,7 +292,7 @@ onBeforeUnmount(() => {
                 <ul><li v-for="detail in currentSnapshot.performance.extrapolation.details" :key="detail">{{ detail }}</li></ul>
               </section>
               <table><tbody><tr v-for="row in currentSnapshot.performance.inputs" :key="row.label"><th>{{ row.label }}</th><td :class="{ 'briefing-warning': row.warnings?.length || currentSnapshot.performance.corrected.some(item => item.status === 'applied' && row.label === `${item.title} safety factor` && item.safetyFactorWarning) || (['Unverified obstacle constraint', 'Required geometric gradient'].includes(row.label) && currentSnapshot.performance.notifications.some(n => n.context === 'Performance.Obstacles')) }">{{ row.value }}<p v-for="warning in row.warnings" :key="warning">{{ warningText(warning) }}</p><template v-if="['Unverified obstacle constraint', 'Required geometric gradient'].includes(row.label)"><p v-for="note in currentSnapshot.performance.notifications.filter(n => n.context === 'Performance.Obstacles')" :key="note.id">{{ note.severity }}: {{ warningText(note.message) }}</p></template><p v-for="item in currentSnapshot.performance.corrected.filter(item => item.status === 'applied' && row.label === `${item.title} safety factor` && item.safetyFactorWarning)" :key="item.operation">{{ item.status === 'applied' && item.safetyFactorWarning ? warningText(item.safetyFactorWarning) : '' }}</p></td></tr></tbody></table>
-              <p v-if="currentSnapshot.performance.conditions" :class="{ 'briefing-warning': currentSnapshot.performance.inputs.some(row => row.warnings?.length) }">Calculation basis: {{ currentSnapshot.performance.conditions.pressureAltitude }} · {{ currentSnapshot.performance.conditions.temperature }}<span v-for="warning in currentSnapshot.performance.inputs.flatMap(row => row.warnings ?? [])" :key="warning"> · {{ warningText(warning) }}</span></p>
+              <p v-if="currentSnapshot.performance.conditions" :class="{ 'briefing-warning': currentSnapshot.performance.inputs.some(row => row.warnings?.length) }">Calculation basis: {{ currentSnapshot.performance.conditions.pressureAltitude }} · {{ currentSnapshot.performance.conditions.temperature }} · Density altitude {{ currentSnapshot.performance.conditions.densityAltitude }}<span v-for="warning in currentSnapshot.performance.inputs.flatMap(row => row.warnings ?? [])" :key="warning"> · {{ warningText(warning) }}</span></p>
               <section v-for="group in currentSnapshot.performance.groups" :key="group.id">
                 <h3>{{ group.title }}</h3>
                 <p v-if="group.mass" :class="{ 'briefing-warning': currentSnapshot.notifications.some(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO') }">{{ group.mass }}{{ currentSnapshot.marker }}<span v-for="note in currentSnapshot.notifications.filter(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO')" :key="note.message"> · {{ warningText(note.message) }}</span></p>
@@ -321,6 +322,10 @@ onBeforeUnmount(() => {
               <p v-for="scope in currentSnapshot.performance.scope" :key="scope">{{ scope }}</p>
             </template>
             <p v-else>Current Performance inputs and results are unavailable.</p>
+          </section>
+          <section v-if="currentSnapshot.windLimitsNotChecked" aria-label="Wind limits not checked">
+            <h2>Wind limits</h2>
+            <p class="briefing-warning">Wind limits: not checked — {{ currentSnapshot.windLimitsNotChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
           </section>
           <section v-if="currentSnapshot.wind" aria-label="Manual wind components">
             <h2>Manual wind components</h2>

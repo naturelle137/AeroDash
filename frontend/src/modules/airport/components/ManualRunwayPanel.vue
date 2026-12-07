@@ -12,7 +12,6 @@ import {
   daysToDeclaredEffect,
   runwayFreshness,
   validateManualRunway,
-  MAX_AERODROME_LENGTH,
   MAX_AIRPORT_NAME_LENGTH,
   MAX_DESIGNATOR_LENGTH,
   isDampGrassCondition,
@@ -237,27 +236,34 @@ if (!runway.loaded) runway.load()
     </AdvancedSection>
     <div class="fields">
       <div class="field">
-        <label for="manual-runway-aerodrome">Aerodrome</label>
-        <input id="manual-runway-aerodrome" v-model="runway.draft.aerodrome" type="text" autocomplete="off"
-          :maxlength="MAX_AERODROME_LENGTH" :aria-invalid="!!error('aerodrome')" :aria-describedby="describedBy('aerodrome')" />
-      </div>
-      <div class="field">
-        <label for="manual-runway-airport-name">Airport name (optional)</label>
-        <input id="manual-runway-airport-name" v-model="runway.draft.airportName" type="text" autocomplete="off"
-          :maxlength="MAX_AIRPORT_NAME_LENGTH" :aria-invalid="!!error('airportName')" :aria-describedby="describedBy('airportName')" />
+        <label for="manual-runway-icao">ICAO location indicator</label>
+        <input id="manual-runway-icao" :value="runway.draft.icao" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"
+          maxlength="4" :disabled="runway.draft.noIcao" :aria-invalid="!!error('icao')" :aria-describedby="describedBy('icao')"
+          @input="runway.draft.icao = ($event.target as HTMLInputElement).value.replace(/[a-z]/g, (c) => c.toUpperCase())" />
       </div>
       <div class="field">
         <label for="manual-runway-designator">Runway designator</label>
         <input id="manual-runway-designator" v-model="runway.draft.designator" type="text" autocomplete="off"
           :maxlength="MAX_DESIGNATOR_LENGTH" :aria-invalid="!!error('designator')" :aria-describedby="describedBy('designator')" />
       </div>
+    </div>
+    <p v-if="runway.saved?.runway.needsReview" class="field-error" role="alert">This saved runway was stored as “{{ runway.saved.runway.aerodrome }}” beside the airport name “{{ runway.saved.runway.airportName }}”. Enter its ICAO location indicator or choose “No ICAO indicator”, then save.</p>
+    <AdvancedSection summary="Airport name and bearing" :active="!!(runway.draft.airportName || runway.draft.noIcao || runway.saved?.runway.needsReview || error('icao') || runway.draft.heading || error('airportName') || error('heading'))">
+      <div class="field">
+        <label class="inline-check"><input id="manual-runway-no-icao" v-model="runway.draft.noIcao" type="checkbox" @change="runway.draft.icao = ''" /> No ICAO indicator</label>
+      </div>
+      <div class="field">
+        <label for="manual-runway-airport-name">{{ runway.draft.noIcao ? 'Airport name' : 'Airport name (optional)' }}</label>
+        <input id="manual-runway-airport-name" v-model="runway.draft.airportName" type="text" autocomplete="off"
+          :maxlength="MAX_AIRPORT_NAME_LENGTH" :aria-invalid="!!error('airportName')" :aria-describedby="describedBy('airportName')" />
+      </div>
       <div class="field">
         <label for="manual-runway-bearing">Bearing of this runway (optional, °, 1–360)</label>
         <input id="manual-runway-bearing" v-model="runway.draft.heading" type="text" inputmode="decimal" autocomplete="off"
           :aria-invalid="!!error('heading')" :aria-describedby="describedBy('heading')" />
       </div>
-    </div>
-    <p v-if="error('aerodrome')" :id="describedBy('aerodrome')" class="field-error">{{ error('aerodrome') }}</p>
+    </AdvancedSection>
+    <p v-if="error('icao')" :id="describedBy('icao')" class="field-error">{{ error('icao') }}</p>
     <p v-if="error('airportName')" :id="describedBy('airportName')" class="field-error">{{ error('airportName') }}</p>
     <p v-if="error('heading')" :id="describedBy('heading')" class="field-error">{{ error('heading') }}</p>
     <p v-if="error('designator')" :id="describedBy('designator')" class="field-error">{{ error('designator') }}</p>
@@ -347,6 +353,7 @@ if (!runway.loaded) runway.load()
       </AdvancedSection>
     </fieldset>
 
+    <AdvancedSection summary="Field elevation (optional)" stack :active="!!(runway.draft.fieldElevation || error('fieldElevation') || error('fieldElevationUnit'))">
     <fieldset>
       <legend>Field elevation</legend>
       <div class="value-unit">
@@ -367,6 +374,7 @@ if (!runway.loaded) runway.load()
       <InputHelp label="Field elevation">Elevation above mean sea level; values below sea level are allowed. It is not pressure
         altitude and is not used for the table lookup.</InputHelp>
     </fieldset>
+    </AdvancedSection>
 
     <fieldset>
       <legend>Runway surface</legend>
@@ -447,27 +455,28 @@ if (!runway.loaded) runway.load()
       ({{ runway.saved?.runway.aerodrome }} {{ runway.saved?.runway.designator }}) is not shown as current until you save or discard.</p>
 
     <section v-if="runway.current" aria-label="Saved manual runway" class="summary">
-      <h3>{{ runway.current.record.runway.aerodrome }}<span v-if="runway.current.record.runway.airportName"> ({{ runway.current.record.runway.airportName }})</span> — runway {{ runway.current.record.runway.designator }}</h3>
+      <h3>{{ runway.current.record.runway.aerodrome }}<span v-if="runway.current.record.runway.airportName && runway.current.record.runway.airportName !== runway.current.record.runway.aerodrome"> ({{ runway.current.record.runway.airportName }})</span> — runway {{ runway.current.record.runway.designator }}</h3>
       <p class="provenance">User-entered, not airport-validated · saved {{ savedAt }}</p>
       <dl>
         <div><dt>Source reference</dt><dd>{{ runway.current.record.runway.source || 'Unknown' }} (user-declared, unverified)</dd></div>
         <div><dt>Declared effective date</dt><dd>{{ runway.current.record.runway.effectiveDate || 'Unknown' }}</dd></div>
         <div><dt>Declared expiry date (inclusive)</dt><dd>{{ runway.current.record.runway.expiryDate || 'Unknown' }}</dd></div>
-        <div><dt>TORA</dt><dd>{{ runway.current.record.runway.tora.value }} {{ runway.current.record.runway.tora.unit }}
+        <div v-if="runway.current.record.runway.heading"><dt>Heading <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('heading')" :disabled="!runway.canToggleFields" @click="runway.toggleField('heading')">{{ runway.isFieldVerified('heading') ? 'Verified' : 'Unverified' }}<span class="sr-only"> Heading</span></button></dt><dd>{{ runway.current.record.runway.heading }}°</dd></div>
+        <div><dt>TORA <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('tora')" :disabled="!runway.canToggleFields" @click="runway.toggleField('tora')">{{ runway.isFieldVerified('tora') ? 'Verified' : 'Unverified' }}<span class="sr-only"> TORA</span></button></dt><dd>{{ runway.current.record.runway.tora.value }} {{ runway.current.record.runway.tora.unit }}
           <span class="normalized">({{ runway.current.display.toraM }} m)</span></dd></div>
-        <div><dt>LDA</dt><dd>{{ runway.current.record.runway.lda.value }} {{ runway.current.record.runway.lda.unit }}
+        <div><dt>LDA <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('lda')" :disabled="!runway.canToggleFields" @click="runway.toggleField('lda')">{{ runway.isFieldVerified('lda') ? 'Verified' : 'Unverified' }}<span class="sr-only"> LDA</span></button></dt><dd>{{ runway.current.record.runway.lda.value }} {{ runway.current.record.runway.lda.unit }}
           <span class="normalized">({{ runway.current.display.ldaM }} m)</span></dd></div>
-        <div v-if="runway.current.record.runway.toda"><dt>TODA</dt><dd>{{ runway.current.record.runway.toda.value }} {{ runway.current.record.runway.toda.unit }}
+        <div v-if="runway.current.record.runway.toda"><dt>TODA <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('toda')" :disabled="!runway.canToggleFields" @click="runway.toggleField('toda')">{{ runway.isFieldVerified('toda') ? 'Verified' : 'Unverified' }}<span class="sr-only"> TODA</span></button></dt><dd>{{ runway.current.record.runway.toda.value }} {{ runway.current.record.runway.toda.unit }}
           <span class="normalized">({{ runway.current.display.todaM }} m)</span></dd></div>
-        <div v-if="runway.current.record.runway.asda"><dt>ASDA (as declared)</dt><dd>{{ runway.current.record.runway.asda.value }} {{ runway.current.record.runway.asda.unit }}</dd></div>
-        <div v-if="runway.current.record.runway.slope"><dt>Declared slope</dt><dd>{{ runway.current.record.runway.slope.percent }} % {{ runway.current.record.runway.slope.direction === 'up' ? 'up' : 'down' }} (pilot-declared, unverified)</dd></div>
-        <div><dt>Field elevation</dt><dd>{{ runway.current.record.runway.fieldElevation.value }} {{ runway.current.record.runway.fieldElevation.unit }}
+        <div v-if="runway.current.record.runway.asda"><dt>ASDA (as declared) <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('asda')" :disabled="!runway.canToggleFields" @click="runway.toggleField('asda')">{{ runway.isFieldVerified('asda') ? 'Verified' : 'Unverified' }}<span class="sr-only"> ASDA (as declared)</span></button></dt><dd>{{ runway.current.record.runway.asda.value }} {{ runway.current.record.runway.asda.unit }}</dd></div>
+        <div v-if="runway.current.record.runway.slope"><dt>Declared slope <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('slope')" :disabled="!runway.canToggleFields" @click="runway.toggleField('slope')">{{ runway.isFieldVerified('slope') ? 'Verified' : 'Unverified' }}<span class="sr-only"> Declared slope</span></button></dt><dd>{{ runway.current.record.runway.slope.percent }} % {{ runway.current.record.runway.slope.direction === 'up' ? 'up' : 'down' }} (pilot-declared)</dd></div>
+        <div><dt>Field elevation <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('fieldElevation')" :disabled="!runway.canToggleFields" @click="runway.toggleField('fieldElevation')">{{ runway.isFieldVerified('fieldElevation') ? 'Verified' : 'Unverified' }}<span class="sr-only"> Field elevation</span></button></dt><dd>{{ runway.current.record.runway.fieldElevation.value }} {{ runway.current.record.runway.fieldElevation.unit }}
           <span class="normalized">({{ runway.current.record.runway.fieldElevation.unit === 'ft' ? `${runway.current.display.fieldElevationM} m` : `${runway.current.display.fieldElevationFt} ft` }})</span></dd></div>
-        <div><dt>Surface</dt><dd>{{ surfaceTypeLabels[runway.current.record.runway.surface.type] }} · {{ conditionLabel }}<span v-if="runway.current.record.runway.surface.snowType"> · {{ runway.current.record.runway.surface.snowType === 'powder' ? 'powder' : 'normal / moist' }} snow</span><span v-if="runway.current.record.runway.surface.dampConfirmed"> · damp grass confirmed by pilot (no standing water)</span><span v-if="runway.current.record.runway.surface.depthCm !== undefined"> · depth {{ runway.current.record.runway.surface.depthCm }} cm (pilot-entered)</span><span v-if="runway.current.record.weatherSurface"> · {{ runway.current.record.weatherSurface.source ?? 'METAR' }}{{ runway.current.record.weatherSurface.source === 'manual METAR' ? '' : ' via wxdecoder.com' }} {{ runway.current.record.weatherSurface.station }} · {{ runway.current.record.weatherSurface.time }} <span v-if="runway.current.record.weatherSurface.source === 'TAF'"> · valid {{ runway.current.record.weatherSurface.validFrom }} to {{ runway.current.record.weatherSurface.validTo }}</span> (saved weather; verify current conditions)</span></dd></div>
+        <div><dt>Surface <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('surface')" :disabled="!runway.canToggleFields" @click="runway.toggleField('surface')">{{ runway.isFieldVerified('surface') ? 'Verified' : 'Unverified' }}<span class="sr-only"> Surface</span></button></dt><dd>{{ surfaceTypeLabels[runway.current.record.runway.surface.type] }} · {{ conditionLabel }}<span v-if="runway.current.record.runway.surface.snowType"> · {{ runway.current.record.runway.surface.snowType === 'powder' ? 'powder' : 'normal / moist' }} snow</span><span v-if="runway.current.record.runway.surface.dampConfirmed"> · damp grass confirmed by pilot (no standing water)</span><span v-if="runway.current.record.runway.surface.depthCm !== undefined"> · depth {{ runway.current.record.runway.surface.depthCm }} cm (pilot-entered)</span><span v-if="runway.current.record.weatherSurface"> · {{ runway.current.record.weatherSurface.source ?? 'METAR' }}{{ runway.current.record.weatherSurface.source === 'manual METAR' ? '' : ' via wxdecoder.com' }} {{ runway.current.record.weatherSurface.station }} · {{ runway.current.record.weatherSurface.time }} <span v-if="runway.current.record.weatherSurface.source === 'TAF'"> · valid {{ runway.current.record.weatherSurface.validFrom }} to {{ runway.current.record.weatherSurface.validTo }}</span> (saved weather; verify current conditions)</span></dd></div>
       </dl>
       <p role="status" data-testid="runway-verification">
         <strong>Pilot verification:</strong>
-        <template v-if="runway.verification.state === 'verified'">Verified against the entered source on {{ runway.verification.verifiedAt }} (UTC). Any edit or the declared expiry ends it.</template>
+        <template v-if="runway.verification.state === 'verified'">Verified against the entered source on {{ runway.verification.verifiedAt }} (UTC). Editing a field ends its verification; expiry ends all verification.</template>
         <template v-else-if="runway.verification.state === 'expired'">Expired with the declared expiry date ({{ runway.verification.verifiedAt }} UTC). Unverified.</template>
         <template v-else>Not verified.</template>
       </p>
@@ -485,8 +494,7 @@ if (!runway.loaded) runway.load()
       <p class="hint">Converted values use 1 ft = 0.3048 m; available distances are rounded down.</p>
     </section>
     <p role="status" class="assessment"><strong>Manual runway declaration.</strong>
-      Comparisons appear in Performance only when the source and current inputs support them.
-      Verify the declared distances and applicable aircraft manual; no Go/No-Go decision is provided.</p>
+      Verify distances against the POH/AFM; no Go/No-Go decision.</p>
   </form>
 </template>
 
@@ -519,6 +527,7 @@ button { cursor: pointer; font-weight: 600; }
 .summary { border-left: 4px solid var(--color-primary); padding-left: .75rem; display: grid; gap: .5rem; overflow-wrap: anywhere; }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: .75rem; margin: 0; }
 dt { font-weight: 600; }
+.verify-field { display: block; font-size: .85rem; margin-top: .25rem; }
 dd { margin: .25rem 0 0; font-size: 1.25rem; font-weight: 700; }
 .normalized { font-size: 1rem; font-weight: 400; }
 .hint { font-size: .95rem; }

@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('Airport navigation saves and edits a manual runway offline', async ({ page, context }, info) => {
   await page.goto('/')
@@ -16,7 +19,7 @@ test('Airport navigation saves and edits a manual runway offline', async ({ page
   await expect(runway).toContainText('User-entered — not validated against airport data.')
   await expect(runway).toContainText('No airport database or online lookup is used.')
   await context.setOffline(true)
-  await runway.locator('#manual-runway-aerodrome').fill('TEST')
+  await runway.locator('#manual-runway-icao').fill('TEST')
   await runway.locator('#manual-runway-designator').fill('09')
   await runway.locator('#manual-runway-tora').fill('1000')
   await runway.locator('#manual-runway-lda').fill('900')

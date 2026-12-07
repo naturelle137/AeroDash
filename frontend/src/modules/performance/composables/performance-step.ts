@@ -62,7 +62,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   const temperatureResolved = computed(() => {
     const entered = resolveScalar(temperature.value, weather.temperature)
     const metar = weather.currentMetar
-    if (entered.source !== 'none' || !metar?.values.temperature || runway.current?.record.runway.aerodrome !== metar.station) return { ...entered, unit: entered.source === 'weather' ? weather.temperatureUnit : temperatureUnit.value }
+    if (entered.source !== 'none' || !metar?.values.temperature || runway.current?.record.runway.icao !== metar.station) return { ...entered, unit: entered.source === 'weather' ? weather.temperatureUnit : temperatureUnit.value }
     return { value: metar.values.temperature, unit: '°C' as const, source: 'metar' as const, station: metar.station, time: metar.time }
   })
   const temperatureProvenance = computed(() => {
@@ -70,7 +70,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (source === 'manual') return 'Manual entry here overrides the Weather value.'
     if (source === 'metar' && temperatureResolved.value.source === 'metar') return `METAR ${temperatureResolved.value.station} via wxdecoder.com, observed ${temperatureResolved.value.time} (retrieved, unverified).`
     if (source === 'none') return 'Not entered. Enter temperature here or in Weather.'
-    return `From Weather (${weather.sourceOf('temperature') ?? 'manual entry'}${weather.sourceOf('temperature') ? '; retrieved, unverified' : ''}).`
+    return `From Weather (${weather.sourceOf('temperature') ?? 'manual entry'}${weather.sourceOf('temperature') ? weather.verified.temperature ? '; retrieved, verified by pilot' : '; retrieved, unverified' : ''}).`
   })
   const showPaErrors = ref(false)
   // Only a valid, explicitly entered value is judged; blank or invalid text keeps the existing input validation.
@@ -205,21 +205,22 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
       const dateError = validation.status === 'invalid' ? validation.errors.effectiveDate || validation.errors.expiryDate : undefined
       return { status: 'unavailable', reason: `${reason} Unsaved source: ${source.trim() || 'Unknown'} (user-declared, unverified); effective: ${effectiveDate || 'Unknown'}; expiry (inclusive): ${expiryDate || 'Unknown'}. Unsaved declaration date check: ${runway.assessmentDate || 'Invalid date'}: ${selected}; device date ${runway.today}: ${device}.${dateError ? ` Date check unavailable: ${dateError}` : ''}${!runway.automaticDate && selected !== device ? ' The selected and device date checks differ; confirm the intended date.' : ''} Pilot-declared dates only; source currency is unverified and NOTAM/SUP coverage is unknown.` }
     }
-    const { aerodrome, airportName, designator, tora, lda, toda, asda, slope, fieldElevation, surface, source, effectiveDate, expiryDate } = declared.record.runway
+    const { aerodrome, airportName, designator, heading, tora, lda, toda, asda, slope, fieldElevation, surface, source, effectiveDate, expiryDate } = declared.record.runway
     const dateChecksDiffer = !runway.automaticDate && runwayFreshness(declared.record.runway, runway.assessmentDate) !== runwayFreshness(declared.record.runway, runway.today)
     const condition = SURFACE_CONDITIONS[surface.type].find((option) => option.value === surface.condition)?.label ?? surface.condition
     const elevationOther = fieldElevation.unit === 'ft' ? `${declared.display.fieldElevationM} m` : `${declared.display.fieldElevationFt} ft`
     return {
       status: 'declared',
       ...(runway.verification.state === 'verified' ? { verifiedAt: runway.verification.verifiedAt } : {}),
-      label: `${aerodrome}${airportName ? ` (${airportName})` : ''} — runway ${designator}`,
+      label: `${aerodrome}${airportName && airportName !== aerodrome ? ` (${airportName})` : ''} — runway ${designator}`,
       rows: [
-        { label: 'TORA', value: `${tora.value} ${tora.unit} (${declared.display.toraM} m)` },
-        { label: 'LDA', value: `${lda.value} ${lda.unit} (${declared.display.ldaM} m)` },
-        ...(toda ? [{ label: 'TODA', value: `${toda.value} ${toda.unit} (${declared.display.todaM} m)` }] : []),
-        ...(asda ? [{ label: 'ASDA (as declared)', value: `${asda.value} ${asda.unit}` }] : []),
-        ...(slope ? [{ label: 'Declared slope', value: `${slope.percent} % ${slope.direction} (pilot-declared, unverified)` }] : []),
-        { label: 'Field elevation', value: `${fieldElevation.value} ${fieldElevation.unit} (${elevationOther})` },
+        ...(heading ? [{ label: 'Heading', verified: runway.isFieldVerified('heading'), value: `${heading}°` }] : []),
+        { label: 'TORA', verified: runway.isFieldVerified('tora'), value: `${tora.value} ${tora.unit} (${declared.display.toraM} m)` },
+        { label: 'LDA', verified: runway.isFieldVerified('lda'), value: `${lda.value} ${lda.unit} (${declared.display.ldaM} m)` },
+        ...(toda ? [{ label: 'TODA', verified: runway.isFieldVerified('toda'), value: `${toda.value} ${toda.unit} (${declared.display.todaM} m)` }] : []),
+        ...(asda ? [{ label: 'ASDA (as declared)', verified: runway.isFieldVerified('asda'), value: `${asda.value} ${asda.unit}` }] : []),
+        ...(slope ? [{ label: 'Declared slope', verified: runway.isFieldVerified('slope'), value: `${slope.percent} % ${slope.direction} (pilot-declared)` }] : []),
+        { label: 'Field elevation', verified: runway.isFieldVerified('fieldElevation'), value: `${fieldElevation.value} ${fieldElevation.unit} (${elevationOther})` },
         { label: 'Source reference', value: `${source ?? 'Unknown'} (user-declared, unverified)` },
         { label: 'Pilot verification', value: runway.verification.state === 'verified' ? `Verified against the entered source on ${runway.verification.verifiedAt} (UTC)` : runway.verification.state === 'expired' ? `Expired with the declared expiry date (verified ${runway.verification.verifiedAt} UTC)` : 'Not verified' },
         { label: 'Declared effective date', value: effectiveDate ?? 'Unknown' },
@@ -233,7 +234,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
           { label: 'Device-date days to declared effect', value: daysToDeclaredEffect(declared.record.runway, runway.today)?.toString() ?? 'Unknown' },
           { label: 'Device-date days to declared expiry', value: daysToDeclaredExpiry(declared.record.runway, runway.today)?.toString() ?? 'Unknown' },
         ] : []),
-        { label: 'Surface', value: `${surface.type === 'paved' ? 'Paved' : surface.type === 'grass' ? 'Grass' : 'Other / legacy unpaved'} · ${condition}${surface.snowType === undefined ? '' : ` · ${surface.snowType === 'powder' ? 'powder' : 'normal / moist'} snow`}${surface.depthCm === undefined ? '' : ` · depth ${surface.depthCm} cm (pilot-entered)`}${surface.dampConfirmed ? ' · damp grass confirmed by pilot (no standing water)' : ''}` },
+        { label: 'Surface', verified: runway.isFieldVerified('surface'), value: `${surface.type === 'paved' ? 'Paved' : surface.type === 'grass' ? 'Grass' : 'Other / legacy unpaved'} · ${condition}${surface.snowType === undefined ? '' : ` · ${surface.snowType === 'powder' ? 'powder' : 'normal / moist'} snow`}${surface.depthCm === undefined ? '' : ` · depth ${surface.depthCm} cm (pilot-entered)`}${surface.dampConfirmed ? ' · damp grass confirmed by pilot (no standing water)' : ''}` },
       ],
       note: `User-entered, not airport-validated. ${runway.automaticDate ? 'The check date follows the device’s local date; check the device date.' : 'The selected check date does not advance automatically; confirm it for your flight.'} ${dateChecksDiffer ? 'The selected and device date checks differ; confirm the intended date. ' : ''}NOTAM/SUP coverage is unknown; check declared dates and restrictions against official sources. Converted available distances are rounded down.`,
     }

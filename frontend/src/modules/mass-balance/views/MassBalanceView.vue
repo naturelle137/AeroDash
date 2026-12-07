@@ -640,7 +640,8 @@ const categoryLimits = computed(() => {
   const def = store.activeCategoryDef
   const aircraft = store.aircraft
   if (!def || !aircraft) return null
-  const { massUnit } = parseSourceUnit(aircraft.sourceUnit)
+  const massUnit = parseSourceUnit(aircraft.sourceUnit)?.massUnit
+  if (!massUnit) return null
   return {
     maxTakeoffMass: normalizeMassToKg(def.maxTakeoffMass, massUnit),
     maxZeroFuelMass:
@@ -784,7 +785,7 @@ const forecastSelection = ref<{ location: string; time: number; forecast: MetarV
 const weatherInputs = useWeatherInputsStore()
 const effectiveWind = computed(() => {
   const resolved = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
-  const retrieved = resolved.source === 'weather' && weatherInputs.sourceOf('wind') !== null
+  const retrieved = resolved.source === 'weather' && weatherInputs.windFieldSource('windDirection') !== null
   return { runwayHeading: windInput.value.runwayHeading, ...resolved.value, runwayReference: windInput.value.runwayReference ?? 'not-stated', windReference: retrieved ? 'true' as const : windInput.value.windReference ?? 'not-stated', variation: windInput.value.variation ?? '', ...(windInput.value.variationDirection ? { variationDirection: windInput.value.variationDirection } : {}) }
 })
 
@@ -796,7 +797,7 @@ function exportFlightPreparation(): void {
     aircraft: aircraft ? { id: aircraft.id, registration: aircraft.registration, manufacturer: profile?.manufacturer ?? '', model: profile?.model ?? '' } : null,
     massBalance: {
       category: store.activeCategory,
-      stations: store.stations.map(s => ({ name: s.name, unit: aircraft?.loadPoints[s.index]?.unit || parseSourceUnit(aircraft?.sourceUnit ?? '').massUnit, weight: s.weight, touched: s.touched })),
+      stations: store.stations.map(s => ({ name: s.name, unit: aircraft?.loadPoints[s.index]?.unit || (parseSourceUnit(aircraft?.sourceUnit ?? '')?.massUnit ?? ''), weight: s.weight, touched: s.touched })),
     },
     entries: flightPrepDraft.snapshotEntries(),
     electric: isElectric.value ? { available: electricPlanning.available.value, power: electricPlanning.power.value, minutes: electricPlanning.minutes.value, reserveMinutes: electricPlanning.reserveMinutes.value } : null,
@@ -816,23 +817,26 @@ const printSource = computed(() => {
   const runway = useManualRunwayStore().current?.record.runway
   const entered = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
   const metar = weatherInputs.currentMetarWind
-  const fallback = entered.source === 'none' && metar && runway?.aerodrome === metar.station ? metar : null
+  const fallback = entered.source === 'none' && metar && runway?.icao === metar.station ? metar : null
   const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: windInput.value.gustSpeed?.trim() ? windInput.value.gustSpeed : metar!.wind.gust ?? '' } : entered.value
-  const retrieved = fallback !== null || (entered.source === 'weather' && weatherInputs.sourceOf('wind') !== null)
+  const retrieved = fallback !== null || (entered.source === 'weather' && weatherInputs.windFieldSource('windDirection') !== null)
   // A pilot-typed gust always wins; otherwise a gust is retrieved exactly when its wind is.
-  const gustSource: 'pilot' | 'retrieved' = !windInput.value.gustSpeed?.trim() && retrieved ? 'retrieved' : 'pilot'
+  const gustSource: 'pilot' | 'retrieved' = !windInput.value.gustSpeed?.trim() && (fallback !== null || (entered.source === 'weather' && !!weatherInputs.windFieldSource('gustSpeed'))) ? 'retrieved' : 'pilot'
   const input: WindComponentInput = { ...wind, runwayHeading: windInput.value.runwayHeading.trim() || (runway?.heading === undefined ? '' : String(runway.heading)),
     runwayReference: windInput.value.runwayReference ?? 'not-stated', windReference: retrieved ? 'true' : windInput.value.windReference ?? 'not-stated', variation: windInput.value.variation ?? '', variationDirection: windInput.value.variationDirection }
   const windSource = fallback ? `METAR ${fallback.station} via wxdecoder.com, observed ${fallback.time}` : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? 'Manual Weather entry; time unavailable' : entered.source === 'manual' ? 'Manual Performance entry; time unavailable' : 'Unavailable'
   const temperature = performanceStep.temperatureResolved.value.value.trim()
   const qnh = performanceStep.pa.effectiveDraft.value
+  const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'
+  const copiedWind = entered.source === 'weather' && !!weatherInputs.sourceOf('wind')
   return { ...mbSource.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: computeWindComponents(input), gustSource },
     weather: [
-      { label: 'Temperature', value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit} [UNVERIFIED]` : 'Unavailable', source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('unverified') ? '' : 'Source time unavailable.'}` : 'Unavailable' },
-      { label: 'QNH', value: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit} [UNVERIFIED]` : 'Unavailable or not used', source: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('unverified') ? '' : 'Source time unavailable.'}` : 'Unavailable or not used' },
-      { label: 'Wind', value: wind.windSpeed.trim() ? `${wind.windDirection ? `${wind.windDirection}°` : Number(wind.windSpeed.replace(',', '.')) === 0 ? 'Calm' : 'Direction unavailable'} / ${wind.windSpeed} ${wind.unit} [UNVERIFIED]` : 'Unavailable', source: windSource },
-      { label: 'Gust', value: wind.gustSpeed.trim() ? `${wind.gustSpeed} ${wind.unit} [UNVERIFIED]` : 'Unavailable', source: wind.gustSpeed.trim() ? (gustSource === 'retrieved' ? `${windSource} (retrieved, unverified)` : 'Manual entry; time unavailable') : 'Unavailable' },
+      { label: 'Temperature', value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit}${marker(performanceStep.temperatureResolved.value.source === 'weather' && !!weatherInputs.sourceOf('temperature') && weatherInputs.verified.temperature)}` : 'Unavailable', source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('retrieved') ? '' : 'Source time unavailable.'}` : 'Unavailable' },
+      { label: 'QNH', value: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}${marker(!performanceStep.pa.draft.qnh.trim() && !!weatherInputs.sourceOf('qnh') && weatherInputs.verified.qnh)}` : 'Unavailable or not used', source: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('retrieved') ? '' : 'Source time unavailable.'}` : 'Unavailable or not used' },
+      { label: 'Wind direction', value: wind.windSpeed.trim() ? wind.windDirection ? `${wind.windDirection}°${marker(copiedWind && !!weatherInputs.windFieldSource('windDirection') && weatherInputs.verified.windDirection)}` : Number(wind.windSpeed.replace(',', '.')) === 0 ? `Calm${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : 'Direction unavailable' : 'Unavailable', source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource(wind.windDirection ? 'windDirection' : 'windSpeed')) ? windSource : 'Manual entry; time unavailable' },
+      { label: 'Wind speed', value: wind.windSpeed.trim() ? `${wind.windSpeed} ${wind.unit}${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : 'Unavailable', source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource('windSpeed')) ? windSource : 'Manual entry; time unavailable' },
+      { label: 'Gust', value: wind.gustSpeed.trim() ? `${wind.gustSpeed} ${wind.unit}${marker(copiedWind && gustSource === 'retrieved' && weatherInputs.verified.gustSpeed)}` : 'Unavailable', source: wind.gustSpeed.trim() ? (gustSource === 'retrieved' ? `${windSource} (retrieved)` : 'Manual entry; time unavailable') : 'Unavailable' },
     ] }
 })
 
@@ -1443,7 +1447,7 @@ function onStartDemo(): void {
                 v-for="station in stations"
                 :key="station.index"
                 :station="station"
-                :unit="store.aircraft?.loadPoints[station.index]?.unit || parseSourceUnit(store.aircraft?.sourceUnit ?? '').massUnit"
+                :unit="store.aircraft?.loadPoints[station.index]?.unit || parseSourceUnit(store.aircraft?.sourceUnit ?? '')?.massUnit"
                 :unusable-fuel="store.aircraft?.loadPoints[station.index]?.fuelTank?.unusableFuel ?? 0"
                 :max-capacity="store.aircraft?.loadPoints[station.index]?.fuelTank
                   ? (store.aircraft?.loadPoints[station.index]?.operationalLimit ?? null)

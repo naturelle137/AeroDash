@@ -52,7 +52,7 @@ Then('the synthetic METAR is displayed at {string}', async ({ page, $testInfo },
   await page.unroute('https://wxdecoder.com/api/wx/EDDF')
   await page.route('https://wxdecoder.com/api/wx/EDDF', route => route.fulfill({ json: { metar: { station: 'EDDF', raw: `EDDF ${stamp} 17004KT 9999 -RA BKN020 12/08 Q1013`, reportTime: time.toISOString(), reportTimeKnown: true } }, headers: { 'access-control-allow-origin': '*' } }))
   const runway = page.locator('form[aria-labelledby="manual-runway-heading"]')
-  await runway.getByLabel('Aerodrome', { exact: true }).fill('EDDF')
+  await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDDF')
   await runway.getByLabel('Runway designator', { exact: true }).fill('18')
   await runway.getByLabel('TORA — takeoff run available').fill('1000')
   await runway.getByLabel('LDA — landing distance available').fill('1000')

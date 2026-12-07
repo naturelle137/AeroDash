@@ -23,7 +23,7 @@ it('includes unknown dates for an unsaved identified runway in the briefing pres
     expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining('Unsaved source: Synthetic source (user-declared, unverified); effective: Unknown; expiry (inclusive): Unknown') })
     expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining(': unknown; device date') })
     runway.draft.source = ''
-    runway.draft.aerodrome = 'TEST'
+    runway.draft.icao = 'TEST'
     expect(step.presentation.value.runway).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('Unsaved declaration date check:') })
     expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining('source currency is unverified and NOTAM/SUP coverage is unknown') })
     expect(step.presentation.value.runway).toMatchObject({ reason: expect.stringContaining(': unknown; device date') })
@@ -53,7 +53,7 @@ it('presents the saved source reference as user-declared and unverified', () => 
   scope.run(() => {
     const runway = useManualRunwayStore(); runway.load()
     const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
-    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry', source: 'Synthetic chart' })
+    Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry', source: 'Synthetic chart' })
     expect(runway.save()).toBe(true)
     expect(step.presentation.value.runway).toMatchObject({ status: 'declared', rows: expect.arrayContaining([{ label: 'Source reference', value: 'Synthetic chart (user-declared, unverified)' }]) })
     runway.draft.source = ''
@@ -67,7 +67,7 @@ it('carries the selected declared-date check into performance and invalidates it
   const scope = effectScope()
   scope.run(() => {
     const runway = useManualRunwayStore(); runway.load()
-    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry', effectiveDate: '2026-01-01', expiryDate: '2026-12-31' })
+    Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry', effectiveDate: '2026-01-01', expiryDate: '2026-12-31' })
     expect(runway.save()).toBe(true)
     const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
     runway.selectAssessmentDate('2027-01-01')
@@ -202,7 +202,7 @@ it('persists preferences while new sessions clear numeric PA/QNH and preserves r
   const scope = effectScope()
   scope.run(() => {
     const runway = useManualRunwayStore(); runway.load()
-    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', lda: '900', fieldElevation: '1000', surfaceType: 'paved', surfaceCondition: 'dry' })
+    Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', lda: '900', fieldElevation: '1000', surfaceType: 'paved', surfaceCondition: 'dry' })
     runway.draft.toraUnit = 'ft'
     runway.draft.fieldElevationUnit = 'm'
     expect(runway.draft.tora).toBe('3280.8399')
@@ -368,7 +368,7 @@ it('uses current matching METAR fields independently without replacing pilot ent
   const scope = effectScope()
   scope.run(() => {
     const runway = useManualRunwayStore(); runway.load()
-    Object.assign(runway.draft, { aerodrome: 'EDDF', designator: '18', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
+    Object.assign(runway.draft, { icao: 'EDDF', designator: '18', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
     expect(runway.save()).toBe(true)
     const weather = useWeatherInputsStore()
     const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
@@ -467,13 +467,13 @@ it('copies the declared slope only on request and withdraws it when the runway c
   const scope = effectScope()
   scope.run(() => {
     const runway = useManualRunwayStore(); runway.load()
-    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1.5', slopeDirection: 'down', asda: '950', asdaUnit: 'm' })
+    Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1.5', slopeDirection: 'down', asda: '950', asdaUnit: 'm' })
     expect(runway.save()).toBe(true)
     const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
     expect(step.declaredSlope.value).toMatchObject({ text: '-1.5' })
     expect(step.corrections.takeoff.slope).toBe('')
     expect(step.corrections.landing.slope).toBe('')
-    expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([{ label: 'ASDA (as declared)', value: '950 m' }, expect.objectContaining({ label: 'Declared slope' })]) })
+    expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([expect.objectContaining({ label: 'ASDA (as declared)', value: '950 m' }), expect.objectContaining({ label: 'Declared slope' })]) })
     step.applyDeclaredSlope('takeoff')
     expect(step.corrections.takeoff.slope).toBe('-1.5')
     expect(step.corrections.landing.slope).toBe('')
@@ -489,7 +489,7 @@ it('keeps a slope the pilot typed when the runway changes', () => {
   const scope = effectScope()
   scope.run(() => {
     const runway = useManualRunwayStore(); runway.load()
-    Object.assign(runway.draft, { aerodrome: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1', slopeDirection: 'up' })
+    Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1', slopeDirection: 'up' })
     runway.save()
     const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
     step.applyDeclaredSlope('landing')
@@ -504,7 +504,7 @@ it('yields no distances for invalid Fahrenheit, slope or ASDA entries and recove
   const scope = effectScope()
   scope.run(() => {
     const runway = useManualRunwayStore(); runway.load()
-    const valid = { aerodrome: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1', slopeDirection: 'up', asda: '950', asdaUnit: 'm' }
+    const valid = { icao: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1', slopeDirection: 'up', asda: '950', asdaUnit: 'm' }
     Object.assign(runway.draft, valid)
     expect(runway.save()).toBe(true)
     const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 900, origin: 'M&B' } }))

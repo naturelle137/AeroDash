@@ -18,7 +18,7 @@ beforeEach(() => {
 // Synthetic values only; no published aerodrome declaration.
 function enter(store: ReturnType<typeof useManualRunwayStore>) {
   Object.assign(store.draft, {
-    aerodrome: 'TEST', designator: '18', toraUnit: 'ft', tora: '3280', lda: '1000', ldaUnit: 'm',
+    icao: 'TEST', designator: '18', toraUnit: 'ft', tora: '3280', lda: '1000', ldaUnit: 'm',
     fieldElevation: '-100', fieldElevationUnit: 'ft', surfaceType: 'unpaved', surfaceCondition: 'damaged-turf',
   })
 }
@@ -73,7 +73,7 @@ it('is erased by the real Privacy wipe in the same Pinia instance, not only in a
   expect(useManualRunwayStore()).toBe(store)
   expect(store.saved).toBeNull()
   expect(store.current).toBeNull()
-  expect(store.draft.aerodrome).toBe('')
+  expect(store.draft.icao).toBe('')
   expect(store.storageError).toBeNull()
   wrapper.unmount()
 
@@ -105,10 +105,22 @@ it('keeps the saved runway untouched by save/clear attempts during a demo and dr
   expect(store.saved?.savedAt).toBe('2026-11-12T08:00:00.000Z')
 })
 
+it('does not match station weather for rejected ICAO input', () => {
+  const store = useManualRunwayStore()
+  store.load()
+  store.draft.surfaceType = 'paved'
+  store.updateWeather({ station: 'SSAB', time: '2026-11-21T16:30:00Z', liquid: true })
+  for (const icao of ['ßab', 'ﬁab', '\u0000SSAB']) {
+    store.draft.icao = icao
+    expect(store.draft.surfaceCondition).toBe('')
+    expect(store.weatherSurface).toBeNull()
+  }
+})
+
 it('defaults only an empty matching runway and preserves a pilot override', () => {
   const store = useManualRunwayStore()
   store.load()
-  store.draft.aerodrome = 'EDDF'
+  store.draft.icao = 'EDDF'
   store.draft.surfaceType = 'paved'
   const report = { station: 'EDDF', time: '2026-11-21T16:30:00Z', liquid: true }
   store.updateWeather(report)
@@ -124,17 +136,39 @@ it('defaults only an empty matching runway and preserves a pilot override', () =
   store.updateWeather(report)
   expect(store.draft.surfaceCondition).toBe('')
   store.load()
-  store.draft.aerodrome = 'EDDF'
+  store.draft.icao = 'EDDF'
   store.draft.surfaceType = 'paved'
   store.updateWeather(null)
   store.updateWeather(report)
   store.updateWeather(null)
   expect(store.draft.surfaceCondition).toBe('')
-  store.draft.aerodrome = 'EDDM'
+  store.draft.icao = 'EDDM'
   store.updateWeather(report)
   expect(store.draft.surfaceCondition).toBe('')
 })
 
+it('gives a strip without an ICAO indicator no automatic weather match', () => {
+  const store = useManualRunwayStore()
+  store.load()
+  store.draft.noIcao = true
+  store.draft.airportName = 'EDDF'
+  store.draft.surfaceType = 'paved'
+  store.updateWeather({ station: 'EDDF', time: '2026-11-21T16:30:00Z', liquid: true })
+  expect(store.draft.surfaceCondition).toBe('')
+  expect(store.weatherSurface).toBeNull()
+})
+
+it('drops a weather default when the indicator changes to another aerodrome', () => {
+  const store = useManualRunwayStore()
+  store.load()
+  store.draft.icao = 'EDDF'
+  store.draft.surfaceType = 'paved'
+  store.updateWeather({ station: 'EDDF', time: '2026-11-21T16:30:00Z', liquid: true })
+  expect(store.draft.surfaceCondition).toBe('wet')
+  store.draft.icao = 'EDDM'
+  expect(store.draft.surfaceCondition).toBe('')
+  expect(store.weatherSurface).toBeNull()
+})
 
 it('persists weather provenance and removes it on a pilot surface override', () => {
   const store = useManualRunwayStore()
@@ -142,7 +176,7 @@ it('persists weather provenance and removes it on a pilot surface override', () 
   enter(store)
   store.draft.surfaceCondition = ''
   store.load()
-  Object.assign(store.draft, { aerodrome: 'EDDF', designator: '18', tora: '1000', toraUnit: 'm', lda: '1000', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved' })
+  Object.assign(store.draft, { icao: 'EDDF', designator: '18', tora: '1000', toraUnit: 'm', lda: '1000', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved' })
   store.updateWeather({ station: 'EDDF', time: '2026-11-21T16:30:00.000Z', liquid: true })
   expect(store.save()).toBe(true)
   setActivePinia(createPinia())
@@ -150,7 +184,7 @@ it('persists weather provenance and removes it on a pilot surface override', () 
   restored.load()
   expect(restored.current?.record.weatherSurface).toEqual({ station: 'EDDF', time: '2026-11-21T16:30:00.000Z' })
   const recent = restored.recent[0]!
-  restored.draft.aerodrome = 'TEST'
+  restored.draft.icao = 'TEST'
   expect(restored.save()).toBe(true)
   restored.selectRecent(recent)
   expect(restored.current?.record.weatherSurface).toEqual({ station: 'EDDF', time: '2026-11-21T16:30:00.000Z' })
@@ -162,7 +196,7 @@ it('persists weather provenance and removes it on a pilot surface override', () 
 it('shares TAF defaults, retains METAR priority, and saves TAF validity without replacing pilot choices', () => {
   const store = useManualRunwayStore()
   store.load()
-  Object.assign(store.draft, { aerodrome: 'EDDF', designator: '18', tora: '1000', toraUnit: 'm', lda: '1000', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved' })
+  Object.assign(store.draft, { icao: 'EDDF', designator: '18', tora: '1000', toraUnit: 'm', lda: '1000', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved' })
   const forecast = { source: 'TAF' as const, station: 'EDDF', time: '2026-11-21T11:00:00.000Z', validFrom: '2026-11-21T12:00:00.000Z', validTo: '2026-11-22T18:00:00.000Z', liquid: true }
   store.updateForecast({ ...forecast, station: 'EDDM' })
   expect(store.draft.surfaceCondition).toBe('')
@@ -193,7 +227,7 @@ it('shares TAF defaults, retains METAR priority, and saves TAF validity without 
 it('retains a pilot confirmation of the suggested wet value after forecast withdrawal', () => {
   const store = useManualRunwayStore()
   store.load()
-  store.draft.aerodrome = 'EDDF'
+  store.draft.icao = 'EDDF'
   store.draft.surfaceType = 'paved'
   store.updateForecast({ station: 'EDDF', time: '2026-11-21T11:00:00Z', source: 'TAF', validFrom: '2026-11-21T12:00:00Z', validTo: '2026-11-21T18:00:00Z', liquid: true })
   expect(store.draft.surfaceCondition).toBe('wet')
@@ -207,7 +241,7 @@ it('retains a pilot confirmation of the suggested wet value after forecast withd
 it('suggests soft ground only for explicit grass and preserves pilot choice', () => {
   const store = useManualRunwayStore()
   store.load()
-  store.draft.aerodrome = 'EDDF'
+  store.draft.icao = 'EDDF'
   store.draft.surfaceType = 'grass'
   const report = { station: 'EDDF', time: '2026-11-21T16:30:00.000Z', liquid: true, heavy: true }
   store.updateWeather(report)
@@ -217,7 +251,7 @@ it('suggests soft ground only for explicit grass and preserves pilot choice', ()
   store.updateWeather(report)
   expect(store.draft.surfaceCondition).toBe('wet-grass')
   store.clear()
-  store.draft.aerodrome = 'EDDF'
+  store.draft.icao = 'EDDF'
   store.draft.surfaceType = 'unpaved'
   expect(store.draft.surfaceCondition).toBe('wet-unpaved')
 })
@@ -239,8 +273,32 @@ it('persists a pilot verification with UTC time, bound to the record, and restor
   setActivePinia(createPinia())
   const reloaded = useManualRunwayStore()
   reloaded.load()
-  expect(reloaded.saved?.verification).toEqual({ verifiedAt: '2026-06-01T09:30:00.000Z', savedAt: '2026-06-01T08:00:00.000Z' })
+  expect(reloaded.saved?.verifiedFields?.tora).toBe('2026-06-01T09:30:00.000Z')
   expect(reloaded.verification.state).toBe('verified')
+})
+
+it('preserves other fields across a field edit, save and reload', () => {
+  const store = useManualRunwayStore()
+  store.load()
+  enterSourced(store)
+  store.save(new Date('2026-06-01T08:00:00.000Z'))
+  expect(store.verifyCurrent(new Date('2026-06-01T09:30:00.000Z'), 'tora')).toBe(true)
+  expect(store.isFieldVerified('tora')).toBe(true)
+  expect(store.isFieldVerified('lda')).toBe(false)
+  store.toggleField('tora')
+  expect(store.isFieldVerified('tora')).toBe(false)
+  store.toggleField('tora')
+  expect(store.isFieldVerified('tora')).toBe(true)
+  expect(store.verifyCurrent(new Date('2026-06-01T09:31:00.000Z'))).toBe(true)
+  store.draft.tora = '1100'
+  store.save(new Date('2026-06-01T10:00:00.000Z'))
+  expect(store.isFieldVerified('tora')).toBe(false)
+  expect(store.isFieldVerified('lda')).toBe(true)
+  setActivePinia(createPinia())
+  const reloaded = useManualRunwayStore()
+  reloaded.load()
+  expect(reloaded.isFieldVerified('tora')).toBe(false)
+  expect(reloaded.isFieldVerified('lda')).toBe(true)
 })
 
 it('clears the verification on any edit, even when the form is restored, and on a new save', () => {

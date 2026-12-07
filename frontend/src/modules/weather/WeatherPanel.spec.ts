@@ -11,7 +11,7 @@ describe('WeatherPanel', () => {
   it('validates input and displays an unchanged, attributed observation without changing the input', async () => {
     const now = new Date('2026-11-21T17:00:00Z')
     vi.useFakeTimers().setSystemTime(now)
-    const fetchMock = vi.fn<() => Promise<unknown>>().mockResolvedValue({ ok: true, json: async () => ({ metar: { raw: 'EDDF 211620Z AUTO 17004KT CAVOK', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }) })
+    const fetchMock = vi.fn<() => Promise<unknown>>().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(({ metar: { raw: 'EDDF 211620Z AUTO 17004KT CAVOK', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }))).body })
     vi.stubGlobal('fetch', fetchMock)
     const view = mount(WeatherPanel)
     const input = view.get('#weather-icao')
@@ -41,7 +41,7 @@ describe('WeatherPanel', () => {
 
   it('only emits a current value after the pilot explicitly chooses it', async () => {
     vi.useFakeTimers().setSystemTime(new Date('2026-11-21T17:00:00Z'))
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ metar: { raw: 'EDDF 211620Z 17004KT 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }) }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(({ metar: { raw: 'EDDF 211620Z 17004KT 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }))).body }))
     const view = mount(WeatherPanel)
     await view.get('#weather-icao').setValue('EDDF')
     await view.get('form').trigger('submit')
@@ -57,25 +57,45 @@ describe('WeatherPanel', () => {
     vi.useRealTimers()
   })
 
-  it('retains the applied METAR source and observation time until wind is edited', async () => {
+  it('offers verification only for copied values and keeps fields independent', async () => {
+    const store = useWeatherInputsStore()
+    const view = mount(WeatherPanel)
+    expect(view.find('input[type=checkbox]').exists()).toBe(false)
+    store.copyRetrieved('wind', { wind: { direction: '180', speed: '10', unit: 'kt', gust: '20' } }, 'Synthetic METAR')
+    await view.vm.$nextTick()
+    const boxes = view.findAll('input[type=checkbox]')
+    expect(boxes).toHaveLength(3)
+    await boxes[1]!.setValue(true)
+    expect(store.verified.windSpeed).toBe(true)
+    expect(store.verified.windDirection).toBeUndefined()
+    await view.get('#weather-wind-speed').setValue('11')
+    expect(view.findAll('input[type=checkbox]')).toHaveLength(1)
+    expect(store.verified.windSpeed).toBeUndefined()
+    view.unmount()
+  })
+
+  it('retains the applied METAR source and observation time for unedited wind fields', async () => {
     vi.useFakeTimers().setSystemTime(new Date('2026-11-21T17:00:00Z'))
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ metar: { raw: 'EDDF 211620Z 17004KT 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }) }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(({ metar: { raw: 'EDDF 211620Z 17004KT 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }))).body }))
     const store = useWeatherInputsStore()
     const view = mount(WeatherPanel, { attrs: { onApply: store.copyRetrieved } })
     await view.get('#weather-icao').setValue('EDDF')
     await view.get('form').trigger('submit')
     await flushPromises()
     await view.findAll('button').find(button => button.text().includes('Replace wind: METAR'))!.trigger('click')
-    expect(view.text()).toContain('wind source: METAR EDDF via wxdecoder.com, observed 2026-11-21T16:20:00.000Z (retrieved, unverified)')
+    expect(view.text()).toContain('wind source: METAR EDDF via wxdecoder.com, observed 2026-11-21T16:20:00.000Z (retrieved)')
     await view.get('#weather-wind-speed').setValue('5')
-    expect(view.text()).not.toContain('wind source:')
+    expect(view.text()).toContain('wind source:')
+    expect(view.text()).toContain('wind direction is true')
+    await view.get('#weather-wind-direction').setValue('180')
+    expect(view.text()).not.toContain('wind direction is true')
     view.unmount()
     vi.useRealTimers()
   })
 
   it('does not offer variable-direction wind while keeping other values available', async () => {
     vi.useFakeTimers().setSystemTime(new Date('2026-11-21T17:00:00Z'))
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ metar: { raw: 'EDDF 211620Z 18010KT 140V220 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }) }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(({ metar: { raw: 'EDDF 211620Z 18010KT 140V220 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }))).body }))
     const view = mount(WeatherPanel)
     await view.get('#weather-icao').setValue('EDDF')
     await view.get('form').trigger('submit')
@@ -104,9 +124,9 @@ describe('WeatherPanel', () => {
   it('distinguishes stale, empty, malformed and failed responses', async () => {
     vi.useFakeTimers().setSystemTime(new Date('2026-11-21T18:00:00Z'))
     const fetchMock = vi.fn<() => Promise<unknown>>()
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ metar: { raw: 'EDDF 211620Z AUTO', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ metar: null }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ metar: { raw: 'invalid', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }) })
+      .mockResolvedValueOnce({ ok: true, body: new Response(JSON.stringify(({ metar: { raw: 'EDDF 211620Z AUTO', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }))).body })
+      .mockResolvedValueOnce({ ok: true, body: new Response(JSON.stringify(({ metar: null }))).body })
+      .mockResolvedValueOnce({ ok: true, body: new Response(JSON.stringify(({ metar: { raw: 'invalid', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }))).body })
       .mockRejectedValueOnce(new Error('network'))
     vi.stubGlobal('fetch', fetchMock)
     const view = mount(WeatherPanel)
@@ -124,7 +144,7 @@ describe('WeatherPanel', () => {
 it('emits only fresh, structurally plausible present liquid precipitation', async () => {
   vi.useFakeTimers().setSystemTime(new Date('2026-11-21T17:00:00Z'))
   let raw = ''
-  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ metar: { raw, station: 'EDDF', reportTime: '2026-11-21T16:30:00Z', reportTimeKnown: true } }) })))
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, body: new Response(JSON.stringify(({ metar: { raw, station: 'EDDF', reportTime: '2026-11-21T16:30:00Z', reportTimeKnown: true } }))).body })))
   const view = mount(WeatherPanel)
   await view.get('#weather-icao').setValue('EDDF')
   for (const [body, expected] of [['17004KT 9999 -RA BKN020 10/08 Q1013 TEMPO 4000 BR', true], ['17004KT 9999 BKN020 10/08 Q1013 BECMG -RA', false], ['17004KT 9999 +SHRASN BKN020 10/08 Q1013', true], ['17004KT 9999 BKN020 10/08 Q1013', false], ['17004KT 9999 VCSHRA', null], ['17004KT 9999 RMK RA', null], ['17004KT 9999 RA GARBAGE', null], ['17004KT CAVOK RA', null], ['17004KT 9999 TEMPO RA', null], ['17004KT 9999 FZSNRA BKN020 10/08 Q1013', null], ['99904KT 9999 RA BKN020 10/08 Q1013', null], ['17004KT 9999 RA BKN020 10/08 Q0000', null], ['garbage RA', null]] as const) {
@@ -147,7 +167,7 @@ describe('WeatherPanel forecast with observation fallback', () => {
   const metar = { raw: 'EDDF 211620Z 17004KT 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true }
   async function load(data: { taf?: unknown; metar?: unknown }, tafStation = 'EDDF') {
     vi.useFakeTimers().setSystemTime(new Date('2026-11-21T17:00:00Z'))
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => data }))
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, body: new Response(JSON.stringify(data)).body })))
     const view = mount(WeatherPanel, { props: { selection: { location: 'EDDF', time: Date.parse('2026-11-21T17:30:00Z'), forecast: {} } } })
     const forms = view.findAll('form')
     for (const [index, id, station] of [[0, '#weather-icao', 'EDDF'], [1, '#taf-icao', tafStation]] as const) {
@@ -322,7 +342,7 @@ it('ignores a late response after unmount and preserves the remounted panel obse
   let resolveOld!: (value: unknown) => void
   const oldResponse = new Promise<unknown>(resolve => { resolveOld = resolve })
   const metar = { raw: 'EDDF 211620Z 17004KT CAVOK', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true }
-  vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(oldResponse).mockResolvedValueOnce({ ok: true, json: async () => ({ metar }) }))
+  vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(oldResponse).mockResolvedValueOnce({ ok: true, body: new Response(JSON.stringify(({ metar }))).body }))
   const old = mount(WeatherPanel)
   await old.get('#weather-icao').setValue('EDDF')
   await old.get('form').trigger('submit')
@@ -332,7 +352,7 @@ it('ignores a late response after unmount and preserves the remounted panel obse
   await current.get('form').trigger('submit')
   await flushPromises()
   expect(useWeatherInputsStore().currentMetarWind?.wind.speed).toBe('4')
-  resolveOld({ ok: true, json: async () => ({ metar: { ...metar, raw: 'EDDF 211620Z VRB04KT CAVOK' } }) })
+  resolveOld({ ok: true, body: new Response(JSON.stringify(({ metar: { ...metar, raw: 'EDDF 211620Z VRB04KT CAVOK' } }))).body })
   await flushPromises()
   expect(useWeatherInputsStore().currentMetarWind?.wind.speed).toBe('4')
   current.unmount()
@@ -341,7 +361,7 @@ it('ignores a late response after unmount and preserves the remounted panel obse
 
 it('keeps raw reports and pasted METAR collapsed while observation time, source and gust limit note stay outside', async () => {
   vi.useFakeTimers().setSystemTime(new Date('2026-11-21T17:00:00Z'))
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ metar: { raw: 'EDDF 211620Z 17004KT 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }) }))
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(({ metar: { raw: 'EDDF 211620Z 17004KT 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }))).body }))
   const view = mount(WeatherPanel)
   await view.get('#weather-icao').setValue('EDDF')
   await view.get('form').trigger('submit')
@@ -354,6 +374,18 @@ it('keeps raw reports and pasted METAR collapsed while observation time, source 
   expect(hidden).not.toContain('gusts never change performance')
   await view.get('#manual-metar').setValue('EDDF 211650Z 17004KT')
   expect((view.get('#manual-metar').element.closest('details') as HTMLDetailsElement).open).toBe(true)
+  view.unmount()
+  vi.useRealTimers()
+})
+
+it('shows the retrieval-failed state when the METAR request times out', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
+  const view = mount(WeatherPanel)
+  await view.get('#weather-icao').setValue('EDDF')
+  await view.get('form').trigger('submit')
+  await vi.advanceTimersByTimeAsync(15_000)
+  expect(view.get('[role=status]').text()).toContain('METAR retrieval failed or is unavailable.')
   view.unmount()
   vi.useRealTimers()
 })

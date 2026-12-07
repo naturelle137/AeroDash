@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createManualRunwayRecord, type ManualRunway } from '@/core/logic/manual-runway'
 import { loadRecentAirports, RECENT_AIRPORTS_KEY, removeRecentAirport, saveRecentAirport } from './recent-airports.repository'
 
-const runway: ManualRunway = { aerodrome: 'A', designator: '09', tora: { value: 1000, unit: 'm' }, lda: { value: 900, unit: 'm' }, fieldElevation: { value: 0, unit: 'ft' }, surface: { type: 'paved', condition: 'dry' } }
-const record = (aerodrome: string) => createManualRunwayRecord({ ...runway, aerodrome }, new Date('2026-01-01T00:00:00Z'))
+const runway: ManualRunway = { aerodrome: 'A', airportName: 'A', designator: '09', tora: { value: 1000, unit: 'm' }, lda: { value: 900, unit: 'm' }, fieldElevation: { value: 0, unit: 'ft' }, surface: { type: 'paved', condition: 'dry' } }
+const record = (aerodrome: string) => createManualRunwayRecord({ ...runway, aerodrome, airportName: aerodrome }, new Date('2026-01-01T00:00:00Z'))
 
 beforeEach(() => localStorage.clear())
 describe('recent airports', () => {
@@ -12,7 +12,7 @@ describe('recent airports', () => {
     expect(loadRecentAirports()?.map((item) => item.runway.aerodrome)).toEqual(['c', 'F', 'E', 'D', 'B'])
   })
   it('counts the cap in airports, keeping every runway of a kept airport', () => {
-    const runwayOf = (aerodrome: string, designator: string) => createManualRunwayRecord({ ...runway, aerodrome, designator }, new Date('2026-01-01T00:00:00Z'))
+    const runwayOf = (aerodrome: string, designator: string) => createManualRunwayRecord({ ...runway, aerodrome, airportName: aerodrome, designator }, new Date('2026-01-01T00:00:00Z'))
     for (const [name, designator] of [['A', '09'], ['A', '27'], ['B', '09'], ['C', '09'], ['D', '09'], ['E', '09'], ['F', '09']] as const) saveRecentAirport(runwayOf(name, designator))
     expect(loadRecentAirports()?.map((item) => `${item.runway.aerodrome}${item.runway.designator}`)).toEqual(['F09', 'E09', 'D09', 'C09', 'B09'])
     saveRecentAirport(runwayOf('B', '27'))
@@ -24,7 +24,7 @@ describe('recent airports', () => {
     saveRecentAirport(first)
     saveRecentAirport(second)
     expect(loadRecentAirports()).toEqual([second, first])
-    saveRecentAirport({ ...first, runway: { ...first.runway, aerodrome: 'a' } })
+    saveRecentAirport({ ...first, runway: { ...first.runway, aerodrome: 'a', airportName: 'a' } })
     expect(loadRecentAirports()?.map(item => item.runway.designator)).toEqual(['09', '27'])
   })
   it.each(['{', '{}', '[null]', '[{"schemaVersion":999}]'])('ignores malformed history %s', (raw) => {

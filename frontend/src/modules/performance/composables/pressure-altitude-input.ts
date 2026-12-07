@@ -46,7 +46,7 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
   const qnhResolved = computed(() => {
     const entered = resolveQnh({ qnh: draft.qnh, qnhUnit: draft.qnhUnit }, weather.qnh)
     const metar = weather.currentMetar
-    if (entered.source !== 'none' || !metar?.values.qnh || runway.current?.record.runway.aerodrome !== metar.station) return entered
+    if (entered.source !== 'none' || !metar?.values.qnh || runway.current?.record.runway.icao !== metar.station) return entered
     return { value: { qnh: metar.values.qnh, qnhUnit: 'hPa' }, source: 'metar' as const, station: metar.station, time: metar.time }
   })
   const effectiveDraft = computed<PressureAltitudeDraft>(() => ({ ...draft, ...qnhResolved.value.value }))
@@ -55,7 +55,7 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
     if (source === 'manual') return 'Manual entry here overrides the Weather value.'
     if (source === 'metar' && qnhResolved.value.source === 'metar') return `METAR ${qnhResolved.value.station} via wxdecoder.com, observed ${qnhResolved.value.time} (retrieved, unverified).`
     if (source === 'none') return 'Not entered. Enter QNH here or in Weather.'
-    return `From Weather (${weather.sourceOf('qnh') ?? 'manual entry'}${weather.sourceOf('qnh') ? '; retrieved, unverified' : ''}).`
+    return `From Weather (${weather.sourceOf('qnh') ?? 'manual entry'}${weather.sourceOf('qnh') ? weather.verified.qnh ? '; retrieved, verified by pilot' : '; retrieved, unverified' : ''}).`
   })
   const derivation = computed(() => derivePressureAltitude(effectiveDraft.value))
   const copiedFromRunway = computed(() => runwayCopy.value !== null
