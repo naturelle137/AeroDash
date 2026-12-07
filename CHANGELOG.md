@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0-alpha] - 2026-12-07
+
+### Added
+
+- **Verify per field:** confirm saved manual runway fields and copied weather values one by one; drafts keep the status and the Briefing Pack shows the runway fields' status.
+- **Density altitude:** Performance shows it and raises a persistent warning from 5000 ft, also listed in the Briefing Pack.
+
+### Changed
+
+- **ICAO indicator:** manual runways need a valid location indicator or an explicit "No ICAO" choice with airport name; saved records are migrated and weather matches by ICAO only.
+- **Wind limits:** a "Wind limits not checked" advisory appears in Wind and the Briefing Pack when stored limits cannot be compared.
+- **Shorter Performance card:** runway details, manual runway entry and safety factor stay folded until they hold a value.
+- **Updates:** the update notice can no longer be dismissed, and builds older than 0.6.0-alpha are blocked once they see the new minimum version.
+
+### Fixed
+
+- Fuel entered by volume is no longer converted with the first fuel type when a tank permits fuels of different density; Mass & Balance and fuel results are unavailable and name the tank.
+- Aircraft with unsupported source units are rejected on import and save; stored ones are flagged unusable instead of being read as kg or m.
+- Weather retrievals stop after 15 s or above 2 MB and report that retrieval failed.
+
+### Security
+
+- The hosted app sends stricter browser security headers and no longer answers data-file addresses with the app page.
+
+### Engineering
+
+- Add a journey evidence report for release checks and a v1.0.0 production-build audit with its open findings.
+
 ## [0.5.2-alpha] - 2026-12-06
 
 ### Engineering
