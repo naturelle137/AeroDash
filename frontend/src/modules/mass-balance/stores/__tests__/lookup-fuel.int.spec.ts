@@ -246,11 +246,6 @@ describe('lookup fuel tank total-moment M&B in the store', () => {
       'UNSUPPORTED_UNIT',
     ],
     [
-      'unknown source unit',
-      (p: AircraftContext) => (p.sourceUnit = 'kg-furlong'),
-      'UNSUPPORTED_UNIT',
-    ],
-    [
       'negative raw knot',
       (p: AircraftContext) => (p.loadPoints[0]!.armLookup[0]!.massOrVolume = -1),
       'INVALID_GEOMETRY',
@@ -280,6 +275,18 @@ describe('lookup fuel tank total-moment M&B in the store', () => {
     expect(store.uiState).toBe('ERROR_CRITICAL')
     expect(store.notifications).toContainEqual(
       expect.objectContaining({ id: 'ERR-SYS-001', message: expect.stringContaining(`(${code})`) }),
+    )
+  })
+
+  it('blocks unknown source unit with the critical unsupported-source-unit notification', () => {
+    const store = useMassBalanceStore()
+    const p = profile(row('nonzero-u-burn-20'))
+    p.sourceUnit = 'kg-furlong'
+    store.loadProfile(p)
+    expect(store.lastResult).toBeNull()
+    expect(store.uiState).toBe('ERROR_CRITICAL')
+    expect(store.notifications).toContainEqual(
+      expect.objectContaining({ id: 'CRIT-SYS-001', severity: 'CRITICAL' }),
     )
   })
 
