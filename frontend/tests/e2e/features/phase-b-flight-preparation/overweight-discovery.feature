@@ -8,13 +8,13 @@ Feature: Discover structural mass limit violations
     And the pilot starts a new flight preparation
 
   @phase-B @e2e @mass-limits @module-mb
-  Scenario: Full passenger and baggage load exceeds maximum takeoff mass
+  Scenario: UJ-B-003 Full passenger and baggage load exceeds maximum takeoff mass
     When the pilot selects aircraft "D-ECSM"
     And loads four heavy adults and maximum baggage
     Then a critical notification "MTOM Exceeded" is displayed
 
   @phase-B @e2e @mass-limits @module-mb
-  Scenario: Reducing baggage clears MTOM but zero-fuel mass still exceeds MZFM
+  Scenario: UJ-B-003 Reducing baggage clears MTOM but zero-fuel mass still exceeds MZFM
     When the pilot selects aircraft "D-ECSM"
     And loads four heavy adults with reduced baggage
     Then the total mass is within MTOM
