@@ -94,6 +94,23 @@ When('the pilot enters runway {string} {string} with TORA {string} {string}, LDA
     await enter(page, { aerodrome, designator, tora, toraUnit, lda, ldaUnit, elevation, elevationUnit, surfaceType })
   })
 
+When('the pilot saves an unlisted grass strip {string} runway {string} heading {string} with TORA {string} m',
+  async ({ page }, name: string, designator: string, heading: string, tora: string) => {
+    const form = panel(page)
+    await form.getByLabel('No ICAO indicator', { exact: true }).check()
+    await form.getByLabel('Airport name', { exact: true }).fill(name)
+    await form.getByLabel('Bearing of this runway (optional, °, 1–360)', { exact: true }).fill(heading)
+    await form.getByLabel('Runway designator', { exact: true }).fill(designator)
+    for (const [unit, label, value] of [['TORA unit', 'TORA — takeoff run available', tora], ['LDA unit', 'LDA — landing distance available', tora], ['Field elevation unit', 'Field elevation', '0']]) {
+      await form.getByLabel(unit!, { exact: true }).selectOption('m')
+      await form.getByLabel(label!, { exact: true }).fill(value!)
+    }
+    await form.getByLabel('Surface type', { exact: true }).selectOption({ label: 'Grass' })
+    await form.getByLabel('Surface condition', { exact: true }).selectOption({ label: 'Dry (short grass ≤3 cm)' })
+    await save(page)
+    await expect(form.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+  })
+
 When('the pilot saves the runway inputs', async ({ page }) => { await save(page) })
 
 When('the pilot changes the LDA to {string} {string}', async ({ page }, value: string, unit: string) => {

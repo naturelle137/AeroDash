@@ -14,14 +14,16 @@ Focus: Behaviour at the limits of the performance envelope — extrapolation, ov
 
 **Journey:**
 
-| Phase                       | User Action                                                                    | Thoughts / Feelings                                                                | Observable System Reaction                                                                                                                                                                 |
-| :-------------------------- | :----------------------------------------------------------------------------- | :--------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Heat Envelope**           | Enters a temperature of 54°C (4°C above the 50°C AFM maximum).                 | "It's roasting out here. Is it even safe to take off?"                             | The system extrapolates performance slightly beyond the mapped table and applies a +20% safety penalty. The result is flagged as extrapolated.                                             |
-| **Extrapolation Awareness** | Notices the extrapolation flag on the result.                                  | "The app noticed we're off the standard charts. At least it's being conservative." | The system displays a prominent warning indicating that performance data is extrapolated beyond the AFM limits. The system requires explicit acknowledgment before the result can be used. |
-| **Temperature Breach**      | Enters 57°C (exceeding the 10% extrapolation limit).                           | "What if we wait until the afternoon peak?"                                        | The system blocks the calculation entirely and displays an error: conditions exceed the maximum extrapolation boundary.                                                                    |
-| **Altitude Breach**         | Enters a pressure altitude of 11,100 ft (11% above the 10,000 ft AFM maximum). | "This lake is high up. Let's see if the numbers work."                             | The system blocks the calculation and displays an error: altitude exceeds the maximum extrapolation boundary.                                                                              |
+| Phase                       | User Action                                                                       | Thoughts / Feelings                                                                | Observable System Reaction                                                                                                                           |
+| :-------------------------- | :-------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Heat Envelope**           | Enters a temperature of 54 °C (above the 50 °C maximum of the aircraft’s table).  | "It's roasting out here. Is it even safe to take off?"                             | The system uses the table-boundary distance with a +20 % penalty and flags it as extrapolated. A temperature advisory (`WARN-UI-001`) is also shown. |
+| **Extrapolation Awareness** | Notices the extrapolation flag on the result.                                     | "The app noticed we're off the standard charts. At least it's being conservative." | The system warns that the data is extrapolated beyond the table limits and withholds the distances until the PIC acknowledges.                       |
+| **Temperature Breach**      | Enters 57 °C (beyond the 10 % extrapolation limit).                               | "What if we wait until the afternoon peak?"                                        | The system calculates no distance and states that the temperature exceeds the table maximum by more than the fixed 10 % extrapolation limit.         |
+| **Altitude Breach**         | Enters a pressure altitude of 11,100 ft (11 % above the 10,000 ft table maximum). | "This lake is high up. Let's see if the numbers work."                             | The system calculates no distance and states that the pressure altitude exceeds the table maximum by more than the fixed 10 % extrapolation limit.   |
 
 **Outcome:** The pilot avoids taking an uncalculated risk in extreme conditions. Within the 10% extrapolation band, the system provides a highly conservative estimate with a penalty and requires acknowledgment. Beyond that, it refuses to calculate entirely.
+
+The temperatures and altitudes illustrate a table ending at 50 °C and 10,000 ft; they are not P2008JC AFM values. Evidence: `extrapolation-acknowledgment.feature`, UJ-C-001 (synthetic table).
 
 ### Variant: Advanced student (`P-STU-ADV`)
 
@@ -45,14 +47,16 @@ Focus: Behaviour at the limits of the performance envelope — extrapolation, ov
 
 **Journey:**
 
-| Phase                   | User Action                                                         | Thoughts / Feelings                                                               | Observable System Reaction                                                                                                                 |
-| :---------------------- | :------------------------------------------------------------------ | :-------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Airport Search**      | Enters ICAO code "ZZZZ" into the airport search.                    | "Not surprised this farm strip isn't in the global database."                     | The system returns no matching airport. The system switches to manual entry mode.                                                          |
-| **Manual Entry**        | Enters the runway length (TORA) and heading manually.               | "I know the strip is exactly 600m long."                                          | The system accepts the manual entry and uses the values for performance calculation.                                                       |
-| **Obstacle Definition** | Defines a custom obstacle — a 50ft tree near the end of the runway. | "There's that big oak near the fence line."                                       | The system includes the obstacle constraint in the performance calculation. A persistent warning is displayed: "Unverified Obstacle Data." |
-| **Awareness**           | Notices the "Unverified" flag on the results.                       | "Makes sense. It's relying entirely on my own inputs. I bear the responsibility." | The calculation produces results but the system overlays a warning indicating the data is pilot-provided and unverified.                   |
+| Phase                   | User Action                                                                                          | Thoughts / Feelings                                                               | Observable System Reaction                                                                                                                                            |
+| :---------------------- | :--------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Unlisted Strip**      | Opens the manual runway form, chooses “No ICAO indicator” and names the strip.                       | "Not surprised this farm strip has no code."                                      | The system accepts the name in place of an ICAO location indicator. There is no airport database or search.                                                           |
+| **Manual Entry**        | Enters designator, bearing, TORA, LDA, field elevation and surface, then takeoff headwind and slope. | "I know the strip is exactly 600 m long."                                         | The system labels the runway “User-entered, not airport-validated” and compares the required takeoff distance with it.                                                |
+| **Obstacle Definition** | Enters a 50 ft tree and its distance from the runway.                                                | "There's that big oak near the fence line."                                       | The system shows the required geometric gradient, states that clearance cannot be determined and keeps the warning `WARN-PF-001` (“Unverified obstacle data in use”). |
+| **Awareness**           | Opens the Briefing Pack.                                                                             | "Makes sense. It's relying entirely on my own inputs. I bear the responsibility." | The Briefing Pack carries the pilot-entered runway label, the unverified-obstacle warning and the unknown clearance.                                                  |
 
 **Outcome:** The pilot maintains full PIC authority to calculate performance for unlisted airfields, while the system clearly communicates that the results depend on unverified, pilot-provided data.
+
+Evidence: `manual-runway-entry.feature`, UJ-C-002 (synthetic aircraft and strip).
 
 ## <a name="UJ-C-003"></a>UJ-C-003: Estimation Transparency (Missing Distance Type)
 
@@ -72,6 +76,8 @@ Focus: Behaviour at the limits of the performance envelope — extrapolation, ov
 | **Export**        | Generates a PDF briefing pack.                                                               | "Let me print this for my kneeboard."                                                                                                                                                                              | The exported PDF carries the "ESTIMATED (CAA SSL 07)" flag on the derived distance value, ensuring the paper copy reflects the same data provenance the pilot saw on screen.         |
 
 **Outcome:** The pilot receives a usable — but clearly flagged — takeoff distance even when the POH lacks the data. The "ESTIMATED" flag ensures full transparency: the pilot knows the obstacle clearance distance is a conservative generic factor ($\times 1.9$), not a certified airframe-specific value.
+
+Evidence: `corrected-distances.feature`, UJ-C-003 (synthetic table).
 
 ### UJ-STRESS-001: Rapid preparation changes
 

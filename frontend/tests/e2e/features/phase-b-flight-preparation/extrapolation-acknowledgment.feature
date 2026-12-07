@@ -28,3 +28,25 @@ Feature: Bounded extrapolation with acknowledgment
       | width | height |
       | 1440  | 1000   |
       | 390   | 844    |
+
+  Scenario Outline: UJ-C-001 Hot and high conditions are penalised until the limit and refused beyond it
+    Given the raw POH workflow viewport is <width> by <height>
+    And the verified synthetic hot-and-high Test POH aircraft is open in Performance
+    When the pilot enters mass "900" kg
+    And the pilot changes the temperature to "54" °C
+    Then the extrapolated distances are withheld until acknowledged
+    When the pilot acknowledges the extrapolated data
+    Then the extrapolated estimate "312.0 m" is shown with its penalty note
+    And the extrapolation evidence is captured as "hot-acknowledged-<width>"
+    When the pilot changes the temperature to "57" °C
+    Then the distances are refused because "temperature 57 °C" exceeds the table maximum "50 °C"
+    And the extrapolation evidence is captured as "hot-refused-<width>"
+    When the pilot changes the temperature to "20" °C
+    And the pilot enters pressure altitude "11100" ft directly
+    Then the distances are refused because "pressure altitude 11100 ft" exceeds the table maximum "10000 ft"
+    And the extrapolation evidence is captured as "high-refused-<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |

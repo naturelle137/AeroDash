@@ -34,22 +34,57 @@ When('the pilot clears the runway surface condition', async ({ page }) => {
   await page.getByLabel('Surface condition', { exact: true }).selectOption('')
 })
 
+async function importAndVerify(page: Page, profile: ReturnType<typeof testPohAircraft>) {
+  await page.goto('/fleet')
+  await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({
+    name: 'Test-wiring-only.aerodash.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })),
+  })
+  await page.getByRole('button', { name: `Verify ${profile.registration}`, exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Verifier initials').fill('TS')
+  await dialog.getByLabel('POH revision').fill('Test wiring only - no real POH')
+  await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
+  await expect(dialog).toBeHidden()
+}
+
 When('I import and verify a synthetic POH profile for registration {string} declaring type {string} and maximum mass {int} kg',
   async ({ page }, registration: string, icaoTypeDesignator: string, mtom: number) => {
     const base = testPohAircraft()
-    const profile = { ...base, registration, icaoTypeDesignator, certificationCategories: [{ ...base.certificationCategories[0]!, mtom }], status: 'draft' }
-    await page.goto('/fleet')
-    await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({
-      name: 'Test-wiring-only.aerodash.json', mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })),
-    })
-    await page.getByRole('button', { name: `Verify ${registration}`, exact: true }).click()
-    const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('Verifier initials').fill('TS')
-    await dialog.getByLabel('POH revision').fill('Test wiring only - no real POH')
-    await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
-    await expect(dialog).toBeHidden()
+    await importAndVerify(page, { ...base, registration, icaoTypeDesignator, certificationCategories: [{ ...base.certificationCategories[0]!, mtom }], status: 'draft' })
   })
+
+When('I import and verify a synthetic POH profile for registration {string} publishing only the takeoff roll', async ({ page }, registration: string) => {
+  const base = testPohAircraft()
+  await importAndVerify(page, {
+    ...base, registration, status: 'draft',
+    weighingReports: [{ ...base.weighingReports[0]!, bem: 900 }],
+    performanceProfiles: base.performanceProfiles!.filter((table) => table.flightPhase !== 'TakeoffDistance50ft'),
+  })
+})
+
+Then('the takeoff distance {string} is marked {string}', async ({ page, $testInfo }, value: string, marker: string) => {
+  const group = page.getByRole('group', { name: 'Takeoff raw distances' })
+  await expect(group).toContainText(`${value}${marker}`)
+  await group.scrollIntoViewIfNeeded()
+  const path = $testInfo.outputPath(`takeoff-estimate-${page.viewportSize()!.width}.png`)
+  await page.screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach('Takeoff distance estimate', { path, contentType: 'image/png' })
+})
+
+Then('the downloaded briefing PDF marks {string} as {string}', async ({ page, $testInfo }, value: string, marker: string) => {
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download PDF' }).click()
+  const gate = page.getByRole('button', { name: 'Acknowledge unverified data and download PDF' })
+  if (await gate.isVisible()) await gate.click()
+  const path = $testInfo.outputPath('estimate-briefing.pdf')
+  await (await download).saveAs(path)
+  const pdf = execFileSync('pdftotext', ['-layout', path, '-'], { encoding: 'utf8' })
+  const lines = pdf.split('\n')
+  const row = lines.findIndex((line) => line.includes(value))
+  expect(row, pdf).toBeGreaterThanOrEqual(0)
+  expect(lines.slice(row, row + 3).join(' ').replace(/\s+/g, ' '), pdf).toContain(marker)
+})
 
 Then('corrected briefing distances have no unverified marker', async ({ page }) => {
   const section = page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByRole('heading', { name: 'Takeoff corrected distances', exact: true }).locator('..')

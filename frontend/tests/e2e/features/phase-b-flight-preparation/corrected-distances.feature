@@ -396,3 +396,21 @@ Feature: Corrected takeoff and landing distances
       | width | height |
       | 1440  | 1000   |
       | 390   | 844    |
+
+  Scenario Outline: UJ-C-003 A missing takeoff distance is estimated and stays marked in the briefing
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-TEST" publishing only the takeoff roll
+    And the pilot selects the imported aircraft "D-TEST" in Flight Prep
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    Then the takeoff distance "418.0 m" is marked "ESTIMATED (CAA SSL 07)"
+    When the pilot opens the briefing pack
+    Then the briefing pack states "418.0 m"
+    And the briefing pack states "ESTIMATED (CAA SSL 07)"
+    And the briefing pack evidence is captured as "estimate-<width>"
+    And the downloaded briefing PDF marks "418.0 m" as "ESTIMATED (CAA SSL 07)"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |

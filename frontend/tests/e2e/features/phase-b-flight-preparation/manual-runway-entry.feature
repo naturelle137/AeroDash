@@ -139,3 +139,28 @@ Feature: Offline manual runway entry
       | width | height |
       | 1440  | 1000   |
       | 390   | 844    |
+
+  Scenario Outline: UJ-C-002 Plan an unlisted strip with pilot-entered runway and obstacle
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
+    And the pilot selects the imported aircraft "D-TEST" in Flight Prep
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    And the pilot saves an unlisted grass strip "Test family strip" runway "27" heading "270" with TORA "600" m
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
+    Then the runway is labelled as a user-entered declaration
+    And the takeoff runway comparison is "Fits declared runway"
+    When the pilot enters an obstacle height "50" "ft" at distance "600" "m"
+    Then the unverified obstacle warning is shown
+    And the obstacle evidence is captured as "unlisted-strip-<width>"
+    When the pilot opens the briefing pack
+    Then the briefing pack states "Test family strip"
+    And the briefing pack states "User-entered, not airport-validated"
+    And the briefing pack states "WARNING: Unverified obstacle data in use"
+    And the briefing pack states "clearance cannot be determined"
+    And the briefing pack evidence is captured as "unlisted-strip-<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
