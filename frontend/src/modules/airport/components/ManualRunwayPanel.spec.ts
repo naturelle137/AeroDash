@@ -35,6 +35,19 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('ManualRunwayPanel', () => {
+  it('asks the pilot to state snow rather than ice before a grass snow type counts', async () => {
+    const view = mount(ManualRunwayPanel)
+    await fill(view, { ...valid, '#manual-runway-surface-type': 'grass', '#manual-runway-surface-condition': 'snow-ice' })
+    expect(view.findAll('#manual-runway-snow-type option').map((option) => option.text())).toEqual(['Ice or not stated (no estimate)', 'Snow, not ice: normal / moist', 'Snow, not ice: powder'])
+    await view.get('#manual-runway-snow-type').setValue('powder')
+    await view.get('#manual-runway-surface-depth').setValue('3')
+    await view.get('form').trigger('submit')
+    expect(summary(view).text()).toContain('powder snow · depth 3 cm (pilot-entered)')
+    await view.get('#manual-runway-surface-type').setValue('unpaved')
+    expect(view.find('#manual-runway-snow-type').exists()).toBe(false)
+    expect(view.find('#manual-runway-surface-depth').exists()).toBe(false)
+    view.unmount()
+  })
   it.each([['tora', 'TORA unit'], ['lda', 'LDA unit'], ['toda', 'TODA unit'], ['elevation', 'Field elevation unit']])(
     'places the %s unit selector directly right of its field without a visible unit heading', (name, unitName) => {
       const view = mount(ManualRunwayPanel)

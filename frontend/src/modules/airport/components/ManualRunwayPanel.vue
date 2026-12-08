@@ -97,6 +97,7 @@ const conditionOptions = computed(() => {
   return type === 'paved' || type === 'unpaved' || type === 'grass' ? SURFACE_CONDITIONS[type] : []
 })
 const showSnowType = computed(() => isSnowCondition(runway.draft.surfaceType, runway.draft.surfaceCondition))
+const grassSnow = computed(() => showSnowType.value && runway.draft.surfaceType === 'grass')
 const showDamp = computed(() => isDampGrassCondition(runway.draft.surfaceType, runway.draft.surfaceCondition))
 const showDepth = computed(() => isDepthCondition(runway.draft.surfaceType, runway.draft.surfaceCondition))
 const conditionLabel = computed(() => {
@@ -401,9 +402,10 @@ if (!runway.loaded) runway.load()
         <div v-if="showSnowType" class="field">
           <label for="manual-runway-snow-type">Snow type</label>
           <select id="manual-runway-snow-type" v-model="runway.draft.snowType" :aria-invalid="!!error('snowType')" :aria-describedby="describedBy('snowType')">
-            <option value="">Select snow type</option>
-            <option v-for="option in SNOW_TYPES" :key="option.value" :value="option.value">{{ option.label }}</option>
+            <option value="">{{ grassSnow ? 'Ice or not stated (no estimate)' : 'Select snow type' }}</option>
+            <option v-for="option in SNOW_TYPES" :key="option.value" :value="option.value">{{ grassSnow ? `Snow, not ice: ${option.label.toLowerCase()}` : option.label }}</option>
           </select>
+          <p v-if="grassSnow" class="hint">Choose a snow type only if the cover is snow, not ice.</p>
         </div>
         <div v-if="showDamp" class="field">
           <label for="manual-runway-damp-confirmed">

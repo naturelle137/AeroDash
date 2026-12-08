@@ -157,6 +157,14 @@ describe('assessCorrectionSources', () => {
     expect(entry.candidates.every((candidate) => codes(candidate.reasons).includes('runway-condition-missing'))).toBe(true)
   })
 
+  it('selects the snow estimate for grass snow / ice, never for unpaved snow / ice', () => {
+    for (const [type, valid] of [['grass', true], ['unpaved', false]] as const) {
+      const surface: RunwayFacts = { label: 'TEST 09', surface: { type, condition: 'snow-ice', depthCm: 3, snowType: 'powder' } }
+      const entry = item(assessCorrectionSources(facts(), surface), 'surface', 'takeoff')
+      expect(reasonsOf(entry, 'fsm-surface')).toEqual(valid ? [] : [{ code: 'condition-not-covered', condition: 'snow-ice' }])
+    }
+  })
+
   it('selects the snow estimate only for an explicit type and a depth within that type\'s limit', () => {
     const cases = [
       ['normal-moist', 5, true], ['normal-moist', 5.1, false], ['normal-moist', 0, false],

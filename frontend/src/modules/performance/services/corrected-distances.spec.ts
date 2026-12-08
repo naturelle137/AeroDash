@@ -15,7 +15,7 @@ function s9Profile(registration = 'D-EBPN') {
   return { ...profile, registration, icaoTypeDesignator: 'P208', certificationCategories: [{ ...profile.certificationCategories[0]!, mtom: 650 }] }
 }
 
-function setup(registration?: string, surface: 'paved' | 'unpaved' = 'paved', save = true) {
+function setup(registration?: string, surface: 'paved' | 'unpaved' | 'grass' = 'paved', save = true) {
   const context = reactive<PerformanceStepContext>({
     ready: true, notReadyReason: '', profile: s9Profile(registration), category: 'Normal', revision: '',
     takeoff: { status: 'ready', massKg: 900, origin: 'M&B' },
@@ -402,7 +402,7 @@ describe('corrected distances in the performance step', () => {
 
   describe('FSM 3/75 estimate without an aircraft manual rule set', () => {
     // Synthetic profile outside every manual scope; arithmetic wiring only.
-    function fsmSetup(surface: 'paved' | 'unpaved' = 'unpaved', condition = 'dry-short-grass') {
+    function fsmSetup(surface: 'paved' | 'unpaved' | 'grass' = 'unpaved', condition = 'dry-short-grass') {
       const { step, runway, context } = setup('D-TEST', surface)
       context.profile = { ...testPohAircraft(), registration: 'D-TEST' }
       Object.assign(runway.draft, { surfaceType: surface, surfaceCondition: condition }); runway.save()
@@ -474,6 +474,47 @@ describe('corrected distances in the performance step', () => {
           saveSnow(runway, '', '3')
           const untyped = corrected(step, 0)
           expect(untyped.status === 'applied' && untyped.notes.join(' ')).toContain('no type')
+        })
+        effect.stop()
+      })
+    })
+
+    describe('grass snow with explicit type and depth', () => {
+      const saveSnow = (runway: ReturnType<typeof fsmSetup>['runway'], snowType: string, surfaceDepthCm: string) => {
+        Object.assign(runway.draft, { surfaceCondition: 'snow-ice', snowType, surfaceDepthCm }); runway.save()
+      }
+      it('compounds 5a with 6b or 6c, discloses ice or deeper snow and withdraws on any change', () => {
+        const effect = effectScope()
+        effect.run(() => {
+          const { step, runway } = fsmSetup('grass', 'dry-short-grass')
+          Object.assign(step.corrections.takeoff, { headwind: '0', slope: '2' })
+          saveSnow(runway, 'normal-moist', '5')
+          const moist = corrected(step, 0)
+          if (moist.status !== 'applied') throw new Error('expected applied')
+          expect(moist.rows[0]!.corrected).toBe(`${Math.ceil(220 * 1.2 * 1.2 * 1.5)} m ESTIMATED (FSM 3/75)`)
+          expect(moist.notes.join(' ')).toContain('rows 5a (grass): +20 % then 6b (normal / moist snow, maximum 5 cm): +50 %')
+          const declaration = step.presentation.value.runway
+          expect(declaration.status === 'declared' && declaration.rows.find((row) => row.label === 'Surface')?.value).toContain('Grass · Snow / ice · normal / moist snow · depth 5 cm (pilot-entered)')
+          runway.draft.surfaceDepthCm = '4'
+          expect(corrected(step, 0).status).toBe('unavailable')
+          saveSnow(runway, 'powder', '8')
+          const powder = corrected(step, 0)
+          expect(powder.status === 'applied' && powder.rows[0]!.corrected).toBe(`${Math.ceil(220 * 1.2 * 1.2 * 1.25)} m ESTIMATED (FSM 3/75)`)
+          for (const [snowType, depth] of [['', '3'], ['normal-moist', '8'], ['powder', '']] as const) {
+            saveSnow(runway, snowType, depth)
+            const item = corrected(step, 0)
+            if (item.status !== 'applied') throw new Error('expected applied')
+            expect(item.partial).toBe(true)
+            expect(item.rows[0]!.corrected).toBe(`${Math.ceil(220 * 1.2)} m ESTIMATED (FSM 3/75)`)
+            expect(item.notes.join(' ')).toContain('The grass snow correction was not applied')
+          }
+          saveSnow(runway, 'powder', '8')
+          runway.draft.surfaceType = 'unpaved'
+          expect(runway.draft).toMatchObject({ surfaceCondition: 'snow-ice', snowType: '', surfaceDepthCm: '' })
+          expect(corrected(step, 0).status).toBe('unavailable')
+          runway.save()
+          const unpaved = corrected(step, 0)
+          expect(unpaved.status === 'applied' && unpaved.notes.join(' ')).toContain('no applicable correction applied for surface')
         })
         effect.stop()
       })
