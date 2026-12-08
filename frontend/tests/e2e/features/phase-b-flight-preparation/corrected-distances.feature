@@ -100,9 +100,9 @@ Feature: Corrected takeoff and landing distances
     Given the raw POH workflow viewport is <width> by <height>
     And the production app is cached for offline performance
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
-    And the pilot opens Performance
-    And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
+    And the pilot selects the imported aircraft "D-TEST" in Flight Prep
     And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
     And the pilot goes offline
     And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Grass" "Snow / ice"
     And the pilot enters takeoff headwind "0" kt and slope "0" %
