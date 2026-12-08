@@ -33,6 +33,18 @@ Given('the verified synthetic Test POH aircraft is open in Performance', async (
 Given('the verified synthetic hot-and-high Test POH aircraft is open in Performance', async ({ page }) => {
   await openVerifiedInPerformance(page, testPohAircraft({ temperatures: [0, 50], altitudes: [0, 10000] }))
 })
+Given('the synthetic Test aircraft with decreasing temperature distances is open in Performance', async ({ page }) => {
+  const aircraft = testPohAircraft()
+  for (const profile of aircraft.performanceProfiles ?? []) {
+    for (const point of profile.dataPoints) point.distance -= point.temperature * 2
+  }
+  await openVerifiedInPerformance(page, aircraft)
+})
+
+Then('the cold temperature distance is blocked with an explanation', async ({ page }) => {
+  await expect(page.getByText('The boundary cap is unsupported or upper extrapolation is unavailable.', { exact: false }).first()).toBeVisible()
+  await expect(result(page).locator('dd')).toHaveCount(0)
+})
 
 When('the pilot enters mass {string} kg', async ({ page }, mass: string) => {
   await page.getByLabel('Mass (kg)', { exact: true }).fill(mass)

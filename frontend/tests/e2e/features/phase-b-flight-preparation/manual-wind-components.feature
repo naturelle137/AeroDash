@@ -21,7 +21,7 @@ Feature: Offline manual wind components
     And the pilot enters runway heading "270", wind from "330" and speed "20" "kt"
     Then the wind components show "Headwind" "11.5 mph" and crosswind "20.0 mph from the right"
 
-  Scenario Outline: Compute wind components while offline
+  Scenario Outline: UJ-E-002 Compute wind components while offline
     Given the manual runway viewport is <width> by <height>
     And the pilot opens Performance and then loses connectivity
     When the pilot enters runway heading "270", wind from "330" and speed "20" "kt"
@@ -99,7 +99,7 @@ Feature: Offline manual wind components
       | 1440  | 1000   |
       | 390   | 844    |
 
-  Scenario Outline: Compare synthetic aircraft wind limits in Flight Prep and briefing
+  Scenario Outline: UJ-E-004 Compare synthetic aircraft wind limits in Flight Prep and briefing
     Given the raw POH workflow viewport is <width> by <height>
     When the pilot imports a synthetic aircraft with wind limits
     And the pilot selects the imported aircraft "D-WIND" in Flight Prep
