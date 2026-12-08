@@ -44,7 +44,7 @@ export const SURFACE_CONDITIONS = {
 } as const satisfies Record<SurfaceType, readonly { value: string; label: string }[]>
 export type SurfaceCondition = (typeof SURFACE_CONDITIONS)[SurfaceType][number]['value']
 
-/** Paved conditions whose FSM 3/75 row (6a-6c) is defined only for a stated depth; the depth is never inferred. */
+/** Paved conditions (and grass snow) whose FSM 3/75 row (6a-6c) is defined only for a stated depth; the depth is never inferred. */
 export const DEPTH_CONDITIONS = ['standing-water', 'slush', 'snow'] as const
 /** Snow rows 6b/6c differ by snow type, which the pilot selects explicitly. */
 export const SNOW_TYPES = [
@@ -53,11 +53,11 @@ export const SNOW_TYPES = [
 ] as const
 export type SnowType = (typeof SNOW_TYPES)[number]['value']
 export function isSnowCondition(type: string, condition: string): boolean {
-  return type === 'paved' && condition === 'snow'
+  return (type === 'paved' && condition === 'snow') || (type === 'grass' && condition === 'snow-ice')
 }
 export const MAX_FSM_DEPTH_CM = 1
 export function isDepthCondition(type: string, condition: string): boolean {
-  return type === 'paved' && (DEPTH_CONDITIONS as readonly string[]).includes(condition)
+  return isSnowCondition(type, condition) || (type === 'paved' && (DEPTH_CONDITIONS as readonly string[]).includes(condition))
 }
 
 /** Grass condition whose FSM 3/75 row (5b) is defined only for damp ground, which the source separates from puddles by a thumb test. */
@@ -111,9 +111,9 @@ export type ManualRunwayDraft = {
   fieldElevationUnit: string
   surfaceType: string
   surfaceCondition: string
-  /** Depth in cm; only read for paved standing water and slush. Blank means not entered. */
+  /** Depth in cm; only read for paved standing water, slush and snow and grass snow / ice. Blank means not entered. */
   surfaceDepthCm: string
-  /** Only read for paved snow. Blank means not selected. */
+  /** Only read for paved snow and grass snow / ice. Blank means not selected (on grass: ice or not stated). */
   snowType: string
   /** Pilot's explicit "damp grass, no standing water" confirmation; only read for grass Wet. */
   surfaceDampConfirmed: boolean
@@ -181,10 +181,10 @@ const runwayShape = z.object({
     { message: 'Surface condition does not belong to the surface type.' },
   ).refine(
     (surface) => surface.depthCm === undefined || isDepthCondition(surface.type, surface.condition),
-    { message: 'A depth belongs only to paved standing water, slush or snow.' },
+    { message: 'A depth belongs only to paved standing water, slush or snow, or to grass snow / ice.' },
   ).refine(
     (surface) => surface.snowType === undefined || isSnowCondition(surface.type, surface.condition),
-    { message: 'A snow type belongs only to paved snow.' },
+    { message: 'A snow type belongs only to paved snow or grass snow / ice.' },
   ).refine(
     (surface) => surface.dampConfirmed === undefined || isDampGrassCondition(surface.type, surface.condition),
     { message: 'A damp-grass confirmation belongs only to grass Wet.' },
@@ -224,7 +224,7 @@ export type ManualRunway = {
   /** Declared slope magnitude and direction of the designated runway direction; unverified. */
   slope?: { percent: number; direction: SlopeDirection }
   fieldElevation: { value: number; unit: FieldElevationUnit }
-  /** `depthCm` is pilot-entered, only for paved standing water and slush, and always > 0. */
+  /** `depthCm` is pilot-entered, only for the conditions of `isDepthCondition`, and always > 0. */
   surface: { type: SurfaceType; condition: SurfaceCondition; depthCm?: number; snowType?: SnowType; dampConfirmed?: true }
 }
 
