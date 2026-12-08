@@ -130,11 +130,11 @@ Then('the manual wind warnings show both exceedances', async ({ page, $testInfo 
   await expect(warning).toContainText('WARN-WX-001: Crosswind exceeds Demonstrated 10 kt')
   await expect(panel(page)).toContainText('CRITICAL CRIT-WX-001: Tailwind exceeds Limit 5 kt')
   const critical = panel(page).getByRole('alert').filter({ hasText: 'CRIT-WX-001' })
-  const help = panel(page).getByRole('button', { name: 'Wind components help' })
+  const help = panel(page).locator('summary[aria-label="Wind components help"]')
   expect((await critical.boundingBox())!.y).toBeLessThan((await help.boundingBox())!.y)
   await panel(page).getByText('CRITICAL CRIT-WX-001:', { exact: false }).scrollIntoViewIfNeeded()
   const path = $testInfo.outputPath(`wind-limits-${page.viewportSize()!.width}.png`)
-  await page.screenshot({ path })
+  await panel(page).screenshot({ path, animations: 'disabled' })
   await $testInfo.attach('Manual wind limits', { path, contentType: 'image/png' })
 })
 
