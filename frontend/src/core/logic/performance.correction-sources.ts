@@ -1,5 +1,5 @@
 import type { AircraftProfile } from '../adapters/aircraft.schema'
-import type { SurfaceCondition, SurfaceType } from './manual-runway'
+import { isSnowCondition, type SurfaceCondition, type SurfaceType } from './manual-runway'
 import { parseSourceUnit } from './unit-normalization'
 import { LB_TO_KG } from './unit-conversion-constants'
 
@@ -229,14 +229,15 @@ function assessCandidate(
     else {
       const { condition } = runway.surface
       if (candidate.ambiguousConditions?.includes(condition)) reasons.push({ code: 'condition-mapping-ambiguous', condition })
-      else if (!(candidate.conditions?.[operation] ?? []).includes(condition)) reasons.push({ code: 'condition-not-covered', condition })
+      // `snow-ice` also exists on other unpaved surfaces, for which an estimate source states no snow row.
+      else if (!(candidate.conditions?.[operation] ?? []).includes(condition) || (candidate.estimate && condition === 'snow-ice' && runway.surface.type !== 'grass')) reasons.push({ code: 'condition-not-covered', condition })
       else if (candidate.confirmationConditions?.includes(condition) && runway.surface.dampConfirmed !== true) {
         reasons.push({ code: 'damp-confirmation-missing', condition })
       } else {
         const maxCm = candidate.depthLimitsCm?.[condition]
         const depthCm = runway.surface.depthCm
         const { snowType } = runway.surface
-        const snowCm = candidate.snowDepthLimitsCm && condition === 'snow' ? (snowType === undefined ? undefined : candidate.snowDepthLimitsCm[snowType]) : null
+        const snowCm = candidate.snowDepthLimitsCm && isSnowCondition(runway.surface.type, condition) ? (snowType === undefined ? undefined : candidate.snowDepthLimitsCm[snowType]) : null
         if (snowCm !== null) {
           if (snowCm === undefined || !(depthCm !== undefined && Number.isFinite(depthCm) && depthCm > 0 && depthCm <= snowCm)) {
             reasons.push({ code: 'snow-not-within-source', maxCm: candidate.snowDepthLimitsCm! })
@@ -406,7 +407,7 @@ export const CORRECTION_SOURCE_REGISTER: readonly SourceCandidate[] = Object.fre
   {
     id: 'fsm-surface', document: FSM_3_75, section: 'Table C.5 (surface), definitions A.4', correction: 'surface',
     operations: ['takeoff'], target: 'ground-roll', contract: 'multiplier', baseline: 'unspecified', estimate: true,
-    conditions: { takeoff: ['dry', 'dry-short-grass', 'long-grass', 'damaged-turf', 'standing-water', 'slush', 'wet-grass', 'snow'] },
+    conditions: { takeoff: ['dry', 'dry-short-grass', 'long-grass', 'damaged-turf', 'standing-water', 'slush', 'wet-grass', 'snow', 'snow-ice'] },
     confirmationConditions: ['wet-grass'],
     depthLimitsCm: { 'standing-water': 1, slush: 1 }, snowDepthLimitsCm: { 'normal-moist': 5, powder: 8 }, evidenceGaps: [],
   },
