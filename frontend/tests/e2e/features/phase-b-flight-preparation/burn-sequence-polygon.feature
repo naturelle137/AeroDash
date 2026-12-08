@@ -8,14 +8,14 @@ Feature: Reveal CG migration risk across burn sequences
     And the pilot starts a new flight preparation
 
   @phase-B @e2e @burn-polygon @module-mb
-  Scenario: Alternative burn sequence pushes CG beyond aft envelope limit
+  Scenario: UJ-B-004 Alternative burn sequence pushes CG beyond aft envelope limit
     When the pilot selects aircraft "D-EMTK"
     And loads a pilot with a rear passenger and aft baggage
     And fills both fuel tanks to capacity
     Then a critical notification "CG Migration Limit Exceeded" is displayed
 
   @phase-B @e2e @burn-polygon @module-mb
-  Scenario: Redistributing load resolves burn-sequence CG migration violation
+  Scenario: UJ-B-004 Redistributing load resolves burn-sequence CG migration violation
     When the pilot selects aircraft "D-EMTK"
     And loads a pilot with a rear passenger and aft baggage
     And fills both fuel tanks to capacity
@@ -24,7 +24,7 @@ Feature: Reveal CG migration risk across burn sequences
     And no critical notifications are displayed
 
   @phase-B @e2e @burn-polygon @module-mb
-  Scenario Outline: Loading chart shows every burn sequence and a burn-down region
+  Scenario Outline: UJ-B-004 Loading chart shows every burn sequence and a burn-down region
     When the viewport for occupancy is <width> pixels wide
     And the pilot selects aircraft "D-EMTK"
     And loads a pilot with a rear passenger and aft baggage
