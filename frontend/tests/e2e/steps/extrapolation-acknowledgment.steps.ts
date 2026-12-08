@@ -6,17 +6,11 @@ const { Given, When, Then } = createBdd()
 const result = (page: Page) => page.getByRole('region', { name: 'Base performance distances', exact: true })
 const ack = (page: Page) => page.getByLabel('Pilot-in-Command acknowledges extrapolated data', { exact: true })
 
-async function openTestAircraft(page: Page, decreasingTemperature = false) {
-  const aircraft = testPohAircraft()
-  if (decreasingTemperature) {
-    for (const profile of aircraft.performanceProfiles ?? []) {
-      for (const point of profile.dataPoints) point.distance -= point.temperature * 2
-    }
-  }
+async function openVerifiedInPerformance(page: Page, profile: ReturnType<typeof testPohAircraft>) {
   await page.goto('/fleet')
   await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({
     name: 'Test-wiring-only.aerodash.json', mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile: aircraft })),
+    buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })),
   })
   await page.getByRole('button', { name: 'Verify D-TEST', exact: true }).click()
   const dialog = page.getByRole('dialog')
@@ -33,8 +27,19 @@ async function openTestAircraft(page: Page, decreasingTemperature = false) {
   await page.locator('#performance-temperature').fill('10')
 }
 
-Given('the verified synthetic Test POH aircraft is open in Performance', async ({ page }) => { await openTestAircraft(page) })
-Given('the synthetic Test aircraft with decreasing temperature distances is open in Performance', async ({ page }) => { await openTestAircraft(page, true) })
+Given('the verified synthetic Test POH aircraft is open in Performance', async ({ page }) => {
+  await openVerifiedInPerformance(page, testPohAircraft())
+})
+Given('the verified synthetic hot-and-high Test POH aircraft is open in Performance', async ({ page }) => {
+  await openVerifiedInPerformance(page, testPohAircraft({ temperatures: [0, 50], altitudes: [0, 10000] }))
+})
+Given('the synthetic Test aircraft with decreasing temperature distances is open in Performance', async ({ page }) => {
+  const aircraft = testPohAircraft()
+  for (const profile of aircraft.performanceProfiles ?? []) {
+    for (const point of profile.dataPoints) point.distance -= point.temperature * 2
+  }
+  await openVerifiedInPerformance(page, aircraft)
+})
 
 Then('the cold temperature distance is blocked with an explanation', async ({ page }) => {
   await expect(page.getByText('The boundary cap is unsupported or upper extrapolation is unavailable.', { exact: false }).first()).toBeVisible()
@@ -73,6 +78,11 @@ Then('the distance {string} is shown at the documented minimum without an acknow
   await expect(result(page).locator('dd').first()).toContainText(value)
   await expect(result(page)).not.toContainText('capped at the documented')
   await expect(ack(page)).toHaveCount(0)
+})
+Then('the distances are refused because {string} exceeds the table maximum {string}', async ({ page }, requested: string, maximum: string) => {
+  await expect(page.getByText(`${requested} exceeds the table maximum ${maximum} by more than the fixed 10 % extrapolation limit. No distance is calculated.`).first()).toBeVisible()
+  await expect(ack(page)).toHaveCount(0)
+  await expect(result(page).locator('dd')).toHaveCount(0)
 })
 Then('the extrapolation evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
   const path = $testInfo.outputPath(`extrapolation-${name}.png`)
