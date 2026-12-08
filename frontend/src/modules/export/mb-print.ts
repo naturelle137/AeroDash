@@ -4,7 +4,7 @@ import type { PerformancePresentation } from '@/modules/performance/services/per
 import type { ElectricPresentation } from '@/modules/fuel-endurance/services/use-electric-planning'
 import type { FuelPresentation } from '@/modules/fuel-endurance/services/use-fuel-planning'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
-import type { UnverifiedEntry } from './export-gate'
+import { WIND_HEADING_ENTRY, type UnverifiedEntry } from './export-gate'
 import { normalizeMassToKg, normalizeArmToM, normalizeMomentToSI, parseSourceUnit } from '@/core/logic/unit-normalization'
 import { requiresOccupancy } from '@/core/logic/station-kind'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
@@ -67,6 +67,7 @@ export function unverifiedGate(snapshot: MbPrintSnapshot) {
   const items = unverifiedItems(snapshot)
   if (!snapshot.unverified && !snapshot.runwayUnverified && !items.length) return null
   const parameters = [...new Set([...(snapshot.unverified ? ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope'] : []),
+    ...(items.some(item => item.section === 'M&B results') ? ['massBalance.results'] : []),
     ...(items.some(item => item.section === 'Loading') ? ['massBalance.loading'] : []),
     ...(snapshot.runwayUnverified ? ['airport.runway'] : []),
     ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) ? ['weather.inputs'] : []),
@@ -86,16 +87,18 @@ export interface UnverifiedItem { section: string; label: string; value: string;
 export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
   const profile = `Aircraft profile (${snapshot.status.replace(/ \[UNVERIFIED\]$/, '')})`
   const items: UnverifiedItem[] = []
+  // Results are only marked on a verified profile when they derive from imported loading.
+  const derived = snapshot.unverified ? profile : 'Imported handover file'
   const add = (section: string, label: string, text: string, source: string) => {
     if (!text.includes('[UNVERIFIED')) return
     const clean = text.replace(/\s*\[UNVERIFIED[^\]]*\]/g, '').trim()
     const match = /^([-+]?\d[\d.,]*)\s*(.*)$/.exec(clean)
     items.push({ section, label, value: match?.[1] ?? clean, unit: match?.[2] ?? '', source })
   }
-  for (const row of snapshot.loading) add('Loading', row.name, row.quantity, snapshot.unverified ? profile : 'Imported handover file')
+  for (const row of snapshot.loading) add('Loading', row.name, row.quantity, derived)
   for (const row of snapshot.points) {
-    add('M&B results', `${row.label} mass`, row.mass, profile)
-    add('M&B results', `${row.label} CG`, row.cg, profile)
+    add('M&B results', `${row.label} mass`, row.mass, derived)
+    add('M&B results', `${row.label} CG`, row.cg, derived)
     add('M&B results', `${row.label} limit`, row.limit.replace(/^[A-Z]+: /, ''), profile)
   }
   for (const row of snapshot.weighingReports) {
@@ -103,7 +106,7 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
     add('Weighing reports', `Weighing ${row.date} CG`, row.cg, profile)
   }
   for (const row of snapshot.envelope) add('Envelope', `Envelope point at ${row.mass.replace(/ \[UNVERIFIED\]/, '')}`, row.horizontal, profile)
-  for (const row of snapshot.fuel?.rows ?? []) add('Fuel plan', row.label, row.value, snapshot.unverified ? profile : 'Pilot-entered fuel plan')
+  for (const row of snapshot.fuel?.rows ?? []) add('Fuel plan', row.label, row.value, snapshot.unverified ? profile : row.typed ? 'Pilot-entered fuel plan' : derived)
   for (const row of snapshot.energy?.rows ?? []) add('Energy plan', row.label, row.value, 'Pilot-entered consumption (manual estimate)')
   if (snapshot.runwayUnverified && snapshot.performance?.runway.status === 'declared') {
     const source = snapshot.performance.runway.rows.find(row => row.label === 'Source reference')?.value ?? 'Unknown'
@@ -112,11 +115,11 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
   for (const row of snapshot.weather) add('Weather', row.label, row.value, row.source)
   for (const { label, value, unit } of snapshot.pilotEntries) items.push({ section: 'Pilot entries', label, value, unit, source: 'Pilot entry' })
   for (const group of snapshot.performance?.groups ?? []) {
-    for (const row of group.rows) add('Performance', `${group.title} ${row.label}`, row.value, profile)
+    for (const row of group.rows) add('Performance', `${group.title} ${row.label}`, `${row.value}${snapshot.resultMarker}`, derived)
   }
   for (const item of snapshot.performance?.corrected ?? []) {
     if (item.status !== 'applied') continue
-    for (const row of item.rows) add('Performance', `${item.title} corrected ${row.label}`, `${row.factored}${snapshot.marker}`, item.source)
+    for (const row of item.rows) add('Performance', `${item.title} corrected ${row.label}`, `${row.factored}${snapshot.resultMarker}`, item.source)
   }
   return items
 }
@@ -146,6 +149,40 @@ function markRunway(runway: PerformancePresentation['runway']): PerformancePrese
   return { ...copy, rows: copy.rows.map(row => MARKED_RUNWAY_ROWS.includes(row.label) && !row.verified ? { ...row, value: `${row.value} [UNVERIFIED]` } : row) }
 }
 
+/** Marks the typed values, and the weather rows already marked, where Performance prints them again. */
+function markPerformanceInputs(performance: PerformancePresentation, entries: readonly UnverifiedEntry[], weather: NonNullable<MbPrintSource['weather']>) {
+  const marked = new Set(entries.flatMap(entry => entry.row ? [entry.row] : []))
+  for (const [source, row] of [['Temperature', 'Outside air temperature'], ['QNH', 'QNH']] as const) {
+    if (weather.some(item => item.label === source && item.value.includes('[UNVERIFIED]'))) marked.add(row)
+  }
+  // The gradient is computed from the typed obstacle.
+  if (marked.has('Unverified obstacle constraint')) marked.add('Required geometric gradient')
+  const mark = (value: string, ...rows: string[]) => rows.some(row => marked.has(row)) ? `${value} [UNVERIFIED]` : value
+  const altitude = ['Entered pressure altitude', 'Field elevation', 'QNH']
+  const conditions = performance.conditions
+  return {
+    inputs: performance.inputs.map(row => ({ ...row, value: mark(row.value, row.label), warnings: row.warnings?.map(briefingWarning) })),
+    conditions: conditions ? {
+      pressureAltitude: mark(conditions.pressureAltitude, ...altitude),
+      temperature: mark(conditions.temperature, 'Outside air temperature'),
+      densityAltitude: mark(conditions.densityAltitude, ...altitude, 'Outside air temperature'),
+    } : null,
+  }
+}
+
+/** Inline markers for the wind-component inputs, matching the weather rows and the runway section. */
+function windMarkers(source: MbPrintSource) {
+  const marker = (unverified: boolean) => unverified ? ' [UNVERIFIED]' : ''
+  const weather = (label: string) => marker(!!source.weather?.some(row => row.label === label && row.value.includes('[UNVERIFIED]')))
+  const runway = source.performance ? markRunway(source.performance.runway) : null
+  return {
+    // A blank heading entry means the value comes from the saved runway.
+    heading: marker(!!source.pilotEntries?.some(entry => entry.label === WIND_HEADING_ENTRY) ||
+      (runway?.status === 'declared' && runway.rows.some(row => row.label === 'Heading' && row.value.includes('[UNVERIFIED]')))),
+    direction: weather('Wind direction'), speed: weather('Wind speed'), gust: weather('Gust'),
+  }
+}
+
 /** Bracketed components in the selected unit, rounded from the unrounded value; empty when already printed in it. */
 function alsoWind(result: Extract<WindComponentResult, { status: 'valid' }>, unit: WindSpeedUnit | undefined) {
   if (!unit || unit === result.unit) return { headwind: '', crosswind: '' }
@@ -172,6 +209,10 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   const freshness = evaluateVerificationFreshness(profile, now)
   const unverified = freshness.state !== 'fresh'
   const marker = unverified ? ' [UNVERIFIED]' : ''
+  // Results computed from imported loading are unverified even with a verified profile.
+  const importedLoading = source.stations.some(s => s.imported)
+  const resultMarker = unverified || importedLoading ? ' [UNVERIFIED]' : ''
+  const importedOnly = unverified ? '' : resultMarker
   const shown = source.resultUnits ?? { mass: 'kg' as const, arm: 'm' as const }
   // The selected unit is added next to kg / m, rounded from the unrounded SI value; kg and m stay as before.
   const alsoMass = (value: number, round: (v: number, d: number) => string) =>
@@ -191,12 +232,12 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   return {
     weather: source.weather?.map(row => ({ ...row })) ?? [],
     pilotEntries: source.pilotEntries?.map(entry => ({ ...entry })) ?? [],
-    wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', also: alsoWind(source.wind.result, windUnit), notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource, windUnit) } : null,
+    wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', also: alsoWind(source.wind.result, windUnit), notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource, windUnit), markers: windMarkers(source) } : null,
     windLimitsNotChecked: source.wind?.result.status === 'valid' ? null : source.wind ? windLimitsNotChecked(source.wind.input, profile.windLimits) : null,
     performance: source.performance ? {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
       runway: markRunway(source.performance.runway),
-      inputs: source.performance.inputs.map(row => ({ ...row, warnings: row.warnings?.map(briefingWarning) })),
+      ...markPerformanceInputs(source.performance, source.pilotEntries ?? [], source.weather ?? []),
       groups: source.performance.groups.map(group => ({ ...group, rows: group.rows.map(row => ({ ...row,
         warnings: [...(row.warnings ?? []).map(briefingWarning), ...(group.mass
           ? source.notifications.filter(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO').map(n => n.message) : [])],
@@ -212,10 +253,13 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     energy: source.energy ? { ...source.energy, rows: source.energy.rows.map(row => ({ ...row, value: `${row.value} [UNVERIFIED]` })) } : null,
     fuel: source.fuel ? {
       ...source.fuel,
-      rows: source.fuel.rows.filter(row => !source.fuel?.reason || ['Usable fuel', 'Excluded unusable fuel'].includes(row.label)).map(row => ({ ...row, value: `${row.value}${row.volume ?? ''}${typedFuel && !PROFILE_FUEL_ROWS.includes(row.label) ? ' [UNVERIFIED]' : marker}`,
+      rows: source.fuel.rows.filter(row => !source.fuel?.reason || ['Usable fuel', 'Excluded unusable fuel'].includes(row.label)).map(row => {
+        const typed = typedFuel && !PROFILE_FUEL_ROWS.includes(row.label)
+        const imported = importedLoading && !['Excluded unusable fuel', 'Fuel density used'].includes(row.label)
+        return { ...row, typed, value: `${row.value}${row.volume ?? ''}${typed || imported ? ' [UNVERIFIED]' : marker}`,
         warnings: [...(row.warnings ?? []).map(fuelWarning), ...(['Usable fuel', 'Excluded unusable fuel', 'Total endurance', 'Fuel shortfall', 'Remaining after trip + reserve', 'Takeoff mass', 'Estimated arrival mass', 'Usable fuel remaining on arrival', 'Estimated arrival CG'].includes(row.label)
           ? source.notifications.filter(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO').map(n => n.message) : []),
-        ...(row.label === 'Takeoff mass' ? source.notifications.filter(n => n.context === 'MassBalance.TotalMass' && n.severity !== 'INFO').map(n => n.message) : [])] })),
+        ...(row.label === 'Takeoff mass' ? source.notifications.filter(n => n.context === 'MassBalance.TotalMass' && n.severity !== 'INFO').map(n => n.message) : [])] } }),
       warnings: source.fuel.warnings.map(fuelWarning),
     } : null,
     fuelReason: source.fuel?.reason ?? (!source.fuel ? 'Current fuel plan is unavailable.' : null),
@@ -223,6 +267,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     identity: `${aircraft.registration} — ${aircraft.manufacturer} ${aircraft.model}`,
     category: category.category,
     marker,
+    resultMarker,
     unverified,
     runwayUnverified: runwayIsUnverified(source.performance?.runway),
     lowSafetyMargin: !!source.performance?.corrected.some(item => item.status === 'applied' && item.safetyFactorWarning),
@@ -251,7 +296,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
       { label: 'Takeoff', point: result.takeoffCenterOfGravityPoint },
       { label: 'Zero fuel', point: result.zeroFuelCenterOfGravityPoint },
       { label: 'All usable fuel burned', point: result.landingCenterOfGravityPoint },
-    ].map(({ label, point }) => ({ label, mass: mass(point.mass), cg: arm(point.arm),
+    ].map(({ label, point }) => ({ label, mass: `${mass(point.mass)}${importedOnly}`, cg: `${arm(point.arm)}${importedOnly}`,
       massWarnings: valueWarnings(source, label === 'Takeoff' ? ['MassBalance.TotalMass', 'FuelEndurance.Density'] : label === 'Zero fuel' ? ['MassBalance.ZFM'] : []),
       cgWarnings: valueWarnings(source, label === 'Takeoff' ? ['FuelEndurance.Density'] : []).concat(label === 'Takeoff' && result.violations.some(v => v.type === 'CG_OUT_OF_ENVELOPE')
         ? source.notifications.filter(n => n.context === 'MassBalance.CG' && n.id === 'CRIT-MB-001' && n.severity !== 'INFO') : []),
