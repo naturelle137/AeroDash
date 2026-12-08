@@ -191,6 +191,11 @@ Then('the takeoff mass limit reads {string}', async ({ page }, limit: string) =>
   await expect(takeoffMassItem(page).locator('.result-summary__limit')).toHaveText(`/ MTOM ${limit}`)
 })
 
+Then('the CG envelope chart is labelled in {string} and {string}', async ({ page }, mass: string, arm: string) => {
+  const chart = page.getByRole('img', { name: new RegExp(`^CG Envelope Chart — .*TOM [\\d.]+ ${mass}\\b`) })
+  await expect(chart.locator('.axis-label')).toHaveText([`CG Arm (${arm})`, `Mass (${mass})`])
+})
+
 // ─── Battery-electric use and correction (UJ-A-004) ────────────────────────
 
 Given('the fleet holds a synthetic electric and a synthetic combustion test aircraft', async ({ page }) => {

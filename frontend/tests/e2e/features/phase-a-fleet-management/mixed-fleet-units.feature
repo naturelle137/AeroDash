@@ -25,6 +25,7 @@ Feature: Units follow the selected aircraft in a mixed fleet
     When the pilot chooses result units "lb" and "in"
     Then every mass and balance result is labelled "lb" or "in"
     And the takeoff mass limit reads "2600.0 lb"
+    And the CG envelope chart is labelled in "lb" and "in"
 
     Examples:
       | width |
