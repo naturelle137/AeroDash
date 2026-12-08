@@ -47,7 +47,7 @@ export type CorrectedOperationPresentation =
     /** Final distance over 50 ft against the declared runway length; never a go/no-go decision. */
     readonly comparison: RunwayComparison
   }
-  | { readonly operation: Operation; readonly title: string; readonly status: 'unavailable'; readonly reason: string }
+  | { readonly operation: Operation; readonly title: string; readonly status: 'unavailable'; readonly reason: string; /** Correction entry whose application left no valid distance. */ readonly rejected?: string }
 
 export type RunwayComparison = {
   readonly status: 'sufficient' | 'insufficient' | 'unavailable'
@@ -89,13 +89,13 @@ export function presentCorrectedOperation(
   lengthUnit?: LengthUnit,
 ): CorrectedOperationPresentation {
   const title = OPERATION_LABELS[operation]
-  const unavailable = (reason: string): CorrectedOperationPresentation => {
+  const unavailable = (reason: string, rejected?: string): CorrectedOperationPresentation => {
     const omissions = [
       ['Wind component', inputs.headwind, 'kt'], ['Runway slope', inputs.slope, '%'],
     ].flatMap(([label, value, unit]) => {
       return value!.trim() ? [`${label} ${value} ${unit} was not applied.`] : []
     })
-    return { operation, title, status: 'unavailable', reason: [reason, ...omissions, ...(runway ? ['The saved runway surface was not applied.'] : []), 'The selected safety factor was not applied. Do not use the uncorrected base distances for runway assessment; determine the applicable corrections and safety factor independently from the aircraft manual.'].join(' ') }
+    return { operation, title, status: 'unavailable', reason: [reason, ...omissions, ...(runway ? ['The saved runway surface was not applied.'] : []), 'The selected safety factor was not applied. Do not use the uncorrected base distances for runway assessment; determine the applicable corrections and safety factor independently from the aircraft manual.'].join(' '), ...(rejected ? { rejected } : {}) }
   }
   if (group?.status !== 'success') return unavailable('No base distance for this operation, so nothing can be corrected.')
   if (sources?.status !== 'assessed') return unavailable('Correction sources cannot be assessed for this profile. Distances stay uncorrected.')
@@ -194,18 +194,19 @@ export function presentCorrectedOperation(
     }
     return null
   }
+  const windField = windFactor !== null ? 'windFactor' : 'windAddend'
   const windFirst = pilotWind && inputs.windOrder === 'before-ground'
   if (windFirst) {
     const failure = applyWind()
-    if (failure) return unavailable(failure)
+    if (failure) return unavailable(failure, windField)
   }
   const groundOrder = inputs.groundOrder === 'slope-first' ? ['slope', 'surface'] as const : ['surface', 'slope'] as const
   for (const kind of groundOrder) {
-    if (!applyGroundCorrection(kind)) return unavailable(`Manual ${kind} correction produces an invalid distance.`)
+    if (!applyGroundCorrection(kind)) return unavailable(`Manual ${kind} correction produces an invalid distance.`, `${kind}${(kind === 'surface' ? surfaceFactor : slopeFactor) !== null ? 'Factor' : 'Addend'}`)
   }
   if (!windFirst) {
     const failure = applyWind()
-    if (failure) return unavailable(failure)
+    if (failure) return unavailable(failure, windField)
   }
   const manualFactor = rows.some((row) => row.selected && TECNAM_S9_SOURCE_IDS.includes(row.selected.id)) ? TECNAM_S9_RULES[operation].inServiceFactor : null
   const osf: OperationalSafetyFactorInput = { preset: safetyFactor.preset, pohMandatedFactor: manualFactor === null ? {} : { [operation]: manualFactor } }

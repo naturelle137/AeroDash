@@ -684,8 +684,7 @@ watch(
   ([list, validation]) => sharedNotifications.replace('fuelEnergy', [...list.filter(n => ENERGY_WARNING_IDS.includes(n.id)), ...validation]),
   { immediate: true, flush: 'sync' },
 )
-watch(() => performanceStep.presentation.value.notifications, list => sharedNotifications.replace('performance', list), { immediate: true, flush: 'sync' })
-onScopeDispose(() => (['massBalance', 'fuelEnergy', 'performance'] as const).forEach(m => sharedNotifications.clear(m)))
+onScopeDispose(() => (['massBalance', 'fuelEnergy'] as const).forEach(m => sharedNotifications.clear(m)))
 const activeSummaryNotifications = computed(() => sharedNotifications.forModules(['massBalance', 'fuelEnergy', 'performance', 'wind']).filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
 const windCompared = ref(false)
 // Never a favourable verdict: partial assessments cannot establish flight suitability.
