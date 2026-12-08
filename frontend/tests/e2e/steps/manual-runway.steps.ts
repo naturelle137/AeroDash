@@ -94,14 +94,14 @@ When('the pilot enters runway {string} {string} with TORA {string} {string}, LDA
     await enter(page, { aerodrome, designator, tora, toraUnit, lda, ldaUnit, elevation, elevationUnit, surfaceType })
   })
 
-When('the pilot saves an unlisted grass strip {string} runway {string} heading {string} with TORA {string} m',
-  async ({ page }, name: string, designator: string, heading: string, tora: string) => {
+When('the pilot saves an unlisted grass strip {string} runway {string} heading {string} with TORA {string} m and LDA {string} m',
+  async ({ page }, name: string, designator: string, heading: string, tora: string, lda: string) => {
     const form = panel(page)
     await form.getByLabel('No ICAO indicator', { exact: true }).check()
     await form.getByLabel('Airport name', { exact: true }).fill(name)
     await form.getByLabel('Bearing of this runway (optional, °, 1–360)', { exact: true }).fill(heading)
     await form.getByLabel('Runway designator', { exact: true }).fill(designator)
-    for (const [unit, label, value] of [['TORA unit', 'TORA — takeoff run available', tora], ['LDA unit', 'LDA — landing distance available', tora], ['Field elevation unit', 'Field elevation', '0']]) {
+    for (const [unit, label, value] of [['TORA unit', 'TORA — takeoff run available', tora], ['LDA unit', 'LDA — landing distance available', lda], ['Field elevation unit', 'Field elevation', '0']]) {
       await form.getByLabel(unit!, { exact: true }).selectOption('m')
       await form.getByLabel(label!, { exact: true }).fill(value!)
     }

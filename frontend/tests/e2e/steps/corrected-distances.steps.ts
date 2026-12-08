@@ -54,6 +54,43 @@ When('I import and verify a synthetic POH profile for registration {string} decl
     await importAndVerify(page, { ...base, registration, icaoTypeDesignator, certificationCategories: [{ ...base.certificationCategories[0]!, mtom }], status: 'draft' })
   })
 
+When('I import and verify a synthetic POH profile for registration {string} declaring type {string} with a payload station and a fuel tank',
+  async ({ page }, registration: string, icaoTypeDesignator: string) => {
+    const base = testPohAircraft()
+    await importAndVerify(page, {
+      ...base, registration, icaoTypeDesignator, status: 'draft',
+      weighingReports: [{ ...base.weighingReports[0]!, bem: 750 }],
+      loadPoints: [
+        { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: 1, armLookup: [], operationalLimit: 1000, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: null },
+        { name: 'Synthetic tank', kind: 'fuel', arm: 1, armLookup: [], operationalLimit: 100, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } },
+      ],
+    })
+  })
+
+When('the pilot loads {string} kg payload and {string} kg fuel and plans {string} kg trip fuel', async ({ page }, payload: string, fuelKg: string, trip: string) => {
+  for (const [name, value] of [['Synthetic payload', payload], ['Synthetic tank', fuelKg]]) {
+    const input = page.getByRole('textbox', { name, exact: true })
+    await input.fill(value!)
+    await input.blur()
+  }
+  const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
+  await fuel.getByLabel('Planning method').selectOption('direct')
+  await fuel.getByLabel('Trip Fuel (kg)').fill(trip)
+})
+
+Then('the estimated arrival mass is {string}', async ({ page }, mass: string) => {
+  const arrival = page.getByRole('region', { name: 'Estimated trip arrival', exact: true })
+  await expect(arrival.locator('dt', { hasText: 'Estimated arrival mass' }).locator('xpath=following-sibling::dd[1]')).toHaveText(mass)
+})
+
+Then('the landing runway comparison is {string} with {string}', async ({ page }, verdict: string, distances: string) => {
+  const landing = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
+  await expect(landing.locator('.comparison')).toContainText(verdict)
+  await expect(landing.locator('.comparison')).toContainText(distances)
+  await expect(landing.locator('.comparison')).toContainText('Do not use this comparison for runway assessment')
+  await expect(landing).toContainText('no applicable correction applied for wind, surface, slope')
+})
+
 When('I import and verify a synthetic POH profile for registration {string} publishing only the takeoff roll', async ({ page }, registration: string) => {
   const base = testPohAircraft()
   await importAndVerify(page, {
