@@ -1,6 +1,6 @@
 @advanced-open
 Feature: Read-only METAR retrieval
-  Scenario Outline: Show a synthetic observation in Flight Prep
+  Scenario Outline: UJ-E-001 Show a synthetic observation in Flight Prep
     Given the manual runway viewport is <width> by <height>
     And the fleet holds the synthetic Mass & Balance test aircraft
     And the pilot starts a new flight preparation
