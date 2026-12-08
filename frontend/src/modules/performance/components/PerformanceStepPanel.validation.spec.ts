@@ -65,6 +65,8 @@ describe('performance entry validation notification', () => {
     await before?.(view)
     await view.get(selector).setValue(bad)
     expect(notices()).toEqual(expected(`performance.${field} (${code})`))
+    const sourceSelector = selector.replace(/-(factor|addend)$/, '-source')
+    if (sourceSelector !== selector) await view.get(sourceSelector).setValue('Synthetic source')
     await view.get(selector).setValue(good)
     expect(notices()).toEqual([])
     await view.get(selector).setValue(bad)
@@ -90,6 +92,18 @@ describe('performance entry validation notification', () => {
     expect(notices()).toEqual([])
   })
 
+  it('reports incomplete and conflicting manual corrections', async () => {
+    const { view } = render()
+    await view.get('#performance-takeoff-wind-factor').setValue('1.1')
+    expect(notices()).toEqual(expected('performance.takeoff.windSource (MISSING)'))
+    await view.get('#performance-takeoff-wind-source').setValue('Synthetic source')
+    expect(notices()).toEqual([])
+    await view.get('#performance-takeoff-wind-addend').setValue('10')
+    expect(notices()).toEqual(expected('performance.takeoff.windAddend (INVALID_SELECTION)'))
+    await view.get('#performance-takeoff-wind-addend').setValue('')
+    expect(notices()).toEqual([])
+  })
+
   it('names a missing obstacle partner until the obstacle is cleared', async () => {
     const { view, step } = render()
     await view.get('#performance-obstacle-height').setValue('50')
@@ -111,6 +125,7 @@ describe('performance entry validation notification', () => {
     await view.get('#performance-temperature').setValue('abc')
     await view.get('#performance-takeoff-headwind').setValue('x9')
     expect(notices()).toEqual(expected('performance.temperature (NOT_A_NUMBER), performance.takeoff.headwind (NOT_A_NUMBER)'))
+    expect(view.get('[data-notification="ERR-SYS-001"]').text()).toContain('performance.takeoff.headwind (NOT_A_NUMBER)')
     expect(notices()[0]!.message).not.toMatch(/abc|x9/)
   })
 

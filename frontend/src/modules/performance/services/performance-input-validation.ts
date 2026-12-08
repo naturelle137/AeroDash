@@ -59,6 +59,18 @@ export function rejectedPerformanceEntries(entries: PerformanceEntries): Rejecte
     number(`${operation}.slope`, inputs.slope, (value) => Math.abs(value) < SLOPE_LIMIT_PERCENT)
     for (const key of ['windFactor', 'surfaceFactor', 'slopeFactor'] as const) number(`${operation}.${key}`, inputs[key] ?? '', (value) => value > 0)
     for (const key of ['windAddend', 'surfaceAddend', 'slopeAddend'] as const) number(`${operation}.${key}`, inputs[key] ?? '', undefined, true)
+    for (const kind of ['wind', 'surface', 'slope'] as const) {
+      const factor = inputs[`${kind}Factor`]?.trim() ?? ''
+      const addend = inputs[`${kind}Addend`]?.trim() ?? ''
+      const source = inputs[`${kind}Source`]?.trim() ?? ''
+      if (factor && addend) {
+        rejected.push({ field: `performance.${operation}.${kind}Addend`, code: 'INVALID_SELECTION' })
+      } else if ((factor && parseLookupNumber(factor) !== null && parseLookupNumber(factor)! > 0) || (addend && parseLookupNumber(addend, true) !== null)) {
+        if (!source) rejected.push({ field: `performance.${operation}.${kind}Source`, code: 'MISSING' })
+      } else if (source && !factor && !addend) {
+        rejected.push({ field: `performance.${operation}.${kind}Factor`, code: 'MISSING' })
+      }
+    }
     const safety = entries.safetyFactors[operation]
     if (safety.preset === 'custom') number(`${operation}.safetyFactor`, safety.custom, (value) => value >= OSF_MIN && value <= OSF_MAX)
   }
