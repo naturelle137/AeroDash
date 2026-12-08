@@ -30,7 +30,23 @@ Feature: Fuel volume units give the same fuel mass
       | 1440  | L    | 37.85411784 |
       | 1440  | gal  | 10          |
 
-  Scenario Outline: A volume quantity on a tank with fuels of different density is not converted
+  @REQ-FE-001
+  Scenario Outline: UJ-F-002 The same fuel volume weighs more on a diesel aircraft
+    Given a synthetic gasoline aircraft permitting MoGas and AvGas is prepared at <width> pixels wide
+    When the pilot loads 100 L in the tank
+    Then 100 litres give 72 kg of fuel at 0.72 kg/L for "MoGas"
+    And the envelope chart shows a takeoff mass of 922.0 kg
+    When the pilot switches to a synthetic diesel aircraft permitting Jet A-1 and Diesel
+    And the pilot loads 100 L in the tank
+    Then 100 litres give 84 kg of fuel at 0.84 kg/L for "Jet A-1"
+    And the envelope chart shows a takeoff mass of 934.0 kg
+
+    Examples:
+      | width |
+      | 390   |
+      | 1440  |
+
+  Scenario Outline: UJ-F-002 A volume quantity on a tank with fuels of different density is not converted
     Given a synthetic aircraft with a tank permitting fuels of different density is prepared at <width> pixels wide
     When the pilot loads 50 L in the tank
     Then volume conversion is unavailable for the tank with the Fleet editor reason
