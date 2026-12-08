@@ -28,3 +28,15 @@ Feature: Bounded extrapolation with acknowledgment
       | width | height |
       | 1440  | 1000   |
       | 390   | 844    |
+
+  Scenario Outline: UJ-E-003 Block unsupported cold temperature boundary
+    Given the raw POH workflow viewport is <width> by <height>
+    And the synthetic Test aircraft with decreasing temperature distances is open in Performance
+    When the pilot enters mass "900" kg
+    And the pilot changes the temperature to "-30" °C
+    Then the cold temperature distance is blocked with an explanation
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |

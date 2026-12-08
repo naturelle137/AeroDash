@@ -6,11 +6,17 @@ const { Given, When, Then } = createBdd()
 const result = (page: Page) => page.getByRole('region', { name: 'Base performance distances', exact: true })
 const ack = (page: Page) => page.getByLabel('Pilot-in-Command acknowledges extrapolated data', { exact: true })
 
-Given('the verified synthetic Test POH aircraft is open in Performance', async ({ page }) => {
+async function openTestAircraft(page: Page, decreasingTemperature = false) {
+  const aircraft = testPohAircraft()
+  if (decreasingTemperature) {
+    for (const profile of aircraft.performanceProfiles ?? []) {
+      for (const point of profile.dataPoints) point.distance -= point.temperature * 2
+    }
+  }
   await page.goto('/fleet')
   await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({
     name: 'Test-wiring-only.aerodash.json', mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile: testPohAircraft() })),
+    buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile: aircraft })),
   })
   await page.getByRole('button', { name: 'Verify D-TEST', exact: true }).click()
   const dialog = page.getByRole('dialog')
@@ -25,6 +31,14 @@ Given('the verified synthetic Test POH aircraft is open in Performance', async (
   await page.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await page.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await page.locator('#performance-temperature').fill('10')
+}
+
+Given('the verified synthetic Test POH aircraft is open in Performance', async ({ page }) => { await openTestAircraft(page) })
+Given('the synthetic Test aircraft with decreasing temperature distances is open in Performance', async ({ page }) => { await openTestAircraft(page, true) })
+
+Then('the cold temperature distance is blocked with an explanation', async ({ page }) => {
+  await expect(page.getByText('The boundary cap is unsupported or upper extrapolation is unavailable.', { exact: false }).first()).toBeVisible()
+  await expect(result(page).locator('dd')).toHaveCount(0)
 })
 
 When('the pilot enters mass {string} kg', async ({ page }, mass: string) => {
