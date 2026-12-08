@@ -247,19 +247,8 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     return group?.status === 'success' && group.extrapolated && !extrapolationAcknowledged.value ? null : group
   }
 
-  useValidationNotification('performanceInput', 'Performance.Validation', () => [...viewRejected(), ...rejectedPerformanceEntries({
-    temperature: temperatureResolved.value.value,
-    method: pa.method.value,
-    direct: pa.direct.value,
-    draft: pa.draft,
-    effectiveDraft: pa.effectiveDraft.value,
-    derivation: pa.derivation.value,
-    corrections,
-    correctionRequired: { takeoff: !!runwayFacts.value && sources.value?.status === 'assessed' && groupOf('takeoff')?.status === 'success', landing: !!runwayFacts.value && sources.value?.status === 'assessed' && groupOf('landing')?.status === 'success' },
-    safetyFactors,
-    obstacle,
-    obstacleAssessment: obstacleAssessment.value,
-  })])
+  const corrected = computed(() => current.value ? OPERATIONS.map((operation) => presentCorrectedOperation(
+    operation, groupOf(operation), sources.value, runwayFacts.value, corrections[operation], availableM.value, safetyFactors[operation], units.preferences.runwayDistance)) : [])
 
   const presentation = computed<PerformancePresentation>(() => {
     const { ready, notReadyReason, profile, category, takeoff, landing } = ctx.value
@@ -305,10 +294,23 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
       lengthUnit: units.preferences.runwayDistance,
       runway: runwayPresentation.value,
       operational: presentOperationalAssessment(sources.value, !ready ? notReadyReason : 'Select an aircraft profile.'),
-      corrected: current.value ? OPERATIONS.map((operation) => presentCorrectedOperation(
-        operation, groupOf(operation), sources.value, runwayFacts.value, corrections[operation], availableM.value, safetyFactors[operation], units.preferences.runwayDistance)) : [],
+      corrected: corrected.value,
     })
   })
+
+  useValidationNotification('performance', 'Performance.Validation', () => [...viewRejected(), ...rejectedPerformanceEntries({
+    temperature: temperatureResolved.value.value,
+    method: pa.method.value,
+    direct: pa.direct.value,
+    draft: pa.draft,
+    effectiveDraft: pa.effectiveDraft.value,
+    derivation: pa.derivation.value,
+    corrections,
+    correctionRequired: { takeoff: !!runwayFacts.value && sources.value?.status === 'assessed' && groupOf('takeoff')?.status === 'success', landing: !!runwayFacts.value && sources.value?.status === 'assessed' && groupOf('landing')?.status === 'success' },
+    safetyFactors,
+    obstacle,
+    obstacleAssessment: obstacleAssessment.value,
+  }), ...corrected.value.flatMap((item) => item.status === 'unavailable' && item.rejected ? [{ field: `performance.${item.operation}.${item.rejected}`, code: 'OUT_OF_RANGE' as const }] : [])], () => presentation.value.notifications)
 
   const annotationWarnings = computed(() => [...new Set([
     ...pa.warnings.value, ...temperatureWarnings.value,

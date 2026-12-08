@@ -520,4 +520,15 @@ Then('invalid correction inputs block the result and show validation evidence fo
   await factor.fill('1.5')
   await expect(notice).toHaveCount(0)
   await expect(takeoff(page)).not.toContainText('Not corrected')
+  for (const operation of ['takeoff', 'landing']) {
+    const addend = page.locator(`#performance-${operation}-wind-addend`)
+    // Opens the collapsed correction section before filling it.
+    await addend.evaluate((input) => input.closest('details')?.setAttribute('open', ''))
+    await addend.fill('-99999')
+    await page.locator(`#performance-${operation}-wind-source`).fill('Synthetic section')
+    await expect(notice).toContainText(`performance.${operation}.windAddend (OUT_OF_RANGE)`)
+    await addend.fill('')
+    await page.locator(`#performance-${operation}-wind-source`).fill('')
+    await expect(notice).toHaveCount(0)
+  }
 })

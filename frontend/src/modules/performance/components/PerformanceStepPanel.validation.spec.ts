@@ -9,7 +9,7 @@ import PerformanceStepPanel from './PerformanceStepPanel.vue'
 
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 
-const notices = () => useNotificationsStore().byModule.performanceInput
+const notices = () => useNotificationsStore().byModule.performance.filter(n => n.id === 'ERR-SYS-001')
 function render() {
   let step!: PerformanceStep
   const view = mount(defineComponent({
