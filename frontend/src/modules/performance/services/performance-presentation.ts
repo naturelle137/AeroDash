@@ -47,6 +47,8 @@ export interface ExtrapolationPresentation {
 
 export const EXTRAPOLATION_WARNING = 'Performance data is extrapolated beyond the table limits: the boundary distance carries a fixed +20 % penalty. Treat the figures as estimates, not as POH/AFM values.'
 export const LOWER_AXIS_ESTIMATE = 'ESTIMATED (lower-axis table boundary)'
+/** Notifications whose text already stands beside the affected entry or result, so value views do not list them again. */
+export const SHOWN_WITH_VALUE_IDS: readonly string[] = ['WARN-UI-001', 'WARN-PF-004']
 const AXIS_LABELS = { mass: ['mass', 'kg'], pressureAltitude: ['pressure altitude', 'ft'], temperature: ['temperature', '°C'] } as const
 
 export interface OperationalPresentation {
@@ -197,7 +199,10 @@ export function presentPerformance(input: PresentationInput): PerformancePresent
       ...(item.safetyFactorWarning ? [{ id: 'WARN-PF-002', severity: 'WARNING' as const, message: `${item.title}: ${item.safetyFactorWarning}`, context: 'Performance.SafetyFactor', persistent: true, dismissible: true }] : []),
     ]
   })
-  const notifications = [...(input.notifications ?? []), ...perOperation].reduce<Notification[]>((all, item) => {
+  const outOfRange: Notification[] = (input.warnings ?? []).map(warning => ({
+    id: 'WARN-UI-001', severity: 'WARNING', message: warning.replace(/^WARNING WARN-UI-001: /, ''), context: 'UI.Input', persistent: true, dismissible: false,
+  }))
+  const notifications = [...(input.notifications ?? []), ...outOfRange, ...perOperation].reduce<Notification[]>((all, item) => {
     const existing = all.find(n => n.id === item.id)
     if (existing) existing.message += ` ${item.message}`
     else all.push({ ...item })
@@ -233,7 +238,8 @@ export function presentPerformance(input: PresentationInput): PerformancePresent
   const anySuccess = groups.some((group) => group.status === 'success')
   return {
     ...common,
-    notifications: [...common.notifications, ...highDa],
+    notifications: [...common.notifications, ...highDa, ...(details.length
+      ? [{ id: 'WARN-PF-004', severity: 'WARNING' as const, message: EXTRAPOLATION_WARNING, context: 'Performance.Extrapolation', persistent: true, dismissible: false }] : [])],
     status: anySuccess ? 'assessed' : 'blocked',
     reason: anySuccess ? null : 'No takeoff or landing distance is available; see each reason.',
     extrapolation: details.length ? { acknowledged, details, warning: EXTRAPOLATION_WARNING } : null,
