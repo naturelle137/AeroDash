@@ -221,7 +221,7 @@ it.each([
   const view = await mountReady()
   await fillDerived(view, qnh, qnhUnit, elevation, elevationUnit)
   expect(view.text()).toContain(message)
-  expect(view.get('[role="alert"]').text()).toContain('Derived pressure altitude is unavailable')
+  expect(view.findAll('[role="alert"]').some(alert => alert.text().includes('Derived pressure altitude is unavailable'))).toBe(true)
   expect(view.find('[aria-label="Derived pressure altitude"]').exists()).toBe(false)
   expect(results(view).exists()).toBe(false)
 })

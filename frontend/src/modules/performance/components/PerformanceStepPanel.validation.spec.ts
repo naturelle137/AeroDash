@@ -9,7 +9,7 @@ import PerformanceStepPanel from './PerformanceStepPanel.vue'
 
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 
-const notices = () => useNotificationsStore().byModule.performanceInput
+const notices = () => useNotificationsStore().byModule.performance.filter(n => n.id === 'ERR-SYS-001')
 function render() {
   let step!: PerformanceStep
   const view = mount(defineComponent({
@@ -57,7 +57,7 @@ describe('performance entry validation notification', () => {
       expect(notices()).toEqual([])
     }
     await custom('takeoff')(view)
-    expect(notices()).toEqual([])
+    expect(notices()).toEqual(expected('performance.takeoff.safetyFactor (MISSING)'))
   })
 
   it.each(cases)('reports rejected $field ($code) once, resolved by correction', async ({ field, selector, bad, good, code, before }) => {
@@ -65,13 +65,15 @@ describe('performance entry validation notification', () => {
     await before?.(view)
     await view.get(selector).setValue(bad)
     expect(notices()).toEqual(expected(`performance.${field} (${code})`))
+    const sourceSelector = selector.replace(/-(factor|addend)$/, '-source')
+    if (sourceSelector !== selector) await view.get(sourceSelector).setValue('Synthetic source')
     await view.get(selector).setValue(good)
     expect(notices()).toEqual([])
     await view.get(selector).setValue(bad)
     expect((view.get(selector).element as HTMLInputElement).value).toBe(bad)
   })
 
-  it.each(cases.filter(c => !c.before || c.field.endsWith('safetyFactor') || c.field === 'pressureAltitude'))('is resolved by clearing $field', async ({ selector, bad, before }) => {
+  it.each(cases.filter(c => !c.before || c.field === 'pressureAltitude'))('is resolved by clearing $field', async ({ selector, bad, before }) => {
     const { view } = render()
     await before?.(view)
     await view.get(selector).setValue(bad)
@@ -87,6 +89,18 @@ describe('performance entry validation notification', () => {
     await pair(selector, value)(view)
     expect(notices()).toEqual(expected(message))
     await view.get(selector).setValue('')
+    expect(notices()).toEqual([])
+  })
+
+  it('reports incomplete and conflicting manual corrections', async () => {
+    const { view } = render()
+    await view.get('#performance-takeoff-wind-factor').setValue('1.1')
+    expect(notices()).toEqual(expected('performance.takeoff.windSource (MISSING)'))
+    await view.get('#performance-takeoff-wind-source').setValue('Synthetic source')
+    expect(notices()).toEqual([])
+    await view.get('#performance-takeoff-wind-addend').setValue('10')
+    expect(notices()).toEqual(expected('performance.takeoff.windAddend (INVALID_SELECTION)'))
+    await view.get('#performance-takeoff-wind-addend').setValue('')
     expect(notices()).toEqual([])
   })
 
@@ -111,6 +125,7 @@ describe('performance entry validation notification', () => {
     await view.get('#performance-temperature').setValue('abc')
     await view.get('#performance-takeoff-headwind').setValue('x9')
     expect(notices()).toEqual(expected('performance.temperature (NOT_A_NUMBER), performance.takeoff.headwind (NOT_A_NUMBER)'))
+    expect(view.get('[data-notification="ERR-SYS-001"]').text()).toContain('performance.takeoff.headwind (NOT_A_NUMBER)')
     expect(notices()[0]!.message).not.toMatch(/abc|x9/)
   })
 
@@ -150,7 +165,7 @@ describe('performance entry validation notification', () => {
     expect(notices()).toEqual(expected(fields.map(field => `performance.${field} (NOT_A_NUMBER)`).join(', ')))
     expect(step.temperature.value).toBe('abc')
     restore('')
-    expect(notices()).toEqual([])
+    expect(notices()).toEqual(expected('performance.takeoff.safetyFactor (MISSING), performance.landing.safetyFactor (MISSING)'))
   })
 
   it('reports restored entries and clears on unmount', async () => {
