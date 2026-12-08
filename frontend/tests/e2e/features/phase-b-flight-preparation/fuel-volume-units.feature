@@ -2,7 +2,7 @@
 Feature: Fuel volume units give the same fuel mass
   Synthetic data verifies software wiring only, not operational performance.
 
-  Scenario Outline: UJ-F-001 The same consumption in litres and US gallons gives the same fuel mass and endurance
+  Scenario Outline: The same consumption in litres and US gallons gives the same fuel mass and endurance
     Given the Flight Prep viewport is <width> by <height> and a synthetic aircraft is cached
     When the pilot reopens Flight Prep offline
     And the pilot plans 120 minutes with 30 minutes reserve and a consumption of "37.85411784 L" per hour

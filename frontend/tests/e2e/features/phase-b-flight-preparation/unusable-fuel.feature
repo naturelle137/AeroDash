@@ -16,3 +16,16 @@ Feature: Unusable fuel handling in flight preparation
       | width |
       | 1440  |
       | 390   |
+
+  Scenario Outline: UJ-F-001 A fuel shortfall warning clears after shortening the trip
+    Given a synthetic aircraft with a tank holding 10 kg unusable fuel is prepared at <width> pixels wide
+    When the pilot loads 50 kg in the tank and plans a consumption of 20 kg/h
+    And the pilot plans 110 minutes with 30 minutes reserve at 20 kg/h
+    Then the fuel shortfall warning is displayed
+    When the pilot plans 60 minutes with 30 minutes reserve at 20 kg/h
+    Then the fuel shortfall warning is cleared
+
+    Examples:
+      | width |
+      | 390   |
+      | 1440  |

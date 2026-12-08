@@ -4,22 +4,23 @@ Focus: Fuel management, endurance calculations, and fuel type interactions.
 
 The examples use synthetic aircraft and values for software verification, not POH data.
 
-## <a name="UJ-F-001"></a>UJ-F-001: Endurance and consumption units
+## <a name="UJ-F-001"></a>UJ-F-001: Endurance and reserve check
 
 **Persona:** Pilot
 
 **Context:** Planning a flight with a synthetic aircraft and checking fuel endurance.
 
-**Goal:** Compare the fuel plan when the same consumption is entered in litres or US gallons.
+**Goal:** Identify and resolve a fuel shortfall for the planned trip and reserve.
 
 | Phase | User action | Observable system reaction |
 | :--- | :--- | :--- |
-| **Fuel plan** | Plans 120 minutes, a 30-minute reserve and a consumption of 37.85411784 L/h. | The fuel plan displays endurance, trip fuel and reserve fuel. |
-| **Unit change** | Enters the equivalent consumption of 10 US gal/h. | The displayed endurance and fuel quantities remain the same. |
+| **Fuel plan** | Loads 50 kg of fuel, including 10 kg unusable, and enters a consumption of 20 kg/h. | The system shows 40 kg usable fuel and 120 minutes of endurance. |
+| **Flight time entry** | Plans 110 minutes with a 30-minute reserve. | The system warns that fuel is insufficient for the trip plus reserve. |
+| **Adjustment** | Shortens the trip to 60 minutes while retaining the reserve. | The shortfall warning clears. |
 
-**Outcome:** Equivalent consumption entries produce the same fuel plan.
+**Outcome:** The pilot sees and resolves the planned fuel shortfall.
 
-Evidence: `fuel-volume-units.feature`, UJ-F-001
+Evidence: `unusable-fuel.feature`, UJ-F-001
 
 ## <a name="UJ-F-002"></a>UJ-F-002: Fuel type density mix-up
 
