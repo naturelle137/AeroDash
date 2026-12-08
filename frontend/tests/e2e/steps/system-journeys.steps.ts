@@ -100,7 +100,8 @@ async function submit(page: Page, testId: string): Promise<void> {
   const popup = page.context().waitForEvent('page')
   await page.getByTestId(testId).click()
   const tab = await popup
-  handoff = new URL(tab.url() === 'about:blank' ? (await tab.waitForURL(/github\.com/), tab.url()) : tab.url())
+  await tab.waitForURL((url) => url.hostname === 'github.com')
+  handoff = new URL(tab.url())
   await tab.close()
 }
 
