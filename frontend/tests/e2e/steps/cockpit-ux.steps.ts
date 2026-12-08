@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
 const { Given, When, Then } = createBdd()
@@ -92,23 +92,25 @@ Then('the result describes entered limits without claiming flight safety', async
   await $testInfo.attach('within-limits', { path: $testInfo.outputPath('within-limits.png'), contentType: 'image/png' })
 })
 
+const measureSections = (page: Page, ids: string[]) => page.evaluate((sectionIds) => Object.fromEntries(sectionIds.map((id) => {
+  const section = document.getElementById(id)!
+  const visible = (element: Element) => element.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })
+  const fields = [...section.querySelectorAll('input:not([type=hidden]), select, textarea')].filter(visible).length
+  return [id, { fields, words: section.innerText.split(/\s+/).filter(Boolean).length }]
+})), ids)
+
 // Visible fields and words per section before any entry. Lower a budget when a
 // section gets leaner; raising one needs an equal cut elsewhere.
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 9, words: 300 },
-  'prep-card-fuel': { fields: 1, words: 58 },
+  'prep-card-fuel': { fields: 1, words: 53 },
   'prep-card-performance': { fields: 12, words: 300 },
   'prep-card-weather': { fields: 13, words: 175 },
 }
 
 Then('each Flight Prep section shows at most its budgeted fields and words', async ({ page, $testInfo }) => {
   await expect(page.locator('#prep-card-performance')).toBeVisible()
-  const measured = await page.evaluate((ids) => Object.fromEntries(ids.map((id) => {
-    const section = document.getElementById(id)!
-    const visible = (element: Element) => element.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })
-    const fields = [...section.querySelectorAll('input:not([type=hidden]), select, textarea')].filter(visible).length
-    return [id, { fields, words: section.innerText.split(/\s+/).filter(Boolean).length }]
-  })), Object.keys(SECTION_BUDGETS))
+  const measured = await measureSections(page, Object.keys(SECTION_BUDGETS))
   for (const [id, budget] of Object.entries(SECTION_BUDGETS)) {
     expect.soft(measured[id].fields, `${id} visible fields`).toBeLessThanOrEqual(budget.fields)
     expect.soft(measured[id].words, `${id} words`).toBeLessThanOrEqual(budget.words)
@@ -120,6 +122,17 @@ Then('each Flight Prep section shows at most its budgeted fields and words', asy
     await page.locator(`#${id}`).screenshot({ path, animations: 'disabled' })
     await $testInfo.attach(id, { path, contentType: 'image/png' })
   }
+})
+
+Then('the fuel section with duration planning chosen stays within its budget', async ({ page }) => {
+  // The planning method stays disabled until the tank holds more than its unusable fuel.
+  const tank = page.getByRole('textbox', { name: 'Fuel Tanks', exact: true })
+  await tank.fill('100')
+  await tank.blur()
+  await page.locator('#prep-card-fuel').getByLabel('Planning method').selectOption('duration')
+  const measured = (await measureSections(page, ['prep-card-fuel']))['prep-card-fuel']!
+  expect(measured.fields).toBeLessThanOrEqual(7)
+  expect(measured.words).toBeLessThanOrEqual(95)
 })
 
 Then('every load station shows its steppers beside a centred mass field', async ({ page, $testInfo }) => {
