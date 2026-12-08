@@ -591,7 +591,7 @@ describe('M&B print presentation with real store calculation', () => {
   })
   it('attaches condition warnings to their inputs and available calculation basis', async () => {
     const input = source()
-    const base = presentPerformance({ inputKey: 'conditions', inputs: [
+    const base = presentPerformance({ inputKey: 'conditions', warnings: ['WARNING WARN-UI-001: QNH advisory'], inputs: [
       { label: 'QNH', value: '950 hPa', warnings: ['WARNING WARN-UI-001: QNH advisory'] },
       { label: 'Outside air temperature', value: '45 °C', warnings: ['WARNING WARN-UI-001: Temperature advisory'] },
       { label: 'Field elevation', value: '100 ft' },
@@ -600,6 +600,7 @@ describe('M&B print presentation with real store calculation', () => {
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     const rows = [...document.querySelectorAll('tr')]
+    expect(document.querySelector('[aria-label="Performance notifications"]')).toBeNull()
     expect(rows.find(row => row.textContent?.startsWith('QNH'))!.textContent).toContain('QNH advisory')
     expect(rows.find(row => row.textContent?.startsWith('Outside air temperature'))!.textContent).toContain('Temperature advisory')
     expect(rows.find(row => row.textContent?.startsWith('Field elevation'))!.textContent).not.toContain('advisory')
