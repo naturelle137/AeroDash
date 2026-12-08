@@ -132,9 +132,6 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
     <h3 id="manual-wind-heading">Manual wind components</h3>
     <InfoPopover term="windComponents" />
     <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong></p>
-    <InputHelp label="Wind components">Enter the runway heading, and the wind you obtained from an
-      official source in Weather or as an override here. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
-      heading is not derived from the designator, and nothing here changes performance results.</InputHelp>
     <AdvancedSection summary="Runway heading and references" :active="referencesActive">
     <div class="fields">
       <div class="field">
@@ -232,19 +229,21 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
             <dd v-else>{{ abs(gustShown.crosswind) }} {{ gustShown.unit }} from the {{ gustShown.crosswind > 0 ? 'right' : 'left' }}</dd>
           </div>
         </dl>
-        <p v-if="reference?.status === 'unreconciled'" class="warning" role="alert">Calculated with unreconciled references: heading and wind direction are not both declared true or magnetic, or no variation is entered. Components may be wrong by the magnetic variation. Limit warnings stay active.</p>
-        <p v-else-if="reference?.status === 'converted'" class="hint">Wind direction converted from {{ reference.from }} to {{ reference.to }} with pilot-entered variation {{ reference.variation }}°{{ reference.direction }} (unverified).</p>
-        <p v-else-if="reference" class="hint">Heading and wind direction both {{ reference.reference }}.</p>
-        <p class="hint">Computed from your entries; headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</p>
         <template v-for="(note, index) in notifications" :key="index">
           <p v-if="note.severity === 'CRITICAL'" role="alert" class="critical banner--critical banner--flashing">{{ note.severity }} {{ note.id }}: {{ note.message }}</p>
           <DismissibleWarning v-else :key="warningKey(note)" data-warning="WARN-WX-001" :message="`${note.id}: ${note.message}`"
             :dismiss-label="`Dismiss ${COMPONENT_LABEL[note.component]} limit warning (${note.provenance})`" />
         </template>
+        <p v-if="reference?.status === 'unreconciled'" class="warning" role="alert">Calculated with unreconciled references: heading and wind direction are not both declared true or magnetic, or no variation is entered. Components may be wrong by the magnetic variation. Limit warnings stay active.</p>
+        <p v-else-if="reference?.status === 'converted'" class="hint">Wind direction converted from {{ reference.from }} to {{ reference.to }} with pilot-entered variation {{ reference.variation }}°{{ reference.direction }} (unverified).</p>
+        <p v-else-if="reference" class="hint">Heading and wind direction both {{ reference.reference }}.</p>
       </template>
       <p v-else-if="result.status === 'invalid'">No wind components: correct the highlighted entries.<template v-if="errors.runwayHeading && !referencesActive"> Enter the runway heading under “Runway heading and references”.</template></p>
       <p v-else>Enter wind direction and speed{{ referencesActive ? ' and runway heading' : '' }}.</p>
     </div>
+    <InputHelp label="Wind components">Enter the runway heading, and the wind you obtained from an
+      official source in Weather or as an override here. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
+      heading is not derived from the designator, and nothing here changes performance results. Computed from your entries; headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</InputHelp>
   </section>
 </template>
 
