@@ -152,6 +152,8 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   watch(() => draft.surfaceType, (type) => {
     const options = type === 'paved' || type === 'unpaved' || type === 'grass' ? SURFACE_CONDITIONS[type] : []
     if (!options.some((option) => option.value === draft.surfaceCondition)) draft.surfaceCondition = ''
+    // `snow-ice` exists on grass and unpaved, so a kept condition must not keep the cover declared for the other surface.
+    if (!filling) { draft.surfaceDepthCm = ''; draft.snowType = ''; draft.surfaceDampConfirmed = false }
   }, { flush: 'sync' })
   watch(draft, () => { notice.value = null; verifyError.value = null }, { flush: 'sync' })
   for (const [value, unit] of [['tora', 'toraUnit'], ['lda', 'ldaUnit'], ['toda', 'todaUnit'], ['asda', 'asdaUnit'], ['fieldElevation', 'fieldElevationUnit']] as const) {

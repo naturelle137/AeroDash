@@ -50,6 +50,23 @@ describe('estimateFsmTakeoff', () => {
     })
   })
 
+  describe('grass snow (rows 5a then 6b or 6c)', () => {
+    const snow = { ...base, surface: 'grass:snow-ice' }
+    it.each([[5, 'normal-moist', 400 * 1.2 * 1.5], [8, 'powder', 400 * 1.2 * 1.25]] as const)('compounds 5a and the snow row for %s cm of %s snow', (depthCm, snowType, roll) => {
+      expect(estimateFsmTakeoff({ ...snow, snowType, depthCm })).toEqual({ status: 'estimated', groundRoll: roll, distanceOver50ft: roll + 300, notCredited: [] })
+    })
+    it('chains slope before both surcharges', () => {
+      const sloped = estimateFsmTakeoff({ ...snow, snowType: 'powder', depthCm: 2, slopePercent: 2 })
+      expect(sloped.status === 'estimated' && sloped.groundRoll).toBeCloseTo(400 * 1.2 * 1.2 * 1.25, 9)
+    })
+    it.each([[undefined, 3], ['normal-moist', undefined], ['normal-moist', 0], ['normal-moist', 5.1], ['powder', 8.1]] as const)('is unsupported for type %s and depth %s', (snowType, depthCm) => {
+      expect(estimateFsmTakeoff({ ...snow, snowType, depthCm })).toEqual({ status: 'unsupported', reason: 'depth' })
+    })
+    it('stays unsupported with a tailwind', () => {
+      expect(estimateFsmTakeoff({ ...snow, snowType: 'powder', depthCm: 2, headwindKt: -1 })).toEqual({ status: 'unsupported', reason: 'tailwind' })
+    })
+  })
+
   describe('paved snow (rows 6b and 6c)', () => {
     it.each([[5, 'normal-moist', 600], [0.1, 'normal-moist', 600], [8, 'powder', 500], [1, 'powder', 500]] as const)('adds the row surcharge for %s cm of %s snow', (depthCm, snowType, roll) => {
       expect(estimateFsmTakeoff({ ...base, surface: 'paved:snow', snowType, depthCm })).toEqual({ status: 'estimated', groundRoll: roll, distanceOver50ft: roll + 300, notCredited: [] })
@@ -103,7 +120,7 @@ describe('estimateFsmTakeoff', () => {
 
   it('refuses tailwind and surfaces without an unambiguous source row', () => {
     expect(estimateFsmTakeoff({ ...base, headwindKt: -1 })).toEqual({ status: 'unsupported', reason: 'tailwind' })
-    for (const surface of ['unpaved:wet-soft-ground', 'paved:wet', 'unpaved:wet-grass', 'unpaved:soft-ground', 'unpaved:standing-water', 'unpaved:snow-ice', 'paved:ice']) {
+    for (const surface of ['unpaved:wet-soft-ground', 'paved:wet', 'unpaved:wet-grass', 'unpaved:soft-ground', 'unpaved:standing-water', 'unpaved:snow-ice', 'paved:ice', 'grass:snow']) {
       expect(estimateFsmTakeoff({ ...base, surface })).toEqual({ status: 'unsupported', reason: 'surface' })
     }
   })
