@@ -8,7 +8,7 @@ Feature: Switch certification category and enforce utility constraints
     And the pilot starts a new flight preparation
 
   @phase-A @e2e @category-switch @module-mb
-  Scenario: Utility category applies tighter limits and removes rear-seat loading
+  Scenario: UJ-A-003 Utility category applies tighter limits and removes rear-seat loading
     When the pilot selects aircraft "D-ECSM"
     And loads a pilot, a rear passenger, and training fuel
     Then the takeoff mass limit reflects the selected category
@@ -23,8 +23,11 @@ Feature: Switch certification category and enforce utility constraints
     And the baggage areas are available but left empty
     And the only warning is the unverified draft-profile notice
 
+    When the pilot switches the certification category to "Normal"
+    Then the rear seat station keeps the rear passenger
+
   @phase-A @e2e @category-switch @module-mb
-  Scenario Outline: Utility category exposes an over-limit load in the briefing pack
+  Scenario Outline: UJ-A-003 Utility category exposes an over-limit load in the briefing pack
     When the viewport for occupancy is <width> pixels wide
     And the pilot selects aircraft "D-ECSM"
     And loads a heavy front-seat load and training fuel

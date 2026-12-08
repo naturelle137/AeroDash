@@ -96,7 +96,7 @@ Feature: Corrected takeoff and landing distances
       | 1440  | 1000   |
       | 390   | 844    |
 
-  Scenario Outline: Offline damp grass estimate needs the pilot's explicit confirmation
+  Scenario Outline: UJ-B-002 Offline damp grass estimate needs the pilot's explicit confirmation
     Given the raw POH workflow viewport is <width> by <height>
     And the production app is cached for offline performance
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
@@ -235,7 +235,7 @@ Feature: Corrected takeoff and landing distances
       | Manual (in-service factor)                    | shown   |
       | EASA standard (1.25 take-off, 1.43 landing)   | absent  |
 
-  Scenario Outline: The briefing pack carries the low-safety-margin disclaimer from the combined flow
+  Scenario Outline: UJ-B-002 The briefing pack carries the low-safety-margin disclaimer from the combined flow
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot selects the imported aircraft "D-EBPN" in Flight Prep

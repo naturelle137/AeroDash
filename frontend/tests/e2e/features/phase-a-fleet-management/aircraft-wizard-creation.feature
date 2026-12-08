@@ -69,3 +69,44 @@ Feature: Aircraft creation wizard
     When the pilot clicks "Add New Aircraft"
     Then the wizard opens at Step 1 — Identity
     And no field labelled "Owner ID" or "ownerId" is visible on the page
+
+  @phase-A @e2e
+  Scenario Outline: UJ-A-001 A new profile stays flagged until signed off and an edit revokes the sign-off
+    Given the pilot navigates to the Fleet page
+    And the pilot uses a screen <width> pixels wide
+    When the pilot clicks "Add New Aircraft"
+    And the pilot fills in the Identity step with registration "D-EBPN", manufacturer "Tecnam", model "P2008 JC", ICAO "P208"
+    And the pilot declares the POH units "lb" and "in"
+    And the pilot clicks "Continue"
+    And the pilot sets MTOM to "2600"
+    And the pilot enters a synthetic five-point CG envelope
+    Then the envelope points are labelled in "lb" and "in"
+    When the pilot clicks "Continue"
+    And the pilot sets BEM to "1700" and Empty CG to "40"
+    And the pilot clicks "Continue"
+    And the pilot adds a seat station named "Seats" with arm "40"
+    And the pilot clicks "Continue"
+    And the pilot clicks "Continue"
+    And the pilot clicks "Save as Draft"
+    And the pilot chooses "Back to Fleet" in the saved-draft chooser
+    Then the aircraft "D-EBPN" is listed with a "Draft" status badge
+
+    When the pilot starts a new flight preparation
+    And the pilot selects aircraft "D-EBPN"
+    Then the preparation warns that a Draft profile is active
+
+    When the pilot navigates to the Fleet page
+    And the pilot signs off "D-EBPN" against the POH
+    Then the aircraft "D-EBPN" is listed with a "Verified" status badge
+
+    When the pilot opens the editor for "D-EBPN"
+    Then the editor states that saving returns the profile to Draft
+    When the pilot sets MTOM to "2550"
+    And the pilot clicks "Save (converts to Draft)"
+    Then the aircraft "D-EBPN" is listed with a "Draft" status badge
+    And "D-EBPN" is stored as an unsigned Draft with MTOM 2550
+
+    Examples:
+      | width |
+      | 390   |
+      | 1440  |
