@@ -6,7 +6,7 @@ Focus: Cloud synchronization, collaboration, and offline resilience.
 
 ## <a name="UJ-G-001"></a>UJ-G-001: New Club Member Onboarding (Organization Sync)
 
-**Status:** not in scope (deferred, not implemented)
+**Status:** not in scope (deferred, not implemented; sync is gated by #285)
 
 **Persona:** Student Pilot (New User)
 
@@ -28,7 +28,7 @@ Focus: Cloud synchronization, collaboration, and offline resilience.
 
 ## <a name="UJ-G-002"></a>UJ-G-002: Ad-Hoc Aircraft Sharing (Share-Code)
 
-**Status:** not in scope (deferred, not implemented)
+**Status:** not in scope (deferred, not implemented; sync is gated by #285)
 
 **Persona:** Independent Aircraft Owner
 
@@ -49,21 +49,23 @@ Focus: Cloud synchronization, collaboration, and offline resilience.
 
 ## <a name="UJ-G-003"></a>UJ-G-003: The "Offline" Fallback
 
-**Status:** not in scope (deferred, not implemented)
+Evidence: `offline-fallback.feature`, UJ-G-003
 
-**Persona:** Pilot (In Flight / Remote Strip)
+**Persona:** Pilot (Remote Strip)
 
-**Context:** A pilot lands at a remote farm strip with zero cellular reception and needs to calculate their departure performance.
+**Context:** A pilot is at a remote farm strip with no cellular reception and needs departure performance. The app was loaded online before, and the aircraft profile is stored on the device.
 
-**Goal:** Wants to plan a departure from a remote strip even with no cellular signal, using profiles and data already on the device.
+**Goal:** Wants to plan a departure with no cellular signal, using the app and profiles already on the device.
 
 **Journey:**
 
-| Phase              | User Action                                              | Thoughts / Feelings                                                         | Observable System Reaction                                                                                   |
-| :----------------- | :------------------------------------------------------- | :-------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- |
-| **Signal Loss**    | Loses cellular signal (or enables Airplane Mode).        | "No bars out here. Hopefully the app still works."                          | The system transitions silently into offline mode.                                                           |
-| **App Launch**     | Opens the application to access their aircraft profiles. | "Need my aircraft data for the departure calculation."                      | All previously synced aircraft profiles are available from local storage.                                    |
-| **Manual Weather** | Enters weather parameters manually (no METAR available). | "I'll enter the temperature and wind by hand since I can't pull the METAR." | The system accepts manual weather input and proceeds with the calculation using local performance models.    |
-| **Calculation**    | Initiates a takeoff performance calculation.             | "Let's see if the strip is long enough."                                    | The calculation completes successfully using locally stored data. No server dependencies, no timeout errors. |
+| Phase              | User Action                                             | Thoughts / Feelings                      | Observable System Reaction                                                                              |
+| :----------------- | :------------------------------------------------------ | :--------------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| **Signal Loss**    | Loses cellular signal (or enables Airplane Mode).       | "No bars out here."                      | The system shows "Browser offline" and disables online weather retrieval.                               |
+| **App Launch**     | Opens Flight Prep and selects their aircraft.           | "Need my aircraft data."                 | The cached app loads and offers the locally stored aircraft profiles.                                   |
+| **Runway Data**    | Enters masses, fuel and runway data by hand.            | "I know this strip."                     | The system accepts the entries without retrieving airport data.                                         |
+| **Manual Weather** | Enters pressure altitude, temperature and wind by hand. | "No METAR, so I'll type what I observe." | The system accepts the entries and shows advisory wind components.                                      |
+| **Calculation**    | Reads the takeoff performance result.                   | "Is the strip long enough?"              | Takeoff base distances come from the stored performance tables, labelled uncorrected; no server needed. |
+| **Briefing**       | Opens the Briefing Pack.                                | "I want it all in one place."            | The preview shows mass and balance, fuel, runway and performance results prepared offline.              |
 
-**Outcome:** The pilot maintains total operational independence at remote airstrips, unburdened by cloud-connectivity requirements for critical calculations. All synced profiles and performance models remain fully functional offline.
+**Outcome:** Takeoff preparation works without connectivity. Cloud synchronization does not exist; only data already on the device is available.
