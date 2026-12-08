@@ -170,9 +170,16 @@ describe('WeatherPanel forecast with observation fallback', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, body: new Response(JSON.stringify(data)).body })))
     const view = mount(WeatherPanel, { props: { selection: { location: 'EDDF', time: Date.parse('2026-11-21T17:30:00Z'), forecast: {} } } })
     const forms = view.findAll('form')
-    for (const [index, id, station] of [[0, '#weather-icao', 'EDDF'], [1, '#taf-icao', tafStation]] as const) {
-      await view.get(id).setValue(station)
-      await forms[index]!.trigger('submit')
+    if (tafStation !== 'EDDF') {
+      await view.get('#weather-icao').setValue(tafStation)
+      await view.findAll('button').find(b => b.text() === 'Check TAF')!.trigger('click')
+      await flushPromises()
+    }
+    await view.get('#weather-icao').setValue('EDDF')
+    await forms[0]!.trigger('submit')
+    await flushPromises()
+    if (tafStation === 'EDDF') {
+      await view.findAll('button').find(b => b.text() === 'Check TAF')!.trigger('click')
       await flushPromises()
     }
     return view

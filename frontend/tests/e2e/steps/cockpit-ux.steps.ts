@@ -98,7 +98,7 @@ const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 9, words: 300 },
   'prep-card-fuel': { fields: 1, words: 58 },
   'prep-card-performance': { fields: 12, words: 300 },
-  'prep-card-weather': { fields: 13, words: 175 },
+  'prep-card-weather': { fields: 12, words: 175 },
 }
 
 Then('each Flight Prep section shows at most its budgeted fields and words', async ({ page, $testInfo }) => {

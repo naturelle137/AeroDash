@@ -838,6 +838,7 @@ function onImportHandover(text: string): void {
     text: 'Imported an unreviewed handover (saved ' + parsed.file.exportedAt + '). Not approved by any instructor. Check and verify every value; acknowledgements were not imported.',
   }
 }
+const weatherStation = ref('')
 const forecastSelection = ref<{ location: string; time: number; forecast: MetarValues } | null>(null)
 const effectiveWind = computed(() => {
   const resolved = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
@@ -1588,8 +1589,8 @@ function onStartDemo(): void {
         <span class="prep-card__badge">04</span>
         <h2 id="prep-weather-title" class="prep-card__title">Weather</h2>
       </div>
-      <WeatherPanel :selection="forecastSelection" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
-      <ForecastSelection @selection="forecastSelection = $event" :current-qnh="weatherInputs.qnh.qnh" :current-qnh-unit="weatherInputs.qnh.qnhUnit" @apply="weatherInputs.copyRetrieved" />
+      <WeatherPanel :selection="forecastSelection" @station="weatherStation = $event" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
+      <ForecastSelection :station="weatherStation" @selection="forecastSelection = $event" :current-qnh="weatherInputs.qnh.qnh" :current-qnh-unit="weatherInputs.qnh.qnhUnit" @apply="weatherInputs.copyRetrieved" />
     </section>
 
     <!-- ═══ Performance ═══════════════════════════════════════════════════ -->
