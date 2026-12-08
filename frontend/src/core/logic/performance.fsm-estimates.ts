@@ -16,6 +16,7 @@
  * - Grass Wet (5a then 5b, +20 % then +10 %) applies only after the pilot confirms damp grass without standing water.
  * - Paved snow needs an explicit snow type and depth: normal-moist up to 5 cm (row 6b, +50 %) or powder up to 8 cm
  *   (row 6c, +25 %), ground roll only, chained after slope. A missing type, zero or deeper depth has no row.
+ * - Grass snow needs the same type and depth and compounds 5a (+20 %) before 6b or 6c; ice has no row.
  * - No 15 m to 50 ft conversion is made; wet paved, soft and ice have no unambiguous source row.
  *
  * @see docs/architecture/performance-correction-sources.md
@@ -55,7 +56,7 @@ export type FsmTakeoffInput = {
   surface: string
   /** Pilot-entered depth in cm; required for `paved:standing-water` and `paved:slush`, never inferred. */
   depthCm?: number
-  /** Pilot-selected snow type; required for `paved:snow`, never inferred. */
+  /** Pilot-selected snow type; required for `paved:snow` and `grass:snow-ice`, never inferred. */
   snowType?: 'normal-moist' | 'powder'
   /** Pilot confirmed damp grass without standing water; required for `grass:wet-grass`. */
   dampConfirmed?: boolean
@@ -79,12 +80,12 @@ export function estimateFsmTakeoff(input: FsmTakeoffInput): FsmTakeoffResult {
   if (groundRoll < 0 || distanceOver50ft < groundRoll) throw new RangeError('Distances must satisfy 0 <= ground roll <= distance over 50 ft')
   if (headwindKt < 0) return { status: 'unsupported', reason: 'tailwind' }
   let surcharges = (FSM_SURFACE_SURCHARGES_PCT as Record<string, readonly number[] | undefined>)[input.surface]
-  if (input.surface === 'paved:snow') {
+  if (input.surface === 'paved:snow' || input.surface === 'grass:snow-ice') {
     const row = input.snowType === undefined ? undefined : FSM_SNOW_ROWS[input.snowType]
     if (row === undefined || !(Number.isFinite(input.depthCm) && input.depthCm! > 0 && input.depthCm! <= row.maxDepthCm)) {
       return { status: 'unsupported', reason: 'depth' }
     }
-    surcharges = [row.surchargePct]
+    surcharges = input.surface === 'grass:snow-ice' ? [...FSM_SURFACE_SURCHARGES_PCT['grass:dry-short-grass'], row.surchargePct] : [row.surchargePct]
   }
   if (surcharges === undefined) return { status: 'unsupported', reason: 'surface' }
 

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { createBdd } from 'playwright-bdd'
@@ -200,6 +201,27 @@ Then('the corrected takeoff distances disclose the unapplied snow correction', a
   const region = takeoff(page)
   await expect(region).toContainText('snow correction was not applied')
   await expect(region).toContainText('explicitly selected snow type and depth')
+})
+
+Then('the corrected takeoff distances compound the grass surcharge with the snow row', async ({ page }) => {
+  await expect(takeoff(page)).toContainText('rows 5a (grass): +20 % then 6c (powder snow, maximum 8 cm): +25 %')
+})
+
+When('the pilot returns from the briefing pack to preparation', async ({ page }) => {
+  await page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByRole('button', { name: 'Back to preparation' }).click()
+})
+
+Then('the exported preparation carries {string} snow of {int} cm on grass', async ({ page }, snowType: string, depthCm: number) => {
+  await page.getByTestId('flight-prep-export').click()
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Acknowledge unverified data and continue' }).click()])
+  const data = JSON.parse(await readFile((await download.path())!, 'utf8'))
+  expect(data.runway.saved.runway.surface).toEqual({ type: 'grass', condition: 'snow-ice', snowType, depthCm })
+})
+
+Then('a reload restores the {string} snow type and depth {string} cm', async ({ page }, snowType: string, depth: string) => {
+  await page.reload()
+  await expect(page.getByLabel('Snow type', { exact: true })).toHaveValue(snowType)
+  await expect(page.getByLabel('Depth (cm), optional', { exact: true })).toHaveValue(depth)
 })
 
 When('the pilot changes the saved surface condition to {string}', async ({ page }, condition: string) => {
