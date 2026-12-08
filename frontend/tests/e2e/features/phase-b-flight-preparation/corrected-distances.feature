@@ -96,7 +96,7 @@ Feature: Corrected takeoff and landing distances
       | 1440  | 1000   |
       | 390   | 844    |
 
-  Scenario Outline: Offline damp grass estimate needs the pilot's explicit confirmation
+  Scenario Outline: UJ-B-002 Offline damp grass estimate needs the pilot's explicit confirmation
     Given the raw POH workflow viewport is <width> by <height>
     And the production app is cached for offline performance
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
@@ -235,7 +235,7 @@ Feature: Corrected takeoff and landing distances
       | Manual (in-service factor)                    | shown   |
       | EASA standard (1.25 take-off, 1.43 landing)   | absent  |
 
-  Scenario Outline: The briefing pack carries the low-safety-margin disclaimer from the combined flow
+  Scenario Outline: UJ-B-002 The briefing pack carries the low-safety-margin disclaimer from the combined flow
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
@@ -391,6 +391,24 @@ Feature: Corrected takeoff and landing distances
     Then the briefing discloses the pilot-entered surface source
     And the briefing pack evidence is captured as "pilot-surface-<width>"
     And the printed and PDF briefing disclose the pilot-entered surface source
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
+  Scenario Outline: UJ-C-003 A missing takeoff distance is estimated and stays marked in the briefing
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-TEST" publishing only the takeoff roll
+    And the pilot selects the imported aircraft "D-TEST" in Flight Prep
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    Then the takeoff distance "418.0 m" is marked "ESTIMATED (CAA SSL 07)"
+    When the pilot opens the briefing pack
+    Then the briefing pack states "418.0 m"
+    And the briefing pack states "ESTIMATED (CAA SSL 07)"
+    And the briefing pack evidence is captured as "estimate-<width>"
+    And the downloaded briefing PDF marks "418.0 m" as "ESTIMATED (CAA SSL 07)"
 
     Examples:
       | width | height |
