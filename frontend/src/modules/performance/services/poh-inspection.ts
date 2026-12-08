@@ -205,6 +205,13 @@ function assessGroup(tables: TableInspection, group: PerformanceGroupId, mass: M
   return { status: 'success', massKg: mass.massKg, origin: mass.origin, distances, extrapolated: distances.some((row) => row.extrapolation) }
 }
 
+/** Blocks every lookup on a profile regardless of the entered conditions. */
+export function verificationBlock({ profile }: TableInspection, now: Date): InspectionFailure | null {
+  if (profile.status !== 'verified') return blocked('draft', 'Draft profile: review the imported tables in Fleet and explicitly verify the profile before computing.')
+  if (evaluateVerificationFreshness(profile, now).requiresReverification) return blocked('draft', 'Profile verification has expired or its source changed. Re-verify in Fleet.')
+  return null
+}
+
 /**
  * Base performance distances for takeoff and landing, each with its own mass. One group's
  * missing mass or envelope failure never removes the other group's valid result.
@@ -212,9 +219,8 @@ function assessGroup(tables: TableInspection, group: PerformanceGroupId, mass: M
 export function assessPerformance(raw: unknown, inputs: AssessmentInputs, now: Date): PerformanceAssessment {
   const tables = inspectTables(raw)
   if (tables.status === 'blocked') return tables
-  const { profile } = tables
-  if (profile.status !== 'verified') return blocked('draft', 'Draft profile: review the imported tables in Fleet and explicitly verify the profile before computing.')
-  if (evaluateVerificationFreshness(profile, now).requiresReverification) return blocked('draft', 'Profile verification has expired or its source changed. Re-verify in Fleet.')
+  const unverified = verificationBlock(tables, now)
+  if (unverified) return unverified
   const pressureAltitudeFt = parseLookupNumber(inputs.pressureAltitude, true)
   if (pressureAltitudeFt === null) return blocked('input', ambiguousCommaMessage(String(inputs.pressureAltitude), 'pressure altitude') ?? 'Enter a finite pressure altitude in ft.')
   const temperatureC = parseLookupNumber(inputs.temperature)

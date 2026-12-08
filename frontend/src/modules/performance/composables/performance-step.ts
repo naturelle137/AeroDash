@@ -12,7 +12,7 @@ import { resolveScalar } from '@/core/logic/weather-inputs'
 import { usePressureAltitudeInput } from './pressure-altitude-input'
 import { useRangeConfirmation } from './range-confirmation'
 import { TEMPERATURE_ADVISORY_C } from '@/core/logic/pressure-altitude'
-import { assessPerformance, inspectTables, parseLookupNumber, type MassSource, type PerformanceAssessment } from '../services/poh-inspection'
+import { assessPerformance, inspectTables, parseLookupNumber, type MassSource, type PerformanceAssessment, verificationBlock } from '../services/poh-inspection'
 import { OPERATION_LABELS } from '../services/correction-source-messages'
 import { defaultSafetyFactors, emptyCorrectionInputs, presentCorrectedOperation } from '../services/corrected-distances'
 import { assessObstacle, describeGradient, describeObstacle, emptyObstacleInput, obstacleNotification } from '../services/obstacle-constraint'
@@ -158,6 +158,13 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   })
   const current = computed(() => result.value?.key === inputKey.value ? result.value : null)
   const tables = computed(() => ctx.value.profile ? inspectTables(ctx.value.profile) : null)
+  const rangeAttention = computed(() => {
+    // A blocked profile opens the section before any condition is entered.
+    if (tables.value && (tables.value.status === 'blocked' || verificationBlock(tables.value, new Date()))) return true
+    const assessment = current.value?.assessment
+    return assessment?.status === 'assessed' && [assessment.takeoff, assessment.landing].some(group =>
+      group.status === 'success' ? group.extrapolated : group.massKg !== null)
+  })
 
   function compute(): void {
     showPaErrors.value = true
@@ -324,6 +331,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const aircraftId = computed(() => ctx.value.profile?.id ?? null)
 
-  return { aircraftId, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
+  return { aircraftId, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, manualConfiguration, showPaErrors, tables, rangeAttention, inputKey, compute, presentation }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>

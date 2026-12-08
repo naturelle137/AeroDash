@@ -22,7 +22,7 @@ const props = defineProps<{ step: PerformanceStep; context: PerformanceStepConte
 defineEmits<{ windCompared: [complete: boolean] }>()
 const massUnit = useLoadedUnitPreferences()
 const shownMass = (kg: number) => `${formatNumberUp(massToDisplay(kg, massUnit.preferences.resultMass))} ${massUnit.preferences.resultMass}`
-const { tables, inputKey, manualConfiguration } = props.step
+const { tables, rangeAttention, inputKey, manualConfiguration } = props.step
 // Open while the form holds an entry, a saved declaration or an error so nothing feeding the runway comparison is hidden.
 const runway = useManualRunwayStore()
 if (!runway.loaded) runway.load()
@@ -36,8 +36,11 @@ const runwayActive = computed(() => !!runway.saved || !!runway.storageError || r
       <p class="aircraft">{{ context.profile.registration }} — {{ context.profile.manufacturer }} {{ context.profile.model }}
         <template v-if="context.category"> · {{ context.category }}</template>
         · {{ context.profile.status === 'verified' ? 'Verified' : 'Draft' }}</p>
-      <p><RouterLink to="/fleet">Open Fleet</RouterLink> to import, review or verify performance tables.</p>
-      <PerformanceTableBounds :tables="tables" />
+      <PerformanceTableBounds v-if="tables?.status === 'blocked'" :tables="tables" />
+      <AdvancedSection class="ranges-fold" summary="Supported table ranges" :active="rangeAttention" stack>
+        <p><RouterLink to="/fleet">Open Fleet</RouterLink> to import, review or verify performance tables.</p>
+        <PerformanceTableBounds v-if="tables?.status === 'ready'" :tables="tables" />
+      </AdvancedSection>
     </template>
     <section class="panel" aria-labelledby="fp-performance-lookup">
       <h3 id="fp-performance-lookup">Performance lookup</h3>
@@ -84,6 +87,8 @@ h3 { margin: 0 0 .75rem; }
 dt { font-weight: 600; }
 dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
 .unavailable { padding-left: .5rem; border-left: 4px solid var(--color-warning, #ba7b24); }
+/* The fold summary already names the table. */
+.ranges-fold :deep(.bounds h3) { display: none; }
 /* The fold already frames the form; a second border and padding would squeeze it on narrow screens. */
 .runway-fold :deep(.manual-runway) { padding: 0; border: 0; }
 a { color: var(--color-primary); text-decoration: underline; }
