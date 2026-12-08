@@ -78,6 +78,7 @@ These notification IDs define the intended message contract. See the roadmap for
 | `CRIT-PF-002`  | Runway Insufficient                | `CRITICAL` | [REQ-PF-015](../requirements/performance.md#req-pf-015-runway-insufficient-notification)                  | If the Operational Required Distance exceeds the published Available Distance (TORA/LDA).                                                                                                         |
 | `WARN-PF-002`  | Safety Factor Low                  | `WARNING`  | [REQ-PF-016](../requirements/performance.md#req-pf-016-low-safety-factor-warning)                         | If the user-selected Operational Safety Factor is lower than the greater of the POH-mandated factor and the regulatory baseline (Takeoff: 1.25, Landing: 1.43).                                   |
 | `WARN-PF-003`  | High Density Altitude              | `WARNING`  | [REQ-PF-092](../requirements/performance.md#req-pf-092-high-density-altitude-notification)                | While the approximated density altitude is 5000 ft or higher; persistent, not dismissible.                                                                                                        |
+| `WARN-PF-004`  | Extrapolated Performance Data      | `WARNING`  | [REQ-PF-093](../requirements/performance.md#req-pf-093-extrapolated-data-notification)                    | While a performance result uses upper-axis extrapolated data, acknowledged or not; persistent, not dismissible.                                                                                   |
 | `INFO-SYS-001` | Update Available                   |   `INFO`   | [REQ-SYS-005](../requirements/system.md#req-sys-005-update-available-notification)                        | When a new software version is detected.                                                                                                                                                          |
 | `ERR-SYS-001`  | Invalid Input: {field} ({code})    |  `ERROR`   | [REQ-SYS-012](../requirements/system.md#req-sys-012-validation-failure-error-notification)                | When module input validation (Zod schema) fails before core logic (REQ-SYS-011). Dynamic: field = field path, code = validation code.                                                             |
 | `WARN-UI-001`  | Input Out of Range                 | `WARNING`  | [REQ-UI-008](../requirements/user_interface.md#req-ui-008-input-out-of-range-warning)                     | When numeric inputs are outside standard operational ranges.                                                                                                                                      |
@@ -207,6 +208,19 @@ Raised when any named burn sequence's own path (takeoff, tank transitions, landi
   "severity": "CRITICAL",
   "message": "Runway Insufficient",
   "context": "Performance.RunwayLength"
+}
+```
+
+#### WARN-PF-004 — Extrapolated Performance Data
+
+```json
+{
+  "id": "WARN-PF-004",
+  "severity": "WARNING",
+  "message": "Performance data is extrapolated beyond the table limits",
+  "context": "Performance.Extrapolation",
+  "persistent": true,
+  "dismissible": false
 }
 ```
 
