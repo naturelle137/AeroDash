@@ -80,6 +80,12 @@ While a performance result is assessed, the system shall show the density altitu
 
 **Status:** Implemented. The 5000 ft threshold is a software advisory, not an aircraft limit; density altitude is never used for table lookups. Tests: `frontend/src/core/logic/density-altitude.spec.ts`, `frontend/src/modules/performance/services/density-altitude-notification.spec.ts`.
 
+### REQ-PF-093: Extrapolated data notification
+
+While a result uses extrapolated data, the system shall emit a persistent, non-dismissible WARNING notification (`WARN-PF-004`).
+
+**Status:** Implemented. Tests: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+
 ### REQ-PF-012: Extrapolation Acknowledgment
 
 While a result uses extrapolated data, the system shall withhold acceptance of that result until explicit pilot acknowledgement.

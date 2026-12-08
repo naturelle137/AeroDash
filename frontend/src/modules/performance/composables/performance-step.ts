@@ -18,7 +18,7 @@ import { defaultSafetyFactors, emptyCorrectionInputs, presentCorrectedOperation 
 import { assessObstacle, describeGradient, describeObstacle, emptyObstacleInput, obstacleNotification } from '../services/obstacle-constraint'
 import { rejectedPerformanceEntries } from '../services/performance-input-validation'
 import { useValidationNotification, type RejectedField } from '@/shared/composables/useValidationNotification'
-import { presentOperationalAssessment, presentPerformance, type PerformancePresentation, type RunwayPresentation } from '../services/performance-presentation'
+import { presentOperationalAssessment, presentPerformance, SHOWN_WITH_VALUE_IDS, type PerformancePresentation, type RunwayPresentation } from '../services/performance-presentation'
 
 /** Everything outside this step that a result depends on. */
 export type PerformanceStepContext = {
@@ -310,7 +310,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const annotationWarnings = computed(() => [...new Set([
     ...pa.warnings.value, ...temperatureWarnings.value,
-    ...presentation.value.notifications.filter(n => n.severity !== 'INFO').map(n => `${n.id} · ${n.message}`),
+    ...presentation.value.notifications.filter(n => n.severity !== 'INFO' && !SHOWN_WITH_VALUE_IDS.includes(n.id)).map(n => `${n.id} · ${n.message}`),
     ...(presentation.value.extrapolation ? [presentation.value.extrapolation.warning] : []),
     ...presentation.value.corrected.flatMap(item => item.status === 'applied' ? [
       ...(item.safetyFactorWarning ? [`${item.title}: ${item.safetyFactorWarning}`] : []),

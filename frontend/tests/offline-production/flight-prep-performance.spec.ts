@@ -116,6 +116,12 @@ test('Flight Prep shares current phase masses and converted units online and cac
     await payload.fill('201'); await payload.blur()
     await expect(takeoff).toContainText('withheld')
     await expect(takeoff.locator('dd')).toHaveCount(0)
+    const summary = page.getByRole('region', { name: 'Active preparation notifications' })
+    await expect(summary).toContainText('WARN-PF-004 — Performance data is extrapolated beyond the table limits')
+    await summary.scrollIntoViewIfNeeded()
+    const summaryPath = info.outputPath(`${name}-summary.png`)
+    await summary.screenshot({ path: summaryPath, animations: 'disabled' })
+    await info.attach(`${name}-summary`, { path: summaryPath, contentType: 'image/png' })
     const ack = performance.getByLabel('Pilot-in-Command acknowledges extrapolated data')
     await ack.check()
     await expect(takeoff).toContainText('ESTIMATED')
@@ -135,6 +141,7 @@ test('Flight Prep shares current phase masses and converted units online and cac
     await expect(ack).not.toBeChecked()
     await expect(takeoff.locator('dd')).toHaveCount(0)
     await payload.fill('100'); await payload.blur()
+    await expect(summary).not.toContainText('WARN-PF-004')
   }
   await checkEstimate('estimate-online')
 
