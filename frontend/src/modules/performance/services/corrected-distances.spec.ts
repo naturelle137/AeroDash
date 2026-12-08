@@ -961,6 +961,19 @@ describe('corrected distances in the performance step', () => {
     effect.stop()
   })
 
+  it('places estimate and margin help beside synthetic performance results', () => {
+    const effect = effectScope()
+    const { step, context } = effect.run(() => setup('D-TEST', 'unpaved'))!
+    context.profile = { ...testPohAircraft(), registration: 'D-TEST' }
+    Object.assign(step.corrections.takeoff, { headwind: '0', slope: '0' })
+    const view = mount(PerformanceStepPanel, { props: { step, canCompute: true }, global: { stubs: { RouterLink: true } } })
+    expect(view.get('[data-corrected="takeoff"]').text()).toContain('ESTIMATED (FSM 3/75)')
+    expect(view.find('[data-corrected="takeoff"] button[aria-label*="FSM estimate info"]').exists()).toBe(true)
+    expect(view.find('[data-corrected="takeoff"] button[aria-label*="Runway margin info"]').exists()).toBe(true)
+    view.unmount()
+    effect.stop()
+  })
+
   it('renders CRIT-PF-002 as a flashing alert without dismiss control', async () => {
     const effect = effectScope()
     const { step, runway } = effect.run(() => setup())!
