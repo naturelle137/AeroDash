@@ -26,15 +26,17 @@ Evidence: `unusable-fuel.feature`, UJ-F-001
 
 **Persona:** Pilot / Fleet Operator
 
-**Context:** A synthetic aircraft tank permits fuel types with different densities.
+**Context:** A club pilot plans with a gasoline aircraft (MoGas/AvGas), then switches to a similar diesel aircraft (Jet A-1/Diesel). Both are synthetic, with 750 kg empty mass and 100 kg payload.
 
-**Goal:** Avoid an ambiguous conversion from fuel volume to mass.
+**Goal:** Avoid a hidden mass error when switching between aircraft with different fuel densities.
 
 | Phase | User action | Observable system reaction |
 | :--- | :--- | :--- |
-| **Volume entry** | Enters 50 L in the tank. | The system reports that the volume cannot be converted because the permitted fuel types have different densities. |
-| **Correction guidance** | Reads the explanation. | The system directs the pilot to set a single fuel type or a mass unit in the Fleet editor. |
+| **Gasoline aircraft** | Enters 100 L in the tank. | The system shows 72 kg of fuel at 0.72 kg/L and a takeoff mass of 922.0 kg. |
+| **Aircraft switch** | Switches to the diesel aircraft and enters the same 100 L. | The system shows 84 kg of fuel at 0.84 kg/L and a takeoff mass of 934.0 kg. |
+| **Mass comparison** | Reviews the envelope chart. | The chart reports the 12 kg higher takeoff mass. |
+| **Ambiguous tank** | Enters a volume in a tank permitting fuels of different density. | The system does not convert it and directs the pilot to set a single fuel type or a mass unit in the Fleet editor. |
 
-**Outcome:** The system does not silently choose a density for an ambiguous volume entry.
+**Outcome:** The pilot sees the 12 kg difference for the same volume; the system never silently chooses a density for an ambiguous tank.
 
 Evidence: `fuel-volume-units.feature`, UJ-F-002

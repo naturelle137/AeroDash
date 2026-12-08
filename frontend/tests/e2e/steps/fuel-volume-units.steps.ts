@@ -44,9 +44,9 @@ Then('fuel unit evidence is captured at {int} pixels', async ({ page, $testInfo 
   await $testInfo.attach(`fuel-units-${width}`, { body: await fuel(page).screenshot(), contentType: 'image/png' })
 })
 
-async function prepareTankAircraft(page: Page, width: number, unit: string, permissibleFuelTypes: string[]) {
+async function prepareTankAircraft(page: Page, width: number, unit: string, permissibleFuelTypes: string[], identity: { id?: string; registration?: string } = {}) {
   await page.setViewportSize({ width, height: 900 })
-  const profile = testPohAircraft()
+  const profile = { ...testPohAircraft(), ...identity }
   profile.weighingReports[0]!.bem = 750
   profile.loadPoints = [
     { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: 1, armLookup: [], operationalLimit: 1000, defaultQuantity: 100, unit: 'kg', allowableCategories: null, fuelTank: null },
@@ -54,7 +54,7 @@ async function prepareTankAircraft(page: Page, width: number, unit: string, perm
   ]
   await page.goto('/fleet')
   await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({ name: 'synthetic.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })) })
-  await page.getByRole('button', { name: 'Verify D-TEST', exact: true }).click()
+  await page.getByRole('button', { name: `Verify ${profile.registration}`, exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Verifier initials').fill('TS')
   await dialog.getByLabel('POH revision').fill('Synthetic wiring only')
@@ -62,7 +62,7 @@ async function prepareTankAircraft(page: Page, width: number, unit: string, perm
   await expect(dialog).toBeHidden()
   await page.goto('/mass-balance')
   const picker = page.getByLabel('Select aircraft', { exact: true })
-  await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
+  await picker.selectOption((await picker.locator('option').filter({ hasText: profile.registration }).first().getAttribute('value'))!)
 }
 
 Given('a synthetic aircraft with a tank permitting fuels of different density is prepared at {int} pixels wide', async ({ page }, width: number) => {
@@ -87,6 +87,37 @@ When('the pilot loads a tank quantity of {float} and plans a consumption of {int
   await fuel(page).getByLabel('Planned average consumption (kg/h)', { exact: true }).fill(String(rate))
   await fuel(page).getByLabel('Planned flight duration (min)', { exact: true }).fill('30')
   await fuel(page).getByLabel('Reserve duration (min)', { exact: true }).fill('0')
+})
+
+const DIESEL = { id: '00000000-0000-4000-a000-000000001461', registration: 'D-TDSL' }
+
+Given('a synthetic gasoline aircraft permitting MoGas and AvGas is prepared at {int} pixels wide', async ({ page }, width: number) => {
+  await prepareTankAircraft(page, width, 'L', ['MoGas', 'AvGas 100LL'])
+})
+
+When('the pilot switches to a synthetic diesel aircraft permitting Jet A-1 and Diesel', async ({ page }) => {
+  await prepareTankAircraft(page, page.viewportSize()!.width, 'L', ['Jet A-1', 'Diesel'], DIESEL)
+})
+
+Then('{float} litres give {float} kg of fuel at {float} kg\\/L for {string}', async ({ page }, litres: number, mass: number, density: number, fuelType: string) => {
+  await expect(page.getByRole('textbox', { name: 'Synthetic tank', exact: true })).toHaveValue(String(litres))
+  await expect(fuel(page).getByTestId('usable-fuel')).toContainText(`: ${mass.toFixed(1)} kg`)
+  await fuel(page).getByLabel('Planning method').selectOption('duration')
+  await expect(fuel(page).getByTestId('fuel-density-used')).toHaveText(`Volume entries use ${density} kg/L (${fuelType}).`)
+})
+
+Then('the envelope chart shows a takeoff mass of {float} kg', async ({ page, $testInfo }, mass: number) => {
+  const chart = page.getByRole('img', { name: `TOM ${mass.toFixed(1)} kg` })
+  await expect(chart).toBeVisible()
+  const width = page.viewportSize()!.width
+  const takeoffMass = page.getByRole('region', { name: 'Calculation results' }).locator('dt', { hasText: 'Takeoff Mass' })
+  await expect(takeoffMass.locator('xpath=following-sibling::dd[1]')).toContainText(mass.toFixed(1))
+  for (const [name, target] of [['fuel', fuel(page).getByTestId('usable-fuel')], ['mass', takeoffMass]] as const) {
+    await target.evaluate(element => element.scrollIntoView({ block: 'center' }))
+    const path = $testInfo.outputPath(`fuel-density-${name}-${mass}-${width}.png`)
+    await page.screenshot({ path, animations: 'disabled' })
+    await $testInfo.attach(`fuel-density-${name}-${mass}-${width}`, { path, contentType: 'image/png' })
+  }
 })
 
 When('the pilot loads {int} L in the tank', async ({ page }, quantity: number) => {
