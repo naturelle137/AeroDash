@@ -290,6 +290,17 @@ describe('MassBalanceView integration', () => {
     wrapper.unmount()
   })
 
+  it('lists a Performance out-of-range warning while the entry is out of range (REQ-UI-058)', async () => {
+    const wrapper = mountView()
+    const summary = wrapper.get('section[aria-labelledby="active-notifications-heading"]')
+    await wrapper.get('#performance-temperature').setValue('55')
+    expect(summary.text()).toContain('WARNING · WARN-UI-001 — Temperature 55 °C is outside the standard')
+    expect(summary.text()).toContain('Overall status: Caution')
+    await wrapper.get('#performance-temperature').setValue('15')
+    expect(summary.text()).not.toContain('WARN-UI-001')
+    wrapper.unmount()
+  })
+
   describe('wind limit availability', () => {
     const hardLimit = { component: 'MaxTotalWind' as const, value: 15, classification: 'Limit' as const }
     const summaryOf = (w: ReturnType<typeof mountView>) => w.get('section[aria-labelledby="active-notifications-heading"]')

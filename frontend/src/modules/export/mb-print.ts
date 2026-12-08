@@ -1,6 +1,6 @@
 import { compareWindLimits, windLimitsNotChecked } from '@/core/logic/wind-limits'
 import { windComponentsInUnit, type WindComponentInput, type WindComponentResult, type WindSpeedUnit } from '@/core/logic/wind-components'
-import type { PerformancePresentation } from '@/modules/performance/services/performance-presentation'
+import { SHOWN_WITH_VALUE_IDS, type PerformancePresentation } from '@/modules/performance/services/performance-presentation'
 import type { ElectricPresentation } from '@/modules/fuel-endurance/services/use-electric-planning'
 import type { FuelPresentation } from '@/modules/fuel-endurance/services/use-fuel-planning'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
@@ -238,6 +238,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
       runway: markRunway(source.performance.runway),
       ...markPerformanceInputs(source.performance, source.pilotEntries ?? [], source.weather ?? []),
+      notifications: source.performance.notifications.filter(n => !SHOWN_WITH_VALUE_IDS.includes(n.id)).map(n => ({ ...n })),
       groups: source.performance.groups.map(group => ({ ...group, rows: group.rows.map(row => ({ ...row,
         warnings: [...(row.warnings ?? []).map(briefingWarning), ...(group.mass
           ? source.notifications.filter(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO').map(n => n.message) : [])],
