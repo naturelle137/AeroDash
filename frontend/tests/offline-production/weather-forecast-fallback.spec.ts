@@ -29,7 +29,6 @@ test('flight time and location govern TAF wind and observation fallback', async 
   const path = info.outputPath('forecast-fallback.png')
   await page.screenshot({ path, animations: 'disabled' })
   await info.attach('forecast-fallback', { path, contentType: 'image/png' })
-  await page.screenshot({ path: `../docs/pr-artifacts/issue-1482/weather-${info.project.name}.png`, fullPage: true, animations: 'disabled' })
   await tafWind.click()
   await expect(page.getByText('wind source: TAF EDDF', { exact: false })).toContainText('forecast for 2026-11-21T19:00:00.000Z')
   await forecast.getByLabel('Location', { exact: true }).fill('EDDM')

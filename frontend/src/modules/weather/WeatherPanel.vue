@@ -194,7 +194,7 @@ async function check(): Promise<void> {
     <form @submit.prevent="check">
       <label for="weather-icao">ICAO station code</label>
       <div class="entry">
-        <input id="weather-icao" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading" @input="clearReport(); emit('station', icao.trim().toUpperCase())" />
+        <input id="weather-icao" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading || tafView?.loading" @input="clearReport(); emit('station', icao.trim().toUpperCase())" />
         <button type="submit" :disabled="loading || !online">Check METAR</button>
         <button type="button" :disabled="tafView?.loading || !online" @click="tafView?.check()">Check TAF</button>
       </div>

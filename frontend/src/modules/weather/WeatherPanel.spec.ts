@@ -396,3 +396,12 @@ it('shows the retrieval-failed state when the METAR request times out', async ()
   view.unmount()
   vi.useRealTimers()
 })
+
+it('locks the shared station while the TAF request is pending', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
+  const view = mount(WeatherPanel)
+  await view.get('#weather-icao').setValue('EDDF')
+  await view.findAll('button').find(button => button.text() === 'Check TAF')!.trigger('click')
+  expect((view.get('#weather-icao').element as HTMLInputElement).disabled).toBe(true)
+  view.unmount()
+})

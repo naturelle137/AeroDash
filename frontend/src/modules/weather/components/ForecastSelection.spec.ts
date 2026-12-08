@@ -821,7 +821,7 @@ it.each(['Retrieve US forecast', 'Retrieve DWD ICON forecast'])('shows the retri
   vi.useRealTimers()
 })
 
- it('copies the station only on explicit selection', async () => {
+it('copies the station only on explicit selection', async () => {
   const view = mount(ForecastSelection, { props: { station: 'EDDF' } })
   const location = view.get('input[placeholder="Airport or location"]')
   expect((location.element as HTMLInputElement).value).toBe('')
