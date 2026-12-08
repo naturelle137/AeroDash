@@ -2,9 +2,11 @@ import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { AIRCRAFT_CATALOGUE } from '../../../src/modules/mass-balance/data/aircraft-catalogue'
+import { testPohAircraft } from '../../fixtures/poh-aircraft'
+import { readStoredProfile, stageFleetSeed } from '../fixtures/fleet-seed'
 import { fillStation } from './flight-preparation.steps'
 
-const { When, Then } = createBdd()
+const { Given, When, Then } = createBdd()
 
 const takeoffMassBefore = new WeakMap<Page, number>()
 
@@ -80,3 +82,168 @@ Then('the takeoff mass no longer includes the rear passenger', async ({ page }) 
   // Draft seeds cap the state at WARNING; CRITICAL here means the CG left the active envelope.
   await expect(page.getByRole('img', { name: /CG Envelope Chart — (SAFE|WARNING), TOM/ })).toBeVisible()
 })
+
+Then('the rear seat station keeps the rear passenger', async ({ page }) => {
+  await expect(page.locator('.mass-station-input').getByLabel('Rear Seats', { exact: true })).toHaveValue('110')
+  await expect.poll(() => readTakeoffMass(page)).toBeCloseTo(takeoffMassBefore.get(page)!, 1)
+})
+
+// ─── Draft → Verified → Draft (UJ-A-001) ───────────────────────────────────
+
+When('the pilot enters a synthetic five-point CG envelope', async ({ page }) => {
+  await page.getByRole('button', { name: '+ Add Point' }).click()
+  const points = [[35, 1500], [35, 2000], [38, 2600], [47, 2600], [47, 1500]]
+  for (const [i, [arm, mass]] of points.entries()) {
+    await page.getByLabel(new RegExp(`^Arm for point ${i + 1}`)).fill(String(arm))
+    await page.getByLabel(new RegExp(`^Mass for point ${i + 1}`)).fill(String(mass))
+  }
+})
+
+Then('the envelope points are labelled in {string} and {string}', async ({ page }, mass: string, arm: string) => {
+  await expect(page.getByRole('columnheader', { name: `Mass (${mass})` })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: `Arm (${arm})` })).toBeVisible()
+})
+
+Then('the preparation warns that a Draft profile is active', async ({ page }) => {
+  const summary = page.getByRole('region', { name: 'Active preparation notifications' })
+  await expect(summary).toContainText('WARNING · WARN-AC-002 — Draft Profile Active')
+})
+
+When('the pilot signs off {string} against the POH', async ({ page }, registration: string) => {
+  await page.getByRole('button', { name: `Verify ${registration}`, exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Verifier initials').fill('TS')
+  await dialog.getByLabel('POH revision').fill('Synthetic test only')
+  await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
+  await expect(dialog).toBeHidden()
+})
+
+Then('the editor states that saving returns the profile to Draft', async ({ page }) => {
+  await expect(page.getByText(/Saving will convert it back to a\s+Draft/)).toBeVisible()
+})
+
+Then('{string} is stored as an unsigned Draft with MTOM {int}', async ({ page }, registration: string, mtom: number) => {
+  const stored = await readStoredProfile(page, registration)
+  expect(stored).toMatchObject({ status: 'draft', certificationCategories: [{ mtom }] })
+  expect(stored).not.toHaveProperty('verification.verifiedBy')
+})
+
+// ─── Mixed-unit fleet (UJ-A-002) ───────────────────────────────────────────
+
+/** Fictional wiring vectors on top of the shared test aircraft; never POH data. */
+function syntheticAircraft(index: number, registration: string, imperial = false) {
+  const massUnit = imperial ? 'lb' : 'kg'
+  const arm = imperial ? 40 : 1
+  const station = (name: string, kind: 'occupant' | 'baggage', unit: string) => ({
+    name, kind, ...(kind === 'occupant' ? { occupancy: 'required' as const } : {}), arm, armLookup: [],
+    operationalLimit: 1000, defaultQuantity: 0, unit, allowableCategories: null, fuelTank: null,
+  })
+  const profile = testPohAircraft()
+  return {
+    ...profile,
+    id: `00000000-0000-4000-a000-00000000145${index}`,
+    registration,
+    status: 'draft' as const,
+    sourceUnit: imperial ? 'lb-in' : 'kg',
+    weighingReports: [{ ...profile.weighingReports[0]!, bem: imperial ? 1700 : 500, emptyCg: arm }],
+    certificationCategories: imperial
+      ? [{ category: 'Normal' as const, mtom: 2600, maxZeroFuelMass: null, graphType: 'arm' as const, envelope: [
+          { mass: 1500, armOrMoment: 35 }, { mass: 2600, armOrMoment: 35 },
+          { mass: 2600, armOrMoment: 47 }, { mass: 1500, armOrMoment: 47 },
+        ] }]
+      : profile.certificationCategories,
+    loadPoints: [
+      station('Seats', 'occupant', massUnit),
+      station('Baggage', 'baggage', massUnit),
+      { name: 'Fuel Tank', kind: 'fuel' as const, arm, armLookup: [], operationalLimit: 100, defaultQuantity: 0,
+        unit: imperial ? 'USG' : 'L', allowableCategories: null,
+        fuelTank: { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL' as const], burnSequences: [] } },
+    ],
+  }
+}
+
+Given('the fleet holds a synthetic metric and a synthetic imperial test aircraft', async ({ page }) => {
+  stageFleetSeed(page, syntheticAircraft(1, 'D-TMET'), syntheticAircraft(2, 'D-TIMP', true))
+})
+
+When('the pilot loads {string} at {string}', async ({ page }, value: string, station: string) => {
+  await fillStation(page, station, value)
+})
+
+Then('station {string} is entered in {string}', async ({ page }, station: string, unit: string) => {
+  const field = page.locator('.mass-station-input', { has: page.getByLabel(station, { exact: true }) })
+  await expect(field.locator('.mass-station-input__unit')).toHaveText(unit)
+})
+
+Then('every mass and balance result is labelled {string} or {string}', async ({ page }, mass: string, arm: string) => {
+  const units = resultsRegion(page).locator('.result-summary__unit')
+  await expect(units.first()).toBeVisible()
+  for (const text of await units.allInnerTexts()) expect([mass, arm]).toContain(text.trim())
+  await expect(units).toHaveCount(await resultsRegion(page).locator('.result-summary__value').count())
+})
+
+When('the pilot chooses result units {string} and {string}', async ({ page }, mass: string, arm: string) => {
+  await page.getByLabel('Result mass unit').selectOption(mass)
+  await page.getByLabel('Result arm unit').selectOption(arm)
+})
+
+Then('the takeoff mass limit reads {string}', async ({ page }, limit: string) => {
+  await expect(takeoffMassItem(page).locator('.result-summary__limit')).toHaveText(`/ MTOM ${limit}`)
+})
+
+Then('the CG envelope chart is labelled in {string} and {string}', async ({ page }, mass: string, arm: string) => {
+  const chart = page.getByRole('img', { name: new RegExp(`^CG Envelope Chart — .*TOM [\\d.]+ ${mass}\\b`) })
+  await expect(chart.locator('.axis-label')).toHaveText([`CG Arm (${arm})`, `Mass (${mass})`])
+})
+
+// ─── Battery-electric use and correction (UJ-A-004) ────────────────────────
+
+Given('the fleet holds a synthetic electric and a synthetic combustion test aircraft', async ({ page }) => {
+  const electric = syntheticAircraft(3, 'D-TELE')
+  stageFleetSeed(
+    page,
+    { ...electric, powertrain: 'electric', batteryPack: { usableEnergyKwh: 24.8, reserveFloorKwh: 5 },
+      loadPoints: electric.loadPoints.filter((lp) => lp.fuelTank === null) },
+    syntheticAircraft(4, 'D-TCMB'),
+  )
+})
+
+Then('the ICAO type designator is filled in as {string}', async ({ page }, icao: string) => {
+  await expect(page.getByLabel('ICAO Type Designator')).toHaveValue(icao)
+})
+
+Then('the reserve floor is rejected and the pilot cannot continue', async ({ page }) => {
+  await expect(page.getByRole('alert').filter({ hasText: /reserve/i })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Continue/ })).toBeDisabled()
+})
+
+Then('energy planning is offered without fuel controls', async ({ page }) => {
+  const card = page.getByRole('region', { name: 'Energy & Endurance', exact: true })
+  await expect(card).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Fuel & Endurance', exact: true })).toHaveCount(0)
+  await expect(card.getByLabel(/fuel type|burn sequence/i)).toHaveCount(0)
+})
+
+Then('fuel planning is offered', async ({ page }) => {
+  await expect(page.getByRole('region', { name: 'Fuel & Endurance', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Energy & Endurance', exact: true })).toHaveCount(0)
+})
+
+Then('the powertrain is shown as {string} and cannot be changed', async ({ page }, label: string) => {
+  await expect(page.locator('input[name="powertrain"]')).toHaveCount(0)
+  await expect(page.getByLabel('Powertrain (read-only)')).toContainText(label)
+})
+
+When('the pilot sets the reserve floor to {string}', async ({ page }, value: string) => {
+  await page.getByLabel('Reserve Floor (kWh)').fill(value)
+  await page.getByLabel('Reserve Floor (kWh)').blur()
+})
+
+Then(
+  '{string} is stored as electric with {float} kWh usable, {float} kWh reserve and no fuel tank',
+  async ({ page }, registration: string, usableEnergyKwh: number, reserveFloorKwh: number) => {
+    const stored = (await readStoredProfile(page, registration)) as { loadPoints: { fuelTank: unknown }[] }
+    expect(stored).toMatchObject({ powertrain: 'electric', batteryPack: { usableEnergyKwh, reserveFloorKwh } })
+    expect(stored.loadPoints.filter((lp) => lp.fuelTank !== null)).toEqual([])
+  },
+)

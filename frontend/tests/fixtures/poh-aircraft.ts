@@ -1,7 +1,7 @@
 import { AircraftProfileSchema } from '../../src/core/adapters/aircraft.schema'
 
 /** Fictional Test aircraft: synthetic wiring vectors, never operational POH data. */
-export function testPohAircraft() {
+export function testPohAircraft({ temperatures = [0, 20], altitudes = [0, 2000] } = {}) {
   return AircraftProfileSchema.parse({
     id: '00000000-0000-4000-a000-000000000428', ownerId: 'test-owner',
     registration: 'D-TEST', manufacturer: 'Test', model: 'Test POH wiring only',
@@ -17,7 +17,7 @@ export function testPohAircraft() {
       ] }],
     performanceProfiles: ['TakeoffRoll', 'TakeoffDistance50ft', 'LandingRoll', 'LandingDistance50ft']
       .map((flightPhase, index) => ({ flightPhase, dataPoints: [800, 1000].flatMap((mass) =>
-        [0, 2000].flatMap((pressureAltitude) => [0, 20].map((temperature) => ({
+        altitudes.flatMap((pressureAltitude) => temperatures.map((temperature) => ({
           mass, pressureAltitude, temperature,
           distance: 100 + index * 100 + (mass - 800) + pressureAltitude / 100 + temperature,
         })))),
