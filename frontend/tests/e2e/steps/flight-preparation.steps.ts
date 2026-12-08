@@ -315,6 +315,20 @@ When('the pilot acknowledges the unverified data for the PDF download', async ({
   downloadedPdfText = execFileSync('pdftotext', ['-layout', path, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
 })
 
+When('the pilot downloads the briefing pack PDF without any warning', async ({ page, $testInfo }) => {
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download PDF' }).click()
+  const file = await download
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  const path = $testInfo.outputPath(file.suggestedFilename())
+  await file.saveAs(path)
+  downloadedPdfText = execFileSync('pdftotext', ['-layout', path, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
+})
+
+Then('the downloaded PDF does not state {string}', async ({ page: _page }, text: string) => {
+  expect(downloadedPdfText).not.toContain(text)
+})
+
 Then('the downloaded PDF states {string}', async ({ page: _page }, text: string) => {
   expect(downloadedPdfText).toContain(text)
 })
