@@ -57,7 +57,7 @@ describe('performance entry validation notification', () => {
       expect(notices()).toEqual([])
     }
     await custom('takeoff')(view)
-    expect(notices()).toEqual([])
+    expect(notices()).toEqual(expected('performance.takeoff.safetyFactor (MISSING)'))
   })
 
   it.each(cases)('reports rejected $field ($code) once, resolved by correction', async ({ field, selector, bad, good, code, before }) => {
@@ -73,7 +73,7 @@ describe('performance entry validation notification', () => {
     expect((view.get(selector).element as HTMLInputElement).value).toBe(bad)
   })
 
-  it.each(cases.filter(c => !c.before || c.field.endsWith('safetyFactor') || c.field === 'pressureAltitude'))('is resolved by clearing $field', async ({ selector, bad, before }) => {
+  it.each(cases.filter(c => !c.before || c.field === 'pressureAltitude'))('is resolved by clearing $field', async ({ selector, bad, before }) => {
     const { view } = render()
     await before?.(view)
     await view.get(selector).setValue(bad)
@@ -165,7 +165,7 @@ describe('performance entry validation notification', () => {
     expect(notices()).toEqual(expected(fields.map(field => `performance.${field} (NOT_A_NUMBER)`).join(', ')))
     expect(step.temperature.value).toBe('abc')
     restore('')
-    expect(notices()).toEqual([])
+    expect(notices()).toEqual(expected('performance.takeoff.safetyFactor (MISSING), performance.landing.safetyFactor (MISSING)'))
   })
 
   it('reports restored entries and clears on unmount', async () => {

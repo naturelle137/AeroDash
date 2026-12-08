@@ -18,6 +18,7 @@ export type PerformanceEntries = {
   effectiveDraft: PressureAltitudeDraft
   derivation: PressureAltitudeDerivation
   corrections: CorrectionInputs
+  correctionRequired: Record<'takeoff' | 'landing', boolean>
   safetyFactors: SafetyFactorSelections
   obstacle: ObstacleInput
   obstacleAssessment: ObstacleAssessment
@@ -27,7 +28,7 @@ const PA_FIELDS = { qnh: 'qnh', qnhUnit: 'qnhUnit', elevation: 'fieldElevation',
 
 /**
  * Performance entries the lookup, corrections or obstacle check reject, using their parsers and
- * limits. Blank entries are only missing when a partner entry requires them.
+ * limits. Blank entries are missing only when the corresponding calculation requires them.
  */
 export function rejectedPerformanceEntries(entries: PerformanceEntries): RejectedField[] {
   const rejected: RejectedField[] = []
@@ -55,6 +56,9 @@ export function rejectedPerformanceEntries(entries: PerformanceEntries): Rejecte
   }
   for (const operation of OPERATIONS) {
     const inputs = entries.corrections[operation]
+    for (const key of ['headwind', 'slope'] as const) {
+      if (entries.correctionRequired[operation] && !inputs[key].trim()) rejected.push({ field: `performance.${operation}.${key}`, code: 'MISSING' })
+    }
     number(`${operation}.headwind`, inputs.headwind)
     number(`${operation}.slope`, inputs.slope, (value) => Math.abs(value) < SLOPE_LIMIT_PERCENT)
     for (const key of ['windFactor', 'surfaceFactor', 'slopeFactor'] as const) number(`${operation}.${key}`, inputs[key] ?? '', (value) => value > 0)
@@ -72,7 +76,10 @@ export function rejectedPerformanceEntries(entries: PerformanceEntries): Rejecte
       }
     }
     const safety = entries.safetyFactors[operation]
-    if (safety.preset === 'custom') number(`${operation}.safetyFactor`, safety.custom, (value) => value >= OSF_MIN && value <= OSF_MAX)
+    if (safety.preset === 'custom') {
+      if (!safety.custom.trim()) rejected.push({ field: `performance.${operation}.safetyFactor`, code: 'MISSING' })
+      else number(`${operation}.safetyFactor`, safety.custom, (value) => value >= OSF_MIN && value <= OSF_MAX)
+    }
   }
   const { obstacle, obstacleAssessment } = entries
   if (obstacleAssessment.status === 'invalid') {

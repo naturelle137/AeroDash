@@ -4,6 +4,7 @@ import { mount } from '@vue/test-utils'
 import PerformanceStepPanel from '../components/PerformanceStepPanel.vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { testPohAircraft } from '../../../../tests/fixtures/poh-aircraft'
+import { useNotificationsStore } from '@/stores/notifications.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { usePerformanceStep, type PerformanceStepContext } from '../composables/performance-step'
 
@@ -306,6 +307,30 @@ describe('corrected distances in the performance step', () => {
       expect(corrected(step, 0).status).toBe('unavailable')
       step.corrections.takeoff.slope = '100'
       expect(corrected(step, 0).status).toBe('unavailable')
+    })
+    effect.stop()
+  })
+
+  it.each(['takeoff', 'landing'] as const)('reports required corrections and a selected empty factor for %s', (operation) => {
+    const effect = effectScope()
+    effect.run(() => {
+      const { step } = setup()
+      for (const op of ['takeoff', 'landing'] as const) Object.assign(step.corrections[op], { headwind: '0', slope: '0' })
+      const notice = () => useNotificationsStore().byModule.performanceInput[0]?.message ?? ''
+      const index = operation === 'takeoff' ? 0 : 1
+      for (const field of ['headwind', 'slope'] as const) {
+        step.corrections[operation][field] = ''
+        expect(notice()).toContain(`performance.${operation}.${field} (MISSING)`)
+        expect(corrected(step, index).status).toBe('unavailable')
+        step.corrections[operation][field] = '0'
+        expect(notice()).not.toContain(`performance.${operation}.${field}`)
+      }
+      step.safetyFactors[operation].preset = 'custom'
+      expect(notice()).toContain(`performance.${operation}.safetyFactor (MISSING)`)
+      expect(corrected(step, index).status).toBe('unavailable')
+      step.safetyFactors[operation].custom = '1.5'
+      expect(notice()).not.toContain(`performance.${operation}.safetyFactor`)
+      expect(corrected(step, index).status).toBe('applied')
     })
     effect.stop()
   })

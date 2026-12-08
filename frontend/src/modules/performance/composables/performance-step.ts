@@ -91,18 +91,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   }
   watch(() => [units.preferences.fieldElevation, units.preferences.runwayDistance, obstacle.height.trim() === '', obstacle.distance.trim() === ''], applyObstacleUnits, { flush: 'sync' })
   const obstacleAssessment = computed(() => assessObstacle(obstacle))
-  useValidationNotification('performanceInput', 'Performance.Validation', () => [...viewRejected(), ...rejectedPerformanceEntries({
-    temperature: temperatureResolved.value.value,
-    method: pa.method.value,
-    direct: pa.direct.value,
-    draft: pa.draft,
-    effectiveDraft: pa.effectiveDraft.value,
-    derivation: pa.derivation.value,
-    corrections,
-    safetyFactors,
-    obstacle,
-    obstacleAssessment: obstacleAssessment.value,
-  })])
   const manualConfiguration = ref<ManualConfiguration>('')
   watch(() => JSON.stringify(ctx.value.profile), () => { manualConfiguration.value = '' }, { flush: 'sync' })
 
@@ -258,6 +246,20 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     // An unacknowledged extrapolated result is not accepted, so no correction or comparison may build on it.
     return group?.status === 'success' && group.extrapolated && !extrapolationAcknowledged.value ? null : group
   }
+
+  useValidationNotification('performanceInput', 'Performance.Validation', () => [...viewRejected(), ...rejectedPerformanceEntries({
+    temperature: temperatureResolved.value.value,
+    method: pa.method.value,
+    direct: pa.direct.value,
+    draft: pa.draft,
+    effectiveDraft: pa.effectiveDraft.value,
+    derivation: pa.derivation.value,
+    corrections,
+    correctionRequired: { takeoff: !!runwayFacts.value && sources.value?.status === 'assessed' && groupOf('takeoff')?.status === 'success', landing: !!runwayFacts.value && sources.value?.status === 'assessed' && groupOf('landing')?.status === 'success' },
+    safetyFactors,
+    obstacle,
+    obstacleAssessment: obstacleAssessment.value,
+  })])
 
   const presentation = computed<PerformancePresentation>(() => {
     const { ready, notReadyReason, profile, category, takeoff, landing } = ctx.value
