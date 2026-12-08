@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, reactive } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { NotificationSchema } from '@/core/domain/notification.schema'
 import { testPohAircraft } from '../../../../tests/fixtures/poh-aircraft'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
@@ -292,6 +293,43 @@ it('withholds extrapolated results until acknowledged and revokes the acknowledg
     step.temperature.value = '12'
     step.temperature.value = '10'
     expect(step.extrapolationAcknowledged.value).toBe(false)
+  })
+  scope.stop()
+})
+
+it('emits range and extrapolation warnings as shared notifications once and withdraws them on input change (REQ-UI-008, REQ-PF-093)', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const context = reactive<PerformanceStepContext>({
+      ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', revision: '',
+      takeoff: { status: 'ready', massKg: 1050, origin: 'M&B' },
+      landing: { status: 'ready', massKg: 850, origin: 'trip arrival' },
+    })
+    const step = usePerformanceStep(() => context)
+    const note = (id: string) => step.presentation.value.notifications.filter(n => n.id === id)
+    step.pa.method.value = 'direct'; step.pa.direct.value = '1000'; step.temperature.value = '10'
+    expect(note('WARN-UI-001')).toEqual([])
+    expect(note('WARN-PF-004')).toHaveLength(1)
+    expect(NotificationSchema.parse(note('WARN-PF-004')[0])).toMatchObject({ severity: 'WARNING', persistent: true, dismissible: false })
+    step.extrapolationAcknowledged.value = true
+    expect(note('WARN-PF-004')).toHaveLength(1)
+    expect(step.annotationWarnings.value.filter(w => w.includes('extrapolated'))).toHaveLength(1)
+    context.takeoff = { status: 'ready', massKg: 900, origin: 'M&B' }
+    expect(note('WARN-PF-004')).toEqual([])
+
+    // Range warnings do not depend on a computed result; both inputs share one notification.
+    step.pa.method.value = 'qnh-elevation'
+    Object.assign(step.pa.draft, { qnh: '940', qnhUnit: 'hPa', elevation: '0', elevationUnit: 'ft' })
+    step.temperature.value = '55'
+    expect(note('WARN-UI-001')).toHaveLength(1)
+    expect(NotificationSchema.parse(note('WARN-UI-001')[0])).toMatchObject({ severity: 'WARNING' })
+    expect(note('WARN-UI-001')[0]!.message).toMatch(/^QNH 940 hPa .* Temperature 55 °C /)
+    expect(note('WARN-UI-001')[0]!.message).not.toContain('WARN-UI-001')
+    expect(step.annotationWarnings.value.filter(w => w.includes('940 hPa'))).toHaveLength(1)
+    step.pa.draft.qnh = '1013'
+    expect(note('WARN-UI-001')[0]!.message).toMatch(/^Temperature 55 °C /)
+    step.temperature.value = ''
+    expect(note('WARN-UI-001')).toEqual([])
   })
   scope.stop()
 })
