@@ -158,6 +158,13 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   })
   const current = computed(() => result.value?.key === inputKey.value ? result.value : null)
   const tables = computed(() => ctx.value.profile ? inspectTables(ctx.value.profile) : null)
+  // 'input' and 'profile' mean no lookup was attempted yet.
+  const rangeAttention = computed(() => {
+    const assessment = current.value?.assessment
+    if (assessment?.status === 'blocked') return assessment.reason === 'draft' || assessment.reason === 'tables'
+    return !!assessment && [assessment.takeoff, assessment.landing].some(group =>
+      group.status === 'success' ? group.extrapolated : group.massKg !== null)
+  })
 
   function compute(): void {
     showPaErrors.value = true
@@ -324,6 +331,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const aircraftId = computed(() => ctx.value.profile?.id ?? null)
 
-  return { aircraftId, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, manualConfiguration, showPaErrors, tables, inputKey, compute, presentation }
+  return { aircraftId, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, manualConfiguration, showPaErrors, tables, rangeAttention, inputKey, compute, presentation }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>
