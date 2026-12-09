@@ -29,8 +29,8 @@ const { distance, distanceUnit, speed, speedUnit, minutes, apply } = props.helpe
         </div>
       </div>
       <p role="status" data-testid="trip-time-result">
-        <template v-if="minutes !== null">Trip time: {{ minutes }} min (rounded up to the next whole minute)</template>
-        <template v-else>Enter distance ≥ 0 and ground speed &gt; 0 to see the trip time. Blank fields are unconfigured.</template>
+        <template v-if="minutes !== null">Trip time: {{ minutes }} min (rounded up)</template>
+        <template v-else>Enter distance and ground speed.</template>
       </p>
       <button type="button" data-testid="trip-time-apply" :disabled="minutes === null" @click="apply">Apply trip time to {{ durationLabel }}</button>
     </div>
