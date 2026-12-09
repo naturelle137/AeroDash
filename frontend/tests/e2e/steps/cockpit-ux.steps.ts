@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
 const { Given, When, Then } = createBdd()
@@ -97,7 +97,7 @@ Then('the result describes entered limits without claiming flight safety', async
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 9, words: 300 },
   'prep-card-fuel': { fields: 1, words: 58 },
-  'prep-card-performance': { fields: 12, words: 291 },
+  'prep-card-performance': { fields: 12, words: 288 },
   'prep-card-weather': { fields: 12, words: 175 },
 }
 
@@ -140,4 +140,35 @@ Then('every load station shows its steppers beside a centred mass field', async 
   await controls.first().scrollIntoViewIfNeeded()
   await page.screenshot({ path: $testInfo.outputPath('station-steppers.png') })
   await $testInfo.attach('station-steppers', { path: $testInfo.outputPath('station-steppers.png'), contentType: 'image/png' })
+})
+
+const correctionsFold = (page: Page) => page.locator('#prep-card-performance details', { has: page.locator(':scope > summary', { hasText: 'Corrections and safety factors' }) })
+
+Then('Performance shows one collapsed corrections fold summarising takeoff and landing', async ({ page, $testInfo }) => {
+  const fold = correctionsFold(page)
+  await expect(fold).toHaveCount(1)
+  expect(await fold.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false)
+  await expect(fold.locator(':scope > summary')).toContainText('Takeoff: POH none, safety')
+  await expect(fold.locator(':scope > summary')).toContainText('Landing: POH none, safety')
+  await expect(page.locator('#prep-card-performance summary', { hasText: /^(Safety factor|POH correction factors)/ })).toHaveCount(0)
+  const path = $testInfo.outputPath('corrections-collapsed.png')
+  await page.locator('#prep-card-performance').screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach('corrections-collapsed', { path, contentType: 'image/png' })
+})
+
+When('the pilot sets a takeoff safety factor of 1.5 and reloads the page', async ({ page }) => {
+  await correctionsFold(page).locator(':scope > summary').click()
+  await page.locator('#performance-takeoff-safety-factor').selectOption('custom')
+  await page.locator('#performance-takeoff-safety-factor-custom').fill('1.5')
+  await page.waitForTimeout(1000)
+  await page.reload()
+})
+
+Then('the corrections fold is open and its summary shows the takeoff safety factor 1.5', async ({ page, $testInfo }) => {
+  const fold = correctionsFold(page)
+  await expect.poll(() => fold.evaluate((el: HTMLDetailsElement) => el.open)).toBe(true)
+  await expect(fold.locator(':scope > summary')).toContainText('Takeoff: POH none, safety custom 1.5')
+  const path = $testInfo.outputPath('corrections-open.png')
+  await page.locator('#prep-card-performance').screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach('corrections-open', { path, contentType: 'image/png' })
 })
