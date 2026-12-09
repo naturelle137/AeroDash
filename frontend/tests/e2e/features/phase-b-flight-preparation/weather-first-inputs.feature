@@ -24,6 +24,20 @@ Feature: Weather-first inputs
       | 1440  | 1000   |
       | 390   | 844    |
 
+  Scenario Outline: Missing temperature and wind are each reported once with a Weather link
+    Given the manual runway viewport is <width> by <height>
+    And the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-EBPN"
+    Then Performance reports the missing temperature and wind once each with Weather links
+    And the missing pressure-altitude method is reported by its alert only
+    And the weather-first evidence is captured as "missing-<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
   Scenario Outline: Changing the Weather units converts the entered numbers
     Given the manual runway viewport is <width> by <height>
     And the fleet holds the synthetic Mass & Balance test aircraft
