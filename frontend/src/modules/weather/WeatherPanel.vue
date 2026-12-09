@@ -161,12 +161,12 @@ async function check(): Promise<void> {
 
 <template>
   <div class="weather-panel">
-    <p>For education and situational awareness only, not an official briefing or a go/no-go authority. Obtain required weather from an authorised briefing source.</p>
+    <p>Not an official briefing or go/no-go authority; use an authorised source.</p>
     <fieldset class="inputs">
       <legend>Weather inputs for Flight Prep</legend>
       <div class="grid">
-        <div><label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label><WeatherVerify field="temperature" label="temperature" /></div>
-        <label>Weather temperature unit<select :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
+        <div class="value-unit"><label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
+        <label>Weather temperature unit<select :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label><WeatherVerify field="temperature" label="temperature" /></div>
         <div><label>Wind from (°, 1–360)<input id="weather-wind-direction" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label><WeatherVerify field="windDirection" label="wind direction" /></div>
         <div class="value-unit">
           <label>Wind speed<input id="weather-wind-speed" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
@@ -234,7 +234,7 @@ async function check(): Promise<void> {
         <InputHelp label="Pasted METAR">Liquid precipitation may suggest a runway surface condition; verify the actual runway condition.</InputHelp>
       </form>
     </AdvancedSection>
-    <p>A retrieved METAR gust is compared with the aircraft gust limit only; gusts never change performance.</p>
+    <p v-if="inputs.wind.gustSpeed.trim() || inputs.currentMetarWind?.wind.gust">A retrieved METAR gust is compared with the aircraft gust limit only; gusts never change performance.</p>
   </div>
 </template>
 

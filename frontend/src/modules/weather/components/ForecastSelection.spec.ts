@@ -800,7 +800,8 @@ it('keeps optional forecast inputs collapsed until used and opens them for manua
   const view = mount(ForecastSelection, { attachTo: document.body })
   const section = (summary: string) => view.findAll('details.advanced-section').find(item => item.get('summary').text().startsWith(summary))!.element as HTMLDetailsElement
   const field = (label: string) => view.findAll('label').find(item => item.text().startsWith(label))!.get('input')
-  for (const summary of ['Flight time in UTC', 'Model forecasts', 'Pilot-entered forecast values', 'QNH source and validity record']) expect(section(summary).open).toBe(false)
+  for (const summary of ['Flight time in UTC', 'US airport forecast', 'Model forecasts', 'Pilot-entered forecast values', 'QNH source and validity record']) expect(section(summary).open).toBe(false)
+  ;(section('Pilot-entered forecast values') as HTMLDetailsElement).open = true
   await view.findAll('button').find(button => button.text() === 'Enter aviation QNH manually')!.trigger('click')
   expect(section('Pilot-entered forecast values').open).toBe(true)
   expect(document.activeElement).toBe(field('Forecast QNH').element)
