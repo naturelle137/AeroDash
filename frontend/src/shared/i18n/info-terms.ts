@@ -7,6 +7,30 @@ export interface InfoTerm {
 
 // Generic definitions only: no aircraft values, no operational advice.
 export const INFO_TERMS = {
+  asda: {
+    en: { label: 'ASDA', explanation: 'Accelerate-stop distance available is the declared distance for accelerating and stopping after an abandoned takeoff. AeroDash stores the declared value but does not calculate or compare accelerate-stop distance.' },
+    de: { label: 'ASDA', explanation: 'Die verfügbare Startabbruchstrecke ist die veröffentlichte Strecke zum Beschleunigen und Anhalten nach einem Startabbruch. AeroDash speichert den eingegebenen Wert, berechnet oder vergleicht aber keine Startabbruchstrecke.' },
+  },
+  runwaySlope: {
+    en: { label: 'Runway slope', explanation: 'Runway slope describes the change in elevation along the runway in the direction of use. Check the direction and applicable corrections in the aircraft POH/AFM, which remains authoritative.' },
+    de: { label: 'Bahnneigung', explanation: 'Die Bahnneigung beschreibt die Höhenänderung entlang der Bahn in Benutzungsrichtung. Richtung und anwendbare Korrekturen im maßgeblichen Flughandbuch (POH/AFM) prüfen.' },
+  },
+  boundedExtrapolation: {
+    en: { label: 'Bounded extrapolation', explanation: 'Outside the table, AeroDash limits extrapolation and applies a penalty to the estimate. The aircraft POH/AFM remains authoritative; the estimate does not extend its approved data.' },
+    de: { label: 'Begrenzte Extrapolation', explanation: 'Außerhalb der Tabelle begrenzt AeroDash die Extrapolation und versieht die Schätzung mit einem Zuschlag. Das Flughandbuch (POH/AFM) bleibt maßgeblich; die Schätzung erweitert dessen genehmigte Daten nicht.' },
+  },
+  fsmEstimate: {
+    en: { label: 'FSM estimate', explanation: 'This marking identifies an estimated correction based on LBA FSM 3/75. The aircraft POH/AFM remains authoritative.' },
+    de: { label: 'FSM-Schätzung', explanation: 'Diese Kennzeichnung bezeichnet eine geschätzte Korrektur nach LBA FSM 3/75. Das Flughandbuch (POH/AFM) bleibt maßgeblich.' },
+  },
+  caaEstimate: {
+    en: { label: 'CAA estimate', explanation: 'This marking identifies an estimated distance based on CAA SSL 07. The aircraft POH/AFM remains authoritative.' },
+    de: { label: 'CAA-Schätzung', explanation: 'Diese Kennzeichnung bezeichnet eine geschätzte Strecke nach CAA SSL 07. Das Flughandbuch (POH/AFM) bleibt maßgeblich.' },
+  },
+  runwayMargin: {
+    en: { label: 'Runway margin', explanation: 'The margin is available runway distance minus required distance. Its percentage is relative to the required distance. Check the aircraft POH/AFM and declared runway distances.' },
+    de: { label: 'Bahnreserve', explanation: 'Die Bahnreserve ist die verfügbare Bahnstrecke abzüglich der benötigten Strecke. Der Prozentwert bezieht sich auf die benötigte Strecke. Flughandbuch (POH/AFM) und erklärte Bahnstrecken prüfen.' },
+  },
   qnh: {
     en: { label: 'QNH', explanation: 'The aerodrome pressure setting, reduced to mean sea level using the standard atmosphere. With it set on the altimeter, the altimeter reads altitude above mean sea level.' },
     de: { label: 'QNH', explanation: 'Die auf Meereshöhe umgerechnete Luftdruckeinstellung eines Flugplatzes (Standardatmosphäre). Am Höhenmesser eingestellt, zeigt dieser die Höhe über dem Meeresspiegel an.' },
