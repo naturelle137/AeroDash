@@ -12,7 +12,7 @@ When('the pilot enters temperature {string}, wind from {string} at {string} kt a
   })
 
 When('the pilot enters runway heading {string} in Performance', async ({ page }, heading: string) => {
-  const references = page.locator('details.advanced-section', { has: page.locator('#wind-runway-heading') })
+  const references = page.locator('details.advanced-section', { has: page.locator(':scope > summary', { hasText: 'Runway heading and references' }) })
   if (!(await references.evaluate((details: HTMLDetailsElement) => details.open))) await references.locator('summary').click()
   await page.locator('#wind-runway-heading').fill(heading)
 })

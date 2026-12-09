@@ -76,8 +76,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
             <p class="hint">Declared in the direction of the saved runway; unverified. Check it matches your direction of use.<span v-if="appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]"> Copied from the declared runway slope.</span></p>
           </template>
         </div>
-        <div><InputHelp label="Headwind">Enter the wind component along the runway in knots: positive for headwind, negative for tailwind, and zero for calm.</InputHelp>
-          <InfoPopover term="runwaySlope" /><InputHelp label="Runway slope">Enter runway slope in percent in the direction of use: positive uphill, negative downhill, and zero for level.</InputHelp></div>
+        <div><InfoPopover term="runwaySlope" /><InputHelp label="Wind and slope">Enter the wind component along the runway in knots: positive for headwind, negative for tailwind, and zero for calm. Enter runway slope in percent in the direction of use: positive uphill, negative downhill, and zero for level.</InputHelp></div>
       </AdvancedSection>
     </fieldset>
     <component :is="weatherOnPage ? AdvancedSection : 'div'" v-bind="weatherOnPage ? { summary: 'Corrections and safety factors', hint: correctionsHint, active: correctionsActive, stack: true } : {}" class="corrections-group">

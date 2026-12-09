@@ -302,7 +302,7 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await picker.selectOption((await next.getAttribute('value'))!)
   await expect(takeoff.locator('dd')).toHaveCount(0)
   await page.getByRole('button', { name: 'Continue anyway', exact: true }).click()
-  await expect(performance).toContainText('D-NEXT')
+  await expect(performance).toContainText('Draft profile')
 
   await expect(performance).toContainText('require exactly one table')
   await expect(takeoff.locator('dd')).toHaveCount(0)
