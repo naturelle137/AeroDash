@@ -752,9 +752,9 @@ describe('fuel help fold', () => {
     const wrapper = mount(FuelEnduranceCard)
     await wrapper.get('#fe-method').setValue('duration')
     expect(wrapper.findAll('details.input-help')).toHaveLength(1)
-    expect(wrapper.get('summary').attributes('aria-label')).toBe('Fuel planning help')
-    expect(wrapper.get('details').text()).toContain('Does not determine operational or landing suitability.')
-    expect(wrapper.get('details').text()).toContain('Endurance = usable kg')
+    expect(wrapper.get('details.input-help summary').attributes('aria-label')).toBe('Fuel planning help')
+    expect(wrapper.get('details.input-help').text()).toContain('Does not determine operational or landing suitability.')
+    expect(wrapper.get('details.input-help').text()).toContain('Endurance = usable kg')
   })
 })
 
