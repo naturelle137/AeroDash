@@ -135,7 +135,7 @@ describe('wind entered once in Weather', () => {
     expect(view.get('#wind-used').text()).toBe('Wind used: from 330°, 20 kt')
     expect(view.text()).toContain('Wind from Weather (manual entry)')
     expect(view.get('a[href="#weather-wind-direction"]').text()).toBe('Edit wind in Weather')
-    expect((view.findAll('details.advanced-section').find(d => d.text().includes('Wind override'))!.element as HTMLDetailsElement).open).toBe(false)
+    expect((view.findAll('details.advanced-section').find(d => d.get('summary').text().startsWith('Wind override'))!.element as HTMLDetailsElement).open).toBe(false)
   })
 
   it('lets a typed wind override Weather and stay open', async () => {
@@ -152,6 +152,8 @@ describe('wind entered once in Weather', () => {
     const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true }, global: { stubs } })
     const error = view.find('#wind-windDirection-error')
     expect(error.exists()).toBe(true)
-    expect(error.element.closest('details')).toBeNull()
+    const holder = error.element.closest('details') as HTMLDetailsElement
+    expect(holder.querySelector('summary')!.textContent).toContain('Manual wind components')
+    expect(holder.open).toBe(true)
   })
 })
