@@ -27,6 +27,9 @@ import {
 import { useManualRunwayStore } from '../stores/manual-runway.store'
 import { loadAirportSources, saveAirportSources } from '../services/airport-source.repository'
 
+// Compact mode (Flight Prep) hides only the stored airport source records; every REQ-AP recent-list string and control stays.
+const props = defineProps<{ compact?: boolean }>()
+
 const runway = useManualRunwayStore()
 const recentStatus = ref('all')
 const recentDate = ref('selected')
@@ -155,7 +158,7 @@ if (!runway.loaded) runway.load()
       </template>
     </section>
     </AdvancedSection>
-    <AdvancedSection summary="Stored airport source records">
+    <AdvancedSection v-if="!props.compact" summary="Stored airport source records">
     <section aria-label="Stored airport source records">
       <h3>Stored airport source records</h3>
       <p class="hint">Records you import are kept apart from the manual runway and never fill its fields. Dates are rechecked on every load; distances and currency remain unverified. No data source is built in.</p>

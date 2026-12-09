@@ -66,7 +66,7 @@ const runwayActive = computed(() => !!runway.saved || !!runway.storageError || r
       </AdvancedSection>
     </section>
     <AdvancedSection class="runway-fold" summary="Manual runway" stack :active="runwayActive">
-      <ManualRunwayPanel />
+      <ManualRunwayPanel compact />
     </AdvancedSection>
     <ManualWindComponentPanel v-model="wind" weather-on-page :aircraft-id="context.profile?.id" :wind-limits="context.profile?.windLimits" @compared="$emit('windCompared', $event)" />
     <AdvancedSection summary="Units and correction sources" :active="!!manualConfiguration">
