@@ -104,7 +104,7 @@ const measureSections = (page: Page, ids: string[]) => page.evaluate((sectionIds
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 6, words: 172 },
   'prep-card-fuel': { fields: 1, words: 53 },
-  'prep-card-performance': { fields: 12, words: 260 },
+  'prep-card-performance': { fields: 12, words: 225 },
   'prep-card-weather': { fields: 12, words: 105 },
 }
 
@@ -211,4 +211,25 @@ Then('the corrections fold is open and its summary shows the takeoff safety fact
   const path = $testInfo.outputPath('corrections-open.png')
   await page.locator('#prep-card-performance').screenshot({ path, animations: 'disabled' })
   await $testInfo.attach('corrections-open', { path, contentType: 'image/png' })
+})
+
+const windFold = (page: Page) => page.locator('#prep-card-performance details', { has: page.locator(':scope > summary', { hasText: 'Manual wind components' }) })
+
+Then('the manual wind components fold is collapsed', async ({ page, $testInfo }) => {
+  const fold = windFold(page)
+  await expect(fold).toHaveCount(1)
+  expect(await fold.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false)
+  await expect(page.locator('#wind-used')).toBeHidden()
+  const path = $testInfo.outputPath('wind-collapsed.png')
+  await page.locator('#prep-card-performance').screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach('wind-collapsed', { path, contentType: 'image/png' })
+})
+
+Then('the manual wind components fold is open and labelled advisory only', async ({ page, $testInfo }) => {
+  const fold = windFold(page)
+  await expect.poll(() => fold.evaluate((el: HTMLDetailsElement) => el.open)).toBe(true)
+  await expect(fold).toContainText('User-entered — advisory only.')
+  const path = $testInfo.outputPath('wind-open.png')
+  await page.locator('#prep-card-performance').screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach('wind-open', { path, contentType: 'image/png' })
 })

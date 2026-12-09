@@ -168,11 +168,11 @@ async function check(): Promise<void> {
       </legend>
       <div class="grid">
         <div class="value-unit"><label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
-        <label>Weather temperature unit<select :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label><WeatherVerify field="temperature" label="temperature" /></div>
+        <div class="unit-field"><label class="sr-only" for="weather-temperature-unit">Weather temperature unit</label><select id="weather-temperature-unit" :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></div><WeatherVerify field="temperature" label="temperature" /></div>
         <div><label>Wind from (°, 1–360)<input id="weather-wind-direction" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label><WeatherVerify field="windDirection" label="wind direction" /></div>
         <div class="value-unit">
           <label>Wind speed<input id="weather-wind-speed" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
-          <label>Wind speed unit<select id="weather-wind-unit" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
+          <div class="unit-field"><label class="sr-only" for="weather-wind-unit">Wind speed unit</label><select id="weather-wind-unit" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
           <WeatherVerify field="windSpeed" label="wind speed" />
         </div>
         <div class="value-unit">
