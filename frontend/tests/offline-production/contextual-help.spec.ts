@@ -19,10 +19,8 @@ test('performance help opens and closes with the keyboard online and offline', a
     for (const [name, content] of [
       ['Pressure altitude', 'standard atmosphere'],
       ['QNH', 'hPa or inHg'],
-      ['Takeoff headwind', 'negative for tailwind'],
-      ['Takeoff runway slope', 'negative downhill'],
-      ['Landing headwind', 'negative for tailwind'],
-      ['Landing runway slope', 'negative downhill'],
+      ['Headwind', 'negative for tailwind'],
+      ['Runway slope', 'negative downhill'],
     ]) {
       const summary = page.getByLabel(`${name} help`, { exact: true })
       const details = summary.locator('..')
