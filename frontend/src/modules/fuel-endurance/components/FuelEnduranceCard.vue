@@ -24,12 +24,12 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
 <template>
   <div class="fuel-planner">
 
-    <p v-if="fuel.ok" data-testid="usable-fuel">
-      Usable fuel <InfoPopover term="usableFuel" />: {{ formatFuelConservativeNonZero(fuel.usableFuelKg) }} kg{{ volumeText(fuel.usableFuelKg, 'down') }}. Excluded unusable fuel:
-      {{ formatMassConservativeNonZero(fuel.excludedUnusableKg) }} kg.
+    <p v-if="fuel.ok" data-testid="fuel-summary">
+      <span data-testid="usable-fuel">Usable fuel <InfoPopover term="usableFuel" /> {{ formatFuelConservativeNonZero(fuel.usableFuelKg) }} kg{{ volumeText(fuel.usableFuelKg, 'down') }} · unusable {{ formatMassConservativeNonZero(fuel.excludedUnusableKg) }} kg excluded</span>
+      <span v-if="method && density?.ok" data-testid="fuel-density-used"> · {{ density.densityKgPerL }} kg/L {{ density.fuelType }}</span>
     </p>
     <p v-else role="status">{{ fuel.reason }}</p>
-    <p role="status" data-testid="trip-path">Trip burn path: {{ pathAssessment.replace(/\.$/, '') }}.</p>
+    <p role="status" data-testid="trip-path">Burn path: {{ pathAssessment.replace(/\.$/, '') }}.</p>
     <fieldset :disabled="!fuel.ok">
       <legend>Manual fuel plan</legend>
       <InfoPopover term="fuelPlan" />
@@ -78,8 +78,7 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
         </div>
       </template>
     </fieldset>
-    <p v-if="fuel.ok && method && density?.ok" data-testid="fuel-density-used">Volume entries use {{ density.densityKgPerL }} kg/L ({{ density.fuelType }}).</p>
-    <p v-else-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ volumeUnavailableReason }}</p>
+    <p v-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ volumeUnavailableReason }}</p>
     <InputHelp label="Fuel planning">
       <template v-if="method === 'duration'">User-supplied consumption is assumed constant. Choose your own reserve; no regulatory minimum is supplied.</template>
       <template v-else>Enter the fuel mass expected to be burned during the trip. No duration, consumption or reserve budget is calculated.</template>
@@ -144,8 +143,7 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
       Choose a planning method to configure the plan.
     </p>
     <p v-else-if="fuel.ok" role="status">
-      Enter finite positive consumption and explicit nonnegative trip and reserve durations. Blank
-      fields are unconfigured.
+      {{ method === 'direct' ? 'Enter Trip Fuel.' : 'Enter consumption, flight duration and reserve.' }}
     </p>
   </div>
 </template>

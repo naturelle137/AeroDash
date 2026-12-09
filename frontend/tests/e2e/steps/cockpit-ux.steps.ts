@@ -103,7 +103,7 @@ const measureSections = (page: Page, ids: string[]) => page.evaluate((sectionIds
 // section gets leaner; raising one needs an equal cut elsewhere.
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 6, words: 172 },
-  'prep-card-fuel': { fields: 1, words: 53 },
+  'prep-card-fuel': { fields: 1, words: 52 },
   'prep-card-performance': { fields: 12, words: 261 },
   'prep-card-weather': { fields: 12, words: 115 },
 }
@@ -139,7 +139,7 @@ Then('the fuel section with duration planning chosen stays within its budget', a
   await page.locator('#prep-card-fuel').getByLabel('Planning method').selectOption('duration')
   const measured = (await measureSections(page, ['prep-card-fuel']))['prep-card-fuel']!
   expect(measured.fields).toBeLessThanOrEqual(7)
-  expect(measured.words).toBeLessThanOrEqual(95)
+  expect(measured.words).toBeLessThanOrEqual(74)
 })
 
 Then('every load station shows its steppers beside a centred mass field', async ({ page, $testInfo }) => {
