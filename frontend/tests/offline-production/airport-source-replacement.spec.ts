@@ -12,7 +12,7 @@ const exchange = (aerodrome: string) => JSON.stringify({ format: 'aerodash-airpo
 }] })
 
 test('confirms source replacement and preserves cancelled imports after offline reload', async ({ page, context }, info) => {
-  await page.goto('/mass-balance')
+  await page.goto('/airport')
   await page.getByTestId('disclaimer-gate-accept').click()
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await page.reload()
