@@ -5,7 +5,7 @@ test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('checks an unsaved runway declaration after a cached offline reload', async ({ page, context }, info) => {
   await page.clock.setFixedTime(new Date(2026, 7, 1, 12))
-  await page.goto('/mass-balance')
+  await page.goto('/airport')
   await page.getByTestId('disclaimer-gate-accept').click()
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await page.reload()
