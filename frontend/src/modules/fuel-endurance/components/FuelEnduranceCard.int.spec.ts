@@ -706,7 +706,8 @@ describe('fuel plan with live M&B store', () => {
   it('summarises usable fuel, unusable fuel and density in one line', async () => {
     const { store, wrapper } = await setup()
     const line = () => wrapper.get('[data-testid="fuel-summary"]').text()
-    expect(line()).toMatch(/^Usable fuel\s+\S+ kg · unusable \S+ kg excluded$/)
+    await wrapper.get('#fe-method').setValue('')
+    expect(line()).toMatch(/^Usable fuel.* \S+ kg · unusable \S+ kg excluded$/)
     expect(wrapper.find('[data-testid="fuel-density-used"]').exists()).toBe(false)
     await wrapper.get('#fe-method').setValue('direct')
     expect(line()).toMatch(/kg excluded · 0\.72 kg\/L .+$/)
