@@ -233,6 +233,7 @@ function clearQnh(): void {
 }
 
 const pilotEntryActive = computed(() => [temperature.value, direction.value, speed.value].some(Boolean) || Object.values(qnhDrafts).some(draft => Object.values(draft).some(Boolean)))
+const forecastActive = computed(() => !!location.value || !!time.value || !!forecast.value || !!globalForecast.value || pilotEntryActive.value)
 const qnhRecordActive = computed(() => !!qnhUtcTime.value || Object.values(qnhDrafts).some(d => [d.source, d.sourceTime, d.timeKind, d.validFrom, d.validTo].some(Boolean)))
 function focusQnh(): void {
   const section = qnhInput.value?.closest('details')
@@ -252,8 +253,8 @@ function apply(field: WeatherField): void {
 </script>
 
 <template>
-  <section class="forecast" aria-labelledby="forecast-heading">
-    <h3 id="forecast-heading">Time-specific forecast</h3>
+  <section class="forecast" aria-label="Time-specific forecast">
+    <AdvancedSection summary="Forecast for flight time (optional)" :active="forecastActive" stack>
     <InputHelp label="Time-specific forecast">Enter your own forecast values for the selected location and device local time. These pilot-entered values are not an official forecast. Entries are not saved or sent. Changing the selection, including the flight time, clears these entries.</InputHelp>
     <div class="fields">
       <label>Flight phase
@@ -405,6 +406,7 @@ function apply(field: WeatherField): void {
         </div>
       </div>
     </AdvancedSection>
+  </AdvancedSection>
   </section>
 </template>
 
