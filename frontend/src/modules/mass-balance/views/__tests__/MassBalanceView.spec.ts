@@ -684,6 +684,14 @@ describe('MassBalanceView — Reset Payload confirm + undo', () => {
     return wrapper.findAll('button').find((b) => b.text() === 'Reset Payload')!
   }
 
+  it('keeps the reset caption referenced by the button but screen-reader-only', () => {
+    const store = useMassBalanceStore()
+    store.loadProfile(mockProfile)
+    const wrapper = mountView()
+    expect(findResetButton(wrapper).attributes('aria-describedby')).toBe('reset-payload-hint')
+    expect(wrapper.find('#reset-payload-hint').classes()).toContain('sr-only')
+  })
+
   it('does not reset on tap — opens an in-app confirmation with a discard count', async () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)

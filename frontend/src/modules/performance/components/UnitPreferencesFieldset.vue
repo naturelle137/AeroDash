@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LENGTH_UNITS, isLengthUnit } from '@/core/logic/unit-preferences'
+import { FUEL_VOLUME_LABELS, FUEL_VOLUME_UNITS, LENGTH_UNITS, isLengthUnit, type FuelVolumeUnit } from '@/core/logic/unit-preferences'
 import { TEMPERATURE_UNITS, type TemperatureUnit } from '@/core/domain/units'
 import { TRIP_DISTANCE_UNITS, TRIP_SPEED_UNITS, type TripDistanceUnit, type TripSpeedUnit } from '@/core/logic/trip-time'
 import { WIND_SPEED_UNITS, type WindSpeedUnit } from '@/core/logic/wind-components'
@@ -15,6 +15,10 @@ function chooseTemperature(event: Event): void {
 
 function chooseWindSpeed(event: Event): void {
   units.set('windSpeed', (event.target as HTMLSelectElement).value as WindSpeedUnit)
+}
+
+function chooseFuelVolume(event: Event): void {
+  units.set('fuelVolume', (event.target as HTMLSelectElement).value as FuelVolumeUnit)
 }
 
 function chooseTrip(field: 'tripDistance' | 'tripSpeed', event: Event): void {
@@ -46,6 +50,12 @@ function choose(field: 'fieldElevation' | 'runwayDistance' | 'pressureAltitude',
         <label for="unit-pref-wind-speed">Wind speed preference</label>
         <select id="unit-pref-wind-speed" :value="units.preferences.windSpeed" @change="chooseWindSpeed($event)">
           <option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="unit-pref-fuel-volume">Fuel volume preference</label>
+        <select id="unit-pref-fuel-volume" :value="units.preferences.fuelVolume" @change="chooseFuelVolume($event)">
+          <option v-for="unit in FUEL_VOLUME_UNITS" :key="unit" :value="unit">{{ FUEL_VOLUME_LABELS[unit] }}</option>
         </select>
       </div>
       <div class="field">

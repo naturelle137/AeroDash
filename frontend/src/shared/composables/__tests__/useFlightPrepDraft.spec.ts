@@ -83,6 +83,20 @@ describe('flight preparation draft', () => {
     useFlightPrepDraftStore().$dispose()
   })
 
+  it('restores a saved fuel entry unit when the preferred volume unit differs', async () => {
+    load('plane-a')
+    const { api, wrapper } = harness()
+    await nextTick()
+    useUnitPreferencesStore().set('fuelVolume', 'L')
+    api.fuel.method.value = 'duration'
+    expect(api.fuel.consumptionUnit.value).toBe('L')
+    const entries = api.draft.snapshotEntries()
+    useUnitPreferencesStore().set('fuelVolume', 'USG')
+    api.draft.applyEntries(entries)
+    expect(api.fuel.consumptionUnit.value).toBe('L')
+    wrapper.unmount()
+  })
+
   it('round-trips both temperature units and restores older entries as Celsius', async () => {
     load('plane-a')
     const { api, wrapper } = harness()
