@@ -24,6 +24,22 @@ function render(weatherOnPage = true) {
 const isOpen = (d: { element: Element }) => (d.element as HTMLDetailsElement).open
 
 describe('temperature entered once in Weather', () => {
+  it('reports a missing temperature once, with the Weather link on the same line', () => {
+    const { view } = render()
+    expect(view.get('#performance-temperature-used').text()).toBe('Temperature used: Not entered · Edit temperature in Weather')
+    expect(view.find('#performance-temperature-source').exists()).toBe(false)
+    expect(view.findAll('a[href="#weather-temperature"]')).toHaveLength(1)
+    expect(view.text()).not.toContain('Enter temperature here or in Weather')
+    // Without a ready profile the pressure-altitude alert is not shown, so the line stays.
+    expect(view.text()).toContain('No method selected')
+  })
+
+  it('keeps the hint where Weather is not on the page', () => {
+    const { view } = render(false)
+    expect(view.get('#performance-temperature-source').text()).toContain('Enter temperature here or in Weather')
+    expect(view.text()).toContain('No method selected')
+  })
+
   it('shows the Weather value and its source read-only, with the override collapsed', async () => {
     const weather = useWeatherInputsStore()
     weather.temperature = '15'
@@ -105,6 +121,13 @@ describe('temperature entered once in Weather', () => {
 
 describe('wind entered once in Weather', () => {
   const panel = () => mount(ManualWindComponentPanel, { props: { weatherOnPage: true }, global: { stubs } })
+
+  it('reports a missing wind once, with the Weather link on the same line', () => {
+    const view = panel()
+    expect(view.get('#wind-used').text()).toBe('Wind used: Not entered · Edit wind in Weather')
+    expect(view.text()).not.toContain('No wind entered')
+    expect(view.findAll('a[href="#weather-wind-direction"]')).toHaveLength(1)
+  })
 
   it('shows the Weather wind and its source read-only with the override collapsed', () => {
     Object.assign(useWeatherInputsStore().wind, { windDirection: '330', windSpeed: '20' })

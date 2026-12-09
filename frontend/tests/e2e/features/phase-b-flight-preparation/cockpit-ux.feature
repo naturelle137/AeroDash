@@ -61,6 +61,7 @@ Feature: Clear flight preparation guidance
     And the pilot starts a new flight preparation
     When the pilot selects aircraft "D-ECSM"
     Then each Flight Prep section shows at most its budgeted fields and words
+    And no help toggle in Flight Prep Performance or Weather sits on a row of its own
     And the fuel section with duration planning chosen stays within its budget
     Examples:
       | width |

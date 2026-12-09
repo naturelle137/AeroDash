@@ -67,6 +67,7 @@ const provenance = computed(() => {
   const note = weather.sourceOf('wind')
   return `Wind from Weather (${note ?? 'manual entry'}${note ? weather.verified.windDirection && weather.verified.windSpeed ? '; retrieved, verified by pilot' : '; retrieved, unverified' : ''}).`
 })
+const missingInWeather = computed(() => props.weatherOnPage && wind.value.source === 'none')
 // While the Weather wind is shown, its unit is shown too; the unit is edited in Weather.
 const unitModel = computed({ get: () => effective.value.unit, set: (unit: string) => {
     // Changing the unit converts the entered speed instead of reinterpreting it.
@@ -135,8 +136,12 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
   <section :class="{ panel: !folded }" :aria-labelledby="folded ? undefined : 'manual-wind-heading'" :aria-label="folded ? 'Manual wind components' : undefined">
     <p v-if="notChecked && folded" class="advisory" data-advisory="wind-limits-not-checked"><strong>Wind limits not checked:</strong> {{ notChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
     <component :is="folded ? AdvancedSection : 'div'" v-bind="folded ? { summary: 'Manual wind components', active: windPresent, stack: true } : {}" :class="{ body: !folded }">
-    <h3 v-if="!folded" id="manual-wind-heading">Manual wind components</h3>
+    <div class="help-head"><h3 v-if="!folded" id="manual-wind-heading">Manual wind components</h3>
     <InfoPopover term="windComponents" />
+    <InputHelp label="Wind components">Enter the runway heading, and the wind you obtained from an
+      official source in Weather or as an override here. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
+      heading is not derived from the designator, and nothing here changes performance results. Computed from your entries; headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</InputHelp>
+    </div>
     <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong></p>
     <AdvancedSection summary="Runway heading and references" :active="referencesActive">
     <div class="fields">
@@ -172,14 +177,14 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
     </div>
     </AdvancedSection>
     <div class="used-wind">
-      <p id="wind-used">Wind used: <strong>{{ usedWind }}</strong></p>
-      <p class="source-note">{{ provenance }}</p>
+      <p id="wind-used">Wind used: <strong>{{ usedWind }}</strong><template v-if="missingInWeather"> · <WeatherLink target="weather-wind-direction">Edit wind in Weather</WeatherLink></template></p>
+      <p v-if="!missingInWeather" class="source-note">{{ provenance }}</p>
       <p v-if="gustSource === 'retrieved'" id="wind-gust-help">{{ weather.verified.gustSpeed && wind.source === 'weather' ? 'Retrieved gust verified by pilot' : 'METAR gust (retrieved, unverified)' }}; type a gust to replace it.</p>
       <p v-if="errors.windDirection" id="wind-windDirection-error" class="field-error">{{ errors.windDirection }}</p>
       <p v-if="errors.windSpeed" id="wind-windSpeed-error" class="field-error">{{ errors.windSpeed }}</p>
       <p v-if="errors.unit" id="wind-unit-error" class="field-error">{{ errors.unit }}</p>
       <p v-if="gustResult?.status === 'invalid'" class="field-error">Gust comparison unavailable: check gust, direction and runway heading.</p>
-      <WeatherLink v-if="weatherOnPage" target="weather-wind-direction">Edit wind in Weather</WeatherLink>
+      <WeatherLink v-if="weatherOnPage && !missingInWeather" target="weather-wind-direction">Edit wind in Weather</WeatherLink>
     </div>
     <AdvancedSection summary="Wind override (optional)" :active="overridden" :start-open="!weatherOnPage">
       <div class="field">
@@ -247,9 +252,6 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
       <p v-else-if="result.status === 'invalid'">No wind components: correct the highlighted entries.<template v-if="errors.runwayHeading && !referencesActive"> Enter the runway heading under “Runway heading and references”.</template></p>
       <p v-else>Enter wind direction and speed{{ referencesActive ? ' and runway heading' : '' }}.</p>
     </div>
-    <InputHelp label="Wind components">Enter the runway heading, and the wind you obtained from an
-      official source in Weather or as an override here. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
-      heading is not derived from the designator, and nothing here changes performance results. Computed from your entries; headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</InputHelp>
     </component>
   </section>
 </template>
