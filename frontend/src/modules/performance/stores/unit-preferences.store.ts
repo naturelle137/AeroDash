@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import {
   DEFAULT_UNIT_PREFERENCES,
+  FUEL_VOLUME_UNITS,
   recoverUnitPreferences,
   type UnitPreferences,
 } from '@/core/logic/unit-preferences'
@@ -26,18 +27,21 @@ export const useUnitPreferencesStore = defineStore('unitPreferences', () => {
   const preferences = ref<UnitPreferences>({ ...DEFAULT_UNIT_PREFERENCES })
   /** `default` until the pilot explicitly saves a choice. */
   const origin = ref<'default' | 'saved'>('default')
+  /** Fuel volume display and entry follow the preference only once the pilot has chosen it; a missing value reads as L but changes nothing. */
+  const fuelVolumeChosen = ref(false)
   const notice = ref<string | null>(null)
   const loaded = ref(false)
   const massBalance = useMassBalanceStore()
-  let original: { preferences: UnitPreferences; origin: 'default' | 'saved'; notice: string | null } | null = null
+  let original: { preferences: UnitPreferences; origin: 'default' | 'saved'; fuelVolumeChosen: boolean; notice: string | null } | null = null
 
   watch(() => massBalance.isDemoActive, (active) => {
     if (active) {
       if (!loaded.value) load()
-      original = { preferences: { ...preferences.value }, origin: origin.value, notice: notice.value }
+      original = { preferences: { ...preferences.value }, origin: origin.value, fuelVolumeChosen: fuelVolumeChosen.value, notice: notice.value }
     } else if (original) {
       preferences.value = original.preferences
       origin.value = original.origin
+      fuelVolumeChosen.value = original.fuelVolumeChosen
       notice.value = original.notice
       original = null
     }
@@ -58,10 +62,12 @@ export const useUnitPreferencesStore = defineStore('unitPreferences', () => {
     if (recovered.status === 'loaded') {
       preferences.value = recovered.preferences
       origin.value = 'saved'
+      fuelVolumeChosen.value = FUEL_VOLUME_UNITS.some(unit => raw!.includes(`"fuelVolume":"${unit}"`))
       return
     }
     preferences.value = { ...DEFAULT_UNIT_PREFERENCES }
     origin.value = 'default'
+    fuelVolumeChosen.value = false
     if (recovered.status === 'invalid') {
       notice.value = 'Saved unit preferences were invalid or unsupported and were not used. Defaults hPa / °C / ft / m apply until you choose again.'
     }
@@ -72,6 +78,7 @@ export const useUnitPreferencesStore = defineStore('unitPreferences', () => {
     unit: UnitPreferences[F],
   ): void {
     preferences.value = { ...preferences.value, [field]: unit }
+    if (field === 'fuelVolume') fuelVolumeChosen.value = true
     if (massBalance.isDemoActive) return
     origin.value = 'saved'
     try {
@@ -84,7 +91,7 @@ export const useUnitPreferencesStore = defineStore('unitPreferences', () => {
     }
   }
 
-  return { preferences, origin, notice, loaded, load, set }
+  return { preferences, origin, fuelVolumeChosen, notice, loaded, load, set }
 })
 
 /** Loads persisted preferences once per app session. */
