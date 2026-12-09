@@ -71,6 +71,17 @@ describe('InfoPopover', () => {
     wrapper.unmount()
   })
 
+  it.each(['asda', 'runwaySlope', 'boundedExtrapolation', 'fsmEstimate', 'caaEstimate', 'runwayMargin'] as const)('renders %s in both languages', async (term) => {
+    for (const locale of ['en', 'de'] as const) {
+      vi.spyOn(navigator, 'language', 'get').mockReturnValue(locale)
+      const wrapper = make(term)
+      await wrapper.get('button').trigger('click')
+      expect(wrapper.get('[role=note]').text()).toContain(infoTerm(term, locale).explanation)
+      wrapper.unmount()
+      vi.restoreAllMocks()
+    }
+  })
+
   it('falls back to the document language when the browser reports none', () => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('')
     document.documentElement.lang = 'de'
