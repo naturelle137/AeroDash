@@ -7,12 +7,12 @@ import { RECENT_AIRPORTS_KEY } from '@/modules/airport/services/recent-airports.
 
 // Masses used follow the saved result mass unit (REQ-SYS-051); lookup inputs stay in kg.
 const PanelStub = { template: '<div><slot name="masses" /></div>' }
-function mountWith(takeoffKg: number, landingKg: number) {
+function mountWith(takeoffKg: number, landingKg: number, profile: unknown = null) {
   return mount(FlightPrepPerformance, {
     props: {
       wind: {} as never, notesEnabled: false,
       step: { tables: undefined, inputKey: '', manualConfiguration: {} } as never,
-      context: { profile: null, ready: false, notReadyReason: 'x',
+      context: { profile, ready: false, notReadyReason: 'x',
         takeoff: { status: 'ready', massKg: takeoffKg, origin: 'M&B' },
         landing: { status: 'ready', massKg: landingKg, origin: 'M&B' } } as never,
     },
@@ -40,5 +40,17 @@ describe('Manual runway fold', () => {
   it('opens so the storage warning is visible when the recent history is damaged and nothing is saved', () => {
     localStorage.setItem(RECENT_AIRPORTS_KEY, '{broken')
     expect(open()).toBe(true)
+  })
+})
+
+describe('Aircraft status line', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+  it('shows only a Draft marker for an unverified profile, without repeating the aircraft', () => {
+    const text = mountWith(1, 1, { registration: 'D-XXXX', manufacturer: 'M', model: 'Z', status: 'draft' }).text()
+    expect(text).toContain('Draft profile')
+    expect(text).not.toContain('D-XXXX')
+  })
+  it('shows no status line for a verified profile', () => {
+    expect(mountWith(1, 1, { registration: 'D-XXXX', status: 'verified' }).text()).not.toContain('Draft profile')
   })
 })
