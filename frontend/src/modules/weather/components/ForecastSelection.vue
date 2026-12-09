@@ -2,7 +2,7 @@
 import { fetchWeatherJson } from '@/shared/utils/bounded-fetch'
 import { convertTemperatureText, temperatureC } from '@/core/logic/temperature'
 import type { TemperatureUnit } from '@/core/domain/units'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, useId, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { QNH_SUPPORTED_HPA, QNH_UNITS, qnhToHpa, type QnhUnit } from '@/core/logic/pressure-altitude'
 import { WIND_SPEED_UNITS, type WindSpeedUnit } from '@/core/logic/wind-components'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
@@ -29,6 +29,7 @@ function setTemperatureUnit(unit: TemperatureUnit): void {
 }
 const qnhUnit = ref<QnhUnit>('hPa')
 const qnhInput = ref<HTMLInputElement | null>(null)
+const qnhUnitId = useId()
 const confirmQnhTimes = ref(false)
 const confirmFlightTime = ref(false)
 const qnhUtcTime = ref('')
@@ -348,8 +349,10 @@ function apply(field: WeatherField): void {
         <div class="fields">
           <label>Forecast temperature ({{ temperatureUnit }})<input v-model="temperature" type="text" inputmode="decimal" min="-100" max="100" step="any" /></label>
           <label>Forecast temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
-          <label>Forecast QNH ({{ qnhUnit }})<input ref="qnhInput" v-model="qnh" type="text" inputmode="decimal" /></label>
-          <label>QNH unit<select v-model="qnhUnit"><option v-for="item in QNH_UNITS" :key="item" :value="item">{{ item }}</option></select></label>
+          <div class="value-unit">
+            <label>Forecast QNH ({{ qnhUnit }})<input ref="qnhInput" v-model="qnh" type="text" inputmode="decimal" /></label>
+            <div class="unit-field"><label class="sr-only" :for="qnhUnitId">QNH unit</label><select :id="qnhUnitId" v-model="qnhUnit"><option v-for="item in QNH_UNITS" :key="item" :value="item">{{ item }}</option></select></div>
+          </div>
           <label>Forecast wind direction (° true)<input v-model="direction" type="text" inputmode="decimal" min="1" max="360" step="any" /></label>
           <div class="value-unit">
             <label>Forecast wind speed<input v-model="speed" type="text" inputmode="decimal" min="0" max="200" step="any" /></label>
@@ -413,6 +416,7 @@ p { line-height: 1.6; }
 .stack { grid-column: 1 / -1; display: grid; gap: .75rem; min-width: 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
 label { display: grid; gap: .5rem; min-width: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
 input, select { font: inherit; padding: .75rem; min-height: 44px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-surface); color: inherit; min-width: 0; box-sizing: border-box; width: 100%; scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
 </style>
