@@ -104,7 +104,7 @@ const measureSections = (page: Page, ids: string[]) => page.evaluate((sectionIds
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 6, words: 172 },
   'prep-card-fuel': { fields: 1, words: 53 },
-  'prep-card-performance': { fields: 12, words: 261 },
+  'prep-card-performance': { fields: 12, words: 252 },
   'prep-card-weather': { fields: 12, words: 115 },
 }
 
