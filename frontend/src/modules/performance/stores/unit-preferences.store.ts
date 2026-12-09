@@ -84,7 +84,9 @@ export const useUnitPreferencesStore = defineStore('unitPreferences', () => {
     try {
       const store = storage()
       if (!store) throw new Error('unavailable')
-      store.setItem(UNIT_PREFERENCES_STORAGE_KEY, JSON.stringify(preferences.value))
+      // An unchosen fuel volume stays absent so a later load does not read the default as a choice.
+      const { fuelVolume, ...withoutFuel } = preferences.value
+      store.setItem(UNIT_PREFERENCES_STORAGE_KEY, JSON.stringify(fuelVolumeChosen.value ? { ...withoutFuel, fuelVolume } : withoutFuel))
       notice.value = null
     } catch {
       notice.value = 'Could not save unit preferences to browser storage. They apply to this page only.'
