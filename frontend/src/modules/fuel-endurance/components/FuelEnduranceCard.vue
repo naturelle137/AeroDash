@@ -34,7 +34,7 @@ function chooseVolume(event: Event): void {
       {{ formatMassConservativeNonZero(fuel.excludedUnusableKg) }} kg.
     </p>
     <p v-else role="status">{{ fuel.reason }}</p>
-    <p role="status" data-testid="trip-path">Trip burn path: {{ pathAssessment.replace(/\.$/, '') }}. Verify against the aircraft POH/AFM.</p>
+    <p role="status" data-testid="trip-path">Trip burn path: {{ pathAssessment.replace(/\.$/, '') }}.</p>
     <div v-if="fuel.ok" class="plan-field">
       <label for="fe-volume-display">Show fuel volumes in</label>
       <select id="fe-volume-display" :value="resultUnits.preferences.fuelVolume ?? ''" @change="chooseVolume($event)">
@@ -147,7 +147,6 @@ function chooseVolume(event: Event): void {
         <DismissibleWarning v-if="warning.startsWith('WARN-FE-001')" :key="shortfallKey()" :message="warning" dismiss-label="Dismiss fuel shortfall warning" />
         <p v-else role="alert">{{ warning }}</p>
       </template>
-      <p>Arithmetic planning aid only. Verify against your aircraft POH/AFM. This does not assess operational or landing suitability.</p>
     </div>
     <p v-else-if="fuel.ok && presentation.reason === ambiguousCommaMessage" role="status">{{ presentation.reason }}</p>
     <p v-else-if="fuel.ok && arrival && !arrival.ok" role="status">
