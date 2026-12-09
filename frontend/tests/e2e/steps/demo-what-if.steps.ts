@@ -64,3 +64,18 @@ Then('the original unit preferences are restored', async ({ page }) => {
   await expect(units.getByLabel('Field elevation')).toHaveValue('ft')
   await expect(units.getByLabel('Declared runway distances')).toHaveValue('m')
 })
+
+const outputControls = (page: import('@playwright/test').Page) => [
+  page.getByRole('button', { name: 'Briefing Pack', exact: true }),
+  page.getByText('Export and hand over', { exact: true }),
+  page.getByRole('button', { name: 'Export preparation as JSON', exact: true }),
+]
+
+Then('the Briefing Pack and export are not offered', async ({ page }) => {
+  for (const control of outputControls(page)) await expect(control).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toHaveCount(0)
+})
+
+Then('the Briefing Pack and export are offered', async ({ page }) => {
+  for (const control of outputControls(page)) await expect(control).toBeVisible()
+})
