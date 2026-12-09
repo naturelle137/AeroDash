@@ -6,7 +6,6 @@ import InfoPopover from '@/shared/components/InfoPopover.vue'
 import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
-import { FUEL_VOLUME_LABELS, FUEL_VOLUME_UNITS, type FuelVolumeUnit } from '@/core/logic/unit-preferences'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { FUEL_UNIT_LABELS, useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
@@ -20,10 +19,6 @@ const props = defineProps<{ planning?: FuelPlanning }>()
 const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, arrivalCgDisplay, volumeText, presentation } = props.planning ?? useFuelPlanning()
 // A different aircraft or shortfall is a changed warning, so it reappears after dismissal.
 const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find(row => row.label === 'Fuel shortfall')?.value}`
-function chooseVolume(event: Event): void {
-  const value = (event.target as HTMLSelectElement).value
-  resultUnits.set('fuelVolume', (FUEL_VOLUME_UNITS as readonly string[]).includes(value) ? value as FuelVolumeUnit : undefined)
-}
 </script>
 
 <template>
@@ -35,13 +30,6 @@ function chooseVolume(event: Event): void {
     </p>
     <p v-else role="status">{{ fuel.reason }}</p>
     <p role="status" data-testid="trip-path">Trip burn path: {{ pathAssessment.replace(/\.$/, '') }}.</p>
-    <div v-if="fuel.ok" class="plan-field">
-      <label for="fe-volume-display">Show fuel volumes in</label>
-      <select id="fe-volume-display" :value="resultUnits.preferences.fuelVolume ?? ''" @change="chooseVolume($event)">
-        <option value="">Mass only</option>
-        <option v-for="unit in FUEL_VOLUME_UNITS" :key="unit" :value="unit">{{ FUEL_VOLUME_LABELS[unit] }}</option>
-      </select>
-    </div>
     <fieldset :disabled="!fuel.ok">
       <legend>Manual fuel plan</legend>
       <InfoPopover term="fuelPlan" />

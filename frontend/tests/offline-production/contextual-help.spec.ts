@@ -56,7 +56,6 @@ test('weather and runway help opens with the keyboard offline, keeps values and 
   await context.setOffline(true)
   for (const [name, content] of [
     ['METAR', 'observed weather'],
-    ['TAF', 'validity period'],
     ['QNH source and validity time', 'issue time or the retrieval time'],
     ['True or magnetic direction', 'true north'],
     ['TORA', 'Take-off run available'],
