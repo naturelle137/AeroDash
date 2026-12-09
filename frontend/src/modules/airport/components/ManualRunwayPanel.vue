@@ -27,7 +27,7 @@ import {
 import { useManualRunwayStore } from '../stores/manual-runway.store'
 import { loadAirportSources, saveAirportSources } from '../services/airport-source.repository'
 
-// Compact mode (Flight Prep) hides airport record management and recent-list filters, totals and day counts.
+// Compact mode (Flight Prep) hides only the stored airport source records; every REQ-AP recent-list string and control stays.
 const props = defineProps<{ compact?: boolean }>()
 
 const runway = useManualRunwayStore()
@@ -184,7 +184,6 @@ if (!runway.loaded) runway.load()
     <AdvancedSection v-if="runway.recent.length" :summary="`Recently used airports (${runway.recent.length})`">
     <section aria-label="Recently used airports">
       <h3>Recently used airports</h3>
-      <template v-if="!props.compact">
       <label for="recent-search">Search aerodrome, runway or source reference</label>
       <input id="recent-search" v-model="recentSearch" type="search" />
       <label for="recent-expiry-by">Declared expiry on or before</label>
@@ -207,13 +206,9 @@ if (!runway.loaded) runway.load()
         <option value="expiry">Expiry date (unknown last)</option>
         <option value="effective">Effective date (unknown last)</option>
       </select>
-      </template>
       <p>Declared date check for {{ runway.assessmentDate || 'an invalid date' }}. Source and currency remain unverified; NOTAM/SUP coverage is unknown.</p>
-      <template v-if="!props.compact">
       <p aria-label="Recent declaration date check totals">All recent declarations: {{ runway.recent.length }} · Expired: {{ recentCounts.expired }} · Not yet effective: {{ recentCounts['not-yet-effective'] }} · Within declared dates: {{ recentCounts['within-declared-dates'] }} · Unknown: {{ recentCounts.unknown }}</p>
       <p v-if="!runway.automaticDate" aria-label="Recent device date check totals">Device date {{ runway.today }} — all recent declarations: {{ runway.recent.length }} · Expired: {{ deviceCounts.expired }} · Not yet effective: {{ deviceCounts['not-yet-effective'] }} · Within declared dates: {{ deviceCounts['within-declared-dates'] }} · Unknown: {{ deviceCounts.unknown }}</p>
-      </template>
-      <template v-if="!props.compact">
       <template v-if="!runway.automaticDate">
         <label for="recent-date">Filter date</label>
         <select id="recent-date" v-model="recentDate">
@@ -232,16 +227,15 @@ if (!runway.loaded) runway.load()
       <p v-if="!visibleRecent.length">No declarations match the current filters.</p>
       <p v-if="!runway.automaticDate"><label><input id="differing-dates-only" v-model="differingDatesOnly" type="checkbox" /> Only show declarations with different selected and device date checks</label></p>
       <p v-if="recentStatus !== 'all'">Filter uses {{ filterDate || 'an invalid date' }}; each entry still shows the selected date check.</p>
-      </template>
       <ul class="recent-runways"><li v-for="record in visibleRecent" :key="JSON.stringify([record.runway.aerodrome, record.runway.designator])">
         <button type="button" class="select-recent" @click="selectRecent(record)">{{ record.runway.aerodrome }} — {{ record.runway.designator }}: {{ freshnessLabels[runwayFreshness(record.runway, runway.assessmentDate)] }}</button>
         <button type="button" :aria-label="`Remove ${record.runway.aerodrome} runway ${record.runway.designator} from recent airports`" @click="runway.removeRecent(record)">Remove from recents</button>
         <p v-if="!runway.automaticDate">Device date {{ runway.today }}: {{ freshnessLabels[runwayFreshness(record.runway, runway.today)] }}</p>
         <p v-if="!runway.automaticDate && runwayFreshness(record.runway, runway.assessmentDate) !== runwayFreshness(record.runway, runway.today)"><strong>Selected and device date checks differ.</strong> Confirm the intended date and verify the source.</p>
         <p>Source: {{ record.runway.source || 'Unknown' }} (user-declared, unverified) · Effective: {{ record.runway.effectiveDate || 'Unknown' }} · Expiry (inclusive): {{ record.runway.expiryDate || 'Unknown' }}</p>
-        <p v-if="!props.compact">Days to declared effect: {{ daysToDeclaredEffect(record.runway, runway.assessmentDate) ?? 'Unknown' }} (negative means after the declared effective date; source remains unverified).</p>
-        <p v-if="!props.compact">Days to declared expiry: {{ daysToDeclaredExpiry(record.runway, runway.assessmentDate) ?? 'Unknown' }} (negative means past expiry; source remains unverified).</p>
-        <p v-if="!props.compact && !runway.automaticDate">From device date {{ runway.today }}: days to declared effect: {{ daysToDeclaredEffect(record.runway, runway.today) ?? 'Unknown' }} · days to inclusive expiry: {{ daysToDeclaredExpiry(record.runway, runway.today) ?? 'Unknown' }}. Source remains unverified.</p>
+        <p>Days to declared effect: {{ daysToDeclaredEffect(record.runway, runway.assessmentDate) ?? 'Unknown' }} (negative means after the declared effective date; source remains unverified).</p>
+        <p>Days to declared expiry: {{ daysToDeclaredExpiry(record.runway, runway.assessmentDate) ?? 'Unknown' }} (negative means past expiry; source remains unverified).</p>
+        <p v-if="!runway.automaticDate">From device date {{ runway.today }}: days to declared effect: {{ daysToDeclaredEffect(record.runway, runway.today) ?? 'Unknown' }} · days to inclusive expiry: {{ daysToDeclaredExpiry(record.runway, runway.today) ?? 'Unknown' }}. Source remains unverified.</p>
       </li></ul>
     </section>
     </AdvancedSection>

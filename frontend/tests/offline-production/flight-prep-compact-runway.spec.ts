@@ -4,7 +4,7 @@ import { openAdvancedSections } from '../fixtures/advanced-open'
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
 // Synthetic runway; not a real aerodrome.
-test('keeps airport record management on the Airport page, not in Flight Prep', async ({ page }, info) => {
+test('keeps stored airport source records on the Airport page and every recent-list control in Flight Prep', async ({ page }, info) => {
   await page.goto('/mass-balance')
   await page.getByTestId('disclaimer-gate-accept').click()
   const runway = page.locator('#prep-card-performance').getByRole('form', { name: 'Manual runway' })
@@ -18,7 +18,9 @@ test('keeps airport record management on the Airport page, not in Flight Prep', 
   await runway.getByRole('button', { name: 'Save runway inputs' }).click()
   await expect(runway.getByRole('region', { name: 'Recently used airports' }).locator('.select-recent')).toHaveCount(1)
   await expect(runway.getByRole('region', { name: 'Stored airport source records' })).toHaveCount(0)
-  await expect(runway.locator('#incomplete-source-only')).toHaveCount(0)
+  await expect(runway.locator('#incomplete-source-only')).toBeAttached()
+  await expect(runway.getByLabel('Recent declaration date check totals')).toBeAttached()
+  await expect(runway.getByText('Days to declared expiry').first()).toBeAttached()
   await expect(runway.getByText('User-entered — not validated against airport data.').first()).toBeAttached()
   await runway.scrollIntoViewIfNeeded()
   const prep = info.outputPath(`flight-prep-compact-${info.project.name}.png`)
