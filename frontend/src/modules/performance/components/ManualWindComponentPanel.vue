@@ -129,8 +129,12 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
 
 <template>
   <section class="panel" aria-labelledby="manual-wind-heading">
-    <h3 id="manual-wind-heading">Manual wind components</h3>
+    <div class="help-head"><h3 id="manual-wind-heading">Manual wind components</h3>
     <InfoPopover term="windComponents" />
+    <InputHelp label="Wind components">Enter the runway heading, and the wind you obtained from an
+      official source in Weather or as an override here. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
+      heading is not derived from the designator, and nothing here changes performance results. Computed from your entries; headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</InputHelp>
+    </div>
     <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong></p>
     <AdvancedSection summary="Runway heading and references" :active="referencesActive">
     <div class="fields">
@@ -241,9 +245,6 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
       <p v-else-if="result.status === 'invalid'">No wind components: correct the highlighted entries.<template v-if="errors.runwayHeading && !referencesActive"> Enter the runway heading under “Runway heading and references”.</template></p>
       <p v-else>Enter wind direction and speed{{ referencesActive ? ' and runway heading' : '' }}.</p>
     </div>
-    <InputHelp label="Wind components">Enter the runway heading, and the wind you obtained from an
-      official source in Weather or as an override here. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
-      heading is not derived from the designator, and nothing here changes performance results. Computed from your entries; headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</InputHelp>
   </section>
 </template>
 
