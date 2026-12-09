@@ -131,7 +131,9 @@ Then('the manual wind warnings show both exceedances', async ({ page, $testInfo 
   await expect(panel(page)).toContainText('CRITICAL CRIT-WX-001: Tailwind exceeds Limit 5 kt')
   const critical = panel(page).getByRole('alert').filter({ hasText: 'CRIT-WX-001' })
   const help = panel(page).locator('summary[aria-label="Wind components help"]')
-  expect((await critical.boundingBox())!.y).toBeLessThan((await help.boundingBox())!.y)
+  await expect(critical).toBeVisible()
+  // The closed help toggle sits in the heading row, not between the alerts and the result.
+  expect((await help.boundingBox())!.y).toBeLessThan((await critical.boundingBox())!.y)
   // Tall viewport keeps sticky bars from covering the panel capture.
   const viewport = page.viewportSize()!
   await page.setViewportSize({ width: viewport.width, height: 4000 })
