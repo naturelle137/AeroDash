@@ -153,3 +153,15 @@ describe('ambiguous electric inputs', () => {
     wrapper.unmount()
   })
 })
+
+describe('electric energy assumptions fold', () => {
+  it('keeps the estimate line visible and the assumptions collapsed by default', () => {
+    setActivePinia(createPinia())
+    const wrapper = mount(ElectricEnergyCard, { props: { planning: useElectricPlanning() } })
+    expect(wrapper.text()).toContain('Estimate — verify against POH/AFM.')
+    const fold = wrapper.get('details.advanced-section')
+    expect(fold.attributes('open')).toBeUndefined()
+    expect(fold.get('summary').text()).toBe('Battery assumptions')
+    expect(fold.text()).toContain('Battery use does not change aircraft mass')
+  })
+})
