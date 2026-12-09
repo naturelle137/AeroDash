@@ -46,23 +46,29 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <label>Performance temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
     </AdvancedSection>
     <PressureAltitudeFieldset :pa="step.pa" :show-errors="showPaErrors" />
+    <fieldset class="fields correction-inputs">
+      <legend>Wind and slope</legend>
+      <InfoPopover term="performanceCorrections" />
+      <p v-for="operation in (['takeoff', 'landing'] as const)" :key="operation" class="used-headwind">
+        <strong>{{ operation === 'takeoff' ? 'Takeoff:' : 'Landing:' }}</strong>
+        <span :data-headwind-used="operation">Headwind used: <strong>{{ corrections[operation].headwind.trim() ? `${corrections[operation].headwind.trim()} kt (override)` : 'Not entered (Weather wind not applied)' }}</strong></span>;
+        slope: <strong>{{ corrections[operation].slope.trim() ? `${corrections[operation].slope.trim()} %${appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation] ? ' (declared runway slope, unverified)' : ' (override)'}` : 'Not entered' }}</strong>
+      </p>
+      <AdvancedSection summary="Wind and slope overrides (optional)" :active="!!declaredSlope || (['takeoff', 'landing'] as const).some(op => !!corrections[op].headwind.trim() || !!corrections[op].slope.trim())" :start-open="!weatherOnPage">
+        <div v-for="operation in (['takeoff', 'landing'] as const)" :key="operation">
+          <label>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} headwind component (kt, negative = tailwind)<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
+          <label>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} runway slope (%, positive = uphill)<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
+          <template v-if="declaredSlope">
+            <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">Use declared slope {{ declaredSlope.label }} for {{ operation }}</button>
+            <p class="hint">Declared in the direction of the saved runway; unverified. Check it matches your direction of use.<span v-if="appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]"> Copied from the declared runway slope.</span></p>
+          </template>
+        </div>
+        <div><InputHelp label="Headwind">Enter the wind component along the runway in knots: positive for headwind, negative for tailwind, and zero for calm.</InputHelp>
+          <InfoPopover term="runwaySlope" /><InputHelp label="Runway slope">Enter runway slope in percent in the direction of use: positive uphill, negative downhill, and zero for level.</InputHelp></div>
+      </AdvancedSection>
+    </fieldset>
     <fieldset v-for="operation in (['takeoff', 'landing'] as const)" :key="operation" class="fields correction-inputs">
-      <legend>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} wind and slope</legend>
-      <InfoPopover term="performanceCorrections" :context="operation" />
-      <p class="used-headwind" :data-headwind-used="operation">Headwind used: <strong>{{ corrections[operation].headwind.trim() ? `${corrections[operation].headwind.trim()} kt (override)` : 'Not entered (Weather wind not applied)' }}</strong></p>
-      <AdvancedSection summary="Headwind override (optional)" :active="!!corrections[operation].headwind.trim()" :start-open="!weatherOnPage">
-      <div><label>Headwind component (kt, negative = tailwind)<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
-        <InputHelp :label="`${operation === 'takeoff' ? 'Takeoff' : 'Landing'} headwind`">Enter the wind component along the runway in knots: positive for headwind, negative for tailwind, and zero for calm.</InputHelp></div>
-      </AdvancedSection>
-      <AdvancedSection summary="Runway slope (optional)" :active="!!corrections[operation].slope.trim() || !!declaredSlope">
-      <div><label>Runway slope (%, positive = uphill)<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
-        <InfoPopover term="runwaySlope" :context="operation" />
-        <InputHelp :label="`${operation === 'takeoff' ? 'Takeoff' : 'Landing'} runway slope`">Enter runway slope in percent in the direction of use: positive uphill, negative downhill, and zero for level.</InputHelp>
-        <template v-if="declaredSlope">
-          <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">Use declared slope {{ declaredSlope.label }} for {{ operation }}</button>
-          <p class="hint">Declared in the direction of the saved runway; unverified. Check it matches your direction of use.<span v-if="appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]"> Copied from the declared runway slope.</span></p>
-        </template></div>
-      </AdvancedSection>
+      <legend>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} corrections</legend>
       <AdvancedSection summary="POH correction factors (optional)" :active="hasManualCorrections(operation)">
       <label>Manual POH wind multiplier (optional)<input v-model="corrections[operation].windFactor" :id="`performance-${operation}-wind-factor`" type="text" inputmode="decimal" /></label>
       <label>Manual additive wind correction to both distances (m, optional)<input v-model="corrections[operation].windAddend" :id="`performance-${operation}-wind-addend`" type="text" inputmode="text" /></label>
