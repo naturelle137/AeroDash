@@ -409,6 +409,19 @@ it('locks the shared station while the TAF request is pending', async () => {
   view.unmount()
 })
 
+it('states one empty-state line and hides the TAF card until a TAF retrieval starts', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
+  const view = mount(WeatherPanel)
+  expect(view.text().split('Enter a station to retrieve').length - 1).toBe(1)
+  expect(view.text()).toContain('Enter a station to retrieve METAR or TAF.')
+  expect(view.text()).not.toContain('TAF forecast')
+  await view.get('#weather-icao').setValue('EDDF')
+  await view.findAll('button').find(button => button.text() === 'Check TAF')!.trigger('click')
+  expect(view.text()).toContain('TAF forecast')
+  expect(view.text()).toContain('Loading TAF')
+  view.unmount()
+})
+
 describe('Weather QNH unit placement', () => {
   it('keeps the QNH unit label screen-reader-only in the QNH row', () => {
     setActivePinia(createPinia())
