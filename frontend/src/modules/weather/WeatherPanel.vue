@@ -71,7 +71,7 @@ function useManualMetar(): void {
 }
 const icao = ref('')
 const tafView = ref<InstanceType<typeof TafView> | null>(null)
-const message = ref('Enter a station to retrieve a METAR.')
+const message = ref('Enter a station to retrieve METAR or TAF.')
 const report = ref<{ raw: string; station: string; time: string; stale: boolean } | null>(null)
 const loading = ref(false)
 let expiry: ReturnType<typeof setTimeout> | undefined
@@ -163,7 +163,9 @@ async function check(): Promise<void> {
   <div class="weather-panel">
     <p>Not an official briefing or go/no-go authority; use an authorised source.</p>
     <fieldset class="inputs">
-      <legend>Weather inputs for Flight Prep</legend>
+      <legend class="help-head">Weather inputs for Flight Prep
+        <InputHelp label="Weather inputs">Enter temperature, wind and QNH once; Performance reuses them unless you set an override there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast start unverified. Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR, TAF and model wind directions are true; declare the runway heading reference in Performance and enter a magnetic variation yourself if it is magnetic. Verify all values with an authorised source. {{ infoTerm('windReference').explanation }}</InputHelp>
+      </legend>
       <div class="grid">
         <div class="value-unit"><label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
         <label>Weather temperature unit<select :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label><WeatherVerify field="temperature" label="temperature" /></div>
@@ -187,18 +189,18 @@ async function check(): Promise<void> {
       <p v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
         <template v-if="inputs.sourceOf(field)">{{ field }} source: {{ inputs.sourceOf(field) }} (retrieved)<template v-if="field === 'wind' && inputs.windFieldSource('windDirection')"> — wind direction is true (reference of METAR, TAF and model wind)</template></template>
       </p>
-      <InputHelp :label="infoTerm('windReference').label">{{ infoTerm('windReference').explanation }}</InputHelp>
-      <InputHelp label="Weather inputs">Enter temperature, wind and QNH once; Performance reuses them unless you set an override there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast start unverified. Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR, TAF and model wind directions are true; declare the runway heading reference in Performance and enter a magnetic variation yourself if it is magnetic. Verify all values with an authorised source.</InputHelp>
       <button type="button" @click="inputs.clear()">Clear weather inputs</button>
     </fieldset>
     <form @submit.prevent="check">
-      <label for="weather-icao">ICAO station code</label>
-      <div class="entry">
+      <div class="help-head">
+        <label for="weather-icao">ICAO station code</label>
+  <InputHelp :label="infoTerm('metar').label">{{ infoTerm('metar').explanation }}</InputHelp>
+      </div>
+      <div class="entry station-row">
         <input id="weather-icao" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading || tafView?.loading" @input="clearReport(); emit('station', icao.trim().toUpperCase())" />
         <button type="submit" :disabled="loading || !online">Check METAR</button>
         <button type="button" :disabled="tafView?.loading || !online" @click="tafView?.check()">Check TAF</button>
       </div>
-      <InputHelp :label="infoTerm('metar').label">{{ infoTerm('metar').explanation }}</InputHelp>
     </form>
     <p role="status">{{ online ? message : 'Offline: METAR retrieval is unavailable.' }}</p>
     <div v-if="report">
@@ -243,6 +245,9 @@ async function check(): Promise<void> {
 p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
 form { display: grid; gap: .4rem; }
 .entry { display: flex; flex-wrap: wrap; gap: .5rem; }
+.station-row { flex-wrap: wrap; }
+.station-row input { flex: 0 1 5.5rem; min-width: 4.5rem; }
+.station-row button { flex: 0 0 auto; padding-inline: .6rem; white-space: nowrap; }
 .taf-applicable { display: grid; gap: .5rem; justify-items: start; }
 .taf-applicable > .advanced-section { justify-self: stretch; }
 .details { grid-column: 1 / -1; display: grid; gap: .5rem; min-width: 0; }

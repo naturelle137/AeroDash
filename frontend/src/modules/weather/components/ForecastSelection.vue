@@ -253,8 +253,10 @@ function apply(field: WeatherField): void {
 
 <template>
   <section class="forecast" aria-labelledby="forecast-heading">
-    <h3 id="forecast-heading">Time-specific forecast</h3>
-    <InputHelp label="Time-specific forecast">Enter your own forecast values for the selected location and device local time. These pilot-entered values are not an official forecast. Entries are not saved or sent. Changing the selection, including the flight time, clears these entries.</InputHelp>
+    <div class="help-head">
+      <h3 id="forecast-heading">Time-specific forecast</h3>
+      <InputHelp label="Time-specific forecast">Enter your own forecast values for the selected location and device local time. These pilot-entered values are not an official forecast. Entries are not saved or sent. Changing the selection, including the flight time, clears these entries.</InputHelp>
+    </div>
     <div class="fields">
       <label>Flight phase
         <select v-model="phase"><option value="departure">Departure</option><option value="arrival">Arrival</option></select>
