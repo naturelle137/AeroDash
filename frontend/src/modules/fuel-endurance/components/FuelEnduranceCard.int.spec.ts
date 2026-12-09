@@ -505,21 +505,18 @@ describe('fuel plan with live M&B store', () => {
     store.loadProfile(aircraft)
     const wrapper = mount(FuelEnduranceCard)
     await wrapper.get('#fe-method').setValue('direct')
-    const boundary = 'M&B landing point assumes all usable fuel is burned'
+    const boundary = 'Separate from the M&B all-usable-burned landing point'
     const text = () => wrapper.text().replace(/\s+/g, ' ')
-    // No arrival estimate yet: neither the CG label nor the boundary text is shown.
     expect(wrapper.find('[data-testid="arrival-cg"]').exists()).toBe(false)
-    expect(text()).not.toContain(boundary)
     await wrapper.get('#fe-direct-trip').setValue('20')
     const cgValue = wrapper.get('[data-testid="arrival-cg"]')
     expect(cgValue.text()).toMatch(/ m$/)
     expect(cgValue.element.previousElementSibling?.textContent).toBe('Estimated arrival CG')
     expect(text()).toContain(boundary)
-    expect(text()).toContain('separate from that all-usable-burned point')
-    // Estimate withdrawn again: boundary text disappears with it.
+    // The single help fold keeps the boundary text regardless of the estimate.
     await wrapper.get('#fe-direct-trip').setValue('')
     expect(wrapper.find('[data-testid="arrival-cg"]').exists()).toBe(false)
-    expect(text()).not.toContain(boundary)
+    expect(text()).toContain(boundary)
   })
   it.each(['duration', 'direct'])(
     'requires a sequence and recomputes both orders in %s',
@@ -765,6 +762,18 @@ describe('fuel plan with live M&B store', () => {
     expect(unit()).toBe('USG')
     // 10 US gal/h of 0.72 kg/L fuel; the verdict does not depend on the display unit.
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+})
+
+describe('fuel help fold', () => {
+  it('renders one Fuel planning help with the suitability disclaimer', async () => {
+    setActivePinia(createPinia())
+    const wrapper = mount(FuelEnduranceCard)
+    await wrapper.get('#fe-method').setValue('duration')
+    expect(wrapper.findAll('details.input-help')).toHaveLength(1)
+    expect(wrapper.get('details.input-help summary').attributes('aria-label')).toBe('Fuel planning help')
+    expect(wrapper.get('details.input-help').text()).toContain('Does not determine operational or landing suitability.')
+    expect(wrapper.get('details.input-help').text()).toContain('Endurance = usable kg')
   })
 })
 
