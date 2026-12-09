@@ -66,6 +66,18 @@ Feature: Clear flight preparation guidance
       | 390   |
       | 1440  |
 
+  Scenario Outline: Flight Prep Performance states the unavailable mass reason once per operation
+    Given the cockpit viewport width is <width>
+    And the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-ECSM"
+    And loads four heavy adults and maximum baggage
+    Then the Flight Prep Performance section states the Mass & Balance limit violation at most twice
+    Examples:
+      | width |
+      | 390   |
+      | 1440  |
+
   Scenario Outline: Load station steppers stay usable on narrow screens
     Given the cockpit viewport width is <width>
     And the fleet holds the synthetic Mass & Balance test aircraft

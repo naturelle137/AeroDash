@@ -87,6 +87,8 @@ export interface PerformanceGroupPresentation {
   readonly status: 'success' | 'blocked' | 'not-computed'
   /** Exact reason for a blocked or unavailable group. */
   readonly reason: string | null
+  /** True when the group is blocked only because its mass source is unavailable. */
+  readonly massUnavailable?: boolean
   readonly rows: readonly { readonly label: string; readonly value: string; readonly note: string | null; readonly warnings?: readonly string[] }[]
 }
 
@@ -147,7 +149,7 @@ function extrapolationDetails(group: Extract<GroupAssessment, { status: 'success
 function groupPresentation(id: PerformanceGroupId, source: MassSource, group: GroupAssessment | null, acknowledged = true, lengthUnit?: LengthUnit): PerformanceGroupPresentation {
   const base = { id, title: TITLES[id], mass: massLabel(source) }
   if (!group) {
-    return { ...base, status: source.status === 'ready' ? 'not-computed' : 'blocked', reason: source.status === 'ready' ? null : source.reason, rows: [] }
+    return { ...base, status: source.status === 'ready' ? 'not-computed' : 'blocked', reason: source.status === 'ready' ? null : source.reason, ...(source.status === 'ready' ? {} : { massUnavailable: true }), rows: [] }
   }
   if (group.status === 'blocked') return { ...base, status: 'blocked', reason: group.message, rows: [] }
   if (group.extrapolated && !acknowledged) {
