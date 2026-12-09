@@ -104,7 +104,7 @@ const measureSections = (page: Page, ids: string[]) => page.evaluate((sectionIds
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 9, words: 300 },
   'prep-card-fuel': { fields: 1, words: 53 },
-  'prep-card-performance': { fields: 12, words: 288 },
+  'prep-card-performance': { fields: 12, words: 261 },
   'prep-card-weather': { fields: 12, words: 115 },
 }
 
@@ -122,6 +122,13 @@ Then('each Flight Prep section shows at most its budgeted fields and words', asy
     await page.locator(`#${id}`).screenshot({ path, animations: 'disabled' })
     await $testInfo.attach(id, { path, contentType: 'image/png' })
   }
+})
+
+Then('the Flight Prep Performance section states the Mass & Balance limit violation at most twice', async ({ page }) => {
+  const section = page.locator('#prep-card-performance')
+  await expect(section).toContainText('see Masses used')
+  const text = await section.innerText()
+  expect(text.split('Mass & Balance has an error or limit violation').length - 1).toBeLessThanOrEqual(2)
 })
 
 Then('the fuel section with duration planning chosen stays within its budget', async ({ page }) => {
