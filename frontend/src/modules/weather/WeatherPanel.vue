@@ -18,7 +18,7 @@ import { metarValues, type MetarValues } from './metar-values'
 
 const inputs = useWeatherInputsStore()
 const props = defineProps<{ selection?: { location: string; time: number; forecast: MetarValues } | null }>()
-const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; observation: [value: { station: string; time: string; source?: 'manual METAR'; liquid: boolean; heavy?: boolean } | null]; apply: [field: WeatherField, values: MetarValues, source: string] }>()
+const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; observation: [value: { station: string; time: string; source?: 'manual METAR'; liquid: boolean; heavy?: boolean } | null]; apply: [field: WeatherField, values: MetarValues, source: string]; station: [value: string] }>()
 type TafSource = { station: string; issued: string; validFrom: string; validTo: string; wind: TafWind }
 const taf = ref<TafSource | null>(null)
 const applicableTaf = computed(() => taf.value && props.selection && taf.value.station === props.selection.location ? taf.value : null)
@@ -70,6 +70,7 @@ function useManualMetar(): void {
   expiry = setTimeout(() => { emit('observation', null); manualMessage.value = 'Manual METAR is outdated; verify current conditions.' }, 3600000 - (now - observed.getTime()) + 1)
 }
 const icao = ref('')
+const tafView = ref<InstanceType<typeof TafView> | null>(null)
 const message = ref('Enter a station to retrieve a METAR.')
 const report = ref<{ raw: string; station: string; time: string; stale: boolean } | null>(null)
 const loading = ref(false)
@@ -193,8 +194,9 @@ async function check(): Promise<void> {
     <form @submit.prevent="check">
       <label for="weather-icao">ICAO station code</label>
       <div class="entry">
-        <input id="weather-icao" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading" @input="clearReport" />
+        <input id="weather-icao" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading || tafView?.loading" @input="clearReport(); emit('station', icao.trim().toUpperCase())" />
         <button type="submit" :disabled="loading || !online">Check METAR</button>
+        <button type="button" :disabled="tafView?.loading || !online" @click="tafView?.check()">Check TAF</button>
       </div>
       <InputHelp :label="infoTerm('metar').label">{{ infoTerm('metar').explanation }}</InputHelp>
     </form>
@@ -222,7 +224,7 @@ async function check(): Promise<void> {
       </AdvancedSection>
     </div>
     <p v-if="report && taf && report.station !== taf.station" role="alert">The METAR station {{ report.station }} differs from the TAF station {{ taf.station }}.</p>
-    <TafView embedded :flight-time="props.selection?.time" @forecast="emit('forecast', $event)" @wind="taf = $event" />
+    <TafView ref="tafView" embedded :station="icao" :flight-time="props.selection?.time" @forecast="emit('forecast', $event)" @wind="taf = $event" />
     <AdvancedSection summary="Runway surface from pasted METAR (optional)" :active="!!manualMetar || !!manualMessage">
       <form class="details" @submit.prevent="useManualMetar">
         <label for="manual-metar">Paste METAR for runway surface</label>
