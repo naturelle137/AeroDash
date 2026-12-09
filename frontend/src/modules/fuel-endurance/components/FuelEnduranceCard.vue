@@ -80,11 +80,6 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
     </fieldset>
     <p v-if="fuel.ok && method && density?.ok" data-testid="fuel-density-used">Volume entries use {{ density.densityKgPerL }} kg/L ({{ density.fuelType }}).</p>
     <p v-else-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ volumeUnavailableReason }}</p>
-    <InputHelp label="Fuel planning">
-      <template v-if="method === 'duration'">User-supplied consumption is assumed constant. Choose your own reserve; no regulatory minimum is supplied.</template>
-      <template v-else>Enter the fuel mass expected to be burned during the trip. No duration, consumption or reserve budget is calculated.</template>
-      Inputs are saved locally per aircraft. Review restored inputs and results. The trip burn path is based on the selected burn sequence and entered tank geometry. This does not determine operational or landing suitability.
-    </InputHelp>
     <div
       v-if="fuel.ok && (plan || (method === 'direct' && arrival?.ok))"
       role="region"
@@ -117,20 +112,8 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
         <p v-if="arrivalCg && !arrivalCg.ok" role="status">
           Estimated arrival CG unavailable: {{ arrivalCg.reason }}
         </p>
-        <InputHelp label="Arrival estimate">
-          Estimated arrival mass = validated M&amp;B takeoff mass − trip fuel burned. Reserve remains on board;
-          fuel remaining on arrival differs from the budget margin after trip + reserve. The separate
-          M&amp;B landing point assumes all usable fuel is burned. Estimated trip arrival CG subtracts
-          the burned fuel moment from the current M&amp;B takeoff moment; for a lookup table this is
-          the table moment at the takeoff load minus the table moment at the remaining load. It is
-          separate from that all-usable-burned point. Arrival CG supports fixed-arm tanks and lookup
-          tanks; multiple tanks require an explicit complete named burn sequence. A lookup table is
-          supported only for tanks with no fixed arm and a strictly ascending table from zero
-          quantity and zero moment that covers the current load. Empty available tanks count too.
-        </InputHelp>
       </section>
       <p v-else-if="arrival" role="status">Arrival estimate unavailable: {{ arrival.reason }}</p>
-      <InputHelp v-if="plan" label="Fuel budget formulas">Endurance = usable kg ÷ kg/h × 60. Required fuel = (trip min + reserve min) ÷ 60 × kg/h. Margin = usable − required kg.</InputHelp>
       <template v-for="warning in presentation.warnings" :key="warning">
         <DismissibleWarning v-if="warning.startsWith('WARN-FE-001')" :key="shortfallKey()" :message="warning" dismiss-label="Dismiss fuel shortfall warning" />
         <p v-else role="alert">{{ warning }}</p>
@@ -147,6 +130,17 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
       Enter finite positive consumption and explicit nonnegative trip and reserve durations. Blank
       fields are unconfigured.
     </p>
+    <InputHelp label="Fuel planning">
+      <ul>
+        <li v-if="method === 'duration'">Consumption is assumed constant. Choose your own reserve; no regulatory minimum is supplied.</li>
+        <li v-else>Trip fuel is the mass you expect to burn; no duration, consumption or reserve is calculated.</li>
+        <li>Inputs are saved locally per aircraft.</li>
+        <li v-if="method === 'duration'">Endurance = usable kg ÷ kg/h × 60. Required fuel = (trip min + reserve min) ÷ 60 × kg/h. Margin = usable − required kg.</li>
+        <li>Arrival mass = takeoff mass − trip fuel; reserve stays on board. Separate from the M&amp;B all-usable-burned landing point.</li>
+        <li>Arrival CG supports fixed-arm and lookup tanks. Multiple tanks need a complete named burn sequence. A lookup table must ascend from zero and cover the load.</li>
+        <li>Does not determine operational or landing suitability.</li>
+      </ul>
+    </InputHelp>
   </div>
 </template>
 
