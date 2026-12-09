@@ -306,7 +306,7 @@ When the pilot starts a demo on a loaded Mass & Balance plan, the system shall e
 
 While a demo is active, the system shall not write the demo copy to local storage and shall not offer printing of the briefing pack.
 
-**Status:** Implemented. Test: `frontend/tests/e2e/features/phase-b-flight-preparation/demo-what-if.feature` (no write to the saved plan); the Briefing Pack is not rendered while a demo is active (`MassBalanceView.vue`) without a dedicated test.
+**Status:** Implemented. Test: `frontend/tests/e2e/features/phase-b-flight-preparation/demo-what-if.feature` (no write to the saved plan, no Briefing Pack or export until discard), `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
 
 ### REQ-UI-050: Demo discard
 
