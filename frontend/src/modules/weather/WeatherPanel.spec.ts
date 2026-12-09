@@ -408,3 +408,20 @@ it('locks the shared station while the TAF request is pending', async () => {
   expect((view.get('#weather-icao').element as HTMLInputElement).disabled).toBe(true)
   view.unmount()
 })
+
+describe('Weather QNH unit placement', () => {
+  it('keeps the QNH unit label screen-reader-only in the QNH row', () => {
+    setActivePinia(createPinia())
+    const view = mount(WeatherPanel)
+    const labels = view.findAll('label').filter(item => item.text() === 'QNH unit')
+    expect(labels).toHaveLength(1)
+    const label = labels[0]!
+    expect(label.classes()).toContain('sr-only')
+    const select = view.get('#weather-qnh-unit').element
+    expect(label.attributes('for')).toBe('weather-qnh-unit')
+    const row = select.closest('.value-unit')!
+    expect(row.querySelector('#weather-qnh')).not.toBeNull()
+    expect(row.querySelector('#weather-qnh')!.closest('label')!.nextElementSibling!.contains(select)).toBe(true)
+    view.unmount()
+  })
+})
