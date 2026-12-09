@@ -33,12 +33,10 @@ const runwayActive = computed(() => !!runway.saved || !!runway.storageError || r
   <div class="flight-prep-performance">
     <p v-if="!context.profile" role="status">{{ context.ready ? 'Select an aircraft in section 01.' : context.notReadyReason }}</p>
     <template v-else>
-      <p class="aircraft">{{ context.profile.registration }} — {{ context.profile.manufacturer }} {{ context.profile.model }}
-        <template v-if="context.category"> · {{ context.category }}</template>
-        · {{ context.profile.status === 'verified' ? 'Verified' : 'Draft' }}</p>
+      <p v-if="context.profile.status !== 'verified'" class="aircraft">Draft profile</p>
       <PerformanceTableBounds v-if="tables?.status === 'blocked'" :tables="tables" />
       <AdvancedSection class="ranges-fold" summary="Supported table ranges" :active="rangeAttention" stack>
-        <p><RouterLink to="/fleet">Open Fleet</RouterLink> to import, review or verify performance tables.</p>
+        <p><RouterLink to="/fleet">Open Fleet</RouterLink></p>
         <PerformanceTableBounds v-if="tables?.status === 'ready'" :tables="tables" />
       </AdvancedSection>
     </template>
