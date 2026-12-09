@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { useAnnotationStore } from './annotation.store'
 import { ANNOTATION_ANCHORS, AUTHOR_MAX, TEXT_MAX, anchorLabel, warningAnchor, type AnnotationAnchor } from './annotations'
 
-const props = withDefaults(defineProps<{ aircraftId: string; performance?: boolean; warnings?: string[] }>(), { performance: false })
+const props = withDefaults(defineProps<{ aircraftId: string; performance?: boolean; warnings?: string[]; fold?: boolean }>(), { performance: false, fold: false })
 const store = useAnnotationStore()
 const scope = computed(() => props.performance ? 'performance' : 'mb')
 const notes = computed(() => store.forAircraft(props.aircraftId).filter(n => n.anchor.startsWith('warning:') ? n.anchor.startsWith(`warning:${scope.value}:`) : props.performance ? n.anchor.endsWith('Distance') : !n.anchor.endsWith('Distance')))
@@ -33,6 +34,7 @@ function save(): void {
 </script>
 
 <template>
+  <component :is="fold ? AdvancedSection : 'div'" v-bind="fold ? { summary: `Instructor notes (${notes.length})`, startOpen: notes.length > 0 } : {}">
   <section class="annotation-panel" aria-label="Instructor notes" data-testid="annotation-panel">
     <h3>Instructor notes</h3>
     <p class="annotation-panel__hint">Advisory teaching notes, stored on this device only. The author name is self-declared and unverified. A note never clears or changes a system warning.</p>
@@ -59,6 +61,7 @@ function save(): void {
       <button v-if="editingId" type="button" @click="reset">Cancel</button>
     </form>
   </section>
+  </component>
 </template>
 
 <style scoped>
