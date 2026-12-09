@@ -180,7 +180,7 @@ async function check(): Promise<void> {
         </div>
         <div class="value-unit">
           <label>QNH<input id="weather-qnh" v-model="inputs.qnh.qnh" type="text" inputmode="decimal" autocomplete="off" /></label>
-          <label>QNH unit<select id="weather-qnh-unit" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
+          <div class="unit-field"><label class="sr-only" for="weather-qnh-unit">QNH unit</label><select id="weather-qnh-unit" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
           <WeatherVerify field="qnh" label="QNH" />
         </div>
       </div>
@@ -250,6 +250,7 @@ fieldset.inputs { display: grid; gap: .5rem; border: 1px solid var(--color-borde
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .75rem; }
 label { display: grid; gap: .25rem; }
 .value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .unit-note { min-height: 44px; display: flex; align-items: center; }
 .grid input, .grid select { max-width: none; min-width: 0; width: 100%; box-sizing: border-box; text-transform: none; }
 .value-unit > * { min-width: 0; }
