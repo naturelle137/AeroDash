@@ -79,6 +79,21 @@ Feature: Clear flight preparation guidance
       | 390   |
       | 1440  |
 
+  Scenario Outline: One fold holds takeoff and landing corrections and safety factors
+    Given the cockpit viewport width is <width>
+    And the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-ECSM"
+    Then Performance shows one collapsed corrections fold summarising takeoff and landing
+    When the pilot sets a takeoff safety factor of 1.5 and reloads the page
+    And the pilot starts a new flight preparation
+    And the pilot selects aircraft "D-ECSM"
+    Then the corrections fold is open and its summary shows the takeoff safety factor 1.5
+    Examples:
+      | width |
+      | 390   |
+      | 1440  |
+
   Scenario Outline: Load station steppers stay usable on narrow screens
     Given the cockpit viewport width is <width>
     And the fleet holds the synthetic Mass & Balance test aircraft

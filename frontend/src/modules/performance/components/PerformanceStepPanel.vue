@@ -18,6 +18,15 @@ const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatur
 const validationNotifications = computed(() => useNotificationsStore().byModule.performance.filter(note => note.id === 'ERR-SYS-001'))
 const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfaceFactor', 'surfaceAddend', 'surfaceSource', 'slopeFactor', 'slopeAddend', 'slopeSource'] as const
 const hasManualCorrections = (operation: 'takeoff' | 'landing') => MANUAL_CORRECTION_KEYS.some(key => String(corrections[operation][key] ?? '').trim() !== '')
+const OPERATIONS = ['takeoff', 'landing'] as const
+const OPERATION_TITLES = { takeoff: 'Takeoff', landing: 'Landing' } as const
+const safetyFactorText = (operation: 'takeoff' | 'landing') => {
+  const { preset, custom } = safetyFactors[operation]
+  if (preset === 'custom') return `custom ${custom.trim() || 'not entered'}`
+  return preset === 'poh-afm' ? 'manual' : SAFETY_FACTOR_PRESETS.find(p => p.value === preset)!.label.replace(/ \(.*\)$/, '')
+}
+const correctionsActive = computed(() => OPERATIONS.some(op => hasManualCorrections(op) || safetyFactors[op].preset !== 'poh-afm'))
+const correctionsHint = computed(() => OPERATIONS.map(op => `${OPERATION_TITLES[op]}: POH ${hasManualCorrections(op) ? 'entered' : 'none'}, safety ${safetyFactorText(op)}`).join(' · '))
 // Without a base distance the uncorrected group already states why; repeating it per operation adds only text.
 const shownCorrected = computed(() => presentation.value.corrected.filter(item => presentation.value.groups.some(group => group.id === item.operation && group.status === 'success')))
 const obstacleWarning = computed(() => presentation.value.notifications.find(note => note.id === 'WARN-PF-001'))
@@ -67,9 +76,10 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
           <InfoPopover term="runwaySlope" /><InputHelp label="Runway slope">Enter runway slope in percent in the direction of use: positive uphill, negative downhill, and zero for level.</InputHelp></div>
       </AdvancedSection>
     </fieldset>
-    <fieldset v-for="operation in (['takeoff', 'landing'] as const)" :key="operation" class="fields correction-inputs">
+    <component :is="weatherOnPage ? AdvancedSection : 'div'" v-bind="weatherOnPage ? { summary: 'Corrections and safety factors', hint: correctionsHint, active: correctionsActive, stack: true } : {}" class="corrections-group">
+    <fieldset v-for="operation in OPERATIONS" :key="operation" class="fields correction-inputs">
       <legend>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} corrections</legend>
-      <AdvancedSection summary="POH correction factors (optional)" :active="hasManualCorrections(operation)">
+      <AdvancedSection summary="POH correction factors (optional)" :active="hasManualCorrections(operation)" :flat="weatherOnPage">
       <label>Manual POH wind multiplier (optional)<input v-model="corrections[operation].windFactor" :id="`performance-${operation}-wind-factor`" type="text" inputmode="decimal" /></label>
       <label>Manual additive wind correction to both distances (m, optional)<input v-model="corrections[operation].windAddend" :id="`performance-${operation}-wind-addend`" type="text" inputmode="text" /></label>
       <label>Wind factor source and section<input v-model="corrections[operation].windSource" :id="`performance-${operation}-wind-source`" type="text" /></label>
@@ -87,7 +97,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <label v-if="(corrections[operation].windFactor || corrections[operation].windAddend) && (corrections[operation].surfaceFactor || corrections[operation].surfaceAddend || corrections[operation].slopeFactor || corrections[operation].slopeAddend)">Pilot-entered wind correction order
         <select v-model="corrections[operation].windOrder"><option value="after-ground">After ground corrections</option><option value="before-ground">Before ground corrections</option></select></label>
       </AdvancedSection>
-      <AdvancedSection summary="Safety factor" :active="safetyFactors[operation].preset !== 'poh-afm'">
+      <AdvancedSection summary="Safety factor" :active="safetyFactors[operation].preset !== 'poh-afm'" :flat="weatherOnPage">
       <div><label>Safety factor
         <select v-model="safetyFactors[operation].preset" :id="`performance-${operation}-safety-factor`">
           <option v-for="preset in SAFETY_FACTOR_PRESETS" :key="preset.value" :value="preset.value">{{ preset.label }}</option>
@@ -95,6 +105,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <label v-if="safetyFactors[operation].preset === 'custom'">Custom safety factor (1.00–3.00)<input v-model="safetyFactors[operation].custom" :id="`performance-${operation}-safety-factor-custom`" type="text" inputmode="decimal" /></label>
       </AdvancedSection>
     </fieldset>
+    </component>
     <AdvancedSection summary="Obstacle constraint (optional)" :active="!!(obstacle.height || obstacle.distance)">
     <fieldset class="fields obstacle-inputs">
       <legend>Obstacle constraint (optional, unverified)</legend>
