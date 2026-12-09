@@ -9,7 +9,7 @@ import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 import { tafLiquid, tafWind, type TafWind } from './taf-surface'
 
-const props = defineProps<{ embedded?: boolean; flightTime?: number }>()
+const props = defineProps<{ embedded?: boolean; flightTime?: number; station?: string }>()
 const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; wind: [value: { station: string; issued: string; validFrom: string; validTo: string; wind: TafWind } | null] }>()
 let request = 0
 function clearReport(): void { request++; report.value = null }
@@ -52,7 +52,7 @@ function matchesPeriod(time: number, day: string, hour: string): boolean {
 async function check(): Promise<void> {
   clearReport()
   const currentRequest = request
-  const station = icao.value.trim().toUpperCase()
+  const station = (props.embedded ? props.station ?? '' : icao.value).trim().toUpperCase()
   if (!/^[A-Z]{4}$/.test(station)) { message.value = 'Enter a four-letter ICAO station code.'; return }
   if (!navigator.onLine) { message.value = 'Offline: TAF retrieval is unavailable.'; return }
   loading.value = true
@@ -76,6 +76,7 @@ async function check(): Promise<void> {
     message.value = error instanceof SyntaxError || (error instanceof Error && error.message === 'malformed') ? 'Malformed TAF response; no forecast displayed.' : 'TAF retrieval failed or is unavailable.'
   } finally { if (currentRequest === request) loading.value = false }
 }
+defineExpose({ check, loading })
 </script>
 
 <template>
@@ -84,14 +85,14 @@ async function check(): Promise<void> {
     <section aria-labelledby="taf-heading">
       <h2 id="taf-heading">TAF forecast</h2>
       <p v-if="!embedded">For education and situational awareness only, not an official briefing or a go/no-go authority. Obtain required weather from an authorised briefing source.</p>
-      <form @submit.prevent="check">
+      <form v-if="!embedded" @submit.prevent="check">
         <label for="taf-icao">ICAO station code</label>
         <div class="entry">
           <input id="taf-icao" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading" @input="clearReport" />
           <button type="submit" :disabled="loading || !online">Check TAF</button>
         </div>
-        <InputHelp :label="infoTerm('taf').label">{{ infoTerm('taf').explanation }}</InputHelp>
       </form>
+      <InputHelp :label="infoTerm('taf').label">{{ infoTerm('taf').explanation }}</InputHelp>
       <p role="status">{{ online ? message : 'Offline: TAF retrieval is unavailable.' }}</p>
       <div v-if="report">
         <p>Unverified · Station: {{ report.station }} · Issued: {{ report.issued }} · Valid: {{ report.from }} to {{ report.to }} · forecast, not an observation</p>

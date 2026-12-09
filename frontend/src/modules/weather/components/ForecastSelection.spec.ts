@@ -820,3 +820,14 @@ it.each(['Retrieve US forecast', 'Retrieve DWD ICON forecast'])('shows the retri
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
+
+it('copies the station only on explicit selection', async () => {
+  const view = mount(ForecastSelection, { props: { station: 'EDDF' } })
+  const location = view.get('input[placeholder="Airport or location"]')
+  expect((location.element as HTMLInputElement).value).toBe('')
+  await view.findAll('button').find(button => button.text() === 'Use EDDF')!.trigger('click')
+  expect((location.element as HTMLInputElement).value).toBe('EDDF')
+  await view.setProps({ station: 'EDDM' })
+  expect((location.element as HTMLInputElement).value).toBe('EDDF')
+  view.unmount()
+})

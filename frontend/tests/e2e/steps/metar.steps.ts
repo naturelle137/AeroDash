@@ -98,7 +98,6 @@ When('a synthetic TAF and METAR are retrieved', async ({ page }) => {
   await page.getByLabel('Local date and time').fill(localFlight)
   await page.locator('#weather-icao').fill('EDDF')
   await page.getByRole('button', { name: 'Check METAR' }).click()
-  await page.locator('#taf-icao').fill('EDDF')
   await page.getByRole('button', { name: 'Check TAF' }).click()
 })
 
