@@ -63,6 +63,7 @@ const provenance = computed(() => {
   const note = weather.sourceOf('wind')
   return `Wind from Weather (${note ?? 'manual entry'}${note ? weather.verified.windDirection && weather.verified.windSpeed ? '; retrieved, verified by pilot' : '; retrieved, unverified' : ''}).`
 })
+const missingInWeather = computed(() => props.weatherOnPage && wind.value.source === 'none')
 // While the Weather wind is shown, its unit is shown too; the unit is edited in Weather.
 const unitModel = computed({ get: () => effective.value.unit, set: (unit: string) => {
     // Changing the unit converts the entered speed instead of reinterpreting it.
@@ -170,14 +171,14 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
     </div>
     </AdvancedSection>
     <div class="used-wind">
-      <p id="wind-used">Wind used: <strong>{{ usedWind }}</strong></p>
-      <p class="source-note">{{ provenance }}</p>
+      <p id="wind-used">Wind used: <strong>{{ usedWind }}</strong><template v-if="missingInWeather"> · <WeatherLink target="weather-wind-direction">Edit wind in Weather</WeatherLink></template></p>
+      <p v-if="!missingInWeather" class="source-note">{{ provenance }}</p>
       <p v-if="gustSource === 'retrieved'" id="wind-gust-help">{{ weather.verified.gustSpeed && wind.source === 'weather' ? 'Retrieved gust verified by pilot' : 'METAR gust (retrieved, unverified)' }}; type a gust to replace it.</p>
       <p v-if="errors.windDirection" id="wind-windDirection-error" class="field-error">{{ errors.windDirection }}</p>
       <p v-if="errors.windSpeed" id="wind-windSpeed-error" class="field-error">{{ errors.windSpeed }}</p>
       <p v-if="errors.unit" id="wind-unit-error" class="field-error">{{ errors.unit }}</p>
       <p v-if="gustResult?.status === 'invalid'" class="field-error">Gust comparison unavailable: check gust, direction and runway heading.</p>
-      <WeatherLink v-if="weatherOnPage" target="weather-wind-direction">Edit wind in Weather</WeatherLink>
+      <WeatherLink v-if="weatherOnPage && !missingInWeather" target="weather-wind-direction">Edit wind in Weather</WeatherLink>
     </div>
     <AdvancedSection summary="Wind override (optional)" :active="overridden" :start-open="!weatherOnPage">
       <div class="field">

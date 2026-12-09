@@ -9,7 +9,7 @@ import InputHelp from './InputHelp.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 
-const props = defineProps<{ pa: ReturnType<typeof usePressureAltitudeInput>; showErrors: boolean }>()
+const props = defineProps<{ pa: ReturnType<typeof usePressureAltitudeInput>; showErrors: boolean; alertShown?: boolean }>()
 // Destructured refs so the template unwraps them; the composable instance itself is not reactive.
 const { warnings, qnhConfirmation, qnhProvenance, effectiveDraft, method, direct, directUnit, draft, derivation, savedRunway, notice, elevationProvenance, useRunwayElevation } = props.pa
 
@@ -31,7 +31,8 @@ function paError(field: PressureAltitudeField): string | undefined {
       Enter pressure altitude directly</label>
     <label class="choice"><input v-model="method" type="radio" name="pa-method" value="qnh-elevation" />
       Derive from QNH and field elevation</label>
-    <p v-if="!method">No method selected.</p>
+    <!-- Flight Prep already shows the "choose how" alert; the extra line would repeat it. -->
+    <p v-if="!method && !alertShown">No method selected.</p>
     <div v-if="method === 'direct'" class="fields">
       <div class="value-unit"><label for="pa-direct">Pressure altitude<input id="pa-direct" v-model="direct" type="text" inputmode="text" /></label>
         <div class="field unit-field">
