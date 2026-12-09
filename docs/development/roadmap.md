@@ -4,6 +4,8 @@ AeroDash’s goal is an understandable, aircraft-specific flight preparation wor
 
 ## Milestones and releases
 
+The v0.7.2-alpha release is prepared from the Performance clarity patch; its publication status is recorded on GitHub.
+
 GitHub is the source of truth: [milestones](https://github.com/naturelle137/AeroDash/milestones?state=all) show scope and state, [releases](https://github.com/naturelle137/AeroDash/releases) show what is published. A milestone without open issues is not automatically closed or released. The [changelog](../../CHANGELOG.md) records released and unreleased changes.
 
 ## Available workflows and limits
