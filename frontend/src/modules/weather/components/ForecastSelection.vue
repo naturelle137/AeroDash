@@ -13,7 +13,7 @@ import type { MetarValues } from '../metar-values'
 import type { WeatherField } from '../stores/weather-inputs.store'
 import { looksLikeThousands, normalizeDecimal, parseForecast, parseGlobalForecast } from '../forecast'
 
-defineProps<{ currentQnh?: string; currentQnhUnit?: string }>()
+defineProps<{ currentQnh?: string; currentQnhUnit?: string; station?: string }>()
 const emit = defineEmits<{ apply: [field: WeatherField, values: MetarValues, source: string]; selection: [value: { location: string; time: number; forecast: MetarValues } | null] }>()
 const phase = ref('departure')
 const location = ref('')
@@ -258,9 +258,12 @@ function apply(field: WeatherField): void {
       <label>Flight phase
         <select v-model="phase"><option value="departure">Departure</option><option value="arrival">Arrival</option></select>
       </label>
-      <label>Location
-        <input v-model="location" type="text" autocomplete="off" placeholder="Airport or location" />
-      </label>
+      <div>
+        <label>Location
+          <input v-model="location" type="text" autocomplete="off" placeholder="Airport or location" />
+        </label>
+        <button v-if="station && /^[A-Z]{4}$/.test(station)" type="button" @click="location = station">Use {{ station }}</button>
+      </div>
       <label>Local date and time
         <input v-model="time" type="datetime-local" />
       </label>
