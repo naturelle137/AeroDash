@@ -129,6 +129,21 @@ Then('each Flight Prep section shows at most its budgeted fields and words', asy
   }
 })
 
+Then('no help toggle in Flight Prep Performance or Weather sits on a row of its own', async ({ page }) => {
+  const heads = await page.evaluate(() => [...document.querySelectorAll('#prep-card-performance .help-head, #prep-card-weather .help-head')]
+    .filter((head) => head.checkVisibility())
+    .map((head) => {
+      const summary = head.querySelector(':scope > details > summary')!.getBoundingClientRect()
+      return { name: head.textContent!.slice(0, 40), offset: summary.top - head.getBoundingClientRect().top, height: summary.height }
+    }))
+  expect(heads.length).toBeGreaterThan(0)
+  for (const head of heads) {
+    expect(head.height).toBeGreaterThanOrEqual(44)
+    // A toggle on its own row would start below the first 44 px row of the heading.
+    expect(head.offset, head.name).toBeLessThan(44)
+  }
+})
+
 Then('the Flight Prep Performance section states the Mass & Balance limit violation at most twice', async ({ page }) => {
   const section = page.locator('#prep-card-performance')
   await expect(section).toContainText('see Masses used')
