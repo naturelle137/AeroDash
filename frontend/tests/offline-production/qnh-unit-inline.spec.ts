@@ -29,3 +29,24 @@ test('QNH unit selectors sit on the same line right of their QNH fields without 
   await page.screenshot({ path, animations: 'disabled' })
   await info.attach('qnh-unit-inline', { path, contentType: 'image/png' })
 })
+
+test('temperature and wind speed unit selectors sit right of their fields with unchanged accessible names', async ({ page }, info) => {
+  await page.goto('/mass-balance')
+  const accept = page.getByTestId('disclaimer-gate-accept')
+  if (await accept.isVisible()) await accept.click()
+  const pairs = [
+    { field: page.locator('#weather-temperature'), unit: page.getByLabel('Weather temperature unit', { exact: true }) },
+    { field: page.locator('#weather-wind-speed'), unit: page.getByLabel('Wind speed unit', { exact: true }).first() },
+  ]
+  for (const { field, unit } of pairs) {
+    await field.scrollIntoViewIfNeeded()
+    const a = (await field.boundingBox())!
+    const b = (await unit.boundingBox())!
+    expect(b.x).toBeGreaterThanOrEqual(a.x + a.width - 1)
+    expect(Math.abs((b.y + b.height / 2) - (a.y + a.height / 2))).toBeLessThan(a.height / 2)
+  }
+  await expect(page.getByTestId('weather-gust-unit')).toHaveText(await page.locator('#weather-wind-unit').inputValue())
+  const path = info.outputPath(`weather-temp-wind-${info.project.name}.png`)
+  await page.locator('fieldset.inputs').first().screenshot({ path, animations: 'disabled' })
+  await info.attach('weather-temp-wind', { path, contentType: 'image/png' })
+})
