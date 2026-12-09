@@ -84,3 +84,19 @@ Then('the weather units evidence is captured as {string}', async ({ page, $testI
   await page.screenshot({ path, fullPage: true })
   await $testInfo.attach(`Weather units ${name}`, { path, contentType: 'image/png' })
 })
+
+Then('Performance reports the missing temperature and wind once each with Weather links', async ({ page }) => {
+  await expect(page.locator('#performance-temperature-used')).toContainText('Not entered · Edit temperature in Weather')
+  await expect(page.locator('#wind-used')).toContainText('Not entered · Edit wind in Weather')
+  await expect(page.locator('#performance-temperature-source')).toHaveCount(0)
+  await expect(page.locator('#prep-card-performance').getByText('Edit temperature in Weather')).toHaveCount(1)
+  await expect(page.locator('#prep-card-performance').getByText('Edit wind in Weather')).toHaveCount(1)
+  await expect(page.locator('#prep-card-performance').getByText('Enter temperature here or in Weather')).toHaveCount(0)
+  await expect(page.locator('#prep-card-performance').getByText('No wind entered')).toHaveCount(0)
+})
+
+Then('the missing pressure-altitude method is reported by its alert only', async ({ page }) => {
+  const card = page.locator('#prep-card-performance')
+  await expect(card.getByRole('alert').filter({ hasText: 'Choose how pressure altitude is provided' })).toBeVisible()
+  await expect(card.getByText('No method selected.')).toHaveCount(0)
+})

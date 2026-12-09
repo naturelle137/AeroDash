@@ -10,8 +10,16 @@ defineProps<{ label: string }>()
 </template>
 
 <style scoped>
-.input-help { min-width: 0; overflow-wrap: anywhere; }
-summary { min-height: 44px; display: flex; align-items: center; gap: .35rem; cursor: pointer; }
+.input-help { min-width: 0; overflow-wrap: anywhere; display: inline-block; vertical-align: middle; }
+.input-help:not([open]) { width: 44px; }
+.input-help[open] { display: block; flex-basis: 100%; }
+summary { min-height: 44px; min-width: 44px; justify-content: center; display: flex; align-items: center; gap: .35rem; cursor: pointer; }
 summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 p { margin: 0 0 .5rem; line-height: 1.6; }
+</style>
+<style>
+/* Heading row: the closed toggle sits at the end of the heading, opened text wraps to the full width below. */
+.help-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: .35rem; }
+.help-head > :is(h2, h3, label, p) { margin-block: 0; }
+legend.help-head { width: 100%; }
 </style>

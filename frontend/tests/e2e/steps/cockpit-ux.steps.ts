@@ -104,7 +104,7 @@ const measureSections = (page: Page, ids: string[]) => page.evaluate((sectionIds
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 6, words: 172 },
   'prep-card-fuel': { fields: 1, words: 53 },
-  'prep-card-performance': { fields: 12, words: 261 },
+  'prep-card-performance': { fields: 12, words: 260 },
   'prep-card-weather': { fields: 9, words: 90 },
 }
 
@@ -126,6 +126,21 @@ Then('each Flight Prep section shows at most its budgeted fields and words', asy
     const path = $testInfo.outputPath(`${id}.png`)
     await page.locator(`#${id}`).screenshot({ path, animations: 'disabled' })
     await $testInfo.attach(id, { path, contentType: 'image/png' })
+  }
+})
+
+Then('no help toggle in Flight Prep Performance or Weather sits on a row of its own', async ({ page }) => {
+  const heads = await page.evaluate(() => [...document.querySelectorAll('#prep-card-performance .help-head, #prep-card-weather .help-head')]
+    .filter((head) => head.checkVisibility())
+    .map((head) => {
+      const summary = head.querySelector(':scope > details > summary')!.getBoundingClientRect()
+      return { name: head.textContent!.slice(0, 40), offset: summary.top - head.getBoundingClientRect().top, height: summary.height }
+    }))
+  expect(heads.length).toBeGreaterThan(0)
+  for (const head of heads) {
+    expect(head.height).toBeGreaterThanOrEqual(44)
+    // A toggle on its own row would start below the first 44 px row of the heading.
+    expect(head.offset, head.name).toBeLessThan(44)
   }
 })
 
