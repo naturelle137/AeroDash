@@ -30,8 +30,8 @@ export const UnitPreferencesSchema = z.object({
   /** M&B result display only; absent in earlier saved preferences. */
   resultMass: z.enum(MASS_UNITS).default('kg'),
   resultArm: z.enum(ARM_UNITS).default('m'),
-  /** Fuel & Endurance volume display only; absent means mass only. An unknown value is ignored. */
-  fuelVolume: z.enum(FUEL_VOLUME_UNITS).optional().catch(undefined),
+  /** Unit of an empty fuel entry and of the bracketed fuel volumes; absent or unknown in earlier saved preferences means L. */
+  fuelVolume: z.enum(FUEL_VOLUME_UNITS).catch('L'),
   /** Unit of an empty wind entry and the converted wind-limit display; absent in earlier saved preferences. */
   windSpeed: z.enum(WIND_SPEED_UNITS).catch('kt'),
   /** Unit of an empty trip-time helper distance and ground-speed entry; absent in earlier saved preferences. */
@@ -49,6 +49,7 @@ export const DEFAULT_UNIT_PREFERENCES: Readonly<UnitPreferences> = Object.freeze
   runwayDistance: 'm',
   resultMass: 'kg',
   resultArm: 'm',
+  fuelVolume: 'L',
   windSpeed: 'kt',
   tripDistance: 'nm',
   tripSpeed: 'kt',

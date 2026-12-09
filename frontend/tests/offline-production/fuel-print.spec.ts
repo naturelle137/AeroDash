@@ -1,9 +1,12 @@
 import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 import { printBriefingPack } from './print-gate'
+import { openAdvancedSections } from '../fixtures/advanced-open'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
 // Synthetic software vectors only; browser PDFs are internal pagination evidence.
+test.beforeEach(({ page }) => openAdvancedSections(page))
+
 test('complete current fuel in cached offline native print with synchronous stale guards', async ({ page, context }, info) => {
   // These checks cover session-only entries; the saved draft is covered by flight-prep-draft.spec.ts.
   await page.addInitScript(() => localStorage.removeItem('aerodash:flightprep:draft'))
@@ -120,7 +123,7 @@ test('complete current fuel in cached offline native print with synchronous stal
   }
   await capture('offline-duration-reserve-shortfall')
   await back.click()
-  const volumeUnit = page.getByLabel('Show fuel volumes in', { exact: true })
+  const volumeUnit = page.getByRole('group', { name: 'Unit preferences' }).getByLabel('Fuel volume preference', { exact: true })
   await volumeUnit.selectOption('L')
   await action.click()
   await expect(section).toContainText('40.0 kg (55.5 L) [UNVERIFIED]')
@@ -144,7 +147,6 @@ test('complete current fuel in cached offline native print with synchronous stal
   await action.click()
   await expect(section).toContainText('40.0 kg (14.6 US gal) [UNVERIFIED]')
   await back.click()
-  await volumeUnit.selectOption('')
   await expect(reserve).toHaveValue('300')
   await reserve.fill('0'); await trip.fill('240')
   await action.click()
@@ -156,6 +158,7 @@ test('complete current fuel in cached offline native print with synchronous stal
   await expect(section).not.toContainText('Estimated arrival mass')
   await back.click()
   await method.selectOption('direct')
+  await page.getByLabel('Trip Fuel unit').selectOption('kg')
   await expect(direct).toHaveValue('')
   for (const raw of ['', '-1', 'NaN', '1e2', '40.001']) {
     await direct.fill(raw)
@@ -197,6 +200,7 @@ test('complete current fuel in cached offline native print with synchronous stal
     await select(registration)
     for (const planning of ['duration', 'direct']) {
       await method.selectOption(planning)
+    await page.getByLabel(planning === 'direct' ? 'Trip Fuel unit' : 'Planned average consumption unit').selectOption('kg')
       if (planning === 'duration') {
         await rate.fill('10'); await trip.fill('120'); await reserve.fill('30')
       } else await direct.fill('20')
@@ -232,6 +236,7 @@ test('complete current fuel in cached offline native print with synchronous stal
   await select('D-LOOK')
   for (const planning of ['duration', 'direct']) {
     await method.selectOption(planning)
+    await page.getByLabel(planning === 'direct' ? 'Trip Fuel unit' : 'Planned average consumption unit').selectOption('kg')
     if (planning === 'duration') {
       await rate.fill('10'); await trip.fill('120'); await reserve.fill('30')
     } else await direct.fill('20')
