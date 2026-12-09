@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
@@ -323,6 +324,7 @@ if (!runway.loaded) runway.load()
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-asda">ASDA — accelerate-stop distance available (optional)</label>
+          <InfoPopover term="asda" />
           <input id="manual-runway-asda" v-model="runway.draft.asda" type="text" inputmode="decimal"
             :aria-invalid="!!error('asda')" :aria-describedby="describedBy('asda')" />
         </div>
@@ -339,6 +341,7 @@ if (!runway.loaded) runway.load()
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-slope">Declared runway slope (optional, %)</label>
+          <InfoPopover term="runwaySlope" context="Declared" />
           <input id="manual-runway-slope" v-model="runway.draft.slope" type="text" inputmode="decimal"
             :aria-invalid="!!error('slope')" :aria-describedby="describedBy('slope')" />
         </div>
