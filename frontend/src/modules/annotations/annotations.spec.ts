@@ -96,3 +96,16 @@ it('retains distinct warning snapshots per aircraft and allows editing after the
   expect(useAnnotationStore().forAircraft('ac2')).toEqual([])
   expect(parseStored(localStorage.getItem(STORAGE_KEY))).toHaveLength(1)
 })
+
+describe('AnnotationPanel fold', () => {
+  it('folds into a collapsed "Instructor notes (0)" fold and opens when notes exist', async () => {
+    const empty = mount(AnnotationPanel, { props: { aircraftId: 'ac1', fold: true } })
+    expect(empty.find('summary').text()).toBe('Instructor notes (0)')
+    expect(empty.find('details').element.open).toBe(false)
+    useAnnotationStore().add('ac1', 'takeoff', 'CRI', 'Watch the aft CG')
+    const filled = mount(AnnotationPanel, { props: { aircraftId: 'ac1', fold: true } })
+    expect(filled.find('summary').text()).toBe('Instructor notes (1)')
+    expect(filled.find('details').element.open).toBe(true)
+    expect(filled.find('[data-testid="annotation-item"]').text()).toContain('Watch the aft CG')
+  })
+})
