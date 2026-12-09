@@ -51,6 +51,10 @@ const needsVariation = computed(() => runwayReference.value !== 'not-stated' && 
 // Heading or references that shape the components stay visible; only an untouched, blank set is folded away.
 const referencesActive = computed(() => !!(input.value.runwayHeading.trim() || runwayHeading.value || input.value.runwayReference !== 'not-stated' || input.value.windReference !== 'not-stated'
   || needsVariation.value || errors.value.variation))
+// Flight Prep folds this panel away until a wind, a pilot entry or a notice exists; the standalone page keeps it open.
+const folded = computed(() => !!props.weatherOnPage)
+const windPresent = computed(() => wind.value.source !== 'none' || overridden.value || !!(input.value.runwayHeading.trim() || input.value.runwayReference !== 'not-stated' || input.value.windReference !== 'not-stated')
+  || notifications.value.length > 0 || Object.keys(errors.value).length > 0 || gustResult.value?.status === 'invalid')
 const reference = computed(() => result.value.status === 'valid' ? result.value.reference : null)
 const REFERENCE_LABEL: Record<WindReference, string> = { true: 'True', magnetic: 'Magnetic', 'not-stated': 'Not stated' }
 const windReferenceModel = computed({ get: () => windReference.value, set: (value: WindReference) => { input.value.windReference = value } })
@@ -128,8 +132,10 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
 </script>
 
 <template>
-  <section class="panel" aria-labelledby="manual-wind-heading">
-    <h3 id="manual-wind-heading">Manual wind components</h3>
+  <section :class="{ panel: !folded }" :aria-labelledby="folded ? undefined : 'manual-wind-heading'" :aria-label="folded ? 'Manual wind components' : undefined">
+    <p v-if="notChecked && folded" class="advisory" data-advisory="wind-limits-not-checked"><strong>Wind limits not checked:</strong> {{ notChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
+    <component :is="folded ? AdvancedSection : 'div'" v-bind="folded ? { summary: 'Manual wind components', active: windPresent, stack: true } : {}" :class="{ body: !folded }">
+    <h3 v-if="!folded" id="manual-wind-heading">Manual wind components</h3>
     <InfoPopover term="windComponents" />
     <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong></p>
     <AdvancedSection summary="Runway heading and references" :active="referencesActive">
@@ -204,7 +210,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
       </div>
     </AdvancedSection>
     <div role="status" aria-label="Wind components" class="result">
-      <p v-if="notChecked" class="advisory" data-advisory="wind-limits-not-checked"><strong>Wind limits not checked:</strong> {{ notChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
+      <p v-if="notChecked && !folded" class="advisory" data-advisory="wind-limits-not-checked"><strong>Wind limits not checked:</strong> {{ notChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
       <template v-if="result.status === 'valid'">
         <p v-if="Number(effective.windSpeed.replace(',', '.')) === 0">Calm wind (0 {{ result.unit }}).</p>
         <dl v-if="shown">
@@ -244,10 +250,12 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
     <InputHelp label="Wind components">Enter the runway heading, and the wind you obtained from an
       official source in Weather or as an override here. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
       heading is not derived from the designator, and nothing here changes performance results. Computed from your entries; headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</InputHelp>
+    </component>
   </section>
 </template>
 
 <style scoped>
+.body { display: grid; gap: .75rem; }
 .panel { padding: 1rem; border: 1px solid var(--color-border); border-radius: 12px; min-width: 0; display: grid; gap: .75rem; }
 h3, p { margin: 0; }
 p { line-height: 1.6; overflow-wrap: anywhere; }
@@ -274,5 +282,5 @@ dd { margin: .25rem 0 0; font-size: 1.25rem; font-weight: 700; }
 
 <style scoped>
 /* Keyboard focus must not leave a control under the floating briefing action. */
-a, input, select, .panel :deep(summary) { scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
+a, input, select, section :deep(summary) { scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
 </style>
