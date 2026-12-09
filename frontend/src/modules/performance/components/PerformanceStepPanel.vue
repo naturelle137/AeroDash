@@ -22,6 +22,10 @@ const hasManualCorrections = (operation: 'takeoff' | 'landing') => MANUAL_CORREC
 const shownCorrected = computed(() => presentation.value.corrected.filter(item => presentation.value.groups.some(group => group.id === item.operation && group.status === 'success')))
 const obstacleWarning = computed(() => presentation.value.notifications.find(note => note.id === 'WARN-PF-001'))
 // WARN-PF-001 renders at the obstacle entry, WARN-PF-002 beside each operation's safety factor, and range and extrapolation warnings beside their values.
+// With Weather on the page the single used-value line carries the missing-input hint and link.
+const missingInWeather = computed(() => !!props.weatherOnPage && temperatureResolved.value.source === 'none')
+// Only the Flight Prep surface drops the "No method selected." line, and only while the blocked-reason alert is on screen.
+const paAlertShown = computed(() => !!props.weatherOnPage && props.step.pa.resolution.value.status === 'blocked' && presentation.value.status === 'blocked' && presentation.value.reason === props.step.pa.resolution.value.message)
 const listedNotifications = computed(() => presentation.value.notifications.filter(note => note.id !== 'WARN-PF-001' && note.id !== 'WARN-PF-002' && !SHOWN_WITH_VALUE_IDS.includes(note.id)))
 const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obstacle-${field}-error`, ...(obstacleWarning.value ? ['performance-obstacle-warning'] : [])].join(' ')
 </script>
@@ -31,10 +35,10 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
     <slot name="masses" />
     <p v-for="note in validationNotifications" :key="note.id" role="alert" :data-notification="note.id"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ note.message }}</p>
     <div class="used-value">
-      <p id="performance-temperature-used">Temperature used: <strong>{{ temperatureResolved.value.trim() ? `${temperatureResolved.value.trim()} ${temperatureResolved.unit}` : 'Not entered' }}</strong></p>
+      <p id="performance-temperature-used">Temperature used: <strong>{{ temperatureResolved.value.trim() ? `${temperatureResolved.value.trim()} ${temperatureResolved.unit}` : 'Not entered' }}</strong><template v-if="missingInWeather"> · <WeatherLink target="weather-temperature">Edit temperature in Weather</WeatherLink></template></p>
       <InfoPopover term="temperature" />
-      <p id="performance-temperature-source" class="source-note">{{ temperatureProvenance }}</p>
-      <WeatherLink v-if="weatherOnPage" target="weather-temperature">Edit temperature in Weather</WeatherLink>
+      <p v-if="!missingInWeather" id="performance-temperature-source" class="source-note">{{ temperatureProvenance }}</p>
+      <WeatherLink v-if="weatherOnPage && !missingInWeather" target="weather-temperature">Edit temperature in Weather</WeatherLink>
     </div>
     <div v-for="warning in temperatureWarnings" :key="warning" role="alert" data-warning="WARN-UI-001" class="range-warning">
       <p>{{ warning }}</p>
@@ -45,7 +49,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <label>Temperature ({{ temperatureUnit }})<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperatureResolved.source === 'weather' || temperatureResolved.source === 'metar' ? `${temperatureResolved.value} ${temperatureResolved.unit}` : ''" aria-describedby="performance-temperature-source" /></label>
       <label>Performance temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
     </AdvancedSection>
-    <PressureAltitudeFieldset :pa="step.pa" :show-errors="showPaErrors" />
+    <PressureAltitudeFieldset :pa="step.pa" :show-errors="showPaErrors" :alert-shown="paAlertShown" />
     <fieldset class="fields correction-inputs">
       <legend>Wind and slope</legend>
       <InfoPopover term="performanceCorrections" />
