@@ -121,6 +121,26 @@ describe('validateManualRunway', () => {
     ])
   })
 
+  describe('explicit snow type and depth for grass snow / ice', () => {
+    const grass = (patch: Partial<ManualRunwayDraft>) => draft({ surfaceType: 'grass', surfaceCondition: 'snow-ice', ...patch })
+    it('stores both, restores them and still loads a record without them', () => {
+      const runway = valid(grass({ snowType: 'powder', surfaceDepthCm: '7,5' }))
+      expect(runway.surface).toEqual({ type: 'grass', condition: 'snow-ice', depthCm: 7.5, snowType: 'powder' })
+      expect(ManualRunwaySchema.parse(JSON.parse(JSON.stringify(runway))).surface).toEqual(runway.surface)
+      expect(draftFromManualRunway(runway)).toMatchObject({ snowType: 'powder', surfaceDepthCm: '7.5' })
+      const bare = valid(grass({}))
+      expect(ManualRunwaySchema.parse(bare).surface).toEqual({ type: 'grass', condition: 'snow-ice' })
+      expect(draftFromManualRunway(bare)).toMatchObject({ snowType: '', surfaceDepthCm: '' })
+      expect(sameManualRunway(runway, bare)).toBe(false)
+    })
+    it('rejects a zero depth and drops both for unpaved snow / ice', () => {
+      const zero = validateManualRunway(grass({ surfaceDepthCm: '0' }))
+      expect(zero.status === 'invalid' && zero.errors.surfaceDepthCm).toBeTruthy()
+      expect(valid(grass({ surfaceType: 'unpaved', snowType: 'powder', surfaceDepthCm: '2' })).surface).toEqual({ type: 'unpaved', condition: 'snow-ice' })
+      expect(ManualRunwaySchema.safeParse({ ...valid(grass({})), surface: { type: 'unpaved', condition: 'snow-ice', snowType: 'powder' } }).success).toBe(false)
+    })
+  })
+
   describe('explicit snow type and depth for paved snow', () => {
     const snow = (patch: Partial<ManualRunwayDraft>) => draft({ surfaceType: 'paved', surfaceCondition: 'snow', ...patch })
     it('stores the selected type and depth and round-trips them', () => {

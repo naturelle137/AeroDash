@@ -6,7 +6,7 @@ import PerformanceView from './PerformanceView.vue'
 
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 
-const notices = () => useNotificationsStore().byModule.performanceInput
+const notices = () => useNotificationsStore().byModule.performance.filter(n => n.id === 'ERR-SYS-001')
 const render = () => mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
 
 describe('standalone lookup mass validation notification', () => {

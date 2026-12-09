@@ -9,7 +9,7 @@ Feature: Complete a textbook flight preparation within all limits
     And the pilot starts a new flight preparation
 
   @e2e @flight-prep @happy-path @module-mb
-  Scenario: Pilot completes a clean flight preparation
+  Scenario: UJ-B-005 Pilot completes a clean flight preparation
     When the pilot selects aircraft "D-EBPN"
     And loads two passengers and light baggage
     And adds sufficient fuel for the trip
@@ -18,7 +18,7 @@ Feature: Complete a textbook flight preparation within all limits
     And the only warning is the unverified draft-profile notice
 
   @e2e @flight-prep @briefing-pack
-  Scenario Outline: The briefing pack marks unverified data and carries the disclaimers
+  Scenario Outline: UJ-B-005 The briefing pack marks unverified data and carries the disclaimers
     When the viewport for occupancy is <width> pixels wide
     And the pilot selects aircraft "D-EBPN"
     And loads two passengers and light baggage

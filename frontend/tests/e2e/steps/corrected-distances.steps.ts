@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { createBdd } from 'playwright-bdd'
@@ -34,22 +35,94 @@ When('the pilot clears the runway surface condition', async ({ page }) => {
   await page.getByLabel('Surface condition', { exact: true }).selectOption('')
 })
 
+async function importAndVerify(page: Page, profile: ReturnType<typeof testPohAircraft>) {
+  await page.goto('/fleet')
+  await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({
+    name: 'Test-wiring-only.aerodash.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })),
+  })
+  await page.getByRole('button', { name: `Verify ${profile.registration}`, exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Verifier initials').fill('TS')
+  await dialog.getByLabel('POH revision').fill('Test wiring only - no real POH')
+  await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
+  await expect(dialog).toBeHidden()
+}
+
 When('I import and verify a synthetic POH profile for registration {string} declaring type {string} and maximum mass {int} kg',
   async ({ page }, registration: string, icaoTypeDesignator: string, mtom: number) => {
     const base = testPohAircraft()
-    const profile = { ...base, registration, icaoTypeDesignator, certificationCategories: [{ ...base.certificationCategories[0]!, mtom }], status: 'draft' }
-    await page.goto('/fleet')
-    await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({
-      name: 'Test-wiring-only.aerodash.json', mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })),
-    })
-    await page.getByRole('button', { name: `Verify ${registration}`, exact: true }).click()
-    const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('Verifier initials').fill('TS')
-    await dialog.getByLabel('POH revision').fill('Test wiring only - no real POH')
-    await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
-    await expect(dialog).toBeHidden()
+    await importAndVerify(page, { ...base, registration, icaoTypeDesignator, certificationCategories: [{ ...base.certificationCategories[0]!, mtom }], status: 'draft' })
   })
+
+When('I import and verify a synthetic POH profile for registration {string} declaring type {string} with a payload station and a fuel tank',
+  async ({ page }, registration: string, icaoTypeDesignator: string) => {
+    const base = testPohAircraft()
+    await importAndVerify(page, {
+      ...base, registration, icaoTypeDesignator, status: 'draft',
+      weighingReports: [{ ...base.weighingReports[0]!, bem: 750 }],
+      loadPoints: [
+        { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: 1, armLookup: [], operationalLimit: 1000, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: null },
+        { name: 'Synthetic tank', kind: 'fuel', arm: 1, armLookup: [], operationalLimit: 100, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } },
+      ],
+    })
+  })
+
+When('the pilot loads {string} kg payload and {string} kg fuel and plans {string} kg trip fuel', async ({ page }, payload: string, fuelKg: string, trip: string) => {
+  for (const [name, value] of [['Synthetic payload', payload], ['Synthetic tank', fuelKg]]) {
+    const input = page.getByRole('textbox', { name, exact: true })
+    await input.fill(value!)
+    await input.blur()
+  }
+  const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
+  await fuel.getByLabel('Planning method').selectOption('direct')
+  await fuel.getByLabel('Trip Fuel (kg)').fill(trip)
+})
+
+Then('the estimated arrival mass is {string}', async ({ page }, mass: string) => {
+  const arrival = page.getByRole('region', { name: 'Estimated trip arrival', exact: true })
+  await expect(arrival.locator('dt', { hasText: 'Estimated arrival mass' }).locator('xpath=following-sibling::dd[1]')).toHaveText(mass)
+})
+
+Then('the landing runway comparison is {string} with {string}', async ({ page }, verdict: string, distances: string) => {
+  const landing = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
+  await expect(landing.locator('.comparison')).toContainText(verdict)
+  await expect(landing.locator('.comparison')).toContainText(distances)
+  await expect(landing.locator('.comparison')).toContainText('Do not use this comparison for runway assessment')
+  await expect(landing).toContainText('no applicable correction applied for wind, surface, slope')
+})
+
+When('I import and verify a synthetic POH profile for registration {string} publishing only the takeoff roll', async ({ page }, registration: string) => {
+  const base = testPohAircraft()
+  await importAndVerify(page, {
+    ...base, registration, status: 'draft',
+    weighingReports: [{ ...base.weighingReports[0]!, bem: 900 }],
+    performanceProfiles: base.performanceProfiles!.filter((table) => table.flightPhase !== 'TakeoffDistance50ft'),
+  })
+})
+
+Then('the takeoff distance {string} is marked {string}', async ({ page, $testInfo }, value: string, marker: string) => {
+  const group = page.getByRole('group', { name: 'Takeoff raw distances' })
+  await expect(group).toContainText(`${value}${marker}`)
+  await group.scrollIntoViewIfNeeded()
+  const path = $testInfo.outputPath(`takeoff-estimate-${page.viewportSize()!.width}.png`)
+  await page.screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach('Takeoff distance estimate', { path, contentType: 'image/png' })
+})
+
+Then('the downloaded briefing PDF marks {string} as {string}', async ({ page, $testInfo }, value: string, marker: string) => {
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download PDF' }).click()
+  const gate = page.getByRole('button', { name: 'Acknowledge unverified data and download PDF' })
+  if (await gate.isVisible()) await gate.click()
+  const path = $testInfo.outputPath('estimate-briefing.pdf')
+  await (await download).saveAs(path)
+  const pdf = execFileSync('pdftotext', ['-layout', path, '-'], { encoding: 'utf8' })
+  const lines = pdf.split('\n')
+  const row = lines.findIndex((line) => line.includes(value))
+  expect(row, pdf).toBeGreaterThanOrEqual(0)
+  expect(lines.slice(row, row + 3).join(' ').replace(/\s+/g, ' '), pdf).toContain(marker)
+})
 
 Then('corrected briefing distances have no unverified marker', async ({ page }) => {
   const section = page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByRole('heading', { name: 'Takeoff corrected distances', exact: true }).locator('..')
@@ -128,6 +201,27 @@ Then('the corrected takeoff distances disclose the unapplied snow correction', a
   const region = takeoff(page)
   await expect(region).toContainText('snow correction was not applied')
   await expect(region).toContainText('explicitly selected snow type and depth')
+})
+
+Then('the corrected takeoff distances compound the grass surcharge with the snow row', async ({ page }) => {
+  await expect(takeoff(page)).toContainText('rows 5a (grass): +20 % then 6c (powder snow, maximum 8 cm): +25 %')
+})
+
+When('the pilot returns from the briefing pack to preparation', async ({ page }) => {
+  await page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByRole('button', { name: 'Back to preparation' }).click()
+})
+
+Then('the exported preparation carries {string} snow of {int} cm on grass', async ({ page }, snowType: string, depthCm: number) => {
+  await page.getByTestId('flight-prep-export').click()
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Acknowledge unverified data and continue' }).click()])
+  const data = JSON.parse(await readFile((await download.path())!, 'utf8'))
+  expect(data.runway.saved.runway.surface).toEqual({ type: 'grass', condition: 'snow-ice', snowType, depthCm })
+})
+
+Then('a reload restores the {string} snow type and depth {string} cm', async ({ page }, snowType: string, depth: string) => {
+  await page.reload()
+  await expect(page.getByLabel('Snow type', { exact: true })).toHaveValue(snowType)
+  await expect(page.getByLabel('Depth (cm), optional', { exact: true })).toHaveValue(depth)
 })
 
 When('the pilot changes the saved surface condition to {string}', async ({ page }, condition: string) => {
@@ -391,5 +485,50 @@ Then('an additive wind correction of {string} metres is refused with both readin
     await expect(result).toContainText('is ambiguous for the additive wind correction')
     await expect(result).toContainText('1.200 or 1200')
     await expect(result).toContainText('Nothing was applied')
+  }
+})
+
+Then('invalid correction inputs block the result and show validation evidence for {int}', async ({ page }, width: number) => {
+  await page.locator('#performance-landing-headwind').fill('0')
+  await page.locator('#performance-landing-slope').fill('0')
+  const headwind = page.locator('#performance-takeoff-headwind')
+  await headwind.fill('')
+  const notice = page.locator('[data-notification="ERR-SYS-001"]')
+  await expect(notice).toContainText('performance.takeoff.headwind (MISSING)')
+  await expect(takeoff(page)).toContainText('Not corrected')
+  await notice.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `../docs/pr-artifacts/agent-8110/performance-validation-${width}.png`, animations: 'disabled' })
+  await headwind.fill('0')
+  const slope = page.locator('#performance-takeoff-slope')
+  await slope.fill('')
+  await expect(notice).toContainText('performance.takeoff.slope (MISSING)')
+  await slope.fill('0')
+  await headwind.fill('invalid')
+  await expect(notice).toContainText('performance.takeoff.headwind (NOT_A_NUMBER)')
+  await expect(notice).not.toContainText('invalid')
+  await expect(takeoff(page)).toContainText('Not corrected')
+  await headwind.fill('0')
+  await expect(notice).toHaveCount(0)
+  await expect(takeoff(page)).not.toContainText('Not corrected')
+  await page.locator('#performance-takeoff-safety-factor').selectOption('custom')
+  const factor = page.locator('#performance-takeoff-safety-factor-custom')
+  await expect(notice).toContainText('performance.takeoff.safetyFactor (MISSING)')
+  await expect(takeoff(page)).toContainText('Not corrected')
+  await factor.fill('4')
+  await expect(notice).toContainText('performance.takeoff.safetyFactor (OUT_OF_RANGE)')
+  await expect(takeoff(page)).toContainText('Not corrected')
+  await factor.fill('1.5')
+  await expect(notice).toHaveCount(0)
+  await expect(takeoff(page)).not.toContainText('Not corrected')
+  for (const operation of ['takeoff', 'landing']) {
+    const addend = page.locator(`#performance-${operation}-wind-addend`)
+    // Opens the collapsed correction section before filling it.
+    await addend.evaluate((input) => input.closest('details')?.setAttribute('open', ''))
+    await addend.fill('-99999')
+    await page.locator(`#performance-${operation}-wind-source`).fill('Synthetic section')
+    await expect(notice).toContainText(`performance.${operation}.windAddend (OUT_OF_RANGE)`)
+    await addend.fill('')
+    await page.locator(`#performance-${operation}-wind-source`).fill('')
+    await expect(notice).toHaveCount(0)
   }
 })

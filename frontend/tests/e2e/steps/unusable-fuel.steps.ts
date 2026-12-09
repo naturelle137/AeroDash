@@ -57,3 +57,19 @@ Then('the takeoff mass is {float} kg', async ({ page, $testInfo }, mass: number)
   await page.screenshot({ path, animations: 'disabled' })
   await $testInfo.attach('unusable fuel', { path, contentType: 'image/png' })
 })
+
+When('the pilot plans {int} minutes with {int} minutes reserve at {int} kg\\/h', async ({ page }, trip: number, reserve: number, rate: number) => {
+  await fuel(page).getByLabel('Planned average consumption (kg/h)', { exact: true }).fill(String(rate))
+  await fuel(page).getByLabel('Planned flight duration (min)', { exact: true }).fill(String(trip))
+  await fuel(page).getByLabel('Reserve duration (min)', { exact: true }).fill(String(reserve))
+})
+
+Then('the fuel shortfall warning is displayed', async ({ page, $testInfo }) => {
+  await expect(fuel(page).getByText('WARN-FE-001 — Insufficient fuel for the entered trip plus reserve.').first()).toBeVisible()
+  await fuel(page).getByText('WARN-FE-001 — Insufficient fuel for the entered trip plus reserve.').first().scrollIntoViewIfNeeded()
+  await page.screenshot({ path: $testInfo.outputPath(`fuel-shortfall-${page.viewportSize()!.width}.png`), animations: 'disabled' })
+})
+
+Then('the fuel shortfall warning is cleared', async ({ page }) => {
+  await expect(fuel(page).getByText('WARN-FE-001 — Insufficient fuel for the entered trip plus reserve.')).toHaveCount(0)
+})

@@ -36,6 +36,22 @@ Feature: Corrected takeoff and landing distances
       | 1440  | 1000   | D-TEST       | P208 | 630  | basic | "unavailable: Enter the headwind component" | "final 267 m for the ground roll"        |
       | 390   | 844    | D-TEST       | P208 | 650  | s4 | "unavailable: Enter the headwind component" | "final 267 m for the ground roll"        |
 
+  Scenario Outline: Invalid correction inputs show and clear a validation error
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "P208" and maximum mass 650 kg
+    And the pilot opens Performance
+    And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot selects manual configuration "s4"
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
+    Then invalid correction inputs block the result and show validation evidence for <width>
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
   Scenario Outline: Aircraft without a manual rule set get a marked FSM 3/75 take-off estimate
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
@@ -96,7 +112,34 @@ Feature: Corrected takeoff and landing distances
       | 1440  | 1000   |
       | 390   | 844    |
 
-  Scenario Outline: Offline damp grass estimate needs the pilot's explicit confirmation
+  Scenario Outline: Offline grass snow estimate needs snow stated explicitly, with type and depth
+    Given the raw POH workflow viewport is <width> by <height>
+    And the production app is cached for offline performance
+    When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
+    And the pilot selects the imported aircraft "D-TEST" in Flight Prep
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    And the pilot goes offline
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Grass" "Snow / ice"
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
+    Then the corrected takeoff distances disclose the unapplied snow correction
+    When the pilot saves the snow type "Snow, not ice: powder" and depth "8" cm
+    Then the corrected takeoff distances apply the LBA snow estimate for "8" cm
+    And the corrected takeoff distances compound the grass surcharge with the snow row
+    And the corrected distance evidence is captured as "grass-snow-<width>"
+    When the pilot opens the briefing pack
+    Then the briefing pack states "Grass · Snow / ice · powder snow · depth 8 cm (pilot-entered)"
+    And the briefing pack states "ESTIMATED (FSM 3/75)"
+    When the pilot returns from the briefing pack to preparation
+    Then the exported preparation carries "powder" snow of 8 cm on grass
+    And a reload restores the "powder" snow type and depth "8" cm
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
+  Scenario Outline: UJ-B-002 Offline damp grass estimate needs the pilot's explicit confirmation
     Given the raw POH workflow viewport is <width> by <height>
     And the production app is cached for offline performance
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
@@ -235,7 +278,7 @@ Feature: Corrected takeoff and landing distances
       | Manual (in-service factor)                    | shown   |
       | EASA standard (1.25 take-off, 1.43 landing)   | absent  |
 
-  Scenario Outline: The briefing pack carries the low-safety-margin disclaimer from the combined flow
+  Scenario Outline: UJ-B-002 The briefing pack carries the low-safety-margin disclaimer from the combined flow
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
@@ -391,6 +434,24 @@ Feature: Corrected takeoff and landing distances
     Then the briefing discloses the pilot-entered surface source
     And the briefing pack evidence is captured as "pilot-surface-<width>"
     And the printed and PDF briefing disclose the pilot-entered surface source
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
+  Scenario Outline: UJ-C-003 A missing takeoff distance is estimated and stays marked in the briefing
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-TEST" publishing only the takeoff roll
+    And the pilot selects the imported aircraft "D-TEST" in Flight Prep
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    Then the takeoff distance "418.0 m" is marked "ESTIMATED (CAA SSL 07)"
+    When the pilot opens the briefing pack
+    Then the briefing pack states "418.0 m"
+    And the briefing pack states "ESTIMATED (CAA SSL 07)"
+    And the briefing pack evidence is captured as "estimate-<width>"
+    And the downloaded briefing PDF marks "418.0 m" as "ESTIMATED (CAA SSL 07)"
 
     Examples:
       | width | height |

@@ -47,7 +47,7 @@ export type CorrectedOperationPresentation =
     /** Final distance over 50 ft against the declared runway length; never a go/no-go decision. */
     readonly comparison: RunwayComparison
   }
-  | { readonly operation: Operation; readonly title: string; readonly status: 'unavailable'; readonly reason: string }
+  | { readonly operation: Operation; readonly title: string; readonly status: 'unavailable'; readonly reason: string; /** Correction entry whose application left no valid distance. */ readonly rejected?: string }
 
 export type RunwayComparison = {
   readonly status: 'sufficient' | 'insufficient' | 'unavailable'
@@ -89,13 +89,13 @@ export function presentCorrectedOperation(
   lengthUnit?: LengthUnit,
 ): CorrectedOperationPresentation {
   const title = OPERATION_LABELS[operation]
-  const unavailable = (reason: string): CorrectedOperationPresentation => {
+  const unavailable = (reason: string, rejected?: string): CorrectedOperationPresentation => {
     const omissions = [
       ['Wind component', inputs.headwind, 'kt'], ['Runway slope', inputs.slope, '%'],
     ].flatMap(([label, value, unit]) => {
       return value!.trim() ? [`${label} ${value} ${unit} was not applied.`] : []
     })
-    return { operation, title, status: 'unavailable', reason: [reason, ...omissions, ...(runway ? ['The saved runway surface was not applied.'] : []), 'The selected safety factor was not applied. Do not use the uncorrected base distances for runway assessment; determine the applicable corrections and safety factor independently from the aircraft manual.'].join(' ') }
+    return { operation, title, status: 'unavailable', reason: [reason, ...omissions, ...(runway ? ['The saved runway surface was not applied.'] : []), 'The selected safety factor was not applied. Do not use the uncorrected base distances for runway assessment; determine the applicable corrections and safety factor independently from the aircraft manual.'].join(' '), ...(rejected ? { rejected } : {}) }
   }
   if (group?.status !== 'success') return unavailable('No base distance for this operation, so nothing can be corrected.')
   if (sources?.status !== 'assessed') return unavailable('Correction sources cannot be assessed for this profile. Distances stay uncorrected.')
@@ -194,18 +194,19 @@ export function presentCorrectedOperation(
     }
     return null
   }
+  const windField = windFactor !== null ? 'windFactor' : 'windAddend'
   const windFirst = pilotWind && inputs.windOrder === 'before-ground'
   if (windFirst) {
     const failure = applyWind()
-    if (failure) return unavailable(failure)
+    if (failure) return unavailable(failure, windField)
   }
   const groundOrder = inputs.groundOrder === 'slope-first' ? ['slope', 'surface'] as const : ['surface', 'slope'] as const
   for (const kind of groundOrder) {
-    if (!applyGroundCorrection(kind)) return unavailable(`Manual ${kind} correction produces an invalid distance.`)
+    if (!applyGroundCorrection(kind)) return unavailable(`Manual ${kind} correction produces an invalid distance.`, `${kind}${(kind === 'surface' ? surfaceFactor : slopeFactor) !== null ? 'Factor' : 'Addend'}`)
   }
   if (!windFirst) {
     const failure = applyWind()
-    if (failure) return unavailable(failure)
+    if (failure) return unavailable(failure, windField)
   }
   const manualFactor = rows.some((row) => row.selected && TECNAM_S9_SOURCE_IDS.includes(row.selected.id)) ? TECNAM_S9_RULES[operation].inServiceFactor : null
   const osf: OperationalSafetyFactorInput = { preset: safetyFactor.preset, pohMandatedFactor: manualFactor === null ? {} : { [operation]: manualFactor } }
@@ -253,7 +254,7 @@ export function presentCorrectedOperation(
       `Final value = corrected distance × safety factor ${formatFactorDown(factor)}, rounded up to whole metres.${manualFactor === null ? '' : ` The manual states ${manualFactor} as its in-service factor.`}`,
       ...(estimating ? [FSM_DISCLOSURE] : []),
       ...(estimating && runway.surface.depthCm !== undefined && runway.surface.snowType !== undefined && fsm.some((row) => row.correction === 'surface') && isSnowCondition(runway.surface.type, runway.surface.condition)
-        ? [`FSM 3/75 row ${runway.surface.snowType === 'powder' ? '6c (powder snow, maximum 8 cm): +25 %' : '6b (normal / moist snow, maximum 5 cm): +50 %'} on the ground roll for the pilot-selected ${runway.surface.snowType === 'powder' ? 'powder' : 'normal / moist'} snow of ${runway.surface.depthCm} cm. Type and depth are not measured or validated by AeroDash.`] : []),
+        ? [`FSM 3/75 ${runway.surface.type === 'grass' ? 'rows 5a (grass): +20 % then' : 'row'} ${runway.surface.snowType === 'powder' ? '6c (powder snow, maximum 8 cm): +25 %' : '6b (normal / moist snow, maximum 5 cm): +50 %'} on the ground roll for the pilot-selected ${runway.surface.snowType === 'powder' ? 'powder' : 'normal / moist'} snow of ${runway.surface.depthCm} cm. Type and depth are not measured or validated by AeroDash.`] : []),
       ...(estimating && runway.surface.depthCm !== undefined && !isSnowCondition(runway.surface.type, runway.surface.condition) && fsm.some((row) => row.correction === 'surface') && isDepthCondition(runway.surface.type, runway.surface.condition)
         ? [`FSM 3/75 row 6a (standing water or slush, maximum 1 cm): +30 % on the ground roll for the pilot-entered depth of ${runway.surface.depthCm} cm. The depth is not measured or validated by AeroDash.`] : []),
       ...(estimating && runway.surface.dampConfirmed && fsm.some((row) => row.correction === 'surface') && isDampGrassCondition(runway.surface.type, runway.surface.condition)
@@ -266,7 +267,7 @@ export function presentCorrectedOperation(
       ...(windFirst ? ['Pilot-entered wind correction is applied before the pilot-entered ground corrections and the safety factor, as selected; verify this order against the aircraft manual.'] : []),
       ...(windAddend !== null ? [`Pilot-entered additive wind correction ${windAddend} m for ${inputs.headwind} kt, source and section: ${windSource}. Applied to both distances ${windFirst ? 'before' : 'after'} ground corrections and before the safety factor. Source, applicability and ordering are unverified; independently check the aircraft manual.`] : []),
       ...(windFactor !== null ? [`Pilot-entered wind multiplier ${windFactor} for ${inputs.headwind} kt, source: ${windSource}. Applied to both distances. Source and applicability are not verified; independently check the manual and combined corrections.`] : []),
-      ...(missing.length ? [`Incomplete: no applicable correction applied for ${missing.join(', ')}.${missing.includes('wind') ? ` Wind component ${inputs.headwind} kt was not applied.` : ''}${missing.includes('surface') && operation === 'takeoff' && isSnowCondition(runway.surface.type, runway.surface.condition) ? ` The paved snow correction was not applied: FSM 3/75 covers it only for an explicitly selected snow type and depth above 0 and at most 5 cm (normal / moist) or 8 cm (powder); ${runway.surface.snowType === undefined ? 'no type' : `${runway.surface.snowType === 'powder' ? 'powder' : 'normal / moist'}`} and ${runway.surface.depthCm === undefined ? 'no depth' : `${runway.surface.depthCm} cm`} were entered.` : ''}${missing.includes('surface') && operation === 'takeoff' && !isSnowCondition(runway.surface.type, runway.surface.condition) && isDepthCondition(runway.surface.type, runway.surface.condition) ? ` The paved ${runway.surface.condition === 'slush' ? 'slush' : 'standing water'} correction was not applied: FSM 3/75 covers it only for an explicit depth above 0 and at most 1 cm${runway.surface.depthCm === undefined ? ', and none was entered' : `, and ${runway.surface.depthCm} cm was entered`}.` : ''}${missing.includes('surface') && operation === 'takeoff' && isDampGrassCondition(runway.surface.type, runway.surface.condition) ? ' The wet grass correction was not applied: FSM 3/75 covers it only after you confirm damp grass without standing water.' : ''}${missing.includes('slope') ? ` Runway slope ${inputs.slope} % was not applied.` : ''} Determine missing corrections independently from the aircraft manual.`] : []),
+      ...(missing.length ? [`Incomplete: no applicable correction applied for ${missing.join(', ')}.${missing.includes('wind') ? ` Wind component ${inputs.headwind} kt was not applied.` : ''}${missing.includes('surface') && operation === 'takeoff' && isSnowCondition(runway.surface.type, runway.surface.condition) ? ` The ${runway.surface.type} snow correction was not applied: FSM 3/75 covers it only for an explicitly selected snow type and depth above 0 and at most 5 cm (normal / moist) or 8 cm (powder); ${runway.surface.snowType === undefined ? 'no type' : `${runway.surface.snowType === 'powder' ? 'powder' : 'normal / moist'}`} and ${runway.surface.depthCm === undefined ? 'no depth' : `${runway.surface.depthCm} cm`} were entered.` : ''}${missing.includes('surface') && operation === 'takeoff' && !isSnowCondition(runway.surface.type, runway.surface.condition) && isDepthCondition(runway.surface.type, runway.surface.condition) ? ` The paved ${runway.surface.condition === 'slush' ? 'slush' : 'standing water'} correction was not applied: FSM 3/75 covers it only for an explicit depth above 0 and at most 1 cm${runway.surface.depthCm === undefined ? ', and none was entered' : `, and ${runway.surface.depthCm} cm was entered`}.` : ''}${missing.includes('surface') && operation === 'takeoff' && isDampGrassCondition(runway.surface.type, runway.surface.condition) ? ' The wet grass correction was not applied: FSM 3/75 covers it only after you confirm damp grass without standing water.' : ''}${missing.includes('slope') ? ` Runway slope ${inputs.slope} % was not applied.` : ''} Determine missing corrections independently from the aircraft manual.`] : []),
       ...result.notCredited.map((item) => `${fsm.some((row) => row.correction === (item === 'headwind' ? 'wind' : 'slope')) || (item === 'headwind' && estimating && !manual.some((row) => row.correction === 'wind')) ? FSM_NOT_CREDITED[item as FsmNotCredited] : NOT_CREDITED[item as S9NotCredited]} ${item === 'headwind' ? `Wind component ${inputs.headwind} kt` : `Runway slope ${inputs.slope} %`} was not applied.`),
       ...(operation === 'landing' && sourceId.startsWith('tecnam-s9-') ? ['The manual landing table exists for 650 kg only; lower masses use it unchanged.'] : []),
       'Check the applicable aircraft manual. This is not an operational approval or go/no-go decision.',

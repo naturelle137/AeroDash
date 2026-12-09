@@ -139,3 +139,34 @@ Feature: Offline manual runway entry
       | width | height |
       | 1440  | 1000   |
       | 390   | 844    |
+
+  Scenario Outline: UJ-C-002 Plan an unlisted strip with pilot-entered runway and obstacle
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" with a payload station and a fuel tank
+    And the pilot selects the imported aircraft "D-TEST" in Flight Prep
+    And the pilot loads "60" kg payload and "40" kg fuel and plans "20" kg trip fuel
+    Then the estimated arrival mass is "830.0 kg"
+    When the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    And the pilot saves an unlisted grass strip "Test family strip" runway "27" heading "270" with TORA "600" m and LDA "550" m
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
+    And the pilot enters landing headwind "0" kt and slope "0" %
+    Then the runway is labelled as a user-entered declaration
+    And the takeoff runway comparison is "Fits declared runway"
+    And the landing runway comparison is "Insufficient runway" with "Required 644 m · LDA 550.0 m"
+    And the landing correction evidence is captured as "unlisted-strip-<width>"
+    When the pilot enters an obstacle height "50" "ft" at distance "600" "m"
+    Then the unverified obstacle warning is shown
+    And the obstacle evidence is captured as "unlisted-strip-<width>"
+    When the pilot opens the briefing pack
+    Then the briefing pack states "Test family strip"
+    And the briefing pack states "User-entered, not airport-validated"
+    And the briefing pack states "WARNING: Unverified obstacle data in use"
+    And the briefing pack states "clearance cannot be determined"
+    And the briefing pack states "the final distance over 50 ft exceeds the declared LDA"
+    And the briefing pack evidence is captured as "unlisted-strip-<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |

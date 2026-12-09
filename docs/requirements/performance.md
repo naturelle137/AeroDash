@@ -80,6 +80,12 @@ While a performance result is assessed, the system shall show the density altitu
 
 **Status:** Implemented. The 5000 ft threshold is a software advisory, not an aircraft limit; density altitude is never used for table lookups. Tests: `frontend/src/core/logic/density-altitude.spec.ts`, `frontend/src/modules/performance/services/density-altitude-notification.spec.ts`.
 
+### REQ-PF-093: Extrapolated data notification
+
+While a result uses extrapolated data, the system shall emit a persistent, non-dismissible WARNING notification (`WARN-PF-004`).
+
+**Status:** Implemented. Tests: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+
 ### REQ-PF-012: Extrapolation Acknowledgment
 
 While a result uses extrapolated data, the system shall withhold acceptance of that result until explicit pilot acknowledgement.
@@ -138,7 +144,7 @@ When calculating performance, the system shall calculate Landing Distance from 5
 
 If the POH has no correction for a parameter, then the system shall use the applicable FSM 3/75 fallback defined in the [source contract](../architecture/performance-correction-sources.md#fsm-375-estimate-req-pf-021).
 
-**Status:** Partial. Take-off fallback is implemented for uphill slope, dry short grass, long grass, damaged turf, grass Wet after the pilot's explicit damp-grass confirmation (no standing water), paved standing water or slush with a pilot-entered depth above 0 and at most 1 cm, and paved snow with a pilot-selected type and depth (normal-moist up to 5 cm, powder up to 8 cm), compounded per the [source contract](../architecture/performance-correction-sources.md#combination-rule-stated-by-the-source); landing, wind and other surfaces without applicable manual corrections remain disclosed as uncorrected. Tests: `frontend/src/core/logic/performance.fsm-estimates.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
+**Status:** Partial. Take-off fallback is implemented for uphill slope, dry short grass, long grass, damaged turf, grass Wet after the pilot's explicit damp-grass confirmation (no standing water), paved standing water or slush with a pilot-entered depth above 0 and at most 1 cm, and snow on paved or grass runways with a pilot-selected type and depth (normal-moist up to 5 cm, powder up to 8 cm; on grass the pilot states snow rather than ice), compounded per the [source contract](../architecture/performance-correction-sources.md#combination-rule-stated-by-the-source); landing, wind and other surfaces without applicable manual corrections remain disclosed as uncorrected. Tests: `frontend/src/core/logic/performance.fsm-estimates.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
 
 ### REQ-PF-022: Whole-distance corrections
 

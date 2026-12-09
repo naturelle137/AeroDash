@@ -18,7 +18,7 @@ import { defaultSafetyFactors, emptyCorrectionInputs, presentCorrectedOperation 
 import { assessObstacle, describeGradient, describeObstacle, emptyObstacleInput, obstacleNotification } from '../services/obstacle-constraint'
 import { rejectedPerformanceEntries } from '../services/performance-input-validation'
 import { useValidationNotification, type RejectedField } from '@/shared/composables/useValidationNotification'
-import { presentOperationalAssessment, presentPerformance, type PerformancePresentation, type RunwayPresentation } from '../services/performance-presentation'
+import { presentOperationalAssessment, presentPerformance, SHOWN_WITH_VALUE_IDS, type PerformancePresentation, type RunwayPresentation } from '../services/performance-presentation'
 
 /** Everything outside this step that a result depends on. */
 export type PerformanceStepContext = {
@@ -91,18 +91,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   }
   watch(() => [units.preferences.fieldElevation, units.preferences.runwayDistance, obstacle.height.trim() === '', obstacle.distance.trim() === ''], applyObstacleUnits, { flush: 'sync' })
   const obstacleAssessment = computed(() => assessObstacle(obstacle))
-  useValidationNotification('performanceInput', 'Performance.Validation', () => [...viewRejected(), ...rejectedPerformanceEntries({
-    temperature: temperatureResolved.value.value,
-    method: pa.method.value,
-    direct: pa.direct.value,
-    draft: pa.draft,
-    effectiveDraft: pa.effectiveDraft.value,
-    derivation: pa.derivation.value,
-    corrections,
-    safetyFactors,
-    obstacle,
-    obstacleAssessment: obstacleAssessment.value,
-  })])
   const manualConfiguration = ref<ManualConfiguration>('')
   watch(() => JSON.stringify(ctx.value.profile), () => { manualConfiguration.value = '' }, { flush: 'sync' })
 
@@ -259,6 +247,9 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     return group?.status === 'success' && group.extrapolated && !extrapolationAcknowledged.value ? null : group
   }
 
+  const corrected = computed(() => current.value ? OPERATIONS.map((operation) => presentCorrectedOperation(
+    operation, groupOf(operation), sources.value, runwayFacts.value, corrections[operation], availableM.value, safetyFactors[operation], units.preferences.runwayDistance)) : [])
+
   const presentation = computed<PerformancePresentation>(() => {
     const { ready, notReadyReason, profile, category, takeoff, landing } = ctx.value
     return presentPerformance({
@@ -303,14 +294,27 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
       lengthUnit: units.preferences.runwayDistance,
       runway: runwayPresentation.value,
       operational: presentOperationalAssessment(sources.value, !ready ? notReadyReason : 'Select an aircraft profile.'),
-      corrected: current.value ? OPERATIONS.map((operation) => presentCorrectedOperation(
-        operation, groupOf(operation), sources.value, runwayFacts.value, corrections[operation], availableM.value, safetyFactors[operation], units.preferences.runwayDistance)) : [],
+      corrected: corrected.value,
     })
   })
 
+  useValidationNotification('performance', 'Performance.Validation', () => [...viewRejected(), ...rejectedPerformanceEntries({
+    temperature: temperatureResolved.value.value,
+    method: pa.method.value,
+    direct: pa.direct.value,
+    draft: pa.draft,
+    effectiveDraft: pa.effectiveDraft.value,
+    derivation: pa.derivation.value,
+    corrections,
+    correctionRequired: { takeoff: !!runwayFacts.value && sources.value?.status === 'assessed' && groupOf('takeoff')?.status === 'success', landing: !!runwayFacts.value && sources.value?.status === 'assessed' && groupOf('landing')?.status === 'success' },
+    safetyFactors,
+    obstacle,
+    obstacleAssessment: obstacleAssessment.value,
+  }), ...corrected.value.flatMap((item) => item.status === 'unavailable' && item.rejected ? [{ field: `performance.${item.operation}.${item.rejected}`, code: 'OUT_OF_RANGE' as const }] : [])], () => presentation.value.notifications)
+
   const annotationWarnings = computed(() => [...new Set([
     ...pa.warnings.value, ...temperatureWarnings.value,
-    ...presentation.value.notifications.filter(n => n.severity !== 'INFO').map(n => `${n.id} · ${n.message}`),
+    ...presentation.value.notifications.filter(n => n.severity !== 'INFO' && !SHOWN_WITH_VALUE_IDS.includes(n.id)).map(n => `${n.id} · ${n.message}`),
     ...(presentation.value.extrapolation ? [presentation.value.extrapolation.warning] : []),
     ...presentation.value.corrected.flatMap(item => item.status === 'applied' ? [
       ...(item.safetyFactorWarning ? [`${item.title}: ${item.safetyFactorWarning}`] : []),

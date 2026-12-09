@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
@@ -96,6 +97,7 @@ const conditionOptions = computed(() => {
   return type === 'paved' || type === 'unpaved' || type === 'grass' ? SURFACE_CONDITIONS[type] : []
 })
 const showSnowType = computed(() => isSnowCondition(runway.draft.surfaceType, runway.draft.surfaceCondition))
+const grassSnow = computed(() => showSnowType.value && runway.draft.surfaceType === 'grass')
 const showDamp = computed(() => isDampGrassCondition(runway.draft.surfaceType, runway.draft.surfaceCondition))
 const showDepth = computed(() => isDepthCondition(runway.draft.surfaceType, runway.draft.surfaceCondition))
 const conditionLabel = computed(() => {
@@ -322,6 +324,7 @@ if (!runway.loaded) runway.load()
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-asda">ASDA — accelerate-stop distance available (optional)</label>
+          <InfoPopover term="asda" />
           <input id="manual-runway-asda" v-model="runway.draft.asda" type="text" inputmode="decimal"
             :aria-invalid="!!error('asda')" :aria-describedby="describedBy('asda')" />
         </div>
@@ -338,6 +341,7 @@ if (!runway.loaded) runway.load()
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-slope">Declared runway slope (optional, %)</label>
+          <InfoPopover term="runwaySlope" context="Declared" />
           <input id="manual-runway-slope" v-model="runway.draft.slope" type="text" inputmode="decimal"
             :aria-invalid="!!error('slope')" :aria-describedby="describedBy('slope')" />
         </div>
@@ -398,9 +402,10 @@ if (!runway.loaded) runway.load()
         <div v-if="showSnowType" class="field">
           <label for="manual-runway-snow-type">Snow type</label>
           <select id="manual-runway-snow-type" v-model="runway.draft.snowType" :aria-invalid="!!error('snowType')" :aria-describedby="describedBy('snowType')">
-            <option value="">Select snow type</option>
-            <option v-for="option in SNOW_TYPES" :key="option.value" :value="option.value">{{ option.label }}</option>
+            <option value="">{{ grassSnow ? 'Ice or not stated (no estimate)' : 'Select snow type' }}</option>
+            <option v-for="option in SNOW_TYPES" :key="option.value" :value="option.value">{{ grassSnow ? `Snow, not ice: ${option.label.toLowerCase()}` : option.label }}</option>
           </select>
+          <p v-if="grassSnow" class="hint">Choose a snow type only if the cover is snow, not ice.</p>
         </div>
         <div v-if="showDamp" class="field">
           <label for="manual-runway-damp-confirmed">
