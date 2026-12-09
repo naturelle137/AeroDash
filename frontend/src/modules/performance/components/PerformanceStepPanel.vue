@@ -9,6 +9,7 @@ import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { describeGradient, OBSTACLE_SCOPE, OBSTACLE_UNITS } from '../services/obstacle-constraint'
 import { SAFETY_FACTOR_PRESETS } from '../services/corrected-distances'
+import { SHOWN_WITH_VALUE_IDS } from '../services/performance-presentation'
 import type { PerformanceStep } from '../composables/performance-step'
 
 // Without a Weather card on the page (standalone lookup) the override fields start open and carry no Weather link.
@@ -20,8 +21,8 @@ const hasManualCorrections = (operation: 'takeoff' | 'landing') => MANUAL_CORREC
 // Without a base distance the uncorrected group already states why; repeating it per operation adds only text.
 const shownCorrected = computed(() => presentation.value.corrected.filter(item => presentation.value.groups.some(group => group.id === item.operation && group.status === 'success')))
 const obstacleWarning = computed(() => presentation.value.notifications.find(note => note.id === 'WARN-PF-001'))
-// WARN-PF-001 renders at the obstacle entry and WARN-PF-002 beside each operation's safety factor.
-const listedNotifications = computed(() => presentation.value.notifications.filter(note => note.id !== 'WARN-PF-001' && note.id !== 'WARN-PF-002'))
+// WARN-PF-001 renders at the obstacle entry, WARN-PF-002 beside each operation's safety factor, and range and extrapolation warnings beside their values.
+const listedNotifications = computed(() => presentation.value.notifications.filter(note => note.id !== 'WARN-PF-001' && note.id !== 'WARN-PF-002' && !SHOWN_WITH_VALUE_IDS.includes(note.id)))
 const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obstacle-${field}-error`, ...(obstacleWarning.value ? ['performance-obstacle-warning'] : [])].join(' ')
 </script>
 
@@ -55,6 +56,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       </AdvancedSection>
       <AdvancedSection summary="Runway slope (optional)" :active="!!corrections[operation].slope.trim() || !!declaredSlope">
       <div><label>Runway slope (%, positive = uphill)<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
+        <InfoPopover term="runwaySlope" :context="operation" />
         <InputHelp :label="`${operation === 'takeoff' ? 'Takeoff' : 'Landing'} runway slope`">Enter runway slope in percent in the direction of use: positive uphill, negative downhill, and zero for level.</InputHelp>
         <template v-if="declaredSlope">
           <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">Use declared slope {{ declaredSlope.label }} for {{ operation }}</button>
@@ -113,6 +115,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
         {{ presentation.reason }}</p>
       <section v-if="presentation.extrapolation" class="extrapolation" aria-label="Extrapolated data" data-extrapolation>
         <p role="alert"><strong>EXTRAPOLATED DATA</strong>: {{ presentation.extrapolation.warning }}</p>
+        <InfoPopover term="boundedExtrapolation" />
         <ul class="scope"><li v-for="line in presentation.extrapolation.details" :key="line">{{ line }}</li></ul>
         <label class="acknowledge"><input id="performance-extrapolation-ack" v-model="extrapolationAcknowledged" type="checkbox" />
           Pilot-in-Command acknowledges extrapolated data</label>
@@ -129,7 +132,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
           <dl class="distances">
             <div v-for="row in item.rows" :key="row.label">
               <dt>{{ row.label }}</dt>
-              <dd>{{ row.factored }}<small class="note">Raw {{ row.raw }} · corrected {{ row.corrected }} · final incl. safety factor</small></dd>
+              <dd>{{ row.factored }}<InfoPopover v-if="row.factored.includes('ESTIMATED (FSM 3/75)')" term="fsmEstimate" :context="`${item.title}: ${row.label}`" /><InfoPopover v-if="row.factored.includes('ESTIMATED (CAA SSL 07)')" term="caaEstimate" :context="`${item.title}: ${row.label}`" /><small class="note">Raw {{ row.raw }} · corrected {{ row.corrected }} · final incl. safety factor</small></dd>
             </div>
           </dl>
           <p>Safety factor: {{ item.safetyFactor }}</p>
@@ -140,6 +143,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
             <strong>{{ item.comparison.status === 'insufficient' ? 'CRIT-PF-002: Insufficient runway' : item.comparison.status === 'sufficient' ? 'Fits declared runway' : 'Runway comparison unavailable' }}</strong>:
             {{ item.comparison.summary }} Required {{ item.comparison.required }} · {{ item.comparison.availableLabel }}
             {{ item.comparison.available }} · margin {{ item.comparison.margin }}.</p>
+          <InfoPopover term="runwayMargin" :context="item.title" />
           <ul class="scope"><li v-for="note in item.notes" :key="note">{{ note }}</li></ul>
         </template>
       </section>
@@ -154,7 +158,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
         <dl v-else class="distances">
           <div v-for="row in group.rows" :key="row.label">
             <dt>{{ row.label }}</dt>
-            <dd :class="{ warned: row.warnings?.length }">{{ row.value }}<small v-for="warning in row.warnings" :key="warning" class="note">{{ warning }}</small><small v-if="row.note" class="note">{{ row.note }}</small></dd>
+            <dd :class="{ warned: row.warnings?.length }">{{ row.value }}<small v-for="warning in row.warnings" :key="warning" class="note">{{ warning }}</small><small v-if="row.note" class="note">{{ row.note }}<InfoPopover v-if="row.note.includes('ESTIMATED (CAA SSL 07)')" term="caaEstimate" :context="`${group.title}: ${row.label} raw`" /></small></dd>
           </div>
         </dl>
       </div>
