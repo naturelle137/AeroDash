@@ -610,10 +610,11 @@ it('asks for the supported ranges only while a lookup is blocked or extrapolated
     expect(step.rangeAttention.value).toBe(true)
     step.pa.direct.value = ''
     expect(step.rangeAttention.value).toBe(false)
-    context.profile = { ...testPohAircraft(), status: 'draft' }
-    expect(step.rangeAttention.value).toBe(true)
-    context.profile = { ...testPohAircraft(), performanceProfiles: [] }
-    expect(step.rangeAttention.value).toBe(true)
+    for (const profile of [{ ...testPohAircraft(), status: 'draft' as const }, { ...testPohAircraft(), performanceProfiles: [] }]) {
+      context.profile = profile
+      expect(step.rangeAttention.value).toBe(true)
+    }
+    expect(usePerformanceStep(() => context).rangeAttention.value).toBe(false)
   })
   scope.stop()
 })

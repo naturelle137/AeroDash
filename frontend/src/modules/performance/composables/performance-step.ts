@@ -12,7 +12,7 @@ import { resolveScalar } from '@/core/logic/weather-inputs'
 import { usePressureAltitudeInput } from './pressure-altitude-input'
 import { useRangeConfirmation } from './range-confirmation'
 import { TEMPERATURE_ADVISORY_C } from '@/core/logic/pressure-altitude'
-import { assessPerformance, inspectTables, parseLookupNumber, type MassSource, type PerformanceAssessment, verificationBlock } from '../services/poh-inspection'
+import { assessPerformance, inspectTables, parseLookupNumber, type MassSource, type PerformanceAssessment } from '../services/poh-inspection'
 import { OPERATION_LABELS } from '../services/correction-source-messages'
 import { defaultSafetyFactors, emptyCorrectionInputs, presentCorrectedOperation } from '../services/corrected-distances'
 import { assessObstacle, describeGradient, describeObstacle, emptyObstacleInput, obstacleNotification } from '../services/obstacle-constraint'
@@ -158,11 +158,11 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   })
   const current = computed(() => result.value?.key === inputKey.value ? result.value : null)
   const tables = computed(() => ctx.value.profile ? inspectTables(ctx.value.profile) : null)
+  // 'input' and 'profile' mean no lookup was attempted yet.
   const rangeAttention = computed(() => {
-    // A blocked profile opens the section before any condition is entered.
-    if (tables.value && (tables.value.status === 'blocked' || verificationBlock(tables.value, new Date()))) return true
     const assessment = current.value?.assessment
-    return assessment?.status === 'assessed' && [assessment.takeoff, assessment.landing].some(group =>
+    if (assessment?.status === 'blocked') return assessment.reason === 'draft' || assessment.reason === 'tables'
+    return !!assessment && [assessment.takeoff, assessment.landing].some(group =>
       group.status === 'success' ? group.extrapolated : group.massKg !== null)
   })
 
