@@ -35,7 +35,9 @@ When('the pilot reopens Flight Prep offline', async ({ page, context }) => {
 })
 
 Then('online forecast data is unavailable', async ({ page }) => {
-  await expect(page.getByRole('region', { name: 'Time-specific forecast' }).getByRole('status')).toContainText('Browser offline')
+  const forecast = page.getByRole('region', { name: 'Time-specific forecast' })
+  await forecast.locator('details', { hasText: 'US airport forecast (optional)' }).first().evaluate(item => { (item as HTMLDetailsElement).open = true })
+  await expect(forecast.getByRole('status')).toContainText('Browser offline')
 })
 
 When('the pilot prepares mass, fuel and manual runway performance offline', async ({ page }) => {

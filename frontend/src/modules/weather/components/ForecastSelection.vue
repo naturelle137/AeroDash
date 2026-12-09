@@ -278,6 +278,7 @@ function apply(field: WeatherField): void {
     <label v-if="ambiguousFlightTime"><input v-model="confirmFlightTime" type="checkbox" /> This flight time occurs twice during a clock change. The browser uses {{ new Date(time).toISOString() }}; I checked this UTC time.</label>
     <p v-if="time && !validLocalTime(time)" role="alert">Selected local time does not exist in the device time zone; check the clock change.</p>
     <p v-if="time && Number.isFinite(Date.parse(time)) && Date.parse(time) <= now">Selected time has passed; pilot-entered forecast values are outdated.</p>
+    <AdvancedSection summary="US airport forecast (optional)" :active="!!forecast" stack>
     <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieve">Retrieve US forecast</button>
     <p role="status" aria-live="polite">{{ online ? forecastMessage : 'Browser offline: forecast retrieval is unavailable.' }}</p>
     <div v-if="forecast" class="stack">
@@ -287,6 +288,7 @@ function apply(field: WeatherField): void {
       <button type="button" :disabled="!selectionValid || stale || !forecast.values.wind" @click="applyRetrieved('wind')">Replace wind: US forecast</button>
       <InputHelp label="US forecast sources">Sources: NOAA/NWS Aviation Weather Center, National Weather Service and FAA.</InputHelp>
     </div>
+    </AdvancedSection>
     <AdvancedSection summary="Model forecasts by coordinates (optional)" :active="!!latitude || !!longitude || !!globalForecast">
       <div class="stack">
         <div class="fields">
@@ -338,9 +340,9 @@ function apply(field: WeatherField): void {
         </div>
       </div>
     </AdvancedSection>
-    <p>Official forecast QNH is unavailable from these services.</p>
-    <button type="button" @click="focusQnh">Enter aviation QNH manually</button>
     <AdvancedSection summary="Pilot-entered forecast values (optional)" :active="pilotEntryActive">
+      <p>Official forecast QNH is unavailable from these services.</p>
+      <button type="button" @click="focusQnh">Enter aviation QNH manually</button>
       <div class="stack">
         <InputHelp label="Pilot-entered forecast values">Obtain aviation QNH from an authorised source and enter it here; do not substitute model sea-level pressure. Wind direction is true; gusts are not applied. Values require a future time and are applied only when selected. QNH entries and their source details are kept separately for each unit; switching units does not convert the entry. Optional QNH validity: enter both local times; the selected flight time must be within the interval (end excluded). The pilot declares and verifies this interval.</InputHelp>
         <div class="fields">
