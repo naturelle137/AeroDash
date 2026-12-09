@@ -105,7 +105,7 @@ const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 6, words: 172 },
   'prep-card-fuel': { fields: 1, words: 53 },
   'prep-card-performance': { fields: 12, words: 260 },
-  'prep-card-weather': { fields: 12, words: 113 },
+  'prep-card-weather': { fields: 12, words: 105 },
 }
 
 Then('each Flight Prep section shows at most its budgeted fields and words', async ({ page, $testInfo }) => {
@@ -115,6 +115,11 @@ Then('each Flight Prep section shows at most its budgeted fields and words', asy
     expect.soft(measured[id].fields, `${id} visible fields`).toBeLessThanOrEqual(budget.fields)
     expect.soft(measured[id].words, `${id} words`).toBeLessThanOrEqual(budget.words)
   }
+  const weather = page.locator('#prep-card-weather')
+  const row = await Promise.all([weather.locator('#weather-icao'), weather.getByRole('button', { name: 'Check METAR', exact: true }), weather.getByRole('button', { name: 'Check TAF', exact: true })].map((control) => control.boundingBox()))
+  expect(new Set(row.map((box) => Math.round(box!.y))).size, 'station field and both check buttons share one row').toBe(1)
+  expect(row[2]!.x + row[2]!.width, 'station row fits the viewport').toBeLessThanOrEqual(page.viewportSize()!.width)
+  await expect(weather.getByText('TAF forecast')).toHaveCount(0)
   // Tall viewport keeps sticky bars from covering the stitched card captures.
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 4000 })
   for (const id of ['prep-card-mb', 'prep-card-fuel', 'prep-card-weather', 'prep-card-performance']) {

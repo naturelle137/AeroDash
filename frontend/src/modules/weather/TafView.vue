@@ -18,6 +18,8 @@ onMounted(() => window.addEventListener('offline', offline))
 
 const icao = ref('')
 const message = ref('Enter a station to retrieve a TAF.')
+// The embedded card stays hidden until a retrieval was started; the panel states the empty state once.
+const started = ref(!props.embedded)
 const report = ref<{ raw: string; station: string; issued: string; from: string; to: string; start: number; end: number; body: string } | null>(null)
 const loading = ref(false)
 const now = ref(Date.now())
@@ -50,6 +52,7 @@ function matchesPeriod(time: number, day: string, hour: string): boolean {
 }
 
 async function check(): Promise<void> {
+  started.value = true
   clearReport()
   const currentRequest = request
   const station = (props.embedded ? props.station ?? '' : icao.value).trim().toUpperCase()
@@ -82,7 +85,7 @@ defineExpose({ check, loading })
 <template>
   <component :is="embedded ? 'div' : 'main'" :class="{ 'weather-view': !embedded }">
     <h1 v-if="!embedded">Weather</h1>
-    <section aria-labelledby="taf-heading">
+    <section v-if="started" aria-labelledby="taf-heading">
       <div class="help-head"><h2 id="taf-heading">TAF forecast</h2>
         <InputHelp :label="infoTerm('taf').label">{{ infoTerm('taf').explanation }} Applicable liquid precipitation may suggest Wet for the matching runway in Flight Prep. Verify the actual condition; manual and saved choices take precedence. An eligible forecast wind for the selected station and flight time can be copied to Flight Prep only when you choose to replace it. Copied wind is retrieved and unverified. Temperature and QNH are not taken from the TAF.</InputHelp></div>
       <p v-if="!embedded">For education and situational awareness only, not an official briefing or a go/no-go authority. Obtain required weather from an authorised briefing source.</p>
