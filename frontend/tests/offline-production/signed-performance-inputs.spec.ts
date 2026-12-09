@@ -8,9 +8,9 @@ test('signed wind and slope inputs accept keyboard entry in both phases', async 
   await page.getByTestId('disclaimer-gate-accept').click()
 
   for (const phase of ['Takeoff', 'Landing']) {
-    const group = page.getByRole('group', { name: `${phase} wind and slope` })
+    const group = page.getByRole('group', { name: 'Wind and slope', exact: true })
     for (const label of ['Headwind component (kt, negative = tailwind)', 'Runway slope (%, positive = uphill)']) {
-      const input = group.getByLabel(label)
+      const input = group.getByLabel(`${phase} ${label.toLowerCase()}`)
       await expect(input).toHaveAttribute('inputmode', 'text')
       await input.focus()
       await page.keyboard.type('-1.5')

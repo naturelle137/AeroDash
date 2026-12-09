@@ -57,10 +57,28 @@ describe('temperature entered once in Weather', () => {
     step.corrections.landing.headwind = '-3'
     await nextTick()
     expect(isOpen(section('Temperature override')[0]!)).toBe(true)
-    const [takeoff, landing] = section('Headwind override')
-    expect([isOpen(takeoff!), isOpen(landing!)]).toEqual([false, true])
+    expect(isOpen(section('Wind and slope overrides')[0]!)).toBe(true)
     expect(view.get('[data-headwind-used="takeoff"]').text()).toContain('Not entered')
     expect(view.get('[data-headwind-used="landing"]').text()).toContain('-3 kt (override)')
+  })
+
+  it('shows one wind and slope group and opens for each correction', async () => {
+    const { view, step, section } = render()
+    const group = view.findAll('fieldset').filter(field => field.get('legend').text() === 'Wind and slope')
+    expect(group).toHaveLength(1)
+    const fold = section('Wind and slope overrides')[0]!
+    expect(isOpen(fold)).toBe(false)
+    expect(group[0]!.text()).toContain('Not entered (Weather wind not applied)')
+    for (const operation of ['takeoff', 'landing'] as const) {
+      for (const field of ['headwind', 'slope'] as const) {
+        await view.get(`#performance-${operation}-${field}`).setValue('2')
+        expect(step.corrections[operation][field]).toBe('2')
+        expect(fold.get('summary').text()).toContain('active')
+        expect(isOpen(fold)).toBe(true)
+        expect(group[0]!.text()).toContain(field === 'headwind' ? '2 kt (override)' : '2 % (override)')
+        await view.get(`#performance-${operation}-${field}`).setValue('')
+      }
+    }
   })
 
   it('never feeds the Weather wind into the headwind correction', () => {
@@ -80,6 +98,7 @@ describe('temperature entered once in Weather', () => {
   it('starts the override open without a Weather link when no Weather card is on the page', () => {
     const { view, section } = render(false)
     expect(isOpen(section('Temperature override')[0]!)).toBe(true)
+    expect(isOpen(section('Wind and slope overrides')[0]!)).toBe(true)
     expect(view.find('.weather-link').exists()).toBe(false)
   })
 })
