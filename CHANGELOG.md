@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2-alpha] - 2026-12-09
+
+### Added
+
+- Estimate the takeoff ground roll for snow on grass (FSM 3/75) once you state snow rather than ice and enter its type and depth.
+- Explain runway and performance estimates with English and German contextual help.
+
+### Fixed
+
+- The Briefing Pack marks typed performance and wind inputs, and results derived from imported loading, `[UNVERIFIED]` inline even with a verified profile (#1453).
+- A typed wind-panel runway heading or applied magnetic variation now asks for the unverified-data acknowledgement before save, export and print (#1453).
+- Flight Prep summary now lists Performance out-of-range (`WARN-UI-001`) and extrapolated-data (`WARN-PF-004`) warnings while they apply.
+- Show Performance input validation failures on the Performance screen.
+
 ## [0.7.1-alpha] - 2026-12-07
 
 ### Fixed
