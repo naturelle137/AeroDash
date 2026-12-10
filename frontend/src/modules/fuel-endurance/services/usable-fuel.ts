@@ -65,7 +65,7 @@ export function usableFuelForPlanning(
     ) {
       return {
         ok: false,
-        reason: `${tank.name}: enter a finite tank load between unusable fuel and the tank limit.`,
+        reason: `${tank.name}: enter a tank load between unusable fuel and the tank limit.`,
       }
     }
     const unusableKg = normalizeFuelQuantityToKg(
