@@ -304,7 +304,7 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await page.getByRole('button', { name: 'Continue anyway', exact: true }).click()
   await expect(performance).toContainText('Draft profile')
 
-  await expect(performance).toContainText('require exactly one table')
+  await expect(performance).toContainText('No takeoff table')
   await expect(takeoff.locator('dd')).toHaveCount(0)
   await expect(preferences.getByLabel('Field elevation', { exact: true })).toHaveValue('m')
   await expect(preferences.getByLabel('Declared runway distances', { exact: true })).toHaveValue('ft')
