@@ -238,35 +238,35 @@ describe('lookup fuel tank total-moment M&B in the store', () => {
     [
       'unknown tank unit',
       (p: AircraftContext) => (p.loadPoints[0]!.unit = 'bucket'),
-      'UNSUPPORTED_UNIT',
+      'An explicit supported tank unit and fuel type are required',
     ],
     [
       'unknown fuel type',
       (p: AircraftContext) => (p.loadPoints[0]!.fuelTank!.permissibleFuelTypes = ['Mystery']),
-      'UNSUPPORTED_UNIT',
+      'An explicit supported tank unit and fuel type are required',
     ],
     [
       'negative raw knot',
       (p: AircraftContext) => (p.loadPoints[0]!.armLookup[0]!.massOrVolume = -1),
-      'INVALID_GEOMETRY',
+      'Fuel moment table needs at least two finite points',
     ],
     [
       'unsorted knots',
       (p: AircraftContext) => p.loadPoints[0]!.armLookup.reverse(),
-      'INVALID_GEOMETRY',
+      'Fuel moment table needs at least two finite points',
     ],
     [
       'singleton table',
       (p: AircraftContext) => p.loadPoints[0]!.armLookup.splice(0, 3),
-      'INVALID_GEOMETRY',
+      'Fuel moment table needs at least two finite points',
     ],
     [
       'table missing unusable coverage',
       (p: AircraftContext) => p.loadPoints[0]!.armLookup.splice(0, 2),
-      'LOOKUP_OUT_OF_RANGE',
+      'Fuel moment table must cover both unusable fuel',
     ],
-    ['fixed arm plus lookup', (p: AircraftContext) => (p.loadPoints[0]!.arm = 1), 'NOT_ALLOWED'],
-  ])('blocks %s with a visible validation error', (_label, mutate, code) => {
+    ['fixed arm plus lookup', (p: AircraftContext) => (p.loadPoints[0]!.arm = 1), '(NOT_ALLOWED)'],
+  ])('blocks %s with a visible validation error', (_label, mutate, text) => {
     const store = useMassBalanceStore()
     const p = profile(row('nonzero-u-burn-20'))
     mutate(p)
@@ -274,7 +274,7 @@ describe('lookup fuel tank total-moment M&B in the store', () => {
     expect(store.lastResult).toBeNull()
     expect(store.uiState).toBe('ERROR_CRITICAL')
     expect(store.notifications).toContainEqual(
-      expect.objectContaining({ id: 'ERR-SYS-001', message: expect.stringContaining(`(${code})`) }),
+      expect.objectContaining({ id: 'ERR-SYS-001', message: expect.stringContaining(text) }),
     )
   })
 
