@@ -469,6 +469,18 @@ When displaying supported table ranges, the system shall apply REQ-UQ-003/004 pr
 
 **Status:** Implemented. Test: `frontend/src/modules/performance/views/PerformanceView.spec.ts`.
 
+### REQ-PF-094: Identical supported ranges
+
+When all four phase tables share identical raw mass, pressure-altitude and temperature bounds, the system shall display those ranges once under "All four tables".
+
+**Status:** Implemented. Test: `frontend/src/modules/performance/views/PerformanceView.spec.ts`.
+
+### REQ-PF-095: Supported range fold
+
+While supported table ranges are folded, when a lookup is blocked by the profile or tables or is extrapolated or refused, the system shall open the fold.
+
+**Status:** Implemented. Tests: `frontend/src/modules/performance/views/PerformanceView.spec.ts`, `frontend/tests/offline-production/performance-ranges.spec.ts`.
+
 ### REQ-PF-081: Explicit P208 manual configuration
 
 If the pilot has not selected an applicable P208 manual configuration, then the system shall leave its correction sources unsupported.
