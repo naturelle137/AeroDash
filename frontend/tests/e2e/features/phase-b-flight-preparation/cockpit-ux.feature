@@ -95,6 +95,22 @@ Feature: Clear flight preparation guidance
       | 390   |
       | 1440  |
 
+  Scenario Outline: Manual wind components stay folded until a wind exists
+    Given the cockpit viewport width is <width>
+    And the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-ECSM"
+    Then the manual wind components fold is collapsed
+    When the pilot enters temperature "15", wind from "330" at "20" kt and QNH "1013" in Weather
+    Then the manual wind components fold is open and labelled advisory only
+    When the pilot starts a new flight preparation
+    And the pilot selects aircraft "D-ECSM"
+    Then the manual wind components fold is open and labelled advisory only
+    Examples:
+      | width |
+      | 390   |
+      | 1440  |
+
   Scenario Outline: Load station steppers stay usable on narrow screens
     Given the cockpit viewport width is <width>
     And the fleet holds the synthetic Mass & Balance test aircraft

@@ -1,0 +1,1 @@
+- Cover the folded Flight Prep wind panel with draft-restore and wind-limit notice tests.

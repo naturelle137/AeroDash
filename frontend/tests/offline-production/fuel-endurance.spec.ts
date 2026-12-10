@@ -130,7 +130,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   const results = page.getByRole('region', { name: 'Fuel planning results' })
   const arrival = page.getByRole('region', { name: 'Estimated trip arrival', exact: true })
   await expect(card.getByTestId('usable-fuel')).toHaveText(
-    'Usable fuel ⓘ: 40.0 kg. Excluded unusable fuel: 10.0 kg.',
+    'Usable fuel ⓘ 40.0 kg · unusable 10.0 kg excluded',
     { useInnerText: true },
   )
   await card.getByLabel('Planning method').selectOption('duration')
@@ -534,8 +534,8 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   // (1270 − (150 − 105)) / 600 kg·m/kg
   await expect(masses()).toHaveText(['610.0 kg', '10.0 kg', '600.0 kg', '40.0 kg'])
   await expect(card.getByTestId('arrival-cg')).toHaveText('2.042 m')
-  await expect(arrival).toContainText('covers the current load')
-  await expect(results).toContainText('table moment at the takeoff load minus the table moment')
+  await card.getByLabel('Fuel planning help').click()
+  await expect(card.locator('details.input-help')).toContainText('A lookup table must ascend from zero and cover the load.')
   await expect(page.getByRole('alert').filter({ hasText: 'CG Out of Envelope' })).toBeVisible()
   await shot('lookup-duration-partial-offline')
   await trip.fill('0')
