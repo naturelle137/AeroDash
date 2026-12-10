@@ -29,7 +29,7 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
       <span v-if="method && density?.ok" data-testid="fuel-density-used"> · {{ density.densityKgPerL }} kg/L {{ density.fuelType }}</span>
     </p>
     <p v-else role="status">{{ fuel.reason }}</p>
-    <p role="status" data-testid="trip-path">Burn path: {{ pathAssessment.replace(/\.$/, '') }}.</p>
+    <p v-if="fuel.ok" role="status" data-testid="trip-path">Burn path: {{ pathAssessment.replace(/\.$/, '') }}.</p>
     <fieldset :disabled="!fuel.ok" aria-labelledby="fe-plan-legend">
       <legend class="help-head"><span id="fe-plan-legend">Manual fuel plan</span>
         <InfoPopover term="fuelPlan" />
