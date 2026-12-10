@@ -446,12 +446,14 @@ it('locks the shared station while the TAF request is pending', async () => {
   view.unmount()
 })
 
-it('states one empty-state line and hides the TAF card until a TAF retrieval starts', async () => {
+it('shows no station hint or TAF card before any request', async () => {
   vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
   const view = mount(WeatherPanel)
-  expect(view.text().split('Enter a station to retrieve').length - 1).toBe(1)
-  expect(view.text()).toContain('Enter a station to retrieve METAR or TAF.')
+  expect(view.get('[role=status]').text()).toBe('')
+  expect(view.text()).not.toContain('Enter a station')
   expect(view.text()).not.toContain('TAF forecast')
+  await view.get('form').trigger('submit')
+  expect(view.get('[role=status]').text()).toBe('Enter a four-letter ICAO station code.')
   await view.get('#weather-icao').setValue('EDDF')
   await view.findAll('button').find(button => button.text() === 'Check TAF')!.trigger('click')
   expect(view.text()).toContain('TAF forecast')

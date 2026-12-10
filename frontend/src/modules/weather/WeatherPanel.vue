@@ -79,7 +79,7 @@ function useManualMetar(): void {
 }
 const icao = ref('')
 const tafView = ref<InstanceType<typeof TafView> | null>(null)
-const message = ref('Enter a station to retrieve METAR or TAF.')
+const message = ref('')
 const report = ref<{ raw: string; station: string; time: string; stale: boolean } | null>(null)
 const loading = ref(false)
 let expiry: ReturnType<typeof setTimeout> | undefined
@@ -254,6 +254,8 @@ p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
 form { display: grid; gap: .4rem; }
 .entry { display: flex; flex-wrap: wrap; gap: .5rem; }
 .station-row { flex-wrap: wrap; }
+/* The empty live region stays mounted for announcements without taking a grid gap. */
+p[role="status"]:empty { position: absolute; }
 .station-row input { flex: 0 1 5.5rem; min-width: 4.5rem; }
 .station-row button { flex: 0 0 auto; padding-inline: .6rem; white-space: nowrap; }
 .taf-applicable { display: grid; gap: .5rem; justify-items: start; }
