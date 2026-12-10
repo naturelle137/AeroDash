@@ -412,3 +412,14 @@ it.each(['takeoff', 'landing'])('offers a minus-capable keyboard for %s headwind
     expect(view.get(`#performance-${operation}-${name}`).attributes('inputmode')).toBe('text')
   }
 })
+
+it('puts the profile select first, links Fleet in one line and keeps the verification limit', async () => {
+  const view = await mountReady()
+  expect(view.get('header').findAll('p:not(.eyebrow)').map((item) => item.text()))
+    .toEqual(['Uncorrected table distances from your aircraft tables, with no flight approval.'])
+  const section = view.get('[aria-labelledby="aircraft-heading"]')
+  expect(section.element.children[1]!.getAttribute('for')).toBe('performance-aircraft')
+  expect(section.find('router-link-stub[to="/fleet"]').exists()).toBe(true)
+  expect(section.text()).toContain('Verified records user review, not aviation certification or operational validation')
+  expect(section.text()).not.toContain('Import an aircraft exchange JSON')
+})
