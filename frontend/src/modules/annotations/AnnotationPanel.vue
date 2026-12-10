@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { useAnnotationStore } from './annotation.store'
 import { ANNOTATION_ANCHORS, AUTHOR_MAX, TEXT_MAX, anchorLabel, warningAnchor, type AnnotationAnchor } from './annotations'
@@ -19,17 +19,27 @@ const author = ref('')
 const text = ref('')
 const error = ref<string | null>(null)
 
-function reset(): void { editingId.value = null; text.value = ''; error.value = null }
-function edit(id: string): void {
+const formOpen = ref(false)
+const addButton = ref<HTMLButtonElement>()
+const noteField = ref<HTMLTextAreaElement>()
+const resultField = ref<HTMLSelectElement>()
+
+function reset(): void { formOpen.value = false; editingId.value = null; text.value = ''; error.value = null }
+// The pressed button leaves the DOM, so keyboard focus has to be handed on.
+async function open(): Promise<void> { formOpen.value = true; await nextTick(); resultField.value?.focus() }
+async function close(): Promise<void> { reset(); await nextTick(); addButton.value?.focus() }
+watch(() => props.aircraftId, reset)
+async function edit(id: string): Promise<void> {
   const n = notes.value.find(a => a.id === id)
   if (!n) return
   editingId.value = id; anchor.value = n.anchor; author.value = n.author; text.value = n.text; error.value = null
+  formOpen.value = true; await nextTick(); noteField.value?.focus()
 }
 function save(): void {
   error.value = editingId.value
     ? store.update(editingId.value, author.value, text.value)
     : store.add(props.aircraftId, anchor.value, author.value, text.value)
-  if (!error.value) reset()
+  if (!error.value) void close()
 }
 </script>
 
@@ -37,7 +47,6 @@ function save(): void {
   <component :is="fold ? AdvancedSection : 'div'" v-bind="fold ? { summary: `Instructor notes (${notes.length})`, startOpen: notes.length > 0 } : {}">
   <section class="annotation-panel" aria-label="Instructor notes" data-testid="annotation-panel">
     <h3>Instructor notes</h3>
-    <p class="annotation-panel__hint">Advisory teaching notes, stored on this device only. The author name is self-declared and unverified. A note never clears or changes a system warning.</p>
     <ul v-if="notes.length" class="annotation-panel__list">
       <li v-for="n in notes" :key="n.id" data-testid="annotation-item">
         <strong>Instructor note on {{ anchorLabel(n.anchor) }}</strong> · {{ n.author }} (self-declared) · {{ n.updatedAt.slice(0, 16).replace('T', ' ') }} UTC
@@ -47,18 +56,20 @@ function save(): void {
       </li>
     </ul>
     <p v-else>No instructor notes for this aircraft.</p>
-    <form class="annotation-panel__form" @submit.prevent="save">
+    <p v-if="store.persistError" role="alert">Notes could not be saved on this device.</p>
+    <button v-if="!formOpen" ref="addButton" type="button" @click="open">Add instructor note</button>
+    <form v-else class="annotation-panel__form" @submit.prevent="save">
+      <p class="annotation-panel__hint">Advisory teaching notes, stored on this device only. The author name is self-declared and unverified. A note never clears or changes a system warning.</p>
       <label>Result
-        <select v-model="anchor" :disabled="!!editingId">
+        <select ref="resultField" v-model="anchor" :disabled="!!editingId">
           <option v-for="a in anchors" :key="a.id" :value="a.id">{{ a.label }}</option>
         </select>
       </label>
       <label>Author <input v-model="author" type="text" :maxlength="AUTHOR_MAX" autocomplete="off"></label>
-      <label>Note <textarea v-model="text" :maxlength="TEXT_MAX" rows="3" /></label>
+      <label>Note <textarea ref="noteField" v-model="text" :maxlength="TEXT_MAX" rows="3" /></label>
       <p v-if="error" role="alert">{{ error }}</p>
-      <p v-if="store.persistError" role="alert">Notes could not be saved on this device.</p>
       <button type="submit">{{ editingId ? 'Save note' : 'Add note' }}</button>
-      <button v-if="editingId" type="button" @click="reset">Cancel</button>
+      <button type="button" @click="close">Cancel</button>
     </form>
   </section>
   </component>

@@ -6,6 +6,7 @@ const { When, Then } = createBdd()
 When('the instructor {string} adds the note {string} on the takeoff result', async ({ page }, author: string, text: string) => {
   const panel = page.getByRole('region', { name: 'Mass and Balance' }).getByTestId('annotation-panel')
   await panel.scrollIntoViewIfNeeded()
+  await panel.getByRole('button', { name: 'Add instructor note' }).click()
   await panel.getByLabel('Author').fill(author)
   await panel.getByLabel('Note', { exact: true }).fill(text)
   await panel.getByRole('button', { name: 'Add note' }).click()
@@ -24,9 +25,12 @@ Then('the note {string} is shown as an instructor note by {string}', async ({ pa
 
 When('the instructor adds performance notes', async ({ page }) => {
   const panel = page.getByTestId('annotation-panel')
+  const add = panel.getByRole('button', { name: 'Add instructor note' })
+  await add.click()
   await panel.getByLabel('Author').fill('CRI Meyer')
   await panel.getByLabel('Note', { exact: true }).fill('Review takeoff distance')
   await panel.getByRole('button', { name: 'Add note' }).click()
+  await add.click()
   await panel.getByLabel('Result').selectOption('landingDistance')
   await panel.getByLabel('Note', { exact: true }).fill('Review landing distance')
   await panel.getByRole('button', { name: 'Add note' }).click()
@@ -59,6 +63,7 @@ Then('performance notes remain available', async ({ page }) => {
 
 When('the instructor adds a note on the MTOM warning', async ({ page }) => {
   const panel = page.getByRole('region', { name: 'Mass and Balance' }).getByTestId('annotation-panel')
+  await panel.getByRole('button', { name: 'Add instructor note' }).click()
   const option = panel.locator('option').filter({ hasText: 'MTOM Exceeded' }).first()
   await panel.getByLabel('Result').selectOption((await option.getAttribute('value'))!)
   await panel.getByLabel('Author').fill('CRI Meyer')
