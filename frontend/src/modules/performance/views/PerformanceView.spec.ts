@@ -41,13 +41,10 @@ it('formats supported ranges without rounding lookup boundaries', async () => {
   const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
   await flushPromises()
   await view.get('select').setValue(profile.id)
-  const rows = view.findAll('.bounds tbody tr')
-  expect(rows).toHaveLength(4)
-  for (const row of rows) {
-    expect(row.findAll('td').map((cell) => cell.text())).toEqual([
-      '800.1 to 999.9 kg', '0.0 to 2000.0 ft', '0.0 to 20.0 °C',
-    ])
-  }
+  expect(view.get('.bounds caption').text()).toBe('All four tables')
+  expect(view.findAll('.bounds tbody td').map((cell) => cell.text())).toEqual([
+    '800.1 to 999.9 kg', '0.0 to 2000.0 ft', '0.0 to 20.0 °C',
+  ])
   await fillLookup(view, '999.96', '1999.96', '19.96')
   expect(results(view).exists()).toBe(true)
   await field(view, 'Mass (kg)').setValue('999.97')
@@ -67,6 +64,39 @@ it('formats supported ranges without rounding lookup boundaries', async () => {
   await field(view, 'Pressure altitude').setValue('0.04')
   await field(view, 'Temperature (°C)').setValue('0.03')
   expect(results(view).exists()).toBe(true)
+})
+
+function mountWith(profile = testPohAircraft()) {
+  const fleet = useFleetStore()
+  fleet.profiles = [profile]
+  fleet.fleetLoadState = 'READY'
+  vi.spyOn(fleet, 'loadAll').mockResolvedValue()
+  const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
+  return { view, select: async () => { await flushPromises(); await view.get('select').setValue(profile.id) } }
+}
+
+it('keeps one range block per table when one table differs', async () => {
+  const profile = testPohAircraft()
+  for (const point of profile.performanceProfiles![0]!.dataPoints) {
+    if (point.temperature === 20) point.temperature = 25
+  }
+  const { view, select } = mountWith(profile)
+  await select()
+  expect(view.find('.bounds caption').exists()).toBe(false)
+  const rows = view.findAll('.bounds tbody tr')
+  expect(rows).toHaveLength(4)
+  expect(rows.filter((row) => row.text().includes('0.0 to 25.0 °C'))).toHaveLength(1)
+  expect(rows.filter((row) => row.text().includes('0.0 to 20.0 °C'))).toHaveLength(3)
+})
+
+it('opens the closed supported-ranges fold only when an entry is outside a range', async () => {
+  const { view, select } = mountWith()
+  await select()
+  const fold = () => view.findAll('details').find((item) => item.get('summary').text().startsWith('Supported table ranges'))!
+  await fillLookup(view, '900', '1000', '10')
+  expect(fold().element.open).toBe(false)
+  await field(view, 'Pressure altitude').setValue('2100')
+  expect(fold().element.open).toBe(true)
 })
 
 it('uses persisted profiles and immediately clears results on numeric, selection and profile changes', async () => {

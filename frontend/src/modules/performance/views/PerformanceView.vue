@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
 import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
 import CorrectionSourcePanel from '../components/CorrectionSourcePanel.vue'
@@ -66,7 +67,12 @@ onMounted(() => fleet.loadAll())
         <p>Verified records user review, not aviation certification or operational validation; check results
           against the aircraft's official POH/AFM.</p>
       </div>
-      <PerformanceTableBounds v-if="profile" :tables="step.tables.value" />
+      <template v-if="profile">
+        <PerformanceTableBounds v-if="step.tables.value?.status === 'blocked'" :tables="step.tables.value" />
+        <AdvancedSection v-else summary="Supported table ranges" :active="step.rangeAttention.value" stack>
+          <PerformanceTableBounds :tables="step.tables.value" />
+        </AdvancedSection>
+      </template>
       <p v-if="profile?.status === 'draft'" role="status">Draft: explicitly review and verify in Fleet before computation.</p>
     </section>
     <section class="panel" aria-labelledby="lookup-heading">
