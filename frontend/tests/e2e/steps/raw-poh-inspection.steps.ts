@@ -44,6 +44,12 @@ async function assertDistances(page: Page) {
   await expect(values).toHaveText(['220.0 m', '320.0 m', '420.0 m', '520.0 m'])
 }
 
+// The link sits in the Fleet help fold, which stays closed for aircraft with tables.
+async function openPerformanceFromFleetHelp(page: Page) {
+  await page.getByRole('heading', { name: 'Supply POH performance tables', exact: true }).click()
+  await page.getByRole('link', { name: 'Open Performance', exact: true }).click()
+}
+
 Given('the raw POH workflow viewport is {int} by {int}', async ({ page }, width: number, height: number) => {
   await page.setViewportSize({ width, height })
 })
@@ -59,12 +65,14 @@ Then('I can inspect every imported table while the profile remains Draft', async
   }
   await expect(row.locator('tbody tr')).toHaveCount(64)
   await expect(row.locator('tbody tr').first()).toContainText('800')
+  await expect(row.getByText(/^Extrapolation:/)).toHaveCount(1)
+  await expect(row.getByText(/^Source reference:/)).toHaveCount(1)
   const path = $testInfo.outputPath(`fleet-review-${page.viewportSize()!.width}.png`)
   await page.screenshot({ path, fullPage: true })
   await $testInfo.attach('Fleet table review', { path, contentType: 'image/png' })
 })
 Then('raw POH computation is blocked for the Draft', async ({ page }) => {
-  await page.getByRole('link', { name: 'Open Performance', exact: true }).click()
+  await openPerformanceFromFleetHelp(page)
   await selectOnlyProfile(page)
   await validInputs(page)
 
@@ -140,7 +148,7 @@ Then('the reviewed tables survive a browser reload and exchange download', async
   const exported = JSON.parse(Buffer.concat(chunks).toString())
   expect(exported.profile.performanceProfiles).toEqual(testPohAircraft().performanceProfiles)
   expect(exported.profile.status).toBe('verified')
-  await page.getByRole('link', { name: 'Open Performance', exact: true }).click()
+  await openPerformanceFromFleetHelp(page)
   await selectOnlyProfile(page)
   await validInputs(page)
 
@@ -165,7 +173,7 @@ When('I import a Test POH profile with {string}', async ({ page }, problem: stri
 })
 Then('the table problem {string} blocks raw distances after explicit verification', async ({ page }, message: string) => {
   await verify(page)
-  await page.getByRole('link', { name: 'Open Performance', exact: true }).click()
+  await openPerformanceFromFleetHelp(page)
   await selectOnlyProfile(page)
   await validInputs(page)
 
