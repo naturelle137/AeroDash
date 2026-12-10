@@ -90,6 +90,15 @@ describe('raw table inspection service', () => {
     expect(inspectTables(duplicate)).toMatchObject({ status: 'blocked', reason: 'tables' })
   })
 
+  it.each([
+    ['takeoff', 'TakeoffRoll', 'TakeoffDistance50ft'],
+    ['landing', 'LandingRoll', 'LandingDistance50ft'],
+  ])('names the missing %s table and both accepted phases', (group, roll, distance) => {
+    const p = testPohAircraft()
+    p.performanceProfiles = p.performanceProfiles!.filter((table) => table.flightPhase !== roll && table.flightPhase !== distance)
+    expect(inspectTables(p)).toEqual({ status: 'blocked', reason: 'tables', message: `No ${group} table: add a ${roll} or ${distance} table to the Fleet exchange file and import it as a Draft.` })
+  })
+
   it('rejects unsupported versions', () => {
     const future = testPohAircraft()
     future.schemaVersion = 4

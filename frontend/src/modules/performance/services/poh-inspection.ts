@@ -125,7 +125,7 @@ export function inspectTables(raw: unknown): TableInspection | InspectionFailure
   const provenance = {} as TableInspection['provenance']
   for (const group of ['takeoff', 'landing'] as const) {
     const [roll, distance] = GROUP_PHASES[group]
-    if (!cubes[roll] && !cubes[distance]) return blocked('tables', `${roll}: require exactly one table in each phase pair. Update the Fleet exchange file and import it as a Draft.`)
+    if (!cubes[roll] && !cubes[distance]) return blocked('tables', `No ${group} table: add a ${roll} or ${distance} table to the Fleet exchange file and import it as a Draft.`)
     for (const phase of [roll, distance]) {
       provenance[phase] = cubes[phase] ? 'poh' : 'estimated'
       if (!cubes[phase]) {
