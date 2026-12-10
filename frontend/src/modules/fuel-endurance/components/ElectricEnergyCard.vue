@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -13,7 +14,10 @@ const warningKey = (label: string) => `${label} ${store.aircraft?.id} ${presenta
 
 <template>
   <div>
-    <p>Manual estimate assumes constant pilot-entered consumption. Verify against the aircraft POH/AFM; this does not determine flight suitability. The pilot-added reserve is separate from the aircraft profile reserve floor; no regulatory reserve is assumed. Battery use does not change aircraft mass. Inputs are saved locally per aircraft and restored when it is loaded.</p>
+    <p>Estimate — verify against POH/AFM.</p>
+    <AdvancedSection summary="Battery assumptions" stack>
+      <p>Manual estimate assumes constant pilot-entered consumption; it does not determine flight suitability. The pilot-added reserve is separate from the aircraft profile reserve floor; no regulatory reserve is assumed. Battery use does not change aircraft mass. Inputs are saved locally per aircraft and restored when it is loaded.</p>
+    </AdvancedSection>
     <fieldset>
       <legend>Manual energy budget</legend>
       <InfoPopover term="energyBudget" />

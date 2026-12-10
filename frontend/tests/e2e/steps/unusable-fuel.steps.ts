@@ -42,7 +42,7 @@ When('the pilot loads {int} kg in the tank and plans a consumption of {int} kg\\
 
 Then('the usable fuel is {float} kg and the excluded unusable fuel is {float} kg', async ({ page }, usable: number, excluded: number) => {
   await expect(fuel(page).getByTestId('usable-fuel')).toContainText(`${usable.toFixed(1)} kg`)
-  await expect(fuel(page).getByTestId('usable-fuel')).toContainText(`Excluded unusable fuel: ${excluded.toFixed(1)} kg`)
+  await expect(fuel(page).getByTestId('usable-fuel')).toContainText(`unusable ${excluded.toFixed(1)} kg excluded`)
 })
 
 Then('the total endurance is {float} min', async ({ page }, minutes: number) => {
