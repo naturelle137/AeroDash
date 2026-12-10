@@ -41,6 +41,9 @@ test('Flight Prep folds ranges until an extrapolation or blocked lookup needs th
   await page.screenshot({ path: `../docs/pr-artifacts/agent-8133/performance-open-${info.project.name}.png`, animations: 'disabled' })
   await performance.getByLabel('Pressure altitude', { exact: true }).fill('2300')
   await expect(fold).toHaveAttribute('open')
+  // Without any distance the fold starts closed; the refusal reason is inside, the pointer to it outside.
+  await expect(performance.getByText('No takeoff or landing distance is available; see each reason.')).toBeVisible()
+  await performance.getByText('Uncorrected table distances', { exact: true }).click()
   await expect(performance.getByText('10 % extrapolation limit').first()).toBeVisible()
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-NEXT' }).first().getAttribute('value'))!)
   await page.getByRole('button', { name: 'Continue anyway', exact: true }).click()

@@ -215,62 +215,64 @@ function applyPassengerProfile(event: Event): void {
 
     <!-- coarse (±N) controls flank the fine (±1) control so a 75 kg
          passenger is a handful of taps, not 75. The fine control is retained. -->
-    <div class="mass-station-input__control">
-      <button
-        type="button"
-        class="mass-station-input__stepper mass-station-input__stepper--coarse"
-        :disabled="disabled || !hasFiniteWeight || station.weight <= minWeight"
-        :aria-label="`Decrease by ${coarseStepValue}`"
-        @click="decrementCoarse"
-      >
-        −{{ coarseStepValue }}
-      </button>
+    <div class="mass-station-input__control-size">
+      <div class="mass-station-input__control">
+        <button
+          type="button"
+          class="mass-station-input__stepper mass-station-input__stepper--coarse"
+          :disabled="disabled || !hasFiniteWeight || station.weight <= minWeight"
+          :aria-label="`Decrease by ${coarseStepValue}`"
+          @click="decrementCoarse"
+        >
+          −{{ coarseStepValue }}
+        </button>
 
-      <button
-        type="button"
-        class="mass-station-input__stepper"
-        :disabled="disabled || !hasFiniteWeight || station.weight <= minWeight"
-        aria-label="Decrease"
-        @click="decrement"
-      >
-        −
-      </button>
+        <button
+          type="button"
+          class="mass-station-input__stepper"
+          :disabled="disabled || !hasFiniteWeight || station.weight <= minWeight"
+          aria-label="Decrease"
+          @click="decrement"
+        >
+          −
+        </button>
 
-      <DecimalInput
-        :id="`station-${station.index}`"
-        class="mass-station-input__field"
-        :model-value="Number.isFinite(station.weight) ? station.weight : null"
-        allow-null
-        preserve-invalid
-        thousands-ambiguous
-        :ambiguity-label="station.name"
-        :min="0"
-        :max="fieldMax"
-        :disabled="disabled"
-        :aria-invalid="station.hasError || isRejected || undefined"
-        @update:model-value="onFieldInput"
-        @reject="onReject"
-      />
+        <DecimalInput
+          :id="`station-${station.index}`"
+          class="mass-station-input__field"
+          :model-value="Number.isFinite(station.weight) ? station.weight : null"
+          allow-null
+          preserve-invalid
+          thousands-ambiguous
+          :ambiguity-label="station.name"
+          :min="0"
+          :max="fieldMax"
+          :disabled="disabled"
+          :aria-invalid="station.hasError || isRejected || undefined"
+          @update:model-value="onFieldInput"
+          @reject="onReject"
+        />
 
-      <button
-        type="button"
-        class="mass-station-input__stepper"
-        :disabled="disabled || !hasFiniteWeight"
-        aria-label="Increase"
-        @click="increment"
-      >
-        +
-      </button>
+        <button
+          type="button"
+          class="mass-station-input__stepper"
+          :disabled="disabled || !hasFiniteWeight"
+          aria-label="Increase"
+          @click="increment"
+        >
+          +
+        </button>
 
-      <button
-        type="button"
-        class="mass-station-input__stepper mass-station-input__stepper--coarse"
-        :disabled="disabled || !hasFiniteWeight"
-        :aria-label="`Increase by ${coarseStepValue}`"
-        @click="incrementCoarse"
-      >
-        +{{ coarseStepValue }}
-      </button>
+        <button
+          type="button"
+          class="mass-station-input__stepper mass-station-input__stepper--coarse"
+          :disabled="disabled || !hasFiniteWeight"
+          :aria-label="`Increase by ${coarseStepValue}`"
+          @click="incrementCoarse"
+        >
+          +{{ coarseStepValue }}
+        </button>
+      </div>
     </div>
 
     <!-- Transient inline rejection feedback: shown when the last keystroke was
@@ -435,8 +437,18 @@ function applyPassengerProfile(event: Event): void {
   }
 }
 
+.mass-station-input__control-size {
+  /* Own element: containment on the whole station would also trap its help popover. */
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+}
+
 .mass-station-input__control {
   display: flex;
+  max-width: 100%;
+  /* Hug the buttons: a stretched box leaves an empty bordered area past +N. */
+  align-self: flex-start;
   align-items: center;
   border: 1px solid var(--color-border, #e0e0e0);
   border-radius: 0.25rem;
@@ -518,6 +530,7 @@ function applyPassengerProfile(event: Event): void {
   /* widened from 5rem so 4+ digit loads (e.g. avgas in lb) read with
      tabular-nums without cramped precision typing under turbulence. */
   width: 7rem;
+  min-width: 0;
   min-height: 2.75rem;
   border: none;
   border-left: 1px solid var(--color-border, #e0e0e0);
@@ -552,6 +565,25 @@ function applyPassengerProfile(event: Event): void {
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
+  }
+}
+
+/* Too narrow for one row: the value takes its own row so it stays readable. */
+@container (max-width: 16rem) {
+  .mass-station-input__control {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .mass-station-input__control :deep(.mass-station-input__field) {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100%;
+    box-sizing: border-box;
+    border: none;
+    border-bottom: 1px solid var(--color-border, #e0e0e0);
   }
 }
 </style>
