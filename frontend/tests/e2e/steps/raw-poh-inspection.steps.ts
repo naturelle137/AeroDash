@@ -59,6 +59,8 @@ Then('I can inspect every imported table while the profile remains Draft', async
   }
   await expect(row.locator('tbody tr')).toHaveCount(64)
   await expect(row.locator('tbody tr').first()).toContainText('800')
+  await expect(row.getByText(/^Extrapolation:/)).toHaveCount(1)
+  await expect(row.getByText(/^Source reference:/)).toHaveCount(1)
   const path = $testInfo.outputPath(`fleet-review-${page.viewportSize()!.width}.png`)
   await page.screenshot({ path, fullPage: true })
   await $testInfo.attach('Fleet table review', { path, contentType: 'image/png' })
@@ -130,7 +132,7 @@ Then('the reviewed tables survive a browser reload and exchange download', async
   await validInputs(page)
 
   await assertDistances(page)
-  await page.getByRole('link', { name: 'Open Fleet to import, review or verify a profile' }).click()
+  await page.getByRole('link', { name: 'Import, review or verify profiles in Fleet.' }).click()
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download D-TEST exchange file', exact: true }).click()
   const download = await downloadPromise
