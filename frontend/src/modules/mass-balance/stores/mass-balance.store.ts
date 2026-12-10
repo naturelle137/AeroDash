@@ -62,11 +62,11 @@ import type {
 // ---------------------------------------------------------------------------
 
 // Same ERR-SYS-001 validation contract, with the tank name and a readable reason.
-function lookupFuelNotification(tankName: string, code: string, reason: string): Notification {
+function lookupFuelNotification(tankName: string, reason: string): Notification {
   return {
     id: 'ERR-SYS-001',
     severity: 'ERROR',
-    message: `Invalid input: ${tankName} (${code}) — ${reason}`,
+    message: `Invalid input: ${tankName} — ${reason}`,
     context: 'MassBalance.Validation',
     persistent: false,
     dismissible: true,
@@ -522,7 +522,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
         if (!def || !block) continue
         const station = this.stations[s.index]
         if (station) station.hasError = true
-        lookupBlocks.push(lookupFuelNotification(def.name, block.code, block.reason))
+        lookupBlocks.push(lookupFuelNotification(def.name, block.reason))
       }
 
       // The report in force today (UTC); future-dated, tied or malformed reports fail closed.
@@ -722,7 +722,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
         }
         const failureNotes = result.violations.map((v): Notification =>
           lookupFuelViolationMessage(v) !== null
-            ? lookupFuelNotification(fuelStationName(v), v.code!, lookupFuelViolationMessage(v)!)
+            ? lookupFuelNotification(fuelStationName(v), lookupFuelViolationMessage(v)!)
             : v.type === 'INVALID_INPUT' && v.code === 'OUT_OF_RANGE'
               ? {
                   id: 'WARN-UI-001',
