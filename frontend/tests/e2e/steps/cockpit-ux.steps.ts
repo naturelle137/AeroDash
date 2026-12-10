@@ -104,7 +104,7 @@ const measureSections = (page: Page, ids: string[]) => page.evaluate((sectionIds
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 6, words: 172 },
   'prep-card-fuel': { fields: 1, words: 52 },
-  'prep-card-performance': { fields: 12, words: 198 },
+  'prep-card-performance': { fields: 2, words: 198 },
   'prep-card-weather': { fields: 9, words: 90 },
 }
 
@@ -133,10 +133,31 @@ Then('no help toggle in Flight Prep Performance or Weather sits on a row of its 
   const heads = await page.evaluate(() => [...document.querySelectorAll('#prep-card-performance .help-head, #prep-card-weather .help-head')]
     .filter((head) => head.checkVisibility())
     .map((head) => {
-      const summary = head.querySelector(':scope > details > summary')!.getBoundingClientRect()
+      const summary = head.querySelector(':scope > details > summary, :scope > .info-popover > button')!.getBoundingClientRect()
       return { name: head.textContent!.slice(0, 40), offset: summary.top - head.getBoundingClientRect().top, height: summary.height }
     }))
   expect(heads.length).toBeGreaterThan(0)
+  // Every visible Performance toggle shares its row with text of the element that holds it.
+  const toggles = await page.evaluate(() => [...document.querySelectorAll('#prep-card-performance :is(.info-popover__button, .input-help > summary)')]
+    .filter((toggle) => toggle.checkVisibility())
+    .map((toggle) => {
+      const box = toggle.getBoundingClientRect()
+      const walker = document.createTreeWalker(toggle.closest('.info-popover, .input-help')!.parentElement!, NodeFilter.SHOW_TEXT)
+      let inline = false
+      while (!inline && walker.nextNode()) {
+        const node = walker.currentNode
+        if (!node.textContent!.trim() || node.parentElement!.closest('.info-popover, .input-help') || !node.parentElement!.checkVisibility()) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        inline = [...range.getClientRects()].some((text) => text.top < box.bottom && text.bottom > box.top)
+      }
+      return { name: toggle.getAttribute('aria-label')!, inline, height: box.height, width: box.width }
+    }))
+  expect(toggles.length).toBeGreaterThan(0)
+  for (const toggle of toggles) {
+    expect.soft(toggle.inline, `${toggle.name} sits on a row of its own`).toBe(true)
+    expect.soft(Math.min(toggle.height, toggle.width), toggle.name).toBeGreaterThanOrEqual(44)
+  }
   for (const head of heads) {
     expect(head.height).toBeGreaterThanOrEqual(44)
     // A toggle on its own row would start below the first 44 px row of the heading.
