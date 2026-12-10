@@ -40,7 +40,7 @@ When('the pilot enters wind from {string} and speed {string} {string} without a 
   })
 
 When('the pilot prefers wind speed unit {string}', async ({ page }, unit: string) => {
-  await page.getByRole('group', { name: 'Unit preferences' }).getByLabel('Wind speed preference', { exact: true }).selectOption(unit)
+  await page.getByRole('group', { name: 'Unit preferences' }).getByLabel('Wind unit', { exact: true }).selectOption(unit)
 })
 
 Then('the empty manual wind entry uses the unit {string}', async ({ page }, unit: string) => {
