@@ -103,8 +103,8 @@ const measureSections = (page: Page, ids: string[]) => page.evaluate((sectionIds
 // section gets leaner; raising one needs an equal cut elsewhere.
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 6, words: 172 },
-  'prep-card-fuel': { fields: 1, words: 52 },
-  'prep-card-performance': { fields: 2, words: 186 },
+  'prep-card-fuel': { fields: 1, words: 35 },
+  'prep-card-performance': { fields: 2, words: 172 },
   'prep-card-weather': { fields: 9, words: 76 },
 }
 
@@ -129,8 +129,8 @@ Then('each Flight Prep section shows at most its budgeted fields and words', asy
   }
 })
 
-Then('no help toggle in Flight Prep Performance or Weather sits on a row of its own', async ({ page }) => {
-  const heads = await page.evaluate(() => [...document.querySelectorAll('#prep-card-performance .help-head, #prep-card-weather .help-head')]
+Then('no help toggle in Flight Prep Fuel, Performance or Weather sits on a row of its own', async ({ page }) => {
+  const heads = await page.evaluate(() => [...document.querySelectorAll('#prep-card-fuel .help-head, #prep-card-performance .help-head, #prep-card-weather .help-head')]
     .filter((head) => head.checkVisibility())
     .map((head) => {
       const summary = head.querySelector(':scope > details > summary, :scope > .info-popover > button')!.getBoundingClientRect()
@@ -158,6 +158,14 @@ Then('no help toggle in Flight Prep Performance or Weather sits on a row of its 
     expect.soft(toggle.inline, `${toggle.name} sits on a row of its own`).toBe(true)
     expect.soft(Math.min(toggle.height, toggle.width), toggle.name).toBeGreaterThanOrEqual(44)
   }
+  // Fuel toggles also have to be inside such a heading row or inside running text.
+  const loose = () => page.locator('#prep-card-fuel :is(.info-popover__button, .input-help > summary):visible').evaluateAll((toggles) => toggles
+    .filter((toggle) => {
+      const holder = toggle.closest('.info-popover, .input-help')!.parentElement!
+      return !holder.matches('.help-head') && ![...holder.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())
+    })
+    .map((toggle) => toggle.getAttribute('aria-label')))
+  expect(await loose()).toEqual([])
   for (const head of heads) {
     expect(head.height).toBeGreaterThanOrEqual(44)
     // A toggle on its own row would start below the first 44 px row of the heading.

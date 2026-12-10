@@ -29,12 +29,26 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
       <span v-if="method && density?.ok" data-testid="fuel-density-used"> · {{ density.densityKgPerL }} kg/L {{ density.fuelType }}</span>
     </p>
     <p v-else role="status">{{ fuel.reason }}</p>
-    <p role="status" data-testid="trip-path">Burn path: {{ pathAssessment.replace(/\.$/, '') }}.</p>
-    <fieldset :disabled="!fuel.ok">
-      <legend>Manual fuel plan</legend>
-      <InfoPopover term="fuelPlan" />
+    <p v-if="fuel.ok" role="status" data-testid="trip-path">Burn path: {{ pathAssessment.replace(/\.$/, '') }}.</p>
+    <fieldset :disabled="!fuel.ok" aria-labelledby="fe-plan-legend">
+      <legend class="help-head"><span id="fe-plan-legend">Manual fuel plan</span>
+        <InfoPopover term="fuelPlan" />
+      </legend>
       <div class="plan-field">
-        <label for="fe-method">Planning method</label>
+        <div class="help-head">
+          <label for="fe-method">Planning method</label>
+          <InputHelp label="Fuel planning">
+            <ul>
+              <li v-if="method === 'duration'">Consumption is assumed constant. Choose your own reserve; no regulatory minimum is supplied.</li>
+              <li v-else>Trip fuel is the mass you expect to burn; no duration, consumption or reserve is calculated.</li>
+              <li>Inputs are saved locally per aircraft.</li>
+              <li v-if="method === 'duration'">Endurance = usable kg ÷ kg/h × 60. Required fuel = (trip min + reserve min) ÷ 60 × kg/h. Margin = usable − required kg.</li>
+              <li>Arrival mass = takeoff mass − trip fuel; reserve stays on board. Separate from the M&amp;B all-usable-burned landing point.</li>
+              <li>Arrival CG supports fixed-arm and lookup tanks. Multiple tanks need a complete named burn sequence. A lookup table must ascend from zero and cover the load.</li>
+              <li>Does not determine operational or landing suitability.</li>
+            </ul>
+          </InputHelp>
+        </div>
         <select id="fe-method" v-model="method">
           <option value="" disabled>Choose a planning method</option>
           <option value="duration">Duration and consumption</option>
@@ -49,7 +63,10 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
         </select>
       </div>
       <div v-if="method === 'direct'" class="plan-field">
-        <label for="fe-direct-trip">Trip Fuel ({{ FUEL_UNIT_LABELS[directTripFuelUnit] }})</label> <InfoPopover term="tripFuel" />
+        <div class="help-head">
+          <label for="fe-direct-trip">Trip Fuel ({{ FUEL_UNIT_LABELS[directTripFuelUnit] }})</label>
+          <InfoPopover term="tripFuel" />
+        </div>
         <div class="with-unit">
           <input id="fe-direct-trip" v-model="directTripFuel" type="text" inputmode="decimal" />
           <select v-model="directTripFuelUnit" aria-label="Trip Fuel unit">
@@ -59,7 +76,10 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
       </div>
       <template v-if="method === 'duration'">
         <div class="plan-field">
-          <label for="fe-consumption">Planned average consumption ({{ FUEL_UNIT_LABELS[consumptionUnit] }}/h)</label> <InfoPopover term="consumption" />
+          <div class="help-head">
+            <label for="fe-consumption">Planned average consumption ({{ FUEL_UNIT_LABELS[consumptionUnit] }}/h)</label>
+            <InfoPopover term="consumption" />
+          </div>
           <div class="with-unit">
             <input id="fe-consumption" v-model="consumption" type="text" inputmode="decimal" />
             <select v-model="consumptionUnit" aria-label="Planned average consumption unit">
@@ -68,12 +88,18 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
           </div>
         </div>
         <div class="plan-field">
-          <label for="fe-trip">Planned flight duration (min)</label> <InfoPopover term="flightDuration" />
+          <div class="help-head">
+            <label for="fe-trip">Planned flight duration (min)</label>
+            <InfoPopover term="flightDuration" />
+          </div>
           <input id="fe-trip" v-model="trip" type="text" inputmode="decimal" />
         </div>
         <TripTimeHelper :helper="tripHelper" id-prefix="fe-helper" duration-label="planned flight duration" />
         <div class="plan-field">
-          <label for="fe-reserve">Reserve duration (min)</label> <InfoPopover term="reserveDuration" />
+          <div class="help-head">
+            <label for="fe-reserve">Reserve duration (min)</label>
+            <InfoPopover term="reserveDuration" />
+          </div>
           <input id="fe-reserve" v-model="reserve" type="text" inputmode="decimal" />
         </div>
       </template>
@@ -128,17 +154,6 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
     <p v-else-if="fuel.ok" role="status">
       {{ method === 'direct' ? 'Enter Trip Fuel.' : 'Enter consumption, flight duration and reserve.' }}
     </p>
-    <InputHelp label="Fuel planning">
-      <ul>
-        <li v-if="method === 'duration'">Consumption is assumed constant. Choose your own reserve; no regulatory minimum is supplied.</li>
-        <li v-else>Trip fuel is the mass you expect to burn; no duration, consumption or reserve is calculated.</li>
-        <li>Inputs are saved locally per aircraft.</li>
-        <li v-if="method === 'duration'">Endurance = usable kg ÷ kg/h × 60. Required fuel = (trip min + reserve min) ÷ 60 × kg/h. Margin = usable − required kg.</li>
-        <li>Arrival mass = takeoff mass − trip fuel; reserve stays on board. Separate from the M&amp;B all-usable-burned landing point.</li>
-        <li>Arrival CG supports fixed-arm and lookup tanks. Multiple tanks need a complete named burn sequence. A lookup table must ascend from zero and cover the load.</li>
-        <li>Does not determine operational or landing suitability.</li>
-      </ul>
-    </InputHelp>
   </div>
 </template>
 
@@ -156,6 +171,8 @@ fieldset {
   padding: var(--space-3);
 }
 .with-unit { display: grid; grid-template-columns: 1fr 7rem; gap: var(--space-2); }
+/* The heading text wraps beside its toggle instead of pushing it to the next row. */
+.help-head > :is(label, span:first-child) { max-width: calc(100% - 44px - .35rem); }
 .plan-field {
   display: flex;
   flex-direction: column;
