@@ -80,7 +80,7 @@ describe('temperature entered once in Weather', () => {
 
   it('shows one wind and slope group and opens for each correction', async () => {
     const { view, step, section } = render()
-    const group = view.findAll('fieldset').filter(field => field.get('legend').text() === 'Wind and slope')
+    const group = view.findAll('fieldset').filter(field => field.get('legend').text().startsWith('Wind and slope'))
     expect(group).toHaveLength(1)
     const fold = section('Wind and slope overrides')[0]!
     expect(isOpen(fold)).toBe(false)
