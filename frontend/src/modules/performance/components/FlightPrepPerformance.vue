@@ -91,8 +91,6 @@ h3 { margin: 0 0 .75rem; }
 dt { font-weight: 600; }
 dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
 .unavailable { padding-left: .5rem; border-left: 4px solid var(--color-warning, #ba7b24); }
-/* The fold summary already names the table. */
-.ranges-fold :deep(.bounds h3) { display: none; }
 /* The fold already frames the form; a second border and padding would squeeze it on narrow screens. */
 .runway-fold :deep(.manual-runway) { padding: 0; border: 0; }
 a { color: var(--color-primary); text-decoration: underline; }
