@@ -26,7 +26,7 @@ test('selected fuel volumes survive cached-offline preview, print and PDF', asyn
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
-  await page.getByRole('group', { name: 'Unit preferences' }).getByLabel('Fuel volume preference', { exact: true }).selectOption('USG')
+  await page.getByRole('group', { name: 'Unit preferences' }).getByLabel('Fuel volume unit', { exact: true }).selectOption('USG')
   await fuel.getByLabel('Planning method').selectOption('duration')
   // The chosen volume unit applies to the empty entry; enter the consumption as mass.
   await expect(fuel.getByLabel('Planned average consumption (US gal/h)', { exact: true })).toBeVisible()
