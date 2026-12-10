@@ -98,6 +98,19 @@ Then('no derived pressure altitude is shown and the pilot is told {string}', asy
   await $testInfo.attach('Refused derivation', { path, contentType: 'image/png' })
 })
 
+Then('the pilot is asked only to {string}', async ({ page, $testInfo }, prompt: string) => {
+  const section = qnhSection(page)
+  await expect(section.getByText(prompt, { exact: true })).toBeVisible()
+  await expect(section.locator('.field-error:visible')).toHaveCount(0)
+  await expect(section.locator('[aria-invalid="true"]')).toHaveCount(0)
+  await expect(section.getByRole('button', { name: 'Use saved manual runway elevation', exact: true })).toHaveCount(0)
+  await expect(derived(page)).toHaveCount(0)
+  expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+  const path = $testInfo.outputPath(`pressure-altitude-prompt-${page.viewportSize()!.width}-${prompt.replace(/\W+/g, '-')}.png`)
+  await section.screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach(prompt, { path, contentType: 'image/png' })
+})
+
 Then('the pilot is warned {string}', async ({ page }, id: string) => {
   await expect(qnhSection(page).getByRole('alert')).toContainText(id)
 })

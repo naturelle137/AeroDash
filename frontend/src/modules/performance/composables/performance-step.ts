@@ -72,7 +72,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (source === 'none') return 'Not entered. Enter temperature here or in Weather.'
     return `From Weather (${weather.sourceOf('temperature') ?? 'manual entry'}${weather.sourceOf('temperature') ? weather.verified.temperature ? '; retrieved, verified by pilot' : '; retrieved, unverified' : ''}).`
   })
-  const showPaErrors = ref(false)
   // Only a valid, explicitly entered value is judged; blank or invalid text keeps the existing input validation.
   const temperatureWarnings = computed(() => {
     const value = parseLookupNumber(temperatureResolved.value.value)
@@ -167,7 +166,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   })
 
   function compute(): void {
-    showPaErrors.value = true
     const key = inputKey.value
     const { ready, notReadyReason, profile, takeoff, landing } = ctx.value
     const block = (reason: 'profile' | 'input', message: string) => {
@@ -331,6 +329,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const aircraftId = computed(() => ctx.value.profile?.id ?? null)
 
-  return { aircraftId, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, manualConfiguration, showPaErrors, tables, rangeAttention, inputKey, compute, presentation }
+  return { aircraftId, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>

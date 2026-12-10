@@ -51,7 +51,6 @@ Feature: Explicit pressure-altitude method
 
     Examples:
       | qnh     | qnhUnit | elevation | elevationUnit | message                                        |
-      |         | hPa     | 100       | ft            | Enter QNH as a finite decimal number.          |
       | NaN     | hPa     | 100       | ft            | Enter QNH as a finite decimal number.          |
       | 1013    |         | 100       | ft            | Select the QNH unit (hPa, inHg or mmHg).                 |
       | 849     | hPa     | 100       | ft            | outside the supported 850–1100 hPa model range |
@@ -63,6 +62,19 @@ Feature: Explicit pressure-altitude method
       | 1013    | hPa     | 1,500     | ft            | could mean 1.500 or 1500                       |
       | 1,013.2 | hPa     | 100       | ft            | Enter QNH as a finite decimal number.          |
       | 1013    | hPa     | 1,0,0     | ft            | Enter field elevation as a finite decimal number. |
+
+  Scenario Outline: Missing QNH and field elevation are asked for once, without errors
+    Given the manual runway viewport is <width> by <height>
+    And the pilot opens Performance
+    When the pilot derives pressure altitude from QNH "" "hPa" and field elevation "" "ft"
+    Then the pilot is asked only to "Enter QNH and field elevation."
+    When the pilot derives pressure altitude from QNH "" "hPa" and field elevation "100" "ft"
+    Then the pilot is asked only to "Enter QNH."
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
 
   Scenario Outline: A decimal comma gives the same pressure altitude as a decimal point
     Given the manual runway viewport is <width> by <height>
