@@ -49,9 +49,9 @@ When('the pilot overrides the takeoff headwind with {string} kt in Performance',
 
 Then('Performance shows {string} kt as the active takeoff headwind override', async ({ page }, value: string) => {
   const group = page.getByRole('group', { name: 'Wind and slope', exact: true })
-  await expect(group.locator('[data-headwind-used="takeoff"]')).toHaveText(`Headwind used: ${value} kt (override)`)
+  await expect(group.locator('[data-headwind-used~="takeoff"]')).toHaveText(`Headwind used: ${value} kt (override)`)
   await expect(group.locator('summary', { hasText: 'Wind and slope overrides' })).toContainText('active')
-  await expect(group.locator('[data-headwind-used="landing"]')).toContainText('Not entered')
+  await expect(group.locator('[data-headwind-used~="landing"]')).toContainText('Not entered')
 })
 
 When('the pilot follows the temperature link to Weather', async ({ page }) => {
