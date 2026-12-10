@@ -378,6 +378,19 @@ describe('ManualWindComponentPanel Flight Prep fold', () => {
     const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
     expect(open(view)).toBe(true)
   })
+  it('opens when a draft restores the Weather wind after mounting', async () => {
+    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
+    Object.assign(useWeatherInputsStore().wind, { windDirection: '270', windSpeed: '8' })
+    await view.vm.$nextTick()
+    expect(open(view)).toBe(true)
+  })
+  it('opens with a CRITICAL wind-limit notice inside the fold', () => {
+    saveRunway('36', '360')
+    Object.assign(useWeatherInputsStore().wind, { windDirection: '270', windSpeed: '30' })
+    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true, windLimits: [{ component: 'MaxTotalWind', value: 10, unit: 'kt', classification: 'Limit' }] as never } })
+    expect(open(view)).toBe(true)
+    expect(fold(view).get('[role="alert"].critical').text()).toContain('CRIT-WX')
+  })
   it('keeps the not-checked advisory above the collapsed fold', () => {
     const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true, windLimits: limits } })
     expect(open(view)).toBe(false)

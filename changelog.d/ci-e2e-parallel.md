@@ -1,0 +1,2 @@
+- Run the end-to-end and production offline browser suites in parallel to keep CI within its time limit.
+- Keep the pasted-METAR field clear of the bottom bar when it gets keyboard focus on a phone.
