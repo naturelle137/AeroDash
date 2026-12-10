@@ -800,7 +800,7 @@ describe('conservative fuel display rounding', () => {
     await wrapper.get('#fe-trip').setValue('13')
     await wrapper.get('#fe-reserve').setValue('7')
     const rows = Object.fromEntries(
-      wrapper.findAll('[aria-label="Fuel planning results"] dl:first-of-type dt').map((dt) => [dt.text().replace(/ ⓘ.*$/, ''), dt.element.nextElementSibling!.textContent!.trim()]),
+      wrapper.findAll('[aria-label="Fuel planning results"] dl:first-of-type dt').map((dt) => [dt.element.firstChild!.textContent!.trim(), dt.element.nextElementSibling!.textContent!.trim()]),
     )
     // 40 kg usable: endurance 342.857 min, trip 1.5166 kg, reserve 0.8166 kg, required 2.3333 kg, margin 37.6666 kg
     expect(rows['Total endurance']).toBe('342.8 min')
