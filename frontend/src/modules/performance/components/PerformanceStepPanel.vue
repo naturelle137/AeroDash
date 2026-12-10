@@ -20,6 +20,23 @@ const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfa
 const hasManualCorrections = (operation: 'takeoff' | 'landing') => MANUAL_CORRECTION_KEYS.some(key => String(corrections[operation][key] ?? '').trim() !== '')
 const OPERATIONS = ['takeoff', 'landing'] as const
 const OPERATION_TITLES = { takeoff: 'Takeoff', landing: 'Landing' } as const
+const usedText = (operation: 'takeoff' | 'landing') => {
+  const headwind = corrections[operation].headwind.trim()
+  const slope = corrections[operation].slope.trim()
+  const declared = appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]
+  return {
+    headwind: headwind ? `${headwind} kt (override)` : 'Not entered (Weather wind not applied)',
+    slope: slope ? `${slope} %${declared ? ' (declared runway slope, unverified)' : ' (override)'}` : 'Not entered',
+  }
+}
+// One line while both phases read the same, so an identical fact is not stated twice.
+const usedLines = computed(() => {
+  const takeoff = usedText('takeoff')
+  const landing = usedText('landing')
+  return takeoff.headwind === landing.headwind && takeoff.slope === landing.slope
+    ? [{ operations: 'takeoff landing', label: 'Takeoff and landing:', ...takeoff }]
+    : [{ operations: 'takeoff', label: 'Takeoff:', ...takeoff }, { operations: 'landing', label: 'Landing:', ...landing }]
+})
 const safetyFactorText = (operation: 'takeoff' | 'landing') => {
   const { preset, custom } = safetyFactors[operation]
   if (preset === 'custom') return `custom ${custom.trim() || 'not entered'}`
@@ -62,10 +79,9 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
     <fieldset class="fields correction-inputs">
       <legend>Wind and slope</legend>
       <InfoPopover term="performanceCorrections" />
-      <p v-for="operation in (['takeoff', 'landing'] as const)" :key="operation" class="used-headwind">
-        <strong>{{ operation === 'takeoff' ? 'Takeoff:' : 'Landing:' }}</strong>
-        <span :data-headwind-used="operation">Headwind used: <strong>{{ corrections[operation].headwind.trim() ? `${corrections[operation].headwind.trim()} kt (override)` : 'Not entered (Weather wind not applied)' }}</strong></span>;
-        slope: <strong>{{ corrections[operation].slope.trim() ? `${corrections[operation].slope.trim()} %${appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation] ? ' (declared runway slope, unverified)' : ' (override)'}` : 'Not entered' }}</strong>
+      <p v-for="line in usedLines" :key="line.operations" class="used-headwind">
+        <strong>{{ line.label }}</strong> <span :data-headwind-used="line.operations">Headwind used: <strong>{{ line.headwind }}</strong></span>;
+        slope: <strong>{{ line.slope }}</strong>
       </p>
       <AdvancedSection summary="Wind and slope overrides (optional)" :active="!!declaredSlope || (['takeoff', 'landing'] as const).some(op => !!corrections[op].headwind.trim() || !!corrections[op].slope.trim())" :start-open="!weatherOnPage">
         <div v-for="operation in (['takeoff', 'landing'] as const)" :key="operation">
