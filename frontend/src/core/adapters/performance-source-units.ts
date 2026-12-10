@@ -35,7 +35,7 @@ export function normalizePerformanceTable(raw: unknown): PerformanceNormalizatio
     distance: units.distance === 'ft' ? point.distance * FT_TO_M : point.distance,
   }))
   if (dataPoints.some((point) => Object.values(point).some((value) => !Number.isFinite(value)))) {
-    return { status: 'failure', message: 'Performance source-unit conversion must produce finite values.' }
+    return { status: 'failure', message: 'Performance source-unit conversion must produce valid values.' }
   }
   return { status: 'success', table: { flightPhase: source.flightPhase, dataPoints } }
 }

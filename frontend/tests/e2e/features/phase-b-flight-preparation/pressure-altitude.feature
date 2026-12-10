@@ -51,18 +51,18 @@ Feature: Explicit pressure-altitude method
 
     Examples:
       | qnh     | qnhUnit | elevation | elevationUnit | message                                        |
-      |         | hPa     | 100       | ft            | Enter QNH as a finite decimal number.          |
-      | NaN     | hPa     | 100       | ft            | Enter QNH as a finite decimal number.          |
+      |         | hPa     | 100       | ft            | Enter QNH as a decimal number.          |
+      | NaN     | hPa     | 100       | ft            | Enter QNH as a decimal number.          |
       | 1013    |         | 100       | ft            | Select the QNH unit (hPa, inHg or mmHg).                 |
       | 849     | hPa     | 100       | ft            | outside the supported 850–1100 hPa model range |
       | 1100.5  | hPa     | 100       | ft            | outside the supported 850–1100 hPa model range |
-      | 1013    | hPa     | Infinity  | m             | Enter field elevation as a finite decimal number. |
+      | 1013    | hPa     | Infinity  | m             | Enter field elevation as a decimal number. |
       | 1013    | hPa     | 100       |               | Select the field elevation unit (ft or m).     |
       | 1013    | hPa     | -458      | m             | outside the supported -1500 to 15000 ft        |
       | 1,013   | hPa     | 100       | ft            | could mean 1.013 or 1013                       |
       | 1013    | hPa     | 1,500     | ft            | could mean 1.500 or 1500                       |
-      | 1,013.2 | hPa     | 100       | ft            | Enter QNH as a finite decimal number.          |
-      | 1013    | hPa     | 1,0,0     | ft            | Enter field elevation as a finite decimal number. |
+      | 1,013.2 | hPa     | 100       | ft            | Enter QNH as a decimal number.          |
+      | 1013    | hPa     | 1,0,0     | ft            | Enter field elevation as a decimal number. |
 
   Scenario Outline: A decimal comma gives the same pressure altitude as a decimal point
     Given the manual runway viewport is <width> by <height>

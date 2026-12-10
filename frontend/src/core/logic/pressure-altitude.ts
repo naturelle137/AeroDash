@@ -98,13 +98,13 @@ export function derivePressureAltitude(input: PressureAltitudeDraft): PressureAl
 
   if (!qnhUnit) errors.qnhUnit = 'Select the QNH unit (hPa, inHg or mmHg).'
   const qnhHpa = qnh !== null && qnhUnit ? qnhToHpa(qnh, qnhUnit) : null
-  if (qnh === null) errors.qnh = (qnhUnitText === 'hPa' ? ambiguousCommaMessage(draft.qnh, 'QNH in hPa') : null) ?? 'Enter QNH as a finite decimal number.'
+  if (qnh === null) errors.qnh = (qnhUnitText === 'hPa' ? ambiguousCommaMessage(draft.qnh, 'QNH in hPa') : null) ?? 'Enter QNH as a decimal number.'
   else if (qnhHpa !== null && (qnhHpa < QNH_SUPPORTED_HPA.min || qnhHpa > QNH_SUPPORTED_HPA.max)) {
     errors.qnh = `QNH ${qnh} ${qnhUnit} (${qnhHpa.toFixed(1)} hPa) is outside the supported ${QNH_SUPPORTED_HPA.min}–${QNH_SUPPORTED_HPA.max} hPa model range.`
   }
 
   if (!elevationUnit) errors.elevationUnit = 'Select the field elevation unit (ft or m).'
-  if (elevation === null) errors.elevation = ambiguousCommaMessage(draft.elevation, 'field elevation') ?? 'Enter field elevation as a finite decimal number.'
+  if (elevation === null) errors.elevation = ambiguousCommaMessage(draft.elevation, 'field elevation') ?? 'Enter field elevation as a decimal number.'
   let elevationFt: number | null = null
   if (elevation !== null && elevationUnit) {
     elevationFt = elevationUnit === 'ft' ? elevation : elevation / FT_TO_M
