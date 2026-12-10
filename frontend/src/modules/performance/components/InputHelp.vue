@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import InfoIcon from '../../../shared/components/InfoIcon.vue'
+
 defineProps<{ label: string }>()
 </script>
 
 <template>
   <details class="input-help">
-    <summary :aria-label="`${label} help`" :title="`Help: ${label}`"><span aria-hidden="true">ⓘ</span></summary>
+    <summary :aria-label="`${label} help`" :title="`Help: ${label}`"><InfoIcon /></summary>
     <p><slot /></p>
   </details>
 </template>
@@ -13,7 +15,7 @@ defineProps<{ label: string }>()
 .input-help { min-width: 0; overflow-wrap: anywhere; display: inline-block; vertical-align: middle; }
 .input-help:not([open]) { width: 44px; }
 .input-help[open] { display: block; flex-basis: 100%; }
-summary { min-height: 44px; min-width: 44px; justify-content: center; display: flex; align-items: center; gap: .35rem; cursor: pointer; }
+summary { min-height: 44px; min-width: 44px; justify-content: center; display: flex; align-items: center; cursor: pointer; }
 summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 p { margin: 0 0 .5rem; line-height: 1.6; }
 </style>
