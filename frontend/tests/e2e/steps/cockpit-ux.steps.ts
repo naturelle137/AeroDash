@@ -104,7 +104,7 @@ const measureSections = (page: Page, ids: string[]) => page.evaluate((sectionIds
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 6, words: 171 },
   'prep-card-fuel': { fields: 1, words: 35 },
-  'prep-card-performance': { fields: 12, words: 165 },
+  'prep-card-performance': { fields: 2, words: 165 },
   'prep-card-weather': { fields: 9, words: 76 },
 }
 
@@ -137,6 +137,27 @@ Then('no help toggle in Flight Prep Fuel, Performance or Weather sits on a row o
       return { name: head.textContent!.slice(0, 40), offset: summary.top - head.getBoundingClientRect().top, height: summary.height }
     }))
   expect(heads.length).toBeGreaterThan(0)
+  // Every visible Performance toggle shares its row with text of the element that holds it.
+  const toggles = await page.evaluate(() => [...document.querySelectorAll('#prep-card-performance :is(.info-popover__button, .input-help > summary)')]
+    .filter((toggle) => toggle.checkVisibility())
+    .map((toggle) => {
+      const box = toggle.getBoundingClientRect()
+      const walker = document.createTreeWalker(toggle.closest('.info-popover, .input-help')!.parentElement!, NodeFilter.SHOW_TEXT)
+      let inline = false
+      while (!inline && walker.nextNode()) {
+        const node = walker.currentNode
+        if (!node.textContent!.trim() || node.parentElement!.closest('.info-popover, .input-help') || !node.parentElement!.checkVisibility()) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        inline = [...range.getClientRects()].some((text) => text.top < box.bottom && text.bottom > box.top)
+      }
+      return { name: toggle.getAttribute('aria-label')!, inline, height: box.height, width: box.width }
+    }))
+  expect(toggles.length).toBeGreaterThan(0)
+  for (const toggle of toggles) {
+    expect.soft(toggle.inline, `${toggle.name} sits on a row of its own`).toBe(true)
+    expect.soft(Math.min(toggle.height, toggle.width), toggle.name).toBeGreaterThanOrEqual(44)
+  }
   // Fuel toggles also have to be inside such a heading row or inside running text.
   const loose = () => page.locator('#prep-card-fuel :is(.info-popover__button, .input-help > summary):visible').evaluateAll((toggles) => toggles
     .filter((toggle) => {
