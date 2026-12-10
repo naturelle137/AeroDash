@@ -1,0 +1,1 @@
+- Keep the Flight Prep "Forecast for flight time" fold open while coordinates or UTC time entries exist.

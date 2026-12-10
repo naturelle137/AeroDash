@@ -873,4 +873,13 @@ describe('flight time fold', () => {
     expect(fold(view).open).toBe(true)
     view.unmount()
   })
+  it.each(['Latitude', 'Longitude', 'Flight date and time in UTC', 'QNH source or validity time in UTC'])('stays open while %s holds an entry', async (name) => {
+    const view = mount(ForecastSelection, { attachTo: document.body })
+    const input = view.findAll('label').find(item => item.text().startsWith(name))!.get('input')
+    await input.setValue(input.attributes('type') === 'datetime-local' ? '2030-01-01T12:00' : '50')
+    fold(view).open = false
+    await view.get('details.advanced-section').trigger('toggle')
+    expect(fold(view).open).toBe(true)
+    view.unmount()
+  })
 })
