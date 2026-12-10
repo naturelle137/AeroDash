@@ -74,8 +74,8 @@ describe('temperature entered once in Weather', () => {
     await nextTick()
     expect(isOpen(section('Temperature override')[0]!)).toBe(true)
     expect(isOpen(section('Wind and slope overrides')[0]!)).toBe(true)
-    expect(view.get('[data-headwind-used="takeoff"]').text()).toContain('Not entered')
-    expect(view.get('[data-headwind-used="landing"]').text()).toContain('-3 kt (override)')
+    expect(view.get('[data-headwind-used~="takeoff"]').text()).toContain('Not entered')
+    expect(view.get('[data-headwind-used~="landing"]').text()).toContain('-3 kt (override)')
   })
 
   it('shows one wind and slope group and opens for each correction', async () => {
@@ -94,6 +94,26 @@ describe('temperature entered once in Weather', () => {
         expect(group[0]!.text()).toContain(field === 'headwind' ? '2 kt (override)' : '2 % (override)')
         await view.get(`#performance-${operation}-${field}`).setValue('')
       }
+    }
+  })
+
+  it('states identical takeoff and landing wind and slope once and splits them when they differ', async () => {
+    const { view, step } = render()
+    const lines = () => view.findAll('.used-headwind').map((line) => line.text().replace(/\s+/g, ' '))
+    const none = 'Headwind used: Not entered (Weather wind not applied); slope: Not entered'
+    expect(lines()).toEqual([`Takeoff and landing: ${none}`])
+    for (const field of ['headwind', 'slope'] as const) {
+      step.corrections.takeoff[field] = '2'
+      await nextTick()
+      expect(lines()).toHaveLength(2)
+      expect(lines()[1]).toBe(`Landing: ${none}`)
+      step.corrections.landing[field] = '2'
+      await nextTick()
+      expect(lines()).toHaveLength(1)
+      expect(lines()[0]).toMatch(/^Takeoff and landing: .*2 (kt|%) \(override\)/)
+      step.corrections.takeoff[field] = ''
+      step.corrections.landing[field] = ''
+      await nextTick()
     }
   })
 
