@@ -103,7 +103,7 @@ const measureSections = (page: Page, ids: string[]) => page.evaluate((sectionIds
 // section gets leaner; raising one needs an equal cut elsewhere.
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 6, words: 172 },
-  'prep-card-fuel': { fields: 1, words: 52 },
+  'prep-card-fuel': { fields: 1, words: 35 },
   'prep-card-performance': { fields: 12, words: 186 },
   'prep-card-weather': { fields: 9, words: 90 },
 }
