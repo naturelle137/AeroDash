@@ -291,7 +291,7 @@ Then('the partial takeoff and unavailable landing disclose missing corrections',
   await expect(landing).toContainText('no applicable correction applied for wind, surface, slope')
   const value = landing.locator('dd').first()
   const initial = await value.innerText()
-  const inputs = page.getByRole('group', { name: 'Landing wind and slope' })
+  const inputs = page.getByRole('group', { name: 'Landing corrections' })
   await inputs.getByRole('combobox', { name: 'Safety factor', exact: true }).selectOption('custom')
   await inputs.getByLabel('Custom safety factor (1.00–3.00)').fill('2')
   await expect(value).not.toHaveText(initial)
@@ -335,16 +335,16 @@ Then('Flight Prep identifies the raw distance scope and captures evidence', asyn
 
 Then("changing each phase's conditions updates its final distance", async ({ page }) => {
   for (const phase of ['Takeoff', 'Landing']) {
-    const inputs = page.getByRole('group', { name: `${phase} wind and slope` })
+    const inputs = page.getByRole('group', { name: `${phase} corrections` })
     const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
     const value = result.locator('dd').first()
-    await inputs.getByLabel('Headwind component (kt, negative = tailwind)').fill('0')
-    await inputs.getByLabel('Runway slope (%, positive = uphill)').fill('0')
+    await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('0')
+    await page.locator(`#performance-${phase.toLowerCase()}-slope`).fill('0')
     const initial = await value.innerText()
-    await inputs.getByLabel('Headwind component (kt, negative = tailwind)').fill('-2')
+    await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('-2')
     await expect(value).not.toHaveText(initial)
     const windy = await value.innerText()
-    await inputs.getByLabel('Runway slope (%, positive = uphill)').fill(phase === 'Takeoff' ? '1' : '-1')
+    await page.locator(`#performance-${phase.toLowerCase()}-slope`).fill(phase === 'Takeoff' ? '1' : '-1')
     await expect(value).not.toHaveText(windy)
     const sloped = await value.innerText()
     await inputs.getByRole('combobox', { name: 'Safety factor', exact: true }).selectOption('custom')
@@ -358,7 +358,7 @@ Then("changing each phase's conditions updates its final distance", async ({ pag
 
 Then('pilot-entered wind multipliers change both distances and clear with changed conditions', async ({ page }) => {
   for (const phase of ['Takeoff', 'Landing']) {
-    const inputs = page.getByRole('group', { name: `${phase} wind and slope` })
+    const inputs = page.getByRole('group', { name: `${phase} corrections` })
     const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
     const first = result.locator('dd').first()
     const before = await first.innerText()
@@ -369,9 +369,9 @@ Then('pilot-entered wind multipliers change both distances and clear with change
     await expect(result).toContainText('Synthetic manual section 1')
     await expect(result).toContainText('partially corrected distances')
     await expect(result).toContainText('Do not use this comparison for runway assessment')
-    await inputs.getByLabel('Headwind component (kt, negative = tailwind)').fill('-3')
+    await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('-3')
     await expect(inputs.getByLabel('Manual POH wind multiplier (optional)')).toHaveValue('')
-    await inputs.getByLabel('Headwind component (kt, negative = tailwind)').fill('-2')
+    await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('-2')
     await inputs.getByLabel('Manual POH wind multiplier (optional)').fill('1.2')
     await inputs.getByLabel('Wind factor source and section').fill('Synthetic manual section 1')
   }
@@ -379,7 +379,7 @@ Then('pilot-entered wind multipliers change both distances and clear with change
 
 Then('pilot-entered surface multipliers work for both operations', async ({ page }) => {
   for (const phase of ['Takeoff', 'Landing']) {
-    const inputs = page.getByRole('group', { name: `${phase} wind and slope` })
+    const inputs = page.getByRole('group', { name: `${phase} corrections` })
     const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
     const first = result.locator('dd').first()
     const before = await first.innerText()
@@ -389,7 +389,7 @@ Then('pilot-entered surface multipliers work for both operations', async ({ page
     await expect(first).not.toHaveText(before)
     await expect(result).toContainText('Synthetic manual section 2')
     await expect(result).toContainText('Do not use this comparison for runway assessment')
-    await inputs.getByLabel('Runway slope (%, positive = uphill)').fill('1')
+    await page.locator(`#performance-${phase.toLowerCase()}-slope`).fill('1')
     await expect(inputs.getByLabel('Manual ground-roll surface multiplier (optional)')).toHaveValue('')
     await inputs.getByLabel('Manual ground-roll surface multiplier (optional)').fill('1.2')
     await inputs.getByLabel('Surface factor source and section').fill('Synthetic manual section 2')
@@ -398,7 +398,7 @@ Then('pilot-entered surface multipliers work for both operations', async ({ page
 
 When('the pilot enters surface multipliers for the briefing', async ({ page }) => {
   for (const phase of ['Takeoff', 'Landing']) {
-    const inputs = page.getByRole('group', { name: `${phase} wind and slope` })
+    const inputs = page.getByRole('group', { name: `${phase} corrections` })
     await inputs.getByLabel('Manual ground-roll surface multiplier (optional)').fill('1.2')
     await inputs.getByLabel('Surface factor source and section').fill('Synthetic manual section 2')
   }
@@ -429,7 +429,7 @@ Then('the printed and PDF briefing disclose the pilot-entered surface source', a
 })
 
 Then('a pilot-entered landing slope multiplier changes ground roll and clears with slope', async ({ page }) => {
-  const inputs = page.getByRole('group', { name: 'Landing wind and slope' })
+  const inputs = page.getByRole('group', { name: 'Landing corrections' })
   const result = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
   const before = await result.locator('dd').first().innerText()
   await inputs.getByLabel('Manual POH landing slope ground-roll multiplier (optional)').fill('1.2')
@@ -438,7 +438,7 @@ Then('a pilot-entered landing slope multiplier changes ground roll and clears wi
   await expect(result.locator('dd').first()).not.toHaveText(before)
   await expect(result).toContainText('airborne segment is unchanged')
   await expect(result).toContainText('Do not use this comparison for runway assessment')
-  await inputs.getByLabel('Runway slope (%, positive = uphill)').fill('-2')
+  await page.locator(`#performance-landing-slope`).fill('-2')
   await expect(inputs.getByLabel('Manual POH landing slope ground-roll multiplier (optional)')).toHaveValue('')
   await inputs.getByLabel('Manual POH landing slope ground-roll multiplier (optional)').fill('1.2')
   await inputs.getByLabel('Slope factor source and section').fill('Synthetic manual section 2')
@@ -446,7 +446,7 @@ Then('a pilot-entered landing slope multiplier changes ground roll and clears wi
 
 Then('pilot-entered additive wind corrections work for both operations', async ({ page }) => {
   for (const phase of ['Takeoff', 'Landing']) {
-    const inputs = page.getByRole('group', { name: `${phase} wind and slope` })
+    const inputs = page.getByRole('group', { name: `${phase} corrections` })
     const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
     await inputs.getByLabel('Manual POH wind multiplier (optional)').fill('')
     await inputs.getByLabel('Manual additive wind correction to both distances (m, optional)').fill('25')
@@ -454,7 +454,7 @@ Then('pilot-entered additive wind corrections work for both operations', async (
     await expect(result).toContainText('UNVERIFIED PILOT-ENTERED WIND ADDEND')
     await expect(result).toContainText('Synthetic manual section 1')
     await expect(result).toContainText('Do not use this comparison for runway assessment')
-    await inputs.getByLabel('Headwind component (kt, negative = tailwind)').fill('-4')
+    await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('-4')
     await expect(inputs.getByLabel('Manual additive wind correction to both distances (m, optional)')).toHaveValue('')
     await inputs.getByLabel('Manual additive wind correction to both distances (m, optional)').fill('25')
     await inputs.getByLabel('Wind factor source and section').fill('Synthetic additive wind section')
@@ -462,7 +462,7 @@ Then('pilot-entered additive wind corrections work for both operations', async (
 })
 
 Then('the pilot-entered landing wind correction order changes the corrected distances', async ({ page }) => {
-  const inputs = page.getByRole('group', { name: 'Landing wind and slope' })
+  const inputs = page.getByRole('group', { name: 'Landing corrections' })
   const result = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
   await inputs.getByLabel('Manual POH landing slope ground-roll multiplier (optional)').fill('1.2')
   await inputs.getByLabel('Slope factor source and section').fill('Synthetic manual section 2')
@@ -478,7 +478,7 @@ Then('the pilot-entered landing wind correction order changes the corrected dist
 
 Then('an additive wind correction of {string} metres is refused with both readings for both operations', async ({ page }, value: string) => {
   for (const phase of ['Takeoff', 'Landing']) {
-    const inputs = page.getByRole('group', { name: `${phase} wind and slope` })
+    const inputs = page.getByRole('group', { name: `${phase} corrections` })
     const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
     await inputs.getByLabel('Manual additive wind correction to both distances (m, optional)').fill(value)
     await inputs.getByLabel('Wind factor source and section').fill('Synthetic additive wind section')

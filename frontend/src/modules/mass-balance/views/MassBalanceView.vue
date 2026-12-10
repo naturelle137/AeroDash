@@ -838,6 +838,7 @@ function onImportHandover(text: string): void {
     text: 'Imported an unreviewed handover (saved ' + parsed.file.exportedAt + '). Not approved by any instructor. Check and verify every value; acknowledgements were not imported.',
   }
 }
+const weatherStation = ref('')
 const forecastSelection = ref<{ location: string; time: number; forecast: MetarValues } | null>(null)
 const effectiveWind = computed(() => {
   const resolved = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
@@ -1531,7 +1532,7 @@ function onStartDemo(): void {
               >
                 Reset Payload
               </button>
-              <p id="reset-payload-hint" class="reset-hint">
+              <p id="reset-payload-hint" class="reset-hint sr-only">
                 Clears station weights only — the aircraft profile, fuel sequences and Verified status are preserved.
               </p>
             </div>
@@ -1563,7 +1564,7 @@ function onStartDemo(): void {
               :show-limit-difference="!pendingSelection && !viewModel.isLoading"
               :export-requires-confirmation="viewModel.exportRequiresConfirmation"
             />
-            <AnnotationPanel v-if="store.aircraft && !store.isDemoActive" :aircraft-id="store.aircraft.id" :warnings="notifications.filter(n => n.severity !== 'INFO').map(n => `${n.id} · ${n.message}`)" />
+            <AnnotationPanel v-if="store.aircraft && !store.isDemoActive" :aircraft-id="store.aircraft.id" fold :warnings="notifications.filter(n => n.severity !== 'INFO').map(n => `${n.id} · ${n.message}`)" />
           </aside>
         </div>
       </template>
@@ -1588,8 +1589,8 @@ function onStartDemo(): void {
         <span class="prep-card__badge">04</span>
         <h2 id="prep-weather-title" class="prep-card__title">Weather</h2>
       </div>
-      <WeatherPanel :selection="forecastSelection" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
-      <ForecastSelection @selection="forecastSelection = $event" :current-qnh="weatherInputs.qnh.qnh" :current-qnh-unit="weatherInputs.qnh.qnhUnit" @apply="weatherInputs.copyRetrieved" />
+      <WeatherPanel :selection="forecastSelection" @station="weatherStation = $event" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
+      <ForecastSelection :station="weatherStation" @selection="forecastSelection = $event" :current-qnh="weatherInputs.qnh.qnh" :current-qnh-unit="weatherInputs.qnh.qnhUnit" @apply="weatherInputs.copyRetrieved" />
     </section>
 
     <!-- ═══ Performance ═══════════════════════════════════════════════════ -->
@@ -2379,11 +2380,15 @@ function onStartDemo(): void {
 
 .reset-hint {
   margin: 0;
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-  line-height: 1.4;
-  flex: 1 1 220px;
-  min-width: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .reset-btn,

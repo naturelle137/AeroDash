@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
 const { Given, When, Then } = createBdd()
@@ -92,34 +92,74 @@ Then('the result describes entered limits without claiming flight safety', async
   await $testInfo.attach('within-limits', { path: $testInfo.outputPath('within-limits.png'), contentType: 'image/png' })
 })
 
+const measureSections = (page: Page, ids: string[]) => page.evaluate((sectionIds) => Object.fromEntries(sectionIds.map((id) => {
+  const section = document.getElementById(id)!
+  const visible = (element: Element) => element.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })
+  const fields = [...section.querySelectorAll('input:not([type=hidden]), select, textarea')].filter(visible).length
+  return [id, { fields, words: section.innerText.split(/\s+/).filter(Boolean).length }]
+})), ids)
+
 // Visible fields and words per section before any entry. Lower a budget when a
 // section gets leaner; raising one needs an equal cut elsewhere.
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
-  'prep-card-mb': { fields: 9, words: 300 },
-  'prep-card-fuel': { fields: 1, words: 58 },
-  'prep-card-performance': { fields: 12, words: 300 },
-  'prep-card-weather': { fields: 13, words: 175 },
+  'prep-card-mb': { fields: 6, words: 172 },
+  'prep-card-fuel': { fields: 1, words: 52 },
+  'prep-card-performance': { fields: 12, words: 198 },
+  'prep-card-weather': { fields: 9, words: 90 },
 }
 
 Then('each Flight Prep section shows at most its budgeted fields and words', async ({ page, $testInfo }) => {
   await expect(page.locator('#prep-card-performance')).toBeVisible()
-  const measured = await page.evaluate((ids) => Object.fromEntries(ids.map((id) => {
-    const section = document.getElementById(id)!
-    const visible = (element: Element) => element.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })
-    const fields = [...section.querySelectorAll('input:not([type=hidden]), select, textarea')].filter(visible).length
-    return [id, { fields, words: section.innerText.split(/\s+/).filter(Boolean).length }]
-  })), Object.keys(SECTION_BUDGETS))
+  const measured = await measureSections(page, Object.keys(SECTION_BUDGETS))
   for (const [id, budget] of Object.entries(SECTION_BUDGETS)) {
     expect.soft(measured[id].fields, `${id} visible fields`).toBeLessThanOrEqual(budget.fields)
     expect.soft(measured[id].words, `${id} words`).toBeLessThanOrEqual(budget.words)
   }
+  const weather = page.locator('#prep-card-weather')
+  const row = await Promise.all([weather.locator('#weather-icao'), weather.getByRole('button', { name: 'Check METAR', exact: true }), weather.getByRole('button', { name: 'Check TAF', exact: true })].map((control) => control.boundingBox()))
+  expect(new Set(row.map((box) => Math.round(box!.y))).size, 'station field and both check buttons share one row').toBe(1)
+  expect(row[2]!.x + row[2]!.width, 'station row fits the viewport').toBeLessThanOrEqual(page.viewportSize()!.width)
+  await expect(weather.getByText('TAF forecast')).toHaveCount(0)
   // Tall viewport keeps sticky bars from covering the stitched card captures.
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 4000 })
-  for (const id of ['prep-card-fuel', 'prep-card-weather', 'prep-card-performance']) {
+  for (const id of ['prep-card-mb', 'prep-card-fuel', 'prep-card-weather', 'prep-card-performance']) {
     const path = $testInfo.outputPath(`${id}.png`)
     await page.locator(`#${id}`).screenshot({ path, animations: 'disabled' })
     await $testInfo.attach(id, { path, contentType: 'image/png' })
   }
+})
+
+Then('no help toggle in Flight Prep Performance or Weather sits on a row of its own', async ({ page }) => {
+  const heads = await page.evaluate(() => [...document.querySelectorAll('#prep-card-performance .help-head, #prep-card-weather .help-head')]
+    .filter((head) => head.checkVisibility())
+    .map((head) => {
+      const summary = head.querySelector(':scope > details > summary')!.getBoundingClientRect()
+      return { name: head.textContent!.slice(0, 40), offset: summary.top - head.getBoundingClientRect().top, height: summary.height }
+    }))
+  expect(heads.length).toBeGreaterThan(0)
+  for (const head of heads) {
+    expect(head.height).toBeGreaterThanOrEqual(44)
+    // A toggle on its own row would start below the first 44 px row of the heading.
+    expect(head.offset, head.name).toBeLessThan(44)
+  }
+})
+
+Then('the Flight Prep Performance section states the Mass & Balance limit violation at most twice', async ({ page }) => {
+  const section = page.locator('#prep-card-performance')
+  await expect(section).toContainText('see Masses used')
+  const text = await section.innerText()
+  expect(text.split('Mass & Balance has an error or limit violation').length - 1).toBeLessThanOrEqual(2)
+})
+
+Then('the fuel section with duration planning chosen stays within its budget', async ({ page }) => {
+  // The planning method stays disabled until the tank holds more than its unusable fuel.
+  const tank = page.getByRole('textbox', { name: 'Fuel Tanks', exact: true })
+  await tank.fill('100')
+  await tank.blur()
+  await page.locator('#prep-card-fuel').getByLabel('Planning method').selectOption('duration')
+  const measured = (await measureSections(page, ['prep-card-fuel']))['prep-card-fuel']!
+  expect(measured.fields).toBeLessThanOrEqual(7)
+  expect(measured.words).toBeLessThanOrEqual(74)
 })
 
 Then('every load station shows its steppers beside a centred mass field', async ({ page, $testInfo }) => {
@@ -140,4 +180,56 @@ Then('every load station shows its steppers beside a centred mass field', async 
   await controls.first().scrollIntoViewIfNeeded()
   await page.screenshot({ path: $testInfo.outputPath('station-steppers.png') })
   await $testInfo.attach('station-steppers', { path: $testInfo.outputPath('station-steppers.png'), contentType: 'image/png' })
+})
+
+const correctionsFold = (page: Page) => page.locator('#prep-card-performance details', { has: page.locator(':scope > summary', { hasText: 'Corrections and safety factors' }) })
+
+Then('Performance shows one collapsed corrections fold summarising takeoff and landing', async ({ page, $testInfo }) => {
+  const fold = correctionsFold(page)
+  await expect(fold).toHaveCount(1)
+  expect(await fold.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false)
+  await expect(fold.locator(':scope > summary')).toContainText('Takeoff: POH none, safety')
+  await expect(fold.locator(':scope > summary')).toContainText('Landing: POH none, safety')
+  await expect(page.locator('#prep-card-performance summary', { hasText: /^(Safety factor|POH correction factors)/ })).toHaveCount(0)
+  const path = $testInfo.outputPath('corrections-collapsed.png')
+  await page.locator('#prep-card-performance').screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach('corrections-collapsed', { path, contentType: 'image/png' })
+})
+
+When('the pilot sets a takeoff safety factor of 1.5 and reloads the page', async ({ page }) => {
+  await correctionsFold(page).locator(':scope > summary').click()
+  await page.locator('#performance-takeoff-safety-factor').selectOption('custom')
+  await page.locator('#performance-takeoff-safety-factor-custom').fill('1.5')
+  await page.waitForTimeout(1000)
+  await page.reload()
+})
+
+Then('the corrections fold is open and its summary shows the takeoff safety factor 1.5', async ({ page, $testInfo }) => {
+  const fold = correctionsFold(page)
+  await expect.poll(() => fold.evaluate((el: HTMLDetailsElement) => el.open)).toBe(true)
+  await expect(fold.locator(':scope > summary')).toContainText('Takeoff: POH none, safety custom 1.5')
+  const path = $testInfo.outputPath('corrections-open.png')
+  await page.locator('#prep-card-performance').screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach('corrections-open', { path, contentType: 'image/png' })
+})
+
+const windFold = (page: Page) => page.locator('#prep-card-performance details', { has: page.locator(':scope > summary', { hasText: 'Manual wind components' }) })
+
+Then('the manual wind components fold is collapsed', async ({ page, $testInfo }) => {
+  const fold = windFold(page)
+  await expect(fold).toHaveCount(1)
+  expect(await fold.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false)
+  await expect(page.locator('#wind-used')).toBeHidden()
+  const path = $testInfo.outputPath('wind-collapsed.png')
+  await page.locator('#prep-card-performance').screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach('wind-collapsed', { path, contentType: 'image/png' })
+})
+
+Then('the manual wind components fold is open and labelled advisory only', async ({ page, $testInfo }) => {
+  const fold = windFold(page)
+  await expect.poll(() => fold.evaluate((el: HTMLDetailsElement) => el.open)).toBe(true)
+  await expect(fold).toContainText('User-entered — advisory only.')
+  const path = $testInfo.outputPath('wind-open.png')
+  await page.locator('#prep-card-performance').screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach('wind-open', { path, contentType: 'image/png' })
 })

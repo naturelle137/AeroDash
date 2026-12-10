@@ -630,6 +630,43 @@ describe('MassBalanceView integration', () => {
 
 // ─── confirm-then-undo Reset Payload ──────────────────────────────────────
 
+describe('MassBalanceView — demo isolation', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    mockedCalculate.mockReturnValue(buildSuccessResult())
+    seedFleet([toFleetProfile(mockProfile)])
+    // The preview teleports to <body>, where earlier mounts leave theirs.
+    document.body.innerHTML = ''
+  })
+
+  // The loaded plan is autosaved; later tests must not restore it.
+  afterEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+  })
+
+  it('withholds the Briefing Pack and export during a demo and restores them on discard (REQ-UI-049)', async () => {
+    useMassBalanceStore().loadProfile(mockProfile)
+    const wrapper = mountView()
+    const offered = () => ({
+      briefingPack: wrapper.findAll('button').some((b) => b.text() === 'Briefing Pack'),
+      preview: document.querySelector('.mb-print-root') !== null,
+      exportSection: wrapper.findAll('summary').some((s) => s.text() === 'Export and hand over'),
+      jsonExport: wrapper.find('[data-testid="flight-prep-export"]').exists(),
+    })
+    const all = (value: boolean) => ({ briefingPack: value, preview: value, exportSection: value, jsonExport: value })
+    expect(offered()).toEqual(all(true))
+
+    await wrapper.get('[data-testid="demo-start"]').trigger('click')
+    expect(offered()).toEqual(all(false))
+
+    await wrapper.get('[data-testid="demo-discard"]').trigger('click')
+    expect(offered()).toEqual(all(true))
+    wrapper.unmount()
+  })
+})
+
 describe('MassBalanceView — Reset Payload confirm + undo', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -646,6 +683,14 @@ describe('MassBalanceView — Reset Payload confirm + undo', () => {
   function findResetButton(wrapper: ReturnType<typeof mountView>) {
     return wrapper.findAll('button').find((b) => b.text() === 'Reset Payload')!
   }
+
+  it('keeps the reset caption referenced by the button but screen-reader-only', () => {
+    const store = useMassBalanceStore()
+    store.loadProfile(mockProfile)
+    const wrapper = mountView()
+    expect(findResetButton(wrapper).attributes('aria-describedby')).toBe('reset-payload-hint')
+    expect(wrapper.find('#reset-payload-hint').classes()).toContain('sr-only')
+  })
 
   it('does not reset on tap — opens an in-app confirmation with a discard count', async () => {
     const store = useMassBalanceStore()

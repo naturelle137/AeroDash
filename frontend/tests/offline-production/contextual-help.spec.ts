@@ -16,13 +16,9 @@ test('performance help opens and closes with the keyboard online and offline', a
       await page.reload()
     }
     await page.getByRole('radio', { name: 'Derive from QNH and field elevation' }).check()
-    for (const [name, content] of [
-      ['Pressure altitude', 'standard atmosphere'],
-      ['QNH', 'hPa or inHg'],
-      ['Takeoff headwind', 'negative for tailwind'],
-      ['Takeoff runway slope', 'negative downhill'],
-      ['Landing headwind', 'negative for tailwind'],
-      ['Landing runway slope', 'negative downhill'],
+    for (const [name, content, more] of [
+      ['Pressure altitude', 'standard atmosphere', 'hPa or inHg'],
+      ['Wind and slope', 'negative for tailwind', 'negative downhill'],
     ]) {
       const summary = page.getByLabel(`${name} help`, { exact: true })
       const details = summary.locator('..')
@@ -30,6 +26,7 @@ test('performance help opens and closes with the keyboard online and offline', a
       await page.keyboard.press('Enter')
       await expect(details).toHaveAttribute('open', '')
       await expect(details).toContainText(content!)
+      await expect(details).toContainText(more!)
       await page.keyboard.press('Space')
       await expect(details).not.toHaveAttribute('open', '')
     }
@@ -58,9 +55,8 @@ test('weather and runway help opens with the keyboard offline, keeps values and 
   await context.setOffline(true)
   for (const [name, content] of [
     ['METAR', 'observed weather'],
-    ['TAF', 'validity period'],
     ['QNH source and validity time', 'issue time or the retrieval time'],
-    ['True or magnetic direction', 'true north'],
+    ['Weather inputs', 'true north'],
     ['TORA', 'Take-off run available'],
     ['TODA', 'clearway'],
     ['LDA', 'Landing distance available'],

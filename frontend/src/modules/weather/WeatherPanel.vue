@@ -18,7 +18,7 @@ import { metarValues, type MetarValues } from './metar-values'
 
 const inputs = useWeatherInputsStore()
 const props = defineProps<{ selection?: { location: string; time: number; forecast: MetarValues } | null }>()
-const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; observation: [value: { station: string; time: string; source?: 'manual METAR'; liquid: boolean; heavy?: boolean } | null]; apply: [field: WeatherField, values: MetarValues, source: string] }>()
+const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; observation: [value: { station: string; time: string; source?: 'manual METAR'; liquid: boolean; heavy?: boolean } | null]; apply: [field: WeatherField, values: MetarValues, source: string]; station: [value: string] }>()
 type TafSource = { station: string; issued: string; validFrom: string; validTo: string; wind: TafWind }
 const taf = ref<TafSource | null>(null)
 const applicableTaf = computed(() => taf.value && props.selection && taf.value.station === props.selection.location ? taf.value : null)
@@ -70,7 +70,8 @@ function useManualMetar(): void {
   expiry = setTimeout(() => { emit('observation', null); manualMessage.value = 'Manual METAR is outdated; verify current conditions.' }, 3600000 - (now - observed.getTime()) + 1)
 }
 const icao = ref('')
-const message = ref('Enter a station to retrieve a METAR.')
+const tafView = ref<InstanceType<typeof TafView> | null>(null)
+const message = ref('Enter a station to retrieve METAR or TAF.')
 const report = ref<{ raw: string; station: string; time: string; stale: boolean } | null>(null)
 const loading = ref(false)
 let expiry: ReturnType<typeof setTimeout> | undefined
@@ -160,16 +161,18 @@ async function check(): Promise<void> {
 
 <template>
   <div class="weather-panel">
-    <p>For education and situational awareness only, not an official briefing or a go/no-go authority. Obtain required weather from an authorised briefing source.</p>
+    <p>Not an official briefing or go/no-go authority; use an authorised source.</p>
     <fieldset class="inputs">
-      <legend>Weather inputs for Flight Prep</legend>
+      <legend class="help-head">Weather inputs for Flight Prep
+        <InputHelp label="Weather inputs">Enter temperature, wind and QNH once; Performance reuses them unless you set an override there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast start unverified. Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR, TAF and model wind directions are true; declare the runway heading reference in Performance and enter a magnetic variation yourself if it is magnetic. Verify all values with an authorised source. {{ infoTerm('windReference').explanation }}</InputHelp>
+      </legend>
       <div class="grid">
-        <div><label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label><WeatherVerify field="temperature" label="temperature" /></div>
-        <label>Weather temperature unit<select :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
+        <div class="value-unit"><label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
+        <div class="unit-field"><label class="sr-only" for="weather-temperature-unit">Weather temperature unit</label><select id="weather-temperature-unit" :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></div><WeatherVerify field="temperature" label="temperature" /></div>
         <div><label>Wind from (°, 1–360)<input id="weather-wind-direction" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label><WeatherVerify field="windDirection" label="wind direction" /></div>
         <div class="value-unit">
           <label>Wind speed<input id="weather-wind-speed" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
-          <label>Wind speed unit<select id="weather-wind-unit" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
+          <div class="unit-field"><label class="sr-only" for="weather-wind-unit">Wind speed unit</label><select id="weather-wind-unit" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
           <WeatherVerify field="windSpeed" label="wind speed" />
         </div>
         <div class="value-unit">
@@ -179,24 +182,25 @@ async function check(): Promise<void> {
         </div>
         <div class="value-unit">
           <label>QNH<input id="weather-qnh" v-model="inputs.qnh.qnh" type="text" inputmode="decimal" autocomplete="off" /></label>
-          <label>QNH unit<select id="weather-qnh-unit" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
+          <div class="unit-field"><label class="sr-only" for="weather-qnh-unit">QNH unit</label><select id="weather-qnh-unit" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
           <WeatherVerify field="qnh" label="QNH" />
         </div>
       </div>
       <p v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
         <template v-if="inputs.sourceOf(field)">{{ field }} source: {{ inputs.sourceOf(field) }} (retrieved)<template v-if="field === 'wind' && inputs.windFieldSource('windDirection')"> — wind direction is true (reference of METAR, TAF and model wind)</template></template>
       </p>
-      <InputHelp :label="infoTerm('windReference').label">{{ infoTerm('windReference').explanation }}</InputHelp>
-      <InputHelp label="Weather inputs">Enter temperature, wind and QNH once; Performance reuses them unless you set an override there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast start unverified. Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR, TAF and model wind directions are true; declare the runway heading reference in Performance and enter a magnetic variation yourself if it is magnetic. Verify all values with an authorised source.</InputHelp>
       <button type="button" @click="inputs.clear()">Clear weather inputs</button>
     </fieldset>
     <form @submit.prevent="check">
-      <label for="weather-icao">ICAO station code</label>
-      <div class="entry">
-        <input id="weather-icao" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading" @input="clearReport" />
-        <button type="submit" :disabled="loading || !online">Check METAR</button>
+      <div class="help-head">
+        <label for="weather-icao">ICAO station code</label>
+  <InputHelp :label="infoTerm('metar').label">{{ infoTerm('metar').explanation }}</InputHelp>
       </div>
-      <InputHelp :label="infoTerm('metar').label">{{ infoTerm('metar').explanation }}</InputHelp>
+      <div class="entry station-row">
+        <input id="weather-icao" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading || tafView?.loading" @input="clearReport(); emit('station', icao.trim().toUpperCase())" />
+        <button type="submit" :disabled="loading || !online">Check METAR</button>
+        <button type="button" :disabled="tafView?.loading || !online" @click="tafView?.check()">Check TAF</button>
+      </div>
     </form>
     <p role="status">{{ online ? message : 'Offline: METAR retrieval is unavailable.' }}</p>
     <div v-if="report">
@@ -222,17 +226,17 @@ async function check(): Promise<void> {
       </AdvancedSection>
     </div>
     <p v-if="report && taf && report.station !== taf.station" role="alert">The METAR station {{ report.station }} differs from the TAF station {{ taf.station }}.</p>
-    <TafView embedded :flight-time="props.selection?.time" @forecast="emit('forecast', $event)" @wind="taf = $event" />
+    <TafView ref="tafView" embedded :station="icao" :flight-time="props.selection?.time" @forecast="emit('forecast', $event)" @wind="taf = $event" />
     <AdvancedSection summary="Runway surface from pasted METAR (optional)" :active="!!manualMetar || !!manualMessage">
       <form class="details" @submit.prevent="useManualMetar">
         <label for="manual-metar">Paste METAR for runway surface</label>
-        <textarea id="manual-metar" v-model="manualMetar" rows="3" @input="clearReport(); manualMessage = ''" />
+        <textarea id="manual-metar" v-model="manualMetar" rows="3" @input="clearReport(); manualMessage = ''" @focus="($event.target as HTMLTextAreaElement).scrollIntoView({ block: 'nearest' })" />
         <button type="submit">Use pasted METAR</button>
         <p v-if="manualMessage" role="status">{{ manualMessage }}</p>
         <InputHelp label="Pasted METAR">Liquid precipitation may suggest a runway surface condition; verify the actual runway condition.</InputHelp>
       </form>
     </AdvancedSection>
-    <p>A retrieved METAR gust is compared with the aircraft gust limit only; gusts never change performance.</p>
+    <p v-if="inputs.wind.gustSpeed.trim() || inputs.currentMetarWind?.wind.gust">A retrieved METAR gust is compared with the aircraft gust limit only; gusts never change performance.</p>
   </div>
 </template>
 
@@ -241,6 +245,9 @@ async function check(): Promise<void> {
 p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
 form { display: grid; gap: .4rem; }
 .entry { display: flex; flex-wrap: wrap; gap: .5rem; }
+.station-row { flex-wrap: wrap; }
+.station-row input { flex: 0 1 5.5rem; min-width: 4.5rem; }
+.station-row button { flex: 0 0 auto; padding-inline: .6rem; white-space: nowrap; }
 .taf-applicable { display: grid; gap: .5rem; justify-items: start; }
 .taf-applicable > .advanced-section { justify-self: stretch; }
 .details { grid-column: 1 / -1; display: grid; gap: .5rem; min-width: 0; }
@@ -248,12 +255,13 @@ fieldset.inputs { display: grid; gap: .5rem; border: 1px solid var(--color-borde
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .75rem; }
 label { display: grid; gap: .25rem; }
 .value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .unit-note { min-height: 44px; display: flex; align-items: center; }
 .grid input, .grid select { max-width: none; min-width: 0; width: 100%; box-sizing: border-box; text-transform: none; }
 .value-unit > * { min-width: 0; }
 .value-unit > .verify { grid-column: 1 / -1; }
 .grid > * { align-self: start; }
 input { max-width: 8rem; text-transform: uppercase; }
-textarea { width: 100%; padding: .5rem; min-height: 44px; box-sizing: border-box; }
+textarea { width: 100%; padding: .5rem; min-height: 44px; box-sizing: border-box; scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
 select, input, button { min-height: 44px; padding: .5rem; }
 </style>

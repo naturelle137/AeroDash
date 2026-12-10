@@ -93,12 +93,12 @@ it('applies a pilot-sourced QNH in inHg after conversion and retains it offline'
   expect(view.text()).toContain('Current Flight Prep QNH: 29.80 inHg')
   await view.setProps({ currentQnh: '1005', currentQnhUnit: 'hPa' })
   expect(view.text()).toContain('Current Flight Prep QNH: 1005 hPa')
-  await label('QNH unit').get('select').setValue('inHg')
+  await qnhUnitSelect(view).setValue('inHg')
   expect((label('Forecast QNH').get('input').element as HTMLInputElement).value).toBe('')
   await label('Forecast QNH').get('input').setValue('29.92')
-  await label('QNH unit').get('select').setValue('hPa')
+  await qnhUnitSelect(view).setValue('hPa')
   expect((label('Forecast QNH').get('input').element as HTMLInputElement).value).toBe('1013')
-  await label('QNH unit').get('select').setValue('inHg')
+  await qnhUnitSelect(view).setValue('inHg')
   expect((label('Forecast QNH').get('input').element as HTMLInputElement).value).toBe('29.92')
   expect(view.text()).toContain('QNH to apply: 1013.21 hPa. Applying replaces the current Flight Prep QNH.')
   await label('QNH source').get('input').setValue('Pilot briefing')
@@ -127,9 +127,9 @@ it('applies a pilot-sourced QNH in inHg after conversion and retains it offline'
   expect((label('QNH valid from').get('input').element as HTMLInputElement).value).toBe('')
   expect((label('QNH valid until').get('input').element as HTMLInputElement).value).toBe('')
   expect(view.emitted('apply')).toHaveLength(1)
-  await label('QNH unit').get('select').setValue('hPa')
+  await qnhUnitSelect(view).setValue('hPa')
   expect((label('Forecast QNH').get('input').element as HTMLInputElement).value).toBe('')
-  await label('QNH unit').get('select').setValue('inHg')
+  await qnhUnitSelect(view).setValue('inHg')
   await label('Forecast QNH').get('input').setValue('40')
   expect(view.text()).toContain('QNH is outside the supported range or is not a valid number')
   expect(view.findAll('button').find(button => button.text() === 'Apply forecast QNH')!.attributes('disabled')).toBeDefined()
@@ -160,7 +160,7 @@ it('keeps each QNH value with its own source and validity in both switch directi
   vi.setSystemTime(new Date('2030-01-01T00:00:00'))
   const view = mount(ForecastSelection)
   const input = (name: string) => view.findAll('label').find(item => item.text().includes(name))!.get('input')
-  const unit = view.findAll('label').find(item => item.text().includes('QNH unit'))!.get('select')
+  const unit = qnhUnitSelect(view)
   const apply = view.findAll('button').find(item => item.text() === 'Apply forecast QNH')!
   await input('Location').setValue('Test airfield')
   await input('Local date').setValue('2030-06-01T12:30')
@@ -624,6 +624,15 @@ it('hands an accepted wind entry to the wind components unchanged', async () => 
   vi.useRealTimers()
 })
 
+// The QNH unit label is screen-reader-only and linked by id, not wrapping the select.
+const qnhUnitSelect = (view: ReturnType<typeof mount>) => {
+  const labels = view.findAll('label').filter(item => item.text() === 'QNH unit')
+  expect(labels).toHaveLength(1)
+  const label = labels[0]!
+  expect(label.classes()).toContain('sr-only')
+  return view.get<HTMLSelectElement>(`select[id="${label.attributes('for')}"]`)
+}
+
 describe('forecast entries and device clock changes', () => {
   const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
   const zone = env.TZ
@@ -742,7 +751,7 @@ describe('forecast wind and QNH units', () => {
   it('offers all four wind and three QNH units', async () => {
     const { view, field } = await setup()
     expect(field('Forecast wind unit').findAll('option').map(o => o.text())).toEqual(['kt', 'km/h', 'mph', 'm/s'])
-    expect(field('QNH unit').findAll('option').map(o => o.text())).toEqual(['hPa', 'inHg', 'mmHg'])
+    expect(qnhUnitSelect(view).findAll('option').map(o => o.text())).toEqual(['hPa', 'inHg', 'mmHg'])
     view.unmount()
   })
 
@@ -767,7 +776,7 @@ describe('forecast wind and QNH units', () => {
 
   it.each([['hPa', '1013.25', '1013.25'], ['inHg', '29.92', '1013.21'], ['mmHg', '760', '1013.25']])('applies QNH in %s as hPa', async (unit, entered, hpa) => {
     const { view, field, button } = await setup()
-    await field('QNH unit').get('select').setValue(unit)
+    await qnhUnitSelect(view).setValue(unit)
     await field('Forecast QNH').get('input').setValue(entered)
     expect(view.text()).toContain(`QNH to apply: ${hpa} hPa`)
     await button('Apply forecast QNH').trigger('click')
@@ -777,7 +786,7 @@ describe('forecast wind and QNH units', () => {
 
   it.each([['hPa', '849'], ['hPa', '1101'], ['inHg', '25.0'], ['inHg', '32.5'], ['mmHg', '637'], ['mmHg', '826'], ['mmHg', '760.1.2'], ['mmHg', '1,013.2'], ['inHg', '29..9']])('rejects %s QNH %s', async (unit, entered) => {
     const { view, field, button } = await setup()
-    await field('QNH unit').get('select').setValue(unit)
+    await qnhUnitSelect(view).setValue(unit)
     await field('Forecast QNH').get('input').setValue(entered)
     expect(button('Apply forecast QNH').attributes('disabled')).toBeDefined()
     view.unmount()
@@ -785,11 +794,11 @@ describe('forecast wind and QNH units', () => {
 
   it('keeps mmHg drafts separate and never converts on unit switch', async () => {
     const { view, field } = await setup()
-    await field('QNH unit').get('select').setValue('mmHg')
+    await qnhUnitSelect(view).setValue('mmHg')
     await field('Forecast QNH').get('input').setValue('760')
-    await field('QNH unit').get('select').setValue('hPa')
+    await qnhUnitSelect(view).setValue('hPa')
     expect((field('Forecast QNH').get('input').element as HTMLInputElement).value).toBe('')
-    await field('QNH unit').get('select').setValue('mmHg')
+    await qnhUnitSelect(view).setValue('mmHg')
     expect((field('Forecast QNH').get('input').element as HTMLInputElement).value).toBe('760')
     expect(view.text()).toContain('mmHg present')
     view.unmount()
@@ -800,7 +809,8 @@ it('keeps optional forecast inputs collapsed until used and opens them for manua
   const view = mount(ForecastSelection, { attachTo: document.body })
   const section = (summary: string) => view.findAll('details.advanced-section').find(item => item.get('summary').text().startsWith(summary))!.element as HTMLDetailsElement
   const field = (label: string) => view.findAll('label').find(item => item.text().startsWith(label))!.get('input')
-  for (const summary of ['Flight time in UTC', 'Model forecasts', 'Pilot-entered forecast values', 'QNH source and validity record']) expect(section(summary).open).toBe(false)
+  for (const summary of ['Flight time in UTC', 'US airport forecast', 'Model forecasts', 'Pilot-entered forecast values', 'QNH source and validity record']) expect(section(summary).open).toBe(false)
+  ;(section('Pilot-entered forecast values') as HTMLDetailsElement).open = true
   await view.findAll('button').find(button => button.text() === 'Enter aviation QNH manually')!.trigger('click')
   expect(section('Pilot-entered forecast values').open).toBe(true)
   expect(document.activeElement).toBe(field('Forecast QNH').element)
@@ -819,4 +829,57 @@ it.each(['Retrieve US forecast', 'Retrieve DWD ICON forecast'])('shows the retri
   view.unmount()
   vi.unstubAllGlobals()
   vi.useRealTimers()
+})
+
+it('copies the station only on explicit selection', async () => {
+  const view = mount(ForecastSelection, { props: { station: 'EDDF' } })
+  const location = view.get('input[placeholder="Airport or location"]')
+  expect((location.element as HTMLInputElement).value).toBe('')
+  await view.findAll('button').find(button => button.text() === 'Use EDDF')!.trigger('click')
+  expect((location.element as HTMLInputElement).value).toBe('EDDF')
+  await view.setProps({ station: 'EDDM' })
+  expect((location.element as HTMLInputElement).value).toBe('EDDF')
+  view.unmount()
+})
+
+describe('forecast QNH unit placement', () => {
+  it('puts the QNH unit selector directly right of the QNH field', () => {
+    const view = mount(ForecastSelection)
+    const row = qnhUnitSelect(view).element.closest('.value-unit')!
+    expect(row.querySelector('input')!.closest('label')!.textContent).toContain('Forecast QNH')
+    expect(row.querySelectorAll('input')).toHaveLength(1)
+    expect(row.querySelectorAll('select')).toHaveLength(1)
+    view.unmount()
+  })
+})
+
+describe('flight time fold', () => {
+  const fold = (view: ReturnType<typeof mount>) => view.get('details.advanced-section').element as HTMLDetailsElement
+  it('is collapsed by default', () => {
+    const view = mount(ForecastSelection, { attachTo: document.body })
+    expect(fold(view).querySelector('summary')!.textContent).toContain('Forecast for flight time (optional)')
+    expect(fold(view).open).toBe(false)
+    view.unmount()
+  })
+  it('opens for an existing selection', async () => {
+    const view = mount(ForecastSelection, { attachTo: document.body })
+    await view.get('input[type="text"]').setValue('Test airfield')
+    expect(fold(view).open).toBe(true)
+    view.unmount()
+  })
+  it('opens for an existing pilot entry', async () => {
+    const view = mount(ForecastSelection, { attachTo: document.body })
+    await view.findAll('label').find(item => item.text().includes('Forecast temperature ('))!.get('input').setValue('12')
+    expect(fold(view).open).toBe(true)
+    view.unmount()
+  })
+  it.each(['Latitude', 'Longitude', 'Flight date and time in UTC', 'QNH source or validity time in UTC'])('stays open while %s holds an entry', async (name) => {
+    const view = mount(ForecastSelection, { attachTo: document.body })
+    const input = view.findAll('label').find(item => item.text().startsWith(name))!.get('input')
+    await input.setValue(input.attributes('type') === 'datetime-local' ? '2030-01-01T12:00' : '50')
+    fold(view).open = false
+    await view.get('details.advanced-section').trigger('toggle')
+    expect(fold(view).open).toBe(true)
+    view.unmount()
+  })
 })

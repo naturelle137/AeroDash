@@ -12,6 +12,7 @@ Feature: Trip time from distance and ground speed
     When the pilot edits the flight duration to 55 minutes
     Then the distance and ground speed entries are unchanged
     And trip time evidence is captured at <width> pixels
+    And the trip time helper is still open with the entered distance after a reload
 
     Examples:
       | width | height |

@@ -11,7 +11,7 @@ When('the pilot selects a forecast location and time', async ({ page }) => {
 })
 Then('the forecast is unavailable and manual wind remains unchanged', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Check METAR' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Time-specific forecast' }).getByRole('status')).toContainText('Selection changed; retrieve the forecast again')
+  await expect(page.getByRole('region', { name: 'Time-specific forecast' }).getByRole('status').first()).toContainText('Selection changed; retrieve the forecast again')
   await expect(page.locator('#wind-speed')).toHaveValue('20')
 })
 When('the browser goes offline for forecast planning', async ({ context }) => { await context.setOffline(true) })

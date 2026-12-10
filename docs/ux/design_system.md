@@ -391,7 +391,7 @@ Each prep card is a `<section>` with:
 | --- | --- | --- |
 | Step badge | `.prep-card__badge` | Circular pill with two-digit step number (01–05) |
 | Title | `.prep-card__title` | Section name |
-| Status badge | `.state-badge` / `.locked-badge` / `.soon-pill` | Contextual state indicator |
+| Status badge | `.state-badge` / `.locked-badge` | Contextual state indicator |
 | Body | varies | Section-specific content |
 
 ### 8.2 Card States
@@ -401,7 +401,6 @@ Each prep card is a `<section>` with:
 | Active (aircraft card) | `border-left: 3px solid --color-primary` | Always (section 01) |
 | Unlocked M&B | `border-left: 3px solid --color-primary` | Aircraft selected |
 | Locked M&B | `border-left: 3px solid --color-border`, `opacity: 0.7`, lock overlay | No aircraft selected |
-| Coming soon | `border-style: dashed`, `opacity: 0.5` | Sections 03–05 |
 
 ### 8.3 Lock / Unlock Transition
 
@@ -411,5 +410,3 @@ When the user selects an aircraft:
 2. `viewModel.mbLocked` becomes `false`.
 3. The locked overlay (`v-if="viewModel.mbLocked"`) is removed and M&B inputs mount.
 4. The border color transitions from `--color-border` to `--color-primary` via `transition: border-color --transition-normal`.
-
-The step badge color distinguishes active steps (teal badge, `--color-primary-bg` / `--color-primary`) from coming-soon steps (muted badge, `--color-tag-soon-bg` / `--color-tag-soon-text`).

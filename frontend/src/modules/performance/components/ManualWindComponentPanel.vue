@@ -51,6 +51,10 @@ const needsVariation = computed(() => runwayReference.value !== 'not-stated' && 
 // Heading or references that shape the components stay visible; only an untouched, blank set is folded away.
 const referencesActive = computed(() => !!(input.value.runwayHeading.trim() || runwayHeading.value || input.value.runwayReference !== 'not-stated' || input.value.windReference !== 'not-stated'
   || needsVariation.value || errors.value.variation))
+// Flight Prep folds this panel away until a wind, a pilot entry or a notice exists; the standalone page keeps it open.
+const folded = computed(() => !!props.weatherOnPage)
+const windPresent = computed(() => wind.value.source !== 'none' || overridden.value || !!(input.value.runwayHeading.trim() || input.value.runwayReference !== 'not-stated' || input.value.windReference !== 'not-stated')
+  || notifications.value.length > 0 || Object.keys(errors.value).length > 0 || gustResult.value?.status === 'invalid')
 const reference = computed(() => result.value.status === 'valid' ? result.value.reference : null)
 const REFERENCE_LABEL: Record<WindReference, string> = { true: 'True', magnetic: 'Magnetic', 'not-stated': 'Not stated' }
 const windReferenceModel = computed({ get: () => windReference.value, set: (value: WindReference) => { input.value.windReference = value } })
@@ -63,6 +67,7 @@ const provenance = computed(() => {
   const note = weather.sourceOf('wind')
   return `Wind from Weather (${note ?? 'manual entry'}${note ? weather.verified.windDirection && weather.verified.windSpeed ? '; retrieved, verified by pilot' : '; retrieved, unverified' : ''}).`
 })
+const missingInWeather = computed(() => props.weatherOnPage && wind.value.source === 'none')
 // While the Weather wind is shown, its unit is shown too; the unit is edited in Weather.
 const unitModel = computed({ get: () => effective.value.unit, set: (unit: string) => {
     // Changing the unit converts the entered speed instead of reinterpreting it.
@@ -128,13 +133,16 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
 </script>
 
 <template>
-  <section class="panel" aria-labelledby="manual-wind-heading">
-    <h3 id="manual-wind-heading">Manual wind components</h3>
+  <section :class="{ panel: !folded }" :aria-labelledby="folded ? undefined : 'manual-wind-heading'" :aria-label="folded ? 'Manual wind components' : undefined">
+    <p v-if="notChecked && folded" class="advisory" data-advisory="wind-limits-not-checked"><strong>Wind limits not checked:</strong> {{ notChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
+    <component :is="folded ? AdvancedSection : 'div'" v-bind="folded ? { summary: 'Manual wind components', active: windPresent, stack: true } : {}" :class="{ body: !folded }">
+    <div class="help-head"><h3 v-if="!folded" id="manual-wind-heading">Manual wind components</h3>
     <InfoPopover term="windComponents" />
-    <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong></p>
     <InputHelp label="Wind components">Enter the runway heading, and the wind you obtained from an
       official source in Weather or as an override here. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
-      heading is not derived from the designator, and nothing here changes performance results.</InputHelp>
+      heading is not derived from the designator, and nothing here changes performance results. Computed from your entries; headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</InputHelp>
+    </div>
+    <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong></p>
     <AdvancedSection summary="Runway heading and references" :active="referencesActive">
     <div class="fields">
       <div class="field">
@@ -169,14 +177,14 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
     </div>
     </AdvancedSection>
     <div class="used-wind">
-      <p id="wind-used">Wind used: <strong>{{ usedWind }}</strong></p>
-      <p class="source-note">{{ provenance }}</p>
+      <p id="wind-used">Wind used: <strong>{{ usedWind }}</strong><template v-if="missingInWeather"> · <WeatherLink target="weather-wind-direction">Edit wind in Weather</WeatherLink></template></p>
+      <p v-if="!missingInWeather" class="source-note">{{ provenance }}</p>
       <p v-if="gustSource === 'retrieved'" id="wind-gust-help">{{ weather.verified.gustSpeed && wind.source === 'weather' ? 'Retrieved gust verified by pilot' : 'METAR gust (retrieved, unverified)' }}; type a gust to replace it.</p>
       <p v-if="errors.windDirection" id="wind-windDirection-error" class="field-error">{{ errors.windDirection }}</p>
       <p v-if="errors.windSpeed" id="wind-windSpeed-error" class="field-error">{{ errors.windSpeed }}</p>
       <p v-if="errors.unit" id="wind-unit-error" class="field-error">{{ errors.unit }}</p>
       <p v-if="gustResult?.status === 'invalid'" class="field-error">Gust comparison unavailable: check gust, direction and runway heading.</p>
-      <WeatherLink v-if="weatherOnPage" target="weather-wind-direction">Edit wind in Weather</WeatherLink>
+      <WeatherLink v-if="weatherOnPage && !missingInWeather" target="weather-wind-direction">Edit wind in Weather</WeatherLink>
     </div>
     <AdvancedSection summary="Wind override (optional)" :active="overridden" :start-open="!weatherOnPage">
       <div class="field">
@@ -207,7 +215,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
       </div>
     </AdvancedSection>
     <div role="status" aria-label="Wind components" class="result">
-      <p v-if="notChecked" class="advisory" data-advisory="wind-limits-not-checked"><strong>Wind limits not checked:</strong> {{ notChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
+      <p v-if="notChecked && !folded" class="advisory" data-advisory="wind-limits-not-checked"><strong>Wind limits not checked:</strong> {{ notChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
       <template v-if="result.status === 'valid'">
         <p v-if="Number(effective.windSpeed.replace(',', '.')) === 0">Calm wind (0 {{ result.unit }}).</p>
         <dl v-if="shown">
@@ -232,23 +240,24 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
             <dd v-else>{{ abs(gustShown.crosswind) }} {{ gustShown.unit }} from the {{ gustShown.crosswind > 0 ? 'right' : 'left' }}</dd>
           </div>
         </dl>
-        <p v-if="reference?.status === 'unreconciled'" class="warning" role="alert">Calculated with unreconciled references: heading and wind direction are not both declared true or magnetic, or no variation is entered. Components may be wrong by the magnetic variation. Limit warnings stay active.</p>
-        <p v-else-if="reference?.status === 'converted'" class="hint">Wind direction converted from {{ reference.from }} to {{ reference.to }} with pilot-entered variation {{ reference.variation }}°{{ reference.direction }} (unverified).</p>
-        <p v-else-if="reference" class="hint">Heading and wind direction both {{ reference.reference }}.</p>
-        <p class="hint">Computed from your entries; headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</p>
         <template v-for="(note, index) in notifications" :key="index">
           <p v-if="note.severity === 'CRITICAL'" role="alert" class="critical banner--critical banner--flashing">{{ note.severity }} {{ note.id }}: {{ note.message }}</p>
           <DismissibleWarning v-else :key="warningKey(note)" data-warning="WARN-WX-001" :message="`${note.id}: ${note.message}`"
             :dismiss-label="`Dismiss ${COMPONENT_LABEL[note.component]} limit warning (${note.provenance})`" />
         </template>
+        <p v-if="reference?.status === 'unreconciled'" class="warning" role="alert">Calculated with unreconciled references: heading and wind direction are not both declared true or magnetic, or no variation is entered. Components may be wrong by the magnetic variation. Limit warnings stay active.</p>
+        <p v-else-if="reference?.status === 'converted'" class="hint">Wind direction converted from {{ reference.from }} to {{ reference.to }} with pilot-entered variation {{ reference.variation }}°{{ reference.direction }} (unverified).</p>
+        <p v-else-if="reference" class="hint">Heading and wind direction both {{ reference.reference }}.</p>
       </template>
       <p v-else-if="result.status === 'invalid'">No wind components: correct the highlighted entries.<template v-if="errors.runwayHeading && !referencesActive"> Enter the runway heading under “Runway heading and references”.</template></p>
       <p v-else>Enter wind direction and speed{{ referencesActive ? ' and runway heading' : '' }}.</p>
     </div>
+    </component>
   </section>
 </template>
 
 <style scoped>
+.body { display: grid; gap: .75rem; }
 .panel { padding: 1rem; border: 1px solid var(--color-border); border-radius: 12px; min-width: 0; display: grid; gap: .75rem; }
 h3, p { margin: 0; }
 p { line-height: 1.6; overflow-wrap: anywhere; }
@@ -275,5 +284,5 @@ dd { margin: .25rem 0 0; font-size: 1.25rem; font-weight: 700; }
 
 <style scoped>
 /* Keyboard focus must not leave a control under the floating briefing action. */
-a, input, select, .panel :deep(summary) { scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
+a, input, select, section :deep(summary) { scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
 </style>

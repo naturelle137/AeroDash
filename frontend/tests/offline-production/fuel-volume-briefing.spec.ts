@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { openAdvancedSections } from '../fixtures/advanced-open'
+
+test.beforeEach(({ page }) => openAdvancedSections(page))
 
 test('selected fuel volumes survive cached-offline preview, print and PDF', async ({ page, context }, info) => {
   await page.goto('/fleet')
@@ -23,8 +26,11 @@ test('selected fuel volumes survive cached-offline preview, print and PDF', asyn
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
-  await fuel.getByLabel('Show fuel volumes in').selectOption('USG')
+  await page.getByRole('group', { name: 'Unit preferences' }).getByLabel('Fuel volume unit', { exact: true }).selectOption('USG')
   await fuel.getByLabel('Planning method').selectOption('duration')
+  // The chosen volume unit applies to the empty entry; enter the consumption as mass.
+  await expect(fuel.getByLabel('Planned average consumption (US gal/h)', { exact: true })).toBeVisible()
+  await fuel.getByLabel('Planned average consumption unit').selectOption('kg')
   await fuel.getByLabel('Planned average consumption (kg/h)', { exact: true }).fill('10')
   await fuel.getByLabel('Planned flight duration (min)', { exact: true }).fill('120')
   await fuel.getByLabel('Reserve duration (min)', { exact: true }).fill('30')
@@ -35,6 +41,7 @@ test('selected fuel volumes survive cached-offline preview, print and PDF', asyn
   expect(await results.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
   await page.screenshot({ path: info.outputPath(`fuel-volume-card-${info.project.name}.png`), scale: 'css' })
   await fuel.getByLabel('Planning method').selectOption('direct')
+  await fuel.getByLabel('Trip Fuel unit').selectOption('kg')
   await fuel.getByLabel('Trip Fuel (kg)', { exact: true }).fill('20')
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()

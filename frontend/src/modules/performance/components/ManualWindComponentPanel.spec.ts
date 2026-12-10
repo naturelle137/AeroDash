@@ -150,11 +150,17 @@ describe('ManualWindComponentPanel', () => {
     await enter(view, '90', '180', '10')
     expect(view.findAll('.banner--flashing')).toHaveLength(0)
     await view.get('#wind-gust').setValue('25')
+    await view.get('#wind-runway-reference').setValue('true')
+    await view.get('#wind-reference').setValue('true')
     const alert = view.get('.banner--flashing')
     expect(alert.classes()).toContain('banner--critical')
     expect(alert.attributes('role')).toBe('alert')
     expect(alert.text()).toMatch(/^CRITICAL CRIT-WX-001: /)
     expect(alert.find('button').exists()).toBe(false)
+    const hint = view.get('.result .hint')
+    expect(alert.element.compareDocumentPosition(hint.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(view.get('details.input-help').text()).toContain('Computed from your entries; headwind rounds down')
+    expect(view.findAll('.hint').every(h => !h.text().includes('Computed from your entries'))).toBe(true)
     expect(view.findAll('[data-warning="WARN-WX-001"]').every(p => !p.classes().includes('banner--flashing'))).toBe(true)
   })
 
@@ -345,5 +351,49 @@ describe('ManualWindComponentPanel', () => {
     await view.vm.$nextTick()
     expect((view.get('#wind-reference').element as HTMLSelectElement).value).toBe('true')
     expect((view.get('#wind-reference').element as HTMLSelectElement).disabled).toBe(true)
+  })
+})
+
+describe('ManualWindComponentPanel Flight Prep fold', () => {
+  const fold = (view: ReturnType<typeof mount>) => view.get('details')
+  const open = (view: ReturnType<typeof mount>) => (fold(view).element as HTMLDetailsElement).open
+  const limits = [{ component: 'MaxCrosswind', value: 10, unit: 'kt', classification: 'Limit' }] as never
+
+  it('is collapsed while no wind exists and keeps the standalone page unfolded', () => {
+    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
+    expect(fold(view).get('summary').text()).toContain('Manual wind components')
+    expect(open(view)).toBe(false)
+    expect(mount(ManualWindComponentPanel).find('details > summary').exists()).toBe(true)
+    expect(mount(ManualWindComponentPanel).find('h3').text()).toBe('Manual wind components')
+  })
+  it('opens once a wind is entered and shows the advisory label', async () => {
+    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
+    await view.get('#wind-direction').setValue('180')
+    await view.vm.$nextTick()
+    expect(open(view)).toBe(true)
+    expect(view.text()).toContain('User-entered — advisory only.')
+  })
+  it('opens for a Weather wind', () => {
+    useWeatherInputsStore().wind = { windDirection: '270', windSpeed: '8', unit: 'kt' } as never
+    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
+    expect(open(view)).toBe(true)
+  })
+  it('opens when a draft restores the Weather wind after mounting', async () => {
+    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
+    Object.assign(useWeatherInputsStore().wind, { windDirection: '270', windSpeed: '8' })
+    await view.vm.$nextTick()
+    expect(open(view)).toBe(true)
+  })
+  it('opens with a CRITICAL wind-limit notice inside the fold', () => {
+    saveRunway('36', '360')
+    Object.assign(useWeatherInputsStore().wind, { windDirection: '270', windSpeed: '30' })
+    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true, windLimits: [{ component: 'MaxTotalWind', value: 10, unit: 'kt', classification: 'Limit' }] as never } })
+    expect(open(view)).toBe(true)
+    expect(fold(view).get('[role="alert"].critical').text()).toContain('CRIT-WX')
+  })
+  it('keeps the not-checked advisory above the collapsed fold', () => {
+    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true, windLimits: limits } })
+    expect(open(view)).toBe(false)
+    expect(view.get('[data-advisory="wind-limits-not-checked"]').element.closest('details')).toBeNull()
   })
 })

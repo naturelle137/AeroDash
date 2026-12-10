@@ -505,21 +505,18 @@ describe('fuel plan with live M&B store', () => {
     store.loadProfile(aircraft)
     const wrapper = mount(FuelEnduranceCard)
     await wrapper.get('#fe-method').setValue('direct')
-    const boundary = 'M&B landing point assumes all usable fuel is burned'
+    const boundary = 'Separate from the M&B all-usable-burned landing point'
     const text = () => wrapper.text().replace(/\s+/g, ' ')
-    // No arrival estimate yet: neither the CG label nor the boundary text is shown.
     expect(wrapper.find('[data-testid="arrival-cg"]').exists()).toBe(false)
-    expect(text()).not.toContain(boundary)
     await wrapper.get('#fe-direct-trip').setValue('20')
     const cgValue = wrapper.get('[data-testid="arrival-cg"]')
     expect(cgValue.text()).toMatch(/ m$/)
     expect(cgValue.element.previousElementSibling?.textContent).toBe('Estimated arrival CG')
     expect(text()).toContain(boundary)
-    expect(text()).toContain('separate from that all-usable-burned point')
-    // Estimate withdrawn again: boundary text disappears with it.
+    // The single help fold keeps the boundary text regardless of the estimate.
     await wrapper.get('#fe-direct-trip').setValue('')
     expect(wrapper.find('[data-testid="arrival-cg"]').exists()).toBe(false)
-    expect(text()).not.toContain(boundary)
+    expect(text()).toContain(boundary)
   })
   it.each(['duration', 'direct'])(
     'requires a sequence and recomputes both orders in %s',
@@ -703,6 +700,25 @@ describe('fuel plan with live M&B store', () => {
     expect(await arrival(String(7.2 / 0.45359237), 'lb')).toBe(kg)
     expect(wrapper.get('[data-testid="fuel-density-used"]').text()).toContain('0.72 kg/L')
   })
+  it('summarises usable fuel, unusable fuel and density in one line', async () => {
+    const { store, wrapper } = await setup()
+    const line = () => wrapper.get('[data-testid="fuel-summary"]').text()
+    await wrapper.get('#fe-method').setValue('')
+    expect(line()).toMatch(/^Usable fuel.* \S+ kg · unusable \S+ kg excluded$/)
+    expect(wrapper.find('[data-testid="fuel-density-used"]').exists()).toBe(false)
+    await wrapper.get('#fe-method').setValue('direct')
+    expect(line()).toMatch(/kg excluded · 0\.72 kg\/L .+$/)
+    expect(wrapper.get('[data-testid="fuel-density-used"]').text()).toMatch(/^· 0\.72 kg\/L/)
+    useLoadedUnitPreferences().set('fuelVolume', 'L')
+    await nextTick()
+    expect(line()).toMatch(/kg \(\d+\.\d L\) · unusable/)
+    const ctx = syntheticFuelContext()
+    ctx.loadPoints[0]!.fuelTank!.permissibleFuelTypes = ['AvGas 100LL', 'Jet A-1']
+    store.loadProfile(AircraftContextSchema.parse(ctx))
+    await nextTick()
+    expect(wrapper.find('[data-testid="fuel-density-used"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="fuel-volume-unavailable"]').exists()).toBe(true)
+  })
   it('disables volume units without a single known density', async () => {
     const { store, wrapper } = await setup()
     const ctx = syntheticFuelContext()
@@ -721,18 +737,43 @@ describe('fuel plan with live M&B store', () => {
     const results = () => wrapper.get('[aria-label="Fuel planning results"]').text()
     expect(wrapper.get('[data-testid="usable-fuel"]').text()).not.toMatch(/\(.* L\)/)
     expect(results()).not.toMatch(/\((.*) (L|US gal)\)/)
-    await wrapper.get('#fe-volume-display').setValue('L')
+    useLoadedUnitPreferences().set('fuelVolume', 'L')
+    await nextTick()
     expect(results()).toMatch(/Trip fuel\s*\d+\.\d kg \(\d+\.\d L\)/)
     expect(wrapper.get('[data-testid="usable-fuel"]').text()).toMatch(/kg \(\d+\.\d L\)/)
-    await wrapper.get('#fe-volume-display').setValue('USG')
+    useLoadedUnitPreferences().set('fuelVolume', 'USG')
+    await nextTick()
     expect(results()).toMatch(/Required reserve fuel[\s\S]*?5\.0 kg \(1\.9 US gal\)/)
     wrapper.unmount()
     setActivePinia(createPinia())
-    const store = useMassBalanceStore()
-    store.loadProfile(AircraftContextSchema.parse(syntheticFuelContext()))
-    const reopened = mount(FuelEnduranceCard)
-    expect(reopened.get<HTMLSelectElement>('#fe-volume-display').element.value).toBe('USG')
+    expect(useLoadedUnitPreferences().preferences.fuelVolume).toBe('USG')
     localStorage.clear()
+  })
+  it('gives an empty entry the chosen unit and keeps a typed unit; calculation is unchanged', async () => {
+    const { wrapper } = await setup()
+    const unit = () => wrapper.get<HTMLSelectElement>('select[aria-label="Planned average consumption unit"]').element.value
+    expect(unit()).toBe('kg')
+    useLoadedUnitPreferences().set('fuelVolume', 'USG')
+    await nextTick()
+    expect(unit()).toBe('USG')
+    await wrapper.get('#fe-consumption').setValue('10')
+    useLoadedUnitPreferences().set('fuelVolume', 'L')
+    await nextTick()
+    expect(unit()).toBe('USG')
+    // 10 US gal/h of 0.72 kg/L fuel; the verdict does not depend on the display unit.
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+})
+
+describe('fuel help fold', () => {
+  it('renders one Fuel planning help with the suitability disclaimer', async () => {
+    setActivePinia(createPinia())
+    const wrapper = mount(FuelEnduranceCard)
+    await wrapper.get('#fe-method').setValue('duration')
+    expect(wrapper.findAll('details.input-help')).toHaveLength(1)
+    expect(wrapper.get('details.input-help summary').attributes('aria-label')).toBe('Fuel planning help')
+    expect(wrapper.get('details.input-help').text()).toContain('Does not determine operational or landing suitability.')
+    expect(wrapper.get('details.input-help').text()).toContain('Endurance = usable kg')
   })
 })
 

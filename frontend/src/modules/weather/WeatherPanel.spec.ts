@@ -170,9 +170,16 @@ describe('WeatherPanel forecast with observation fallback', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, body: new Response(JSON.stringify(data)).body })))
     const view = mount(WeatherPanel, { props: { selection: { location: 'EDDF', time: Date.parse('2026-11-21T17:30:00Z'), forecast: {} } } })
     const forms = view.findAll('form')
-    for (const [index, id, station] of [[0, '#weather-icao', 'EDDF'], [1, '#taf-icao', tafStation]] as const) {
-      await view.get(id).setValue(station)
-      await forms[index]!.trigger('submit')
+    if (tafStation !== 'EDDF') {
+      await view.get('#weather-icao').setValue(tafStation)
+      await view.findAll('button').find(b => b.text() === 'Check TAF')!.trigger('click')
+      await flushPromises()
+    }
+    await view.get('#weather-icao').setValue('EDDF')
+    await forms[0]!.trigger('submit')
+    await flushPromises()
+    if (tafStation === 'EDDF') {
+      await view.findAll('button').find(b => b.text() === 'Check TAF')!.trigger('click')
       await flushPromises()
     }
     return view
@@ -371,7 +378,10 @@ it('keeps raw reports and pasted METAR collapsed while observation time, source 
   const hidden = sections.map(item => item.text()).join(' ')
   expect(hidden).toContain('EDDF 211620Z 17004KT 12/08 Q1013')
   expect(hidden).not.toContain('Observed: 2026-11-21T16:20:00.000Z')
-  expect(hidden).not.toContain('gusts never change performance')
+  expect(view.text()).not.toContain('gusts never change performance')
+  await view.get('#weather-wind-gust').setValue('12')
+  expect(view.text()).toContain('gusts never change performance')
+  expect(view.findAll('details').every(item => !item.text().includes('gusts never change performance'))).toBe(true)
   await view.get('#manual-metar').setValue('EDDF 211650Z 17004KT')
   expect((view.get('#manual-metar').element.closest('details') as HTMLDetailsElement).open).toBe(true)
   view.unmount()
@@ -388,4 +398,43 @@ it('shows the retrieval-failed state when the METAR request times out', async ()
   expect(view.get('[role=status]').text()).toContain('METAR retrieval failed or is unavailable.')
   view.unmount()
   vi.useRealTimers()
+})
+
+it('locks the shared station while the TAF request is pending', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
+  const view = mount(WeatherPanel)
+  await view.get('#weather-icao').setValue('EDDF')
+  await view.findAll('button').find(button => button.text() === 'Check TAF')!.trigger('click')
+  expect((view.get('#weather-icao').element as HTMLInputElement).disabled).toBe(true)
+  view.unmount()
+})
+
+it('states one empty-state line and hides the TAF card until a TAF retrieval starts', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
+  const view = mount(WeatherPanel)
+  expect(view.text().split('Enter a station to retrieve').length - 1).toBe(1)
+  expect(view.text()).toContain('Enter a station to retrieve METAR or TAF.')
+  expect(view.text()).not.toContain('TAF forecast')
+  await view.get('#weather-icao').setValue('EDDF')
+  await view.findAll('button').find(button => button.text() === 'Check TAF')!.trigger('click')
+  expect(view.text()).toContain('TAF forecast')
+  expect(view.text()).toContain('Loading TAF')
+  view.unmount()
+})
+
+describe('Weather QNH unit placement', () => {
+  it('keeps the QNH unit label screen-reader-only in the QNH row', () => {
+    setActivePinia(createPinia())
+    const view = mount(WeatherPanel)
+    const labels = view.findAll('label').filter(item => item.text() === 'QNH unit')
+    expect(labels).toHaveLength(1)
+    const label = labels[0]!
+    expect(label.classes()).toContain('sr-only')
+    const select = view.get('#weather-qnh-unit').element
+    expect(label.attributes('for')).toBe('weather-qnh-unit')
+    const row = select.closest('.value-unit')!
+    expect(row.querySelector('#weather-qnh')).not.toBeNull()
+    expect(row.querySelector('#weather-qnh')!.closest('label')!.nextElementSibling!.contains(select)).toBe(true)
+    view.unmount()
+  })
 })

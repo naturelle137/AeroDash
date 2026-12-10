@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 
 // Collapsed by default; opens and stays open while it holds an active entry so
 // no value that changes a result is ever hidden.
-const props = defineProps<{ summary: string; active?: boolean; startOpen?: boolean; stack?: boolean }>()
+const props = defineProps<{ summary: string; active?: boolean; startOpen?: boolean; stack?: boolean; hint?: string; flat?: boolean }>()
 const open = ref(!!props.active || !!props.startOpen)
 watch(() => props.active, (active) => { if (active) open.value = true })
 function onToggle(event: Event) {
@@ -14,15 +14,18 @@ function onToggle(event: Event) {
 </script>
 
 <template>
-  <details class="advanced-section" :open="open" @toggle="onToggle">
-    <summary>{{ summary }}<span v-if="active" class="advanced-section__active"> · active</span></summary>
+  <div v-if="flat" class="advanced-section__body advanced-section__flat"><slot /></div>
+  <details v-else class="advanced-section" :open="open" @toggle="onToggle">
+    <summary>{{ summary }}<span v-if="active" class="advanced-section__active"> · active</span><small v-if="hint" class="advanced-section__hint">{{ hint }}</small></summary>
     <div class="advanced-section__body" :class="{ 'advanced-section__body--stack': stack }"><slot /></div>
   </details>
 </template>
 
 <style scoped>
 .advanced-section { grid-column: 1 / -1; border: 1px dashed var(--color-border); border-radius: 8px; padding: .5rem .75rem; min-width: 0; }
-.advanced-section > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--color-text-secondary, inherit); }
+.advanced-section__hint { display: block; flex-basis: 100%; font-weight: 400; }
+.advanced-section__flat { grid-column: 1 / -1; padding-top: 0; }
+.advanced-section > summary { cursor: pointer; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; font-weight: 600; color: var(--color-text-secondary, inherit); }
 .advanced-section__active { color: var(--color-warning-text, #8a5a00); font-weight: 700; }
 .advanced-section__body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; padding-top: .5rem; }
 .advanced-section__body--stack { grid-template-columns: minmax(0, 1fr); }

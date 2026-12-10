@@ -8,6 +8,8 @@ const helper = (page: Page) => fuel(page).getByRole('group', { name: 'Trip time 
 
 When('the pilot enters a trip of {int} nm at {int} kt for duration-based fuel planning', async ({ page }, distance: number, speed: number) => {
   await fuel(page).getByLabel('Planning method').selectOption('duration')
+  await expect(helper(page)).toBeHidden()
+  await fuel(page).getByText('Trip time from distance (optional)').click()
   await helper(page).getByLabel('Trip distance (nm)', { exact: true }).fill(String(distance))
   await helper(page).getByLabel('Planned ground speed (kt)', { exact: true }).fill(String(speed))
 })
@@ -32,6 +34,12 @@ When('the pilot edits the flight duration to {int} minutes', async ({ page }, mi
 Then('the distance and ground speed entries are unchanged', async ({ page }) => {
   await expect(helper(page).getByLabel('Trip distance (nm)', { exact: true })).toHaveValue('101')
   await expect(helper(page).getByLabel('Planned ground speed (kt)', { exact: true })).toHaveValue('120')
+})
+
+Then('the trip time helper is still open with the entered distance after a reload', async ({ page }) => {
+  await page.reload()
+  await expect(helper(page).getByLabel('Trip distance (nm)', { exact: true })).toBeVisible()
+  await expect(helper(page).getByLabel('Trip distance (nm)', { exact: true })).toHaveValue('101')
 })
 
 Then('trip time evidence is captured at {int} pixels', async ({ page, $testInfo }, width: number) => {

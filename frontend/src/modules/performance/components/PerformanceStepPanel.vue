@@ -18,10 +18,40 @@ const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatur
 const validationNotifications = computed(() => useNotificationsStore().byModule.performance.filter(note => note.id === 'ERR-SYS-001'))
 const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfaceFactor', 'surfaceAddend', 'surfaceSource', 'slopeFactor', 'slopeAddend', 'slopeSource'] as const
 const hasManualCorrections = (operation: 'takeoff' | 'landing') => MANUAL_CORRECTION_KEYS.some(key => String(corrections[operation][key] ?? '').trim() !== '')
+const OPERATIONS = ['takeoff', 'landing'] as const
+const OPERATION_TITLES = { takeoff: 'Takeoff', landing: 'Landing' } as const
+const usedText = (operation: 'takeoff' | 'landing') => {
+  const headwind = corrections[operation].headwind.trim()
+  const slope = corrections[operation].slope.trim()
+  const declared = appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]
+  return {
+    headwind: headwind ? `${headwind} kt (override)` : 'Not entered (Weather wind not applied)',
+    slope: slope ? `${slope} %${declared ? ' (declared runway slope, unverified)' : ' (override)'}` : 'Not entered',
+  }
+}
+// One line while both phases read the same, so an identical fact is not stated twice.
+const usedLines = computed(() => {
+  const takeoff = usedText('takeoff')
+  const landing = usedText('landing')
+  return takeoff.headwind === landing.headwind && takeoff.slope === landing.slope
+    ? [{ operations: 'takeoff landing', label: 'Takeoff and landing:', ...takeoff }]
+    : [{ operations: 'takeoff', label: 'Takeoff:', ...takeoff }, { operations: 'landing', label: 'Landing:', ...landing }]
+})
+const safetyFactorText = (operation: 'takeoff' | 'landing') => {
+  const { preset, custom } = safetyFactors[operation]
+  if (preset === 'custom') return `custom ${custom.trim() || 'not entered'}`
+  return preset === 'poh-afm' ? 'manual' : SAFETY_FACTOR_PRESETS.find(p => p.value === preset)!.label.replace(/ \(.*\)$/, '')
+}
+const correctionsActive = computed(() => OPERATIONS.some(op => hasManualCorrections(op) || safetyFactors[op].preset !== 'poh-afm'))
+const correctionsHint = computed(() => OPERATIONS.map(op => `${OPERATION_TITLES[op]}: POH ${hasManualCorrections(op) ? 'entered' : 'none'}, safety ${safetyFactorText(op)}`).join(' · '))
 // Without a base distance the uncorrected group already states why; repeating it per operation adds only text.
 const shownCorrected = computed(() => presentation.value.corrected.filter(item => presentation.value.groups.some(group => group.id === item.operation && group.status === 'success')))
 const obstacleWarning = computed(() => presentation.value.notifications.find(note => note.id === 'WARN-PF-001'))
 // WARN-PF-001 renders at the obstacle entry, WARN-PF-002 beside each operation's safety factor, and range and extrapolation warnings beside their values.
+// With Weather on the page the single used-value line carries the missing-input hint and link.
+const missingInWeather = computed(() => !!props.weatherOnPage && temperatureResolved.value.source === 'none')
+// Only the Flight Prep surface drops the "No method selected." line, and only while the blocked-reason alert is on screen.
+const paAlertShown = computed(() => !!props.weatherOnPage && props.step.pa.resolution.value.status === 'blocked' && presentation.value.status === 'blocked' && presentation.value.reason === props.step.pa.resolution.value.message)
 const listedNotifications = computed(() => presentation.value.notifications.filter(note => note.id !== 'WARN-PF-001' && note.id !== 'WARN-PF-002' && !SHOWN_WITH_VALUE_IDS.includes(note.id)))
 const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obstacle-${field}-error`, ...(obstacleWarning.value ? ['performance-obstacle-warning'] : [])].join(' ')
 </script>
@@ -31,10 +61,10 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
     <slot name="masses" />
     <p v-for="note in validationNotifications" :key="note.id" role="alert" :data-notification="note.id"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ note.message }}</p>
     <div class="used-value">
-      <p id="performance-temperature-used">Temperature used: <strong>{{ temperatureResolved.value.trim() ? `${temperatureResolved.value.trim()} ${temperatureResolved.unit}` : 'Not entered' }}</strong></p>
+      <p id="performance-temperature-used">Temperature used: <strong>{{ temperatureResolved.value.trim() ? `${temperatureResolved.value.trim()} ${temperatureResolved.unit}` : 'Not entered' }}</strong><template v-if="missingInWeather"> · <WeatherLink target="weather-temperature">Edit temperature in Weather</WeatherLink></template></p>
       <InfoPopover term="temperature" />
-      <p id="performance-temperature-source" class="source-note">{{ temperatureProvenance }}</p>
-      <WeatherLink v-if="weatherOnPage" target="weather-temperature">Edit temperature in Weather</WeatherLink>
+      <p v-if="!missingInWeather" id="performance-temperature-source" class="source-note">{{ temperatureProvenance }}</p>
+      <WeatherLink v-if="weatherOnPage && !missingInWeather" target="weather-temperature">Edit temperature in Weather</WeatherLink>
     </div>
     <div v-for="warning in temperatureWarnings" :key="warning" role="alert" data-warning="WARN-UI-001" class="range-warning">
       <p>{{ warning }}</p>
@@ -45,25 +75,30 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <label>Temperature ({{ temperatureUnit }})<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperatureResolved.source === 'weather' || temperatureResolved.source === 'metar' ? `${temperatureResolved.value} ${temperatureResolved.unit}` : ''" aria-describedby="performance-temperature-source" /></label>
       <label>Performance temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
     </AdvancedSection>
-    <PressureAltitudeFieldset :pa="step.pa" :show-errors="showPaErrors" />
-    <fieldset v-for="operation in (['takeoff', 'landing'] as const)" :key="operation" class="fields correction-inputs">
-      <legend>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} wind and slope</legend>
-      <InfoPopover term="performanceCorrections" :context="operation" />
-      <p class="used-headwind" :data-headwind-used="operation">Headwind used: <strong>{{ corrections[operation].headwind.trim() ? `${corrections[operation].headwind.trim()} kt (override)` : 'Not entered (Weather wind not applied)' }}</strong></p>
-      <AdvancedSection summary="Headwind override (optional)" :active="!!corrections[operation].headwind.trim()" :start-open="!weatherOnPage">
-      <div><label>Headwind component (kt, negative = tailwind)<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
-        <InputHelp :label="`${operation === 'takeoff' ? 'Takeoff' : 'Landing'} headwind`">Enter the wind component along the runway in knots: positive for headwind, negative for tailwind, and zero for calm.</InputHelp></div>
+    <PressureAltitudeFieldset :pa="step.pa" :show-errors="showPaErrors" :alert-shown="paAlertShown" />
+    <fieldset class="fields correction-inputs">
+      <legend>Wind and slope</legend>
+      <InfoPopover term="performanceCorrections" />
+      <p v-for="line in usedLines" :key="line.operations" class="used-headwind">
+        <strong>{{ line.label }}</strong> <span :data-headwind-used="line.operations">Headwind used: <strong>{{ line.headwind }}</strong></span>;
+        slope: <strong>{{ line.slope }}</strong>
+      </p>
+      <AdvancedSection summary="Wind and slope overrides (optional)" :active="!!declaredSlope || (['takeoff', 'landing'] as const).some(op => !!corrections[op].headwind.trim() || !!corrections[op].slope.trim())" :start-open="!weatherOnPage">
+        <div v-for="operation in (['takeoff', 'landing'] as const)" :key="operation">
+          <label>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} headwind component (kt, negative = tailwind)<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
+          <label>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} runway slope (%, positive = uphill)<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
+          <template v-if="declaredSlope">
+            <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">Use declared slope {{ declaredSlope.label }} for {{ operation }}</button>
+            <p class="hint">Declared in the direction of the saved runway; unverified. Check it matches your direction of use.<span v-if="appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]"> Copied from the declared runway slope.</span></p>
+          </template>
+        </div>
+        <div><InfoPopover term="runwaySlope" /><InputHelp label="Wind and slope">Enter the wind component along the runway in knots: positive for headwind, negative for tailwind, and zero for calm. Enter runway slope in percent in the direction of use: positive uphill, negative downhill, and zero for level.</InputHelp></div>
       </AdvancedSection>
-      <AdvancedSection summary="Runway slope (optional)" :active="!!corrections[operation].slope.trim() || !!declaredSlope">
-      <div><label>Runway slope (%, positive = uphill)<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
-        <InfoPopover term="runwaySlope" :context="operation" />
-        <InputHelp :label="`${operation === 'takeoff' ? 'Takeoff' : 'Landing'} runway slope`">Enter runway slope in percent in the direction of use: positive uphill, negative downhill, and zero for level.</InputHelp>
-        <template v-if="declaredSlope">
-          <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">Use declared slope {{ declaredSlope.label }} for {{ operation }}</button>
-          <p class="hint">Declared in the direction of the saved runway; unverified. Check it matches your direction of use.<span v-if="appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]"> Copied from the declared runway slope.</span></p>
-        </template></div>
-      </AdvancedSection>
-      <AdvancedSection summary="POH correction factors (optional)" :active="hasManualCorrections(operation)">
+    </fieldset>
+    <component :is="weatherOnPage ? AdvancedSection : 'div'" v-bind="weatherOnPage ? { summary: 'Corrections and safety factors', hint: correctionsHint, active: correctionsActive, stack: true } : {}" class="corrections-group">
+    <fieldset v-for="operation in OPERATIONS" :key="operation" class="fields correction-inputs">
+      <legend>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} corrections</legend>
+      <AdvancedSection summary="POH correction factors (optional)" :active="hasManualCorrections(operation)" :flat="weatherOnPage">
       <label>Manual POH wind multiplier (optional)<input v-model="corrections[operation].windFactor" :id="`performance-${operation}-wind-factor`" type="text" inputmode="decimal" /></label>
       <label>Manual additive wind correction to both distances (m, optional)<input v-model="corrections[operation].windAddend" :id="`performance-${operation}-wind-addend`" type="text" inputmode="text" /></label>
       <label>Wind factor source and section<input v-model="corrections[operation].windSource" :id="`performance-${operation}-wind-source`" type="text" /></label>
@@ -81,7 +116,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <label v-if="(corrections[operation].windFactor || corrections[operation].windAddend) && (corrections[operation].surfaceFactor || corrections[operation].surfaceAddend || corrections[operation].slopeFactor || corrections[operation].slopeAddend)">Pilot-entered wind correction order
         <select v-model="corrections[operation].windOrder"><option value="after-ground">After ground corrections</option><option value="before-ground">Before ground corrections</option></select></label>
       </AdvancedSection>
-      <AdvancedSection summary="Safety factor" :active="safetyFactors[operation].preset !== 'poh-afm'">
+      <AdvancedSection summary="Safety factor" :active="safetyFactors[operation].preset !== 'poh-afm'" :flat="weatherOnPage">
       <div><label>Safety factor
         <select v-model="safetyFactors[operation].preset" :id="`performance-${operation}-safety-factor`">
           <option v-for="preset in SAFETY_FACTOR_PRESETS" :key="preset.value" :value="preset.value">{{ preset.label }}</option>
@@ -89,6 +124,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <label v-if="safetyFactors[operation].preset === 'custom'">Custom safety factor (1.00–3.00)<input v-model="safetyFactors[operation].custom" :id="`performance-${operation}-safety-factor-custom`" type="text" inputmode="decimal" /></label>
       </AdvancedSection>
     </fieldset>
+    </component>
     <AdvancedSection summary="Obstacle constraint (optional)" :active="!!(obstacle.height || obstacle.distance)">
     <fieldset class="fields obstacle-inputs">
       <legend>Obstacle constraint (optional, unverified)</legend>
@@ -153,7 +189,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
         :aria-label="`${group.title} raw distances`" role="group">
         <h3>{{ group.title }} base distances (uncorrected)</h3>
         <p v-if="group.mass">Mass: {{ group.mass }}</p>
-        <p v-if="group.status === 'blocked'" :role="presentation.status === 'blocked' ? undefined : 'alert'">{{ group.title }} unavailable: {{ group.reason }}</p>
+        <p v-if="group.status === 'blocked'" :role="presentation.status === 'blocked' ? undefined : 'alert'">{{ group.title }} unavailable{{ group.massUnavailable && $slots.masses ? ' – see Masses used' : `: ${group.reason}` }}</p>
         <p v-else-if="group.status === 'not-computed'">Not computed.</p>
         <dl v-else class="distances">
           <div v-for="row in group.rows" :key="row.label">

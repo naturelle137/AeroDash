@@ -34,19 +34,25 @@ export function useFuelPlanning() {
   const method = ref('')
   const directTripFuel = ref('')
   const consumption = ref('')
-  const directTripFuelUnit = ref<FuelEntryUnit>('kg')
-  const consumptionUnit = ref<FuelEntryUnit>('kg')
+  // An empty entry takes the preferred volume unit when a uniform density is known; typed or restored entries pin their unit.
+  const directUnitChoice = ref<FuelEntryUnit | null>(null)
+  const consumptionUnitChoice = ref<FuelEntryUnit | null>(null)
+  const emptyEntryUnit = (): FuelEntryUnit => (densityKgPerL.value !== undefined && unitPreferences.fuelVolumeChosen ? unitPreferences.preferences.fuelVolume : 'kg')
+  const directTripFuelUnit = computed<FuelEntryUnit>({ get: () => directUnitChoice.value ?? emptyEntryUnit(), set: (unit) => { directUnitChoice.value = unit } })
+  const consumptionUnit = computed<FuelEntryUnit>({ get: () => consumptionUnitChoice.value ?? emptyEntryUnit(), set: (unit) => { consumptionUnitChoice.value = unit } })
   const trip = ref('')
   const reserve = ref('')
   const tripHelper = useTripTimeHelper(trip)
+  watch(directTripFuel, (text) => { if (text.trim() && directUnitChoice.value === null) directUnitChoice.value = directTripFuelUnit.value }, { flush: 'sync' })
+  watch(consumption, (text) => { if (text.trim() && consumptionUnitChoice.value === null) consumptionUnitChoice.value = consumptionUnit.value }, { flush: 'sync' })
   watch(
     () => store.aircraft?.id,
     () => {
       method.value = ''
       directTripFuel.value = ''
-      directTripFuelUnit.value = 'kg'
+      directUnitChoice.value = null
       consumption.value = ''
-      consumptionUnit.value = 'kg'
+      consumptionUnitChoice.value = null
       trip.value = ''
       tripHelper.restore()
       reserve.value = ''
@@ -58,9 +64,9 @@ export function useFuelPlanning() {
     () => {
       sequence.value = ''
       directTripFuel.value = ''
-      directTripFuelUnit.value = 'kg'
+      directUnitChoice.value = null
       consumption.value = ''
-      consumptionUnit.value = 'kg'
+      consumptionUnitChoice.value = null
       trip.value = ''
       tripHelper.restore()
       reserve.value = ''
@@ -73,9 +79,9 @@ export function useFuelPlanning() {
       // Method first: changing it clears the dependent fields, which are then restored.
       method.value = saved.method
       directTripFuel.value = saved.directTripFuel
-      directTripFuelUnit.value = saved.directTripFuelUnit ?? 'kg'
+      directUnitChoice.value = saved.directTripFuelUnit ?? 'kg'
       consumption.value = saved.consumption
-      consumptionUnit.value = saved.consumptionUnit ?? 'kg'
+      consumptionUnitChoice.value = saved.consumptionUnit ?? 'kg'
       trip.value = saved.trip
       tripHelper.restore(saved.tripHelper)
       reserve.value = saved.reserve
@@ -195,7 +201,7 @@ export function useFuelPlanning() {
 
   /** Bracketed volume in the selected unit, from the unrounded mass; empty without a selection or uniform density. */
   const volumeText = (kg: number, round: 'down' | 'up') => {
-    const unit = unitPreferences.preferences.fuelVolume
+    const unit = unitPreferences.fuelVolumeChosen ? unitPreferences.preferences.fuelVolume : undefined
     return unit && densityKgPerL.value !== undefined ? ` (${formatFuelVolume(kg, densityKgPerL.value, unit, round)})` : ''
   }
 
@@ -255,7 +261,7 @@ export function useFuelPlanning() {
     }
     if (method.value === 'direct' && directTripFuelUnit.value !== 'kg' && arrival.value?.ok)
       row('Trip fuel entered', entered(directTripFuel.value), unitLabel(directTripFuelUnit.value))
-    if (density.value?.ok && [directTripFuelUnit.value, consumptionUnit.value].some((u) => u === 'L' || u === 'USG'))
+    if (density.value?.ok && ['L', 'USG'].includes(method.value === 'direct' ? directTripFuelUnit.value : consumptionUnit.value))
       row('Fuel density used', `${density.value.densityKgPerL} (${density.value.fuelType})`, 'kg/L')
     if (arrival.value?.ok) {
       row('Takeoff mass', up(arrival.value.takeoffMassKg), 'kg')

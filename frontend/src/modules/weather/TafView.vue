@@ -9,7 +9,7 @@ import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 import { tafLiquid, tafWind, type TafWind } from './taf-surface'
 
-const props = defineProps<{ embedded?: boolean; flightTime?: number }>()
+const props = defineProps<{ embedded?: boolean; flightTime?: number; station?: string }>()
 const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; wind: [value: { station: string; issued: string; validFrom: string; validTo: string; wind: TafWind } | null] }>()
 let request = 0
 function clearReport(): void { request++; report.value = null }
@@ -18,6 +18,8 @@ onMounted(() => window.addEventListener('offline', offline))
 
 const icao = ref('')
 const message = ref('Enter a station to retrieve a TAF.')
+// The embedded card stays hidden until a retrieval was started; the panel states the empty state once.
+const started = ref(!props.embedded)
 const report = ref<{ raw: string; station: string; issued: string; from: string; to: string; start: number; end: number; body: string } | null>(null)
 const loading = ref(false)
 const now = ref(Date.now())
@@ -50,9 +52,10 @@ function matchesPeriod(time: number, day: string, hour: string): boolean {
 }
 
 async function check(): Promise<void> {
+  started.value = true
   clearReport()
   const currentRequest = request
-  const station = icao.value.trim().toUpperCase()
+  const station = (props.embedded ? props.station ?? '' : icao.value).trim().toUpperCase()
   if (!/^[A-Z]{4}$/.test(station)) { message.value = 'Enter a four-letter ICAO station code.'; return }
   if (!navigator.onLine) { message.value = 'Offline: TAF retrieval is unavailable.'; return }
   loading.value = true
@@ -76,21 +79,22 @@ async function check(): Promise<void> {
     message.value = error instanceof SyntaxError || (error instanceof Error && error.message === 'malformed') ? 'Malformed TAF response; no forecast displayed.' : 'TAF retrieval failed or is unavailable.'
   } finally { if (currentRequest === request) loading.value = false }
 }
+defineExpose({ check, loading })
 </script>
 
 <template>
   <component :is="embedded ? 'div' : 'main'" :class="{ 'weather-view': !embedded }">
     <h1 v-if="!embedded">Weather</h1>
-    <section aria-labelledby="taf-heading">
-      <h2 id="taf-heading">TAF forecast</h2>
+    <section v-if="started" aria-labelledby="taf-heading">
+      <div class="help-head"><h2 id="taf-heading">TAF forecast</h2>
+        <InputHelp :label="infoTerm('taf').label">{{ infoTerm('taf').explanation }} Applicable liquid precipitation may suggest Wet for the matching runway in Flight Prep. Verify the actual condition; manual and saved choices take precedence. An eligible forecast wind for the selected station and flight time can be copied to Flight Prep only when you choose to replace it. Copied wind is retrieved and unverified. Temperature and QNH are not taken from the TAF.</InputHelp></div>
       <p v-if="!embedded">For education and situational awareness only, not an official briefing or a go/no-go authority. Obtain required weather from an authorised briefing source.</p>
-      <form @submit.prevent="check">
+      <form v-if="!embedded" @submit.prevent="check">
         <label for="taf-icao">ICAO station code</label>
         <div class="entry">
           <input id="taf-icao" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading" @input="clearReport" />
           <button type="submit" :disabled="loading || !online">Check TAF</button>
         </div>
-        <InputHelp :label="infoTerm('taf').label">{{ infoTerm('taf').explanation }}</InputHelp>
       </form>
       <p role="status">{{ online ? message : 'Offline: TAF retrieval is unavailable.' }}</p>
       <div v-if="report">
@@ -105,7 +109,6 @@ async function check(): Promise<void> {
         </AdvancedSection>
       </div>
       <p v-if="report && !applicable">No applicable surface suggestion: the forecast is outside its validity or contains unsupported or ambiguous groups.</p>
-      <InputHelp label="TAF use">Applicable liquid precipitation may suggest Wet for the matching runway in Flight Prep. Verify the actual condition; manual and saved choices take precedence. An eligible forecast wind for the selected station and flight time can be copied to Flight Prep only when you choose to replace it. Copied wind is retrieved and unverified. Temperature and QNH are not taken from the TAF.</InputHelp>
     </section>
   </component>
 </template>

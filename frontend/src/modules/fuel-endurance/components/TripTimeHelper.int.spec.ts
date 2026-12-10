@@ -25,14 +25,25 @@ describe('trip time helper in the fuel card', () => {
 
   it('shows the rounded-up trip time but fills the duration only on apply', async () => {
     const { wrapper } = await setup()
-    expect(result(wrapper)).toContain('Enter distance')
+    expect(result(wrapper)).toBe('Enter distance and ground speed.')
     expect(wrapper.get('[data-testid="trip-time-apply"]').attributes('disabled')).toBeDefined()
     await wrapper.get('#fe-helper-distance').setValue('101')
     await wrapper.get('#fe-helper-speed').setValue('120')
-    expect(result(wrapper)).toContain('Trip time: 51 min')
+    expect(result(wrapper)).toBe('Trip time: 51 min (rounded up)')
     expect(wrapper.get<HTMLInputElement>('#fe-trip').element.value).toBe('')
     await apply(wrapper)
     expect(wrapper.get<HTMLInputElement>('#fe-trip').element.value).toBe('51')
+  })
+
+  it('is folded while empty and active once a distance or speed is filled', async () => {
+    const { wrapper } = await setup()
+    const fold = () => wrapper.get<HTMLDetailsElement>('details.advanced-section')
+    expect(fold().get('summary').text()).toBe('Trip time from distance (optional)')
+    expect(fold().element.open).toBe(false)
+    await wrapper.get('#fe-helper-speed').setValue('100')
+    expect(fold().element.open).toBe(true)
+    expect(fold().get('summary').text()).toContain('active')
+    expect(wrapper.get<HTMLInputElement>('#fe-trip').element.value).toBe('')
   })
 
   it('keeps the helper inputs when the duration is edited by hand', async () => {

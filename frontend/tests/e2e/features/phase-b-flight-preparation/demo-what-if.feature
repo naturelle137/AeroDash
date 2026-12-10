@@ -38,6 +38,14 @@ Feature: Try an alternative load without changing the saved plan
     Then the saved plan is byte-for-byte unchanged
 
   @phase-B @e2e @demo @module-mb
+  Scenario: A demo offers no Briefing Pack or export until it is discarded
+    When the pilot selects aircraft "D-ECSM"
+    And the instructor starts a demo
+    Then the Briefing Pack and export are not offered
+    When the instructor discards the demo
+    Then the Briefing Pack and export are offered
+
+  @phase-B @e2e @demo @module-mb
   Scenario: Discarding a demo restores the entered Performance temperature
     When the pilot selects aircraft "D-ECSM"
     And the pilot sets temperature "10" °C in Flight Prep

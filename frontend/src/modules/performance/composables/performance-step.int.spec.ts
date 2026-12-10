@@ -594,3 +594,27 @@ it('uses the saved temperature and pressure altitude units only for empty fields
   })
   scope.stop()
 })
+
+it('asks for the supported ranges only while a lookup is blocked or extrapolated', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const context = reactive<PerformanceStepContext>({ ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', revision: '', takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 900, origin: 'M&B' } })
+    const step = usePerformanceStep(() => context)
+    expect(step.rangeAttention.value).toBe(false)
+    step.pa.method.value = 'direct'
+    step.pa.direct.value = '1000'; step.temperature.value = '10'
+    expect(step.rangeAttention.value).toBe(false)
+    step.pa.direct.value = '2100'
+    expect(step.rangeAttention.value).toBe(true)
+    step.pa.direct.value = '9000'
+    expect(step.rangeAttention.value).toBe(true)
+    step.pa.direct.value = ''
+    expect(step.rangeAttention.value).toBe(false)
+    for (const profile of [{ ...testPohAircraft(), status: 'draft' as const }, { ...testPohAircraft(), performanceProfiles: [] }]) {
+      context.profile = profile
+      expect(step.rangeAttention.value).toBe(true)
+    }
+    expect(usePerformanceStep(() => context).rangeAttention.value).toBe(false)
+  })
+  scope.stop()
+})

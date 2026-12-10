@@ -2,7 +2,7 @@
 import { fetchWeatherJson } from '@/shared/utils/bounded-fetch'
 import { convertTemperatureText, temperatureC } from '@/core/logic/temperature'
 import type { TemperatureUnit } from '@/core/domain/units'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, useId, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { QNH_SUPPORTED_HPA, QNH_UNITS, qnhToHpa, type QnhUnit } from '@/core/logic/pressure-altitude'
 import { WIND_SPEED_UNITS, type WindSpeedUnit } from '@/core/logic/wind-components'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
@@ -13,7 +13,7 @@ import type { MetarValues } from '../metar-values'
 import type { WeatherField } from '../stores/weather-inputs.store'
 import { looksLikeThousands, normalizeDecimal, parseForecast, parseGlobalForecast } from '../forecast'
 
-defineProps<{ currentQnh?: string; currentQnhUnit?: string }>()
+defineProps<{ currentQnh?: string; currentQnhUnit?: string; station?: string }>()
 const emit = defineEmits<{ apply: [field: WeatherField, values: MetarValues, source: string]; selection: [value: { location: string; time: number; forecast: MetarValues } | null] }>()
 const phase = ref('departure')
 const location = ref('')
@@ -29,6 +29,7 @@ function setTemperatureUnit(unit: TemperatureUnit): void {
 }
 const qnhUnit = ref<QnhUnit>('hPa')
 const qnhInput = ref<HTMLInputElement | null>(null)
+const qnhUnitId = useId()
 const confirmQnhTimes = ref(false)
 const confirmFlightTime = ref(false)
 const qnhUtcTime = ref('')
@@ -233,6 +234,8 @@ function clearQnh(): void {
 
 const pilotEntryActive = computed(() => [temperature.value, direction.value, speed.value].some(Boolean) || Object.values(qnhDrafts).some(draft => Object.values(draft).some(Boolean)))
 const qnhRecordActive = computed(() => !!qnhUtcTime.value || Object.values(qnhDrafts).some(d => [d.source, d.sourceTime, d.timeKind, d.validFrom, d.validTo].some(Boolean)))
+// Open whenever any inner fold holds an entry, so closing it cannot hide one.
+const forecastActive = computed(() => [location.value, time.value, flightUtcTime.value, latitude.value, longitude.value, forecast.value, globalForecast.value, pilotEntryActive.value, qnhRecordActive.value].some(Boolean))
 function focusQnh(): void {
   const section = qnhInput.value?.closest('details')
   if (section) section.open = true
@@ -251,16 +254,19 @@ function apply(field: WeatherField): void {
 </script>
 
 <template>
-  <section class="forecast" aria-labelledby="forecast-heading">
-    <h3 id="forecast-heading">Time-specific forecast</h3>
+  <section class="forecast" aria-label="Time-specific forecast">
+    <AdvancedSection summary="Forecast for flight time (optional)" :active="forecastActive" stack>
     <InputHelp label="Time-specific forecast">Enter your own forecast values for the selected location and device local time. These pilot-entered values are not an official forecast. Entries are not saved or sent. Changing the selection, including the flight time, clears these entries.</InputHelp>
     <div class="fields">
       <label>Flight phase
         <select v-model="phase"><option value="departure">Departure</option><option value="arrival">Arrival</option></select>
       </label>
-      <label>Location
-        <input v-model="location" type="text" autocomplete="off" placeholder="Airport or location" />
-      </label>
+      <div>
+        <label>Location
+          <input v-model="location" type="text" autocomplete="off" placeholder="Airport or location" />
+        </label>
+        <button v-if="station && /^[A-Z]{4}$/.test(station)" type="button" @click="location = station">Use {{ station }}</button>
+      </div>
       <label>Local date and time
         <input v-model="time" type="datetime-local" />
       </label>
@@ -275,6 +281,7 @@ function apply(field: WeatherField): void {
     <label v-if="ambiguousFlightTime"><input v-model="confirmFlightTime" type="checkbox" /> This flight time occurs twice during a clock change. The browser uses {{ new Date(time).toISOString() }}; I checked this UTC time.</label>
     <p v-if="time && !validLocalTime(time)" role="alert">Selected local time does not exist in the device time zone; check the clock change.</p>
     <p v-if="time && Number.isFinite(Date.parse(time)) && Date.parse(time) <= now">Selected time has passed; pilot-entered forecast values are outdated.</p>
+    <AdvancedSection summary="US airport forecast (optional)" :active="!!forecast" stack>
     <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieve">Retrieve US forecast</button>
     <p role="status" aria-live="polite">{{ online ? forecastMessage : 'Browser offline: forecast retrieval is unavailable.' }}</p>
     <div v-if="forecast" class="stack">
@@ -284,6 +291,7 @@ function apply(field: WeatherField): void {
       <button type="button" :disabled="!selectionValid || stale || !forecast.values.wind" @click="applyRetrieved('wind')">Replace wind: US forecast</button>
       <InputHelp label="US forecast sources">Sources: NOAA/NWS Aviation Weather Center, National Weather Service and FAA.</InputHelp>
     </div>
+    </AdvancedSection>
     <AdvancedSection summary="Model forecasts by coordinates (optional)" :active="!!latitude || !!longitude || !!globalForecast">
       <div class="stack">
         <div class="fields">
@@ -335,16 +343,18 @@ function apply(field: WeatherField): void {
         </div>
       </div>
     </AdvancedSection>
-    <p>Official forecast QNH is unavailable from these services.</p>
-    <button type="button" @click="focusQnh">Enter aviation QNH manually</button>
     <AdvancedSection summary="Pilot-entered forecast values (optional)" :active="pilotEntryActive">
+      <p>Official forecast QNH is unavailable from these services.</p>
+      <button type="button" @click="focusQnh">Enter aviation QNH manually</button>
       <div class="stack">
         <InputHelp label="Pilot-entered forecast values">Obtain aviation QNH from an authorised source and enter it here; do not substitute model sea-level pressure. Wind direction is true; gusts are not applied. Values require a future time and are applied only when selected. QNH entries and their source details are kept separately for each unit; switching units does not convert the entry. Optional QNH validity: enter both local times; the selected flight time must be within the interval (end excluded). The pilot declares and verifies this interval.</InputHelp>
         <div class="fields">
           <label>Forecast temperature ({{ temperatureUnit }})<input v-model="temperature" type="text" inputmode="decimal" min="-100" max="100" step="any" /></label>
           <label>Forecast temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
-          <label>Forecast QNH ({{ qnhUnit }})<input ref="qnhInput" v-model="qnh" type="text" inputmode="decimal" /></label>
-          <label>QNH unit<select v-model="qnhUnit"><option v-for="item in QNH_UNITS" :key="item" :value="item">{{ item }}</option></select></label>
+          <div class="value-unit">
+            <label>Forecast QNH ({{ qnhUnit }})<input ref="qnhInput" v-model="qnh" type="text" inputmode="decimal" /></label>
+            <div class="unit-field"><label class="sr-only" :for="qnhUnitId">QNH unit</label><select :id="qnhUnitId" v-model="qnhUnit"><option v-for="item in QNH_UNITS" :key="item" :value="item">{{ item }}</option></select></div>
+          </div>
           <label>Forecast wind direction (° true)<input v-model="direction" type="text" inputmode="decimal" min="1" max="360" step="any" /></label>
           <div class="value-unit">
             <label>Forecast wind speed<input v-model="speed" type="text" inputmode="decimal" min="0" max="200" step="any" /></label>
@@ -397,6 +407,7 @@ function apply(field: WeatherField): void {
         </div>
       </div>
     </AdvancedSection>
+  </AdvancedSection>
   </section>
 </template>
 
@@ -408,6 +419,7 @@ p { line-height: 1.6; }
 .stack { grid-column: 1 / -1; display: grid; gap: .75rem; min-width: 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
 label { display: grid; gap: .5rem; min-width: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
 input, select { font: inherit; padding: .75rem; min-height: 44px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-surface); color: inherit; min-width: 0; box-sizing: border-box; width: 100%; scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
 </style>

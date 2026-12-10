@@ -3,7 +3,7 @@ import { formatFuelVolume, convertLengthText, DEFAULT_UNIT_PREFERENCES, isLength
 
 describe('unit preferences and physical lengths', () => {
   it('uses the fixed fallback and accepts explicit saved overrides', () => {
-    expect(DEFAULT_UNIT_PREFERENCES).toEqual({ schemaVersion: 2, qnh: 'hPa', temperature: '°C', pressureAltitude: 'ft', fieldElevation: 'ft', runwayDistance: 'm', resultMass: 'kg', resultArm: 'm', windSpeed: 'kt', tripDistance: 'nm', tripSpeed: 'kt' })
+    expect(DEFAULT_UNIT_PREFERENCES).toEqual({ schemaVersion: 2, qnh: 'hPa', temperature: '°C', pressureAltitude: 'ft', fieldElevation: 'ft', runwayDistance: 'm', resultMass: 'kg', resultArm: 'm', fuelVolume: 'L', windSpeed: 'kt', tripDistance: 'nm', tripSpeed: 'kt' })
     expect(recoverUnitPreferences(null)).toEqual({ status: 'empty' })
     const saved = { ...DEFAULT_UNIT_PREFERENCES, fieldElevation: 'm', runwayDistance: 'ft' }
     expect(recoverUnitPreferences(JSON.stringify(saved))).toEqual({ status: 'loaded', preferences: saved })
@@ -57,9 +57,11 @@ it('keeps conversion overflow invalid instead of silently relabelling a finite i
 })
 
 describe('fuel volume display', () => {
-  it('restores the fuel volume preference and ignores an unknown one', () => {
+  it('restores the fuel volume preference, defaults an absent or unknown one to L and keeps other choices', () => {
     const saved = { ...DEFAULT_UNIT_PREFERENCES, fuelVolume: 'USG' }
     expect(recoverUnitPreferences(JSON.stringify(saved))).toEqual({ status: 'loaded', preferences: saved })
+    const { fuelVolume: _absent, ...earlier } = { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg' }
+    expect(recoverUnitPreferences(JSON.stringify(earlier))).toEqual({ status: 'loaded', preferences: { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg', fuelVolume: 'L' } })
     const bad = { ...DEFAULT_UNIT_PREFERENCES, fuelVolume: 'gal', qnh: 'inHg' }
     expect(recoverUnitPreferences(JSON.stringify(bad))).toEqual({ status: 'loaded', preferences: { ...DEFAULT_UNIT_PREFERENCES, qnh: 'inHg' } })
   })

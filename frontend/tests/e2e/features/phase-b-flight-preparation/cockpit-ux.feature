@@ -61,6 +61,51 @@ Feature: Clear flight preparation guidance
     And the pilot starts a new flight preparation
     When the pilot selects aircraft "D-ECSM"
     Then each Flight Prep section shows at most its budgeted fields and words
+    And no help toggle in Flight Prep Performance or Weather sits on a row of its own
+    And the fuel section with duration planning chosen stays within its budget
+    Examples:
+      | width |
+      | 390   |
+      | 1440  |
+
+  Scenario Outline: Flight Prep Performance states the unavailable mass reason once per operation
+    Given the cockpit viewport width is <width>
+    And the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-ECSM"
+    And loads four heavy adults and maximum baggage
+    Then the Flight Prep Performance section states the Mass & Balance limit violation at most twice
+    Examples:
+      | width |
+      | 390   |
+      | 1440  |
+
+  Scenario Outline: One fold holds takeoff and landing corrections and safety factors
+    Given the cockpit viewport width is <width>
+    And the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-ECSM"
+    Then Performance shows one collapsed corrections fold summarising takeoff and landing
+    When the pilot sets a takeoff safety factor of 1.5 and reloads the page
+    And the pilot starts a new flight preparation
+    And the pilot selects aircraft "D-ECSM"
+    Then the corrections fold is open and its summary shows the takeoff safety factor 1.5
+    Examples:
+      | width |
+      | 390   |
+      | 1440  |
+
+  Scenario Outline: Manual wind components stay folded until a wind exists
+    Given the cockpit viewport width is <width>
+    And the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-ECSM"
+    Then the manual wind components fold is collapsed
+    When the pilot enters temperature "15", wind from "330" at "20" kt and QNH "1013" in Weather
+    Then the manual wind components fold is open and labelled advisory only
+    When the pilot starts a new flight preparation
+    And the pilot selects aircraft "D-ECSM"
+    Then the manual wind components fold is open and labelled advisory only
     Examples:
       | width |
       | 390   |
