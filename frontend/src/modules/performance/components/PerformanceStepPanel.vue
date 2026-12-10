@@ -14,7 +14,7 @@ import type { PerformanceStep } from '../composables/performance-step'
 
 // Without a Weather card on the page (standalone lookup) the override fields start open and carry no Weather link.
 const props = defineProps<{ step: PerformanceStep; canCompute: boolean; weatherOnPage?: boolean }>()
-const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, safetyFactors, showPaErrors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment, aircraftId } = props.step
+const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, safetyFactors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment, aircraftId } = props.step
 const validationNotifications = computed(() => useNotificationsStore().byModule.performance.filter(note => note.id === 'ERR-SYS-001'))
 const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfaceFactor', 'surfaceAddend', 'surfaceSource', 'slopeFactor', 'slopeAddend', 'slopeSource'] as const
 const hasManualCorrections = (operation: 'takeoff' | 'landing') => MANUAL_CORRECTION_KEYS.some(key => String(corrections[operation][key] ?? '').trim() !== '')
@@ -81,7 +81,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <label>Temperature ({{ temperatureUnit }})<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperatureResolved.source === 'weather' || temperatureResolved.source === 'metar' ? `${temperatureResolved.value} ${temperatureResolved.unit}` : ''" aria-describedby="performance-temperature-source" /></label>
       <label>Performance temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
     </AdvancedSection>
-    <PressureAltitudeFieldset :pa="step.pa" :show-errors="showPaErrors" :alert-shown="paAlertShown" />
+    <PressureAltitudeFieldset :pa="step.pa" :alert-shown="paAlertShown" />
     <fieldset class="fields correction-inputs" aria-labelledby="performance-wind-legend">
       <legend class="help-head"><span id="performance-wind-legend">Wind and slope</span>
         <InfoPopover term="performanceCorrections" />

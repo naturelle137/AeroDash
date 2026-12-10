@@ -241,7 +241,8 @@ it('keeps the direct entry untouched across method changes and clears results on
 })
 
 it.each([
-  ['', 'hPa', '0', 'ft', 'as a decimal'],
+  ['', 'hPa', '', 'ft', 'Enter QNH and field elevation.'],
+  ['', 'hPa', '0', 'ft', 'Enter QNH.'],
   ['1013', '', '0', 'ft', 'Select the QNH unit'],
   ['849', 'hPa', '0', 'ft', 'outside the supported 850–1100 hPa'],
   ['1013', 'hPa', 'Infinity', 'ft', 'as a decimal'],
