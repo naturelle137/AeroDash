@@ -50,30 +50,35 @@
     </section>
 
     <section class="fleet-section" aria-labelledby="performance-import-help">
-      <h2 id="performance-import-help">Supply POH performance tables</h2>
-      <p>Use a Fleet row's Download button to download an aircraft exchange JSON. Keep its
-        aircraft fields and add or review <code>profile.performanceProfiles</code> in a text editor.
-        Import the file below; it becomes a new Draft. Expand “Review imported performance tables”
-        on its Fleet row, compare all points against your aircraft's POH/AFM, then use Verify to
-        record your initials and the applicable manual revision. <RouterLink to="/performance">Open Performance</RouterLink>
-        and explicitly select the reviewed snapshot.</p>
-      <p>Supply exactly one table for each <code>flightPhase</code>:
-        <code>TakeoffRoll</code>, <code>TakeoffDistance50ft</code>, <code>LandingRoll</code>,
-        <code>LandingDistance50ft</code>. Each table has a <code>dataPoints</code> array; each point
-        has numeric <code>mass</code>, <code>pressureAltitude</code>,
-        <code>temperature</code>, and positive <code>distance</code> in the table's source units.
-        Declare <code>sourceUnits: {"mass":"kg","pressureAltitude":"ft","temperature":"°C","distance":"m"}</code>
-        on each table. Supported units: mass kg/lb, pressure altitude ft/m, temperature °C/°F,
-        distance m/ft; mixed units are supported. All four declarations are required together.
-        Unknown fields, incomplete or unsupported declarations are rejected. Without sourceUnits,
-        the legacy contract is kg/ft/°C/m, independent of M&amp;B sourceUnit.
-        Add an optional <code>sourceReference</code> with manual revision, section/page and conditions.
-        Include every mass × altitude × temperature combination once per table.</p>
-      <p>No performance values are supplied by AeroDash. Preserve the applicable POH/AFM citation
-        in your review's revision entry (include section/page where possible). Check source units,
-        configuration and table conditions yourself; do not combine tables for different configurations.
-        Missing tables and points outside any table's bounds block calculation. Imported status never
-        substitutes for explicit review. Existing profiles without tables remain usable for M&amp;B.</p>
+      <details :open="needsTableHelp">
+        <summary>
+          <h2 id="performance-import-help">Supply POH performance tables</h2>
+          <span>Export a profile, add sourced <code>performanceProfiles</code>, import as Draft.</span>
+        </summary>
+        <p>Use a Fleet row's Download button to download an aircraft exchange JSON. Keep its
+          aircraft fields and add or review <code>profile.performanceProfiles</code> in a text editor.
+          Import the file below; it becomes a new Draft. Expand “Review imported performance tables”
+          on its Fleet row, compare all points against your aircraft's POH/AFM, then use Verify to
+          record your initials and the applicable manual revision. <RouterLink to="/performance">Open Performance</RouterLink>
+          and explicitly select the reviewed snapshot.</p>
+        <p>Supply exactly one table for each <code>flightPhase</code>:
+          <code>TakeoffRoll</code>, <code>TakeoffDistance50ft</code>, <code>LandingRoll</code>,
+          <code>LandingDistance50ft</code>. Each table has a <code>dataPoints</code> array; each point
+          has numeric <code>mass</code>, <code>pressureAltitude</code>,
+          <code>temperature</code>, and positive <code>distance</code> in the table's source units.
+          Declare <code>sourceUnits: {"mass":"kg","pressureAltitude":"ft","temperature":"°C","distance":"m"}</code>
+          on each table. Supported units: mass kg/lb, pressure altitude ft/m, temperature °C/°F,
+          distance m/ft; mixed units are supported. All four declarations are required together.
+          Unknown fields, incomplete or unsupported declarations are rejected. Without sourceUnits,
+          the legacy contract is kg/ft/°C/m, independent of M&amp;B sourceUnit.
+          Add an optional <code>sourceReference</code> with manual revision, section/page and conditions.
+          Include every mass × altitude × temperature combination once per table.</p>
+        <p>No performance values are supplied by AeroDash. Preserve the applicable POH/AFM citation
+          in your review's revision entry (include section/page where possible). Check source units,
+          configuration and table conditions yourself; do not combine tables for different configurations.
+          Missing tables and points outside any table's bounds block calculation. Imported status never
+          substitutes for explicit review. Existing profiles without tables remain usable for M&amp;B.</p>
+      </details>
     </section>
 
     <!-- Add new aircraft -->
@@ -115,6 +120,7 @@ import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { useFleetStore } from '../stores/fleet.store'
+import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { importProfileFromJson, validateImportFile, ImportError } from '../services/profile.import'
 import FleetList from '../components/FleetList.vue'
@@ -123,6 +129,7 @@ import { previewFleetRestore, validateFleetImportFile, assertNoRegistrationConfl
 
 const fleetStore = useFleetStore()
 const fleetNotices = computed(() => useNotificationsStore().forModules(['fleet']))
+const activeAircraft = useActiveAircraftStore()
 const router = useRouter()
 
 const importError = ref('')
@@ -132,6 +139,15 @@ const restorePreview = ref<AircraftProfile[]>([])
 const restoreError = ref('')
 const restoreNotice = ref('')
 const restoreBusy = ref(false)
+
+// Registration, not id: verifying or editing a profile mints a new id.
+const needsTableHelp = computed(() => {
+  const { profiles } = fleetStore
+  const subject = profiles.length === 1
+    ? profiles[0]
+    : profiles.find((p) => p.registration === activeAircraft.activeProfile?.registration)
+  return subject !== undefined && !subject.performanceProfiles?.length
+})
 
 async function onRestoreFile(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
@@ -254,6 +270,22 @@ h2 {
 }
 
 [aria-labelledby="performance-import-help"] { overflow-wrap: anywhere; }
+
+/* list-item keeps the native disclosure marker beside the inline heading. */
+summary {
+  display: list-item;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+summary h2 {
+  display: inline;
+}
+
+summary span {
+  display: block;
+  margin-top: 0.5rem;
+}
 
 .notifications-banner {
   background: var(--color-warning-bg, #fef3c7);
