@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.3-alpha] - 2026-12-10
+
+### Added
+
+- Choose litres or US gallons as fuel volume preference: it sets the unit of an empty fuel entry and adds bracketed volumes in the Fuel card and Briefing Pack.
+
+### Changed
+
+- Performance asks for wind and slope in one block and states the values used once while takeoff and landing match.
+- Performance combines takeoff and landing corrections and safety factors in one fold; wind-limit alerts now appear before the rounding guidance.
+- Performance states the Mass & Balance, temperature and wind gaps once each, folds table ranges, and drops repeated aircraft and pressure-altitude lines; a Draft profile stays marked.
+- The Manual runway card no longer lists stored airport source records; they remain on the Airport page.
+- Weather takes the station once for METAR and TAF, shows one station row and one empty-state line, and places temperature, wind speed and QNH units beside their fields.
+- Weather folds the optional forecast for flight time and the manual wind components; they open when you have entries or a wind-limit notice applies.
+- The Fuel card shows usable fuel, unusable fuel and density in one line and folds the trip time helper and a single, shorter help text.
+- Folded instructor notes in Mass & Balance and battery assumptions in Energy, and shortened unit labels, help toggles, correction sources and wind-limit texts across Flight Prep.
+
+### Fixed
+
+- Keep the pasted-METAR field clear of the bottom bar when it gets keyboard focus on a phone.
+
 ## [0.7.2-alpha] - 2026-12-09
 
 ### Added
