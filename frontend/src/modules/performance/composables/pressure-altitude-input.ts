@@ -134,7 +134,7 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
       return { status: 'ready', method: 'direct', value: String(ft), entered: `${entered} m`, displayFt: Math.ceil(ft) }
     }
     if (method.value !== 'qnh-elevation') {
-      return { status: 'blocked', message: 'Choose how pressure altitude is provided: enter it directly, or derive it from QNH and field elevation.' }
+      return { status: 'blocked', message: 'Choose a pressure altitude source.' }
     }
     const result = derivation.value
     if (result.status !== 'valid') {

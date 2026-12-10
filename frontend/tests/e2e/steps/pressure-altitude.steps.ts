@@ -20,7 +20,7 @@ Then('raw distances are refused until a pressure-altitude method is chosen', asy
   await expect(radio(page, 'Enter pressure altitude directly')).not.toBeChecked()
   await expect(radio(page, 'Derive from QNH and field elevation')).not.toBeChecked()
 
-  await expect(page.getByRole('alert')).toContainText('Choose how pressure altitude is provided')
+  await expect(page.getByRole('alert')).toContainText('Choose a pressure altitude source.')
   await expect(result(page)).toHaveCount(0)
 })
 
