@@ -97,7 +97,7 @@ for (const lookup of [true, false]) {
       .filter({ hasText: 'Implausible mass on required station: Pilot' })
     const error = page
       .getByRole('alert')
-      .filter({ hasText: 'Invalid input: Tank (BELOW_UNUSABLE)' })
+      .filter({ hasText: 'Invalid input: Tank — Tank load is below unusable fuel' })
     const preview = page.getByRole('dialog', { name: 'Briefing Pack preview', exact: true })
     const action = page.getByRole('button', { name: 'Briefing Pack', exact: true })
     const notices = async () => {
