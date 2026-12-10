@@ -130,7 +130,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   const results = page.getByRole('region', { name: 'Fuel planning results' })
   const arrival = page.getByRole('region', { name: 'Estimated trip arrival', exact: true })
   await expect(card.getByTestId('usable-fuel')).toHaveText(
-    'Usable fuel ⓘ: 40.0 kg. Excluded unusable fuel: 10.0 kg.',
+    'Usable fuel ⓘ 40.0 kg · unusable 10.0 kg excluded',
     { useInnerText: true },
   )
   await card.getByLabel('Planning method').selectOption('duration')
