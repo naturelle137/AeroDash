@@ -233,8 +233,9 @@ function clearQnh(): void {
 }
 
 const pilotEntryActive = computed(() => [temperature.value, direction.value, speed.value].some(Boolean) || Object.values(qnhDrafts).some(draft => Object.values(draft).some(Boolean)))
-const forecastActive = computed(() => !!location.value || !!time.value || !!forecast.value || !!globalForecast.value || pilotEntryActive.value)
 const qnhRecordActive = computed(() => !!qnhUtcTime.value || Object.values(qnhDrafts).some(d => [d.source, d.sourceTime, d.timeKind, d.validFrom, d.validTo].some(Boolean)))
+// Open whenever any inner fold holds an entry, so closing it cannot hide one.
+const forecastActive = computed(() => [location.value, time.value, flightUtcTime.value, latitude.value, longitude.value, forecast.value, globalForecast.value, pilotEntryActive.value, qnhRecordActive.value].some(Boolean))
 function focusQnh(): void {
   const section = qnhInput.value?.closest('details')
   if (section) section.open = true
