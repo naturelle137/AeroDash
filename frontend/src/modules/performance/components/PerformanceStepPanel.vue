@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import PressureAltitudeFieldset from './PressureAltitudeFieldset.vue'
@@ -46,6 +46,10 @@ const correctionsActive = computed(() => OPERATIONS.some(op => hasManualCorrecti
 const correctionsHint = computed(() => OPERATIONS.map(op => `${OPERATION_TITLES[op]}: POH ${hasManualCorrections(op) ? 'entered' : 'none'}, safety ${safetyFactorText(op)}`).join(' · '))
 // Without a base distance the uncorrected group already states why; repeating it per operation adds only text.
 const shownCorrected = computed(() => presentation.value.corrected.filter(item => presentation.value.groups.some(group => group.id === item.operation && group.status === 'success')))
+const hasBaseDistances = computed(() => presentation.value.groups.some(group => group.status === 'success'))
+// Latched: the fold must not close on the pilot when a later entry withdraws the distances and states why inside.
+const distancesSeen = ref(false)
+watch(hasBaseDistances, (has) => { if (has) distancesSeen.value = true }, { immediate: true })
 const obstacleWarning = computed(() => presentation.value.notifications.find(note => note.id === 'WARN-PF-001'))
 // WARN-PF-001 renders at the obstacle entry, WARN-PF-002 beside each operation's safety factor, and range and extrapolation warnings beside their values.
 // With Weather on the page the single used-value line carries the missing-input hint and link.
@@ -183,8 +187,9 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
           <ul class="scope"><li v-for="note in item.notes" :key="note">{{ note }}</li></ul>
         </template>
       </section>
-      <AdvancedSection summary="Uncorrected table distances" :start-open="!presentation.corrected.some(item => item.status === 'applied')">
-      <p v-if="presentation.groups.some(group => group.status === 'success')">Base distances are uncorrected table values without operational factors or runway assessment.</p>
+      <!-- Flight Prep only: nothing to show before the first distances. The key re-applies start-open when they appear. -->
+      <AdvancedSection :key="String(!!weatherOnPage && distancesSeen)" summary="Uncorrected table distances" :start-open="(!weatherOnPage || distancesSeen) && !presentation.corrected.some(item => item.status === 'applied')">
+      <p v-if="hasBaseDistances">Base distances are uncorrected table values without operational factors or runway assessment.</p>
       <div v-for="group in presentation.groups" :key="group.id" class="group" :data-group="group.id"
         :aria-label="`${group.title} raw distances`" role="group">
         <h3>{{ group.title }} base distances (uncorrected)</h3>
