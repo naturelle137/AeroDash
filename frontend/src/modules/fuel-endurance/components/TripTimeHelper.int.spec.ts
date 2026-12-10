@@ -25,11 +25,11 @@ describe('trip time helper in the fuel card', () => {
 
   it('shows the rounded-up trip time but fills the duration only on apply', async () => {
     const { wrapper } = await setup()
-    expect(result(wrapper)).toContain('Enter distance')
+    expect(result(wrapper)).toBe('Enter distance and ground speed.')
     expect(wrapper.get('[data-testid="trip-time-apply"]').attributes('disabled')).toBeDefined()
     await wrapper.get('#fe-helper-distance').setValue('101')
     await wrapper.get('#fe-helper-speed').setValue('120')
-    expect(result(wrapper)).toContain('Trip time: 51 min')
+    expect(result(wrapper)).toBe('Trip time: 51 min (rounded up)')
     expect(wrapper.get<HTMLInputElement>('#fe-trip').element.value).toBe('')
     await apply(wrapper)
     expect(wrapper.get<HTMLInputElement>('#fe-trip').element.value).toBe('51')
