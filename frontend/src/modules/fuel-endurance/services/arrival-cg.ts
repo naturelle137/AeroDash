@@ -52,7 +52,7 @@ export function arrivalCgForPlanning(
       (tank) => tank.armLookup.length === 0 && (tank.arm === null || !Number.isFinite(tank.arm)),
     )
   )
-    return { ok: false, reason: 'An explicit finite fixed tank arm is required.' }
+    return { ok: false, reason: 'An explicit fixed tank arm is required.' }
   if (
     tanks.length > 1 &&
     profile.loadPoints.some(
@@ -104,7 +104,7 @@ export function arrivalCgForPlanning(
     : {
         ok: false,
         reason:
-          'Current M&B moment and fuel inventory must be finite and consistent with the trip burn; the named sequence must cover every available tank exactly once with distinct positive integer positions.',
+          'Current M&B moment and fuel inventory must be valid and consistent with the trip burn; the named sequence must cover every available tank exactly once with distinct positive integer positions.',
       }
 }
 
@@ -139,7 +139,7 @@ const LOOKUP_REASONS: Partial<
   Record<Extract<TripArrivalCgResult, { ok: false }>['reason'], string>
 > = {
   INVALID_GEOMETRY:
-    'Variable-arm lookup geometry needs at least two finite points with strictly ascending quantities, starting exactly at zero quantity and zero moment.',
+    'Variable-arm lookup geometry needs at least two points with strictly ascending quantities, starting exactly at zero quantity and zero moment.',
   LOOKUP_OUT_OF_RANGE:
     'The variable-arm lookup table must cover the whole current tank load; values are not clamped or extrapolated.',
   NUMERIC_OVERFLOW: 'Variable-arm arrival CG exceeds numeric limits.',
@@ -214,7 +214,7 @@ function lookupArrivalCg(
         ok: false,
         reason:
           LOOKUP_REASONS[result.reason] ??
-          'Current M&B moment and fuel inventory must be finite and consistent with the trip burn.',
+          'Current M&B moment and fuel inventory must be valid and consistent with the trip burn.',
       }
 }
 

@@ -149,7 +149,7 @@ export function parseLookupNumber(raw: string | number, thousandsAmbiguous = fal
 /** A pilot-entered mass for the standalone lookup, applied to the named group. */
 export function massSourceFromText(text: string, origin: string): MassSource {
   const value = parseLookupNumber(text, true)
-  if (value === null) return { status: 'unavailable', reason: ambiguousCommaMessage(text, 'mass') ?? 'Enter a finite mass in kg.' }
+  if (value === null) return { status: 'unavailable', reason: ambiguousCommaMessage(text, 'mass') ?? 'Enter a mass in kg.' }
   if (value <= 0) return { status: 'unavailable', reason: 'Mass must be positive (kg).' }
   return { status: 'ready', massKg: value, origin }
 }
@@ -185,9 +185,9 @@ function lookupMessage(label: string, massKg: number, origin: string, result: Ex
     case 'mass-below-table-unsupported':
       return { reason: 'tables', message: `${label}: ${origin} ${formatFuelConservative(massKg)} kg is below the table minimum ${formatMassConservative(r!.min)} kg, and the table decreases with mass somewhere, so no documented best case can be capped. Review the source table.` }
     case 'invalid-input':
-      return { reason: 'mass', message: `${label}: ${origin} must be a finite positive mass in kg.` }
+      return { reason: 'mass', message: `${label}: ${origin} must be a positive mass in kg.` }
     case 'invalid-distance':
-      return { reason: 'tables', message: `${label}: lookup did not produce a finite positive distance. Review the source table.` }
+      return { reason: 'tables', message: `${label}: lookup did not produce a positive distance. Review the source table.` }
   }
 }
 
@@ -216,9 +216,9 @@ export function assessPerformance(raw: unknown, inputs: AssessmentInputs, now: D
   if (profile.status !== 'verified') return blocked('draft', 'Draft profile: review the imported tables in Fleet and explicitly verify the profile before computing.')
   if (evaluateVerificationFreshness(profile, now).requiresReverification) return blocked('draft', 'Profile verification has expired or its source changed. Re-verify in Fleet.')
   const pressureAltitudeFt = parseLookupNumber(inputs.pressureAltitude, true)
-  if (pressureAltitudeFt === null) return blocked('input', ambiguousCommaMessage(String(inputs.pressureAltitude), 'pressure altitude') ?? 'Enter a finite pressure altitude in ft.')
+  if (pressureAltitudeFt === null) return blocked('input', ambiguousCommaMessage(String(inputs.pressureAltitude), 'pressure altitude') ?? 'Enter a pressure altitude in ft.')
   const temperatureC = parseLookupNumber(inputs.temperature)
-  if (temperatureC === null) return blocked('input', 'Enter a finite outside air temperature in °C.')
+  if (temperatureC === null) return blocked('input', 'Enter an outside air temperature in °C.')
   const conditions = { pressureAltitudeFt, temperatureC }
   return {
     status: 'assessed',

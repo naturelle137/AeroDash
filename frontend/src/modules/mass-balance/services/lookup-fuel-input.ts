@@ -49,7 +49,7 @@ export function lookupFuelInputReason(
   if (!Number.isFinite(fuel.unusableFuel) || fuel.unusableFuel < 0 || !Number.isFinite(quantity))
     return {
       code: 'NOT_A_NUMBER',
-      reason: 'Tank load and unusable fuel must be finite and nonnegative.',
+      reason: 'Tank load and unusable fuel must be nonnegative numbers.',
     }
   if (quantity < fuel.unusableFuel)
     return { code: 'BELOW_UNUSABLE', reason: LOOKUP_FUEL_MESSAGES.BELOW_UNUSABLE }
@@ -69,7 +69,7 @@ export function fuelInputReason(
   if (lookup && lookup.code !== 'BELOW_UNUSABLE') return lookup
   if (def.armLookup.length > 0 && def.arm !== null) return lookup
   if (!Number.isFinite(quantity) || !Number.isFinite(fuel.unusableFuel) || fuel.unusableFuel < 0 || quantity < 0)
-    return { code: 'NOT_A_NUMBER', reason: 'Tank load and unusable fuel must be finite and nonnegative.' }
+    return { code: 'NOT_A_NUMBER', reason: 'Tank load and unusable fuel must be nonnegative numbers.' }
   if (quantity < fuel.unusableFuel)
     return {
       code: 'BELOW_UNUSABLE',
@@ -85,7 +85,7 @@ export const LOOKUP_FUEL_MESSAGES: Record<LookupFuelCode, string> = {
   BELOW_UNUSABLE:
     'Tank load is below unusable fuel; enter the total tank quantity including unusable fuel.',
   INVALID_GEOMETRY:
-    'Fuel moment table needs at least two finite points with unique, strictly ascending nonnegative quantities.',
+    'Fuel moment table needs at least two points with unique, strictly ascending nonnegative quantities.',
   LOOKUP_OUT_OF_RANGE:
     'Fuel moment table must cover both unusable fuel and the current tank load; values are not clamped or extrapolated.',
   NUMERIC_OVERFLOW: 'Fuel moment calculation exceeds numeric limits.',

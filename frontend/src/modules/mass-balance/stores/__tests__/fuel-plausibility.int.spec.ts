@@ -226,7 +226,7 @@ describe.each([true, false])('missing report and raw fuel blockers (lookup: %s)'
 
   it.each([
     ['BELOW_UNUSABLE', 9, 'Tank load is below unusable fuel'],
-    ['NOT_A_NUMBER', NaN, 'Tank load and unusable fuel must be finite'],
+    ['NOT_A_NUMBER', NaN, 'Tank load and unusable fuel must be nonnegative'],
   ] as const)('retains %s through independent corrections in both orders', (_code, quantity, reason) => {
     const store = useMassBalanceStore()
     const fixture = profile(lookup)

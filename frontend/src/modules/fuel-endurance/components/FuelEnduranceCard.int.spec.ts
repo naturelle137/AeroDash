@@ -338,7 +338,7 @@ describe('fuel plan with live M&B store', () => {
     await wrapper.get('#fe-method').setValue('direct')
     const arrival = () => wrapper.find('[aria-label="Estimated trip arrival"]')
     expect(arrival().exists()).toBe(false)
-    expect(wrapper.text()).toContain('explicit finite nonnegative Trip Fuel')
+    expect(wrapper.text()).toContain('explicit nonnegative Trip Fuel')
     expect(wrapper.find('#fe-consumption').exists()).toBe(false)
     await wrapper.get('#fe-direct-trip').setValue('20')
     expect(arrival().findAll('dd:not([data-testid="arrival-cg"])')[3]!.text()).toBe('20.0 kg')
@@ -409,7 +409,7 @@ describe('fuel plan with live M&B store', () => {
       expect(wrapper.find('[aria-label="Estimated trip arrival"]').exists()).toBe(true)
       await wrapper.get('#fe-direct-trip').setValue(raw)
       expect(wrapper.find('[aria-label="Estimated trip arrival"]').exists()).toBe(false)
-      expect(wrapper.text()).toContain('explicit finite nonnegative Trip Fuel')
+      expect(wrapper.text()).toContain('explicit nonnegative Trip Fuel')
     },
   )
   it('blocks direct planning for electric inventory', async () => {
@@ -465,7 +465,7 @@ describe('fuel plan with live M&B store', () => {
       store.lastResult!.takeoffCenterOfGravityPoint.moment = NaN
       await nextTick()
       expect(cg().exists()).toBe(false)
-      expect(wrapper.text()).toContain('finite and consistent')
+      expect(wrapper.text()).toContain('valid and consistent')
       await wrapper.get('#fe-method').setValue(method === 'direct' ? 'duration' : 'direct')
       expect(cg().exists()).toBe(false)
     },

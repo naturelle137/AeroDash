@@ -150,7 +150,7 @@ export function useFuelPlanning() {
         ok: false as const,
         reason: volumeUnavailableReason.value && [directTripFuelUnit.value, consumptionUnit.value].some((u) => u === 'L' || u === 'USG')
           ? volumeUnavailableReason.value
-          : 'Enter explicit finite nonnegative Trip Fuel. Blank fields are unconfigured.',
+          : 'Enter explicit nonnegative Trip Fuel. Blank fields are unconfigured.',
       }
     }
     const mb = store.lastResult
@@ -172,7 +172,7 @@ export function useFuelPlanning() {
       reason:
         result.reason === 'TRIP_EXCEEDS_USABLE_FUEL'
           ? 'Trip fuel exceeds available usable fuel; reduce the trip or correct the tank loads.'
-          : 'Mass & Balance and fuel inventory must contain finite, consistent masses.',
+          : 'Mass & Balance and fuel inventory must contain valid, consistent masses.',
     }
   })
   const arrivalCg = computed(() => {
@@ -225,7 +225,7 @@ export function useFuelPlanning() {
         : arrival.value && !arrival.value.ok
           ? arrival.value.reason
           : !arrival.value?.ok
-            ? 'Enter finite positive consumption and explicit nonnegative trip and reserve durations. Blank fields are unconfigured.'
+            ? 'Enter positive consumption and explicit nonnegative trip and reserve durations. Blank fields are unconfigured.'
             : null
     const rows: FuelPresentation['rows'][number][] = []
     const warnings: string[] = []
