@@ -22,11 +22,14 @@ test('imported table points can all be inspected before explicit verification', 
   const item = page.getByRole('listitem').filter({ hasText: 'D-TEST' })
   await expect(item).toContainText('Draft')
   await item.getByText('Review imported performance tables').click()
+  // Identical for both tables, so stated once while the folds are still closed.
+  for (const line of ['Declared source units: lb / m / °F / ft', 'Extrapolation: Software estimate permitted', 'Synthetic test data only']) {
+    await expect(item.getByText(line)).toHaveCount(1)
+    await expect(item.getByText(line)).toBeVisible()
+  }
   for (const table of profile.performanceProfiles) {
     await item.getByText(`${table.flightPhase} — 2 points`).click()
     const section = item.locator('details').filter({ has: page.getByText(`${table.flightPhase} — 2 points`, { exact: true }) }).last()
-    await expect(section).toContainText('Declared source units: lb / m / °F / ft')
-    await expect(section).toContainText('Synthetic test data only')
     const source = section.getByRole('table', { name: 'Original source values' })
     const normalized = section.getByRole('table', { name: 'Normalized lookup values' })
     await expect(source.locator('tbody tr')).toHaveCount(2)
