@@ -27,7 +27,7 @@ Feature: Raw POH table inspection
 
     Examples:
       | problem           | message                         |
-      | missing phase     | exactly one table               |
+      | missing phase     | No landing table                |
       | duplicate phase   | exactly one table               |
       | zero distance     | every distance must be positive |
       | incomplete grid   | complete rectangular grid       |

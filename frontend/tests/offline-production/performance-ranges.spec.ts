@@ -44,7 +44,7 @@ test('Flight Prep folds ranges until an extrapolation or blocked lookup needs th
   await expect(performance.getByText('10 % extrapolation limit').first()).toBeVisible()
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-NEXT' }).first().getAttribute('value'))!)
   await page.getByRole('button', { name: 'Continue anyway', exact: true }).click()
-  await expect(performance.getByRole('alert').filter({ hasText: 'require exactly one table' })).toBeVisible()
+  await expect(performance.getByRole('alert').filter({ hasText: 'No takeoff table' })).toBeVisible()
   await expect(fold).toHaveAttribute('open')
   await expect(fold.getByRole('link', { name: 'Open Fleet', exact: true })).toBeVisible()
 })
