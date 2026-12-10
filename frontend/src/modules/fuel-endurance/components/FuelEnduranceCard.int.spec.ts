@@ -485,7 +485,7 @@ describe('fuel plan with live M&B store', () => {
     store.updateStationWeight(0, NaN)
     await nextTick()
     expect(burnPath().exists()).toBe(false)
-    expect(wrapper.text().split('enter a finite tank load').length - 1).toBe(1)
+    expect(wrapper.text().split('enter a tank load').length - 1).toBe(1)
     store.updateStationWeight(0, 50)
     await nextTick()
     expect(burnPath().text()).toBe('Burn path: Unavailable: Configure a valid fuel plan.')
