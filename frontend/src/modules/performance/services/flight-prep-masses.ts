@@ -42,7 +42,7 @@ function takeoffSource(input: FlightPrepMassInput): MassSource {
     return unavailable('A station limit is exceeded. Correct the loading in section 02.')
   }
   const mass = result.takeoffCenterOfGravityPoint.mass
-  if (!Number.isFinite(mass) || mass <= 0) return unavailable('Mass & Balance takeoff mass is not a finite positive value.')
+  if (!Number.isFinite(mass) || mass <= 0) return unavailable('Mass & Balance takeoff mass is not a positive value.')
   return { status: 'ready', massKg: mass, origin: 'current Mass & Balance takeoff mass' }
 }
 
@@ -57,7 +57,7 @@ function landingSource(input: FlightPrepMassInput, takeoff: Extract<MassSource, 
   }
   if (!arrival.ok) return { status: 'unavailable', reason: `Trip-arrival mass is invalid: ${arrival.reason}` }
   if (!Number.isFinite(arrival.arrivalMassKg) || arrival.arrivalMassKg <= 0) {
-    return { status: 'unavailable', reason: 'Trip-arrival mass is not a finite positive value.' }
+    return { status: 'unavailable', reason: 'Trip-arrival mass is not a positive value.' }
   }
   return { status: 'ready', massKg: arrival.arrivalMassKg, origin: 'current trip-arrival mass (takeoff mass minus trip fuel)' }
 }

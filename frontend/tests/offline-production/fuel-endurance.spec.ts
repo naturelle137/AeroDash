@@ -227,7 +227,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   for (const invalid of ['', '-1', 'NaN', 'Infinity', '0x10', '1e2', '1kg', '9'.repeat(400)]) {
     await direct.fill(invalid)
     await expect(arrival).toHaveCount(0)
-    await expect(card).toContainText('explicit finite nonnegative Trip Fuel')
+    await expect(card).toContainText('explicit nonnegative Trip Fuel')
   }
   await direct.fill('0')
   await expect(arrival.locator('dd:not([data-testid="arrival-cg"])')).toHaveText([

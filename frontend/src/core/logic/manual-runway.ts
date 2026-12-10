@@ -294,7 +294,7 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
   if (draft.heading.trim() !== '' && (heading === null || heading < 1 || heading > 360)) errors.heading = 'Enter the runway heading as a number from 1 to 360 degrees, or leave it blank.'
   const distance = (field: 'tora' | 'lda' | 'toda' | 'asda', unitField: 'toraUnit' | 'ldaUnit' | 'todaUnit' | 'asdaUnit', label: string) => {
     const value = parseDecimal(draft[field], true)
-    if (value === null) errors[field] = ambiguousCommaMessage(draft[field], label) ?? `Enter ${label} as a finite decimal number.`
+    if (value === null) errors[field] = ambiguousCommaMessage(draft[field], label) ?? `Enter ${label} as a decimal number.`
     else if (value <= 0) errors[field] = `${label} must be greater than zero.`
     if (!isUnit(RUNWAY_LENGTH_UNITS, draft[unitField])) errors[unitField] = `Select the ${label} unit (m or ft).`
     return value
@@ -315,7 +315,7 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
   const slopeText = draft.slope.trim()
   if (slopeText !== '') {
     slopePercent = parseDecimal(slopeText, true)
-    if (slopePercent === null) errors.slope = ambiguousCommaMessage(slopeText, 'slope') ?? 'Enter the slope as a finite decimal number in percent.'
+    if (slopePercent === null) errors.slope = ambiguousCommaMessage(slopeText, 'slope') ?? 'Enter the slope as a decimal number in percent.'
     else if (slopePercent <= 0 || slopePercent > MAX_DECLARED_SLOPE_PERCENT) {
       slopePercent = null
       errors.slope = `Enter the slope as a percentage above 0 and up to ${MAX_DECLARED_SLOPE_PERCENT}; choose the direction separately, or leave it blank.`
@@ -325,7 +325,7 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
     errors.slope = 'Enter the slope percentage for the selected direction, or clear the direction.'
   }
   const elevation = parseDecimal(draft.fieldElevation, true)
-  if (elevation === null) errors.fieldElevation = ambiguousCommaMessage(draft.fieldElevation, 'field elevation') ?? 'Enter field elevation as a finite decimal number (zero and negative values are allowed).'
+  if (elevation === null) errors.fieldElevation = ambiguousCommaMessage(draft.fieldElevation, 'field elevation') ?? 'Enter field elevation as a decimal number (zero and negative values are allowed).'
   if (!isUnit(FIELD_ELEVATION_UNITS, draft.fieldElevationUnit)) errors.fieldElevationUnit = 'Select the field elevation unit (m or ft).'
   const surfaceType = draft.surfaceType
   if (!isSurfaceType(surfaceType)) {

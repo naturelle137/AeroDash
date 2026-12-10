@@ -41,9 +41,9 @@ export function useElectricPlanning() {
     const addedBelowFloor = Boolean(added && added.margin < 0)
     return {
       inputKey: JSON.stringify([available.value, power.value, minutes.value, tripHelper.entries(), reserveMinutes.value, pack]),
-      reason: ambiguous ? ambiguousCommaMessage : result ? null : 'Enter finite available energy within usable capacity, positive average consumption and nonnegative trip duration; a valid battery profile is required.',
-      reserveReason: added ? null : 'Enter an explicit finite nonnegative added reserve duration and valid trip inputs.',
-      enduranceReason: endurance ? null : 'Enter finite available energy within usable capacity and positive average consumption; a valid battery profile is required.',
+      reason: ambiguous ? ambiguousCommaMessage : result ? null : 'Enter available energy within usable capacity, positive average consumption and nonnegative trip duration; a valid battery profile is required.',
+      reserveReason: added ? null : 'Enter an explicit nonnegative added reserve duration and valid trip inputs.',
+      enduranceReason: endurance ? null : 'Enter available energy within usable capacity and positive average consumption; a valid battery profile is required.',
       rows: [
         ...(endurance ? [
           { label: 'Estimated time to depletion', value: `${format(down(endurance.depletion))} min` },

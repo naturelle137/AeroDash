@@ -83,7 +83,7 @@ it('uses persisted profiles and immediately clears results on numeric, selection
   expect(results(view).text()).toContain('1000 ft, entered directly')
   await field(view, 'Mass (kg)').setValue('')
   expect(view.find('[aria-label="Base performance distances"]').exists()).toBe(false)
-  expect(view.text()).toContain('finite mass')
+  expect(view.text()).toContain('Enter a mass in kg.')
   await field(view, 'Mass (kg)').setValue('900')
   fleet.profiles[0]!.performanceProfiles = []
   await flushPromises()
@@ -215,7 +215,7 @@ it.each([
   ['', 'hPa', '0', 'ft', 'Enter QNH.'],
   ['1013', '', '0', 'ft', 'Select the QNH unit'],
   ['849', 'hPa', '0', 'ft', 'outside the supported 850–1100 hPa'],
-  ['1013', 'hPa', 'Infinity', 'ft', 'finite decimal'],
+  ['1013', 'hPa', 'Infinity', 'ft', 'as a decimal'],
   ['1013', 'hPa', '0', '', 'ft or m'],
   ['1013', 'hPa', '-1501', 'ft', 'outside the supported'],
 ])('blocks invalid derived input QNH %j %s elevation %j %s', async (qnh, qnhUnit, elevation, elevationUnit, message) => {

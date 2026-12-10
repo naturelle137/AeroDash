@@ -109,7 +109,7 @@ export function presentCorrectedOperation(
   const windSource = inputs.windSource?.trim() ?? ''
   const windFactor = windFactorText ? parseLookupNumber(windFactorText) : null
   if (windFactorText && windAddendText) return unavailable('Enter either a manual wind multiplier or an additive wind correction, not both.')
-  if ((windFactorText || windAddendText || windSource) && (!windSource || (windFactorText ? windFactor === null || windFactor <= 0 : windAddend === null))) return unavailable('Enter a positive finite manual wind multiplier and its source, or a finite additive wind correction and its source, or clear all fields.')
+  if ((windFactorText || windAddendText || windSource) && (!windSource || (windFactorText ? windFactor === null || windFactor <= 0 : windAddend === null))) return unavailable('Enter a positive manual wind multiplier and its source, or an additive wind correction and its source, or clear all fields.')
   const pilotWind = windFactor !== null || windAddend !== null
   const surfaceFactorText = inputs.surfaceFactor?.trim() ?? ''
   const surfaceAddendText = inputs.surfaceAddend?.trim() ?? ''
@@ -117,7 +117,7 @@ export function presentCorrectedOperation(
   const surfaceSource = inputs.surfaceSource?.trim() ?? ''
   const surfaceFactor = surfaceFactorText ? parseLookupNumber(surfaceFactorText) : null
   if (surfaceFactorText && surfaceAddendText) return unavailable('Enter either a surface multiplier or an additive correction, not both.')
-  if ((surfaceFactorText || surfaceAddendText || surfaceSource) && (!surfaceSource || (surfaceFactorText ? surfaceFactor === null || surfaceFactor <= 0 : surfaceAddend === null))) return unavailable('Enter a positive finite manual surface multiplier or a finite additive correction and its source and section, or clear all fields.')
+  if ((surfaceFactorText || surfaceAddendText || surfaceSource) && (!surfaceSource || (surfaceFactorText ? surfaceFactor === null || surfaceFactor <= 0 : surfaceAddend === null))) return unavailable('Enter a positive manual surface multiplier or an additive correction and its source and section, or clear all fields.')
   const pilotSurface = surfaceFactor !== null || surfaceAddend !== null
   const slopeFactorText = inputs.slopeFactor?.trim() ?? ''
   const slopeAddendText = inputs.slopeAddend?.trim() ?? ''
@@ -125,7 +125,7 @@ export function presentCorrectedOperation(
   const slopeSource = inputs.slopeSource?.trim() ?? ''
   const slopeFactor = slopeFactorText ? parseLookupNumber(slopeFactorText) : null
   if (slopeFactorText && slopeAddendText) return unavailable(`Enter either a ${operation} slope multiplier or an additive correction, not both.`)
-  if ((slopeFactorText || slopeAddendText || slopeSource) && (!slopeSource || (slopeFactorText ? slopeFactor === null || slopeFactor <= 0 : slopeAddend === null))) return unavailable(`Enter a positive finite manual ${operation} slope multiplier or a finite additive correction and its source, or clear all fields.`)
+  if ((slopeFactorText || slopeAddendText || slopeSource) && (!slopeSource || (slopeFactorText ? slopeFactor === null || slopeFactor <= 0 : slopeAddend === null))) return unavailable(`Enter a positive manual ${operation} slope multiplier or an additive correction and its source, or clear all fields.`)
   const pilotSlope = slopeFactor !== null || slopeAddend !== null
   if (inputs.windOrder && !['after-ground', 'before-ground'].includes(inputs.windOrder)) return unavailable('Select a valid wind correction order.')
   if (inputs.groundOrder && !['surface-first', 'slope-first'].includes(inputs.groundOrder)) return unavailable('Select a valid ground correction order.')

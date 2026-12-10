@@ -47,7 +47,7 @@ describe.each([
   it('shows the error for invalid text at once', async () => {
     const { view, errors } = await render()
     await view.get('#pa-qnh').setValue('abc')
-    expect(errors()).toEqual(['Enter QNH as a finite decimal number.'])
+    expect(errors()).toEqual(['Enter QNH as a decimal number.'])
     expect(view.get('#pa-qnh').attributes('aria-invalid')).toBe('true')
   })
 
@@ -68,7 +68,7 @@ describe.each([
       await view.vm.$nextTick()
     }
     await restore('abc', '')
-    expect(errors()).toEqual(['Enter QNH as a finite decimal number.'])
+    expect(errors()).toEqual(['Enter QNH as a decimal number.'])
     expect(section().get('#pa-prompt').text()).toBe('Enter field elevation.')
     await restore('', '')
     expect(errors()).toEqual([])
