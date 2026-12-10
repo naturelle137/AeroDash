@@ -293,7 +293,7 @@ Raised when any named burn sequence's own path (takeoff, tank transitions, landi
 
 `{field}` is replaced with the invalid field path, `{code}` with the Zod validation code, and `{Module}` with the originating module name (e.g., `MassBalance`).
 
-For a fuel lookup tank, `{field}` is the tank name and the message appends a readable reason; codes include `BELOW_UNUSABLE`, `INVALID_GEOMETRY`, `LOOKUP_OUT_OF_RANGE`, `NUMERIC_OVERFLOW` and `UNSUPPORTED_UNIT`.
+For a fuel tank, `{field}` is the tank name and a plain-language reason replaces the `({code})` part: `Invalid input: {tank} — {reason}`.
 
 ### 6.7 User Interface (UI)
 

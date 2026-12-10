@@ -98,7 +98,7 @@ describe.each([true, false])('raw fuel rejection and occupant warnings (lookup: 
         expect.objectContaining({
           id: 'ERR-SYS-001',
           severity: 'ERROR',
-          message: expect.stringContaining('Tank (BELOW_UNUSABLE)'),
+          message: expect.stringContaining('Tank — Tank load is below unusable fuel'),
         }),
       )
       notices()
@@ -225,9 +225,9 @@ describe.each([true, false])('missing report and raw fuel blockers (lookup: %s)'
   afterEach(() => vi.restoreAllMocks())
 
   it.each([
-    ['BELOW_UNUSABLE', 9],
-    ['NOT_A_NUMBER', NaN],
-  ] as const)('retains %s through independent corrections in both orders', (code, quantity) => {
+    ['BELOW_UNUSABLE', 9, 'Tank load is below unusable fuel'],
+    ['NOT_A_NUMBER', NaN, 'Tank load and unusable fuel must be finite'],
+  ] as const)('retains %s through independent corrections in both orders', (_code, quantity, reason) => {
     const store = useMassBalanceStore()
     const fixture = profile(lookup)
     // The excluded tank makes the available tank's original index noncontiguous.
@@ -246,7 +246,7 @@ describe.each([true, false])('missing report and raw fuel blockers (lookup: %s)'
       expect(notices('CRIT-SYS-001').map((n) => n.severity)).toEqual(reportMissing ? ['CRITICAL'] : [])
       expect(notices('ERR-SYS-001')).toHaveLength(rawInvalid ? 1 : 0)
       const rawNotice = expect.objectContaining({
-        severity: 'ERROR', message: expect.stringContaining(`Tank (${code})`),
+        severity: 'ERROR', message: expect.stringContaining(`Tank — ${reason}`),
       })
       expect(notices('ERR-SYS-001')).toEqual(rawInvalid ? [rawNotice] : [])
       expect(store.stations[1]!.hasError).toBe(rawInvalid)
@@ -306,7 +306,7 @@ describe('missing report and raw lookup geometry', () => {
     expect(calculate).not.toHaveBeenCalled()
     expect(store.notifications.filter((n) => n.id === 'CRIT-SYS-001')).toHaveLength(1)
     expect(store.notifications.filter((n) => n.id === 'ERR-SYS-001')).toEqual([
-      expect.objectContaining({ severity: 'ERROR', message: expect.stringContaining('Tank (INVALID_GEOMETRY)') }),
+      expect.objectContaining({ severity: 'ERROR', message: expect.stringContaining('Tank — Fuel moment table needs') }),
     ])
     expect(store.stations[0]!.hasError).toBe(true)
     expect(store.aircraft!.loadPoints[0]!.armLookup[0]!.massOrVolume).toBe(-1)
