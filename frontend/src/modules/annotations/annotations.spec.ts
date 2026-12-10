@@ -1,11 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { mount } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import { STORAGE_KEY, parseStored, validateDraft } from './annotations'
 import { useAnnotationStore } from './annotation.store'
 import AnnotationPanel from './AnnotationPanel.vue'
 
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
+
+const openForm = (wrapper: VueWrapper) => wrapper.findAll('button').find(b => b.text() === 'Add instructor note')!.trigger('click')
 
 describe('annotation validation and storage', () => {
   it('requires author and text within limits', () => {
@@ -36,14 +38,52 @@ describe('annotation validation and storage', () => {
 })
 
 describe('AnnotationPanel', () => {
+  it('keeps the form and explanation behind "Add instructor note" until pressed, and closes on cancel and save', async () => {
+    const wrapper = mount(AnnotationPanel, { props: { aircraftId: 'ac1' }, attachTo: document.body })
+    expect(wrapper.text()).toContain('No instructor notes for this aircraft.')
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('self-declared')
+    await openForm(wrapper)
+    expect(document.activeElement).toBe(wrapper.get('select').element)
+    expect(wrapper.get('form').text()).toContain('self-declared and unverified')
+    await wrapper.findAll('button').find(b => b.text() === 'Cancel')!.trigger('click')
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(document.activeElement?.textContent).toBe('Add instructor note')
+    await openForm(wrapper)
+    await wrapper.get('input').setValue('CRI')
+    await wrapper.get('textarea').setValue('Check CG')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="annotation-item"]').text()).toContain('Check CG')
+    wrapper.unmount()
+  })
+  it('closes an open form when the aircraft changes', async () => {
+    const wrapper = mount(AnnotationPanel, { props: { aircraftId: 'ac1' } })
+    await openForm(wrapper)
+    await wrapper.setProps({ aircraftId: 'ac2' })
+    expect(wrapper.find('form').exists()).toBe(false)
+  })
+  it('shows a storage failure after the form has closed', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
+    const wrapper = mount(AnnotationPanel, { props: { aircraftId: 'ac1' } })
+    await openForm(wrapper)
+    await wrapper.get('input').setValue('CRI')
+    await wrapper.get('textarea').setValue('Check CG')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(wrapper.get('[role="alert"]').text()).toContain('could not be saved')
+    setItem.mockRestore()
+  })
   it('shows attributed notes as distinct from system warnings and supports add, edit, delete', async () => {
     const wrapper = mount(AnnotationPanel, { props: { aircraftId: 'ac1' } })
+    await openForm(wrapper)
     await wrapper.get('input').setValue('CRI Meyer')
     await wrapper.get('textarea').setValue('Aft CG migration')
     await wrapper.get('form').trigger('submit')
     const item = wrapper.get('[data-testid="annotation-item"]')
     expect(item.text()).toContain('Instructor note on Takeoff')
     expect(item.text()).toContain('CRI Meyer (self-declared)')
+    await openForm(wrapper)
     expect(wrapper.text()).toContain('never clears or changes a system warning')
     await item.findAll('button')[0]!.trigger('click')
     await wrapper.get('textarea').setValue('Edited text')
@@ -54,6 +94,7 @@ describe('AnnotationPanel', () => {
   })
   it('rejects an empty note with a visible error', async () => {
     const wrapper = mount(AnnotationPanel, { props: { aircraftId: 'ac1' } })
+    await openForm(wrapper)
     await wrapper.get('form').trigger('submit')
     expect(wrapper.get('[role="alert"]').text()).toMatch(/author/i)
   })
@@ -81,6 +122,7 @@ describe('AnnotationPanel', () => {
 
 it('retains distinct warning snapshots per aircraft and allows editing after the warning disappears', async () => {
   const wrapper = mount(AnnotationPanel, { props: { aircraftId: 'ac1', warnings: ['CRIT-1 · MTOM Exceeded', 'WARN-2 · CG limit'] } })
+  await openForm(wrapper)
   const options = wrapper.get('select').findAll('option')
   await wrapper.get('select').setValue(options.find(o => o.text().includes('MTOM Exceeded'))!.element.value)
   await wrapper.get('input').setValue('Instructor')
