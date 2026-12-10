@@ -119,7 +119,11 @@ Feature: Clear flight preparation guidance
     Then every load station shows its steppers beside a centred mass field
     Examples:
       | width |
+      | 320   |
       | 390   |
+      | 900   |
+      | 1024  |
+      | 1100  |
       | 1440  |
 
   Scenario Outline: An active obstacle entry cannot be hidden
