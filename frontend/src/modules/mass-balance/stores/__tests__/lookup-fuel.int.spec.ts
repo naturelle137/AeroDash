@@ -138,7 +138,7 @@ describe('lookup fuel tank total-moment M&B in the store', () => {
       expect.objectContaining({
         id: 'ERR-SYS-001',
         severity: 'ERROR',
-        message: expect.stringContaining('Lookup tank (BELOW_UNUSABLE)'),
+        message: expect.stringContaining('Lookup tank — Tank load is below unusable fuel'),
       }),
     )
     store.updateStationWeight(0, 30)
@@ -164,7 +164,7 @@ describe('lookup fuel tank total-moment M&B in the store', () => {
         expect.objectContaining({
           id: 'ERR-SYS-001',
           severity: 'ERROR',
-          message: expect.stringContaining('Lookup tank (BELOW_UNUSABLE)'),
+          message: expect.stringContaining('Lookup tank — Tank load is below unusable fuel'),
         }),
       )
       expect(store.notifications.filter((n) => n.id === 'WARN-MB-005')).toEqual([stationWarning])
@@ -178,7 +178,7 @@ describe('lookup fuel tank total-moment M&B in the store', () => {
       expect(store.notifications).toContainEqual(
         expect.objectContaining({
           id: 'ERR-SYS-001',
-          message: expect.stringContaining('(BELOW_UNUSABLE)'),
+          message: expect.stringContaining('Tank load is below unusable fuel'),
         }),
       )
       expect(store.lastResult).toBeNull()
@@ -230,7 +230,7 @@ describe('lookup fuel tank total-moment M&B in the store', () => {
     store.updateStationWeight(0, 60)
     expect(store.lastResult).toBeNull()
     expect(store.notifications).toContainEqual(
-      expect.objectContaining({ message: expect.stringContaining('(LOOKUP_OUT_OF_RANGE)') }),
+      expect.objectContaining({ message: expect.stringContaining('Fuel moment table must cover') }),
     )
   })
 
@@ -311,7 +311,7 @@ describe('lookup fuel tank total-moment M&B in the store', () => {
         id: 'ERR-SYS-001',
         severity: 'ERROR',
         message:
-          "Invalid input: Lookup tank (UNSUPPORTED_UNIT) — The tank unit is missing. In the aircraft editor, open Load Stations → Unit and select the unit using the aircraft's approved source data.",
+          "Invalid input: Lookup tank — The tank unit is missing. In the aircraft editor, open Load Stations → Unit and select the unit using the aircraft's approved source data.",
       }),
     )
 
