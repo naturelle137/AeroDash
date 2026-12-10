@@ -15,18 +15,16 @@ record.
 The Flight Preparation page presents a pilot's pre-flight workflow as a series of
 numbered sections (01–05). Each section corresponds to a domain module:
 
-| Step | Label | Module | Status |
-| --- | --- | --- | --- |
-| 01 | Aircraft | Aircraft Management | Active |
-| 02 | Mass & Balance | Mass & Balance | Active |
-| 03 | Performance | Performance | Coming soon |
-| 04 | Weather | Weather | Coming soon |
-| 05 | Fuel & Endurance | Fuel & Endurance | Coming soon |
+| Step | Label | Module |
+| --- | --- | --- |
+| 01 | Aircraft | Aircraft Management |
+| 02 | Mass & Balance | Mass & Balance |
+| 03 | Fuel & Endurance (electric aircraft: Energy & Endurance) | Fuel & Endurance |
+| 04 | Weather | Weather |
+| 05 | Performance | Performance |
 
-The numbering is a **visual roadmap**, not a strict wizard. A pilot who only needs
+The numbering is a **suggested order**, not a strict wizard. A pilot who only needs
 Mass & Balance can use section 02 without any obligation to visit sections 03–05.
-Coming-soon sections are rendered at reduced opacity (`0.5`) with dashed borders to
-indicate they are not yet interactive.
 
 This pattern was introduced because the previous design had a single, standalone M&B
 view with no context for how additional modules would integrate. The numbered sections
@@ -128,19 +126,29 @@ bottom above the mobile tab bar.
 
 ---
 
-## 5. Sections 03–05 — Coming Soon Placeholders
+## 5. Sections 03–05
 
-Each placeholder section renders:
+- **03 Fuel & Endurance:** usable fuel summary, burn path, manual fuel plan and its
+  results. For electric aircraft the section is titled **Energy & Endurance** and shows
+  a manual energy budget instead.
+- **04 Weather:** shared temperature, wind and QNH inputs, METAR/TAF retrieval and
+  pilot-entered time-specific forecasts. Manual inputs work offline.
+- **05 Performance:** takeoff and landing lookup from the loaded aircraft's tables,
+  corrections, manual runway, manual wind components, units and correction sources.
 
-- A step badge in the "soon" colour (`--color-tag-soon-bg` / `--color-tag-soon-text`).
-- A muted section title (`--color-text-secondary`).
-- A "Coming soon" pill.
-- A one-sentence description of the upcoming module's purpose.
+### 5.1 Optional Folds
 
-These sections use `border-style: dashed` and `opacity: 0.5` to visually communicate
-their non-interactive state. They are present in the DOM for landmark navigation but
-carry no interactive controls. Screen readers see them as labelled `<section>` elements
-(e.g., `aria-label="Performance — coming soon"`).
+Optional inputs and supporting detail sit in folds that are closed by default. A fold
+opens, and stays open, while it holds an active entry, including a restored draft.
+**Uncorrected table distances** also starts open while no corrected distance exists.
+
+`WARN-`, `CRIT-` and `ERR-` notifications are never hidden in a closed fold: they
+render outside the folds, or in a fold that their triggering entry holds open.
+
+### 5.2 Section Budgets
+
+Visible fields and words per section are limited by `SECTION_BUDGETS` in
+[`cockpit-ux.steps.ts`](../../frontend/tests/e2e/steps/cockpit-ux.steps.ts).
 
 ---
 
