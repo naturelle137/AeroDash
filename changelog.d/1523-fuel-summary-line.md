@@ -1,1 +1,0 @@
-- Flight Prep Fuel: usable fuel, unusable fuel and density in one summary line; shorter burn path and incomplete-input hint.
