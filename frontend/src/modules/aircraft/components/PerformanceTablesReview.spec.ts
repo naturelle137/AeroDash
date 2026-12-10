@@ -33,3 +33,48 @@ it('labels the undeclared legacy contract independently of M&B sourceUnit', () =
   expect(view.text()).toContain('Not supplied')
   expect(view.findAll('table')[0]!.text()).toContain('Mass (kg)')
 })
+
+const factPattern = /Declared source units|Legacy undeclared table|Extrapolation:|Source reference:/
+const lines = (element: Element) => [...element.querySelectorAll(':scope > p')]
+  .map((line) => line.textContent!).filter((text) => factPattern.test(text))
+
+it('states facts identical for all tables once above the closed folds', () => {
+  const profile = testPohAircraft()
+  profile.performanceProfiles = profile.performanceProfiles!.map((table) => ({ ...table, sourceReference: undefined }))
+  const view = mount(PerformanceTablesReview, { props: { profile } })
+  expect(lines(view.element)).toEqual([
+    expect.stringContaining('Legacy undeclared table'),
+    expect.stringContaining('Extrapolation: Software estimate permitted'),
+    expect.stringContaining('Source reference: Not supplied'),
+  ])
+  const folds = view.findAll('details details')
+  expect(folds).toHaveLength(4)
+  expect(folds.flatMap((fold) => lines(fold.element))).toEqual([])
+  expect(folds[0]!.attributes('open')).toBeUndefined()
+  expect(folds[0]!.get('summary').text()).toBe('TakeoffRoll — 8 points')
+})
+
+it('shows a differing fact in each table and keeps the identical ones above', () => {
+  const profile = testPohAircraft()
+  profile.performanceProfiles = profile.performanceProfiles!.slice(0, 2)
+    .map((table) => ({ ...table, sourceReference: undefined }))
+  profile.performanceProfiles[1]!.sourceReference = 'Synthetic example only'
+  const view = mount(PerformanceTablesReview, { props: { profile } })
+  expect(lines(view.element).join()).not.toContain('Source reference')
+  expect(lines(view.element)).toHaveLength(2)
+  const own = view.findAll('details details').map((fold) => lines(fold.element))
+  expect(own).toEqual([
+    [expect.stringContaining('Source reference: Not supplied')],
+    ['Source reference: Synthetic example only'],
+  ])
+})
+
+it('keeps the invalid-units alert inside the affected table', () => {
+  const profile = testPohAircraft()
+  profile.performanceProfiles = profile.performanceProfiles!.slice(0, 2)
+  profile.performanceProfiles[1]!.sourceUnits = { mass: 'stone' } as never
+  const view = mount(PerformanceTablesReview, { props: { profile } })
+  const folds = view.findAll('details details')
+  expect(folds[0]!.find('[role="alert"]').exists()).toBe(false)
+  expect(folds[1]!.get('[role="alert"]').text()).toContain('lookup unavailable')
+})
