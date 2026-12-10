@@ -19,12 +19,11 @@
     </ul>
 
     <p v-else class="wind-limits-summary__empty">
-      No wind limits stored for this aircraft. Add the demonstrated crosswind in the aircraft editor
-      to check it against the reported wind here.
+      No wind limits stored. Add demonstrated crosswind in aircraft editor.
     </p>
 
     <p class="wind-limits-summary__note">
-      Check these against the reported wind by hand. Manual wind comparisons appear in Flight Prep; gusts are not assessed.
+      Check by hand against reported wind; gusts not assessed.
     </p>
   </section>
 </template>

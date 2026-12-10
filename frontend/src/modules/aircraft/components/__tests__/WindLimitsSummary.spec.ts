@@ -25,12 +25,17 @@ describe('WindLimitsSummary — empty', () => {
 
   it('shows the empty hint when windLimits is an empty array', () => {
     const wrapper = mount(WindLimitsSummary, { props: { windLimits: [] } })
-    expect(wrapper.find('.wind-limits-summary__empty').exists()).toBe(true)
+    const empty = wrapper.find('.wind-limits-summary__empty').text()
+    expect(empty).toContain('No wind limits stored')
+    expect(empty.split(/\s+/).length).toBeLessThanOrEqual(10)
   })
 
   it('always renders the manual-check note', () => {
     const wrapper = mount(WindLimitsSummary, { props: { windLimits: [] } })
-    expect(wrapper.find('.wind-limits-summary__note').text()).toContain('by hand')
+    const note = wrapper.find('.wind-limits-summary__note').text()
+    expect(note).toContain('by hand')
+    expect(note).toContain('gusts not assessed')
+    expect(note.split(/\s+/).length).toBeLessThanOrEqual(9)
   })
 })
 
