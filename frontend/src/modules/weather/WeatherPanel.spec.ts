@@ -308,11 +308,48 @@ describe('WeatherPanel shared inputs', () => {
     expect(store.qnh).toEqual({ qnh: '1013', qnhUnit: 'hPa' })
     expect(view.text()).not.toContain('source:')
   })
-  it('clears all shared inputs on request', async () => {
+  const clearButton = (view: ReturnType<typeof mount>) => view.findAll('button').find(b => b.text() === 'Clear weather inputs')
+
+  it('offers no clear action while all inputs are empty', () => {
     const view = mount(WeatherPanel)
+    expect(clearButton(view)).toBeUndefined()
+    view.unmount()
+  })
+
+  it.each(['#weather-temperature', '#weather-wind-direction', '#weather-wind-speed', '#weather-wind-gust', '#weather-qnh'])('offers the clear action once %s has text', async (field) => {
+    const view = mount(WeatherPanel)
+    await view.get(field).setValue('1')
+    expect(clearButton(view)).toBeDefined()
+    await view.get(field).setValue('')
+    expect(clearButton(view)).toBeUndefined()
+    view.unmount()
+  })
+
+  it('offers the clear action for restored entries and for a retained source without text', async () => {
+    const store = useWeatherInputsStore()
+    store.qnh.qnh = '1013'
+    const view = mount(WeatherPanel)
+    expect(clearButton(view)).toBeDefined()
+    store.qnh.qnh = ''
+    store.sources = { temperature: { source: 'Synthetic METAR', value: '' } }
+    await view.vm.$nextTick()
+    expect(clearButton(view)).toBeDefined()
+    store.sources = {}
+    store.verified = { qnh: true }
+    await view.vm.$nextTick()
+    expect(clearButton(view)).toBeDefined()
+    view.unmount()
+  })
+
+  it('clears all shared inputs on request and focuses Temperature', async () => {
+    const view = mount(WeatherPanel, { attachTo: document.body })
     await view.get('#weather-temperature').setValue('15')
-    await view.findAll('button').find(b => b.text() === 'Clear weather inputs')!.trigger('click')
-    expect((view.get('#weather-temperature').element as HTMLInputElement).value).toBe('')
+    await clearButton(view)!.trigger('click')
+    const temperature = view.get('#weather-temperature').element as HTMLInputElement
+    expect(temperature.value).toBe('')
+    expect(document.activeElement).toBe(temperature)
+    expect(clearButton(view)).toBeUndefined()
+    view.unmount()
   })
 })
 
