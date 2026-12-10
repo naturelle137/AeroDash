@@ -130,7 +130,7 @@ Then('the reviewed tables survive a browser reload and exchange download', async
   await validInputs(page)
 
   await assertDistances(page)
-  await page.getByRole('link', { name: 'Open Fleet to import, review or verify a profile' }).click()
+  await page.getByRole('link', { name: 'Import, review or verify profiles in Fleet.' }).click()
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download D-TEST exchange file', exact: true }).click()
   const download = await downloadPromise

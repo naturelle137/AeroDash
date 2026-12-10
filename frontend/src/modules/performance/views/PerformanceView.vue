@@ -38,22 +38,16 @@ onMounted(() => fleet.loadAll())
     <header>
       <h1>Performance</h1>
       <p class="eyebrow">RAW POH TABLE DISTANCES</p>
-      <p>Inspect base distances from your aircraft tables. The raw distances are uncorrected;
-        corrected distances and runway comparisons appear separately where an accepted source applies. No flight approval is provided.
-        Flight Prep uses the same lookup with your current takeoff and trip-arrival masses.</p>
+      <p>Uncorrected table distances from your aircraft tables, with no flight approval.</p>
     </header>
     <section class="panel" aria-labelledby="aircraft-heading">
       <h2 id="aircraft-heading">Aircraft and source</h2>
-      <p><RouterLink to="/fleet">Open Fleet to import, review or verify a profile</RouterLink>.</p>
-      <p>Import an aircraft exchange JSON with all four <code>performanceProfiles</code> tables.
-        Fleet provides import help and a read-only table review. Imported profiles remain Draft.</p>
       <p v-if="fleet.fleetLoadState === 'LOADING'" role="status">Loading fleet…</p>
       <div v-else-if="fleet.fleetLoadState === 'ERROR'" role="alert">
         Could not load fleet. {{ fleet.fleetLoadError }}
         <button type="button" @click="fleet.loadAll()">Retry</button>
       </div>
       <template v-else>
-        <p v-if="!fleet.profiles.length">No aircraft profiles. Import your own sourced data in Fleet.</p>
         <label for="performance-aircraft">Aircraft profile</label>
         <select id="performance-aircraft" v-model="selectedId">
           <option value="">Select a profile</option>
@@ -61,16 +55,17 @@ onMounted(() => fleet.loadAll())
             {{ item.registration }} — {{ item.model }} ({{ item.status }})
           </option>
         </select>
+        <p v-if="!fleet.profiles.length">No aircraft profiles. Import your own sourced data in Fleet.</p>
       </template>
+      <p><RouterLink to="/fleet">Import, review or verify profiles in Fleet.</RouterLink></p>
       <div v-if="profile" class="source-info">
         <p>{{ profile.manufacturer }} {{ profile.model }} · {{ profile.registration }} · {{ profile.status }}</p>
         <p>Snapshot ID: <code>{{ profile.id }}</code> · Schema version {{ profile.schemaVersion }}</p>
         <p v-if="profile.verification">User review: {{ profile.verification.verifiedBy }} on
           {{ profile.verification.verifiedOn }} · POH/AFM {{ profile.verification.pohRevision }}</p>
         <p v-else>No POH/AFM revision sign-off recorded.</p>
-        <p>Verified records user review, not aviation certification. Check applicability, table
-          conditions and results against the aircraft's official POH/AFM and independent reference cases.
-          No aircraft-specific operational validation is supplied by AeroDash.</p>
+        <p>Verified records user review, not aviation certification or operational validation; check results
+          against the aircraft's official POH/AFM.</p>
       </div>
       <template v-if="profile">
         <PerformanceTableBounds v-if="step.tables.value?.status === 'blocked'" :tables="step.tables.value" />
