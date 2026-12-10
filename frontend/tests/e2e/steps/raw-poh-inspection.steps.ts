@@ -59,6 +59,8 @@ Then('I can inspect every imported table while the profile remains Draft', async
   }
   await expect(row.locator('tbody tr')).toHaveCount(64)
   await expect(row.locator('tbody tr').first()).toContainText('800')
+  await expect(row.getByText(/^Extrapolation:/)).toHaveCount(1)
+  await expect(row.getByText(/^Source reference:/)).toHaveCount(1)
   const path = $testInfo.outputPath(`fleet-review-${page.viewportSize()!.width}.png`)
   await page.screenshot({ path, fullPage: true })
   await $testInfo.attach('Fleet table review', { path, contentType: 'image/png' })
