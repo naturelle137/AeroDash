@@ -230,7 +230,7 @@ async function check(): Promise<void> {
     <AdvancedSection summary="Runway surface from pasted METAR (optional)" :active="!!manualMetar || !!manualMessage">
       <form class="details" @submit.prevent="useManualMetar">
         <label for="manual-metar">Paste METAR for runway surface</label>
-        <textarea id="manual-metar" v-model="manualMetar" rows="3" @input="clearReport(); manualMessage = ''" />
+        <textarea id="manual-metar" v-model="manualMetar" rows="3" @input="clearReport(); manualMessage = ''" @focus="($event.target as HTMLTextAreaElement).scrollIntoView({ block: 'nearest' })" />
         <button type="submit">Use pasted METAR</button>
         <p v-if="manualMessage" role="status">{{ manualMessage }}</p>
         <InputHelp label="Pasted METAR">Liquid precipitation may suggest a runway surface condition; verify the actual runway condition.</InputHelp>
@@ -262,6 +262,6 @@ label { display: grid; gap: .25rem; }
 .value-unit > .verify { grid-column: 1 / -1; }
 .grid > * { align-self: start; }
 input { max-width: 8rem; text-transform: uppercase; }
-textarea { width: 100%; padding: .5rem; min-height: 44px; box-sizing: border-box; }
+textarea { width: 100%; padding: .5rem; min-height: 44px; box-sizing: border-box; scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
 select, input, button { min-height: 44px; padding: .5rem; }
 </style>

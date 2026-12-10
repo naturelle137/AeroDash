@@ -5,9 +5,11 @@ export default defineConfig({
   testDir: './tests/offline-production',
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  workers: 1,
+  fullyParallel: true,
+  workers: 4,
   reporter: [['list'], ['html', { outputFolder: 'playwright-report/offline', open: 'never' }]],
-  use: { baseURL: 'http://localhost:4278', headless: true, trace: 'on' },
+  // Traces keep DOM snapshots; the filmstrip costs CI time and artifact size.
+  use: { baseURL: 'http://localhost:4278', headless: true, trace: { mode: 'on', screenshots: false } },
   webServer: { command: 'pnpm run preview --port 4278 --strictPort', port: 4278, reuseExistingServer: false },
   projects: [
     {
