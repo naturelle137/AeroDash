@@ -102,9 +102,9 @@ const measureSections = (page: Page, ids: string[]) => page.evaluate((sectionIds
 // Visible fields and words per section before any entry. Lower a budget when a
 // section gets leaner; raising one needs an equal cut elsewhere.
 const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
-  'prep-card-mb': { fields: 6, words: 172 },
+  'prep-card-mb': { fields: 6, words: 171 },
   'prep-card-fuel': { fields: 1, words: 35 },
-  'prep-card-performance': { fields: 12, words: 172 },
+  'prep-card-performance': { fields: 2, words: 165 },
   'prep-card-weather': { fields: 9, words: 68 },
 }
 
@@ -129,14 +129,43 @@ Then('each Flight Prep section shows at most its budgeted fields and words', asy
   }
 })
 
-Then('no help toggle in Flight Prep Performance or Weather sits on a row of its own', async ({ page }) => {
-  const heads = await page.evaluate(() => [...document.querySelectorAll('#prep-card-performance .help-head, #prep-card-weather .help-head')]
+Then('no help toggle in Flight Prep Fuel, Performance or Weather sits on a row of its own', async ({ page }) => {
+  const heads = await page.evaluate(() => [...document.querySelectorAll('#prep-card-fuel .help-head, #prep-card-performance .help-head, #prep-card-weather .help-head')]
     .filter((head) => head.checkVisibility())
     .map((head) => {
-      const summary = head.querySelector(':scope > details > summary')!.getBoundingClientRect()
+      const summary = head.querySelector(':scope > details > summary, :scope > .info-popover > button')!.getBoundingClientRect()
       return { name: head.textContent!.slice(0, 40), offset: summary.top - head.getBoundingClientRect().top, height: summary.height }
     }))
   expect(heads.length).toBeGreaterThan(0)
+  // Every visible Performance toggle shares its row with text of the element that holds it.
+  const toggles = await page.evaluate(() => [...document.querySelectorAll('#prep-card-performance :is(.info-popover__button, .input-help > summary)')]
+    .filter((toggle) => toggle.checkVisibility())
+    .map((toggle) => {
+      const box = toggle.getBoundingClientRect()
+      const walker = document.createTreeWalker(toggle.closest('.info-popover, .input-help')!.parentElement!, NodeFilter.SHOW_TEXT)
+      let inline = false
+      while (!inline && walker.nextNode()) {
+        const node = walker.currentNode
+        if (!node.textContent!.trim() || node.parentElement!.closest('.info-popover, .input-help') || !node.parentElement!.checkVisibility()) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        inline = [...range.getClientRects()].some((text) => text.top < box.bottom && text.bottom > box.top)
+      }
+      return { name: toggle.getAttribute('aria-label')!, inline, height: box.height, width: box.width }
+    }))
+  expect(toggles.length).toBeGreaterThan(0)
+  for (const toggle of toggles) {
+    expect.soft(toggle.inline, `${toggle.name} sits on a row of its own`).toBe(true)
+    expect.soft(Math.min(toggle.height, toggle.width), toggle.name).toBeGreaterThanOrEqual(44)
+  }
+  // Fuel toggles also have to be inside such a heading row or inside running text.
+  const loose = () => page.locator('#prep-card-fuel :is(.info-popover__button, .input-help > summary):visible').evaluateAll((toggles) => toggles
+    .filter((toggle) => {
+      const holder = toggle.closest('.info-popover, .input-help')!.parentElement!
+      return !holder.matches('.help-head') && ![...holder.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())
+    })
+    .map((toggle) => toggle.getAttribute('aria-label')))
+  expect(await loose()).toEqual([])
   for (const head of heads) {
     expect(head.height).toBeGreaterThanOrEqual(44)
     // A toggle on its own row would start below the first 44 px row of the heading.
@@ -169,13 +198,19 @@ Then('every load station shows its steppers beside a centred mass field', async 
     const layout = await control.evaluate((element) => {
       const box = element.getBoundingClientRect()
       const field = element.querySelector('input')!
+      const lastButton = [...element.querySelectorAll('button')].at(-1)!.getBoundingClientRect()
       return {
+        outsideCard: Math.max(0, box.right - element.parentElement!.getBoundingClientRect().right - 1),
+        readable: field.getBoundingClientRect().width >= 56,
+        smallTargets: [...element.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().width < 43.5 || b.getBoundingClientRect().height < 43.5).length,
+        trailingGap: Math.abs(box.right - element.clientLeft - lastButton.right) <= 2 ? 0 : box.right - lastButton.right,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         textAlign: getComputedStyle(field).textAlign,
         borderTop: getComputedStyle(field).borderTopWidth,
         clipped: [...element.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().right > box.right + 1).length,
       }
     })
-    expect(layout).toEqual({ textAlign: 'center', borderTop: '0px', clipped: 0 })
+    expect(layout).toEqual({ outsideCard: 0, readable: true, smallTargets: 0, trailingGap: 0, overflow: 0, textAlign: 'center', borderTop: '0px', clipped: 0 })
   }
   await controls.first().scrollIntoViewIfNeeded()
   await page.screenshot({ path: $testInfo.outputPath('station-steppers.png') })
