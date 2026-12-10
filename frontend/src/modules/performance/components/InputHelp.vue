@@ -22,4 +22,8 @@ p { margin: 0 0 .5rem; line-height: 1.6; }
 .help-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: .35rem; }
 .help-head > :is(h2, h3, label, p) { margin-block: 0; }
 legend.help-head { width: 100%; }
+/* A text line beside the toggle shrinks and wraps instead of pushing the toggle to its own row. */
+.help-head > p { max-width: calc(100% - 44px - .35rem); }
+.help-head > span.info-popover { display: contents; }
+.help-head > .info-popover > .info-popover__body { flex-basis: 100%; max-width: none; }
 </style>
