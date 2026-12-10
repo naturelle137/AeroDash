@@ -101,9 +101,9 @@ When('the pilot switches to a synthetic diesel aircraft permitting Jet A-1 and D
 
 Then('{float} litres give {float} kg of fuel at {float} kg\\/L for {string}', async ({ page }, litres: number, mass: number, density: number, fuelType: string) => {
   await expect(page.getByRole('textbox', { name: 'Synthetic tank', exact: true })).toHaveValue(String(litres))
-  await expect(fuel(page).getByTestId('usable-fuel')).toContainText(`: ${mass.toFixed(1)} kg`)
+  await expect(fuel(page).getByTestId('usable-fuel')).toContainText(` ${mass.toFixed(1)} kg`)
   await fuel(page).getByLabel('Planning method').selectOption('duration')
-  await expect(fuel(page).getByTestId('fuel-density-used')).toHaveText(`Volume entries use ${density} kg/L (${fuelType}).`)
+  await expect(fuel(page).getByTestId('fuel-density-used')).toHaveText(`· ${density} kg/L ${fuelType}`)
 })
 
 Then('the envelope chart shows a takeoff mass of {float} kg', async ({ page, $testInfo }, mass: number) => {
