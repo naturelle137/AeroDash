@@ -103,6 +103,9 @@ Feature: Clear flight preparation guidance
     Then the manual wind components fold is collapsed
     When the pilot enters temperature "15", wind from "330" at "20" kt and QNH "1013" in Weather
     Then the manual wind components fold is open and labelled advisory only
+    When the pilot starts a new flight preparation
+    And the pilot selects aircraft "D-ECSM"
+    Then the manual wind components fold is open and labelled advisory only
     Examples:
       | width |
       | 390   |
