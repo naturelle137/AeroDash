@@ -478,6 +478,18 @@ describe('fuel plan with live M&B store', () => {
     useLoadedUnitPreferences().set('resultArm', unit)
     expect(useFuelPlanning().arrivalCgDisplay(m)).toEqual({ value: expected, unit })
   })
+  it('states the tank-load reason once and shows the burn path only with usable fuel', async () => {
+    const { store, wrapper } = await setup()
+    const burnPath = () => wrapper.find('[data-testid="trip-path"]')
+    expect(burnPath().text()).toBe('Burn path: Unavailable: Configure a valid fuel plan.')
+    store.updateStationWeight(0, NaN)
+    await nextTick()
+    expect(burnPath().exists()).toBe(false)
+    expect(wrapper.text().split('enter a finite tank load').length - 1).toBe(1)
+    store.updateStationWeight(0, 50)
+    await nextTick()
+    expect(burnPath().text()).toBe('Burn path: Unavailable: Configure a valid fuel plan.')
+  })
   it.each(['m', 'in', 'ft'] as const)('labels the card and the briefing row with the %s arm selection', async (unit) => {
     const store = useMassBalanceStore()
     const aircraft = AircraftContextSchema.parse(syntheticFuelContext())
