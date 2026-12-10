@@ -852,3 +852,25 @@ describe('forecast QNH unit placement', () => {
     view.unmount()
   })
 })
+
+describe('flight time fold', () => {
+  const fold = (view: ReturnType<typeof mount>) => view.get('details.advanced-section').element as HTMLDetailsElement
+  it('is collapsed by default', () => {
+    const view = mount(ForecastSelection, { attachTo: document.body })
+    expect(fold(view).querySelector('summary')!.textContent).toContain('Forecast for flight time (optional)')
+    expect(fold(view).open).toBe(false)
+    view.unmount()
+  })
+  it('opens for an existing selection', async () => {
+    const view = mount(ForecastSelection, { attachTo: document.body })
+    await view.get('input[type="text"]').setValue('Test airfield')
+    expect(fold(view).open).toBe(true)
+    view.unmount()
+  })
+  it('opens for an existing pilot entry', async () => {
+    const view = mount(ForecastSelection, { attachTo: document.body })
+    await view.findAll('label').find(item => item.text().includes('Forecast temperature ('))!.get('input').setValue('12')
+    expect(fold(view).open).toBe(true)
+    view.unmount()
+  })
+})

@@ -12,6 +12,7 @@ test('weather forecast fold and temperature controls', async ({ page, context },
   expect(unit).not.toBeNull()
   expect(Math.abs(temperature!.y - unit!.y)).toBeLessThan(5)
   await page.locator('#prep-card-weather').screenshot({ path: info.outputPath(`weather-${info.project.name}.png`), animations: 'disabled' })
+  await forecast.getByText('Forecast for flight time (optional)').click()
   await forecast.getByText('US airport forecast (optional)').click()
   await expect(forecast.getByRole('button', { name: 'Retrieve US forecast' })).toBeVisible()
   await context.setOffline(true)
