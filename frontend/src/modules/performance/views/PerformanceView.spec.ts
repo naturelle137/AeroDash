@@ -174,7 +174,7 @@ async function fillDerived(view: VueWrapper, qnh: string, qnhUnit: string, eleva
 
 it('blocks computation until a pressure-altitude method is chosen', async () => {
   const view = await mountReady()
-  expect(view.get('[role="alert"]').text()).toContain('Choose how pressure altitude is provided')
+  expect(view.get('[role="alert"]').text()).toContain('Choose a pressure altitude source.')
   expect(results(view).exists()).toBe(false)
 })
 
