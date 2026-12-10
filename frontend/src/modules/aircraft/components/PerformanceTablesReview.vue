@@ -1,8 +1,26 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { LEGACY_PERFORMANCE_UNITS, normalizePerformanceTable } from '@/core/adapters/performance-source-units'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
-defineProps<{ profile: AircraftProfile }>()
-function normalizedPoints(table: NonNullable<AircraftProfile['performanceProfiles']>[number]) {
+const props = defineProps<{ profile: AircraftProfile }>()
+type Table = NonNullable<AircraftProfile['performanceProfiles']>[number]
+const facts: ((table: Table) => string)[] = [
+  ({ sourceUnits: units }) => units
+    ? `Declared source units: ${units.mass} / ${units.pressureAltitude} / ${units.temperature} / ${units.distance}.`
+    : 'Legacy undeclared table: explicit kg / ft / °C / m contract, independent of M&B sourceUnit.',
+  (table) => `Extrapolation: ${table.extrapolation === 'prohibited' ? 'Prohibited by source; blocked.' : 'Software estimate permitted unless the source prohibits it.'}`,
+  (table) => `Source reference: ${table.sourceReference ?? 'Not supplied — check the applicable POH/AFM and record its revision at verification.'}`,
+]
+// A fact identical across all tables is stated once above them; otherwise each table states its own.
+const grouped = computed(() => {
+  const tables = props.profile.performanceProfiles ?? []
+  const isShared = facts.map((fact) => new Set(tables.map(fact)).size === 1)
+  return {
+    shared: facts.filter((_, i) => isShared[i]).map((fact) => fact(tables[0]!)),
+    own: tables.map((table) => facts.filter((_, i) => !isShared[i]).map((fact) => fact(table))),
+  }
+})
+function normalizedPoints(table: Table) {
   const result = normalizePerformanceTable(table)
   return result.status === 'success' ? result.table.dataPoints : []
 }
@@ -12,16 +30,13 @@ function normalizedPoints(table: NonNullable<AircraftProfile['performanceProfile
   <details class="table-review">
     <summary>Review imported performance tables</summary>
     <p>Compare every point and table condition against the applicable POH/AFM before verifying.
-      Original source values are preserved. Compare them with normalized lookup values in kg, ft pressure altitude, °C and m distance.
-      Verification records your review; it does not certify the data. Matching point numbers identify the same source and lookup point. Scroll tables horizontally on small screens.</p>
+      Verification records your review; it does not certify the data.</p>
     <p v-if="!profile.performanceProfiles?.length">No performance tables supplied. Export this profile,
       add sourced performanceProfiles to the JSON and import it as a new Draft.</p>
+    <p v-for="line in grouped.shared" :key="line">{{ line }}</p>
     <details v-for="(table, index) in profile.performanceProfiles" :key="index">
       <summary>{{ table.flightPhase }} — {{ table.dataPoints.length }} points</summary>
-      <p v-if="!table.sourceUnits">Legacy undeclared table: explicit kg / ft / °C / m contract, independent of M&amp;B sourceUnit.</p>
-      <p v-else>Declared source units: {{ table.sourceUnits.mass }} / {{ table.sourceUnits.pressureAltitude }} / {{ table.sourceUnits.temperature }} / {{ table.sourceUnits.distance }}.</p>
-      <p>Extrapolation: {{ table.extrapolation === 'prohibited' ? 'Prohibited by source; blocked.' : 'Software estimate permitted unless the source prohibits it.' }}</p>
-      <p>Source reference: {{ table.sourceReference ?? 'Not supplied — check the applicable POH/AFM and record its revision at verification.' }}</p>
+      <p v-for="line in grouped.own[index]" :key="line">{{ line }}</p>
       <p v-if="normalizePerformanceTable(table).status === 'failure'" role="alert">Invalid source units or values; lookup unavailable.</p>
       <div class="table-scroll" tabindex="0" :aria-label="`${table.flightPhase} source points`">
         <table>
