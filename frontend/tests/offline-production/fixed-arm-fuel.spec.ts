@@ -61,7 +61,7 @@ test('fixed-arm lower boundary retains input, invalidates open print and recover
   const action = page.getByRole('button', { name: 'Briefing Pack', exact: true })
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview', exact: true })
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
-  const error = page.getByRole('alert').filter({ hasText: 'Invalid input: Fixed tank (BELOW_UNUSABLE)' })
+  const error = page.getByRole('alert').filter({ hasText: 'Invalid input: Fixed tank — Tank load is below unusable fuel' })
   const load = async (q: string) => { await tank.fill(q); await tank.blur() }
   const blocked = async () => {
     await expect(error).toContainText('Minimum total load is 10 kg')
