@@ -41,37 +41,37 @@ function choose(field: 'fieldElevation' | 'runwayDistance' | 'pressureAltitude',
     </dl>
     <div class="fields">
       <div class="field">
-        <label for="unit-pref-temperature">Temperature preference</label>
+        <label for="unit-pref-temperature">Temperature unit</label>
         <select id="unit-pref-temperature" :value="units.preferences.temperature" @change="chooseTemperature($event)">
           <option v-for="unit in TEMPERATURE_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
       </div>
       <div class="field">
-        <label for="unit-pref-wind-speed">Wind speed preference</label>
+        <label for="unit-pref-wind-speed">Wind unit</label>
         <select id="unit-pref-wind-speed" :value="units.preferences.windSpeed" @change="chooseWindSpeed($event)">
           <option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
       </div>
       <div class="field">
-        <label for="unit-pref-fuel-volume">Fuel volume preference</label>
+        <label for="unit-pref-fuel-volume">Fuel volume unit</label>
         <select id="unit-pref-fuel-volume" :value="units.preferences.fuelVolume" @change="chooseFuelVolume($event)">
           <option v-for="unit in FUEL_VOLUME_UNITS" :key="unit" :value="unit">{{ FUEL_VOLUME_LABELS[unit] }}</option>
         </select>
       </div>
       <div class="field">
-        <label for="unit-pref-trip-distance">Trip distance preference</label>
+        <label for="unit-pref-trip-distance">Distance unit</label>
         <select id="unit-pref-trip-distance" :value="units.preferences.tripDistance" @change="chooseTrip('tripDistance', $event)">
           <option v-for="unit in TRIP_DISTANCE_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
       </div>
       <div class="field">
-        <label for="unit-pref-trip-speed">Ground speed preference</label>
+        <label for="unit-pref-trip-speed">Ground speed unit</label>
         <select id="unit-pref-trip-speed" :value="units.preferences.tripSpeed" @change="chooseTrip('tripSpeed', $event)">
           <option v-for="unit in TRIP_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
       </div>
       <div class="field">
-        <label for="unit-pref-pressure-altitude">Pressure altitude preference</label>
+        <label for="unit-pref-pressure-altitude">Pressure alt. unit</label>
         <select id="unit-pref-pressure-altitude" :value="units.preferences.pressureAltitude" @change="choose('pressureAltitude', $event)">
           <option v-for="unit in LENGTH_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
@@ -90,11 +90,10 @@ function choose(field: 'fieldElevation' | 'runwayDistance' | 'pressureAltitude',
       </div>
     </div>
     <p id="unit-preferences-origin">{{ massBalance.isDemoActive
-      ? 'Demo unit choices are temporary and will be discarded.'
+      ? 'Demo unit choices are temporary.'
       : units.origin === 'saved'
-      ? 'Saved on this device. They set the units of empty fields; entered values and saved runways keep their own units.'
-      : 'Defaults: AeroDash reads no locale or region, so it uses hPa, °C, kt, nm, kt, ft and m until you choose.' }}
-      Numeric QNH and pressure altitude are never saved.</p>
+      ? 'Saved here; typed values keep their units. QNH and pressure altitude are never saved.'
+      : 'Defaults; AeroDash reads no locale or region. QNH and pressure altitude are never saved.' }}</p>
     <p v-if="units.notice" role="alert">{{ units.notice }}</p>
   </fieldset>
 </template>
