@@ -123,7 +123,7 @@ test('complete current fuel in cached offline native print with synchronous stal
   }
   await capture('offline-duration-reserve-shortfall')
   await back.click()
-  const volumeUnit = page.getByRole('group', { name: 'Unit preferences' }).getByLabel('Fuel volume preference', { exact: true })
+  const volumeUnit = page.getByRole('group', { name: 'Unit preferences' }).getByLabel('Fuel volume unit', { exact: true })
   await volumeUnit.selectOption('L')
   await action.click()
   await expect(section).toContainText('40.0 kg (55.5 L) [UNVERIFIED]')
