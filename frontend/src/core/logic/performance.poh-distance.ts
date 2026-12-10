@@ -409,7 +409,7 @@ export function computePohDistances(
   conditions: PohDistanceConditions,
 ): PohDistanceResult {
   if (typeof conditions !== 'object' || conditions === null) {
-    return { status: 'failure', reason: 'invalid_input', message: 'mass, pressureAltitude, and temperature must all be finite numbers.' }
+    return { status: 'failure', reason: 'invalid_input', message: 'mass, pressureAltitude, and temperature must all be valid numbers.' }
   }
   if (profile?.status !== 'verified') {
     return {
@@ -430,7 +430,7 @@ export function computePohDistances(
     return {
       status: 'failure',
       reason: 'invalid_input',
-      message: 'mass, pressureAltitude, and temperature must all be finite numbers.',
+      message: 'mass, pressureAltitude, and temperature must all be valid numbers.',
     }
   }
 

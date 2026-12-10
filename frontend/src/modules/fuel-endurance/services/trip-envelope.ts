@@ -54,5 +54,5 @@ export function assessTripEnvelope(
     remaining -= burned
   }
   const result = tripPathWithinEnvelope(path, envelope, graphType)
-  return result === null ? unavailable('A valid envelope and finite path are required.') : result ? 'Inside envelope' : 'Outside envelope'
+  return result === null ? unavailable('A valid envelope and path are required.') : result ? 'Inside envelope' : 'Outside envelope'
 }

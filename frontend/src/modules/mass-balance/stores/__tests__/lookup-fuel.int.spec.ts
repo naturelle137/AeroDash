@@ -248,17 +248,17 @@ describe('lookup fuel tank total-moment M&B in the store', () => {
     [
       'negative raw knot',
       (p: AircraftContext) => (p.loadPoints[0]!.armLookup[0]!.massOrVolume = -1),
-      'Fuel moment table needs at least two finite points',
+      'Fuel moment table needs at least two points',
     ],
     [
       'unsorted knots',
       (p: AircraftContext) => p.loadPoints[0]!.armLookup.reverse(),
-      'Fuel moment table needs at least two finite points',
+      'Fuel moment table needs at least two points',
     ],
     [
       'singleton table',
       (p: AircraftContext) => p.loadPoints[0]!.armLookup.splice(0, 3),
-      'Fuel moment table needs at least two finite points',
+      'Fuel moment table needs at least two points',
     ],
     [
       'table missing unusable coverage',

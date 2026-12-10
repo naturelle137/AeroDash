@@ -117,7 +117,7 @@ describe('pressure altitude from QNH and field elevation', () => {
   })
 
   it.each(['', '  ', 'abc', 'NaN', 'Infinity', '0x3F5', '1e400', '1,013.2'])('rejects QNH text %j', (qnh) => {
-    expect(errorsOf({ qnh }).qnh).toMatch(/finite decimal/)
+    expect(errorsOf({ qnh }).qnh).toMatch(/as a decimal/)
   })
 
   it.each(['849.99', '1100.01', '0', '-1013'])('rejects out-of-domain QNH %s', (qnh) => {
@@ -129,7 +129,7 @@ describe('pressure altitude from QNH and field elevation', () => {
   })
 
   it.each([['', 'ft'], ['NaN', 'ft'], ['-Infinity', 'm']])('rejects elevation %j %s', (elevation, elevationUnit) => {
-    expect(errorsOf({ elevation, elevationUnit }).elevation).toMatch(/finite decimal/)
+    expect(errorsOf({ elevation, elevationUnit }).elevation).toMatch(/as a decimal/)
   })
 
   it.each([['-1500.1', 'ft'], ['15000.1', 'ft'], ['-457.3', 'm'], ['4572.1', 'm']])('rejects elevation %s %s outside the model range', (elevation, elevationUnit) => {
