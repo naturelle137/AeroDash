@@ -169,13 +169,19 @@ Then('every load station shows its steppers beside a centred mass field', async 
     const layout = await control.evaluate((element) => {
       const box = element.getBoundingClientRect()
       const field = element.querySelector('input')!
+      const lastButton = [...element.querySelectorAll('button')].at(-1)!.getBoundingClientRect()
       return {
+        outsideCard: Math.max(0, box.right - element.parentElement!.getBoundingClientRect().right - 1),
+        readable: field.getBoundingClientRect().width >= 56,
+        smallTargets: [...element.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().width < 43.5 || b.getBoundingClientRect().height < 43.5).length,
+        trailingGap: Math.abs(box.right - element.clientLeft - lastButton.right) <= 2 ? 0 : box.right - lastButton.right,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         textAlign: getComputedStyle(field).textAlign,
         borderTop: getComputedStyle(field).borderTopWidth,
         clipped: [...element.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().right > box.right + 1).length,
       }
     })
-    expect(layout).toEqual({ textAlign: 'center', borderTop: '0px', clipped: 0 })
+    expect(layout).toEqual({ outsideCard: 0, readable: true, smallTargets: 0, trailingGap: 0, overflow: 0, textAlign: 'center', borderTop: '0px', clipped: 0 })
   }
   await controls.first().scrollIntoViewIfNeeded()
   await page.screenshot({ path: $testInfo.outputPath('station-steppers.png') })
