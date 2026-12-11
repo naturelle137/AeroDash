@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.4-alpha] - 2026-12-11
+
+### Changed
+
+- Performance puts the aircraft profile selection first with a one-line introduction, so it is reachable without scrolling on a phone.
+- Performance folds the supported table ranges, opening them for an out-of-range entry; identical ranges show once as "All four tables" there and in Flight Prep.
+- Pressure altitude from QNH and field elevation asks once for missing values, and offers to copy the runway elevation only when a saved runway exists.
+- Flight Prep Performance names a missing takeoff or landing table, and both accepted phases when a profile has neither.
+- Flight Prep Performance keeps "Uncorrected table distances" closed until a distance is computed; the pressure-altitude source prompt is shorter.
+- Fleet shows the POH performance-table help as a closed fold, opened for a selected or only aircraft without tables.
+- Fleet performance-table review states identical unit contract, extrapolation rule and source reference once, with a shorter introduction.
+- Instructor notes show the entry form and its explanation only after "Add instructor note" (or "Edit") is pressed.
+- Flight Prep Weather shows "Clear weather inputs" only while there is something to clear, and no station hint before the first request.
+- Number input, calculation-block and tank messages use plain pilot language, without the word "finite" or internal codes.
+
+### Fixed
+
+- Flight Prep states the unavailable takeoff mass reason and an invalid tank-load reason once instead of repeating them.
+- Help toggles in Flight Prep Performance and Fuel sit beside their line, legend or field label instead of on a row of their own.
+- Help toggles draw the info icon themselves, so it no longer shows as an empty box on devices lacking the font glyph.
+- Mass & Balance station stepper borders end at the last button instead of enclosing empty space.
+
 ## [0.7.3-alpha] - 2026-12-10
 
 ### Added
