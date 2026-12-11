@@ -296,6 +296,18 @@ If the user has forgotten the passcode, then the system shall offer deletion of 
 
 **Status:** Implemented. Test: `frontend/src/__tests__/App.lock-erase-retry.int.spec.ts`.
 
+### REQ-SYS-063: Rendering failure screen
+
+If rendering a route view fails, then the system shall replace that view with a high-contrast application error message.
+
+**Status:** Implemented. Tests: `frontend/src/shared/components/__tests__/ErrorBoundary.spec.ts`, `frontend/tests/offline-production/render-error.spec.ts`.
+
+### REQ-SYS-064: Restart after rendering failure
+
+While the application error message is shown, the system shall offer an application restart that reloads the application and keeps locally saved data.
+
+**Status:** Implemented. Test: `frontend/tests/offline-production/render-error.spec.ts`.
+
 ## Design References
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)
