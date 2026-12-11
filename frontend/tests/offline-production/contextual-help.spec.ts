@@ -86,6 +86,45 @@ test('weather and runway help opens with the keyboard offline, keeps values and 
   await info.attach('weather-runway-help', { path, contentType: 'image/png' })
 })
 
+for (const [locale, helps] of [
+  ['en-GB', [['Pressure altitude info', 'standard atmosphere'], ['Density altitude info', 'never used for table lookups'], ['Density altitude info', 'not an aircraft limit']]],
+  ['de-DE', [['Druckhöhe info', 'Standardatmosphäre'], ['Dichtehöhe info', 'nie zum Ablesen der Tabellen'], ['Dichtehöhe info', 'keine Betriebsgrenze']]],
+] as const) {
+  test.describe(locale, () => {
+    test.use({ locale })
+    test('calculation basis help is operable by keyboard offline without changing the result', async ({ page, context }, info) => {
+      await openAdvancedSections(page)
+      await page.goto('/fleet')
+      await page.getByTestId('disclaimer-gate-accept').click()
+      const profile = testPohAircraft()
+      profile.registration = 'D-HELPD'
+      await importVerified(page, profile)
+      await page.evaluate(async () => { await navigator.serviceWorker.ready })
+      await page.reload()
+      await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
+      await context.setOffline(true)
+      expect((await page.goto('/mass-balance'))?.fromServiceWorker()).toBe(true)
+      const picker = page.getByLabel('Select aircraft', { exact: true })
+      await picker.selectOption((await picker.locator('option').filter({ hasText: profile.registration }).first().getAttribute('value'))!)
+      const performance = page.getByRole('region', { name: 'Performance', exact: true })
+      await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
+      await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
+      await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
+      const basis = performance.locator('p').filter({ hasText: /^(Pressure altitude used|Density altitude):/ })
+      await expect(basis).toHaveCount(2)
+      const before = await basis.allInnerTexts()
+      for (const [name, content] of helps) await expectInfo(page, name, content)
+      expect(await basis.allInnerTexts()).toEqual(before)
+      await page.getByRole('button', { name: helps[1][0], exact: true }).click()
+      await basis.first().scrollIntoViewIfNeeded()
+      const shot = info.outputPath(`help-basis-${locale}-${info.project.name}.png`)
+      await page.screenshot({ path: shot, animations: 'disabled' })
+      await info.attach(`help-basis-${locale}`, { path: shot, contentType: 'image/png' })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    })
+  })
+}
+
 // Synthetic arithmetic profiles only, never POH/AFM data.
 async function importVerified(page: Page, profile: ReturnType<typeof testPohAircraft>) {
   await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({ name: 'synthetic-help.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })) })
