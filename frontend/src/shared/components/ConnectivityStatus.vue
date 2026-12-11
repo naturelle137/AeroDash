@@ -6,7 +6,7 @@ const { online } = useConnectivityStore()
 
 <template>
   <details class="connectivity">
-    <summary aria-label="Browser connectivity details">
+    <summary :aria-label="`Browser ${online ? 'online' : 'offline'}, connectivity details`">
       <span aria-hidden="true">{{ online ? '●' : '○' }}</span>
       <span role="status" aria-live="polite" aria-atomic="true">Browser {{ online ? 'online' : 'offline' }}</span>
     </summary>
