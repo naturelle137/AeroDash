@@ -69,8 +69,8 @@ In a safety-critical context, the UX must provide explicit escape hatches when s
 
 If a Vue component throws a fatal rendering error (e.g., expecting an array but receiving `undefined` from a corrupted store), the app must not "white screen."
 
-- A global Error Boundary component must catch the exception.
-- The UI shall present a high-contrast "Application Error" screen overriding the viewport.
+- An Error Boundary around the route view must catch the exception.
+- The UI shall present a high-contrast "Application Error" screen in place of the failed view, inside the shell.
 - **Recovery Action:** A prominent "Restart Application" button that clears volatile Pinia memory and forces a `window.location.reload()`.
 
 ### 4.2 Graceful Degradation

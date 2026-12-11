@@ -6,6 +6,7 @@ import AppLogo from '@/shared/components/AppLogo.vue'
 import AppVersion from '@/shared/components/AppVersion.vue'
 import ConnectivityStatus from '@/shared/components/ConnectivityStatus.vue'
 import AppLockScreen from '@/shared/components/AppLockScreen.vue'
+import ErrorBoundary from '@/shared/components/ErrorBoundary.vue'
 import DisclaimerAcknowledgementModal from '@/shared/components/DisclaimerAcknowledgementModal.vue'
 import { wipeAllLocalData } from '@/modules/aircraft/services/data-rights.service'
 import { useAppLockStore } from '@/stores/app-lock.store'
@@ -383,7 +384,9 @@ const themeLabel = computed(() =>
           </p>
         </div>
       </div>
-      <RouterView v-else-if="!shellGated" :key="bfcacheNonce" />
+      <ErrorBoundary v-else-if="!shellGated">
+        <RouterView :key="bfcacheNonce" />
+      </ErrorBoundary>
       <p v-else class="app-main__gate-placeholder">
         Acknowledge the disclaimer to continue.
       </p>
