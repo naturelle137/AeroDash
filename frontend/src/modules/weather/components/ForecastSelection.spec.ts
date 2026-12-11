@@ -883,3 +883,32 @@ describe('flight time fold', () => {
     view.unmount()
   })
 })
+
+it.each([
+  ['en-US', ['Time-specific forecast', 'Pilot-entered forecast values'], 'These pilot-entered values are not an official forecast.'],
+  ['de-DE', ['Zeitbezogene Vorhersage', 'Selbst eingegebene Vorhersagewerte'], 'Diese vom Piloten eingegebenen Werte sind keine amtliche Vorhersage.'],
+])('shows the forecast help in the %s language', (language, labels, text) => {
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue(language)
+  const view = mount(ForecastSelection)
+  for (const label of labels) expect(view.find(`summary[aria-label="${label} help"]`).exists()).toBe(true)
+  expect(view.text()).toContain(text)
+  view.unmount()
+})
+
+it('shows the US forecast source help in German', async () => {
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
+  vi.useFakeTimers().setSystemTime(new Date('2030-01-01T00:00:00Z'))
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: new Response(JSON.stringify({ airportIdent: 'KDFW', freshness: { forecastFetchedAt: '2030-01-01T00:00:00Z', stale: false }, hourly: [{ time: '2030-01-01T02:00:00Z', tempF: 68, windDir: 'N', windSpeedKt: 10 }] })).body }))
+  const view = mount(ForecastSelection)
+  await view.get('input[type="text"]').setValue('KDFW')
+  const local = new Date('2030-01-01T02:00:00Z')
+  const pad = (n: number) => String(n).padStart(2, '0')
+  await view.get('input[type="datetime-local"]').setValue(`${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}T${pad(local.getHours())}:00`)
+  await view.findAll('button').find(button => button.text() === 'Retrieve US forecast')!.trigger('click')
+  await vi.waitFor(() => expect(view.find('summary[aria-label="Quellen der US-Vorhersage help"]').exists()).toBe(true))
+  expect(view.get('summary[aria-label="Quellen der US-Vorhersage help"]').element.parentElement!.textContent).toContain('Quellen: NOAA/NWS')
+  view.unmount()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})

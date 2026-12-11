@@ -256,7 +256,7 @@ function apply(field: WeatherField): void {
 <template>
   <section class="forecast" aria-label="Time-specific forecast">
     <AdvancedSection summary="Forecast for flight time (optional)" :active="forecastActive" stack>
-    <InputHelp label="Time-specific forecast">Enter your own forecast values for the selected location and device local time. These pilot-entered values are not an official forecast. Entries are not saved or sent. Changing the selection, including the flight time, clears these entries.</InputHelp>
+    <InputHelp :label="infoTerm('timeSpecificForecast').label">{{ infoTerm('timeSpecificForecast').explanation }}</InputHelp>
     <div class="fields">
       <label>Flight phase
         <select v-model="phase"><option value="departure">Departure</option><option value="arrival">Arrival</option></select>
@@ -289,7 +289,7 @@ function apply(field: WeatherField): void {
       <p>Temperature: {{ forecast.values.temperature ?? 'unavailable' }} °C · Wind: {{ forecast.values.wind ? `${forecast.values.wind.direction || 'calm'}° true / ${forecast.values.wind.speed} kt` : 'unavailable' }} · Forecast QNH: unavailable.</p>
       <button type="button" :disabled="!selectionValid || stale || !forecast.values.temperature" @click="applyRetrieved('temperature')">Replace temperature: US forecast</button>
       <button type="button" :disabled="!selectionValid || stale || !forecast.values.wind" @click="applyRetrieved('wind')">Replace wind: US forecast</button>
-      <InputHelp label="US forecast sources">Sources: NOAA/NWS Aviation Weather Center, National Weather Service and FAA.</InputHelp>
+      <InputHelp :label="infoTerm('usForecastSources').label">{{ infoTerm('usForecastSources').explanation }}</InputHelp>
     </div>
     </AdvancedSection>
     <AdvancedSection summary="Model forecasts by coordinates (optional)" :active="!!latitude || !!longitude || !!globalForecast">
@@ -347,7 +347,7 @@ function apply(field: WeatherField): void {
       <p>Official forecast QNH is unavailable from these services.</p>
       <button type="button" @click="focusQnh">Enter aviation QNH manually</button>
       <div class="stack">
-        <InputHelp label="Pilot-entered forecast values">Obtain aviation QNH from an authorised source and enter it here; do not substitute model sea-level pressure. Wind direction is true; gusts are not applied. Values require a future time and are applied only when selected. QNH entries and their source details are kept separately for each unit; switching units does not convert the entry. Optional QNH validity: enter both local times; the selected flight time must be within the interval (end excluded). The pilot declares and verifies this interval.</InputHelp>
+        <InputHelp :label="infoTerm('pilotForecastValues').label">{{ infoTerm('pilotForecastValues').explanation }}</InputHelp>
         <div class="fields">
           <label>Forecast temperature ({{ temperatureUnit }})<input v-model="temperature" type="text" inputmode="decimal" min="-100" max="100" step="any" /></label>
           <label>Forecast temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
