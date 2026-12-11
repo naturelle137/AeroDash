@@ -294,7 +294,6 @@ const themeLabel = computed(() =>
           to="/contribute"
           class="sidebar-contribute"
           title="Help / contribute"
-          aria-label="Open the contribution hub"
           data-testid="sidebar-contribute-link"
         >
           <span class="sidebar-contribute__icon" aria-hidden="true">

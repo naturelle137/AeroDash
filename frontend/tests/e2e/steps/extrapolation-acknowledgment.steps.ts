@@ -19,7 +19,7 @@ async function openVerifiedInPerformance(page: Page, profile: ReturnType<typeof 
   await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
   await expect(dialog).toBeHidden()
   await page.locator('nav a[href="/"]:visible').first().click()
-  await page.getByRole('link', { name: 'Open Performance', exact: true }).click()
+  await page.getByRole('main').getByRole('link', { name: /^Performance/ }).click()
   const select = page.getByLabel('Aircraft profile', { exact: true })
   await select.selectOption(await select.locator('option').nth(1).getAttribute('value'))
   await page.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()

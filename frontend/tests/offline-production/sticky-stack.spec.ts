@@ -21,7 +21,7 @@ test('sticky navigation tracks tall cards, scroll jumps and strip activation', a
   const picker = page.getByLabel('Select aircraft', { exact: true })
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).getAttribute('value'))!)
   const strips = page.getByRole('navigation', { name: 'Scrolled-past sections' })
-  const performance = strips.getByRole('button', { name: 'Scroll to Performance', exact: true })
+  const performance = strips.getByRole('button', { name: /Performance.*scroll to section/ })
   async function screenshot(name: string) {
     const path = info.outputPath(`${name}-${width}.png`)
     await page.screenshot({ path })
@@ -36,7 +36,7 @@ test('sticky navigation tracks tall cards, scroll jumps and strip activation', a
   for (const y of [insidePerformance, maximum]) {
     await page.evaluate(top => window.scrollTo(0, top), y)
     await expect(performance).toBeVisible()
-    await expect(strips.getByRole('button', { name: 'Scroll to Aircraft', exact: true })).toBeVisible()
+    await expect(strips.getByRole('button', { name: /Aircraft.*scroll to section/ })).toBeVisible()
     const box = (await performance.boundingBox())!
     expect(box.y).toBeGreaterThanOrEqual(0)
     expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height)
@@ -49,14 +49,14 @@ test('sticky navigation tracks tall cards, scroll jumps and strip activation', a
   const aircraftTop = await page.locator('#prep-card-aircraft').evaluate(el => el.getBoundingClientRect().top + scrollY)
   for (let y = aircraftTop; y <= maximum + 300; y += 300) {
     await page.evaluate(top => window.scrollTo(0, top), y)
-    await expect(strips.getByRole('button', { name: 'Scroll to Aircraft', exact: true })).toBeVisible()
+    await expect(strips.getByRole('button', { name: /Aircraft.*scroll to section/ })).toBeVisible()
   }
   await expect(performance).toBeVisible()
   await performance.focus()
   await page.keyboard.press('Enter')
   await expect.poll(() => page.locator('#prep-card-performance').evaluate(el => Math.round(el.getBoundingClientRect().top))).toBe(100)
   await screenshot('after-performance-activation')
-  await strips.getByRole('button', { name: 'Scroll to Aircraft', exact: true }).click()
+  await strips.getByRole('button', { name: /Aircraft.*scroll to section/ }).click()
   await expect.poll(() => page.locator('#prep-card-aircraft').evaluate(el => Math.round(el.getBoundingClientRect().top)), { intervals: [600] }).toBe(56)
   await page.evaluate(() => window.scrollTo(0, 0))
   await expect(strips).toBeHidden()
