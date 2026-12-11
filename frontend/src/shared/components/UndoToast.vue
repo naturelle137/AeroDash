@@ -173,6 +173,13 @@ onBeforeUnmount(clearTimer)
   outline-offset: 2px;
 }
 
+/* Small screens: stay above the bottom navigation and the Briefing Pack bar. */
+@media (max-width: 767.98px) {
+  .undo-toast {
+    bottom: calc(var(--nav-bottom-height, 56px) + env(safe-area-inset-bottom, 0px) + 5rem);
+  }
+}
+
 /* Enter/leave transition — slide up + fade. */
 .undo-toast-enter-active,
 .undo-toast-leave-active {
