@@ -10,7 +10,7 @@ import { infoTerm } from '@/shared/i18n/info-terms'
 import { tafLiquid, tafWind, type TafWind } from './taf-surface'
 
 const props = defineProps<{ embedded?: boolean; flightTime?: number; station?: string }>()
-const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; wind: [value: { station: string; issued: string; validFrom: string; validTo: string; wind: TafWind } | null] }>()
+const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; wind: [value: { station: string; issued: string; validFrom: string; validTo: string; wind: TafWind } | null]; report: [value: { raw: string; station: string; issued: string; to: string } | null] }>()
 let request = 0
 function clearReport(): void { request++; report.value = null }
 function offline(): void { clearReport(); loading.value = false; message.value = 'Offline: TAF retrieval is unavailable.' }
@@ -24,7 +24,9 @@ const report = ref<{ raw: string; station: string; issued: string; from: string;
 const loading = ref(false)
 const now = ref(Date.now())
 const timer = setInterval(() => { now.value = Date.now() }, 1000)
-onUnmounted(() => { clearInterval(timer); window.removeEventListener('offline', offline); emit('forecast', null); emit('wind', null) })
+onUnmounted(() => { clearInterval(timer); window.removeEventListener('offline', offline); emit('forecast', null); emit('wind', null); emit('report', null) })
+// Sync, so an open Briefing Pack preview is invalidated before it can print.
+watch(report, value => emit('report', value && { raw: value.raw, station: value.station, issued: value.issued, to: value.to }), { flush: 'sync' })
 const applicable = computed(() => {
   const r = report.value
   if (!r) return null

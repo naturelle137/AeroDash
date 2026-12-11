@@ -113,6 +113,15 @@ describe('Briefing Pack PDF download', () => {
     return { text, sheet }
   }
 
+  it('carries the retrieved report text and its markers into the PDF (REQ-WX-094)', async () => {
+    const input = source()
+    input.reports = { metar: { raw: 'METAR EDDF 211620Z 17004KT 12/08 Q1013', station: 'EDDF', time: '2026-01-01T12:00:00.000Z' }, taf: null }
+    const { text } = await pdfFor(input)
+    expect(strip(text)).toContain(strip('METAR EDDF · Observed 2026-01-01T12:00:00.000Z (UTC) · STALE · [UNVERIFIED]'))
+    expect(strip(text)).toContain(strip('METAR EDDF 211620Z 17004KT 12/08 Q1013'))
+    expect(strip(text)).toContain(strip('No TAF retrieved'))
+  })
+
   it('carries the density warning beside dependent fuel values in the PDF', async () => {
     const input = source()
     input.notifications.push({ id: 'WARN-FE-002', severity: 'WARNING', message: 'Verify fuel mass', context: 'FuelEndurance.Density', persistent: false, dismissible: true })
