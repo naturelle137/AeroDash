@@ -226,6 +226,12 @@ If the loading envelope chart cannot be rendered into the PDF, the system shall 
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)
 
+### REQ-DOC-038: Advisory status in pack
+
+The Briefing Pack preview, print and PDF shall carry the overall advisory status, the unavailable assessments and the advisory not-flight-approval text of the current preparation.
+
+**Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
+
 ### REQ-DOC-037: Instructor notes in pack
 
 While instructor notes exist for the selected aircraft, the system shall list them, with anchor, self-declared author and text, in a section of the Briefing Pack separate from system notifications.

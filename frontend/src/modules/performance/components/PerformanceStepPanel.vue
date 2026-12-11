@@ -163,9 +163,17 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
         <label class="acknowledge"><input id="performance-extrapolation-ack" v-model="extrapolationAcknowledged" type="checkbox" />
           Pilot-in-Command acknowledges extrapolated data</label>
       </section>
-      <p v-if="presentation.conditions">Pressure altitude used: {{ presentation.conditions.pressureAltitude }} ·
-        Temperature: {{ presentation.conditions.temperature }} ·
-        Density altitude: {{ presentation.conditions.densityAltitude }}</p>
+      <div v-if="presentation.conditions">
+        <div class="help-head">
+          <p>Pressure altitude used: {{ presentation.conditions.pressureAltitude }} ·
+            Temperature: {{ presentation.conditions.temperature }}</p>
+          <InfoPopover term="pressureAltitude" />
+        </div>
+        <div class="help-head">
+          <p>Density altitude: {{ presentation.conditions.densityAltitude }}</p>
+          <InfoPopover term="densityAltitude" />
+        </div>
+      </div>
       <section v-for="item in shownCorrected" :key="item.operation" class="group corrected" :data-corrected="item.operation"
         :aria-label="`${item.title} corrected distances`">
         <h3>{{ item.title }} {{ item.status === 'applied' && item.partial ? 'partially corrected' : 'corrected' }} distances <InfoPopover term="distanceBasis" :context="item.title" /></h3>

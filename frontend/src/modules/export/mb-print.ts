@@ -14,7 +14,14 @@ import type { ArmUnit, MassUnit } from '@/core/domain/units'
 import { formatArm, formatFuelConservativeNonZero, formatMassConservative, formatMassLimitConservative, getDecimalPrecision } from '@/core/logic/display-rounding'
 import type { AircraftContext, CategoryDefinition, EnvelopePoint, MathCoreResult, MassBalanceState, Notification, StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
 
+/** Overall advisory status of the preparation summary; never a favourable verdict. */
+export interface PreparationAdvisory {
+  status: { verdict: 'No-Go' | 'Caution'; severity: 'CRITICAL' | 'WARNING' } | null
+  unavailable: readonly string[]
+}
+
 export interface MbPrintSource {
+  advisory?: PreparationAdvisory
   performance?: PerformancePresentation
   weather?: { label: string; value: string; source: string }[]
   reports?: { metar: RetrievedMetar | null; taf: RetrievedTaf | null }
@@ -246,6 +253,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   const windUnit = source.windSpeedUnit === 'kt' ? undefined : source.windSpeedUnit
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
   return {
+    advisory: source.advisory ? { status: source.advisory.status ? { ...source.advisory.status } : null, unavailable: [...source.advisory.unavailable] } : null,
     weather: source.weather?.map(row => ({ ...row })) ?? [],
     reports: weatherReports(source.reports, now),
     pilotEntries: source.pilotEntries?.map(entry => ({ ...entry })) ?? [],
