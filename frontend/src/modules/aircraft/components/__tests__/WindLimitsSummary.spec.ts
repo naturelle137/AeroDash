@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach } from 'vitest'
@@ -95,5 +95,24 @@ describe('WindLimitsSummary — preferred wind unit', () => {
     expect(mount(WindLimitsSummary, { props: { windLimits: stored } }).find('.wind-limits-summary__value').text()).toBe('25 km/h (13.4 kt)')
     useUnitPreferencesStore().set('windSpeed', 'km/h')
     expect(mount(WindLimitsSummary, { props: { windLimits: stored } }).find('.wind-limits-summary__value').text()).toBe('25 km/h')
+  })
+})
+
+describe('WindLimitsSummary — help', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it.each([
+    ['en-GB', 'Demonstrated and limit wind info', ['demonstrated', 'limit', 'manual comparison']],
+    ['de-DE', 'Demonstrierter Wind und Windgrenze info', ['demonstrierter', 'Grenze', 'manuellen Vergleich']],
+  ] as const)('explains demonstrated vs limit and manual comparison in %s', async (language, name, phrases) => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue(language)
+    const wrapper = mount(WindLimitsSummary, { props: { windLimits: [] } })
+    const button = wrapper.get('button')
+    expect(button.attributes('aria-label')).toBe(name)
+    await button.trigger('click')
+    expect(button.attributes('aria-expanded')).toBe('true')
+    const note = wrapper.get('[role=note]').text()
+    for (const phrase of phrases) expect(note).toContain(phrase)
+    expect(wrapper.get('h3').text()).not.toContain(phrases[2])
   })
 })

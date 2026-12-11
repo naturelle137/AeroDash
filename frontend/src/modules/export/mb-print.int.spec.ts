@@ -54,6 +54,33 @@ describe('M&B print presentation with real store calculation', () => {
     expect(snapshot.performance!.groups.map(g => g.rows[0]!.warnings)).toEqual([['Verify fuel mass'], ['Verify fuel mass']])
     expect(input.performance.groups[0]!.rows[0]!.warnings).toBeUndefined()
   })
+  it('prints the advisory status, unavailable assessments and advisory text, and invalidates on a status change (REQ-DOC-038)', async () => {
+    const input = source()
+    input.advisory = { status: { verdict: 'No-Go', severity: 'CRITICAL' }, unavailable: ['Mass & Balance', 'Wind limits'] }
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const section = () => document.querySelector('[aria-label="Advisory preparation status"]')
+    expect(section()!.textContent).toContain('Overall status: No-Go — highest active severity CRITICAL.')
+    expect(section()!.textContent).toContain('Unavailable assessments: Mass & Balance, Wind limits.')
+    expect(section()!.textContent).toContain('not flight approval')
+    input.advisory.status = { verdict: 'Caution', severity: 'WARNING' }
+    await nextTick()
+    expect(section()).toBeNull()
+    expect(document.body.textContent).toContain('Preview invalidated')
+    wrapper.unmount()
+  })
+  it('prints no status line without notifications and never a Go verdict (REQ-DOC-038)', async () => {
+    const input = source()
+    input.advisory = { status: null, unavailable: [] }
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const text = document.querySelector('[aria-label="Advisory preparation status"]')!.textContent!
+    expect(text).not.toContain('Overall status')
+    expect(text).not.toContain('Unavailable assessments')
+    expect(text).not.toMatch(/\bGo\b/)
+    expect(text).toContain('not flight approval')
+    wrapper.unmount()
+  })
   it('copies weather provenance and invalidates the preview on source changes', async () => {
     const input = source()
     input.weather = [{ label: 'Temperature', value: '12 °C [UNVERIFIED]', source: 'METAR TEST observed 2026-01-01T12:00Z' }, { label: 'QNH', value: 'Unavailable', source: 'Unavailable' }]
@@ -565,6 +592,35 @@ describe('M&B print presentation with real store calculation', () => {
     await wrapper.get('button').trigger('click')
     expect(document.body.textContent).toContain('500.0 kg')
     expect(document.querySelector('.mb-print-root')?.hasAttribute('data-print-invalid')).toBe(false)
+    wrapper.unmount()
+  })
+  it('prints the calculation basis and performance masses in the selected units and invalidates on a unit change', async () => {
+    const input = source()
+    input.notifications = []
+    const build = (units: Parameters<typeof presentPerformance>[0]['units']) => presentPerformance({
+      inputKey: JSON.stringify(units), inputs: [], aircraft: null, units,
+      takeoff: { status: 'ready', massKg: 500, origin: 'current M&B' },
+      landing: { status: 'ready', massKg: 453.5924, origin: 'trip arrival' },
+      assessment: { status: 'assessed', conditions: { pressureAltitudeFt: 1000, temperatureC: 15 },
+        takeoff: { status: 'blocked', reason: 'tables', message: 'x', massKg: 500 }, landing: { status: 'blocked', reason: 'tables', message: 'x', massKg: 453.5924 } } as never,
+      pressureAltitudeBasis: '1000 ft', pendingReason: '',
+      runway: { status: 'unavailable', reason: 'No declared runway.' },
+      operational: presentOperationalAssessment(null, 'No source.'),
+    })
+    input.performance = build({})
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    expect(document.body.textContent).toContain('15.0 °C · Density altitude 1,236 ft')
+    input.performance = build({ temperature: '°F', pressureAltitude: 'm', resultMass: 'lb' })
+    await nextTick()
+    expect(document.querySelector('.mb-print-root')?.hasAttribute('data-print-invalid')).toBe(true)
+    document.querySelector<HTMLButtonElement>('.mb-print-controls button')!.click()
+    await nextTick()
+    await wrapper.get('button').trigger('click')
+    const text = document.body.textContent
+    expect(text).toContain('59.0 °F · Density altitude 377 m (approximation, not a POH value)')
+    expect(text).toContain('500.0 kg (1,102.4 lb) — current M&B')
+    expect(text).toContain('453.6 kg (1,000.1 lb) — trip arrival')
     wrapper.unmount()
   })
   it('cancels without changing preparation and rechecks expiry before native Print', async () => {

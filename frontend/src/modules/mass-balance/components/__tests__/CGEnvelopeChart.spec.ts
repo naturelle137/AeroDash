@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import CGEnvelopeChart from '../CGEnvelopeChart.vue'
+import { infoTerm } from '@/shared/i18n/info-terms'
 import type { MathCoreResult, EnvelopePoint } from '@/modules/mass-balance/stores/mass-balance.types'
 
 // useTheme is a module-level singleton; mock it so a test can pin the active
@@ -192,7 +193,7 @@ describe('CGEnvelopeChart — severity palette', () => {
     expect(polygon.attributes('fill')).toBe('rgba(84,110,122,0.10)')
     expect(polygon.attributes('stroke')).toBe('#546e7a')
     expect(polygon.attributes('stroke')).not.toBe(pending.attributes('stroke'))
-    expect(wrapper.find('path').attributes('stroke')).not.toMatch(/#2e7d32|#388e3c|#a5d6a7/i)
+    expect(wrapper.find('.cg-chart path').attributes('stroke')).not.toMatch(/#2e7d32|#388e3c|#a5d6a7/i)
   })
 
   it('keeps the dark-theme calculated-inside palette neutral and distinct from pending', () => {
@@ -228,7 +229,7 @@ describe('CGEnvelopeChart — migration path style', () => {
   it('uses a dash pattern of "6,4" and stroke-width 3 for a critical migration path', () => {
     const wrapper = mountChart({ result: resultWithPath, severity: 'critical' })
 
-    const path = wrapper.find('path')
+    const path = wrapper.find('.cg-chart path')
     expect(path.attributes('stroke-dasharray')).toBe('6,4')
     expect(path.attributes('stroke-width')).toBe('3')
   })
@@ -236,7 +237,7 @@ describe('CGEnvelopeChart — migration path style', () => {
   it('uses a dash pattern of "4,3" and stroke-width 2 for a neutral (null severity) migration path', () => {
     const wrapper = mountChart({ result: resultWithPath, severity: null })
 
-    const path = wrapper.find('path')
+    const path = wrapper.find('.cg-chart path')
     expect(path.attributes('stroke-dasharray')).toBe('4,3')
     expect(path.attributes('stroke-width')).toBe('2')
   })
@@ -244,7 +245,7 @@ describe('CGEnvelopeChart — migration path style', () => {
   it('uses no dash ("none") and stroke-width 2 for a success migration path', () => {
     const wrapper = mountChart({ result: resultWithPath, severity: 'success' })
 
-    const path = wrapper.find('path')
+    const path = wrapper.find('.cg-chart path')
     expect(path.attributes('stroke-dasharray')).toBe('none')
     expect(path.attributes('stroke-width')).toBe('2')
   })
@@ -252,7 +253,7 @@ describe('CGEnvelopeChart — migration path style', () => {
   it('uses no dash ("none") and stroke-width 2 for a warning migration path', () => {
     const wrapper = mountChart({ result: resultWithPath, severity: 'warning' })
 
-    const path = wrapper.find('path')
+    const path = wrapper.find('.cg-chart path')
     expect(path.attributes('stroke-dasharray')).toBe('none')
     expect(path.attributes('stroke-width')).toBe('2')
   })
@@ -264,7 +265,7 @@ describe('CGEnvelopeChart — migration path rendering', () => {
   it('renders a migration path when graphType is arm and path has ≥ 2 points', () => {
     const wrapper = mountChart({ result: buildResult(), graphType: 'arm', severity: 'success' })
 
-    expect(wrapper.find('path').exists()).toBe(true)
+    expect(wrapper.find('.cg-chart path').exists()).toBe(true)
   })
 
   // MigrationPoint carries `moment`, so the burn-down path renders in
@@ -273,27 +274,27 @@ describe('CGEnvelopeChart — migration path rendering', () => {
   it('renders a migration path when graphType is moment and MigrationPoints carry `moment`', () => {
     const wrapper = mountChart({ result: buildResult(), graphType: 'moment', severity: 'success' })
 
-    expect(wrapper.find('path').exists()).toBe(true)
+    expect(wrapper.find('.cg-chart path').exists()).toBe(true)
   })
 
   it('does not render a migration path when result is null', () => {
     const wrapper = mountChart({ result: null, graphType: 'arm' })
 
-    expect(wrapper.find('path').exists()).toBe(false)
+    expect(wrapper.find('.cg-chart path').exists()).toBe(false)
   })
 
   it('does not render a migration path when migrationPath has fewer than 2 points', () => {
     const result = buildResult({ migrationPath: [{ arm: 1.91, mass: 520, moment: 993.2 }] })
     const wrapper = mountChart({ result, graphType: 'arm' })
 
-    expect(wrapper.find('path').exists()).toBe(false)
+    expect(wrapper.find('.cg-chart path').exists()).toBe(false)
   })
 
   it('does not render a migration path when migrationPath is empty', () => {
     const result = buildResult({ migrationPath: [] })
     const wrapper = mountChart({ result, graphType: 'arm' })
 
-    expect(wrapper.find('path').exists()).toBe(false)
+    expect(wrapper.find('.cg-chart path').exists()).toBe(false)
   })
 
   it('renders the migration path line but omits the arrowhead when the on-screen length is below 3× the arrow length', () => {
@@ -311,7 +312,7 @@ describe('CGEnvelopeChart — migration path rendering', () => {
     })
     const wrapper = mountChart({ result, graphType: 'arm', severity: 'success' })
 
-    const path = wrapper.find('path')
+    const path = wrapper.find('.cg-chart path')
     expect(path.exists()).toBe(true)
     expect(path.attributes('marker-end')).toBeUndefined()
   })
@@ -330,7 +331,7 @@ describe('CGEnvelopeChart — migration path rendering', () => {
     })
     const wrapper = mountChart({ result, graphType: 'arm', severity: 'success' })
 
-    const path = wrapper.find('path')
+    const path = wrapper.find('.cg-chart path')
     expect(path.exists()).toBe(true)
     expect(path.attributes('marker-end')).toBeUndefined()
   })
@@ -344,7 +345,7 @@ describe('CGEnvelopeChart — migration path rendering', () => {
     })
     const wrapper = mountChart({ result, graphType: 'arm', severity: 'success' })
 
-    const path = wrapper.find('path')
+    const path = wrapper.find('.cg-chart path')
     expect(path.exists()).toBe(true)
     expect(path.attributes('marker-end')).toBe('url(#cg-arrow)')
   })
@@ -357,13 +358,13 @@ describe('CGEnvelopeChart — CG markers', () => {
     const wrapper = mountChart({ result: null })
 
     // No circles or cross lines for CG points
-    expect(wrapper.findAll('circle').length).toBe(0)
+    expect(wrapper.findAll('.cg-chart circle').length).toBe(0)
   })
 
   it('renders three filled circles (non-critical) with labels when result is provided', () => {
     const wrapper = mountChart({ result: buildResult(), severity: 'success' })
 
-    expect(wrapper.findAll('circle').length).toBe(3)
+    expect(wrapper.findAll('.cg-chart circle').length).toBe(3)
     const labels = wrapper.findAll('text.point-label')
     const labelTexts = labels.map((l) => l.text())
     expect(labelTexts).toContain('ZFM')
@@ -375,7 +376,7 @@ describe('CGEnvelopeChart — CG markers', () => {
     const wrapper = mountChart({ result: buildResult(), severity: 'critical' })
 
     // No circles — crosses are rendered as <g> + <line> pairs
-    expect(wrapper.findAll('circle').length).toBe(0)
+    expect(wrapper.findAll('.cg-chart circle').length).toBe(0)
     // Each cross has 2 lines; 3 markers × 2 lines = 6 cross lines inside translated <g>
     const crossLines = wrapper
       .findAll('g[transform]')
@@ -386,7 +387,7 @@ describe('CGEnvelopeChart — CG markers', () => {
   it('reduces marker opacity to 0.6 for circles when severity is null (neutral)', () => {
     const wrapper = mountChart({ result: buildResult(), severity: null })
 
-    const circles = wrapper.findAll('circle')
+    const circles = wrapper.findAll('.cg-chart circle')
     for (const circle of circles) {
       expect(circle.attributes('opacity')).toBe('0.6')
     }
@@ -395,7 +396,7 @@ describe('CGEnvelopeChart — CG markers', () => {
   it('uses full opacity (1) for circles when severity is success', () => {
     const wrapper = mountChart({ result: buildResult(), severity: 'success' })
 
-    const circles = wrapper.findAll('circle')
+    const circles = wrapper.findAll('.cg-chart circle')
     for (const circle of circles) {
       expect(circle.attributes('opacity')).toBe('1')
     }
@@ -433,7 +434,7 @@ describe('CGEnvelopeChart — CG markers', () => {
 
     // cgMarkers is emitted in order [zfm, tom, lm] so the corresponding
     // circle and label indices line up.
-    const circles = wrapper.findAll('circle')
+    const circles = wrapper.findAll('.cg-chart circle')
     const labels = wrapper.findAll('text.point-label')
     const zfmDy = Number(labels[0]!.attributes('y')) - Number(circles[0]!.attributes('cy'))
     const tomDy = Number(labels[1]!.attributes('y')) - Number(circles[1]!.attributes('cy'))
@@ -598,7 +599,7 @@ describe('CGEnvelopeChart — envelope polygon opacity', () => {
 describe('CGEnvelopeChart — colour-independent severity shape', () => {
   function shapeCounts(wrapper: ReturnType<typeof mountChart>) {
     return {
-      circles: wrapper.findAll('circle.cg-point-marker--circle').length,
+      circles: wrapper.findAll('.cg-chart circle.cg-point-marker--circle').length,
       triangles: wrapper.findAll('polygon.cg-point-marker--triangle').length,
       crosses: wrapper.findAll('g.cg-point-marker--cross').length,
     }
@@ -648,7 +649,7 @@ describe('CGEnvelopeChart — dark-mode AAA contrast', () => {
   it('SAFE marker colour clears WCAG AAA (≥ 7:1) against the dark backdrop', () => {
     const wrapper = mountChart({ result: buildResult(), severity: 'success' })
 
-    const fill = wrapper.find('circle.cg-point-marker--circle').attributes('fill')!
+    const fill = wrapper.find('.cg-chart circle.cg-point-marker--circle').attributes('fill')!
     expect(contrastRatio(fill, DARK_CHART_BACKDROP)).toBeGreaterThanOrEqual(7)
   })
 
@@ -668,7 +669,7 @@ describe('CGEnvelopeChart — dark-mode AAA contrast', () => {
 
   it('SAFE and CRITICAL marker colours are distinguishable, not near-identical hues', () => {
     const safe = mountChart({ result: buildResult(), severity: 'success' })
-      .find('circle.cg-point-marker--circle')
+      .find('.cg-chart circle.cg-point-marker--circle')
       .attributes('fill')!
     const critical = mountChart({ result: buildResult(), severity: 'critical' })
       .find('g.cg-point-marker--cross line')
@@ -728,7 +729,7 @@ describe('CGEnvelopeChart — burn sequences', () => {
     const label = wrapper.find('svg').attributes('aria-label')!
     expect(label).toContain('A, B')
     expect(label).toContain('does not decide any violation')
-    const dashes = [wrapper.findAll('path')[0]!, wrapper.find('[data-testid="cg-sequence-path"]')].map((p) =>
+    const dashes = [wrapper.findAll('.cg-chart path')[0]!, wrapper.find('[data-testid="cg-sequence-path"]')].map((p) =>
       p.attributes('stroke-dasharray'),
     )
     expect(dashes[0]).not.toBe(dashes[1])
@@ -803,5 +804,42 @@ describe('estimated trip arrival marker', () => {
     expect(marker.get('rect').attributes('x')).not.toBe(momentX)
     await wrapper.setProps({ tripArrival: null })
     expect(wrapper.find('[data-testid="cg-trip-arrival-marker"]').exists()).toBe(false)
+  })
+})
+
+// ─── Contextual help ────────────────────────────────────────────────────────
+
+describe('CGEnvelopeChart — contextual help', () => {
+  const region = [{ x: 1.88, mass: 480 }, { x: 1.91, mass: 520 }, { x: 1.9, mass: 495 }]
+  const buttons = (wrapper: ReturnType<typeof mountChart>) => wrapper.findAll('button').map(b => b.attributes('aria-label'))
+
+  it('explains the chart points and does not mention a region that is not drawn', () => {
+    const wrapper = mountChart({ result: buildResult() })
+
+    expect(buttons(wrapper)).toEqual(['Loading envelope chart info'])
+    const note = wrapper.get('[role="note"]').text()
+    for (const term of ['TOM', 'ZFM', 'LM', 'Estimated trip arrival', 'it is not trip arrival']) expect(note).toContain(term)
+  })
+
+  it('states that the drawn burn-down region is only a drawing aid', () => {
+    const wrapper = mountChart({ result: buildResult({ burnDownRegion: region }) })
+
+    expect(buttons(wrapper)).toEqual(['Burn-down region info', 'Loading envelope chart info'])
+    const note = wrapper.findAll('[role="note"]')[0]!.text()
+    expect(note).toContain('drawing aid only')
+    expect(note).toContain('may cover positions that no sequence reaches')
+    expect(note).toContain('never decides CRIT-MB-003')
+  })
+
+  it('provides both explanations in German', () => {
+    expect(infoTerm('envelopeChart', 'de').explanation).toContain('nicht die Ankunft am Ziel')
+    expect(infoTerm('burnDownRegion', 'de').explanation).toContain('entscheidet nie über CRIT-MB-003')
+  })
+
+  it('renders no help in the print chart used by the Briefing Pack and PDF', () => {
+    const wrapper = mountChart({ result: buildResult({ burnDownRegion: region }), print: true })
+
+    expect(buttons(wrapper)).toEqual([])
+    expect(wrapper.find('[role="note"]').exists()).toBe(false)
   })
 })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLinks from '@/shared/components/HelpLinks.vue'
 import { useAppVersionStore } from '@/stores/app-version.store'
 
 const version = useAppVersionStore()
@@ -14,6 +15,8 @@ const releaseDate = __RELEASE_DATE__
       <dt>Release date</dt>
       <dd>{{ releaseDate ?? 'unknown' }}</dd>
     </dl>
+    <h2>Help</h2>
+    <HelpLinks />
   </section>
 </template>
 

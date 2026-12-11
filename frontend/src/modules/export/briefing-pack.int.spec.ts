@@ -53,6 +53,7 @@ describe('Briefing Pack integration gate', () => {
     expect(legend).toContain('ZFM: zero fuel')
     expect(legend).toContain('LM: all usable fuel burned endpoint')
     expect(legend).toContain('Mass in kg; CG arm in m')
+    expect(preview.querySelector('figure.briefing-chart .info-popover')).toBeNull()
   })
 
   it('shows the M&B notification section only while notifications exist', async () => {

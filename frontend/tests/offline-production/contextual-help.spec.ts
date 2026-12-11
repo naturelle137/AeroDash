@@ -86,6 +86,45 @@ test('weather and runway help opens with the keyboard offline, keeps values and 
   await info.attach('weather-runway-help', { path, contentType: 'image/png' })
 })
 
+for (const [locale, helps] of [
+  ['en-GB', [['Pressure altitude info', 'standard atmosphere'], ['Density altitude info', 'never used for table lookups'], ['Density altitude info', 'not an aircraft limit']]],
+  ['de-DE', [['Druckhöhe info', 'Standardatmosphäre'], ['Dichtehöhe info', 'nie zum Ablesen der Tabellen'], ['Dichtehöhe info', 'keine Betriebsgrenze']]],
+] as const) {
+  test.describe(locale, () => {
+    test.use({ locale })
+    test('calculation basis help is operable by keyboard offline without changing the result', async ({ page, context }, info) => {
+      await openAdvancedSections(page)
+      await page.goto('/fleet')
+      await page.getByTestId('disclaimer-gate-accept').click()
+      const profile = testPohAircraft()
+      profile.registration = 'D-HELPD'
+      await importVerified(page, profile)
+      await page.evaluate(async () => { await navigator.serviceWorker.ready })
+      await page.reload()
+      await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
+      await context.setOffline(true)
+      expect((await page.goto('/mass-balance'))?.fromServiceWorker()).toBe(true)
+      const picker = page.getByLabel('Select aircraft', { exact: true })
+      await picker.selectOption((await picker.locator('option').filter({ hasText: profile.registration }).first().getAttribute('value'))!)
+      const performance = page.getByRole('region', { name: 'Performance', exact: true })
+      await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
+      await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
+      await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
+      const basis = performance.locator('p').filter({ hasText: /^(Pressure altitude used|Density altitude):/ })
+      await expect(basis).toHaveCount(2)
+      const before = await basis.allInnerTexts()
+      for (const [name, content] of helps) await expectInfo(page, name, content)
+      expect(await basis.allInnerTexts()).toEqual(before)
+      await page.getByRole('button', { name: helps[1][0], exact: true }).click()
+      await basis.first().scrollIntoViewIfNeeded()
+      const shot = info.outputPath(`help-basis-${locale}-${info.project.name}.png`)
+      await page.screenshot({ path: shot, animations: 'disabled' })
+      await info.attach(`help-basis-${locale}`, { path: shot, contentType: 'image/png' })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    })
+  })
+}
+
 // Synthetic arithmetic profiles only, never POH/AFM data.
 async function importVerified(page: Page, profile: ReturnType<typeof testPohAircraft>) {
   await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({ name: 'synthetic-help.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })) })
@@ -116,6 +155,7 @@ test('mass-balance, fuel and energy help is operable on touch and keyboard offli
   await page.getByTestId('disclaimer-gate-accept').click()
   const fuel = testPohAircraft()
   fuel.registration = 'D-HELPF'
+  fuel.windLimits = [{ component: 'MaxCrosswind', value: 10, classification: 'Demonstrated' }, { component: 'MaxTailwind', value: 5, classification: 'Limit' }]
   fuel.weighingReports[0]!.bem = 560
   fuel.weighingReports[0]!.emptyCg = 1080 / 560
   fuel.loadPoints = [1, 3].map((arm, i) => ({
@@ -152,9 +192,36 @@ test('mass-balance, fuel and energy help is operable on touch and keyboard offli
   await expectInfo(page, 'Center of gravity info', 'distance from the reference datum')
   await expectInfo(page, 'Usable and unusable fuel info', 'aircraft profile and the POH/AFM')
   await expectInfo(page, 'Burn sequence info', 'defined in the aircraft profile')
+  await expectInfo(page, 'Loading envelope chart info', 'it is not trip arrival')
+  await expectInfo(page, 'Burn-down region info', 'never decides CRIT-MB-003')
+  // A tap on the second button must not get lost while the first explanation closes.
+  for (const [name, content] of [['Loading envelope chart info', 'it is not trip arrival'], ['Burn-down region info', 'drawing aid only'], ['Loading envelope chart info', 'it is not trip arrival']]) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(page.getByRole('note').filter({ hasText: content })).toBeVisible()
+  }
+  await page.keyboard.press('Escape')
   expect(await page.locator('main').innerText()).toBe(before)
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByRole('button', { name: 'Loading envelope chart info', exact: true })).toBeHidden()
+  await page.emulateMedia({ media: 'screen' })
   await card.getByLabel('Planning method').selectOption('duration')
   await expectInfo(page, 'Reserve duration info', 'no regulatory minimum')
+  await expectInfo(page, 'Demonstrated and limit wind info', 'manual comparison')
+  const wind = page.getByRole('region', { name: 'Aircraft wind limits', exact: true })
+  const windHelp = wind.getByRole('button', { name: 'Demonstrated and limit wind info', exact: true })
+  const closedBox = (await windHelp.boundingBox())!
+  await windHelp.click()
+  const [openBox, titleBox] = await Promise.all([windHelp, wind.getByRole('heading')].map((part) => part.boundingBox()))
+  expect(openBox).toEqual(closedBox)
+  expect(Math.abs(openBox!.y + openBox!.height / 2 - titleBox!.y - titleBox!.height / 2)).toBeLessThanOrEqual(2)
+  expect(openBox!.x).toBeGreaterThanOrEqual(titleBox!.x + titleBox!.width)
+  const [noteBox, listBox, windBox] = await Promise.all([wind.getByRole('note'), wind.getByRole('list'), wind].map((part) => part.boundingBox()))
+  expect(noteBox!.y + noteBox!.height).toBeLessThanOrEqual(listBox!.y)
+  expect(noteBox!.x + noteBox!.width).toBeLessThanOrEqual(windBox!.x + windBox!.width)
+  const windShot = info.outputPath(`help-wind-limits-${info.project.name}.png`)
+  await wind.screenshot({ path: windShot, animations: 'disabled' })
+  await info.attach(`help-wind-limits-${info.project.name}`, { path: windShot, contentType: 'image/png' })
+  await page.keyboard.press('Escape')
   const shot = info.outputPath(`help-mb-fuel-${info.project.name}.png`)
   await page.screenshot({ path: shot, animations: 'disabled' })
   await info.attach(`help-mb-fuel-${info.project.name}`, { path: shot, contentType: 'image/png' })
@@ -218,4 +285,45 @@ test('fleet editor help is operable on touch and keyboard offline without changi
   await open('Battery Pack')
   await expectInfo(page, 'Usable energy info', 'manufacturer-defined unusable portion')
   await expectInfo(page, 'Reserve floor info', 'must be lower than the usable energy')
+})
+
+test.describe('German help', () => {
+  test.use({ locale: 'de-DE' })
+
+  test('runway, pressure-altitude and fuel help is German and fits 1440 and 390 px', async ({ page }, info) => {
+    await openAdvancedSections(page)
+    await page.goto('/fleet')
+    await page.getByTestId('disclaimer-gate-accept').click()
+    const aircraft = testPohAircraft()
+    await importVerified(page, aircraft)
+    await page.goto('/mass-balance')
+    const picker = page.getByLabel('Select aircraft', { exact: true })
+    await picker.selectOption((await picker.locator('option').filter({ hasText: aircraft.registration }).first().getAttribute('value'))!)
+
+    async function check(shot: string, helps: [string, string][]) {
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        for (const [name, content] of helps) {
+          const summary = page.getByLabel(`${name} help`, { exact: true })
+          await summary.click()
+          await expect(summary.locator('..')).toContainText(content)
+        }
+        await page.getByLabel(`${helps[0]![0]} help`, { exact: true }).scrollIntoViewIfNeeded()
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+        const path = info.outputPath(`${shot}-${width}.png`)
+        await page.screenshot({ path, animations: 'disabled' })
+        await info.attach(`${shot}-${width}`, { path, contentType: 'image/png' })
+        for (const [name] of helps) await page.getByLabel(`${name} help`, { exact: true }).click()
+      }
+    }
+
+    await check('runway', [
+      ['Quelle der Bahndaten', 'weder eine Flugplatzdatenbank noch eine Online-Abfrage'],
+      ['ASDA', 'keine Startabbruchstrecke'],
+      ['Flugplatzhöhe', 'nicht die Druckhöhe'],
+    ])
+    await check('fuel', [['Kraftstoffplanung', 'Die Eignung für Betrieb oder Landung wird nicht beurteilt.']])
+    await page.goto('/performance')
+    await check('pressure-altitude', [['Druckhöhe', 'Standardatmosphäre']])
+  })
 })

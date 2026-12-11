@@ -3,6 +3,7 @@ import { ambiguousCommaMessage } from '../services/planning-decimal'
 import TripTimeHelper from './TripTimeHelper.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import { infoTerm } from '@/shared/i18n/info-terms'
 import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
@@ -37,15 +38,9 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
       <div class="plan-field">
         <div class="help-head">
           <label for="fe-method">Planning method</label>
-          <InputHelp label="Fuel planning">
+          <InputHelp :label="infoTerm('fuelPlanning').label">
             <ul>
-              <li v-if="method === 'duration'">Consumption is assumed constant. Choose your own reserve; no regulatory minimum is supplied.</li>
-              <li v-else>Trip fuel is the mass you expect to burn; no duration, consumption or reserve is calculated.</li>
-              <li>Inputs are saved locally per aircraft.</li>
-              <li v-if="method === 'duration'">Endurance = usable kg ÷ kg/h × 60. Required fuel = (trip min + reserve min) ÷ 60 × kg/h. Margin = usable − required kg.</li>
-              <li>Arrival mass = takeoff mass − trip fuel; reserve stays on board. Separate from the M&amp;B all-usable-burned landing point.</li>
-              <li>Arrival CG supports fixed-arm and lookup tanks. Multiple tanks need a complete named burn sequence. A lookup table must ascend from zero and cover the load.</li>
-              <li>Does not determine operational or landing suitability.</li>
+              <li v-for="line in infoTerm(method === 'duration' ? 'fuelPlanning' : 'fuelPlanningDirect').explanation.split('\n')" :key="line">{{ line }}</li>
             </ul>
           </InputHelp>
         </div>
