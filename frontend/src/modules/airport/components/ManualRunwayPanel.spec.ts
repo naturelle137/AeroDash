@@ -888,3 +888,25 @@ describe('manual source dates', () => {
     })
   })
 })
+
+describe('runway help language', () => {
+  const helpText = (view: VueWrapper, label: string) => view.get(`summary[aria-label="${label} help"] + p`).text()
+
+  it('keeps the English meaning and states that no database or lookup is used', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-GB')
+    const view = mount(ManualRunwayPanel)
+    expect(helpText(view, 'Runway source')).toContain('No airport database or online lookup is used.')
+    expect(helpText(view, 'ASDA')).toContain('does not calculate or compare')
+    expect(helpText(view, 'Field elevation')).toContain('It is not pressure altitude')
+    view.unmount()
+  })
+
+  it('shows German runway help for a German locale', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
+    const view = mount(ManualRunwayPanel)
+    expect(helpText(view, 'Quelle der Bahndaten')).toContain('weder eine Flugplatzdatenbank noch eine Online-Abfrage')
+    expect(helpText(view, 'ASDA')).toContain('berechnet oder vergleicht aber keine Startabbruchstrecke')
+    expect(helpText(view, 'Flugplatzhöhe')).toContain('nicht die Druckhöhe')
+    view.unmount()
+  })
+})
