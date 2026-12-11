@@ -1,17 +1,15 @@
 # User Journeys - Phase H: Training & Supervision
 
-Instructor demo ([UJ-H-002](#UJ-H-002)) is implemented. Counter-sign review
-([UJ-H-001](#UJ-H-001)) is a future journey, not an implemented or tested feature.
-AeroDash stores preparations locally. An unsigned handover file moves editable
-entries between devices; AeroDash does not provide student/instructor roles or
-counter-signature.
-The briefing pack can be printed or saved locally as an explicitly unapproved
-student handover copy for an instructor to review outside the app. It does not
-record the review or establish either person's identity.
+Instructor counter-sign ([UJ-H-001](#UJ-H-001)) and instructor demo
+([UJ-H-002](#UJ-H-002)) are implemented. AeroDash stores preparations locally. A
+student and an instructor exchange files offline for review; roles and names are
+self-declared and no journey here establishes either person's identity. The
+unsigned handover file and the unapproved printed copy remain separate and carry
+no approval.
 
 ## <a name="UJ-H-001"></a>UJ-H-001: Instructor counter-sign review
 
-**Status:** not in scope (deferred, not implemented)
+**Status:** implemented
 
 **Personas:** Student pilot and flight instructor (FI).
 
@@ -25,7 +23,7 @@ it for changes or records an auditable approval of the reviewed plan.
 | Changes | The instructor requests changes. | The plan is returned without an approved state; the student can correct and resubmit it. |
 | Approval | After review, the instructor counter-signs the plan. | An approval record identifies who approved which plan and when. An unreviewed or changed plan must not appear approved. |
 
-**Dependency:** [Counter-sign and handover capability #335](https://github.com/naturelle137/AeroDash/issues/335), including its future requirements. [REQ-SC-004](../requirements/cloud_sync_collaboration.md#req-sc-004-role-based-access-control) is related role-model context; it does not define instructor approval. The shipped unapproved handover ([REQ-SC-023](../requirements/cloud_sync_collaboration.md#req-sc-023-unapproved-local-handover-copy), [REQ-SC-024](../requirements/cloud_sync_collaboration.md#req-sc-024-handover-names-and-review-block), [REQ-SC-025](../requirements/cloud_sync_collaboration.md#req-sc-025-handover-note), [REQ-SC-026](../requirements/cloud_sync_collaboration.md#req-sc-026-handover-file-export)) supports review outside the app and does not fulfil this journey. E2E coverage awaits the capability and its requirements.
+**Requirements:** [REQ-SC-029](../requirements/cloud_sync_collaboration.md#req-sc-029-training-role), [REQ-SC-030](../requirements/cloud_sync_collaboration.md#req-sc-030-review-submission), [REQ-SC-031](../requirements/cloud_sync_collaboration.md#req-sc-031-submission-review), [REQ-SC-032](../requirements/cloud_sync_collaboration.md#req-sc-032-counter-signature-and-return), [REQ-SC-033](../requirements/cloud_sync_collaboration.md#req-sc-033-approval-display), [REQ-SC-034](../requirements/cloud_sync_collaboration.md#req-sc-034-decision-refusal), [REQ-SC-035](../requirements/cloud_sync_collaboration.md#req-sc-035-review-record). Covered by `instructor-counter-sign.feature`.
 
 ## <a name="UJ-H-002"></a>UJ-H-002: Instructor demo / what-if
 
