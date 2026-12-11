@@ -15,6 +15,10 @@ import { useWeatherInputsStore, type WeatherField } from './stores/weather-input
 import { WIND_SPEED_UNITS } from '@/core/logic/wind-components'
 import { QNH_UNITS } from '@/core/logic/pressure-altitude'
 import { metarValues, type MetarValues } from './metar-values'
+import { numberEntryError, qnhWarning, temperatureWarning } from '@/core/logic/entry-checks'
+import { windEntryErrors } from '@/core/logic/wind-components'
+import { parseDecimalNumber } from '@/core/logic/decimal-text'
+import type { QnhUnit } from '@/core/logic/pressure-altitude'
 
 const inputs = useWeatherInputsStore()
 const temperatureInput = ref<HTMLInputElement | null>(null)
@@ -25,6 +29,23 @@ function clearInputs(): void {
   // The button disappears with the entries; keep keyboard focus in the form.
   temperatureInput.value?.focus()
 }
+const isHpa = computed(() => inputs.qnh.qnhUnit === 'hPa')
+const errors = computed(() => ({
+  ...windEntryErrors(inputs.wind),
+  temperature: numberEntryError(inputs.temperature, 'Temperature'),
+  qnh: numberEntryError(inputs.qnh.qnh, 'QNH', isHpa.value),
+}))
+const warnings = computed(() => {
+  const temperature = parseDecimalNumber(inputs.temperature)
+  const qnh = parseDecimalNumber(inputs.qnh.qnh, isHpa.value)
+  return {
+    temperature: temperature === null ? null : temperatureWarning(temperature, inputs.temperatureUnit),
+    qnh: qnh === null ? null : qnhWarning(qnh, inputs.qnh.qnhUnit as QnhUnit),
+  }
+})
+// Ties a field to its message for assistive technology.
+const checked = (id: string, error: string | null | undefined, warning?: string | null) =>
+  ({ 'aria-invalid': !!error, 'aria-describedby': error || warning ? `${id}-check` : undefined })
 const props = defineProps<{ selection?: { location: string; time: number; forecast: MetarValues } | null }>()
 const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; observation: [value: { station: string; time: string; source?: 'manual METAR'; liquid: boolean; heavy?: boolean } | null]; apply: [field: WeatherField, values: MetarValues, source: string]; station: [value: string] }>()
 type TafSource = { station: string; issued: string; validFrom: string; validTo: string; wind: TafWind }
@@ -177,23 +198,23 @@ async function check(): Promise<void> {
         <InputHelp label="Weather inputs">Enter temperature, wind and QNH once; Performance reuses them unless you set an override there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast start unverified. Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR, TAF and model wind directions are true; declare the runway heading reference in Performance and enter a magnetic variation yourself if it is magnetic. Verify all values with an authorised source. {{ infoTerm('windReference').explanation }}</InputHelp>
       </legend>
       <div class="grid">
-        <div class="value-unit"><label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" ref="temperatureInput" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
-        <div class="unit-field"><label class="sr-only" for="weather-temperature-unit">Weather temperature unit</label><select id="weather-temperature-unit" :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></div><WeatherVerify field="temperature" label="temperature" /></div>
-        <div><label>Wind from (°, 1–360)<input id="weather-wind-direction" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label><WeatherVerify field="windDirection" label="wind direction" /></div>
+        <div class="value-unit"><label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-bind="checked('weather-temperature', errors.temperature, warnings.temperature)" ref="temperatureInput" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
+        <div class="unit-field"><label class="sr-only" for="weather-temperature-unit">Weather temperature unit</label><select id="weather-temperature-unit" :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></div><div id="weather-temperature-check" class="entry-check" aria-live="polite"><p v-if="errors.temperature" class="field-error">{{ errors.temperature }}</p><p v-if="warnings.temperature" data-warning="WARN-UI-001">{{ warnings.temperature }}</p></div><WeatherVerify field="temperature" label="temperature" /></div>
+        <div><label>Wind from (°, 1–360)<input id="weather-wind-direction" v-bind="checked('weather-wind-direction', errors.windDirection)" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label><div id="weather-wind-direction-check" class="entry-check" aria-live="polite"><p v-if="errors.windDirection" class="field-error">{{ errors.windDirection }}</p></div><WeatherVerify field="windDirection" label="wind direction" /></div>
         <div class="value-unit">
-          <label>Wind speed<input id="weather-wind-speed" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
+          <label>Wind speed<input id="weather-wind-speed" v-bind="checked('weather-wind-speed', errors.windSpeed)" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
           <div class="unit-field"><label class="sr-only" for="weather-wind-unit">Wind speed unit</label><select id="weather-wind-unit" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
-          <WeatherVerify field="windSpeed" label="wind speed" />
+          <div id="weather-wind-speed-check" class="entry-check" aria-live="polite"><p v-if="errors.windSpeed" class="field-error">{{ errors.windSpeed }}</p></div><WeatherVerify field="windSpeed" label="wind speed" />
         </div>
         <div class="value-unit">
-          <label>Gust speed (optional)<input id="weather-wind-gust" v-model="inputs.wind.gustSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
+          <label>Gust speed (optional)<input id="weather-wind-gust" v-bind="checked('weather-wind-gust', errors.gustSpeed)" v-model="inputs.wind.gustSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
           <span class="unit-note" data-testid="weather-gust-unit">{{ inputs.wind.unit }}</span>
-          <WeatherVerify field="gustSpeed" label="gust speed" />
+          <div id="weather-wind-gust-check" class="entry-check" aria-live="polite"><p v-if="errors.gustSpeed" class="field-error">{{ errors.gustSpeed }}</p></div><WeatherVerify field="gustSpeed" label="gust speed" />
         </div>
         <div class="value-unit">
-          <label>QNH<input id="weather-qnh" v-model="inputs.qnh.qnh" type="text" inputmode="decimal" autocomplete="off" /></label>
+          <label>QNH<input id="weather-qnh" v-bind="checked('weather-qnh', errors.qnh, warnings.qnh)" v-model="inputs.qnh.qnh" type="text" inputmode="decimal" autocomplete="off" /></label>
           <div class="unit-field"><label class="sr-only" for="weather-qnh-unit">QNH unit</label><select id="weather-qnh-unit" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
-          <WeatherVerify field="qnh" label="QNH" />
+          <div id="weather-qnh-check" class="entry-check" aria-live="polite"><p v-if="errors.qnh" class="field-error">{{ errors.qnh }}</p><p v-if="warnings.qnh" data-warning="WARN-UI-001">{{ warnings.qnh }}</p></div><WeatherVerify field="qnh" label="QNH" />
         </div>
       </div>
       <p v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
@@ -271,7 +292,12 @@ label { display: grid; gap: .25rem; }
 .unit-note { min-height: 44px; display: flex; align-items: center; }
 .grid input, .grid select { max-width: none; min-width: 0; width: 100%; box-sizing: border-box; text-transform: none; }
 .value-unit > * { min-width: 0; }
-.value-unit > .verify { grid-column: 1 / -1; }
+.value-unit > .verify, .value-unit > .entry-check { grid-column: 1 / -1; }
+.entry-check { display: grid; gap: .25rem; min-width: 0; margin-top: .25rem; }
+.entry-check:empty { position: absolute; }
+.field-error { color: var(--color-danger, #c0392b); font-weight: 600; }
+.field-error::before { content: '⚠ '; }
+[data-warning] { border-left: 4px solid var(--color-warning); padding-left: .5rem; color: var(--color-warning-text); font-weight: 600; }
 .grid > * { align-self: start; }
 input { max-width: 8rem; text-transform: uppercase; }
 textarea { width: 100%; padding: .5rem; min-height: 44px; box-sizing: border-box; scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
