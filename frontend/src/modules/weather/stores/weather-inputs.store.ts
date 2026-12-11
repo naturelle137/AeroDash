@@ -10,6 +10,8 @@ import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-pref
 export type WeatherField = Exclude<keyof MetarValues, 'temperatureUnit'>
 export type VerifyField = 'temperature' | 'qnh' | 'windDirection' | 'windSpeed' | 'gustSpeed'
 export type WeatherSource = { source: string; value: string }
+export type RetrievedMetar = { raw: string; station: string; time: string }
+export type RetrievedTaf = { raw: string; station: string; issued: string; to: string }
 
 /**
  * Weather inputs are read by Performance and stored with their source and pilot verification
@@ -32,6 +34,9 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
   const qnh = reactive({ qnh: '', qnhUnit: 'hPa' })
   const sources = ref<Partial<Record<WeatherField, WeatherSource>>>({})
   const verified = ref<Partial<Record<VerifyField, boolean>>>({})
+  // Reports the Weather panel currently shows, for the Briefing Pack only; never stored or exported.
+  const metarReport = ref<RetrievedMetar | null>(null)
+  const tafReport = ref<RetrievedTaf | null>(null)
   const currentMetar = ref<{ station: string; time: string; values: MetarValues } | null>(null)
   const currentMetarWind = ref<{ station: string; time: string; wind: NonNullable<MetarValues['wind']> } | null>(null)
 
@@ -109,5 +114,5 @@ export const useWeatherInputsStore = defineStore('weatherInputs', () => {
     return note && note.value === fieldValue(field) ? note.source : null
   }
 
-  return { temperature, temperatureUnit, setTemperatureUnit, wind, qnh, sources, verified, currentMetar, currentMetarWind, copyRetrieved, clear, sourceOf, windFieldSource, setWindUnit, setQnhUnit }
+  return { temperature, temperatureUnit, setTemperatureUnit, wind, qnh, sources, verified, currentMetar, currentMetarWind, metarReport, tafReport, copyRetrieved, clear, sourceOf, windFieldSource, setWindUnit, setQnhUnit }
 })

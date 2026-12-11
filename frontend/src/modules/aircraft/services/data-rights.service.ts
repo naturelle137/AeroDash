@@ -16,11 +16,13 @@
 
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { fleetRepository, DB_NAME, type MigrationDiagnostic } from './fleet.repository'
+import { clearSigningKey } from '@/modules/training/key-store'
 
 
 // ─── Storage keys cleared by Delete-All-Data ──────────────────────────────
-// These three live keys cover all known AeroDash persistence at v0.4.0-alpha:
+// These live stores cover all known AeroDash persistence at v0.4.0-alpha:
 //   • IndexedDB    `aerodash-fleet`             — pilot's saved aircraft
+//   • IndexedDB    `aerodash-training-keys`     — instructor signing key
 //   • localStorage `aerodash:session:payload`   — auto-saved M&B session
 //   • sessionStorage `aerodash.session.active`  — PWA cold-start marker
 //
@@ -160,6 +162,12 @@ export async function wipeAllLocalData(): Promise<WipeReport> {
       key: null,
       detail: err instanceof Error ? err.message : 'IndexedDB clear failed',
     })
+  }
+
+  try {
+    await clearSigningKey()
+  } catch (err) {
+    failures.push({ store: 'indexeddb', key: 'training signing key', detail: err instanceof Error ? err.message : 'IndexedDB clear failed' })
   }
 
   const local = clearPrefixedKeys('localStorage', failures)

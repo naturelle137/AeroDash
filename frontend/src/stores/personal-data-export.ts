@@ -6,6 +6,8 @@ import { recoverManualRunwayRecord } from '@/core/logic/manual-runway'
 import { parseSourceUnit } from '@/core/logic/unit-normalization'
 import { MANUAL_RUNWAY_STORAGE_KEY } from '@/modules/airport/services/manual-runway.repository'
 import { RECENT_AIRPORTS_KEY } from '@/modules/airport/services/recent-airports.repository'
+import { TrainingStoreSchema } from '@/core/domain/training-review.schema'
+import { TRAINING_STORAGE_KEY } from '@/modules/training/training.store'
 import { STORAGE_KEY, parseStored } from '@/modules/annotations/annotations'
 import type { SessionPayload } from '@/core/domain/session.schema'
 import type { FlightPrepDraft } from '@/core/domain/flightprep-draft.schema'
@@ -83,6 +85,14 @@ export async function exportPersonalData() {
       if (notes.length !== storedNotes.length) omissions.push('Notes: unreadable entries')
     }
   }
+  const storedTraining = read(TRAINING_STORAGE_KEY)
+  let training = null
+  if (storedTraining !== undefined) {
+    const parsed = TrainingStoreSchema.safeParse(storedTraining)
+    // The record holds no private key; that one is a non-extractable key outside it.
+    if (parsed.success) training = parsed.data
+    else omissions.push('Training record: unreadable store')
+  }
   const units = flightPrepUnits
-  return { format: 'aerodash-personal-data', version: 1, exportedAt: fleet.envelope.exportedAt, fleet: fleet.envelope, sessions, drafts, units, manualRunway, recentRunways, notes, omissions, complete: omissions.length === 0 }
+  return { format: 'aerodash-personal-data', version: 1, exportedAt: fleet.envelope.exportedAt, fleet: fleet.envelope, sessions, drafts, units, manualRunway, recentRunways, notes, training, omissions, complete: omissions.length === 0 }
 }

@@ -22,6 +22,7 @@
  * @see docs/architecture/performance-correction-sources.md
  */
 
+// FSM table values are source-tracked in docs/data_constants/registry.json.
 export const FSM_SLOPE_PCT_PER_PCT = 10
 /** Surcharges compound ("von Summe n"): grass C 5a is always applied, then 5e (long grass) or 5d (damaged turf). */
 export const FSM_SURFACE_SURCHARGES_PCT = {

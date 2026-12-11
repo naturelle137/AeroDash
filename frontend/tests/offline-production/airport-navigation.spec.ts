@@ -12,7 +12,7 @@ test('Airport navigation saves and edits a manual runway offline', async ({ page
   if (info.project.name === 'chromium-1440') {
     await page.getByRole('navigation', { name: 'Main navigation', exact: true }).getByRole('link', { name: 'Airport', exact: true }).click()
   } else {
-    await page.getByRole('link', { name: 'Open Airport', exact: true }).click()
+    await page.getByRole('main').getByRole('link', { name: /^Airport/ }).click()
   }
   await expect(page).toHaveURL(/\/airport$/)
   const runway = page.getByRole('form', { name: 'Manual runway' })

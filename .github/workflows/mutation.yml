@@ -37,12 +37,12 @@ jobs:
   mutation-score:
     name: P1 Mutation Score
     runs-on: ubuntu-latest
-    # Generous wall-clock budget — Stryker re-runs the P1 vitest suite for
-    # every generated mutant. The current P1 scope is small enough that
-    # this typically completes in well under the cap, but a regression in
-    # P1 size or test runtime should fail loudly rather than be masked by
-    # a tight timeout.
-    timeout-minutes: 30
+    # Wall-clock budget — Stryker re-runs the P1 vitest suite for every
+    # generated mutant. Runs on the current scope (~7800 mutants) take 23–30
+    # min on the hosted runner, so the cap leaves ~50 % headroom while a hang
+    # or a runtime regression still fails the job. The quality gate is
+    # `thresholds.break` in the Stryker config, not this timeout.
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v5

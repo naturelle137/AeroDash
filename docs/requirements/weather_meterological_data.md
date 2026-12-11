@@ -437,3 +437,57 @@ When the pilot opens the Briefing Pack, the system shall show current preparatio
 When a weather input or its source changes, the system shall invalidate the open Briefing Pack snapshot.
 
 **Status:** Implemented. Test: `frontend/src/modules/export/mb-print.int.spec.ts` (source, time and unavailable states shown as unverified; preview invalidated on change).
+
+### REQ-WX-063: Weather entry number format
+
+If a non-blank Weather temperature, wind direction, wind speed, gust or QNH entry is not a usable number, then the system shall show an error naming that field at the field.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/entry-checks.spec.ts`, `frontend/src/modules/weather/WeatherPanel.spec.ts`.
+
+### REQ-WX-064: Weather wind bounds
+
+If a Weather wind direction is outside 1–360°, or a wind speed or gust is outside 0–200 in the selected speed unit, then the system shall show an error naming that field at the field.
+
+**Status:** Implemented. Test: `frontend/src/core/logic/entry-checks.spec.ts`.
+
+### REQ-WX-065: Weather gust below wind speed
+
+If the Weather gust speed is below the wind speed, then the system shall show an error at the gust field.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/entry-checks.spec.ts`, `frontend/src/modules/weather/WeatherPanel.spec.ts`.
+
+### REQ-WX-066: Rejected Weather entry retention
+
+When the system reports a Weather entry error or range warning, the system shall retain the entered text unchanged.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/WeatherPanel.spec.ts`.
+
+### REQ-WX-094: Briefing report text
+
+While the Weather panel shows a retrieved METAR or TAF, the system shall include in the Briefing Pack its raw text, station and observation or issue time, marked `[UNVERIFIED]`.
+
+**Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/src/modules/weather/WeatherPanel.spec.ts`.
+
+### REQ-WX-095: Briefing stale report
+
+If an included METAR is more than 60 minutes old or an included TAF has reached its validity end, then the system shall label that report as stale in the Briefing Pack.
+
+**Status:** Implemented. Test: `frontend/src/modules/export/mb-print.int.spec.ts`.
+
+### REQ-WX-096: Briefing missing report
+
+If the Weather panel shows neither a retrieved METAR nor a retrieved TAF, then the system shall state "No METAR/TAF retrieved" in the Briefing Pack.
+
+**Status:** Implemented. Test: `frontend/src/modules/export/mb-print.int.spec.ts`.
+
+### REQ-WX-097: Briefing report invalidation
+
+When an included report is replaced, discarded or becomes stale, the system shall invalidate the open Briefing Pack snapshot before printing or downloading it.
+
+**Status:** Implemented. Test: `frontend/src/modules/export/mb-print.int.spec.ts`.
+
+### REQ-WX-098: Report text retention
+
+The system shall keep retrieved METAR and TAF text out of the saved flight preparation draft and the JSON export.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`.

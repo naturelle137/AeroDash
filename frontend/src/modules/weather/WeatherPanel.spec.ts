@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WeatherPanel from './WeatherPanel.vue'
 import { useWeatherInputsStore } from './stores/weather-inputs.store'
+import { useNotificationsStore } from '@/stores/notifications.store'
 
 beforeEach(() => setActivePinia(createPinia()))
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
@@ -25,6 +26,7 @@ describe('WeatherPanel', () => {
     expect(view.text()).toContain('EDDF 211620Z AUTO 17004KT CAVOK')
     expect(useWeatherInputsStore().currentMetarWind?.wind.speed).toBe('4')
     expect(useWeatherInputsStore().currentMetar?.station).toBe('EDDF')
+    expect(useWeatherInputsStore().metarReport).toEqual({ raw: 'EDDF 211620Z AUTO 17004KT CAVOK', station: 'EDDF', time: '2026-11-21T16:20:00.000Z' })
     expect(view.text()).toContain('2026-11-21T16:20:00.000Z')
     expect(view.text()).toContain('wxdecoder.com')
     expect((input.element as HTMLInputElement).value).toBe('EDDF')
@@ -34,6 +36,11 @@ describe('WeatherPanel', () => {
     expect(view.text()).toContain('OUTDATED')
     expect(useWeatherInputsStore().currentMetarWind).toBeNull()
     expect(useWeatherInputsStore().currentMetar).toBeNull()
+    // The outdated report stays on screen, so the Briefing Pack keeps it and labels it stale.
+    expect(useWeatherInputsStore().metarReport?.station).toBe('EDDF')
+    await view.get('#weather-icao').setValue('EDD')
+    expect(useWeatherInputsStore().metarReport).toBeNull()
+    await view.get('#weather-icao').setValue('EDDF')
     expect(view.findAll('button').some(button => button.text().includes('Replace'))).toBe(false)
     view.unmount()
     vi.useRealTimers()
@@ -198,6 +205,16 @@ describe('WeatherPanel forecast with observation fallback', () => {
     await button(view, 'Replace wind: TAF 210 / 5 kt')!.trigger('click')
     expect(view.emitted('apply')?.[0]).toEqual(['wind', { wind: { direction: '210', speed: '5', unit: 'kt' } }, expect.stringContaining('TAF EDDF via wxdecoder.com, issued 2026-11-21T11:00:00.000Z, valid 2026-11-21T12:00:00.000Z to 2026-11-22T18:00:00.000Z')])
     view.unmount()
+  })
+
+  it('holds the shown METAR and TAF for the Briefing Pack until the panel goes away', async () => {
+    const view = await load({ taf, metar })
+    const inputs = useWeatherInputsStore()
+    expect(inputs.tafReport).toEqual({ raw: taf.raw, station: 'EDDF', issued: taf.issueTime, to: taf.validTo })
+    expect(inputs.metarReport?.raw).toBe(metar.raw)
+    view.unmount()
+    expect(inputs.tafReport).toBeNull()
+    expect(inputs.metarReport).toBeNull()
   })
 
   it('keeps the METAR and TAF age current without a request, rounding up except below one minute', async () => {
@@ -474,6 +491,41 @@ describe('Weather QNH unit placement', () => {
     const row = select.closest('.value-unit')!
     expect(row.querySelector('#weather-qnh')).not.toBeNull()
     expect(row.querySelector('#weather-qnh')!.closest('label')!.nextElementSibling!.contains(select)).toBe(true)
+    view.unmount()
+  })
+})
+
+describe('Weather entry checks', () => {
+  it('reports at the field, keeps the entry and publishes no notification', async () => {
+    const view = mount(WeatherPanel)
+    const message = (id: string) => view.get(`#${id}-check`).text()
+    expect(view.findAll('.field-error, [data-warning]')).toHaveLength(0)
+    await view.get('#weather-temperature').setValue('55')
+    await view.get('#weather-qnh').setValue('940')
+    await view.get('#weather-wind-direction').setValue('361')
+    await view.get('#weather-wind-speed').setValue('12')
+    await view.get('#weather-wind-gust').setValue('8')
+    expect(message('weather-temperature')).toContain('WARN-UI-001: Temperature 55 °C')
+    expect(message('weather-qnh')).toContain('WARN-UI-001: QNH 940 hPa')
+    expect(message('weather-wind-direction')).toBe('Wind direction must be from 1 to 360 degrees.')
+    expect(message('weather-wind-gust')).toBe('Gust speed is below the wind speed.')
+    expect(view.get('#weather-wind-gust').attributes()).toMatchObject({ 'aria-invalid': 'true', 'aria-describedby': 'weather-wind-gust-check' })
+    expect(useWeatherInputsStore().wind.gustSpeed).toBe('8')
+    await view.get('#weather-temperature').setValue('warm')
+    expect(message('weather-temperature')).toBe('Temperature must be a number.')
+    expect((view.get('#weather-temperature').element as HTMLInputElement).value).toBe('warm')
+    expect(useNotificationsStore().all).toEqual([])
+    for (const id of ['temperature', 'qnh', 'wind-direction', 'wind-speed', 'wind-gust']) await view.get(`#weather-${id}`).setValue('')
+    expect(view.findAll('.field-error, [data-warning]')).toHaveLength(0)
+    view.unmount()
+  })
+
+  it('checks a restored or converted entry without further typing', () => {
+    const inputs = useWeatherInputsStore()
+    inputs.qnh.qnh = '27'
+    inputs.qnh.qnhUnit = 'inHg'
+    const view = mount(WeatherPanel)
+    expect(view.get('#weather-qnh-check').text()).toContain('914.3 hPa')
     view.unmount()
   })
 })

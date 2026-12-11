@@ -1,8 +1,8 @@
 # Data-Constants Registry
 
 Source-cited provenance for safety-relevant **hardcoded data constants** whose
-silent revision could distort a Go/No-Go advisory — fuel densities and occupant
-masses. Closes the PR-014 process gap (v0.3.0-alpha audit): hardcoded fuel
+silent revision could distort a Go/No-Go advisory — fuel densities, occupant
+masses, atmosphere and Performance constants. Closes the PR-014 process gap (v0.3.0-alpha audit): hardcoded fuel
 densities and standard occupant masses previously had no source citation,
 effective-date tracking, or drift detection, so an upstream standard revision
 would be silently ignored (issue #275).
@@ -32,6 +32,25 @@ diverge or an entry goes stale.
 | `standard-temperature-k` | `288.15` | K | ICAO Doc 9837 §9.2.2 QNH relationship | 2026-11-17 | 2028-11-17 | REQ-PF-013 / H-007 |
 | `standard-lapse-rate-k-per-m` | `0.0065` | K/m | ICAO Doc 9837 §9.2.2 QNH relationship | 2026-11-17 | 2028-11-17 | REQ-PF-013 / H-007 |
 | `qnh-pressure-exponent` | `5.25588` | 1 | ICAO Doc 9837 §9.2.2 QNH relationship | 2026-11-17 | 2028-11-17 | REQ-PF-013 / H-007 |
+| `osf-easa-takeoff` | `1.25` | 1 | AeroDash safety-factor contract / REQ; no external document cited | 2026-12-11 | 2028-12-11 | REQ-PF-024 / H-016 |
+| `osf-easa-landing` | `1.43` | 1 | AeroDash safety-factor contract / REQ; no external document cited | 2026-12-11 | 2028-12-11 | REQ-PF-024 / H-016 |
+| `osf-short-field-landing` | `1.15` | 1 | AeroDash safety-factor contract / REQ; no external document cited | 2026-12-11 | 2028-12-11 | REQ-PF-024 / H-016 |
+| `osf-custom-min` | `1.0` | 1 | AeroDash safety-factor contract / REQ; no external document cited | 2026-12-11 | 2028-12-11 | REQ-PF-025 / H-016 |
+| `osf-custom-max` | `3.0` | 1 | AeroDash safety-factor contract / REQ; no external document cited | 2026-12-11 | 2028-12-11 | REQ-PF-025 / H-016 |
+| `extrapolation-cap-fraction` | `0.1` | 1 | AeroDash design limit; no external source cited | 2026-12-11 | 2028-12-11 | REQ-PF-010 / H-012 |
+| `extrapolation-penalty-fraction` | `0.2` | 1 | AeroDash design limit; no external source cited | 2026-12-11 | 2028-12-11 | REQ-PF-027 / H-012 |
+| `fsm-slope-surcharge` | `10` | % per % slope | LBA FSM 3/75 (mirror, authenticity unconfirmed) | 2026-12-11 | 2028-12-11 | REQ-PF-021 / H-009 |
+| `fsm-surface-surcharges` | see `registry.json` | % | LBA FSM 3/75 (mirror, authenticity unconfirmed) | 2026-12-11 | 2028-12-11 | REQ-PF-021 / H-009 |
+| `fsm-depth-surfaces` | `["paved:standing-water","paved:slush"]` | surface | LBA FSM 3/75 (mirror, authenticity unconfirmed) | 2026-12-11 | 2028-12-11 | REQ-PF-021 / H-009 |
+| `fsm-max-depth` | `1` | cm | LBA FSM 3/75 (mirror, authenticity unconfirmed) | 2026-12-11 | 2028-12-11 | REQ-PF-021 / H-009 |
+| `fsm-snow-rows` | see `registry.json` | %, cm | LBA FSM 3/75 (mirror, authenticity unconfirmed) | 2026-12-11 | 2028-12-11 | REQ-PF-021 / H-009 |
+| `fsm-damp-surfaces` | `["grass:wet-grass"]` | surface | LBA FSM 3/75 (mirror, authenticity unconfirmed) | 2026-12-11 | 2028-12-11 | REQ-PF-021 / H-009 |
+| `density-altitude-isa-sea-level` | `15` | degrees C | FAA PHAK rule of thumb (no edition cited) | 2026-12-11 | 2028-12-11 | REQ-PF-092 / H-007 |
+| `density-altitude-isa-lapse` | `1.98` | degrees C per 1000 ft | FAA PHAK rule of thumb (no edition cited) | 2026-12-11 | 2028-12-11 | REQ-PF-092 / H-007 |
+| `density-altitude-ft-per-c` | `118.8` | ft per degrees C | FAA PHAK rule of thumb (no edition cited) | 2026-12-11 | 2028-12-11 | REQ-PF-092 / H-007 |
+| `density-altitude-high-threshold` | `5000` | ft | AeroDash software advisory; no external source cited | 2026-12-11 | 2028-12-11 | REQ-PF-092 / H-007 |
+| `estimation-takeoff-distance-per-roll` | `1.9` | 1 | REQ ratio labelled CAA SSL 07; no page cited | 2026-12-11 | 2028-12-11 | REQ-PF-005 / H-008 |
+| `estimation-landing-distance-per-roll` | `1.67` | 1 | REQ ratio labelled CAA SSL 07; no page cited | 2026-12-11 | 2028-12-11 | REQ-PF-023 / H-008 |
 
 > Occupant presets are **convenience shortcuts**, not authoritative masses. The
 > pilot always enters the actual or applicable standard mass. EASA standard-mass
@@ -42,7 +61,7 @@ diverge or an entry goes stale.
 Each object in `constants[]` carries:
 
 - `id` — unique kebab-case key.
-- `category` — grouping (`fuel-density`, `occupant-mass`).
+- `category` — grouping (`fuel-density`, `occupant-mass`, `safety-factor`).
 - `description` — what the value is and where it is used.
 - `value` — the value, mirrored from code (number or array). The gate fails if it drifts from code.
 - `unit` — physical unit.

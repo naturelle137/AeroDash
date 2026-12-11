@@ -11,7 +11,7 @@ import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.s
 import { resolveScalar } from '@/core/logic/weather-inputs'
 import { usePressureAltitudeInput } from './pressure-altitude-input'
 import { useRangeConfirmation } from './range-confirmation'
-import { TEMPERATURE_ADVISORY_C } from '@/core/logic/pressure-altitude'
+import { temperatureWarning } from '@/core/logic/entry-checks'
 import { assessPerformance, inspectTables, parseLookupNumber, type MassSource, type PerformanceAssessment } from '../services/poh-inspection'
 import { OPERATION_LABELS } from '../services/correction-source-messages'
 import { defaultSafetyFactors, emptyCorrectionInputs, presentCorrectedOperation } from '../services/corrected-distances'
@@ -75,8 +75,8 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   // Only a valid, explicitly entered value is judged; blank or invalid text keeps the existing input validation.
   const temperatureWarnings = computed(() => {
     const value = parseLookupNumber(temperatureResolved.value.value)
-    return value !== null && (temperatureC(value, temperatureResolved.value.unit) < TEMPERATURE_ADVISORY_C.min || temperatureC(value, temperatureResolved.value.unit) > TEMPERATURE_ADVISORY_C.max)
-      ? [`WARNING WARN-UI-001: Temperature ${value} ${temperatureResolved.value.unit} is outside the standard ${TEMPERATURE_ADVISORY_C.min}–${TEMPERATURE_ADVISORY_C.max} °C range. Check the value.`] : []
+    const warning = value === null ? null : temperatureWarning(value, temperatureResolved.value.unit)
+    return warning ? [warning] : []
   })
   const temperatureConfirmation = useRangeConfirmation(() => temperatureWarnings.value.length
     ? JSON.stringify([ctx.value.profile?.id ?? null, temperatureResolved.value]) : null)
@@ -296,7 +296,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
       pendingReason: !ready ? notReadyReason
         : !profile ? 'Select an aircraft profile.'
           : 'Choose the pressure-altitude method and enter the current conditions.',
-      lengthUnit: units.preferences.runwayDistance,
+      units: units.preferences,
       runway: runwayPresentation.value,
       operational: presentOperationalAssessment(sources.value, !ready ? notReadyReason : 'Select an aircraft profile.'),
       corrected: corrected.value,

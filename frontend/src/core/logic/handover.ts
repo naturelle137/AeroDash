@@ -56,7 +56,7 @@ export function parseHandoverFile(text: string): HandoverParseResult {
  * identical to the one the file was written for.
  */
 export function handoverMismatch(
-  file: HandoverFile,
+  file: Pick<HandoverFile, 'aircraft' | 'massBalance'>,
   aircraft: { registration: string; stations: readonly { name: string; unit: string }[]; categories: readonly string[] },
 ): string | null {
   if (file.aircraft.registration.trim().toUpperCase() !== aircraft.registration.trim().toUpperCase()) {

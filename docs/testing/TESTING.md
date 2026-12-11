@@ -48,3 +48,6 @@ Screenshots and traces are attached in `frontend/playwright-report/offline/`; CI
 as `offline-workflow-evidence`. These fixtures prove software wiring only, not
 POH/AFM accuracy, aviation suitability or guaranteed browser storage retention.
 The older offline smoke covers same-document navigation only.
+
+`tests/offline-production/a11y.spec.ts` runs axe on Home, Fleet, the aircraft wizard's first step, Weather, Flight Prep with computed Performance and the open Briefing Pack preview, in light and dark at 390px and 1440px.
+Serious and critical violations fail the run unless listed with a reason in the spec's allowlist. An automated scan does not replace keyboard or screen reader checks.

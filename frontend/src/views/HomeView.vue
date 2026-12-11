@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppLogo from '@/shared/components/AppLogo.vue'
+import HelpLinks from '@/shared/components/HelpLinks.vue'
 
 const greeting = computed(() => {
   const h = new Date().getHours()
@@ -109,7 +110,6 @@ const modules: Module[] = [
           :key="mod.id"
           :to="mod.path"
           class="module-card module-card--active"
-          :aria-label="`Open ${mod.label}`"
         >
           <div class="module-card__icon" aria-hidden="true">
             <!-- M&B icon -->
@@ -148,6 +148,11 @@ const modules: Module[] = [
           </div>
         </RouterLink>
       </div>
+    </section>
+
+    <section aria-labelledby="help-heading" data-testid="home-help">
+      <h2 id="help-heading" class="section-title">Help</h2>
+      <HelpLinks />
     </section>
 
     <!-- ─── Contribution entry point (REQ-SYS-017) ────────────────────────── -->
