@@ -4,7 +4,7 @@ import { onErrorCaptured, ref } from 'vue'
 const failed = ref(false)
 
 // Dev builds describe the source in words, production builds by Vue error code (5, 6).
-const EVENT_HANDLER = /event handler|#runtime-[56]$/
+const EVENT_HANDLER = /(?:event handler|#runtime-[56])$/
 
 // Returns nothing so the error still reaches the global handler, which logs name and type only.
 onErrorCaptured((_error, _instance, info) => {
