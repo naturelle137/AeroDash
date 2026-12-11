@@ -185,5 +185,5 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
     }
   }
 
-  return { warnings, qnhConfirmation, method, direct, directUnit, draft, effectiveDraft, qnhProvenance, notice, derivation, savedRunway, copiedFromRunway, elevationProvenance, resolution, revision, useRunwayElevation, snapshot, restore }
+  return { warnings, qnhConfirmation, method, direct, directUnit, draft, effectiveDraft, qnhResolved, qnhProvenance, notice, derivation, savedRunway, copiedFromRunway, elevationProvenance, resolution, revision, useRunwayElevation, snapshot, restore }
 }
