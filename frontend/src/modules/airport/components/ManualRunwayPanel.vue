@@ -136,8 +136,7 @@ if (!runway.loaded) runway.load()
   <form class="panel manual-runway" novalidate aria-labelledby="manual-runway-heading" @submit.prevent="runway.save()">
     <h2 id="manual-runway-heading">Manual runway</h2>
     <p class="provenance"><strong>User-entered — not validated against airport data.</strong></p>
-    <InputHelp label="Runway source">Copy declared distances, elevation and the current surface condition from official sources
-      (AIP/aerodrome chart, NOTAM). No airport database or online lookup is used.</InputHelp>
+    <InputHelp :label="infoTerm('runwaySource').label">{{ infoTerm('runwaySource').explanation }}</InputHelp>
     <p v-if="runway.storageError" role="alert" class="storage-error">{{ runway.storageError }}</p>
     <p v-if="runway.recentError" role="alert" class="storage-error">Recent runway declarations could not be read or saved. Existing data was not replaced; manual runway entry remains available.</p>
 
@@ -340,7 +339,7 @@ if (!runway.loaded) runway.load()
       </div>
       <p v-if="error('asda')" :id="describedBy('asda')" class="field-error">{{ error('asda') }}</p>
       <p v-if="error('asdaUnit')" :id="describedBy('asdaUnit')" class="field-error">{{ error('asdaUnit') }}</p>
-      <InputHelp label="ASDA">ASDA is stored and shown as declared. No accelerate-stop distance is calculated or compared.</InputHelp>
+      <InputHelp :label="infoTerm('asda').label">{{ infoTerm('asda').explanation }}</InputHelp>
       <div class="value-unit">
         <div class="field">
           <label for="manual-runway-slope">Declared runway slope (optional, %)</label>
@@ -378,8 +377,7 @@ if (!runway.loaded) runway.load()
       </div>
       <p v-if="error('fieldElevation')" :id="describedBy('fieldElevation')" class="field-error">{{ error('fieldElevation') }}</p>
       <p v-if="error('fieldElevationUnit')" :id="describedBy('fieldElevationUnit')" class="field-error">{{ error('fieldElevationUnit') }}</p>
-      <InputHelp label="Field elevation">Elevation above mean sea level; values below sea level are allowed. It is not pressure
-        altitude and is not used for the table lookup.</InputHelp>
+      <InputHelp :label="infoTerm('runwayFieldElevation').label">{{ infoTerm('runwayFieldElevation').explanation }}</InputHelp>
     </fieldset>
     </AdvancedSection>
 
