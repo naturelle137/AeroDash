@@ -338,7 +338,7 @@ describe('fuel plan with live M&B store', () => {
     await wrapper.get('#fe-method').setValue('direct')
     const arrival = () => wrapper.find('[aria-label="Estimated trip arrival"]')
     expect(arrival().exists()).toBe(false)
-    expect(wrapper.text()).toContain('explicit finite nonnegative Trip Fuel')
+    expect(wrapper.text()).toContain('explicit nonnegative Trip Fuel')
     expect(wrapper.find('#fe-consumption').exists()).toBe(false)
     await wrapper.get('#fe-direct-trip').setValue('20')
     expect(arrival().findAll('dd:not([data-testid="arrival-cg"])')[3]!.text()).toBe('20.0 kg')
@@ -409,7 +409,7 @@ describe('fuel plan with live M&B store', () => {
       expect(wrapper.find('[aria-label="Estimated trip arrival"]').exists()).toBe(true)
       await wrapper.get('#fe-direct-trip').setValue(raw)
       expect(wrapper.find('[aria-label="Estimated trip arrival"]').exists()).toBe(false)
-      expect(wrapper.text()).toContain('explicit finite nonnegative Trip Fuel')
+      expect(wrapper.text()).toContain('explicit nonnegative Trip Fuel')
     },
   )
   it('blocks direct planning for electric inventory', async () => {
@@ -465,7 +465,7 @@ describe('fuel plan with live M&B store', () => {
       store.lastResult!.takeoffCenterOfGravityPoint.moment = NaN
       await nextTick()
       expect(cg().exists()).toBe(false)
-      expect(wrapper.text()).toContain('finite and consistent')
+      expect(wrapper.text()).toContain('valid and consistent')
       await wrapper.get('#fe-method').setValue(method === 'direct' ? 'duration' : 'direct')
       expect(cg().exists()).toBe(false)
     },
@@ -477,6 +477,18 @@ describe('fuel plan with live M&B store', () => {
   ] as const)('shows the arrival CG in %s from the unrounded metre value (%s m -> %s)', (unit, m, expected) => {
     useLoadedUnitPreferences().set('resultArm', unit)
     expect(useFuelPlanning().arrivalCgDisplay(m)).toEqual({ value: expected, unit })
+  })
+  it('states the tank-load reason once and shows the burn path only with usable fuel', async () => {
+    const { store, wrapper } = await setup()
+    const burnPath = () => wrapper.find('[data-testid="trip-path"]')
+    expect(burnPath().text()).toBe('Burn path: Unavailable: Configure a valid fuel plan.')
+    store.updateStationWeight(0, NaN)
+    await nextTick()
+    expect(burnPath().exists()).toBe(false)
+    expect(wrapper.text().split('enter a tank load').length - 1).toBe(1)
+    store.updateStationWeight(0, 50)
+    await nextTick()
+    expect(burnPath().text()).toBe('Burn path: Unavailable: Configure a valid fuel plan.')
   })
   it.each(['m', 'in', 'ft'] as const)('labels the card and the briefing row with the %s arm selection', async (unit) => {
     const store = useMassBalanceStore()
@@ -788,7 +800,7 @@ describe('conservative fuel display rounding', () => {
     await wrapper.get('#fe-trip').setValue('13')
     await wrapper.get('#fe-reserve').setValue('7')
     const rows = Object.fromEntries(
-      wrapper.findAll('[aria-label="Fuel planning results"] dl:first-of-type dt').map((dt) => [dt.text().replace(/ ⓘ.*$/, ''), dt.element.nextElementSibling!.textContent!.trim()]),
+      wrapper.findAll('[aria-label="Fuel planning results"] dl:first-of-type dt').map((dt) => [dt.element.firstChild!.textContent!.trim(), dt.element.nextElementSibling!.textContent!.trim()]),
     )
     // 40 kg usable: endurance 342.857 min, trip 1.5166 kg, reserve 0.8166 kg, required 2.3333 kg, margin 37.6666 kg
     expect(rows['Total endurance']).toBe('342.8 min')

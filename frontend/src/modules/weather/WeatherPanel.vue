@@ -17,6 +17,14 @@ import { QNH_UNITS } from '@/core/logic/pressure-altitude'
 import { metarValues, type MetarValues } from './metar-values'
 
 const inputs = useWeatherInputsStore()
+const temperatureInput = ref<HTMLInputElement | null>(null)
+const clearable = computed(() => [inputs.temperature, inputs.wind.windDirection, inputs.wind.windSpeed, inputs.wind.gustSpeed, inputs.qnh.qnh].some(Boolean)
+  || Object.keys(inputs.sources).length > 0 || Object.values(inputs.verified).some(Boolean))
+function clearInputs(): void {
+  inputs.clear()
+  // The button disappears with the entries; keep keyboard focus in the form.
+  temperatureInput.value?.focus()
+}
 const props = defineProps<{ selection?: { location: string; time: number; forecast: MetarValues } | null }>()
 const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; observation: [value: { station: string; time: string; source?: 'manual METAR'; liquid: boolean; heavy?: boolean } | null]; apply: [field: WeatherField, values: MetarValues, source: string]; station: [value: string] }>()
 type TafSource = { station: string; issued: string; validFrom: string; validTo: string; wind: TafWind }
@@ -71,7 +79,7 @@ function useManualMetar(): void {
 }
 const icao = ref('')
 const tafView = ref<InstanceType<typeof TafView> | null>(null)
-const message = ref('Enter a station to retrieve METAR or TAF.')
+const message = ref('')
 const report = ref<{ raw: string; station: string; time: string; stale: boolean } | null>(null)
 const loading = ref(false)
 let expiry: ReturnType<typeof setTimeout> | undefined
@@ -167,7 +175,7 @@ async function check(): Promise<void> {
         <InputHelp label="Weather inputs">Enter temperature, wind and QNH once; Performance reuses them unless you set an override there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast start unverified. Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR, TAF and model wind directions are true; declare the runway heading reference in Performance and enter a magnetic variation yourself if it is magnetic. Verify all values with an authorised source. {{ infoTerm('windReference').explanation }}</InputHelp>
       </legend>
       <div class="grid">
-        <div class="value-unit"><label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
+        <div class="value-unit"><label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" ref="temperatureInput" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
         <div class="unit-field"><label class="sr-only" for="weather-temperature-unit">Weather temperature unit</label><select id="weather-temperature-unit" :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></div><WeatherVerify field="temperature" label="temperature" /></div>
         <div><label>Wind from (°, 1–360)<input id="weather-wind-direction" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label><WeatherVerify field="windDirection" label="wind direction" /></div>
         <div class="value-unit">
@@ -189,7 +197,7 @@ async function check(): Promise<void> {
       <p v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
         <template v-if="inputs.sourceOf(field)">{{ field }} source: {{ inputs.sourceOf(field) }} (retrieved)<template v-if="field === 'wind' && inputs.windFieldSource('windDirection')"> — wind direction is true (reference of METAR, TAF and model wind)</template></template>
       </p>
-      <button type="button" @click="inputs.clear()">Clear weather inputs</button>
+      <button v-if="clearable" type="button" @click="clearInputs">Clear weather inputs</button>
     </fieldset>
     <form @submit.prevent="check">
       <div class="help-head">
@@ -246,6 +254,8 @@ p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
 form { display: grid; gap: .4rem; }
 .entry { display: flex; flex-wrap: wrap; gap: .5rem; }
 .station-row { flex-wrap: wrap; }
+/* The empty live region stays mounted for announcements without taking a grid gap. */
+p[role="status"]:empty { position: absolute; }
 .station-row input { flex: 0 1 5.5rem; min-width: 4.5rem; }
 .station-row button { flex: 0 0 auto; padding-inline: .6rem; white-space: nowrap; }
 .taf-applicable { display: grid; gap: .5rem; justify-items: start; }

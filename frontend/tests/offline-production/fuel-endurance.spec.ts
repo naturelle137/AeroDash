@@ -130,7 +130,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   const results = page.getByRole('region', { name: 'Fuel planning results' })
   const arrival = page.getByRole('region', { name: 'Estimated trip arrival', exact: true })
   await expect(card.getByTestId('usable-fuel')).toHaveText(
-    'Usable fuel ⓘ 40.0 kg · unusable 10.0 kg excluded',
+    'Usable fuel 40.0 kg · unusable 10.0 kg excluded',
     { useInnerText: true },
   )
   await card.getByLabel('Planning method').selectOption('duration')
@@ -227,7 +227,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   for (const invalid of ['', '-1', 'NaN', 'Infinity', '0x10', '1e2', '1kg', '9'.repeat(400)]) {
     await direct.fill(invalid)
     await expect(arrival).toHaveCount(0)
-    await expect(card).toContainText('explicit finite nonnegative Trip Fuel')
+    await expect(card).toContainText('explicit nonnegative Trip Fuel')
   }
   await direct.fill('0')
   await expect(arrival.locator('dd:not([data-testid="arrival-cg"])')).toHaveText([
@@ -561,7 +561,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   await tank.fill('60')
   await tank.blur()
   await expect(
-    page.getByRole('alert').filter({ hasText: /Invalid input: Synthetic tank \(LOOKUP_OUT_OF_RANGE\)/ }),
+    page.getByRole('alert').filter({ hasText: /Invalid input: Synthetic tank — Fuel moment table must cover/ }),
   ).toBeVisible()
   await expect(arrival).toHaveCount(0)
   await expect(card.getByTestId('arrival-cg')).toHaveCount(0)
@@ -578,7 +578,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   // A table that does not cover u = 0 blocks M&B (no invented origin) and thus arrival.
   await choose('D-BADT')
   await expect(
-    page.getByRole('alert').filter({ hasText: /Invalid input: Synthetic tank \(LOOKUP_OUT_OF_RANGE\)/ }),
+    page.getByRole('alert').filter({ hasText: /Invalid input: Synthetic tank — Fuel moment table must cover/ }),
   ).toBeVisible()
   await method.selectOption('direct')
   await direct.fill('10')

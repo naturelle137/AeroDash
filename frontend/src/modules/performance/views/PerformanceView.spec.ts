@@ -41,13 +41,10 @@ it('formats supported ranges without rounding lookup boundaries', async () => {
   const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
   await flushPromises()
   await view.get('select').setValue(profile.id)
-  const rows = view.findAll('.bounds tbody tr')
-  expect(rows).toHaveLength(4)
-  for (const row of rows) {
-    expect(row.findAll('td').map((cell) => cell.text())).toEqual([
-      '800.1 to 999.9 kg', '0.0 to 2000.0 ft', '0.0 to 20.0 °C',
-    ])
-  }
+  expect(view.get('.bounds caption').text()).toBe('All four tables')
+  expect(view.findAll('.bounds tbody td').map((cell) => cell.text())).toEqual([
+    '800.1 to 999.9 kg', '0.0 to 2000.0 ft', '0.0 to 20.0 °C',
+  ])
   await fillLookup(view, '999.96', '1999.96', '19.96')
   expect(results(view).exists()).toBe(true)
   await field(view, 'Mass (kg)').setValue('999.97')
@@ -69,6 +66,39 @@ it('formats supported ranges without rounding lookup boundaries', async () => {
   expect(results(view).exists()).toBe(true)
 })
 
+function mountWith(profile = testPohAircraft()) {
+  const fleet = useFleetStore()
+  fleet.profiles = [profile]
+  fleet.fleetLoadState = 'READY'
+  vi.spyOn(fleet, 'loadAll').mockResolvedValue()
+  const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
+  return { view, select: async () => { await flushPromises(); await view.get('select').setValue(profile.id) } }
+}
+
+it('keeps one range block per table when one table differs', async () => {
+  const profile = testPohAircraft()
+  for (const point of profile.performanceProfiles![0]!.dataPoints) {
+    if (point.temperature === 20) point.temperature = 25
+  }
+  const { view, select } = mountWith(profile)
+  await select()
+  expect(view.find('.bounds caption').exists()).toBe(false)
+  const rows = view.findAll('.bounds tbody tr')
+  expect(rows).toHaveLength(4)
+  expect(rows.filter((row) => row.text().includes('0.0 to 25.0 °C'))).toHaveLength(1)
+  expect(rows.filter((row) => row.text().includes('0.0 to 20.0 °C'))).toHaveLength(3)
+})
+
+it('opens the closed supported-ranges fold only when an entry is outside a range', async () => {
+  const { view, select } = mountWith()
+  await select()
+  const fold = () => view.findAll('details').find((item) => item.get('summary').text().startsWith('Supported table ranges'))!
+  await fillLookup(view, '900', '1000', '10')
+  expect(fold().element.open).toBe(false)
+  await field(view, 'Pressure altitude').setValue('2100')
+  expect(fold().element.open).toBe(true)
+})
+
 it('uses persisted profiles and immediately clears results on numeric, selection and profile changes', async () => {
   const fleet = useFleetStore()
   fleet.profiles = [testPohAircraft(), { ...testPohAircraft(), id: '00000000-0000-4000-a000-000000000429', status: 'draft' }]
@@ -83,7 +113,7 @@ it('uses persisted profiles and immediately clears results on numeric, selection
   expect(results(view).text()).toContain('1000 ft, entered directly')
   await field(view, 'Mass (kg)').setValue('')
   expect(view.find('[aria-label="Base performance distances"]').exists()).toBe(false)
-  expect(view.text()).toContain('finite mass')
+  expect(view.text()).toContain('Enter a mass in kg.')
   await field(view, 'Mass (kg)').setValue('900')
   fleet.profiles[0]!.performanceProfiles = []
   await flushPromises()
@@ -174,7 +204,7 @@ async function fillDerived(view: VueWrapper, qnh: string, qnhUnit: string, eleva
 
 it('blocks computation until a pressure-altitude method is chosen', async () => {
   const view = await mountReady()
-  expect(view.get('[role="alert"]').text()).toContain('Choose how pressure altitude is provided')
+  expect(view.get('[role="alert"]').text()).toContain('Choose a pressure altitude source.')
   expect(results(view).exists()).toBe(false)
 })
 
@@ -211,10 +241,11 @@ it('keeps the direct entry untouched across method changes and clears results on
 })
 
 it.each([
-  ['', 'hPa', '0', 'ft', 'finite decimal'],
+  ['', 'hPa', '', 'ft', 'Enter QNH and field elevation.'],
+  ['', 'hPa', '0', 'ft', 'Enter QNH.'],
   ['1013', '', '0', 'ft', 'Select the QNH unit'],
   ['849', 'hPa', '0', 'ft', 'outside the supported 850–1100 hPa'],
-  ['1013', 'hPa', 'Infinity', 'ft', 'finite decimal'],
+  ['1013', 'hPa', 'Infinity', 'ft', 'as a decimal'],
   ['1013', 'hPa', '0', '', 'ft or m'],
   ['1013', 'hPa', '-1501', 'ft', 'outside the supported'],
 ])('blocks invalid derived input QNH %j %s elevation %j %s', async (qnh, qnhUnit, elevation, elevationUnit, message) => {
@@ -411,4 +442,15 @@ it.each(['takeoff', 'landing'])('offers a minus-capable keyboard for %s headwind
   for (const name of ['headwind', 'slope']) {
     expect(view.get(`#performance-${operation}-${name}`).attributes('inputmode')).toBe('text')
   }
+})
+
+it('puts the profile select first, links Fleet in one line and keeps the verification limit', async () => {
+  const view = await mountReady()
+  expect(view.get('header').findAll('p:not(.eyebrow)').map((item) => item.text()))
+    .toEqual(['Uncorrected table distances from your aircraft tables, with no flight approval.'])
+  const section = view.get('[aria-labelledby="aircraft-heading"]')
+  expect(section.element.children[1]!.getAttribute('for')).toBe('performance-aircraft')
+  expect(section.find('router-link-stub[to="/fleet"]').exists()).toBe(true)
+  expect(section.text()).toContain('Verified records user review, not aviation certification or operational validation')
+  expect(section.text()).not.toContain('Import an aircraft exchange JSON')
 })

@@ -17,6 +17,14 @@ describe('InfoPopover', () => {
     wrapper.unmount()
   })
 
+  it('draws the info icon instead of typing a font glyph', () => {
+    const wrapper = make()
+    expect(wrapper.get('button svg').attributes('aria-hidden')).toBe('true')
+    expect(wrapper.get('button').text()).toBe('')
+    expect(wrapper.html()).not.toContain('ⓘ')
+    wrapper.unmount()
+  })
+
   it('distinguishes repeated terms by context', () => {
     const wrapper = mount(InfoPopover, { props: { term: 'safetyFactor', context: 'takeoff' } })
     expect(wrapper.get('button').attributes('aria-label')).toBe('takeoff: Safety factor info')

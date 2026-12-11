@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import PressureAltitudeFieldset from './PressureAltitudeFieldset.vue'
@@ -14,7 +14,7 @@ import type { PerformanceStep } from '../composables/performance-step'
 
 // Without a Weather card on the page (standalone lookup) the override fields start open and carry no Weather link.
 const props = defineProps<{ step: PerformanceStep; canCompute: boolean; weatherOnPage?: boolean }>()
-const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, safetyFactors, showPaErrors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment, aircraftId } = props.step
+const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, safetyFactors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment, aircraftId } = props.step
 const validationNotifications = computed(() => useNotificationsStore().byModule.performance.filter(note => note.id === 'ERR-SYS-001'))
 const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfaceFactor', 'surfaceAddend', 'surfaceSource', 'slopeFactor', 'slopeAddend', 'slopeSource'] as const
 const hasManualCorrections = (operation: 'takeoff' | 'landing') => MANUAL_CORRECTION_KEYS.some(key => String(corrections[operation][key] ?? '').trim() !== '')
@@ -46,6 +46,10 @@ const correctionsActive = computed(() => OPERATIONS.some(op => hasManualCorrecti
 const correctionsHint = computed(() => OPERATIONS.map(op => `${OPERATION_TITLES[op]}: POH ${hasManualCorrections(op) ? 'entered' : 'none'}, safety ${safetyFactorText(op)}`).join(' · '))
 // Without a base distance the uncorrected group already states why; repeating it per operation adds only text.
 const shownCorrected = computed(() => presentation.value.corrected.filter(item => presentation.value.groups.some(group => group.id === item.operation && group.status === 'success')))
+const hasBaseDistances = computed(() => presentation.value.groups.some(group => group.status === 'success'))
+// Latched: the fold must not close on the pilot when a later entry withdraws the distances and states why inside.
+const distancesSeen = ref(false)
+watch(hasBaseDistances, (has) => { if (has) distancesSeen.value = true }, { immediate: true })
 const obstacleWarning = computed(() => presentation.value.notifications.find(note => note.id === 'WARN-PF-001'))
 // WARN-PF-001 renders at the obstacle entry, WARN-PF-002 beside each operation's safety factor, and range and extrapolation warnings beside their values.
 // With Weather on the page the single used-value line carries the missing-input hint and link.
@@ -61,8 +65,10 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
     <slot name="masses" />
     <p v-for="note in validationNotifications" :key="note.id" role="alert" :data-notification="note.id"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ note.message }}</p>
     <div class="used-value">
-      <p id="performance-temperature-used">Temperature used: <strong>{{ temperatureResolved.value.trim() ? `${temperatureResolved.value.trim()} ${temperatureResolved.unit}` : 'Not entered' }}</strong><template v-if="missingInWeather"> · <WeatherLink target="weather-temperature">Edit temperature in Weather</WeatherLink></template></p>
-      <InfoPopover term="temperature" />
+      <div class="help-head">
+        <p id="performance-temperature-used">Temperature used: <strong>{{ temperatureResolved.value.trim() ? `${temperatureResolved.value.trim()} ${temperatureResolved.unit}` : 'Not entered' }}</strong><template v-if="missingInWeather"> · <WeatherLink target="weather-temperature">Edit temperature in Weather</WeatherLink></template></p>
+        <InfoPopover term="temperature" />
+      </div>
       <p v-if="!missingInWeather" id="performance-temperature-source" class="source-note">{{ temperatureProvenance }}</p>
       <WeatherLink v-if="weatherOnPage && !missingInWeather" target="weather-temperature">Edit temperature in Weather</WeatherLink>
     </div>
@@ -75,10 +81,11 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <label>Temperature ({{ temperatureUnit }})<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperatureResolved.source === 'weather' || temperatureResolved.source === 'metar' ? `${temperatureResolved.value} ${temperatureResolved.unit}` : ''" aria-describedby="performance-temperature-source" /></label>
       <label>Performance temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
     </AdvancedSection>
-    <PressureAltitudeFieldset :pa="step.pa" :show-errors="showPaErrors" :alert-shown="paAlertShown" />
-    <fieldset class="fields correction-inputs">
-      <legend>Wind and slope</legend>
-      <InfoPopover term="performanceCorrections" />
+    <PressureAltitudeFieldset :pa="step.pa" :alert-shown="paAlertShown" />
+    <fieldset class="fields correction-inputs" aria-labelledby="performance-wind-legend">
+      <legend class="help-head"><span id="performance-wind-legend">Wind and slope</span>
+        <InfoPopover term="performanceCorrections" />
+      </legend>
       <p v-for="line in usedLines" :key="line.operations" class="used-headwind">
         <strong>{{ line.label }}</strong> <span :data-headwind-used="line.operations">Headwind used: <strong>{{ line.headwind }}</strong></span>;
         slope: <strong>{{ line.slope }}</strong>
@@ -183,14 +190,19 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
           <ul class="scope"><li v-for="note in item.notes" :key="note">{{ note }}</li></ul>
         </template>
       </section>
-      <AdvancedSection summary="Uncorrected table distances" :start-open="!presentation.corrected.some(item => item.status === 'applied')">
-      <p v-if="presentation.groups.some(group => group.status === 'success')">Base distances are uncorrected table values without operational factors or runway assessment.</p>
-      <div v-for="group in presentation.groups" :key="group.id" class="group" :data-group="group.id"
+      <!-- Flight Prep only: nothing to show before the first distances. The key re-applies start-open when they appear. -->
+      <AdvancedSection :key="String(!!weatherOnPage && distancesSeen)" summary="Uncorrected table distances" :start-open="(!weatherOnPage || distancesSeen) && !presentation.corrected.some(item => item.status === 'applied')">
+      <p v-if="hasBaseDistances">Base distances are uncorrected table values without operational factors or runway assessment.</p>
+      <div v-for="(group, index) in presentation.groups" :key="group.id" class="group" :data-group="group.id"
         :aria-label="`${group.title} raw distances`" role="group">
         <h3>{{ group.title }} base distances (uncorrected)</h3>
         <p v-if="group.mass">Mass: {{ group.mass }}</p>
-        <p v-if="group.status === 'blocked'" :role="presentation.status === 'blocked' ? undefined : 'alert'">{{ group.title }} unavailable{{ group.massUnavailable && $slots.masses ? ' – see Masses used' : `: ${group.reason}` }}</p>
-        <p v-else-if="group.status === 'not-computed'">Not computed.</p>
+        <div v-if="group.status !== 'success'" :class="{ 'help-head': presentation.status !== 'assessed' && index === presentation.groups.length - 1 }">
+          <p v-if="group.status === 'blocked'" :role="presentation.status === 'blocked' ? undefined : 'alert'">{{ group.title }} unavailable{{ group.massUnavailable && $slots.masses ? ' – see Masses used' : `: ${group.reason}` }}</p>
+          <p v-else>Not computed.</p>
+          <!-- Without a result no group has rows, so the scope help closes the last group's line. -->
+          <InputHelp v-if="presentation.status !== 'assessed' && index === presentation.groups.length - 1" label="Uncorrected distances scope">{{ presentation.scope.join(' ') }}</InputHelp>
+        </div>
         <dl v-else class="distances">
           <div v-for="row in group.rows" :key="row.label">
             <dt>{{ row.label }}</dt>
@@ -201,7 +213,6 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
         <ul v-if="presentation.status === 'assessed'" class="scope">
           <li v-for="line in presentation.scope" :key="line">{{ line }}</li>
         </ul>
-        <InputHelp v-else label="Uncorrected distances scope">{{ presentation.scope.join(' ') }}</InputHelp>
       </AdvancedSection>
     </section>
   </form>
@@ -218,6 +229,7 @@ button:disabled { opacity: .5; cursor: default; }
 p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
 .results { display: grid; gap: .75rem; }
 .used-value { display: grid; gap: .25rem; justify-items: start; }
+.used-value > .help-head { justify-self: stretch; }
 .used-headwind { grid-column: 1 / -1; }
 .group { border: 1px solid var(--color-border); border-radius: 8px; padding: .75rem 1rem; display: grid; gap: .5rem; }
 h3 { margin: 0; }

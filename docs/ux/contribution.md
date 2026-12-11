@@ -36,7 +36,7 @@ three large buttons stacked vertically (mobile) or in a 3-column grid
 (§5).
 
 Each button has: icon, label, one-sentence plain-language description,
-and an info control (`InfoPopover`, ⓘ, at least 44 px) that reveals the tooltip body on click, tap or keyboard and closes on Escape. Activating it never selects the channel.
+and an info control (`InfoPopover`, drawn info icon, at least 44 px) that reveals the tooltip body on click, tap or keyboard and closes on Escape. Activating it never selects the channel.
 
 | ID | Label | One-sentence description | Tooltip body |
 | --- | --- | --- | --- |

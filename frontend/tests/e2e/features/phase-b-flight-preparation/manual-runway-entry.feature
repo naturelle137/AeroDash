@@ -84,11 +84,11 @@ Feature: Offline manual runway entry
 
     Examples:
       | tora     | lda | ldaUnit | message                                   |
-      |          | 700 | m       | Enter TORA as a finite decimal number.    |
+      |          | 700 | m       | Enter TORA as a decimal number.    |
       | 0        | 700 | m       | TORA must be greater than zero.           |
       | -800     | 700 | m       | TORA must be greater than zero.           |
-      | Infinity | 700 | m       | Enter TORA as a finite decimal number.    |
-      | 800      | NaN | m       | Enter LDA as a finite decimal number.     |
+      | Infinity | 700 | m       | Enter TORA as a decimal number.    |
+      | 800      | NaN | m       | Enter LDA as a decimal number.     |
       | 800      | 700 |         | Select the LDA unit (m or ft).            |
 
   Scenario Outline: Declare airport name, ASDA and slope and copy the slope only on request

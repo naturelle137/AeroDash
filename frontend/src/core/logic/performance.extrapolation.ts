@@ -260,7 +260,7 @@ export function resolveExtrapolatedDistance(
     return {
       state: 'blocked',
       reason: 'invalid_input',
-      message: 'baseDistance and all conditions must be finite numbers.',
+      message: 'baseDistance and all conditions must be valid numbers.',
       assessment: null,
     }
   }

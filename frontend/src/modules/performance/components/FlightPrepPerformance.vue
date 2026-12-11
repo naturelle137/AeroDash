@@ -23,6 +23,12 @@ defineEmits<{ windCompared: [complete: boolean] }>()
 const massUnit = useLoadedUnitPreferences()
 const shownMass = (kg: number) => `${formatNumberUp(massToDisplay(kg, massUnit.preferences.resultMass))} ${massUnit.preferences.resultMass}`
 const { tables, rangeAttention, inputKey, manualConfiguration } = props.step
+// The takeoff reason already stands in the line above; the shared mass source keeps it for other readers.
+const landingReason = computed(() => {
+  const { takeoff, landing } = props.context
+  if (landing.status === 'ready') return ''
+  return takeoff.status === 'ready' ? landing.reason : landing.reason.replace(` ${takeoff.reason}`, '')
+})
 // Open while the form holds an entry, a saved declaration or an error so nothing feeding the runway comparison is hidden.
 const runway = useManualRunwayStore()
 if (!runway.loaded) runway.load()
@@ -54,7 +60,7 @@ const runwayActive = computed(() => !!runway.saved || !!runway.storageError || r
             <div>
               <dt>Landing mass (LR, LD)</dt>
               <dd v-if="context.landing.status === 'ready'">{{ shownMass(context.landing.massKg) }} — {{ context.landing.origin }}</dd>
-              <dd v-else class="unavailable">Unavailable: {{ context.landing.reason }}</dd>
+              <dd v-else class="unavailable">Unavailable: {{ landingReason }}</dd>
             </div>
           </dl>
         </template>
@@ -85,8 +91,6 @@ h3 { margin: 0 0 .75rem; }
 dt { font-weight: 600; }
 dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
 .unavailable { padding-left: .5rem; border-left: 4px solid var(--color-warning, #ba7b24); }
-/* The fold summary already names the table. */
-.ranges-fold :deep(.bounds h3) { display: none; }
 /* The fold already frames the form; a second border and padding would squeeze it on narrow screens. */
 .runway-fold :deep(.manual-runway) { padding: 0; border: 0; }
 a { color: var(--color-primary); text-decoration: underline; }

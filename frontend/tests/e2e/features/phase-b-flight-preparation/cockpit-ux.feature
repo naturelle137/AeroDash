@@ -61,7 +61,7 @@ Feature: Clear flight preparation guidance
     And the pilot starts a new flight preparation
     When the pilot selects aircraft "D-ECSM"
     Then each Flight Prep section shows at most its budgeted fields and words
-    And no help toggle in Flight Prep Performance or Weather sits on a row of its own
+    And no help toggle in Flight Prep Fuel, Performance or Weather sits on a row of its own
     And the fuel section with duration planning chosen stays within its budget
     Examples:
       | width |
@@ -119,7 +119,11 @@ Feature: Clear flight preparation guidance
     Then every load station shows its steppers beside a centred mass field
     Examples:
       | width |
+      | 320   |
       | 390   |
+      | 900   |
+      | 1024  |
+      | 1100  |
       | 1440  |
 
   Scenario Outline: An active obstacle entry cannot be hidden

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import {
   PA_ELEVATION_UNITS,
   QNH_UNITS,
@@ -9,16 +10,23 @@ import InputHelp from './InputHelp.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 
-const props = defineProps<{ pa: ReturnType<typeof usePressureAltitudeInput>; showErrors: boolean; alertShown?: boolean }>()
+const props = defineProps<{ pa: ReturnType<typeof usePressureAltitudeInput>; alertShown?: boolean }>()
 // Destructured refs so the template unwraps them; the composable instance itself is not reactive.
 const { warnings, qnhConfirmation, qnhProvenance, effectiveDraft, method, direct, directUnit, draft, derivation, savedRunway, notice, elevationProvenance, useRunwayElevation } = props.pa
 
+const qnhEmpty = computed(() => !effectiveDraft.value.qnh.trim())
+const elevationEmpty = computed(() => !draft.elevation.trim())
+// An empty field is named once in the prompt, never as a red error.
+const prompt = computed(() => {
+  const missing = [qnhEmpty.value && 'QNH', elevationEmpty.value && 'field elevation'].filter(Boolean)
+  return missing.length ? `Enter ${missing.join(' and ')}.` : ''
+})
+
 function paError(field: PressureAltitudeField): string | undefined {
   const result = derivation.value
-  if (result.status !== 'invalid') return undefined
-  // Once the pilot starts typing a number, every missing or invalid part is named.
-  const started = draft.qnh !== '' || draft.elevation !== ''
-  return props.showErrors || started ? result.errors[field] : undefined
+  if (result.status !== 'invalid' || (qnhEmpty.value && elevationEmpty.value)) return undefined
+  if ((field === 'qnh' && qnhEmpty.value) || (field === 'elevation' && elevationEmpty.value)) return undefined
+  return result.errors[field]
 }
 </script>
 
@@ -47,7 +55,7 @@ function paError(field: PressureAltitudeField): string | undefined {
     <section v-if="method === 'qnh-elevation'" aria-label="QNH and field elevation">
       <InfoPopover term="qnh" />
       <div class="fields">
-        <div class="value-unit"><label for="pa-qnh">QNH<input id="pa-qnh" v-model="draft.qnh" type="text" inputmode="decimal" :placeholder="draft.qnh === '' && draft.qnhUnit === effectiveDraft.qnhUnit ? effectiveDraft.qnh : ''" :aria-invalid="!!paError('qnh')" aria-describedby="pa-qnh-source" /></label>
+        <div class="value-unit"><label for="pa-qnh">QNH<input id="pa-qnh" v-model="draft.qnh" type="text" inputmode="decimal" :placeholder="draft.qnh === '' && draft.qnhUnit === effectiveDraft.qnhUnit ? effectiveDraft.qnh : ''" :aria-invalid="!!paError('qnh')" :aria-describedby="qnhEmpty ? 'pa-prompt' : 'pa-qnh-source'" /></label>
         <div class="field unit-field">
           <label class="sr-only" for="pa-qnh-unit">QNH unit</label>
           <select id="pa-qnh-unit" v-model="draft.qnhUnit" :aria-invalid="!!paError('qnhUnit')">
@@ -64,12 +72,11 @@ function paError(field: PressureAltitudeField): string | undefined {
           </select>
         </div>
       </div></div>
-      <p id="pa-qnh-source" class="source-note">QNH used: {{ effectiveDraft.qnh.trim() || 'not entered' }} {{ effectiveDraft.qnhUnit }}. {{ qnhProvenance }}</p>
+      <p v-if="!qnhEmpty" id="pa-qnh-source" class="source-note">QNH used: {{ effectiveDraft.qnh.trim() }} {{ effectiveDraft.qnhUnit }}. {{ qnhProvenance }}</p>
       <p v-for="field in (['qnh', 'qnhUnit', 'elevation', 'elevationUnit'] as const)" v-show="paError(field)" :key="field" class="field-error">{{ paError(field) }}</p>
 
-      <button type="button" class="secondary" :disabled="!savedRunway" @click="useRunwayElevation()">
+      <button v-if="savedRunway" type="button" class="secondary" @click="useRunwayElevation()">
         Use saved manual runway elevation</button>
-      <p v-if="!savedRunway">No saved, unchanged manual runway is available to copy from.</p>
       <p v-if="notice" role="status">{{ notice }}</p>
       <p v-if="draft.elevation">Field elevation source: {{ elevationProvenance }}</p>
       <div v-for="warning in warnings" :key="warning" role="alert" class="range-warning">
@@ -81,6 +88,7 @@ function paError(field: PressureAltitudeField): string | undefined {
         <p>Derived pressure altitude: <strong>{{ derivation.displayPressureAltitudeFt }} ft</strong></p>
 
       </div>
+      <p v-else-if="prompt" id="pa-prompt">{{ prompt }}</p>
       <p v-else>No derived pressure altitude. Enter QNH and field elevation with units.</p>
       <details class="method-limits"><summary>Method: ICAO/WMO standard-atmosphere QNH relationship</summary><p>
         Pressure altitude equals field elevation plus the standard-atmosphere pressure altitude of QNH,
@@ -110,7 +118,6 @@ input, select, button { font: inherit; padding: .75rem; min-height: 44px; border
 .choice { display: flex; align-items: center; gap: .5rem; min-height: 44px; padding: .5rem; cursor: pointer; }
 .choice input { min-height: 24px; }
 .secondary { justify-self: start; font-weight: 500; cursor: pointer; }
-button:disabled { opacity: .5; cursor: default; }
 .field-error { color: var(--color-error, #b3261e); margin: 0; }
 .derived strong { font-size: 1.25rem; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }

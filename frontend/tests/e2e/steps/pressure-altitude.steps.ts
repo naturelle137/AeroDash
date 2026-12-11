@@ -20,7 +20,7 @@ Then('raw distances are refused until a pressure-altitude method is chosen', asy
   await expect(radio(page, 'Enter pressure altitude directly')).not.toBeChecked()
   await expect(radio(page, 'Derive from QNH and field elevation')).not.toBeChecked()
 
-  await expect(page.getByRole('alert')).toContainText('Choose how pressure altitude is provided')
+  await expect(page.getByRole('alert')).toContainText('Choose a pressure altitude source.')
   await expect(result(page)).toHaveCount(0)
 })
 
@@ -96,6 +96,19 @@ Then('no derived pressure altitude is shown and the pilot is told {string}', asy
   const path = $testInfo.outputPath(`pressure-altitude-invalid-${$testInfo.title.replace(/\W+/g, '-').slice(-40)}.png`)
   await qnhSection(page).screenshot({ path })
   await $testInfo.attach('Refused derivation', { path, contentType: 'image/png' })
+})
+
+Then('the pilot is asked only to {string}', async ({ page, $testInfo }, prompt: string) => {
+  const section = qnhSection(page)
+  await expect(section.getByText(prompt, { exact: true })).toBeVisible()
+  await expect(section.locator('.field-error:visible')).toHaveCount(0)
+  await expect(section.locator('[aria-invalid="true"]')).toHaveCount(0)
+  await expect(section.getByRole('button', { name: 'Use saved manual runway elevation', exact: true })).toHaveCount(0)
+  await expect(derived(page)).toHaveCount(0)
+  expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+  const path = $testInfo.outputPath(`pressure-altitude-prompt-${page.viewportSize()!.width}-${prompt.replace(/\W+/g, '-')}.png`)
+  await section.screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach(prompt, { path, contentType: 'image/png' })
 })
 
 Then('the pilot is warned {string}', async ({ page }, id: string) => {

@@ -18,7 +18,7 @@ export function parseOperatingCost(raw: string): OperatingCostParse {
   const parsed = parseDecimalText(text, true)
   if (parsed.status === 'ambiguous') return { ok: false, error: ambiguousCommaMessage(text, 'operating cost')! }
   if (!DECIMAL.test(text)) return { ok: false, error: 'Enter a number, for example 185.50.' }
-  if (parsed.status !== 'ok') return { ok: false, error: 'Enter a finite number.' }
+  if (parsed.status !== 'ok') return { ok: false, error: 'Enter a number.' }
   return { ok: true, value: parsed.value }
 }
 

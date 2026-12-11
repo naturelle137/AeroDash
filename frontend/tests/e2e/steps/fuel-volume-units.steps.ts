@@ -125,7 +125,8 @@ When('the pilot loads {int} L in the tank', async ({ page }, quantity: number) =
 })
 
 Then('volume conversion is unavailable for the tank with the Fleet editor reason', async ({ page }) => {
-  await expect(page.getByTestId('trip-path')).toContainText('Unavailable: Synthetic tank: permissible fuel types differ in density, so a volume quantity cannot be converted to mass. Set a single fuel type or a mass unit (kg/lb) for this tank in the Fleet editor.')
+  await expect(fuel(page).getByRole('status').filter({ hasText: 'Synthetic tank: permissible fuel types differ in density, so a volume quantity cannot be converted to mass. Set a single fuel type or a mass unit (kg/lb) for this tank in the Fleet editor.' })).toHaveCount(1)
+  await expect(page.getByTestId('trip-path')).toHaveCount(0)
 })
 
 Then('mixed density evidence is captured at {int} pixels', async ({ page, $testInfo }, width: number) => {
