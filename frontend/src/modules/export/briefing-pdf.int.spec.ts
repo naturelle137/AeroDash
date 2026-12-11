@@ -65,6 +65,7 @@ describe('Briefing Pack PDF download', () => {
   it('blocks the download until the unverified-data gate is acknowledged, then carries snapshot text and markers (REQ-DOC-002, REQ-DOC-003)', async () => {
     const input = source()
     input.weather = [{ label: 'Temperature', value: '12 °C [UNVERIFIED]', source: 'METAR TEST observed 2026-01-01T12:00Z' }, { label: 'QNH', value: 'Unavailable', source: 'Unavailable' }]
+    input.advisory = { status: { verdict: 'No-Go', severity: 'CRITICAL' }, unavailable: ['Wind limits'] }
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     buttonByText('Download PDF').click()
@@ -87,6 +88,9 @@ describe('Briefing Pack PDF download', () => {
     expect(text).toContain('[UNVERIFIED]')
     expect(strip(text)).toContain(strip('METAR TEST observed 2026-01-01T12:00Z'))
     expect(text).toContain('Unavailable')
+    expect(strip(text)).toContain(strip('Overall status: No-Go - highest active severity CRITICAL.'))
+    expect(strip(text)).toContain(strip('Unavailable assessments: Wind limits.'))
+    expect(strip(text)).toContain(strip('not flight approval'))
     expect(strip(text)).toContain(strip('Calculation based on unverified external data. Pilot in Command assumes full responsibility.'))
     expect(strip(text)).toContain(strip('NO CERTIFIED AVIATION DEVICE'))
     expect(strip(text)).toContain(strip('Loading envelope chart could not be embedded'))
