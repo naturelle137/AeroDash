@@ -10,6 +10,7 @@ import {
 } from '@/modules/aircraft/services/data-rights.service'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import { useTrainingStore } from '@/modules/training/training.store'
 import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
 import { useModalFocus } from '@/shared/composables/useModalFocus'
@@ -21,6 +22,7 @@ const fleetStore = useFleetStore()
 const sessionStore = useSessionPersistenceStore()
 const draftStore = useFlightPrepDraftStore()
 const manualRunwayStore = useManualRunwayStore()
+const trainingStore = useTrainingStore()
 
 const lockStore = useAppLockStore()
 const lockPasscode = ref('')
@@ -222,6 +224,7 @@ async function onConfirmWipe(): Promise<void> {
     // runway as saved/current. Re-reading (not blanking) keeps a partial
     // failure accurate: a record whose key could not be removed is still shown.
     manualRunwayStore.load()
+    trainingStore.load()
     lockStore.reload()
     busy.value = false
   }

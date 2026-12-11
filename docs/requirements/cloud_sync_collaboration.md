@@ -10,7 +10,9 @@ fields do not implement identity or network sharing.
 The briefing pack can be labelled as an unapproved student handover copy for
 local print or PDF. The printed copy is a read-only snapshot. A separate editable handover
 file moves typed entries between devices. Neither is a role check, review record
-or authenticated counter-signature.
+or authenticated counter-signature. The separate offline instructor review
+(REQ-SC-029 to REQ-SC-035) adds those for one student and instructor exchanging
+files; it does not implement accounts or the organization roles of REQ-SC-004.
 
 Future remote changes are subject to the [pre-sync engineering gate](../architecture/adr/014-pre-sync-privacy-gate.md).
 That prerequisite is not a completed DPIA or approval of a lawful basis; #285
@@ -162,7 +164,7 @@ When connectivity returns or the app is upgraded, the system shall retain existi
 
 ### REQ-SC-023: Unapproved local handover copy
 
-When the user selects the student handover label, the briefing pack shall identify the copy as unapproved and state that instructor review and authenticated counter-signature are not recorded by AeroDash.
+When the user selects the student handover label for a plan without a valid counter-signature, the briefing pack shall identify the copy as unapproved and state that no valid instructor counter-signature is recorded.
 
 **Status:** Implemented. Tests: `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/happy-path.feature`.
 
@@ -195,3 +197,54 @@ When the user opens a handover file for the loaded aircraft, the system shall va
 If a handover file is invalid, oversize, newer than this build, contains an approval field, or does not match the loaded aircraft's registration, station names and units, and category, the system shall import nothing and state the reason.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/handover.spec.ts` (invalid, oversize, newer version, approval fields, layout mismatch), `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts` (refusal reason shown, entries unchanged).
+
+### REQ-SC-029: Training role
+
+While the training role is not Student, the system shall not create a review submission, and while it is not Instructor, the system shall not record a counter-signature or return.
+
+Roles and names are self-declared on each device. A device never counter-signs or returns a submission it made itself, also after a role change.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/training-review.spec.ts`.
+
+### REQ-SC-030: Review submission
+
+When a student submits a preparation, the system shall save a file holding the loading, fuel or energy, performance, weather, wind and manual runway entries, the pilot-entered correction factors and configuration, the calculation-relevant aircraft data, the student name and the time.
+
+Saving uses the unverified-data acknowledgement of other exports. Fetched METAR and TAF text is not covered. While temperature, QNH or wind is taken straight from a retrieved METAR, no submission is created and no plan counts as counter-signed. Correction factors are not kept across a reload; they have to be entered again before the plan matches.
+
+**Status:** Implemented. Tests: `frontend/src/modules/training/training.store.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.training.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/instructor-counter-sign.feature`.
+
+### REQ-SC-031: Submission review
+
+If a submission is invalid or its aircraft data, registration, stations or category differ from the instructor's device, then the system shall apply nothing and state the reason.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/training-review.spec.ts`.
+
+### REQ-SC-032: Counter-signature and return
+
+When an instructor counter-signs or returns a submission, the system shall sign the decision, plan digest, names, comment, active warnings, application version and time with a non-extractable key held on the instructor's device.
+
+Counter-signature requires the plan on screen to equal the submission and a review acknowledgement; a return requires a comment.
+
+**Status:** Implemented. Tests: `frontend/src/modules/training/training.store.spec.ts`.
+
+### REQ-SC-033: Approval display
+
+The system shall show a plan as counter-signed only while it equals the submitted plan, the signature is valid and the signing key is trusted on that device.
+
+A student trusts a key by confirming its fingerprint with the instructor. A device's own key cannot be trusted and never makes a plan counter-signed on that device, in any role. Other states are labelled not approved in words, symbol and border style, on screen and in the briefing pack.
+
+**Status:** Implemented. Tests: `frontend/src/modules/training/use-review-status.spec.ts`, `instructor-counter-sign.feature`.
+
+### REQ-SC-034: Decision refusal
+
+If a decision file is invalid, altered, older than the recorded decision or belongs to another submission, then the system shall record nothing and state the reason.
+
+**Status:** Implemented. Tests: `frontend/src/modules/training/training.store.spec.ts`.
+
+### REQ-SC-035: Review record
+
+The system shall keep a local record of each submission and decision with who, when, plan digest and key fingerprint, include it without the signing key in the personal data copy, and erase it with all local data.
+
+**Status:** Implemented. Tests: `frontend/src/modules/training/training.store.spec.ts`, `frontend/src/stores/personal-data-export.spec.ts`.
+
