@@ -1,6 +1,8 @@
 import { densityAltitudeFt, HIGH_DENSITY_ALTITUDE_FT, isHighDensityAltitude } from '@/core/logic/density-altitude'
 import { FT_TO_M } from '@/core/logic/unit-conversion-constants'
-import type { LengthUnit } from '@/core/logic/unit-preferences'
+import type { LengthUnit, UnitPreferences } from '@/core/logic/unit-preferences'
+import { massToDisplay } from '@/core/logic/mb-display-units'
+import type { MassUnit, TemperatureUnit } from '@/core/domain/units'
 import { formatFuelConservative, formatMassConservative } from '@/core/logic/display-rounding'
 import type { SourceAssessment } from '@/core/logic/performance.correction-sources'
 import type { Notification } from '@/core/domain/notification.schema'
@@ -138,16 +140,29 @@ export function formatFeetSuffix(valueM: number, rounding: 'up' | 'down' | 'marg
   return ` (${rounding === 'margin' ? (shortfall ? '−' : '+') : ''}${formatNumber(whole, 0)} ft)`
 }
 
-function massLabel(source: MassSource): string | null {
-  return source.status === 'ready' ? `${formatNumberUp(source.massKg)} kg — ${source.origin}` : null
+/** kg stays first; another selected unit follows in brackets, rounded up from the unrounded kg. */
+function massLabel(source: MassSource, unit: MassUnit = 'kg'): string | null {
+  if (source.status !== 'ready') return null
+  const also = unit === 'kg' ? '' : ` (${formatNumberUp(massToDisplay(source.massKg, unit))} ${unit})`
+  return `${formatNumberUp(source.massKg)} kg${also} — ${source.origin}`
+}
+
+function temperatureText(temperatureC: number, unit: TemperatureUnit = '°C'): string {
+  return `${formatNumber(unit === '°F' ? temperatureC * 1.8 + 32 : temperatureC)} ${unit}`
+}
+
+/** Whole altitude in the selected unit from the unrounded feet; the caller picks the rounding direction. */
+function altitudeText(altitudeFt: number, unit: LengthUnit = 'ft', round = Math.ceil): string {
+  // Adding 0 turns -0 into 0.
+  return `${formatNumber(round(unit === 'm' ? altitudeFt * FT_TO_M : altitudeFt) + 0, 0)} ${unit}`
 }
 
 function extrapolationDetails(group: Extract<GroupAssessment, { status: 'success' }>, title: string): string[] {
   return group.distances.flatMap((row) => row.extrapolation ? [`${title} ${row.label}: ${row.extrapolation.axes.map(({ axis, value, max, fraction }) => `${AXIS_LABELS[axis][0]} ${formatNumber(value)} ${AXIS_LABELS[axis][1]} is ${formatNumber(fraction * 100)} % above the table maximum ${formatNumber(max)} ${AXIS_LABELS[axis][1]}`).join(', ')}`] : [])
 }
 
-function groupPresentation(id: PerformanceGroupId, source: MassSource, group: GroupAssessment | null, acknowledged = true, lengthUnit?: LengthUnit): PerformanceGroupPresentation {
-  const base = { id, title: TITLES[id], mass: massLabel(source) }
+function groupPresentation(id: PerformanceGroupId, source: MassSource, group: GroupAssessment | null, acknowledged = true, units: PresentationInput['units'] = {}): PerformanceGroupPresentation {
+  const base = { id, title: TITLES[id], mass: massLabel(source, units.resultMass) }
   if (!group) {
     return { ...base, status: source.status === 'ready' ? 'not-computed' : 'blocked', reason: source.status === 'ready' ? null : source.reason, ...(source.status === 'ready' ? {} : { massUnavailable: true }), rows: [] }
   }
@@ -161,7 +176,7 @@ function groupPresentation(id: PerformanceGroupId, source: MassSource, group: Gr
     reason: null,
     rows: group.distances.map((row) => ({
       label: row.label,
-      value: `${formatNumberUp(row.distance)} m${formatFeetSuffix(row.distance, 'up', lengthUnit)}`,
+      value: `${formatNumberUp(row.distance)} m${formatFeetSuffix(row.distance, 'up', units.runwayDistance)}`,
       note: [row.lowerAxisCaps.length ? LOWER_AXIS_ESTIMATE : '', row.extrapolation ? 'ESTIMATED — EXTRAPOLATED (+20 % penalty)' : '', row.provenance === 'estimated' ? 'ESTIMATED (CAA SSL 07)' : ''].filter(Boolean).join(' · ') || null,
     })),
   }
@@ -187,8 +202,11 @@ export type PresentationInput = {
   obstacleActive?: boolean
   /** Pilot acknowledgment of exactly `inputKey`'s extrapolated data. */
   extrapolationAcknowledged?: boolean
-  /** Runway distance preference; ft adds feet beside the metre distances. */
-  lengthUnit?: LengthUnit
+  /**
+   * Display preferences; lookups and thresholds never use them. Runway ft adds feet beside metre distances,
+   * a non-kg mass is added in brackets, temperature and the pressure-altitude unit apply to the calculation basis.
+   */
+  units?: Partial<Pick<UnitPreferences, 'runwayDistance' | 'resultMass' | 'temperature' | 'pressureAltitude'>>
 }
 
 export function presentPerformance(input: PresentationInput): PerformancePresentation {
@@ -219,23 +237,24 @@ export function presentPerformance(input: PresentationInput): PerformancePresent
       reason: assessment ? assessment.message : input.pendingReason,
       conditions: null,
       extrapolation: null,
-      groups: [groupPresentation('takeoff', input.takeoff, null), groupPresentation('landing', input.landing, null)]
+      groups: [groupPresentation('takeoff', input.takeoff, null, acknowledged, input.units), groupPresentation('landing', input.landing, null, acknowledged, input.units)]
         .map((group) => assessment && group.status === 'not-computed' ? { ...group, status: 'blocked' as const, reason: assessment.message } : group),
     }
   }
   const groups = [
-    groupPresentation('takeoff', input.takeoff, assessment.takeoff, acknowledged, input.lengthUnit),
-    groupPresentation('landing', input.landing, assessment.landing, acknowledged, input.lengthUnit),
+    groupPresentation('takeoff', input.takeoff, assessment.takeoff, acknowledged, input.units),
+    groupPresentation('landing', input.landing, assessment.landing, acknowledged, input.units),
   ]
   const details = (['takeoff', 'landing'] as const).flatMap((id) => {
     const group = assessment[id]
     return group.status === 'success' ? extrapolationDetails(group, TITLES[id]) : []
   })
   const densityAlt = densityAltitudeFt(assessment.conditions.pressureAltitudeFt, assessment.conditions.temperatureC)
-  const densityAltitude = `${formatNumber(Math.ceil(densityAlt), 0)} ft`
+  const altitudeUnit = input.units?.pressureAltitude
+  const densityAltitude = altitudeText(densityAlt, altitudeUnit)
   const highDa: Notification[] = isHighDensityAltitude(densityAlt) ? [{
     id: 'WARN-PF-003', severity: 'WARNING', context: 'Performance.DensityAltitude', persistent: true, dismissible: false,
-    message: `High density altitude: about ${densityAltitude} (advisory from ${formatNumber(HIGH_DENSITY_ALTITUDE_FT, 0)} ft). Aircraft performance, climb and engine power are reduced; check the POH/AFM for hot-and-high conditions.`,
+    message: `High density altitude: about ${densityAltitude} (advisory from ${altitudeText(HIGH_DENSITY_ALTITUDE_FT, altitudeUnit, Math.floor)}). Aircraft performance, climb and engine power are reduced; check the POH/AFM for hot-and-high conditions.`,
   }] : []
   const anySuccess = groups.some((group) => group.status === 'success')
   return {
@@ -247,7 +266,7 @@ export function presentPerformance(input: PresentationInput): PerformancePresent
     extrapolation: details.length ? { acknowledged, details, warning: EXTRAPOLATION_WARNING } : null,
     conditions: {
       pressureAltitude: input.pressureAltitudeBasis,
-      temperature: `${formatNumber(assessment.conditions.temperatureC)} °C`,
+      temperature: temperatureText(assessment.conditions.temperatureC, input.units?.temperature),
       densityAltitude: `${densityAltitude} (approximation, not a POH value)`,
     },
     groups: groups.map(group => ({ ...group, rows: group.rows.map(row => ({ ...row, warnings: [...(input.warnings ?? [])] })) })),
