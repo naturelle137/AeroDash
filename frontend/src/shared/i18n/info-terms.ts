@@ -7,6 +7,10 @@ export interface InfoTerm {
 
 // Generic definitions only: no aircraft values, no operational advice.
 export const INFO_TERMS = {
+  overallStatus: {
+    en: { label: 'Notification summary', explanation: 'Advisory only. This summary is not flight approval or a flight-suitability verdict. The overall status is No-Go while a CRITICAL notification is active and Caution while only WARNING notifications are active; it never shows a favourable verdict, and no status does not mean the flight is safe. Unavailable assessments are checks that could not be made. Wind limits are compared only for an entered wind and stored aircraft limits. Other limitations may be shown in each section.' },
+    de: { label: 'Hinweisübersicht', explanation: 'Nur zur Information. Diese Übersicht ist keine Flugfreigabe und kein Urteil über die Flugtauglichkeit. Der Gesamtstatus ist „No-Go“, solange ein CRITICAL-Hinweis aktiv ist, und „Caution“ (Vorsicht), solange nur WARNING-Hinweise aktiv sind; ein günstiges Urteil wird nie angezeigt, und ein fehlender Status bedeutet nicht, dass der Flug sicher ist. Nicht verfügbare Bewertungen (unavailable) sind Prüfungen, die nicht durchgeführt werden konnten. Windgrenzen werden nur für einen eingegebenen Wind und im Flugzeugprofil gespeicherte Grenzen verglichen. Weitere Einschränkungen können in den einzelnen Abschnitten stehen.' },
+  },
   asda: {
     en: { label: 'ASDA', explanation: 'Accelerate-stop distance available is the declared distance for accelerating and stopping after an abandoned takeoff. AeroDash stores the declared value but does not calculate or compare accelerate-stop distance.' },
     de: { label: 'ASDA', explanation: 'Die verfügbare Startabbruchstrecke ist die veröffentlichte Strecke zum Beschleunigen und Anhalten nach einem Startabbruch. AeroDash speichert den eingegebenen Wert, berechnet oder vergleicht aber keine Startabbruchstrecke.' },

@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import MassBalanceView from '../MassBalanceView.vue'
+import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
 import { OCCUPANT_PRESET_MASSES_KG, OCCUPANT_PRESET_MASSES_LB } from '@/modules/mass-balance/data/occupant-presets'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
@@ -279,6 +280,10 @@ describe('MassBalanceView integration', () => {
     expect(summary.text()).toContain('CRIT-WX-001')
     expect(summary.text()).toContain('Unavailable assessments:')
     expect(summary.text()).toContain('not flight approval')
+    // The Briefing Pack receives the same status and assessments the page shows.
+    const advisory = () => wrapper.findComponent(MbPrintPreview).props('source').advisory!
+    expect(advisory().status).toEqual({ verdict: 'No-Go', severity: 'CRITICAL' })
+    expect(summary.text()).toContain(`Unavailable assessments: ${advisory().unavailable.join(', ')}.`)
 
     shared.clear('wind')
     await wrapper.vm.$nextTick()
@@ -287,6 +292,16 @@ describe('MassBalanceView integration', () => {
     shared.clear('performance')
     await wrapper.vm.$nextTick()
     expect(status().exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('explains the summary in German for a German browser', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
+    const wrapper = mountView()
+    const help = wrapper.get('section[aria-labelledby="active-notifications-heading"] details')
+    expect(help.get('summary').attributes('aria-label')).toBe('Hinweisübersicht help')
+    for (const term of ['keine Flugfreigabe', 'No-Go', 'Caution', 'ein günstiges Urteil wird nie angezeigt', 'Nicht verfügbare Bewertungen']) expect(help.text()).toContain(term)
+    vi.restoreAllMocks()
     wrapper.unmount()
   })
 

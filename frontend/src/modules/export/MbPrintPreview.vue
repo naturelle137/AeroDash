@@ -215,6 +215,12 @@ onBeforeUnmount(() => {
           <p>Generated: {{ currentSnapshot.generated }}</p>
           <p v-if="gate"><strong>Calculation based on unverified external data. Pilot in Command assumes full responsibility.</strong></p>
           <p v-if="currentSnapshot.lowSafetyMargin"><strong>Calculation based on low safety margin. Pilot in Command assumes full responsibility.</strong></p>
+          <section v-if="currentSnapshot.advisory" aria-label="Advisory preparation status">
+            <h2>Advisory preparation status</h2>
+            <p v-if="currentSnapshot.advisory.status" class="briefing-warning" :class="{ 'briefing-critical': currentSnapshot.advisory.status.severity === 'CRITICAL' }"><strong>Overall status: {{ currentSnapshot.advisory.status.verdict }}</strong> — highest active severity {{ currentSnapshot.advisory.status.severity }}.</p>
+            <p v-if="currentSnapshot.advisory.unavailable.length">Unavailable assessments: {{ currentSnapshot.advisory.unavailable.join(', ') }}.</p>
+            <p>Advisory only. This summary is not flight approval or a flight-suitability verdict.</p>
+          </section>
           <h2>Current loading</h2>
           <table><thead><tr><th>Station</th><th>Quantity</th></tr></thead><tbody>
             <tr v-for="(row, index) in currentSnapshot.loading" :key="index"><td>{{ row.name }}</td><td :class="{ 'briefing-warning': row.warnings.length }">{{ row.quantity }}<p v-for="(note, n) in row.warnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td></tr>
