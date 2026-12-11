@@ -243,6 +243,26 @@ export const INFO_TERMS = {
     en: { label: 'Demonstrated and limit wind', explanation: 'A demonstrated wind value is the highest wind shown in certification flight testing and is advisory. A limit is a limitation stated in the POH/AFM. Use the classification the POH/AFM gives for the value; find it in the limitations or performance section.' },
     de: { label: 'Demonstrierter Wind und Windgrenze', explanation: 'Ein demonstrierter Windwert ist der höchste in der Zulassungsflugerprobung gezeigte Wind und gilt als Hinweis. Eine Grenze ist eine im Flughandbuch (POH/AFM) genannte Betriebsgrenze. Die Einstufung des Flughandbuchs für den Wert übernehmen; sie steht im Abschnitt Betriebsgrenzen oder Flugleistungen.' },
   },
+  weatherInputs: {
+    en: { label: 'Weather inputs', explanation: 'Enter temperature, wind and QNH once; Performance reuses them unless you set an override there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast start unverified. Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR, TAF and model wind directions are true; declare the runway heading reference in Performance and enter a magnetic variation yourself if it is magnetic. Verify all values with an authorised source.' },
+    de: { label: 'Wettereingaben', explanation: 'Temperatur, Wind und QNH nur einmal eingeben; Performance übernimmt sie, sofern dort kein abweichender Wert gesetzt ist. Funktioniert offline. Selbst eingetippte Werte sind eigene Angaben; aus METAR, TAF oder Vorhersage übernommene Werte sind zunächst nicht verifiziert. Wettereingaben werden nur ersetzt, wenn eine entsprechende Aktion gewählt wird. Temperatur und QNH aus dem aktuellen METAR können leere Performance-Eingaben füllen; der Wind kann für Bahnkomponenten verwendet werden, wenn die Station der gespeicherten Bahn übereinstimmt und kein Wind eingegeben ist. Windrichtungen aus METAR, TAF und Modellen sind rechtweisend; den Bezug der Bahnrichtung in Performance angeben und bei missweisendem Bezug die Ortsmissweisung selbst eingeben. Alle Werte mit einer zugelassenen Quelle prüfen.' },
+  },
+  pastedMetar: {
+    en: { label: 'Pasted METAR', explanation: 'Liquid precipitation may suggest a runway surface condition; verify the actual runway condition.' },
+    de: { label: 'Eingefügtes METAR', explanation: 'Flüssiger Niederschlag kann auf einen Zustand der Bahnoberfläche hindeuten; den tatsächlichen Bahnzustand prüfen.' },
+  },
+  timeSpecificForecast: {
+    en: { label: 'Time-specific forecast', explanation: 'Enter your own forecast values for the selected location and device local time. These pilot-entered values are not an official forecast. Entries are not saved or sent. Changing the selection, including the flight time, clears these entries.' },
+    de: { label: 'Zeitbezogene Vorhersage', explanation: 'Eigene Vorhersagewerte für den gewählten Ort und die lokale Zeit des Geräts eingeben. Diese vom Piloten eingegebenen Werte sind keine amtliche Vorhersage. Die Eingaben werden weder gespeichert noch gesendet. Eine Änderung der Auswahl, auch der Flugzeit, löscht diese Eingaben.' },
+  },
+  usForecastSources: {
+    en: { label: 'US forecast sources', explanation: 'Sources: NOAA/NWS Aviation Weather Center, National Weather Service and FAA.' },
+    de: { label: 'Quellen der US-Vorhersage', explanation: 'Quellen: NOAA/NWS Aviation Weather Center, National Weather Service und FAA.' },
+  },
+  pilotForecastValues: {
+    en: { label: 'Pilot-entered forecast values', explanation: 'Obtain aviation QNH from an authorised source and enter it here; do not substitute model sea-level pressure. Wind direction is true; gusts are not applied. Values require a future time and are applied only when selected. QNH entries and their source details are kept separately for each unit; switching units does not convert the entry. Optional QNH validity: enter both local times; the selected flight time must be within the interval (end excluded). The pilot declares and verifies this interval.' },
+    de: { label: 'Selbst eingegebene Vorhersagewerte', explanation: 'Das Flug-QNH aus einer zugelassenen Quelle beziehen und hier eingeben; nicht durch den Modell-Luftdruck auf Meereshöhe ersetzen. Die Windrichtung ist rechtweisend; Böen werden nicht berücksichtigt. Die Werte erfordern einen Zeitpunkt in der Zukunft und werden nur auf Auswahl übernommen. QNH-Eingaben und ihre Quellenangaben werden je Einheit getrennt gehalten; ein Einheitenwechsel rechnet die Eingabe nicht um. Optionale QNH-Gültigkeit: beide Ortszeiten eingeben; die gewählte Flugzeit muss innerhalb des Zeitraums liegen (Ende ausgeschlossen). Der Pilot erklärt und prüft diesen Zeitraum.' },
+  },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
 export type InfoTermId = keyof typeof INFO_TERMS
