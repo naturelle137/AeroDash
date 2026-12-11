@@ -40,6 +40,8 @@ import InputGroupCard from '@/modules/mass-balance/components/InputGroupCard.vue
 import MassStationInput from '@/modules/mass-balance/components/MassStationInput.vue'
 import CGEnvelopeChart from '@/modules/mass-balance/components/CGEnvelopeChart.vue'
 import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
+import type { PreparationAdvisory } from '@/modules/export/mb-print'
+import { infoTerm } from '@/shared/i18n/info-terms'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import { buildFlightPrepJson, downloadFlightPrepJson } from '@/modules/export/flight-prep-json'
 import UnverifiedExportGate from '@/modules/export/UnverifiedExportGate.vue'
@@ -697,7 +699,7 @@ onScopeDispose(() => (['massBalance', 'fuelEnergy'] as const).forEach(m => share
 const activeSummaryNotifications = computed(() => sharedNotifications.forModules(['massBalance', 'fuelEnergy', 'performance', 'wind']).filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
 const windCompared = ref(false)
 // Never a favourable verdict: partial assessments cannot establish flight suitability.
-const overallStatus = computed(() => {
+const overallStatus = computed<PreparationAdvisory['status']>(() => {
   if (activeSummaryNotifications.value.some(n => n.severity === 'CRITICAL')) return { verdict: 'No-Go', severity: 'CRITICAL' }
   return activeSummaryNotifications.value.length ? { verdict: 'Caution', severity: 'WARNING' } : null
 })
@@ -1016,7 +1018,7 @@ const printSource = computed(() => {
   const qnh = performanceStep.pa.effectiveDraft.value
   const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'
   const copiedWind = entered.source === 'weather' && !!weatherInputs.sourceOf('wind')
-  return { ...mbSource.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
+  return { ...mbSource.value, advisory: { status: overallStatus.value, unavailable: unavailableAssessments.value }, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: computeWindComponents(input), gustSource },
     pilotEntries: pilotEntries.value,
     reports: { metar: weatherInputs.metarReport, taf: weatherInputs.tafReport },
@@ -1392,7 +1394,7 @@ function onStartDemo(): void {
         <p v-else>No active WARNING or CRITICAL notifications in the shared preparation state.</p>
         <p v-if="unavailableAssessments.length">Unavailable assessments: {{ unavailableAssessments.join(', ') }}. Complete or correct the inputs in those sections.</p>
       </div>
-      <InputHelp label="Notification summary">Advisory only. This summary is not flight approval or a flight-suitability verdict. Wind limits are compared only for an entered wind and stored aircraft limits. Other limitations may be shown in each section.</InputHelp>
+      <InputHelp :label="infoTerm('overallStatus').label">{{ infoTerm('overallStatus').explanation }}</InputHelp>
     </section>
 
     <!-- ═══ AIRCRAFT SELECTION CARD (always visible) ══════════════════════ -->
