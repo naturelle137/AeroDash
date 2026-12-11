@@ -9,7 +9,7 @@ import { assembleMbPrint, canPrintMb, unverifiedGate, type MbPrintSnapshot, type
 const disclaimerContent = disclaimerBlocks()
 import { WIND_LIMITS_NOT_CHECKED_NOTE } from '@/core/logic/wind-limits'
 const warningText = (text: string) => text.replace(/\b(?:WARN|CRIT|ERR|INFO)-[A-Z0-9]+-\d+\b(?:\s*[—·:]\s*|\s+|$)/g, '')
-const props = defineProps<{ source: MbPrintSource; readSource?: () => MbPrintSource; annotations?: Annotation[]; canMarkVerified?: boolean; markVerified?: () => string | null }>()
+const props = defineProps<{ source: MbPrintSource; readSource?: () => MbPrintSource; annotations?: Annotation[]; canMarkVerified?: boolean; markVerified?: () => string | null; review?: { label: string; approved: boolean } | null }>()
 // Read live dependencies even when the parent render has not flushed before native print.
 const currentSource = computed(() => props.readSource?.() ?? props.source)
 const snapshot = ref<MbPrintSnapshot | null>(null)
@@ -45,6 +45,8 @@ function invalidate(): void {
   printRoot.value?.setAttribute('data-print-invalid', 'true')
 }
 watch(currentKey, invalidate, { flush: 'sync' })
+// A pack must never keep a counter-signature that no longer holds.
+watch(() => props.review?.label, invalidate, { flush: 'sync' })
 
 async function open(): Promise<void> {
   const value = assembleMbPrint(currentSource.value, new Date())
@@ -202,7 +204,8 @@ onBeforeUnmount(() => {
         </section>
         <template v-if="currentSnapshot">
           <h1>Flight Preparation Briefing Pack</h1>
-          <p v-if="handover"><strong>Student handover copy — UNAPPROVED. Instructor review and authenticated counter-signature are not recorded by AeroDash.</strong></p>
+          <p v-if="review"><strong>Training review: {{ review.label }}</strong></p>
+          <p v-if="handover && !review?.approved"><strong>Student handover copy — UNAPPROVED. {{ review ? 'No valid instructor counter-signature is recorded for this plan.' : 'Instructor review and authenticated counter-signature are not recorded by AeroDash.' }}</strong></p>
           <template v-if="handover">
             <p>Prepared by (self-declared, unverified): {{ studentName || '________________' }}</p>
             <p>Instructor review outside AeroDash (self-declared, unverified): {{ instructorName || '________________' }} · Date: ________ · Signature: ________________</p>

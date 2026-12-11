@@ -5,7 +5,7 @@ import WeatherPanel from '@/modules/weather/WeatherPanel.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
-import { hasManualRunwayDraftContent } from '@/core/logic/manual-runway'
+import { hasManualRunwayDraftContent, MANUAL_RUNWAY_RECORD_VERSION, type ManualRunway } from '@/core/logic/manual-runway'
 import type { MetarValues } from '@/modules/weather/metar-values'
 import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind'
 import { normalizeMassToKg, parseSourceUnit } from '@/core/logic/unit-normalization'
@@ -46,6 +46,14 @@ import UnverifiedExportGate from '@/modules/export/UnverifiedExportGate.vue'
 import { exportUnverifiedGate, unverifiedEntries } from '@/modules/export/export-gate'
 import { downloadHandoverFile } from '@/modules/export/handover-file'
 import { buildHandoverFile, handoverMismatch, parseHandoverFile } from '@/core/logic/handover'
+import TrainingReview from '@/modules/training/TrainingReview.vue'
+import ReviewBadge from '@/modules/training/ReviewBadge.vue'
+import { useReviewStatus } from '@/modules/training/use-review-status'
+import { manualPlanInputs } from '@/modules/training/plan-inputs'
+import { OPERATIONS } from '@/core/logic/performance.correction-sources'
+import { useTrainingStore } from '@/modules/training/training.store'
+import { canonicalJson, reviewedProfile } from '@/core/logic/training-review'
+import { TrainingPlanSchema, type TrainingPlan } from '@/core/domain/training-review.schema'
 import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
 import { useAnnotationStore } from '@/modules/annotations/annotation.store'
 import ResultSummary from '@/modules/mass-balance/components/ResultSummary.vue'
@@ -838,6 +846,87 @@ function onImportHandover(text: string): void {
     text: 'Imported an unreviewed handover (saved ' + parsed.file.exportedAt + '). Not approved by any instructor. Check and verify every value; acknowledgements were not imported.',
   }
 }
+// ─── Instructor counter-sign ───────────────────────────────────────────────
+const trainingStore = useTrainingStore()
+const planBlocker = computed(() => {
+  if (!store.aircraft || !store.activeCategory || !mbSource.value.profile) return 'Load an aircraft first.'
+  if (store.isDemoActive) return 'Leave the demo first.'
+  if (hasManualRunwayDraftContent(runwayStore.draft) && !runwayStore.current) return 'Save the manual runway inputs first.'
+  // A value taken straight from a retrieved METAR is not part of the entries, so no decision could cover it.
+  const fromMetar = [
+    ...(performanceStep.temperatureResolved.value.source === 'metar' ? ['temperature'] : []),
+    ...(performanceStep.pa.method.value === 'qnh-elevation' && performanceStep.pa.qnhResolved.value.source === 'metar' ? ['QNH'] : []),
+    ...(componentWind.value.fallback ? ['wind'] : []),
+  ]
+  if (fromMetar.length) return `Enter ${fromMetar.join(', ')} in Weather first: a value used straight from a METAR cannot be counter-signed.`
+  return null
+})
+const trainingPlan = computed<TrainingPlan | null>(() => {
+  const aircraft = store.aircraft
+  const profile = mbSource.value.profile
+  if (planBlocker.value || !aircraft || !profile || !store.activeCategory) return null
+  const entries = flightPrepDraft.snapshotEntries()
+  return {
+    aircraft: { registration: aircraft.registration },
+    massBalance: {
+      activeCategory: store.activeCategory,
+      stations: store.stations.map((s) => ({ name: s.name, unit: aircraft.loadPoints[s.index]?.unit || aircraft.sourceUnit, weight: s.weight, touched: s.touched })),
+    },
+    entries,
+    // Verification ticks are each pilot's own statement and are not part of the plan.
+    weatherDetails: { wind: { ...weatherInputs.wind }, qnh: { ...weatherInputs.qnh }, sources: { ...(weatherInputs.sourceOf('wind') ? { wind: weatherInputs.sources.wind } : {}), ...(weatherInputs.sourceOf('qnh') ? { qnh: weatherInputs.sources.qnh } : {}) }, verified: {} },
+    windPanel: { ...windInput.value },
+    runway: runwayStore.current?.record.runway ?? null,
+    manual: manualPlanInputs(performanceStep.corrections, performanceStep.manualConfiguration.value),
+    profile: reviewedProfile(profile),
+  }
+})
+const review = useReviewStatus(() => trainingPlan.value, () => store.aircraft?.registration ?? null)
+const showReviewState = computed(() => !!store.aircraft && !store.isDemoActive && (trainingStore.data.role !== 'none' || review.record.value !== null))
+const reviewWarnings = computed(() => notifications.value.filter((n) => n.severity !== 'INFO').map((n) => `${n.id} · ${n.message}`))
+
+async function applyTrainingPlan(plan: TrainingPlan): Promise<string | null> {
+  const aircraft = store.aircraft
+  const profile = mbSource.value.profile
+  if (!aircraft || !profile || store.isDemoActive) return 'Load the aircraft named in the file and leave the demo first.'
+  const mismatch = handoverMismatch(plan, {
+    registration: aircraft.registration,
+    stations: store.stations.map((s) => ({ name: s.name, unit: aircraft.loadPoints[s.index]?.unit || aircraft.sourceUnit })),
+    categories: aircraft.certificationCategories.map((c) => c.category),
+  })
+  if (mismatch) return mismatch
+  // A decision about different aircraft data would be meaningless for the student.
+  if (canonicalJson(reviewedProfile(profile)) !== canonicalJson(plan.profile)) {
+    return `The aircraft data of ${aircraft.registration} on this device differs from the student's. Import the student's aircraft profile first; nothing was opened.`
+  }
+  store.applyRestoredSession({
+    version: 1,
+    aircraftId: aircraft.id,
+    activeCategory: plan.massBalance.activeCategory,
+    stations: plan.massBalance.stations.map((st, index) => ({ index, weight: st.weight, touched: st.touched, verified: false, imported: st.touched || st.weight > 0 })),
+    savedAt: new Date().toISOString(),
+  })
+  if (plan.runway) runwayStore.selectRecent({ schemaVersion: MANUAL_RUNWAY_RECORD_VERSION, savedAt: new Date().toISOString(), runway: plan.runway as ManualRunway })
+  else runwayStore.clear()
+  flightPrepDraft.applyEntries({ ...plan.entries, weatherDetails: plan.weatherDetails })
+  windInput.value = { ...plan.windPanel }
+  // Last: changing any condition above withdraws the pilot-entered factors.
+  performanceStep.manualConfiguration.value = plan.manual.configuration
+  await nextTick()
+  for (const operation of OPERATIONS) Object.assign(performanceStep.corrections[operation], plan.manual.corrections[operation])
+  return null
+}
+
+// The wind panel is not part of the saved draft. Bring back the submitted one after a reload,
+// so an unchanged plan still matches the instructor's decision.
+const emptyWindPanel = JSON.stringify(windInput.value)
+watch(() => store.aircraft?.id, () => {
+  const planText = review.record.value?.planText
+  if (!planText || JSON.stringify(windInput.value) !== emptyWindPanel) return
+  const submitted = TrainingPlanSchema.shape.windPanel.safeParse((JSON.parse(planText) as { windPanel?: unknown }).windPanel)
+  if (submitted.success) windInput.value = { ...submitted.data }
+}, { immediate: true, flush: 'post' })
+
 const weatherStation = ref('')
 const forecastSelection = ref<{ location: string; time: number; forecast: MetarValues } | null>(null)
 const effectiveWind = computed(() => {
@@ -1151,7 +1240,9 @@ function onStartDemo(): void {
     </div>
 
     <!-- Hidden during a demo so a what-if copy is never printed as the real plan. -->
-    <MbPrintPreview v-if="!store.isDemoActive" :source="printSource" :read-source="() => printSource" :annotations="annotationStore.forAircraft(store.aircraft?.id)" :can-mark-verified="runwayStore.canVerify" :mark-verified="markRunwayVerified" />
+    <MbPrintPreview v-if="!store.isDemoActive" :source="printSource" :read-source="() => printSource" :annotations="annotationStore.forAircraft(store.aircraft?.id)" :can-mark-verified="runwayStore.canVerify" :mark-verified="markRunwayVerified" :review="showReviewState ? { label: review.label.value, approved: review.status.value === 'approved' } : null" />
+
+    <ReviewBadge v-if="showReviewState" :status="review.status.value" :label="review.label.value" />
 
     <!-- Demo / what-if: edits run on a scratch copy; autosave is suspended and
          discarding restores the saved plan unchanged. Local only; no approval. -->
@@ -1201,6 +1292,15 @@ function onStartDemo(): void {
       @export="gateExport(onExportHandover, 'Saving the handover file')"
       @import="onImportHandover"
       @dismiss="handoverNotice = null"
+    />
+    <TrainingReview
+      v-if="store.aircraft"
+      :plan="trainingPlan"
+      :blocker="planBlocker"
+      :warnings="reviewWarnings"
+      :review="review"
+      :apply-plan="applyTrainingPlan"
+      :gate-save="(run: () => void) => gateExport(run, 'Saving the review submission')"
     />
     </AdvancedSection>
 
