@@ -1,6 +1,6 @@
 {
   "name": "@aerodash/frontend",
-  "version": "0.7.3-alpha",
+  "version": "0.7.4-alpha",
   "description": "AeroDash - Flight Preparation & Decision Support Tool for General Aviation",
   "private": true,
   "type": "module",
@@ -57,6 +57,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "~1.65.2",
     "@stryker-mutator/api": "^10.1.1",
     "@stryker-mutator/core": "^10.1.1",

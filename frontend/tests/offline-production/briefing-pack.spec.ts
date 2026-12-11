@@ -26,10 +26,10 @@ test('complete current briefing pack with chart, persistent action and native st
   const initialViewport = page.viewportSize()!
   for (const width of new Set([initialViewport.width, ...(info.project.name.endsWith('390') ? [320] : [])])) {
     await page.setViewportSize({ width, height: 1000 })
-    const performance = page.getByRole('link', { name: 'Open Performance', exact: true })
+    const performance = page.getByRole('main').getByRole('link', { name: /^Performance/ })
     const icon = performance.locator('.module-card__icon svg')
     await expect(icon).toBeVisible()
-    const mbIcon = page.getByRole('link', { name: 'Open Mass & Balance', exact: true }).locator('.module-card__icon svg')
+    const mbIcon = page.getByRole('main').getByRole('link', { name: /^Mass & Balance/ }).locator('.module-card__icon svg')
     expect(await icon.evaluate(e => ({ width: e.getBoundingClientRect().width, height: e.getBoundingClientRect().height, color: getComputedStyle(e).color }))).toEqual(await mbIcon.evaluate(e => ({ width: e.getBoundingClientRect().width, height: e.getBoundingClientRect().height, color: getComputedStyle(e).color })))
     const aligned = await performance.evaluate(e => {
       const icon = e.querySelector('.module-card__icon')!.getBoundingClientRect()

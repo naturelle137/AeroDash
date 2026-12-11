@@ -84,7 +84,7 @@ Given('the pilot reaches Contribute from the app at {int} px', async ({ page, co
   await page.setViewportSize({ width, height: 900 })
   await page.goto('/')
   // The sidebar is hidden on narrow screens; Home carries the entry there.
-  await page.getByRole('link', { name: width < 768 ? 'Open contribution hub →' : 'Open the contribution hub', exact: true }).click()
+  await page.getByRole('link', { name: width < 768 ? 'Open contribution hub →' : 'Help / contribute', exact: true }).click()
 })
 
 Then('three report channels and the other ways to help are offered', async ({ page }) => {
