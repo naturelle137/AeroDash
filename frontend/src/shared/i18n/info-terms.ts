@@ -15,6 +15,53 @@ export const INFO_TERMS = {
     en: { label: 'ASDA', explanation: 'Accelerate-stop distance available is the declared distance for accelerating and stopping after an abandoned takeoff. AeroDash stores the declared value but does not calculate or compare accelerate-stop distance.' },
     de: { label: 'ASDA', explanation: 'Die verfügbare Startabbruchstrecke ist die veröffentlichte Strecke zum Beschleunigen und Anhalten nach einem Startabbruch. AeroDash speichert den eingegebenen Wert, berechnet oder vergleicht aber keine Startabbruchstrecke.' },
   },
+  runwaySource: {
+    en: { label: 'Runway source', explanation: 'Copy declared distances, elevation and the current surface condition from official sources (AIP/aerodrome chart, NOTAM). No airport database or online lookup is used.' },
+    de: { label: 'Quelle der Bahndaten', explanation: 'Verfügbare Strecken, Flugplatzhöhe und aktuellen Bahnzustand aus amtlichen Quellen (AIP/Flugplatzkarte, NOTAM) übernehmen. Es wird weder eine Flugplatzdatenbank noch eine Online-Abfrage verwendet.' },
+  },
+  runwayFieldElevation: {
+    en: { label: 'Field elevation', explanation: 'Elevation above mean sea level; values below sea level are allowed. It is not pressure altitude and is not used for the table lookup.' },
+    de: { label: 'Flugplatzhöhe', explanation: 'Höhe über dem mittleren Meeresspiegel; Werte unter dem Meeresspiegel sind zulässig. Sie ist nicht die Druckhöhe und wird nicht für die Tabellenablesung verwendet.' },
+  },
+  pressureAltitudeEntry: {
+    en: { label: 'Pressure altitude', explanation: 'Pressure altitude is the altitude in the standard atmosphere corresponding to the pressure at the location. Enter it in ft or m directly, or derive it from QNH and field elevation. QNH is the aerodrome pressure setting reduced to mean sea level. Enter the current setting for this aerodrome in hPa or inHg, with field elevation in ft or m.' },
+    de: { label: 'Druckhöhe', explanation: 'Die Druckhöhe ist die Höhe in der Standardatmosphäre, die dem Luftdruck am Ort entspricht. Direkt in ft oder m eingeben oder aus QNH und Flugplatzhöhe herleiten. Das QNH ist der auf mittleren Meeresspiegel reduzierte Luftdruckwert des Flugplatzes. Den aktuellen Wert für diesen Flugplatz in hPa oder inHg und die Flugplatzhöhe in ft oder m eingeben.' },
+  },
+  // One list item per line.
+  fuelPlanning: {
+    en: { label: 'Fuel planning', explanation: [
+      'Consumption is assumed constant. Choose your own reserve; no regulatory minimum is supplied.',
+      'Inputs are saved locally per aircraft.',
+      'Endurance = usable kg ÷ kg/h × 60. Required fuel = (trip min + reserve min) ÷ 60 × kg/h. Margin = usable − required kg.',
+      'Arrival mass = takeoff mass − trip fuel; reserve stays on board. Separate from the M&B all-usable-burned landing point.',
+      'Arrival CG supports fixed-arm and lookup tanks. Multiple tanks need a complete named burn sequence. A lookup table must ascend from zero and cover the load.',
+      'Does not determine operational or landing suitability.',
+    ].join('\n') },
+    de: { label: 'Kraftstoffplanung', explanation: [
+      'Der Verbrauch wird als konstant angenommen. Die Reserve selbst wählen; ein vorgeschriebenes Minimum wird nicht vorgegeben.',
+      'Eingaben werden je Flugzeug lokal gespeichert.',
+      'Höchstflugdauer = ausfliegbare kg ÷ kg/h × 60. Erforderlicher Kraftstoff = (Flugzeit in min + Reserve in min) ÷ 60 × kg/h. Spielraum = ausfliegbare − erforderliche kg.',
+      'Ankunftsmasse = Startmasse − Streckenkraftstoff; die Reserve bleibt an Bord. Getrennt vom Landepunkt der M&B-Rechnung, bei dem der gesamte ausfliegbare Kraftstoff verbraucht ist.',
+      'Der Schwerpunkt bei Ankunft wird für Tanks mit festem Hebelarm und mit Wertetabelle unterstützt. Mehrere Tanks erfordern eine vollständige, benannte Verbrauchsreihenfolge. Eine Wertetabelle muss bei null beginnen, aufsteigen und die Beladung abdecken.',
+      'Die Eignung für Betrieb oder Landung wird nicht beurteilt.',
+    ].join('\n') },
+  },
+  fuelPlanningDirect: {
+    en: { label: 'Fuel planning', explanation: [
+      'Trip fuel is the mass you expect to burn; no duration, consumption or reserve is calculated.',
+      'Inputs are saved locally per aircraft.',
+      'Arrival mass = takeoff mass − trip fuel; reserve stays on board. Separate from the M&B all-usable-burned landing point.',
+      'Arrival CG supports fixed-arm and lookup tanks. Multiple tanks need a complete named burn sequence. A lookup table must ascend from zero and cover the load.',
+      'Does not determine operational or landing suitability.',
+    ].join('\n') },
+    de: { label: 'Kraftstoffplanung', explanation: [
+      'Der Streckenkraftstoff ist die Masse, deren Verbrauch erwartet wird; Flugdauer, Verbrauch und Reserve werden nicht berechnet.',
+      'Eingaben werden je Flugzeug lokal gespeichert.',
+      'Ankunftsmasse = Startmasse − Streckenkraftstoff; die Reserve bleibt an Bord. Getrennt vom Landepunkt der M&B-Rechnung, bei dem der gesamte ausfliegbare Kraftstoff verbraucht ist.',
+      'Der Schwerpunkt bei Ankunft wird für Tanks mit festem Hebelarm und mit Wertetabelle unterstützt. Mehrere Tanks erfordern eine vollständige, benannte Verbrauchsreihenfolge. Eine Wertetabelle muss bei null beginnen, aufsteigen und die Beladung abdecken.',
+      'Die Eignung für Betrieb oder Landung wird nicht beurteilt.',
+    ].join('\n') },
+  },
   runwaySlope: {
     en: { label: 'Runway slope', explanation: 'Runway slope describes the change in elevation along the runway in the direction of use. Check the direction and applicable corrections in the aircraft POH/AFM, which remains authoritative.' },
     de: { label: 'Bahnneigung', explanation: 'Die Bahnneigung beschreibt die Höhenänderung entlang der Bahn in Benutzungsrichtung. Richtung und anwendbare Korrekturen im maßgeblichen Flughandbuch (POH/AFM) prüfen.' },
@@ -270,6 +317,18 @@ export const INFO_TERMS = {
   pilotForecastValues: {
     en: { label: 'Pilot-entered forecast values', explanation: 'Obtain aviation QNH from an authorised source and enter it here; do not substitute model sea-level pressure. Wind direction is true; gusts are not applied. Values require a future time and are applied only when selected. QNH entries and their source details are kept separately for each unit; switching units does not convert the entry. Optional QNH validity: enter both local times; the selected flight time must be within the interval (end excluded). The pilot declares and verifies this interval.' },
     de: { label: 'Selbst eingegebene Vorhersagewerte', explanation: 'Das Flug-QNH aus einer zugelassenen Quelle beziehen und hier eingeben; nicht durch den Modell-Luftdruck auf Meereshöhe ersetzen. Die Windrichtung ist rechtweisend; Böen werden nicht berücksichtigt. Die Werte erfordern einen Zeitpunkt in der Zukunft und werden nur auf Auswahl übernommen. QNH-Eingaben und ihre Quellenangaben werden je Einheit getrennt gehalten; ein Einheitenwechsel rechnet die Eingabe nicht um. Optionale QNH-Gültigkeit: beide Ortszeiten eingeben; die gewählte Flugzeit muss innerhalb des Zeitraums liegen (Ende ausgeschlossen). Der Pilot erklärt und prüft diesen Zeitraum.' },
+  },
+  envelopeChart: {
+    en: { label: 'Loading envelope chart', explanation: 'The outlined area is the center-of-gravity envelope stored in the aircraft profile for the selected category. TOM is the takeoff point of the entered loading. ZFM is the zero-fuel point: no usable fuel, unusable fuel remains included. LM is the endpoint with all usable fuel burned, so it has the same position as ZFM; it is not trip arrival. The separate Estimated trip arrival marker appears only while a trip arrival estimate is available. Lines show calculated fuel-burn paths. The chart is advisory, not flight approval.' },
+    de: { label: 'Beladungs- und Schwerpunktdiagramm', explanation: 'Die umrandete Fläche ist der im Flugzeugprofil für die gewählte Kategorie gespeicherte Schwerpunktbereich. TOM ist der Startpunkt der eingegebenen Beladung. ZFM ist der Nullkraftstoffpunkt: ohne ausfliegbaren Kraftstoff, nicht ausfliegbarer Kraftstoff bleibt enthalten. LM ist der Endpunkt, an dem der gesamte ausfliegbare Kraftstoff verbraucht ist; er liegt daher an derselben Stelle wie ZFM und ist nicht die Ankunft am Ziel. Die eigene Markierung „Estimated trip arrival“ (geschätzte Ankunft) erscheint nur, solange eine Ankunftsschätzung vorliegt. Linien zeigen berechnete Verbrauchsverläufe. Das Diagramm dient nur zur Information und ist keine Flugfreigabe.' },
+  },
+  burnDownRegion: {
+    en: { label: 'Burn-down region', explanation: 'The hatched area encloses the paths of all burn sequences. It is a drawing aid only and may cover positions that no sequence reaches. It never decides CRIT-MB-003 (center of gravity leaves the envelope during fuel burn); that check uses each calculated sequence path.' },
+    de: { label: 'Verbrauchsbereich', explanation: 'Die schraffierte Fläche umschließt die Verläufe aller Verbrauchsreihenfolgen. Sie ist nur eine Zeichenhilfe und kann Lagen abdecken, die keine Reihenfolge erreicht. Sie entscheidet nie über CRIT-MB-003 (Schwerpunkt verlässt beim Kraftstoffverbrauch den zulässigen Bereich); dafür wird jeder berechnete Verlauf einzeln geprüft.' },
+  },
+  windLimitsSummary: {
+    en: { label: 'Demonstrated and limit wind', explanation: 'A demonstrated wind value is the highest wind shown in certification flight testing and is advisory. A limit is a limitation stated in the POH/AFM. This summary lists the stored values for manual comparison with the reported wind; gusts are not assessed here. The POH/AFM remains authoritative.' },
+    de: { label: 'Demonstrierter Wind und Windgrenze', explanation: 'Ein demonstrierter Windwert ist der höchste in der Zulassungsflugerprobung gezeigte Wind und gilt als Hinweis. Eine Grenze ist eine im Flughandbuch (POH/AFM) genannte Betriebsgrenze. Diese Übersicht listet die gespeicherten Werte zum manuellen Vergleich mit dem gemeldeten Wind; Böen werden hier nicht bewertet. Das Flughandbuch (POH/AFM) bleibt maßgeblich.' },
   },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 

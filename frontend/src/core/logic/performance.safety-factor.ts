@@ -23,6 +23,8 @@ import type {
   SafetyFactorSuccess,
 } from '../domain/performance.math-types'
 
+// OSF constants are source-tracked in docs/data_constants/registry.json.
+
 /** EASA regulatory baseline OSF — takeoff (REQ-PF-006 / REQ-PF-016). */
 export const EASA_TAKEOFF_FACTOR = 1.25
 /** EASA regulatory baseline OSF — landing (REQ-PF-006 / REQ-PF-016). */
