@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.5-alpha] - 2026-12-11
+
+### Added
+
+- The Briefing Pack shows the retrieved METAR and TAF text with station and time, marked unverified and labelled stale when outdated.
+- Flight Preparation offers "New preparation": one confirmed action clears loads, fuel or energy, weather, performance and wind entries for the loaded aircraft, with a short undo (#1597).
+- The EN/DE user guide and notification reference open in the app, offline, from Home and About (#1601).
+- The Briefing Pack shows the overall advisory status (No-Go or Caution), unavailable assessments and the not-flight-approval text, with German help for the summary.
+- English and German help for pressure altitude and density altitude on the Performance calculation basis.
+- Loading envelope chart and burn-down region: EN/DE help on the chart, excluded from print and PDF.
+- Flight Preparation explains demonstrated versus limit wind next to the wind-limits summary, in English and German (#1618).
+- Student and instructor can submit, counter-sign or return a flight preparation by exchanging files offline; any later change shows it as not approved.
+
+### Changed
+
+- Weather now checks temperature, wind, gust and QNH at the field where they are typed.
+- Performance and Briefing Pack show temperature, density altitude and performance masses in the selected units.
+- Weather help texts are now available in German as well as English.
+- Opened weather-input help is no longer crossed by the form border.
+- Runway source, ASDA, field elevation, pressure-altitude and fuel-planning help is available in German as well as English.
+- The Fuel & Endurance card shows each fuel warning once, in the warnings block below the results; affected rows keep their warning marker (#1627).
+
+### Fixed
+
+- A rendering error shows an Application Error screen with Restart instead of a blank page; no earlier result stays visible and saved data is kept.
+- Spoken names of home cards, connectivity status, help link and pinned Flight Prep headers now include their visible text, so voice control and screen readers match the screen.
+
+### Engineering
+
+- The data-constants registry drift-checks the Performance safety factors, extrapolation limits, FSM 3/75 rows, density altitude and distance estimation; values unchanged.
+- CI scans the main screens with axe in light and dark at 390 and 1440 px and fails on serious or critical violations.
+
 ## [0.7.4-alpha] - 2026-12-11
 
 ### Changed
