@@ -1,1 +1,0 @@
-- Flight Prep Performance keeps "Uncorrected table distances" closed until a takeoff or landing distance is computed.
