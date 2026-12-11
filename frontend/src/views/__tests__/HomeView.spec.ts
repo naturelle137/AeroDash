@@ -29,3 +29,13 @@ it('links Performance to its standalone route with the same icon treatment as Ma
   expect(icon(performance).attributes('height')).toBe(icon(massBalance).attributes('height'))
   expect(performance.classes()).toEqual(massBalance.classes())
 })
+
+it('links both user guides from the help area', async () => {
+  const view = await mountHome()
+  expect(view.findAll('[data-testid="home-help"] a').map((a) => a.attributes('href'))).toEqual([
+    '/help',
+    '/help#section-7',
+    '/help?lang=de',
+    '/help?lang=de#section-7',
+  ])
+})

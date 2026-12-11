@@ -448,3 +448,15 @@ When a new preparation is started, the system shall invalidate any open Briefing
 While a demo is active, the system shall not offer "New preparation".
 
 **Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts`.
+
+### REQ-UI-073: User guide access from Home
+
+The system shall offer access to the English and German user guide from the Home help area.
+
+**Status:** Implemented. Tests: `frontend/src/views/__tests__/HomeView.spec.ts`, `frontend/tests/offline-production/help.spec.ts`.
+
+### REQ-UI-074: User guide access from About
+
+The system shall offer access to the English and German user guide from the About view.
+
+**Status:** Implemented. Tests: `frontend/src/views/__tests__/AboutView.spec.ts`, `frontend/tests/offline-production/help.spec.ts`.
