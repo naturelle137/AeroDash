@@ -4,6 +4,7 @@
  * 1000 ft of pressure altitude. It is an approximation for the troposphere,
  * not a POH/AFM value, and is never used for table lookups.
  */
+// Source-tracked in docs/data_constants/registry.json.
 export const ISA_SEA_LEVEL_C = 15 as const
 export const ISA_LAPSE_C_PER_1000FT = 1.98 as const
 export const DA_FT_PER_C = 118.8 as const
