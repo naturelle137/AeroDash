@@ -139,8 +139,8 @@ const EVENT_LABELS = { submitted: 'Submitted', received: 'Opened for review', ap
         <label class="training__check"><input v-model="compared" type="checkbox"> I compared this key with my instructor in person</label>
         <button type="button" :disabled="!compared" @click="run(() => training.trust(decision!))">Trust this instructor key</button>
       </div>
-      <ul v-if="training.data.trusted.length" aria-label="Trusted instructor keys">
-        <li v-for="key in training.data.trusted" :key="key.fingerprint">
+      <ul v-if="training.data.confirmedKeys.length" aria-label="Trusted instructor keys">
+        <li v-for="key in training.data.confirmedKeys" :key="key.fingerprint">
           {{ key.name }} · {{ key.fingerprint }}
           <button type="button" @click="run(() => training.untrust(key.fingerprint))">Remove trust</button>
         </li>

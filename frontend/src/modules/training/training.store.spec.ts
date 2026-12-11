@@ -137,7 +137,7 @@ describe('training review handover', () => {
     const { file } = await roundTrip('approved')
     const instructor = use('instructor')
     await expect(instructor.trust(file)).rejects.toThrow('cannot approve your own plan')
-    expect(instructor.data.trusted).toEqual([])
+    expect(instructor.data.confirmedKeys).toEqual([])
     // Also when the readable record no longer names the key.
     devices.instructor.clear()
     instructor.load()

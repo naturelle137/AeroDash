@@ -133,7 +133,8 @@ export const TrainingStoreSchema = z.object({
   name: z.string().max(80),
   /** Public half of this device's signing key; the private key is a non-extractable key in IndexedDB. */
   ownKey: PublicKeySchema.optional(),
-  trusted: z.array(z.object({ name: personName, fingerprint: z.string().max(100), addedAt: z.string().datetime() }).strict()).max(50),
+  /** Instructor keys the user compared: names and public-key fingerprints, no secrets. */
+  confirmedKeys: z.array(z.object({ name: personName, fingerprint: z.string().max(100), addedAt: z.string().datetime() }).strict()).max(50),
   /** Keyed by registration. */
   reviews: z.record(z.string(), ReviewRecordSchema),
   audit: z.array(AuditEventSchema),

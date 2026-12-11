@@ -41,7 +41,7 @@ export function useReviewStatus(plan: () => TrainingPlan | null, registration: (
     currentPlanText: planText.value,
     record: record.value,
     signatureValid: verified.value?.valid ?? null,
-    keyTrusted: !!verified.value && training.data.trusted.some((t) => t.fingerprint === verified.value!.fingerprint),
+    keyTrusted: !!verified.value && training.data.confirmedKeys.some((t) => t.fingerprint === verified.value!.fingerprint),
     // Whatever the role: a signature made here never counts as counter-signed here.
     ownKey: !!verified.value?.own,
   }))

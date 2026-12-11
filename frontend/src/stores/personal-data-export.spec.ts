@@ -89,7 +89,7 @@ describe('personal data copy', () => {
     expect(result.units).toEqual(flightPrepUnits)
   })
   it('includes the training review record, which holds only the public key', async () => {
-    const record = { version: 1, role: 'instructor', name: 'Ida', trusted: [], reviews: {}, audit: [], ownKey: { kty: 'EC', crv: 'P-256', x: 'x'.repeat(43), y: 'y'.repeat(43) } }
+    const record = { version: 1, role: 'instructor', name: 'Ida', confirmedKeys: [], reviews: {}, audit: [], ownKey: { kty: 'EC', crv: 'P-256', x: 'x'.repeat(43), y: 'y'.repeat(43) } }
     localStorage.setItem('aerodash.training.v1', JSON.stringify(record))
     expect((await exportPersonalData()).training).toEqual(record)
   })

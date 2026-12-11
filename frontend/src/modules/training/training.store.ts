@@ -16,7 +16,7 @@ import { keyFingerprint, sha256Hex, signDecision, verifyDecision } from './signi
 /** Erased by "Delete all local data" through the shared `aerodash` prefix. */
 export const TRAINING_STORAGE_KEY = 'aerodash.training.v1'
 
-const empty = (): TrainingData => ({ version: 1, role: 'none', name: '', trusted: [], reviews: {}, audit: [] })
+const empty = (): TrainingData => ({ version: 1, role: 'none', name: '', confirmedKeys: [], reviews: {}, audit: [] })
 
 export const useTrainingStore = defineStore('training', () => {
   const data = ref<TrainingData>(empty())
@@ -144,13 +144,13 @@ export const useTrainingStore = defineStore('training', () => {
       if (own && await keyFingerprint(own) === fingerprint) throw new Error('A key made on this device cannot approve your own plan.')
     }
     const next = snapshot()
-    next.trusted = [...next.trusted.filter((t) => t.fingerprint !== fingerprint), { name: file.body.instructor, fingerprint, addedAt: new Date().toISOString() }]
+    next.confirmedKeys = [...next.confirmedKeys.filter((t) => t.fingerprint !== fingerprint), { name: file.body.instructor, fingerprint, addedAt: new Date().toISOString() }]
     save(next)
   }
 
   function untrust(fingerprint: string): void {
     const next = snapshot()
-    next.trusted = next.trusted.filter((t) => t.fingerprint !== fingerprint)
+    next.confirmedKeys = next.confirmedKeys.filter((t) => t.fingerprint !== fingerprint)
     save(next)
   }
 
