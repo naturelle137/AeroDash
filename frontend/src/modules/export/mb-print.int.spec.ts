@@ -567,6 +567,35 @@ describe('M&B print presentation with real store calculation', () => {
     expect(document.querySelector('.mb-print-root')?.hasAttribute('data-print-invalid')).toBe(false)
     wrapper.unmount()
   })
+  it('prints the calculation basis and performance masses in the selected units and invalidates on a unit change', async () => {
+    const input = source()
+    input.notifications = []
+    const build = (units: Parameters<typeof presentPerformance>[0]['units']) => presentPerformance({
+      inputKey: JSON.stringify(units), inputs: [], aircraft: null, units,
+      takeoff: { status: 'ready', massKg: 500, origin: 'current M&B' },
+      landing: { status: 'ready', massKg: 453.5924, origin: 'trip arrival' },
+      assessment: { status: 'assessed', conditions: { pressureAltitudeFt: 1000, temperatureC: 15 },
+        takeoff: { status: 'blocked', reason: 'tables', message: 'x', massKg: 500 }, landing: { status: 'blocked', reason: 'tables', message: 'x', massKg: 453.5924 } } as never,
+      pressureAltitudeBasis: '1000 ft', pendingReason: '',
+      runway: { status: 'unavailable', reason: 'No declared runway.' },
+      operational: presentOperationalAssessment(null, 'No source.'),
+    })
+    input.performance = build({})
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    expect(document.body.textContent).toContain('15.0 °C · Density altitude 1,236 ft')
+    input.performance = build({ temperature: '°F', pressureAltitude: 'm', resultMass: 'lb' })
+    await nextTick()
+    expect(document.querySelector('.mb-print-root')?.hasAttribute('data-print-invalid')).toBe(true)
+    document.querySelector<HTMLButtonElement>('.mb-print-controls button')!.click()
+    await nextTick()
+    await wrapper.get('button').trigger('click')
+    const text = document.body.textContent
+    expect(text).toContain('59.0 °F · Density altitude 377 m (approximation, not a POH value)')
+    expect(text).toContain('500.0 kg (1,102.4 lb) — current M&B')
+    expect(text).toContain('453.6 kg (1,000.1 lb) — trip arrival')
+    wrapper.unmount()
+  })
   it('cancels without changing preparation and rechecks expiry before native Print', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-01-02'))
