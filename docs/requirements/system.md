@@ -319,3 +319,9 @@ When the M&B calculation throws unexpectedly, the system shall emit a CRITICAL n
 While an active-session update is waiting, the system shall keep its update notification visible until the update is applied.
 
 **Status:** Implemented. Tests: `frontend/src/__tests__/App.session-storage-advisory.int.spec.ts`, `frontend/tests/e2e/features/phase-sys-pwa/version-gate.feature`.
+
+### REQ-SYS-062: Offline user guide
+
+While the device is offline, the system shall display the user guide, including its notification reference, in English and German.
+
+**Status:** Implemented. Test: `frontend/tests/offline-production/help.spec.ts`.
