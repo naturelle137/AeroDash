@@ -438,6 +438,30 @@ When a weather input or its source changes, the system shall invalidate the open
 
 **Status:** Implemented. Test: `frontend/src/modules/export/mb-print.int.spec.ts` (source, time and unavailable states shown as unverified; preview invalidated on change).
 
+### REQ-WX-063: Weather entry number format
+
+If a non-blank Weather temperature, wind direction, wind speed, gust or QNH entry is not a usable number, then the system shall show an error naming that field at the field.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/entry-checks.spec.ts`, `frontend/src/modules/weather/WeatherPanel.spec.ts`.
+
+### REQ-WX-064: Weather wind bounds
+
+If a Weather wind direction is outside 1–360°, or a wind speed or gust is outside 0–200 in the selected speed unit, then the system shall show an error naming that field at the field.
+
+**Status:** Implemented. Test: `frontend/src/core/logic/entry-checks.spec.ts`.
+
+### REQ-WX-065: Weather gust below wind speed
+
+If the Weather gust speed is below the wind speed, then the system shall show an error at the gust field.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/entry-checks.spec.ts`, `frontend/src/modules/weather/WeatherPanel.spec.ts`.
+
+### REQ-WX-066: Rejected Weather entry retention
+
+When the system reports a Weather entry error or range warning, the system shall retain the entered text unchanged.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/WeatherPanel.spec.ts`.
+
 ### REQ-WX-094: Briefing report text
 
 While the Weather panel shows a retrieved METAR or TAF, the system shall include in the Briefing Pack its raw text, station and observation or issue time, marked `[UNVERIFIED]`.
