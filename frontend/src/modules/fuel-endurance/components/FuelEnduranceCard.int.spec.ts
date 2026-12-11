@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
@@ -786,6 +786,20 @@ describe('fuel help fold', () => {
     expect(wrapper.get('details.input-help summary').attributes('aria-label')).toBe('Fuel planning help')
     expect(wrapper.get('details.input-help').text()).toContain('Does not determine operational or landing suitability.')
     expect(wrapper.get('details.input-help').text()).toContain('Endurance = usable kg')
+  })
+
+  it('shows the German help for both planning methods', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
+    setActivePinia(createPinia())
+    const wrapper = mount(FuelEnduranceCard)
+    const help = () => wrapper.get('details.input-help')
+    expect(help().get('summary').attributes('aria-label')).toBe('Kraftstoffplanung help')
+    expect(help().findAll('li')).toHaveLength(5)
+    expect(help().text()).toContain('Flugdauer, Verbrauch und Reserve werden nicht berechnet.')
+    await wrapper.get('#fe-method').setValue('duration')
+    expect(help().findAll('li')).toHaveLength(6)
+    expect(help().text()).toContain('Die Eignung für Betrieb oder Landung wird nicht beurteilt.')
+    vi.restoreAllMocks()
   })
 })
 
