@@ -21,7 +21,7 @@ async function onFile(event: Event): Promise<void> {
     <h2 id="handover-exchange-title" class="handover-exchange__title">Hand over this preparation</h2>
     <p class="handover-exchange__hint">
       The file holds the entries as typed and can be edited by anyone. It is unreviewed and unsigned:
-      AeroDash records no instructor approval or counter-signature.
+      it carries no instructor approval. For a review, use Instructor counter-sign.
     </p>
     <button type="button" data-testid="handover-export" @click="emit('export')">Save handover file</button>
     <button type="button" data-testid="handover-import" @click="input?.click()">Open handover file</button>

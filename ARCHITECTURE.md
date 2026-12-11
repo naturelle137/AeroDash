@@ -139,15 +139,30 @@ renders can expose stale numbers to native printing. The snapshot fingerprint
 is reactive so a new current snapshot can be opened after invalidation.
 Cancellation preserves inputs. Browser printing needs no upload or PDF library.
 An optional student handover label marks the printed or downloaded snapshot as
-unapproved and states that no instructor review or authenticated counter-signature
-is recorded. This printed copy cannot be imported as an editable preparation.
+unapproved while no valid counter-signature covers the plan. This printed copy
+cannot be imported as an editable preparation.
 
 An unsigned handover file (`core/logic/handover.ts`, strict Zod schema) carries the
 typed entries for offline exchange. It is editable by anyone, has no approval or
 verification fields, and imports only into the already loaded aircraft with the
 same registration, stations and category. Import validates before applying,
-marks every value unverified and does not restore acknowledgements. Roles,
-authenticated counter-signature and remote sharing remain future scope (#285, #286).
+marks every value unverified and does not restore acknowledgements. Accounts,
+organization roles and remote sharing remain future scope (#285, #286).
+
+### Instructor counter-sign
+
+`modules/training` exchanges two files offline: a submission (the whole plan,
+including aircraft data) and a decision signed with ECDSA P-256 (WebCrypto) over
+canonical JSON. Schemas, canonicalisation and the state machine are in the core.
+Approval is never stored as a flag: it is derived from the plan on screen
+equalling the submitted text, a valid signature over its SHA-256 digest and a key
+the student explicitly trusted. The record and the instructor's private key are in
+`localStorage` under the erasable `aerodash` prefix.
+
+Limits: roles and names are self-declared; the key identifies a device, not a
+person. Anyone controlling a device's browser storage controls its key and trust
+list, so the record is tamper-evident for exchanged files, not proof against the
+device's owner. Fetched weather reports and flight date are not part of the plan.
 
 ## Application lifecycle
 

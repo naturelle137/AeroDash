@@ -88,10 +88,17 @@ describe('personal data copy', () => {
     expect(result.complete).toBe(false)
     expect(result.units).toEqual(flightPrepUnits)
   })
+  it('includes the training review record but never the signing key', async () => {
+    const record = { version: 1, role: 'instructor', name: 'Ida', trusted: [], reviews: {}, audit: [] }
+    localStorage.setItem('aerodash.training.v1', JSON.stringify({ ...record, signingKey: { privateKey: { d: 'secret' }, publicKey: { kty: 'EC', crv: 'P-256', x: 'x'.repeat(43), y: 'y'.repeat(43) } } }))
+    const result = await exportPersonalData()
+    expect(result.training).toEqual(record)
+    expect(JSON.stringify(result)).not.toContain('secret')
+  })
   it('reports inaccessible storage and handles absent data', async () => {
     expect((await exportPersonalData()).complete).toBe(true)
     const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied') })
-    expect((await exportPersonalData()).omissions).toHaveLength(6)
+    expect((await exportPersonalData()).omissions).toHaveLength(7)
     spy.mockRestore()
   })
 })
