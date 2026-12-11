@@ -14,6 +14,7 @@ import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
 import { useModalFocus } from '@/shared/composables/useModalFocus'
 import { MIN_PASSCODE_LENGTH, useAppLockStore } from '@/stores/app-lock.store'
+import { PRIVACY_PURPOSES, usePrivacyStore, type PrivacyPurpose } from '@/stores/privacy.store'
 
 type Dialog = 'none' | 'wipe'
 
@@ -23,6 +24,16 @@ const draftStore = useFlightPrepDraftStore()
 const manualRunwayStore = useManualRunwayStore()
 
 const lockStore = useAppLockStore()
+const privacyStore = usePrivacyStore()
+const PURPOSE_LABELS: Record<PrivacyPurpose, string> = {
+  cloudSync: 'Cloud sync',
+  analytics: 'Usage analytics',
+}
+const withdrawFailed = ref(false)
+
+function onWithdraw(purpose: PrivacyPurpose): void {
+  withdrawFailed.value = !privacyStore.setOptIn(purpose, false)
+}
 const lockPasscode = ref('')
 const lockConfirm = ref('')
 const lockMessage = ref<{ kind: 'ok' | 'error'; text: string } | null>(null)
@@ -223,6 +234,7 @@ async function onConfirmWipe(): Promise<void> {
     // failure accurate: a record whose key could not be removed is still shown.
     manualRunwayStore.load()
     lockStore.reload()
+    privacyStore.reload()
     busy.value = false
   }
 }
@@ -375,6 +387,26 @@ function onCancelWipe(): void {
       </form>
     </section>
 
+    <!-- ─── Optional processing (opt-in, REQ-SYS-062) ───────────────── -->
+    <section class="card" aria-labelledby="optin-heading">
+      <h2 id="optin-heading">Optional Data Processing</h2>
+      <p>
+        This version of AeroDash has no cloud sync and no usage analytics, so there is nothing to
+        turn on yet. Each stays off unless you opt in.
+      </p>
+      <ul class="privacy-view__purposes">
+        <li v-for="purpose in PRIVACY_PURPOSES" :key="purpose" :data-testid="`optin-${purpose}`">
+          <span>{{ PURPOSE_LABELS[purpose] }}: <strong>{{ privacyStore.optIn[purpose] ? 'On' : 'Off' }}</strong></span>
+          <button v-if="privacyStore.optIn[purpose]" type="button" class="btn" @click="onWithdraw(purpose)">
+            Withdraw {{ PURPOSE_LABELS[purpose].toLowerCase() }} consent
+          </button>
+        </li>
+      </ul>
+      <p v-if="withdrawFailed" class="privacy-view__notice privacy-view__notice--warn" role="alert">
+        The browser refused to save the withdrawal. Retry, or use your browser's “Clear site data”.
+      </p>
+    </section>
+
     <!-- ─── Delete-All-Data card ────────────────────────────────────── -->
     <section class="card card--danger" aria-labelledby="wipe-heading">
       <h2 id="wipe-heading">Delete All Local Data (Art. 17)</h2>
@@ -483,6 +515,23 @@ function onCancelWipe(): void {
 </template>
 
 <style scoped>
+.privacy-view__purposes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.privacy-view__purposes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+
 .privacy-view__lock-form {
   display: flex;
   flex-direction: column;

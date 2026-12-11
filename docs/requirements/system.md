@@ -296,6 +296,18 @@ If the user has forgotten the passcode, then the system shall offer deletion of 
 
 **Status:** Implemented. Test: `frontend/src/__tests__/App.lock-erase-retry.int.spec.ts`.
 
+### REQ-SYS-062: Optional processing opt-in
+
+The system shall treat cloud sync and usage analytics as not permitted unless a valid stored record shows the user's opt-in for that purpose.
+
+**Status:** Implemented. Test: `frontend/src/stores/__tests__/privacy.store.spec.ts`. No sync or analytics processing exists; a future consumer also needs the [pre-sync gate](../architecture/adr/014-pre-sync-privacy-gate.md).
+
+### REQ-SYS-063: Opt-in withdrawal
+
+When the user withdraws an opt-in, the system shall record that purpose as not permitted.
+
+**Status:** Implemented. Tests: `frontend/src/stores/__tests__/privacy.store.spec.ts`, `frontend/tests/e2e/features/phase-sys-pwa/privacy-opt-in.feature`.
+
 ## Design References
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)

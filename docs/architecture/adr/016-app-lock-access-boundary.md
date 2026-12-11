@@ -58,6 +58,7 @@ can send them.
 ## Not decided here
 
 Encryption of stored data, signed or tamper-evident storage, WebAuthn, idle
-auto-lock and remote privacy preferences. Preferences need a real sync or
-analytics consumer and the open #285 processing prerequisites; no opt-in store
-is added.
+auto-lock and any remote processing. The local opt-in record for cloud sync and
+usage analytics (`aerodash:privacy:opt-in`, all off by default) permits nothing
+on its own: a consumer still needs the
+[pre-sync gate](014-pre-sync-privacy-gate.md).

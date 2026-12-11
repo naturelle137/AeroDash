@@ -24,6 +24,7 @@ All persisted data is local to the browser, unencrypted, and not transmitted
 | `localStorage` `aerodash:session:payload` | Per-origin localStorage | Station weights + aircraft-id reference | Yes | Yes |
 | `localStorage` `aerodash.performance.manual-runway.v1` | Per-origin localStorage | Pilot-entered runway values (no personal data) | Yes | No |
 | `localStorage` `aerodash-theme` | Per-origin localStorage | UI preference | Yes | No |
+| `localStorage` `aerodash:privacy:opt-in` | Per-origin localStorage | Cloud-sync and analytics opt-ins, off by default | Yes | No |
 | `sessionStorage` `aerodash.session.active` | Per-origin sessionStorage | PWA cold-start marker | Yes | No |
 
 **Prefix invariant.** Every AeroDash storage key matches
