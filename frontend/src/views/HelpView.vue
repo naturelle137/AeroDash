@@ -67,7 +67,7 @@ watch(() => route.hash, scrollToSection)
   margin: 0 auto;
   padding: var(--space-6);
   line-height: 1.6;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 h1,
 h2 {

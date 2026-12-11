@@ -42,6 +42,11 @@ test('both user guides open offline from Home and About with resolving links', a
   await expect(reference).toBeInViewport()
   await expect(page.getByRole('cell', { name: 'CRIT-MB-001' })).toBeVisible()
   await page.screenshot({ path: info.outputPath('reference-de.png') })
+  // A squeezed column breaks words letter by letter.
+  if (page.viewportSize()!.width >= 768) {
+    const meaning = await page.getByRole('columnheader', { name: 'Bedeutung' }).boundingBox()
+    expect(meaning!.width).toBeGreaterThanOrEqual(140)
+  }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(0)
 })
