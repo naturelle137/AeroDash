@@ -1,9 +1,11 @@
 # User Journeys - Phase H: Training & Supervision
 
-AeroDash stores preparations locally. A student and an instructor exchange
-files offline for review; roles and names are self-declared and no journey here
-establishes either person's identity. The unsigned handover file and the
-unapproved printed copy remain separate and carry no approval.
+Instructor counter-sign ([UJ-H-001](#UJ-H-001)) and instructor demo
+([UJ-H-002](#UJ-H-002)) are implemented. AeroDash stores preparations locally. A
+student and an instructor exchange files offline for review; roles and names are
+self-declared and no journey here establishes either person's identity. The
+unsigned handover file and the unapproved printed copy remain separate and carry
+no approval.
 
 ## <a name="UJ-H-001"></a>UJ-H-001: Instructor counter-sign review
 
@@ -25,7 +27,7 @@ it for changes or records an auditable approval of the reviewed plan.
 
 ## <a name="UJ-H-002"></a>UJ-H-002: Instructor demo / what-if
 
-**Status:** not in scope (deferred, not implemented)
+**Status:** implemented (local demo)
 
 **Personas:** Student pilot and FI or class rating instructor (CRI).
 
@@ -37,7 +39,9 @@ it for changes or records an auditable approval of the reviewed plan.
 | Explore | The instructor changes a passenger load or fuel burn order. | Results are recalculated in the demo; the saved plan is not changed. |
 | Discard | The instructor discards the demo. | The original saved plan and its results remain unchanged. |
 
-**Requirements:** [REQ-UI-048](../requirements/user_interface.md#req-ui-048-demo-start), [REQ-UI-049](../requirements/user_interface.md#req-ui-049-demo-isolation), [REQ-UI-050](../requirements/user_interface.md#req-ui-050-demo-discard), [REQ-UI-051](../requirements/user_interface.md#req-ui-051-demo-session-inputs), [REQ-UI-052](../requirements/user_interface.md#req-ui-052-demo-unit-preferences). The offline-local demo covers Mass & Balance loads, fuel planning inputs, Performance inputs and unit preferences; the saved manual runway cannot be changed during the demo. It involves no instructor identity or approval. Covered by `demo-what-if.feature` and the isolation tests ([#336](https://github.com/naturelle137/AeroDash/issues/336)).
+**Requirements:** [REQ-UI-048](../requirements/user_interface.md#req-ui-048-demo-start), [REQ-UI-049](../requirements/user_interface.md#req-ui-049-demo-isolation), [REQ-UI-050](../requirements/user_interface.md#req-ui-050-demo-discard), [REQ-UI-051](../requirements/user_interface.md#req-ui-051-demo-session-inputs), [REQ-UI-052](../requirements/user_interface.md#req-ui-052-demo-unit-preferences). The offline-local demo covers Mass & Balance loads, fuel planning inputs, Performance inputs and unit preferences; the saved manual runway cannot be changed during the demo. It involves no instructor identity or approval.
+
+Evidence: `demo-what-if.feature`, UJ-H-002 (Chromium).
 
 These journeys do not establish operational validation. Pilots must verify
 calculations against the aircraft's official documentation as described in the
