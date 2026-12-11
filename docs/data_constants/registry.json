@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "Source-cited registry of safety-relevant hardcoded data constants. Single source of truth for the value-provenance metadata of constants whose silent revision could distort a Go/No-Go advisory (fuel densities, occupant masses). The runtime values themselves live in code (see each entry's `code` block); this registry records WHERE each value came from and WHEN it must be re-verified. Enforced by the data-constants gate (frontend/scripts/data-constants) \u2014 see README.md.",
+  "description": "Source-cited registry of safety-relevant hardcoded data constants. Single source of truth for the value-provenance metadata of constants whose silent revision could distort a Go/No-Go advisory (fuel densities, occupant masses, atmosphere and Performance constants). The runtime values themselves live in code (see each entry's `code` block); this registry records WHERE each value came from and WHEN it must be re-verified. Enforced by the data-constants gate (frontend/scripts/data-constants) \u2014 see README.md.",
   "reviewPolicy": {
     "defaultIntervalMonths": 24,
     "note": "`reviewBy` is the date by which the cited source MUST be re-checked against the live value. Once `reviewBy` is in the past the entry is STALE and the gate fails CI, forcing a human to re-verify the source and bump `effectiveDate`/`reviewBy`."
@@ -156,6 +156,358 @@
       "code": {
         "file": "frontend/src/core/logic/pressure-altitude.ts",
         "symbol": "QNH_PRESSURE_EXPONENT"
+      }
+    },
+    {
+      "id": "osf-easa-takeoff",
+      "category": "safety-factor",
+      "description": "EASA baseline operational safety factor for take-off.",
+      "value": 1.25,
+      "unit": "1",
+      "source": "AeroDash safety-factor contract (docs/architecture/performance-safety-factor-pipeline.md section 4), REQ-PF-016 and REQ-PF-024: EASA regulatory baseline. No external EASA document or section is cited in the repo.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-024",
+      "hazard": "H-016",
+      "code": {
+        "file": "frontend/src/core/logic/performance.safety-factor.ts",
+        "symbol": "EASA_TAKEOFF_FACTOR"
+      }
+    },
+    {
+      "id": "osf-easa-landing",
+      "category": "safety-factor",
+      "description": "EASA baseline operational safety factor for landing.",
+      "value": 1.43,
+      "unit": "1",
+      "source": "AeroDash safety-factor contract (docs/architecture/performance-safety-factor-pipeline.md section 4), REQ-PF-016 and REQ-PF-024: EASA regulatory baseline. No external EASA document or section is cited in the repo.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-024",
+      "hazard": "H-016",
+      "code": {
+        "file": "frontend/src/core/logic/performance.safety-factor.ts",
+        "symbol": "EASA_LANDING_FACTOR"
+      }
+    },
+    {
+      "id": "osf-short-field-landing",
+      "category": "safety-factor",
+      "description": "Short Field landing safety-factor preset.",
+      "value": 1.15,
+      "unit": "1",
+      "source": "AeroDash REQ-PF-024 and the safety-factor contract (docs/architecture/performance-safety-factor-pipeline.md section 4). No external source is cited in the repo.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-024",
+      "hazard": "H-016",
+      "code": {
+        "file": "frontend/src/core/logic/performance.safety-factor.ts",
+        "symbol": "SHORT_FIELD_LANDING_FACTOR"
+      }
+    },
+    {
+      "id": "osf-custom-min",
+      "category": "safety-factor",
+      "description": "Inclusive lower bound of a custom safety factor.",
+      "value": 1.0,
+      "unit": "1",
+      "source": "AeroDash REQ-PF-025 and the safety-factor contract (docs/architecture/performance-safety-factor-pipeline.md section 4). No external source is cited in the repo.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-025",
+      "hazard": "H-016",
+      "code": {
+        "file": "frontend/src/core/logic/performance.safety-factor.ts",
+        "symbol": "OSF_MIN"
+      }
+    },
+    {
+      "id": "osf-custom-max",
+      "category": "safety-factor",
+      "description": "Inclusive upper bound of a custom safety factor.",
+      "value": 3.0,
+      "unit": "1",
+      "source": "AeroDash REQ-PF-025 and the safety-factor contract (docs/architecture/performance-safety-factor-pipeline.md section 4). No external source is cited in the repo.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-025",
+      "hazard": "H-016",
+      "code": {
+        "file": "frontend/src/core/logic/performance.safety-factor.ts",
+        "symbol": "OSF_MAX"
+      }
+    },
+    {
+      "id": "extrapolation-cap-fraction",
+      "category": "extrapolation",
+      "description": "Largest permitted excursion above a POH axis maximum, as a fraction of it.",
+      "value": 0.1,
+      "unit": "1",
+      "source": "AeroDash design limit in docs/architecture/performance-extrapolation-control.md (REQ-PF-010, REQ-PF-027, REQ-PF-029). No external source is cited in the repo.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-010",
+      "hazard": "H-012",
+      "code": {
+        "file": "frontend/src/core/logic/performance.extrapolation.ts",
+        "symbol": "EXTRAPOLATION_CAP_FRACTION"
+      }
+    },
+    {
+      "id": "extrapolation-penalty-fraction",
+      "category": "extrapolation",
+      "description": "Distance penalty on an extrapolated result.",
+      "value": 0.2,
+      "unit": "1",
+      "source": "AeroDash design limit in docs/architecture/performance-extrapolation-control.md (REQ-PF-010, REQ-PF-027, REQ-PF-029). No external source is cited in the repo.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-027",
+      "hazard": "H-012",
+      "code": {
+        "file": "frontend/src/core/logic/performance.extrapolation.ts",
+        "symbol": "EXTRAPOLATION_PENALTY_FRACTION"
+      }
+    },
+    {
+      "id": "fsm-slope-surcharge",
+      "category": "fsm-3-75",
+      "description": "Take-off ground-roll surcharge per percent of uphill slope.",
+      "value": 10,
+      "unit": "% per % slope",
+      "source": "LBA FSM 3/75 (1 July 1975, 1995 reprint, 111 3-985.1/75; https://segelfliegenausbildung.de/images/ppts/fsm%203-75%20Startstrecke.pdf), third-party mirror, authenticity unconfirmed. As read in docs/architecture/performance-correction-sources.md (FSM 3/75 estimate); the source states percentages for the whole distance to 15 m and does not validate the AeroDash application.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-021",
+      "hazard": "H-009",
+      "code": {
+        "file": "frontend/src/core/logic/performance.fsm-estimates.ts",
+        "symbol": "FSM_SLOPE_PCT_PER_PCT"
+      }
+    },
+    {
+      "id": "fsm-surface-surcharges",
+      "category": "fsm-3-75",
+      "description": "Compounding take-off ground-roll surcharges per declared surface condition.",
+      "value": {
+        "paved:dry": [],
+        "unpaved:dry-short-grass": [
+          20
+        ],
+        "grass:dry-short-grass": [
+          20
+        ],
+        "unpaved:long-grass": [
+          20,
+          20
+        ],
+        "grass:long-grass": [
+          20,
+          20
+        ],
+        "unpaved:damaged-turf": [
+          20,
+          10
+        ],
+        "paved:standing-water": [
+          30
+        ],
+        "paved:slush": [
+          30
+        ],
+        "grass:wet-grass": [
+          20,
+          10
+        ],
+        "grass:damaged-turf": [
+          20,
+          10
+        ]
+      },
+      "unit": "%",
+      "source": "LBA FSM 3/75 (1 July 1975, 1995 reprint, 111 3-985.1/75; https://segelfliegenausbildung.de/images/ppts/fsm%203-75%20Startstrecke.pdf), third-party mirror, authenticity unconfirmed. As read in docs/architecture/performance-correction-sources.md (FSM 3/75 estimate); the source states percentages for the whole distance to 15 m and does not validate the AeroDash application.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-021",
+      "hazard": "H-009",
+      "code": {
+        "file": "frontend/src/core/logic/performance.fsm-estimates.ts",
+        "symbol": "FSM_SURFACE_SURCHARGES_PCT"
+      }
+    },
+    {
+      "id": "fsm-depth-surfaces",
+      "category": "fsm-3-75",
+      "description": "Surfaces that require an entered depth (row 6a).",
+      "value": [
+        "paved:standing-water",
+        "paved:slush"
+      ],
+      "unit": "surface",
+      "source": "LBA FSM 3/75 (1 July 1975, 1995 reprint, 111 3-985.1/75; https://segelfliegenausbildung.de/images/ppts/fsm%203-75%20Startstrecke.pdf), third-party mirror, authenticity unconfirmed. As read in docs/architecture/performance-correction-sources.md (FSM 3/75 estimate); the source states percentages for the whole distance to 15 m and does not validate the AeroDash application.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-021",
+      "hazard": "H-009",
+      "code": {
+        "file": "frontend/src/core/logic/performance.fsm-estimates.ts",
+        "symbol": "FSM_DEPTH_SURFACES"
+      }
+    },
+    {
+      "id": "fsm-max-depth",
+      "category": "fsm-3-75",
+      "description": "Largest standing-water or slush depth covered by row 6a.",
+      "value": 1,
+      "unit": "cm",
+      "source": "LBA FSM 3/75 (1 July 1975, 1995 reprint, 111 3-985.1/75; https://segelfliegenausbildung.de/images/ppts/fsm%203-75%20Startstrecke.pdf), third-party mirror, authenticity unconfirmed. As read in docs/architecture/performance-correction-sources.md (FSM 3/75 estimate); the source states percentages for the whole distance to 15 m and does not validate the AeroDash application.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-021",
+      "hazard": "H-009",
+      "code": {
+        "file": "frontend/src/core/logic/performance.fsm-estimates.ts",
+        "symbol": "FSM_MAX_DEPTH_CM"
+      }
+    },
+    {
+      "id": "fsm-snow-rows",
+      "category": "fsm-3-75",
+      "description": "Rows 6b and 6c: surcharge (%) and maximum depth (cm) per snow type.",
+      "value": {
+        "normal-moist": {
+          "surchargePct": 50,
+          "maxDepthCm": 5
+        },
+        "powder": {
+          "surchargePct": 25,
+          "maxDepthCm": 8
+        }
+      },
+      "unit": "%, cm",
+      "source": "LBA FSM 3/75 (1 July 1975, 1995 reprint, 111 3-985.1/75; https://segelfliegenausbildung.de/images/ppts/fsm%203-75%20Startstrecke.pdf), third-party mirror, authenticity unconfirmed. As read in docs/architecture/performance-correction-sources.md (FSM 3/75 estimate); the source states percentages for the whole distance to 15 m and does not validate the AeroDash application.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-021",
+      "hazard": "H-009",
+      "code": {
+        "file": "frontend/src/core/logic/performance.fsm-estimates.ts",
+        "symbol": "FSM_SNOW_ROWS"
+      }
+    },
+    {
+      "id": "fsm-damp-surfaces",
+      "category": "fsm-3-75",
+      "description": "Surfaces that require the pilot damp-grass confirmation (row 5b).",
+      "value": [
+        "grass:wet-grass"
+      ],
+      "unit": "surface",
+      "source": "LBA FSM 3/75 (1 July 1975, 1995 reprint, 111 3-985.1/75; https://segelfliegenausbildung.de/images/ppts/fsm%203-75%20Startstrecke.pdf), third-party mirror, authenticity unconfirmed. As read in docs/architecture/performance-correction-sources.md (FSM 3/75 estimate); the source states percentages for the whole distance to 15 m and does not validate the AeroDash application.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-021",
+      "hazard": "H-009",
+      "code": {
+        "file": "frontend/src/core/logic/performance.fsm-estimates.ts",
+        "symbol": "FSM_DAMP_SURFACES"
+      }
+    },
+    {
+      "id": "density-altitude-isa-sea-level",
+      "category": "density-altitude",
+      "description": "ISA sea-level temperature in the density-altitude approximation.",
+      "value": 15,
+      "unit": "degrees C",
+      "source": "FAA Pilot's Handbook of Aeronautical Knowledge rule of thumb, as named in frontend/src/core/logic/density-altitude.ts and applied by REQ-PF-092. No edition or page is cited in the repo.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-092",
+      "hazard": "H-007",
+      "code": {
+        "file": "frontend/src/core/logic/density-altitude.ts",
+        "symbol": "ISA_SEA_LEVEL_C"
+      }
+    },
+    {
+      "id": "density-altitude-isa-lapse",
+      "category": "density-altitude",
+      "description": "ISA lapse per 1000 ft in the density-altitude approximation.",
+      "value": 1.98,
+      "unit": "degrees C per 1000 ft",
+      "source": "FAA Pilot's Handbook of Aeronautical Knowledge rule of thumb, as named in frontend/src/core/logic/density-altitude.ts and applied by REQ-PF-092. No edition or page is cited in the repo.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-092",
+      "hazard": "H-007",
+      "code": {
+        "file": "frontend/src/core/logic/density-altitude.ts",
+        "symbol": "ISA_LAPSE_C_PER_1000FT"
+      }
+    },
+    {
+      "id": "density-altitude-ft-per-c",
+      "category": "density-altitude",
+      "description": "Density-altitude change per degree of ISA deviation.",
+      "value": 118.8,
+      "unit": "ft per degrees C",
+      "source": "FAA Pilot's Handbook of Aeronautical Knowledge rule of thumb, as named in frontend/src/core/logic/density-altitude.ts and applied by REQ-PF-092. No edition or page is cited in the repo.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-092",
+      "hazard": "H-007",
+      "code": {
+        "file": "frontend/src/core/logic/density-altitude.ts",
+        "symbol": "DA_FT_PER_C"
+      }
+    },
+    {
+      "id": "density-altitude-high-threshold",
+      "category": "density-altitude",
+      "description": "Density altitude from which WARN-PF-003 is shown.",
+      "value": 5000,
+      "unit": "ft",
+      "source": "AeroDash software advisory threshold (REQ-PF-092), not an aircraft limit. No external source is cited in the repo.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-092",
+      "hazard": "H-007",
+      "code": {
+        "file": "frontend/src/core/logic/density-altitude.ts",
+        "symbol": "HIGH_DENSITY_ALTITUDE_FT"
+      }
+    },
+    {
+      "id": "estimation-takeoff-distance-per-roll",
+      "category": "distance-estimation",
+      "description": "Ratio deriving a missing take-off distance or roll from its counterpart.",
+      "value": 1.9,
+      "unit": "1",
+      "source": "AeroDash REQ-PF-005 fixes the ratio TOD = TOR x 1.9; REQ-PF-017 labels the result CAA SSL 07. No edition, page or table of CAA SSL 07 is cited in the repo for this ratio.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-005",
+      "hazard": "H-008",
+      "code": {
+        "file": "frontend/src/core/logic/performance.estimation.ts",
+        "symbol": "TAKEOFF_DISTANCE_PER_ROLL"
+      }
+    },
+    {
+      "id": "estimation-landing-distance-per-roll",
+      "category": "distance-estimation",
+      "description": "Ratio deriving a missing landing distance or roll from its counterpart.",
+      "value": 1.67,
+      "unit": "1",
+      "source": "AeroDash REQ-PF-023 fixes the ratio LD = LR x 1.67; REQ-PF-017 labels the result CAA SSL 07. No edition, page or table of CAA SSL 07 is cited in the repo for this ratio.",
+      "effectiveDate": "2026-12-11",
+      "reviewBy": "2028-12-11",
+      "requirement": "REQ-PF-023",
+      "hazard": "H-008",
+      "code": {
+        "file": "frontend/src/core/logic/performance.estimation.ts",
+        "symbol": "LANDING_DISTANCE_PER_ROLL"
       }
     }
   ]
