@@ -30,10 +30,10 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   // Accept the real gate once; no init-script reinjection or service-worker bypass.
   await page.getByTestId('disclaimer-gate-accept').click()
   await expect(connectivity(page)).toHaveText('Browser online')
-  await page.getByLabel('Browser connectivity details', { exact: true }).click()
+  await page.getByLabel(/connectivity details$/).click()
   await expect(page.getByText(/Browser-reported connectivity only/)).toBeVisible()
   await capture(page, info, 'online-connectivity-details')
-  await page.getByLabel('Browser connectivity details', { exact: true }).click()
+  await page.getByLabel(/connectivity details$/).click()
 
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await page.reload()
