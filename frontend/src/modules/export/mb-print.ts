@@ -7,6 +7,7 @@ import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { WIND_HEADING_ENTRY, type UnverifiedEntry } from './export-gate'
 import { normalizeMassToKg, normalizeArmToM, normalizeMomentToSI, parseSourceUnit } from '@/core/logic/unit-normalization'
 import { requiresOccupancy } from '@/core/logic/station-kind'
+import type { RetrievedMetar, RetrievedTaf } from '@/modules/weather/stores/weather-inputs.store'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
 import { massToDisplay, armToDisplay, momentToDisplay, momentUnitLabel, ARM_DISPLAY_DECIMALS } from '@/core/logic/mb-display-units'
 import type { ArmUnit, MassUnit } from '@/core/domain/units'
@@ -16,6 +17,7 @@ import type { AircraftContext, CategoryDefinition, EnvelopePoint, MathCoreResult
 export interface MbPrintSource {
   performance?: PerformancePresentation
   weather?: { label: string; value: string; source: string }[]
+  reports?: { metar: RetrievedMetar | null; taf: RetrievedTaf | null }
   wind?: { input: WindComponentInput; result: WindComponentResult; gustSource?: 'pilot' | 'retrieved' }
   fuel?: FuelPresentation
   state: MassBalanceState
@@ -71,6 +73,7 @@ export function unverifiedGate(snapshot: MbPrintSnapshot) {
     ...(items.some(item => item.section === 'Loading') ? ['massBalance.loading'] : []),
     ...(snapshot.runwayUnverified ? ['airport.runway'] : []),
     ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) ? ['weather.inputs'] : []),
+    ...(snapshot.reports.length ? ['weather.reports'] : []),
     ...(snapshot.unverified && snapshot.fuel?.rows.length ? ['fuel.plan'] : []),
     ...(snapshot.energy?.rows.length ? ['energy.plan'] : []),
     ...((snapshot.unverified && snapshot.performance?.groups.length) || items.some(item => item.section === 'Performance') ? ['performance.results'] : []),
@@ -113,6 +116,8 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
     for (const row of snapshot.performance.runway.rows) add('Airport runway', row.label, row.value, source)
   }
   for (const row of snapshot.weather) add('Weather', row.label, row.value, row.source)
+  // Raw text is listed whole; its leading digits are not a value with a unit.
+  for (const report of snapshot.reports) items.push({ section: 'Weather', label: `${report.type} ${report.station}${report.stale ? ' (stale)' : ''}`, value: report.raw, unit: '', source: `wxdecoder.com, ${report.time}` })
   for (const { label, value, unit } of snapshot.pilotEntries) items.push({ section: 'Pilot entries', label, value, unit, source: 'Pilot entry' })
   for (const group of snapshot.performance?.groups ?? []) {
     for (const row of group.rows) add('Performance', `${group.title} ${row.label}`, `${row.value}${snapshot.resultMarker}`, derived)
@@ -199,6 +204,17 @@ function loadingQuantity(quantity: number, station: AircraftContext['loadPoints'
     : formatMassConservative(quantity, getDecimalPrecision(unit))
 }
 
+/** Retrieved report text as held by the Weather panel; staleness is judged when the pack is built. */
+function weatherReports(reports: MbPrintSource['reports'], now: Date) {
+  const { metar, taf } = reports ?? {}
+  return [
+    ...(metar ? [{ type: 'METAR' as const, station: metar.station, time: `Observed ${metar.time}`, raw: metar.raw,
+      stale: now.getTime() - Date.parse(metar.time) > 60 * 60 * 1000 }] : []),
+    ...(taf ? [{ type: 'TAF' as const, station: taf.station, time: `Issued ${taf.issued}, valid to ${taf.to}`, raw: taf.raw,
+      stale: now.getTime() >= Date.parse(taf.to) }] : []),
+  ].map(report => ({ ...report, heading: `${report.type} ${report.station} · ${report.time} (UTC) · ${report.stale ? 'STALE · ' : ''}[UNVERIFIED]` }))
+}
+
 /** Presentation only: retain the store's results and notification text without recalculation. */
 export function assembleMbPrint(source: MbPrintSource, now: Date) {
   if (!canPrintMb(source) || !source.profile || !source.aircraft || !source.category || !source.result) return null
@@ -231,6 +247,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
   return {
     weather: source.weather?.map(row => ({ ...row })) ?? [],
+    reports: weatherReports(source.reports, now),
     pilotEntries: source.pilotEntries?.map(entry => ({ ...entry })) ?? [],
     wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', also: alsoWind(source.wind.result, windUnit), notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource, windUnit), markers: windMarkers(source) } : null,
     windLimitsNotChecked: source.wind?.result.status === 'valid' ? null : source.wind ? windLimitsNotChecked(source.wind.input, profile.windLimits) : null,

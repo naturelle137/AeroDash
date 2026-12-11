@@ -25,6 +25,7 @@ describe('WeatherPanel', () => {
     expect(view.text()).toContain('EDDF 211620Z AUTO 17004KT CAVOK')
     expect(useWeatherInputsStore().currentMetarWind?.wind.speed).toBe('4')
     expect(useWeatherInputsStore().currentMetar?.station).toBe('EDDF')
+    expect(useWeatherInputsStore().metarReport).toEqual({ raw: 'EDDF 211620Z AUTO 17004KT CAVOK', station: 'EDDF', time: '2026-11-21T16:20:00.000Z' })
     expect(view.text()).toContain('2026-11-21T16:20:00.000Z')
     expect(view.text()).toContain('wxdecoder.com')
     expect((input.element as HTMLInputElement).value).toBe('EDDF')
@@ -34,6 +35,11 @@ describe('WeatherPanel', () => {
     expect(view.text()).toContain('OUTDATED')
     expect(useWeatherInputsStore().currentMetarWind).toBeNull()
     expect(useWeatherInputsStore().currentMetar).toBeNull()
+    // The outdated report stays on screen, so the Briefing Pack keeps it and labels it stale.
+    expect(useWeatherInputsStore().metarReport?.station).toBe('EDDF')
+    await view.get('#weather-icao').setValue('EDD')
+    expect(useWeatherInputsStore().metarReport).toBeNull()
+    await view.get('#weather-icao').setValue('EDDF')
     expect(view.findAll('button').some(button => button.text().includes('Replace'))).toBe(false)
     view.unmount()
     vi.useRealTimers()
@@ -198,6 +204,16 @@ describe('WeatherPanel forecast with observation fallback', () => {
     await button(view, 'Replace wind: TAF 210 / 5 kt')!.trigger('click')
     expect(view.emitted('apply')?.[0]).toEqual(['wind', { wind: { direction: '210', speed: '5', unit: 'kt' } }, expect.stringContaining('TAF EDDF via wxdecoder.com, issued 2026-11-21T11:00:00.000Z, valid 2026-11-21T12:00:00.000Z to 2026-11-22T18:00:00.000Z')])
     view.unmount()
+  })
+
+  it('holds the shown METAR and TAF for the Briefing Pack until the panel goes away', async () => {
+    const view = await load({ taf, metar })
+    const inputs = useWeatherInputsStore()
+    expect(inputs.tafReport).toEqual({ raw: taf.raw, station: 'EDDF', issued: taf.issueTime, to: taf.validTo })
+    expect(inputs.metarReport?.raw).toBe(metar.raw)
+    view.unmount()
+    expect(inputs.tafReport).toBeNull()
+    expect(inputs.metarReport).toBeNull()
   })
 
   it('keeps the METAR and TAF age current without a request, rounding up except below one minute', async () => {
