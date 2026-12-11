@@ -275,3 +275,44 @@ test('fleet editor help is operable on touch and keyboard offline without changi
   await expectInfo(page, 'Usable energy info', 'manufacturer-defined unusable portion')
   await expectInfo(page, 'Reserve floor info', 'must be lower than the usable energy')
 })
+
+test.describe('German help', () => {
+  test.use({ locale: 'de-DE' })
+
+  test('runway, pressure-altitude and fuel help is German and fits 1440 and 390 px', async ({ page }, info) => {
+    await openAdvancedSections(page)
+    await page.goto('/fleet')
+    await page.getByTestId('disclaimer-gate-accept').click()
+    const aircraft = testPohAircraft()
+    await importVerified(page, aircraft)
+    await page.goto('/mass-balance')
+    const picker = page.getByLabel('Select aircraft', { exact: true })
+    await picker.selectOption((await picker.locator('option').filter({ hasText: aircraft.registration }).first().getAttribute('value'))!)
+
+    async function check(shot: string, helps: [string, string][]) {
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        for (const [name, content] of helps) {
+          const summary = page.getByLabel(`${name} help`, { exact: true })
+          await summary.click()
+          await expect(summary.locator('..')).toContainText(content)
+        }
+        await page.getByLabel(`${helps[0]![0]} help`, { exact: true }).scrollIntoViewIfNeeded()
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+        const path = info.outputPath(`${shot}-${width}.png`)
+        await page.screenshot({ path, animations: 'disabled' })
+        await info.attach(`${shot}-${width}`, { path, contentType: 'image/png' })
+        for (const [name] of helps) await page.getByLabel(`${name} help`, { exact: true }).click()
+      }
+    }
+
+    await check('runway', [
+      ['Quelle der Bahndaten', 'weder eine Flugplatzdatenbank noch eine Online-Abfrage'],
+      ['ASDA', 'keine Startabbruchstrecke'],
+      ['Flugplatzhöhe', 'nicht die Druckhöhe'],
+    ])
+    await check('fuel', [['Kraftstoffplanung', 'Die Eignung für Betrieb oder Landung wird nicht beurteilt.']])
+    await page.goto('/performance')
+    await check('pressure-altitude', [['Druckhöhe', 'Standardatmosphäre']])
+  })
+})

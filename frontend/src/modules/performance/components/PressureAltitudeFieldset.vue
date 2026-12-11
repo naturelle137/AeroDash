@@ -33,7 +33,7 @@ function paError(field: PressureAltitudeField): string | undefined {
 <template>
   <fieldset class="pa-method">
     <legend class="help-head">Pressure altitude source
-      <InputHelp label="Pressure altitude">Pressure altitude is the altitude in the standard atmosphere corresponding to the pressure at the location. Enter it in ft or m directly, or derive it from QNH and field elevation. QNH is the aerodrome pressure setting reduced to mean sea level. Enter the current setting for this aerodrome in hPa or inHg, with field elevation in ft or m. {{ infoTerm('pressureAltitude').explanation }}</InputHelp>
+      <InputHelp :label="infoTerm('pressureAltitude').label">{{ infoTerm('pressureAltitudeEntry').explanation }} {{ infoTerm('pressureAltitude').explanation }}</InputHelp>
     </legend>
     <label class="choice"><input v-model="method" type="radio" name="pa-method" value="direct" />
       Enter pressure altitude directly</label>
