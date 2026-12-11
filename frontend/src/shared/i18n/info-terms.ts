@@ -247,6 +247,14 @@ export const INFO_TERMS = {
     en: { label: 'Demonstrated and limit wind', explanation: 'A demonstrated wind value is the highest wind shown in certification flight testing and is advisory. A limit is a limitation stated in the POH/AFM. Use the classification the POH/AFM gives for the value; find it in the limitations or performance section.' },
     de: { label: 'Demonstrierter Wind und Windgrenze', explanation: 'Ein demonstrierter Windwert ist der höchste in der Zulassungsflugerprobung gezeigte Wind und gilt als Hinweis. Eine Grenze ist eine im Flughandbuch (POH/AFM) genannte Betriebsgrenze. Die Einstufung des Flughandbuchs für den Wert übernehmen; sie steht im Abschnitt Betriebsgrenzen oder Flugleistungen.' },
   },
+  envelopeChart: {
+    en: { label: 'Loading envelope chart', explanation: 'The outlined area is the center-of-gravity envelope stored in the aircraft profile for the selected category. TOM is the takeoff point of the entered loading. ZFM is the zero-fuel point: no usable fuel, unusable fuel remains included. LM is the endpoint with all usable fuel burned, so it has the same position as ZFM; it is not trip arrival. The separate Estimated trip arrival marker appears only while a trip arrival estimate is available. Lines show calculated fuel-burn paths. The chart is advisory, not flight approval.' },
+    de: { label: 'Beladungs- und Schwerpunktdiagramm', explanation: 'Die umrandete Fläche ist der im Flugzeugprofil für die gewählte Kategorie gespeicherte Schwerpunktbereich. TOM ist der Startpunkt der eingegebenen Beladung. ZFM ist der Nullkraftstoffpunkt: ohne ausfliegbaren Kraftstoff, nicht ausfliegbarer Kraftstoff bleibt enthalten. LM ist der Endpunkt, an dem der gesamte ausfliegbare Kraftstoff verbraucht ist; er liegt daher an derselben Stelle wie ZFM und ist nicht die Ankunft am Ziel. Die eigene Markierung „Estimated trip arrival“ (geschätzte Ankunft) erscheint nur, solange eine Ankunftsschätzung vorliegt. Linien zeigen berechnete Verbrauchsverläufe. Das Diagramm dient nur zur Information und ist keine Flugfreigabe.' },
+  },
+  burnDownRegion: {
+    en: { label: 'Burn-down region', explanation: 'The hatched area encloses the paths of all burn sequences. It is a drawing aid only and may cover positions that no sequence reaches. It never decides CRIT-MB-003 (center of gravity leaves the envelope during fuel burn); that check uses each calculated sequence path.' },
+    de: { label: 'Verbrauchsbereich', explanation: 'Die schraffierte Fläche umschließt die Verläufe aller Verbrauchsreihenfolgen. Sie ist nur eine Zeichenhilfe und kann Lagen abdecken, die keine Reihenfolge erreicht. Sie entscheidet nie über CRIT-MB-003 (Schwerpunkt verlässt beim Kraftstoffverbrauch den zulässigen Bereich); dafür wird jeder berechnete Verlauf einzeln geprüft.' },
+  },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
 export type InfoTermId = keyof typeof INFO_TERMS
