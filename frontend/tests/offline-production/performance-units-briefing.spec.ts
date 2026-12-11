@@ -50,7 +50,8 @@ test('selected temperature, altitude and mass units reach Performance and the Br
   // The entries keep their own units; only the calculation basis follows the preferences.
   await expect(takeoff.locator('dd')).toHaveText(['220.0 m', '320.0 m'])
   const basis = performance.getByText(/Temperature: 50\.0 °F/)
-  await expect(basis).toContainText('Density altitude: 196 m (approximation, not a POH value)')
+  await expect(basis).toBeVisible()
+  await expect(performance.getByText('Density altitude: 196 m (approximation, not a POH value)', { exact: true })).toBeVisible()
   async function shot(name: string) {
     const path = info.outputPath(`${name}-${info.project.name}.png`)
     await page.screenshot({ path, animations: 'disabled' })
