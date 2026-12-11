@@ -100,7 +100,7 @@ export default defineConfig({
         // Explicit legal-doc entries rather than a broad md/txt glob, so the
         // disclaimer gate's full-text link is cached offline without precaching
         // every stray .md/.txt that may land in dist.
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}', 'DISCLAIMER.md', 'LICENSE.txt'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}', 'DISCLAIMER.md', 'LICENSE.txt', 'ASSUMPTIONS.md', 'user-guide*.md'],
         // Opening a data or document file as a page must reach the network, not the SPA shell.
         navigateFallbackDenylist: [/^\/version\.json$/, /\.(?:json|md|txt|webmanifest|xml)$/],
       },
