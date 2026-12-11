@@ -28,14 +28,16 @@ Feature: Try an alternative load without changing the saved plan
     Then the saved plan still holds the reduced baggage
 
   @phase-B @e2e @demo @module-mb
-  Scenario: Entering and discarding a demo leaves the saved plan unchanged
+  Scenario: UJ-H-002 Entering and discarding a demo leaves the saved plan unchanged
     When the pilot selects aircraft "D-ECSM"
     And loads four heavy adults with reduced baggage
     And the saved plan is recorded
     And the instructor starts a demo
     And loads four heavy adults and maximum baggage
-    And the instructor discards the demo
+    Then a critical notification "MTOM Exceeded" is displayed
+    When the instructor discards the demo
     Then the saved plan is byte-for-byte unchanged
+    And the total mass is within MTOM
 
   @phase-B @e2e @demo @module-mb
   Scenario: A demo offers no Briefing Pack or export until it is discarded
