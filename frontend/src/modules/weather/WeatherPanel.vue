@@ -195,7 +195,7 @@ async function check(): Promise<void> {
     <p>Not an official briefing or go/no-go authority; use an authorised source.</p>
     <fieldset class="inputs">
       <legend class="help-head">Weather inputs for Flight Prep
-        <InputHelp label="Weather inputs">Enter temperature, wind and QNH once; Performance reuses them unless you set an override there. Works offline. Values you type are yours; values copied from a METAR, TAF or forecast start unverified. Weather inputs are only replaced when you choose an action. Current METAR temperature and QNH can fill empty Performance inputs, and wind can be used for runway components when the saved runway station matches and no wind is entered. METAR, TAF and model wind directions are true; declare the runway heading reference in Performance and enter a magnetic variation yourself if it is magnetic. Verify all values with an authorised source. {{ infoTerm('windReference').explanation }}</InputHelp>
+        <InputHelp :label="infoTerm('weatherInputs').label">{{ infoTerm('weatherInputs').explanation }} {{ infoTerm('windReference').explanation }}</InputHelp>
       </legend>
       <div class="grid">
         <div class="value-unit"><label>Temperature ({{ inputs.temperatureUnit }})<input id="weather-temperature" v-bind="checked('weather-temperature', errors.temperature, warnings.temperature)" ref="temperatureInput" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
@@ -264,7 +264,7 @@ async function check(): Promise<void> {
         <textarea id="manual-metar" v-model="manualMetar" rows="3" @input="clearReport(); manualMessage = ''" @focus="($event.target as HTMLTextAreaElement).scrollIntoView({ block: 'nearest' })" />
         <button type="submit">Use pasted METAR</button>
         <p v-if="manualMessage" role="status">{{ manualMessage }}</p>
-        <InputHelp label="Pasted METAR">Liquid precipitation may suggest a runway surface condition; verify the actual runway condition.</InputHelp>
+        <InputHelp :label="infoTerm('pastedMetar').label">{{ infoTerm('pastedMetar').explanation }}</InputHelp>
       </form>
     </AdvancedSection>
     <p v-if="inputs.wind.gustSpeed.trim() || inputs.currentMetarWind?.wind.gust">A retrieved METAR gust is compared with the aircraft gust limit only; gusts never change performance.</p>
@@ -285,6 +285,8 @@ p[role="status"]:empty { position: absolute; }
 .taf-applicable > .advanced-section { justify-self: stretch; }
 .details { grid-column: 1 / -1; display: grid; gap: .5rem; min-width: 0; }
 fieldset.inputs { display: grid; gap: .5rem; border: 1px solid var(--color-border); border-radius: 8px; margin: 0; min-width: 0; }
+/* A floated legend is laid out inside the border, which would otherwise cross the opened help. */
+fieldset.inputs > legend { float: left; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .75rem; }
 label { display: grid; gap: .25rem; }
 .value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }

@@ -529,3 +529,15 @@ describe('Weather entry checks', () => {
     view.unmount()
   })
 })
+
+it.each([
+  ['en-US', 'Weather inputs', 'Pasted METAR', 'Verify all values with an authorised source.', 'verify the actual runway condition'],
+  ['de-DE', 'Wettereingaben', 'Eingefügtes METAR', 'Alle Werte mit einer zugelassenen Quelle prüfen.', 'den tatsächlichen Bahnzustand prüfen'],
+])('shows the weather help in the %s language', (language, inputsLabel, metarLabel, inputsText, metarText) => {
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue(language)
+  const view = mount(WeatherPanel)
+  const help = (label: string) => view.get(`summary[aria-label="${label} help"]`).element.parentElement!.textContent
+  expect(help(inputsLabel)).toContain(inputsText)
+  expect(help(metarLabel)).toContain(metarText)
+  view.unmount()
+})
