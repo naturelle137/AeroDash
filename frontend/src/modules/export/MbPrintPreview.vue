@@ -83,7 +83,8 @@ function close(): void {
 }
 function recheck(): boolean {
   const fresh = assembleMbPrint(currentSource.value, new Date())
-  if (!eligible.value || !currentSnapshot.value || fresh?.status !== snapshot.value?.status) {
+  // A report can turn stale while the preview is open.
+  if (!eligible.value || !currentSnapshot.value || fresh?.status !== snapshot.value?.status || JSON.stringify(fresh?.reports) !== JSON.stringify(snapshot.value?.reports)) {
     invalidate()
     return false
   }
@@ -279,6 +280,16 @@ onBeforeUnmount(() => {
             <p>Unverified pilot inputs and retrieved values; obtain an official weather briefing.</p>
             <table><tbody><tr v-for="row in currentSnapshot.weather" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}<p>Source and time: {{ row.source }}</p></td></tr></tbody></table>
             <p v-if="!currentSnapshot.weather.length">Weather information unavailable.</p>
+            <h3>Retrieved reports</h3>
+            <p v-if="!currentSnapshot.reports.length">No METAR/TAF retrieved</p>
+            <template v-else>
+              <template v-for="report in currentSnapshot.reports" :key="report.type">
+                <p><strong>{{ report.heading }}</strong></p>
+                <p>{{ report.raw }}</p>
+              </template>
+              <p v-for="type in (['METAR', 'TAF'] as const).filter(type => !currentSnapshot?.reports.some(report => report.type === type))" :key="type">No {{ type }} retrieved</p>
+              <p>Reports via wxdecoder.com; obtain an official weather briefing.</p>
+            </template>
           </section>
           <section aria-label="Current Performance">
             <h2>Current Performance</h2>

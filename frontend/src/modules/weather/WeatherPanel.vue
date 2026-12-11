@@ -107,6 +107,7 @@ function clearReport(): void {
   report.value = null
   inputs.currentMetarWind = null
   inputs.currentMetar = null
+  inputs.metarReport = null
   emit('observation', null)
 }
 
@@ -140,6 +141,7 @@ async function check(): Promise<void> {
     if (!Number.isFinite(time) || time > Date.now() || !rawMatch || rawMatch[1] !== station || Number(rawMatch[2]) !== observed.getUTCDate() || Number(rawMatch[3]) !== observed.getUTCHours() || Number(rawMatch[4]) !== observed.getUTCMinutes()) throw new Error('malformed')
     refreshAge()
     report.value = { raw: metar.raw, station, time: observed.toISOString(), stale: Date.now() - time > 60 * 60 * 1000 }
+    inputs.metarReport = { raw: metar.raw, station, time: observed.toISOString() }
     if (!report.value.stale) {
       const parsed = metarValues(metar.raw)
       inputs.currentMetar = { station, time: observed.toISOString(), values: parsed }
@@ -234,7 +236,7 @@ async function check(): Promise<void> {
       </AdvancedSection>
     </div>
     <p v-if="report && taf && report.station !== taf.station" role="alert">The METAR station {{ report.station }} differs from the TAF station {{ taf.station }}.</p>
-    <TafView ref="tafView" embedded :station="icao" :flight-time="props.selection?.time" @forecast="emit('forecast', $event)" @wind="taf = $event" />
+    <TafView ref="tafView" embedded :station="icao" :flight-time="props.selection?.time" @forecast="emit('forecast', $event)" @wind="taf = $event" @report="inputs.tafReport = $event" />
     <AdvancedSection summary="Runway surface from pasted METAR (optional)" :active="!!manualMetar || !!manualMessage">
       <form class="details" @submit.prevent="useManualMetar">
         <label for="manual-metar">Paste METAR for runway surface</label>
