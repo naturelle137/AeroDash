@@ -31,6 +31,7 @@ export type ReviewStatus =
   | 'returned'
   | 'approved'
   | 'untrusted'
+  | 'own-signature'
   | 'invalid'
   | 'changed'
 
@@ -40,31 +41,34 @@ export interface ReviewStatusInput {
   record: { planText: string; decision?: { body: { decision: 'approved' | 'returned' } } } | null
   /** Signature and signed digest match the stored plan; `null` while still checking. */
   signatureValid: boolean | null
-  /** The signing key was explicitly trusted on this device, or is this instructor's own. */
-  keyAccepted: boolean
+  /** The signing key was explicitly trusted on this device. */
+  keyTrusted: boolean
+  /** The decision was signed with this device's own key. */
+  ownKey: boolean
 }
 
-/** `approved` requires all of: same plan, valid signature, accepted key. */
-export function reviewStatus({ currentPlanText, record, signatureValid, keyAccepted }: ReviewStatusInput): ReviewStatus {
+/** `approved` requires all of: same plan, valid signature, a trusted key of another device. */
+export function reviewStatus({ currentPlanText, record, signatureValid, keyTrusted, ownKey }: ReviewStatusInput): ReviewStatus {
   if (!record) return 'unreviewed'
   if (record.planText !== currentPlanText) return 'changed'
   if (!record.decision) return 'submitted'
   if (signatureValid === null) return 'submitted'
   if (!signatureValid) return 'invalid'
   if (record.decision.body.decision === 'returned') return 'returned'
-  return keyAccepted ? 'approved' : 'untrusted'
+  if (ownKey) return 'own-signature'
+  return keyTrusted ? 'approved' : 'untrusted'
 }
 
 export type ReviewAction = 'submit' | 'approve' | 'return'
 
 /**
  * Submit → review → counter-sign / return. Only a student submits; only an
- * instructor decides, once per submission. A changed plan can still be
- * returned, never approved.
+ * instructor decides, once per submission and never on one made on the same
+ * device. A changed plan can still be returned, never approved.
  */
-export function canAct(role: TrainingRole, action: ReviewAction, status: ReviewStatus, decided: boolean): boolean {
+export function canAct(role: TrainingRole, action: ReviewAction, status: ReviewStatus, decided: boolean, own: boolean): boolean {
   if (action === 'submit') return role === 'student' && !(status === 'submitted' || status === 'approved')
-  if (role !== 'instructor' || status === 'unreviewed' || decided) return false
+  if (role !== 'instructor' || status === 'unreviewed' || decided || own) return false
   return action === 'return' || status === 'submitted'
 }
 

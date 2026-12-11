@@ -89,11 +89,9 @@ export async function exportPersonalData() {
   let training = null
   if (storedTraining !== undefined) {
     const parsed = TrainingStoreSchema.safeParse(storedTraining)
-    if (parsed.success) {
-      // The private signing key is a secret, not personal data to copy around.
-      const { signingKey: _signingKey, ...record } = parsed.data
-      training = record
-    } else omissions.push('Training record: unreadable store')
+    // The record holds no private key; that one is a non-extractable key outside it.
+    if (parsed.success) training = parsed.data
+    else omissions.push('Training record: unreadable store')
   }
   const units = flightPrepUnits
   return { format: 'aerodash-personal-data', version: 1, exportedAt: fleet.envelope.exportedAt, fleet: fleet.envelope, sessions, drafts, units, manualRunway, recentRunways, notes, training, omissions, complete: omissions.length === 0 }

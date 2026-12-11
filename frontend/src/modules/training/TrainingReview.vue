@@ -13,7 +13,7 @@ const props = defineProps<{
   warnings: string[]
   review: Review
   /** Puts a received plan on screen; returns the reason when it must not be applied. */
-  applyPlan: (plan: TrainingPlan) => string | null
+  applyPlan: (plan: TrainingPlan) => Promise<string | null>
   /** Runs a file save only after any unverified data has been acknowledged. */
   gateSave: (run: () => void) => void
 }>()
@@ -23,7 +23,8 @@ const status = computed(() => props.review.status.value)
 const record = computed(() => props.review.record.value)
 const decision = computed(() => record.value?.decision ?? null)
 const role = computed(() => training.data.role)
-const allowed = (action: 'submit' | 'approve' | 'return') => !!props.plan && canAct(role.value, action, status.value, !!decision.value)
+const own = computed(() => !!record.value?.own)
+const allowed = (action: 'submit' | 'approve' | 'return') => !!props.plan && canAct(role.value, action, status.value, !!decision.value, own.value)
 
 const notice = ref<{ kind: 'error' | 'info'; text: string } | null>(null)
 const comment = ref('')
@@ -84,7 +85,7 @@ async function openSubmission(text: string): Promise<void> {
   const parsed = parseSubmissionFile(text)
   if (!parsed.ok) throw new Error(`${parsed.error} Nothing was opened.`)
   const file: SubmissionFile = parsed.file
-  const refusal = props.applyPlan(file.plan)
+  const refusal = await props.applyPlan(file.plan)
   if (refusal) throw new Error(refusal)
   await training.receive(file)
   notice.value = { kind: 'info', text: `Opened the plan of ${file.student}. Review Mass & Balance and performance, then decide.` }
@@ -124,7 +125,7 @@ const EVENT_LABELS = { submitted: 'Submitted', received: 'Opened for review', ap
         <input type="text" maxlength="80" autocomplete="off" :value="training.data.name" data-testid="training-name" @change="onName">
       </label>
       <p v-if="blocker" role="status">{{ blocker }}</p>
-      <p>Covers loading, fuel or energy, performance, weather and wind entries, the manual runway and the aircraft data. Fetched METAR or TAF text is not covered.</p>
+      <p>Covers loading, fuel or energy, performance with its correction factors, weather and wind entries, the manual runway and the aircraft data. Fetched METAR or TAF text is not covered; copy values used from it into Weather.</p>
     </template>
 
     <template v-if="role === 'student'">
@@ -151,7 +152,8 @@ const EVENT_LABELS = { submitted: 'Submitted', received: 'Opened for review', ap
         <input type="file" accept=".json,application/json" data-testid="training-submission-file" @change="readFile($event, openSubmission)">
       </label>
       <p class="training__hint">Opening a submission replaces the entries and the saved manual runway on this device.</p>
-      <template v-if="record && !decision">
+      <p v-if="own && !decision" data-testid="training-own-submission">You submitted this plan from this device. Only a second device can counter-sign or return it.</p>
+      <template v-else-if="record && !decision">
         <ul v-if="warnings.length" aria-label="Warnings on the reviewed plan">
           <li v-for="warning in warnings" :key="warning">{{ warning }}</li>
         </ul>

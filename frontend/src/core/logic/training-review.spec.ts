@@ -3,15 +3,16 @@ import { canAct, canonicalJson, parseDecisionFile, parseSubmissionFile, reviewed
 import { MAX_TRAINING_FILE_BYTES } from '../domain/training-review.schema'
 
 const approved = { planText: 'plan', decision: { body: { decision: 'approved' as const } } }
-const base = { currentPlanText: 'plan', record: approved, signatureValid: true, keyAccepted: true }
+const base = { currentPlanText: 'plan', record: approved, signatureValid: true, keyTrusted: true, ownKey: false }
 
 describe('reviewStatus', () => {
-  it('is approved only for the same plan, a valid signature and an accepted key', () => {
+  it('is approved only for the same plan, a valid signature and a trusted key', () => {
     expect(reviewStatus(base)).toBe('approved')
     expect(reviewStatus({ ...base, currentPlanText: 'edited' })).toBe('changed')
     expect(reviewStatus({ ...base, signatureValid: false })).toBe('invalid')
     expect(reviewStatus({ ...base, signatureValid: null })).toBe('submitted')
-    expect(reviewStatus({ ...base, keyAccepted: false })).toBe('untrusted')
+    expect(reviewStatus({ ...base, keyTrusted: false })).toBe('untrusted')
+    expect(reviewStatus({ ...base, ownKey: true })).toBe('own-signature')
   })
 
   it('never approves without a record or a decision', () => {
@@ -25,24 +26,31 @@ describe('canAct', () => {
   const states: ReviewStatus[] = ['unreviewed', 'submitted', 'returned', 'approved', 'untrusted', 'invalid', 'changed']
 
   it('lets only a student submit, and not while a submission or approval stands', () => {
-    expect(states.filter((s) => canAct('student', 'submit', s, false))).toEqual(['unreviewed', 'returned', 'untrusted', 'invalid', 'changed'])
+    expect(states.filter((s) => canAct('student', 'submit', s, false, false))).toEqual(['unreviewed', 'returned', 'untrusted', 'invalid', 'changed'])
     for (const state of states) {
-      expect(canAct('instructor', 'submit', state, false)).toBe(false)
-      expect(canAct('none', 'submit', state, false)).toBe(false)
+      expect(canAct('instructor', 'submit', state, false, false)).toBe(false)
+      expect(canAct('none', 'submit', state, false, false)).toBe(false)
     }
   })
 
   it('lets only an instructor counter-sign, exactly the submitted plan, once', () => {
-    expect(states.filter((s) => canAct('instructor', 'approve', s, false))).toEqual(['submitted'])
-    expect(canAct('student', 'approve', 'submitted', false)).toBe(false)
-    expect(canAct('none', 'approve', 'submitted', false)).toBe(false)
-    expect(canAct('instructor', 'approve', 'submitted', true)).toBe(false)
+    expect(states.filter((s) => canAct('instructor', 'approve', s, false, false))).toEqual(['submitted'])
+    expect(canAct('student', 'approve', 'submitted', false, false)).toBe(false)
+    expect(canAct('none', 'approve', 'submitted', false, false)).toBe(false)
+    expect(canAct('instructor', 'approve', 'submitted', true, false)).toBe(false)
+  })
+
+  it('lets nobody decide a submission made on the same device', () => {
+    for (const state of states) {
+      expect(canAct('instructor', 'approve', state, false, true)).toBe(false)
+      expect(canAct('instructor', 'return', state, false, true)).toBe(false)
+    }
   })
 
   it('lets an instructor return a changed plan but nothing that was never submitted', () => {
-    expect(canAct('instructor', 'return', 'changed', false)).toBe(true)
-    expect(canAct('instructor', 'return', 'unreviewed', false)).toBe(false)
-    expect(canAct('student', 'return', 'submitted', false)).toBe(false)
+    expect(canAct('instructor', 'return', 'changed', false, false)).toBe(true)
+    expect(canAct('instructor', 'return', 'unreviewed', false, false)).toBe(false)
+    expect(canAct('student', 'return', 'submitted', false, false)).toBe(false)
   })
 })
 

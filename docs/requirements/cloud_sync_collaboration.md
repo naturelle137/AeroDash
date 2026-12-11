@@ -202,17 +202,17 @@ If a handover file is invalid, oversize, newer than this build, contains an appr
 
 While the training role is not Student, the system shall not create a review submission, and while it is not Instructor, the system shall not record a counter-signature or return.
 
-Roles and names are self-declared on each device.
+Roles and names are self-declared on each device. A device never counter-signs or returns a submission it made itself, also after a role change.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/training-review.spec.ts`.
 
 ### REQ-SC-030: Review submission
 
-When a student submits a preparation, the system shall save a file holding the loading, fuel or energy, performance, weather, wind and manual runway entries, the calculation-relevant aircraft data, the student name and the time.
+When a student submits a preparation, the system shall save a file holding the loading, fuel or energy, performance, weather, wind and manual runway entries, the pilot-entered correction factors and configuration, the calculation-relevant aircraft data, the student name and the time.
 
-Saving uses the unverified-data acknowledgement of other exports. Fetched METAR and TAF text is not covered.
+Saving uses the unverified-data acknowledgement of other exports. Fetched METAR and TAF text is not covered. While temperature, QNH or wind is taken straight from a retrieved METAR, no submission is created and no plan counts as counter-signed. Correction factors are not kept across a reload; they have to be entered again before the plan matches.
 
-**Status:** Implemented. Tests: `frontend/src/modules/training/training.store.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/instructor-counter-sign.feature`.
+**Status:** Implemented. Tests: `frontend/src/modules/training/training.store.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.training.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/instructor-counter-sign.feature`.
 
 ### REQ-SC-031: Submission review
 
@@ -222,7 +222,7 @@ If a submission is invalid or its aircraft data, registration, stations or categ
 
 ### REQ-SC-032: Counter-signature and return
 
-When an instructor counter-signs or returns a submission, the system shall sign the decision, plan digest, names, comment, active warnings, application version and time with a key held on the instructor's device.
+When an instructor counter-signs or returns a submission, the system shall sign the decision, plan digest, names, comment, active warnings, application version and time with a non-extractable key held on the instructor's device.
 
 Counter-signature requires the plan on screen to equal the submission and a review acknowledgement; a return requires a comment.
 
@@ -232,7 +232,7 @@ Counter-signature requires the plan on screen to equal the submission and a revi
 
 The system shall show a plan as counter-signed only while it equals the submitted plan, the signature is valid and the signing key is trusted on that device.
 
-A student trusts a key by confirming its fingerprint with the instructor. A key made on the student's own device cannot be trusted. Other states are labelled not approved in words, symbol and border style, on screen and in the briefing pack.
+A student trusts a key by confirming its fingerprint with the instructor. A device's own key cannot be trusted and never makes a plan counter-signed on that device, in any role. Other states are labelled not approved in words, symbol and border style, on screen and in the briefing pack.
 
 **Status:** Implemented. Tests: `frontend/src/modules/training/use-review-status.spec.ts`, `instructor-counter-sign.feature`.
 

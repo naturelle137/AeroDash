@@ -10,7 +10,8 @@ import {
   type TrainingRole,
 } from '@/core/domain/training-review.schema'
 import { canonicalJson } from '@/core/logic/training-review'
-import { createSigningKey, keyFingerprint, sha256Hex, signDecision, verifyDecision } from './signing'
+import { loadSigningKey, loadOrCreateSigningKey } from './key-store'
+import { keyFingerprint, sha256Hex, signDecision, verifyDecision } from './signing'
 
 /** Erased by "Delete all local data" through the shared `aerodash` prefix. */
 export const TRAINING_STORAGE_KEY = 'aerodash.training.v1'
@@ -80,7 +81,10 @@ export const useTrainingStore = defineStore('training', () => {
     const planDigest = await sha256Hex(planText)
     const next = snapshot()
     const registration = file.plan.aircraft.registration
-    next.reviews[registration] = { submissionId: file.submissionId, student: file.student, submittedAt: file.submittedAt, planText }
+    // Switching the role does not make one's own submission someone else's.
+    const own = event === 'submitted'
+      || next.audit.some((e) => e.event === 'submitted' && (e.submissionId === file.submissionId || e.planDigest === planDigest))
+    next.reviews[registration] = { submissionId: file.submissionId, student: file.student, submittedAt: file.submittedAt, planText, own }
     next.audit.push({ at: new Date().toISOString(), event, registration, submissionId: file.submissionId, student: file.student, planDigest })
     save(next)
   }
@@ -98,16 +102,17 @@ export const useTrainingStore = defineStore('training', () => {
     const instructor = actorName()
     const record = data.value.reviews[registration]
     if (!record || record.decision) throw new Error('There is no open submission for this aircraft.')
-    const signingKey = data.value.signingKey ?? await createSigningKey()
+    if (record.own) throw new Error('You submitted this plan from this device. Only a second device can counter-sign or return it.')
+    const signingKey = await loadOrCreateSigningKey()
     const file = await signDecision({
       submissionId: record.submissionId, planDigest: await sha256Hex(record.planText), registration,
       student: record.student, instructor, decision, comment: comment.trim().slice(0, 500),
       warnings: warnings.slice(0, 100).map((w) => w.slice(0, 500)),
       decidedAt: new Date().toISOString(), appVersion: __APP_VERSION__,
-    }, structuredClone(toRaw(signingKey)))
+    }, signingKey)
     const fingerprint = await keyFingerprint(file.publicKey)
     const next = snapshot()
-    next.signingKey = structuredClone(toRaw(signingKey))
+    next.ownKey = signingKey.publicKey
     next.reviews[registration] = { ...next.reviews[registration]!, decision: file }
     next.audit.push(auditOf(file, fingerprint))
     save(next)
@@ -135,8 +140,9 @@ export const useTrainingStore = defineStore('training', () => {
   /** The user's statement that they compared this fingerprint with the instructor. Never one's own key. */
   async function trust(file: DecisionFile): Promise<void> {
     const fingerprint = await keyFingerprint(file.publicKey)
-    const own = data.value.signingKey
-    if (own && await keyFingerprint(own.publicKey) === fingerprint) throw new Error('A key made on this device cannot approve your own plan.')
+    for (const own of [data.value.ownKey, (await loadSigningKey())?.publicKey]) {
+      if (own && await keyFingerprint(own) === fingerprint) throw new Error('A key made on this device cannot approve your own plan.')
+    }
     const next = snapshot()
     next.trusted = [...next.trusted.filter((t) => t.fingerprint !== fingerprint), { name: file.body.instructor, fingerprint, addedAt: new Date().toISOString() }]
     save(next)

@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { IDBFactory } from 'fake-indexeddb'
+import { loadSigningKey } from './key-store'
 import type { TrainingPlan } from '@/core/domain/training-review.schema'
 import { parseDecisionFile, parseSubmissionFile } from '@/core/logic/training-review'
 import { keyFingerprint, verifyDecision } from './signing'
@@ -22,13 +24,22 @@ const plan: TrainingPlan = {
   weatherDetails: { wind: { windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' }, qnh: { qnh: '', qnhUnit: 'hPa' }, sources: {}, verified: {} },
   windPanel: { runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt' },
   runway: null,
+  manual: {
+    configuration: '',
+    corrections: {
+      takeoff: { windFactor: '', windAddend: '', windSource: '', surfaceFactor: '', surfaceAddend: '', surfaceSource: '', slopeFactor: '', slopeAddend: '', slopeSource: '', groundOrder: 'surface-first', windOrder: 'after-ground' },
+      landing: { windFactor: '', windAddend: '', windSource: '', surfaceFactor: '', surfaceAddend: '', surfaceSource: '', slopeFactor: '', slopeAddend: '', slopeSource: '', groundOrder: 'surface-first', windOrder: 'after-ground' },
+    },
+  },
   profile: { registration: 'D-TEST' },
 }
 
 const storage = new Map<string, string>()
 /** Each "device" is its own storage and store instance. */
 const devices = { student: new Map<string, string>(), instructor: new Map<string, string>() }
+let databases: Record<keyof typeof devices, IDBFactory>
 function use(device: keyof typeof devices) {
+  vi.stubGlobal('indexedDB', databases[device])
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => devices[device].get(key) ?? null,
     setItem: (key: string, value: string) => { devices[device].set(key, value) },
@@ -42,6 +53,7 @@ beforeEach(() => {
   storage.clear()
   devices.student.clear()
   devices.instructor.clear()
+  databases = { student: new IDBFactory(), instructor: new IDBFactory() }
   vi.stubGlobal('__APP_VERSION__', '0.0.0-test')
 })
 
@@ -73,8 +85,35 @@ describe('training review handover', () => {
     expect(student.data.audit.map((e) => e.event)).toEqual(['submitted', 'approved'])
     expect(instructor.data.audit.map((e) => e.event)).toEqual(['received', 'approved'])
     expect(student.data.audit[1]).toMatchObject({ instructor: 'Ida Instructor', at: file.body.decidedAt, keyFingerprint: await keyFingerprint(file.publicKey) })
-    // The student never holds the instructor's private key.
-    expect(devices.student.get(TRAINING_STORAGE_KEY)).not.toContain('"d":')
+    // Neither record holds a private key, and the student's device holds none at all.
+    for (const device of Object.values(devices)) expect(device.get(TRAINING_STORAGE_KEY)).not.toContain('"d":')
+    use('student')
+    expect(await loadSigningKey()).toBeNull()
+  })
+
+  it('keeps the private key as a key that cannot be read out, and reuses it', async () => {
+    const { file } = await roundTrip('approved')
+    use('instructor')
+    const stored = (await loadSigningKey())!
+    expect(stored.privateKey.extractable).toBe(false)
+    await expect(crypto.subtle.exportKey('jwk', stored.privateKey)).rejects.toThrow(/extractable/i)
+    expect(stored.publicKey).toEqual(file.publicKey)
+  })
+
+  it('never decides a submission made on the same device, also after a role change', async () => {
+    const solo = use('student')
+    solo.setProfile('student', 'Sam')
+    const submission = await solo.submit(plan)
+    solo.setProfile('instructor', 'Ida')
+    for (const decision of ['approved', 'returned'] as const) {
+      await expect(solo.decide('D-TEST', decision, 'x', [])).rejects.toThrow('submitted this plan from this device')
+    }
+    // Opening the saved file again, or a copy with another id, changes nothing.
+    for (const file of [submission, { ...submission, submissionId: crypto.randomUUID() }]) {
+      await solo.receive(file)
+      await expect(solo.decide('D-TEST', 'approved', '', [])).rejects.toThrow('submitted this plan from this device')
+    }
+    expect(solo.data.reviews['D-TEST']?.decision).toBeUndefined()
   })
 
   it.each([
@@ -95,14 +134,14 @@ describe('training review handover', () => {
   })
 
   it('refuses to trust a key made on the same device', async () => {
-    const solo = use('student')
-    solo.setProfile('student', 'Sam')
-    const submission = await solo.submit(plan)
-    solo.setProfile('instructor', 'Sam')
-    await solo.receive(submission)
-    const file = await solo.decide('D-TEST', 'approved', '', [])
-    await expect(solo.trust(file)).rejects.toThrow('cannot approve your own plan')
-    expect(solo.data.trusted).toEqual([])
+    const { file } = await roundTrip('approved')
+    const instructor = use('instructor')
+    await expect(instructor.trust(file)).rejects.toThrow('cannot approve your own plan')
+    expect(instructor.data.trusted).toEqual([])
+    // Also when the readable record no longer names the key.
+    devices.instructor.clear()
+    instructor.load()
+    await expect(instructor.trust(file)).rejects.toThrow('cannot approve your own plan')
   })
 
   it('does not decide twice or without a name', async () => {

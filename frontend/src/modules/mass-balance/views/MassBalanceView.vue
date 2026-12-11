@@ -49,6 +49,8 @@ import { buildHandoverFile, handoverMismatch, parseHandoverFile } from '@/core/l
 import TrainingReview from '@/modules/training/TrainingReview.vue'
 import ReviewBadge from '@/modules/training/ReviewBadge.vue'
 import { useReviewStatus } from '@/modules/training/use-review-status'
+import { manualPlanInputs } from '@/modules/training/plan-inputs'
+import { OPERATIONS } from '@/core/logic/performance.correction-sources'
 import { useTrainingStore } from '@/modules/training/training.store'
 import { canonicalJson, reviewedProfile } from '@/core/logic/training-review'
 import { TrainingPlanSchema, type TrainingPlan } from '@/core/domain/training-review.schema'
@@ -850,6 +852,13 @@ const planBlocker = computed(() => {
   if (!store.aircraft || !store.activeCategory || !mbSource.value.profile) return 'Load an aircraft first.'
   if (store.isDemoActive) return 'Leave the demo first.'
   if (hasManualRunwayDraftContent(runwayStore.draft) && !runwayStore.current) return 'Save the manual runway inputs first.'
+  // A value taken straight from a retrieved METAR is not part of the entries, so no decision could cover it.
+  const fromMetar = [
+    ...(performanceStep.temperatureResolved.value.source === 'metar' ? ['temperature'] : []),
+    ...(performanceStep.pa.method.value === 'qnh-elevation' && performanceStep.pa.qnhResolved.value.source === 'metar' ? ['QNH'] : []),
+    ...(componentWind.value.fallback ? ['wind'] : []),
+  ]
+  if (fromMetar.length) return `Enter ${fromMetar.join(', ')} in Weather first: a value used straight from a METAR cannot be counter-signed.`
   return null
 })
 const trainingPlan = computed<TrainingPlan | null>(() => {
@@ -868,6 +877,7 @@ const trainingPlan = computed<TrainingPlan | null>(() => {
     weatherDetails: { wind: { ...weatherInputs.wind }, qnh: { ...weatherInputs.qnh }, sources: { ...(weatherInputs.sourceOf('wind') ? { wind: weatherInputs.sources.wind } : {}), ...(weatherInputs.sourceOf('qnh') ? { qnh: weatherInputs.sources.qnh } : {}) }, verified: {} },
     windPanel: { ...windInput.value },
     runway: runwayStore.current?.record.runway ?? null,
+    manual: manualPlanInputs(performanceStep.corrections, performanceStep.manualConfiguration.value),
     profile: reviewedProfile(profile),
   }
 })
@@ -875,7 +885,7 @@ const review = useReviewStatus(() => trainingPlan.value, () => store.aircraft?.r
 const showReviewState = computed(() => !!store.aircraft && !store.isDemoActive && (trainingStore.data.role !== 'none' || review.record.value !== null))
 const reviewWarnings = computed(() => notifications.value.filter((n) => n.severity !== 'INFO').map((n) => `${n.id} · ${n.message}`))
 
-function applyTrainingPlan(plan: TrainingPlan): string | null {
+async function applyTrainingPlan(plan: TrainingPlan): Promise<string | null> {
   const aircraft = store.aircraft
   const profile = mbSource.value.profile
   if (!aircraft || !profile || store.isDemoActive) return 'Load the aircraft named in the file and leave the demo first.'
@@ -900,6 +910,10 @@ function applyTrainingPlan(plan: TrainingPlan): string | null {
   else runwayStore.clear()
   flightPrepDraft.applyEntries({ ...plan.entries, weatherDetails: plan.weatherDetails })
   windInput.value = { ...plan.windPanel }
+  // Last: changing any condition above withdraws the pilot-entered factors.
+  performanceStep.manualConfiguration.value = plan.manual.configuration
+  await nextTick()
+  for (const operation of OPERATIONS) Object.assign(performanceStep.corrections[operation], plan.manual.corrections[operation])
   return null
 }
 

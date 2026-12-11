@@ -16,10 +16,10 @@ const exchangeOf = (page: Page) => {
 After(async ({ page }) => { await exchanges.get(page)?.instructor?.context().close() })
 
 /** Attached to the report; also written to disk when evidence for a PR is wanted. */
-async function capture(page: Page, testInfo: TestInfo, name: string, target: 'training-review' | 'review-badge' = 'review-badge') {
+async function capture(page: Page, testInfo: TestInfo, name: string, target: 'training-review' | 'review-badge' | 'training-own-submission' = 'review-badge') {
   const file = `${name}-${page.viewportSize()!.width}.png`
   // Centred, so the sticky header and the bottom bar do not cover it.
-  await page.getByTestId(target).evaluate((el, block) => el.scrollIntoView({ block }), target === 'review-badge' ? 'center' as const : 'start' as const)
+  await page.getByTestId(target).evaluate((el, block) => el.scrollIntoView({ block }), target === 'training-review' ? 'start' as const : 'center' as const)
   const dir = process.env.EVIDENCE_DIR
   const body = await page.screenshot(dir ? { path: `${dir}/${file}` } : {})
   await testInfo.attach(file, { body, contentType: 'image/png' })
@@ -77,6 +77,8 @@ async function instructorOpens(page: Page, name: string): Promise<Page> {
   // The reviewed screen is exactly the submitted plan.
   await expect(device.getByTestId('review-badge')).toHaveAttribute('data-status', 'submitted')
   await expect(device.locator('.mass-station-input').getByLabel('Pilot & Passenger', { exact: true })).toHaveValue('140')
+  const factor = await page.locator('#performance-takeoff-surface-factor').inputValue()
+  await expect(device.locator('#performance-takeoff-surface-factor')).toHaveValue(factor)
   return device
 }
 
@@ -87,7 +89,26 @@ When('the instructor {string} reviews the submission and counter-signs it', asyn
   await device.getByLabel('I reviewed Mass & Balance and performance').check()
   await capture(device, $testInfo, 'instructor-review', 'training-review')
   exchangeOf(page).decision = await download(device, () => approve.click())
-  await expect(device.getByTestId('review-badge')).toHaveAttribute('data-status', 'approved')
+  // The signing device's own key never counts as counter-signed there.
+  await expect(device.getByTestId('review-badge')).toHaveAttribute('data-status', 'own-signature')
+})
+
+When('the student switches this device to the instructor {string}', async ({ page, $testInfo }, name: string) => {
+  await setRole(page, 'instructor', name)
+  await expect(page.getByTestId('training-own-submission')).toBeVisible()
+  await expect(page.getByTestId('training-approve')).toHaveCount(0)
+  await expect(page.getByTestId('training-return')).toHaveCount(0)
+  await capture(page, $testInfo, 'own-submission', 'training-own-submission')
+  // Opening the saved file again does not make it someone else's.
+  await page.getByTestId('training-submission-file').setInputFiles(exchangeOf(page).submission)
+  await expect(page.getByTestId('training-notice')).toContainText('Opened the plan of Sam Student')
+  await expect(page.getByTestId('training-approve')).toHaveCount(0)
+  await expect(page.getByTestId('review-badge')).toHaveAttribute('data-status', 'submitted')
+})
+
+When('the student enters a takeoff surface multiplier {string}', async ({ page }, factor: string) => {
+  await page.getByLabel('Manual ground-roll surface multiplier (optional)').first().fill(factor)
+  await page.locator('#performance-takeoff-surface-source').fill('Synthetic section 5')
 })
 
 When('the instructor {string} returns the submission with {string}', async ({ page }, name: string, comment: string) => {

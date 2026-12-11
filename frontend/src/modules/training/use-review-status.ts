@@ -25,7 +25,7 @@ export function useReviewStatus(plan: () => TrainingPlan | null, registration: (
     const decision = value?.decision
     checked.value = null
     if (!decision) return
-    const own = training.data.signingKey?.publicKey
+    const own = training.data.ownKey
     const result = {
       signature: decision.signature,
       valid: await verifyDecision(decision) && await sha256Hex(value.planText) === decision.body.planDigest
@@ -41,10 +41,9 @@ export function useReviewStatus(plan: () => TrainingPlan | null, registration: (
     currentPlanText: planText.value,
     record: record.value,
     signatureValid: verified.value?.valid ?? null,
-    // An instructor's own signature is theirs to see; a student never accepts a key made on the same device.
-    keyAccepted: !!verified.value && (training.data.role === 'instructor'
-      ? verified.value.own || training.data.trusted.some((t) => t.fingerprint === verified.value!.fingerprint)
-      : !verified.value.own && training.data.trusted.some((t) => t.fingerprint === verified.value!.fingerprint)),
+    keyTrusted: !!verified.value && training.data.trusted.some((t) => t.fingerprint === verified.value!.fingerprint),
+    // Whatever the role: a signature made here never counts as counter-signed here.
+    ownKey: !!verified.value?.own,
   }))
 
   const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`
@@ -57,6 +56,7 @@ export function useReviewStatus(plan: () => TrainingPlan | null, registration: (
       case 'returned': return `RETURNED FOR CHANGES by ${body!.instructor} on ${utc(body!.decidedAt)}. Not approved.`
       case 'approved': return `COUNTER-SIGNED by ${body!.instructor} for ${entry!.student} on ${utc(body!.decidedAt)} (key ${verified.value!.fingerprint}).`
       case 'untrusted': return `NOT APPROVED: signed with a key this device does not trust (${verified.value!.fingerprint}).`
+      case 'own-signature': return `SIGNED ON THIS DEVICE by ${body!.instructor} for ${entry!.student} on ${utc(body!.decidedAt)} (key ${verified.value!.fingerprint}). Counts only on the student's device; not counter-signed here.`
       case 'invalid': return 'NOT APPROVED: the stored signature does not match the stored plan.'
       case 'changed': return 'NOT APPROVED: the plan differs from the one submitted.'
     }

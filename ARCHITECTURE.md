@@ -156,13 +156,16 @@ including aircraft data) and a decision signed with ECDSA P-256 (WebCrypto) over
 canonical JSON. Schemas, canonicalisation and the state machine are in the core.
 Approval is never stored as a flag: it is derived from the plan on screen
 equalling the submitted text, a valid signature over its SHA-256 digest and a key
-the student explicitly trusted. The record and the instructor's private key are in
-`localStorage` under the erasable `aerodash` prefix.
+the student explicitly trusted; a device's own key never counts there, and a
+device never decides its own submission. The record is in `localStorage`; the
+instructor's private key is a non-extractable `CryptoKey` in IndexedDB. Both use
+the erasable `aerodash` prefix.
 
 Limits: roles and names are self-declared; the key identifies a device, not a
 person. Anyone controlling a device's browser storage controls its key and trust
 list, so the record is tamper-evident for exchanged files, not proof against the
-device's owner. Fetched weather reports and flight date are not part of the plan.
+device's owner. Fetched weather reports and flight date are not part of the plan; a calculation
+value taken straight from a METAR therefore blocks submission and approval.
 
 ## Application lifecycle
 

@@ -20,6 +20,7 @@ import {
   findAll,
   fleetRepository,
 } from '../services/fleet.repository'
+import { loadOrCreateSigningKey, loadSigningKey } from '@/modules/training/key-store'
 import { CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 
@@ -132,6 +133,13 @@ function buildProfile(overrides: Partial<AircraftProfile> = {}): AircraftProfile
 
 // ─── REQ-SYS-014 — Delete-All-Data ────────────────────────────────────────
 describe('wipeAllLocalData — Repository-Wide Wipe (REQ-SYS-014)', () => {
+  it('erases the instructor signing key', async () => {
+    await loadOrCreateSigningKey()
+    const report = await wipeAllLocalData()
+    expect(report.complete).toBe(true)
+    expect(await loadSigningKey()).toBeNull()
+  })
+
   it('erases saved electric planning entries', async () => {
     const key = 'aerodash:flightprep:draft'
     localStorage.setItem(key, JSON.stringify({ version: 1, drafts: { a: { electric: { available: '20' } } } }))
