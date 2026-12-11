@@ -3,6 +3,11 @@ import { fileURLToPath } from 'node:url'
 
 import { beforeAll, describe, expect, it } from 'vitest'
 
+import * as densityAltitude from '@/core/logic/density-altitude'
+import * as estimation from '@/core/logic/performance.estimation'
+import * as extrapolation from '@/core/logic/performance.extrapolation'
+import * as fsm from '@/core/logic/performance.fsm-estimates'
+import * as safetyFactor from '@/core/logic/performance.safety-factor'
 import { FUEL_DENSITY_KG_PER_L, getFuelDensityKgPerL } from '@/core/logic/fuel-density'
 import {
   OCCUPANT_PRESET_MASSES_KG,
@@ -64,6 +69,29 @@ describe('data-constants registry gate', () => {
   })
 })
 
+// Performance entries map one id to one exported symbol.
+const PERFORMANCE_CONSTANTS: [string, unknown][] = [
+  ['osf-easa-takeoff', safetyFactor.EASA_TAKEOFF_FACTOR],
+  ['osf-easa-landing', safetyFactor.EASA_LANDING_FACTOR],
+  ['osf-short-field-landing', safetyFactor.SHORT_FIELD_LANDING_FACTOR],
+  ['osf-custom-min', safetyFactor.OSF_MIN],
+  ['osf-custom-max', safetyFactor.OSF_MAX],
+  ['extrapolation-cap-fraction', extrapolation.EXTRAPOLATION_CAP_FRACTION],
+  ['extrapolation-penalty-fraction', extrapolation.EXTRAPOLATION_PENALTY_FRACTION],
+  ['fsm-slope-surcharge', fsm.FSM_SLOPE_PCT_PER_PCT],
+  ['fsm-surface-surcharges', fsm.FSM_SURFACE_SURCHARGES_PCT],
+  ['fsm-depth-surfaces', fsm.FSM_DEPTH_SURFACES],
+  ['fsm-max-depth', fsm.FSM_MAX_DEPTH_CM],
+  ['fsm-snow-rows', fsm.FSM_SNOW_ROWS],
+  ['fsm-damp-surfaces', fsm.FSM_DAMP_SURFACES],
+  ['density-altitude-isa-sea-level', densityAltitude.ISA_SEA_LEVEL_C],
+  ['density-altitude-isa-lapse', densityAltitude.ISA_LAPSE_C_PER_1000FT],
+  ['density-altitude-ft-per-c', densityAltitude.DA_FT_PER_C],
+  ['density-altitude-high-threshold', densityAltitude.HIGH_DENSITY_ALTITUDE_FT],
+  ['estimation-takeoff-distance-per-roll', estimation.TAKEOFF_DISTANCE_PER_ROLL],
+  ['estimation-landing-distance-per-roll', estimation.LANDING_DISTANCE_PER_ROLL],
+]
+
 describe('data-constants drift — registry value matches code', () => {
   // Every registry id MUST appear here so a newly-added constant cannot ship
   // without a drift assertion (see "every constant is drift-checked" below).
@@ -77,6 +105,7 @@ describe('data-constants drift — registry value matches code', () => {
     'standard-pressure-hpa',
     'standard-lapse-rate-k-per-m',
     'standard-temperature-k',
+    ...PERFORMANCE_CONSTANTS.map(([id]) => id),
   ])
 
   it('fuel-density-avgas-mogas matches FUEL_DENSITY_KG_PER_L (AvGas/MoGas)', () => {
@@ -111,6 +140,10 @@ describe('data-constants drift — registry value matches code', () => {
     expect(STANDARD_PRESSURE_HPA).toBe(entry('standard-pressure-hpa').value)
     expect(STANDARD_LAPSE_RATE_K_PER_M).toBe(entry('standard-lapse-rate-k-per-m').value)
     expect(STANDARD_TEMPERATURE_K).toBe(entry('standard-temperature-k').value)
+  })
+
+  it.each(PERFORMANCE_CONSTANTS)('%s matches the exported code constant', (id, constant) => {
+    expect(constant).toEqual(entry(id).value)
   })
 
   it('every registry constant is drift-checked', () => {

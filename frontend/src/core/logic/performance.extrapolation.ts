@@ -32,6 +32,7 @@
 import type { PohDistanceConditions, PerformanceCube3D } from './performance.poh-distance'
 
 // ── Immutable safety constants ───────────────────────────────────────────────
+// Source-tracked in docs/data_constants/registry.json.
 
 /**
  * Maximum permitted extrapolation past a POH axis boundary, as a fraction of
