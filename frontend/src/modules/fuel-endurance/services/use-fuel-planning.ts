@@ -73,6 +73,11 @@ export function useFuelPlanning() {
     },
     { flush: 'sync' },
   )
+  /** Empty entries follow the volume-unit preference again. */
+  function resetUnits(): void {
+    directUnitChoice.value = null
+    consumptionUnitChoice.value = null
+  }
   useDemoScratch(
     () => plainCopy({ method: method.value, directTripFuel: directTripFuel.value, directTripFuelUnit: directTripFuelUnit.value, consumption: consumption.value, consumptionUnit: consumptionUnit.value, trip: trip.value, tripHelper: tripHelper.entries(), reserve: reserve.value, sequence: sequence.value }),
     (saved) => {
@@ -291,6 +296,7 @@ export function useFuelPlanning() {
     directTripFuelUnit,
     consumption,
     consumptionUnit,
+    resetUnits,
     density,
     volumeUnavailableReason,
     trip,
