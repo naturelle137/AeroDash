@@ -39,6 +39,10 @@ export const INFO_TERMS = {
     en: { label: 'Pressure altitude', explanation: 'The altitude in the standard atmosphere that corresponds to the measured pressure, i.e. the altimeter reading with 1013.25 hPa set.' },
     de: { label: 'Druckhöhe', explanation: 'Die Höhe in der Standardatmosphäre, die dem gemessenen Luftdruck entspricht, also die Anzeige des Höhenmessers bei eingestellten 1013,25 hPa.' },
   },
+  densityAltitude: {
+    en: { label: 'Density altitude', explanation: 'The altitude in the standard atmosphere with the same air density. AeroDash approximates it from pressure altitude and temperature; it is not a POH value and is never used for table lookups. The high density altitude advisory threshold is a software hint, not an aircraft limit. The aircraft POH/AFM remains authoritative.' },
+    de: { label: 'Dichtehöhe', explanation: 'Die Höhe in der Standardatmosphäre mit gleicher Luftdichte. AeroDash berechnet sie näherungsweise aus Druckhöhe und Temperatur; sie ist kein POH-Wert und wird nie zum Ablesen der Tabellen verwendet. Die Schwelle für den Hinweis auf große Dichtehöhe ist ein Hinweis der Software, keine Betriebsgrenze des Luftfahrzeugs. Das Flughandbuch (POH/AFM) bleibt maßgeblich.' },
+  },
   safetyFactor: {
     en: { label: 'Safety factor', explanation: 'A multiplier applied to a calculated distance to add margin. A value of 1.00 adds no margin.' },
     de: { label: 'Sicherheitsfaktor', explanation: 'Ein Multiplikator auf eine berechnete Strecke, der einen Puffer hinzufügt. Ein Wert von 1,00 fügt keinen Puffer hinzu.' },
