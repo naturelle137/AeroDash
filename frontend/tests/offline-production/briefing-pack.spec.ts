@@ -116,12 +116,18 @@ test('complete current briefing pack with chart, persistent action and native st
   await page.keyboard.press('Escape')
   await expect(action).toBeFocused()
   await page.screenshot({ path: info.outputPath('enabled-recovered.png') })
-  await page.evaluate(({ stamp, time }) => {
+  // Synthetic TAF issued at the start of the current hour and valid for one day.
+  const issued = new Date(observed)
+  issued.setUTCMinutes(0)
+  const until = new Date(issued.getTime() + 24 * 3600000)
+  const dayHour = (date: Date) => `${String(date.getUTCDate()).padStart(2, '0')}${String(date.getUTCHours()).padStart(2, '0')}`
+  const taf = { station: 'EDDF', raw: `TAF EDDF ${dayHour(issued)}00Z ${dayHour(issued)}/${dayHour(until)} 17005KT 9999 SCT030`, issueTime: issued.toISOString(), validFrom: issued.toISOString(), validTo: until.toISOString() }
+  await page.evaluate(({ stamp, time, taf }) => {
     const fetchOriginal = window.fetch
     window.fetch = (input, init) => String(input) === 'https://wxdecoder.com/api/wx/EDDF'
-      ? Promise.resolve(new Response(JSON.stringify({ metar: { station: 'EDDF', raw: `EDDF ${stamp} 17004KT 12/08 Q1013`, reportTime: time, reportTimeKnown: true } }), { headers: { 'content-type': 'application/json' } }))
+      ? Promise.resolve(new Response(JSON.stringify({ metar: { station: 'EDDF', raw: `EDDF ${stamp} 17004KT 12/08 Q1013`, reportTime: time, reportTimeKnown: true }, taf }), { headers: { 'content-type': 'application/json' } }))
       : fetchOriginal(input, init)
-  }, { stamp, time: observed.toISOString() })
+  }, { stamp, time: observed.toISOString(), taf })
   await page.locator('#weather-icao').fill('EDDF')
   await page.getByRole('button', { name: 'Check METAR' }).click()
   await page.getByRole('button', { name: 'Replace temperature: METAR' }).click()
@@ -132,7 +138,25 @@ test('complete current briefing pack with chart, persistent action and native st
   if (info.project.name === 'chromium-390' || info.project.name === 'chromium-1440') {
     await page.screenshot({ path: `../docs/pr-artifacts/agent-7625/weather-${info.project.name}.png` })
   }
+  await action.click()
+  const reports = preview.getByRole('region', { name: 'Current weather' })
+  await expect(reports).toContainText(`METAR EDDF · Observed ${observed.toISOString()} (UTC) · [UNVERIFIED]`)
+  await expect(reports).toContainText('No TAF retrieved')
+  await preview.getByRole('button', { name: 'Back to preparation', exact: true }).click()
+  await page.getByRole('button', { name: 'Check TAF', exact: true }).click()
+  await expect(page.getByText('Forecast retrieved; verify with an authorised source.')).toBeVisible()
+  await action.click()
+  await expect(reports).toContainText(`EDDF ${stamp} 17004KT 12/08 Q1013`)
+  await expect(reports).toContainText(`TAF EDDF · Issued ${issued.toISOString()}, valid to ${until.toISOString()} (UTC) · [UNVERIFIED]`)
+  await expect(reports).toContainText(taf.raw)
+  expect(await preview.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  if (info.project.name === 'chromium-390' || info.project.name === 'chromium-1440') {
+    await reports.getByRole('heading', { name: 'Retrieved reports' }).evaluate(element => element.scrollIntoView({ block: 'center' }))
+    await page.screenshot({ path: `../docs/pr-artifacts/agent-8510/briefing-reports-${info.project.name}.png` })
+  }
+  await preview.getByRole('button', { name: 'Back to preparation', exact: true }).click()
   await expect.poll(() => page.evaluate(() => localStorage.getItem('aerodash:flightprep:draft'))).toContain('windSpeed')
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain('17004KT 12/08')
   await context.setOffline(true)
   await page.reload()
   await expect(page.getByLabel('Verify temperature', { exact: true })).toBeChecked()
@@ -146,6 +170,8 @@ test('complete current briefing pack with chart, persistent action and native st
   await expect(weather).not.toContainText('4 kt [UNVERIFIED]')
   await expect(weather).toContainText(`METAR EDDF via wxdecoder.com, observed ${observed.toISOString()}`)
   await expect(weather).toContainText('Unavailable')
+  // Reports are never stored, so a reload leaves none.
+  await expect(weather).toContainText('No METAR/TAF retrieved')
   await weather.scrollIntoViewIfNeeded()
   const weatherScreenshot = info.outputPath(`weather-${info.project.name}.png`)
   await page.screenshot({ path: weatherScreenshot })
