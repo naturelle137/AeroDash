@@ -501,6 +501,41 @@ it('uses unrounded Fahrenheit input and retains its unit in warnings and briefin
   scope.stop()
 })
 
+it('shows the calculation basis and masses in the selected units without changing lookups or the advisory threshold (REQ-SYS-051)', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const preferences = useUnitPreferencesStore()
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 850.00001, origin: 'M&B' } }))
+    step.pa.method.value = 'direct'; step.pa.direct.value = '1000'; step.temperature.value = '15'
+    const basis = () => step.presentation.value.conditions!
+    const highDa = () => step.presentation.value.notifications.find(item => item.id === 'WARN-PF-003')?.message
+    const rows = () => step.presentation.value.groups.map(group => group.rows.map(row => row.value))
+    const key = step.inputKey.value
+    const distances = rows()
+    // DA = 1000 + 118.8 × (15 − 13.02) = 1235.224 ft = 376.496… m
+    expect(basis()).toMatchObject({ temperature: '15.0 °C', densityAltitude: '1,236 ft (approximation, not a POH value)' })
+    expect(step.presentation.value.groups.map(group => group.mass)).toEqual(['900.0 kg — M&B', '850.1 kg — M&B'])
+
+    preferences.set('temperature', '°F')
+    preferences.set('pressureAltitude', 'm')
+    preferences.set('resultMass', 'lb')
+    expect(step.inputKey.value).not.toBe(key)
+    expect(basis()).toMatchObject({ temperature: '59.0 °F', densityAltitude: '377 m (approximation, not a POH value)' })
+    expect(step.presentation.value.groups.map(group => group.mass)).toEqual(['900.0 kg (1,984.2 lb) — M&B', '850.1 kg (1,874.0 lb) — M&B'])
+    expect(rows()).toEqual(distances)
+    expect(highDa()).toBeUndefined()
+
+    // Threshold stays 5000 ft (1524 m): PA 3000 ft crosses it at about 25.9 °C.
+    step.pa.direct.value = '3000'; step.temperature.value = '25.8'
+    expect(highDa()).toBeUndefined()
+    step.temperature.value = '26'
+    expect(highDa()).toContain('about 1,528 m (advisory from 1,524 m)')
+    preferences.set('pressureAltitude', 'ft')
+    expect(highDa()).toContain('about 5,013 ft (advisory from 5,000 ft)')
+  })
+  scope.stop()
+})
+
 it('copies the declared slope only on request and withdraws it when the runway changes', () => {
   const scope = effectScope()
   scope.run(() => {
