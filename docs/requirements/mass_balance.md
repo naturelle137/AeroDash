@@ -64,7 +64,7 @@ The system shall output the polygon definition for the CG envelope.
 
 ### REQ-MB-011: CG Migration Exceedance
 
-If the CG migration region (trend line for single-sequence aircraft, or burn-down polygon for multi-sequence aircraft) exits the envelope at any point, the system shall emit a CRITICAL notification (`CRIT-MB-003`) alerting the pilot that the CG migration exceeds the approved envelope during fuel burn.
+If any calculated fuel-burn path exits the envelope at any point, the system shall emit a CRITICAL notification (`CRIT-MB-003`) alerting the pilot that the CG migration exceeds the approved envelope during fuel burn.
 
 **Status:** Implemented. Each named burn sequence is checked as its own path (takeoff, tank-transition points, landing); no segment connects two sequences, and a fixed-arm drain in an arm graph is checked as its hyperbolic curve, not a chord. Tank lookups are checked piecewise at every table entry. Tanks outside a sequence burn together with its last tank. Tests: `frontend/src/core/logic/mass-balance.burn-paths.spec.ts`.
 

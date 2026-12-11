@@ -13,6 +13,7 @@ import type {
   EnvelopePoint,
 } from '@/modules/mass-balance/stores/mass-balance.types'
 import { useTheme } from '@/shared/composables/useTheme'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 
 const props = defineProps<{
   print?: boolean
@@ -607,12 +608,48 @@ const ariaLabel = computed(() => {
         </template>
       </template>
     </svg>
+    <!-- On-screen help only: never part of the Briefing Pack, its PDF or a browser print. -->
+    <div v-if="!print" class="chart-help">
+      <span v-if="regionPts" class="chart-help__item"><span>Hatched burn-down region</span><InfoPopover term="burnDownRegion" /></span>
+      <!-- Icon only: the card has a visible word budget, and the pop-over names its subject. -->
+      <span class="chart-help__item chart-help__item--chart"><InfoPopover term="envelopeChart" /></span>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .chart-wrapper {
   width: 100%;
+}
+
+/* Legend below the chart. Explanations wrap below all buttons, so opening or closing one never moves
+   a button away from a tap. */
+.chart-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.chart-help__item,
+.chart-help__item :deep(.info-popover) {
+  display: contents;
+}
+
+.chart-help__item--chart :deep(.info-popover__button) {
+  margin-left: auto;
+}
+
+.chart-help__item :deep(.info-popover__body) {
+  flex-basis: 100%;
+  order: 1;
+}
+
+@media print {
+  .chart-help {
+    display: none;
+  }
 }
 
 .cg-chart {
