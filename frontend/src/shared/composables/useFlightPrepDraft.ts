@@ -1,6 +1,8 @@
-import { watch } from 'vue'
+import { nextTick, watch } from 'vue'
 import type { FlightPrepDraft } from '@/core/domain/flightprep-draft.schema'
 import type { QnhUnit } from '@/core/logic/pressure-altitude'
+import { plainCopy } from '@/shared/composables/useDemoScratch'
+import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import type { ElectricPlanning } from '@/modules/fuel-endurance/services/use-electric-planning'
 import type { FuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-planning'
@@ -75,6 +77,7 @@ function isBlank(f: Fields): boolean {
  */
 export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPlanning) {
   const mb = useMassBalanceStore()
+  const units = useLoadedUnitPreferences()
   const drafts = useFlightPrepDraftStore()
 
   function current(): FlightPrepDraft | null {
@@ -139,19 +142,23 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     step.applyObstacleUnits()
   }
 
-  /** Reset every covered input to its empty default. */
+  /** Reset every covered input to its empty default; unit selectors follow the preferences. */
   function reset(): void {
+    const { preferences } = units
     apply({
       aircraftId: '', savedAt: '',
       fuel: { method: '', sequence: '', directTripFuel: '', consumption: '', trip: '', reserve: '' },
       performance: {
         temperature: '',
-        pressureAltitude: { method: '', direct: '', qnh: '', qnhUnit: step.pa.draft.qnhUnit as QnhUnit, elevation: '', elevationUnit: step.pa.draft.elevationUnit as 'm' | 'ft' },
+        temperatureUnit: preferences.temperature,
+        pressureAltitude: { method: '', direct: '', directUnit: preferences.pressureAltitude, qnh: '', qnhUnit: preferences.qnh, elevation: '', elevationUnit: preferences.fieldElevation },
         corrections: emptyCorrectionInputs(),
         safetyFactors: defaultSafetyFactors(),
         obstacle: emptyObstacleInput(),
       },
     })
+    fuel.resetUnits()
+    for (const op of OPERATIONS) Object.assign(step.corrections[op], { windAddend: '', surfaceFactor: '', surfaceAddend: '', surfaceSource: '', slopeFactor: '', slopeAddend: '', slopeSource: '' })
   }
 
   // After the loading code (profile, category, restored M&B session) has settled this tick.
@@ -179,6 +186,37 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     const id = mb.aircraft?.id
     if (id && !mb.isDemoActive) drafts.scheduleSave(id, current())
   })
+
+  /**
+   * Everything this composable resets plus the performance entries that are not
+   * drafted. The returned function puts it all back; one-off acknowledgements
+   * are not part of it.
+   */
+  function capture(): () => Promise<void> {
+    const weather = useWeatherInputsStore()
+    const saved = plainCopy({
+      fields: collect(fuel, step, electric, mb.aircraft?.powertrain === 'electric'),
+      weather: { temperature: weather.temperature, temperatureUnit: weather.temperatureUnit, wind: weather.wind, qnh: weather.qnh, sources: weather.sources, verified: weather.verified },
+      configuration: step.manualConfiguration.value,
+      corrections: step.corrections,
+    })
+    const pa = step.pa.snapshot()
+    return async () => {
+      apply({ aircraftId: '', savedAt: '', ...saved.fields })
+      step.pa.restore(pa)
+      // Values first: editing a field after its source is set would drop the source.
+      weather.temperatureUnit = saved.weather.temperatureUnit
+      weather.temperature = saved.weather.temperature
+      Object.assign(weather.wind, saved.weather.wind)
+      Object.assign(weather.qnh, saved.weather.qnh)
+      weather.sources = saved.weather.sources
+      weather.verified = saved.weather.verified
+      // Last: changing any condition withdraws the pilot-entered factors.
+      step.manualConfiguration.value = saved.configuration
+      await nextTick()
+      for (const op of OPERATIONS) Object.assign(step.corrections[op], saved.corrections[op])
+    }
+  }
 
   /** Confirmed destructive clear: stored draft and the inputs it filled. */
   function clearDraft(): void {
@@ -209,5 +247,5 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     apply({ aircraftId: '', savedAt: '', ...fields })
   }
 
-  return { clearDraft, snapshotEntries, applyEntries }
+  return { capture, clearDraft, snapshotEntries, applyEntries }
 }

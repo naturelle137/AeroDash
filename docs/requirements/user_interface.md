@@ -420,3 +420,33 @@ While a temperature, headwind component or wind override is entered in Flight Pr
 The Weather wind shall not be applied to takeoff or landing distances as a headwind component without a pilot entry.
 
 **Status:** Implemented. Tests: `frontend/src/modules/performance/components/FlightPrepWeatherOnce.spec.ts`, `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts`, `frontend/tests/offline-production/flight-prep-draft.spec.ts`.
+
+### REQ-UI-068: Start a new preparation
+
+When the pilot confirms "New preparation" for the loaded aircraft, the system shall clear that aircraft's payload to the Reset Payload values, fuel or energy entries, weather entries and retrieved reports, Performance and wind entries, acknowledgements and stored preparation draft.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/new-preparation.feature`, `frontend/tests/offline-production/flight-prep-draft.spec.ts`.
+
+### REQ-UI-069: New preparation keeps standing data
+
+When a new preparation is started, the system shall keep the fleet, the saved runway declaration and the unit preferences.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts`.
+
+### REQ-UI-070: Undo a new preparation
+
+While the undo offer for a new preparation is displayed, when the pilot selects "Undo", the system shall restore the cleared payload, fuel or energy, weather, Performance and wind entries.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts`.
+
+### REQ-UI-071: New preparation invalidates the Briefing Pack
+
+When a new preparation is started, the system shall invalidate any open Briefing Pack.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts`.
+
+### REQ-UI-072: No new preparation in a demo
+
+While a demo is active, the system shall not offer "New preparation".
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts`.
