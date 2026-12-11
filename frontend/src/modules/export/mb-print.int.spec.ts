@@ -54,6 +54,33 @@ describe('M&B print presentation with real store calculation', () => {
     expect(snapshot.performance!.groups.map(g => g.rows[0]!.warnings)).toEqual([['Verify fuel mass'], ['Verify fuel mass']])
     expect(input.performance.groups[0]!.rows[0]!.warnings).toBeUndefined()
   })
+  it('prints the advisory status, unavailable assessments and advisory text, and invalidates on a status change (REQ-DOC-038)', async () => {
+    const input = source()
+    input.advisory = { status: { verdict: 'No-Go', severity: 'CRITICAL' }, unavailable: ['Mass & Balance', 'Wind limits'] }
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const section = () => document.querySelector('[aria-label="Advisory preparation status"]')
+    expect(section()!.textContent).toContain('Overall status: No-Go — highest active severity CRITICAL.')
+    expect(section()!.textContent).toContain('Unavailable assessments: Mass & Balance, Wind limits.')
+    expect(section()!.textContent).toContain('not flight approval')
+    input.advisory.status = { verdict: 'Caution', severity: 'WARNING' }
+    await nextTick()
+    expect(section()).toBeNull()
+    expect(document.body.textContent).toContain('Preview invalidated')
+    wrapper.unmount()
+  })
+  it('prints no status line without notifications and never a Go verdict (REQ-DOC-038)', async () => {
+    const input = source()
+    input.advisory = { status: null, unavailable: [] }
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const text = document.querySelector('[aria-label="Advisory preparation status"]')!.textContent!
+    expect(text).not.toContain('Overall status')
+    expect(text).not.toContain('Unavailable assessments')
+    expect(text).not.toMatch(/\bGo\b/)
+    expect(text).toContain('not flight approval')
+    wrapper.unmount()
+  })
   it('copies weather provenance and invalidates the preview on source changes', async () => {
     const input = source()
     input.weather = [{ label: 'Temperature', value: '12 °C [UNVERIFIED]', source: 'METAR TEST observed 2026-01-01T12:00Z' }, { label: 'QNH', value: 'Unavailable', source: 'Unavailable' }]

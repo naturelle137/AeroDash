@@ -90,6 +90,13 @@ describe('InfoPopover', () => {
     }
   })
 
+  it.each([
+    ['en', ['approximates', 'never used for table lookups', 'not an aircraft limit']],
+    ['de', ['näherungsweise', 'nie zum Ablesen der Tabellen', 'keine Betriebsgrenze']],
+  ] as const)('states the limits of density altitude in %s', (locale, claims) => {
+    for (const claim of claims) expect(infoTerm('densityAltitude', locale).explanation).toContain(claim)
+  })
+
   it('falls back to the document language when the browser reports none', () => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('')
     document.documentElement.lang = 'de'
