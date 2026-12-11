@@ -50,7 +50,9 @@ Retired ID; reserved for historical references.
 
 If QNH is outside 950–1100 hPa or temperature is outside −40–50 °C, then the system shall emit WARNING `WARN-UI-001` identifying the out-of-range input.
 
-**Status:** Implemented for Performance QNH (950–1100 hPa) and temperature (−40–50 °C). Tests: `frontend/src/modules/performance/views/PerformanceView.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+While an out-of-range QNH or temperature is entered in Weather, the system shall show `WARN-UI-001` at that Weather field.
+
+**Status:** Implemented for Performance and Weather QNH (950–1100 hPa) and temperature (−40–50 °C). Tests: `frontend/src/modules/weather/WeatherPanel.spec.ts`, `frontend/src/modules/performance/views/PerformanceView.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
 
 ### REQ-UI-009: Category Change Recalculation
 

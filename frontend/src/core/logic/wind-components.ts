@@ -71,6 +71,10 @@ function bearing(text: string, label: string): { value?: number; error?: string 
   if (value < 1 || value > 360) return { error: `${label} must be from 1 to 360 degrees.` }
   return { value }
 }
+function speedEntry(text: string, label: string): { value?: number; error?: string } {
+  const value = parse(text)
+  return value === undefined || value < 0 || value > MAX_SPEED ? { error: `${label} must be a number from 0 to ${MAX_SPEED}.` } : { value }
+}
 /** Tolerance in tenths that keeps floating-point noise from moving exact values. */
 const NOISE = 1e-9
 /** Displayed headwind rounds down (signed, so a tailwind grows in magnitude). */
@@ -99,6 +103,15 @@ export function reconcileReferences(input: WindComponentInput, windDirection: nu
   return { direction: windDirection + shift, reference: { status: 'converted', from: wind, to: runway, variation, direction } }
 }
 
+/** Errors for a wind entered without a runway, under the component rules; blank entries are not judged. */
+export function windEntryErrors(entry: { windDirection: string; windSpeed: string; gustSpeed: string }): Partial<Record<'windDirection' | 'windSpeed' | 'gustSpeed', string>> {
+  const direction = entry.windDirection.trim() ? bearing(entry.windDirection, 'Wind direction').error : undefined
+  const speed = entry.windSpeed.trim() ? speedEntry(entry.windSpeed, 'Wind speed') : {}
+  const gust = entry.gustSpeed.trim() ? speedEntry(entry.gustSpeed, 'Gust speed') : {}
+  const gustError = gust.error ?? (gust.value !== undefined && speed.value !== undefined && gust.value < speed.value ? 'Gust speed is below the wind speed.' : undefined)
+  return { ...(direction && { windDirection: direction }), ...(speed.error && { windSpeed: speed.error }), ...(gustError && { gustSpeed: gustError }) }
+}
+
 export function computeWindComponents(input: WindComponentInput): WindComponentResult {
   const errors: Partial<Record<WindComponentField, string>> = {}
   // Entered text only: a missing or non-text field is rejected, never read as a number.
@@ -119,9 +132,9 @@ export function computeWindComponents(input: WindComponentInput): WindComponentR
   const unit = WIND_SPEED_UNITS.find((u) => u === input.unit)
   if (!unit) errors.unit = 'Select a wind speed unit.'
 
-  const speed = parse(speedText)
+  const { value: speed, error: speedError } = speedEntry(speedText, 'Wind speed')
   if (!speedText) errors.windSpeed = 'Enter the wind speed (0 for calm).'
-  else if (speed === undefined || speed < 0 || speed > MAX_SPEED) errors.windSpeed = `Wind speed must be a number from 0 to ${MAX_SPEED}.`
+  else if (speedError) errors.windSpeed = speedError
 
   const runway = heading ? bearing(heading, 'Runway heading') : { error: 'Enter the runway heading.' }
   if (runway.error) errors.runwayHeading = runway.error

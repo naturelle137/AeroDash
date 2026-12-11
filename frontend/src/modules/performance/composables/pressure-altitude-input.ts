@@ -1,5 +1,6 @@
 import { computed, reactive, ref, watch } from 'vue'
-import { QNH_ADVISORY_HPA, convertQnhText, derivePressureAltitude, type PressureAltitudeDraft } from '@/core/logic/pressure-altitude'
+import { qnhWarning } from '@/core/logic/entry-checks'
+import { convertQnhText, derivePressureAltitude, type PressureAltitudeDraft } from '@/core/logic/pressure-altitude'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { plainCopy } from '@/shared/composables/useDemoScratch'
@@ -145,8 +146,8 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
 
   const warnings = computed(() => {
     const result = derivation.value
-    return method.value === 'qnh-elevation' && result.status === 'valid' && result.warnings.qnhOutsideAdvisoryRange
-      ? [`WARNING WARN-UI-001: QNH ${result.qnh.value} ${result.qnh.unit}${result.qnh.unit === 'hPa' ? '' : ` (${result.qnhHpa.toFixed(1)} hPa)`} is outside the standard ${QNH_ADVISORY_HPA.min}–${QNH_ADVISORY_HPA.max} hPa range. Check the value.`] : []
+    const warning = method.value === 'qnh-elevation' && result.status === 'valid' ? qnhWarning(result.qnh.value, result.qnh.unit) : null
+    return warning ? [warning] : []
   })
 
   const qnhConfirmation = useRangeConfirmation(() => {
