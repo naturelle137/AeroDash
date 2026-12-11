@@ -251,6 +251,10 @@ export const INFO_TERMS = {
     en: { label: 'Demonstrated and limit wind', explanation: 'A demonstrated wind value is the highest wind shown in certification flight testing and is advisory. A limit is a limitation stated in the POH/AFM. Use the classification the POH/AFM gives for the value; find it in the limitations or performance section.' },
     de: { label: 'Demonstrierter Wind und Windgrenze', explanation: 'Ein demonstrierter Windwert ist der höchste in der Zulassungsflugerprobung gezeigte Wind und gilt als Hinweis. Eine Grenze ist eine im Flughandbuch (POH/AFM) genannte Betriebsgrenze. Die Einstufung des Flughandbuchs für den Wert übernehmen; sie steht im Abschnitt Betriebsgrenzen oder Flugleistungen.' },
   },
+  windLimitsSummary: {
+    en: { label: 'Demonstrated and limit wind', explanation: 'A demonstrated wind value is the highest wind shown in certification flight testing and is advisory. A limit is a limitation stated in the POH/AFM. This summary lists the stored values for manual comparison with the reported wind; gusts are not assessed here. The POH/AFM remains authoritative.' },
+    de: { label: 'Demonstrierter Wind und Windgrenze', explanation: 'Ein demonstrierter Windwert ist der höchste in der Zulassungsflugerprobung gezeigte Wind und gilt als Hinweis. Eine Grenze ist eine im Flughandbuch (POH/AFM) genannte Betriebsgrenze. Diese Übersicht listet die gespeicherten Werte zum manuellen Vergleich mit dem gemeldeten Wind; Böen werden hier nicht bewertet. Das Flughandbuch (POH/AFM) bleibt maßgeblich.' },
+  },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
 export type InfoTermId = keyof typeof INFO_TERMS

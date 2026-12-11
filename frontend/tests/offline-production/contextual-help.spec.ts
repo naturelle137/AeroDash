@@ -155,6 +155,7 @@ test('mass-balance, fuel and energy help is operable on touch and keyboard offli
   await page.getByTestId('disclaimer-gate-accept').click()
   const fuel = testPohAircraft()
   fuel.registration = 'D-HELPF'
+  fuel.windLimits = [{ component: 'MaxCrosswind', value: 10, classification: 'Demonstrated' }, { component: 'MaxTailwind', value: 5, classification: 'Limit' }]
   fuel.weighingReports[0]!.bem = 560
   fuel.weighingReports[0]!.emptyCg = 1080 / 560
   fuel.loadPoints = [1, 3].map((arm, i) => ({
@@ -194,6 +195,22 @@ test('mass-balance, fuel and energy help is operable on touch and keyboard offli
   expect(await page.locator('main').innerText()).toBe(before)
   await card.getByLabel('Planning method').selectOption('duration')
   await expectInfo(page, 'Reserve duration info', 'no regulatory minimum')
+  await expectInfo(page, 'Demonstrated and limit wind info', 'manual comparison')
+  const wind = page.getByRole('region', { name: 'Aircraft wind limits', exact: true })
+  const windHelp = wind.getByRole('button', { name: 'Demonstrated and limit wind info', exact: true })
+  const closedBox = (await windHelp.boundingBox())!
+  await windHelp.click()
+  const [openBox, titleBox] = await Promise.all([windHelp, wind.getByRole('heading')].map((part) => part.boundingBox()))
+  expect(openBox).toEqual(closedBox)
+  expect(Math.abs(openBox!.y + openBox!.height / 2 - titleBox!.y - titleBox!.height / 2)).toBeLessThanOrEqual(2)
+  expect(openBox!.x).toBeGreaterThanOrEqual(titleBox!.x + titleBox!.width)
+  const [noteBox, listBox, windBox] = await Promise.all([wind.getByRole('note'), wind.getByRole('list'), wind].map((part) => part.boundingBox()))
+  expect(noteBox!.y + noteBox!.height).toBeLessThanOrEqual(listBox!.y)
+  expect(noteBox!.x + noteBox!.width).toBeLessThanOrEqual(windBox!.x + windBox!.width)
+  const windShot = info.outputPath(`help-wind-limits-${info.project.name}.png`)
+  await wind.screenshot({ path: windShot, animations: 'disabled' })
+  await info.attach(`help-wind-limits-${info.project.name}`, { path: windShot, contentType: 'image/png' })
+  await page.keyboard.press('Escape')
   const shot = info.outputPath(`help-mb-fuel-${info.project.name}.png`)
   await page.screenshot({ path: shot, animations: 'disabled' })
   await info.attach(`help-mb-fuel-${info.project.name}`, { path: shot, contentType: 'image/png' })
