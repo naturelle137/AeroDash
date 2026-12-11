@@ -295,6 +295,7 @@ label { display: grid; gap: .25rem; }
 .entry-check:empty { position: absolute; }
 .field-error { color: var(--color-danger, #c0392b); font-weight: 600; }
 .field-error::before { content: '⚠ '; }
+[data-warning] { border-left: 4px solid var(--color-warning); padding-left: .5rem; color: var(--color-warning-text); font-weight: 600; }
 .grid > * { align-self: start; }
 input { max-width: 8rem; text-transform: uppercase; }
 textarea { width: 100%; padding: .5rem; min-height: 44px; box-sizing: border-box; scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
