@@ -110,7 +110,6 @@ const modules: Module[] = [
           :key="mod.id"
           :to="mod.path"
           class="module-card module-card--active"
-          :aria-label="`Open ${mod.label}`"
         >
           <div class="module-card__icon" aria-hidden="true">
             <!-- M&B icon -->

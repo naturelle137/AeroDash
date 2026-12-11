@@ -9,20 +9,20 @@ async function mountHome() {
   return mount(HomeView, { global: { plugins: [router] } })
 }
 const cards = (view: Awaited<ReturnType<typeof mountHome>>) =>
-  view.findAll('.modules-grid a').map((a) => a.attributes('aria-label'))
+  view.findAll('.modules-grid a .module-card__title').map((title) => title.text())
 
 it('lists Fuel & Endurance before Performance in the Flight Preparation section', async () => {
   const view = await mountHome()
   expect(view.get('#active-heading').text()).toBe('Flight Preparation')
   const labels = cards(view)
-  expect(labels.indexOf('Open Fuel & Endurance')).toBeGreaterThanOrEqual(0)
-  expect(labels.indexOf('Open Fuel & Endurance')).toBeLessThan(labels.indexOf('Open Performance'))
+  expect(labels.indexOf('Fuel & Endurance')).toBeGreaterThanOrEqual(0)
+  expect(labels.indexOf('Fuel & Endurance')).toBeLessThan(labels.indexOf('Performance'))
 })
 
 it('links Performance to its standalone route with the same icon treatment as Mass & Balance', async () => {
   const view = await mountHome()
-  const performance = view.get('a[aria-label="Open Performance"]')
-  const massBalance = view.get('a[aria-label="Open Mass & Balance"]')
+  const performance = view.get('.modules-grid a[href="/performance"]')
+  const massBalance = view.get('.modules-grid a[href="/mass-balance"]')
   expect(performance.attributes('href')).toBe('/performance')
   const icon = (card: typeof performance) => card.get('.module-card__icon svg')
   expect(icon(performance).attributes('width')).toBe(icon(massBalance).attributes('width'))

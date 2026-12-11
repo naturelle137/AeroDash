@@ -1239,7 +1239,6 @@ function onStartDemo(): void {
           'prep-sticky-strip--accent': stripIsAccented(card),
           'prep-sticky-strip--compact': index < stuckCards.length - 1,
         }"
-        :aria-label="`Scroll to ${card.title}`"
         @click="onStripTap(card)"
       >
         <span
@@ -1261,7 +1260,6 @@ function onStartDemo(): void {
           <span
             v-if="viewModel.mbLocked"
             class="prep-sticky-strip__locked"
-            aria-label="Select an aircraft to unlock"
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
               <rect x="2" y="6" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.2" />
@@ -1277,6 +1275,7 @@ function onStartDemo(): void {
             {{ viewModel.isSafe ? 'WITHIN LIMITS' : viewModel.isWarning ? 'WARNING' : 'CRITICAL' }}
           </span>
         </template>
+        <span class="sr-only">, scroll to section</span>
       </button>
     </div>
 
@@ -1846,9 +1845,20 @@ function onStartDemo(): void {
 }
 
 /* One row: passed cards collapse to their badge, the current card keeps its title. */
-.prep-sticky-strip { flex: 1 1 auto; min-width: 0; }
+.prep-sticky-strip { position: relative; flex: 1 1 auto; min-width: 0; }
 .prep-sticky-strip--compact { flex: 0 0 auto; width: auto; padding: 0 var(--space-2); }
-.prep-sticky-strip--compact > :not(.prep-sticky-strip__badge) { display: none; }
+/* Visually hidden, not removed: title and state stay in the button's accessible name. */
+.prep-sticky-strip--compact > :not(.prep-sticky-strip__badge) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 
 .prep-sticky-strip--accent {
   box-shadow: inset 3px 0 0 0 var(--color-primary);
@@ -1916,7 +1926,12 @@ function onStartDemo(): void {
  * off-screen. */
 @media (max-width: 479.98px) {
   .prep-sticky-strip__locked-text {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 
