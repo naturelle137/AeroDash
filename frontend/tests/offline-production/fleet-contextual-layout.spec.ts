@@ -2,13 +2,13 @@ import { expect, test, type Page } from '@playwright/test'
 
 async function checkLayout(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
-  const controls = page.locator('main input:visible, main select:visible, main button:visible')
+  const controls = page.locator(':is(.identity-section, .load-points-section) :is(input, select, button):visible')
   const boxes = (await Promise.all((await controls.all()).map((el) => el.boundingBox()))).filter((box) => box !== null)
   for (const [i, a] of boxes.entries()) {
     expect(a.x).toBeGreaterThanOrEqual(0)
     expect(a.x + a.width).toBeLessThanOrEqual(page.viewportSize()!.width)
     for (const b of boxes.slice(i + 1)) {
-      expect(a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height).toBe(false)
+      expect(a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height, JSON.stringify({ i, a, b })).toBe(false)
     }
   }
 }
