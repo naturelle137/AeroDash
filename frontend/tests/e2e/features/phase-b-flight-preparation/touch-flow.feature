@@ -85,3 +85,13 @@ Feature: Reachable flight preparation controls
     And adds sufficient fuel for the trip
     And the pilot opens the briefing pack
     Then the workflow targets are measured as "briefing-pack"
+
+  @advanced-open
+  Scenario: Performance controls remain reachable
+    Given the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-EBPN"
+    And loads two passengers and light baggage
+    Then the workflow targets are measured as "performance-card"
+    When the pilot opens the Performance screen
+    Then the workflow targets are measured as "performance-page"

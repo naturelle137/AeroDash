@@ -30,6 +30,7 @@ function setTemperatureUnit(unit: TemperatureUnit): void {
 const qnhUnit = ref<QnhUnit>('hPa')
 const qnhInput = ref<HTMLInputElement | null>(null)
 const qnhUnitId = useId()
+const windUnitId = useId()
 const confirmQnhTimes = ref(false)
 const confirmFlightTime = ref(false)
 const qnhUtcTime = ref('')
@@ -358,7 +359,7 @@ function apply(field: WeatherField): void {
           <label>Forecast wind direction (° true)<input v-model="direction" type="text" inputmode="decimal" min="1" max="360" step="any" /></label>
           <div class="value-unit">
             <label>Forecast wind speed<input v-model="speed" type="text" inputmode="decimal" min="0" max="200" step="any" /></label>
-            <label>Forecast wind unit<select v-model="unit"><option v-for="item in WIND_SPEED_UNITS" :key="item" :value="item">{{ item }}</option></select></label>
+            <div class="unit-field"><label class="sr-only" :for="windUnitId">Forecast wind unit</label><select :id="windUnitId" v-model="unit"><option v-for="item in WIND_SPEED_UNITS" :key="item" :value="item">{{ item }}</option></select></div>
           </div>
         </div>
         <AdvancedSection summary="QNH source and validity record (optional)" :active="qnhRecordActive">

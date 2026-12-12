@@ -11,7 +11,7 @@ afterEach(() => vi.restoreAllMocks())
 it('uses the preferred wind unit for an empty forecast wind entry only', async () => {
   useUnitPreferencesStore().set('windSpeed', 'mph')
   const view = mount(ForecastSelection)
-  const select = () => view.findAll('label').find(item => item.text().includes('Forecast wind unit'))!.get('select').element as HTMLSelectElement
+  const select = () => windUnitSelect(view).element
   const speed = () => view.findAll('label').find(item => item.text().includes('Forecast wind speed'))!.get('input')
   expect(select().value).toBe('mph')
   useUnitPreferencesStore().set('windSpeed', 'm/s')
@@ -65,7 +65,7 @@ it('applies only valid pilot entries associated with a future selection', async 
   await field('Forecast wind speed').setValue('10')
   expect(button('Apply forecast wind').attributes('disabled')).toBeDefined()
   await field('Forecast wind direction').setValue('180')
-  await view.findAll('label').find(item => item.text().startsWith('Forecast wind unit'))!.get('select').setValue('m/s')
+  await windUnitSelect(view).setValue('m/s')
   await button('Apply forecast wind').trigger('click')
   expect(view.emitted('apply')![0]).toEqual(['wind', { temperature: '12', qnh: '1013', wind: { direction: '180', speed: '10', unit: 'm/s' } }, `Pilot-entered forecast for departure, Test airfield, 2030-06-01 12:30 local time (${new Date('2030-06-01T12:30').toISOString()})`])
   await field('Location').setValue('Another airfield')
@@ -624,14 +624,16 @@ it('hands an accepted wind entry to the wind components unchanged', async () => 
   vi.useRealTimers()
 })
 
-// The QNH unit label is screen-reader-only and linked by id, not wrapping the select.
-const qnhUnitSelect = (view: ReturnType<typeof mount>) => {
-  const labels = view.findAll('label').filter(item => item.text() === 'QNH unit')
+// Unit labels are screen-reader-only and linked by id, not wrapping the select.
+const unitSelect = (view: ReturnType<typeof mount>, text: string) => {
+  const labels = view.findAll('label').filter(item => item.text() === text)
   expect(labels).toHaveLength(1)
   const label = labels[0]!
   expect(label.classes()).toContain('sr-only')
   return view.get<HTMLSelectElement>(`select[id="${label.attributes('for')}"]`)
 }
+const qnhUnitSelect = (view: ReturnType<typeof mount>) => unitSelect(view, 'QNH unit')
+const windUnitSelect = (view: ReturnType<typeof mount>) => unitSelect(view, 'Forecast wind unit')
 
 describe('forecast entries and device clock changes', () => {
   const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
@@ -749,8 +751,8 @@ describe('forecast wind and QNH units', () => {
   afterEach(() => vi.useRealTimers())
 
   it('offers all four wind and three QNH units', async () => {
-    const { view, field } = await setup()
-    expect(field('Forecast wind unit').findAll('option').map(o => o.text())).toEqual(['kt', 'km/h', 'mph', 'm/s'])
+    const { view } = await setup()
+    expect(windUnitSelect(view).findAll('option').map(o => o.text())).toEqual(['kt', 'km/h', 'mph', 'm/s'])
     expect(qnhUnitSelect(view).findAll('option').map(o => o.text())).toEqual(['hPa', 'inHg', 'mmHg'])
     view.unmount()
   })
@@ -759,7 +761,7 @@ describe('forecast wind and QNH units', () => {
     const { view, field, button } = await setup()
     await field('Forecast wind direction').get('input').setValue('180')
     await field('Forecast wind speed').get('input').setValue(speed)
-    await field('Forecast wind unit').get('select').setValue(unit)
+    await windUnitSelect(view).setValue(unit)
     await button('Apply forecast wind').trigger('click')
     expect(view.emitted('apply')![0]![1]).toMatchObject({ wind: { direction: '180', speed, unit } })
     view.unmount()
@@ -768,7 +770,7 @@ describe('forecast wind and QNH units', () => {
   it.each([['km/h', '200', true], ['km/h', '200.1', false], ['mph', '201', false], ['m/s', '0', true]])('range for %s %s valid=%s', async (unit, speed, ok) => {
     const { view, field, button } = await setup()
     await field('Forecast wind direction').get('input').setValue('180')
-    await field('Forecast wind unit').get('select').setValue(unit)
+    await windUnitSelect(view).setValue(unit)
     await field('Forecast wind speed').get('input').setValue(speed)
     expect(button('Apply forecast wind').attributes('disabled') === undefined).toBe(ok)
     view.unmount()
