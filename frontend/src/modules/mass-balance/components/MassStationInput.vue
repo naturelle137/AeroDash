@@ -460,6 +460,7 @@ function applyPassengerProfile(event: Event): void {
   justify-content: center;
   min-width: 2.75rem;
   min-height: 2.75rem;
+  margin: 0;
   border: 1px solid var(--color-border, #e0e0e0);
   border-radius: 0.25rem;
   background: var(--color-surface-alt, #f5f5f5);
@@ -532,6 +533,7 @@ function applyPassengerProfile(event: Event): void {
   width: 7rem;
   min-width: 0;
   min-height: 2.75rem;
+  margin: 0;
   border: 1px solid var(--color-border, #e0e0e0);
   border-radius: 0.25rem;
   text-align: center;
