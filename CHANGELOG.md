@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.7-alpha] - 2026-12-12
+
+### Added
+
+- Contextual help (EN/DE) for the trip time helper, the unit preferences and the manual configuration select.
+- Add contextual help for the Performance profile select, lookup mass, table ranges and weather verification.
+
+### Fixed
+
+- CG envelope chart and unverified-export gate now use theme tokens, so both follow light/dark mode.
+- Error, info, muted and undo-toast colours now follow the dark theme; a unit test rejects `var()` references to undefined tokens.
+- Preserve the chosen theme before first paint when reopening the app online or offline.
+
+### Engineering
+
+- Verify contextual help does not overlap controls at supported screen widths.
+- Touch reachability audit now covers Mass & Balance loading, Fuel & Endurance, Weather and the Briefing Pack at 390 px and 1440 px.
+- Dark-mode theme audit now fails on axe colour-contrast violations and CG chart marks below 3:1 on the main screens.
+- Detect clipped text in flight preparation and briefing layouts at narrow and desktop widths.
+
 ## [0.7.6-alpha] - 2026-12-12
 
 ### Added
