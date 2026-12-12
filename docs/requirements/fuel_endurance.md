@@ -343,7 +343,7 @@ When a fuel or electric planning input contains a comma followed by exactly thre
 
 When rejecting an ambiguous planning input, the system shall explain both possible readings.
 
-**Status:** Implemented. Tests: fuel and electric card integration specs and offline draft and handover scenarios.
+**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`, `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts`, `frontend/tests/offline-production/flight-prep-draft.spec.ts`, `frontend/tests/offline-production/electric-energy.spec.ts`.
 
 ### REQ-FE-057: Trip arrival chart marker
 

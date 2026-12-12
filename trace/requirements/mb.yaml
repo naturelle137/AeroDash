@@ -1,0 +1,186 @@
+"Mass & Balance (MB)":
+  REQ-MB-001:
+    title: "Dynamic Envelope Updates"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/mass-balance.requirements.spec.ts"]
+  REQ-MB-002:
+    title: "Automatic CG Recalculation"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/mass-balance.requirements.spec.ts"]
+  REQ-MB-003:
+    title: "Synchronous Chart Updates"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts"]
+  REQ-MB-004:
+    title: "Out of Envelope Notification"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts", "frontend/src/core/logic/mass-balance.logic.spec.ts", "frontend/src/modules/mass-balance/stores/__tests__/mass-balance.requirements.spec.ts"]
+  REQ-MB-005:
+    title: "MTOM Exceedance Notification"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts", "frontend/src/core/logic/mass-balance.logic.spec.ts", "frontend/src/modules/mass-balance/stores/__tests__/mass-balance.requirements.spec.ts"]
+  REQ-MB-006:
+    title: "Geometric Node Extraction"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts", "frontend/src/modules/mass-balance/stores/__tests__/mass-balance.requirements.spec.ts"]
+  REQ-MB-007:
+    title: "Polygon Bounds Verification"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/mb.envelope.spec.ts", "frontend/src/core/logic/mass-balance.logic.spec.ts"]
+  REQ-MB-008:
+    title: "Take-off and Landing CG"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/mass-balance.logic.spec.ts", "frontend/src/modules/mass-balance/stores/__tests__/mass-balance.requirements.spec.ts"]
+  REQ-MB-009:
+    title: "MZFM Validation"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/mass-balance.logic.spec.ts"]
+  REQ-MB-010:
+    title: "Polygon Definition Output"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts"]
+  REQ-MB-011:
+    title: "CG Migration Exceedance"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/mass-balance.burn-paths.spec.ts"]
+  REQ-MB-012:
+    title: "Variable Moment Calculation"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/mass-balance.logic.spec.ts"]
+  REQ-MB-013:
+    title: "Category stations"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/mass-balance.requirements.spec.ts", "frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts"]
+  REQ-MB-014:
+    title: "Category envelope"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/mass-balance.requirements.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts"]
+  REQ-MB-015:
+    title: "CG recalculation"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/mass-balance.requirements.spec.ts"]
+  REQ-MB-016:
+    title: "Load coordinates"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/mass-balance.load-stations.spec.ts", "frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts"]
+  REQ-MB-017:
+    title: "Landing CG"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/mass-balance.logic.spec.ts"]
+  REQ-MB-018:
+    title: "Tank-transition CG"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/mass-balance.burn-paths.spec.ts"]
+  REQ-MB-019:
+    title: "Burn-down region"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/mass-balance.burn-paths.spec.ts"]
+  REQ-MB-020:
+    title: "MZFM warning"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts", "frontend/src/core/logic/mass-balance.logic.spec.ts"]
+  REQ-MB-021:
+    title: "Mass-limit difference"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.limit-units.spec.ts", "frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts", "frontend/src/modules/mass-balance/utils/__tests__/mass-limit-difference.spec.ts"]
+  REQ-MB-022:
+    title: "Mass-limit difference rounding"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/utils/__tests__/mass-limit-difference.spec.ts", "frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts"]
+  REQ-MB-023:
+    title: "Mass-limit scope statement"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts"]
+  REQ-MB-024:
+    title: "Neutral chart label"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts"]
+  REQ-MB-025:
+    title: "Mass-limit label rounding"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.limit-units.spec.ts"]
+  REQ-MB-026:
+    title: "Chart coordinate units"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts", "frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts"]
+  REQ-MB-027:
+    title: "Source-unit moment normalization"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts", "frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.int.spec.ts", "frontend/src/modules/export/mb-print.int.spec.ts"]
+  REQ-MB-028:
+    title: "No limit-proximity band"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts"]
+  REQ-MB-029:
+    title: "Neutral within-limit presentation"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.neutral-style.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts", "frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts"]
+  REQ-MB-030:
+    title: "Exact-limit cross-check"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.exact-limit.spec.ts", "frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts"]
+  REQ-MB-031:
+    title: "Lookup fuel tank contribution"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/mass-balance.logic.spec.ts", "frontend/src/core/logic/fuel-lookup-total-moment.spec.ts", "frontend/src/modules/mass-balance/stores/__tests__/lookup-fuel.int.spec.ts"]
+  REQ-MB-032:
+    title: "Lookup fuel geometry validation"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/mass-balance.logic.spec.ts", "frontend/src/core/logic/fuel-lookup-total-moment.spec.ts", "frontend/src/modules/mass-balance/stores/__tests__/lookup-fuel.int.spec.ts", "frontend/src/modules/mass-balance/services/lookup-fuel-input.spec.ts"]
+  REQ-MB-033:
+    title: "Fuel load below unusable fuel"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/lookup-fuel.int.spec.ts", "frontend/src/modules/mass-balance/stores/__tests__/fixed-arm-fuel.int.spec.ts"]
+  REQ-MB-034:
+    title: "Lookup fuel units"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/lookup-fuel.int.spec.ts", "frontend/src/core/logic/mass-balance.logic.spec.ts"]
+  REQ-MB-035:
+    title: "Fixed-arm fuel at unusable quantity"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/fixed-arm-fuel.int.spec.ts", "frontend/src/core/logic/mass-balance.logic.spec.ts"]
+  REQ-MB-036:
+    title: "Fuel boundary correction and output suppression"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/fixed-arm-fuel.int.spec.ts", "frontend/src/modules/export/fuel-print.int.spec.ts", "frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts"]
+  REQ-MB-037:
+    title: "Station limit warning"
+    file: docs/requirements/mass_balance.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts", "frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts"]

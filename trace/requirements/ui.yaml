@@ -1,0 +1,366 @@
+"User Interface (UI)":
+  REQ-UI-001:
+    title: "Manufacturer Model Population"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/AircraftModelSelector.spec.ts"]
+  REQ-UI-002:
+    title: "Manual Model Entry"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/AircraftModelSelector.spec.ts"]
+  REQ-UI-003:
+    title: "ICAO Designator Auto-fill"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/AircraftModelSelector.spec.ts"]
+  REQ-UI-004:
+    title: "Bidirectional ICAO Lookup"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/AircraftModelSelector.spec.ts"]
+  REQ-UI-005:
+    title: "Recent Airports Display"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/airport/services/recent-airports.repository.spec.ts", "frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/manual-runway-entry.feature"]
+  REQ-UI-006:
+    title: "Passenger Profile Selection"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts"]
+  REQ-UI-007:
+    title: ""
+    file: docs/requirements/user_interface.md
+    status: retired
+    tests: []
+  REQ-UI-008:
+    title: "Input Out of Range Warning"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/weather/WeatherPanel.spec.ts", "frontend/src/modules/performance/views/PerformanceView.spec.ts", "frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-UI-009:
+    title: "Category Change Recalculation"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/tests/e2e/features/phase-a-fleet-management/certification-category-switch.feature"]
+  REQ-UI-010:
+    title: "CG Migration Rendering"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts"]
+  REQ-UI-011:
+    title: "Dark Mode Support"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/shared/composables/__tests__/useTheme.spec.ts", "frontend/src/assets/__tests__/theme-contrast.spec.ts"]
+  REQ-UI-012:
+    title: "Contextual Tooltips"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/shared/components/__tests__/InfoPopover.spec.ts", "frontend/src/modules/aircraft/components/__tests__/FleetHelp.spec.ts", "frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts", "frontend/src/modules/weather/WeatherPanel.spec.ts", "frontend/src/modules/weather/components/ForecastSelection.spec.ts", "frontend/tests/offline-production/contextual-help.spec.ts"]
+  REQ-UI-013:
+    title: "SemVer and Date Display"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/views/__tests__/AboutView.spec.ts"]
+  REQ-UI-014:
+    title: "Unverified Data Toggle"
+    file: docs/requirements/user_interface.md
+    status: partial
+    tests: []
+  REQ-UI-015:
+    title: "Unverified Data Export Warning"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts", "frontend/src/modules/export/mb-print.int.spec.ts"]
+  REQ-UI-016:
+    title: "Mark All as Verified Option"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/core/logic/manual-runway.spec.ts", "frontend/src/modules/airport/stores/manual-runway.int.spec.ts", "frontend/src/modules/export/mb-print.int.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/happy-path.feature"]
+  REQ-UI-017:
+    title: "Low Safety Factor Export Warning"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/corrected-distances.feature"]
+  REQ-UI-018:
+    title: "Severity-Based Notification Rendering"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts", "frontend/src/modules/aircraft/views/__tests__/FleetManagementView.spec.ts", "frontend/src/__tests__/App.session-storage-advisory.int.spec.ts", "frontend/src/stores/__tests__/notices-shared.spec.ts"]
+  REQ-UI-019:
+    title: "CG Envelope Polygon Rendering"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts"]
+  REQ-UI-020:
+    title: "Connectivity State Indicator"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/shared/components/ConnectivityStatus.spec.ts", "frontend/tests/offline-production/connectivity.spec.ts"]
+  REQ-UI-021:
+    title: "Powertrain Selector in Aircraft Wizard"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/components/__tests__/IdentitySection.spec.ts"]
+  REQ-UI-022:
+    title: "Powertrain-Gated Editor Sections"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/components/__tests__/LoadPointsSection.spec.ts", "frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts"]
+  REQ-UI-023:
+    title: "Powertrain Field Immutability in Aircraft Editor"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts"]
+  REQ-UI-024:
+    title: "Range override"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-UI-025:
+    title: "Category display"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/tests/e2e/features/phase-a-fleet-management/certification-category-switch.feature"]
+  REQ-UI-026:
+    title: "Multi-sequence trend"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts"]
+  REQ-UI-027:
+    title: "Release date display"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/views/__tests__/AboutView.spec.ts"]
+  REQ-UI-028:
+    title: "Unverified review action"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts"]
+  REQ-UI-029:
+    title: "Low-factor confirmation"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts"]
+  REQ-UI-030:
+    title: "Warning rendering"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/corrected-distances.spec.ts", "frontend/src/modules/performance/components/ManualWindComponentPanel.spec.ts", "frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts", "frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts", "frontend/src/modules/performance/views/PerformanceView.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/severity-rendering.feature"]
+  REQ-UI-031:
+    title: "Critical rendering"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/src/assets/__tests__/critical-alert.spec.ts", "frontend/src/modules/performance/services/corrected-distances.spec.ts", "frontend/src/modules/performance/components/ManualWindComponentPanel.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/corrected-distances.feature", "frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature"]
+  REQ-UI-032:
+    title: "Flight-state points"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts"]
+  REQ-UI-033:
+    title: "Burn-region overlay"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: []
+  REQ-UI-034:
+    title: "Catalogue powertrain hint"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/components/__tests__/IdentitySection.spec.ts"]
+  REQ-UI-035:
+    title: "Powertrain override"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/components/__tests__/IdentitySection.spec.ts"]
+  REQ-UI-036:
+    title: "Electric battery section"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts", "frontend/tests/e2e/features/phase-a-fleet-management/electric-aircraft-wizard.feature"]
+  REQ-UI-037:
+    title: "Combustion battery section"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts", "frontend/tests/e2e/features/phase-a-fleet-management/electric-aircraft-wizard.feature"]
+  REQ-UI-038:
+    title: "Editor powertrain controls"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts", "frontend/src/modules/aircraft/components/__tests__/IdentitySection.spec.ts"]
+  REQ-UI-039:
+    title: "Editor catalogue mismatch"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/components/__tests__/IdentitySection.spec.ts"]
+  REQ-UI-040:
+    title: "Takeoff point overlay"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts"]
+  REQ-UI-041:
+    title: "Landing point overlay"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts"]
+  REQ-UI-042:
+    title: "Preparation order"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts", "frontend/src/views/__tests__/HomeView.spec.ts"]
+  REQ-UI-043:
+    title: "Inline units"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts", "frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-UI-044:
+    title: "Pressure-altitude method details"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-UI-046:
+    title: "Performance navigation"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/views/__tests__/HomeView.spec.ts"]
+  REQ-UI-047:
+    title: "Performance icon"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/views/__tests__/HomeView.spec.ts"]
+  REQ-UI-048:
+    title: "Demo start"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/tests/e2e/features/phase-b-flight-preparation/demo-what-if.feature"]
+  REQ-UI-049:
+    title: "Demo isolation"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/tests/e2e/features/phase-b-flight-preparation/demo-what-if.feature", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts"]
+  REQ-UI-050:
+    title: "Demo discard"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/tests/e2e/features/phase-b-flight-preparation/demo-what-if.feature"]
+  REQ-UI-051:
+    title: "Demo session inputs"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/shared/composables/useDemoScratch.int.spec.ts"]
+  REQ-UI-052:
+    title: "Demo unit preferences"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/shared/composables/useDemoScratch.int.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/demo-what-if.feature"]
+  REQ-UI-053:
+    title: "Signed Performance inputs"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts", "frontend/src/shared/components/__tests__/DecimalInput.spec.ts"]
+  REQ-UI-054:
+    title: "Instructor notes"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/annotations/annotations.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/instructor-notes.feature"]
+  REQ-UI-055:
+    title: "Notes never mask warnings"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/annotations/annotations.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/instructor-notes.feature"]
+  REQ-UI-056:
+    title: "Mobile Wind focus"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature", "frontend/tests/e2e/features/phase-b-flight-preparation/mobile-input-visibility.feature"]
+  REQ-UI-057:
+    title: "Mobile Flight Prep visibility"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/tests/e2e/features/phase-b-flight-preparation/obstacle-constraint.feature", "frontend/tests/e2e/features/phase-b-flight-preparation/mobile-input-visibility.feature"]
+  REQ-UI-058:
+    title: "Active preparation notifications"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/tests/offline-production/live-warning-pack.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts"]
+  REQ-UI-059:
+    title: "Unavailable assessments"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/tests/offline-production/live-warning-pack.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts"]
+  REQ-UI-060:
+    title: "Advisory summary"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts"]
+  REQ-UI-061:
+    title: "Unsaved aircraft edits"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts", "frontend/tests/e2e/features/phase-a-fleet-management/editor-unsaved-changes.feature"]
+  REQ-UI-062:
+    title: "No-Go overall status"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts", "frontend/tests/offline-production/live-warning-pack.spec.ts"]
+  REQ-UI-063:
+    title: "Caution overall status"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts", "frontend/tests/offline-production/live-warning-pack.spec.ts"]
+  REQ-UI-064:
+    title: "No favourable verdict"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts", "frontend/tests/offline-production/live-warning-pack.spec.ts"]
+  REQ-UI-065:
+    title: "Unassessed wind limits"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts"]
+  REQ-UI-066:
+    title: "Used temperature and wind in Performance"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/components/FlightPrepWeatherOnce.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/weather-first-inputs.feature"]
+  REQ-UI-067:
+    title: "Performance weather overrides"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/components/FlightPrepWeatherOnce.spec.ts", "frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts", "frontend/tests/offline-production/flight-prep-draft.spec.ts"]
+  REQ-UI-068:
+    title: "Start a new preparation"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/new-preparation.feature", "frontend/tests/offline-production/flight-prep-draft.spec.ts"]
+  REQ-UI-069:
+    title: "New preparation keeps standing data"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts"]
+  REQ-UI-070:
+    title: "Undo a new preparation"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts"]
+  REQ-UI-071:
+    title: "New preparation invalidates the Briefing Pack"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts"]
+  REQ-UI-072:
+    title: "No new preparation in a demo"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts"]
+  REQ-UI-073:
+    title: "User guide access from Home"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/views/__tests__/HomeView.spec.ts", "frontend/tests/offline-production/help.spec.ts"]
+  REQ-UI-074:
+    title: "User guide access from About"
+    file: docs/requirements/user_interface.md
+    status: implemented
+    tests: ["frontend/src/views/__tests__/AboutView.spec.ts", "frontend/tests/offline-production/help.spec.ts"]

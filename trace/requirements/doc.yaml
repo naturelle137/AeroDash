@@ -1,0 +1,191 @@
+"Documentation & Export (DOC)":
+  REQ-DOC-001:
+    title: "Briefing Pack Preview"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts"]
+  REQ-DOC-002:
+    title: "Unverified Data Marker"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/src/modules/export/briefing-pdf.int.spec.ts"]
+  REQ-DOC-003:
+    title: "Unverified Data Disclaimer"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts"]
+  REQ-DOC-004:
+    title: "Low Safety Margin Disclaimer"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/src/modules/export/briefing-pdf.int.spec.ts"]
+  REQ-DOC-005:
+    title: "Notification Rendering in Export"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/src/modules/export/briefing-pdf.int.spec.ts", "frontend/src/modules/export/fuel-print.int.spec.ts"]
+  REQ-DOC-006:
+    title: "Performance briefing"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/src/modules/export/briefing-pdf.int.spec.ts"]
+  REQ-DOC-007:
+    title: "Print Snapshot Contents"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/src/modules/export/fuel-print.int.spec.ts"]
+  REQ-DOC-008:
+    title: "Print Eligibility"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts"]
+  REQ-DOC-009:
+    title: "Snapshot Invalidation"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/src/modules/export/fuel-print.int.spec.ts"]
+  REQ-DOC-010:
+    title: "Native Print Guard"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/src/modules/export/fuel-print.int.spec.ts"]
+  REQ-DOC-011:
+    title: "Profile Markers"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts"]
+  REQ-DOC-012:
+    title: "Endpoint Scope"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/tests/offline-production/briefing-pack.spec.ts"]
+  REQ-DOC-013:
+    title: "Return to Preparation"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/src/modules/export/fuel-print.int.spec.ts"]
+  REQ-DOC-014:
+    title: "Offline Print"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/tests/offline-production/mb-print.spec.ts", "frontend/tests/offline-production/briefing-pack.spec.ts"]
+  REQ-DOC-015:
+    title: "Persistent action"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/tests/offline-production/briefing-pack.spec.ts"]
+  REQ-DOC-016:
+    title: "Current fuel output"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/fuel-print.int.spec.ts"]
+  REQ-DOC-017:
+    title: "Unavailable fuel results"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/fuel-print.int.spec.ts"]
+  REQ-DOC-018:
+    title: "Fuel warnings"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/fuel-print.int.spec.ts", "frontend/tests/offline-production/fuel-print.spec.ts"]
+  REQ-DOC-019:
+    title: "Unsupported printed arrival CG"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/fuel-print.int.spec.ts", "frontend/src/modules/export/briefing-pdf.int.spec.ts"]
+  REQ-DOC-020:
+    title: "Current fuel snapshot"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/fuel-print.int.spec.ts"]
+  REQ-DOC-021:
+    title: "Fuel print markers"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/fuel-print.int.spec.ts"]
+  REQ-DOC-022:
+    title: "Combined offline print"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/tests/offline-production/fuel-print.spec.ts"]
+  REQ-DOC-023:
+    title: "Current runway and Performance"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/src/modules/export/briefing-pdf.int.spec.ts"]
+  REQ-DOC-024:
+    title: "Printed chart"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/briefing-pack.int.spec.ts", "frontend/tests/offline-production/mb-print.spec.ts", "frontend/tests/offline-production/briefing-pack.spec.ts"]
+  REQ-DOC-025:
+    title: "Limits beside results"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts"]
+  REQ-DOC-026:
+    title: "Empty notification section"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/briefing-pack.int.spec.ts", "frontend/tests/offline-production/briefing-pack.spec.ts"]
+  REQ-DOC-027:
+    title: "Removed source section"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/briefing-pack.int.spec.ts", "frontend/tests/offline-production/mb-print.spec.ts", "frontend/tests/offline-production/briefing-pack.spec.ts"]
+  REQ-DOC-028:
+    title: "Computed exceedance export"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts"]
+  REQ-DOC-029:
+    title: "Unavailable action"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/briefing-pack.int.spec.ts", "frontend/tests/offline-production/briefing-pack.spec.ts"]
+  REQ-DOC-030:
+    title: "Action presentation"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/tests/offline-production/briefing-pack.spec.ts"]
+  REQ-DOC-031:
+    title: "Action help"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/tests/offline-production/briefing-pack.spec.ts", "frontend/src/modules/export/fuel-print.int.spec.ts"]
+  REQ-DOC-032:
+    title: "Internal warning identifiers"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/src/modules/export/briefing-pdf.int.spec.ts", "frontend/tests/offline-production/live-warning-pack.spec.ts"]
+  REQ-DOC-033:
+    title: "PDF download"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/briefing-pdf.int.spec.ts", "frontend/tests/offline-production/briefing-pack.spec.ts"]
+  REQ-DOC-034:
+    title: "PDF download gating"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/briefing-pdf.int.spec.ts", "frontend/src/modules/export/mb-print.int.spec.ts"]
+  REQ-DOC-035:
+    title: "Offline PDF download"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/tests/offline-production/briefing-pack.spec.ts"]
+  REQ-DOC-036:
+    title: "PDF chart fallback"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/briefing-pdf.int.spec.ts"]
+  REQ-DOC-038:
+    title: "Advisory status in pack"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts", "frontend/src/modules/export/briefing-pdf.int.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts", "frontend/tests/offline-production/live-warning-pack.spec.ts"]
+  REQ-DOC-037:
+    title: "Instructor notes in pack"
+    file: docs/requirements/documentation_export.md
+    status: implemented
+    tests: ["frontend/src/modules/export/mb-print.int.spec.ts"]

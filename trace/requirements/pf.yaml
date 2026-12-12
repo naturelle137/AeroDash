@@ -1,0 +1,436 @@
+"Performance (PF)":
+  REQ-PF-001:
+    title: "Distinct Performance Variables"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.poh-distance.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-002:
+    title: "Bilinear Interpolation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.bilinear-interpolation.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-003:
+    title: "Hierarchical Fallback"
+    file: docs/requirements/performance.md
+    status: partial
+    tests: ["frontend/src/core/logic/performance.correction-sources.spec.ts", "frontend/src/modules/performance/services/corrected-distances.spec.ts"]
+  REQ-PF-004:
+    title: "Correction Application Isolation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.safety-factor.spec.ts", "frontend/src/modules/performance/services/corrected-distances.spec.ts"]
+  REQ-PF-005:
+    title: "Missing Data Estimation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.estimation.spec.ts", "frontend/src/core/logic/performance.poh-distance.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts", "frontend/src/modules/performance/services/corrected-distances.spec.ts"]
+  REQ-PF-006:
+    title: "Operational Required Distance"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.safety-factor.spec.ts", "frontend/src/modules/performance/services/corrected-distances.spec.ts"]
+  REQ-PF-007:
+    title: "Safety Margin Calculation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.safety-factor.spec.ts", "frontend/src/modules/performance/services/corrected-distances.spec.ts"]
+  REQ-PF-008:
+    title: "Custom Obstacle Constraints"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-PF-009:
+    title: "Unverified Obstacle Notification"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/obstacle-constraint.spec.ts", "frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-PF-010:
+    title: "Extrapolation Limits and Penalties"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-011:
+    title: "Performance Benefit Capping"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.phase-lookup.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-085:
+    title: "Lower-axis estimate marking"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/corrected-distances.spec.ts", "frontend/src/modules/export/briefing-pdf.int.spec.ts", "frontend/tests/offline-production/flight-prep-performance.spec.ts"]
+  REQ-PF-092:
+    title: "High Density Altitude Notification"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/density-altitude.spec.ts", "frontend/src/modules/performance/services/density-altitude-notification.spec.ts"]
+  REQ-PF-093:
+    title: "Extrapolated data notification"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-PF-012:
+    title: "Extrapolation Acknowledgment"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-PF-013:
+    title: "Pressure Altitude Formula"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/pressure-altitude.spec.ts", "frontend/src/modules/performance/composables/pressure-altitude-input.int.spec.ts"]
+  REQ-PF-014:
+    title: ""
+    file: docs/requirements/performance.md
+    status: retired
+    tests: []
+  REQ-PF-015:
+    title: "Runway Insufficient Notification"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.safety-factor.spec.ts", "frontend/src/modules/performance/services/corrected-distances.spec.ts"]
+  REQ-PF-016:
+    title: "Low Safety Factor Warning"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.safety-factor.spec.ts", "frontend/src/modules/performance/services/corrected-distances.spec.ts"]
+  REQ-PF-017:
+    title: "Estimated Value Marking"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/corrected-distances.spec.ts", "frontend/src/modules/export/briefing-pdf.int.spec.ts"]
+  REQ-PF-018:
+    title: "Takeoff distance"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.poh-distance.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-019:
+    title: "Landing roll"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.poh-distance.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-020:
+    title: "Landing distance"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.poh-distance.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-021:
+    title: "Missing POH corrections"
+    file: docs/requirements/performance.md
+    status: partial
+    tests: ["frontend/src/core/logic/performance.fsm-estimates.spec.ts", "frontend/src/modules/performance/services/corrected-distances.spec.ts"]
+  REQ-PF-022:
+    title: "Whole-distance corrections"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.safety-factor.spec.ts"]
+  REQ-PF-023:
+    title: "Landing estimation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-024:
+    title: "Factor presets"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.safety-factor.spec.ts"]
+  REQ-PF-025:
+    title: "Custom factor"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.safety-factor.spec.ts"]
+  REQ-PF-026:
+    title: "Percentage margin"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.safety-factor.spec.ts"]
+  REQ-PF-027:
+    title: "Extrapolation penalty"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.extrapolation.spec.ts", "frontend/src/core/logic/performance.phase-lookup.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-028:
+    title: "Nonpositive boundary"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.extrapolation.spec.ts", "frontend/src/core/logic/performance.phase-lookup.spec.ts"]
+  REQ-PF-029:
+    title: "Fixed extrapolation limits"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.extrapolation.spec.ts"]
+  REQ-PF-030:
+    title: "Extrapolated export"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/export/briefing-pdf.int.spec.ts", "frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-PF-031:
+    title: "Reset acknowledgement"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-PF-032:
+    title: "Estimated export marker"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/export/briefing-pdf.int.spec.ts"]
+  REQ-PF-041:
+    title: "Raw table inspection"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-042:
+    title: "Complete reviewed source"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.poh-distance.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-043:
+    title: "Supported application lookup"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.phase-lookup.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-044:
+    title: "Required lookup inputs"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/poh-inspection.spec.ts", "frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-045:
+    title: "Result invalidation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-046:
+    title: "Raw distance scope"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-047:
+    title: "Import table review"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/poh-inspection.int.spec.ts", "frontend/tests/offline-production/fleet-table-review.spec.ts"]
+  REQ-PF-048:
+    title: "Source-unit preservation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/poh-inspection.int.spec.ts"]
+  REQ-PF-049:
+    title: "Original and normalized review"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/poh-inspection.int.spec.ts"]
+  REQ-PF-050:
+    title: "Invalid source declarations"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-051:
+    title: "Legacy performance units"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/poh-inspection.int.spec.ts"]
+  REQ-PF-052:
+    title: "Source-unit conversion"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-053:
+    title: "Source review invalidation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts", "frontend/src/modules/performance/services/poh-inspection.int.spec.ts"]
+  REQ-PF-054:
+    title: "Explicit pressure-altitude method"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-055:
+    title: "Direct entry preservation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-056:
+    title: "Pressure-altitude input domain"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/pressure-altitude.spec.ts", "frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-057:
+    title: "Derived pressure-altitude display"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/pressure-altitude.spec.ts", "frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-058:
+    title: "Runway elevation reuse"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/pressure-altitude-input.int.spec.ts", "frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-059:
+    title: "Copied elevation invalidation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/pressure-altitude-input.int.spec.ts", "frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-060:
+    title: "Pressure-altitude invalidation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-061:
+    title: "Non-persistent derivation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts", "frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-PF-062:
+    title: "Explicit source assessment"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.correction-sources.spec.ts", "frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-063:
+    title: "Source provenance display"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/correction-source-assessment.feature"]
+  REQ-PF-064:
+    title: "Unsupported reasons"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.correction-sources.spec.ts"]
+  REQ-PF-065:
+    title: "No unaccepted selection"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.correction-sources.spec.ts"]
+  REQ-PF-066:
+    title: "No source without base tables"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.correction-sources.spec.ts", "frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-067:
+    title: "Legacy surface factors"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.correction-sources.spec.ts"]
+  REQ-PF-068:
+    title: "Source assessment invalidation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.correction-sources.spec.ts", "frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-069:
+    title: "Current takeoff mass"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/flight-prep-masses.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-070:
+    title: "Current landing mass"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/flight-prep-masses.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-088:
+    title: "Electric landing mass"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/flight-prep-masses.spec.ts", "frontend/tests/offline-production/electric-energy.spec.ts"]
+  REQ-PF-071:
+    title: "Independent phase availability"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/flight-prep-masses.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-072:
+    title: "Shared current presentation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-PF-073:
+    title: "Supported mass benefit cap"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.phase-lookup.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-074:
+    title: "Unsupported mass benefit cap"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.phase-lookup.spec.ts"]
+  REQ-PF-075:
+    title: "Fresh unit preferences"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-PF-076:
+    title: "Physical length conversion"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/pressure-altitude-input.int.spec.ts", "frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-PF-077:
+    title: "Saved units"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-PF-078:
+    title: "Session numeric conditions"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/performance-step.int.spec.ts", "frontend/src/modules/performance/composables/pressure-altitude-input.int.spec.ts"]
+  REQ-PF-079:
+    title: "Live calculation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts", "frontend/src/modules/performance/services/corrected-distances.spec.ts"]
+  REQ-PF-080:
+    title: "Supported range presentation"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-094:
+    title: "Identical supported ranges"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts"]
+  REQ-PF-095:
+    title: "Supported range fold"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/views/PerformanceView.spec.ts", "frontend/tests/offline-production/performance-ranges.spec.ts"]
+  REQ-PF-081:
+    title: "Explicit P208 manual configuration"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.correction-sources.spec.ts", "frontend/src/modules/performance/services/corrected-distances.spec.ts"]
+  REQ-PF-082:
+    title: "Upper-axis extrapolation lookup"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/performance.phase-lookup.spec.ts", "frontend/src/modules/performance/services/poh-inspection.spec.ts"]
+  REQ-PF-083:
+    title: "Unacknowledged extrapolated lookup"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-PF-084:
+    title: "Acknowledgement binding"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/composables/performance-step.int.spec.ts"]
+  REQ-PF-089:
+    title: "Pilot-entered surface multiplier"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/corrected-distances.spec.ts"]
+  REQ-PF-086:
+    title: "Pilot ground correction order"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/corrected-distances.spec.ts"]
+  REQ-PF-087:
+    title: "Pilot wind correction order"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/corrected-distances.spec.ts"]
+  REQ-PF-090:
+    title: "Decimal comma in numeric entries"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/decimal-text.spec.ts"]
+  REQ-PF-091:
+    title: "Ambiguous decimal comma"
+    file: docs/requirements/performance.md
+    status: implemented
+    tests: ["frontend/src/core/logic/decimal-text.spec.ts"]

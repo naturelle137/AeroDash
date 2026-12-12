@@ -1,7 +1,176 @@
-Cloud Sync & Collaboration Requirements:
+"Cloud, Sync & Collaboration (SC)":
+  REQ-SC-001:
+    title: "OIDC Authentication"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-002:
+    title: "Cloud Synchronization"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-003:
+    title: "Workspace Segregation"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-004:
+    title: "Role-based Access Control"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-005:
+    title: "Share-Code Generation"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-006:
+    title: "Share-Code Import"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-007:
+    title: "JSON Export"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/profile.import.spec.ts", "frontend/src/modules/aircraft/__tests__/data-rights.service.int.spec.ts"]
+  REQ-SC-008:
+    title: "JSON Import Validation"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/profile.import.spec.ts", "frontend/src/modules/aircraft/__tests__/fleet.import.spec.ts", "frontend/src/modules/aircraft/__tests__/fleet.restore.int.spec.ts", "frontend/tests/offline-production/fleet-restore.spec.ts"]
+  REQ-SC-009:
+    title: "Organization conflicts"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-010:
+    title: "Organization segregation"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-011:
+    title: "Fleet admin"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-012:
+    title: "Member aircraft access"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-013:
+    title: "Member flight plans"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-014:
+    title: "Flight-plan JSON export"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/modules/export/flight-prep-json.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts", "frontend/tests/offline-production/flight-prep-json.spec.ts"]
+  REQ-SC-015:
+    title: "Reject invalid JSON"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/profile.import.spec.ts", "frontend/src/modules/aircraft/__tests__/fleet.import.spec.ts", "frontend/src/modules/aircraft/__tests__/fleet.restore.int.spec.ts"]
+  REQ-SC-016:
+    title: "Workspace isolation"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-017:
+    title: "Organization fleet management"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-018:
+    title: "Fleet admin update"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-019:
+    title: "Fleet admin deletion"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-020:
+    title: "Member plan editing"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-021:
+    title: "Remote processing prerequisite"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: not-implemented
+    tests: []
+  REQ-SC-022:
+    title: "Existing local data publication"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/modules/connectivity/connectivity.store.spec.ts"]
   REQ-SC-023:
-    title: Unapproved local handover copy
+    title: "Unapproved local handover copy"
     file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/modules/export/briefing-pdf.int.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/happy-path.feature"]
   REQ-SC-024:
-    title: Handover names and review block
+    title: "Handover names and review block"
     file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/modules/export/briefing-pdf.int.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/happy-path.feature"]
+  REQ-SC-025:
+    title: "Handover note"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/modules/export/briefing-pdf.int.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/happy-path.feature"]
+  REQ-SC-026:
+    title: "Handover file export"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/core/logic/handover.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts"]
+  REQ-SC-027:
+    title: "Handover file import"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/core/logic/handover.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts"]
+  REQ-SC-028:
+    title: "Handover file refusal"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/core/logic/handover.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts"]
+  REQ-SC-029:
+    title: "Training role"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/core/logic/training-review.spec.ts"]
+  REQ-SC-030:
+    title: "Review submission"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/modules/training/training.store.spec.ts", "frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.training.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/instructor-counter-sign.feature"]
+  REQ-SC-031:
+    title: "Submission review"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/core/logic/training-review.spec.ts"]
+  REQ-SC-032:
+    title: "Counter-signature and return"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/modules/training/training.store.spec.ts"]
+  REQ-SC-033:
+    title: "Approval display"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/modules/training/use-review-status.spec.ts", "frontend/tests/e2e/features/phase-b-flight-preparation/instructor-counter-sign.feature"]
+  REQ-SC-034:
+    title: "Decision refusal"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/modules/training/training.store.spec.ts"]
+  REQ-SC-035:
+    title: "Review record"
+    file: docs/requirements/cloud_sync_collaboration.md
+    status: implemented
+    tests: ["frontend/src/modules/training/training.store.spec.ts", "frontend/src/stores/personal-data-export.spec.ts"]

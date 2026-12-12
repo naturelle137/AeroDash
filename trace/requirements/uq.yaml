@@ -1,0 +1,101 @@
+"Usability & Quality (UQ)":
+  REQ-UQ-001:
+    title: "Touch-Friendly Controls"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/components/__tests__/MassStationInput.touch-targets.spec.ts", "frontend/src/modules/performance/components/numeric-inputs.touch-targets.spec.ts", "frontend/src/modules/export/briefing-pack.touch-targets.spec.ts"]
+  REQ-UQ-002:
+    title: "Responsive Layout Adaptation"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/tests/e2e/features/phase-b-flight-preparation/narrow-layout.feature"]
+  REQ-UQ-003:
+    title: "Decimal Precision Formatting"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: []
+  REQ-UQ-004:
+    title: "Conservative Rounding Strategy"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/core/logic/display-rounding.spec.ts"]
+  REQ-UQ-005:
+    title: "Active Unit Display"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts", "frontend/src/modules/aircraft/services/source-unit-labels.spec.ts", "frontend/src/modules/aircraft/components/__tests__/WeighingReportsSection.spec.ts", "frontend/src/modules/aircraft/components/__tests__/PassengerProfilesSection.units.spec.ts", "frontend/src/modules/aircraft/views/__tests__/AircraftProfileWizardView.spec.ts", "frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts"]
+  REQ-UQ-006:
+    title: "Zero-Value Plausibility Check"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts"]
+  REQ-UQ-007:
+    title: "Distance rounding"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/modules/performance/services/performance-presentation.spec.ts"]
+  REQ-UQ-008:
+    title: "Endurance rounding"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/core/logic/display-rounding.spec.ts"]
+  REQ-UQ-009:
+    title: "Remaining fuel rounding"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/core/logic/display-rounding.spec.ts"]
+  REQ-UQ-010:
+    title: "Optional empty occupant"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/occupancy.int.spec.ts"]
+  REQ-UQ-011:
+    title: "Default occupancy"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/core/logic/station-kind.spec.ts"]
+  REQ-UQ-012:
+    title: "Invalid empty-seat inputs"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/occupancy.int.spec.ts"]
+  REQ-UQ-013:
+    title: "Occupancy editing"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/LoadPointsSection.spec.ts"]
+  REQ-UQ-014:
+    title: "Occupancy persistence"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/fleet.repository.int.spec.ts"]
+  REQ-UQ-015:
+    title: "Occupancy exchange"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/modules/aircraft/__tests__/profile.import.spec.ts"]
+  REQ-UQ-016:
+    title: "No inferred occupancy"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/core/logic/station-kind.spec.ts"]
+  REQ-UQ-017:
+    title: "Combined occupant station"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/occupancy.int.spec.ts"]
+  REQ-UQ-018:
+    title: "Non-occupant zero"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/stores/occupancy.int.spec.ts"]
+  REQ-UQ-019:
+    title: "Missing station kind"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/core/logic/station-kind.spec.ts"]
+  REQ-UQ-020:
+    title: "Positive occupant validation"
+    file: docs/requirements/usability_quality.md
+    status: implemented
+    tests: ["frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts", "frontend/src/modules/mass-balance/stores/occupancy.int.spec.ts"]
