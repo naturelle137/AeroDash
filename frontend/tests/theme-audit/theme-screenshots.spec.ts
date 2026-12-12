@@ -106,7 +106,7 @@ for (const theme of ['light', 'dark'] as const) {
       }, { key: STORAGE_KEY, version, baseline, theme })
       // WebKit refuses captures above 32767 device pixels per side; the long Mass & Balance page at
       // the iPhone 13 scale factor of 3 exceeds that. CSS-pixel scale keeps the whole page in one image.
-      const stateShot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${theme}-${tag}.png` })
+      const stateShot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${theme}-${tag}.png`, scale: 'css' })
       const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${theme}-${tag}.png`, fullPage: true, scale: 'css' })
 
       await seedAircraft(page)
@@ -161,7 +161,7 @@ for (const theme of ['light', 'dark'] as const) {
       await fuel.getByLabel('Planning method').selectOption('direct')
       await fuel.getByLabel('Trip Fuel (kg)').fill('20')
       await fuel.scrollIntoViewIfNeeded()
-      await fuel.screenshot({ path: `${OUT}/fuel-${theme}-${tag}.png` })
+      await fuel.screenshot({ path: `${OUT}/fuel-${theme}-${tag}.png`, scale: 'css' })
       if (theme === 'dark') await assertContrast(page, 'fuel')
 
       const performance = page.getByRole('region', { name: 'Performance', exact: true })
@@ -178,7 +178,7 @@ for (const theme of ['light', 'dark'] as const) {
       await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
       await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
       await performance.scrollIntoViewIfNeeded()
-      await performance.screenshot({ path: `${OUT}/performance-${theme}-${tag}.png` })
+      await performance.screenshot({ path: `${OUT}/performance-${theme}-${tag}.png`, scale: 'css' })
       if (theme === 'dark') {
         await assertContrast(page, 'performance')
         const temperature = performance.getByLabel('Temperature (°C)', { exact: true })
@@ -204,7 +204,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
       const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
       await expect(preview.getByRole('heading', { name: 'M&B results' })).toBeVisible()
-      await preview.screenshot({ path: `${OUT}/briefing-pack-${theme}-${tag}.png` })
+      await preview.screenshot({ path: `${OUT}/briefing-pack-${theme}-${tag}.png`, scale: 'css' })
       if (theme === 'dark') await assertContrast(page, 'briefing pack')
       await page.keyboard.press('Escape')
 
@@ -214,7 +214,7 @@ for (const theme of ['light', 'dark'] as const) {
         await payload.blur()
         await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
         await expect(preview.getByText('Overall status: No-Go')).toBeVisible()
-        await preview.screenshot({ path: `${OUT}/briefing-pack-no-go-${theme}-${tag}.png` })
+        await preview.screenshot({ path: `${OUT}/briefing-pack-no-go-${theme}-${tag}.png`, scale: 'css' })
         await assertContrast(page, 'briefing pack No-Go status')
         await page.keyboard.press('Escape')
         await payload.fill('100')
