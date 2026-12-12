@@ -271,6 +271,8 @@ test('fleet editor help is operable on touch and keyboard offline without changi
   await expectInfo(page, 'Category 1: Envelope basis info', 'moment on its horizontal axis')
   await expectInfo(page, 'Report 1: Basic empty mass info', 'weighing report')
   await expectInfo(page, 'Report 1: Empty center of gravity info', 'reference datum')
+  await expectInfo(page, 'Station 1: Station arm info', 'reference datum')
+  await expectInfo(page, 'Station 1: Station unit info', 'does not convert')
   await expectInfo(page, 'Station 1: Unusable fuel info', 'cannot be used reliably')
   await expectInfo(page, 'Wind limit 1: Demonstrated and limit wind info', 'certification flight testing')
   expect(await page.locator('main').innerText()).toBe(before)

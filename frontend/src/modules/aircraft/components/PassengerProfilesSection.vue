@@ -6,6 +6,7 @@
       <label :for="`${sectionId}-name-${index}`">Name</label>
       <input :id="`${sectionId}-name-${index}`" :value="profile.name" @input="patch(index, { name: ($event.target as HTMLInputElement).value })" />
       <label :for="`${sectionId}-weight-${index}`">Standard weight ({{ profile.unit === 'lbs' ? 'lb' : 'kg' }})</label>
+      <InfoPopover term="passengerWeight" :context="`Passenger profile ${index + 1}`" />
       <DecimalInput :id="`${sectionId}-weight-${index}`" :model-value="profile.standardWeight" :min="0" :max="500000" preserve-invalid thousands-ambiguous ambiguity-label="Standard weight" @update:model-value="value => patch(index, { standardWeight: value ?? 0 })" />
       <label :for="`${sectionId}-unit-${index}`">Unit</label>
       <select :id="`${sectionId}-unit-${index}`" :value="profile.unit" @change="patch(index, { unit: ($event.target as HTMLSelectElement).value as 'kg' | 'lbs' })">
@@ -20,6 +21,7 @@
 
 <script setup lang="ts">
 import type { AircraftProfilePassengerProfile } from '@/core/adapters/aircraft.schema'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
 import { validPassengerProfile } from '../services/passenger-profile.validator'
 

@@ -23,6 +23,8 @@
           recorded with the profile.
         </p>
 
+        <InfoPopover term="profileSignoff" />
+
         <label class="verify-dialog__field">
           <span class="verify-dialog__label">Verifier initials</span>
           <input
@@ -94,6 +96,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { isVerificationDateValid } from '@/core/logic/profile-verification'
 import { computed, ref, watch } from 'vue'
 import { useModalFocus } from '@/shared/composables/useModalFocus'

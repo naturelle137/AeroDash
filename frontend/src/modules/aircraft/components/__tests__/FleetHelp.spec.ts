@@ -2,6 +2,10 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import type { AircraftProfileCertificationCategory, AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { INFO_TERMS, infoTerm } from '@/shared/i18n/info-terms'
+import IdentitySection from '../IdentitySection.vue'
+import LoadPointsSection from '../LoadPointsSection.vue'
+import PassengerProfilesSection from '../PassengerProfilesSection.vue'
+import VerifyProfileDialog from '../VerifyProfileDialog.vue'
 import BatteryPackSection from '../BatteryPackSection.vue'
 import EnvelopeSection from '../EnvelopeSection.vue'
 import WeighingReportsSection from '../WeighingReportsSection.vue'
@@ -37,13 +41,28 @@ describe('fleet contextual help', () => {
     expect(buttons(limits)).toEqual(['Wind limit 1: Demonstrated and limit wind info', 'Wind limit 2: Demonstrated and limit wind info'])
   })
 
+  it('places help beside the remaining Fleet fields without changing labels', () => {
+    const identity = mount(IdentitySection, { props: { modelValue: { manufacturer: '', model: '', registration: '', icaoType: '', powertrain: 'piston', sourceUnit: 'kg-m', referenceDatumDescription: '', referenceDatumLocation: '' }, sectionId: 'i' } as never })
+    expect(buttons(identity)).toEqual(['POH mass unit info', 'POH arm unit info', 'Description: Reference datum info', 'Location: Reference datum info'])
+    expect(identity.get('label[for="i-sourceUnit"]').text()).toBe('POH Mass Unit')
+    expect(identity.get('label[for="i-refDatumDesc"]').text()).toBe('Reference Datum — Description')
+    const stations = mount(LoadPointsSection, { props: { modelValue: [{ name: 'Test', kind: 'seat', arm: 1, armLookup: [], operationalLimit: null, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: null }], sectionId: 's' } as never })
+    expect(buttons(stations)).toEqual(['Station 1: Station arm info', 'Station 1: Station unit info'])
+    expect(stations.get('label[for="s-unit-0"]').text()).toBe('Unit')
+    const passengers = mount(PassengerProfilesSection, { props: { modelValue: [{ name: 'Test', standardWeight: 80, unit: 'kg' }], sectionId: 'p' } })
+    expect(buttons(passengers)).toEqual(['Passenger profile 1: Passenger standard weight info'])
+    expect(passengers.get('label[for="p-weight-0"]').text()).toBe('Standard weight (kg)')
+    const dialog = mount(VerifyProfileDialog, { props: { open: true, registration: 'TEST' }, global: { stubs: { teleport: true } } })
+    expect(buttons(dialog)).toEqual(['Profile sign-off info'])
+  })
+
   it('opens an explanation that names the source and contains no aircraft values', async () => {
     const weighing = mount(WeighingReportsSection, { props: { modelValue: [{ bem: 400, emptyCg: 1.8, weighingDate: '2025-01-01', validFrom: '2025-01-01' }], sectionId: 'w' } as never })
     await weighing.get('.info-popover__button').trigger('click')
     expect(weighing.get('[role=note]').text()).toContain('weighing report')
   })
 
-  it.each(['basicEmptyMass', 'emptyCg', 'envelopeBasis', 'maxTakeoffMass', 'unusableFuel', 'usableEnergy', 'reserveFloor', 'windClassification'] as const)(
+  it.each(['basicEmptyMass', 'emptyCg', 'envelopeBasis', 'maxTakeoffMass', 'unusableFuel', 'usableEnergy', 'reserveFloor', 'windClassification', 'pohMassUnit', 'pohArmUnit', 'referenceDatum', 'stationArm', 'stationUnit', 'passengerWeight', 'profileSignoff'] as const)(
     '%s has English and German text naming the POH/AFM or weighing report',
     (id) => {
       expect(INFO_TERMS[id].de.explanation).not.toBe(INFO_TERMS[id].en.explanation)
