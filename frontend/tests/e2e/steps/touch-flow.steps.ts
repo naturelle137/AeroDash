@@ -59,12 +59,13 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
     const data = await target.evaluate((element) => {
       const box = element.getBoundingClientRect()
       const points = [[.5, .5], [.1, .1], [.9, .1], [.1, .9], [.9, .9]]
-      const reachable = points.every(([x, y]) => {
-        const hit = document.elementFromPoint(box.x + box.width * x!, box.y + box.height * y!)
-        return hit !== null && (element === hit || element.contains(hit))
-      })
+      // Name the element covering a missed point so a failure shows what overlaps the target.
+      const blockers = points.map(([x, y]) => document.elementFromPoint(box.x + box.width * x!, box.y + box.height * y!))
+        .filter((hit) => hit === null || (element !== hit && !element.contains(hit)))
+        .map((hit) => hit ? `${hit.tagName.toLowerCase()}.${[...hit.classList].join('.')} "${hit.textContent?.trim().slice(0, 40)}"` : 'outside viewport')
       return { name: element.getAttribute('aria-label') || element.id || element.textContent?.trim().slice(0, 100),
-        width: box.width, height: box.height, left: box.left, right: box.right, reachable }
+        width: box.width, height: box.height, left: box.left, right: box.right, reachable: blockers.length === 0,
+        ...(blockers.length ? { blockedBy: [...new Set(blockers)] } : {}) }
     })
     measurements.push(data)
   }
