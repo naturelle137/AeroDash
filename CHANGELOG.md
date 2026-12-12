@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dark-mode theme audit now fails on axe colour-contrast violations and CG chart marks below 3:1 on the main screens.
 - Detect clipped text in flight preparation and briefing layouts at narrow and desktop widths.
 - Theme audit covers the unverified-data dialog, info popover, undo toast and Briefing Pack No-Go status in both themes.
+- Pilot Advisory Group session kit: protocol, severity scale, usability feedback form and summary template for v0.9.0-beta.
 
 ## [0.7.6-alpha] - 2026-12-12
 
