@@ -358,6 +358,26 @@ export const INFO_TERMS = {
     en: { label: 'Demonstrated and limit wind', explanation: 'A demonstrated wind value is the highest wind shown in certification flight testing and is advisory. A limit is a limitation stated in the POH/AFM. This summary lists the stored values for manual comparison with the reported wind; gusts are not assessed here. The POH/AFM remains authoritative.' },
     de: { label: 'Demonstrierter Wind und Windgrenze', explanation: 'Ein demonstrierter Windwert ist der höchste in der Zulassungsflugerprobung gezeigte Wind und gilt als Hinweis. Eine Grenze ist eine im Flughandbuch (POH/AFM) genannte Betriebsgrenze. Diese Übersicht listet die gespeicherten Werte zum manuellen Vergleich mit dem gemeldeten Wind; Böen werden hier nicht bewertet. Das Flughandbuch (POH/AFM) bleibt maßgeblich.' },
   },
+  tripDistance: {
+    en: { label: 'Trip distance', explanation: 'Distance of the planned trip in the unit chosen next to it. With the ground speed it gives the trip time shown below; the result is only a helper value.' },
+    de: { label: 'Streckenlänge', explanation: 'Länge der geplanten Strecke in der daneben gewählten Einheit. Zusammen mit der Geschwindigkeit über Grund ergibt sie die darunter angezeigte Flugzeit; das Ergebnis ist nur ein Hilfswert.' },
+  },
+  tripGroundSpeed: {
+    en: { label: 'Planned ground speed', explanation: 'Your own planned speed over the ground in the unit chosen next to it. AeroDash does not correct it for wind and does not derive it from the aircraft profile.' },
+    de: { label: 'Geplante Geschwindigkeit über Grund', explanation: 'Die selbst geplante Geschwindigkeit über Grund in der daneben gewählten Einheit. AeroDash korrigiert sie nicht um den Wind und leitet sie nicht aus dem Flugzeugprofil ab.' },
+  },
+  tripTimeApply: {
+    en: { label: 'Apply trip time', explanation: 'The helper divides distance by ground speed and rounds the minutes up. The result fills the duration field only when you press the button; typing a duration yourself never changes the helper entries. No wind correction is applied.' },
+    de: { label: 'Flugzeit übernehmen', explanation: 'Die Hilfe teilt die Strecke durch die Geschwindigkeit über Grund und rundet die Minuten auf. Das Ergebnis wird nur beim Drücken der Schaltfläche in das Dauerfeld übernommen; eine selbst eingegebene Dauer ändert die Hilfseingaben nie. Es erfolgt keine Windkorrektur.' },
+  },
+  unitPreferences: {
+    en: { label: 'Unit preferences', explanation: 'A preference sets only the unit of an entry that is still empty. A value you have typed converts only through its own unit selector. Calculation stays in the entered or source units.' },
+    de: { label: 'Einheitenvorgaben', explanation: 'Eine Vorgabe bestimmt nur die Einheit eines noch leeren Eintrags. Ein eingetippter Wert wird nur über seine eigene Einheitenauswahl umgerechnet. Die Berechnung bleibt in den eingegebenen bzw. Quelleneinheiten.' },
+  },
+  manualConfiguration: {
+    en: { label: 'Applicable manual configuration', explanation: 'Choose the configuration of the aircraft manual that applies to this flight. A manual-based correction source is assessed only when it matches your choice; with unknown or other configuration, those sources stay unconfirmed.' },
+    de: { label: 'Anwendbare Handbuchkonfiguration', explanation: 'Die Konfiguration des Flughandbuchs wählen, die für diesen Flug gilt. Eine handbuchbasierte Korrekturquelle wird nur bewertet, wenn sie zu Ihrer Auswahl passt; bei unbekannter oder anderer Konfiguration bleiben diese Quellen unbestätigt.' },
+  },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
 export type InfoTermId = keyof typeof INFO_TERMS
