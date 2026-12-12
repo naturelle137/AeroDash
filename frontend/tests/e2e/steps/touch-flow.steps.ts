@@ -57,6 +57,9 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
     const target = await control.getAttribute('type') === 'radio' ? control.locator('..') : control
     await target.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }))
     const data = await target.evaluate((element) => {
+      // Content of a closed <details> keeps a layout box, so Playwright reports it visible although it is not rendered;
+      // checked here because a fold can close while earlier targets are measured.
+      if (!element.checkVisibility()) return null
       const box = element.getBoundingClientRect()
       const points = [[.5, .5], [.1, .1], [.9, .1], [.1, .9], [.9, .9]]
       // Name the element covering a missed point so a failure shows what overlaps the target.
@@ -67,7 +70,7 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
         width: box.width, height: box.height, left: box.left, right: box.right, reachable: blockers.length === 0,
         ...(blockers.length ? { blockedBy: [...new Set(blockers)] } : {}) }
     })
-    measurements.push(data)
+    if (data) measurements.push(data)
   }
   const measurementsPath = $testInfo.outputPath(`${stage}-targets.json`)
   await writeFile(measurementsPath, JSON.stringify(measurements, null, 2))
