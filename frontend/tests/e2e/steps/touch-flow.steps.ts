@@ -66,8 +66,16 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
       const blockers = points.map(([x, y]) => document.elementFromPoint(box.x + box.width * x!, box.y + box.height * y!))
         .filter((hit) => hit === null || (element !== hit && !element.contains(hit)))
         .map((hit) => hit ? `${hit.tagName.toLowerCase()}.${[...hit.classList].join('.')} "${hit.textContent?.trim().slice(0, 40)}"` : 'outside viewport')
+      // Fixed or sticky bars sit on a different plane than scrolled content; page coordinates only compare within the scrolled flow,
+      // and the reachability check already covers overlays.
+      const position = (node: Element): boolean => {
+        for (let parent: Element | null = node; parent; parent = parent.parentElement) {
+          if (['fixed', 'sticky'].includes(getComputedStyle(parent).position)) return true
+        }
+        return false
+      }
       return { name: element.getAttribute('aria-label') || element.id || element.textContent?.trim().slice(0, 100),
-        width: box.width, height: box.height, left: box.left, right: box.right, reachable: blockers.length === 0,
+        width: box.width, height: box.height, left: box.left, right: box.right, top: box.top + window.scrollY, bottom: box.bottom + window.scrollY, fixed: position(element), reachable: blockers.length === 0,
         ...(blockers.length ? { blockedBy: [...new Set(blockers)] } : {}) }
     })
     if (data) measurements.push(data)
@@ -75,11 +83,27 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
   const measurementsPath = $testInfo.outputPath(`${stage}-targets.json`)
   await writeFile(measurementsPath, JSON.stringify(measurements, null, 2))
   await $testInfo.attach(`${stage}-targets`, { path: measurementsPath, contentType: 'application/json' })
+  // Rectangles that intersect or sit closer than the minimum gap let a tap land on the neighbour.
+  const minGap = 8
+  const contains = (outer: typeof measurements[number], inner: typeof measurements[number]) =>
+    outer.left <= inner.left && outer.right >= inner.right && outer.top <= inner.top && outer.bottom >= inner.bottom
+  const crowded = []
+  for (const [index, a] of measurements.entries()) {
+    for (const b of measurements.slice(index + 1)) {
+      const gap = Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom)
+      // A radio's label wraps its input, so a nested pair is one target, not two.
+      if (!a.fixed && !b.fixed && gap < minGap && !contains(a, b) && !contains(b, a)) crowded.push({ a: a.name, b: b.name, gap: Math.round(gap * 10) / 10 })
+    }
+  }
+  const pairsPath = $testInfo.outputPath(`${stage}-adjacent-targets.json`)
+  await writeFile(pairsPath, JSON.stringify(crowded, null, 2))
+  await $testInfo.attach(`${stage}-adjacent-targets`, { path: pairsPath, contentType: 'application/json' })
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   await page.screenshot({ path: $testInfo.outputPath(`${stage}.png`), fullPage: true })
   await $testInfo.attach(stage, { path: $testInfo.outputPath(`${stage}.png`), contentType: 'image/png' })
   expect(measurements.length).toBeGreaterThan(0)
   expect(measurements.filter((target) => target.width < 44 || target.height < 44 || target.left < 0 || target.right > page.viewportSize()!.width || !target.reachable)).toEqual([])
+  expect(crowded).toEqual([])
   expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
 })
 
