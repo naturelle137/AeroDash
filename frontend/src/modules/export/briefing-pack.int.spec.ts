@@ -42,7 +42,8 @@ describe('Briefing Pack integration gate', () => {
     const chart = preview.querySelector('figure.briefing-chart svg')!
     const polygon = chart.querySelector('[data-testid="cg-envelope-polygon"]')!
     expect(polygon.getAttribute('fill')).toBe('url(#print-cg-crosshatch)')
-    expect(polygon.getAttribute('stroke')).toBe('#d32f2f')
+    expect(polygon.getAttribute('stroke')).toBe('var(--chart-critical)')
+    expect(chart.classList.contains('cg-chart--print')).toBe(true)
     expect(chart.querySelector('pattern#print-cg-crosshatch')).not.toBeNull()
     expect(chart.querySelector('.cg-point-marker--cross')).not.toBeNull()
     expect([...chart.querySelectorAll('.axis-label')].map(e => e.textContent!.trim())).toEqual(['CG Arm (m)', 'Mass (kg)'])
