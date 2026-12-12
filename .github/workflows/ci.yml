@@ -177,7 +177,7 @@ jobs:
   e2e:
     name: E2E Tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     needs: [build]
     steps:
       - name: Checkout
@@ -264,6 +264,19 @@ jobs:
           path: |
             frontend/playwright-touch-report/
             frontend/test-results-touch/
+          retention-days: 14
+
+      - name: Run dark-mode theme audit (desktop, iPhone 13 WebKit, Pixel 7)
+        run: pnpm --filter frontend test:theme-audit
+        env:
+          THEME_AUDIT_DIR: test-results-theme/theme-audit
+
+      - name: Upload theme audit screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: theme-audit-screenshots
+          path: frontend/test-results-theme/
           retention-days: 14
 
       - name: Upload Playwright report
