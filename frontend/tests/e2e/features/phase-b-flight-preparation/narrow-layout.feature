@@ -13,9 +13,11 @@ Feature: Flight preparation fits a narrow viewport
     Then the unverified obstacle warning is shown
     And the narrow preparation layout is reachable
     And the envelope chart and results are fully visible without horizontal scrolling
+    And visible text is not clipped
     When the pilot opens the briefing pack
     Then the briefing pack states "WARNING: Unverified obstacle data in use"
     And the narrow briefing layout is reachable
+    And visible text is not clipped
 
     Examples:
       | width | height |
@@ -37,6 +39,7 @@ Feature: Flight preparation fits a narrow viewport
     And the pilot enters takeoff headwind "-2" kt and slope "1" %
     Then the corrected takeoff distances are "final 267 m for the ground roll"
     And the "performance" layout is fully visible
+    And visible text is not clipped
 
     Examples:
       | width | height |
@@ -52,6 +55,7 @@ Feature: Flight preparation fits a narrow viewport
     When the pilot reopens Flight Prep offline
     And the pilot prepares mass, fuel and manual runway performance offline
     Then the "fuel" layout is fully visible
+    And visible text is not clipped
 
     Examples:
       | width | height |
@@ -69,6 +73,7 @@ Feature: Flight preparation fits a narrow viewport
     When the pilot selects aircraft "D-EBPN"
     And a synthetic TAF and METAR are retrieved
     Then the "weather" layout is fully visible
+    And visible text is not clipped
 
     Examples:
       | width | height |
@@ -84,6 +89,7 @@ Feature: Flight preparation fits a narrow viewport
     And the pilot opens Airport
     When the pilot saves runway "TEST" "09" with TORA "2000" "ft", LDA "550" "m", elevation "-12" "ft" and surface "Paved" "Wet"
     Then the "runway" layout is fully visible
+    And visible text is not clipped
 
     Examples:
       | width | height |
@@ -100,6 +106,7 @@ Feature: Flight preparation fits a narrow viewport
     And the pilot prepares mass, fuel and manual runway performance offline
     Then the briefing preview contains the offline preparation
     And the "briefing" layout is fully visible
+    And visible text is not clipped
 
     Examples:
       | width | height |
