@@ -1,1 +1,0 @@
-- Requirement trace registry for all modules in `trace/requirements/` with a unit-test completeness check against `docs/requirements`, plus the v0.9.0 trace audit report.

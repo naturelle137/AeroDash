@@ -30,7 +30,7 @@ When a valid ICAO type designator is entered, the system shall display a selecti
 
 The system shall display the 5 most recently used airports at the top of the airport selection interface.
 
-**Status:** Implemented. Tests: `frontend/src/modules/airport/services/recent-airports.repository.spec.ts`, `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-runway-entry.feature`.
+**Status:** Implemented. Tests: `frontend/src/modules/airport/services/recent-airports.repository.spec.ts`, `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `manual-runway-entry.feature`.
 
 ### REQ-UI-006: Passenger Profile Selection
 
@@ -44,7 +44,7 @@ When a station mass is edited manually, the system shall retain the entered mass
 
 ### REQ-UI-007
 
-**Status:** Retired. ID reserved for historical references.
+Retired ID; reserved for historical references.
 
 ### REQ-UI-008: Input Out of Range Warning
 
@@ -108,7 +108,7 @@ While the [unverified-data confirmation dialog](#req-ui-015-unverified-data-expo
 
 An edit to a runway field shall end that field’s verification. An edit to the runway identity or source details, or the declared inclusive expiry date, shall end verification of all fields. Aircraft profiles, weather, estimated results and imported airport source records stay unverified. The action is hidden when nothing can be marked (no saved declaration, no entered source, expired or already verified); on a persistence failure the state is unchanged and an error is shown. Marking invalidates the open preview and never acknowledges `CRIT-UI-001`.
 
-**Status:** Implemented for the saved manual runway declaration (`frontend/src/core/logic/manual-runway.ts`, `frontend/src/modules/airport/stores/manual-runway.store.ts`, `frontend/src/modules/export/MbPrintPreview.vue`; tests in `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/modules/airport/stores/manual-runway.int.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts` and the Briefing Pack scenario in `frontend/tests/e2e/features/phase-b-flight-preparation/happy-path.feature`). Imported airport source records are re-assessed as unverified on every load and have no verification.
+**Status:** Implemented for the saved manual runway declaration (`frontend/src/core/logic/manual-runway.ts`, `frontend/src/modules/airport/stores/manual-runway.store.ts`, `frontend/src/modules/export/MbPrintPreview.vue`; tests in `manual-runway.spec.ts`, `manual-runway.int.spec.ts`, `mb-print.int.spec.ts` and the Briefing Pack scenario in `happy-path.feature`). Imported airport source records are re-assessed as unverified on every load and have no verification.
 
 ### REQ-UI-017: Low Safety Factor Export Warning
 
@@ -172,7 +172,7 @@ When category-dependent limits change, the system shall update their displayed v
 
 While an aircraft has multiple fuel sequences, the system shall render the burn-down region as a shaded trend area.
 
-**Status:** Implemented in `CGEnvelopeChart.vue` with hatch pattern, per-sequence labels and dash styles; also in print and PDF. Tests: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts`.
+**Status:** Implemented in `CGEnvelopeChart.vue` with hatch pattern, per-sequence labels and dash styles; also in print and PDF. Tests: `CGEnvelopeChart.spec.ts`.
 
 ### REQ-UI-027: Release date display
 
@@ -350,13 +350,13 @@ The system shall display instructor notes separately from system notifications a
 
 When a Flight Prep wind input receives keyboard focus on a mobile viewport, the system shall keep it visible above the fixed navigation and Briefing Pack action.
 
-**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature` (wind controls reachable), `frontend/tests/e2e/features/phase-b-flight-preparation/mobile-input-visibility.feature` (390x844 and 375x667).
+**Status:** Implemented. Tests: `manual-wind-components.feature` (wind controls reachable), `mobile-input-visibility.feature` (390x844 and 375x667).
 
 ### REQ-UI-057: Mobile Flight Prep visibility
 
 When a pilot scrolls or focuses Flight Prep fields and active obstacle warnings on a mobile viewport, the system shall allow them to appear fully clear of fixed navigation and actions.
 
-**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/obstacle-constraint.feature` (obstacle fields and warning), `frontend/tests/e2e/features/phase-b-flight-preparation/mobile-input-visibility.feature` (390x844 and 375x667: Mass & Balance loading, fuel, performance, runway, pressure altitude, wind and weather inputs).
+**Status:** Implemented. Tests: `obstacle-constraint.feature` (obstacle fields and warning), `mobile-input-visibility.feature` (390x844 and 375x667: Mass & Balance loading, fuel, performance, runway, pressure altitude, wind and weather inputs).
 
 ### REQ-UI-058: Active preparation notifications
 
