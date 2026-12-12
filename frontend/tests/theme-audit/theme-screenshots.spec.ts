@@ -5,9 +5,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
-const OUT = process.env.THEME_AUDIT_DIR ?? 'test-results/theme-audit'
+const OUT = process.env.THEME_AUDIT_DIR ?? 'test-results-theme/theme-audit'
 const STORAGE_KEY = 'aerodash.disclaimer.ack.v1'
 const WIDTHS = [{ w: 390, h: 844 }, { w: 1440, h: 1000 }]
+// Mobile projects keep their emulated device viewport instead of the reference widths.
+const isMobileProject = (name: string) => name.startsWith('mobile-')
 
 // Synthetic data: wiring/visual check only, not operational performance.
 async function seedAircraft(page: Page): Promise<void> {
@@ -85,22 +87,27 @@ async function assertChartContrast(page: Page, screen: string): Promise<void> {
 
 for (const theme of ['light', 'dark'] as const) {
   for (const { w, h } of WIDTHS) {
-    test(`views ${theme} ${w}px`, async ({ page }) => {
+    test(`views ${theme} ${w}px`, async ({ page }, testInfo) => {
       // Each theme walks every screen plus the transient alert surfaces.
       test.setTimeout(120_000)
+      const mobile = isMobileProject(testInfo.project.name)
+      test.skip(mobile && w !== 390, 'mobile projects run once at device width')
+      const tag = mobile ? testInfo.project.name : String(w)
       mkdirSync(OUT, { recursive: true })
       // Critical banners flash by design; the static (reduced-motion) rendering is the stable colour to measure.
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await openAdvancedSections(page)
-      await page.setViewportSize({ width: w, height: h })
+      if (!mobile) await page.setViewportSize({ width: w, height: h })
       const version = (await import('../../package.json', { with: { type: 'json' } })).default.version
       const baseline = version.split('.').slice(0, 2).join('.')
       await page.addInitScript(({ key, version, baseline, theme }) => {
         localStorage.setItem(key, JSON.stringify({ schemaVersion: 1, acceptedVersion: version, acceptedBaseline: baseline, acceptedAt: Date.now() }))
         localStorage.setItem('aerodash-theme', theme)
       }, { key: STORAGE_KEY, version, baseline, theme })
-      const stateShot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${theme}-${w}.png` })
-      const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${theme}-${w}.png`, fullPage: true })
+      // WebKit refuses captures above 32767 device pixels per side; the long Mass & Balance page at
+      // the iPhone 13 scale factor of 3 exceeds that. CSS-pixel scale keeps the whole page in one image.
+      const stateShot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${theme}-${tag}.png`, scale: 'css' })
+      const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${theme}-${tag}.png`, fullPage: true, scale: 'css' })
 
       await seedAircraft(page)
       await shot('fleet')
@@ -137,6 +144,13 @@ for (const theme of ['light', 'dark'] as const) {
         await assertContrast(page, 'open info popover')
         await popover.click()
 
+        // The toast auto-dismisses after 7 s; software-rendered WebKit needs longer than that
+        // for the screenshot and axe pass, so keep it open until the audit has clicked Undo.
+        await page.evaluate(() => {
+          const nativeSetTimeout = window.setTimeout.bind(window)
+          window.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) =>
+            nativeSetTimeout(handler, delay === 7000 ? 600_000 : delay, ...args)) as typeof window.setTimeout
+        })
         await page.getByRole('button', { name: 'Reset Payload', exact: true }).click()
         await page.getByRole('alertdialog').getByRole('button', { name: 'Reset', exact: true }).click()
         await expect(page.getByRole('status').filter({ hasText: 'Payload reset' })).toBeVisible()
@@ -154,7 +168,7 @@ for (const theme of ['light', 'dark'] as const) {
       await fuel.getByLabel('Planning method').selectOption('direct')
       await fuel.getByLabel('Trip Fuel (kg)').fill('20')
       await fuel.scrollIntoViewIfNeeded()
-      await fuel.screenshot({ path: `${OUT}/fuel-${theme}-${w}.png` })
+      await fuel.screenshot({ path: `${OUT}/fuel-${theme}-${tag}.png`, scale: 'css' })
       if (theme === 'dark') await assertContrast(page, 'fuel')
 
       const performance = page.getByRole('region', { name: 'Performance', exact: true })
@@ -171,7 +185,7 @@ for (const theme of ['light', 'dark'] as const) {
       await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
       await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
       await performance.scrollIntoViewIfNeeded()
-      await performance.screenshot({ path: `${OUT}/performance-${theme}-${w}.png` })
+      await performance.screenshot({ path: `${OUT}/performance-${theme}-${tag}.png`, scale: 'css' })
       if (theme === 'dark') {
         await assertContrast(page, 'performance')
         const temperature = performance.getByLabel('Temperature (°C)', { exact: true })
@@ -197,7 +211,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
       const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
       await expect(preview.getByRole('heading', { name: 'M&B results' })).toBeVisible()
-      await preview.screenshot({ path: `${OUT}/briefing-pack-${theme}-${w}.png` })
+      await preview.screenshot({ path: `${OUT}/briefing-pack-${theme}-${tag}.png`, scale: 'css' })
       if (theme === 'dark') await assertContrast(page, 'briefing pack')
       await page.keyboard.press('Escape')
 
@@ -207,7 +221,7 @@ for (const theme of ['light', 'dark'] as const) {
         await payload.blur()
         await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
         await expect(preview.getByText('Overall status: No-Go')).toBeVisible()
-        await preview.screenshot({ path: `${OUT}/briefing-pack-no-go-${theme}-${w}.png` })
+        await preview.screenshot({ path: `${OUT}/briefing-pack-no-go-${theme}-${tag}.png`, scale: 'css' })
         await assertContrast(page, 'briefing pack No-Go status')
         await page.keyboard.press('Escape')
         await payload.fill('100')
