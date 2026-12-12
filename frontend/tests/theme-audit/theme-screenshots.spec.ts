@@ -27,9 +27,9 @@ async function seedAircraft(page: Page): Promise<void> {
   await expect(dialog).toBeHidden()
 }
 
-// Dark-mode readability gate: axe colour-contrast on the rendered screen plus a
+// Readability gate: axe colour-contrast on the rendered screen plus a
 // computed 3:1 check of the CG chart's non-text marks against its background.
-async function assertDarkContrast(page: Page, screen: string): Promise<void> {
+async function assertContrast(page: Page, screen: string): Promise<void> {
   // Entry fades start a frame after the DOM change: settle until none is running.
   await page.evaluate(async () => {
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
@@ -86,6 +86,8 @@ async function assertChartContrast(page: Page, screen: string): Promise<void> {
 for (const theme of ['light', 'dark'] as const) {
   for (const { w, h } of WIDTHS) {
     test(`views ${theme} ${w}px`, async ({ page }) => {
+      // Each theme walks every screen plus the transient alert surfaces.
+      test.setTimeout(120_000)
       mkdirSync(OUT, { recursive: true })
       // Critical banners flash by design; the static (reduced-motion) rendering is the stable colour to measure.
       await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -97,6 +99,7 @@ for (const theme of ['light', 'dark'] as const) {
         localStorage.setItem(key, JSON.stringify({ schemaVersion: 1, acceptedVersion: version, acceptedBaseline: baseline, acceptedAt: Date.now() }))
         localStorage.setItem('aerodash-theme', theme)
       }, { key: STORAGE_KEY, version, baseline, theme })
+      const stateShot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${theme}-${w}.png` })
       const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${theme}-${w}.png`, fullPage: true })
 
       await seedAircraft(page)
@@ -112,17 +115,39 @@ for (const theme of ['light', 'dark'] as const) {
       }
       await shot('mass-balance')
       if (theme === 'dark') {
-        await assertDarkContrast(page, 'mass-balance within limits')
+        await assertContrast(page, 'mass-balance within limits')
         await assertChartContrast(page, 'mass-balance within limits')
         const payload = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
         await payload.fill('600')
         await payload.blur()
         await expect(page.getByRole('alert').first()).toBeVisible()
         await shot('mass-balance-critical')
-        await assertDarkContrast(page, 'mass-balance critical')
+        await assertContrast(page, 'mass-balance critical')
         await assertChartContrast(page, 'mass-balance critical')
         await payload.fill('100')
         await payload.blur()
+      }
+
+      {
+        const popover = page.locator('.info-popover__button:visible').first()
+        await popover.scrollIntoViewIfNeeded()
+        await popover.click()
+        await expect(popover).toHaveAttribute('aria-expanded', 'true')
+        await stateShot('info-popover')
+        await assertContrast(page, 'open info popover')
+        await popover.click()
+
+        await page.getByRole('button', { name: 'Reset Payload', exact: true }).click()
+        await page.getByRole('alertdialog').getByRole('button', { name: 'Reset', exact: true }).click()
+        await expect(page.getByRole('status').filter({ hasText: 'Payload reset' })).toBeVisible()
+        await stateShot('undo-toast')
+        await assertContrast(page, 'undo toast')
+        await page.getByRole('button', { name: 'Undo', exact: true }).click()
+        for (const [name, value] of [['Synthetic payload', '100'], ['Synthetic tank', '50']]) {
+          const input = page.getByRole('textbox', { name, exact: true })
+          await input.fill(value!)
+          await input.blur()
+        }
       }
 
       const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
@@ -130,7 +155,7 @@ for (const theme of ['light', 'dark'] as const) {
       await fuel.getByLabel('Trip Fuel (kg)').fill('20')
       await fuel.scrollIntoViewIfNeeded()
       await fuel.screenshot({ path: `${OUT}/fuel-${theme}-${w}.png` })
-      if (theme === 'dark') await assertDarkContrast(page, 'fuel')
+      if (theme === 'dark') await assertContrast(page, 'fuel')
 
       const performance = page.getByRole('region', { name: 'Performance', exact: true })
       const runway = performance.getByRole('form', { name: 'Manual runway', exact: true })
@@ -148,26 +173,50 @@ for (const theme of ['light', 'dark'] as const) {
       await performance.scrollIntoViewIfNeeded()
       await performance.screenshot({ path: `${OUT}/performance-${theme}-${w}.png` })
       if (theme === 'dark') {
-        await assertDarkContrast(page, 'performance')
+        await assertContrast(page, 'performance')
         const temperature = performance.getByLabel('Temperature (°C)', { exact: true })
         await temperature.fill('80')
         await temperature.blur()
         await expect(performance.getByText('WARN-UI-001').first()).toBeVisible()
-        await assertDarkContrast(page, 'performance warning')
+        await assertContrast(page, 'performance warning')
         await temperature.fill('10')
         await temperature.blur()
+      }
+
+      {
+        // The saved manual runway is unverified, so exporting raises the unverified-data gate.
+        await page.getByTestId('flight-prep-export').click()
+        const gate = page.getByRole('alertdialog')
+        await expect(gate).toContainText('CRIT-UI-001')
+        await stateShot('unverified-dialog')
+        await assertContrast(page, 'unverified-data dialog')
+        await gate.getByRole('button', { name: /cancel/i }).click()
+        await expect(gate).toBeHidden()
       }
 
       await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
       const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
       await expect(preview.getByRole('heading', { name: 'M&B results' })).toBeVisible()
       await preview.screenshot({ path: `${OUT}/briefing-pack-${theme}-${w}.png` })
-      if (theme === 'dark') await assertDarkContrast(page, 'briefing pack')
+      if (theme === 'dark') await assertContrast(page, 'briefing pack')
       await page.keyboard.press('Escape')
+
+      {
+        const payload = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
+        await payload.fill('600')
+        await payload.blur()
+        await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
+        await expect(preview.getByText('Overall status: No-Go')).toBeVisible()
+        await preview.screenshot({ path: `${OUT}/briefing-pack-no-go-${theme}-${w}.png` })
+        await assertContrast(page, 'briefing pack No-Go status')
+        await page.keyboard.press('Escape')
+        await payload.fill('100')
+        await payload.blur()
+      }
 
       await page.goto('/weather')
       await shot('weather')
-      if (theme === 'dark') await assertDarkContrast(page, 'weather')
+      if (theme === 'dark') await assertContrast(page, 'weather')
     })
   }
 }
