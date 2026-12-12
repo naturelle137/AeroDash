@@ -90,13 +90,15 @@ Then('the obstacle fields and warning are accessible around mobile navigation', 
     } else {
       await target.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
     }
-    await expect.poll(async () => target.evaluate((el) => {
+    await expect.poll(async () => target.evaluate((el, centre) => {
+      // The warning is tall and the layout above it settles after the first scroll, so it is centred again on every attempt.
+      if (centre) el.scrollIntoView({ block: 'center', behavior: 'instant' })
       const rect = el.getBoundingClientRect()
       const stack = document.querySelector('.prep-sticky-stack')?.getBoundingClientRect()
       const action = document.querySelector('.briefing-action')!.getBoundingClientRect()
       // One pixel absorbs sub-pixel rounding of the stacked layout; a real overlap is far larger.
       return rect.top >= (stack?.bottom ?? 56) && rect.bottom <= action.top + 1
-    })).toBe(true)
+    }, !selector.startsWith('#'))).toBe(true)
     if (selector.startsWith('#')) await target.click()
     await $testInfo.attach(`visible-${selector.replace(/\W/g, '-')}`, {
       body: await page.screenshot(), contentType: 'image/png',
