@@ -50,4 +50,13 @@ summary:focus-visible {
   border-radius: 6px;
   line-height: 1.5;
 }
+/* Anchor to the sticky header so the popover cannot extend past the left edge. */
+@media (max-width: 480px) {
+  .connectivity {
+    position: static;
+  }
+  .connectivity__help {
+    right: var(--space-4);
+  }
+}
 </style>
