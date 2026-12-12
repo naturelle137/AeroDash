@@ -46,3 +46,45 @@ test('imported table points can all be inspected before explicit verification', 
   await page.reload()
   await expect(page.getByRole('listitem').filter({ hasText: 'D-TEST' })).toContainText('Draft')
 })
+
+test('table help is keyboard accessible and fits the review', async ({ page, context }, info) => {
+  await page.goto('/fleet')
+  await page.getByTestId('disclaimer-gate-accept').click()
+  const profile = testPohAircraft()
+  await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({
+    name: 'synthetic.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })),
+  })
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await context.setOffline(true)
+  const item = page.getByRole('listitem').filter({ hasText: 'D-TEST' })
+  await item.getByText('Review imported performance tables').click()
+  const buttons = item.locator('.review-help button')
+  await expect(buttons).toHaveCount(3)
+  for (const button of await buttons.all()) {
+    const box = (await button.boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(44)
+    expect(box.height).toBeGreaterThanOrEqual(44)
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+    await expect(item.getByRole('note')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
+  }
+  const boxes = await Promise.all((await buttons.all()).map((button) => button.boundingBox()))
+  for (let i = 1; i < boxes.length; i++) {
+    const a = boxes[i - 1]!, b = boxes[i]!
+    expect(b.y >= a.y + a.height + 8 || b.x >= a.x + a.width + 8).toBe(true)
+  }
+  await buttons.first().click()
+  const review = item.locator('.table-review')
+  const note = review.getByRole('note')
+  const [noteBox, reviewBox] = await Promise.all([note.boundingBox(), review.boundingBox()])
+  expect(noteBox!.x).toBeGreaterThanOrEqual(reviewBox!.x)
+  expect(noteBox!.x + noteBox!.width).toBeLessThanOrEqual(reviewBox!.x + reviewBox!.width)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await review.screenshot({ path: info.outputPath(`fleet-help-${info.project.name}.png`), animations: 'disabled' })
+})

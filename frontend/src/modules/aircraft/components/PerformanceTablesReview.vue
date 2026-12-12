@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { LEGACY_PERFORMANCE_UNITS, normalizePerformanceTable } from '@/core/adapters/performance-source-units'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 const props = defineProps<{ profile: AircraftProfile }>()
 type Table = NonNullable<AircraftProfile['performanceProfiles']>[number]
@@ -33,11 +34,19 @@ function normalizedPoints(table: Table) {
       Verification records your review; it does not certify the data.</p>
     <p v-if="!profile.performanceProfiles?.length">No performance tables supplied. Export this profile,
       add sourced performanceProfiles to the JSON and import it as a new Draft.</p>
+    <div v-if="profile.performanceProfiles?.length" class="review-help">
+      <p>Flight phases <InfoPopover term="fleetTablePhase" /></p>
+      <p>Source and normalized points <InfoPopover term="fleetTablePoints" /></p>
+      <p>Source units <InfoPopover term="fleetTableUnits" /></p>
+    </div>
     <p v-for="line in grouped.shared" :key="line">{{ line }}</p>
     <details v-for="(table, index) in profile.performanceProfiles" :key="index">
       <summary>{{ table.flightPhase }} — {{ table.dataPoints.length }} points</summary>
       <p v-for="line in grouped.own[index]" :key="line">{{ line }}</p>
-      <p v-if="normalizePerformanceTable(table).status === 'failure'" role="alert">Invalid source units or values; lookup unavailable.</p>
+      <div v-if="normalizePerformanceTable(table).status === 'failure'">
+        <p role="alert">Invalid source units or values; lookup unavailable.</p>
+        <InfoPopover term="fleetTableUnavailable" :context="table.flightPhase" />
+      </div>
       <div class="table-scroll" tabindex="0" :aria-label="`${table.flightPhase} source points`">
         <table>
           <caption>Original source values</caption>
