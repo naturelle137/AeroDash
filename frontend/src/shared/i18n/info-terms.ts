@@ -60,8 +60,8 @@ export const INFO_TERMS = {
     de: { label: 'Quell- und normalisierte Punkte', explanation: 'Quellpunkte sind die importierten Werte wie angegeben. Normalisierte Punkte sind umgerechnete Kopien für die Abfrage; die Originalwerte bleiben unverändert. Die Quellpunkte mit dem POH/AFM vergleichen.' },
   },
   fleetTableUnits: {
-    en: { label: 'Performance source units', explanation: 'Each table declares source units separately for mass, pressure altitude, temperature and distance. These units are independent of the mass and balance units. Compare each axis with the POH/AFM.' },
-    de: { label: 'Einheiten der Leistungsquelle', explanation: 'Jede Tabelle deklariert Quelleinheiten getrennt für Masse, Druckhöhe, Temperatur und Strecke. Diese Einheiten sind unabhängig von denen für Masse und Schwerpunkt. Jede Achse mit dem POH/AFM vergleichen.' },
+    en: { label: 'Performance source units', explanation: 'Each table declares source units separately for aircraft mass, pressure altitude, outside air temperature and the resulting takeoff or landing distance. These units are independent of mass and balance units. Compare each axis with the POH/AFM.' },
+    de: { label: 'Einheiten der Leistungsquelle', explanation: 'Jede Tabelle deklariert Quelleinheiten getrennt für Flugzeugmasse, Druckhöhe, Außenlufttemperatur und die resultierende Start- oder Landestrecke. Diese Einheiten sind unabhängig von denen für Masse und Schwerpunkt. Jede Achse mit dem POH/AFM vergleichen.' },
   },
   fleetTableUnavailable: {
     en: { label: 'Lookup unavailable', explanation: 'The source units or values could not be normalized, so this table cannot be used for lookup. Check the imported table and units against the POH/AFM and correct the source file before importing again.' },

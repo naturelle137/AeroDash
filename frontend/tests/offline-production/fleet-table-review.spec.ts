@@ -79,12 +79,16 @@ test('table help is keyboard accessible and fits the review', async ({ page, con
     const a = boxes[i - 1]!, b = boxes[i]!
     expect(b.y >= a.y + a.height + 8 || b.x >= a.x + a.width + 8).toBe(true)
   }
+  await item.getByText('TakeoffRoll — 8 points', { exact: true }).click()
   await buttons.first().click()
   const review = item.locator('.table-review')
   const note = review.getByRole('note')
   const [noteBox, reviewBox] = await Promise.all([note.boundingBox(), review.boundingBox()])
   expect(noteBox!.x).toBeGreaterThanOrEqual(reviewBox!.x)
   expect(noteBox!.x + noteBox!.width).toBeLessThanOrEqual(reviewBox!.x + reviewBox!.width)
+  const nextHelp = (await buttons.nth(1).boundingBox())!
+  expect(noteBox!.y + noteBox!.height).toBeLessThanOrEqual(nextHelp.y)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await review.screenshot({ path: info.outputPath(`fleet-help-${info.project.name}.png`), animations: 'disabled' })
+  await note.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath(`fleet-help-${info.project.name}.png`), animations: 'disabled' })
 })

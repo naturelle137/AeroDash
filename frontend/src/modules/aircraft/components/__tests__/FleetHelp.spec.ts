@@ -95,6 +95,7 @@ it.each(['en', 'de'] as const)('opens each performance explanation in %s', async
     const { default: PerformanceTablesReview } = await import('../PerformanceTablesReview.vue')
     const profile = { performanceProfiles: [{ flightPhase: 'TakeoffRoll', dataPoints: [], sourceUnits: { mass: 'invalid' } }] }
     const review = mount(PerformanceTablesReview, { props: { profile } as never })
+    review.findAll('details').forEach((details) => { (details.element as HTMLDetailsElement).open = true })
     for (const id of ['fleetTablePhase', 'fleetTablePoints', 'fleetTableUnits', 'fleetTableUnavailable'] as const) {
       const button = review.findAll('button').find((element) => element.attributes('aria-label')?.includes(infoTerm(id, locale).label))!
       await button.trigger('click')
