@@ -34,7 +34,7 @@ When('I import a synthetic Test POH exchange file declaring type {string}, maxim
   })
 
 When('the pilot selects manual configuration {string}', async ({ page }, configuration: string) => {
-  const selector = page.getByLabel('Applicable manual configuration')
+  const selector = page.getByRole('combobox', { name: 'Applicable manual configuration' })
   if (configuration) await selector.selectOption(configuration)
   else await expect(selector).toHaveCount(0)
 })
