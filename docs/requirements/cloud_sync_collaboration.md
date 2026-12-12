@@ -234,7 +234,7 @@ The system shall show a plan as counter-signed only while it equals the submitte
 
 A student trusts a key by confirming its fingerprint with the instructor. A device's own key cannot be trusted and never makes a plan counter-signed on that device, in any role. Other states are labelled not approved in words, symbol and border style, on screen and in the briefing pack.
 
-**Status:** Implemented. Tests: `frontend/src/modules/training/use-review-status.spec.ts`, `instructor-counter-sign.feature`.
+**Status:** Implemented. Tests: `frontend/src/modules/training/use-review-status.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/instructor-counter-sign.feature`.
 
 ### REQ-SC-034: Decision refusal
 
