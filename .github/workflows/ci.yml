@@ -195,8 +195,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install Playwright browsers (Chromium only)
-        run: pnpm --filter frontend exec playwright install chromium
+      - name: Install Playwright browsers (Chromium; WebKit for the offline cycle)
+        run: |
+          pnpm --filter frontend exec playwright install chromium
+          pnpm --filter frontend exec playwright install --with-deps webkit
 
       - name: Install PDF text extractor
         run: |
@@ -234,6 +236,8 @@ jobs:
 
       - name: Run production cached offline workflow
         run: pnpm --filter frontend exec playwright test --config playwright.offline.config.ts
+        env:
+          OFFLINE_WEBKIT: '1'
 
       - name: Upload offline workflow evidence
         if: ${{ !cancelled() }}
