@@ -167,8 +167,8 @@ export const INFO_TERMS = {
     de: { label: 'Basisstrecken', explanation: 'Basisstrecken sind die Tabellenwerte für die eingegebenen Bedingungen vor Korrekturen, Sicherheitsfaktor und Bahnvergleich. Sie sind keine Start- oder Landestrecke zum Planen; Flughandbuch (POH/AFM) prüfen.' },
   },
   windComponentResult: {
-    en: { label: 'Headwind, tailwind and crosswind', explanation: 'The result splits the entered wind along and across the runway: head- or tailwind along it, crosswind from the right or left. It is a calculation from your entries, not a measured or forecast value, and no limit is checked here.' },
-    de: { label: 'Gegen-, Rückenwind und Seitenwind', explanation: 'Das Ergebnis zerlegt den eingegebenen Wind längs und quer zur Bahn: Gegen- oder Rückenwind längs, Seitenwind von rechts oder links. Es wird aus Ihren Eingaben berechnet, ist kein gemessener oder vorhergesagter Wert, und hier wird kein Grenzwert geprüft.' },
+    en: { label: 'Headwind, tailwind and crosswind', explanation: 'The result splits the entered wind along and across the runway: head- or tailwind along it, crosswind from the right or left. It is a calculation from your entries, not a measured or forecast value. Limits from the aircraft profile are compared separately in the wind warnings; if none are defined, no limit is checked. Neither is an approval to fly.' },
+    de: { label: 'Gegen-, Rückenwind und Seitenwind', explanation: 'Das Ergebnis zerlegt den eingegebenen Wind längs und quer zur Bahn: Gegen- oder Rückenwind längs, Seitenwind von rechts oder links. Es wird aus Ihren Eingaben berechnet, ist kein gemessener oder vorhergesagter Wert, Grenzwerte aus dem Flugzeugprofil werden getrennt in den Windwarnungen verglichen; sind keine hinterlegt, wird kein Grenzwert geprüft. Beides ist keine Freigabe zum Flug.' },
   },
   windGustResult: {
     en: { label: 'Gust results', explanation: 'The gust components apply the entered gust speed to the same runway direction. They show how much stronger the head-, tail- or crosswind can briefly become; they are not a forecast.' },

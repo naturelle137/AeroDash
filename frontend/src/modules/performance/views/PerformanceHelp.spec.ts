@@ -24,6 +24,13 @@ describe('performance and weather verification help', () => {
     for (const lang of ['en', 'de'] as const) expect(INFO_TERMS[id][lang].explanation).not.toMatch(/\b(approved|safe to fly|freigegeben)\b/i)
   })
 
+  it('does not claim that no wind limit is checked while the panel shows limit warnings', () => {
+    expect(INFO_TERMS.windComponentResult.en.explanation).not.toMatch(/no limit is checked here/i)
+    expect(INFO_TERMS.windComponentResult.en.explanation).toMatch(/compared separately in the wind warnings/i)
+    expect(INFO_TERMS.windComponentResult.de.explanation).not.toMatch(/hier wird kein Grenzwert geprüft/i)
+    expect(INFO_TERMS.windComponentResult.de.explanation).toMatch(/Windwarnungen verglichen/)
+  })
+
   it('does not claim that table ranges are never extrapolated', () => {
     expect(INFO_TERMS.tableRanges.en.explanation).not.toMatch(/not extrapolated/i)
     expect(INFO_TERMS.tableRanges.en.explanation).toMatch(/extrapolate.*acknowledgement/i)
