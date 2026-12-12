@@ -48,7 +48,8 @@ Then('the unsupported source details remain reachable', async ({ page }) => {
 })
 
 Then('the workflow targets are measured as {string}', async ({ page, $testInfo }, stage: string) => {
-  $testInfo.setTimeout(120_000)
+  // Never shorten a project's own, longer timeout (software-rendered WebKit in CI).
+  $testInfo.setTimeout(Math.max(120_000, $testInfo.timeout))
   const dialog = page.getByRole('dialog')
   const scope = await dialog.count() ? dialog : page.getByRole('main').last()
   // Native controls and their activation labels are measured rather than decorative text.
@@ -155,7 +156,15 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
   await writeFile(pairsPath, JSON.stringify(crowded, null, 2))
   await $testInfo.attach(`${stage}-adjacent-targets`, { path: pairsPath, contentType: 'application/json' })
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-  await page.screenshot({ path: $testInfo.outputPath(`${stage}.png`), fullPage: true })
+  // Browsers refuse screenshots beyond 32767 device pixels (CSS height x devicePixelRatio); record the real height and clip instead of failing or skipping.
+  const { pageHeight, ratio } = await page.evaluate(() => ({
+    pageHeight: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight),
+    ratio: window.devicePixelRatio
+  }))
+  await $testInfo.attach(`${stage}-page-height`, { body: `${pageHeight} CSS px at devicePixelRatio ${ratio}`, contentType: 'text/plain' })
+  const maxShotHeight = Math.floor(32000 / ratio)
+  await page.screenshot({ path: $testInfo.outputPath(`${stage}.png`), fullPage: pageHeight <= maxShotHeight,
+    ...(pageHeight > maxShotHeight ? { clip: { x: 0, y: 0, width: page.viewportSize()!.width, height: maxShotHeight } } : {}) })
   await $testInfo.attach(stage, { path: $testInfo.outputPath(`${stage}.png`), contentType: 'image/png' })
   expect(measurements.length).toBeGreaterThan(0)
   expect(measurements.filter((target) => target.width < 44 || target.height < 44 || target.left < 0 || target.right > page.viewportSize()!.width || !target.reachable)).toEqual([])
