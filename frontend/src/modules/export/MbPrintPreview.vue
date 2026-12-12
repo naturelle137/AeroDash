@@ -382,6 +382,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
+ .briefing-action button { margin: 0; }
  .briefing-action { position: fixed; bottom: 1rem; right: 1.5rem; z-index: 210; max-width: min(30rem, calc(100vw - 2rem)); padding: .5rem 1rem; border: 1px solid var(--color-divider, #888); border-radius: .5rem; background: var(--color-surface, white); box-shadow: 0 2px 12px #0003; }
 .briefing-chart { margin: 1rem 0; break-inside: avoid; }
 .briefing-chart figcaption { font-size: .85em; }

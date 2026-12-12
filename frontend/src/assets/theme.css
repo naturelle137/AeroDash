@@ -343,6 +343,17 @@ button {
   -webkit-tap-highlight-color: rgba(0, 0, 0, 0.05);
 }
 
+/* Neighbouring controls stay at least 8 px apart so a tap cannot reach the next one. Buttons carry the horizontal margin;
+   fields only take vertical margin because a full-width field with side margins would overflow narrow screens.
+   Zero specificity lets a component set its own spacing where it lays controls out itself. */
+:where(button, summary) {
+  margin: 0.25rem 0.5rem 0.25rem 0;
+}
+
+:where(select, input:not([type='hidden'])) {
+  margin-block: 0.25rem;
+}
+
 /* Print surfaces stay light in every theme: the chart re-pins its light values. */
 @media print {
 .cg-chart--print {
