@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.7-alpha] - 2026-12-12
+
+### Added
+
+- Contextual help (EN/DE) for the trip time helper, the unit preferences and the manual configuration select.
+- Add contextual help for the Performance profile select, lookup mass, table ranges and weather verification.
+- Contextual help for reviewing imported Fleet performance tables in English and German.
+
+### Changed
+
+- Interactive controls on computation screens keep at least 8 px apart (steppers, info buttons, links); the touch audit now fails on closer pairs.
+
+### Fixed
+
+- CG envelope chart and unverified-export gate now use theme tokens, so both follow light/dark mode.
+- Error, info, muted and undo-toast colours now follow the dark theme; a unit test rejects `var()` references to undefined tokens.
+- Preserve the chosen theme before first paint when reopening the app online or offline.
+
+### Engineering
+
+- Verify contextual help does not overlap controls at supported screen widths.
+- Touch reachability audit now covers Mass & Balance loading, Fuel & Endurance, Weather and the Briefing Pack at 390 px and 1440 px.
+- The adjacent-spacing audit now also covers controls in fixed dialogs (Briefing Pack) and pairs of fixed bars with scrolled content.
+- Touch reachability audit also runs in WebKit (iPhone 13) in CI.
+- Touch reachability audit also runs with the Pixel 7 Android Chrome profile in CI.
+- Dark-mode theme audit now fails on axe colour-contrast violations and CG chart marks below 3:1 on the main screens.
+- Detect clipped text in flight preparation and briefing layouts at narrow and desktop widths.
+- Theme audit covers the unverified-data dialog, info popover, undo toast and Briefing Pack No-Go status in both themes.
+- Pilot Advisory Group session kit: protocol, severity scale, usability feedback form and summary template for v0.9.0-beta.
+
 ## [0.7.6-alpha] - 2026-12-12
 
 ### Added
