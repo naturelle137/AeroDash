@@ -102,10 +102,21 @@
   /* ── Status: critical / error ─────────────────────────────────────────── */
   --color-critical:       var(--red-700);
   --color-critical-bg:    var(--red-50);
+  --color-critical-hover: var(--red-900);       /* solid critical fill, hovered */
   --color-on-critical:    var(--neutral-0);     /* text on solid critical fill */
   --color-on-success:     var(--neutral-0);
   --color-on-warning:     var(--neutral-0);
   --color-warning-text:   var(--amber-800);
+
+  /* ── Status: info ─────────────────────────────────────────────────────── */
+  --color-info:           #1d4ed8;              /* 6.7:1 on white */
+  --color-info-bg:        #eff6ff;
+  --color-on-info:        var(--neutral-0);     /* text on solid info fill */
+
+  /* ── Inverse surface (toasts) ─────────────────────────────────────────── */
+  --color-surface-inverse:  #1f2933;
+  --color-text-inverse:     #f8fafc;
+  --color-primary-on-dark:  #93c5fd;            /* action text on inverse surface */
 
   /* ── Chart tokens ─────────────────────────────────────────────────────── */
   --chart-grid:           var(--neutral-200);
@@ -118,6 +129,7 @@
   --text-sm:   0.875rem;
   --text-base: 1rem;
   --text-lg:   1.125rem;
+  --text-xl:   1.25rem;
   --text-2xl:  1.5rem;
 
   /* ── Spacing (4 px base) ──────────────────────────────────────────────── */
@@ -202,10 +214,21 @@
   /* ── Status: critical / error ─────────────────────────────────────────── */
   --color-critical:       var(--red-200);       /* #ef9a9a — 7.3:1 on #1e1e1e */
   --color-critical-bg:    #2e1515;
+  --color-critical-hover: #ffb4b4;              /* solid critical fill, hovered */
   --color-on-critical:    var(--neutral-950);   /* dark text on light red fill */
   --color-on-success:     var(--neutral-950);
   --color-on-warning:     var(--neutral-950);
   --color-warning-text:   var(--amber-200);
+
+  /* ── Status: info ─────────────────────────────────────────────────────── */
+  --color-info:           #93c5fd;              /* light blue on dark surfaces */
+  --color-info-bg:        #0f2236;
+  --color-on-info:        var(--neutral-950);   /* dark text on light info fill */
+
+  /* ── Inverse surface (toasts) — light card on dark page ───────────────── */
+  --color-surface-inverse:  #e8e8e8;
+  --color-text-inverse:     #212121;
+  --color-primary-on-dark:  var(--teal-800);    /* action text on inverse surface */
 
   /* ── Chart tokens ─────────────────────────────────────────────────────── */
   --chart-grid:           #2e2e2e;

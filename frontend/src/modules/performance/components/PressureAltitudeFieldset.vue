@@ -118,7 +118,7 @@ input, select, button { font: inherit; padding: .75rem; min-height: 44px; border
 .choice { display: flex; align-items: center; gap: .5rem; min-height: 44px; padding: .5rem; cursor: pointer; }
 .choice input { min-height: 24px; }
 .secondary { justify-self: start; font-weight: 500; cursor: pointer; }
-.field-error { color: var(--color-error, #b3261e); margin: 0; }
+.field-error { color: var(--color-critical, #b3261e); margin: 0; }
 .derived strong { font-size: 1.25rem; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .method-limits { font-size: .9rem; overflow-wrap: anywhere; }
