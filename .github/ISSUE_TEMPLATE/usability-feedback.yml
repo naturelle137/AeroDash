@@ -1,0 +1,91 @@
+name: 🧭 Usability feedback (PAG)
+description: One usability observation from a Pilot Advisory Group session.
+title: "[Usability]: "
+labels: ["ui", "open"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One observation per issue. Synthetic data only. No names, contact details, licence numbers or personal flight data.
+        Tasks and severity scale: [PAG session kit](https://github.com/naturelle137/AeroDash/blob/develop/docs/testing/pag/README.md). Triage assigns the v0.9.0-beta milestone.
+
+  - type: input
+    id: participant
+    attributes:
+      label: Participant code
+      placeholder: P1
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device and OS
+      placeholder: iPhone 13, iOS 18.2
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and app version
+      placeholder: Safari 18, AeroDash v0.9.0-beta
+    validations:
+      required: true
+
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Theme
+      options:
+        - Dark
+        - Light
+    validations:
+      required: true
+
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network
+      options:
+        - Online
+        - Offline
+    validations:
+      required: true
+
+  - type: dropdown
+    id: task
+    attributes:
+      label: Task
+      options:
+        - 1 Fleet profile import
+        - 2 Mass & Balance
+        - 3 Fuel & Endurance
+        - 4 Weather
+        - 5 Performance with manual runway
+        - 6 Briefing Pack review
+        - 7 Briefing Pack print or PDF
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: "Critical: safety-relevant value misread or missed, or task not completed. High: completed only with assistance or a workaround, or a warning misunderstood. Medium: delay or confusion, completed alone. Low: cosmetic or wording."
+      options:
+        - Critical
+        - High
+        - Medium
+        - Low
+    validations:
+      required: true
+
+  - type: textarea
+    id: observation
+    attributes:
+      label: Observation
+      description: What the participant did, said and expected. Screenshots of the app only.
+    validations:
+      required: true
