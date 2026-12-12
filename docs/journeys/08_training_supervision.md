@@ -23,7 +23,9 @@ it for changes or records an auditable approval of the reviewed plan.
 | Changes | The instructor requests changes. | The plan is returned without an approved state; the student can correct and resubmit it. |
 | Approval | After review, the instructor counter-signs the plan. | An approval record identifies who approved which plan and when. An unreviewed or changed plan must not appear approved. |
 
-**Requirements:** [REQ-SC-029](../requirements/cloud_sync_collaboration.md#req-sc-029-training-role), [REQ-SC-030](../requirements/cloud_sync_collaboration.md#req-sc-030-review-submission), [REQ-SC-031](../requirements/cloud_sync_collaboration.md#req-sc-031-submission-review), [REQ-SC-032](../requirements/cloud_sync_collaboration.md#req-sc-032-counter-signature-and-return), [REQ-SC-033](../requirements/cloud_sync_collaboration.md#req-sc-033-approval-display), [REQ-SC-034](../requirements/cloud_sync_collaboration.md#req-sc-034-decision-refusal), [REQ-SC-035](../requirements/cloud_sync_collaboration.md#req-sc-035-review-record). Covered by `instructor-counter-sign.feature`.
+**Requirements:** [REQ-SC-029](../requirements/cloud_sync_collaboration.md#req-sc-029-training-role), [REQ-SC-030](../requirements/cloud_sync_collaboration.md#req-sc-030-review-submission), [REQ-SC-031](../requirements/cloud_sync_collaboration.md#req-sc-031-submission-review), [REQ-SC-032](../requirements/cloud_sync_collaboration.md#req-sc-032-counter-signature-and-return), [REQ-SC-033](../requirements/cloud_sync_collaboration.md#req-sc-033-approval-display), [REQ-SC-034](../requirements/cloud_sync_collaboration.md#req-sc-034-decision-refusal), [REQ-SC-035](../requirements/cloud_sync_collaboration.md#req-sc-035-review-record). Offline slice only; authenticated roles and remote sharing remain future scope.
+
+Evidence: `instructor-counter-sign.feature`, UJ-H-001 (Chromium).
 
 ## <a name="UJ-H-002"></a>UJ-H-002: Instructor demo / what-if
 
