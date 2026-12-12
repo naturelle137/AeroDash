@@ -383,24 +383,24 @@ onBeforeUnmount(() => {
 
 <style>
  .briefing-action { position: fixed; bottom: 1rem; right: 1.5rem; z-index: 210; max-width: min(30rem, calc(100vw - 2rem)); padding: .5rem 1rem; border: 1px solid var(--color-divider, #888); border-radius: .5rem; background: var(--color-surface, white); box-shadow: 0 2px 12px #0003; }
-.briefing-chart { margin: 1rem 0; break-inside: avoid; --chart-grid: #ddd; --chart-axis: #555; --chart-tick-text: #333; --chart-label: #222; }
+.briefing-chart { margin: 1rem 0; break-inside: avoid; }
 .briefing-chart figcaption { font-size: .85em; }
 @media (max-width: 767.98px) {
   .briefing-action { bottom: calc(var(--nav-bottom-height, 56px) + env(safe-area-inset-bottom, 0px)); right: 0; left: 0; max-width: none; border-radius: 0; padding: .5rem 1rem; }
 }
 .mb-print-controls button, .mb-print-controls input { padding: .75rem; margin: .5rem 0; font: inherit; min-height: 44px; box-sizing: border-box; }
 .mb-print-root { display: none; }
-.mb-print-root--open { display: block; position: fixed; inset: 0; z-index: 10000; overflow: auto; background: #eef1f4; color: #111; padding: 1rem; }
-.mb-print-sheet { max-width: 52rem; margin: auto; padding: 1.5rem; background: white; overflow-wrap: anywhere; }
+.mb-print-root--open { display: block; position: fixed; inset: 0; z-index: 10000; overflow: auto; background: var(--color-surface-alt); color: var(--color-text-primary); padding: 1rem; }
+.mb-print-sheet { max-width: 52rem; margin: auto; padding: 1.5rem; background: var(--color-surface); overflow-wrap: anywhere; }
 .mb-print-sheet h1 { font-size: 1.5rem; }
 .mb-print-sheet h2 { font-size: 1.125rem; margin-top: 1.5rem; }
 .mb-print-sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.mb-print-sheet th, .mb-print-sheet td { text-align: left; border-bottom: 1px solid #888; padding: .4rem; vertical-align: top; }
-.briefing-gate { margin: 1rem 0; padding: .75rem; border: 2px solid #b71c1c; background: #ffebee; }
+.mb-print-sheet th, .mb-print-sheet td { text-align: left; border-bottom: 1px solid var(--color-border); padding: .4rem; vertical-align: top; }
+.briefing-gate { margin: 1rem 0; padding: .75rem; border: 2px solid var(--color-critical); background: var(--color-critical-bg); }
 .briefing-gate button { padding: .75rem; margin: .5rem .5rem 0 0; font: inherit; min-height: 44px; }
 @media print { .briefing-gate { display: none; } }
-.briefing-warning { color: #a34500; border-left: 4px solid #ef6c00; background: #fff3e0; }
-.briefing-critical { color: #b71c1c; border-left-color: #d32f2f; background: #ffebee; }
+.briefing-warning { color: var(--color-warning); border-left: 4px solid var(--color-warning); background: var(--color-warning-bg); }
+.briefing-critical { color: var(--color-critical); border-left-color: var(--color-critical); background: var(--color-critical-bg); }
 .briefing-warning p { font-size: .85em; font-weight: 600; margin: .4rem 0; }
 .mb-print-sheet, .briefing-chart svg { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .mb-print-sheet dd { margin: 0 0 .5rem; }
@@ -411,7 +411,7 @@ onBeforeUnmount(() => {
   @page { size: A4; margin: 15mm; }
   body.mb-print-active > :not(.mb-print-root) { display: none !important; }
   body > .mb-print-root { display: block; position: static; overflow: visible; padding: 0; background: white; color: black; }
-  .mb-print-sheet { max-width: none; padding: 0; margin: 0; font: 10pt/1.4 sans-serif; }
+  .mb-print-sheet { max-width: none; padding: 0; margin: 0; background: var(--neutral-0); color: var(--neutral-900); --color-warning: var(--amber-800); --color-warning-bg: var(--amber-50); --color-critical: var(--red-700); --color-critical-bg: var(--red-50); font: 10pt/1.4 sans-serif; }
   .mb-print-controls, .briefing-action { display: none; }
   .briefing-chart .cg-chart { max-height: 100mm; width: 100%; }
   .mb-print-blocked { display: block; }
