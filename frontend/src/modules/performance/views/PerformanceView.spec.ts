@@ -449,7 +449,7 @@ it('puts the profile select first, links Fleet in one line and keeps the verific
   expect(view.get('header').findAll('p:not(.eyebrow)').map((item) => item.text()))
     .toEqual(['Uncorrected table distances from your aircraft tables, with no flight approval.'])
   const section = view.get('[aria-labelledby="aircraft-heading"]')
-  expect(section.element.children[1]!.getAttribute('for')).toBe('performance-aircraft')
+  expect(section.element.children[1]!.querySelector('label')!.getAttribute('for')).toBe('performance-aircraft')
   expect(section.find('router-link-stub[to="/fleet"]').exists()).toBe(true)
   expect(section.text()).toContain('Verified records user review, not aviation certification or operational validation')
   expect(section.text()).not.toContain('Import an aircraft exchange JSON')
