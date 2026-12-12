@@ -17,6 +17,12 @@ When('the pilot opens the Weather screen', async ({ page }) => {
   await expect(page.getByRole('main').last()).toBeVisible()
 })
 
+When('the pilot opens the Performance screen', async ({ page }) => {
+  // The mobile bottom navigation does not list Performance, so the route is opened directly.
+  await page.goto('/performance')
+  await expect(page.getByRole('heading', { name: 'Manual runway', exact: true })).toBeVisible()
+})
+
 When('I switch pressure altitude methods using their labels and keyboard', async ({ page }) => {
   const direct = page.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true })
   const derived = page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true })
