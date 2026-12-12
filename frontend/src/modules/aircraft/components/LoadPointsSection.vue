@@ -672,6 +672,7 @@ function removeRow(idx: number): void {
 }
 
 .toggle {
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -708,7 +709,17 @@ function removeRow(idx: number): void {
   gap: 0.5rem 0.75rem;
 }
 
+.toggle input,
+.checkbox-inline input {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  margin: 0;
+}
+
 .checkbox-inline {
+  min-height: 44px;
+  padding-inline-end: 0.5rem;
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -768,6 +779,7 @@ function removeRow(idx: number): void {
 }
 
 .btn-add-seq {
+  min-height: 44px;
   padding: 0.25rem 0.5rem;
   border: 1px solid var(--color-border, #d1d5db);
   border-radius: 4px;
@@ -790,7 +802,10 @@ function removeRow(idx: number): void {
 }
 
 .field-group input,
-.field-group select {
+.field-group select,
+.field-group :deep(input) {
+  min-height: 44px;
+  box-sizing: border-box;
   padding: 0.375rem 0.5rem;
   border: 1px solid var(--color-border, #d1d5db);
   border-radius: 4px;
@@ -820,6 +835,8 @@ function removeRow(idx: number): void {
 }
 
 .btn-remove-row {
+  min-height: 44px;
+  min-width: 44px;
   padding: 0.375rem 0.5rem;
   border: 1px solid var(--color-border, #d1d5db);
   border-radius: 4px;
@@ -829,6 +846,7 @@ function removeRow(idx: number): void {
 }
 
 .btn-add-row {
+  min-height: 44px;
   align-self: flex-start;
   padding: 0.5rem 0.75rem;
   border: 1px dashed var(--color-border, #d1d5db);
