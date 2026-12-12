@@ -124,6 +124,16 @@
   --chart-tick-text:      var(--neutral-600);
   --chart-label:          var(--neutral-700);
 
+  /* CG envelope chart severity series (point / path / envelope outline). */
+  --chart-critical:       var(--red-600);
+  --chart-warning:        var(--amber-800);
+  --chart-inside-pt:      #37474f;               /* neutral blue-grey: deliberately not green */
+  --chart-inside-line:    #455a64;
+  --chart-inside-stroke:  #546e7a;
+  --chart-pending-pt:     var(--neutral-700);
+  --chart-pending-line:   var(--neutral-600);
+  --chart-pending-stroke: var(--neutral-500);
+
   /* ── Typography ───────────────────────────────────────────────────────── */
   --text-xs:   0.75rem;
   --text-sm:   0.875rem;
@@ -236,6 +246,15 @@
   --chart-tick-text:      #a0a0a0;
   --chart-label:          #b0b0b0;
 
+  --chart-critical:       var(--red-200);
+  --chart-warning:        var(--amber-200);
+  --chart-inside-pt:      #cfd8dc;
+  --chart-inside-line:    #b0bec5;
+  --chart-inside-stroke:  #90a4ae;
+  --chart-pending-pt:     #a0a0a0;
+  --chart-pending-line:   #b0b0b0;
+  --chart-pending-stroke: #777777;
+
   /* ── Shadows — dark mode (deeper, more dramatic) ──────────────────────── */
   --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
   --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.5), 0 1px 2px -1px rgba(0, 0, 0, 0.4);
@@ -322,4 +341,20 @@ button {
    */
   touch-action: manipulation;
   -webkit-tap-highlight-color: rgba(0, 0, 0, 0.05);
+}
+
+/* Print surfaces stay light in every theme: the chart re-pins its light values. */
+.cg-chart--print {
+  --chart-grid:           var(--neutral-200);
+  --chart-axis:           var(--neutral-400);
+  --chart-tick-text:      var(--neutral-600);
+  --chart-label:          var(--neutral-700);
+  --chart-critical:       var(--red-600);
+  --chart-warning:        var(--amber-800);
+  --chart-inside-pt:      #37474f;
+  --chart-inside-line:    #455a64;
+  --chart-inside-stroke:  #546e7a;
+  --chart-pending-pt:     var(--neutral-700);
+  --chart-pending-line:   var(--neutral-600);
+  --chart-pending-stroke: var(--neutral-500);
 }
