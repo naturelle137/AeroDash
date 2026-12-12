@@ -14,7 +14,16 @@ async function expectInfo(page: Page, name: string, content: string) {
   await page.keyboard.press('Enter')
   const note = page.getByRole('note').filter({ hasText: content })
   await expect(note).toBeVisible()
+  await note.evaluate((element) => element.scrollIntoView({ block: 'center' }))
   const noteBox = await note.boundingBox()
+  const overlaps = await note.evaluate((element) => {
+    const note = element.getBoundingClientRect()
+    return [...document.querySelectorAll('input, select, button')].filter((control) => {
+      const box = control.getBoundingClientRect()
+      return box.width > 0 && box.height > 0 && note.left < box.right && note.right > box.left && note.top < box.bottom && note.bottom > box.top
+    }).map((control) => control.getAttribute('aria-label') || control.textContent?.trim() || control.tagName)
+  })
+  expect(overlaps).toEqual([])
   expect(noteBox!.x).toBeGreaterThanOrEqual(0)
   expect(noteBox!.x + noteBox!.width + 0.5).toBeLessThanOrEqual(page.viewportSize()!.width)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
