@@ -230,9 +230,9 @@ const exactLimitNames = computed(() =>
           <tbody>
             <tr v-for="l in result.loadStations" :key="`${l.kind}-${l.index}`">
               <th scope="row">{{ stationName(l.index) }}</th>
-              <td>{{ mass(l.mass) }}</td>
-              <td>{{ arm(l.arm) }}</td>
-              <td>{{ moment(l.moment) }}</td>
+              <td :data-label="`Mass (${massUnit})`">{{ mass(l.mass) }}</td>
+              <td :data-label="`Arm (${armUnit})`">{{ arm(l.arm) }}</td>
+              <td :data-label="`Moment (${momentUnit})`">{{ moment(l.moment) }}</td>
             </tr>
           </tbody>
         </table>
@@ -421,5 +421,12 @@ const exactLimitNames = computed(() =>
 .result-summary__stations th:first-child {
   text-align: left;
   font-weight: 500;
+}
+@media (max-width: 480px) {
+  .result-summary__stations thead { position: absolute; clip: rect(0, 0, 0, 0); width: 1px; height: 1px; overflow: hidden; }
+  .result-summary__stations :is(tr, th, td) { display: block; }
+  .result-summary__stations td { text-align: left; overflow-wrap: anywhere; }
+  .result-summary__stations td::before { content: attr(data-label) ': '; font-weight: 600; }
+  .result-summary__stations th:first-child { overflow-wrap: anywhere; }
 }
 </style>
