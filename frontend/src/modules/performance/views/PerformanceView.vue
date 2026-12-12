@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
 import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
 import CorrectionSourcePanel from '../components/CorrectionSourcePanel.vue'
@@ -48,7 +49,7 @@ onMounted(() => fleet.loadAll())
         <button type="button" @click="fleet.loadAll()">Retry</button>
       </div>
       <template v-else>
-        <label for="performance-aircraft">Aircraft profile</label>
+        <div class="help-row"><label for="performance-aircraft">Aircraft profile</label><InfoPopover term="performanceProfile" /></div>
         <select id="performance-aircraft" v-model="selectedId">
           <option value="">Select a profile</option>
           <option v-for="item in fleet.profiles" :key="item.id" :value="item.id">
@@ -68,6 +69,7 @@ onMounted(() => fleet.loadAll())
           against the aircraft's official POH/AFM.</p>
       </div>
       <template v-if="profile">
+        <div class="help-row"><span>Range limits</span><InfoPopover term="tableRanges" /></div>
         <PerformanceTableBounds v-if="step.tables.value?.status === 'blocked'" :tables="step.tables.value" />
         <AdvancedSection v-else summary="Supported table ranges" :active="step.rangeAttention.value" stack>
           <PerformanceTableBounds :tables="step.tables.value" />
@@ -80,7 +82,10 @@ onMounted(() => fleet.loadAll())
       <PerformanceStepPanel :step="step" :can-compute="!!profile && fleet.fleetLoadState === 'READY'">
         <template #masses>
           <div class="fields">
-            <label>Mass (kg)<input id="performance-mass" v-model="mass" type="text" inputmode="decimal" /></label>
+            <div class="help-field">
+              <label>Mass (kg)<input id="performance-mass" v-model="mass" type="text" inputmode="decimal" /></label>
+              <InfoPopover term="lookupMass" />
+            </div>
           </div>
           <p>The entered mass is used for both takeoff and landing tables.</p>
         </template>
@@ -96,6 +101,10 @@ onMounted(() => fleet.loadAll())
 </template>
 
 <style scoped>
+.help-row { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; }
+.help-field { display: flex; align-items: end; gap: .25rem; min-width: 0; }
+.help-field input { min-width: 0; width: 100%; box-sizing: border-box; }
+.help-field label { flex: 1; min-width: 0; }
 .performance-view { max-width: 960px; margin: auto; padding: 1.25rem; display: grid; gap: 1.25rem; color: var(--color-text-primary); }
 h1, h2 { margin: 0 0 .75rem; }
 p { line-height: 1.6; }
