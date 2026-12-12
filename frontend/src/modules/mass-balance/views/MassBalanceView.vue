@@ -1818,6 +1818,7 @@ function onStartDemo(): void {
 }
 
 .prep-sticky-strip {
+  margin: 0; /* strips sit edge to edge; the default control margin would grow the fixed stack */
   pointer-events: auto;
   display: flex;
   align-items: center;
