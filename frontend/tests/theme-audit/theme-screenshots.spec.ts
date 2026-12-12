@@ -102,7 +102,15 @@ for (const theme of ['light', 'dark'] as const) {
         localStorage.setItem(key, JSON.stringify({ schemaVersion: 1, acceptedVersion: version, acceptedBaseline: baseline, acceptedAt: Date.now() }))
         localStorage.setItem('aerodash-theme', theme)
       }, { key: STORAGE_KEY, version, baseline, theme })
-      const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${theme}-${tag}.png`, fullPage: true })
+      // WebKit refuses captures above 32767 px per side: record the measured page height and
+      // clip to that limit instead of aborting the colour audit on a screenshot-size error.
+      const shot = async (name: string) => {
+        const height = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body.scrollHeight))
+        const width = page.viewportSize()!.width
+        const tooTall = height > 32000
+        if (tooTall) testInfo.annotations.push({ type: 'tall-page', description: `${name}-${theme}-${tag}: ${height}px` })
+        await page.screenshot({ path: `${OUT}/${name}-${theme}-${tag}.png`, ...(tooTall ? { clip: { x: 0, y: 0, width, height: 32000 } } : { fullPage: true }) })
+      }
 
       await seedAircraft(page)
       await shot('fleet')
