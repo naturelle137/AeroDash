@@ -94,7 +94,8 @@ Then('the obstacle fields and warning are accessible around mobile navigation', 
       const rect = el.getBoundingClientRect()
       const stack = document.querySelector('.prep-sticky-stack')?.getBoundingClientRect()
       const action = document.querySelector('.briefing-action')!.getBoundingClientRect()
-      return rect.top >= (stack?.bottom ?? 56) && rect.bottom <= action.top
+      // One pixel absorbs sub-pixel rounding of the stacked layout; a real overlap is far larger.
+      return rect.top >= (stack?.bottom ?? 56) && rect.bottom <= action.top + 1
     })).toBe(true)
     if (selector.startsWith('#')) await target.click()
     await $testInfo.attach(`visible-${selector.replace(/\W/g, '-')}`, {
