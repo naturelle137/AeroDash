@@ -1,47 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import CGEnvelopeChart from '../CGEnvelopeChart.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 import type { MathCoreResult, EnvelopePoint } from '@/modules/mass-balance/stores/mass-balance.types'
-
-// useTheme is a module-level singleton; mock it so a test can pin the active
-// theme deterministically. The chart palette differs between light and dark,
-// and the dark palette is what the glare/contrast checks below assert against.
-const themeMock = vi.hoisted(() => ({ value: 'light' as 'light' | 'dark' }))
-vi.mock('@/shared/composables/useTheme', () => ({
-  useTheme: () => ({ theme: themeMock, toggleTheme: () => {} }),
-}))
-
-// Default every test back to light so a dark-mode block cannot leak.
-afterEach(() => {
-  themeMock.value = 'light'
-})
-
-// ─── WCAG relative-luminance / contrast helpers ─────────────────────────────
-// Used to verify the chart's severity colours stay legible against the dark
-// chart backdrop (DES-UX §3.2 night ops, §3.3 colour independence).
-function srgbToLinear(channel: number): number {
-  const c = channel / 255
-  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-}
-
-function relativeLuminance(hex: string): number {
-  const h = hex.replace('#', '')
-  const r = Number.parseInt(h.slice(0, 2), 16)
-  const g = Number.parseInt(h.slice(2, 4), 16)
-  const b = Number.parseInt(h.slice(4, 6), 16)
-  return 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b)
-}
-
-function contrastRatio(a: string, b: string): number {
-  const la = relativeLuminance(a)
-  const lb = relativeLuminance(b)
-  const [hi, lo] = la >= lb ? [la, lb] : [lb, la]
-  return (hi + 0.05) / (lo + 0.05)
-}
-
-/** Dark chart backdrop: the chart renders inside `.prep-card` → `--color-surface-card` (#252525 dark). */
-const DARK_CHART_BACKDROP = '#252525'
 
 // ─── Test fixtures ───────────────────────────────────────────────────────────
 
@@ -181,8 +142,8 @@ describe('CGEnvelopeChart — severity palette', () => {
     const wrapper = mountChart({ result: buildResult(), severity: null })
 
     const polygon = envelopePolygon(wrapper)
-    expect(polygon.attributes('fill')).toBe('rgba(158,158,158,0.08)')
-    expect(polygon.attributes('stroke')).toBe('#9e9e9e')
+    expect(polygon.attributes('fill')).toBe('var(--chart-pending-stroke)')
+    expect(polygon.attributes('fill-opacity')).toBe('0.08')
   })
 
   it('applies a neutral, non-green fill distinct from pending when severity is success', () => {
@@ -190,26 +151,18 @@ describe('CGEnvelopeChart — severity palette', () => {
     const pending = envelopePolygon(mountChart({ result: buildResult(), severity: null }))
 
     const polygon = envelopePolygon(wrapper)
-    expect(polygon.attributes('fill')).toBe('rgba(84,110,122,0.10)')
-    expect(polygon.attributes('stroke')).toBe('#546e7a')
+    expect(polygon.attributes('fill')).toBe('var(--chart-inside-stroke)')
+    expect(polygon.attributes('fill-opacity')).toBe('0.12')
     expect(polygon.attributes('stroke')).not.toBe(pending.attributes('stroke'))
-    expect(wrapper.find('.cg-chart path').attributes('stroke')).not.toMatch(/#2e7d32|#388e3c|#a5d6a7/i)
-  })
-
-  it('keeps the dark-theme calculated-inside palette neutral and distinct from pending', () => {
-    themeMock.value = 'dark'
-    const inside = envelopePolygon(mountChart({ result: buildResult(), severity: 'success' }))
-    const pending = envelopePolygon(mountChart({ result: buildResult(), severity: null }))
-    expect(inside.attributes('stroke')).toBe('#90a4ae')
-    expect(inside.attributes('stroke')).not.toBe(pending.attributes('stroke'))
+    expect(wrapper.find('.cg-chart path').attributes('stroke')).not.toMatch(/success|green/)
   })
 
   it('applies warning (orange) fill to the envelope polygon when severity is warning', () => {
     const wrapper = mountChart({ result: buildResult(), severity: 'warning' })
 
     const polygon = envelopePolygon(wrapper)
-    expect(polygon.attributes('fill')).toBe('rgba(255,152,0,0.10)')
-    expect(polygon.attributes('stroke')).toBe('#ef6c00')
+    expect(polygon.attributes('fill')).toBe('var(--chart-warning)')
+    expect(polygon.attributes('fill-opacity')).toBe('0.12')
   })
 
   it('applies critical (red) crosshatch fill to the envelope polygon when severity is critical', () => {
@@ -217,7 +170,7 @@ describe('CGEnvelopeChart — severity palette', () => {
 
     const polygon = envelopePolygon(wrapper)
     expect(polygon.attributes('fill')).toBe('url(#cg-crosshatch)')
-    expect(polygon.attributes('stroke')).toBe('#d32f2f')
+    expect(polygon.attributes('stroke')).toBe('var(--chart-critical)')
   })
 })
 
@@ -636,59 +589,44 @@ describe('CGEnvelopeChart — colour-independent severity shape', () => {
     const vertices = triangle.attributes('points')!.trim().split(/\s+/)
     expect(vertices).toHaveLength(3) // a triangle, not a circle
     // Colour is retained alongside the shape — redundant, not replaced.
-    expect(triangle.attributes('fill')).toBe('#ef6c00') // light-mode warning
+    expect(triangle.attributes('fill')).toBe('var(--chart-warning)')
   })
 })
 
-// ─── Dark-mode contrast (DES-UX §3.2 night ops / glare legibility) ───────────
-describe('CGEnvelopeChart — dark-mode AAA contrast', () => {
-  beforeEach(() => {
-    themeMock.value = 'dark'
+// ─── Theme tokens (light/dark/print follow theme.css; contrast in theme-contrast.spec.ts) ──
+describe('CGEnvelopeChart — theme tokens', () => {
+  const attrs = (severity: 'success' | 'warning' | 'critical' | null, print = false) => {
+    const polygon = mountChart({ result: buildResult(), severity, print }).findAll('polygon')[1]!
+    return { stroke: polygon.attributes('stroke')!, fill: polygon.attributes('fill')! }
+  }
+
+  it.each([
+    ['critical', '--chart-critical'],
+    ['warning', '--chart-warning'],
+    ['success', '--chart-inside-stroke'],
+    [null, '--chart-pending-stroke'],
+  ] as const)('severity %s draws the envelope outline from %s', (severity, token) => {
+    expect(attrs(severity).stroke).toBe(`var(${token})`)
   })
 
-  it('SAFE marker colour clears WCAG AAA (≥ 7:1) against the dark backdrop', () => {
-    const wrapper = mountChart({ result: buildResult(), severity: 'success' })
-
-    const fill = wrapper.find('.cg-chart circle.cg-point-marker--circle').attributes('fill')!
-    expect(contrastRatio(fill, DARK_CHART_BACKDROP)).toBeGreaterThanOrEqual(7)
+  it('keeps inside-envelope and pending strokes distinct and non-green', () => {
+    expect(attrs('success').stroke).not.toBe(attrs(null).stroke)
+    expect(attrs('success').stroke).not.toMatch(/green|success/)
   })
 
-  it('WARNING marker colour clears WCAG AAA (≥ 7:1) against the dark backdrop', () => {
-    const wrapper = mountChart({ result: buildResult(), severity: 'warning' })
-
-    const fill = wrapper.find('polygon.cg-point-marker--triangle').attributes('fill')!
-    expect(contrastRatio(fill, DARK_CHART_BACKDROP)).toBeGreaterThanOrEqual(7)
-  })
-
-  it('CRITICAL marker colour clears WCAG AAA (≥ 7:1) against the dark backdrop', () => {
-    const wrapper = mountChart({ result: buildResult(), severity: 'critical' })
-
-    const stroke = wrapper.find('g.cg-point-marker--cross line').attributes('stroke')!
-    expect(contrastRatio(stroke, DARK_CHART_BACKDROP)).toBeGreaterThanOrEqual(7)
-  })
-
-  it('SAFE and CRITICAL marker colours are distinguishable, not near-identical hues', () => {
-    const safe = mountChart({ result: buildResult(), severity: 'success' })
-      .find('.cg-chart circle.cg-point-marker--circle')
-      .attributes('fill')!
-    const critical = mountChart({ result: buildResult(), severity: 'critical' })
-      .find('g.cg-point-marker--cross line')
-      .attributes('stroke')!
-
-    expect(safe).not.toBe(critical)
-  })
-
-  it('every severity envelope stroke stays legible (≥ 4.5:1) for glare', () => {
-    for (const severity of ['success', 'warning', 'critical'] as const) {
-      const wrapper = mountChart({ result: buildResult(), severity })
-      // Envelope polygon is the second <polygon> (arrowhead marker is first).
-      const stroke = wrapper.findAll('polygon')[1]!.attributes('stroke')!
-      expect(contrastRatio(stroke, DARK_CHART_BACKDROP)).toBeGreaterThanOrEqual(4.5)
+  it('uses no literal colour values in any severity or print mode', () => {
+    for (const print of [false, true]) {
+      for (const severity of ['success', 'warning', 'critical', null] as const) {
+        const html = mountChart({ result: buildResult(), severity, print }).html()
+        expect(html).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i)
+      }
     }
   })
 
-  it('contrast helper is sound (white on black resolves to 21:1)', () => {
-    expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 0)
+  it('print chart re-pins light tokens via the print scope class', () => {
+    const svg = mountChart({ result: buildResult(), severity: 'critical', print: true }).find('svg')
+    expect(svg.classes()).toContain('cg-chart--print')
+    expect(attrs('critical', true).fill).toBe('url(#print-cg-crosshatch)')
   })
 })
 
