@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Contextual help (EN/DE) for the trip time helper, the unit preferences and the manual configuration select.
 - Add contextual help for the Performance profile select, lookup mass, table ranges and weather verification.
 
+### Changed
+
+- Interactive controls on computation screens keep at least 8 px apart (steppers, info buttons, links); the touch audit now fails on closer pairs.
+
 ### Fixed
 
 - CG envelope chart and unverified-export gate now use theme tokens, so both follow light/dark mode.
