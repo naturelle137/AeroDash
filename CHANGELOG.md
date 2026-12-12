@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Verify contextual help does not overlap controls at supported screen widths.
 - Touch reachability audit now covers Mass & Balance loading, Fuel & Endurance, Weather and the Briefing Pack at 390 px and 1440 px.
+- The adjacent-spacing audit now also covers controls in fixed dialogs (Briefing Pack) and pairs of fixed bars with scrolled content.
+- Touch reachability audit also runs in WebKit (iPhone 13) in CI.
 - Dark-mode theme audit now fails on axe colour-contrast violations and CG chart marks below 3:1 on the main screens.
 - Detect clipped text in flight preparation and briefing layouts at narrow and desktop widths.
 
