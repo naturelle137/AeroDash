@@ -4,6 +4,8 @@ import { createBdd } from 'playwright-bdd'
 
 const { When, Then } = createBdd()
 
+type Rect = { left: number, right: number, top: number, bottom: number }
+
 When('I open the synthetic profile verification dialog', async ({ page }) => {
   await page.getByRole('button', { name: 'Verify D-TEST', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
@@ -68,16 +70,8 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
       const blockers = points.map(([x, y]) => document.elementFromPoint(box.x + box.width * x!, box.y + box.height * y!))
         .filter((hit) => hit === null || (element !== hit && !element.contains(hit)))
         .map((hit) => hit ? `${hit.tagName.toLowerCase()}.${[...hit.classList].join('.')} "${hit.textContent?.trim().slice(0, 40)}"` : 'outside viewport')
-      // Fixed or sticky bars sit on a different plane than scrolled content; page coordinates only compare within the scrolled flow,
-      // and the reachability check already covers overlays.
-      const position = (node: Element): boolean => {
-        for (let parent: Element | null = node; parent; parent = parent.parentElement) {
-          if (['fixed', 'sticky'].includes(getComputedStyle(parent).position)) return true
-        }
-        return false
-      }
       return { name: element.getAttribute('aria-label') || element.id || element.textContent?.trim().slice(0, 100),
-        width: box.width, height: box.height, left: box.left, right: box.right, top: box.top + window.scrollY, bottom: box.bottom + window.scrollY, fixed: position(element), reachable: blockers.length === 0,
+        width: box.width, height: box.height, left: box.left, right: box.right, top: box.top + window.scrollY, bottom: box.bottom + window.scrollY, reachable: blockers.length === 0,
         ...(blockers.length ? { blockedBy: [...new Set(blockers)] } : {}) }
     })
     if (data) {
@@ -91,25 +85,71 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
   // Rectangles that intersect or sit closer than the minimum gap let a tap land on the neighbour.
   const minGap = 8
   // Targets scrolled into view earlier can shift when later folds or hints reflow, so spacing is read from one layout snapshot.
-  const rects = await page.evaluate((elements) => elements.map((element) => {
-    // A control removed meanwhile (a dismissed banner) has no box any more and cannot be tapped.
-    if (!element.isConnected || !element.checkVisibility()) return { left: -1e6, right: -1e6, top: -1e6, bottom: -1e6 }
-    const box = element.getBoundingClientRect()
-    // The page may scroll inside a container; add every ancestor's scroll offset so all rectangles share one origin.
-    let scrolled = window.scrollY
-    for (let parent = element.parentElement; parent; parent = parent.parentElement) scrolled += parent.scrollTop
-    return { left: box.left, right: box.right, top: box.top + scrolled, bottom: box.bottom + scrolled }
-  }), measured)
-  const contains = (outer: typeof rects[number], inner: typeof rects[number]) =>
+  // Each target belongs to a plane: the nearest fixed or sticky ancestor (a dialog, a bar), or null for the scrolled page flow.
+  // Targets of one plane share a scroll origin, so they are compared by scroll-adjusted rectangles.
+  const snapshot = await page.evaluate((elements) => {
+    const planes = new Map<Element, number>()
+    return elements.map((element) => {
+      // A control removed meanwhile (a dismissed banner) has no box any more and cannot be tapped.
+      if (!element.isConnected || !element.checkVisibility()) return { left: -1e6, right: -1e6, top: -1e6, bottom: -1e6, plane: -1 }
+      const box = element.getBoundingClientRect()
+      let plane = 0
+      let scrolled = 0
+      for (let parent: Element | null = element; parent; parent = parent.parentElement) {
+        if (parent === document.documentElement || parent === document.body) continue
+        if (parent !== element) scrolled += parent.scrollTop
+        if (['fixed', 'sticky'].includes(getComputedStyle(parent).position)) {
+          if (!planes.has(parent)) planes.set(parent, planes.size + 1)
+          plane = planes.get(parent)!
+          break
+        }
+      }
+      if (!plane) scrolled += window.scrollY
+      return { left: box.left, right: box.right, top: box.top + scrolled, bottom: box.bottom + scrolled, plane }
+    })
+  }, measured)
+  const contains = (outer: Rect, inner: Rect) =>
     outer.left <= inner.left && outer.right >= inner.right && outer.top <= inner.top && outer.bottom >= inner.bottom
-  const crowded = []
-  for (const [index, a] of measurements.entries()) {
-    for (const [offset, b] of measurements.slice(index + 1).entries()) {
-      const ra = rects[index]!
-      const rb = rects[index + 1 + offset]!
-      const gap = Math.max(rb.left - ra.right, ra.left - rb.right, rb.top - ra.bottom, ra.top - rb.bottom)
+  const gapOf = (ra: Rect, rb: Rect) => Math.max(rb.left - ra.right, ra.left - rb.right, rb.top - ra.bottom, ra.top - rb.bottom)
+  const crowded: { a: unknown, b: unknown, gap: number }[] = []
+  const seen = new Set<string>()
+  const report = (i: number, j: number, gap: number) => {
+    const key = `${Math.min(i, j)}:${Math.max(i, j)}`
+    if (seen.has(key)) return
+    seen.add(key)
+    crowded.push({ a: measurements[i]!.name, b: measurements[j]!.name, gap: Math.round(gap * 10) / 10 })
+  }
+  for (const [i, ra] of snapshot.entries()) {
+    for (const [j, rb] of snapshot.entries()) {
+      if (j <= i || ra.plane !== rb.plane || ra.plane === -1) continue
       // A radio's label wraps its input, so a nested pair is one target, not two.
-      if (!a.fixed && !b.fixed && gap < minGap && !contains(ra, rb) && !contains(rb, ra)) crowded.push({ a: a.name, b: b.name, gap: Math.round(gap * 10) / 10 })
+      const gap = gapOf(ra, rb)
+      if (gap < minGap && !contains(ra, rb) && !contains(rb, ra)) report(i, j, gap)
+    }
+  }
+  // Targets of different planes (a fixed bar over scrolled content) are only comparable in viewport coordinates, so each target
+  // is centred in the viewport (content scrolling under a bar is not a resting state) and measured against every target of another plane.
+  if (new Set(snapshot.map((rect) => rect.plane)).size > 1) {
+    const viewport = page.viewportSize()!
+    for (const [i, handle] of measured.entries()) {
+      for (const block of ['center'] as const) {
+        const rects = await page.evaluate(([moving, align, all]) => {
+          (moving as Element).scrollIntoView({ block: align as ScrollLogicalPosition, inline: 'nearest', behavior: 'instant' })
+          return (all as Element[]).map((element) => {
+            if (!element.isConnected || !element.checkVisibility()) return null
+            const { left, right, top, bottom } = element.getBoundingClientRect()
+            return { left, right, top, bottom }
+          })
+        }, [handle, block, measured] as const)
+        const own = rects[i]
+        if (!own) continue
+        for (const [j, other] of rects.entries()) {
+          if (j === i || !other || snapshot[j]!.plane === snapshot[i]!.plane) continue
+          const inView = other.bottom > 0 && other.top < viewport.height && own.bottom > 0 && own.top < viewport.height
+          const gap = gapOf(own, other)
+          if (inView && gap < minGap && !contains(own, other) && !contains(other, own)) report(i, j, gap)
+        }
+      }
     }
   }
   const pairsPath = $testInfo.outputPath(`${stage}-adjacent-targets.json`)
