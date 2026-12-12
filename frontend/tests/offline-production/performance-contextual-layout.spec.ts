@@ -57,7 +57,7 @@ test('Performance and weather verification help works offline at 320, 390 and 14
     await expectNoOverflow(page, 'main')
     await page.screenshot({ path: shot('performance-profile', width), fullPage: true, animations: 'disabled' })
     await page.keyboard.press('Escape')
-    await openHelp(page, 'Supported table ranges info', 'not extrapolated')
+    await openHelp(page, 'Supported table ranges info', 'table minimum')
     await page.keyboard.press('Escape')
     await openHelp(page, 'Lookup mass info', 'takeoff and the landing')
     await expectNoOverflow(page, 'main')

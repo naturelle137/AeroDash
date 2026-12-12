@@ -16,8 +16,8 @@ export const INFO_TERMS = {
     de: { label: 'Abfragemasse', explanation: 'Eine Flugzeugmasse in kg eingeben. Dieselbe Masse wird für die Start- und die Landetabellen verwendet. Sie anhand der Beladung und des POH/AFM prüfen.' },
   },
   tableRanges: {
-    en: { label: 'Supported table ranges', explanation: 'These are the mass, pressure altitude and temperature ranges covered by the profile tables. An input outside a range blocks the lookup; values are not extrapolated.' },
-    de: { label: 'Unterstützte Tabellenbereiche', explanation: 'Dies sind die Bereiche für Masse, Druckhöhe und Temperatur, die die Profiltabellen abdecken. Eine Eingabe außerhalb eines Bereichs blockiert die Abfrage; es wird nicht extrapoliert.' },
+    en: { label: 'Supported table ranges', explanation: 'These are the mass, pressure altitude and temperature ranges covered by the profile tables. Inside the ranges the lookup interpolates. Slightly beyond the upper end (worse conditions) it may extrapolate by a small fixed limit with a distance penalty; this is flagged and needs your acknowledgement. Below the lower end it never gives a benefit and uses the table minimum. Further out, the lookup is blocked.' },
+    de: { label: 'Unterstützte Tabellenbereiche', explanation: 'Dies sind die Bereiche für Masse, Druckhöhe und Temperatur, die die Profiltabellen abdecken. Innerhalb der Bereiche wird interpoliert. Knapp oberhalb des oberen Endes (schlechtere Bedingungen) kann mit einer kleinen festen Grenze und einem Streckenzuschlag extrapoliert werden; das wird gekennzeichnet und muss von Ihnen bestätigt werden. Unterhalb des unteren Endes gibt es nie einen Vorteil, es gilt das Tabellenminimum. Weiter außerhalb wird die Abfrage blockiert.' },
   },
   weatherVerify: {
     en: { label: 'Weather verification', explanation: 'Tick the box once you have checked the entered value yourself against your weather source. It is your own check and does not validate the source or the data.' },

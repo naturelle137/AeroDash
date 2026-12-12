@@ -20,6 +20,13 @@ describe('performance and weather verification help', () => {
     expect(INFO_TERMS[id].de.explanation).not.toMatch(/\d/)
   })
 
+  it('does not claim that table ranges are never extrapolated', () => {
+    expect(INFO_TERMS.tableRanges.en.explanation).not.toMatch(/not extrapolated/i)
+    expect(INFO_TERMS.tableRanges.en.explanation).toMatch(/extrapolate.*acknowledgement/i)
+    expect(INFO_TERMS.tableRanges.de.explanation).not.toMatch(/nicht extrapoliert/i)
+    expect(INFO_TERMS.tableRanges.de.explanation).toMatch(/extrapoliert werden.*bestätigt/i)
+  })
+
   it('places help beside the Performance controls without changing their labels', async () => {
     const profile = testPohAircraft()
     const fleet = useFleetStore()
