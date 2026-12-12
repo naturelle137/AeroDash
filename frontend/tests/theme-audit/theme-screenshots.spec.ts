@@ -1,6 +1,8 @@
 import { mkdirSync } from 'node:fs'
 import process from 'node:process'
+import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { openAdvancedSections } from '../fixtures/advanced-open'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
 const OUT = process.env.THEME_AUDIT_DIR ?? 'test-results/theme-audit'
@@ -25,10 +27,69 @@ async function seedAircraft(page: Page): Promise<void> {
   await expect(dialog).toBeHidden()
 }
 
+// Dark-mode readability gate: axe colour-contrast on the rendered screen plus a
+// computed 3:1 check of the CG chart's non-text marks against its background.
+async function assertDarkContrast(page: Page, screen: string): Promise<void> {
+  // Entry fades start a frame after the DOM change: settle until none is running.
+  await page.evaluate(async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    for (let i = 0; i < 20; i++) {
+      await frame()
+      const running = document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+      if (running.length === 0 && i > 2) return
+      await Promise.all(running.map((animation) => animation.finished.catch(() => undefined)))
+    }
+  })
+  const { violations } = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()
+  const found = violations.flatMap(({ nodes }) => nodes.map((node) => `${node.target.join(' ')}: ${node.failureSummary}`))
+  expect.soft(found, `${screen}: axe color-contrast`).toEqual([])
+}
+
+async function assertChartContrast(page: Page, screen: string): Promise<void> {
+  const marks = await page.evaluate(() => {
+    const parse = (value: string): number[] => (value.match(/[\d.]+/g) ?? []).map(Number)
+    const channel = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+    const lum = ([r, g, b]: number[]) => 0.2126 * channel(r!) + 0.7152 * channel(g!) + 0.0722 * channel(b!)
+    const blend = (fg: number[], bg: number[], alpha: number) => [0, 1, 2].map((i) => fg[i]! * alpha + bg[i]! * (1 - alpha))
+    const svg = document.querySelector('svg.cg-chart')
+    if (!svg) return null
+    let background = [255, 255, 255]
+    const stack: Element[] = []
+    for (let el: Element | null = svg; el; el = el.parentElement) stack.unshift(el)
+    for (const el of stack) {
+      const [r, g, b, a = 1] = parse(getComputedStyle(el).backgroundColor)
+      if (a > 0) background = blend([r!, g!, b!], background, a)
+    }
+    const targets = [
+      ...svg.querySelectorAll('[data-testid="cg-envelope-polygon"]'),
+      ...svg.querySelectorAll('circle[fill], polygon[fill], rect[fill], path[stroke]:not([fill="url(#cg-arrow)"])'),
+    ]
+    return targets.flatMap((el) => {
+      const style = getComputedStyle(el)
+      const out: { name: string; ratio: number }[] = []
+      for (const prop of ['stroke', 'fill'] as const) {
+        const [r, g, b, a = 1] = parse(style[prop])
+        if (!style[prop].startsWith('rgb') || a === 0 || style[prop].includes('url')) continue
+        const mixed = blend([r!, g!, b!], background, a * Number(style.opacity))
+        const [hi, lo] = [lum(mixed), lum(background)].sort((x, y) => y - x)
+        out.push({ name: `${el.tagName}[${el.getAttribute('data-testid') ?? ''}] ${prop} ${style[prop]}`, ratio: (hi! + 0.05) / (lo! + 0.05) })
+      }
+      return out
+    })
+  })
+  expect(marks, `${screen}: CG chart is rendered`).not.toBeNull()
+  // Translucent envelope fills are tints, not marks; strokes and points must reach 3:1.
+  const failing = marks!.filter(({ name, ratio }) => !name.includes('polygon[cg-envelope-polygon] fill') && ratio < 3)
+  expect.soft(failing, `${screen}: chart marks below 3:1`).toEqual([])
+}
+
 for (const theme of ['light', 'dark'] as const) {
   for (const { w, h } of WIDTHS) {
     test(`views ${theme} ${w}px`, async ({ page }) => {
       mkdirSync(OUT, { recursive: true })
+      // Critical banners flash by design; the static (reduced-motion) rendering is the stable colour to measure.
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await openAdvancedSections(page)
       await page.setViewportSize({ width: w, height: h })
       const version = (await import('../../package.json', { with: { type: 'json' } })).default.version
       const baseline = version.split('.').slice(0, 2).join('.')
@@ -50,12 +111,26 @@ for (const theme of ['light', 'dark'] as const) {
         await input.blur()
       }
       await shot('mass-balance')
+      if (theme === 'dark') {
+        await assertDarkContrast(page, 'mass-balance within limits')
+        await assertChartContrast(page, 'mass-balance within limits')
+        const payload = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
+        await payload.fill('600')
+        await payload.blur()
+        await expect(page.getByRole('alert').first()).toBeVisible()
+        await shot('mass-balance-critical')
+        await assertDarkContrast(page, 'mass-balance critical')
+        await assertChartContrast(page, 'mass-balance critical')
+        await payload.fill('100')
+        await payload.blur()
+      }
 
       const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
       await fuel.getByLabel('Planning method').selectOption('direct')
       await fuel.getByLabel('Trip Fuel (kg)').fill('20')
       await fuel.scrollIntoViewIfNeeded()
       await fuel.screenshot({ path: `${OUT}/fuel-${theme}-${w}.png` })
+      if (theme === 'dark') await assertDarkContrast(page, 'fuel')
 
       const performance = page.getByRole('region', { name: 'Performance', exact: true })
       const runway = performance.getByRole('form', { name: 'Manual runway', exact: true })
@@ -72,15 +147,27 @@ for (const theme of ['light', 'dark'] as const) {
       await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
       await performance.scrollIntoViewIfNeeded()
       await performance.screenshot({ path: `${OUT}/performance-${theme}-${w}.png` })
+      if (theme === 'dark') {
+        await assertDarkContrast(page, 'performance')
+        const temperature = performance.getByLabel('Temperature (°C)', { exact: true })
+        await temperature.fill('80')
+        await temperature.blur()
+        await expect(performance.getByText('WARN-UI-001').first()).toBeVisible()
+        await assertDarkContrast(page, 'performance warning')
+        await temperature.fill('10')
+        await temperature.blur()
+      }
 
       await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
       const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
       await expect(preview.getByRole('heading', { name: 'M&B results' })).toBeVisible()
       await preview.screenshot({ path: `${OUT}/briefing-pack-${theme}-${w}.png` })
+      if (theme === 'dark') await assertDarkContrast(page, 'briefing pack')
       await page.keyboard.press('Escape')
 
       await page.goto('/weather')
       await shot('weather')
+      if (theme === 'dark') await assertDarkContrast(page, 'weather')
     })
   }
 }

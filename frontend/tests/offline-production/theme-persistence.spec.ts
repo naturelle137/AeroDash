@@ -60,6 +60,21 @@ for (const theme of ['dark', 'light'] as const) {
             return result
           })
           expect(colors[0]).toBe(colors[1])
+          const buttons = await preview.locator('.mb-print-controls button:visible').evaluateAll(elements => elements.map(element => {
+            const { x, y, width, height } = element.getBoundingClientRect()
+            return { x, y, width, height }
+          }))
+          for (let i = 0; i < buttons.length; i++) {
+            for (const other of buttons.slice(i + 1)) {
+              const box = buttons[i]!
+              expect(box.x + box.width <= other.x || other.x + other.width <= box.x || box.y + box.height <= other.y || other.y + other.height <= box.y).toBe(true)
+            }
+          }
+          const chartColors = await preview.locator('.cg-chart').evaluate(element => [
+            getComputedStyle(element).getPropertyValue('--chart-label').trim(),
+            getComputedStyle(document.documentElement).getPropertyValue('--chart-label').trim(),
+          ])
+          expect(chartColors[0]).toBe(chartColors[1])
         }
         if (theme === 'dark' && !offline && (info.project.name === 'chromium-390' || info.project.name === 'chromium-1440')) {
           await reopened.screenshot({ path: `../docs/pr-artifacts/agent-8899/${info.project.name}-${route.slice(1)}.png`, fullPage: true })
