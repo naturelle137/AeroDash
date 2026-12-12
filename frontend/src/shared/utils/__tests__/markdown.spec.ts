@@ -18,7 +18,7 @@ describe.each([
   })
 
   it('anchors the notification reference and keeps every code row', () => {
-    expect(blocks.some((b) => b.kind === 'heading' && b.id === 'section-7')).toBe(true)
+    expect(blocks.some((b) => b.kind === 'heading' && b.id === 'section-11')).toBe(true)
     const table = blocks.find((b) => b.kind === 'table')
     expect(table?.kind === 'table' && table.rows.length).toBe(source.match(/^\| `/gm)?.length)
     expect(table?.kind === 'table' && table.rows.every((r) => r.length === table.head.length)).toBe(true)

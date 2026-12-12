@@ -188,13 +188,13 @@ async function onUnlock(): Promise<void> {
   cursor: not-allowed;
 }
 .app-lock__btn--danger {
-  border-color: var(--color-danger, #b91c1c);
-  background: var(--color-danger, #b91c1c);
+  border-color: var(--color-critical, #b91c1c);
+  background: var(--color-critical, #b91c1c);
 }
 .app-lock__warn {
   margin: 0.5rem 0;
   font-weight: 600;
-  color: var(--color-danger, #b91c1c);
+  color: var(--color-critical, #b91c1c);
 }
 .app-lock__note,
 .app-lock__forgot p {

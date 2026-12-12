@@ -12,7 +12,7 @@ When(
   async ({ page }, registration: string, width: number) => {
     await page.setViewportSize({ width, height: 900 })
     await page.getByRole('button', { name: `Edit ${registration}`, exact: true }).click()
-    await page.getByLabel('POH Mass Unit').selectOption('lb')
+    await page.getByLabel('POH Mass Unit', { exact: true }).selectOption('lb')
     await page.getByRole('button', { name: 'Change unit, keep numbers', exact: true }).click()
     await expect(page.getByText('Unsaved changes')).toBeVisible()
   },
@@ -43,7 +43,7 @@ When('the pilot chooses to discard the changes', async ({ page }) => {
 Then('the pilot is still editing the aircraft', async ({ page }) => {
   await expect(exitDialog(page)).toHaveCount(0)
   await expect(page).toHaveURL(/\/edit$/)
-  await expect(page.getByLabel('POH Mass Unit')).toHaveValue('lb')
+  await expect(page.getByLabel('POH Mass Unit', { exact: true })).toHaveValue('lb')
 })
 
 Then('the pilot has left the aircraft editor', async ({ page }) => {

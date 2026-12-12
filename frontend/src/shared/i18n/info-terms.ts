@@ -7,6 +7,50 @@ export interface InfoTerm {
 
 // Generic definitions only: no aircraft values, no operational advice.
 export const INFO_TERMS = {
+  performanceProfile: {
+    en: { label: 'Aircraft profile', explanation: 'Select the saved aircraft profile whose POH/AFM tables feed the lookup. The lookup uses a snapshot of that profile. A draft profile must be reviewed and verified in Fleet before computation.' },
+    de: { label: 'Flugzeugprofil', explanation: 'Das gespeicherte Flugzeugprofil wählen, dessen POH/AFM-Tabellen in die Abfrage eingehen. Die Abfrage nutzt einen Snapshot dieses Profils. Ein Entwurfsprofil muss vor der Berechnung in der Flotte geprüft und verifiziert werden.' },
+  },
+  lookupMass: {
+    en: { label: 'Lookup mass', explanation: 'Enter one aircraft mass in kg. The same mass is used for the takeoff and the landing tables. Check it against your loading and the POH/AFM.' },
+    de: { label: 'Abfragemasse', explanation: 'Eine Flugzeugmasse in kg eingeben. Dieselbe Masse wird für die Start- und die Landetabellen verwendet. Sie anhand der Beladung und des POH/AFM prüfen.' },
+  },
+  tableRanges: {
+    en: { label: 'Supported table ranges', explanation: 'These are the mass, pressure altitude and temperature ranges covered by the profile tables. Inside the ranges the lookup interpolates. Slightly beyond the upper end (worse conditions) it may extrapolate by a small fixed limit with a distance penalty; this is flagged and needs your acknowledgement. Below the lower end it never gives a benefit and uses the table minimum. Further out, the lookup is blocked.' },
+    de: { label: 'Unterstützte Tabellenbereiche', explanation: 'Dies sind die Bereiche für Masse, Druckhöhe und Temperatur, die die Profiltabellen abdecken. Innerhalb der Bereiche wird interpoliert. Knapp oberhalb des oberen Endes (schlechtere Bedingungen) kann mit einer kleinen festen Grenze und einem Streckenzuschlag extrapoliert werden; das wird gekennzeichnet und muss von Ihnen bestätigt werden. Unterhalb des unteren Endes gibt es nie einen Vorteil, es gilt das Tabellenminimum. Weiter außerhalb wird die Abfrage blockiert.' },
+  },
+  weatherVerify: {
+    en: { label: 'Weather verification', explanation: 'Tick the box once you have checked the entered value yourself against your weather source. It is your own check and does not validate the source or the data.' },
+    de: { label: 'Wetterprüfung', explanation: 'Das Kästchen setzen, sobald der eingegebene Wert selbst mit der Wetterquelle abgeglichen wurde. Es ist die eigene Prüfung und bestätigt weder die Quelle noch die Daten.' },
+  },
+  pohMassUnit: {
+    en: { label: 'POH mass unit', explanation: 'Select the mass unit used in the POH/AFM weight and balance section. Changing the unit does not convert entered numbers; check them against the source.' },
+    de: { label: 'POH-Masseneinheit', explanation: 'Die Masseneinheit aus dem Abschnitt Masse und Schwerpunkt des POH/AFM wählen. Ein Einheitenwechsel rechnet eingegebene Zahlen nicht um; diese anhand der Quelle prüfen.' },
+  },
+  pohArmUnit: {
+    en: { label: 'POH arm unit', explanation: 'Select the arm and CG length unit used in the POH/AFM weight and balance section. Changing the unit does not convert entered numbers; check them against the source.' },
+    de: { label: 'POH-Hebelarmeinheit', explanation: 'Die Längeneinheit für Hebelarme und Schwerpunkt aus dem Abschnitt Masse und Schwerpunkt des POH/AFM wählen. Ein Einheitenwechsel rechnet eingegebene Zahlen nicht um; diese anhand der Quelle prüfen.' },
+  },
+  referenceDatum: {
+    en: { label: 'Reference datum', explanation: 'The reference datum is the reference plane from which arms are measured. Copy its description and location from the POH/AFM or weighing report.' },
+    de: { label: 'Bezugsebene', explanation: 'Die Bezugsebene ist die Ebene, von der aus Hebelarme gemessen werden. Beschreibung und Lage aus dem POH/AFM oder Wägebericht übernehmen.' },
+  },
+  stationArm: {
+    en: { label: 'Station arm', explanation: 'The station arm is its distance from the reference datum. Copy the signed arm or applicable lookup data from the POH/AFM.' },
+    de: { label: 'Stationshebelarm', explanation: 'Der Stationshebelarm ist der Abstand von der Bezugsebene. Den Hebelarm mit Vorzeichen oder die zugehörigen Tabellenwerte aus dem POH/AFM übernehmen.' },
+  },
+  stationUnit: {
+    en: { label: 'Station unit', explanation: 'Select the mass or fuel volume unit used for this station in the POH/AFM or tank source. Changing it does not convert entered quantities.' },
+    de: { label: 'Stationseinheit', explanation: 'Die für diese Station im POH/AFM oder in der Tankquelle verwendete Masse- oder Kraftstoffvolumeneinheit wählen. Ein Wechsel rechnet eingegebene Mengen nicht um.' },
+  },
+  passengerWeight: {
+    en: { label: 'Passenger standard weight', explanation: 'This is a reusable passenger weight, not a measured load. Choose an appropriate weight and check the POH/AFM; existing loads do not change.' },
+    de: { label: 'Passagierstandardgewicht', explanation: 'Dies ist ein wiederverwendbares Passagiergewicht und keine gemessene Beladung. Ein geeignetes Gewicht wählen und das POH/AFM prüfen; bestehende Beladungen ändern sich nicht.' },
+  },
+  profileSignoff: {
+    en: { label: 'Profile sign-off', explanation: 'Sign-off records who checked the profile, the POH/AFM revision and the date. Compare the profile with the aircraft documentation and weighing report before signing.' },
+    de: { label: 'Profilbestätigung', explanation: 'Die Bestätigung erfasst, wer das Profil geprüft hat, die POH/AFM-Revision und das Datum. Vor der Bestätigung das Profil mit den Flugzeugunterlagen und dem Wägebericht vergleichen.' },
+  },
   overallStatus: {
     en: { label: 'Notification summary', explanation: 'Advisory only. This summary is not flight approval or a flight-suitability verdict. The overall status is No-Go while a CRITICAL notification is active and Caution while only WARNING notifications are active; it never shows a favourable verdict, and no status does not mean the flight is safe. Unavailable assessments are checks that could not be made. Wind limits are compared only for an entered wind and stored aircraft limits. Other limitations may be shown in each section.' },
     de: { label: 'Hinweisübersicht', explanation: 'Nur zur Information. Diese Übersicht ist keine Flugfreigabe und kein Urteil über die Flugtauglichkeit. Der Gesamtstatus ist „No-Go“, solange ein CRITICAL-Hinweis aktiv ist, und „Caution“ (Vorsicht), solange nur WARNING-Hinweise aktiv sind; ein günstiges Urteil wird nie angezeigt, und ein fehlender Status bedeutet nicht, dass der Flug sicher ist. Nicht verfügbare Bewertungen (unavailable) sind Prüfungen, die nicht durchgeführt werden konnten. Windgrenzen werden nur für einen eingegebenen Wind und im Flugzeugprofil gespeicherte Grenzen verglichen. Weitere Einschränkungen können in den einzelnen Abschnitten stehen.' },
@@ -329,6 +373,26 @@ export const INFO_TERMS = {
   windLimitsSummary: {
     en: { label: 'Demonstrated and limit wind', explanation: 'A demonstrated wind value is the highest wind shown in certification flight testing and is advisory. A limit is a limitation stated in the POH/AFM. This summary lists the stored values for manual comparison with the reported wind; gusts are not assessed here. The POH/AFM remains authoritative.' },
     de: { label: 'Demonstrierter Wind und Windgrenze', explanation: 'Ein demonstrierter Windwert ist der höchste in der Zulassungsflugerprobung gezeigte Wind und gilt als Hinweis. Eine Grenze ist eine im Flughandbuch (POH/AFM) genannte Betriebsgrenze. Diese Übersicht listet die gespeicherten Werte zum manuellen Vergleich mit dem gemeldeten Wind; Böen werden hier nicht bewertet. Das Flughandbuch (POH/AFM) bleibt maßgeblich.' },
+  },
+  tripDistance: {
+    en: { label: 'Trip distance', explanation: 'Distance of the planned trip in the unit chosen next to it. With the ground speed it gives the trip time shown below; the result is only a helper value.' },
+    de: { label: 'Streckenlänge', explanation: 'Länge der geplanten Strecke in der daneben gewählten Einheit. Zusammen mit der Geschwindigkeit über Grund ergibt sie die darunter angezeigte Flugzeit; das Ergebnis ist nur ein Hilfswert.' },
+  },
+  tripGroundSpeed: {
+    en: { label: 'Planned ground speed', explanation: 'Your own planned speed over the ground in the unit chosen next to it. AeroDash does not correct it for wind and does not derive it from the aircraft profile.' },
+    de: { label: 'Geplante Geschwindigkeit über Grund', explanation: 'Die selbst geplante Geschwindigkeit über Grund in der daneben gewählten Einheit. AeroDash korrigiert sie nicht um den Wind und leitet sie nicht aus dem Flugzeugprofil ab.' },
+  },
+  tripTimeApply: {
+    en: { label: 'Apply trip time', explanation: 'The helper divides distance by ground speed and rounds the minutes up. The result fills the duration field only when you press the button; typing a duration yourself never changes the helper entries. No wind correction is applied.' },
+    de: { label: 'Flugzeit übernehmen', explanation: 'Die Hilfe teilt die Strecke durch die Geschwindigkeit über Grund und rundet die Minuten auf. Das Ergebnis wird nur beim Drücken der Schaltfläche in das Dauerfeld übernommen; eine selbst eingegebene Dauer ändert die Hilfseingaben nie. Es erfolgt keine Windkorrektur.' },
+  },
+  unitPreferences: {
+    en: { label: 'Unit preferences', explanation: 'A preference sets only the unit of an entry that is still empty. A value you have typed converts only through its own unit selector. Calculation stays in the entered or source units.' },
+    de: { label: 'Einheitenvorgaben', explanation: 'Eine Vorgabe bestimmt nur die Einheit eines noch leeren Eintrags. Ein eingetippter Wert wird nur über seine eigene Einheitenauswahl umgerechnet. Die Berechnung bleibt in den eingegebenen bzw. Quelleneinheiten.' },
+  },
+  manualConfiguration: {
+    en: { label: 'Applicable manual configuration', explanation: 'Choose the configuration of the aircraft manual that applies to this flight. A manual-based correction source is assessed only when it matches your choice; with unknown or other configuration, those sources stay unconfirmed.' },
+    de: { label: 'Anwendbare Handbuchkonfiguration', explanation: 'Die Konfiguration des Flughandbuchs wählen, die für diesen Flug gilt. Eine handbuchbasierte Korrekturquelle wird nur bewertet, wenn sie zu Ihrer Auswahl passt; bei unbekannter oder anderer Konfiguration bleiben diese Quellen unbestätigt.' },
   },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 

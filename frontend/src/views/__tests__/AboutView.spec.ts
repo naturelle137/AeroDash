@@ -25,8 +25,8 @@ it('links both user guides and their notification references', () => {
   const view = mount(AboutView, { global: { stubs: { RouterLink: RouterLinkStub } } })
   expect(view.findAllComponents(RouterLinkStub).map((link) => link.props('to'))).toEqual([
     '/help',
-    '/help#section-7',
+    '/help#section-11',
     '/help?lang=de',
-    '/help?lang=de#section-7',
+    '/help?lang=de#section-11',
   ])
 })

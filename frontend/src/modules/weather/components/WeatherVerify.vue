@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { useWeatherInputsStore, type VerifyField } from '../stores/weather-inputs.store'
 
 const props = defineProps<{ field: VerifyField; label: string }>()
@@ -7,12 +8,14 @@ const source = props.field === 'windDirection' || props.field === 'windSpeed' ||
 </script>
 
 <template>
-  <label v-if="(source === 'wind' ? weather.windFieldSource(field as 'windDirection' | 'windSpeed' | 'gustSpeed') : weather.sourceOf(source)) && (field !== 'gustSpeed' || weather.wind.gustSpeed.trim()) && (field !== 'windDirection' || weather.wind.windDirection.trim())" class="verify">
-    <input v-model="weather.verified[field]" type="checkbox" /> Verify {{ label }}
-  </label>
+  <div v-if="(source === 'wind' ? weather.windFieldSource(field as 'windDirection' | 'windSpeed' | 'gustSpeed') : weather.sourceOf(source)) && (field !== 'gustSpeed' || weather.wind.gustSpeed.trim()) && (field !== 'windDirection' || weather.wind.windDirection.trim())" class="verify">
+    <label><input v-model="weather.verified[field]" type="checkbox" /> Verify {{ label }}</label>
+    <InfoPopover term="weatherVerify" :context="`Verify ${label}`" />
+  </div>
 </template>
 
 <style scoped>
-.verify { min-height: 44px; display: flex; align-items: center; gap: .5rem; overflow-wrap: anywhere; }
+.verify { min-height: 44px; display: flex; align-items: center; gap: .25rem; }
+.verify label { display: flex; align-items: center; gap: .5rem; min-height: 44px; overflow-wrap: anywhere; }
 .verify input { width: 24px; height: 24px; flex: none; }
 </style>

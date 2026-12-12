@@ -98,6 +98,7 @@
 
     <div class="field-group">
       <label :for="`${sectionId}-sourceUnit`">POH Mass Unit</label>
+      <InfoPopover term="pohMassUnit" />
       <select
         :id="`${sectionId}-sourceUnit`"
         :value="declared?.massUnit ?? ''"
@@ -116,6 +117,7 @@
 
     <div class="field-group">
       <label :for="`${sectionId}-armUnit`">POH Arm Unit</label>
+      <InfoPopover term="pohArmUnit" />
       <select
         :id="`${sectionId}-armUnit`"
         :value="declared?.armUnit ?? ''"
@@ -143,6 +145,7 @@
 
     <div class="field-group">
       <label :for="`${sectionId}-refDatumDesc`">Reference Datum — Description</label>
+      <InfoPopover term="referenceDatum" context="Description" />
       <input
         :id="`${sectionId}-refDatumDesc`"
         :value="local.referenceDatumDescription"
@@ -156,6 +159,7 @@
 
     <div class="field-group">
       <label :for="`${sectionId}-refDatumLoc`">Reference Datum — Location</label>
+      <InfoPopover term="referenceDatum" context="Location" />
       <input
         :id="`${sectionId}-refDatumLoc`"
         :value="local.referenceDatumLocation"
@@ -169,6 +173,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AircraftModelSelector from './AircraftModelSelector.vue'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
 import { sourceUnitProblem } from '@/core/logic/unit-normalization'

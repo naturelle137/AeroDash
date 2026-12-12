@@ -5,9 +5,9 @@ import { RouterLink } from 'vue-router'
 <template>
   <ul class="help-links">
     <li><RouterLink to="/help">User guide</RouterLink></li>
-    <li><RouterLink to="/help#section-7">Notification reference</RouterLink></li>
+    <li><RouterLink to="/help#section-11">Notification reference</RouterLink></li>
     <li lang="de"><RouterLink to="/help?lang=de">Benutzerhandbuch</RouterLink></li>
-    <li lang="de"><RouterLink to="/help?lang=de#section-7">Benachrichtigungsreferenz</RouterLink></li>
+    <li lang="de"><RouterLink to="/help?lang=de#section-11">Benachrichtigungsreferenz</RouterLink></li>
   </ul>
 </template>
 

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.6-alpha] - 2026-12-12
+
+### Added
+
+- Fleet profiles explain source units, reference datum, station arm, passenger weights and sign-off with contextual help.
+- The EN/DE user guide covers New preparation with undo, theme, language and the error screen.
+
+### Fixed
+
+- Weighing report fields stack on narrow screens so date values are no longer clipped; Fleet list, wizard and editor are checked at 320–1024 px.
+- The header connectivity popover stays inside the screen at 320 px; Help, Home, About, Privacy and Contribute no longer scroll sideways at 320–1024 px.
+
+### Engineering
+
+- User journey UJ-H-001 links to its browser evidence.
+
 ## [0.7.5-alpha] - 2026-12-11
 
 ### Added

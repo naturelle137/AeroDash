@@ -154,7 +154,7 @@ When(
 async function addFuelTank(page: Page): Promise<void> {
   await page.getByRole('button', { name: '+ Add Fuel Tank' }).click()
   const row = page.locator('.load-point-row').last()
-  await row.getByLabel('Arm').fill('1.1')
+  await row.getByLabel(/^Arm(?: \([^)]+\))?$/).fill('1.1')
   await row.getByRole('textbox', { name: 'Unusable Fuel' }).fill('2')
 }
 
@@ -176,7 +176,7 @@ When(
     const nameInput = lastRow.getByLabel('Station Name')
     await nameInput.fill(name)
 
-    const armInput = lastRow.getByLabel('Arm')
+    const armInput = lastRow.getByLabel(/^Arm(?: \([^)]+\))?$/)
     await armInput.clear()
     await armInput.fill(arm)
     await armInput.dispatchEvent('input')
@@ -312,7 +312,7 @@ Then(
   'the arm field for station {string} retains the value {string}',
   async ({ page }, stationName: string, expected: string) => {
     const row = await stationRowNamed(page, stationName)
-    await expect(row.getByLabel('Arm')).toHaveValue(expected)
+    await expect(row.getByLabel(/^Arm(?: \([^)]+\))?$/)).toHaveValue(expected)
   },
 )
 
@@ -350,7 +350,7 @@ Then(
     await expect(page.getByLabel('BEM')).toHaveValue(String(bem))
     await expect(page.getByLabel('Empty CG')).toHaveValue(String(emptyCg))
     const row = await stationRowNamed(page, stationName)
-    await expect(row.getByLabel('Arm')).toHaveValue(String(arm))
+    await expect(row.getByLabel(/^Arm(?: \([^)]+\))?$/)).toHaveValue(String(arm))
   },
 )
 
@@ -419,7 +419,7 @@ export async function completeWizardFlow(
   await page.getByRole('button', { name: '+ Add Load Station' }).click()
   const firstRow = page.locator('.load-point-row').first()
   await firstRow.getByLabel('Station Name').fill(aircraft.seatStationName)
-  const armInput = firstRow.getByLabel('Arm')
+  const armInput = firstRow.getByLabel(/^Arm(?: \([^)]+\))?$/)
   await armInput.clear()
   await armInput.fill(aircraft.seatStationArm)
   await armInput.dispatchEvent('input')
