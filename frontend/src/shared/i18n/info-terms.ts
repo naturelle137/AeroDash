@@ -7,6 +7,34 @@ export interface InfoTerm {
 
 // Generic definitions only: no aircraft values, no operational advice.
 export const INFO_TERMS = {
+  pohMassUnit: {
+    en: { label: 'POH mass unit', explanation: 'Select the mass unit used in the POH/AFM weight and balance section. Changing the unit does not convert entered numbers; check them against the source.' },
+    de: { label: 'POH-Masseneinheit', explanation: 'Die Masseneinheit aus dem Abschnitt Masse und Schwerpunkt des POH/AFM wählen. Ein Einheitenwechsel rechnet eingegebene Zahlen nicht um; diese anhand der Quelle prüfen.' },
+  },
+  pohArmUnit: {
+    en: { label: 'POH arm unit', explanation: 'Select the arm and CG length unit used in the POH/AFM weight and balance section. Changing the unit does not convert entered numbers; check them against the source.' },
+    de: { label: 'POH-Hebelarmeinheit', explanation: 'Die Längeneinheit für Hebelarme und Schwerpunkt aus dem Abschnitt Masse und Schwerpunkt des POH/AFM wählen. Ein Einheitenwechsel rechnet eingegebene Zahlen nicht um; diese anhand der Quelle prüfen.' },
+  },
+  referenceDatum: {
+    en: { label: 'Reference datum', explanation: 'The reference datum is the reference plane from which arms are measured. Copy its description and location from the POH/AFM or weighing report.' },
+    de: { label: 'Bezugsebene', explanation: 'Die Bezugsebene ist die Ebene, von der aus Hebelarme gemessen werden. Beschreibung und Lage aus dem POH/AFM oder Wägebericht übernehmen.' },
+  },
+  stationArm: {
+    en: { label: 'Station arm', explanation: 'The station arm is its distance from the reference datum. Copy the signed arm or applicable lookup data from the POH/AFM.' },
+    de: { label: 'Stationshebelarm', explanation: 'Der Stationshebelarm ist der Abstand von der Bezugsebene. Den Hebelarm mit Vorzeichen oder die zugehörigen Tabellenwerte aus dem POH/AFM übernehmen.' },
+  },
+  stationUnit: {
+    en: { label: 'Station unit', explanation: 'Select the mass or fuel volume unit used for this station in the POH/AFM or tank source. Changing it does not convert entered quantities.' },
+    de: { label: 'Stationseinheit', explanation: 'Die für diese Station im POH/AFM oder in der Tankquelle verwendete Masse- oder Kraftstoffvolumeneinheit wählen. Ein Wechsel rechnet eingegebene Mengen nicht um.' },
+  },
+  passengerWeight: {
+    en: { label: 'Passenger standard weight', explanation: 'This is a reusable passenger weight, not a measured load. Choose an appropriate weight and check the POH/AFM; existing loads do not change.' },
+    de: { label: 'Passagierstandardgewicht', explanation: 'Dies ist ein wiederverwendbares Passagiergewicht und keine gemessene Beladung. Ein geeignetes Gewicht wählen und das POH/AFM prüfen; bestehende Beladungen ändern sich nicht.' },
+  },
+  profileSignoff: {
+    en: { label: 'Profile sign-off', explanation: 'Sign-off records who checked the profile, the POH/AFM revision and the date. Compare the profile with the aircraft documentation and weighing report before signing.' },
+    de: { label: 'Profilbestätigung', explanation: 'Die Bestätigung erfasst, wer das Profil geprüft hat, die POH/AFM-Revision und das Datum. Vor der Bestätigung das Profil mit den Flugzeugunterlagen und dem Wägebericht vergleichen.' },
+  },
   overallStatus: {
     en: { label: 'Notification summary', explanation: 'Advisory only. This summary is not flight approval or a flight-suitability verdict. The overall status is No-Go while a CRITICAL notification is active and Caution while only WARNING notifications are active; it never shows a favourable verdict, and no status does not mean the flight is safe. Unavailable assessments are checks that could not be made. Wind limits are compared only for an entered wind and stored aircraft limits. Other limitations may be shown in each section.' },
     de: { label: 'Hinweisübersicht', explanation: 'Nur zur Information. Diese Übersicht ist keine Flugfreigabe und kein Urteil über die Flugtauglichkeit. Der Gesamtstatus ist „No-Go“, solange ein CRITICAL-Hinweis aktiv ist, und „Caution“ (Vorsicht), solange nur WARNING-Hinweise aktiv sind; ein günstiges Urteil wird nie angezeigt, und ein fehlender Status bedeutet nicht, dass der Flug sicher ist. Nicht verfügbare Bewertungen (unavailable) sind Prüfungen, die nicht durchgeführt werden konnten. Windgrenzen werden nur für einen eingegebenen Wind und im Flugzeugprofil gespeicherte Grenzen verglichen. Weitere Einschränkungen können in den einzelnen Abschnitten stehen.' },

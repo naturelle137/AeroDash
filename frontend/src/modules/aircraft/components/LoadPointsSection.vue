@@ -42,6 +42,7 @@
       <div class="row-grid">
         <div class="field-group">
           <label :for="`${sectionId}-arm-${idx}`">Arm{{ unitSuffix(units?.arm) }}</label>
+          <InfoPopover term="stationArm" :context="`Station ${idx + 1}`" />
           <DecimalInput
             :id="`${sectionId}-arm-${idx}`"
             :key="lp.armLookup.length > 0 ? 'table' : 'single'"
@@ -95,6 +96,7 @@
 
         <div class="field-group">
           <label :for="`${sectionId}-unit-${idx}`">Unit</label>
+          <InfoPopover term="stationUnit" :context="`Station ${idx + 1}`" />
           <select
             :id="`${sectionId}-unit-${idx}`"
             :value="lp.unit"
