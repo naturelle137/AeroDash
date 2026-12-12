@@ -102,7 +102,9 @@ const emit = defineEmits<{
   min-height: 44px;
 }
 .checkbox-row input {
-  width: 1.25rem;
-  height: 1.25rem;
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  margin: 0;
 }
 </style>
