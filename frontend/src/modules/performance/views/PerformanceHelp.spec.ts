@@ -11,13 +11,17 @@ import PerformanceView from './PerformanceView.vue'
 // REQ-UI-012
 beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
 
-const TERMS = ['performanceProfile', 'lookupMass', 'tableRanges', 'weatherVerify'] as const
+const TERMS = ['performanceProfile', 'lookupMass', 'tableRanges', 'weatherVerify', 'baseDistances', 'windComponentResult', 'windGustResult'] as const
 
 describe('performance and weather verification help', () => {
   it.each(TERMS)('%s has distinct English and German text without numbers', (id) => {
     expect(INFO_TERMS[id].de.explanation).not.toBe(INFO_TERMS[id].en.explanation)
     expect(INFO_TERMS[id].en.explanation).not.toMatch(/\d/)
     expect(INFO_TERMS[id].de.explanation).not.toMatch(/\d/)
+  })
+
+  it.each(['baseDistances', 'windComponentResult', 'windGustResult', 'overallStatus'] as const)('%s never reads as an approval', (id) => {
+    for (const lang of ['en', 'de'] as const) expect(INFO_TERMS[id][lang].explanation).not.toMatch(/\b(approved|safe to fly|freigegeben)\b/i)
   })
 
   it('does not claim that table ranges are never extrapolated', () => {
