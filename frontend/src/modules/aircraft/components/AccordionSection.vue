@@ -49,6 +49,7 @@ function toggle(): void {
 
 .accordion-header {
   width: 100%;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 0.75rem;
