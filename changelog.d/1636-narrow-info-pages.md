@@ -1,0 +1,1 @@
+- Keep the header connectivity popover inside the viewport at 320 px and check Help, Home, About, Privacy and Contribute for horizontal overflow at 320–1024 px.
