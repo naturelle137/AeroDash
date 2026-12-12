@@ -34,8 +34,8 @@ it('links both user guides from the help area', async () => {
   const view = await mountHome()
   expect(view.findAll('[data-testid="home-help"] a').map((a) => a.attributes('href'))).toEqual([
     '/help',
-    '/help#section-7',
+    '/help#section-11',
     '/help?lang=de',
-    '/help?lang=de#section-7',
+    '/help?lang=de#section-11',
   ])
 })

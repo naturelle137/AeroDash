@@ -44,11 +44,27 @@ Einheiten an den jeweiligen Eingaben wählen und bei jedem Ergebnis kontrolliere
 
 Das **Briefing Pack** öffnen, sobald es verfügbar ist. Aktuellen Stand und Warnungen prüfen; bei Aufforderung ungeprüfte Daten oder eine kleine Sicherheitsmarge bestätigen oder zur Korrektur zurückkehren. Über den Browser drucken oder das lokal erzeugte PDF herunterladen. Änderungen an der Vorbereitung verwerfen eine offene Vorschau: vor Druck oder Download erneut öffnen und prüfen. Das Paket dokumentiert die aktuelle Vorbereitung und ist keine Flugfreigabe. Eine optionale Schülerübergabe dokumentiert keine Freigabe durch einen Fluglehrer.
 
-## 6. Offline und lokale Daten
+## 6. Neue Vorbereitung starten und rückgängig machen
+
+In **Flight Preparation** startet **New preparation** die Vorbereitung für das gewählte Flugzeug neu. Im Demomodus wird die Schaltfläche nicht angezeigt. Mit **Clear and start new** bestätigen oder **Keep entries** wählen. Die Rückfrage nennt, was gelöscht wird: Beladung (zurück auf die POH-Standardwerte), Kraftstoff bzw. Energie, Wetter-, Leistungs- und Windeingaben sowie Bestätigungen. Flugzeug, gespeicherte Piste und Einheiteneinstellungen bleiben erhalten. Eine Leiste **New preparation started** mit **Undo** bleibt 10 Sekunden sichtbar. **Undo** stellt die Eingaben wieder her; abgerufene Berichte, die Vorhersageabfrage und Bestätigungen kommen nicht zurück. Nach dem Schließen der Leiste sind die gelöschten Eingaben weg. Jeden wiederhergestellten Wert prüfen.
+
+## 7. Darstellung wechseln
+
+Die Sonnen- oder Mond-Schaltfläche in der Kopfzeile verwenden (**Switch to dark mode** bzw. **Switch to light mode**). Ohne gespeicherte Wahl folgt die App dem Farbschema des Systems. Die Wahl wird auf diesem Gerät gespeichert. Die Darstellung ändert nur das Aussehen, keine Berechnung und kein Ergebnis.
+
+## 8. Sprache wechseln
+
+Das Handbuch gibt es auf Englisch und Deutsch. Mit dem Link **English** am Anfang dieses Handbuchs wechselt man zur englischen Fassung; dort führt **Deutsch** zurück. Die Infotexte hinter den Info-Schaltflächen folgen der Browsersprache (Deutsch oder Englisch). Die übrige App ist englisch; es gibt keine Spracheinstellung in der App.
+
+## 9. Fehlerbildschirm
+
+Fällt ein Teil der App während der Anzeige aus, ersetzt der Bildschirm **Application Error** ihn. **No results are shown.** Keinem früheren Ergebnis vertrauen. Bereits gespeicherte Daten bleiben auf diesem Gerät; nicht gespeicherte Eingaben können verloren gehen. **Restart Application** lädt die App neu; danach wiederhergestellte Eingaben und Ergebnisse prüfen, bevor man sich darauf verlässt.
+
+## 10. Offline und lokale Daten
 
 Die Anwendung zuerst online laden, damit die Produktionsversion zwischengespeichert wird, und das Flugzeug auf dem Gerät vorhalten. Danach können Vorbereitung sowie Briefing-Druck und PDF offline funktionieren. Wetterabruf benötigt eine Verbindung; offline ist keine aktuelle entfernte Sicherheitsversionsprüfung möglich. Profile, Sitzungsdaten und Einstellungen liegen im Browser auf diesem Gerät; das Löschen des Browserspeichers kann sie entfernen. Vor Löschen oder Gerätewechsel Backups exportieren. Cloud-Synchronisierung ist derzeit nicht verfügbar.
 
-## 7. Benachrichtigungsreferenz
+## 11. Benachrichtigungsreferenz
 
 Benachrichtigungen zeigen einen Code. Die Tabelle nennt jeden Code, den die App anzeigen kann, mit Bedeutung, Auslöser und Prüfmöglichkeiten. Die Schwere steckt im Code (CRIT kritisch, ERR Fehler, WARN Warnung, INFO Information). Eine Benachrichtigung macht ein Ergebnis weder richtig noch gibt sie es frei; mit dem POH/AFM des Flugzeugs und offiziellen Quellen vergleichen.
 

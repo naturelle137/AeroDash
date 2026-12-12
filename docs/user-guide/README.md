@@ -44,11 +44,27 @@ Choose units alongside the relevant entries and check the units shown with every
 
 Open **Briefing Pack** when it is available. Review the current snapshot and warnings; acknowledge unverified data or low safety factor when prompted, or return to correct the inputs. Print with the browser or download the locally generated PDF. Changes to preparation invalidate an open snapshot: reopen and review it before printing or downloading. The pack is a record of the current preparation, not a flight release. An optional student handover label does not record instructor approval.
 
-## 6. Offline and local data
+## 6. Start a new preparation and undo it
+
+In **Flight Preparation**, **New preparation** starts over for the selected aircraft. It is not shown in demo mode. Confirm with **Clear and start new**, or choose **Keep entries**. The confirmation names what is cleared: loads (back to the POH defaults), fuel or energy, weather, performance and wind entries and acknowledgements. The aircraft, the saved runway and unit preferences are kept. A bar **New preparation started** with **Undo** stays for 10 seconds. **Undo** restores the entries; retrieved reports, the forecast lookup and acknowledgements do not come back. After the bar closes, the cleared entries are gone. Check every restored value.
+
+## 7. Switch the theme
+
+Use the sun or moon button in the header (**Switch to dark mode** or **Switch to light mode**). Without a saved choice the app follows the system colour scheme. The choice is saved on this device. The theme changes only the look, not any calculation or result.
+
+## 8. Switch the language
+
+The guide is available in English and German. Use the **Deutsch** link at the top of this guide to read the German version, and **English** in it to return. The information texts behind the info buttons follow the browser language (German or English). The rest of the app is in English; there is no language setting in the app.
+
+## 9. Error screen
+
+If part of the app fails while it is shown, the **Application Error** screen replaces it. **No results are shown.** Do not rely on any earlier result. Data already saved stays on this device; entries not yet saved may be lost. Choose **Restart Application** to reload the app, then check restored entries and results before relying on them.
+
+## 10. Offline and local data
 
 Load the app online first so the production app is cached, and keep the aircraft on the device. Then cached preparation and briefing print/PDF can work offline. Weather retrieval needs connectivity; offline use cannot obtain a fresh remote safety-version check. Aircraft profiles, session data and preferences are stored in the browser on this device; clearing browser storage can remove them. Export backups before clearing data or moving devices. Cloud sync is not currently available.
 
-## 7. Notification reference
+## 11. Notification reference
 
 Notifications show a code. The table lists every code the app can show, with its meaning, when it appears and what you can check. Severity is part of the code (CRIT critical, ERR error, WARN warning, INFO information). A notification does not make a result correct or approve it; compare with the aircraft's POH/AFM and official sources.
 
