@@ -262,9 +262,20 @@ function removeRow(idx: number): void {
   min-width: 0;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 900px) {
   .weighing-report-row {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Two columns leave a date control about 100 px, which clips "dd.mm.yyyy". */
+@media (max-width: 480px) {
+  .weighing-report-row {
+    grid-template-columns: 1fr;
+  }
+
+  .btn-remove-row {
+    justify-self: start;
   }
 }
 
