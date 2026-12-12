@@ -174,7 +174,7 @@ describe('trip time helper preferred units', () => {
 })
 
 describe('trip time helper contextual help', () => {
-  beforeEach(() => setActivePinia(createPinia()))
+  beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
   const buttons = ['Trip distance info', 'Planned ground speed info', 'Apply trip time info']
 
   it.each(['en', 'de'] as const)('explains distance, ground speed and apply in %s', (locale) => {
@@ -195,7 +195,7 @@ describe('trip time helper contextual help', () => {
     }
     expect(wrapper.get('label[for="fe-helper-distance"]').text()).toBe('Trip distance (nm)')
     expect(wrapper.get('label[for="fe-helper-speed"]').text()).toBe('Planned ground speed (kt)')
-    expect(wrapper.get('[data-testid="trip-time-apply"]').text()).toBe('Apply trip time to Planned flight duration (min)')
+    expect(wrapper.get('[data-testid="trip-time-apply"]').text()).toBe('Apply trip time to planned flight duration')
     wrapper.unmount()
   })
 })
