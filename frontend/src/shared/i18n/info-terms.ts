@@ -415,8 +415,8 @@ export const INFO_TERMS = {
     de: { label: 'Drucken und PDF', explanation: 'Drucken und PDF-Download nutzen denselben Snapshot der Vorschau. Jede Änderung einer Eingabe nach dem Öffnen macht ihn ungültig; das Briefing Pack zum Aktualisieren neu öffnen.' },
   },
   briefingUnverified: {
-    en: { label: 'Unverified marking', explanation: 'After you acknowledge, every unverified value is marked [UNVERIFIED] inline in the printout or PDF. Mark all as Verified confirms only the saved manual runway against its entered source; aircraft profiles, weather and estimated results keep their own verification status.' },
-    de: { label: 'Markierung unverifizierter Daten', explanation: 'Nach der Bestätigung wird jeder unverifizierte Wert im Ausdruck oder PDF direkt mit [UNVERIFIED] markiert. Alle als verifiziert markieren bestätigt nur die gespeicherte manuelle Piste gegen ihre eingegebene Quelle; Flugzeugprofile, Wetter und geschätzte Ergebnisse behalten ihren eigenen Verifizierungsstatus.' },
+    en: { label: 'Unverified marking', explanation: 'After you acknowledge, every unverified value is marked [UNVERIFIED] inline in the printout or PDF. Marking the data as verified, where offered, confirms only the saved manual runway against its entered source; aircraft profiles, weather and estimated results keep their own verification status.' },
+    de: { label: 'Markierung unverifizierter Daten', explanation: 'Nach der Bestätigung wird jeder unverifizierte Wert im Ausdruck oder PDF direkt mit [UNVERIFIED] markiert. Eine angebotene Verifizierung bestätigt nur die gespeicherte manuelle Piste gegen ihre eingegebene Quelle; Flugzeugprofile, Wetter und geschätzte Ergebnisse behalten ihren eigenen Verifizierungsstatus.' },
   },
   briefingHandover: {
     en: { label: 'Unapproved handover copy', explanation: 'The copy is labelled unapproved and can carry student and instructor names and a note, all printed as self-declared and unverified. AeroDash does not store these entries and does not record an instructor review or signature.' },
