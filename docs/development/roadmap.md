@@ -4,7 +4,7 @@ AeroDash’s goal is an understandable, aircraft-specific flight preparation wor
 
 ## Milestones and releases
 
-The current release is v0.7.6-alpha, a patch that fits Fleet, Help and information pages to 320 px screens and adds Fleet field help; its publication status is recorded on GitHub.
+The current release is v0.7.7-alpha, a patch that adds contextual help, keeps the chosen theme across sessions and hardens dark-mode, narrow-screen and touch checks; its publication status is recorded on GitHub.
 
 GitHub is the source of truth: [milestones](https://github.com/naturelle137/AeroDash/milestones?state=all) show scope and state, [releases](https://github.com/naturelle137/AeroDash/releases) show what is published. A milestone without open issues is not automatically closed or released. The [changelog](../../CHANGELOG.md) records released and unreleased changes.
 
