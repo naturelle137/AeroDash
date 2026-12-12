@@ -9,6 +9,12 @@ When('I open the synthetic profile verification dialog', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 
+When('the pilot opens the Weather screen', async ({ page }) => {
+  // The mobile bottom navigation does not list Weather, so the route is opened directly.
+  await page.goto('/weather')
+  await expect(page.getByRole('main').last()).toBeVisible()
+})
+
 When('I switch pressure altitude methods using their labels and keyboard', async ({ page }) => {
   const direct = page.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true })
   const derived = page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true })
