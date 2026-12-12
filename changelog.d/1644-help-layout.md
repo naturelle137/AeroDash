@@ -1,0 +1,1 @@
+- Verify contextual help does not overlap controls at supported screen widths.

@@ -463,7 +463,7 @@ const themeLabel = computed(() =>
   gap: var(--space-4);
   padding: var(--space-2) var(--space-4);
   background: var(--color-info, #1d4ed8);
-  color: #fff;
+  color: var(--color-on-info, #fff);
   font-size: var(--text-sm);
   z-index: 150; /* above main content (scrolls under banner) but below header (z-index 200) */
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
@@ -536,7 +536,7 @@ const themeLabel = computed(() =>
   width: 100%;
   padding: var(--space-8);
   background: var(--color-surface);
-  border: 2px solid var(--color-danger, #dc2626);
+  border: 2px solid var(--color-critical, #dc2626);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   text-align: center;
@@ -550,7 +550,7 @@ const themeLabel = computed(() =>
 .version-blocked-screen__title {
   font-size: var(--text-xl);
   font-weight: 700;
-  color: var(--color-danger, #dc2626);
+  color: var(--color-critical, #dc2626);
   margin: 0 0 var(--space-4);
 }
 
