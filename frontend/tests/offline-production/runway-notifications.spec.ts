@@ -70,7 +70,7 @@ test('current phase notifications and runway comparisons survive cached offline 
   await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
-  await perf.getByLabel('Applicable manual configuration').selectOption('s9')
+  await perf.getByRole('combobox', { name: 'Applicable manual configuration' }).selectOption('s9')
   for (const phase of ['Takeoff', 'Landing']) {
     const result = perf.getByRole('region', { name: `${phase} corrected distances` })
     await expect(result).toContainText('Enter the headwind component')
@@ -174,7 +174,7 @@ test('current phase notifications and runway comparisons survive cached offline 
   await expect(partialPack).toContainText('Runway slope -1 % was not applied')
   await expect(partialPack).toContainText('Runway slope 1 % was not applied')
   await page.keyboard.press('Escape')
-  await perf.getByLabel('Applicable manual configuration').selectOption('')
+  await perf.getByRole('combobox', { name: 'Applicable manual configuration' }).selectOption('')
   await page.locator(`#performance-landing-headwind`).fill('0')
   const unsupportedLanding = perf.getByRole('region', { name: 'Landing corrected distances' })
   await expect(unsupportedLanding).toContainText('Wind component 0 kt was not applied')
@@ -193,7 +193,7 @@ test('current phase notifications and runway comparisons survive cached offline 
   await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('Wind component 0 kt was not applied')
   await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('Do not use this comparison for runway assessment')
   await page.keyboard.press('Escape')
-  await perf.getByLabel('Applicable manual configuration').selectOption('s9')
+  await perf.getByRole('combobox', { name: 'Applicable manual configuration' }).selectOption('s9')
   for (const phase of ['Takeoff', 'Landing']) {
     await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('0')
     await page.locator(`#performance-${phase.toLowerCase()}-slope`).fill('0')

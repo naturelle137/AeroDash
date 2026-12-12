@@ -7,6 +7,7 @@ import { syntheticFuelContext } from '../services/synthetic-fuel.fixture'
 import { useElectricPlanning } from '../services/use-electric-planning'
 import { useUnitPreferencesStore } from '@/modules/performance/stores/unit-preferences.store'
 import { useFuelPlanning } from '../services/use-fuel-planning'
+import { infoTerm } from '@/shared/i18n/info-terms'
 import FuelEnduranceCard from './FuelEnduranceCard.vue'
 import ElectricEnergyCard from './ElectricEnergyCard.vue'
 
@@ -169,5 +170,32 @@ describe('trip time helper preferred units', () => {
     electric.tripHelper.restore()
     expect(electric.tripHelper.distanceUnit.value).toBe('km')
     expect(electric.tripHelper.speedUnit.value).toBe('kt')
+  })
+})
+
+describe('trip time helper contextual help', () => {
+  beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
+  const buttons = ['Trip distance info', 'Planned ground speed info', 'Apply trip time info']
+
+  it.each(['en', 'de'] as const)('explains distance, ground speed and apply in %s', (locale) => {
+    expect(infoTerm('tripDistance', locale).explanation).not.toBe('')
+    expect(infoTerm('tripGroundSpeed', locale).explanation).not.toBe('')
+    expect(infoTerm('tripTimeApply', locale).explanation).toMatch(locale === 'en' ? /No wind correction/ : /keine Windkorrektur/)
+    expect(infoTerm('tripTimeApply', 'de').label).not.toBe(infoTerm('tripTimeApply', 'en').label)
+  })
+
+  it('offers a help button per control without changing the control labels', async () => {
+    useMassBalanceStore().loadProfile(AircraftContextSchema.parse(syntheticFuelContext()))
+    const wrapper = mount(FuelEnduranceCard, { props: { planning: useFuelPlanning() }, attachTo: document.body })
+    await wrapper.get('#fe-method').setValue('duration')
+    for (const name of buttons) {
+      const button = wrapper.get(`button[aria-label="${name}"]`)
+      await button.trigger('click')
+      expect(button.attributes('aria-expanded')).toBe('true')
+    }
+    expect(wrapper.get('label[for="fe-helper-distance"]').text()).toBe('Trip distance (nm)')
+    expect(wrapper.get('label[for="fe-helper-speed"]').text()).toBe('Planned ground speed (kt)')
+    expect(wrapper.get('[data-testid="trip-time-apply"]').text()).toBe('Apply trip time to planned flight duration')
+    wrapper.unmount()
   })
 })

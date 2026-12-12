@@ -3,6 +3,7 @@ import { FUEL_VOLUME_LABELS, FUEL_VOLUME_UNITS, LENGTH_UNITS, isLengthUnit, type
 import { TEMPERATURE_UNITS, type TemperatureUnit } from '@/core/domain/units'
 import { TRIP_DISTANCE_UNITS, TRIP_SPEED_UNITS, type TripDistanceUnit, type TripSpeedUnit } from '@/core/logic/trip-time'
 import { WIND_SPEED_UNITS, type WindSpeedUnit } from '@/core/logic/wind-components'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 
@@ -36,6 +37,7 @@ function choose(field: 'fieldElevation' | 'runwayDistance' | 'pressureAltitude',
 <template>
   <fieldset class="unit-preferences" aria-describedby="unit-preferences-origin">
     <legend>Unit preferences</legend>
+    <div><InfoPopover term="unitPreferences" /></div>
     <dl>
       <div><dt>QNH</dt><dd>hPa</dd></div>
     </dl>

@@ -20,7 +20,7 @@ Then('the trip time of {int} minutes is offered and the flight duration is still
 })
 
 When('the pilot applies the trip time', async ({ page }) => {
-  await helper(page).getByRole('button', { name: /Apply trip time/ }).click()
+  await helper(page).getByRole('button', { name: /^Apply trip time to/ }).click()
 })
 
 Then('the flight duration is {int} minutes', async ({ page }, minutes: number) => {
