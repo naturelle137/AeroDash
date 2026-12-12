@@ -11,6 +11,7 @@ import {
   type RunwayFacts,
   type SourceAssessment,
 } from '@/core/logic/performance.correction-sources'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import {
   BLOCKER_MESSAGES,
@@ -101,7 +102,8 @@ function candidatesOf(rows: CorrectionAssessment[]) {
       {{ conditionLabel(runwayFacts.surface.condition) }} (user-entered).</p>
     <p v-else-if="runway.hasUnsavedChanges">The manual runway has unsaved changes. Save it to include its surface condition.</p>
     <p v-else>No saved manual runway. The surface source cannot be matched without a runway condition.</p>
-    <label v-if="profile?.icaoTypeDesignator.trim().toUpperCase() === 'P208'">Applicable manual configuration
+    <div v-if="profile?.icaoTypeDesignator.trim().toUpperCase() === 'P208'" class="config-field">
+    <label>Applicable manual configuration
       <select :value="configuration" @change="emit('update:configuration', ($event.target as HTMLSelectElement).value as ManualConfiguration)">
         <option value="">Unknown or other configuration</option>
         <option value="basic">P2008 JC basic (630 kg)</option>
@@ -109,6 +111,8 @@ function candidatesOf(rows: CorrectionAssessment[]) {
         <option value="s9">P2008 JC Supplement S9 (650 kg, D-EBPN)</option>
       </select>
     </label>
+    <InfoPopover term="manualConfiguration" />
+    </div>
     <button type="button" :disabled="!profile || !ready" @click="assess">Assess correction sources</button>
 
     <section v-if="assessment" aria-label="Correction source assessment" aria-live="polite">
@@ -154,6 +158,8 @@ function candidatesOf(rows: CorrectionAssessment[]) {
 .panel { padding: 1.25rem; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-card); min-width: 0; overflow-wrap: anywhere; }
 h2, h3 { margin: 0 0 .75rem; }
 p { line-height: 1.6; }
+.config-field { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: .25rem; min-width: 0; }
+.config-field > label { flex: 1 1 14rem; min-width: 0; }
 label { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; margin-bottom: .75rem; }
 select { box-sizing: border-box; font: inherit; padding: .75rem; min-height: 44px; width: 100%; min-width: 0; }
 button { font: inherit; padding: .75rem; min-height: 44px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-surface); color: inherit; cursor: pointer; font-weight: 600; }

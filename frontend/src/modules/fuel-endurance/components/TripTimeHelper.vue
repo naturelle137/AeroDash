@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { TRIP_DISTANCE_UNITS, TRIP_SPEED_UNITS } from '@/core/logic/trip-time'
 import type { TripTimeHelper } from '../services/use-trip-time-helper'
@@ -11,7 +12,7 @@ const { distance, distanceUnit, speed, speedUnit, minutes, apply } = props.helpe
   <AdvancedSection summary="Trip time from distance (optional)" :active="!!(distance || speed)">
     <div class="trip-time-helper" role="group" aria-label="Trip time from distance and ground speed">
       <div class="helper-field">
-        <label :for="`${idPrefix}-distance`">Trip distance ({{ distanceUnit }})</label>
+        <div class="label-row"><label :for="`${idPrefix}-distance`">Trip distance ({{ distanceUnit }})</label><InfoPopover term="tripDistance" /></div>
         <div class="with-unit">
           <input :id="`${idPrefix}-distance`" v-model="distance" type="text" inputmode="decimal" />
           <select v-model="distanceUnit" aria-label="Trip distance unit">
@@ -20,7 +21,7 @@ const { distance, distanceUnit, speed, speedUnit, minutes, apply } = props.helpe
         </div>
       </div>
       <div class="helper-field">
-        <label :for="`${idPrefix}-speed`">Planned ground speed ({{ speedUnit }})</label>
+        <div class="label-row"><label :for="`${idPrefix}-speed`">Planned ground speed ({{ speedUnit }})</label><InfoPopover term="tripGroundSpeed" /></div>
         <div class="with-unit">
           <input :id="`${idPrefix}-speed`" v-model="speed" type="text" inputmode="decimal" />
           <select v-model="speedUnit" aria-label="Planned ground speed unit">
@@ -32,7 +33,10 @@ const { distance, distanceUnit, speed, speedUnit, minutes, apply } = props.helpe
         <template v-if="minutes !== null">Trip time: {{ minutes }} min (rounded up)</template>
         <template v-else>Enter distance and ground speed.</template>
       </p>
-      <button type="button" data-testid="trip-time-apply" :disabled="minutes === null" @click="apply">Apply trip time to {{ durationLabel }}</button>
+      <div class="apply-row">
+        <button type="button" data-testid="trip-time-apply" :disabled="minutes === null" @click="apply">Apply trip time to {{ durationLabel }}</button>
+        <InfoPopover term="tripTimeApply" />
+      </div>
     </div>
   </AdvancedSection>
 </template>
@@ -40,6 +44,8 @@ const { distance, distanceUnit, speed, speedUnit, minutes, apply } = props.helpe
 <style scoped>
 .trip-time-helper { grid-column: 1 / -1; display: grid; gap: var(--space-3); min-width: 0; }
 .helper-field { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.label-row, .apply-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); min-width: 0; }
+.apply-row button { flex: 0 1 auto; }
 .with-unit { display: grid; grid-template-columns: 1fr 7rem; gap: var(--space-2); }
 p { margin: 0; line-height: 1.5; }
 input, select, button {
@@ -50,5 +56,5 @@ input, select, button {
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .6; }
 input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-@media (min-width: 768px) { .trip-time-helper { grid-template-columns: 1fr 1fr; } .trip-time-helper > p, .trip-time-helper > button { grid-column: 1 / -1; } button { width: auto; justify-self: start; } }
+@media (min-width: 768px) { .trip-time-helper { grid-template-columns: 1fr 1fr; } .trip-time-helper > p, .trip-time-helper > .apply-row { grid-column: 1 / -1; } button { width: auto; justify-self: start; } }
 </style>
