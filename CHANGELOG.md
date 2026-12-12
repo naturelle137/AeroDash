@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Weather help texts are now available in German as well as English.
 - Opened weather-input help is no longer crossed by the form border.
 - Runway source, ASDA, field elevation, pressure-altitude and fuel-planning help is available in German as well as English.
+- The Fuel & Endurance card shows each fuel warning once, in the warnings block below the results; affected rows keep their warning marker (#1627).
 
 ### Fixed
 

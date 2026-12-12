@@ -110,7 +110,7 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
       <dl v-if="plan">
         <template v-for="row in presentation.rows.filter(r => ['Total endurance', 'Trip fuel', 'Required reserve fuel', 'Trip + reserve fuel', 'Fuel shortfall', 'Remaining after trip + reserve'].includes(r.label))" :key="row.label">
           <dt>{{ row.label }} <InfoPopover v-if="row.label === 'Required reserve fuel'" term="reserveFuel" /></dt>
-          <dd :class="{ warned: row.warnings?.length }">{{ row.value }}{{ row.volume }}<p v-for="warning in row.warnings" :key="warning">{{ warning }}</p></dd>
+          <dd :class="{ warned: row.warnings?.length }">{{ row.value }}{{ row.volume }}</dd>
         </template>
       </dl>
       <section v-if="arrival?.ok" aria-label="Estimated trip arrival" aria-live="polite">
