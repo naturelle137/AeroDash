@@ -84,7 +84,7 @@ When an electric aircraft’s planning entries change, the system shall save the
 
 If the page is left while a local save is pending, then the system shall write that save immediately.
 
-**Status:** Implemented. Tests: `frontend/src/stores/__tests__/session-persistence.store.spec.ts` (debounced save, page leave), `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts` (electric entries, page leave), `stress-invalidation.feature` UJ-STRESS-003.
+**Status:** Implemented. Tests: `frontend/src/stores/__tests__/session-persistence.store.spec.ts` (debounced save, page leave), `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts` (electric entries, page leave), `frontend/tests/e2e/features/phase-b-flight-preparation/stress-invalidation.feature` UJ-STRESS-003.
 
 ### REQ-SYS-014: Erasure of All Personal Data
 
