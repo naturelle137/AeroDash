@@ -8,7 +8,7 @@ Local persistence security tradeoffs and residual-risk ownership: [ADR-015](../a
 
 While no internet connection is available, the system shall support calculations using locally available aircraft and planning data.
 
-**Status:** Implemented. Tests: `frontend/tests/offline-production/offline.spec.ts` (cached preparation offline), `frontend/tests/offline-production/offline-computation-cycle.spec.ts` (aircraft selection, Mass & Balance results and Performance base distances offline; desktop Chromium 390/1440, Pixel 7 Chromium and, with `OFFLINE_WEBKIT=1`, iPhone 13 WebKit emulation, not physical devices).
+**Status:** Implemented. Tests: `frontend/tests/offline-production/offline.spec.ts` (cached preparation offline), `frontend/tests/offline-production/offline-computation-cycle.spec.ts` (aircraft selection, Mass & Balance results and Performance base distances offline; desktop Chromium 390/1440, Pixel 7 Chromium and, with `OFFLINE_WEBKIT=1` (set in CI), iPhone 13 WebKit emulation, not physical devices; CI installs WebKit and publishes screenshots in the `offline-workflow-evidence` artifact).
 
 ### REQ-SYS-002: Portable Storage Format
 
