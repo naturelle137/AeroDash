@@ -7,6 +7,22 @@ export interface InfoTerm {
 
 // Generic definitions only: no aircraft values, no operational advice.
 export const INFO_TERMS = {
+  performanceProfile: {
+    en: { label: 'Aircraft profile', explanation: 'Select the saved aircraft profile whose POH/AFM tables feed the lookup. The lookup uses a snapshot of that profile. A draft profile must be reviewed and verified in Fleet before computation.' },
+    de: { label: 'Flugzeugprofil', explanation: 'Das gespeicherte Flugzeugprofil wählen, dessen POH/AFM-Tabellen in die Abfrage eingehen. Die Abfrage nutzt einen Snapshot dieses Profils. Ein Entwurfsprofil muss vor der Berechnung in der Flotte geprüft und verifiziert werden.' },
+  },
+  lookupMass: {
+    en: { label: 'Lookup mass', explanation: 'Enter one aircraft mass in kg. The same mass is used for the takeoff and the landing tables. Check it against your loading and the POH/AFM.' },
+    de: { label: 'Abfragemasse', explanation: 'Eine Flugzeugmasse in kg eingeben. Dieselbe Masse wird für die Start- und die Landetabellen verwendet. Sie anhand der Beladung und des POH/AFM prüfen.' },
+  },
+  tableRanges: {
+    en: { label: 'Supported table ranges', explanation: 'These are the mass, pressure altitude and temperature ranges covered by the profile tables. An input outside a range blocks the lookup; values are not extrapolated.' },
+    de: { label: 'Unterstützte Tabellenbereiche', explanation: 'Dies sind die Bereiche für Masse, Druckhöhe und Temperatur, die die Profiltabellen abdecken. Eine Eingabe außerhalb eines Bereichs blockiert die Abfrage; es wird nicht extrapoliert.' },
+  },
+  weatherVerify: {
+    en: { label: 'Weather verification', explanation: 'Tick the box once you have checked the entered value yourself against your weather source. It is your own check and does not validate the source or the data.' },
+    de: { label: 'Wetterprüfung', explanation: 'Das Kästchen setzen, sobald der eingegebene Wert selbst mit der Wetterquelle abgeglichen wurde. Es ist die eigene Prüfung und bestätigt weder die Quelle noch die Daten.' },
+  },
   pohMassUnit: {
     en: { label: 'POH mass unit', explanation: 'Select the mass unit used in the POH/AFM weight and balance section. Changing the unit does not convert entered numbers; check them against the source.' },
     de: { label: 'POH-Masseneinheit', explanation: 'Die Masseneinheit aus dem Abschnitt Masse und Schwerpunkt des POH/AFM wählen. Ein Einheitenwechsel rechnet eingegebene Zahlen nicht um; diese anhand der Quelle prüfen.' },
