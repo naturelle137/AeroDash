@@ -14,9 +14,9 @@ Given('the pilot uses a screen {int} pixels wide', async ({ page }, width: numbe
 })
 
 When('the pilot declares the POH units {string} and {string}', async ({ page }, mass: string, arm: string) => {
-  await page.getByLabel('POH Mass Unit').selectOption(mass)
-  await page.getByLabel('POH Arm Unit').selectOption(arm)
-  await page.getByLabel('POH Arm Unit').scrollIntoViewIfNeeded()
+  await page.getByLabel('POH Mass Unit', { exact: true }).selectOption(mass)
+  await page.getByLabel('POH Arm Unit', { exact: true }).selectOption(arm)
+  await page.getByLabel('POH Arm Unit', { exact: true }).scrollIntoViewIfNeeded()
   await shot(page, 'wizard-units')
 })
 
@@ -39,12 +39,12 @@ When('the pilot reopens the aircraft {string} after a reload', async ({ page }, 
 })
 
 Then('the editor shows the POH units {string} and {string}', async ({ page }, mass: string, arm: string) => {
-  await expect(page.getByLabel('POH Mass Unit')).toHaveValue(mass)
-  await expect(page.getByLabel('POH Arm Unit')).toHaveValue(arm)
+  await expect(page.getByLabel('POH Mass Unit', { exact: true })).toHaveValue(mass)
+  await expect(page.getByLabel('POH Arm Unit', { exact: true })).toHaveValue(arm)
 })
 
 When('the pilot picks the arm unit {string}', async ({ page }, arm: string) => {
-  await page.getByLabel('POH Arm Unit').selectOption(arm)
+  await page.getByLabel('POH Arm Unit', { exact: true }).selectOption(arm)
 })
 
 Then('the pilot is asked to confirm that entered numbers are not converted', async ({ page }) => {
