@@ -23,12 +23,12 @@ export default defineConfig({
     })),
     {
       name: 'mobile-chromium',
-      testMatch: ['offline.spec.ts', 'briefing-pack.spec.ts', 'offline-computation-cycle.spec.ts'],
+      testMatch: ['offline.spec.ts', 'briefing-pack.spec.ts', 'offline-computation-cycle.spec.ts', 'theme-persistence.spec.ts'],
       use: { ...devices['Pixel 7'] },
     },
     ...(process.env.OFFLINE_WEBKIT === '1' ? [{
       name: 'mobile-webkit',
-      testMatch: ['offline.spec.ts', 'briefing-pack.spec.ts', 'offline-computation-cycle.spec.ts'],
+      testMatch: ['offline.spec.ts', 'briefing-pack.spec.ts', 'offline-computation-cycle.spec.ts', 'theme-persistence.spec.ts'],
       // Software-rendered WebKit on CI runs these flows 3-5x slower than Chromium.
       timeout: 240_000,
       use: { ...devices['iPhone 13'] },

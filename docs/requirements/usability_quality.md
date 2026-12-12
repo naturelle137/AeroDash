@@ -6,13 +6,13 @@
 
 The system shall provide touch-friendly input controls (steppers, sliders, or large hit targets) for all numerical data entry fields.
 
-**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.touch-targets.spec.ts` (Mass & Balance station inputs) and `frontend/src/modules/performance/components/numeric-inputs.touch-targets.spec.ts` (Performance and Fuel/Energy inputs), and `frontend/src/modules/export/briefing-pack.touch-targets.spec.ts` (Fuel, Weather, Airport runway entry, Briefing Pack actions and info popovers); all assert a 44 px minimum hit target.
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.touch-targets.spec.ts` (Mass & Balance station inputs) and `frontend/src/modules/performance/components/numeric-inputs.touch-targets.spec.ts` (Performance and Fuel/Energy inputs), and `frontend/src/modules/export/briefing-pack.touch-targets.spec.ts` (Fuel, Weather, Airport runway entry, Briefing Pack actions and info popovers); all assert a 44 px minimum hit target. Layout reachability (size, viewport, hit at centre and corners) at 390 px touch and 1440 px for Mass & Balance loading, Fuel & Endurance, Weather and the Briefing Pack: `frontend/tests/e2e/features/phase-b-flight-preparation/touch-flow.feature`.
 
 ### REQ-UQ-002: Responsive Layout Adaptation
 
 The system shall adapt the layout to ensure all critical flight data (Envelope, Results) is fully visible without horizontal scrolling on viewports with a minimum width of 320px (standard mobile).
 
-**Status:** Implemented. Test: `frontend/tests/e2e/features/phase-b-flight-preparation/narrow-layout.feature` checks the envelope, results, corrected Performance, Fuel & Endurance, Weather, Airport runway entry and Briefing Pack preview at 320, 390 and 1440 px.
+**Status:** Implemented. Test: `frontend/tests/e2e/features/phase-b-flight-preparation/narrow-layout.feature` checks the envelope, results, corrected Performance, Fuel & Endurance, Weather, Airport runway entry and Briefing Pack preview and checks visible text for clipping at 320, 375, 390, 768, 1024 and 1440 px.
 
 ### REQ-UQ-003: Decimal Precision Formatting
 

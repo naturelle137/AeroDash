@@ -344,6 +344,7 @@ button {
 }
 
 /* Print surfaces stay light in every theme: the chart re-pins its light values. */
+@media print {
 .cg-chart--print {
   --chart-grid:           var(--neutral-200);
   --chart-axis:           var(--neutral-400);
@@ -357,4 +358,5 @@ button {
   --chart-pending-pt:     var(--neutral-700);
   --chart-pending-line:   var(--neutral-600);
   --chart-pending-stroke: var(--neutral-500);
+}
 }
