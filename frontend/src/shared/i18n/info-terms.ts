@@ -51,6 +51,22 @@ export const INFO_TERMS = {
     en: { label: 'Profile sign-off', explanation: 'Sign-off records who checked the profile, the POH/AFM revision and the date. Compare the profile with the aircraft documentation and weighing report before signing.' },
     de: { label: 'Profilbestätigung', explanation: 'Die Bestätigung erfasst, wer das Profil geprüft hat, die POH/AFM-Revision und das Datum. Vor der Bestätigung das Profil mit den Flugzeugunterlagen und dem Wägebericht vergleichen.' },
   },
+  fleetTablePhase: {
+    en: { label: 'Flight phase', explanation: 'TOR means takeoff roll, TOD takeoff distance over the obstacle, LR landing roll and LD landing distance over the obstacle. Check the table conditions and obstacle definition against the POH/AFM.' },
+    de: { label: 'Flugphase', explanation: 'TOR bezeichnet die Startrollstrecke, TOD die Startstrecke über das Hindernis, LR die Landerollstrecke und LD die Landestrecke über das Hindernis. Tabellenbedingungen und Hindernisdefinition mit dem POH/AFM vergleichen.' },
+  },
+  fleetTablePoints: {
+    en: { label: 'Source and normalized points', explanation: 'Source points are the imported values as supplied. Normalized points are converted copies used by the lookup; the original values remain unchanged. Compare the source points with the POH/AFM.' },
+    de: { label: 'Quell- und normalisierte Punkte', explanation: 'Quellpunkte sind die importierten Werte wie angegeben. Normalisierte Punkte sind umgerechnete Kopien für die Abfrage; die Originalwerte bleiben unverändert. Die Quellpunkte mit dem POH/AFM vergleichen.' },
+  },
+  fleetTableUnits: {
+    en: { label: 'Performance source units', explanation: 'Each table declares source units separately for aircraft mass, pressure altitude, outside air temperature and the resulting takeoff or landing distance. These units are independent of mass and balance units. Compare each axis with the POH/AFM.' },
+    de: { label: 'Einheiten der Leistungsquelle', explanation: 'Jede Tabelle deklariert Quelleinheiten getrennt für Flugzeugmasse, Druckhöhe, Außenlufttemperatur und die resultierende Start- oder Landestrecke. Diese Einheiten sind unabhängig von denen für Masse und Schwerpunkt. Jede Achse mit dem POH/AFM vergleichen.' },
+  },
+  fleetTableUnavailable: {
+    en: { label: 'Lookup unavailable', explanation: 'The source units or values could not be normalized, so this table cannot be used for lookup. Check the imported table and units against the POH/AFM and correct the source file before importing again.' },
+    de: { label: 'Abfrage nicht verfügbar', explanation: 'Die Quelleinheiten oder Werte konnten nicht normalisiert werden; diese Tabelle kann daher nicht abgefragt werden. Die importierte Tabelle und Einheiten mit dem POH/AFM vergleichen und die Quelldatei vor einem erneuten Import korrigieren.' },
+  },
   overallStatus: {
     en: { label: 'Notification summary', explanation: 'Advisory only. This summary is not flight approval or a flight-suitability verdict. The overall status is No-Go while a CRITICAL notification is active and Caution while only WARNING notifications are active; it never shows a favourable verdict, and no status does not mean the flight is safe. Unavailable assessments are checks that could not be made. Wind limits are compared only for an entered wind and stored aircraft limits. Other limitations may be shown in each section.' },
     de: { label: 'Hinweisübersicht', explanation: 'Nur zur Information. Diese Übersicht ist keine Flugfreigabe und kein Urteil über die Flugtauglichkeit. Der Gesamtstatus ist „No-Go“, solange ein CRITICAL-Hinweis aktiv ist, und „Caution“ (Vorsicht), solange nur WARNING-Hinweise aktiv sind; ein günstiges Urteil wird nie angezeigt, und ein fehlender Status bedeutet nicht, dass der Flug sicher ist. Nicht verfügbare Bewertungen (unavailable) sind Prüfungen, die nicht durchgeführt werden konnten. Windgrenzen werden nur für einen eingegebenen Wind und im Flugzeugprofil gespeicherte Grenzen verglichen. Weitere Einschränkungen können in den einzelnen Abschnitten stehen.' },

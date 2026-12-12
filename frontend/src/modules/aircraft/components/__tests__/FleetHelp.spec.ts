@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { AircraftProfileCertificationCategory, AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { INFO_TERMS, infoTerm } from '@/shared/i18n/info-terms'
 import IdentitySection from '../IdentitySection.vue'
@@ -70,4 +70,38 @@ describe('fleet contextual help', () => {
       expect(infoTerm(id, 'de').explanation).toMatch(/POH\/AFM|Wägebericht/)
     },
   )
+})
+
+it('explains performance review and unavailable tables in both languages', async () => {
+  const { default: PerformanceTablesReview } = await import('../PerformanceTablesReview.vue')
+  const profile = { performanceProfiles: [{ flightPhase: 'TakeoffRoll', dataPoints: [], sourceUnits: { mass: 'invalid' } }] }
+  const review = mount(PerformanceTablesReview, { props: { profile } as never })
+  const ids = ['fleetTablePhase', 'fleetTablePoints', 'fleetTableUnits', 'fleetTableUnavailable'] as const
+  expect(buttons(review)).toEqual(ids.map((id) => `${id === 'fleetTableUnavailable' ? 'TakeoffRoll: ' : ''}${infoTerm(id).label} info`))
+  for (const [index, id] of ids.entries()) {
+    await review.findAll('.info-popover__button')[index]!.trigger('click')
+    expect(review.findAll('[role=note]')[index]!.text()).toContain(infoTerm(id).explanation)
+    expect(infoTerm(id, 'en').explanation).toContain('POH/AFM')
+    expect(infoTerm(id, 'de').explanation).toContain('POH/AFM')
+    expect(infoTerm(id, 'de').explanation).not.toBe(infoTerm(id, 'en').explanation)
+  }
+  expect(review.get('[role=alert]').text()).toContain('lookup unavailable')
+})
+
+
+it.each(['en', 'de'] as const)('opens each performance explanation in %s', async (locale) => {
+  const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue(locale)
+  try {
+    const { default: PerformanceTablesReview } = await import('../PerformanceTablesReview.vue')
+    const profile = { performanceProfiles: [{ flightPhase: 'TakeoffRoll', dataPoints: [], sourceUnits: { mass: 'invalid' } }] }
+    const review = mount(PerformanceTablesReview, { props: { profile } as never })
+    review.findAll('details').forEach((details) => { (details.element as HTMLDetailsElement).open = true })
+    for (const id of ['fleetTablePhase', 'fleetTablePoints', 'fleetTableUnits', 'fleetTableUnavailable'] as const) {
+      const button = review.findAll('button').find((element) => element.attributes('aria-label')?.includes(infoTerm(id, locale).label))!
+      await button.trigger('click')
+      expect(review.findAll('[role=note]').find((note) => note.isVisible() && note.text().includes(infoTerm(id, locale).explanation))).toBeDefined()
+    }
+  } finally {
+    language.mockRestore()
+  }
 })

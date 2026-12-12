@@ -132,7 +132,9 @@ it('renders every imported source and normalized point while the persisted profi
       ['907.18474', '1000', '10', '304.8'], ['0.45359237', '-100', '-40', '0.3048'],
     ])
   }
-  expect(view.findAll('input, button, select, textarea')).toHaveLength(0)
+  // Read-only review: no editing controls; only the explanatory help buttons are allowed.
+  expect(view.findAll('input, select, textarea')).toHaveLength(0)
+  expect(view.findAll('button').filter(button => !button.classes('info-popover__button'))).toHaveLength(0)
   expect(fleet.profiles[0]).toMatchObject({ id: draft.id, status: 'draft', performanceProfiles: original.performanceProfiles })
   expect(fleet.profiles[0]!.verification).toBeUndefined()
 })
