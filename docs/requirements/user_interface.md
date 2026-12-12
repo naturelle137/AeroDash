@@ -70,7 +70,7 @@ While an aircraft has a single fuel sequence, the system shall render a trend li
 
 The system shall provide a toggleable "Dark Mode" (high contrast, black/red or black/green theme).
 
-**Status:** Implemented. Tests: `frontend/src/shared/composables/__tests__/useTheme.spec.ts` (toggle, persistence), `frontend/src/assets/__tests__/theme-contrast.spec.ts` (contrast), `frontend/tests/offline-production/theme-persistence.spec.ts` (reopened online and offline), `frontend/tests/theme-audit/theme-screenshots.spec.ts` (dark screen contrast and CG chart marks).
+**Status:** Implemented. Tests: `frontend/src/shared/composables/__tests__/useTheme.spec.ts` (toggle, persistence), `frontend/src/assets/__tests__/theme-contrast.spec.ts` (contrast), `frontend/tests/offline-production/theme-persistence.spec.ts` (reopened online and offline), `frontend/tests/theme-audit/theme-screenshots.spec.ts` (dark and light axe contrast on screens and on the CRITICAL/WARNING notifications, unverified-data dialog, info popover, undo toast and Briefing Pack No-Go status; dark CG chart marks incl. out-of-envelope point).
 
 ### REQ-UI-012: Contextual Tooltips
 

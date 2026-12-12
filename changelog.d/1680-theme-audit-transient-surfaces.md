@@ -1,0 +1,1 @@
+- Theme audit covers the unverified-data dialog, info popover, undo toast and Briefing Pack No-Go status in both themes.
