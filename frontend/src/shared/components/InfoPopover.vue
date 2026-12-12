@@ -47,7 +47,7 @@ onBeforeUnmount(unlisten)
 </template>
 
 <style scoped>
-.info-popover { display: inline-block; position: relative; vertical-align: middle; }
+.info-popover { display: inline-block; position: relative; vertical-align: middle; margin: .25rem; }
 .info-popover__button { min-width: 44px; min-height: 44px; padding: 0; font: inherit; cursor: pointer; border: 0; background: transparent; color: inherit; }
 .info-popover__button svg { vertical-align: middle; }
 .info-popover__button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

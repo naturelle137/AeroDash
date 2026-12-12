@@ -12,5 +12,5 @@ function jump(): void {
 </template>
 
 <style scoped>
-.weather-link { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; color: var(--color-primary); text-decoration: underline; }
+.weather-link { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; margin: .25rem; color: var(--color-primary); text-decoration: underline; }
 </style>

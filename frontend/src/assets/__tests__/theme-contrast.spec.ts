@@ -62,6 +62,14 @@ const pairs: Array<[string, string, number]> = [
   ['--color-primary-on-dark', '--color-surface-inverse', 4.5],
   ['--color-nav-text', '--color-nav-bg', 4.5],
   ['--chart-tick-text', '--color-surface', 4.5],
+  ['--color-text-primary', '--color-critical-bg', 4.5],
+  ['--chart-critical', '--color-surface-card', 4.5],
+  ['--chart-warning', '--color-surface-card', 4.5],
+  ['--chart-inside-pt', '--color-surface-card', 4.5],
+  ['--chart-inside-line', '--color-surface-card', 4.5],
+  ['--chart-inside-stroke', '--color-surface-card', 3],
+  ['--chart-pending-pt', '--color-surface-card', 4.5],
+  ['--chart-pending-line', '--color-surface-card', 4.5],
 ]
 
 describe.each(Object.keys(themes) as Array<keyof typeof themes>)('theme contrast (%s)', (name) => {

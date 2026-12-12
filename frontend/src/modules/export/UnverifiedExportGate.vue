@@ -23,6 +23,6 @@ useModalFocus(gateEl, { initialFocus: () => cancelBtn.value, onEscape: () => emi
 </template>
 
 <style scoped>
-.export-gate { margin: .75rem 0; padding: .75rem; border: 2px solid #b71c1c; background: #ffebee; color: #1a1a1a; }
+.export-gate { margin: .75rem 0; padding: .75rem; border: 2px solid var(--color-critical); background: var(--color-critical-bg); color: var(--color-text-primary); }
 .export-gate button { min-height: 44px; margin: .5rem .5rem 0 0; font: inherit; }
 </style>

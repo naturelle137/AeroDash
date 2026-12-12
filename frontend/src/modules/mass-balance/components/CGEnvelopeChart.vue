@@ -12,7 +12,6 @@ import type {
   MathCoreResult,
   EnvelopePoint,
 } from '@/modules/mass-balance/stores/mass-balance.types'
-import { useTheme } from '@/shared/composables/useTheme'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 
 const props = defineProps<{
@@ -26,8 +25,6 @@ const props = defineProps<{
   graphType: 'arm' | 'moment'
   severity: 'success' | 'warning' | 'critical' | null
 }>()
-
-const { theme } = useTheme()
 
 const massUnitOf = computed(() => props.massUnit ?? 'kg')
 const armUnitOf = computed(() => props.armUnit ?? 'm')
@@ -262,37 +259,40 @@ const isCritical = computed(() => props.severity === 'critical')
 const isNeutral = computed(() => props.severity === null)
 
 const palette = computed(() => {
-  const dark = !props.print && theme.value === 'dark'
   switch (props.severity) {
     case 'critical':
       return {
-        pt: dark ? '#ef9a9a' : '#d32f2f',
-        line: dark ? '#ef9a9a' : '#d32f2f',
+        pt: 'var(--chart-critical)',
+        line: 'var(--chart-critical)',
         envFill: props.print ? 'url(#print-cg-crosshatch)' : 'url(#cg-crosshatch)',
-        envStroke: dark ? '#ef9a9a' : '#d32f2f',
+        envFillOpacity: 1,
+        envStroke: 'var(--chart-critical)',
       }
     case 'warning':
       return {
-        pt: dark ? '#ffcc80' : '#ef6c00',
-        line: dark ? '#ffcc80' : '#ef6c00',
-        envFill: dark ? 'rgba(255,204,128,0.12)' : 'rgba(255,152,0,0.10)',
-        envStroke: dark ? '#ffcc80' : '#ef6c00',
+        pt: 'var(--chart-warning)',
+        line: 'var(--chart-warning)',
+        envFill: 'var(--chart-warning)',
+        envFillOpacity: 0.12,
+        envStroke: 'var(--chart-warning)',
       }
     // Calculated inside the entered envelope: deliberately neutral (no green
     // clearance cue), but solid and darker than the dashed pending state.
     case 'success':
       return {
-        pt: dark ? '#cfd8dc' : '#37474f',
-        line: dark ? '#b0bec5' : '#455a64',
-        envFill: dark ? 'rgba(176,190,197,0.12)' : 'rgba(84,110,122,0.10)',
-        envStroke: dark ? '#90a4ae' : '#546e7a',
+        pt: 'var(--chart-inside-pt)',
+        line: 'var(--chart-inside-line)',
+        envFill: 'var(--chart-inside-stroke)',
+        envFillOpacity: 0.12,
+        envStroke: 'var(--chart-inside-stroke)',
       }
     default:
       return {
-        pt: dark ? '#a0a0a0' : '#616161',
-        line: dark ? '#b0b0b0' : '#757575',
-        envFill: dark ? 'rgba(160,160,160,0.08)' : 'rgba(158,158,158,0.08)',
-        envStroke: dark ? '#777777' : '#9e9e9e',
+        pt: 'var(--chart-pending-pt)',
+        line: 'var(--chart-pending-line)',
+        envFill: 'var(--chart-pending-stroke)',
+        envFillOpacity: 0.08,
+        envStroke: 'var(--chart-pending-stroke)',
       }
   }
 })
@@ -365,7 +365,7 @@ const ariaLabel = computed(() => {
   <div v-else class="chart-wrapper">
     <svg
       :viewBox="`0 0 ${SVG_W} ${SVG_H}`"
-      class="cg-chart"
+      :class="['cg-chart', { 'cg-chart--print': print }]"
       role="img"
       :aria-label="ariaLabel"
       preserveAspectRatio="xMidYMid meet"
@@ -491,6 +491,7 @@ const ariaLabel = computed(() => {
         data-testid="cg-envelope-polygon"
         :points="envelopePts"
         :fill="palette.envFill"
+        :fill-opacity="palette.envFillOpacity"
         :stroke="palette.envStroke"
         stroke-width="1.5"
         :opacity="isNeutral ? 0.7 : 1"
@@ -663,36 +664,36 @@ const ariaLabel = computed(() => {
   align-items: center;
   justify-content: center;
   min-height: 200px;
-  border: 1px dashed var(--color-border, #ccc);
+  border: 1px dashed var(--color-border);
   border-radius: 0.5rem;
-  color: var(--color-text-secondary, #999);
+  color: var(--color-text-secondary);
   font-size: 0.875rem;
 }
 
 .grid line {
-  stroke: var(--chart-grid, #e8e8e8);
+  stroke: var(--chart-grid);
   stroke-width: 0.5;
 }
 
 .axes line {
-  stroke: var(--chart-axis, #bdbdbd);
+  stroke: var(--chart-axis);
   stroke-width: 1;
 }
 
 .tick-mark {
-  stroke: var(--chart-axis, #bdbdbd);
+  stroke: var(--chart-axis);
   stroke-width: 1;
 }
 
 .tick-text {
   font-size: 10px;
-  fill: var(--chart-tick-text, #757575);
+  fill: var(--chart-tick-text);
   font-family: inherit;
 }
 
 .axis-label {
   font-size: 11px;
-  fill: var(--chart-label, #616161);
+  fill: var(--chart-label);
   font-family: inherit;
 }
 

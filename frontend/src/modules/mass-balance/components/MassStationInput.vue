@@ -336,7 +336,7 @@ function applyPassengerProfile(event: Event): void {
 .mass-station-input {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
+  gap: 0.5rem;
   padding: 0.5rem;
 }
 
@@ -352,7 +352,7 @@ function applyPassengerProfile(event: Event): void {
   pointer-events: none;
 }
 
-.mass-station-input--error .mass-station-input__control {
+.mass-station-input--error .mass-station-input__control :deep(.mass-station-input__field) {
   border-color: var(--color-critical, #f44336);
   box-shadow: 0 0 0 2px var(--color-critical-bg, #ffebee);
 }
@@ -368,7 +368,7 @@ function applyPassengerProfile(event: Event): void {
 
 /* Transient input-rejection state — distinct from the computation `--error`
    state; signals the last keystroke was refused. */
-.mass-station-input--rejected .mass-station-input__control {
+.mass-station-input--rejected .mass-station-input__control :deep(.mass-station-input__field) {
   border-color: var(--color-critical, #f44336);
   box-shadow: 0 0 0 2px var(--color-critical-bg, #ffebee);
 }
@@ -450,9 +450,8 @@ function applyPassengerProfile(event: Event): void {
   /* Hug the buttons: a stretched box leaves an empty bordered area past +N. */
   align-self: flex-start;
   align-items: center;
-  border: 1px solid var(--color-border, #e0e0e0);
-  border-radius: 0.25rem;
-  overflow: hidden;
+  /* Segments are separate targets: 8 px apart so a tap cannot hit the neighbouring step. */
+  gap: 0.5rem;
 }
 
 .mass-station-input__stepper {
@@ -461,7 +460,9 @@ function applyPassengerProfile(event: Event): void {
   justify-content: center;
   min-width: 2.75rem;
   min-height: 2.75rem;
-  border: none;
+  margin: 0;
+  border: 1px solid var(--color-border, #e0e0e0);
+  border-radius: 0.25rem;
   background: var(--color-surface-alt, #f5f5f5);
   color: var(--color-text-primary, #212121);
   font-size: 1.125rem;
@@ -492,7 +493,7 @@ function applyPassengerProfile(event: Event): void {
 .mass-station-input__presets {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
+  gap: 0.5rem;
 }
 
 .mass-station-input__preset-chip {
@@ -532,9 +533,9 @@ function applyPassengerProfile(event: Event): void {
   width: 7rem;
   min-width: 0;
   min-height: 2.75rem;
-  border: none;
-  border-left: 1px solid var(--color-border, #e0e0e0);
-  border-right: 1px solid var(--color-border, #e0e0e0);
+  margin: 0;
+  border: 1px solid var(--color-border, #e0e0e0);
+  border-radius: 0.25rem;
   text-align: center;
   font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
@@ -569,7 +570,7 @@ function applyPassengerProfile(event: Event): void {
 }
 
 /* Too narrow for one row: the value takes its own row so it stays readable. */
-@container (max-width: 16rem) {
+@container (max-width: 20rem) {
   .mass-station-input__control {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -582,8 +583,6 @@ function applyPassengerProfile(event: Event): void {
     grid-row: 1;
     width: 100%;
     box-sizing: border-box;
-    border: none;
-    border-bottom: 1px solid var(--color-border, #e0e0e0);
   }
 }
 </style>

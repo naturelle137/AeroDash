@@ -43,3 +43,27 @@ Feature: Reachable flight preparation controls
     Then the runway form still holds LDA "1800" in "ft" and TORA "1000" in "m"
     And the workflow targets are measured as "reloaded-runway"
     And runway actions accept touch or keyboard activation
+
+  Scenario: Mass and balance loading and fuel controls remain reachable
+    Given the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-EBPN"
+    And loads two passengers and light baggage
+    Then the workflow targets are measured as "mb-loading"
+    When adds sufficient fuel for the trip
+    Then the workflow targets are measured as "fuel-endurance"
+
+  Scenario: Weather controls remain reachable
+    Given the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot opens the Weather screen
+    Then the workflow targets are measured as "weather"
+
+  Scenario: Briefing pack controls remain reachable
+    Given the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-EBPN"
+    And loads two passengers and light baggage
+    And adds sufficient fuel for the trip
+    And the pilot opens the briefing pack
+    Then the workflow targets are measured as "briefing-pack"

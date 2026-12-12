@@ -210,7 +210,7 @@ Then('every load station shows its steppers beside a centred mass field', async 
         clipped: [...element.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().right > box.right + 1).length,
       }
     })
-    expect(layout).toEqual({ outsideCard: 0, readable: true, smallTargets: 0, trailingGap: 0, overflow: 0, textAlign: 'center', borderTop: '0px', clipped: 0 })
+    expect(layout).toEqual({ outsideCard: 0, readable: true, smallTargets: 0, trailingGap: 0, overflow: 0, textAlign: 'center', borderTop: '1px', clipped: 0 })
   }
   await controls.first().scrollIntoViewIfNeeded()
   await page.screenshot({ path: $testInfo.outputPath('station-steppers.png') })

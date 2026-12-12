@@ -167,7 +167,7 @@ fieldset {
 }
 .with-unit { display: grid; grid-template-columns: 1fr 7rem; gap: var(--space-2); }
 /* The heading text wraps beside its toggle instead of pushing it to the next row. */
-.help-head > :is(label, span:first-child) { max-width: calc(100% - 44px - .35rem); }
+.help-head > :is(label, span:first-child) { max-width: calc(100% - 44px - .5rem); }
 .plan-field {
   display: flex;
   flex-direction: column;

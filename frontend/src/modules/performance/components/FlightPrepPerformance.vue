@@ -93,6 +93,6 @@ dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
 .unavailable { padding-left: .5rem; border-left: 4px solid var(--color-warning, #ba7b24); }
 /* The fold already frames the form; a second border and padding would squeeze it on narrow screens. */
 .runway-fold :deep(.manual-runway) { padding: 0; border: 0; }
-a { color: var(--color-primary); text-decoration: underline; }
+a { color: var(--color-primary); text-decoration: underline; display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 [role="alert"] { padding: .75rem; border-left: 4px solid var(--color-warning, #ba7b24); }
 </style>
