@@ -157,6 +157,20 @@ describe('MassBalanceView — handover file', () => {
     expect(file.weatherSources.wind.source).toBe('METAR TEST')
   })
 
+  it('puts retrieved report text in the Briefing Pack but not in the export or storage (REQ-WX-098)', async () => {
+    const { wrapper, profile } = mountWithAircraft()
+    await wrapper.find('select#aircraft-select').setValue(profile.id)
+    const raw = 'METAR EDDF 211620Z 17004KT 12/08 Q1013'
+    useWeatherInputsStore().metarReport = { raw, station: 'EDDF', time: '2026-11-21T16:20:00.000Z' }
+    await flushPromises()
+    expect(wrapper.findComponent(MbPrintPreview).props('source').reports?.metar?.raw).toBe(raw)
+    await exportAcknowledged(wrapper, 'flight-prep-export')
+    expect(downloaded.text).toContain('massBalance')
+    expect(downloaded.text).not.toContain(raw)
+    expect(JSON.stringify({ ...localStorage })).not.toContain(raw)
+    wrapper.unmount()
+  })
+
   it.each([
     ['lb-in', '', 'lb'],
     ['kg-m', '', 'kg'],

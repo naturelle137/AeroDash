@@ -5,7 +5,7 @@ import WeatherPanel from '@/modules/weather/WeatherPanel.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
-import { hasManualRunwayDraftContent } from '@/core/logic/manual-runway'
+import { hasManualRunwayDraftContent, MANUAL_RUNWAY_RECORD_VERSION, type ManualRunway } from '@/core/logic/manual-runway'
 import type { MetarValues } from '@/modules/weather/metar-values'
 import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind'
 import { normalizeMassToKg, parseSourceUnit } from '@/core/logic/unit-normalization'
@@ -40,12 +40,22 @@ import InputGroupCard from '@/modules/mass-balance/components/InputGroupCard.vue
 import MassStationInput from '@/modules/mass-balance/components/MassStationInput.vue'
 import CGEnvelopeChart from '@/modules/mass-balance/components/CGEnvelopeChart.vue'
 import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
+import type { PreparationAdvisory } from '@/modules/export/mb-print'
+import { infoTerm } from '@/shared/i18n/info-terms'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import { buildFlightPrepJson, downloadFlightPrepJson } from '@/modules/export/flight-prep-json'
 import UnverifiedExportGate from '@/modules/export/UnverifiedExportGate.vue'
 import { exportUnverifiedGate, unverifiedEntries } from '@/modules/export/export-gate'
 import { downloadHandoverFile } from '@/modules/export/handover-file'
 import { buildHandoverFile, handoverMismatch, parseHandoverFile } from '@/core/logic/handover'
+import TrainingReview from '@/modules/training/TrainingReview.vue'
+import ReviewBadge from '@/modules/training/ReviewBadge.vue'
+import { useReviewStatus } from '@/modules/training/use-review-status'
+import { manualPlanInputs } from '@/modules/training/plan-inputs'
+import { OPERATIONS } from '@/core/logic/performance.correction-sources'
+import { useTrainingStore } from '@/modules/training/training.store'
+import { canonicalJson, reviewedProfile } from '@/core/logic/training-review'
+import { TrainingPlanSchema, type TrainingPlan } from '@/core/domain/training-review.schema'
 import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
 import { useAnnotationStore } from '@/modules/annotations/annotation.store'
 import ResultSummary from '@/modules/mass-balance/components/ResultSummary.vue'
@@ -53,6 +63,7 @@ import WindLimitsSummary from '@/modules/aircraft/components/WindLimitsSummary.v
 import ForecastSelection from '@/modules/weather/components/ForecastSelection.vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import UndoToast from '@/shared/components/UndoToast.vue'
+import NewPreparationAction from '@/shared/components/NewPreparationAction.vue'
 import { computeWindComponents, type WindComponentInput } from '@/core/logic/wind-components'
 import FlightPrepPerformance from '@/modules/performance/components/FlightPrepPerformance.vue'
 import { usePerformanceStep, type PerformanceStepContext } from '@/modules/performance/composables/performance-step'
@@ -688,7 +699,7 @@ onScopeDispose(() => (['massBalance', 'fuelEnergy'] as const).forEach(m => share
 const activeSummaryNotifications = computed(() => sharedNotifications.forModules(['massBalance', 'fuelEnergy', 'performance', 'wind']).filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
 const windCompared = ref(false)
 // Never a favourable verdict: partial assessments cannot establish flight suitability.
-const overallStatus = computed(() => {
+const overallStatus = computed<PreparationAdvisory['status']>(() => {
   if (activeSummaryNotifications.value.some(n => n.severity === 'CRITICAL')) return { verdict: 'No-Go', severity: 'CRITICAL' }
   return activeSummaryNotifications.value.length ? { verdict: 'Caution', severity: 'WARNING' } : null
 })
@@ -833,13 +844,139 @@ function onImportHandover(text: string): void {
     savedAt: new Date().toISOString(),
   })
   flightPrepDraft.applyEntries(parsed.file.entries)
+  newPreparation.value?.dismiss()
   handoverNotice.value = {
     kind: 'imported',
     text: 'Imported an unreviewed handover (saved ' + parsed.file.exportedAt + '). Not approved by any instructor. Check and verify every value; acknowledgements were not imported.',
   }
 }
+// ─── Instructor counter-sign ───────────────────────────────────────────────
+const trainingStore = useTrainingStore()
+const planBlocker = computed(() => {
+  if (!store.aircraft || !store.activeCategory || !mbSource.value.profile) return 'Load an aircraft first.'
+  if (store.isDemoActive) return 'Leave the demo first.'
+  if (hasManualRunwayDraftContent(runwayStore.draft) && !runwayStore.current) return 'Save the manual runway inputs first.'
+  // A value taken straight from a retrieved METAR is not part of the entries, so no decision could cover it.
+  const fromMetar = [
+    ...(performanceStep.temperatureResolved.value.source === 'metar' ? ['temperature'] : []),
+    ...(performanceStep.pa.method.value === 'qnh-elevation' && performanceStep.pa.qnhResolved.value.source === 'metar' ? ['QNH'] : []),
+    ...(componentWind.value.fallback ? ['wind'] : []),
+  ]
+  if (fromMetar.length) return `Enter ${fromMetar.join(', ')} in Weather first: a value used straight from a METAR cannot be counter-signed.`
+  return null
+})
+const trainingPlan = computed<TrainingPlan | null>(() => {
+  const aircraft = store.aircraft
+  const profile = mbSource.value.profile
+  if (planBlocker.value || !aircraft || !profile || !store.activeCategory) return null
+  const entries = flightPrepDraft.snapshotEntries()
+  return {
+    aircraft: { registration: aircraft.registration },
+    massBalance: {
+      activeCategory: store.activeCategory,
+      stations: store.stations.map((s) => ({ name: s.name, unit: aircraft.loadPoints[s.index]?.unit || aircraft.sourceUnit, weight: s.weight, touched: s.touched })),
+    },
+    entries,
+    // Verification ticks are each pilot's own statement and are not part of the plan.
+    weatherDetails: { wind: { ...weatherInputs.wind }, qnh: { ...weatherInputs.qnh }, sources: { ...(weatherInputs.sourceOf('wind') ? { wind: weatherInputs.sources.wind } : {}), ...(weatherInputs.sourceOf('qnh') ? { qnh: weatherInputs.sources.qnh } : {}) }, verified: {} },
+    windPanel: { ...windInput.value },
+    runway: runwayStore.current?.record.runway ?? null,
+    manual: manualPlanInputs(performanceStep.corrections, performanceStep.manualConfiguration.value),
+    profile: reviewedProfile(profile),
+  }
+})
+const review = useReviewStatus(() => trainingPlan.value, () => store.aircraft?.registration ?? null)
+const showReviewState = computed(() => !!store.aircraft && !store.isDemoActive && (trainingStore.data.role !== 'none' || review.record.value !== null))
+const reviewWarnings = computed(() => notifications.value.filter((n) => n.severity !== 'INFO').map((n) => `${n.id} · ${n.message}`))
+
+async function applyTrainingPlan(plan: TrainingPlan): Promise<string | null> {
+  const aircraft = store.aircraft
+  const profile = mbSource.value.profile
+  if (!aircraft || !profile || store.isDemoActive) return 'Load the aircraft named in the file and leave the demo first.'
+  const mismatch = handoverMismatch(plan, {
+    registration: aircraft.registration,
+    stations: store.stations.map((s) => ({ name: s.name, unit: aircraft.loadPoints[s.index]?.unit || aircraft.sourceUnit })),
+    categories: aircraft.certificationCategories.map((c) => c.category),
+  })
+  if (mismatch) return mismatch
+  // A decision about different aircraft data would be meaningless for the student.
+  if (canonicalJson(reviewedProfile(profile)) !== canonicalJson(plan.profile)) {
+    return `The aircraft data of ${aircraft.registration} on this device differs from the student's. Import the student's aircraft profile first; nothing was opened.`
+  }
+  store.applyRestoredSession({
+    version: 1,
+    aircraftId: aircraft.id,
+    activeCategory: plan.massBalance.activeCategory,
+    stations: plan.massBalance.stations.map((st, index) => ({ index, weight: st.weight, touched: st.touched, verified: false, imported: st.touched || st.weight > 0 })),
+    savedAt: new Date().toISOString(),
+  })
+  if (plan.runway) runwayStore.selectRecent({ schemaVersion: MANUAL_RUNWAY_RECORD_VERSION, savedAt: new Date().toISOString(), runway: plan.runway as ManualRunway })
+  else runwayStore.clear()
+  flightPrepDraft.applyEntries({ ...plan.entries, weatherDetails: plan.weatherDetails })
+  newPreparation.value?.dismiss()
+  windInput.value = { ...plan.windPanel }
+  // Last: changing any condition above withdraws the pilot-entered factors.
+  performanceStep.manualConfiguration.value = plan.manual.configuration
+  await nextTick()
+  for (const operation of OPERATIONS) Object.assign(performanceStep.corrections[operation], plan.manual.corrections[operation])
+  return null
+}
+
+// The wind panel is not part of the saved draft. Bring back the submitted one after a reload,
+// so an unchanged plan still matches the instructor's decision.
+const emptyWindPanel = JSON.stringify(windInput.value)
+watch(() => store.aircraft?.id, () => {
+  const planText = review.record.value?.planText
+  if (!planText || JSON.stringify(windInput.value) !== emptyWindPanel) return
+  const submitted = TrainingPlanSchema.shape.windPanel.safeParse((JSON.parse(planText) as { windPanel?: unknown }).windPanel)
+  if (submitted.success) windInput.value = { ...submitted.data }
+}, { immediate: true, flush: 'post' })
+
 const weatherStation = ref('')
 const forecastSelection = ref<{ location: string; time: number; forecast: MetarValues } | null>(null)
+
+// ─── New preparation ───────────────────────────────────────────────────────
+/** Remounts the Weather lookups and the Briefing Pack, discarding what they hold in memory. */
+const preparationRevision = ref(0)
+const newPreparation = ref<InstanceType<typeof NewPreparationAction> | null>(null)
+
+/** Clears the loaded aircraft's entries and returns the function that puts them back. */
+function startNewPreparation(): () => Promise<void> {
+  const aircraftId = store.aircraft!.id
+  const stations = store.stations.map((s) => ({ index: s.index, weight: s.weight, touched: s.touched, verified: s.verified, ...(s.imported ? { imported: true } : {}) }))
+  const restoreEntries = flightPrepDraft.capture()
+  const wind = { ...windInput.value }
+
+  resetSnapshot.value = null
+  pendingExport.value = null
+  handoverNotice.value = null
+  dismissedWarningKey.value = null
+  massBalanceRestored.value = false
+  store.resetPayload()
+  flightPrepDraft.clearDraft()
+  performanceStep.manualConfiguration.value = ''
+  performanceStep.extrapolationAcknowledged.value = false
+  performanceStep.temperatureConfirmation.clear()
+  performanceStep.pa.qnhConfirmation.clear()
+  performanceStep.pa.notice.value = null
+  windInput.value = { ...JSON.parse(emptyWindPanel) as WindComponentInput, unit: resultUnits.preferences.windSpeed }
+  // The saved runway declaration stays; only what retrieved weather suggested for it goes.
+  runwayStore.updateForecast(null)
+  runwayStore.updateWeather(null)
+  weatherStation.value = ''
+  forecastSelection.value = null
+  preparationRevision.value++
+
+  return async () => {
+    if (store.aircraft?.id !== aircraftId || !store.activeCategory) return
+    store.applyRestoredSession({ version: 1, aircraftId, activeCategory: store.activeCategory, stations, savedAt: new Date().toISOString() })
+    await restoreEntries()
+    windInput.value = { ...wind }
+    await nextTick()
+    // Changing direction or speed drops the gust, so it goes back last.
+    windInput.value.gustSpeed = wind.gustSpeed
+  }
+}
 const effectiveWind = computed(() => {
   const resolved = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
   const retrieved = resolved.source === 'weather' && weatherInputs.windFieldSource('windDirection') !== null
@@ -881,9 +1018,10 @@ const printSource = computed(() => {
   const qnh = performanceStep.pa.effectiveDraft.value
   const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'
   const copiedWind = entered.source === 'weather' && !!weatherInputs.sourceOf('wind')
-  return { ...mbSource.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
+  return { ...mbSource.value, advisory: { status: overallStatus.value, unavailable: unavailableAssessments.value }, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: computeWindComponents(input), gustSource },
     pilotEntries: pilotEntries.value,
+    reports: { metar: weatherInputs.metarReport, taf: weatherInputs.tafReport },
     weather: [
       { label: 'Temperature', value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit}${marker(performanceStep.temperatureResolved.value.source === 'weather' && !!weatherInputs.sourceOf('temperature') && weatherInputs.verified.temperature)}` : 'Unavailable', source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('retrieved') ? '' : 'Source time unavailable.'}` : 'Unavailable' },
       { label: 'QNH', value: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}${marker(!performanceStep.pa.draft.qnh.trim() && !!weatherInputs.sourceOf('qnh') && weatherInputs.verified.qnh)}` : 'Unavailable or not used', source: performanceStep.pa.method.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('retrieved') ? '' : 'Source time unavailable.'}` : 'Unavailable or not used' },
@@ -980,6 +1118,7 @@ function onCancelReset(): void {
 
 function onConfirmReset(): void {
   showResetConfirm.value = false
+  newPreparation.value?.dismiss()
   // Snapshot before wiping so undo can restore the exact prior load.
   resetSnapshot.value = store.stations.map((s) => ({ index: s.index, weight: s.weight, imported: s.imported }))
   store.resetPayload()
@@ -1102,7 +1241,6 @@ function onStartDemo(): void {
           'prep-sticky-strip--accent': stripIsAccented(card),
           'prep-sticky-strip--compact': index < stuckCards.length - 1,
         }"
-        :aria-label="`Scroll to ${card.title}`"
         @click="onStripTap(card)"
       >
         <span
@@ -1124,7 +1262,6 @@ function onStartDemo(): void {
           <span
             v-if="viewModel.mbLocked"
             class="prep-sticky-strip__locked"
-            aria-label="Select an aircraft to unlock"
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
               <rect x="2" y="6" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.2" />
@@ -1140,6 +1277,7 @@ function onStartDemo(): void {
             {{ viewModel.isSafe ? 'WITHIN LIMITS' : viewModel.isWarning ? 'WARNING' : 'CRITICAL' }}
           </span>
         </template>
+        <span class="sr-only">, scroll to section</span>
       </button>
     </div>
 
@@ -1150,7 +1288,9 @@ function onStartDemo(): void {
     </div>
 
     <!-- Hidden during a demo so a what-if copy is never printed as the real plan. -->
-    <MbPrintPreview v-if="!store.isDemoActive" :source="printSource" :read-source="() => printSource" :annotations="annotationStore.forAircraft(store.aircraft?.id)" :can-mark-verified="runwayStore.canVerify" :mark-verified="markRunwayVerified" />
+    <MbPrintPreview v-if="!store.isDemoActive" :key="preparationRevision" :source="printSource" :read-source="() => printSource" :annotations="annotationStore.forAircraft(store.aircraft?.id)" :can-mark-verified="runwayStore.canVerify" :mark-verified="markRunwayVerified" :review="showReviewState ? { label: review.label.value, approved: review.status.value === 'approved' } : null" />
+
+    <ReviewBadge v-if="showReviewState" :status="review.status.value" :label="review.label.value" />
 
     <!-- Demo / what-if: edits run on a scratch copy; autosave is suspended and
          discarding restores the saved plan unchanged. Local only; no approval. -->
@@ -1172,6 +1312,7 @@ function onStartDemo(): void {
       <button type="button" class="demo-start__button" data-testid="demo-start" @click="onStartDemo">
         Start demo (what-if)
       </button>
+      <NewPreparationAction ref="newPreparation" :key="store.aircraft.id" :registration="store.aircraft.registration" :clear="startNewPreparation" />
     </div>
 
     <div v-if="showDraftBanner" class="session-drop-banner" role="status" aria-live="polite" data-testid="restored-draft-banner">
@@ -1200,6 +1341,15 @@ function onStartDemo(): void {
       @export="gateExport(onExportHandover, 'Saving the handover file')"
       @import="onImportHandover"
       @dismiss="handoverNotice = null"
+    />
+    <TrainingReview
+      v-if="store.aircraft"
+      :plan="trainingPlan"
+      :blocker="planBlocker"
+      :warnings="reviewWarnings"
+      :review="review"
+      :apply-plan="applyTrainingPlan"
+      :gate-save="(run: () => void) => gateExport(run, 'Saving the review submission')"
     />
     </AdvancedSection>
 
@@ -1244,7 +1394,7 @@ function onStartDemo(): void {
         <p v-else>No active WARNING or CRITICAL notifications in the shared preparation state.</p>
         <p v-if="unavailableAssessments.length">Unavailable assessments: {{ unavailableAssessments.join(', ') }}. Complete or correct the inputs in those sections.</p>
       </div>
-      <InputHelp label="Notification summary">Advisory only. This summary is not flight approval or a flight-suitability verdict. Wind limits are compared only for an entered wind and stored aircraft limits. Other limitations may be shown in each section.</InputHelp>
+      <InputHelp :label="infoTerm('overallStatus').label">{{ infoTerm('overallStatus').explanation }}</InputHelp>
     </section>
 
     <!-- ═══ AIRCRAFT SELECTION CARD (always visible) ══════════════════════ -->
@@ -1589,8 +1739,8 @@ function onStartDemo(): void {
         <span class="prep-card__badge">04</span>
         <h2 id="prep-weather-title" class="prep-card__title">Weather</h2>
       </div>
-      <WeatherPanel :selection="forecastSelection" @station="weatherStation = $event" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
-      <ForecastSelection :station="weatherStation" @selection="forecastSelection = $event" :current-qnh="weatherInputs.qnh.qnh" :current-qnh-unit="weatherInputs.qnh.qnhUnit" @apply="weatherInputs.copyRetrieved" />
+      <WeatherPanel :key="preparationRevision" :selection="forecastSelection" @station="weatherStation = $event" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
+      <ForecastSelection :key="preparationRevision" :station="weatherStation" @selection="forecastSelection = $event" :current-qnh="weatherInputs.qnh.qnh" :current-qnh-unit="weatherInputs.qnh.qnhUnit" @apply="weatherInputs.copyRetrieved" />
     </section>
 
     <!-- ═══ Performance ═══════════════════════════════════════════════════ -->
@@ -1697,9 +1847,20 @@ function onStartDemo(): void {
 }
 
 /* One row: passed cards collapse to their badge, the current card keeps its title. */
-.prep-sticky-strip { flex: 1 1 auto; min-width: 0; }
+.prep-sticky-strip { position: relative; flex: 1 1 auto; min-width: 0; }
 .prep-sticky-strip--compact { flex: 0 0 auto; width: auto; padding: 0 var(--space-2); }
-.prep-sticky-strip--compact > :not(.prep-sticky-strip__badge) { display: none; }
+/* Visually hidden, not removed: title and state stay in the button's accessible name. */
+.prep-sticky-strip--compact > :not(.prep-sticky-strip__badge) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 
 .prep-sticky-strip--accent {
   box-shadow: inset 3px 0 0 0 var(--color-primary);
@@ -1767,7 +1928,12 @@ function onStartDemo(): void {
  * off-screen. */
 @media (max-width: 479.98px) {
   .prep-sticky-strip__locked-text {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 
@@ -1993,6 +2159,9 @@ function onStartDemo(): void {
 }
 
 .demo-start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
 

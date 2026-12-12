@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
@@ -308,7 +308,7 @@ describe('fuel plan with live M&B store', () => {
     expect(alert().exists()).toBe(false)
     expect(JSON.stringify(store.notifications)).toBe(notifications)
     expect(canExport()).toBe(gate)
-    expect(wrapper.get('[aria-label="Fuel planning results"]').text()).toContain('WARN-FE-001')
+    expect(store.notifications.some(n => n.id === 'WARN-FE-001')).toBe(true)
     expect(wrapper.text()).toContain('reserve alone')
     await wrapper.get('#fe-reserve').setValue('360')
     expect(alert().exists()).toBe(true)
@@ -317,6 +317,20 @@ describe('fuel plan with live M&B store', () => {
     await wrapper.get('#fe-reserve').setValue('360')
     expect(alert().exists()).toBe(true)
     await dismiss()
+    wrapper.unmount()
+  })
+  it('shows each warning once and keeps the warned row marker (#1627)', async () => {
+    const { store, wrapper } = await setup()
+    await wrapper.get('#fe-consumption').setValue('10')
+    await wrapper.get('#fe-trip').setValue('211')
+    await wrapper.get('#fe-reserve').setValue('30')
+    const text = wrapper.get('[aria-label="Fuel planning results"]').text()
+    expect(text.split('WARN-FE-001')).toHaveLength(2)
+    const dds = (label: string) => wrapper.findAll('dt').find(dt => dt.text().startsWith(label))!.element.nextElementSibling!
+    expect(dds('Trip + reserve fuel').classList.contains('warned')).toBe(true)
+    expect(dds('Fuel shortfall').classList.contains('warned')).toBe(true)
+    expect(dds('Fuel shortfall').querySelector('p')).toBeNull()
+    expect(store.notifications.filter(n => n.id === 'WARN-FE-001')).toHaveLength(1)
     wrapper.unmount()
   })
   it('renders equality and reserve-only insufficiency without a success claim (REQ-FE-003)', async () => {
@@ -786,6 +800,20 @@ describe('fuel help fold', () => {
     expect(wrapper.get('details.input-help summary').attributes('aria-label')).toBe('Fuel planning help')
     expect(wrapper.get('details.input-help').text()).toContain('Does not determine operational or landing suitability.')
     expect(wrapper.get('details.input-help').text()).toContain('Endurance = usable kg')
+  })
+
+  it('shows the German help for both planning methods', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
+    setActivePinia(createPinia())
+    const wrapper = mount(FuelEnduranceCard)
+    const help = () => wrapper.get('details.input-help')
+    expect(help().get('summary').attributes('aria-label')).toBe('Kraftstoffplanung help')
+    expect(help().findAll('li')).toHaveLength(5)
+    expect(help().text()).toContain('Flugdauer, Verbrauch und Reserve werden nicht berechnet.')
+    await wrapper.get('#fe-method').setValue('duration')
+    expect(help().findAll('li')).toHaveLength(6)
+    expect(help().text()).toContain('Die Eignung für Betrieb oder Landung wird nicht beurteilt.')
+    vi.restoreAllMocks()
   })
 })
 

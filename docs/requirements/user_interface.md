@@ -50,7 +50,9 @@ Retired ID; reserved for historical references.
 
 If QNH is outside 950–1100 hPa or temperature is outside −40–50 °C, then the system shall emit WARNING `WARN-UI-001` identifying the out-of-range input.
 
-**Status:** Implemented for Performance QNH (950–1100 hPa) and temperature (−40–50 °C). Tests: `frontend/src/modules/performance/views/PerformanceView.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+While an out-of-range QNH or temperature is entered in Weather, the system shall show `WARN-UI-001` at that Weather field.
+
+**Status:** Implemented for Performance and Weather QNH (950–1100 hPa) and temperature (−40–50 °C). Tests: `frontend/src/modules/weather/WeatherPanel.spec.ts`, `frontend/src/modules/performance/views/PerformanceView.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
 
 ### REQ-UI-009: Category Change Recalculation
 
@@ -76,7 +78,7 @@ When the user activates the dedicated information icon adjacent to a complex dat
 
 When Flight Preparation presents contextual explanations, the system shall provide English and German text for the supported terms.
 
-**Status:** Implemented for Performance, Weather and the manual runway entry (METAR, TAF, QNH source and validity time, true or magnetic direction, model QNH estimate, TORA, TODA, LDA, surface condition), Mass & Balance (loading stations, zero-fuel mass, CG, landing CG) and Fuel & Endurance (usable fuel, reserve, burn sequence, energy budget and results), and the Fleet editor (basic empty mass, empty CG, envelope basis, MTOM, unusable fuel, usable energy, reserve floor, demonstrated versus limit wind). Tests: `frontend/src/shared/components/__tests__/InfoPopover.spec.ts` (activation and explanation), `frontend/src/modules/aircraft/components/__tests__/FleetHelp.spec.ts` (fleet fields, labels, EN/DE), `frontend/tests/offline-production/contextual-help.spec.ts` (keyboard, touch target, offline).
+**Status:** Implemented for Performance, Weather and the manual runway entry (METAR, TAF, QNH source and validity time, true or magnetic direction, model QNH estimate, TORA, TODA, LDA, surface condition, pressure altitude and density altitude of the calculation basis), Mass & Balance (loading stations, zero-fuel mass, CG, landing CG, loading envelope chart, burn-down region) and Fuel & Endurance (usable fuel, reserve, burn sequence, energy budget and results), and the Fleet editor (basic empty mass, empty CG, envelope basis, MTOM, unusable fuel, usable energy, reserve floor, demonstrated versus limit wind). Tests: `frontend/src/shared/components/__tests__/InfoPopover.spec.ts` (activation and explanation), `frontend/src/modules/aircraft/components/__tests__/FleetHelp.spec.ts` (fleet fields, labels, EN/DE), `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (chart and burn-down help), `frontend/src/modules/weather/WeatherPanel.spec.ts` and `frontend/src/modules/weather/components/ForecastSelection.spec.ts` (Weather help, EN/DE), `frontend/tests/offline-production/contextual-help.spec.ts` (keyboard, touch target, offline).
 
 ### REQ-UI-013: SemVer and Date Display
 
@@ -98,7 +100,7 @@ When Save or Export is triggered with unverified calculation parameters, the sys
 
 Until the pilot explicitly acknowledges `CRIT-UI-001`, the system shall block Briefing Pack printing, Save and Export.
 
-**Status:** Implemented. Briefing Pack print and PDF, the JSON preparation export and the handover file save require acknowledgement for a non-fresh aircraft profile, unverified weather, energy entries, combustion fuel-plan entries (consumption, trip, reserve, direct trip fuel), loading imported from a handover file and not yet replaced, and pilot-typed corrections, pressure altitude, field elevation or obstacle values, and a typed wind-panel runway heading or applied magnetic variation. JSON and handover saves also gate unverified runway entries; the Briefing Pack gates its printed unverified runway. Loading typed by the pilot follows the profile status (`frontend/src/modules/export/export-gate.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`).
+**Status:** Implemented. Briefing Pack print and PDF, the JSON preparation export, the handover file save and the review submission save require acknowledgement for a non-fresh aircraft profile, unverified weather, energy entries, combustion fuel-plan entries (consumption, trip, reserve, direct trip fuel), loading imported from a handover file and not yet replaced, and pilot-typed corrections, pressure altitude, field elevation or obstacle values, and a typed wind-panel runway heading or applied magnetic variation. JSON and handover saves also gate unverified runway entries; the Briefing Pack gates its printed unverified runway. Loading typed by the pilot follows the profile status (`frontend/src/modules/export/export-gate.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`).
 
 ### REQ-UI-016: Mark All as Verified Option
 
@@ -418,3 +420,45 @@ While a temperature, headwind component or wind override is entered in Flight Pr
 The Weather wind shall not be applied to takeoff or landing distances as a headwind component without a pilot entry.
 
 **Status:** Implemented. Tests: `frontend/src/modules/performance/components/FlightPrepWeatherOnce.spec.ts`, `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts`, `frontend/tests/offline-production/flight-prep-draft.spec.ts`.
+
+### REQ-UI-068: Start a new preparation
+
+When the pilot confirms "New preparation" for the loaded aircraft, the system shall clear that aircraft's payload to the Reset Payload values, fuel or energy entries, weather entries and retrieved reports, Performance and wind entries, acknowledgements and stored preparation draft.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/new-preparation.feature`, `frontend/tests/offline-production/flight-prep-draft.spec.ts`.
+
+### REQ-UI-069: New preparation keeps standing data
+
+When a new preparation is started, the system shall keep the fleet, the saved runway declaration and the unit preferences.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts`.
+
+### REQ-UI-070: Undo a new preparation
+
+While the undo offer for a new preparation is displayed, when the pilot selects "Undo", the system shall restore the cleared payload, fuel or energy, weather, Performance and wind entries.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts`.
+
+### REQ-UI-071: New preparation invalidates the Briefing Pack
+
+When a new preparation is started, the system shall invalidate any open Briefing Pack.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts`.
+
+### REQ-UI-072: No new preparation in a demo
+
+While a demo is active, the system shall not offer "New preparation".
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.new-preparation.spec.ts`.
+
+### REQ-UI-073: User guide access from Home
+
+The system shall offer access to the English and German user guide from the Home help area.
+
+**Status:** Implemented. Tests: `frontend/src/views/__tests__/HomeView.spec.ts`, `frontend/tests/offline-production/help.spec.ts`.
+
+### REQ-UI-074: User guide access from About
+
+The system shall offer access to the English and German user guide from the About view.
+
+**Status:** Implemented. Tests: `frontend/src/views/__tests__/AboutView.spec.ts`, `frontend/tests/offline-production/help.spec.ts`.

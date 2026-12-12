@@ -4,7 +4,7 @@ AeroDash’s goal is an understandable, aircraft-specific flight preparation wor
 
 ## Milestones and releases
 
-The current release is v0.7.4-alpha, a patch that declutters Performance and Fleet; its publication status is recorded on GitHub.
+The current release is v0.7.5-alpha, a patch that adds Briefing Pack status, help texts and an error screen; its publication status is recorded on GitHub.
 
 GitHub is the source of truth: [milestones](https://github.com/naturelle137/AeroDash/milestones?state=all) show scope and state, [releases](https://github.com/naturelle137/AeroDash/releases) show what is published. A milestone without open issues is not automatically closed or released. The [changelog](../../CHANGELOG.md) records released and unreleased changes.
 
@@ -57,7 +57,7 @@ Airport-data integration remains open under [#284](https://github.com/naturelle1
 - **Briefing pack:** the complete current assembly is available through native browser print and a client-side PDF download, including current Performance and its unavailable states, unverified markers, warnings and disclaimers. The all-usable-fuel-burned endpoint is not trip arrival or a suitability verdict. Broader airport-source coverage remains future work.
 - **Connected pilot:** OIDC authentication, personal/organization workspaces, role-based permissions, sharing and offline-first synchronization. No backend is shipped by the current frontend-only app. The backend technology ADR listed for v0.7.0-alpha is deferred until this work starts ([#1447](https://github.com/naturelle137/AeroDash/issues/1447)).
 - **Usability:** broader contextual help and physical cross-device offline verification remain open.
-- **Release maturity:** broader integrated-workflow reliability, domain-reference validation, security testing and bilingual user help remain open. A release number does not imply certification or approved aviation data.
+- **Release maturity:** broader integrated-workflow reliability, domain-reference validation, security testing remain open. The bilingual user guide opens in the app, offline; its completeness for v1.0.0 remains open. A release number does not imply certification or approved aviation data.
 
 Trainer/instructor ideas #331–337 remain far-future backlog outside active milestones; the [discovery proposal](../journeys/discovery/230-training-personas.md) is not a delivered training mode. Cosmetic tooling and release research do not displace performance delivery.
 

@@ -2,6 +2,7 @@
 // + bundle asset) so the in-app disclaimer gate's full-text link resolves
 // without keeping a drift-prone duplicate under public/. LICENSE is served as
 // LICENSE.txt so it has an extension Workbox and browsers handle directly.
+// The EN/DE user guides and ASSUMPTIONS.md they link to are served the same way.
 
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -28,6 +29,17 @@ export function copyLegalDocs(repoRoot?: string): Plugin {
       urlPath: '/LICENSE.txt',
       contentType: 'text/plain; charset=utf-8',
     },
+    ...(
+      [
+        ['ASSUMPTIONS.md', '/ASSUMPTIONS.md'],
+        ['docs/user-guide/README.md', '/user-guide.md'],
+        ['docs/user-guide/README-DE.md', '/user-guide-DE.md'],
+      ] as const
+    ).map(([source, urlPath]) => ({
+      source: resolve(root, source),
+      urlPath,
+      contentType: 'text/markdown; charset=utf-8',
+    })),
   ]
 
   return {
@@ -66,8 +78,8 @@ export function copyLegalDocs(repoRoot?: string): Plugin {
     generateBundle() {
       for (const d of docs) {
         if (!existsSync(d.source)) {
-          // Fail the build: the disclaimer gate's full-text link would 404 in
-          // production, breaking the acknowledgement → full-text path.
+          // Fail the build: the disclaimer gate and Help links would 404 in
+          // production.
           this.error(`Legal doc missing on disk: ${d.source}`)
         }
         this.emitFile({

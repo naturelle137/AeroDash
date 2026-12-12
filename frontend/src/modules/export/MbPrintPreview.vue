@@ -9,7 +9,7 @@ import { assembleMbPrint, canPrintMb, unverifiedGate, type MbPrintSnapshot, type
 const disclaimerContent = disclaimerBlocks()
 import { WIND_LIMITS_NOT_CHECKED_NOTE } from '@/core/logic/wind-limits'
 const warningText = (text: string) => text.replace(/\b(?:WARN|CRIT|ERR|INFO)-[A-Z0-9]+-\d+\b(?:\s*[—·:]\s*|\s+|$)/g, '')
-const props = defineProps<{ source: MbPrintSource; readSource?: () => MbPrintSource; annotations?: Annotation[]; canMarkVerified?: boolean; markVerified?: () => string | null }>()
+const props = defineProps<{ source: MbPrintSource; readSource?: () => MbPrintSource; annotations?: Annotation[]; canMarkVerified?: boolean; markVerified?: () => string | null; review?: { label: string; approved: boolean } | null }>()
 // Read live dependencies even when the parent render has not flushed before native print.
 const currentSource = computed(() => props.readSource?.() ?? props.source)
 const snapshot = ref<MbPrintSnapshot | null>(null)
@@ -45,6 +45,8 @@ function invalidate(): void {
   printRoot.value?.setAttribute('data-print-invalid', 'true')
 }
 watch(currentKey, invalidate, { flush: 'sync' })
+// A pack must never keep a counter-signature that no longer holds.
+watch(() => props.review?.label, invalidate, { flush: 'sync' })
 
 async function open(): Promise<void> {
   const value = assembleMbPrint(currentSource.value, new Date())
@@ -81,7 +83,8 @@ function close(): void {
 }
 function recheck(): boolean {
   const fresh = assembleMbPrint(currentSource.value, new Date())
-  if (!eligible.value || !currentSnapshot.value || fresh?.status !== snapshot.value?.status) {
+  // A report can turn stale while the preview is open.
+  if (!eligible.value || !currentSnapshot.value || fresh?.status !== snapshot.value?.status || JSON.stringify(fresh?.reports) !== JSON.stringify(snapshot.value?.reports)) {
     invalidate()
     return false
   }
@@ -201,7 +204,8 @@ onBeforeUnmount(() => {
         </section>
         <template v-if="currentSnapshot">
           <h1>Flight Preparation Briefing Pack</h1>
-          <p v-if="handover"><strong>Student handover copy — UNAPPROVED. Instructor review and authenticated counter-signature are not recorded by AeroDash.</strong></p>
+          <p v-if="review"><strong>Training review: {{ review.label }}</strong></p>
+          <p v-if="handover && !review?.approved"><strong>Student handover copy — UNAPPROVED. {{ review ? 'No valid instructor counter-signature is recorded for this plan.' : 'Instructor review and authenticated counter-signature are not recorded by AeroDash.' }}</strong></p>
           <template v-if="handover">
             <p>Prepared by (self-declared, unverified): {{ studentName || '________________' }}</p>
             <p>Instructor review outside AeroDash (self-declared, unverified): {{ instructorName || '________________' }} · Date: ________ · Signature: ________________</p>
@@ -211,6 +215,12 @@ onBeforeUnmount(() => {
           <p>Generated: {{ currentSnapshot.generated }}</p>
           <p v-if="gate"><strong>Calculation based on unverified external data. Pilot in Command assumes full responsibility.</strong></p>
           <p v-if="currentSnapshot.lowSafetyMargin"><strong>Calculation based on low safety margin. Pilot in Command assumes full responsibility.</strong></p>
+          <section v-if="currentSnapshot.advisory" aria-label="Advisory preparation status">
+            <h2>Advisory preparation status</h2>
+            <p v-if="currentSnapshot.advisory.status" class="briefing-warning" :class="{ 'briefing-critical': currentSnapshot.advisory.status.severity === 'CRITICAL' }"><strong>Overall status: {{ currentSnapshot.advisory.status.verdict }}</strong> — highest active severity {{ currentSnapshot.advisory.status.severity }}.</p>
+            <p v-if="currentSnapshot.advisory.unavailable.length">Unavailable assessments: {{ currentSnapshot.advisory.unavailable.join(', ') }}.</p>
+            <p>Advisory only. This summary is not flight approval or a flight-suitability verdict.</p>
+          </section>
           <h2>Current loading</h2>
           <table><thead><tr><th>Station</th><th>Quantity</th></tr></thead><tbody>
             <tr v-for="(row, index) in currentSnapshot.loading" :key="index"><td>{{ row.name }}</td><td :class="{ 'briefing-warning': row.warnings.length }">{{ row.quantity }}<p v-for="(note, n) in row.warnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td></tr>
@@ -276,6 +286,16 @@ onBeforeUnmount(() => {
             <p>Unverified pilot inputs and retrieved values; obtain an official weather briefing.</p>
             <table><tbody><tr v-for="row in currentSnapshot.weather" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}<p>Source and time: {{ row.source }}</p></td></tr></tbody></table>
             <p v-if="!currentSnapshot.weather.length">Weather information unavailable.</p>
+            <h3>Retrieved reports</h3>
+            <p v-if="!currentSnapshot.reports.length">No METAR/TAF retrieved</p>
+            <template v-else>
+              <template v-for="report in currentSnapshot.reports" :key="report.type">
+                <p><strong>{{ report.heading }}</strong></p>
+                <p>{{ report.raw }}</p>
+              </template>
+              <p v-for="type in (['METAR', 'TAF'] as const).filter(type => !currentSnapshot?.reports.some(report => report.type === type))" :key="type">No {{ type }} retrieved</p>
+              <p>Reports via wxdecoder.com; obtain an official weather briefing.</p>
+            </template>
           </section>
           <section aria-label="Current Performance">
             <h2>Current Performance</h2>

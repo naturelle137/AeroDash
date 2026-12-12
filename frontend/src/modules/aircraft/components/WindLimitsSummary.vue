@@ -1,9 +1,12 @@
 <template>
   <section class="wind-limits-summary" aria-label="Aircraft wind limits">
-    <h3 class="wind-limits-summary__title">
-      Wind limits
-      <span class="wind-limits-summary__tag">manual check</span>
-    </h3>
+    <div class="wind-limits-summary__header">
+      <h3 class="wind-limits-summary__title">
+        Wind limits
+        <span class="wind-limits-summary__tag">manual check</span>
+      </h3>
+      <InfoPopover term="windLimitsSummary" />
+    </div>
 
     <ul v-if="sortedLimits.length > 0" class="wind-limits-summary__list">
       <li
@@ -30,6 +33,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { windLimitToDisplay } from '@/core/logic/unit-preferences'
 import { windLimitKnots, windLimitUnit } from '@/core/logic/wind-limits'
@@ -87,6 +91,24 @@ function classificationLabel(classification: Classification): string {
   border: 1px solid var(--color-border, #e5e7eb);
   border-radius: 6px;
   background: var(--color-surface-alt, #f9fafb);
+}
+
+.wind-limits-summary__header {
+  display: grid;
+  /* The flexible second column absorbs the opened text, so the button never moves. */
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  justify-items: start;
+  column-gap: 0.25rem;
+}
+
+/* Button stays beside the heading; the opened text takes its own row. */
+.wind-limits-summary__header :deep(.info-popover) {
+  display: contents;
+}
+
+.wind-limits-summary__header :deep(.info-popover__body) {
+  grid-column: 1 / -1;
 }
 
 .wind-limits-summary__title {
