@@ -801,7 +801,7 @@ function removeRow(idx: number): void {
 
 .field-group input:disabled {
   background: var(--color-surface-alt, #f3f4f6);
-  color: var(--color-text-muted, #9ca3af);
+  color: var(--color-text-secondary, #9ca3af);
 }
 
 .field-hint {
