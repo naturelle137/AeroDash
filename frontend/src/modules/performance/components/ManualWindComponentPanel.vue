@@ -269,8 +269,8 @@ p { line-height: 1.6; overflow-wrap: anywhere; }
 .value-unit select { max-width: 6rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 input, select { font: inherit; padding: .75rem; min-height: 44px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-surface); color: inherit; min-width: 0; box-sizing: border-box; width: 100%; }
-[aria-invalid="true"] { border-color: var(--color-danger, #c0392b); border-width: 2px; }
-.field-error { color: var(--color-danger, #c0392b); font-weight: 600; }
+[aria-invalid="true"] { border-color: var(--color-critical, #c0392b); border-width: 2px; }
+.field-error { color: var(--color-critical, #c0392b); font-weight: 600; }
 .field-error::before { content: '⚠ '; }
 .result { border-left: 4px solid var(--color-primary); padding-left: .75rem; display: grid; gap: .5rem; }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: .75rem; margin: 0; }

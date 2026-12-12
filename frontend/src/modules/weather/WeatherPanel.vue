@@ -297,7 +297,7 @@ label { display: grid; gap: .25rem; }
 .value-unit > .verify, .value-unit > .entry-check { grid-column: 1 / -1; }
 .entry-check { display: grid; gap: .25rem; min-width: 0; margin-top: .25rem; }
 .entry-check:empty { position: absolute; }
-.field-error { color: var(--color-danger, #c0392b); font-weight: 600; }
+.field-error { color: var(--color-critical, #c0392b); font-weight: 600; }
 .field-error::before { content: '⚠ '; }
 [data-warning] { border-left: 4px solid var(--color-warning); padding-left: .5rem; color: var(--color-warning-text); font-weight: 600; }
 .grid > * { align-self: start; }

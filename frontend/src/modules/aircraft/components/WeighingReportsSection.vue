@@ -313,7 +313,7 @@ function removeRow(idx: number): void {
 }
 
 .btn-remove-row:disabled {
-  color: var(--color-text-muted, #9ca3af);
+  color: var(--color-text-secondary, #9ca3af);
   cursor: not-allowed;
 }
 
