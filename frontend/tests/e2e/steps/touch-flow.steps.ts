@@ -115,7 +115,12 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
   await writeFile(pairsPath, JSON.stringify(crowded, null, 2))
   await $testInfo.attach(`${stage}-adjacent-targets`, { path: pairsPath, contentType: 'application/json' })
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-  await page.screenshot({ path: $testInfo.outputPath(`${stage}.png`), fullPage: true })
+  // Browsers refuse screenshots beyond 32767 px; record the real height and clip instead of failing or skipping.
+  const pageHeight = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body.scrollHeight))
+  await $testInfo.attach(`${stage}-page-height`, { body: String(pageHeight), contentType: 'text/plain' })
+  const maxShotHeight = 32000
+  await page.screenshot({ path: $testInfo.outputPath(`${stage}.png`), fullPage: pageHeight <= maxShotHeight,
+    ...(pageHeight > maxShotHeight ? { clip: { x: 0, y: 0, width: page.viewportSize()!.width, height: maxShotHeight } } : {}) })
   await $testInfo.attach(stage, { path: $testInfo.outputPath(`${stage}.png`), contentType: 'image/png' })
   expect(measurements.length).toBeGreaterThan(0)
   expect(measurements.filter((target) => target.width < 44 || target.height < 44 || target.left < 0 || target.right > page.viewportSize()!.width || !target.reachable)).toEqual([])
