@@ -193,6 +193,20 @@ describe('FleetList — profile list rendering', () => {
     expect(wrapper.text()).toContain('Tecnam P2008 JC')
   })
 
+  it.each(['en', 'de'] as const)('shows one status explanation for the list in %s', async (locale) => {
+    const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue(locale)
+    try {
+      const { infoTerm } = await import('@/shared/i18n/info-terms')
+      const wrapper = mountFleetList({ profiles: [makeProfile(), makeProfile({ id: 'p2' })] })
+      const term = infoTerm('fleetProfileStatus', locale)
+      const buttons = wrapper.findAll(`button[aria-label="${term.label} info"]`)
+      expect(buttons).toHaveLength(1)
+      await buttons[0]!.trigger('click')
+      expect(wrapper.get('[role="note"]').text()).toContain(term.explanation)
+      expect(wrapper.findAll('[aria-label="Profile status: Draft"]')).toHaveLength(2)
+    } finally { language.mockRestore() }
+  })
+
   it('shows ProfileStatusBadge for each profile', () => {
     const profile = makeProfile({ status: 'draft' })
     const wrapper = mountFleetList({ profiles: [profile] })
