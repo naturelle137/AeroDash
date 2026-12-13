@@ -107,6 +107,14 @@ it.each(['en', 'de'] as const)('opens each performance explanation in %s', async
   }
 })
 
+it.each(['en', 'de'] as const)('provides Fleet status, restore and table help in %s', (locale) => {
+  for (const id of ['fleetProfileStatus', 'fleetBackupRestore', 'fleetTableImport'] as const) {
+    expect(infoTerm(id, locale).label).toBeTruthy()
+    expect(infoTerm(id, locale).explanation).toBeTruthy()
+    expect(infoTerm(id, 'en').explanation).not.toBe(infoTerm(id, 'de').explanation)
+  }
+})
+
 describe('operating cost help', () => {
   const props = { sectionId: 'o', costText: '', fuelCostIncluded: false, error: 'Bad amount' }
 
@@ -133,13 +141,4 @@ describe('operating cost help', () => {
       language.mockRestore()
     }
   })
-})
-
-
-it.each(['en', 'de'] as const)('provides Fleet status, restore and table help in %s', (locale) => {
-  for (const id of ['fleetProfileStatus', 'fleetBackupRestore', 'fleetTableImport'] as const) {
-    expect(infoTerm(id, locale).label).toBeTruthy()
-    expect(infoTerm(id, locale).explanation).toBeTruthy()
-    expect(infoTerm(id, 'en').explanation).not.toBe(infoTerm(id, 'de').explanation)
-  }
 })
