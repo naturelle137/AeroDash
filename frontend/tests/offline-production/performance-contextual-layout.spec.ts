@@ -11,7 +11,9 @@ async function expectNoOverflow(page: Page, selector: string) {
     expect(a.x).toBeGreaterThanOrEqual(0)
     expect(a.x + a.width).toBeLessThanOrEqual(page.viewportSize()!.width)
     for (const b of boxes.slice(i + 1)) {
-      expect(a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height, JSON.stringify({ i, a, b })).toBe(false)
+      if (a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height) {
+        throw new Error(`Controls overlap: ${JSON.stringify({ i, a, b })}`)
+      }
     }
   }
 }

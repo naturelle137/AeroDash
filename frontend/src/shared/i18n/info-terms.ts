@@ -446,6 +446,18 @@ export const INFO_TERMS = {
     en: { label: 'Key comparison in person', explanation: 'The key is shown on the instructor device and in the decision file. Only comparing it in person or by a channel you trust shows that the file comes from that instructor; a file alone cannot prove it. Trust the key only after it matched. This is a local check, not an authenticated identity or a legal signature.' },
     de: { label: 'Schlüsselvergleich vor Ort', explanation: 'Der Schlüssel wird auf dem Gerät des Fluglehrers und in der Entscheidungsdatei angezeigt. Nur der Vergleich vor Ort oder über einen vertrauenswürdigen Weg zeigt, dass die Datei von diesem Fluglehrer stammt; die Datei allein kann das nicht belegen. Den Schlüssel erst vertrauen, wenn er übereinstimmt. Das ist eine lokale Prüfung, keine authentifizierte Identität und keine rechtsgültige Unterschrift.' },
   },
+  fleetProfileStatus: {
+    en: { label: 'Profile status', explanation: 'Draft profiles have not been verified by the user. Verified profiles have a recorded sign-off; verification can expire and require re-verification. Draft and expired profiles require acknowledgement before use in calculations. The CRIT-UI-001 gate asks for acknowledgement of unverified data before save or export.' },
+    de: { label: 'Profilstatus', explanation: 'Entwürfe wurden vom Nutzer noch nicht verifiziert. Verifizierte Profile haben eine dokumentierte Bestätigung; diese kann ablaufen und eine erneute Verifizierung erfordern. Entwürfe und abgelaufene Profile müssen vor der Verwendung für Berechnungen bestätigt werden. Die Abfrage CRIT-UI-001 verlangt vor dem Speichern oder Export die Bestätigung nicht verifizierter Daten.' },
+  },
+  fleetBackupRestore: {
+    en: { label: 'Restore fleet backup', explanation: 'Choose a bulk fleet JSON backup exported from Privacy. Restore adds aircraft as unverified drafts after review; existing aircraft and preparation are not replaced. The file is read locally on this device.' },
+    de: { label: 'Flottensicherung wiederherstellen', explanation: 'Eine unter Datenschutz exportierte JSON-Flottensicherung auswählen. Nach der Prüfung fügt die Wiederherstellung Flugzeuge als nicht verifizierte Entwürfe hinzu; bestehende Flugzeuge und Vorbereitungen werden nicht ersetzt. Die Datei wird lokal auf diesem Gerät gelesen.' },
+  },
+  fleetTableImport: {
+    en: { label: 'Supply POH performance tables', explanation: 'Enter the performance tables from your aircraft’s POH/AFM into an aircraft exchange JSON and import it as a draft. AeroDash supplies no performance values. Review the points, units and source before verification.' },
+    de: { label: 'POH-Flugleistungstabellen bereitstellen', explanation: 'Die Flugleistungstabellen aus dem POH/AFM Ihres Flugzeugs in eine Flugzeug-Austauschdatei im JSON-Format eintragen und als Entwurf importieren. AeroDash liefert keine Flugleistungswerte. Punkte, Einheiten und Quelle vor der Verifizierung prüfen.' },
+  },
   annotationResult: {
     en: { label: 'Note result', explanation: 'The result or warning this note belongs to. The note is shown next to it. It is advisory and never clears or changes the result or a warning.' },
     de: { label: 'Ergebnis der Notiz', explanation: 'Das Ergebnis oder die Warnung, zu der die Notiz gehört. Die Notiz wird daneben angezeigt. Sie ist ein Hinweis und löscht oder ändert weder das Ergebnis noch eine Warnung.' },

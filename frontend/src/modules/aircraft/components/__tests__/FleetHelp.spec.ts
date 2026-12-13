@@ -134,3 +134,12 @@ describe('operating cost help', () => {
     }
   })
 })
+
+
+it.each(['en', 'de'] as const)('provides Fleet status, restore and table help in %s', (locale) => {
+  for (const id of ['fleetProfileStatus', 'fleetBackupRestore', 'fleetTableImport'] as const) {
+    expect(infoTerm(id, locale).label).toBeTruthy()
+    expect(infoTerm(id, locale).explanation).toBeTruthy()
+    expect(infoTerm(id, 'en').explanation).not.toBe(infoTerm(id, 'de').explanation)
+  }
+})
