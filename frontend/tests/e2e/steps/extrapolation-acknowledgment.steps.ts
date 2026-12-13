@@ -90,3 +90,10 @@ Then('the extrapolation evidence is captured as {string}', async ({ page, $testI
   await $testInfo.attach(`extrapolation-${name}`, { path, contentType: 'image/png' })
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
 })
+
+Then('the high density altitude warning cannot be dismissed', async ({ page }) => {
+  const warning = page.getByText('High density altitude', { exact: false }).first()
+  await expect(warning).toBeVisible()
+  await expect(page.locator('[data-extrapolation]')).toContainText('EXTRAPOLATED DATA')
+  await expect(warning.locator('xpath=ancestor-or-self::*[.//button[contains(., "Dismiss")]]')).toHaveCount(0)
+})
