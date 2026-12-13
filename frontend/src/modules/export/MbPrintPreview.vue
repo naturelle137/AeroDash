@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import CGEnvelopeChart from '@/modules/mass-balance/components/CGEnvelopeChart.vue'
 import { renderBriefingPdf } from './briefing-pdf'
 import { disclaimerBlocks } from './disclaimer-text'
@@ -137,7 +138,7 @@ function acknowledgeLowFactor(): void {
 }
 function keydown(event: KeyboardEvent): void {
   if (!opened.value) return
-  if (event.key === 'Escape') { event.preventDefault(); close() }
+  if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); close() }
   if (event.key === 'Tab') {
     const buttons = [...document.querySelectorAll<HTMLButtonElement>('.mb-print-root button:not(:disabled)')]
     const first = buttons[0]
@@ -161,6 +162,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="briefing-action">
     <button type="button" class="cta-btn" :disabled="!eligible" @click="open">Briefing Pack</button>
+    <InfoPopover v-if="!eligible" term="briefingDisabled" />
   </div>
   <Teleport to="body">
     <div ref="printRoot" class="mb-print-root" :class="{ 'mb-print-root--open': opened }">
@@ -169,7 +171,9 @@ onBeforeUnmount(() => {
           <button ref="closeButton" type="button" @click="close">Back to preparation</button>
           <button type="button" :disabled="!currentSnapshot || !eligible" @click="print">Print Briefing Pack</button>
           <button type="button" :disabled="!currentSnapshot || !eligible || exporting" @click="downloadPdf">Download PDF</button>
+          <InfoPopover term="briefingOutput" />
           <button type="button" :disabled="!currentSnapshot || exporting" :aria-pressed="handover" @click="handover = !handover">{{ handover ? 'Remove handover label' : 'Prepare unapproved handover copy' }}</button>
+          <InfoPopover term="briefingHandover" />
         </nav>
         <fieldset v-if="handover" class="mb-print-controls">
           <legend>Handover names (optional, printed as unverified, not stored)</legend>
@@ -179,7 +183,7 @@ onBeforeUnmount(() => {
         </fieldset>
         <section v-if="gating && gate && !acknowledged" role="alertdialog" aria-modal="true" aria-labelledby="crit-ui-001-title" class="briefing-gate">
           <h2 id="crit-ui-001-title">{{ gate.notification.id }} · {{ gate.notification.message }}</h2>
-          <p>The Briefing Pack contains unverified data ({{ gate.status }}). {{ pendingAction === 'pdf' ? 'The PDF download' : 'Printing' }} proceeds only after acknowledgment; every unverified value is then marked [UNVERIFIED] inline.</p>
+          <p>The Briefing Pack contains unverified data ({{ gate.status }}). {{ pendingAction === 'pdf' ? 'The PDF download' : 'Printing' }} proceeds only after acknowledgment; every unverified value is then marked [UNVERIFIED] inline. <InfoPopover term="briefingUnverified" /></p>
           <ul aria-label="Unverified fields"><li v-for="field in gate.parameters" :key="field"><code>{{ field }}</code></li></ul>
           <button type="button" :aria-expanded="reviewing" aria-controls="unverified-review" @click="reviewing = !reviewing">{{ reviewing ? 'Hide unverified data' : 'Review unverified data' }}</button>
           <section v-if="reviewing" id="unverified-review" aria-label="Unverified data review">
@@ -189,7 +193,7 @@ onBeforeUnmount(() => {
             </tbody></table>
           </section>
           <template v-if="canMarkVerified && markVerified && currentSnapshot?.runwayUnverified">
-            <p>Mark all as Verified confirms the saved manual runway against its entered source. Aircraft profiles, weather and estimated results keep their own verification status. The preview closes and must be reopened; nothing is acknowledged.</p>
+            <p>The preview closes and must be reopened; nothing is acknowledged.</p>
             <button type="button" @click="markAllVerified">Mark all as Verified</button>
             <p v-if="markError" role="alert">{{ markError }}</p>
           </template>
