@@ -178,6 +178,14 @@ export const INFO_TERMS = {
     en: { label: 'Gust results', explanation: 'The gust components apply the entered gust speed to the same runway direction. They show how much stronger the head-, tail- or crosswind can briefly become; they are not a forecast.' },
     de: { label: 'Böenkomponenten', explanation: 'Die Böenkomponenten wenden die eingegebene Böengeschwindigkeit auf dieselbe Bahnrichtung an. Sie zeigen, wie viel stärker Gegen-, Rückenwind oder Seitenwind kurzzeitig werden kann; sie sind keine Vorhersage.' },
   },
+  massBalanceAircraft: {
+    en: { label: 'Aircraft', explanation: 'The aircraft profile whose loading stations, envelope and mass limits are used. Profiles come from your local fleet. A draft or expired profile is unverified and needs your acknowledgement before it loads.' },
+    de: { label: 'Flugzeug', explanation: 'Das Flugzeugprofil, dessen Beladestationen, Envelope und Massegrenzen verwendet werden. Die Profile stammen aus Ihrer lokalen Flotte. Ein Entwurfs- oder abgelaufenes Profil ist ungeprüft und muss vor dem Laden von Ihnen bestätigt werden.' },
+  },
+  massBalanceCategory: {
+    en: { label: 'Certification category', explanation: 'The category selects the POH envelope and the mass and CG limits of that certification category, for example Normal or Utility. Choose the category the flight is operated in, according to the POH.' },
+    de: { label: 'Zulassungskategorie', explanation: 'Die Kategorie wählt die Envelope und die Masse- und Schwerpunktgrenzen dieser Zulassungskategorie aus dem POH, zum Beispiel Normal oder Utility. Die Kategorie wählen, in der der Flug laut POH durchgeführt wird.' },
+  },
   unverified: {
     en: { label: 'Unverified', explanation: 'The value or its source has not been checked and confirmed by the pilot. It is shown as entered and is not validated data.' },
     de: { label: 'Ungeprüft', explanation: 'Der Wert oder seine Quelle wurde vom Piloten nicht geprüft und bestätigt. Er wird wie eingegeben angezeigt und ist kein validierter Datensatz.' },
