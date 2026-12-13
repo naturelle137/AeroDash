@@ -12,6 +12,7 @@ import {
   type SourceAssessment,
 } from '@/core/logic/performance.correction-sources'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import type { InfoTermId } from '@/shared/i18n/info-terms'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import {
   BLOCKER_MESSAGES,
@@ -24,6 +25,13 @@ import {
   reasonMessage,
   requirementMessage,
 } from '../services/correction-source-messages'
+
+const VERDICT_TERMS = {
+  'no-source': 'verdictNoSource',
+  'aircraft-candidate-not-applicable': 'verdictAircraftCandidate',
+  'generic-candidate-not-applicable': 'verdictGenericCandidate',
+  'source-identified': 'verdictSourceIdentified',
+} as const satisfies Record<CorrectionAssessment['summary'], InfoTermId>
 
 const props = defineProps<{
   configuration: ManualConfiguration
@@ -128,7 +136,7 @@ function candidatesOf(rows: CorrectionAssessment[]) {
           <dl>
             <div v-for="row in group.rows" :key="row.operation">
               <dt>{{ OPERATION_LABELS[row.operation] }}</dt>
-              <dd>{{ SUMMARY_MESSAGES[row.summary] }}</dd>
+              <dd>{{ SUMMARY_MESSAGES[row.summary] }} <InfoPopover :term="VERDICT_TERMS[row.summary]" :context="`${CORRECTION_LABELS[group.correction]} ${OPERATION_LABELS[row.operation].toLowerCase()}`" /></dd>
             </div>
           </dl>
           <p class="required">{{ requirementMessage(group.rows[0]!.required, group.correction) }}</p>
