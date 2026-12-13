@@ -9,6 +9,7 @@ import VerifyProfileDialog from '../VerifyProfileDialog.vue'
 import BatteryPackSection from '../BatteryPackSection.vue'
 import EnvelopeSection from '../EnvelopeSection.vue'
 import WeighingReportsSection from '../WeighingReportsSection.vue'
+import OperatingCostSection from '../OperatingCostSection.vue'
 import WindLimitsSection from '../WindLimitsSection.vue'
 
 // REQ-UI-012
@@ -104,4 +105,32 @@ it.each(['en', 'de'] as const)('opens each performance explanation in %s', async
   } finally {
     language.mockRestore()
   }
+})
+
+describe('operating cost help', () => {
+  const props = { sectionId: 'o', costText: '', fuelCostIncluded: false, error: 'Bad amount' }
+
+  it('adds named help to both controls, keeps labels, shortens the hint and keeps the alert', () => {
+    const section = mount(OperatingCostSection, { props })
+    expect(buttons(section)).toEqual(['Flight-hour cost info', 'Fuel in cost info'])
+    expect(section.get('label[for="o-cost"]').text()).toBe('Operating cost per flight hour')
+    expect(section.get('.checkbox-row').text()).toContain('Fuel included')
+    expect(section.get('.field-hint').text().length).toBeLessThan(60)
+    expect(section.get('[role=alert]').text()).toBe('Bad amount')
+  })
+
+  it.each(['en', 'de'] as const)('opens both explanations in %s', async (locale) => {
+    const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue(locale)
+    try {
+      const section = mount(OperatingCostSection, { props })
+      for (const [index, id] of (['operatingCost', 'operatingCostFuel'] as const).entries()) {
+        await section.findAll('.info-popover__button')[index]!.trigger('click')
+        expect(section.findAll('[role=note]')[index]!.text()).toContain(infoTerm(id, locale).explanation)
+      }
+      expect(infoTerm('operatingCost', 'de').explanation).not.toBe(infoTerm('operatingCost', 'en').explanation)
+      expect(infoTerm('operatingCostFuel', 'de').explanation).not.toBe(infoTerm('operatingCostFuel', 'en').explanation)
+    } finally {
+      language.mockRestore()
+    }
+  })
 })

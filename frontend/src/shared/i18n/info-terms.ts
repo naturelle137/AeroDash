@@ -422,6 +422,14 @@ export const INFO_TERMS = {
     en: { label: 'Applicable manual configuration', explanation: 'Choose the configuration of the aircraft manual that applies to this flight. A manual-based correction source is assessed only when it matches your choice; with unknown or other configuration, those sources stay unconfirmed.' },
     de: { label: 'Anwendbare Handbuchkonfiguration', explanation: 'Die Konfiguration des Flughandbuchs wählen, die für diesen Flug gilt. Eine handbuchbasierte Korrekturquelle wird nur bewertet, wenn sie zu Ihrer Auswahl passt; bei unbekannter oder anderer Konfiguration bleiben diese Quellen unbestätigt.' },
   },
+  operatingCost: {
+    en: { label: 'Flight-hour cost', explanation: 'An optional amount per flight hour in your own currency. No currency is assumed and nothing is converted. Leave it empty to store nothing. It has no effect on Mass & Balance, performance or fuel results and is left out of exports unless you opt in.' },
+    de: { label: 'Kosten je Flugstunde', explanation: 'Ein optionaler Betrag je Flugstunde in Ihrer eigenen Währung. Es wird keine Währung angenommen und nichts umgerechnet. Leer lassen, um nichts zu speichern. Der Wert beeinflusst weder Masse und Schwerpunkt noch Flugleistung oder Kraftstoffergebnisse und bleibt aus Exporten ausgeschlossen, solange Sie ihn nicht ausdrücklich einschließen.' },
+  },
+  operatingCostFuel: {
+    en: { label: 'Fuel in cost', explanation: 'Tick this if the amount per flight hour already includes the cost of fuel. It only records how you entered the amount and changes no calculation.' },
+    de: { label: 'Kraftstoff in Kosten', explanation: 'Ankreuzen, wenn der Betrag je Flugstunde die Kraftstoffkosten bereits enthält. Es hält nur fest, wie Sie den Betrag eingegeben haben, und ändert keine Berechnung.' },
+  },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
 export type InfoTermId = keyof typeof INFO_TERMS

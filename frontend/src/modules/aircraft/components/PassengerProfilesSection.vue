@@ -41,7 +41,7 @@ function remove(index: number): void {
 <style scoped>
 .passenger-profiles, fieldset { display: flex; flex-direction: column; gap: 0.5rem; }
 fieldset { min-width: 0; border: 1px solid var(--color-border, #d1d5db); border-radius: 6px; }
-input, select { width: 100%; box-sizing: border-box; padding: 0.5rem; }
-button { align-self: flex-start; padding: 0.5rem; }
+input, select, :deep(input) { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0.5rem; }
+button { align-self: flex-start; min-height: 44px; padding: 0.5rem 0.75rem; }
 p[role='alert'] { color: var(--color-critical, #991b1b); }
 </style>
