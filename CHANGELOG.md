@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.8-alpha] - 2026-12-13
+
+### Added
+
+- Contextual help (EN/DE) for the Performance base distances and the manual wind component and gust results.
+
+### Changed
+
+- Touch reachability audit covers the Performance card and page with folds opened; the Weather forecast wind unit select no longer crowds the wind speed input.
+- Fleet editor Operating Cost section has information icons (EN/DE) for the hourly cost and fuel included; the visible hint is shortened.
+
+### Fixed
+
+- Fleet wizard and editor controls meet the 44 px touch target on phones, and the sticky wizard step indicator no longer covers fields.
+
+### Engineering
+
+- Run the dark-mode theme audit in CI on iPhone 13 WebKit and Pixel 7 emulation.
+
 ## [0.7.7-alpha] - 2026-12-12
 
 ### Added
