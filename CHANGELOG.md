@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Document the v1.0.0 deployment, update, floor and rollback concept.
 - Document the UX density reference and agent-owned release flow.
+- Journey evidence: UJ-STRESS-004..007 scenarios for aft-CG load, hot-and-high warning, upper-axis extrapolation and offline reopen; V&V report lists no failing in-scope journey.
 
 ## [0.7.8-alpha] - 2026-12-13
 
