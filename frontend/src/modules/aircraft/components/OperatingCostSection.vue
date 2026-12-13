@@ -1,7 +1,10 @@
 <template>
   <div class="operating-cost-section">
     <div class="field-group">
-      <label :for="`${sectionId}-cost`">Operating cost per flight hour</label>
+      <span class="label-row">
+        <label :for="`${sectionId}-cost`">Operating cost per flight hour</label>
+        <InfoPopover term="operatingCost" />
+      </span>
       <input
         :id="`${sectionId}-cost`"
         :value="costText"
@@ -13,24 +16,27 @@
         @input="emit('update:costText', ($event.target as HTMLInputElement).value)"
       />
       <span :id="`${sectionId}-cost-hint`" class="field-hint">
-        Optional. Amount per flight hour in your own currency; no currency is assumed or
-        converted. Leave empty to store nothing. It does not affect Mass &amp; Balance,
-        performance or fuel results and is left out of exports unless you opt in.
+        Optional, in your own currency.
       </span>
       <span v-if="error" class="field-error" role="alert">{{ error }}</span>
     </div>
-    <label class="checkbox-row">
-      <input
-        type="checkbox"
-        :checked="fuelCostIncluded"
-        @change="emit('update:fuelCostIncluded', ($event.target as HTMLInputElement).checked)"
-      />
-      <span>Fuel included</span>
-    </label>
+    <div class="checkbox-row">
+      <label class="checkbox-label">
+        <input
+          type="checkbox"
+          :checked="fuelCostIncluded"
+          @change="emit('update:fuelCostIncluded', ($event.target as HTMLInputElement).checked)"
+        />
+        <span>Fuel included</span>
+      </label>
+      <InfoPopover term="operatingCostFuel" />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import InfoPopover from '@/shared/components/InfoPopover.vue'
+
 defineProps<{
   sectionId: string
   costText: string
@@ -54,6 +60,12 @@ const emit = defineEmits<{
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+}
+.label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.25rem;
 }
 .field-group label {
   font-size: 0.875rem;
@@ -82,6 +94,12 @@ const emit = defineEmits<{
   gap: 0.5rem;
   min-height: 44px;
   font-size: 0.9375rem;
+}
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
 }
 .checkbox-row input {
   flex: none;
