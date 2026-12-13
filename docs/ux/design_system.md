@@ -21,6 +21,11 @@ AeroDash operates natively in cockpit environments. Inputs must be frictionless:
 - **Mobile/Cockpit Tablet (Max-width: 768px):** Single-column stacked layout. Navigation and critical alert banners top, scrolling configuration inputs middle, interactive visualization (e.g. Charts) bottom. Go/No-Go Summaries must be sticky at the viewport bottom.
 - **Desktop/Planning Station (Min-width: 769px):** Split-pane layout. Left pane (40%) contains scrolling inputs. Right pane (60%) is a fixed position staging ground for charts and results.
 
+### 1.3 Density reference
+
+- Mass & Balance is the reference for input density and layout; Performance, Weather and Fuel views show fewer inputs and less text per screen by default (progressive disclosure, contextual help instead of inline prose).
+- Check every input row at phone width (320–390 px) before delivery; a control never shares a row with a value-unit pair.
+
 ---
 
 ## 2. Interaction State Taxonomy
