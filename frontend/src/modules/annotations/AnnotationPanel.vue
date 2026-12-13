@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { useAnnotationStore } from './annotation.store'
 import { ANNOTATION_ANCHORS, AUTHOR_MAX, TEXT_MAX, anchorLabel, warningAnchor, type AnnotationAnchor } from './annotations'
 
 const props = withDefaults(defineProps<{ aircraftId: string; performance?: boolean; warnings?: string[]; fold?: boolean }>(), { performance: false, fold: false })
+const uid = `annotation-${useId()}`
 const store = useAnnotationStore()
 const scope = computed(() => props.performance ? 'performance' : 'mb')
 const notes = computed(() => store.forAircraft(props.aircraftId).filter(n => n.anchor.startsWith('warning:') ? n.anchor.startsWith(`warning:${scope.value}:`) : props.performance ? n.anchor.endsWith('Distance') : !n.anchor.endsWith('Distance')))
@@ -60,13 +62,20 @@ function save(): void {
     <button v-if="!formOpen" ref="addButton" type="button" @click="open">Add instructor note</button>
     <form v-else class="annotation-panel__form" @submit.prevent="save">
       <p class="annotation-panel__hint">Advisory teaching notes, stored on this device only. The author name is self-declared and unverified. A note never clears or changes a system warning.</p>
-      <label>Result
-        <select ref="resultField" v-model="anchor" :disabled="!!editingId">
+      <div>
+        <span class="annotation-panel__label"><label :for="`${uid}-result`">Result</label><InfoPopover term="annotationResult" /></span>
+        <select :id="`${uid}-result`" ref="resultField" v-model="anchor" :disabled="!!editingId">
           <option v-for="a in anchors" :key="a.id" :value="a.id">{{ a.label }}</option>
         </select>
-      </label>
-      <label>Author <input v-model="author" type="text" :maxlength="AUTHOR_MAX" autocomplete="off"></label>
-      <label>Note <textarea ref="noteField" v-model="text" :maxlength="TEXT_MAX" rows="3" /></label>
+      </div>
+      <div>
+        <span class="annotation-panel__label"><label :for="`${uid}-author`">Author</label><InfoPopover term="annotationAuthor" /></span>
+        <input :id="`${uid}-author`" v-model="author" type="text" :maxlength="AUTHOR_MAX" autocomplete="off">
+      </div>
+      <div>
+        <span class="annotation-panel__label"><label :for="`${uid}-note`">Note</label><InfoPopover term="annotationNote" /></span>
+        <textarea :id="`${uid}-note`" ref="noteField" v-model="text" :maxlength="TEXT_MAX" rows="3" />
+      </div>
       <p v-if="error" role="alert">{{ error }}</p>
       <button type="submit">{{ editingId ? 'Save note' : 'Add note' }}</button>
       <button type="button" @click="close">Cancel</button>
@@ -80,7 +89,8 @@ function save(): void {
 .annotation-panel__hint { font-size: 0.85em; }
 .annotation-panel__list { padding-left: 1rem; }
 .annotation-panel__form { display: grid; gap: 0.5rem; }
-.annotation-panel__form label { display: grid; gap: 0.25rem; }
-.annotation-panel__form input, .annotation-panel__form select { min-height: 44px; min-width: 0; max-width: 100%; }
+.annotation-panel__form > div { display: grid; gap: 0.25rem; }
+.annotation-panel__label { display: flex; align-items: center; flex-wrap: wrap; }
+.annotation-panel__form input, .annotation-panel__form select, .annotation-panel__form textarea { min-height: 44px; min-width: 0; max-width: 100%; }
 .annotation-panel button { min-height: 44px; min-width: 44px; }
 </style>
