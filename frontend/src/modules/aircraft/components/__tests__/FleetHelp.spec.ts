@@ -11,6 +11,7 @@ import EnvelopeSection from '../EnvelopeSection.vue'
 import WeighingReportsSection from '../WeighingReportsSection.vue'
 import OperatingCostSection from '../OperatingCostSection.vue'
 import WindLimitsSection from '../WindLimitsSection.vue'
+import AircraftModelSelector from '../AircraftModelSelector.vue'
 
 // REQ-UI-012
 const category: AircraftProfileCertificationCategory = {
@@ -44,7 +45,7 @@ describe('fleet contextual help', () => {
 
   it('places help beside the remaining Fleet fields without changing labels', () => {
     const identity = mount(IdentitySection, { props: { modelValue: { manufacturer: '', model: '', registration: '', icaoType: '', powertrain: 'piston', sourceUnit: 'kg-m', referenceDatumDescription: '', referenceDatumLocation: '' }, sectionId: 'i' } as never })
-    expect(buttons(identity)).toEqual(['POH mass unit info', 'POH arm unit info', 'Description: Reference datum info', 'Location: Reference datum info'])
+    expect(buttons(identity)).toEqual(['Manufacturer info', 'Model info', 'ICAO Type Designator info', 'POH mass unit info', 'POH arm unit info', 'Description: Reference datum info', 'Location: Reference datum info'])
     expect(identity.get('label[for="i-sourceUnit"]').text()).toBe('POH Mass Unit')
     expect(identity.get('label[for="i-refDatumDesc"]').text()).toBe('Reference Datum — Description')
     const stations = mount(LoadPointsSection, { props: { modelValue: [{ name: 'Test', kind: 'seat', arm: 1, armLookup: [], operationalLimit: null, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: null }], sectionId: 's' } as never })
@@ -141,4 +142,22 @@ describe('operating cost help', () => {
       language.mockRestore()
     }
   })
+})
+
+it('adds help to the wizard model selector without changing its labels', async () => {
+  const selector = mount(AircraftModelSelector)
+  expect(buttons(selector)).toEqual(['Manufacturer info', 'Model info', 'ICAO Type Designator info'])
+  expect(selector.get('label[for="manufacturer-select"]').text()).toBe('Manufacturer')
+  expect(selector.get('label[for="model-input"]').text()).toBe('Model')
+  expect(selector.get('label[for="icao-designator-input"]').text()).toBe('ICAO Type Designator')
+  await selector.findAll('.info-popover__button')[2]!.trigger('click')
+  expect(selector.findAll('[role=note]')[2]!.text()).toContain('Doc 8643')
+  const other = mount(AircraftModelSelector, { props: { manufacturer: 'Other' } })
+  expect(buttons(other)).toHaveLength(3)
+})
+
+it.each(['modelManufacturer', 'modelName', 'icaoTypeDesignator'] as const)('%s has English and German text naming the POH/AFM', (id) => {
+  expect(INFO_TERMS[id].de.explanation).not.toBe(INFO_TERMS[id].en.explanation)
+  expect(infoTerm(id, 'en').explanation).toMatch(/POH\/AFM/)
+  expect(infoTerm(id, 'de').explanation).toMatch(/POH\/AFM/)
 })

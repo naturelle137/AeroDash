@@ -38,7 +38,7 @@ When(
   'the pilot fills in the Identity step with registration {string}, manufacturer {string}, model {string}, ICAO {string}',
   async ({ page }, registration: string, manufacturer: string, model: string, icao: string) => {
     // Select manufacturer from dropdown
-    await page.getByLabel('Manufacturer').selectOption(manufacturer)
+    await page.getByLabel('Manufacturer', { exact: true }).selectOption(manufacturer)
 
     // Select model from dropdown (it becomes enabled after manufacturer selection)
     const modelInput = page.locator('#model-input')
@@ -54,7 +54,7 @@ When(
     await page.getByLabel('Registration').fill(registration)
 
     // Fill ICAO designator — clear first in case auto-filled by model selection
-    const icaoInput = page.getByLabel('ICAO Type Designator')
+    const icaoInput = page.getByLabel('ICAO Type Designator', { exact: true })
     await icaoInput.clear()
     await icaoInput.fill(icao)
   },
@@ -376,7 +376,7 @@ export async function completeWizardFlow(
   await expect(page).toHaveURL(/fleet\/new/)
 
   // Step 1: Identity
-  await page.getByLabel('Manufacturer').selectOption(aircraft.manufacturer)
+  await page.getByLabel('Manufacturer', { exact: true }).selectOption(aircraft.manufacturer)
   const modelInput = page.locator('#model-input')
   const tagName = await modelInput.evaluate((el) => el.tagName.toLowerCase())
   if (tagName === 'select') {
@@ -385,7 +385,7 @@ export async function completeWizardFlow(
     await modelInput.fill(aircraft.model)
   }
   await page.getByLabel('Registration').fill(aircraft.registration)
-  const icaoInput = page.getByLabel('ICAO Type Designator')
+  const icaoInput = page.getByLabel('ICAO Type Designator', { exact: true })
   await icaoInput.clear()
   await icaoInput.fill(aircraft.icaoDesignator)
   await page.getByRole('button', { name: 'Continue →' }).click()
