@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fleet wizard and editor controls meet the 44 px touch target on phones, and the sticky wizard step indicator no longer covers fields.
+- Component-level 44 px touch-target checks cover Trip Time helper, Correction source, Unit preferences, Result summary, Mass & Balance view, Training review, Annotation panel and Weather verify; session banner buttons now meet 44 px.
 
 ### Engineering
 
