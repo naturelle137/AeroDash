@@ -271,6 +271,7 @@ const exactLimitNames = computed(() =>
 .result-summary__unit-field {
   display: flex;
   align-items: flex-end;
+  gap: 0.25rem;
   min-width: 0;
 }
 
