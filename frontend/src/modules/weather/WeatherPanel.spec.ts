@@ -541,3 +541,19 @@ it.each([
   expect(help(metarLabel)).toContain(metarText)
   view.unmount()
 })
+
+it.each([
+  ['en-US', ['Temperature', 'Wind direction', 'Wind speed and gust', 'QNH'], 'Outside air temperature used to look up performance'],
+  ['de-DE', ['Temperatur', 'Windrichtung', 'Windgeschwindigkeit und Böen', 'QNH'], 'Außenlufttemperatur für die Leistungsabfrage'],
+])('explains each manual weather input in the %s language', (language, labels, text) => {
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue(language)
+  const view = mount(WeatherPanel)
+  const fields = ['#weather-temperature', '#weather-wind-direction', '#weather-wind-speed', '#weather-qnh']
+  labels.forEach((label, index) => {
+    const summary = view.get(`summary[aria-label="${label} help"]`)
+    expect(summary.element.closest('div')!.contains(view.get(fields[index]!).element)).toBe(true)
+  })
+  expect(view.text()).toContain(text)
+  expect(view.get('#weather-temperature').element.closest('label')!.textContent).not.toContain('help')
+  view.unmount()
+})

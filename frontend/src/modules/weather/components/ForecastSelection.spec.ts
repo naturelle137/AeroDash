@@ -914,3 +914,18 @@ it('shows the US forecast source help in German', async () => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
+
+it.each([
+  ['en-US', ['Forecast location', 'Forecast time', 'Latitude', 'Longitude'], 'The airport or place the forecast is for.', 'Model data is a forecast, not an observation'],
+  ['de-DE', ['Vorhersageort', 'Vorhersagezeit', 'Breitengrad', 'Längengrad'], 'Der Flugplatz oder Ort, für den die Vorhersage gilt.', 'Modelldaten sind eine Vorhersage, keine Beobachtung'],
+])('explains the forecast location, time and coordinates in the %s language', (language, labels, location, model) => {
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue(language)
+  const view = mount(ForecastSelection)
+  const help = (label: string) => view.get(`summary[aria-label="${label} help"]`)
+  const inputs = [view.get('input[type="text"]'), view.get('input[type="datetime-local"]'), ...view.findAll('input[inputmode="decimal"]')]
+  labels.forEach((label, index) => expect(help(label).element.parentElement!.parentElement!.contains(inputs[index]!.element)).toBe(true))
+  expect(help(labels[0]!).element.parentElement!.textContent).toContain(location)
+  expect(help(labels[2]!).element.parentElement!.textContent).toContain(model)
+  expect(help(labels[3]!).element.parentElement!.textContent).toContain(model)
+  view.unmount()
+})
