@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
-const { Given, Then } = createBdd()
+const { Given, When, Then } = createBdd()
 
 async function reachable(page: Page, target: Locator, touch = false) {
   await target.scrollIntoViewIfNeeded()
@@ -58,6 +58,9 @@ Given('the pilot opens Airport', async ({ page }) => {
 Then('the {string} layout is fully visible', async ({ page, $testInfo }, screen: string) => {
   const roots: Record<string, Locator> = {
     performance: page.locator('.performance-view'),
+    energy: page.getByRole('region', { name: 'Energy & Endurance', exact: true }),
+    assessment: page.getByRole('region', { name: 'Correction source assessment', exact: true }),
+    wind: page.getByRole('region', { name: 'Manual wind components', exact: true }),
     fuel: page.getByRole('region', { name: 'Fuel & Endurance', exact: true }),
     weather: page.locator('#prep-card-weather'),
     runway: page.locator('.airport-view'),
@@ -76,6 +79,28 @@ Then('the {string} layout is fully visible', async ({ page, $testInfo }, screen:
     }).map((child) => `${child.tagName}.${child.className}`)
   })
   expect(overflow).toEqual([])
+  if (['energy', 'assessment', 'wind'].includes(screen)) {
+    const overlaps = await root.evaluate((element) => {
+      const controls = [...element.querySelectorAll('input, select, button, textarea')].filter((control) => {
+        const rect = control.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0 && getComputedStyle(control).visibility === 'visible'
+      })
+      return controls.flatMap((first, index) => controls.slice(index + 1).filter((second) => {
+        const a = first.getBoundingClientRect()
+        const b = second.getBoundingClientRect()
+        return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
+      }).map((second) => `${first.outerHTML.slice(0, 100)} overlaps ${second.outerHTML.slice(0, 100)}`))
+    })
+    expect(overlaps).toEqual([])
+    if (screen === 'energy') {
+      const escaped = await root.locator('fieldset input').evaluateAll((inputs) => inputs.filter((input) => {
+        const box = input.getBoundingClientRect()
+        const parent = input.closest('fieldset')!.getBoundingClientRect()
+        return box.width > 0 && (box.left < parent.left - 1 || box.right > parent.right + 1)
+      }).map((input) => input.id))
+      expect(escaped).toEqual([])
+    }
+  }
   if (screen === 'fuel' && page.viewportSize()!.width <= 480) {
     const rows = page.getByTestId('load-station-table').locator('tbody tr')
     expect(await rows.count()).toBeGreaterThan(0)
@@ -107,4 +132,12 @@ Then('visible text is not clipped', async ({ page }) => {
         (['hidden', 'clip'].includes(style.overflowY) && element.scrollHeight > element.clientHeight + 1)
     }).map((element) => `${element.tagName}.${element.className}: ${element.textContent?.trim().slice(0, 120)}`)))
   expect(offenders).toEqual([])
+})
+
+When('the pilot enters a synthetic energy budget', async ({ page }) => {
+  const energy = page.getByRole('region', { name: 'Energy & Endurance', exact: true })
+  await energy.locator('#energy-available').fill('20')
+  await energy.locator('#energy-power').fill('10')
+  await energy.locator('#energy-trip').fill('30')
+  await expect(energy.getByLabel('Estimated energy budget')).toBeVisible()
 })

@@ -40,5 +40,6 @@ const warningKey = (label: string) => `${label} ${store.aircraft?.id} ${presenta
 </template>
 
 <style scoped>
-input { min-height: 44px; box-sizing: border-box; font: inherit; padding: .5rem; }
+fieldset { min-width: 0; }
+input { max-width: 100%; min-height: 44px; box-sizing: border-box; font: inherit; padding: .5rem; }
 </style>
