@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { useModalFocus } from '@/shared/composables/useModalFocus'
 import type { exportUnverifiedGate } from './export-gate'
 
@@ -9,7 +10,11 @@ const emit = defineEmits<{ acknowledge: []; cancel: [] }>()
 const gateEl = ref<HTMLElement | null>(null)
 const cancelBtn = ref<HTMLButtonElement | null>(null)
 // Focus starts on Cancel; Escape cancels and never acknowledges.
-useModalFocus(gateEl, { initialFocus: () => cancelBtn.value, onEscape: () => emit('cancel') })
+useModalFocus(gateEl, { initialFocus: () => cancelBtn.value, onEscape: () => {
+  const help = gateEl.value?.querySelector<HTMLButtonElement>('.info-popover__button[aria-expanded="true"]')
+  if (help && help.parentElement?.contains(document.activeElement)) help.click()
+  else emit('cancel')
+} })
 </script>
 
 <template>
@@ -19,6 +24,7 @@ useModalFocus(gateEl, { initialFocus: () => cancelBtn.value, onEscape: () => emi
     <ul aria-label="Unverified fields"><li v-for="field in gate.parameters" :key="field"><code>{{ field }}</code></li></ul>
     <button type="button" @click="$emit('acknowledge')">Acknowledge unverified data and continue</button>
     <button ref="cancelBtn" type="button" @click="$emit('cancel')">Cancel</button>
+    <InfoPopover term="unverifiedExport" />
   </section>
 </template>
 
