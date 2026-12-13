@@ -82,32 +82,39 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
   const dialog = page.getByRole('dialog')
   const scope = await dialog.count() ? dialog : page.getByRole('main').last()
   // Native controls and their activation labels are measured rather than decorative text.
-  const targets = scope.locator('button, input:not([type="hidden"]), select, summary, a[href], label:has(input[type="file"])')
-  const measurements = []
-  const measured = []
-  for (const control of await targets.all()) {
-    if (!await control.isVisible() || await control.isDisabled()) continue
-    const target = await control.getAttribute('type') === 'radio' ? control.locator('..') : control
-    await target.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }))
-    const data = await target.evaluate((element) => {
-      // Content of a closed <details> keeps a layout box, so Playwright reports it visible although it is not rendered;
+  const selector = 'button, input:not([type="hidden"]), select, summary, a[href], label:has(input[type="file"])'
+  // One in-browser pass: a Playwright round trip per control made the tall Flight Prep page exceed the step timeout.
+  const roots = await scope.elementHandles()
+  const result = await page.evaluateHandle(async ({ rootElements, query }) => {
+    const points = [[.5, .5], [.1, .1], [.9, .1], [.1, .9], [.9, .9]]
+    const measurements: Record<string, unknown>[] = []
+    const elements: Element[] = []
+    for (const control of rootElements.flatMap((root) => [...root.querySelectorAll(query)])) {
+      // Same semantics as Playwright's isVisible / isDisabled: rendered with a box, not natively disabled, no aria-disabled ancestor.
+      const own = control.getBoundingClientRect()
+      if (!control.checkVisibility({ visibilityProperty: true }) || own.width === 0 || own.height === 0) continue
+      if (control.matches(':disabled') || control.closest('[aria-disabled="true"]')) continue
+      const element = control.getAttribute('type') === 'radio' ? control.parentElement! : control
+      element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+      // Scroll-linked layout (sticky bars, scroll-spy) settles one frame after the scroll, as it did between round trips.
+      await new Promise(requestAnimationFrame)
+      // Content of a closed <details> keeps a layout box, so it can look visible although it is not rendered;
       // checked here because a fold can close while earlier targets are measured.
-      if (!element.checkVisibility()) return null
+      if (!element.checkVisibility()) continue
       const box = element.getBoundingClientRect()
-      const points = [[.5, .5], [.1, .1], [.9, .1], [.1, .9], [.9, .9]]
       // Name the element covering a missed point so a failure shows what overlaps the target.
       const blockers = points.map(([x, y]) => document.elementFromPoint(box.x + box.width * x!, box.y + box.height * y!))
         .filter((hit) => hit === null || (element !== hit && !element.contains(hit)))
         .map((hit) => hit ? `${hit.tagName.toLowerCase()}.${[...hit.classList].join('.')} "${hit.textContent?.trim().slice(0, 40)}"` : 'outside viewport')
-      return { name: element.getAttribute('aria-label') || element.id || element.textContent?.trim().slice(0, 100),
+      measurements.push({ name: element.getAttribute('aria-label') || element.id || element.textContent?.trim().slice(0, 100),
         width: box.width, height: box.height, left: box.left, right: box.right, top: box.top + window.scrollY, bottom: box.bottom + window.scrollY, reachable: blockers.length === 0,
-        ...(blockers.length ? { blockedBy: [...new Set(blockers)] } : {}) }
-    })
-    if (data) {
-      measurements.push(data)
-      measured.push(await target.elementHandle())
+        ...(blockers.length ? { blockedBy: [...new Set(blockers)] } : {}) })
+      elements.push(element)
     }
-  }
+    return { measurements, elements }
+  }, { rootElements: roots, query: selector })
+  const measurements = await (await result.getProperty('measurements')).jsonValue() as { name: string, width: number, height: number, left: number, right: number, reachable: boolean }[]
+  const measured = await result.getProperty('elements')
   const measurementsPath = $testInfo.outputPath(`${stage}-targets.json`)
   await writeFile(measurementsPath, JSON.stringify(measurements, null, 2))
   await $testInfo.attach(`${stage}-targets`, { path: measurementsPath, contentType: 'application/json' })
@@ -160,24 +167,33 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
   // is centred in the viewport (content scrolling under a bar is not a resting state) and measured against every target of another plane.
   if (new Set(snapshot.map((rect) => rect.plane)).size > 1) {
     const viewport = page.viewportSize()!
-    for (const [i, handle] of measured.entries()) {
-      for (const block of ['center'] as const) {
-        const rects = await page.evaluate(([moving, align, all]) => {
-          (moving as Element).scrollIntoView({ block: align as ScrollLogicalPosition, inline: 'nearest', behavior: 'instant' })
-          return (all as Element[]).map((element) => {
-            if (!element.isConnected || !element.checkVisibility()) return null
-            const { left, right, top, bottom } = element.getBoundingClientRect()
-            return { left, right, top, bottom }
-          })
-        }, [handle, block, measured] as const)
-        const own = rects[i]
-        if (!own) continue
-        for (const [j, other] of rects.entries()) {
-          if (j === i || !other || snapshot[j]!.plane === snapshot[i]!.plane) continue
-          const inView = other.bottom > 0 && other.top < viewport.height && own.bottom > 0 && own.top < viewport.height
-          const gap = gapOf(own, other)
-          if (inView && gap < minGap && !contains(own, other) && !contains(other, own)) report(i, j, gap)
-        }
+    // One in-browser pass; only other-plane targets in view are returned, so the payload stays small.
+    const planes = snapshot.map((rect) => rect.plane)
+    const views = await page.evaluate(async ([all, planeOf, height]) => {
+      const out = []
+      for (const [i, moving] of (all as Element[]).entries()) {
+      moving.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+      await new Promise(requestAnimationFrame)
+      const rectOf = (element: Element) => {
+        if (!element.isConnected || !element.checkVisibility()) return null
+        const { left, right, top, bottom } = element.getBoundingClientRect()
+        return { left, right, top, bottom }
+      }
+      const own = rectOf(moving)
+      if (!own || own.bottom <= 0 || own.top >= (height as number)) { out.push({ own, others: [] }); continue }
+      const others = (all as Element[]).flatMap((element, j) => {
+        const other = (planeOf as number[])[j] === (planeOf as number[])[i] ? null : rectOf(element)
+        return other && other.bottom > 0 && other.top < (height as number) ? [{ j, ...other }] : []
+      })
+      out.push({ own, others })
+      }
+      return out
+    }, [measured, planes, viewport.height] as const)
+    for (const [i, { own, others }] of views.entries()) {
+      if (!own) continue
+      for (const { j, ...other } of others) {
+        const gap = gapOf(own, other)
+        if (gap < minGap && !contains(own, other) && !contains(other, own)) report(i, j, gap)
       }
     }
   }
