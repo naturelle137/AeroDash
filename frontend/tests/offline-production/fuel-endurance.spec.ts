@@ -304,7 +304,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   await tank.fill('50')
   await tank.blur()
   await direct.fill('20')
-  const category = page.getByLabel('Certification category')
+  const category = page.getByLabel('Certification category', { exact: true })
   await category.selectOption('Utility')
   await expect(arrival).toHaveCount(0)
   await expect(card).toContainText('No fuel tanks available in this category')
