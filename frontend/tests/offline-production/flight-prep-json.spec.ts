@@ -38,6 +38,7 @@ test('exports current inputs locally online and cached offline', async ({ page, 
   for (const offline of [false, true]) {
     await context.setOffline(offline)
     if (offline) {
+      await page.addInitScript(() => Object.defineProperty(navigator, 'language', { get: () => 'de-DE' }))
       await page.reload()
       await runway.locator('#runway-assessment-date').fill('2026-07-01')
     }
@@ -49,14 +50,17 @@ test('exports current inputs locally online and cached offline', async ({ page, 
     await info.attach(`flight-prep-json-${offline ? 'offline' : 'online'}`, { path, contentType: 'image/png' })
     await button.click()
     const gate = page.getByTestId('export-gate')
-    const help = gate.getByRole('button', { name: 'Unverified data info' })
+    const help = gate.getByRole('button', { name: offline ? 'Nicht verifizierte Daten info' : 'Unverified data info' })
     await expect(gate.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
     await help.click()
-    await expect(gate.getByRole('note')).toContainText('entries stay unverified')
+    await expect(gate.getByRole('note')).toContainText(offline ? 'die Einträge bleiben unverifiziert' : 'entries stay unverified')
     const box = await help.boundingBox()
     expect(box!.width).toBeGreaterThanOrEqual(44)
     expect(box!.height).toBeGreaterThanOrEqual(44)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    expect(await gate.evaluate(element => {
+      const bounds = element.getBoundingClientRect()
+      return bounds.left >= 0 && bounds.right <= innerWidth && element.scrollWidth <= element.clientWidth
+    })).toBe(true)
     const boxes = await gate.locator('button:visible, [role=note]:visible').evaluateAll(elements => elements.map(element => {
       const { x, y, width, height } = element.getBoundingClientRect()
       return { x, y, width, height }
@@ -66,10 +70,13 @@ test('exports current inputs locally online and cached offline', async ({ page, 
       expect(b.x + b.width <= other.x || other.x + other.width <= b.x || b.y + b.height <= other.y || other.y + other.height <= b.y).toBe(true)
     }
     if (!offline && ['chromium-390', 'chromium-1440'].includes(info.project.name)) {
+      const viewport = page.viewportSize()!
+      await page.setViewportSize({ width: viewport.width, height: 1600 })
       for (const theme of ['light', 'dark']) {
         await page.evaluate(value => { document.documentElement.dataset.theme = value }, theme)
         await gate.screenshot({ path: `../docs/pr-artifacts/agent-9121/${info.project.name}-${theme}.png`, animations: 'disabled' })
       }
+      await page.setViewportSize(viewport)
     }
     await page.keyboard.press('Escape')
     await expect(gate.getByRole('note')).toBeHidden()
