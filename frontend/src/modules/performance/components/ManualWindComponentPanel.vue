@@ -151,22 +151,22 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
           :placeholder="runwayHeading?.text ?? ''" :aria-invalid="!!errors.runwayHeading" :aria-describedby="describedBy('runwayHeading')" />
         <p v-if="runwayHeading && !input.runwayHeading.trim()" class="hint">Heading {{ runwayHeading.text }}° from saved runway {{ runwayHeading.label }} (pilot-entered). Type here to override.</p>
         <p v-if="errors.runwayHeading" id="wind-runwayHeading-error" class="field-error">{{ errors.runwayHeading }}</p>
-        <label for="wind-runway-reference">Runway heading reference</label>
+        <div class="help-head"><label for="wind-runway-reference">Runway heading reference</label> <InfoPopover term="windReference" /></div>
         <select id="wind-runway-reference" v-model="runwayReferenceModel">
           <option v-for="ref in (['not-stated', 'magnetic', 'true'] as const)" :key="ref" :value="ref">{{ REFERENCE_LABEL[ref] }}</option>
         </select>
       </div>
       <div class="field">
-        <label for="wind-reference">Wind direction reference</label>
+        <div class="help-head"><label for="wind-reference">Wind direction reference</label> <InfoPopover term="windReference" /></div>
         <select id="wind-reference" v-model="windReferenceModel" :disabled="retrieved">
           <option v-for="ref in (['not-stated', 'magnetic', 'true'] as const)" :key="ref" :value="ref">{{ REFERENCE_LABEL[ref] }}</option>
         </select>
         <p v-if="retrieved" class="hint">True: METAR, TAF and model wind directions are reported relative to true north.</p>
       </div>
       <div v-if="needsVariation" class="field">
-        <label for="wind-variation">Magnetic variation (°, pilot-entered, unverified)</label>
+        <div class="help-head"><label for="wind-variation">Magnetic variation (°, pilot-entered, unverified)</label> <InfoPopover term="magneticVariation" /></div>
         <input id="wind-variation" v-model="input.variation" type="text" inputmode="decimal" autocomplete="off" :aria-invalid="!!errors.variation" :aria-describedby="errors.variation ? 'wind-variation-error' : undefined" />
-        <label for="wind-variation-direction">Variation direction</label>
+        <div class="help-head"><label for="wind-variation-direction">Variation direction</label> <InfoPopover term="variationDirection" /></div>
         <select id="wind-variation-direction" v-model="directionModel">
           <option value="">Select E or W</option>
           <option value="E">East (E)</option>
@@ -206,7 +206,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
         </div>
       </div>
       <div class="field">
-        <label for="wind-gust">Gust speed (optional, same unit)</label>
+        <div class="help-head"><label for="wind-gust">Gust speed (optional, same unit)</label> <InfoPopover term="windGust" /></div>
         <div class="value-unit">
           <input id="wind-gust" v-model="input.gustSpeed" type="text" inputmode="decimal" autocomplete="off" :placeholder="wind.source === 'weather' ? wind.value.gustSpeed : ''" :aria-invalid="gustResult?.status === 'invalid'" aria-describedby="wind-gust-help" />
           <span class="unit-note">{{ unitModel }}</span>
