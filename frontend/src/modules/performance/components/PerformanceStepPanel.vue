@@ -203,7 +203,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <p v-if="hasBaseDistances">Base distances are uncorrected table values without operational factors or runway assessment.</p>
       <div v-for="(group, index) in presentation.groups" :key="group.id" class="group" :data-group="group.id"
         :aria-label="`${group.title} raw distances`" role="group">
-        <h3>{{ group.title }} base distances (uncorrected)</h3>
+        <h3>{{ group.title }} base distances (uncorrected) <InfoPopover term="baseDistances" :context="group.title" /></h3>
         <p v-if="group.mass">Mass: {{ group.mass }}</p>
         <div v-if="group.status !== 'success'" :class="{ 'help-head': presentation.status !== 'assessed' && index === presentation.groups.length - 1 }">
           <p v-if="group.status === 'blocked'" :role="presentation.status === 'blocked' ? undefined : 'alert'">{{ group.title }} unavailable{{ group.massUnavailable && $slots.masses ? ' – see Masses used' : `: ${group.reason}` }}</p>

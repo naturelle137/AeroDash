@@ -144,12 +144,12 @@ for (const theme of ['light', 'dark'] as const) {
         await assertContrast(page, 'open info popover')
         await popover.click()
 
-        // The Payload reset toast auto-dismisses after 5 s; software-rendered WebKit needs longer than that
+        // The toast auto-dismisses after 5 s (7 s default); software-rendered WebKit needs longer than that
         // for the screenshot and axe pass, so keep it open until the audit has clicked Undo.
         await page.evaluate(() => {
           const nativeSetTimeout = window.setTimeout.bind(window)
           window.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) =>
-            nativeSetTimeout(handler, delay === 5000 ? 600_000 : delay, ...args)) as typeof window.setTimeout
+            nativeSetTimeout(handler, delay === 5000 || delay === 7000 ? 600_000 : delay, ...args)) as typeof window.setTimeout
         })
         await page.getByRole('button', { name: 'Reset Payload', exact: true }).click()
         await page.getByRole('alertdialog').getByRole('button', { name: 'Reset', exact: true }).click()
