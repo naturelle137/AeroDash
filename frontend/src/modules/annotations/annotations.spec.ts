@@ -151,3 +151,20 @@ describe('AnnotationPanel fold', () => {
     expect(filled.find('[data-testid="annotation-item"]').text()).toContain('Watch the aft CG')
   })
 })
+
+// REQ-UI-012
+describe('AnnotationPanel help', () => {
+  it('gives Result, Author and Note an exact label and an info toggle', async () => {
+    const wrapper = mount(AnnotationPanel, { props: { aircraftId: 'ac1' } })
+    await openForm(wrapper)
+    expect(wrapper.findAll('form label').map(l => l.text())).toEqual(['Result', 'Author', 'Note'])
+    expect(wrapper.findAll('button.info-popover__button').map(b => b.attributes('aria-label'))).toEqual(['Note result info', 'Note author info', 'Note text info'])
+    for (const label of wrapper.findAll('form label')) {
+      const control = wrapper.get(`#${label.attributes('for')}`)
+      expect(['SELECT', 'INPUT', 'TEXTAREA']).toContain(control.element.tagName)
+    }
+    const toggle = wrapper.findAll('button.info-popover__button')[1]!
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+  })
+})
