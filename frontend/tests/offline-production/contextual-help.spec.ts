@@ -265,7 +265,7 @@ test('fleet editor help is operable on touch and keyboard offline without changi
     if ((await header.getAttribute('aria-expanded')) === 'false') await header.click()
   }
   await page.getByRole('button', { name: 'Edit D-HELPG', exact: true }).click()
-  for (const title of ['Certification', 'Weighing Reports', 'Load Stations', 'Wind Limits']) await open(title)
+  for (const title of ['Certification', 'Weighing Reports', 'Load Stations', 'Wind Limits', 'Operating Cost']) await open(title)
   const before = await page.locator('main').innerText()
   await expectInfo(page, 'Category 1: Maximum take-off mass info', 'highest mass at which the aircraft may take off')
   await expectInfo(page, 'Category 1: Envelope basis info', 'moment on its horizontal axis')
@@ -275,6 +275,8 @@ test('fleet editor help is operable on touch and keyboard offline without changi
   await expectInfo(page, 'Station 1: Station unit info', 'does not convert')
   await expectInfo(page, 'Station 1: Unusable fuel info', 'cannot be used reliably')
   await expectInfo(page, 'Wind limit 1: Demonstrated and limit wind info', 'certification flight testing')
+  await expectInfo(page, 'Flight-hour cost info', 'own currency')
+  await expectInfo(page, 'Fuel in cost info', 'already includes the cost of fuel')
   expect(await page.locator('main').innerText()).toBe(before)
   await expect(page.getByLabel(/^BEM/)).toHaveValue(/\d/)
   const shot = info.outputPath(`help-fleet-${info.project.name}.png`)

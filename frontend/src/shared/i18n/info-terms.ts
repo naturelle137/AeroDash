@@ -426,6 +426,14 @@ export const INFO_TERMS = {
     en: { label: 'Why unavailable', explanation: 'The Briefing Pack is available only when an aircraft and category are selected and the mass and balance calculation succeeded without a blocking error. Complete or correct the inputs in preparation to enable it.' },
     de: { label: 'Warum nicht verfügbar', explanation: 'Das Briefing Pack ist nur verfügbar, wenn Flugzeug und Kategorie gewählt sind und die Masse-und-Schwerpunkt-Berechnung ohne blockierenden Fehler gelungen ist. Eingaben in der Vorbereitung vervollständigen oder korrigieren, um es freizuschalten.' },
   },
+  operatingCost: {
+    en: { label: 'Flight-hour cost', explanation: 'An optional amount per flight hour in your own currency. No currency is assumed and nothing is converted. Leave it empty to store nothing. It has no effect on Mass & Balance, performance or fuel results and is left out of exports unless you opt in.' },
+    de: { label: 'Kosten je Flugstunde', explanation: 'Ein optionaler Betrag je Flugstunde in Ihrer eigenen Währung. Es wird keine Währung angenommen und nichts umgerechnet. Leer lassen, um nichts zu speichern. Der Wert beeinflusst weder Masse und Schwerpunkt noch Flugleistung oder Kraftstoffergebnisse und bleibt aus Exporten ausgeschlossen, solange Sie ihn nicht ausdrücklich einschließen.' },
+  },
+  operatingCostFuel: {
+    en: { label: 'Fuel in cost', explanation: 'Tick this if the amount per flight hour already includes the cost of fuel. It only records how you entered the amount and changes no calculation.' },
+    de: { label: 'Kraftstoff in Kosten', explanation: 'Ankreuzen, wenn der Betrag je Flugstunde die Kraftstoffkosten bereits enthält. Es hält nur fest, wie Sie den Betrag eingegeben haben, und ändert keine Berechnung.' },
+  },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
 export type InfoTermId = keyof typeof INFO_TERMS

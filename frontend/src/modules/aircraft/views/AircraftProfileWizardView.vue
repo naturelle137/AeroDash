@@ -897,6 +897,11 @@ h1 {
   .step-btn {
     flex: 1 0 33.333%;
   }
+
+  /* The sticky indicator (three wrapped rows) must not hide the field a keyboard or scroll moves into view. */
+  :global(html:has(.step-indicator)) {
+    scroll-padding-top: calc(var(--nav-header-height) + 14rem);
+  }
 }
 
 /* ─── Wizard body ─────────────────────────────────────────────────────────── */
