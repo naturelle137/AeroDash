@@ -86,6 +86,54 @@ export async function checkEditor(page: Page): Promise<void> {
   await expectNoOverflow(page, 'editor load stations with rows')
 }
 
+/** Fills the synthetic wizard up to the given step (1 = Identity); with `fillTarget` the target step's own rows are filled too. */
+export async function openWizardStep(page: Page, target: number, fillTarget = false): Promise<void> {
+  await page.goto('/fleet/new')
+  const accept = page.getByTestId('disclaimer-gate-accept')
+  if (await accept.isVisible().catch(() => false)) await accept.click()
+  await expect(page.getByRole('heading', { name: /Step 1/ })).toBeVisible()
+  const fills = [
+    async () => {
+      await page.getByLabel('Manufacturer').selectOption('Tecnam')
+      const model = page.locator('#model-input')
+      if ((await model.evaluate((el) => el.tagName)) === 'SELECT') await model.selectOption({ label: 'P2008 JC' })
+      else await model.fill('P2008 JC')
+      await page.getByLabel('Registration').fill('D-LAYT')
+      const icao = page.getByLabel('ICAO Type Designator')
+      await icao.clear()
+      await icao.fill('P208')
+    },
+    async () => {
+      await page.getByLabel(/MTOM.*Maximum Take-Off Mass/i).fill('630')
+      const points = [[0, 0], [0, 1], [1, 1], [1, 0]]
+      for (const [i, [arm, mass]] of points.entries()) {
+        await page.getByLabel(new RegExp(`^Arm for point ${i + 1}`)).fill(String(arm))
+        await page.getByLabel(new RegExp(`^Mass for point ${i + 1}`)).fill(String(mass))
+      }
+    },
+    async () => {
+      await page.getByLabel('BEM').fill('433')
+      await page.getByLabel('Empty CG').fill('1.882')
+    },
+    async () => {
+      await page.getByRole('button', { name: '+ Add Load Station' }).click()
+      const seat = page.locator('.load-point-row').first()
+      await seat.getByLabel('Station Name').fill('Pilot & Passenger')
+      await seat.getByLabel(/^Arm(?: \([^)]+\))?$/).fill('1.145')
+      await page.getByRole('button', { name: '+ Add Fuel Tank' }).click()
+      const tank = page.locator('.load-point-row').last()
+      await tank.getByLabel(/^Arm(?: \([^)]+\))?$/).fill('1.1')
+      await tank.getByRole('textbox', { name: 'Unusable Fuel' }).fill('2')
+    },
+    async () => {}, // Wind limits are optional.
+  ]
+  for (let step = 1; step < target; step++) {
+    await fills[step - 1]!()
+    await next(page, step + 1)
+  }
+  if (fillTarget && fills[target - 1]) await fills[target - 1]!()
+}
+
 export async function checkWizard(page: Page): Promise<void> {
   await page.goto('/fleet/new')
   await expect(page.getByRole('heading', { name: /Step 1/ })).toBeVisible()

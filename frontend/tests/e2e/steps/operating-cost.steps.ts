@@ -17,12 +17,12 @@ When(
   'the pilot enters an operating cost of {string} with fuel included at width {int}',
   async ({ page }, amount: string, width: number) => {
     await openCost(page, width)
-    const field = page.getByLabel('Operating cost per flight hour')
+    const field = page.getByLabel('Operating cost per flight hour', { exact: true })
     await field.fill('-5')
     await expect(page.getByRole('alert').filter({ hasText: 'cannot be negative' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Save Draft' })).toBeDisabled()
     await field.fill(amount)
-    await page.getByLabel('Fuel included').check()
+    await page.getByLabel('Fuel included', { exact: true }).check()
     await page.screenshot({ path: `${process.env.TMPDIR}/operating-cost-${width}.png`, fullPage: true })
     await page.getByRole('button', { name: 'Save Draft' }).click()
     await expect(page).toHaveURL(/\/fleet$/)
@@ -38,14 +38,14 @@ Then(
     expect(stored.fuelCostIncluded).toBe(true)
     await page.goto(`/fleet/${id}/edit`)
     await page.getByRole('button', { name: 'Operating Cost' }).click()
-    await expect(page.getByLabel('Operating cost per flight hour')).toHaveValue(amount)
-    await expect(page.getByLabel('Fuel included')).toBeChecked()
+    await expect(page.getByLabel('Operating cost per flight hour', { exact: true })).toHaveValue(amount)
+    await expect(page.getByLabel('Fuel included', { exact: true })).toBeChecked()
   },
 )
 
 When('the pilot clears the operating cost at width {int}', async ({ page }, width: number) => {
   await openCost(page, width)
-  await page.getByLabel('Operating cost per flight hour').fill('')
+  await page.getByLabel('Operating cost per flight hour', { exact: true }).fill('')
   await page.getByRole('button', { name: 'Save Draft' }).click()
   await expect(page).toHaveURL(/\/fleet$/)
 })
@@ -59,7 +59,7 @@ Then('no operating cost is stored', async ({ page }) => {
 
 When('the pilot enters an ambiguous operating cost at width {int}', async ({ page }, width: number) => {
   await openCost(page, width)
-  await page.getByLabel('Operating cost per flight hour').fill('1,200')
+  await page.getByLabel('Operating cost per flight hour', { exact: true }).fill('1,200')
   await expect(page.getByRole('alert')).toContainText('could mean 1.200 or 1200')
   await expect(page.getByRole('button', { name: 'Save Draft' })).toBeDisabled()
   await page.screenshot({ path: `${process.env.TMPDIR}/operating-cost-ambiguous-${width}.png`, fullPage: true })
