@@ -31,7 +31,7 @@ When('the pilot reopens Flight Prep offline', async ({ page, context }) => {
   expect(await page.evaluate(() => navigator.onLine)).toBe(false)
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   const picker = page.getByLabel('Select aircraft', { exact: true })
-  await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).getAttribute('value'))!)
+  await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
 })
 
 Then('online forecast data is unavailable', async ({ page }) => {
@@ -90,4 +90,18 @@ Then('the briefing preview contains the offline preparation', async ({ page }) =
 
 Then('offline journey evidence is captured at {int} pixels', async ({ page, $testInfo }, width: number) => {
   await $testInfo.attach(`offline-journey-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
+When('the pilot enters payload {string} kg before connectivity is lost', async ({ page }, value: string) => {
+  await page.goto('/mass-balance')
+  const picker = page.getByLabel('Select aircraft', { exact: true })
+  await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
+  const input = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
+  await input.fill(value)
+  await input.blur()
+  await expect(input).toHaveValue(value)
+})
+
+Then('the payload {string} kg is still entered', async ({ page }, value: string) => {
+  await expect(page.getByRole('textbox', { name: 'Synthetic payload', exact: true })).toHaveValue(value)
 })
