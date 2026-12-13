@@ -430,6 +430,34 @@ export const INFO_TERMS = {
     en: { label: 'Fuel in cost', explanation: 'Tick this if the amount per flight hour already includes the cost of fuel. It only records how you entered the amount and changes no calculation.' },
     de: { label: 'Kraftstoff in Kosten', explanation: 'Ankreuzen, wenn der Betrag je Flugstunde die Kraftstoffkosten bereits enthält. Es hält nur fest, wie Sie den Betrag eingegeben haben, und ändert keine Berechnung.' },
   },
+  trainingRole: {
+    en: { label: 'Training role', explanation: 'Choose whether this device is used by a student, an instructor or not for training. The role is self-declared on this device and is not checked against any account or licence. It only decides which actions the counter-sign panel offers.' },
+    de: { label: 'Ausbildungsrolle', explanation: 'Wählen, ob dieses Gerät von einem Schüler, einem Fluglehrer oder nicht für die Ausbildung genutzt wird. Die Rolle wird auf diesem Gerät selbst angegeben und nicht gegen ein Konto oder eine Lizenz geprüft. Sie bestimmt nur, welche Aktionen das Gegenzeichnungs-Feld anbietet.' },
+  },
+  trainingName: {
+    en: { label: 'Training name', explanation: 'The name written into submission and decision files and the review record. It is self-declared and unverified; it does not prove who you are.' },
+    de: { label: 'Name in der Ausbildung', explanation: 'Der Name, der in Einreichungs- und Entscheidungsdateien und im Prüfprotokoll steht. Er wird selbst angegeben und nicht verifiziert; er beweist nicht, wer Sie sind.' },
+  },
+  trainingDecisionFile: {
+    en: { label: 'Instructor decision file', explanation: 'The decision file is the JSON file your instructor saved after counter-signing or returning your plan. It is read on this device, works offline and nothing is uploaded.' },
+    de: { label: 'Entscheidungsdatei des Fluglehrers', explanation: 'Die Entscheidungsdatei ist die JSON-Datei, die Ihr Fluglehrer nach dem Gegenzeichnen oder Zurückgeben Ihres Plans gespeichert hat. Sie wird auf diesem Gerät gelesen, funktioniert offline und es wird nichts hochgeladen.' },
+  },
+  trainingKeyCompare: {
+    en: { label: 'Key comparison in person', explanation: 'The key is shown on the instructor device and in the decision file. Only comparing it in person or by a channel you trust shows that the file comes from that instructor; a file alone cannot prove it. Trust the key only after it matched. This is a local check, not an authenticated identity or a legal signature.' },
+    de: { label: 'Schlüsselvergleich vor Ort', explanation: 'Der Schlüssel wird auf dem Gerät des Fluglehrers und in der Entscheidungsdatei angezeigt. Nur der Vergleich vor Ort oder über einen vertrauenswürdigen Weg zeigt, dass die Datei von diesem Fluglehrer stammt; die Datei allein kann das nicht belegen. Den Schlüssel erst vertrauen, wenn er übereinstimmt. Das ist eine lokale Prüfung, keine authentifizierte Identität und keine rechtsgültige Unterschrift.' },
+  },
+  annotationResult: {
+    en: { label: 'Note result', explanation: 'The result or warning this note belongs to. The note is shown next to it. It is advisory and never clears or changes the result or a warning.' },
+    de: { label: 'Ergebnis der Notiz', explanation: 'Das Ergebnis oder die Warnung, zu der die Notiz gehört. Die Notiz wird daneben angezeigt. Sie ist ein Hinweis und löscht oder ändert weder das Ergebnis noch eine Warnung.' },
+  },
+  annotationAuthor: {
+    en: { label: 'Note author', explanation: 'The name shown with the note. It is self-declared and unverified, and stored only on this device.' },
+    de: { label: 'Autor der Notiz', explanation: 'Der Name, der bei der Notiz angezeigt wird. Er wird selbst angegeben, nicht verifiziert und nur auf diesem Gerät gespeichert.' },
+  },
+  annotationNote: {
+    en: { label: 'Note text', explanation: 'Your advisory teaching note for the selected result. It is stored on this device only and is not part of the calculation.' },
+    de: { label: 'Notiztext', explanation: 'Ihre beratende Lehrnotiz zum gewählten Ergebnis. Sie wird nur auf diesem Gerät gespeichert und ist nicht Teil der Berechnung.' },
+  },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
 export type InfoTermId = keyof typeof INFO_TERMS

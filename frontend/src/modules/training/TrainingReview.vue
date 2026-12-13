@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { MAX_TRAINING_FILE_BYTES, TrainingPlanSchema, type DecisionFile, type SubmissionFile, type TrainingPlan, type TrainingRole } from '@/core/domain/training-review.schema'
 import { canAct, parseDecisionFile, parseSubmissionFile } from '@/core/logic/training-review'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { downloadTrainingFile } from './download'
 import { useTrainingStore } from './training.store'
 import type { Review } from './use-review-status'
@@ -112,31 +113,37 @@ const EVENT_LABELS = { submitted: 'Submitted', received: 'Opened for review', ap
       shows that the holder of a key approved exactly this plan; it is not a legal signature or certification.
     </p>
 
-    <label class="training__field">My training role
-      <select :value="role" data-testid="training-role" @change="onRole">
+    <div class="training__field">
+      <span class="training__label"><label for="training-role">My training role</label><InfoPopover term="trainingRole" /></span>
+      <select id="training-role" :value="role" data-testid="training-role" @change="onRole">
         <option value="none">Not used</option>
         <option value="student">Student</option>
         <option value="instructor">Instructor</option>
       </select>
-    </label>
+    </div>
 
     <template v-if="role !== 'none'">
-      <label class="training__field">My name
-        <input type="text" maxlength="80" autocomplete="off" :value="training.data.name" data-testid="training-name" @change="onName">
-      </label>
+      <div class="training__field">
+        <span class="training__label"><label for="training-name">My name</label><InfoPopover term="trainingName" /></span>
+        <input id="training-name" type="text" maxlength="80" autocomplete="off" :value="training.data.name" data-testid="training-name" @change="onName">
+      </div>
       <p v-if="blocker" role="status">{{ blocker }}</p>
       <p>Covers loading, fuel or energy, performance with its correction factors, weather and wind entries, the manual runway and the aircraft data. Fetched METAR or TAF text is not covered; copy values used from it into Weather.</p>
     </template>
 
     <template v-if="role === 'student'">
       <button type="button" :disabled="!allowed('submit')" data-testid="training-submit" @click="gateSave(submit)">Submit for review</button>
-      <label class="training__file">Open instructor decision
-        <input type="file" accept=".json,application/json" data-testid="training-decision-file" @change="readFile($event, openDecision)">
-      </label>
+      <div class="training__file">
+        <span class="training__label"><label for="training-decision-file">Open instructor decision</label><InfoPopover term="trainingDecisionFile" /></span>
+        <input id="training-decision-file" type="file" accept=".json,application/json" data-testid="training-decision-file" @change="readFile($event, openDecision)">
+      </div>
       <p v-if="decision?.body.comment" class="training__comment">Instructor comment: {{ decision.body.comment }}</p>
       <div v-if="status === 'untrusted' && decision" class="training__trust" data-testid="training-trust">
         <p>Ask {{ decision.body.instructor }} to read out the key shown on their device. It must be <strong>{{ review.fingerprint.value }}</strong>.</p>
-        <label class="training__check"><input v-model="compared" type="checkbox"> I compared this key with my instructor in person</label>
+        <div class="training__check">
+          <label class="training__check"><input v-model="compared" type="checkbox"> I compared this key with my instructor in person</label>
+          <InfoPopover term="trainingKeyCompare" />
+        </div>
         <button type="button" :disabled="!compared" @click="run(() => training.trust(decision!))">Trust this instructor key</button>
       </div>
       <ul v-if="training.data.confirmedKeys.length" aria-label="Trusted instructor keys">
@@ -190,6 +197,7 @@ const EVENT_LABELS = { submitted: 'Submitted', received: 'Opened for review', ap
 .training__title { font-size: 1rem; margin: 0 0 0.25rem; }
 .training__hint { margin: 0 0 0.5rem; }
 .training__field, .training__file { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.5rem; max-width: 24rem; }
+.training__label { display: flex; align-items: center; flex-wrap: wrap; }
 .training__check { display: flex; gap: 0.5rem; align-items: center; min-height: 44px; }
 .training button, .training select, .training input[type='text'], .training input[type='file'] { min-height: 44px; margin-right: 0.5rem; max-width: 100%; }
 .training textarea { min-height: 4rem; }
