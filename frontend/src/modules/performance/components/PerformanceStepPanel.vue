@@ -109,19 +109,21 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <label>Manual POH wind multiplier (optional)<input v-model="corrections[operation].windFactor" :id="`performance-${operation}-wind-factor`" type="text" inputmode="decimal" /></label>
       <label>Manual additive wind correction to both distances (m, optional)<input v-model="corrections[operation].windAddend" :id="`performance-${operation}-wind-addend`" type="text" inputmode="text" /></label>
       <label>Wind factor source and section<input v-model="corrections[operation].windSource" :id="`performance-${operation}-wind-source`" type="text" /></label>
-      <p>Enter either a multiplier or a signed additive correction in metres, only when the aircraft manual applies it to both distances after ground corrections and before the safety factor for these conditions. Source and applicability are not verified.</p>
+      <div class="help-head"><p>Source and applicability are not verified.</p><InfoPopover term="windCorrectionInput" /></div>
       <label>Manual ground-roll surface multiplier (optional)<input v-model="corrections[operation].surfaceFactor" :id="`performance-${operation}-surface-factor`" type="text" inputmode="decimal" /></label>
       <label>Manual additive surface correction to ground roll (m, optional)<input v-model="corrections[operation].surfaceAddend" :id="`performance-${operation}-surface-addend`" type="text" inputmode="text" /></label>
       <label>Surface factor source and section<input v-model="corrections[operation].surfaceSource" :id="`performance-${operation}-surface-source`" type="text" /></label>
-      <p>Enter either a multiplier or a signed additive correction only when the aircraft manual applies it to ground roll after built-in corrections and before pilot-entered wind and safety factors. Source and applicability are unverified.</p>
+      <div class="help-head"><p>Source and applicability are unverified.</p><InfoPopover term="surfaceCorrectionInput" /></div>
         <label>Manual POH {{ operation }} slope ground-roll multiplier (optional)<input v-model="corrections[operation].slopeFactor" :id="`performance-${operation}-slope-factor`" type="text" inputmode="decimal" /></label>
         <label>Manual additive {{ operation }} slope correction to ground roll (m, optional)<input v-model="corrections[operation].slopeAddend" :id="`performance-${operation}-slope-addend`" type="text" inputmode="text" /></label>
         <label>Slope factor source and section<input v-model="corrections[operation].slopeSource" :id="`performance-${operation}-slope-source`" type="text" /></label>
-        <p>Enter either a multiplier or a signed additive correction only when the aircraft manual applies it to {{ operation }} ground roll after built-in corrections and before pilot-entered wind and safety factors for these conditions. Source and applicability are not verified.</p>
-      <label v-if="(corrections[operation].surfaceFactor || corrections[operation].surfaceAddend) && (corrections[operation].slopeFactor || corrections[operation].slopeAddend)">Pilot-entered ground correction order
+        <div class="help-head"><p>Source and applicability are not verified.</p><InfoPopover term="slopeCorrectionInput" /></div>
+      <div v-if="(corrections[operation].surfaceFactor || corrections[operation].surfaceAddend) && (corrections[operation].slopeFactor || corrections[operation].slopeAddend)" class="help-head"><label>Pilot-entered ground correction order
         <select v-model="corrections[operation].groundOrder"><option value="surface-first">Surface then slope</option><option value="slope-first">Slope then surface</option></select></label>
-      <label v-if="(corrections[operation].windFactor || corrections[operation].windAddend) && (corrections[operation].surfaceFactor || corrections[operation].surfaceAddend || corrections[operation].slopeFactor || corrections[operation].slopeAddend)">Pilot-entered wind correction order
+        <InfoPopover term="groundCorrectionOrder" /></div>
+      <div v-if="(corrections[operation].windFactor || corrections[operation].windAddend) && (corrections[operation].surfaceFactor || corrections[operation].surfaceAddend || corrections[operation].slopeFactor || corrections[operation].slopeAddend)" class="help-head"><label>Pilot-entered wind correction order
         <select v-model="corrections[operation].windOrder"><option value="after-ground">After ground corrections</option><option value="before-ground">Before ground corrections</option></select></label>
+        <InfoPopover term="windCorrectionOrder" /></div>
       </AdvancedSection>
       <AdvancedSection summary="Safety factor" :active="safetyFactors[operation].preset !== 'poh-afm'" :flat="weatherOnPage">
       <div><label>Safety factor
