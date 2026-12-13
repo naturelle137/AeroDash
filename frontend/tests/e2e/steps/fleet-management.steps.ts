@@ -41,7 +41,7 @@ When('loads a heavy front-seat load and training fuel', async ({ page }) => {
 When(
   'the pilot switches the certification category to {string}',
   async ({ page }, category: string) => {
-    await page.getByLabel('Certification category').selectOption(category)
+    await page.getByLabel('Certification category', { exact: true }).selectOption(category)
   },
 )
 
@@ -49,7 +49,7 @@ When(
 
 Then('the takeoff mass limit reflects the selected category', async ({ page }) => {
   const registration = (await page.locator('.aircraft-label').innerText()).trim()
-  const category = await page.getByLabel('Certification category').inputValue()
+  const category = await page.getByLabel('Certification category', { exact: true }).inputValue()
   const aircraft = AIRCRAFT_CATALOGUE.find((a) => registration.includes(a.registration))
   const limit = aircraft?.certificationCategories.find((c) => c.category === category)
   expect(limit, `${registration} has no "${category}" category in the catalogue`).toBeDefined()
