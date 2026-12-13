@@ -450,6 +450,22 @@ export const INFO_TERMS = {
     en: { label: 'Applicable manual configuration', explanation: 'Choose the configuration of the aircraft manual that applies to this flight. A manual-based correction source is assessed only when it matches your choice; with unknown or other configuration, those sources stay unconfirmed.' },
     de: { label: 'Anwendbare Handbuchkonfiguration', explanation: 'Die Konfiguration des Flughandbuchs wählen, die für diesen Flug gilt. Eine handbuchbasierte Korrekturquelle wird nur bewertet, wenn sie zu Ihrer Auswahl passt; bei unbekannter oder anderer Konfiguration bleiben diese Quellen unbestätigt.' },
   },
+  briefingOutput: {
+    en: { label: 'Print and PDF', explanation: 'Print and Download PDF both use the same snapshot of the preview. Changing any input after opening the preview invalidates it; reopen the Briefing Pack to refresh it.' },
+    de: { label: 'Drucken und PDF', explanation: 'Drucken und PDF-Download nutzen denselben Snapshot der Vorschau. Jede Änderung einer Eingabe nach dem Öffnen macht ihn ungültig; das Briefing Pack zum Aktualisieren neu öffnen.' },
+  },
+  briefingUnverified: {
+    en: { label: 'Unverified marking', explanation: 'After you acknowledge, every unverified value is marked [UNVERIFIED] inline in the printout or PDF. Marking the data as verified, where offered, confirms only the saved manual runway against its entered source; aircraft profiles, weather and estimated results keep their own verification status.' },
+    de: { label: 'Markierung unverifizierter Daten', explanation: 'Nach der Bestätigung wird jeder unverifizierte Wert im Ausdruck oder PDF direkt mit [UNVERIFIED] markiert. Eine angebotene Verifizierung bestätigt nur die gespeicherte manuelle Piste gegen ihre eingegebene Quelle; Flugzeugprofile, Wetter und geschätzte Ergebnisse behalten ihren eigenen Verifizierungsstatus.' },
+  },
+  briefingHandover: {
+    en: { label: 'Unapproved handover copy', explanation: 'The copy is labelled unapproved and can carry student and instructor names and a note, all printed as self-declared and unverified. AeroDash does not store these entries and does not record an instructor review or signature.' },
+    de: { label: 'Nicht freigegebene Übergabekopie', explanation: 'Die Kopie ist als nicht freigegeben gekennzeichnet und kann Namen von Schüler und Fluglehrer sowie eine Notiz tragen, alle als selbst angegeben und unverifiziert gedruckt. AeroDash speichert diese Eingaben nicht und erfasst weder Fluglehrerprüfung noch Unterschrift.' },
+  },
+  briefingDisabled: {
+    en: { label: 'Why unavailable', explanation: 'The Briefing Pack is available only when an aircraft and category are selected and the mass and balance calculation succeeded without a blocking error. Complete or correct the inputs in preparation to enable it.' },
+    de: { label: 'Warum nicht verfügbar', explanation: 'Das Briefing Pack ist nur verfügbar, wenn Flugzeug und Kategorie gewählt sind und die Masse-und-Schwerpunkt-Berechnung ohne blockierenden Fehler gelungen ist. Eingaben in der Vorbereitung vervollständigen oder korrigieren, um es freizuschalten.' },
+  },
   operatingCost: {
     en: { label: 'Flight-hour cost', explanation: 'An optional amount per flight hour in your own currency. No currency is assumed and nothing is converted. Leave it empty to store nothing. It has no effect on Mass & Balance, performance or fuel results and is left out of exports unless you opt in.' },
     de: { label: 'Kosten je Flugstunde', explanation: 'Ein optionaler Betrag je Flugstunde in Ihrer eigenen Währung. Es wird keine Währung angenommen und nichts umgerechnet. Leer lassen, um nichts zu speichern. Der Wert beeinflusst weder Masse und Schwerpunkt noch Flugleistung oder Kraftstoffergebnisse und bleibt aus Exporten ausgeschlossen, solange Sie ihn nicht ausdrücklich einschließen.' },
