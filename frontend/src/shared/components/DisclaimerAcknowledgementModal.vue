@@ -14,50 +14,14 @@
         :aria-describedby="bodyId"
         tabindex="-1"
       >
-        <h2 :id="titleId" class="disclaimer-gate__title">
-          AeroDash is Advisory Only
+        <DisclaimerLanguageSwitch />
+
+        <h2 :id="titleId" class="disclaimer-gate__title" :lang="language">
+          {{ text.title }}
         </h2>
 
         <div :id="bodyId" class="disclaimer-gate__body">
-          <p class="disclaimer-gate__lede">
-            <strong>NO CERTIFIED AVIATION DEVICE. USE AT YOUR OWN RISK.</strong>
-          </p>
-
-          <p>
-            AeroDash is an open-source flight preparation aid. It is
-            <strong>not</strong> certified by EASA, FAA, or any aviation
-            authority. By continuing you confirm that you are the Pilot in
-            Command and that you accept the following non-negotiable
-            responsibilities:
-          </p>
-
-          <ul class="disclaimer-gate__list">
-            <li>
-              <strong>Verify every calculation</strong> (Mass &amp; Balance,
-              Performance, Fuel &amp; Endurance) against the official POH /
-              AFM for the specific airframe (by serial number) before each
-              flight.
-            </li>
-            <li>
-              <strong>The official handbook always takes precedence.</strong>
-              If AeroDash and the POH disagree, the POH wins — every time.
-            </li>
-            <li>
-              AeroDash <strong>does not replace</strong> mandatory flight
-              briefings (METAR / TAF / NOTAM) from official sources.
-            </li>
-            <li>
-              Aircraft profiles, environmental models, and algorithms may
-              contain errors or be out of date.
-            </li>
-          </ul>
-
-          <p class="disclaimer-gate__legal">
-            Full text:
-            <a href="/DISCLAIMER.md" target="_blank" rel="noopener">DISCLAIMER.md</a>
-            ·
-            <a href="/LICENSE.txt" target="_blank" rel="noopener">EUPL-1.2 (Articles 7–8)</a>
-          </p>
+          <DisclaimerBody />
         </div>
 
         <div class="disclaimer-gate__actions">
@@ -66,9 +30,10 @@
             type="button"
             class="disclaimer-gate__btn"
             data-testid="disclaimer-gate-accept"
+            :lang="language"
             @click="onAccept"
           >
-            I am the Pilot in Command — I understand and accept
+            {{ text.accept }}
           </button>
         </div>
 
@@ -82,15 +47,18 @@
           class="disclaimer-gate__storage-advisory"
           role="alert"
           data-testid="disclaimer-gate-write-failed"
+          :lang="language"
         >
-          Could not save your acknowledgement. Your browser refused the
-          write — you will be re-prompted on the next launch.
+          {{ text.writeFailed }}
         </p>
 
-        <p v-else-if="storageUnavailable" class="disclaimer-gate__storage-advisory" role="status">
-          Local storage is unavailable in this browser. The acknowledgement
-          cannot be remembered between launches and you will be re-prompted
-          each time.
+        <p
+          v-else-if="storageUnavailable"
+          class="disclaimer-gate__storage-advisory"
+          role="status"
+          :lang="language"
+        >
+          {{ text.storageUnavailable }}
         </p>
       </div>
     </div>
@@ -98,7 +66,15 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+
+import { DISCLAIMER_GATE_TEXT } from '../disclaimer/disclaimer-gate-text'
+import { useDisclaimerLanguage } from '../disclaimer/useDisclaimerLanguage'
+import DisclaimerBody from './DisclaimerBody.vue'
+import DisclaimerLanguageSwitch from './DisclaimerLanguageSwitch.vue'
+
+const { language } = useDisclaimerLanguage()
+const text = computed(() => DISCLAIMER_GATE_TEXT[language.value])
 
 const localId = useId() ?? 'disclaimer-gate'
 const titleId = `${localId}-title`
@@ -239,35 +215,11 @@ onBeforeUnmount(() => {
   line-height: 1.6;
 }
 
-.disclaimer-gate__body p {
-  margin: 0 0 var(--space-3, 0.75rem);
-}
 
-.disclaimer-gate__lede {
-  font-size: var(--text-base, 1rem);
-  text-align: center;
-}
 
-.disclaimer-gate__list {
-  margin: 0 0 var(--space-4, 1rem);
-  padding-left: var(--space-5, 1.5rem);
-}
 
-.disclaimer-gate__list li {
-  margin-bottom: var(--space-2, 0.5rem);
-}
 
-.disclaimer-gate__legal {
-  margin-top: var(--space-4, 1rem);
-  font-size: var(--text-xs, 0.8125rem);
-  color: var(--color-text-secondary, #4b5563);
-  text-align: center;
-}
 
-.disclaimer-gate__legal a {
-  color: inherit;
-  text-decoration: underline;
-}
 
 .disclaimer-gate__actions {
   display: flex;

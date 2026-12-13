@@ -91,6 +91,15 @@ presented alongside the acknowledgement.
 - A stored record whose baseline differs from the running build's is retained but
   does not close the gate.
 
+## 5a. Language
+
+The gate and the About disclaimer share one English/German text
+(`shared/disclaimer/disclaimer-gate-text.ts`) and one switch. The choice is stored
+under `aerodash.disclaimer.lang.v1`; without it the language follows
+`navigator.language` (`de*` → German, otherwise English). The German text
+translates the English text one to one; acknowledgement behaviour is identical in
+both languages. The legal wording is subject to CEO approval at the v1.0.0 sign-off.
+
 ## 6. Storage Key & Erasure
 
 The `aerodash.disclaimer.ack.v1` key carries the `aerodash` prefix matched by the
