@@ -290,6 +290,18 @@ export const INFO_TERMS = {
     en: { label: 'Wind direction', explanation: 'The direction from which the wind blows, relative to true north for retrieved METAR, TAF and model wind; for manual wind, declare true or magnetic.' },
     de: { label: 'Windrichtung', explanation: 'Die Richtung, aus der der Wind kommt; bei abgerufenem METAR-, TAF- und Modellwind rechtweisend; bei manuellem Wind rechtweisend oder missweisend angeben.' },
   },
+  magneticVariation: {
+    en: { label: 'Magnetic variation', explanation: 'The angle between true north and magnetic north at the place. It is used only to convert between a true and a magnetic direction when the runway heading and the wind direction have different references. Take it from a chart or the aerodrome data; the value you enter is unverified.' },
+    de: { label: 'Missweisung', explanation: 'Der Winkel zwischen geografisch Nord und magnetisch Nord am Ort. Sie dient nur zur Umrechnung zwischen rechtweisender und missweisender Richtung, wenn Bahnrichtung und Windrichtung verschiedene Bezüge haben. Den Wert aus einer Karte oder den Flugplatzdaten entnehmen; der eingegebene Wert ist ungeprüft.' },
+  },
+  variationDirection: {
+    en: { label: 'Variation direction', explanation: 'East or west: the side on which magnetic north lies from true north, as stated for the magnetic variation. Enter it together with the variation value; without it the conversion is not made.' },
+    de: { label: 'Missweisungsrichtung', explanation: 'Ost oder West: die Seite, auf der magnetisch Nord von geografisch Nord aus liegt, wie bei der Missweisung angegeben. Zusammen mit dem Wert der Missweisung eingeben; ohne sie wird nicht umgerechnet.' },
+  },
+  windGust: {
+    en: { label: 'Gust speed', explanation: 'The peak wind speed reported or observed, in the same unit as the wind speed. It is optional. The gust components apply it to the same runway direction and are assessed separately from the steady wind.' },
+    de: { label: 'Böengeschwindigkeit', explanation: 'Die gemeldete oder beobachtete Spitzenwindgeschwindigkeit, in derselben Einheit wie die Windgeschwindigkeit. Sie ist optional. Die Böenkomponenten wenden sie auf dieselbe Bahnrichtung an und werden getrennt vom stetigen Wind betrachtet.' },
+  },
   windSpeed: {
     en: { label: 'Wind speed and gust', explanation: 'Enter the wind speed and, if known, the gust speed in the selected unit. Gust components are assessed separately.' },
     de: { label: 'Windgeschwindigkeit und Böen', explanation: 'Windgeschwindigkeit und, falls bekannt, Böengeschwindigkeit in der gewählten Einheit eingeben. Böenkomponenten werden getrennt betrachtet.' },
@@ -429,6 +441,22 @@ export const INFO_TERMS = {
   manualConfiguration: {
     en: { label: 'Applicable manual configuration', explanation: 'Choose the configuration of the aircraft manual that applies to this flight. A manual-based correction source is assessed only when it matches your choice; with unknown or other configuration, those sources stay unconfirmed.' },
     de: { label: 'Anwendbare Handbuchkonfiguration', explanation: 'Die Konfiguration des Flughandbuchs wählen, die für diesen Flug gilt. Eine handbuchbasierte Korrekturquelle wird nur bewertet, wenn sie zu Ihrer Auswahl passt; bei unbekannter oder anderer Konfiguration bleiben diese Quellen unbestätigt.' },
+  },
+  briefingOutput: {
+    en: { label: 'Print and PDF', explanation: 'Print and Download PDF both use the same snapshot of the preview. Changing any input after opening the preview invalidates it; reopen the Briefing Pack to refresh it.' },
+    de: { label: 'Drucken und PDF', explanation: 'Drucken und PDF-Download nutzen denselben Snapshot der Vorschau. Jede Änderung einer Eingabe nach dem Öffnen macht ihn ungültig; das Briefing Pack zum Aktualisieren neu öffnen.' },
+  },
+  briefingUnverified: {
+    en: { label: 'Unverified marking', explanation: 'After you acknowledge, every unverified value is marked [UNVERIFIED] inline in the printout or PDF. Marking the data as verified, where offered, confirms only the saved manual runway against its entered source; aircraft profiles, weather and estimated results keep their own verification status.' },
+    de: { label: 'Markierung unverifizierter Daten', explanation: 'Nach der Bestätigung wird jeder unverifizierte Wert im Ausdruck oder PDF direkt mit [UNVERIFIED] markiert. Eine angebotene Verifizierung bestätigt nur die gespeicherte manuelle Piste gegen ihre eingegebene Quelle; Flugzeugprofile, Wetter und geschätzte Ergebnisse behalten ihren eigenen Verifizierungsstatus.' },
+  },
+  briefingHandover: {
+    en: { label: 'Unapproved handover copy', explanation: 'The copy is labelled unapproved and can carry student and instructor names and a note, all printed as self-declared and unverified. AeroDash does not store these entries and does not record an instructor review or signature.' },
+    de: { label: 'Nicht freigegebene Übergabekopie', explanation: 'Die Kopie ist als nicht freigegeben gekennzeichnet und kann Namen von Schüler und Fluglehrer sowie eine Notiz tragen, alle als selbst angegeben und unverifiziert gedruckt. AeroDash speichert diese Eingaben nicht und erfasst weder Fluglehrerprüfung noch Unterschrift.' },
+  },
+  briefingDisabled: {
+    en: { label: 'Why unavailable', explanation: 'The Briefing Pack is available only when an aircraft and category are selected and the mass and balance calculation succeeded without a blocking error. Complete or correct the inputs in preparation to enable it.' },
+    de: { label: 'Warum nicht verfügbar', explanation: 'Das Briefing Pack ist nur verfügbar, wenn Flugzeug und Kategorie gewählt sind und die Masse-und-Schwerpunkt-Berechnung ohne blockierenden Fehler gelungen ist. Eingaben in der Vorbereitung vervollständigen oder korrigieren, um es freizuschalten.' },
   },
   operatingCost: {
     en: { label: 'Flight-hour cost', explanation: 'An optional amount per flight hour in your own currency. No currency is assumed and nothing is converted. Leave it empty to store nothing. It has no effect on Mass & Balance, performance or fuel results and is left out of exports unless you opt in.' },
