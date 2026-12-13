@@ -16,7 +16,11 @@ function close(restoreFocus: boolean) {
   if (restoreFocus) button.value?.focus()
 }
 function onKey(event: KeyboardEvent) {
-  if (event.key === 'Escape') close(true)
+  if (event.key === 'Escape') {
+    // Lets an enclosing dialog keep itself open for the Escape that only closes this explanation.
+    event.preventDefault()
+    close(true)
+  }
 }
 function onOutside(event: Event) {
   if (root.value && !root.value.contains(event.target as Node)) close(false)
