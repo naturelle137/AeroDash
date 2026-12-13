@@ -87,8 +87,8 @@ test('weather and runway help opens with the keyboard offline, keeps values and 
 })
 
 for (const [locale, helps] of [
-  ['en-GB', [['Pressure altitude info', 'standard atmosphere'], ['Density altitude info', 'never used for table lookups'], ['Density altitude info', 'not an aircraft limit']]],
-  ['de-DE', [['Druckhöhe info', 'Standardatmosphäre'], ['Dichtehöhe info', 'nie zum Ablesen der Tabellen'], ['Dichtehöhe info', 'keine Betriebsgrenze']]],
+  ['en-GB', [['Pressure altitude info', 'standard atmosphere'], ['Density altitude info', 'never used for table lookups'], ['Density altitude info', 'not an aircraft limit'], ['Takeoff: Base distances info', 'before any correction']]],
+  ['de-DE', [['Druckhöhe info', 'Standardatmosphäre'], ['Dichtehöhe info', 'nie zum Ablesen der Tabellen'], ['Dichtehöhe info', 'keine Betriebsgrenze'], ['Takeoff: Basisstrecken info', 'vor Korrekturen']]],
 ] as const) {
   test.describe(locale, () => {
     test.use({ locale })
@@ -265,7 +265,7 @@ test('fleet editor help is operable on touch and keyboard offline without changi
     if ((await header.getAttribute('aria-expanded')) === 'false') await header.click()
   }
   await page.getByRole('button', { name: 'Edit D-HELPG', exact: true }).click()
-  for (const title of ['Certification', 'Weighing Reports', 'Load Stations', 'Wind Limits']) await open(title)
+  for (const title of ['Certification', 'Weighing Reports', 'Load Stations', 'Wind Limits', 'Operating Cost']) await open(title)
   const before = await page.locator('main').innerText()
   await expectInfo(page, 'Category 1: Maximum take-off mass info', 'highest mass at which the aircraft may take off')
   await expectInfo(page, 'Category 1: Envelope basis info', 'moment on its horizontal axis')
@@ -275,6 +275,8 @@ test('fleet editor help is operable on touch and keyboard offline without changi
   await expectInfo(page, 'Station 1: Station unit info', 'does not convert')
   await expectInfo(page, 'Station 1: Unusable fuel info', 'cannot be used reliably')
   await expectInfo(page, 'Wind limit 1: Demonstrated and limit wind info', 'certification flight testing')
+  await expectInfo(page, 'Flight-hour cost info', 'own currency')
+  await expectInfo(page, 'Fuel in cost info', 'already includes the cost of fuel')
   expect(await page.locator('main').innerText()).toBe(before)
   await expect(page.getByLabel(/^BEM/)).toHaveValue(/\d/)
   const shot = info.outputPath(`help-fleet-${info.project.name}.png`)
@@ -328,4 +330,52 @@ test.describe('German help', () => {
     await page.goto('/performance')
     await check('pressure-altitude', [['Druckhöhe', 'Standardatmosphäre']])
   })
+})
+
+test('briefing pack help is operable by keyboard offline, keeps the dialog open and fits 1440 and 390 px', async ({ page, context }, info) => {
+  await page.goto('/fleet')
+  await page.getByTestId('disclaimer-gate-accept').click()
+  const profile = testPohAircraft()
+  profile.registration = 'D-HELPB'
+  profile.loadPoints = [
+    { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: 1, armLookup: [], operationalLimit: 1000, defaultQuantity: 100, unit: 'kg', allowableCategories: null, fuelTank: null },
+  ]
+  await importVerified(page, profile)
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
+  await context.setOffline(true)
+  expect((await page.goto('/mass-balance'))?.fromServiceWorker()).toBe(true)
+  // Unavailable until an aircraft is selected.
+  await expectInfo(page, 'Why unavailable info', 'aircraft and category are selected')
+  const picker = page.getByLabel('Select aircraft', { exact: true })
+  await picker.selectOption((await picker.locator('option').filter({ hasText: profile.registration }).first().getAttribute('value'))!)
+  const action = page.getByRole('button', { name: 'Briefing Pack', exact: true })
+  await expect(action).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Why unavailable info', exact: true })).toHaveCount(0)
+  await action.click()
+  const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
+  await expect(preview).toBeVisible()
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expectInfo(page, 'Print and PDF info', 'same snapshot')
+    await expect(preview).toBeVisible()
+    await page.getByRole('button', { name: 'Prepare unapproved handover copy', exact: true }).click()
+    await expectInfo(page, 'Unapproved handover copy info', 'does not store')
+    await expect(preview).toBeVisible()
+    const help = page.getByRole('button', { name: 'Print and PDF info', exact: true })
+    await help.click()
+    const [noteBox, previewBox] = await Promise.all([page.getByRole('note').filter({ hasText: 'same snapshot' }), preview].map((part) => part.boundingBox()))
+    expect(noteBox!.x).toBeGreaterThanOrEqual(previewBox!.x)
+    expect(noteBox!.x + noteBox!.width).toBeLessThanOrEqual(previewBox!.x + previewBox!.width)
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme })
+      const shot = info.outputPath(`help-briefing-${width}-${colorScheme}.png`)
+      await page.screenshot({ path: shot, animations: 'disabled' })
+      await info.attach(`help-briefing-${width}-${colorScheme}`, { path: shot, contentType: 'image/png' })
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await help.click()
+    await page.getByRole('button', { name: 'Remove handover label', exact: true }).click()
+  }
 })

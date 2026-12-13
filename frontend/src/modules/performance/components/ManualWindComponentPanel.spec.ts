@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { INFO_TERMS } from '@/shared/i18n/info-terms'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useUnitPreferencesStore } from '@/modules/performance/stores/unit-preferences.store'
@@ -395,5 +396,66 @@ describe('ManualWindComponentPanel Flight Prep fold', () => {
     const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true, windLimits: limits } })
     expect(open(view)).toBe(false)
     expect(view.get('[data-advisory="wind-limits-not-checked"]').element.closest('details')).toBeNull()
+  })
+})
+
+describe('ManualWindComponentPanel result help', () => {
+  it('offers help on the result and the gust result, outside the result rows', async () => {
+    const view = mount(ManualWindComponentPanel)
+    await enter(view, '90', '90', '10')
+    expect(view.findAll('[aria-label="Wind components"] .info-popover__button')).toHaveLength(1)
+    await view.get('#wind-gust').setValue('20')
+    const names = view.findAll('[aria-label="Wind components"] .info-popover__button').map(b => b.attributes('aria-label'))
+    expect(names).toEqual(['Headwind, tailwind and crosswind info', 'Gust results info'])
+    expect(view.get('[aria-label="Wind components"] dl').find('.info-popover').exists()).toBe(false)
+    await view.get('[aria-label="Wind components"] .info-popover__button').trigger('click')
+    expect(view.get('[aria-label="Wind components"] [role="note"]').text()).toContain('not a measured or forecast value')
+  })
+})
+
+describe('ManualWindComponentPanel input help', () => {
+  const FIELDS = [
+    ['wind-runway-reference', 'Runway heading reference', 'windReference'],
+    ['wind-reference', 'Wind direction reference', 'windReference'],
+    ['wind-variation', 'Magnetic variation (°, pilot-entered, unverified)', 'magneticVariation'],
+    ['wind-variation-direction', 'Variation direction', 'variationDirection'],
+    ['wind-gust', 'Gust speed (optional, same unit)', 'windGust'],
+  ] as const
+
+  async function open() {
+    const view = mount(ManualWindComponentPanel, { attachTo: document.body })
+    await view.get('#wind-runway-reference').setValue('magnetic')
+    await view.get('#wind-reference').setValue('true')
+    return view
+  }
+
+  it.each(FIELDS)('%s keeps its label and offers help beside it', async (id, label, term) => {
+    const view = await open()
+    const head = view.get(`label[for="${id}"]`).element.parentElement!
+    expect(view.get(`label[for="${id}"]`).text()).toBe(label)
+    expect(head.querySelector('label')!.querySelector('button')).toBeNull()
+    const button = head.querySelector<HTMLButtonElement>('.info-popover__button')!
+    expect(button.getAttribute('aria-label')).toBe(`${INFO_TERMS[term].en.label} info`)
+    button.click()
+    await view.vm.$nextTick()
+    expect(head.querySelector('[role="note"]')!.textContent).toContain(INFO_TERMS[term].en.explanation)
+    view.unmount()
+  })
+
+  it('reaches every help toggle with the keyboard and shows the German text', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
+    const view = await open()
+    for (const [id, , term] of FIELDS) {
+      const button = view.get(`label[for="${id}"]`).element.parentElement!.querySelector<HTMLButtonElement>('.info-popover__button')!
+      expect(button.tabIndex).toBeGreaterThanOrEqual(0)
+      expect(button.getAttribute('aria-label')).toBe(`${INFO_TERMS[term].de.label} info`)
+    }
+    view.unmount()
+    vi.restoreAllMocks()
+  })
+
+  it.each(['windReference', 'magneticVariation', 'variationDirection', 'windGust'] as const)('%s has distinct English and German text', (id) => {
+    expect(INFO_TERMS[id].de.explanation).not.toBe(INFO_TERMS[id].en.explanation)
+    expect(INFO_TERMS[id].de.label).toBeTruthy()
   })
 })

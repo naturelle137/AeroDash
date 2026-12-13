@@ -1,8 +1,9 @@
 import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
+import { importSyntheticProfile, openWizardStep } from '../fixtures/fleet-overflow'
 
-const { When, Then } = createBdd()
+const { Given, When, Then } = createBdd()
 
 type Rect = { left: number, right: number, top: number, bottom: number }
 
@@ -11,10 +12,38 @@ When('I open the synthetic profile verification dialog', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 
+Given('the fleet holds the synthetic Test POH aircraft', async ({ page }) => {
+  await importSyntheticProfile(page)
+})
+
+When('the pilot opens Fleet wizard step {int} with its rows filled', async ({ page }, step: number) => {
+  await openWizardStep(page, step, true)
+})
+
+When('the pilot opens the Fleet editor with every section expanded and a station and a tank added', async ({ page }) => {
+  await page.goto('/fleet')
+  await page.locator('.profile-item').first().getByRole('button', { name: /^Edit / }).click()
+  await expect(page).toHaveURL(/\/edit$/)
+  const headers = page.locator('.accordion-header')
+  await expect(headers.first()).toBeVisible()
+  for (let i = 0; i < await headers.count(); i++) {
+    const header = headers.nth(i)
+    if (await header.getAttribute('aria-expanded') !== 'true') await header.click()
+  }
+  await page.getByRole('button', { name: '+ Add Load Station' }).click()
+  await page.getByRole('button', { name: '+ Add Fuel Tank' }).click()
+})
+
 When('the pilot opens the Weather screen', async ({ page }) => {
   // The mobile bottom navigation does not list Weather, so the route is opened directly.
   await page.goto('/weather')
   await expect(page.getByRole('main').last()).toBeVisible()
+})
+
+When('the pilot opens the Performance screen', async ({ page }) => {
+  // The mobile bottom navigation does not list Performance, so the route is opened directly.
+  await page.goto('/performance')
+  await expect(page.getByRole('heading', { name: 'Manual runway', exact: true })).toBeVisible()
 })
 
 When('I switch pressure altitude methods using their labels and keyboard', async ({ page }) => {

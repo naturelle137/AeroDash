@@ -11,6 +11,24 @@ Feature: Reachable flight preparation controls
     When I open the synthetic profile verification dialog
     Then the workflow targets are measured as "fleet-verification"
 
+  Scenario Outline: Fleet wizard step <step> controls remain reachable
+    When the pilot opens Fleet wizard step <step> with its rows filled
+    Then the workflow targets are measured as "wizard-step-<step>"
+
+    Examples:
+      | step |
+      | 1    |
+      | 2    |
+      | 3    |
+      | 4    |
+      | 5    |
+      | 6    |
+
+  Scenario: Fleet editor sections remain reachable
+    Given the fleet holds the synthetic Test POH aircraft
+    When the pilot opens the Fleet editor with every section expanded and a station and a tank added
+    Then the workflow targets are measured as "fleet-editor"
+
   Scenario: Lookup choices support touch and keyboard
     When I import the synthetic Test POH exchange file
     And I explicitly verify the Test POH profile in Fleet
@@ -67,3 +85,13 @@ Feature: Reachable flight preparation controls
     And adds sufficient fuel for the trip
     And the pilot opens the briefing pack
     Then the workflow targets are measured as "briefing-pack"
+
+  @advanced-open
+  Scenario: Performance controls remain reachable
+    Given the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-EBPN"
+    And loads two passengers and light baggage
+    Then the workflow targets are measured as "performance-card"
+    When the pilot opens the Performance screen
+    Then the workflow targets are measured as "performance-page"

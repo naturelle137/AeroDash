@@ -162,6 +162,26 @@ export const INFO_TERMS = {
     en: { label: 'Ground roll vs. 50 ft distance', explanation: 'Ground roll is the distance on the runway from brake release to lift-off (take-off) or from touchdown to standstill (landing). The 50 ft distance is the total distance until the aircraft passes a 50 ft height above the runway (take-off) or from passing 50 ft until standstill (landing).' },
     de: { label: 'Rollstrecke vs. 50-ft-Strecke', explanation: 'Die Rollstrecke ist die Strecke auf der Bahn vom Bremslösen bis zum Abheben (Start) bzw. vom Aufsetzen bis zum Stillstand (Landung). Die 50-ft-Strecke ist die gesamte Strecke bis zum Erreichen von 50 ft Höhe über der Bahn (Start) bzw. vom Überfliegen von 50 ft bis zum Stillstand (Landung).' },
   },
+  baseDistances: {
+    en: { label: 'Base distances', explanation: 'Base distances are the table values for the entered conditions before any correction, safety factor or runway comparison. They are not a take-off or landing distance to plan with; check the aircraft POH/AFM.' },
+    de: { label: 'Basisstrecken', explanation: 'Basisstrecken sind die Tabellenwerte für die eingegebenen Bedingungen vor Korrekturen, Sicherheitsfaktor und Bahnvergleich. Sie sind keine Start- oder Landestrecke zum Planen; Flughandbuch (POH/AFM) prüfen.' },
+  },
+  windComponentResult: {
+    en: { label: 'Headwind, tailwind and crosswind', explanation: 'The result splits the entered wind along and across the runway: head- or tailwind along it, crosswind from the right or left. It is a calculation from your entries, not a measured or forecast value. Limits from the aircraft profile are compared separately in the wind warnings; if none are defined, no limit is checked. Neither is an approval to fly.' },
+    de: { label: 'Gegen-, Rückenwind und Seitenwind', explanation: 'Das Ergebnis zerlegt den eingegebenen Wind längs und quer zur Bahn: Gegen- oder Rückenwind längs, Seitenwind von rechts oder links. Es wird aus Ihren Eingaben berechnet, ist kein gemessener oder vorhergesagter Wert, Grenzwerte aus dem Flugzeugprofil werden getrennt in den Windwarnungen verglichen; sind keine hinterlegt, wird kein Grenzwert geprüft. Beides ist keine Freigabe zum Flug.' },
+  },
+  windGustResult: {
+    en: { label: 'Gust results', explanation: 'The gust components apply the entered gust speed to the same runway direction. They show how much stronger the head-, tail- or crosswind can briefly become; they are not a forecast.' },
+    de: { label: 'Böenkomponenten', explanation: 'Die Böenkomponenten wenden die eingegebene Böengeschwindigkeit auf dieselbe Bahnrichtung an. Sie zeigen, wie viel stärker Gegen-, Rückenwind oder Seitenwind kurzzeitig werden kann; sie sind keine Vorhersage.' },
+  },
+  massBalanceAircraft: {
+    en: { label: 'Aircraft', explanation: 'The aircraft profile whose loading stations, envelope and mass limits are used. Profiles come from your local fleet. A draft or expired profile is unverified and needs your acknowledgement before it loads.' },
+    de: { label: 'Flugzeug', explanation: 'Das Flugzeugprofil, dessen Beladestationen, Envelope und Massegrenzen verwendet werden. Die Profile stammen aus Ihrer lokalen Flotte. Ein Entwurfs- oder abgelaufenes Profil ist ungeprüft und muss vor dem Laden von Ihnen bestätigt werden.' },
+  },
+  massBalanceCategory: {
+    en: { label: 'Certification category', explanation: 'The category selects the POH envelope and the mass and CG limits of that certification category, for example Normal or Utility. Choose the category the flight is operated in, according to the POH.' },
+    de: { label: 'Zulassungskategorie', explanation: 'Die Kategorie wählt die Envelope und die Masse- und Schwerpunktgrenzen dieser Zulassungskategorie aus dem POH, zum Beispiel Normal oder Utility. Die Kategorie wählen, in der der Flug laut POH durchgeführt wird.' },
+  },
   unverified: {
     en: { label: 'Unverified', explanation: 'The value or its source has not been checked and confirmed by the pilot. It is shown as entered and is not validated data.' },
     de: { label: 'Ungeprüft', explanation: 'Der Wert oder seine Quelle wurde vom Piloten nicht geprüft und bestätigt. Er wird wie eingegeben angezeigt und ist kein validierter Datensatz.' },
@@ -269,6 +289,18 @@ export const INFO_TERMS = {
   windDirection: {
     en: { label: 'Wind direction', explanation: 'The direction from which the wind blows, relative to true north for retrieved METAR, TAF and model wind; for manual wind, declare true or magnetic.' },
     de: { label: 'Windrichtung', explanation: 'Die Richtung, aus der der Wind kommt; bei abgerufenem METAR-, TAF- und Modellwind rechtweisend; bei manuellem Wind rechtweisend oder missweisend angeben.' },
+  },
+  magneticVariation: {
+    en: { label: 'Magnetic variation', explanation: 'The angle between true north and magnetic north at the place. It is used only to convert between a true and a magnetic direction when the runway heading and the wind direction have different references. Take it from a chart or the aerodrome data; the value you enter is unverified.' },
+    de: { label: 'Missweisung', explanation: 'Der Winkel zwischen geografisch Nord und magnetisch Nord am Ort. Sie dient nur zur Umrechnung zwischen rechtweisender und missweisender Richtung, wenn Bahnrichtung und Windrichtung verschiedene Bezüge haben. Den Wert aus einer Karte oder den Flugplatzdaten entnehmen; der eingegebene Wert ist ungeprüft.' },
+  },
+  variationDirection: {
+    en: { label: 'Variation direction', explanation: 'East or west: the side on which magnetic north lies from true north, as stated for the magnetic variation. Enter it together with the variation value; without it the conversion is not made.' },
+    de: { label: 'Missweisungsrichtung', explanation: 'Ost oder West: die Seite, auf der magnetisch Nord von geografisch Nord aus liegt, wie bei der Missweisung angegeben. Zusammen mit dem Wert der Missweisung eingeben; ohne sie wird nicht umgerechnet.' },
+  },
+  windGust: {
+    en: { label: 'Gust speed', explanation: 'The peak wind speed reported or observed, in the same unit as the wind speed. It is optional. The gust components apply it to the same runway direction and are assessed separately from the steady wind.' },
+    de: { label: 'Böengeschwindigkeit', explanation: 'Die gemeldete oder beobachtete Spitzenwindgeschwindigkeit, in derselben Einheit wie die Windgeschwindigkeit. Sie ist optional. Die Böenkomponenten wenden sie auf dieselbe Bahnrichtung an und werden getrennt vom stetigen Wind betrachtet.' },
   },
   windSpeed: {
     en: { label: 'Wind speed and gust', explanation: 'Enter the wind speed and, if known, the gust speed in the selected unit. Gust components are assessed separately.' },
@@ -409,6 +441,58 @@ export const INFO_TERMS = {
   manualConfiguration: {
     en: { label: 'Applicable manual configuration', explanation: 'Choose the configuration of the aircraft manual that applies to this flight. A manual-based correction source is assessed only when it matches your choice; with unknown or other configuration, those sources stay unconfirmed.' },
     de: { label: 'Anwendbare Handbuchkonfiguration', explanation: 'Die Konfiguration des Flughandbuchs wählen, die für diesen Flug gilt. Eine handbuchbasierte Korrekturquelle wird nur bewertet, wenn sie zu Ihrer Auswahl passt; bei unbekannter oder anderer Konfiguration bleiben diese Quellen unbestätigt.' },
+  },
+  briefingOutput: {
+    en: { label: 'Print and PDF', explanation: 'Print and Download PDF both use the same snapshot of the preview. Changing any input after opening the preview invalidates it; reopen the Briefing Pack to refresh it.' },
+    de: { label: 'Drucken und PDF', explanation: 'Drucken und PDF-Download nutzen denselben Snapshot der Vorschau. Jede Änderung einer Eingabe nach dem Öffnen macht ihn ungültig; das Briefing Pack zum Aktualisieren neu öffnen.' },
+  },
+  briefingUnverified: {
+    en: { label: 'Unverified marking', explanation: 'After you acknowledge, every unverified value is marked [UNVERIFIED] inline in the printout or PDF. Marking the data as verified, where offered, confirms only the saved manual runway against its entered source; aircraft profiles, weather and estimated results keep their own verification status.' },
+    de: { label: 'Markierung unverifizierter Daten', explanation: 'Nach der Bestätigung wird jeder unverifizierte Wert im Ausdruck oder PDF direkt mit [UNVERIFIED] markiert. Eine angebotene Verifizierung bestätigt nur die gespeicherte manuelle Piste gegen ihre eingegebene Quelle; Flugzeugprofile, Wetter und geschätzte Ergebnisse behalten ihren eigenen Verifizierungsstatus.' },
+  },
+  briefingHandover: {
+    en: { label: 'Unapproved handover copy', explanation: 'The copy is labelled unapproved and can carry student and instructor names and a note, all printed as self-declared and unverified. AeroDash does not store these entries and does not record an instructor review or signature.' },
+    de: { label: 'Nicht freigegebene Übergabekopie', explanation: 'Die Kopie ist als nicht freigegeben gekennzeichnet und kann Namen von Schüler und Fluglehrer sowie eine Notiz tragen, alle als selbst angegeben und unverifiziert gedruckt. AeroDash speichert diese Eingaben nicht und erfasst weder Fluglehrerprüfung noch Unterschrift.' },
+  },
+  briefingDisabled: {
+    en: { label: 'Why unavailable', explanation: 'The Briefing Pack is available only when an aircraft and category are selected and the mass and balance calculation succeeded without a blocking error. Complete or correct the inputs in preparation to enable it.' },
+    de: { label: 'Warum nicht verfügbar', explanation: 'Das Briefing Pack ist nur verfügbar, wenn Flugzeug und Kategorie gewählt sind und die Masse-und-Schwerpunkt-Berechnung ohne blockierenden Fehler gelungen ist. Eingaben in der Vorbereitung vervollständigen oder korrigieren, um es freizuschalten.' },
+  },
+  operatingCost: {
+    en: { label: 'Flight-hour cost', explanation: 'An optional amount per flight hour in your own currency. No currency is assumed and nothing is converted. Leave it empty to store nothing. It has no effect on Mass & Balance, performance or fuel results and is left out of exports unless you opt in.' },
+    de: { label: 'Kosten je Flugstunde', explanation: 'Ein optionaler Betrag je Flugstunde in Ihrer eigenen Währung. Es wird keine Währung angenommen und nichts umgerechnet. Leer lassen, um nichts zu speichern. Der Wert beeinflusst weder Masse und Schwerpunkt noch Flugleistung oder Kraftstoffergebnisse und bleibt aus Exporten ausgeschlossen, solange Sie ihn nicht ausdrücklich einschließen.' },
+  },
+  operatingCostFuel: {
+    en: { label: 'Fuel in cost', explanation: 'Tick this if the amount per flight hour already includes the cost of fuel. It only records how you entered the amount and changes no calculation.' },
+    de: { label: 'Kraftstoff in Kosten', explanation: 'Ankreuzen, wenn der Betrag je Flugstunde die Kraftstoffkosten bereits enthält. Es hält nur fest, wie Sie den Betrag eingegeben haben, und ändert keine Berechnung.' },
+  },
+  trainingRole: {
+    en: { label: 'Training role', explanation: 'Choose whether this device is used by a student, an instructor or not for training. The role is self-declared on this device and is not checked against any account or licence. It only decides which actions the counter-sign panel offers.' },
+    de: { label: 'Ausbildungsrolle', explanation: 'Wählen, ob dieses Gerät von einem Schüler, einem Fluglehrer oder nicht für die Ausbildung genutzt wird. Die Rolle wird auf diesem Gerät selbst angegeben und nicht gegen ein Konto oder eine Lizenz geprüft. Sie bestimmt nur, welche Aktionen das Gegenzeichnungs-Feld anbietet.' },
+  },
+  trainingName: {
+    en: { label: 'Training name', explanation: 'The name written into submission and decision files and the review record. It is self-declared and unverified; it does not prove who you are.' },
+    de: { label: 'Name in der Ausbildung', explanation: 'Der Name, der in Einreichungs- und Entscheidungsdateien und im Prüfprotokoll steht. Er wird selbst angegeben und nicht verifiziert; er beweist nicht, wer Sie sind.' },
+  },
+  trainingDecisionFile: {
+    en: { label: 'Instructor decision file', explanation: 'The decision file is the JSON file your instructor saved after counter-signing or returning your plan. It is read on this device, works offline and nothing is uploaded.' },
+    de: { label: 'Entscheidungsdatei des Fluglehrers', explanation: 'Die Entscheidungsdatei ist die JSON-Datei, die Ihr Fluglehrer nach dem Gegenzeichnen oder Zurückgeben Ihres Plans gespeichert hat. Sie wird auf diesem Gerät gelesen, funktioniert offline und es wird nichts hochgeladen.' },
+  },
+  trainingKeyCompare: {
+    en: { label: 'Key comparison in person', explanation: 'The key is shown on the instructor device and in the decision file. Only comparing it in person or by a channel you trust shows that the file comes from that instructor; a file alone cannot prove it. Trust the key only after it matched. This is a local check, not an authenticated identity or a legal signature.' },
+    de: { label: 'Schlüsselvergleich vor Ort', explanation: 'Der Schlüssel wird auf dem Gerät des Fluglehrers und in der Entscheidungsdatei angezeigt. Nur der Vergleich vor Ort oder über einen vertrauenswürdigen Weg zeigt, dass die Datei von diesem Fluglehrer stammt; die Datei allein kann das nicht belegen. Den Schlüssel erst vertrauen, wenn er übereinstimmt. Das ist eine lokale Prüfung, keine authentifizierte Identität und keine rechtsgültige Unterschrift.' },
+  },
+  annotationResult: {
+    en: { label: 'Note result', explanation: 'The result or warning this note belongs to. The note is shown next to it. It is advisory and never clears or changes the result or a warning.' },
+    de: { label: 'Ergebnis der Notiz', explanation: 'Das Ergebnis oder die Warnung, zu der die Notiz gehört. Die Notiz wird daneben angezeigt. Sie ist ein Hinweis und löscht oder ändert weder das Ergebnis noch eine Warnung.' },
+  },
+  annotationAuthor: {
+    en: { label: 'Note author', explanation: 'The name shown with the note. It is self-declared and unverified, and stored only on this device.' },
+    de: { label: 'Autor der Notiz', explanation: 'Der Name, der bei der Notiz angezeigt wird. Er wird selbst angegeben, nicht verifiziert und nur auf diesem Gerät gespeichert.' },
+  },
+  annotationNote: {
+    en: { label: 'Note text', explanation: 'Your advisory teaching note for the selected result. It is stored on this device only and is not part of the calculation.' },
+    de: { label: 'Notiztext', explanation: 'Ihre beratende Lehrnotiz zum gewählten Ergebnis. Sie wird nur auf diesem Gerät gespeichert und ist nicht Teil der Berechnung.' },
   },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 

@@ -116,3 +116,42 @@ Feature: Flight preparation fits a narrow viewport
       | 768 | 1024 |
       | 1024 | 768 |
       | 1440 | 1000 |
+
+  Scenario Outline: Electric energy planning remains visible
+    Given the fleet holds a synthetic electric and a synthetic combustion test aircraft
+    And the pilot uses a screen <width> pixels wide
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-TELE"
+    Then energy planning is offered without fuel controls
+    When the pilot enters a synthetic energy budget
+    Then the "energy" layout is fully visible
+    And visible text is not clipped
+
+    Examples:
+      | width |
+      | 320 |
+      | 375 |
+      | 768 |
+      | 1024 |
+
+  Scenario Outline: Correction sources and wind results remain visible
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
+    And the pilot opens Performance
+    And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot selects manual configuration "s4"
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Grass" "Dry (short grass ≤3 cm)"
+    And the pilot assesses correction sources
+    Then the "assessment" layout is fully visible
+    When the pilot enters runway heading "270", wind from "330" and speed "20" "kt"
+    Then the wind components show "Headwind" "10.0 kt" and crosswind "17.4 kt from the right"
+    And the "wind" layout is fully visible
+    And visible text is not clipped
+
+    Examples:
+      | width | height |
+      | 320 | 640 |
+      | 375 | 812 |
+      | 768 | 1024 |
+      | 1024 | 768 |

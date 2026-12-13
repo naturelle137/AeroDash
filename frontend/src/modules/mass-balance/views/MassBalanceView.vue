@@ -4,6 +4,7 @@ import { resolveWind } from '@/core/logic/weather-inputs'
 import WeatherPanel from '@/modules/weather/WeatherPanel.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { hasManualRunwayDraftContent, MANUAL_RUNWAY_RECORD_VERSION, type ManualRunway } from '@/core/logic/manual-runway'
 import type { MetarValues } from '@/modules/weather/metar-values'
@@ -1464,9 +1465,12 @@ function onStartDemo(): void {
       <div v-else-if="hasFleet" class="aircraft-selector-row">
         <div class="aircraft-selector-field">
           <!-- Label text changes so "Select aircraft" is absent from rendered text after an aircraft is loaded -->
-          <label for="aircraft-select" class="field-label">
-            {{ store.aircraft ? 'Aircraft' : 'Select aircraft' }}
-          </label>
+          <div class="help-head">
+            <label for="aircraft-select" class="field-label">
+              {{ store.aircraft ? 'Aircraft' : 'Select aircraft' }}
+            </label>
+            <InfoPopover term="massBalanceAircraft" />
+          </div>
           <select
             id="aircraft-select"
             :value="selectedAircraftId"
@@ -1532,7 +1536,10 @@ function onStartDemo(): void {
         </div>
 
         <div v-if="categories.length > 1" class="aircraft-selector-field">
-          <label class="field-label" for="category-select">Category</label>
+          <div class="help-head">
+            <label class="field-label" for="category-select">Category</label>
+            <InfoPopover term="massBalanceCategory" />
+          </div>
           <select
             id="category-select"
             :value="activeCategory"
@@ -2171,6 +2178,8 @@ function onStartDemo(): void {
 }
 
 .session-drop-banner__dismiss {
+  min-height: 44px;
+  min-width: 44px;
   padding: var(--space-1) var(--space-3);
   border: 1px solid currentColor;
   border-radius: var(--radius-md);
@@ -2190,6 +2199,8 @@ function onStartDemo(): void {
 }
 
 .retry-btn {
+  min-height: 44px;
+  min-width: 44px;
   padding: var(--space-1) var(--space-3);
   border: 1px solid currentColor;
   border-radius: var(--radius-md);

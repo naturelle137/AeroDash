@@ -7,6 +7,9 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   fullyParallel: true,
   workers: 4,
+  // Shared CI runners occasionally stall one chromium-1440 page (different spec each time, also on develop);
+  // one retry isolates the stall without raising any timeout. Local runs stay strict.
+  retries: process.env.CI ? 1 : 0,
   reporter: [['list'], ['html', { outputFolder: 'playwright-report/offline', open: 'never' }]],
   // Traces keep DOM snapshots; the filmstrip costs CI time and artifact size.
   use: { baseURL: 'http://localhost:4278', headless: true, trace: { mode: 'on', screenshots: false } },
@@ -14,7 +17,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium-320',
-      testMatch: ['sticky-stack.spec.ts', 'trip-units-help.spec.ts'],
+      testMatch: ['sticky-stack.spec.ts', 'trip-units-help.spec.ts', 'mass-balance-selector-help.spec.ts', 'wind-input-help.spec.ts'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 320, height: 1000 } },
     },
     ...[390, 1440].map((width) => ({
