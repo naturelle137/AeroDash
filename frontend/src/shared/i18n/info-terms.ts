@@ -278,6 +278,26 @@ export const INFO_TERMS = {
     en: { label: 'Wind components', explanation: 'Headwind and tailwind act along the runway; crosswind acts across it. Wind direction and runway heading each need a declared reference (true or magnetic); differing references are converted only with the variation you enter.' },
     de: { label: 'Windkomponenten', explanation: 'Gegen- und Rückenwind wirken längs der Bahn, Seitenwind quer dazu. Für Windrichtung und Bahnrichtung jeweils den Bezug (rechtweisend oder missweisend) angeben; abweichende Bezüge werden nur mit der von Ihnen eingegebenen Missweisung umgerechnet.' },
   },
+  windCorrectionInput: {
+    en: { label: 'POH wind correction', explanation: 'Enter either a multiplier or a signed additive correction in metres, only when the aircraft manual applies it to both distances. It is applied after the ground corrections and before the safety factor, unless the wind order selection says otherwise. Entered source and applicability are not verified.' },
+    de: { label: 'POH-Windkorrektur', explanation: 'Entweder einen Multiplikator oder eine vorzeichenbehaftete additive Korrektur in Metern eingeben, nur wenn das Flughandbuch sie auf beide Strecken anwendet. Sie wird nach den Bodenkorrekturen und vor dem Sicherheitsfaktor angewendet, sofern die Auswahl der Windreihenfolge nichts anderes bestimmt. Eingegebene Quelle und Anwendbarkeit werden nicht geprüft.' },
+  },
+  surfaceCorrectionInput: {
+    en: { label: 'POH surface correction', explanation: 'Enter either a multiplier or a signed additive correction in metres, only when the aircraft manual applies it to the ground roll. It is applied after the built-in corrections and before pilot-entered wind and safety factors. Entered source and applicability are not verified.' },
+    de: { label: 'POH-Oberflächenkorrektur', explanation: 'Entweder einen Multiplikator oder eine vorzeichenbehaftete additive Korrektur in Metern eingeben, nur wenn das Flughandbuch sie auf die Rollstrecke anwendet. Sie wird nach den eingebauten Korrekturen und vor den eingegebenen Wind- und Sicherheitsfaktoren angewendet. Eingegebene Quelle und Anwendbarkeit werden nicht geprüft.' },
+  },
+  slopeCorrectionInput: {
+    en: { label: 'POH slope correction', explanation: 'Enter either a multiplier or a signed additive correction in metres, only when the aircraft manual applies it to the ground roll for these conditions. It is applied after the built-in corrections and before pilot-entered wind and safety factors. Entered source and applicability are not verified.' },
+    de: { label: 'POH-Neigungskorrektur', explanation: 'Entweder einen Multiplikator oder eine vorzeichenbehaftete additive Korrektur in Metern eingeben, nur wenn das Flughandbuch sie für diese Bedingungen auf die Rollstrecke anwendet. Sie wird nach den eingebauten Korrekturen und vor den eingegebenen Wind- und Sicherheitsfaktoren angewendet. Eingegebene Quelle und Anwendbarkeit werden nicht geprüft.' },
+  },
+  groundCorrectionOrder: {
+    en: { label: 'Ground correction order', explanation: 'Sets whether the pilot-entered surface correction or the slope correction is applied first. Choose the order the aircraft manual gives; the result is verified against the manual by you, not by the app.' },
+    de: { label: 'Reihenfolge der Bodenkorrekturen', explanation: 'Legt fest, ob zuerst die eingegebene Oberflächen- oder die Neigungskorrektur angewendet wird. Die vom Flughandbuch vorgegebene Reihenfolge wählen; das Ergebnis prüfen Sie am Flughandbuch, nicht die App.' },
+  },
+  windCorrectionOrder: {
+    en: { label: 'Wind correction order', explanation: 'Sets whether the pilot-entered wind correction is applied after or before the ground corrections. Choose the order the aircraft manual gives; the result is verified against the manual by you, not by the app.' },
+    de: { label: 'Reihenfolge der Windkorrektur', explanation: 'Legt fest, ob die eingegebene Windkorrektur nach oder vor den Bodenkorrekturen angewendet wird. Die vom Flughandbuch vorgegebene Reihenfolge wählen; das Ergebnis prüfen Sie am Flughandbuch, nicht die App.' },
+  },
   performanceCorrections: {
     en: { label: 'Performance corrections', explanation: 'A multiplier scales a distance; an additive correction changes it by the entered metres. Use the aircraft manual for applicable wind, surface and slope corrections and their order. Entered source and applicability are not verified.' },
     de: { label: 'Leistungskorrekturen', explanation: 'Ein Multiplikator skaliert eine Strecke; eine additive Korrektur verändert sie um die eingegebenen Meter. Anwendbare Wind-, Oberflächen- und Neigungskorrekturen sowie deren Reihenfolge dem Flughandbuch entnehmen. Eingegebene Quelle und Anwendbarkeit werden nicht geprüft.' },
