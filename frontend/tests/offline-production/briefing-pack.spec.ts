@@ -49,7 +49,7 @@ test('complete current briefing pack with chart, persistent action and native st
     await expect(unavailable).toBeDisabled()
     await expect(unavailable).not.toHaveAttribute('aria-describedby')
     await expect(unavailable).not.toHaveAttribute('title')
-    await expect(page.locator('.briefing-action')).toHaveText('Briefing Pack')
+    await expect(page.locator('.briefing-action > button')).toHaveText('Briefing Pack')
     expect(await unavailable.evaluate(e => getComputedStyle(e).backgroundColor)).not.toBe(ctaStyle.backgroundColor)
     const box = (await unavailable.boundingBox())!
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
@@ -102,7 +102,7 @@ test('complete current briefing pack with chart, persistent action and native st
   const payload = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
   await payload.fill('')
   await expect(action).toBeDisabled()
-  await expect(page.locator('.briefing-action')).toHaveText('Briefing Pack')
+  await expect(page.locator('.briefing-action > button')).toHaveText('Briefing Pack')
   await payload.fill('100')
   await payload.blur()
   await expect(action).toBeEnabled()
