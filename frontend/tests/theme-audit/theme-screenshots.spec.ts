@@ -4,10 +4,11 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { flushFleetSeed, stageFleetSeed } from '../e2e/fixtures/fleet-seed'
 
 const OUT = process.env.THEME_AUDIT_DIR ?? 'test-results-theme/theme-audit'
 const STORAGE_KEY = 'aerodash.disclaimer.ack.v1'
-const WIDTHS = [{ w: 390, h: 844 }, { w: 1440, h: 1000 }]
+const WIDTHS = [{ w: 320, h: 640 }, { w: 390, h: 844 }, { w: 1440, h: 1000 }]
 // Mobile projects keep their emulated device viewport instead of the reference widths.
 const isMobileProject = (name: string) => name.startsWith('mobile-')
 
@@ -164,6 +165,20 @@ for (const theme of ['light', 'dark'] as const) {
         }
       }
 
+      const training = page.getByTestId('training-review')
+      await training.getByTestId('training-role').selectOption('student')
+      await training.getByTestId('training-name').fill('Synthetic student')
+      await training.screenshot({ path: `${OUT}/training-${theme}-${tag}.png`, scale: 'css' })
+      if (theme === 'dark') await assertContrast(page, 'training')
+
+      const notes = page.getByRole('region', { name: 'Mass and Balance' }).getByTestId('annotation-panel')
+      await notes.getByRole('button', { name: 'Add instructor note' }).click()
+      await notes.getByLabel('Author', { exact: true }).fill('Synthetic instructor')
+      await notes.getByLabel('Note', { exact: true }).fill('Synthetic teaching note')
+      await notes.screenshot({ path: `${OUT}/annotation-${theme}-${tag}.png`, scale: 'css' })
+      if (theme === 'dark') await assertContrast(page, 'annotation')
+      await notes.getByRole('button', { name: 'Cancel' }).click()
+
       const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
       await fuel.getByLabel('Planning method').selectOption('direct')
       await fuel.getByLabel('Trip Fuel (kg)').fill('20')
@@ -227,6 +242,36 @@ for (const theme of ['light', 'dark'] as const) {
         await payload.fill('100')
         await payload.blur()
       }
+
+      await page.goto('/performance')
+      await expect(page.locator('.performance-view')).toBeVisible()
+      const performancePicker = page.getByLabel('Aircraft profile', { exact: true })
+      await performancePicker.selectOption((await performancePicker.locator('option').filter({ hasText: 'D-TEST' }).getAttribute('value'))!)
+      await page.getByRole('button', { name: 'Assess correction sources', exact: true }).click()
+      await expect(page.getByRole('region', { name: 'Correction source assessment' })).toBeVisible()
+      await shot('performance-view')
+      if (theme === 'dark') await assertContrast(page, 'performance view')
+
+      const electric = testPohAircraft()
+      electric.id = '00000000-0000-4000-a000-000000000429'
+      electric.registration = 'D-ELEC'
+      electric.powertrain = 'electric'
+      electric.batteryPack = { usableEnergyKwh: 24.8, reserveFloorKwh: 5 }
+      electric.loadPoints = electric.loadPoints.filter((point) => point.fuelTank === null)
+      await page.goto('/fleet')
+      stageFleetSeed(page, electric)
+      await flushFleetSeed(page)
+      await page.goto('/mass-balance')
+      const electricPicker = page.getByLabel('Select aircraft', { exact: true })
+      await electricPicker.selectOption((await electricPicker.locator('option').filter({ hasText: 'D-ELEC' }).getAttribute('value'))!)
+      const energy = page.getByRole('region', { name: 'Energy & Endurance', exact: true })
+      await expect(energy).toBeVisible()
+      await energy.locator('#energy-available').fill('20')
+      await energy.locator('#energy-power').fill('10')
+      await energy.locator('#energy-trip').fill('30')
+      await expect(energy.getByLabel('Estimated energy budget')).toBeVisible()
+      await energy.screenshot({ path: `${OUT}/energy-${theme}-${tag}.png`, scale: 'css' })
+      if (theme === 'dark') await assertContrast(page, 'electric energy')
 
       await page.goto('/weather')
       await shot('weather')
