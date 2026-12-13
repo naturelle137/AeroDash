@@ -87,8 +87,8 @@ test('weather and runway help opens with the keyboard offline, keeps values and 
 })
 
 for (const [locale, helps] of [
-  ['en-GB', [['Pressure altitude info', 'standard atmosphere'], ['Density altitude info', 'never used for table lookups'], ['Density altitude info', 'not an aircraft limit']]],
-  ['de-DE', [['Druckhöhe info', 'Standardatmosphäre'], ['Dichtehöhe info', 'nie zum Ablesen der Tabellen'], ['Dichtehöhe info', 'keine Betriebsgrenze']]],
+  ['en-GB', [['Pressure altitude info', 'standard atmosphere'], ['Density altitude info', 'never used for table lookups'], ['Density altitude info', 'not an aircraft limit'], ['Takeoff: Base distances info', 'before any correction']]],
+  ['de-DE', [['Druckhöhe info', 'Standardatmosphäre'], ['Dichtehöhe info', 'nie zum Ablesen der Tabellen'], ['Dichtehöhe info', 'keine Betriebsgrenze'], ['Takeoff: Basisstrecken info', 'vor Korrekturen']]],
 ] as const) {
   test.describe(locale, () => {
     test.use({ locale })

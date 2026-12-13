@@ -162,6 +162,18 @@ export const INFO_TERMS = {
     en: { label: 'Ground roll vs. 50 ft distance', explanation: 'Ground roll is the distance on the runway from brake release to lift-off (take-off) or from touchdown to standstill (landing). The 50 ft distance is the total distance until the aircraft passes a 50 ft height above the runway (take-off) or from passing 50 ft until standstill (landing).' },
     de: { label: 'Rollstrecke vs. 50-ft-Strecke', explanation: 'Die Rollstrecke ist die Strecke auf der Bahn vom Bremslösen bis zum Abheben (Start) bzw. vom Aufsetzen bis zum Stillstand (Landung). Die 50-ft-Strecke ist die gesamte Strecke bis zum Erreichen von 50 ft Höhe über der Bahn (Start) bzw. vom Überfliegen von 50 ft bis zum Stillstand (Landung).' },
   },
+  baseDistances: {
+    en: { label: 'Base distances', explanation: 'Base distances are the table values for the entered conditions before any correction, safety factor or runway comparison. They are not a take-off or landing distance to plan with; check the aircraft POH/AFM.' },
+    de: { label: 'Basisstrecken', explanation: 'Basisstrecken sind die Tabellenwerte für die eingegebenen Bedingungen vor Korrekturen, Sicherheitsfaktor und Bahnvergleich. Sie sind keine Start- oder Landestrecke zum Planen; Flughandbuch (POH/AFM) prüfen.' },
+  },
+  windComponentResult: {
+    en: { label: 'Headwind, tailwind and crosswind', explanation: 'The result splits the entered wind along and across the runway: head- or tailwind along it, crosswind from the right or left. It is a calculation from your entries, not a measured or forecast value. Limits from the aircraft profile are compared separately in the wind warnings; if none are defined, no limit is checked. Neither is an approval to fly.' },
+    de: { label: 'Gegen-, Rückenwind und Seitenwind', explanation: 'Das Ergebnis zerlegt den eingegebenen Wind längs und quer zur Bahn: Gegen- oder Rückenwind längs, Seitenwind von rechts oder links. Es wird aus Ihren Eingaben berechnet, ist kein gemessener oder vorhergesagter Wert, Grenzwerte aus dem Flugzeugprofil werden getrennt in den Windwarnungen verglichen; sind keine hinterlegt, wird kein Grenzwert geprüft. Beides ist keine Freigabe zum Flug.' },
+  },
+  windGustResult: {
+    en: { label: 'Gust results', explanation: 'The gust components apply the entered gust speed to the same runway direction. They show how much stronger the head-, tail- or crosswind can briefly become; they are not a forecast.' },
+    de: { label: 'Böenkomponenten', explanation: 'Die Böenkomponenten wenden die eingegebene Böengeschwindigkeit auf dieselbe Bahnrichtung an. Sie zeigen, wie viel stärker Gegen-, Rückenwind oder Seitenwind kurzzeitig werden kann; sie sind keine Vorhersage.' },
+  },
   unverified: {
     en: { label: 'Unverified', explanation: 'The value or its source has not been checked and confirmed by the pilot. It is shown as entered and is not validated data.' },
     de: { label: 'Ungeprüft', explanation: 'Der Wert oder seine Quelle wurde vom Piloten nicht geprüft und bestätigt. Er wird wie eingegeben angezeigt und ist kein validierter Datensatz.' },

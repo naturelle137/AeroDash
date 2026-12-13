@@ -397,3 +397,17 @@ describe('ManualWindComponentPanel Flight Prep fold', () => {
     expect(view.get('[data-advisory="wind-limits-not-checked"]').element.closest('details')).toBeNull()
   })
 })
+
+describe('ManualWindComponentPanel result help', () => {
+  it('offers help on the result and the gust result, outside the result rows', async () => {
+    const view = mount(ManualWindComponentPanel)
+    await enter(view, '90', '90', '10')
+    expect(view.findAll('[aria-label="Wind components"] .info-popover__button')).toHaveLength(1)
+    await view.get('#wind-gust').setValue('20')
+    const names = view.findAll('[aria-label="Wind components"] .info-popover__button').map(b => b.attributes('aria-label'))
+    expect(names).toEqual(['Headwind, tailwind and crosswind info', 'Gust results info'])
+    expect(view.get('[aria-label="Wind components"] dl').find('.info-popover').exists()).toBe(false)
+    await view.get('[aria-label="Wind components"] .info-popover__button').trigger('click')
+    expect(view.get('[aria-label="Wind components"] [role="note"]').text()).toContain('not a measured or forecast value')
+  })
+})
