@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import MassBalanceView from '../MassBalanceView.vue'
+import { INFO_TERMS } from '@/shared/i18n/info-terms'
 import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
 import { OCCUPANT_PRESET_MASSES_KG, OCCUPANT_PRESET_MASSES_LB } from '@/modules/mass-balance/data/occupant-presets'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -640,6 +641,30 @@ describe('MassBalanceView integration', () => {
 
     expect(categorySpy).toHaveBeenCalledWith('Utility')
     expect(store.activeCategory).toBe('Utility')
+  })
+
+  // REQ-UI-012
+  it('offers help for the aircraft and certification category selects without changing their names', async () => {
+    const store = useMassBalanceStore()
+    store.loadProfile(multiCategoryProfile)
+    const wrapper = mountView()
+
+    const names = wrapper.findAll('.aircraft-selector-row .info-popover__button').map(b => b.attributes('aria-label'))
+    expect(names).toEqual(['Aircraft info', 'Certification category info'])
+    expect(wrapper.find('select#aircraft-select').attributes('aria-label')).toBe('Select aircraft')
+    expect(wrapper.find('select#category-select').attributes('aria-label')).toBe('Certification category')
+    expect(wrapper.find('label[for="aircraft-select"]').text()).toBe('Aircraft')
+    expect(wrapper.find('label[for="category-select"]').text()).toBe('Category')
+
+    await wrapper.findAll('.aircraft-selector-row .info-popover__button')[1]!.trigger('click')
+    expect(wrapper.findAll('.aircraft-selector-row [role="note"]')[1]!.isVisible()).toBe(true)
+    expect(wrapper.findAll('.aircraft-selector-row [role="note"]')[1]!.text()).toContain('according to the POH')
+  })
+
+  it.each(['massBalanceAircraft', 'massBalanceCategory'] as const)('%s has distinct English and German text without numbers', (id) => {
+    expect(INFO_TERMS[id].de.explanation).not.toBe(INFO_TERMS[id].en.explanation)
+    expect(INFO_TERMS[id].en.explanation).not.toMatch(/\d/)
+    expect(INFO_TERMS[id].de.explanation).not.toMatch(/\d/)
   })
 })
 
