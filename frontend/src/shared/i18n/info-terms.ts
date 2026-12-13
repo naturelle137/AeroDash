@@ -434,6 +434,22 @@ export const INFO_TERMS = {
     en: { label: 'Pasted METAR', explanation: 'Liquid precipitation may suggest a runway surface condition; verify the actual runway condition.' },
     de: { label: 'Eingefügtes METAR', explanation: 'Flüssiger Niederschlag kann auf einen Zustand der Bahnoberfläche hindeuten; den tatsächlichen Bahnzustand prüfen.' },
   },
+  forecastLocation: {
+    en: { label: 'Forecast location', explanation: 'The airport or place the forecast is for. A four-letter ICAO code that matches the METAR or TAF station lets that report be matched to this selection. Changing it clears pilot-entered forecast values.' },
+    de: { label: 'Vorhersageort', explanation: 'Der Flugplatz oder Ort, für den die Vorhersage gilt. Ein vierstelliger ICAO-Code, der zur METAR- oder TAF-Station passt, ordnet diesen Bericht der Auswahl zu. Eine Änderung löscht selbst eingegebene Vorhersagewerte.' },
+  },
+  forecastTime: {
+    en: { label: 'Forecast time', explanation: 'The date and time the forecast applies to, in the device local time zone. The time is converted to UTC for retrieval. During a clock change the time can be missing or occur twice; check the UTC time shown. Changing it clears pilot-entered forecast values.' },
+    de: { label: 'Vorhersagezeit', explanation: 'Datum und Uhrzeit, für die die Vorhersage gilt, in der lokalen Zeitzone des Geräts. Für den Abruf wird die Zeit in UTC umgerechnet. Bei einer Zeitumstellung kann die Zeit fehlen oder doppelt vorkommen; die angezeigte UTC-Zeit prüfen. Eine Änderung löscht selbst eingegebene Vorhersagewerte.' },
+  },
+  forecastLatitude: {
+    en: { label: 'Latitude', explanation: 'Latitude in decimal degrees, north positive, from -90 to 90. It selects the model grid point for the forecast, which may differ from this location. Model data is a forecast, not an observation, and stays unverified.' },
+    de: { label: 'Breitengrad', explanation: 'Breitengrad in Dezimalgrad, Nord positiv, von -90 bis 90. Er wählt den Modellgitterpunkt für die Vorhersage, der vom Ort abweichen kann. Modelldaten sind eine Vorhersage, keine Beobachtung, und bleiben ungeprüft.' },
+  },
+  forecastLongitude: {
+    en: { label: 'Longitude', explanation: 'Longitude in decimal degrees, east positive, from -180 to 180. It selects the model grid point for the forecast, which may differ from this location. Model data is a forecast, not an observation, and stays unverified.' },
+    de: { label: 'Längengrad', explanation: 'Längengrad in Dezimalgrad, Ost positiv, von -180 bis 180. Er wählt den Modellgitterpunkt für die Vorhersage, der vom Ort abweichen kann. Modelldaten sind eine Vorhersage, keine Beobachtung, und bleiben ungeprüft.' },
+  },
   timeSpecificForecast: {
     en: { label: 'Time-specific forecast', explanation: 'Enter your own forecast values for the selected location and device local time. These pilot-entered values are not an official forecast. Entries are not saved or sent. Changing the selection, including the flight time, clears these entries.' },
     de: { label: 'Zeitbezogene Vorhersage', explanation: 'Eigene Vorhersagewerte für den gewählten Ort und die lokale Zeit des Geräts eingeben. Diese vom Piloten eingegebenen Werte sind keine amtliche Vorhersage. Die Eingaben werden weder gespeichert noch gesendet. Eine Änderung der Auswahl, auch der Flugzeit, löscht diese Eingaben.' },

@@ -16,6 +16,7 @@ defineProps<{ label: string }>()
 .input-help:not([open]) { width: 44px; }
 .input-help[open] { display: block; flex-basis: 100%; }
 summary { min-height: 44px; min-width: 44px; justify-content: center; display: flex; align-items: center; cursor: pointer; }
+.input-help[open] > summary { width: 44px; }
 summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 p { margin: 0 0 .5rem; line-height: 1.6; }
 </style>
