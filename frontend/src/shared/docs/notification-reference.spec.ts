@@ -68,7 +68,10 @@ describe('user guide notification reference', () => {
   it('EN and DE guides have the same numbered sections, including the app-use topics', () => {
     const numbers = (text: string) => [...text.matchAll(/^## (\d+)\. /gm)].map((m) => m[1])
     expect(numbers(GUIDES.DE)).toEqual(numbers(GUIDES.EN))
-    expect(numbers(GUIDES.EN)).toHaveLength(11)
+    expect(numbers(GUIDES.EN)).toHaveLength(12)
+    expect(GUIDES.EN).toContain('## 12. Unit conventions')
+    expect(GUIDES.DE).toContain('## 12. Einheitenkonventionen')
+    for (const text of [GUIDES.EN, GUIDES.DE]) expect(text).toContain('**Empty moment**')
     for (const text of [GUIDES.EN, GUIDES.DE]) {
       for (const term of ['New preparation', 'Undo', 'Switch to dark mode', 'Application Error', 'Restart Application']) {
         expect(text).toContain(term)

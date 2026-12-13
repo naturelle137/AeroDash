@@ -14,6 +14,8 @@ In the Fleet editor and wizard, envelope mass, arm and moment columns and the st
 
 Use **Verify** only after checking the profile; enter your initials, POH/AFM revision and verification date. Re-verify when prompted, including after a changed weighing report (also when a report entered in advance becomes valid) or expired sign-off. Draft, unattributed or expired data is unverified; editing a profile can require a new verification. Select the aircraft for Flight Preparation. Export a fleet backup if you need a separate copy of local profiles. In mass, fuel quantity and moment fields (Fleet and M&B loading), `1,200` is rejected as ambiguous and not stored, so enter `1.2` or `1200`; arm and CG fields accept `1,234` as 1.234.
 
+In a weighing report you can choose **Empty moment** instead of entering the empty CG directly. Select kg·m, in-lb or ft-lb and enter the signed moment. The computed empty CG appears in the profile's arm unit and is recalculated when the empty mass changes. If you change the moment unit or the profile source unit, re-enter the moment and compare the result with the report.
+
 ## 2. Load and check mass and balance
 
 In **Flight Preparation**, select the applicable category and enter occupants, baggage and tank quantities for the actual loading. Check each displayed unit, including unusable fuel, and correct missing or invalid fields. Review the mass limits, CG and envelope chart and all notifications. A seat station that combines several seats (for example a rear bench) takes one mass: the total of all its occupants. Required or optional occupancy, the zero-mass warning and the station limit apply to that total. An empty optional seat is different from an occupant with missing mass. The all-usable-fuel-burned endpoint is not the trip arrival point or a landing-suitability assessment. With several burn sequences the chart labels each sequence path and shades a hatched burn-down region around all of them. The region is convex, may cover positions no sequence reaches, and never decides a limit exceedance; only the sequence paths do. The information buttons below the chart explain the envelope, the plotted points and this region. Changing loading, category or aircraft updates or invalidates dependent results.
@@ -100,3 +102,17 @@ Notifications show a code. The table lists every code the app can show, with its
 | `WARN-WX-001` | Wind or gust exceeds a demonstrated limit | A wind or gust component exceeds a stored Demonstrated limit value. | Wind inputs and reference direction; the limit and its source in the profile. |
 
 Electric Flight Prep energy, power, trip and reserve entries are saved in the local aircraft draft and included in handover files. Restored entries must be checked; results and acknowledgements are not saved. Clearing the draft removes these entries.
+
+## 12. Unit conventions
+
+**Mass:** kg or lb. Result display follows **Result mass unit**; the Briefing Pack keeps kg and adds a differing selection in brackets.
+
+**Arm:** m, in or ft (**Result arm unit**); the moment unit follows (kg·m, in-lb, ft-lb).
+
+**Fuel:** mass in kg or lb; volume in L or US gal only with a known uniform fuel density, converted from the unrounded mass. Switching a unit never converts a number you already typed.
+
+**Distances:** runway and performance distances in m (ft in brackets if selected); pressure altitude and field elevation in ft or m; trip distance in km, mi or nm.
+
+**Pressure, temperature, wind:** QNH in hPa, inHg or mmHg; temperature in °C or °F; wind speed in kt, km/h, mph or m/s.
+
+**Rounding direction:** always towards the safe side. Required, trip, reserve and aircraft masses and required distances round up; usable and remaining fuel, margins and available distances round down. Headwind rounds down, tailwind and crosswind up; wind limits round down. A shortfall never reads 0.
