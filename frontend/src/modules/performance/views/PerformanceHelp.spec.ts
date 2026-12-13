@@ -11,10 +11,10 @@ import PerformanceView from './PerformanceView.vue'
 // REQ-UI-012
 beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
 
-const TERMS = ['performanceProfile', 'lookupMass', 'tableRanges', 'weatherVerify', 'baseDistances', 'windComponentResult', 'windGustResult', 'windCorrectionInput', 'surfaceCorrectionInput', 'slopeCorrectionInput', 'groundCorrectionOrder', 'windCorrectionOrder'] as const
+const TERMS = ['performanceProfile', 'lookupMass', 'tableRanges', 'weatherVerify', 'baseDistances', 'windComponentResult', 'windGustResult'] as const
 
 describe('performance and weather verification help', () => {
-  it.each(TERMS)('%s has distinct English and German text without numbers', (id) => {
+  it.each([...TERMS, 'windCorrectionInput', 'surfaceCorrectionInput', 'slopeCorrectionInput', 'groundCorrectionOrder', 'windCorrectionOrder'] as const)('%s has distinct English and German text without numbers', (id) => {
     expect(INFO_TERMS[id].de.explanation).not.toBe(INFO_TERMS[id].en.explanation)
     expect(INFO_TERMS[id].en.explanation).not.toMatch(/\d/)
     expect(INFO_TERMS[id].de.explanation).not.toMatch(/\d/)
