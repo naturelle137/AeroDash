@@ -218,6 +218,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
       <p v-if="notChecked && !folded" class="advisory" data-advisory="wind-limits-not-checked"><strong>Wind limits not checked:</strong> {{ notChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
       <template v-if="result.status === 'valid'">
         <p v-if="Number(effective.windSpeed.replace(',', '.')) === 0">Calm wind (0 {{ result.unit }}).</p>
+        <InfoPopover v-if="shown" term="windComponentResult" />
         <dl v-if="shown">
           <div>
             <dt>{{ shown.headwind >= 0 ? 'Headwind' : 'Tailwind' }}</dt>
@@ -229,6 +230,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
             <dd v-else>{{ abs(shown.crosswind) }} {{ shown.unit }} from the {{ shown.crosswind > 0 ? 'right' : 'left' }}</dd>
           </div>
         </dl>
+        <InfoPopover v-if="gustShown" term="windGustResult" />
         <dl v-if="gustShown" aria-label="Gust components">
           <div>
             <dt>Gust {{ gustShown.headwind >= 0 ? 'headwind' : 'tailwind' }}</dt>
