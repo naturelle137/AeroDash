@@ -14,6 +14,8 @@ Im Fleet-Editor und im Assistenten zeigen die Spalten für Masse, Hebelarm und M
 
 **Verify** erst nach der Prüfung verwenden; Initialen, POH/AFM-Revision und Prüfdatum eingeben. Bei Aufforderung erneut prüfen, insbesondere nach geändertem Wägebericht (auch wenn ein im Voraus erfasster Bericht gültig wird) oder abgelaufener Bestätigung. Draft, nicht zugeordnete oder abgelaufene Daten sind ungeprüft; eine Profiländerung kann erneute Prüfung erfordern. Flugzeug für die Flugvorbereitung auswählen. Für eine separate Kopie lokaler Profile ein Flotten-Backup exportieren. Bei Masse, Kraftstoffmenge und Moment (Fleet und M&B-Beladung) wird `1,200` als mehrdeutig abgelehnt und nicht gespeichert, also `1.2` oder `1200` eingeben; Hebelarm und Schwerpunkt akzeptieren `1,234` als 1.234.
 
+Im Wägebericht kann statt der direkten Leerschwerpunkt-Eingabe **Empty moment** gewählt werden. Einheit kg·m, in-lb oder ft-lb auswählen und das vorzeichenbehaftete Moment eingeben. Der berechnete Leerschwerpunkt erscheint in der Arm-Einheit des Profils und wird bei Änderungen der Leermasse neu berechnet. Bei Änderung der Moment- oder Profilquelleneinheit muss das Moment erneut eingegeben und das Ergebnis mit dem Bericht verglichen werden.
+
 ## 2. Beladung und Schwerpunkt prüfen
 
 In **Flight Preparation** die passende Kategorie wählen und Insassen, Gepäck und Tankmengen für die tatsächliche Beladung eingeben. Angezeigte Einheiten und nicht ausfliegbaren Kraftstoff prüfen; fehlende oder ungültige Eingaben korrigieren. Massenlimits, Schwerpunktdiagramm und alle Hinweise prüfen. Eine Sitzstation, die mehrere Sitze zusammenfasst (z. B. eine Rückbank), erhält eine Masse: die Summe aller Insassen. Pflicht oder optionale Belegung, Nullmassen-Warnung und Stationslimit gelten für diese Summe. Ein leerer optionaler Sitz ist etwas anderes als ein Insasse ohne Massenangabe. Der Endpunkt nach Verbrauch des gesamten nutzbaren Kraftstoffs ist weder die flugspezifische Ankunft noch eine Landeeignungsbewertung. Bei mehreren Verbrauchsreihenfolgen beschriftet das Diagramm jeden Pfad und schraffiert eine Verbrauchsregion um alle Pfade. Die Region ist konvex, kann Positionen abdecken, die keine Reihenfolge erreicht, und entscheidet nie über eine Grenzverletzung; nur die Pfade der Reihenfolgen tun das. Die Info-Schaltflächen unter dem Diagramm erklären Schwerpunktbereich, eingezeichnete Punkte und diese Region. Änderungen an Beladung, Kategorie oder Flugzeug aktualisieren oder verwerfen abhängige Ergebnisse.
@@ -101,4 +103,16 @@ Benachrichtigungen zeigen einen Code. Die Tabelle nennt jeden Code, den die App 
 
 Bei elektrischen Flugzeugen werden Energie, Leistung, Flugzeit und Reserve im lokalen Flugzeugentwurf gespeichert und in Übergabedateien übernommen. Wiederhergestellte Eingaben müssen geprüft werden; Ergebnisse und Bestätigungen werden nicht gespeichert. Das Löschen des Entwurfs entfernt diese Eingaben.
 
-Im Wägebericht kann statt der direkten Leerschwerpunkt-Eingabe **Empty moment** gewählt werden. Einheit kg·m, in-lb oder ft-lb auswählen und das vorzeichenbehaftete Moment eingeben. Der berechnete Leerschwerpunkt erscheint in der Arm-Einheit des Profils und wird bei Änderungen der Leermasse neu berechnet. Bei Änderung der Moment- oder Profilquelleneinheit muss das Moment erneut eingegeben und das Ergebnis mit dem Bericht verglichen werden.
+## 12. Einheitenkonventionen
+
+**Masse:** kg oder lb. Die Ergebnisanzeige folgt **Result mass unit**; das Briefing Pack behält kg und ergänzt eine abweichende Auswahl in Klammern.
+
+**Hebelarm:** m, in oder ft (**Result arm unit**); die Momenteinheit folgt (kg·m, in-lb, ft-lb).
+
+**Kraftstoff:** Masse in kg oder lb; Volumen in L oder US gal nur bei bekannter einheitlicher Kraftstoffdichte, umgerechnet aus der ungerundeten Masse. Ein Einheitenwechsel rechnet nie eine bereits eingegebene Zahl um.
+
+**Strecken:** Pisten- und Leistungsstrecken in m (ft in Klammern, falls gewählt); Druckhöhe und Platzhöhe in ft oder m; Flugstrecke in km, mi oder nm.
+
+**Druck, Temperatur, Wind:** QNH in hPa, inHg oder mmHg; Temperatur in °C oder °F; Windgeschwindigkeit in kt, km/h, mph oder m/s.
+
+**Rundungsrichtung:** immer zur sicheren Seite. Erforderliche, Reiseflug-, Reserve- und Flugzeugmassen sowie erforderliche Strecken werden aufgerundet; nutzbarer und restlicher Kraftstoff, Margen und verfügbare Strecken abgerundet. Gegenwind wird abgerundet, Rücken- und Seitenwind aufgerundet; Windgrenzen abgerundet. Ein Fehlbetrag zeigt nie 0.
