@@ -518,6 +518,18 @@ export const INFO_TERMS = {
     en: { label: 'Fuel in cost', explanation: 'Tick this if the amount per flight hour already includes the cost of fuel. It only records how you entered the amount and changes no calculation.' },
     de: { label: 'Kraftstoff in Kosten', explanation: 'Ankreuzen, wenn der Betrag je Flugstunde die Kraftstoffkosten bereits enthält. Es hält nur fest, wie Sie den Betrag eingegeben haben, und ändert keine Berechnung.' },
   },
+  modelManufacturer: {
+    en: { label: 'Manufacturer', explanation: 'The aircraft manufacturer. Choose Other to type a model that is not in the list. Nothing is verified against the aircraft; check all values against the POH/AFM.' },
+    de: { label: 'Hersteller', explanation: 'Der Hersteller des Luftfahrzeugs. „Other“ wählen, um ein Muster einzugeben, das nicht in der Liste steht. Es wird nichts am Luftfahrzeug geprüft; alle Werte anhand des POH/AFM prüfen.' },
+  },
+  modelName: {
+    en: { label: 'Model', explanation: 'The aircraft model. Picking a known model only pre-fills what the app already provides, such as the ICAO type designator. Check every value against the POH/AFM.' },
+    de: { label: 'Modell', explanation: 'Das Luftfahrzeugmuster. Die Wahl eines bekannten Musters füllt nur aus, was die App bereits liefert, etwa den ICAO-Musterkennbuchstaben. Jeden Wert anhand des POH/AFM prüfen.' },
+  },
+  icaoTypeDesignator: {
+    en: { label: 'ICAO Type Designator', explanation: 'The ICAO Doc 8643 type designator of the aircraft model, up to four characters, for example C172. It is not the registration. Check it against the POH/AFM or the aircraft documents.' },
+    de: { label: 'ICAO-Musterkennung', explanation: 'Die Musterkennung nach ICAO Doc 8643 für das Luftfahrzeugmuster, bis zu vier Zeichen, zum Beispiel C172. Sie ist nicht das Kennzeichen. Anhand des POH/AFM oder der Bordpapiere prüfen.' },
+  },
   trainingRole: {
     en: { label: 'Training role', explanation: 'Choose whether this device is used by a student, an instructor or not for training. The role is self-declared on this device and is not checked against any account or licence. It only decides which actions the counter-sign panel offers.' },
     de: { label: 'Ausbildungsrolle', explanation: 'Wählen, ob dieses Gerät von einem Schüler, einem Fluglehrer oder nicht für die Ausbildung genutzt wird. Die Rolle wird auf diesem Gerät selbst angegeben und nicht gegen ein Konto oder eine Lizenz geprüft. Sie bestimmt nur, welche Aktionen das Gegenzeichnungs-Feld anbietet.' },

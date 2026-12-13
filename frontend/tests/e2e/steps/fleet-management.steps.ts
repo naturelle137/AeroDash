@@ -209,7 +209,7 @@ Given('the fleet holds a synthetic electric and a synthetic combustion test airc
 })
 
 Then('the ICAO type designator is filled in as {string}', async ({ page }, icao: string) => {
-  await expect(page.getByLabel('ICAO Type Designator')).toHaveValue(icao)
+  await expect(page.getByLabel('ICAO Type Designator', { exact: true })).toHaveValue(icao)
 })
 
 Then('the reserve floor is rejected and the pilot cannot continue', async ({ page }) => {
