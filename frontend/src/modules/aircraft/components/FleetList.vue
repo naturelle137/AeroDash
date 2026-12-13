@@ -17,7 +17,9 @@
       No aircraft profiles yet. Add your first aircraft above.
     </div>
 
-    <ul v-else class="profiles-list" role="list">
+    <div v-else>
+    <div class="fleet-status-help">Profile status <InfoPopover term="fleetProfileStatus" /></div>
+    <ul class="profiles-list" role="list">
       <li
         v-for="profile in fleetStore.profiles"
         :key="profile.id"
@@ -214,6 +216,7 @@
         </div>
       </li>
     </ul>
+    </div>
 
     <!-- in-app delete confirmation (replaces native confirm) -->
     <ConfirmDialog
@@ -271,6 +274,7 @@ import {
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { fleetRepository } from '../services/fleet.repository'
 import { downloadProfileAsJson } from '../services/profile.import'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import ProfileStatusBadge from './ProfileStatusBadge.vue'
 import PerformanceTablesReview from './PerformanceTablesReview.vue'
 import VerifyProfileDialog from './VerifyProfileDialog.vue'
