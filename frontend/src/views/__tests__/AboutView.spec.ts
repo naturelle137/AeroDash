@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { mount, RouterLinkStub } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useAppVersionStore } from '@/stores/app-version.store'
+import { useDisclaimerLanguage } from '@/shared/disclaimer/useDisclaimerLanguage'
 import AboutView from '../AboutView.vue'
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -29,4 +30,17 @@ it('links both user guides and their notification references', () => {
     '/help?lang=de',
     '/help?lang=de#section-11',
   ])
+})
+
+it('shows the disclaimer in English and switches to German', async () => {
+  vi.stubGlobal('__RELEASE_DATE__', null)
+  localStorage.clear()
+  useDisclaimerLanguage().setLanguage('en')
+  const view = mount(AboutView, { global: { stubs: { RouterLink: RouterLinkStub } } })
+  const section = view.get('[data-testid="about-disclaimer"]')
+  expect(section.text()).toContain('NO CERTIFIED AVIATION DEVICE')
+  await view.get('[data-testid="disclaimer-language-de"]').trigger('click')
+  expect(section.text()).toContain('KEIN ZERTIFIZIERTES LUFTFAHRTGERÄT')
+  expect(section.text()).not.toContain('NO CERTIFIED AVIATION DEVICE')
+  useDisclaimerLanguage().setLanguage('en')
 })
