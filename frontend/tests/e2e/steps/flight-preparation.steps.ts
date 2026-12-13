@@ -200,7 +200,7 @@ When('the pilot prepares an unapproved handover copy', async ({ page }) => {
 let handoverFile = ''
 
 When('the pilot requests to save a handover file', async ({ page }) => {
-  await page.getByRole('button', { name: 'Save handover file' }).click()
+  await page.getByRole('button', { name: 'Save handover file', exact: true }).click()
 })
 
 Then('saving is blocked pending acknowledgment of unverified data', async ({ page, $testInfo }) => {
@@ -222,7 +222,7 @@ Then('the saving warning is dismissed', async ({ page }) => {
 
 When('the pilot saves a handover file', async ({ page }) => {
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save handover file' }).click()
+  await page.getByRole('button', { name: 'Save handover file', exact: true }).click()
   await page.getByRole('button', { name: 'Acknowledge unverified data and continue' }).click()
   handoverFile = (await (await download).path()) ?? ''
 })
