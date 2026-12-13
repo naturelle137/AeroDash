@@ -186,6 +186,38 @@ export const INFO_TERMS = {
     en: { label: 'Certification category', explanation: 'The category selects the POH envelope and the mass and CG limits of that certification category, for example Normal or Utility. Choose the category the flight is operated in, according to the POH.' },
     de: { label: 'Zulassungskategorie', explanation: 'Die Kategorie wählt die Envelope und die Masse- und Schwerpunktgrenzen dieser Zulassungskategorie aus dem POH, zum Beispiel Normal oder Utility. Die Kategorie wählen, in der der Flug laut POH durchgeführt wird.' },
   },
+  resultMass: {
+    en: { label: 'Mass column', explanation: 'The mass of each load station as used in the calculation, shown in the selected result mass unit. Fuel counts usable fuel only.' },
+    de: { label: 'Spalte Masse', explanation: 'Die Masse jeder Beladestation, wie sie in der Berechnung verwendet wird, in der gewählten Ergebnis-Masseeinheit. Beim Kraftstoff zählt nur die ausfliegbare Menge.' },
+  },
+  resultArm: {
+    en: { label: 'Arm column', explanation: 'The distance of each load station from the reference datum, shown in the selected result arm unit.' },
+    de: { label: 'Spalte Hebelarm', explanation: 'Der Abstand jeder Beladestation von der Bezugsebene, in der gewählten Ergebnis-Hebelarmeinheit.' },
+  },
+  resultMoment: {
+    en: { label: 'Moment column', explanation: 'The moment of each load station is its mass multiplied by its arm, in the displayed units. The centre of gravity is the total moment divided by the total mass.' },
+    de: { label: 'Spalte Moment', explanation: 'Das Moment jeder Beladestation ist ihre Masse multipliziert mit ihrem Hebelarm, in den angezeigten Einheiten. Der Schwerpunkt ist das Gesamtmoment geteilt durch die Gesamtmasse.' },
+  },
+  resultUnits: {
+    en: { label: 'Result units', explanation: 'Changes only how the results are displayed. The calculation itself is not affected and your entries and the aircraft profile keep their own units.' },
+    de: { label: 'Ergebniseinheiten', explanation: 'Ändert nur die Darstellung der Ergebnisse. Die Berechnung selbst bleibt unberührt, Ihre Eingaben und das Flugzeugprofil behalten ihre eigenen Einheiten.' },
+  },
+  verdictNoSource: {
+    en: { label: 'No source available', explanation: 'No inspected document covers this correction for this operation, so it cannot be applied. The corrected distance is not available from this correction.' },
+    de: { label: 'Keine Quelle verfügbar', explanation: 'Kein geprüftes Dokument deckt diese Korrektur für diesen Vorgang ab, sie kann daher nicht angewendet werden. Aus dieser Korrektur ergibt sich keine korrigierte Strecke.' },
+  },
+  verdictAircraftCandidate: {
+    en: { label: 'Aircraft manual not applicable', explanation: 'A manual for this aircraft type was found, but it is not established as applicable to this aircraft or configuration. It is not used. Check the source details.' },
+    de: { label: 'Flugzeughandbuch nicht anwendbar', explanation: 'Ein Handbuch für diesen Flugzeugtyp wurde gefunden, ist aber für dieses Flugzeug oder diese Konfiguration nicht als anwendbar festgestellt. Es wird nicht verwendet. Siehe Quellendetails.' },
+  },
+  verdictGenericCandidate: {
+    en: { label: 'Generic guidance not accepted', explanation: 'Only generic guidance was found. It is not accepted as a source for this correction and is not used. Check the source details.' },
+    de: { label: 'Allgemeine Hinweise nicht akzeptiert', explanation: 'Es wurden nur allgemeine Hinweise gefunden. Sie werden für diese Korrektur nicht als Quelle akzeptiert und nicht verwendet. Siehe Quellendetails.' },
+  },
+  verdictSourceIdentified: {
+    en: { label: 'Source identified', explanation: 'A source applies to this correction. It is used for the corrected distance once the inputs it needs are entered. Verify it against the official POH/AFM.' },
+    de: { label: 'Quelle identifiziert', explanation: 'Eine Quelle gilt für diese Korrektur. Sie wird für die korrigierte Strecke verwendet, sobald die dafür nötigen Eingaben vorliegen. Anhand des offiziellen POH/AFM prüfen.' },
+  },
   unverified: {
     en: { label: 'Unverified', explanation: 'The value or its source has not been checked and confirmed by the pilot. It is shown as entered and is not validated data.' },
     de: { label: 'Ungeprüft', explanation: 'Der Wert oder seine Quelle wurde vom Piloten nicht geprüft und bestätigt. Er wird wie eingegeben angezeigt und ist kein validierter Datensatz.' },
