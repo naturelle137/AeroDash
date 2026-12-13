@@ -2178,6 +2178,8 @@ function onStartDemo(): void {
 }
 
 .session-drop-banner__dismiss {
+  min-height: 44px;
+  min-width: 44px;
   padding: var(--space-1) var(--space-3);
   border: 1px solid currentColor;
   border-radius: var(--radius-md);
@@ -2197,6 +2199,8 @@ function onStartDemo(): void {
 }
 
 .retry-btn {
+  min-height: 44px;
+  min-width: 44px;
   padding: var(--space-1) var(--space-3);
   border: 1px solid currentColor;
   border-radius: var(--radius-md);
