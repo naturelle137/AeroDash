@@ -17,7 +17,19 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium-320',
-      testMatch: ['sticky-stack.spec.ts', 'trip-units-help.spec.ts', 'mass-balance-selector-help.spec.ts', 'wind-input-help.spec.ts'],
+      // One spec per line, sorted, so parallel PRs add entries without conflicts.
+      testMatch: [
+        'fleet-contextual-help.spec.ts',
+        'flight-prep-json.spec.ts',
+        'handover-help.spec.ts',
+        'mass-balance-result-help.spec.ts',
+        'mass-balance-selector-help.spec.ts',
+        'poh-correction-help.spec.ts',
+        'sticky-stack.spec.ts',
+        'trip-units-help.spec.ts',
+        'weather-field-help.spec.ts',
+        'wind-input-help.spec.ts',
+      ],
       use: { ...devices['Desktop Chrome'], viewport: { width: 320, height: 1000 } },
     },
     ...[390, 1440].map((width) => ({

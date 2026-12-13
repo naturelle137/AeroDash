@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0-beta] - 2026-12-13
+
+### Added
+
+- Contextual help (EN/DE) for the Fleet wizard model selector, profile status, backup restore and performance table import.
+- Contextual help (EN/DE) for the unverified-data dialog and for saving and opening a handover file.
+- Contextual help (EN/DE) for Performance POH wind, surface, slope and correction-order inputs.
+- Contextual help (EN/DE) for Mass & Balance result columns, unit selects and correction-source verdicts.
+- Contextual help (EN/DE) for Weather temperature, wind, QNH and forecast location inputs.
+- Device test checklist with results tables and a PAG feedback summary for the v0.9.0-beta device run.
+- English/German switch on the disclaimer gate and a disclaimer section on the About page; the choice is stored locally.
+
+### Engineering
+
+- Document the v1.0.0 deployment, update, floor and rollback concept.
+- Document the UX density reference and agent-owned release flow.
+- Journey evidence: UJ-STRESS-004..007 scenarios for aft-CG load, hot-and-high warning, upper-axis extrapolation and offline reopen; V&V report lists no failing in-scope journey.
+
 ## [0.7.8-alpha] - 2026-12-13
 
 ### Added

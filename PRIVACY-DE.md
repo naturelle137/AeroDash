@@ -85,6 +85,7 @@ Diese Version speichert **tatsächlich** Daten auf dem Gerät. Sämtliche Speich
    - `aerodash-theme` — Hell-/Dunkel-Einstellung des Piloten. Keine personenbezogenen Daten.
    - `aerodash.preferences.units.v1` — Anzeigeeinheiten; numerische QNH- und Druckhöheneingaben werden hier nicht gespeichert.
    - `aerodash.disclaimer.ack.v1` — akzeptierte App-Version, Bezugsstand des Haftungsausschlusses und Bestätigungszeitpunkt; bestimmt, ob eine erneute Bestätigung erforderlich ist.
+   - `aerodash.disclaimer.lang.v1` — für den Haftungsausschluss gewählte Sprache (`en` oder `de`). Keine personenbezogenen Daten.
    - Die Funktion _Alle Daten löschen_ erfasst Schlüssel, die genau `aerodash` lauten oder mit `aerodash-`, `aerodash:` oder `aerodash.` beginnen (ohne Beachtung der Groß-/Kleinschreibung), nicht jedoch fremde Präfixe wie `aerodashboard`. Dieselbe Regel gilt für sessionStorage.
 3. **sessionStorage — Schlüssel `aerodash.session.active`.**
    Eine einzelne Markierung `'1'`, die ausschließlich dazu dient, PWA-Kaltstarts von Aktualisierungen während einer Sitzung zu unterscheiden. Sie enthält keine personenbezogenen Daten, wird automatisch beim Schließen des letzten Tabs für diesen Ursprung gelöscht und auch durch die Funktion _Alle Daten löschen_ in der App entfernt.

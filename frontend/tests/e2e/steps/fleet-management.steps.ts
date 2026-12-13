@@ -183,8 +183,8 @@ Then('every mass and balance result is labelled {string} or {string}', async ({ 
 })
 
 When('the pilot chooses result units {string} and {string}', async ({ page }, mass: string, arm: string) => {
-  await page.getByLabel('Result mass unit').selectOption(mass)
-  await page.getByLabel('Result arm unit').selectOption(arm)
+  await page.getByLabel('Result mass unit', { exact: true }).selectOption(mass)
+  await page.getByLabel('Result arm unit', { exact: true }).selectOption(arm)
 })
 
 Then('the takeoff mass limit reads {string}', async ({ page }, limit: string) => {
@@ -209,7 +209,7 @@ Given('the fleet holds a synthetic electric and a synthetic combustion test airc
 })
 
 Then('the ICAO type designator is filled in as {string}', async ({ page }, icao: string) => {
-  await expect(page.getByLabel('ICAO Type Designator')).toHaveValue(icao)
+  await expect(page.getByLabel('ICAO Type Designator', { exact: true })).toHaveValue(icao)
 })
 
 Then('the reserve floor is rejected and the pilot cannot continue', async ({ page }) => {

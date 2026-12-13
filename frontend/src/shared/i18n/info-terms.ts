@@ -7,6 +7,10 @@ export interface InfoTerm {
 
 // Generic definitions only: no aircraft values, no operational advice.
 export const INFO_TERMS = {
+  unverifiedExport: {
+    en: { label: 'Unverified data', explanation: 'Unverified data can include a non-fresh aircraft profile, weather, fuel or energy entries, imported loading, pilot-typed corrections and runway entries. Acknowledging allows this action only; the entries stay unverified. Verify the profile through sign-off, copied weather with its verify checkboxes, and a saved manual runway declaration against its source or with Mark all as Verified. Some entries have no verification control.' },
+    de: { label: 'Nicht verifizierte Daten', explanation: 'Nicht verifizierte Daten können ein nicht aktuelles Flugzeugprofil, Wetter-, Kraftstoff- oder Energieeingaben, importierte Beladung, eingegebene Korrekturen und Bahneingaben umfassen. Die Bestätigung erlaubt nur diese Aktion; die Einträge bleiben unverifiziert. Das Profil durch die Profilbestätigung, übernommene Wetterwerte mit ihren Prüffeldern und eine gespeicherte manuelle Bahndeklaration anhand ihrer Quelle oder mit „Mark all as Verified“ verifizieren. Einige Einträge haben keine Prüfmöglichkeit.' },
+  },
   performanceProfile: {
     en: { label: 'Aircraft profile', explanation: 'Select the saved aircraft profile whose POH/AFM tables feed the lookup. The lookup uses a snapshot of that profile. A draft profile must be reviewed and verified in Fleet before computation.' },
     de: { label: 'Flugzeugprofil', explanation: 'Das gespeicherte Flugzeugprofil wählen, dessen POH/AFM-Tabellen in die Abfrage eingehen. Die Abfrage nutzt einen Snapshot dieses Profils. Ein Entwurfsprofil muss vor der Berechnung in der Flotte geprüft und verifiziert werden.' },
@@ -182,6 +186,38 @@ export const INFO_TERMS = {
     en: { label: 'Certification category', explanation: 'The category selects the POH envelope and the mass and CG limits of that certification category, for example Normal or Utility. Choose the category the flight is operated in, according to the POH.' },
     de: { label: 'Zulassungskategorie', explanation: 'Die Kategorie wählt die Envelope und die Masse- und Schwerpunktgrenzen dieser Zulassungskategorie aus dem POH, zum Beispiel Normal oder Utility. Die Kategorie wählen, in der der Flug laut POH durchgeführt wird.' },
   },
+  resultMass: {
+    en: { label: 'Mass column', explanation: 'The mass of each load station as used in the calculation, shown in the selected result mass unit. Fuel counts usable fuel only.' },
+    de: { label: 'Spalte Masse', explanation: 'Die Masse jeder Beladestation, wie sie in der Berechnung verwendet wird, in der gewählten Ergebnis-Masseeinheit. Beim Kraftstoff zählt nur die ausfliegbare Menge.' },
+  },
+  resultArm: {
+    en: { label: 'Arm column', explanation: 'The distance of each load station from the reference datum, shown in the selected result arm unit.' },
+    de: { label: 'Spalte Hebelarm', explanation: 'Der Abstand jeder Beladestation von der Bezugsebene, in der gewählten Ergebnis-Hebelarmeinheit.' },
+  },
+  resultMoment: {
+    en: { label: 'Moment column', explanation: 'The moment of each load station is its mass multiplied by its arm, in the displayed units. The centre of gravity is the total moment divided by the total mass.' },
+    de: { label: 'Spalte Moment', explanation: 'Das Moment jeder Beladestation ist ihre Masse multipliziert mit ihrem Hebelarm, in den angezeigten Einheiten. Der Schwerpunkt ist das Gesamtmoment geteilt durch die Gesamtmasse.' },
+  },
+  resultUnits: {
+    en: { label: 'Result units', explanation: 'Changes only how the results are displayed. The calculation itself is not affected and your entries and the aircraft profile keep their own units.' },
+    de: { label: 'Ergebniseinheiten', explanation: 'Ändert nur die Darstellung der Ergebnisse. Die Berechnung selbst bleibt unberührt, Ihre Eingaben und das Flugzeugprofil behalten ihre eigenen Einheiten.' },
+  },
+  verdictNoSource: {
+    en: { label: 'No source available', explanation: 'No inspected document covers this correction for this operation, so it cannot be applied. The corrected distance is not available from this correction.' },
+    de: { label: 'Keine Quelle verfügbar', explanation: 'Kein geprüftes Dokument deckt diese Korrektur für diesen Vorgang ab, sie kann daher nicht angewendet werden. Aus dieser Korrektur ergibt sich keine korrigierte Strecke.' },
+  },
+  verdictAircraftCandidate: {
+    en: { label: 'Aircraft manual not applicable', explanation: 'A manual for this aircraft type was found, but it is not established as applicable to this aircraft or configuration. It is not used. Check the source details.' },
+    de: { label: 'Flugzeughandbuch nicht anwendbar', explanation: 'Ein Handbuch für diesen Flugzeugtyp wurde gefunden, ist aber für dieses Flugzeug oder diese Konfiguration nicht als anwendbar festgestellt. Es wird nicht verwendet. Siehe Quellendetails.' },
+  },
+  verdictGenericCandidate: {
+    en: { label: 'Generic guidance not accepted', explanation: 'Only generic guidance was found. It is not accepted as a source for this correction and is not used. Check the source details.' },
+    de: { label: 'Allgemeine Hinweise nicht akzeptiert', explanation: 'Es wurden nur allgemeine Hinweise gefunden. Sie werden für diese Korrektur nicht als Quelle akzeptiert und nicht verwendet. Siehe Quellendetails.' },
+  },
+  verdictSourceIdentified: {
+    en: { label: 'Source identified', explanation: 'A source applies to this correction. It is used for the corrected distance once the inputs it needs are entered. Verify it against the official POH/AFM.' },
+    de: { label: 'Quelle identifiziert', explanation: 'Eine Quelle gilt für diese Korrektur. Sie wird für die korrigierte Strecke verwendet, sobald die dafür nötigen Eingaben vorliegen. Anhand des offiziellen POH/AFM prüfen.' },
+  },
   unverified: {
     en: { label: 'Unverified', explanation: 'The value or its source has not been checked and confirmed by the pilot. It is shown as entered and is not validated data.' },
     de: { label: 'Ungeprüft', explanation: 'Der Wert oder seine Quelle wurde vom Piloten nicht geprüft und bestätigt. Er wird wie eingegeben angezeigt und ist kein validierter Datensatz.' },
@@ -241,6 +277,26 @@ export const INFO_TERMS = {
   windComponents: {
     en: { label: 'Wind components', explanation: 'Headwind and tailwind act along the runway; crosswind acts across it. Wind direction and runway heading each need a declared reference (true or magnetic); differing references are converted only with the variation you enter.' },
     de: { label: 'Windkomponenten', explanation: 'Gegen- und Rückenwind wirken längs der Bahn, Seitenwind quer dazu. Für Windrichtung und Bahnrichtung jeweils den Bezug (rechtweisend oder missweisend) angeben; abweichende Bezüge werden nur mit der von Ihnen eingegebenen Missweisung umgerechnet.' },
+  },
+  windCorrectionInput: {
+    en: { label: 'POH wind correction', explanation: 'Enter either a multiplier or a signed additive correction in metres, only when the aircraft manual applies it to both distances. It is applied after the ground corrections and before the safety factor, unless the wind order selection says otherwise. Entered source and applicability are not verified.' },
+    de: { label: 'POH-Windkorrektur', explanation: 'Entweder einen Multiplikator oder eine vorzeichenbehaftete additive Korrektur in Metern eingeben, nur wenn das Flughandbuch sie auf beide Strecken anwendet. Sie wird nach den Bodenkorrekturen und vor dem Sicherheitsfaktor angewendet, sofern die Auswahl der Windreihenfolge nichts anderes bestimmt. Eingegebene Quelle und Anwendbarkeit werden nicht geprüft.' },
+  },
+  surfaceCorrectionInput: {
+    en: { label: 'POH surface correction', explanation: 'Enter either a multiplier or a signed additive correction in metres, only when the aircraft manual applies it to the ground roll. It is applied after the built-in corrections and before pilot-entered wind and safety factors. Entered source and applicability are not verified.' },
+    de: { label: 'POH-Oberflächenkorrektur', explanation: 'Entweder einen Multiplikator oder eine vorzeichenbehaftete additive Korrektur in Metern eingeben, nur wenn das Flughandbuch sie auf die Rollstrecke anwendet. Sie wird nach den eingebauten Korrekturen und vor den eingegebenen Wind- und Sicherheitsfaktoren angewendet. Eingegebene Quelle und Anwendbarkeit werden nicht geprüft.' },
+  },
+  slopeCorrectionInput: {
+    en: { label: 'POH slope correction', explanation: 'Enter either a multiplier or a signed additive correction in metres, only when the aircraft manual applies it to the ground roll for these conditions. It is applied after the built-in corrections and before pilot-entered wind and safety factors. Entered source and applicability are not verified.' },
+    de: { label: 'POH-Neigungskorrektur', explanation: 'Entweder einen Multiplikator oder eine vorzeichenbehaftete additive Korrektur in Metern eingeben, nur wenn das Flughandbuch sie für diese Bedingungen auf die Rollstrecke anwendet. Sie wird nach den eingebauten Korrekturen und vor den eingegebenen Wind- und Sicherheitsfaktoren angewendet. Eingegebene Quelle und Anwendbarkeit werden nicht geprüft.' },
+  },
+  groundCorrectionOrder: {
+    en: { label: 'Ground correction order', explanation: 'Sets whether the pilot-entered surface correction or the slope correction is applied first. Choose the order the aircraft manual gives; the result is verified against the manual by you, not by the app.' },
+    de: { label: 'Reihenfolge der Bodenkorrekturen', explanation: 'Legt fest, ob zuerst die eingegebene Oberflächen- oder die Neigungskorrektur angewendet wird. Die vom Flughandbuch vorgegebene Reihenfolge wählen; das Ergebnis prüfen Sie am Flughandbuch, nicht die App.' },
+  },
+  windCorrectionOrder: {
+    en: { label: 'Wind correction order', explanation: 'Sets whether the pilot-entered wind correction is applied after or before the ground corrections. Choose the order the aircraft manual gives; the result is verified against the manual by you, not by the app.' },
+    de: { label: 'Reihenfolge der Windkorrektur', explanation: 'Legt fest, ob die eingegebene Windkorrektur nach oder vor den Bodenkorrekturen angewendet wird. Die vom Flughandbuch vorgegebene Reihenfolge wählen; das Ergebnis prüfen Sie am Flughandbuch, nicht die App.' },
   },
   performanceCorrections: {
     en: { label: 'Performance corrections', explanation: 'A multiplier scales a distance; an additive correction changes it by the entered metres. Use the aircraft manual for applicable wind, surface and slope corrections and their order. Entered source and applicability are not verified.' },
@@ -398,6 +454,22 @@ export const INFO_TERMS = {
     en: { label: 'Pasted METAR', explanation: 'Liquid precipitation may suggest a runway surface condition; verify the actual runway condition.' },
     de: { label: 'Eingefügtes METAR', explanation: 'Flüssiger Niederschlag kann auf einen Zustand der Bahnoberfläche hindeuten; den tatsächlichen Bahnzustand prüfen.' },
   },
+  forecastLocation: {
+    en: { label: 'Forecast location', explanation: 'The airport or place the forecast is for. A four-letter ICAO code that matches the METAR or TAF station lets that report be matched to this selection. Changing it clears pilot-entered forecast values.' },
+    de: { label: 'Vorhersageort', explanation: 'Der Flugplatz oder Ort, für den die Vorhersage gilt. Ein vierstelliger ICAO-Code, der zur METAR- oder TAF-Station passt, ordnet diesen Bericht der Auswahl zu. Eine Änderung löscht selbst eingegebene Vorhersagewerte.' },
+  },
+  forecastTime: {
+    en: { label: 'Forecast time', explanation: 'The date and time the forecast applies to, in the device local time zone. The time is converted to UTC for retrieval. During a clock change the time can be missing or occur twice; check the UTC time shown. Changing it clears pilot-entered forecast values.' },
+    de: { label: 'Vorhersagezeit', explanation: 'Datum und Uhrzeit, für die die Vorhersage gilt, in der lokalen Zeitzone des Geräts. Für den Abruf wird die Zeit in UTC umgerechnet. Bei einer Zeitumstellung kann die Zeit fehlen oder doppelt vorkommen; die angezeigte UTC-Zeit prüfen. Eine Änderung löscht selbst eingegebene Vorhersagewerte.' },
+  },
+  forecastLatitude: {
+    en: { label: 'Latitude', explanation: 'Latitude in decimal degrees, north positive, from -90 to 90. It selects the model grid point for the forecast, which may differ from this location. Model data is a forecast, not an observation, and stays unverified.' },
+    de: { label: 'Breitengrad', explanation: 'Breitengrad in Dezimalgrad, Nord positiv, von -90 bis 90. Er wählt den Modellgitterpunkt für die Vorhersage, der vom Ort abweichen kann. Modelldaten sind eine Vorhersage, keine Beobachtung, und bleiben ungeprüft.' },
+  },
+  forecastLongitude: {
+    en: { label: 'Longitude', explanation: 'Longitude in decimal degrees, east positive, from -180 to 180. It selects the model grid point for the forecast, which may differ from this location. Model data is a forecast, not an observation, and stays unverified.' },
+    de: { label: 'Längengrad', explanation: 'Längengrad in Dezimalgrad, Ost positiv, von -180 bis 180. Er wählt den Modellgitterpunkt für die Vorhersage, der vom Ort abweichen kann. Modelldaten sind eine Vorhersage, keine Beobachtung, und bleiben ungeprüft.' },
+  },
   timeSpecificForecast: {
     en: { label: 'Time-specific forecast', explanation: 'Enter your own forecast values for the selected location and device local time. These pilot-entered values are not an official forecast. Entries are not saved or sent. Changing the selection, including the flight time, clears these entries.' },
     de: { label: 'Zeitbezogene Vorhersage', explanation: 'Eigene Vorhersagewerte für den gewählten Ort und die lokale Zeit des Geräts eingeben. Diese vom Piloten eingegebenen Werte sind keine amtliche Vorhersage. Die Eingaben werden weder gespeichert noch gesendet. Eine Änderung der Auswahl, auch der Flugzeit, löscht diese Eingaben.' },
@@ -466,6 +538,18 @@ export const INFO_TERMS = {
     en: { label: 'Fuel in cost', explanation: 'Tick this if the amount per flight hour already includes the cost of fuel. It only records how you entered the amount and changes no calculation.' },
     de: { label: 'Kraftstoff in Kosten', explanation: 'Ankreuzen, wenn der Betrag je Flugstunde die Kraftstoffkosten bereits enthält. Es hält nur fest, wie Sie den Betrag eingegeben haben, und ändert keine Berechnung.' },
   },
+  modelManufacturer: {
+    en: { label: 'Manufacturer', explanation: 'The aircraft manufacturer. Choose Other to type a model that is not in the list. Nothing is verified against the aircraft; check all values against the POH/AFM.' },
+    de: { label: 'Hersteller', explanation: 'Der Hersteller des Luftfahrzeugs. „Other“ wählen, um ein Muster einzugeben, das nicht in der Liste steht. Es wird nichts am Luftfahrzeug geprüft; alle Werte anhand des POH/AFM prüfen.' },
+  },
+  modelName: {
+    en: { label: 'Model', explanation: 'The aircraft model. Picking a known model only pre-fills what the app already provides, such as the ICAO type designator. Check every value against the POH/AFM.' },
+    de: { label: 'Modell', explanation: 'Das Luftfahrzeugmuster. Die Wahl eines bekannten Musters füllt nur aus, was die App bereits liefert, etwa den ICAO-Musterkennbuchstaben. Jeden Wert anhand des POH/AFM prüfen.' },
+  },
+  icaoTypeDesignator: {
+    en: { label: 'ICAO Type Designator', explanation: 'The ICAO Doc 8643 type designator of the aircraft model, up to four characters, for example C172. It is not the registration. Check it against the POH/AFM or the aircraft documents.' },
+    de: { label: 'ICAO-Musterkennung', explanation: 'Die Musterkennung nach ICAO Doc 8643 für das Luftfahrzeugmuster, bis zu vier Zeichen, zum Beispiel C172. Sie ist nicht das Kennzeichen. Anhand des POH/AFM oder der Bordpapiere prüfen.' },
+  },
   trainingRole: {
     en: { label: 'Training role', explanation: 'Choose whether this device is used by a student, an instructor or not for training. The role is self-declared on this device and is not checked against any account or licence. It only decides which actions the counter-sign panel offers.' },
     de: { label: 'Ausbildungsrolle', explanation: 'Wählen, ob dieses Gerät von einem Schüler, einem Fluglehrer oder nicht für die Ausbildung genutzt wird. Die Rolle wird auf diesem Gerät selbst angegeben und nicht gegen ein Konto oder eine Lizenz geprüft. Sie bestimmt nur, welche Aktionen das Gegenzeichnungs-Feld anbietet.' },
@@ -482,6 +566,18 @@ export const INFO_TERMS = {
     en: { label: 'Key comparison in person', explanation: 'The key is shown on the instructor device and in the decision file. Only comparing it in person or by a channel you trust shows that the file comes from that instructor; a file alone cannot prove it. Trust the key only after it matched. This is a local check, not an authenticated identity or a legal signature.' },
     de: { label: 'Schlüsselvergleich vor Ort', explanation: 'Der Schlüssel wird auf dem Gerät des Fluglehrers und in der Entscheidungsdatei angezeigt. Nur der Vergleich vor Ort oder über einen vertrauenswürdigen Weg zeigt, dass die Datei von diesem Fluglehrer stammt; die Datei allein kann das nicht belegen. Den Schlüssel erst vertrauen, wenn er übereinstimmt. Das ist eine lokale Prüfung, keine authentifizierte Identität und keine rechtsgültige Unterschrift.' },
   },
+  fleetProfileStatus: {
+    en: { label: 'Profile status', explanation: 'Draft profiles have not been verified by the user. Verified profiles have a recorded sign-off; verification can expire and then requires re-verification. Selecting a draft or expired profile in Mass & Balance asks for acknowledgement before it loads; calculations with a draft profile show a draft warning. The CRIT-UI-001 gate blocks save, export and Briefing Pack printing until unverified data is acknowledged.' },
+    de: { label: 'Profilstatus', explanation: 'Entwürfe wurden vom Nutzer noch nicht verifiziert. Verifizierte Profile haben eine dokumentierte Bestätigung; diese kann ablaufen und erfordert dann eine erneute Verifizierung. Die Auswahl eines Entwurfs oder abgelaufenen Profils in Masse und Schwerpunkt verlangt vor dem Laden eine Bestätigung; Berechnungen mit einem Entwurf zeigen eine Entwurfswarnung. Die Abfrage CRIT-UI-001 sperrt Speichern, Export und Drucken des Briefing Packs, bis nicht verifizierte Daten bestätigt sind.' },
+  },
+  fleetBackupRestore: {
+    en: { label: 'Restore fleet backup', explanation: 'Choose a bulk fleet JSON backup exported from Privacy. Restore adds aircraft as unverified drafts after review; existing aircraft and preparation are not replaced. The file is read locally on this device.' },
+    de: { label: 'Flottensicherung wiederherstellen', explanation: 'Eine unter Datenschutz exportierte JSON-Flottensicherung auswählen. Nach der Prüfung fügt die Wiederherstellung Flugzeuge als nicht verifizierte Entwürfe hinzu; bestehende Flugzeuge und Vorbereitungen werden nicht ersetzt. Die Datei wird lokal auf diesem Gerät gelesen.' },
+  },
+  fleetTableImport: {
+    en: { label: 'Supply POH performance tables', explanation: 'Enter the performance tables from your aircraft’s POH/AFM into an aircraft exchange JSON and import it as a draft. AeroDash supplies no performance values. Review the points, units and source before verification.' },
+    de: { label: 'POH-Flugleistungstabellen bereitstellen', explanation: 'Die Flugleistungstabellen aus dem POH/AFM Ihres Flugzeugs in eine Flugzeug-Austauschdatei im JSON-Format eintragen und als Entwurf importieren. AeroDash liefert keine Flugleistungswerte. Punkte, Einheiten und Quelle vor der Verifizierung prüfen.' },
+  },
   annotationResult: {
     en: { label: 'Note result', explanation: 'The result or warning this note belongs to. The note is shown next to it. It is advisory and never clears or changes the result or a warning.' },
     de: { label: 'Ergebnis der Notiz', explanation: 'Das Ergebnis oder die Warnung, zu der die Notiz gehört. Die Notiz wird daneben angezeigt. Sie ist ein Hinweis und löscht oder ändert weder das Ergebnis noch eine Warnung.' },
@@ -493,6 +589,14 @@ export const INFO_TERMS = {
   annotationNote: {
     en: { label: 'Note text', explanation: 'Your advisory teaching note for the selected result. It is stored on this device only and is not part of the calculation.' },
     de: { label: 'Notiztext', explanation: 'Ihre beratende Lehrnotiz zum gewählten Ergebnis. Sie wird nur auf diesem Gerät gespeichert und ist nicht Teil der Berechnung.' },
+  },
+  handoverSave: {
+    en: { label: 'Handover file contents', explanation: 'Saves the entries as typed, with the loading weights, as a JSON file on this device. Anyone can edit it. The file is unreviewed and unsigned and carries no instructor approval. If entries are unverified, saving asks you to acknowledge that first.' },
+    de: { label: 'Inhalt der Übergabedatei', explanation: 'Speichert die Eingaben wie getippt, mit den Beladungsgewichten, als JSON-Datei auf diesem Gerät. Jeder kann sie ändern. Die Datei ist ungeprüft und unsigniert und enthält keine Freigabe eines Fluglehrers. Sind Eingaben unverifiziert, müssen Sie das vor dem Speichern bestätigen.' },
+  },
+  handoverOpen: {
+    en: { label: 'Handover file import', explanation: 'Replaces the current loading and entries with those in the file. A file larger than 256 KB, for another aircraft or station layout, or with an approval field is refused and nothing is imported. Imported values count as unverified for the Briefing Pack, Save and Export until you verify them again. Acknowledgements are not imported and the file carries no instructor approval.' },
+    de: { label: 'Import der Übergabedatei', explanation: 'Ersetzt die aktuelle Beladung und die Eingaben durch die der Datei. Eine Datei über 256 KB, für ein anderes Flugzeug oder eine andere Stationsaufteilung oder mit einem Freigabefeld wird abgelehnt und nichts wird importiert. Importierte Werte gelten für Briefing Pack, Speichern und Export als unverifiziert, bis Sie sie erneut verifizieren. Bestätigungen werden nicht importiert und die Datei enthält keine Freigabe eines Fluglehrers.' },
   },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 

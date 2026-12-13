@@ -83,3 +83,11 @@ Evidence: `corrected-distances.feature`, UJ-C-003 (synthetic table).
 ### UJ-STRESS-001: Rapid preparation changes
 
 A pilot alternates synthetic aircraft, runway and wind entries. Performance and the Briefing Pack show only the current preparation; unavailable results are withheld. Evidence: `stress-invalidation.feature`, UJ-STRESS-001 (Chromium, desktop and mobile). Synthetic data verifies software wiring only.
+
+### UJ-STRESS-005: Hot and high takeoff
+
+A pilot enters a high temperature on a synthetic hot-and-high table. The persistent WARN-PF-003 high density altitude warning appears and cannot be dismissed. Evidence: `stress-journeys.feature`, UJ-STRESS-005 (Chromium, 390 and 1440 px). Synthetic data verifies software wiring only.
+
+### UJ-STRESS-006: Upper-axis extrapolation
+
+A pilot enters a mass beyond the synthetic table. Distances stay withheld until the extrapolated data is acknowledged, then show with the penalty note. Evidence: `stress-journeys.feature`, UJ-STRESS-006 (Chromium, 390 and 1440 px). Synthetic data verifies software wiring only.

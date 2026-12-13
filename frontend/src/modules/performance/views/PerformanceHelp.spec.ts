@@ -11,10 +11,10 @@ import PerformanceView from './PerformanceView.vue'
 // REQ-UI-012
 beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
 
-const TERMS = ['performanceProfile', 'lookupMass', 'tableRanges', 'weatherVerify', 'baseDistances', 'windComponentResult', 'windGustResult'] as const
+const TERMS = ['performanceProfile', 'lookupMass', 'tableRanges', 'weatherVerify', 'baseDistances', 'windComponentResult', 'windGustResult', 'verdictNoSource', 'verdictAircraftCandidate', 'verdictGenericCandidate', 'verdictSourceIdentified'] as const
 
 describe('performance and weather verification help', () => {
-  it.each(TERMS)('%s has distinct English and German text without numbers', (id) => {
+  it.each([...TERMS, 'windCorrectionInput', 'surfaceCorrectionInput', 'slopeCorrectionInput', 'groundCorrectionOrder', 'windCorrectionOrder'] as const)('%s has distinct English and German text without numbers', (id) => {
     expect(INFO_TERMS[id].de.explanation).not.toBe(INFO_TERMS[id].en.explanation)
     expect(INFO_TERMS[id].en.explanation).not.toMatch(/\d/)
     expect(INFO_TERMS[id].de.explanation).not.toMatch(/\d/)
@@ -67,5 +67,27 @@ describe('performance and weather verification help', () => {
   it('serves the terms in German', () => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
     expect(infoTerm('weatherVerify').label).toBe('Wetterprüfung')
+  })
+})
+
+describe('correction source verdict help', () => {
+  it('shows a help button for every verdict row without changing the verdict text', async () => {
+    const tecnamLike = { ...testPohAircraft(), icaoTypeDesignator: 'P208' }
+    const fleet = useFleetStore()
+    fleet.profiles = [tecnamLike]
+    fleet.fleetLoadState = 'READY'
+    vi.spyOn(fleet, 'loadAll').mockResolvedValue()
+    const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
+    await flushPromises()
+    await view.get('#performance-aircraft').setValue(tecnamLike.id)
+    await view.findAll('button').find((b) => b.text() === 'Assess correction sources')!.trigger('click')
+    const panel = view.get('[aria-label="Correction source assessment"]')
+    const rows = panel.findAll('dl > div')
+    expect(rows.length).toBe(6)
+    for (const row of rows) {
+      expect(row.get('dd').text()).toMatch(/^(No source available\.|Not available:|Source identified;)/)
+      expect(row.get('.info-popover__button').attributes('aria-label')).toMatch(/^(Wind|Runway surface|Runway slope) (takeoff|landing): .+ info$/)
+    }
+    view.unmount()
   })
 })

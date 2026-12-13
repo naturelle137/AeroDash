@@ -118,6 +118,7 @@ This release **does** persist data on the device. All storage is **local to the 
    - `aerodash-theme` — pilot's light/dark UI preference. Not personal data.
    - `aerodash.preferences.units.v1` — display-unit choices; numeric QNH and pressure-altitude inputs are not stored here.
    - `aerodash.disclaimer.ack.v1` — accepted app version, disclaimer baseline and acceptance timestamp; used to decide whether acknowledgement is required again.
+   - `aerodash.disclaimer.lang.v1` — language (`en` or `de`) chosen for the disclaimer text. Not personal data.
    - The _Delete All Data_ action targets keys equal to `aerodash` or beginning
      with `aerodash-`, `aerodash:` or `aerodash.` (case-insensitive), not unrelated
      prefixes such as `aerodashboard`. The same rule applies to sessionStorage.
