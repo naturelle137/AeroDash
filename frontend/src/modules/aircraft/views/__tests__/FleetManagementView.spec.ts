@@ -60,3 +60,24 @@ describe('performance table help fold', () => {
     expect(fold.find('summary').text()).toContain('add sourced performanceProfiles, import as Draft.')
   })
 })
+
+
+describe('fleet contextual help', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it.each(['en', 'de'] as const)('opens restore and table explanations in %s without changing labels', async (locale) => {
+    const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue(locale)
+    try {
+      const { infoTerm } = await import('@/shared/i18n/info-terms')
+      const wrapper = mount(FleetManagementView, { global: { stubs: ['FleetList', 'RouterLink'] } })
+      for (const id of ['fleetBackupRestore', 'fleetTableImport'] as const) {
+        const term = infoTerm(id, locale)
+        await wrapper.get(`button[aria-label="${term.label} info"]`).trigger('click')
+        expect(wrapper.text()).toContain(term.explanation)
+      }
+      expect(wrapper.get('label[for="restore-file"]').text()).toBe('Fleet backup (.json, up to 5 MB / 100 profiles)')
+      expect(wrapper.get('#restore-heading').text()).toBe('Restore fleet backup')
+      expect(wrapper.get('#performance-import-help').text()).toBe('Supply POH performance tables')
+    } finally { language.mockRestore() }
+  })
+})

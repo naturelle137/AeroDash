@@ -29,7 +29,7 @@
     </section>
 
     <section class="fleet-section" aria-labelledby="restore-heading" :aria-busy="restoreBusy">
-      <h2 id="restore-heading">Restore fleet backup</h2>
+      <div class="fleet-help-heading"><h2 id="restore-heading">Restore fleet backup</h2><InfoPopover term="fleetBackupRestore" /></div>
       <p>Choose a bulk JSON backup exported from Privacy. Restore adds new unverified drafts;
         review their source data before use. Existing aircraft and preparation stay in place.</p>
       <label for="restore-file">Fleet backup (.json, up to 5 MB / 100 profiles)</label>
@@ -50,6 +50,7 @@
     </section>
 
     <section class="fleet-section" aria-labelledby="performance-import-help">
+      <div class="fleet-help-heading"><InfoPopover term="fleetTableImport" /></div>
       <details :open="needsTableHelp">
         <summary>
           <h2 id="performance-import-help">Supply POH performance tables</h2>
@@ -124,6 +125,7 @@ import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { importProfileFromJson, validateImportFile, ImportError } from '../services/profile.import'
 import FleetList from '../components/FleetList.vue'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { previewFleetRestore, validateFleetImportFile, assertNoRegistrationConflicts } from '../services/fleet.import'
 
 
@@ -269,6 +271,8 @@ h2 {
   color: var(--color-text, #212121);
 }
 
+.fleet-help-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.fleet-help-heading h2 { margin: 0; }
 [aria-labelledby="performance-import-help"] { overflow-wrap: anywhere; }
 
 /* list-item keeps the native disclosure marker beside the inline heading. */
