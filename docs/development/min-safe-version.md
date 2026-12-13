@@ -1,5 +1,7 @@
 # Raising the minimum safe version
 
+Overview of hosting, release flow and rollback: [deployment concept](../release/deployment.md).
+
 `frontend/public/version.json` holds `minSafeVersion`, the oldest build allowed to run calculations (REQ-SYS-006, H-019). The build also bakes the same value into the bundle, so there is no second place to edit.
 
 ## When to raise it
