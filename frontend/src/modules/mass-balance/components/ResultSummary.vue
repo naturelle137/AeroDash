@@ -117,18 +117,24 @@ const exactLimitNames = computed(() =>
 
     <template v-else>
       <div class="result-summary__units">
-        <label>
-          Result mass unit
-          <select :value="massUnit" aria-label="Result mass unit" data-testid="result-mass-unit" @change="choose($event, 'mass')">
-            <option v-for="u in MASS_UNITS" :key="u" :value="u">{{ u }}</option>
-          </select>
-        </label>
-        <label>
-          Result arm unit
-          <select :value="armUnit" aria-label="Result arm unit" data-testid="result-arm-unit" @change="choose($event, 'arm')">
-            <option v-for="u in ARM_UNITS" :key="u" :value="u">{{ u }}</option>
-          </select>
-        </label>
+        <div class="result-summary__unit-field">
+          <label>
+            Result mass unit
+            <select :value="massUnit" aria-label="Result mass unit" data-testid="result-mass-unit" @change="choose($event, 'mass')">
+              <option v-for="u in MASS_UNITS" :key="u" :value="u">{{ u }}</option>
+            </select>
+          </label>
+          <InfoPopover term="resultUnits" context="Result mass unit" />
+        </div>
+        <div class="result-summary__unit-field">
+          <label>
+            Result arm unit
+            <select :value="armUnit" aria-label="Result arm unit" data-testid="result-arm-unit" @change="choose($event, 'arm')">
+              <option v-for="u in ARM_UNITS" :key="u" :value="u">{{ u }}</option>
+            </select>
+          </label>
+          <InfoPopover term="resultUnits" context="Result arm unit" />
+        </div>
       </div>
       <dl class="result-summary__grid">
         <div class="result-summary__item">
@@ -217,6 +223,12 @@ const exactLimitNames = computed(() =>
       </p>
 
       <div v-if="result.loadStations?.length" class="result-summary__stations">
+        <!-- Outside the table: its header row is hidden on narrow screens. -->
+        <div class="result-summary__column-help" data-testid="load-station-column-help">
+          <span>Mass <InfoPopover term="resultMass" /></span>
+          <span>Arm <InfoPopover term="resultArm" /></span>
+          <span>Moment <InfoPopover term="resultMoment" /></span>
+        </div>
         <table data-testid="load-station-table">
           <caption>Load station coordinates (fuel: usable fuel only)</caption>
           <thead>
@@ -254,6 +266,21 @@ const exactLimitNames = computed(() =>
 .result-summary__units label {
   display: grid;
   gap: 0.25rem;
+}
+
+.result-summary__unit-field {
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.result-summary__column-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary, #666);
 }
 
 .result-summary__units select {
