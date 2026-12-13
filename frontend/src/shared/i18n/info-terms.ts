@@ -7,6 +7,10 @@ export interface InfoTerm {
 
 // Generic definitions only: no aircraft values, no operational advice.
 export const INFO_TERMS = {
+  unverifiedExport: {
+    en: { label: 'Unverified data', explanation: 'Unverified data can include a non-fresh aircraft profile, weather, fuel or energy entries, imported loading, pilot-typed corrections and runway entries. Acknowledging allows this action only; the entries stay unverified. Verify the profile through sign-off, copied weather with its verify checkboxes, and a saved manual runway declaration against its source or with Mark all as Verified. Some entries have no verification control.' },
+    de: { label: 'Nicht verifizierte Daten', explanation: 'Nicht verifizierte Daten können ein nicht aktuelles Flugzeugprofil, Wetter-, Kraftstoff- oder Energieeingaben, importierte Beladung, eingegebene Korrekturen und Bahneingaben umfassen. Die Bestätigung erlaubt nur diese Aktion; die Einträge bleiben unverifiziert. Das Profil durch die Profilbestätigung, übernommene Wetterwerte mit ihren Prüffeldern und eine gespeicherte manuelle Bahndeklaration anhand ihrer Quelle oder mit „Mark all as Verified“ verifizieren. Einige Einträge haben keine Prüfmöglichkeit.' },
+  },
   performanceProfile: {
     en: { label: 'Aircraft profile', explanation: 'Select the saved aircraft profile whose POH/AFM tables feed the lookup. The lookup uses a snapshot of that profile. A draft profile must be reviewed and verified in Fleet before computation.' },
     de: { label: 'Flugzeugprofil', explanation: 'Das gespeicherte Flugzeugprofil wählen, dessen POH/AFM-Tabellen in die Abfrage eingehen. Die Abfrage nutzt einen Snapshot dieses Profils. Ein Entwurfsprofil muss vor der Berechnung in der Flotte geprüft und verifiziert werden.' },
