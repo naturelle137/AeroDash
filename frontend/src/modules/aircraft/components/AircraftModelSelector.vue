@@ -2,7 +2,10 @@
   <div class="aircraft-model-selector">
     <!-- Manufacturer selection -->
     <div class="field-group">
-      <label for="manufacturer-select">Manufacturer</label>
+      <div class="field-label-row">
+        <label for="manufacturer-select">Manufacturer</label>
+        <InfoPopover term="modelManufacturer" />
+      </div>
       <select
         id="manufacturer-select"
         :value="manufacturer"
@@ -15,7 +18,10 @@
 
     <!-- Model selection — dropdown or free text depending on manufacturer (REQ-UI-002) -->
     <div class="field-group">
-      <label for="model-input">Model</label>
+      <div class="field-label-row">
+        <label for="model-input">Model</label>
+        <InfoPopover term="modelName" />
+      </div>
       <template v-if="isOtherManufacturer">
         <!-- Free text for 'Other' manufacturer (REQ-UI-002) -->
         <input
@@ -44,7 +50,10 @@
 
     <!-- ICAO type designator — auto-filled or manual (REQ-UI-003, REQ-UI-004) -->
     <div class="field-group">
-      <label for="icao-designator-input">ICAO Type Designator</label>
+      <div class="field-label-row">
+        <label for="icao-designator-input">ICAO Type Designator</label>
+        <InfoPopover term="icaoTypeDesignator" />
+      </div>
       <input
         id="icao-designator-input"
         type="text"
@@ -75,6 +84,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import {
   AIRCRAFT_MODEL_CATALOGUE,
   getManufacturers,
@@ -204,6 +214,12 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+}
+
+.field-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
 }
 
 .field-group label {
