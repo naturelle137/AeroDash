@@ -47,7 +47,34 @@ test('exports current inputs locally online and cached offline', async ({ page, 
     const path = info.outputPath(`flight-prep-json-${offline ? 'offline' : 'online'}.png`)
     await page.screenshot({ path, animations: 'disabled' })
     await info.attach(`flight-prep-json-${offline ? 'offline' : 'online'}`, { path, contentType: 'image/png' })
-    const [download] = await Promise.all([page.waitForEvent('download'), button.click().then(() => page.getByRole('button', { name: 'Acknowledge unverified data and continue' }).click())])
+    await button.click()
+    const gate = page.getByTestId('export-gate')
+    const help = gate.getByRole('button', { name: 'Unverified data info' })
+    await expect(gate.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+    await help.click()
+    await expect(gate.getByRole('note')).toContainText('entries stay unverified')
+    const box = await help.boundingBox()
+    expect(box!.width).toBeGreaterThanOrEqual(44)
+    expect(box!.height).toBeGreaterThanOrEqual(44)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    const boxes = await gate.locator('button:visible, [role=note]:visible').evaluateAll(elements => elements.map(element => {
+      const { x, y, width, height } = element.getBoundingClientRect()
+      return { x, y, width, height }
+    }))
+    for (let i = 0; i < boxes.length; i++) for (const other of boxes.slice(i + 1)) {
+      const b = boxes[i]!
+      expect(b.x + b.width <= other.x || other.x + other.width <= b.x || b.y + b.height <= other.y || other.y + other.height <= b.y).toBe(true)
+    }
+    if (!offline && ['chromium-390', 'chromium-1440'].includes(info.project.name)) {
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(value => { document.documentElement.dataset.theme = value }, theme)
+        await gate.screenshot({ path: `../docs/pr-artifacts/agent-9121/${info.project.name}-${theme}.png`, animations: 'disabled' })
+      }
+    }
+    await page.keyboard.press('Escape')
+    await expect(gate.getByRole('note')).toBeHidden()
+    await expect(gate).toBeVisible()
+    const [download] = await Promise.all([page.waitForEvent('download'), gate.getByRole('button', { name: 'Acknowledge unverified data and continue' }).click()])
     const data = JSON.parse(await readFile((await download.path())!, 'utf8'))
     expect(data).toMatchObject({ format: 'aerodash-flight-preparation', version: 1, runway: { draft: { icao: 'EDXX', designator: '27', toda: '' }, saved: null, assessmentDate: '2026-07-01', deviceDate: '2026-08-01', automaticDate: false, dateCheck: { selected: 'unknown', device: 'unknown', draft: { selected: 'within-declared-dates', device: 'expired' } } }, units: { pressureAltitudeDirect: 'ft unless entries.performance.pressureAltitude.directUnit is m' } })
     expect(data.runway.dateCheck.intervals).toEqual({ selected: { effect: null, expiry: null }, device: { effect: null, expiry: null }, draft: { selected: { effect: 0, expiry: 30 }, device: { effect: -31, expiry: -1 } } })
