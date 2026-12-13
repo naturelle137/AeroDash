@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Contextual help (EN/DE) for the Performance base distances and the manual wind component and gust results.
+- Briefing Pack dialog explains print vs. PDF, unverified marking, the handover copy and the disabled button in folded EN/DE help.
+- Contextual help (EN/DE) for the instructor counter-sign panel (role, name, decision file, in-person key comparison) and the instructor notes form (result, author, note).
+- Mass & Balance aircraft and certification category selects have contextual help in English and German.
+- Manual wind component references, magnetic variation, variation direction and gust speed have contextual help in English and German.
 
 ### Changed
 
@@ -25,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Engineering
 
 - Run the dark-mode theme audit in CI on iPhone 13 WebKit and Pixel 7 emulation.
+- Extend responsive and dark-mode coverage for electric energy, performance results, and training panels.
 
 ## [0.7.7-alpha] - 2026-12-12
 
