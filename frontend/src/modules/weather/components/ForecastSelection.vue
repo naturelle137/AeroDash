@@ -267,10 +267,14 @@ function apply(field: WeatherField): void {
           <input v-model="location" type="text" autocomplete="off" placeholder="Airport or location" />
         </label>
         <button v-if="station && /^[A-Z]{4}$/.test(station)" type="button" @click="location = station">Use {{ station }}</button>
+        <InputHelp :label="infoTerm('forecastLocation').label">{{ infoTerm('forecastLocation').explanation }}</InputHelp>
       </div>
-      <label>Local date and time
-        <input v-model="time" type="datetime-local" />
-      </label>
+      <div>
+        <label>Local date and time
+          <input v-model="time" type="datetime-local" />
+        </label>
+        <InputHelp :label="infoTerm('forecastTime').label">{{ infoTerm('forecastTime').explanation }}</InputHelp>
+      </div>
     </div>
     <AdvancedSection summary="Flight time in UTC (optional)" :active="!!flightUtcTime">
       <div class="stack">
@@ -296,8 +300,10 @@ function apply(field: WeatherField): void {
     <AdvancedSection summary="Model forecasts by coordinates (optional)" :active="!!latitude || !!longitude || !!globalForecast">
       <div class="stack">
         <div class="fields">
-          <label>Latitude (°)<input v-model="latitude" type="text" inputmode="decimal" min="-90" max="90" step="any" /></label>
-          <label>Longitude (°)<input v-model="longitude" type="text" inputmode="decimal" min="-180" max="180" step="any" /></label>
+          <div><label>Latitude (°)<input v-model="latitude" type="text" inputmode="decimal" min="-90" max="90" step="any" /></label>
+          <InputHelp :label="infoTerm('forecastLatitude').label">{{ infoTerm('forecastLatitude').explanation }}</InputHelp></div>
+          <div><label>Longitude (°)<input v-model="longitude" type="text" inputmode="decimal" min="-180" max="180" step="any" /></label>
+          <InputHelp :label="infoTerm('forecastLongitude').label">{{ infoTerm('forecastLongitude').explanation }}</InputHelp></div>
         </div>
         <p>Coordinates are sent to Open-Meteo on request; its free API is for non-commercial use.</p>
         <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieveGlobal('dwd')">Retrieve DWD ICON forecast</button>
