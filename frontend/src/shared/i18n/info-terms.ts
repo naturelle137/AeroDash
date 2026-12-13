@@ -566,6 +566,14 @@ export const INFO_TERMS = {
     en: { label: 'Note text', explanation: 'Your advisory teaching note for the selected result. It is stored on this device only and is not part of the calculation.' },
     de: { label: 'Notiztext', explanation: 'Ihre beratende Lehrnotiz zum gewählten Ergebnis. Sie wird nur auf diesem Gerät gespeichert und ist nicht Teil der Berechnung.' },
   },
+  handoverSave: {
+    en: { label: 'Handover file contents', explanation: 'Saves the entries as typed, with the loading weights, as a JSON file on this device. Anyone can edit it. The file is unreviewed and unsigned and carries no instructor approval. If entries are unverified, saving asks you to acknowledge that first.' },
+    de: { label: 'Inhalt der Übergabedatei', explanation: 'Speichert die Eingaben wie getippt, mit den Beladungsgewichten, als JSON-Datei auf diesem Gerät. Jeder kann sie ändern. Die Datei ist ungeprüft und unsigniert und enthält keine Freigabe eines Fluglehrers. Sind Eingaben unverifiziert, müssen Sie das vor dem Speichern bestätigen.' },
+  },
+  handoverOpen: {
+    en: { label: 'Handover file import', explanation: 'Replaces the current loading and entries with those in the file. A file larger than 256 KB, for another aircraft or station layout, or with an approval field is refused and nothing is imported. Imported values count as unverified for the Briefing Pack, Save and Export until you verify them again. Acknowledgements are not imported and the file carries no instructor approval.' },
+    de: { label: 'Import der Übergabedatei', explanation: 'Ersetzt die aktuelle Beladung und die Eingaben durch die der Datei. Eine Datei über 256 KB, für ein anderes Flugzeug oder eine andere Stationsaufteilung oder mit einem Freigabefeld wird abgelehnt und nichts wird importiert. Importierte Werte gelten für Briefing Pack, Speichern und Export als unverifiziert, bis Sie sie erneut verifizieren. Bestätigungen werden nicht importiert und die Datei enthält keine Freigabe eines Fluglehrers.' },
+  },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
 export type InfoTermId = keyof typeof INFO_TERMS
