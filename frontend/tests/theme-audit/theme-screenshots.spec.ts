@@ -144,7 +144,7 @@ for (const theme of ['light', 'dark'] as const) {
         await assertContrast(page, 'open info popover')
         await popover.click()
 
-        // The Mass & Balance toast auto-dismisses after 5 s; software-rendered WebKit needs longer than that
+        // The Payload reset toast auto-dismisses after 5 s; software-rendered WebKit needs longer than that
         // for the screenshot and axe pass, so keep it open until the audit has clicked Undo.
         await page.evaluate(() => {
           const nativeSetTimeout = window.setTimeout.bind(window)
