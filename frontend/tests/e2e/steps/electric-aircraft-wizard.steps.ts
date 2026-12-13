@@ -21,7 +21,7 @@ Then(
 When(
   'the pilot picks manufacturer {string} and model {string}',
   async ({ page }, manufacturer: string, model: string) => {
-    await page.getByLabel('Manufacturer').selectOption(manufacturer)
+    await page.getByLabel('Manufacturer', { exact: true }).selectOption(manufacturer)
 
     const modelInput = page.locator('#model-input')
     const tagName = await modelInput.evaluate((el) => el.tagName.toLowerCase())
@@ -38,7 +38,7 @@ When(
   async ({ page }, registration: string, icao: string) => {
     await page.getByLabel('Registration').fill(registration)
 
-    const icaoInput = page.getByLabel('ICAO Type Designator')
+    const icaoInput = page.getByLabel('ICAO Type Designator', { exact: true })
     await icaoInput.clear()
     await icaoInput.fill(icao)
   },
