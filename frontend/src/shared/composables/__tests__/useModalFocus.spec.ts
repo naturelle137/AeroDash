@@ -4,7 +4,7 @@
  *
  * @see frontend/src/shared/composables/useModalFocus.ts
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
@@ -199,11 +199,11 @@ describe('useModalFocus in UnverifiedExportGate', () => {
     mountGate()
     await settle()
     const items = focusables(document.querySelector('[data-testid="export-gate"]')!)
-    items[1]!.focus()
+    items[items.length - 1]!.focus()
     press('Tab')
     expect(document.activeElement).toBe(items[0])
     press('Tab', true)
-    expect(document.activeElement).toBe(items[1])
+    expect(document.activeElement).toBe(items[items.length - 1])
   })
 
   it('Escape cancels and never acknowledges', async () => {
@@ -212,6 +212,31 @@ describe('useModalFocus in UnverifiedExportGate', () => {
     press('Escape')
     expect(w.emitted('cancel')).toHaveLength(1)
     expect(w.emitted('acknowledge')).toBeUndefined()
+  })
+
+  it('shows German help', async () => {
+    const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
+    const w = mountGate()
+    await w.get('button[aria-label="Nicht verifizierte Daten info"]').trigger('click')
+    expect(w.get('[role=note]').text()).toContain('die Einträge bleiben unverifiziert')
+    language.mockRestore()
+    w.unmount()
+  })
+
+  it('closes help before cancelling the dialog', async () => {
+    const w = mountGate()
+    await settle()
+    const help = w.get('button[aria-label="Unverified data info"]')
+    await help.trigger('click')
+    ;(help.element as HTMLElement).focus()
+    expect(w.get('[role=note]').isVisible()).toBe(true)
+    press('Escape')
+    await settle()
+    expect(w.get('[role=note]').isVisible()).toBe(false)
+    expect(w.emitted('cancel')).toBeUndefined()
+    expect(w.emitted('acknowledge')).toBeUndefined()
+    press('Escape')
+    expect(w.emitted('cancel')).toHaveLength(1)
   })
 
   it('returns focus to the opener when removed', async () => {
