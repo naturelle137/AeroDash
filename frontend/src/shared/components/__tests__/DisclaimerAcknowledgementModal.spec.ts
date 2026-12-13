@@ -69,11 +69,14 @@ describe('DisclaimerAcknowledgementModal', () => {
     expect(wrapper.emitted('accept')).toHaveLength(1)
   })
 
-  it('renders no cancel / dismiss action — the only control is "Accept"', () => {
+  it('renders no cancel / dismiss action — only language toggles and "Accept"', () => {
     mountModal()
-    const buttons = document.querySelectorAll('.disclaimer-gate button')
-    expect(buttons.length).toBe(1)
-    expect(buttons[0]?.getAttribute('data-testid')).toBe('disclaimer-gate-accept')
+    const buttons = Array.from(document.querySelectorAll('.disclaimer-gate button'))
+    expect(buttons.map((b) => b.getAttribute('data-testid'))).toEqual([
+      'disclaimer-language-en',
+      'disclaimer-language-de',
+      'disclaimer-gate-accept',
+    ])
   })
 
   it('shows the storage-unavailable advisory when the prop is set', () => {
