@@ -86,9 +86,9 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
   // One in-browser pass: a Playwright round trip per control made the tall Flight Prep page exceed the step timeout.
   const roots = await scope.elementHandles()
   const result = await page.evaluateHandle(async ({ rootElements, query }) => {
-    // Scroll-linked layout (sticky strips, scroll-spy) settles one frame after a scroll. The wait is capped because
+    // Scroll-linked layout (sticky strips, scroll-spy) settles one frame after a scroll. The wait is capped (20 ms) because
     // software-rendered WebKit in CI can take seconds per frame, which made the whole pass exceed the step timeout.
-    const settle = () => Promise.race([new Promise(requestAnimationFrame), new Promise((resolve) => setTimeout(resolve, 100))])
+    const settle = () => Promise.race([new Promise(requestAnimationFrame), new Promise((resolve) => setTimeout(resolve, 20))])
     const points = [[.5, .5], [.1, .1], [.9, .1], [.1, .9], [.9, .9]]
     const measurements: Record<string, unknown>[] = []
     const elements: Element[] = []
@@ -172,7 +172,7 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
     // One in-browser pass; only other-plane targets in view are returned, so the payload stays small.
     const planes = snapshot.map((rect) => rect.plane)
     const views = await page.evaluate(async ([all, planeOf, height]) => {
-      const settle = () => Promise.race([new Promise(requestAnimationFrame), new Promise((resolve) => setTimeout(resolve, 100))])
+      const settle = () => Promise.race([new Promise(requestAnimationFrame), new Promise((resolve) => setTimeout(resolve, 20))])
       const out = []
       for (const [i, moving] of (all as Element[]).entries()) {
       moving.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
