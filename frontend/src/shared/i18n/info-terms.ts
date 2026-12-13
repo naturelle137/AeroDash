@@ -322,6 +322,18 @@ export const INFO_TERMS = {
     en: { label: 'Wind direction', explanation: 'The direction from which the wind blows, relative to true north for retrieved METAR, TAF and model wind; for manual wind, declare true or magnetic.' },
     de: { label: 'Windrichtung', explanation: 'Die Richtung, aus der der Wind kommt; bei abgerufenem METAR-, TAF- und Modellwind rechtweisend; bei manuellem Wind rechtweisend oder missweisend angeben.' },
   },
+  magneticVariation: {
+    en: { label: 'Magnetic variation', explanation: 'The angle between true north and magnetic north at the place. It is used only to convert between a true and a magnetic direction when the runway heading and the wind direction have different references. Take it from a chart or the aerodrome data; the value you enter is unverified.' },
+    de: { label: 'Missweisung', explanation: 'Der Winkel zwischen geografisch Nord und magnetisch Nord am Ort. Sie dient nur zur Umrechnung zwischen rechtweisender und missweisender Richtung, wenn Bahnrichtung und Windrichtung verschiedene Bezüge haben. Den Wert aus einer Karte oder den Flugplatzdaten entnehmen; der eingegebene Wert ist ungeprüft.' },
+  },
+  variationDirection: {
+    en: { label: 'Variation direction', explanation: 'East or west: the side on which magnetic north lies from true north, as stated for the magnetic variation. Enter it together with the variation value; without it the conversion is not made.' },
+    de: { label: 'Missweisungsrichtung', explanation: 'Ost oder West: die Seite, auf der magnetisch Nord von geografisch Nord aus liegt, wie bei der Missweisung angegeben. Zusammen mit dem Wert der Missweisung eingeben; ohne sie wird nicht umgerechnet.' },
+  },
+  windGust: {
+    en: { label: 'Gust speed', explanation: 'The peak wind speed reported or observed, in the same unit as the wind speed. It is optional. The gust components apply it to the same runway direction and are assessed separately from the steady wind.' },
+    de: { label: 'Böengeschwindigkeit', explanation: 'Die gemeldete oder beobachtete Spitzenwindgeschwindigkeit, in derselben Einheit wie die Windgeschwindigkeit. Sie ist optional. Die Böenkomponenten wenden sie auf dieselbe Bahnrichtung an und werden getrennt vom stetigen Wind betrachtet.' },
+  },
   windSpeed: {
     en: { label: 'Wind speed and gust', explanation: 'Enter the wind speed and, if known, the gust speed in the selected unit. Gust components are assessed separately.' },
     de: { label: 'Windgeschwindigkeit und Böen', explanation: 'Windgeschwindigkeit und, falls bekannt, Böengeschwindigkeit in der gewählten Einheit eingeben. Böenkomponenten werden getrennt betrachtet.' },
