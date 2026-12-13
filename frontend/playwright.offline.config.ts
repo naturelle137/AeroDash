@@ -17,7 +17,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium-320',
-      testMatch: ['sticky-stack.spec.ts', 'trip-units-help.spec.ts', 'mass-balance-selector-help.spec.ts'],
+      testMatch: ['sticky-stack.spec.ts', 'trip-units-help.spec.ts', 'mass-balance-selector-help.spec.ts', 'poh-correction-help.spec.ts'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 320, height: 1000 } },
     },
     ...[390, 1440].map((width) => ({

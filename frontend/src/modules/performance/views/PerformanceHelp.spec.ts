@@ -11,7 +11,7 @@ import PerformanceView from './PerformanceView.vue'
 // REQ-UI-012
 beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
 
-const TERMS = ['performanceProfile', 'lookupMass', 'tableRanges', 'weatherVerify', 'baseDistances', 'windComponentResult', 'windGustResult'] as const
+const TERMS = ['performanceProfile', 'lookupMass', 'tableRanges', 'weatherVerify', 'baseDistances', 'windComponentResult', 'windGustResult', 'windCorrectionInput', 'surfaceCorrectionInput', 'slopeCorrectionInput', 'groundCorrectionOrder', 'windCorrectionOrder'] as const
 
 describe('performance and weather verification help', () => {
   it.each(TERMS)('%s has distinct English and German text without numbers', (id) => {
