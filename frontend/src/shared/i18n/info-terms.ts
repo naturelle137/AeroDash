@@ -518,6 +518,18 @@ export const INFO_TERMS = {
     en: { label: 'Fuel in cost', explanation: 'Tick this if the amount per flight hour already includes the cost of fuel. It only records how you entered the amount and changes no calculation.' },
     de: { label: 'Kraftstoff in Kosten', explanation: 'Ankreuzen, wenn der Betrag je Flugstunde die Kraftstoffkosten bereits enthält. Es hält nur fest, wie Sie den Betrag eingegeben haben, und ändert keine Berechnung.' },
   },
+  modelManufacturer: {
+    en: { label: 'Manufacturer', explanation: 'The aircraft manufacturer. Choose Other to type a model that is not in the list. Nothing is verified against the aircraft; check all values against the POH/AFM.' },
+    de: { label: 'Hersteller', explanation: 'Der Hersteller des Luftfahrzeugs. „Other“ wählen, um ein Muster einzugeben, das nicht in der Liste steht. Es wird nichts am Luftfahrzeug geprüft; alle Werte anhand des POH/AFM prüfen.' },
+  },
+  modelName: {
+    en: { label: 'Model', explanation: 'The aircraft model. Picking a known model only pre-fills what the app already provides, such as the ICAO type designator. Check every value against the POH/AFM.' },
+    de: { label: 'Modell', explanation: 'Das Luftfahrzeugmuster. Die Wahl eines bekannten Musters füllt nur aus, was die App bereits liefert, etwa den ICAO-Musterkennbuchstaben. Jeden Wert anhand des POH/AFM prüfen.' },
+  },
+  icaoTypeDesignator: {
+    en: { label: 'ICAO Type Designator', explanation: 'The ICAO Doc 8643 type designator of the aircraft model, up to four characters, for example C172. It is not the registration. Check it against the POH/AFM or the aircraft documents.' },
+    de: { label: 'ICAO-Musterkennung', explanation: 'Die Musterkennung nach ICAO Doc 8643 für das Luftfahrzeugmuster, bis zu vier Zeichen, zum Beispiel C172. Sie ist nicht das Kennzeichen. Anhand des POH/AFM oder der Bordpapiere prüfen.' },
+  },
   trainingRole: {
     en: { label: 'Training role', explanation: 'Choose whether this device is used by a student, an instructor or not for training. The role is self-declared on this device and is not checked against any account or licence. It only decides which actions the counter-sign panel offers.' },
     de: { label: 'Ausbildungsrolle', explanation: 'Wählen, ob dieses Gerät von einem Schüler, einem Fluglehrer oder nicht für die Ausbildung genutzt wird. Die Rolle wird auf diesem Gerät selbst angegeben und nicht gegen ein Konto oder eine Lizenz geprüft. Sie bestimmt nur, welche Aktionen das Gegenzeichnungs-Feld anbietet.' },
@@ -545,6 +557,14 @@ export const INFO_TERMS = {
   annotationNote: {
     en: { label: 'Note text', explanation: 'Your advisory teaching note for the selected result. It is stored on this device only and is not part of the calculation.' },
     de: { label: 'Notiztext', explanation: 'Ihre beratende Lehrnotiz zum gewählten Ergebnis. Sie wird nur auf diesem Gerät gespeichert und ist nicht Teil der Berechnung.' },
+  },
+  handoverSave: {
+    en: { label: 'Handover file contents', explanation: 'Saves the entries as typed, with the loading weights, as a JSON file on this device. Anyone can edit it. The file is unreviewed and unsigned and carries no instructor approval. If entries are unverified, saving asks you to acknowledge that first.' },
+    de: { label: 'Inhalt der Übergabedatei', explanation: 'Speichert die Eingaben wie getippt, mit den Beladungsgewichten, als JSON-Datei auf diesem Gerät. Jeder kann sie ändern. Die Datei ist ungeprüft und unsigniert und enthält keine Freigabe eines Fluglehrers. Sind Eingaben unverifiziert, müssen Sie das vor dem Speichern bestätigen.' },
+  },
+  handoverOpen: {
+    en: { label: 'Handover file import', explanation: 'Replaces the current loading and entries with those in the file. A file larger than 256 KB, for another aircraft or station layout, or with an approval field is refused and nothing is imported. Imported values count as unverified for the Briefing Pack, Save and Export until you verify them again. Acknowledgements are not imported and the file carries no instructor approval.' },
+    de: { label: 'Import der Übergabedatei', explanation: 'Ersetzt die aktuelle Beladung und die Eingaben durch die der Datei. Eine Datei über 256 KB, für ein anderes Flugzeug oder eine andere Stationsaufteilung oder mit einem Freigabefeld wird abgelehnt und nichts wird importiert. Importierte Werte gelten für Briefing Pack, Speichern und Export als unverifiziert, bis Sie sie erneut verifizieren. Bestätigungen werden nicht importiert und die Datei enthält keine Freigabe eines Fluglehrers.' },
   },
 } as const satisfies Record<string, Record<Locale, InfoTerm>>
 
