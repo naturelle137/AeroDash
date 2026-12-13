@@ -20,6 +20,7 @@ export default defineConfig({
       // One spec per line, sorted, so parallel PRs add entries without conflicts.
       testMatch: [
         'fleet-contextual-help.spec.ts',
+        'flight-prep-json.spec.ts',
         'handover-help.spec.ts',
         'mass-balance-result-help.spec.ts',
         'mass-balance-selector-help.spec.ts',
