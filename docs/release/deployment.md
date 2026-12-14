@@ -5,8 +5,9 @@ Current behaviour only. AeroDash ships as a static PWA; there is no backend (`do
 ## Hosting and build
 
 - Netlify builds with `pnpm build` and publishes `frontend/dist` (`netlify.toml`, `[build]`).
-- Only the production context of branch `main` builds. Previews, branch deploys and other branches are cancelled by `ignore` and refused again by `command` (`netlify.toml`).
-- Before building, `command` requires a successful `CI Required` check from GitHub Actions on `COMMIT_REF`, or on the head of the merged PR if that head has an identical git tree. A failed check or any GitHub API error stops the deploy (`netlify.toml`).
+- Two targets build: production of `main` (`aerodash-fly.netlify.app`) and the branch deploy of `develop` (`develop--aerodash-fly.netlify.app`). Previews and other branches are cancelled by `ignore` and refused again by `command` (`scripts/netlify-gate.mjs`). The Netlify UI must keep branch deploys enabled for `develop`.
+- Before building, `command` requires a successful `CI Required` check from GitHub Actions on `COMMIT_REF`, or on the head of the PR merged into the same branch if that head has an identical git tree. A failed check stops the deploy. Pending CI, a not yet indexed PR, rate limits and GitHub errors are retried for about 8 minutes, then the deploy stops. Optional `GITHUB_TOKEN` in the Netlify UI lifts the shared 60/h API limit.
+- `.github/workflows/deploy-watch.yml` checks hourly that each branch head has a ready Netlify deploy. After 90 minutes without one it opens or updates the issue "Netlify deploy stale"; recovery closes it. Netlify itself reports nothing to GitHub for branch deploys.
 - Response headers (`netlify.toml`, `[[headers]]`): CSP with `connect-src 'self' https://wxdecoder.com https://api.open-meteo.com` and `frame-ancestors 'none'`, HSTS, `nosniff`, `Referrer-Policy: no-referrer`, restrictive `Permissions-Policy`. The meta CSP in `frontend/index.html` is the offline fallback.
 
 ## Release flow
@@ -33,7 +34,7 @@ develop → `release/v<version>` → `main` → tag → deploy (`CONTRIBUTING.md
 
 ## Rollback
 
-- Redeploy the previous tag's commit. Because Netlify builds only `main`, this means a revert PR into `main` (or restoring the earlier deploy in Netlify), not a build of the tag itself.
+- Redeploy the previous tag's commit. Because production builds only from `main`, this means a revert PR into `main` (or restoring the earlier deploy in Netlify), not a build of the tag itself.
 - Installed PWAs pick up the older build through the normal update path above.
 - The floor is never lowered on a client: it is the maximum of baked, cached and remote values. A rollback below a floor that clients already saw, or below the floor in the redeployed `version.json`, leaves those clients on "Application Update Required". Roll back only to a version at or above the current floor, or ship a fixed forward release.
 - Reverting `version.json` alone does not lower the floor on clients that cached the higher value.
