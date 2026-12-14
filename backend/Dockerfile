@@ -11,7 +11,7 @@ RUN pnpm install --frozen-lockfile --filter @aerodash/backend...
 COPY packages/schema packages/schema
 COPY backend backend
 RUN pnpm --filter @aerodash/backend build
-RUN pnpm --filter @aerodash/backend deploy --prod /out
+RUN pnpm --filter @aerodash/backend deploy --legacy --prod /out
 
 FROM node:24-alpine
 ENV NODE_ENV=production

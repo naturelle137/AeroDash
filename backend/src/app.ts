@@ -1,3 +1,4 @@
+import rateLimit from '@fastify/rate-limit'
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { Pool } from 'pg'
 import pkg from '../package.json' with { type: 'json' }
@@ -7,8 +8,10 @@ export interface AppDeps {
   logLevel?: string
 }
 
-export function buildApp({ pool, logLevel = 'info' }: AppDeps): FastifyInstance {
+export async function buildApp({ pool, logLevel = 'info' }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: { level: logLevel } })
+
+  await app.register(rateLimit, { max: 100, timeWindow: '1 minute' })
 
   app.get('/health', async (_req, reply) => {
     try {

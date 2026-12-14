@@ -33,7 +33,7 @@ describe('migrations', () => {
 
 describe('http against PostgreSQL', () => {
   it('GET /health is ok with a live database', async () => {
-    const app = buildApp({ pool, logLevel: 'silent' })
+    const app = await buildApp({ pool, logLevel: 'silent' })
     const res = await app.inject('/health')
     expect(res.statusCode).toBe(200)
     expect(res.json()).toEqual({ status: 'ok' })
@@ -41,7 +41,7 @@ describe('http against PostgreSQL', () => {
 
   it('GET /health is 503 when the database is unreachable', async () => {
     const dead = new pg.Pool({ connectionString: 'postgres://nobody@127.0.0.1:1/none' })
-    const app = buildApp({ pool: dead, logLevel: 'silent' })
+    const app = await buildApp({ pool: dead, logLevel: 'silent' })
     const res = await app.inject('/health')
     expect(res.statusCode).toBe(503)
     await dead.end()

@@ -9,7 +9,7 @@ const pool = new pg.Pool({ connectionString: config.DATABASE_URL })
 const migrationsDir = process.env['MIGRATIONS_DIR'] ?? fileURLToPath(new URL('../migrations', import.meta.url))
 
 await migrate(pool, migrationsDir)
-const app = buildApp({ pool, logLevel: config.LOG_LEVEL })
+const app = await buildApp({ pool, logLevel: config.LOG_LEVEL })
 
 const shutdown = async () => {
   await app.close()

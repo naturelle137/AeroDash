@@ -17,14 +17,14 @@ describe('config', () => {
 
 describe('http', () => {
   it('GET /version reports package name and version', async () => {
-    const app = buildApp({ pool: { query: async () => ({}) } as never, logLevel: 'silent' })
+    const app = await buildApp({ pool: { query: async () => ({}) } as never, logLevel: 'silent' })
     const res = await app.inject('/version')
     expect(res.statusCode).toBe(200)
     expect(res.json()).toEqual({ name: pkg.name, version: pkg.version })
   })
 
   it('GET /health is 503 without leaking the database error', async () => {
-    const app = buildApp({
+    const app = await buildApp({
       pool: {
         query: async () => {
           throw new Error('password=secret')
@@ -35,5 +35,12 @@ describe('http', () => {
     const res = await app.inject('/health')
     expect(res.statusCode).toBe(503)
     expect(res.body).not.toContain('secret')
+  })
+
+  it('rate-limits repeated requests with 429', async () => {
+    const app = await buildApp({ pool: { query: async () => ({}) } as never, logLevel: 'silent' })
+    let last = 200
+    for (let i = 0; i < 101; i++) last = (await app.inject('/health')).statusCode
+    expect(last).toBe(429)
   })
 })
