@@ -9,6 +9,7 @@ import AppLockScreen from '@/shared/components/AppLockScreen.vue'
 import ErrorBoundary from '@/shared/components/ErrorBoundary.vue'
 import DisclaimerAcknowledgementModal from '@/shared/components/DisclaimerAcknowledgementModal.vue'
 import { wipeAllLocalData } from '@/modules/aircraft/services/data-rights.service'
+import { useAuthStore } from '@/modules/sync/auth.store'
 import { useAppLockStore } from '@/stores/app-lock.store'
 import { usePwaUpdateStore } from '@/stores/pwa-update.store'
 import { useAppVersionStore, attachConnectivityRefresh } from '@/stores/app-version.store'
@@ -90,6 +91,7 @@ onBeforeUnmount(() => {
 
 const { theme, toggleTheme } = useTheme()
 const route = useRoute()
+const auth = useAuthStore()
 
 const sidebarCollapsed = ref(window.matchMedia?.('(min-width: 768px) and (max-width: 1023.98px)').matches ?? false)
 
@@ -203,6 +205,7 @@ const themeLabel = computed(() =>
       </div>
 
       <div class="app-header__end">
+        <RouterLink v-if="auth.enabled" to="/settings" class="about-link">Settings</RouterLink>
         <RouterLink to="/about" class="about-link">About</RouterLink>
         <ConnectivityStatus />
         <!-- Theme toggle -->

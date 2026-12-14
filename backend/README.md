@@ -3,7 +3,8 @@
 Fastify + PostgreSQL service for the future sync/auth features. It is not deployed and the public frontend build keeps sync disabled (`VITE_SYNC_API_URL` unset: no network call, no sign-in UI).
 
 - Configuration: environment only (`DATABASE_URL` required; `HOST`, `PORT`, `LOG_LEVEL` optional). No secrets belong in the repository.
-- Endpoints: `GET /health` (200, or 503 when the database is unreachable) and `GET /version`.
+- Sign-in (optional): set `OIDC_ISSUER` and `OIDC_AUDIENCE` together (`OIDC_JWKS_URI` when the key set is not at the discovered location, `CORS_ORIGINS` for the SPA origin). Unset: no authenticated route exists.
+- Endpoints: `GET /health` (200, or 503 when the database is unreachable), `GET /version` and `GET /me`. `/me` needs a bearer access token verified against the issuer's JWKS (algorithm allow-list, issuer, audience, expiry); missing or invalid tokens get 401, an unreachable key set 503. The first valid call creates the user and personal workspace; repeated calls are idempotent. The backend never receives or stores fleet records from sign-in.
 - Migrations: `migrations/NNNN_name.sql`, applied in order at startup, each in one transaction, serialised by an advisory lock.
 - Shared schema: `@aerodash/schema` (`packages/schema`) holds the canonical `AircraftProfileSchema` used by frontend and backend; the old `frontend/src/core` paths re-export it.
 
@@ -14,4 +15,6 @@ docker compose up --build                                    # PostgreSQL + back
 docker build -f backend/Dockerfile -t aerodash-backend .
 ```
 
-The mock OIDC provider in `docker-compose.yml` is a development issuer with no consumer yet; verification of its tokens arrives with the auth feature.
+The mock OIDC provider in `docker-compose.yml` is a development issuer. To try sign-in against the stack, build the frontend with
+`VITE_SYNC_API_URL=http://localhost:3000 VITE_OIDC_ISSUER=http://localhost:8080/default VITE_OIDC_CLIENT_ID=aerodash-spa`.
+Backend tests mint synthetic tokens from an in-process mock OIDC provider (`test/mock-idp.ts`); no real provider account is involved.

@@ -1,4 +1,10 @@
 Cloud Sync & Collaboration Requirements:
+  REQ-SC-001:
+    title: OIDC Authentication
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-003:
+    title: Workspace Segregation
+    file: docs/requirements/cloud_sync_collaboration.md
   REQ-SC-023:
     title: Unapproved local handover copy
     file: docs/requirements/cloud_sync_collaboration.md

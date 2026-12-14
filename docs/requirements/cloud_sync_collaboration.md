@@ -25,7 +25,7 @@ export/import and local data erasure remain available without cloud or accounts.
 
 The system shall authenticate users via external Identity Providers (OIDC).
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (development per ADR-017; operation held by #285; depends on #286).
+**Status:** Implemented in development: Settings sign-in (Authorization Code + PKCE, tokens in memory) and backend token verification (`GET /me`). Absent from public builds while `VITE_SYNC_API_URL` is unset; operation held by #285. Tests: `frontend/src/modules/sync/*.spec.ts`, `backend/test/auth.spec.ts`, `backend/test/backend.int.spec.ts`, `frontend/tests/sync-e2e/sign-in.spec.ts`.
 
 ### REQ-SC-002: Cloud Synchronization
 
@@ -37,7 +37,7 @@ While an internet connection is available, the system shall synchronize local da
 
 The system shall give the user full access to their Personal Workspace.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (development per ADR-017; operation held by #285; depends on #286).
+**Status:** Partly implemented: first sign-in creates the user's personal workspace and the account view shows it; workspace content arrives with sync (REQ-SC-002). Operation held by #285.
 
 ### REQ-SC-004: Role-based Access Control
 

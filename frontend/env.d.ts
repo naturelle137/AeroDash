@@ -8,6 +8,9 @@ declare const __MIN_SAFE_VERSION__: string
 
 interface ImportMetaEnv {
   readonly VITE_SYNC_API_URL?: string
+  readonly VITE_OIDC_ISSUER?: string
+  readonly VITE_OIDC_CLIENT_ID?: string
+  readonly VITE_OIDC_AUDIENCE?: string
 }
 
 declare module '*.vue' {
