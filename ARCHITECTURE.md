@@ -21,7 +21,9 @@ flowchart LR
 | P2 | `frontend/src/modules/` | Aircraft and preparation features, stores and input/output adapters |
 | P3 | `frontend/src/shared/`, global `stores/`, `plugins/`, `router/`, app views | Navigation, shared components and application services |
 
-P1 imports only core, standard-library APIs and Zod. It returns typed results; upper layers render warnings and enforce acknowledgement. P2 must not depend on shell implementations. See [dependency isolation](docs/architecture/adr/314-DEV-dependency-isolation.md) and [contributor rules](AGENTS.md).
+P1 imports only core, standard-library APIs and Zod. It returns typed results; upper layers render warnings and enforce acknowledgement. P2 must not depend on shell implementations. The canonical `AircraftProfileSchema` and the unit/fuel constants it needs live in the workspace package `packages/schema` (`@aerodash/schema`), imported by the frontend (through re-exporting P1 modules) and by `backend/`; there is no second schema. The backend is not deployed and sync stays disabled in the public build; see [backend/README.md](backend/README.md).
+
+See [dependency isolation](docs/architecture/adr/314-DEV-dependency-isolation.md) and [contributor rules](AGENTS.md).
 
 ## Local profiles and preparation
 
