@@ -54,6 +54,7 @@
     "uuid": "^14.0.3",
     "vue": "^3.5.47",
     "vue-router": "^5.7.0",
+    "@aerodash/schema": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

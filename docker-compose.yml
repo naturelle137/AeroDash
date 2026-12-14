@@ -1,0 +1,46 @@
+# Local development stack: PostgreSQL, backend and a mock OIDC provider.
+# Synthetic data only. The credentials below are throwaway development values
+# that never leave this stack; override them via environment variables.
+# Start with: docker compose up --build
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aerodash}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aerodash-dev-only}
+      POSTGRES_DB: ${POSTGRES_DB:-aerodash}
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  oidc:
+    # Development-only issuer; the backend never trusts it outside this stack.
+    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+    environment:
+      SERVER_PORT: '8080'
+    ports:
+      - '127.0.0.1:8080:8080'
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-aerodash}:${POSTGRES_PASSWORD:-aerodash-dev-only}@db:5432/${POSTGRES_DB:-aerodash}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+      oidc:
+        condition: service_started
+
+volumes:
+  db-data:
