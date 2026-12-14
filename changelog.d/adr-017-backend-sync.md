@@ -1,0 +1,1 @@
+- Document the backend/sync architecture (ADR-017), split the ADR-014 gate into development and operation, and add the processing/deployment record with hosting options.
