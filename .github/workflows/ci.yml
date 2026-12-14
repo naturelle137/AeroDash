@@ -354,6 +354,54 @@ jobs:
       - name: Run integration tests
         run: pnpm --filter frontend run test:integration
 
+  backend-integration:
+    name: Backend Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [lint]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: aerodash
+          POSTGRES_PASSWORD: ci-only-throwaway
+          POSTGRES_DB: aerodash_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aerodash -d aerodash_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://aerodash:ci-only-throwaway@localhost:5432/aerodash_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Backend type check and unit tests
+        run: |
+          pnpm --filter @aerodash/backend type-check
+          pnpm --filter @aerodash/backend test
+
+      - name: Backend integration tests (PostgreSQL service)
+        run: pnpm --filter @aerodash/backend test:integration
+
+      - name: Build backend OCI image
+        run: docker build -f backend/Dockerfile -t aerodash-backend:ci .
+
   mutation:
     name: P1 Mutation Score
     needs: [changes]
@@ -378,6 +426,7 @@ jobs:
       - type-check
       - unit-tests
       - integration
+      - backend-integration
       - build
       - e2e
       - mutation
