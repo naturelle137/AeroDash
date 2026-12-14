@@ -6,7 +6,7 @@
 
 ## Context
 
-v1.1.0 (Sync & Auth) needs a backend, sign-in, multi-device fleet sync and read-only organization fleets. Every calculation, local fleet storage, JSON export/import and erasure must stay usable offline and without an account. [ADR-014](014-pre-sync-privacy-gate.md) held all remote code; this ADR records the architecture and splits that hold.
+v0.8.0 (Sync & Auth) needs a backend, sign-in, multi-device fleet sync and read-only organization fleets. Every calculation, local fleet storage, JSON export/import and erasure must stay usable offline and without an account. [ADR-014](014-pre-sync-privacy-gate.md) held all remote code; this ADR records the architecture and splits that hold.
 
 ## Decision
 
@@ -22,7 +22,7 @@ v1.1.0 (Sync & Auth) needs a backend, sign-in, multi-device fleet sync and read-
 ## Gate split with ADR-014
 
 - **Development released:** backend, OIDC, sync and share-code code may be built, merged and tested against a local/CI stack with synthetic data only.
-- **Operation held:** deploying a backend, creating a provider account, publishing an endpoint, or enabling sync for real users requires the CEO's decision on the processing record below. Public builds keep sync disabled until then. If no decision comes, v1.1.0 ships as self-hostable code with sync disabled.
+- **Operation held:** deploying a backend, creating a provider account, publishing an endpoint, or enabling sync for real users requires the CEO's decision on the processing record below. Public builds keep sync disabled until then. Without that decision nothing is deployed or enabled; there is no default.
 
 ## Processing and deployment record
 
@@ -69,7 +69,7 @@ All options use the same image and configuration, so a later move needs no code 
 
 ## Consequences
 
-- Development of v1.1.0 can proceed against synthetic data without a hosting decision.
+- Development of v0.8.0 can proceed against synthetic data without a hosting decision.
 - Nothing becomes reachable by real users before the CEO decision; the public build behaves as today.
 - Polling gives up instant updates in exchange for a simple, stateless backend.
 - Server-readable profiles mean the controller carries the privacy duties listed in ADR-014.
