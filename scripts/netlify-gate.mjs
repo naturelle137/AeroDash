@@ -4,7 +4,8 @@
 //   node scripts/netlify-gate.mjs build   -> exit 0 = may build, exit 1 = refuse
 // `build` repeats the target check because build hooks bypass `ignore`, then
 // requires a green "CI Required" check from GitHub Actions. Unset or unknown
-// values and any API error fail closed. Public GitHub API only, no token.
+// values and any persistent API error fail closed. Public GitHub API; an
+// optional read-only GITHUB_TOKEN lifts the rate limit.
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 

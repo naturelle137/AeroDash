@@ -46,7 +46,8 @@ jobs:
             state=$(jq -r '.state // "missing"' <<<"$deploy")
             echo "$branch ($context): head ${head:0:8}, ${age} min old, deploy $state"
             [ "$state" = ready ] && continue
-            if [ "$age" -lt "$GRACE_MINUTES" ] && [[ "$state" =~ ^(missing|new|enqueued|building|uploading|processing|preparing|prepared)$ ]]; then
+            # Inside the grace window only a final failure counts.
+            if [ "$age" -lt "$GRACE_MINUTES" ] && [[ ! "$state" =~ ^(error|rejected)$ ]]; then
               continue
             fi
             log=$(jq -r '.id // empty' <<<"$deploy")
@@ -69,9 +70,11 @@ jobs:
           if [ -n "$issue" ]; then
             # Comment once per new set of stale heads, not every hour.
             seen=$(gh issue view "$issue" -R "$REPO" --json body,comments --jq '[.body, .comments[].body] | join("\n")')
+            # Already reported: the open issue is the signal, keep the run green
+            # so a long outage does not mail a failure every hour.
             if grep -oE '`[0-9a-f]{40}`' <<<"$problems" | while read -r sha; do grep -qF "$sha" <<<"$seen" || exit 1; done; then
-              echo "::error::$problems"
-              exit 1
+              echo "::warning::still stale (issue #$issue): $problems"
+              exit 0
             fi
             gh issue comment "$issue" -R "$REPO" --body "$body"
           else
