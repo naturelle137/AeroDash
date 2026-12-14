@@ -98,7 +98,7 @@ The gate and the About disclaimer share one English/German text
 under `aerodash.disclaimer.lang.v1`; without it the language follows
 `navigator.language` (`de*` → German, otherwise English). The German text
 translates the English text one to one; acknowledgement behaviour is identical in
-both languages. The legal wording is subject to CEO approval at the v1.0.0 sign-off.
+both languages. The legal wording is subject to CEO approval.
 
 ## 6. Storage Key & Erasure
 

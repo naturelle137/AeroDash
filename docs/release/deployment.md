@@ -1,4 +1,4 @@
-# Deployment concept (v1.0.0)
+# Deployment concept
 
 Current behaviour only. AeroDash ships as a static PWA; there is no backend (`docs/development/roadmap.md`, Connected pilot).
 
