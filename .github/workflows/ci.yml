@@ -147,6 +147,9 @@ jobs:
       - name: Test release version preparation
         run: node --test scripts/prepare-release.test.mjs
 
+      - name: Test publication guards and Netlify gate
+        run: node --test .github/scripts/publication-guard.test.mjs scripts/netlify-gate.test.mjs
+
       - name: Run unit tests
         run: pnpm --filter frontend run test:unit
 
