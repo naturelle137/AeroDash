@@ -163,7 +163,7 @@ jobs:
         # backend) — it detects pnpm-lock.yaml natively, emits the same
         # CycloneDX-JSON the issue asked for, and uploads the artefact
         # in the same step. See ADR-318-DEV §"Supply-chain scan in CI".
-        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           format: cyclonedx-json
           output-file: aerodash-sbom.cdx.json
