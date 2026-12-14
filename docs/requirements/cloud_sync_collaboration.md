@@ -14,7 +14,7 @@ or authenticated counter-signature. The separate offline instructor review
 (REQ-SC-029 to REQ-SC-035) adds those for one student and instructor exchanging
 files; it does not implement accounts or the organization roles of REQ-SC-004.
 
-Future remote changes are subject to the [pre-sync engineering gate](../architecture/adr/014-pre-sync-privacy-gate.md).
+Remote architecture is recorded in [ADR-017](../architecture/adr/017-backend-sync-architecture.md). Development against synthetic data is released; operation is subject to the [pre-sync engineering gate](../architecture/adr/014-pre-sync-privacy-gate.md).
 That prerequisite is not a completed DPIA or approval of a lawful basis; #285
 remains open. Existing offline/manual preparation, local storage, local JSON
 export/import and local data erasure remain available without cloud or accounts.
@@ -25,19 +25,19 @@ export/import and local data erasure remain available without cloud or accounts.
 
 The system shall authenticate users via external Identity Providers (OIDC).
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+**Status:** Not implemented. Remote feature; the app is frontend-only (development per ADR-017; operation held by #285; depends on #286).
 
 ### REQ-SC-002: Cloud Synchronization
 
 While an internet connection is available, the system shall synchronize local databases with the cloud backend.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+**Status:** Not implemented. Remote feature; the app is frontend-only (development per ADR-017; operation held by #285; depends on #286).
 
 ### REQ-SC-003: Workspace Segregation
 
 The system shall give the user full access to their Personal Workspace.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+**Status:** Not implemented. Remote feature; the app is frontend-only (development per ADR-017; operation held by #285; depends on #286).
 
 ### REQ-SC-004: Role-based Access Control
 
@@ -49,13 +49,13 @@ While the user is an Org Admin, the system shall permit management of organizati
 
 The system shall allow users to share individual aircraft profiles via a generated unique alphanumeric ID (Share-Code).
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+**Status:** Not implemented. Remote feature; the app is frontend-only (development per ADR-017; operation held by #285; depends on #286).
 
 ### REQ-SC-006: Share-Code Import
 
 When a valid Share-Code is entered, the system shall import a copy of the referenced aircraft profile into the user's Personal Workspace.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+**Status:** Not implemented. Remote feature; the app is frontend-only (development per ADR-017; operation held by #285; depends on #286).
 
 ### REQ-SC-007: JSON Export
 
@@ -73,7 +73,7 @@ When a local aircraft JSON file passes schema validation, the system shall impor
 
 If Organization Data conflicts during synchronization, then the system shall retain the cloud version as the read-only local version.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+**Status:** Not implemented. Remote feature; the app is frontend-only (development per ADR-017; operation held by #285; depends on #286).
 
 ### REQ-SC-010: Organization segregation
 
@@ -152,9 +152,9 @@ While the user is a Member, the system shall permit editing of their own flight 
 
 ### REQ-SC-021: Remote processing prerequisite
 
-Before OIDC, cloud synchronization, network Share-Code or organization synchronization code is integrated, the project shall record CTO release of the operation-specific gate in ADR-014.
+Before OIDC, cloud synchronization, network Share-Code or organization synchronization code is integrated, the project shall record CTO release of the operation-specific gate in ADR-014 as amended by ADR-017.
 
-**Status:** Not implemented. ADR-014 defines the gate; no CTO release is recorded and no remote code is integrated (see #285).
+**Status:** Not implemented. ADR-017 releases development with synthetic data; no operation release is recorded and no remote code is integrated (see #285).
 
 ### REQ-SC-022: Existing local data publication
 
