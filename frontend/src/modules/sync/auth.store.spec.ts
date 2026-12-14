@@ -103,7 +103,7 @@ describe('sign-in flow', () => {
       ([, init]) => (init as RequestInit | undefined)?.method ?? 'GET',
     )
     expect(methods.filter((m) => m !== 'GET')).toEqual(['POST'])
-    expect(calls.filter((u) => u.startsWith('https://sync.example.test'))).toEqual(['https://sync.example.test/me'])
+    expect(calls.filter((u) => new URL(u).origin === 'https://sync.example.test')).toEqual(['https://sync.example.test/me'])
     expect(localStorage.length).toBe(0)
   })
 
