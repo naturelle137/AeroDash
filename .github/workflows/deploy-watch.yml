@@ -1,0 +1,81 @@
+name: Deploy Watch
+
+# Netlify reports no GitHub status for branch deploys, so a blocked publication
+# stays invisible. Hourly, compare each branch head with its Netlify deploy
+# (public API, no token). A head without a ready deploy after the grace period
+# opens or updates one issue and fails this run; recovery closes the issue.
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: deploy-watch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SITE: aerodash-fly.netlify.app
+      TITLE: 'Netlify deploy stale'
+      # Push CI takes ~30 min; Netlify normally publishes within minutes.
+      GRACE_MINUTES: 90
+    steps:
+      - name: Compare branch heads with Netlify deploys
+        run: |
+          set -euo pipefail
+          problems=""
+          now=$(date -u +%s)
+          for target in main:production develop:branch-deploy; do
+            branch=${target%%:*}
+            context=${target#*:}
+            head=$(gh api "repos/$REPO/commits/$branch" --jq .sha)
+            committed=$(gh api "repos/$REPO/commits/$head" --jq .commit.committer.date)
+            age=$(( (now - $(date -u -d "$committed" +%s)) / 60 ))
+            deploy=$(curl -fsS "https://api.netlify.com/api/v1/sites/$SITE/deploys?branch=$branch&per_page=50" \
+              | jq -c --arg sha "$head" --arg ctx "$context" '[.[] | select(.commit_ref == $sha and .context == $ctx)][0] // {}')
+            state=$(jq -r '.state // "missing"' <<<"$deploy")
+            echo "$branch ($context): head ${head:0:8}, ${age} min old, deploy $state"
+            [ "$state" = ready ] && continue
+            if [ "$age" -lt "$GRACE_MINUTES" ] && [[ "$state" =~ ^(missing|new|enqueued|building|uploading|processing|preparing|prepared)$ ]]; then
+              continue
+            fi
+            log=$(jq -r '.id // empty' <<<"$deploy")
+            problems+="- \`$branch\` ($context): head \`$head\` is ${age} min old, Netlify deploy state \`$state\`"
+            [ -n "$log" ] && problems+=" ([log](https://app.netlify.com/projects/${SITE%%.*}/deploys/$log))"
+            problems+=$'\n'
+          done
+
+          issue=$(gh issue list -R "$REPO" --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq '[.[] | select(.title == env.TITLE)][0].number // empty')
+          if [ -z "$problems" ]; then
+            if [ -n "$issue" ]; then
+              gh issue close "$issue" -R "$REPO" --comment "All watched branch heads have a ready Netlify deploy again."
+            fi
+            exit 0
+          fi
+
+          body="$(printf 'Netlify did not publish the current branch head:\n\n%s\nCheck the deploy log and `scripts/netlify-gate.mjs`. Run: %s/%s/actions/runs/%s\n' \
+            "$problems" "$GITHUB_SERVER_URL" "$REPO" "$GITHUB_RUN_ID")"
+          if [ -n "$issue" ]; then
+            # Comment once per new set of stale heads, not every hour.
+            seen=$(gh issue view "$issue" -R "$REPO" --json body,comments --jq '[.body, .comments[].body] | join("\n")')
+            if grep -oE '`[0-9a-f]{40}`' <<<"$problems" | while read -r sha; do grep -qF "$sha" <<<"$seen" || exit 1; done; then
+              echo "::error::$problems"
+              exit 1
+            fi
+            gh issue comment "$issue" -R "$REPO" --body "$body"
+          else
+            gh issue create -R "$REPO" --title "$TITLE" --label Bug --label repo --body "$body"
+          fi
+          echo "::error::$problems"
+          exit 1
