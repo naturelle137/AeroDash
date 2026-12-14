@@ -170,7 +170,7 @@ jobs:
 
       - name: Checkout PR head
         if: ${{ steps.gate.outputs.proceed == 'true' && steps.guard.outputs.configured == 'true' }}
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # workflow_run does not auto-checkout the PR ref — pin to the exact
           # head SHA we verified above (not the branch, which can advance).
