@@ -21,6 +21,7 @@ import {
 } from '@/modules/mass-balance/data/occupant-presets'
 import { mapFleetProfileToContext } from '@/modules/mass-balance/services/fleet-profile.mapper'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
+import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import { useActiveAircraftStore } from '@/modules/aircraft/stores/active-aircraft.store'
 import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
@@ -97,6 +98,11 @@ const fuelPlanning = useFuelPlanning()
 const electricPlanning = useElectricPlanning()
 const annotationStore = useAnnotationStore()
 const fleetStore = useFleetStore()
+const workspaces = useWorkspaceStore()
+/** The aircraft the pilot can pick: the selected organization's fleet, else the local fleet. */
+const fleetProfiles = computed<AircraftProfile[]>(() =>
+  workspaces.orgActive ? workspaces.orgProfiles : fleetStore.profiles,
+)
 const activeAircraftStore = useActiveAircraftStore()
 const sessionPersistenceStore = useSessionPersistenceStore()
 function isOccupantStation(index: number): boolean {
@@ -112,7 +118,7 @@ const mbSource = computed(() => ({
       state: store.uiState,
       ready: fleetStore.fleetLoadState === 'READY' && !pendingSelection.value,
       aircraft: store.aircraft,
-      profile: fleetStore.profiles.find(p => p.id === store.aircraft?.id) ?? null,
+      profile: fleetProfiles.value.find(p => p.id === store.aircraft?.id) ?? null,
       category: store.activeCategoryDef,
       stations: store.availableStations,
       result: store.lastResult,
@@ -132,10 +138,10 @@ const router = useRouter()
 const isFleetLoading = computed(() => fleetStore.fleetLoadState === 'LOADING')
 const isFleetError = computed(() => fleetStore.fleetLoadState === 'ERROR')
 const hasFleet = computed(
-  () => fleetStore.fleetLoadState === 'READY' && fleetStore.profiles.length > 0,
+  () => fleetStore.fleetLoadState === 'READY' && fleetProfiles.value.length > 0,
 )
 const isFleetEmpty = computed(
-  () => fleetStore.fleetLoadState === 'READY' && fleetStore.profiles.length === 0,
+  () => fleetStore.fleetLoadState === 'READY' && fleetProfiles.value.length === 0,
 )
 
 // Draft-aware aircraft picker. The legacy alphabetical-only
@@ -171,17 +177,17 @@ function isExpiredVerified(profile: AircraftProfile): boolean {
 const lastUsedProfile = computed<AircraftProfile | null>(() => {
   const id = activeAircraftStore.activeProfile?.id
   if (!id) return null
-  return fleetStore.profiles.find((p) => p.id === id) ?? null
+  return fleetProfiles.value.find((p) => p.id === id) ?? null
 })
 
 /** Verified fleet profiles, alphabetical by registration. */
 const verifiedProfiles = computed(() =>
-  fleetStore.profiles.filter((p) => p.status === 'verified').sort(byRegistration),
+  fleetProfiles.value.filter((p) => p.status === 'verified').sort(byRegistration),
 )
 
 /** Draft fleet profiles, alphabetical by registration. */
 const draftProfiles = computed(() =>
-  fleetStore.profiles.filter((p) => p.status === 'draft').sort(byRegistration),
+  fleetProfiles.value.filter((p) => p.status === 'draft').sort(byRegistration),
 )
 
 /** Option label — keeps the `[Draft]` suffix the E2E suite asserts on; an expired Verified profile is marked `[Expired]`. */
@@ -467,7 +473,7 @@ async function runFleetLoad(): Promise<void> {
 onMounted(async () => {
   // Only auto-load on the first mount (initial LOADING state). If a previous
   // attempt errored, let the pilot retry explicitly via the Retry button.
-  if (fleetStore.fleetLoadState === 'LOADING' && fleetStore.profiles.length === 0) {
+  if (fleetStore.fleetLoadState === 'LOADING' && fleetProfiles.value.length === 0) {
     await runFleetLoad()
   }
 
@@ -489,7 +495,7 @@ onMounted(async () => {
       // `restoreSession()`, so a null result means "start clean".
       const payload = sessionPersistenceStore.restoreSession()
       if (payload) {
-        const fleetProfile = fleetStore.profiles.find((p) => p.id === payload.aircraftId)
+        const fleetProfile = fleetProfiles.value.find((p) => p.id === payload.aircraftId)
         if (!fleetProfile) {
           // Aircraft no longer in the fleet (deleted between sessions) —
           // discard the payload so it doesn't haunt future reloads.
@@ -1149,7 +1155,7 @@ function onAircraftSelected(event: Event): void {
   }
   catalogueError.value = null
 
-  const fleetProfile = fleetStore.profiles.find((a) => a.id === id)
+  const fleetProfile = fleetProfiles.value.find((a) => a.id === id)
   if (!fleetProfile) return
 
   // A Draft, or a Verified profile whose sign-off has expired, must not be
@@ -1452,11 +1458,14 @@ function onStartDemo(): void {
         class="fleet-empty"
         aria-label="No aircraft in fleet"
       >
-        <p class="fleet-empty__text">
+        <p v-if="workspaces.orgActive" class="fleet-empty__text">
+          This organization has no aircraft on this device.
+        </p>
+        <p v-else class="fleet-empty__text">
           No aircraft in your fleet yet. Add your first aircraft to start Mass &amp; Balance
           planning.
         </p>
-        <button type="button" class="fleet-empty__cta" @click="onAddAircraft">
+        <button v-if="!workspaces.orgActive" type="button" class="fleet-empty__cta" @click="onAddAircraft">
           + Add Aircraft
         </button>
       </section>

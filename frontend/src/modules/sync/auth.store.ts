@@ -100,6 +100,25 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * Authenticated read of the sync API. Rejects when signed out or the API is unavailable; a 401
+   * ends the session like any other expired sign-in.
+   */
+  async function apiGet<T>(path: string): Promise<T> {
+    const api = getSyncApiUrl()
+    if (!api || !tokens) throw new Error('not signed in')
+    const res = await fetch(`${api}${path}`, {
+      credentials: 'omit',
+      headers: { authorization: `Bearer ${tokens.accessToken}` },
+    })
+    if (res.status === 401) {
+      clear('expired')
+      throw new Error('sign-in expired')
+    }
+    if (!res.ok) throw new Error(`request failed: ${res.status}`)
+    return (await res.json()) as T
+  }
+
   function fail(err: unknown): void {
     clear('error')
     errorCode.value = err instanceof OidcError ? err.code : 'sign_in_failed'
@@ -111,5 +130,5 @@ export const useAuthStore = defineStore('auth', () => {
     errorCode.value = null
   }
 
-  return { status, account, errorCode, enabled, signIn, handleCallback, signOut }
+  return { status, account, errorCode, enabled, signIn, handleCallback, signOut, apiGet }
 })

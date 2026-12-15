@@ -3,8 +3,9 @@
 ## Implementation boundary
 
 The shipped app is frontend-only. REQ-SC-007/008/015 cover existing local
-aircraft JSON export, validated import and invalid-file rejection. REQ-SC-014 covers the local Flight Preparation JSON export. The remaining remote identity, cloud, Share-Code and
-organization requirements describe future behavior; schema `ownerId`/`shareCode`
+aircraft JSON export, validated import and invalid-file rejection. REQ-SC-014 covers the local Flight Preparation JSON export. The backend API enforces organizations, roles and workspace isolation
+(REQ-SC-004, 010-013, 016-020) and the app shows organization aircraft read-only; operation is held.
+The remaining cloud sync and Share-Code requirements describe future behavior; schema `ownerId`/`shareCode`
 fields do not implement identity or network sharing.
 
 The briefing pack can be labelled as an unapproved student handover copy for
@@ -43,7 +44,7 @@ The system shall give the user full access to their Personal Workspace.
 
 While the user is an Org Admin, the system shall permit management of organization users.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API (Admin manages members; last admin is protected). The app has no member-management UI yet. Tests: `backend/test/orgs.int.spec.ts`. Operation held by #285.
 
 ### REQ-SC-005: Share-Code Generation
 
@@ -79,25 +80,25 @@ If Organization Data conflicts during synchronization, then the system shall ret
 
 The system shall restrict Organization Workspace access to the user’s assigned organization roles.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API and the read-only app view; operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.store.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet.spec.ts`.
 
 ### REQ-SC-011: Fleet admin
 
 While the user is a Fleet Admin, the system shall permit aircraft profile creation.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Partly implemented in the API: enforced and tested in `backend/test/orgs.int.spec.ts`; the app has no editing UI for it yet. Operation held by #285.
 
 ### REQ-SC-012: Member aircraft access
 
 While the user is a Member, the system shall restrict organization aircraft profiles to read-only access.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API and the read-only app view; operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.store.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet.spec.ts`.
 
 ### REQ-SC-013: Member flight plans
 
 While the user is a Member, the system shall permit creation of their own flight plans using organization aircraft profiles.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API (own flight plans on organization aircraft; other members' plans are invisible). The app stores flight preparation locally and does not sync plans yet. Tests: `backend/test/orgs.int.spec.ts`. Operation held by #285.
 
 ### REQ-SC-014: Flight-plan JSON export
 
@@ -124,31 +125,31 @@ If an aircraft JSON file fails schema validation, then the system shall reject i
 
 The system shall keep Personal Workspace data separate from Organization Workspace data.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API and the read-only app view; operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.store.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet.spec.ts`.
 
 ### REQ-SC-017: Organization fleet management
 
 While the user is an Org Admin, the system shall permit management of the organization fleet.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Partly implemented in the API: enforced and tested in `backend/test/orgs.int.spec.ts`; the app has no editing UI for it yet. Operation held by #285.
 
 ### REQ-SC-018: Fleet admin update
 
 While the user is a Fleet Admin, the system shall permit aircraft profile updates.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Partly implemented in the API: enforced and tested in `backend/test/orgs.int.spec.ts`; the app has no editing UI for it yet. Operation held by #285.
 
 ### REQ-SC-019: Fleet admin deletion
 
 While the user is a Fleet Admin, the system shall permit aircraft profile deletion.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Partly implemented in the API: enforced and tested in `backend/test/orgs.int.spec.ts`; the app has no editing UI for it yet. Operation held by #285.
 
 ### REQ-SC-020: Member plan editing
 
 While the user is a Member, the system shall permit editing of their own flight plans using organization aircraft profiles.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API (own flight plans only). The app does not sync plans yet. Tests: `backend/test/orgs.int.spec.ts`. Operation held by #285.
 
 ### REQ-SC-021: Remote processing prerequisite
 

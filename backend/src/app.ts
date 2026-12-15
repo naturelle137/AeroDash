@@ -3,6 +3,7 @@ import rateLimit from '@fastify/rate-limit'
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { Pool } from 'pg'
 import { registerAuthRoutes } from './auth/routes'
+import { registerOrgRoutes } from './orgs/routes'
 import type { TokenVerifier } from './auth/token-verifier'
 import pkg from '../package.json' with { type: 'json' }
 
@@ -12,12 +13,14 @@ export interface AppDeps {
   /** Absent: sign-in is not configured and no authenticated route exists. */
   verifier?: TokenVerifier | undefined
   corsOrigins?: string[]
+  /** Requests per minute and client; lifted by tests that issue hundreds of calls. */
+  rateLimitMax?: number
 }
 
-export async function buildApp({ pool, logLevel = 'info', verifier, corsOrigins = [] }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ pool, logLevel = 'info', verifier, corsOrigins = [], rateLimitMax = 100 }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: { level: logLevel } })
 
-  await app.register(rateLimit, { max: 100, timeWindow: '1 minute' })
+  await app.register(rateLimit, { max: rateLimitMax, timeWindow: '1 minute' })
 
   if (corsOrigins.length > 0) {
     await app.register(cors, { origin: corsOrigins, allowedHeaders: ['authorization'], methods: ['GET', 'HEAD'] })
@@ -35,7 +38,10 @@ export async function buildApp({ pool, logLevel = 'info', verifier, corsOrigins 
 
   app.get('/version', async () => ({ name: pkg.name, version: pkg.version }))
 
-  if (verifier) registerAuthRoutes(app, pool, verifier)
+  if (verifier) {
+    registerAuthRoutes(app, pool, verifier)
+    registerOrgRoutes(app, pool, verifier)
+  }
 
   return app
 }
