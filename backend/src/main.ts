@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
+import { createTokenVerifier } from './auth/token-verifier'
 import { buildApp } from './app'
 import { loadConfig } from './config'
 import { migrate } from './migrate'
@@ -9,7 +10,15 @@ const pool = new pg.Pool({ connectionString: config.DATABASE_URL })
 const migrationsDir = process.env['MIGRATIONS_DIR'] ?? fileURLToPath(new URL('../migrations', import.meta.url))
 
 await migrate(pool, migrationsDir)
-const app = await buildApp({ pool, logLevel: config.LOG_LEVEL })
+const verifier =
+  config.OIDC_ISSUER && config.OIDC_AUDIENCE
+    ? createTokenVerifier({
+        issuer: config.OIDC_ISSUER,
+        audience: config.OIDC_AUDIENCE,
+        jwksUri: config.OIDC_JWKS_URI,
+      })
+    : undefined
+const app = await buildApp({ pool, logLevel: config.LOG_LEVEL, verifier, corsOrigins: config.CORS_ORIGINS })
 
 const shutdown = async () => {
   await app.close()

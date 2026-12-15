@@ -18,8 +18,10 @@
   },
   "dependencies": {
     "@aerodash/schema": "workspace:*",
+    "@fastify/cors": "^11.4.3",
     "@fastify/rate-limit": "^11.3.0",
     "fastify": "^5.6.0",
+    "jose": "^6.3.1",
     "pg": "^8.16.0",
     "zod": "^4.6.7"
   },

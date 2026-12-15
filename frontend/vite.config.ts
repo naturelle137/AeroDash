@@ -8,6 +8,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 import { assertNoTelemetryInProductionBuild } from './scripts/build/telemetry-guard'
 import { copyLegalDocs } from './scripts/build/copy-legal-docs'
+import { syncCsp } from './scripts/build/sync-csp'
 import { releaseDateForVersion } from './scripts/build/release-date'
 
 // Production gate for dev-only tooling (DP-016 vue-devtools). Kept as a plain
@@ -81,6 +82,8 @@ export default defineConfig({
     ...(isProd ? [] : [vueDevTools()]),
     // Expose DISCLAIMER.md / LICENSE so the disclaimer gate's full-text link resolves in dev and prod.
     copyLegalDocs(),
+    // Sync stays off (and the policy unchanged) unless the sync/OIDC variables are set at build time.
+    syncCsp(loadEnv(isProd ? 'production' : 'development', fileURLToPath(new URL('.', import.meta.url)), 'VITE_')),
     VitePWA({
       registerType: 'prompt',
       injectRegister: 'auto',

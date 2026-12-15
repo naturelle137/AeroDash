@@ -1,17 +1,27 @@
+import cors from '@fastify/cors'
 import rateLimit from '@fastify/rate-limit'
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { Pool } from 'pg'
+import { registerAuthRoutes } from './auth/routes'
+import type { TokenVerifier } from './auth/token-verifier'
 import pkg from '../package.json' with { type: 'json' }
 
 export interface AppDeps {
   pool: Pick<Pool, 'query'>
   logLevel?: string
+  /** Absent: sign-in is not configured and no authenticated route exists. */
+  verifier?: TokenVerifier | undefined
+  corsOrigins?: string[]
 }
 
-export async function buildApp({ pool, logLevel = 'info' }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ pool, logLevel = 'info', verifier, corsOrigins = [] }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: { level: logLevel } })
 
   await app.register(rateLimit, { max: 100, timeWindow: '1 minute' })
+
+  if (corsOrigins.length > 0) {
+    await app.register(cors, { origin: corsOrigins, allowedHeaders: ['authorization'], methods: ['GET', 'HEAD'] })
+  }
 
   app.get('/health', async (_req, reply) => {
     try {
@@ -24,6 +34,8 @@ export async function buildApp({ pool, logLevel = 'info' }: AppDeps): Promise<Fa
   })
 
   app.get('/version', async () => ({ name: pkg.name, version: pkg.version }))
+
+  if (verifier) registerAuthRoutes(app, pool, verifier)
 
   return app
 }

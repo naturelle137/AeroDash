@@ -247,6 +247,9 @@ jobs:
         env:
           OFFLINE_WEBKIT: '1'
 
+      - name: Run sign-in workflow (simulated identity provider and backend)
+        run: pnpm --filter frontend exec playwright test --config playwright.sync.config.ts
+
       - name: Upload offline workflow evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
