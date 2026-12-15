@@ -100,6 +100,14 @@ describe('role × operation matrix on the organization workspace', () => {
     expect(res.json().passengerProfiles).toEqual([])
   })
 
+  it('returns an updated profile containing markup as JSON', async () => {
+    const model = '<img src=x onerror=alert(1)>'
+    const res = await call('fleet', 'PUT', `/workspaces/${orgWs}/aircraft/${aircraftId}`, profile({ model }))
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['content-type']).toMatch(/^application\/json\b/)
+    expect(res.json().model).toBe(model)
+  })
+
   it('requires a valid token', async () => {
     expect((await call(null, 'GET', `/workspaces/${orgWs}/aircraft`)).statusCode).toBe(401)
     expect((await call(null, 'GET', '/workspaces')).statusCode).toBe(401)

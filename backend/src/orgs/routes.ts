@@ -179,7 +179,8 @@ export function registerOrgRoutes(app: FastifyInstance, db: Db, verifier: TokenV
       'UPDATE aircraft_profiles SET profile = $3, updated_at = now() WHERE id = $1 AND workspace_id = $2',
       [req.params.id, req.params.wid, JSON.stringify(profile)],
     )
-    return res.rowCount === 0 ? reply.code(404).send({ error: 'not_found' }) : profile
+    if (res.rowCount === 0) return reply.code(404).send({ error: 'not_found' })
+    return reply.type('application/json').send(profile)
   })
 
   app.delete<{ Params: { wid: string; id: string } }>('/workspaces/:wid/aircraft/:id', opts, async (req, reply) => {
