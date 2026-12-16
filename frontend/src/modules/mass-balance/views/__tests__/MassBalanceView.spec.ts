@@ -336,6 +336,8 @@ describe('MassBalanceView integration', () => {
     }
     async function enter(w: ReturnType<typeof mountView>, values: Record<string, string>) {
       for (const [id, value] of Object.entries(values)) await w.get(`#wind-${id}`).setValue(value)
+      await flushPromises()
+      await w.vm.$nextTick()
     }
 
     it('lists wind limits without any wind entry, also after an aircraft change', async () => {
