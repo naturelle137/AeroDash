@@ -137,6 +137,13 @@ export const useAuthStore = defineStore('auth', () => {
     return (await apiCall(method, path, body)).status
   }
 
+  /** Same session rules as {@link apiGet}; the body is sent as JSON and any non-2xx answer rejects. */
+  async function apiPost<T>(path: string, body: unknown): Promise<T> {
+    const { status, data } = await apiCall('POST', path, body)
+    if (status < 200 || status >= 300) throw new Error(`request failed: ${status}`)
+    return data as T
+  }
+
   function fail(err: unknown): void {
     clear('error')
     errorCode.value = err instanceof OidcError ? err.code : 'sign_in_failed'
@@ -148,5 +155,5 @@ export const useAuthStore = defineStore('auth', () => {
     errorCode.value = null
   }
 
-  return { status, account, errorCode, enabled, signIn, handleCallback, signOut, apiGet, apiCall, apiSend }
+  return { status, account, errorCode, enabled, signIn, handleCallback, signOut, apiGet, apiCall, apiPost, apiSend }
 })

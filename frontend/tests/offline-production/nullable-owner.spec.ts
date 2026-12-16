@@ -6,7 +6,7 @@ test('ownerless wizard creation and legacy exchange persist through cached offli
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
-  /** Stored profiles without the at-rest seal; every stored row must carry one (REQ-SC-038). */
+  /** Stored profiles without the at-rest seal; every stored row must carry one (REQ-SC-044). */
   async function rows() {
     const stored = await storedRows()
     return stored.map(({ integrity, ...profile }) => {

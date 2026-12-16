@@ -309,6 +309,24 @@ export const useFleetStore = defineStore('fleet', () => {
   }
 
   /**
+   * Stores a record received by synchronisation as it is, including its status and sign-off: the
+   * record was validated and merged by the sync engine, so the edit rules for pilots do not apply.
+   */
+  async function applySyncedProfile(profile: AircraftProfile): Promise<void> {
+    const parsed = AircraftProfileSchema.parse(profile)
+    await fleetRepository.update(parsed)
+    const idx = profiles.value.findIndex((p) => p.id === parsed.id)
+    if (idx === -1) profiles.value.push(parsed)
+    else profiles.value[idx] = parsed
+  }
+
+  /** Removes a record that was deleted on another device. */
+  async function removeSyncedProfile(id: string): Promise<void> {
+    await fleetRepository.deleteById(id)
+    profiles.value = profiles.value.filter((p) => p.id !== id)
+  }
+
+  /**
    * Delete a profile by id.
    */
   async function deleteProfile(id: string): Promise<void> {
@@ -502,6 +520,8 @@ export const useFleetStore = defineStore('fleet', () => {
     createProfile,
     restoreProfiles,
     updateProfile,
+    applySyncedProfile,
+    removeSyncedProfile,
     deleteProfile,
     verifyProfile,
     reverifyProfile,

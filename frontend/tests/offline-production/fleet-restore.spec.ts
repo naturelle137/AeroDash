@@ -2,7 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
-/** Stored profiles without the at-rest seal; every stored row must carry one (REQ-SC-038). */
+/** Stored profiles without the at-rest seal; every stored row must carry one (REQ-SC-044). */
 async function rows(page: Page) {
   const stored = await storedRows(page) as Record<string, unknown>[]
   return stored.map(({ integrity, ...profile }) => {

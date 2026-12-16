@@ -2,6 +2,9 @@ Cloud Sync & Collaboration Requirements:
   REQ-SC-001:
     title: OIDC Authentication
     file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-002:
+    title: Cloud Synchronization
+    file: docs/requirements/cloud_sync_collaboration.md
   REQ-SC-003:
     title: Workspace Segregation
     file: docs/requirements/cloud_sync_collaboration.md
@@ -13,6 +16,9 @@ Cloud Sync & Collaboration Requirements:
     file: docs/requirements/cloud_sync_collaboration.md
   REQ-SC-006:
     title: Share-Code Import
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-009:
+    title: Organization conflicts
     file: docs/requirements/cloud_sync_collaboration.md
   REQ-SC-010:
     title: Organization segregation
@@ -46,4 +52,31 @@ Cloud Sync & Collaboration Requirements:
     file: docs/requirements/cloud_sync_collaboration.md
   REQ-SC-024:
     title: Handover names and review block
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-036:
+    title: Sync opt-in
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-037:
+    title: Explicit upload of existing records
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-038:
+    title: Passenger and cost exclusion
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-039:
+    title: Schema revalidation
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-040:
+    title: Offline edit merge
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-041:
+    title: Deletion propagation
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-042:
+    title: Signed exchange file
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-043:
+    title: Signature check before import
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-044:
+    title: Integrity seal of stored data
     file: docs/requirements/cloud_sync_collaboration.md

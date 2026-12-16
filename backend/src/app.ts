@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance } from 'fastify'
 import type { Pool } from 'pg'
 import { registerAuthRoutes } from './auth/routes'
 import { registerOrgRoutes } from './orgs/routes'
+import { registerSyncRoutes } from './sync/routes'
 import { registerShareRoutes } from './share/routes'
 import type { TokenVerifier } from './auth/token-verifier'
 import pkg from '../package.json' with { type: 'json' }
@@ -44,6 +45,7 @@ export async function buildApp({ pool, logLevel = 'info', verifier, corsOrigins 
   if (verifier) {
     registerAuthRoutes(app, pool, verifier)
     registerOrgRoutes(app, pool, verifier)
+    registerSyncRoutes(app, pool, verifier)
     registerShareRoutes(app, pool, verifier, { redeemRateLimitMax })
   }
 

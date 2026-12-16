@@ -130,9 +130,9 @@ When the user creates a share code for an aircraft, the system shall store the s
 
 ### REQ-AD-019: Owner Identifier Storage
 
-While synchronization is unimplemented, the system shall persist `ownerId: null` for a new local profile without a supplied owner value.
+The system shall persist `ownerId: null` for a new local profile without a supplied owner value and shall store the workspace id assigned by the server in a synchronized profile.
 
-**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/fleet.store.spec.ts`, `frontend/src/modules/aircraft/__tests__/IdentitySection.spec.ts`.
+**Status:** Implemented. The server assigns the workspace id on every synchronized write; it never grants access. Tests: `frontend/src/modules/aircraft/__tests__/fleet.store.spec.ts`, `frontend/src/modules/aircraft/__tests__/IdentitySection.spec.ts`, `backend/test/sync.int.spec.ts`.
 
 ### REQ-AD-020: Powertrain Discriminator
 

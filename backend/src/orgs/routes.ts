@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify'
 import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { AircraftProfileSchema } from '@aerodash/schema'
 import { requireAuth } from '../auth/routes'
 import type { TokenVerifier } from '../auth/token-verifier'
 import { ensureAccount } from '../auth/users'
+import { normalizeProfile } from '../sync/profile'
+import { currentRecord, tombstoneRecord } from '../sync/store'
 import { authorize, isUuid, ORG_ROLES, type Db, type OrgRole } from './access'
 import { isStrongEd25519PublicKey } from './ed25519'
 
@@ -28,7 +29,6 @@ function ed25519KeyId(publicKey: string): string | null {
 }
 
 const PG_CHECK_VIOLATION = '23514'
-const PG_FOREIGN_KEY_VIOLATION = '23503'
 const PG_FK_VIOLATION = '23503'
 const pgCode = (err: unknown): string | undefined => (err as { code?: string } | null)?.code
 
@@ -190,20 +190,13 @@ export function registerOrgRoutes(app: FastifyInstance, db: Db, verifier: TokenV
 
   // ─── Aircraft ────────────────────────────────────────────────────────────
 
-  /** Validates against the shared schema; id and ownerId are server-assigned so imported strings carry no authority. */
-  function parseProfile(body: unknown, id: string, workspaceId: string) {
-    const parsed = AircraftProfileSchema.safeParse(body)
-    if (!parsed.success) return null
-    // Passenger names and operating costs stay on the device unless a per-profile opt-in exists.
-    const { passengerProfiles: _passengers, costPerHour: _cost, fuelCostIncluded: _fuelCost, ...shared } = parsed.data
-    return { ...shared, passengerProfiles: [], id, ownerId: workspaceId }
-  }
+  const parseProfile = (body: unknown, id: string, workspaceId: string) => normalizeProfile(body, id, workspaceId, 'rest')
   const invalidProfile = { error: 'invalid_profile' }
 
   app.get<{ Params: { wid: string } }>('/workspaces/:wid/aircraft', opts, async (req, reply) => {
     if (!(await authorize(db, req, reply, req.params.wid, 'aircraft:read'))) return
     const { rows } = await db.query<{ profile: unknown }>(
-      'SELECT profile FROM aircraft_profiles WHERE workspace_id = $1 ORDER BY created_at, id',
+      'SELECT profile FROM aircraft_profiles WHERE workspace_id = $1 AND deleted_at IS NULL ORDER BY created_at, id',
       [req.params.wid],
     )
     return rows.map((r) => r.profile)
@@ -212,7 +205,7 @@ export function registerOrgRoutes(app: FastifyInstance, db: Db, verifier: TokenV
   app.get<{ Params: { wid: string; id: string } }>('/workspaces/:wid/aircraft/:id', opts, async (req, reply) => {
     if (!(await authorize(db, req, reply, req.params.wid, 'aircraft:read'))) return
     const { rows } = isUuid(req.params.id)
-      ? await db.query<{ profile: unknown }>('SELECT profile FROM aircraft_profiles WHERE id = $1 AND workspace_id = $2', [req.params.id, req.params.wid])
+      ? await db.query<{ profile: unknown }>('SELECT profile FROM aircraft_profiles WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL', [req.params.id, req.params.wid])
       : { rows: [] }
     return rows[0] ? rows[0].profile : reply.code(404).send({ error: 'not_found' })
   })
@@ -237,7 +230,9 @@ export function registerOrgRoutes(app: FastifyInstance, db: Db, verifier: TokenV
     const profile = parseProfile(req.body, req.params.id, req.params.wid)
     if (!profile) return reply.code(422).send(invalidProfile)
     const res = await db.query(
-      'UPDATE aircraft_profiles SET profile = $3, updated_at = now() WHERE id = $1 AND workspace_id = $2',
+      `UPDATE aircraft_profiles
+          SET profile = $3, version = version + 1, updated_at = now(), change_seq = nextval('sync_change_seq')
+        WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL`,
       [req.params.id, req.params.wid, JSON.stringify(profile)],
     )
     if (res.rowCount === 0) return reply.code(404).send({ error: 'not_found' })
@@ -247,17 +242,20 @@ export function registerOrgRoutes(app: FastifyInstance, db: Db, verifier: TokenV
   app.delete<{ Params: { wid: string; id: string } }>('/workspaces/:wid/aircraft/:id', opts, async (req, reply) => {
     if (!(await authorize(db, req, reply, req.params.wid, 'aircraft:write'))) return
     if (!isUuid(req.params.id)) return reply.code(404).send({ error: 'not_found' })
-    let res
-    try {
-      res = await db.query('DELETE FROM aircraft_profiles WHERE id = $1 AND workspace_id = $2', [req.params.id, req.params.wid])
-    } catch (err) {
-      if (pgCode(err) === PG_FOREIGN_KEY_VIOLATION) return reply.code(409).send({ error: 'aircraft_in_use' })
-      throw err
-    }
-    return res.rowCount === 0 ? reply.code(404).send({ error: 'not_found' }) : reply.code(204).send()
+    const current = await currentRecord(db, req.params.wid, req.params.id)
+    if (!current || current.deleted) return reply.code(404).send({ error: 'not_found' })
+    const res = await tombstoneRecord(db, req.params.wid, req.params.id, null)
+    if (res.status === 'in_use') return reply.code(409).send({ error: 'aircraft_in_use' })
+    return res.status === 'applied' ? reply.code(204).send() : reply.code(404).send({ error: 'not_found' })
   })
 
   // ─── Flight plans: always the caller's own ───────────────────────────────
+
+  /** A deleted aircraft stays as a tombstone row, so the foreign key alone no longer proves it exists. */
+  async function aircraftIsLive(workspaceId: string, aircraftId: string): Promise<boolean> {
+    const { rows } = await db.query('SELECT 1 FROM aircraft_profiles WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL', [aircraftId, workspaceId])
+    return rows.length > 0
+  }
 
   const planCols = 'id, aircraft_id, name, data, created_at, updated_at'
   const planOut = (r: { id: string; aircraft_id: string; name: string; data: unknown; created_at: Date; updated_at: Date }) => ({
@@ -294,6 +292,7 @@ export function registerOrgRoutes(app: FastifyInstance, db: Db, verifier: TokenV
     if (!(await authorize(db, req, reply, req.params.wid, 'plans:own'))) return
     const body = PlanBody.safeParse(req.body)
     if (!body.success) return reply.code(400).send({ error: 'invalid_request' })
+    if (!(await aircraftIsLive(req.params.wid, body.data.aircraftId))) return reply.code(422).send({ error: 'unknown_aircraft' })
     try {
       const { rows } = await db.query<PlanRow>(
         `INSERT INTO flight_plans (workspace_id, owner_user_id, aircraft_id, name, data)
@@ -313,6 +312,7 @@ export function registerOrgRoutes(app: FastifyInstance, db: Db, verifier: TokenV
     const body = PlanBody.safeParse(req.body)
     if (!body.success) return reply.code(400).send({ error: 'invalid_request' })
     if (!isUuid(req.params.id)) return reply.code(404).send({ error: 'not_found' })
+    if (!(await aircraftIsLive(req.params.wid, body.data.aircraftId))) return reply.code(422).send({ error: 'unknown_aircraft' })
     try {
       const { rows } = await db.query<PlanRow>(
         `UPDATE flight_plans SET aircraft_id = $4, name = $5, data = $6, updated_at = now()
