@@ -44,3 +44,17 @@ export function publishSyncOutcome(events: readonly SyncEvent[], clearedIds: rea
   const kept = store.forModules(['sync']).filter((n) => !cleared.has(n.id) && !fresh.some((f) => f.id === n.id))
   store.replace('sync', [...kept, ...fresh])
 }
+
+const WRITE = 'ORG_WRITE_FAILED'
+
+/** An organization edit that did not go through; stays until dismissed or the record is saved again. */
+export function publishOrgWriteFailure(id: string, label: string, reason: string): void {
+  const store = useNotificationsStore()
+  const entry: Notification = { id: `${WRITE}:${id}`, severity: 'ERROR', message: `Aircraft ${label} was not saved to the organization: ${reason}`, persistent: true, dismissible: true }
+  store.replace('sync', [...store.forModules(['sync']).filter((n) => n.id !== entry.id), entry])
+}
+
+export function clearOrgWriteFailure(id: string): void {
+  const store = useNotificationsStore()
+  store.replace('sync', store.forModules(['sync']).filter((n) => n.id !== `${WRITE}:${id}`))
+}

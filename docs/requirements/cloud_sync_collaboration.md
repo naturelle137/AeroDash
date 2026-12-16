@@ -87,7 +87,7 @@ The system shall restrict Organization Workspace access to the user’s assigned
 
 While the user is a Fleet Admin, the system shall permit aircraft profile creation.
 
-**Status:** Partly implemented in the API: enforced and tested in `backend/test/orgs.int.spec.ts`; the app has no editing UI for it yet. Operation held by #285.
+**Status:** Implemented in the API and the app (aircraft wizard with an organization selected; the server decides, the client role check is UI only). Operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.write.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet-edit.spec.ts`.
 
 ### REQ-SC-012: Member aircraft access
 
@@ -134,19 +134,19 @@ The system shall keep Personal Workspace data separate from Organization Workspa
 
 While the user is an Org Admin, the system shall permit management of the organization fleet.
 
-**Status:** Partly implemented in the API: enforced and tested in `backend/test/orgs.int.spec.ts`; the app has no editing UI for it yet. Operation held by #285.
+**Status:** Implemented in the API and the app for Admin and Fleet Admin. Operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.write.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet-edit.spec.ts`.
 
 ### REQ-SC-018: Fleet admin update
 
 While the user is a Fleet Admin, the system shall permit aircraft profile updates.
 
-**Status:** Partly implemented in the API: enforced and tested in `backend/test/orgs.int.spec.ts`; the app has no editing UI for it yet. Operation held by #285.
+**Status:** Implemented in the API and the app (aircraft editor with an organization selected; a refused, invalid or stale write leaves the device copy unchanged and shows an ERROR notice). Operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.write.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet-edit.spec.ts`.
 
 ### REQ-SC-019: Fleet admin deletion
 
 While the user is a Fleet Admin, the system shall permit aircraft profile deletion.
 
-**Status:** Partly implemented in the API: enforced and tested in `backend/test/orgs.int.spec.ts`; the app has no editing UI for it yet. Operation held by #285.
+**Status:** Implemented in the API and the app (delete with explicit confirmation; refused while flight plans use the aircraft). Operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.write.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet-edit.spec.ts`.
 
 ### REQ-SC-020: Member plan editing
 

@@ -42,6 +42,7 @@
       </AccordionSection>
 
       <AccordionSection
+        v-if="!workspaces.orgActive"
         title="Operating Cost"
         :summary="operatingCostSummary"
         :section-id="`${profileId}-operating-cost`"
@@ -113,7 +114,7 @@
         />
       </AccordionSection>
 
-      <AccordionSection title="Passenger Profiles" :section-id="`${profileId}-passengers`" :model-value="openSections.passengers" @update:model-value="openSections.passengers = $event">
+      <AccordionSection v-if="!workspaces.orgActive" title="Passenger Profiles" :section-id="`${profileId}-passengers`" :model-value="openSections.passengers" @update:model-value="openSections.passengers = $event">
         <PassengerProfilesSection v-model="passengerProfiles" :section-id="`${profileId}-passengers`" />
       </AccordionSection>
 
@@ -206,12 +207,14 @@ import { validPassengerProfile } from '../services/passenger-profile.validator'
 import ProfileStatusBadge from '../components/ProfileStatusBadge.vue'
 import { hasSourceUnitValues } from '../services/source-unit-labels'
 import { useUtcClock } from '@/shared/composables/useUtcClock'
+import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
 
 
 const route = useRoute()
 const router = useRouter()
 const fleetStore = useFleetStore()
+const workspaces = useWorkspaceStore()
 const now = useUtcClock()
 
 const profileId = computed(() => String(route.params.id ?? ''))
@@ -457,10 +460,14 @@ const saveButtonLabel = computed(() => {
 
 async function hydrate(): Promise<void> {
   loadError.value = null
-  if (fleetStore.fleetLoadState === 'LOADING' || fleetStore.profiles.length === 0) {
+  if (workspaces.orgActive && !workspaces.canEditFleet) {
+    loadError.value = 'Your role cannot edit organization aircraft.'
+    return
+  }
+  if (!workspaces.orgActive && (fleetStore.fleetLoadState === 'LOADING' || fleetStore.profiles.length === 0)) {
     await fleetStore.loadAll()
   }
-  const found = fleetStore.profiles.find((p) => p.id === profileId.value)
+  const found = (workspaces.orgActive ? workspaces.orgProfiles : fleetStore.profiles).find((p) => p.id === profileId.value)
   if (!found) {
     loadError.value = `Profile not found: ${profileId.value}`
     return
@@ -583,7 +590,12 @@ async function onSave(): Promise<void> {
       )
     }
 
-    if (source.value.status === 'verified') {
+    if (workspaces.orgActive) {
+      // Organization aircraft carry no operating cost or passenger names.
+      delete changes.costPerHour
+      delete changes.fuelCostIncluded
+      await workspaces.updateOrgAircraft(source.value.id, changes)
+    } else if (source.value.status === 'verified') {
       await fleetStore.editVerifiedProfile(source.value.id, changes)
     } else {
       await fleetStore.updateProfile(source.value.id, changes)
