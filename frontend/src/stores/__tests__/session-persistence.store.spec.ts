@@ -95,25 +95,25 @@ function loadProfile(profile: AircraftContext): void {
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('useSessionPersistenceStore — restoreSession()', () => {
-  it('returns null when localStorage is empty', () => {
+  it('returns null when localStorage is empty', async () => {
     const store = useSessionPersistenceStore()
-    expect(store.restoreSession()).toBeNull()
+    expect(await store.restoreSession()).toBeNull()
   })
 
-  it('returns null and clears storage when JSON is malformed', () => {
+  it('returns null and clears storage when JSON is malformed', async () => {
     localStorage.setItem('aerodash:session:payload', '{invalid json}')
     const store = useSessionPersistenceStore()
-    expect(store.restoreSession()).toBeNull()
+    expect(await store.restoreSession()).toBeNull()
     expect(localStorage.getItem('aerodash:session:payload')).toBeNull()
   })
 
-  it('drops payload, clears storage, and emits INFO notification when version is from a future build', () => {
+  it('drops payload, clears storage, and emits INFO notification when version is from a future build', async () => {
     localStorage.setItem(
       'aerodash:session:payload',
       JSON.stringify({ version: 99, aircraftId: 'x', activeCategory: 'Normal', stations: [], savedAt: new Date().toISOString() }),
     )
     const store = useSessionPersistenceStore()
-    expect(store.restoreSession()).toBeNull()
+    expect(await store.restoreSession()).toBeNull()
     expect(localStorage.getItem('aerodash:session:payload')).toBeNull()
 
     const dropped = store.consumeDropNotification()
@@ -126,13 +126,13 @@ describe('useSessionPersistenceStore — restoreSession()', () => {
     expect(store.consumeDropNotification()).toBeNull()
   })
 
-  it('drops payload, clears storage, and emits INFO notification when schema is missing required fields', () => {
+  it('drops payload, clears storage, and emits INFO notification when schema is missing required fields', async () => {
     localStorage.setItem(
       'aerodash:session:payload',
       JSON.stringify({ version: 1, aircraftId: 'x' }), // missing required fields
     )
     const store = useSessionPersistenceStore()
-    expect(store.restoreSession()).toBeNull()
+    expect(await store.restoreSession()).toBeNull()
     expect(localStorage.getItem('aerodash:session:payload')).toBeNull()
 
     const dropped = store.consumeDropNotification()
@@ -141,11 +141,11 @@ describe('useSessionPersistenceStore — restoreSession()', () => {
     expect(dropped!.reason).toBe('corrupt')
   })
 
-  it('clears any prior drop notification when restoring a valid payload', () => {
+  it('clears any prior drop notification when restoring a valid payload', async () => {
     // Seed a corrupt payload first so a drop is emitted.
     localStorage.setItem('aerodash:session:payload', '{not json')
     const store = useSessionPersistenceStore()
-    store.restoreSession()
+    await store.restoreSession()
     expect(store.lastDropNotification).not.toBeNull()
 
     // Now seed a valid payload; restore must clear the prior drop.
@@ -157,18 +157,18 @@ describe('useSessionPersistenceStore — restoreSession()', () => {
       savedAt: new Date().toISOString(),
     }
     localStorage.setItem('aerodash:session:payload', JSON.stringify(validPayload))
-    const restored = store.restoreSession()
+    const restored = await store.restoreSession()
     expect(restored).not.toBeNull()
     expect(store.lastDropNotification).toBeNull()
   })
 
-  it('emits no notification when localStorage is empty (clean session is not a drop)', () => {
+  it('emits no notification when localStorage is empty (clean session is not a drop)', async () => {
     const store = useSessionPersistenceStore()
-    expect(store.restoreSession()).toBeNull()
+    expect(await store.restoreSession()).toBeNull()
     expect(store.lastDropNotification).toBeNull()
   })
 
-  it('returns parsed payload when valid JSON with correct schema is stored', () => {
+  it('returns parsed payload when valid JSON with correct schema is stored', async () => {
     const payload = {
       version: 1 as const,
       aircraftId: 'aircraft-uuid-A',
@@ -179,7 +179,7 @@ describe('useSessionPersistenceStore — restoreSession()', () => {
     localStorage.setItem('aerodash:session:payload', JSON.stringify(payload))
 
     const store = useSessionPersistenceStore()
-    const restored = store.restoreSession()
+    const restored = await store.restoreSession()
 
     expect(restored).not.toBeNull()
     expect(restored!.aircraftId).toBe('aircraft-uuid-A')
@@ -189,7 +189,7 @@ describe('useSessionPersistenceStore — restoreSession()', () => {
     expect(restored!.version).toBe(1)
   })
 
-  it('does not remove valid payload from storage after restore', () => {
+  it('does not remove valid payload from storage after restore', async () => {
     const payload = {
       version: 1 as const,
       aircraftId: 'aircraft-uuid-A',
@@ -200,7 +200,7 @@ describe('useSessionPersistenceStore — restoreSession()', () => {
     localStorage.setItem('aerodash:session:payload', JSON.stringify(payload))
 
     const store = useSessionPersistenceStore()
-    store.restoreSession()
+    await store.restoreSession()
 
     expect(localStorage.getItem('aerodash:session:payload')).not.toBeNull()
   })
@@ -228,17 +228,17 @@ describe('useSessionPersistenceStore — saveSession()', () => {
     expect(Array.isArray(parsed.stations)).toBe(true)
   })
 
-  it('payload saved by saveSession() passes restoreSession() validation', () => {
+  it('payload saved by saveSession() passes restoreSession() validation', async () => {
     loadProfile(MOCK_PROFILE_A)
     const store = useSessionPersistenceStore()
     store.saveSession()
 
-    const restored = store.restoreSession()
+    const restored = await store.restoreSession()
     expect(restored).not.toBeNull()
     expect(restored!.aircraftId).toBe('aircraft-uuid-A')
   })
 
-  it('serialises station weights correctly', () => {
+  it('serialises station weights correctly', async () => {
     loadProfile(MOCK_PROFILE_A)
     const mbStore = useMassBalanceStore()
     mbStore.updateStationWeight(0, 75)
@@ -246,7 +246,7 @@ describe('useSessionPersistenceStore — saveSession()', () => {
     const store = useSessionPersistenceStore()
     store.saveSession()
 
-    const restored = store.restoreSession()
+    const restored = await store.restoreSession()
     expect(restored!.stations[0]!.weight).toBe(75)
     expect(restored!.stations[0]!.touched).toBe(true)
   })
@@ -289,7 +289,7 @@ describe('useSessionPersistenceStore — cancelPendingSave()', () => {
     mbStore.updateStationWeight(0, 90)
     await nextTick()
     vi.runAllTimers()
-    expect(store.restoreSession()!.stations[0]!.weight).toBe(90)
+    expect((await store.restoreSession())!.stations[0]!.weight).toBe(90)
 
     // Second edit schedules another save; cancel it before the timer fires.
     mbStore.updateStationWeight(0, 55)
@@ -298,7 +298,7 @@ describe('useSessionPersistenceStore — cancelPendingSave()', () => {
     vi.runAllTimers()
 
     // The cancelled save did not run (weight 55 not persisted) ...
-    const restored = store.restoreSession()
+    const restored = await store.restoreSession()
     expect(restored).not.toBeNull()
     expect(restored!.stations[0]!.weight).toBe(90)
     // ... and the key is still present for a Delete-All-Data sweep to clear.
@@ -337,7 +337,7 @@ describe('useSessionPersistenceStore — startWatching() debounced auto-save', (
     await nextTick()
     vi.runAllTimers()
 
-    const restored = store.restoreSession()
+    const restored = await store.restoreSession()
     expect(restored).not.toBeNull()
     expect(restored!.stations[0]!.weight).toBe(90)
   })
@@ -352,7 +352,7 @@ describe('useSessionPersistenceStore — startWatching() debounced auto-save', (
     await nextTick()
     window.dispatchEvent(new Event('pagehide'))
 
-    expect(store.restoreSession()!.stations[0]!.weight).toBe(95)
+    expect((await store.restoreSession())!.stations[0]!.weight).toBe(95)
     store.$dispose()
   })
 
@@ -440,7 +440,7 @@ describe('useSessionPersistenceStore — startWatching() idempotency', () => {
 })
 
 describe('useSessionPersistenceStore — round-trip save → restore', () => {
-  it('restores all station fields correctly after a full save/restore cycle', () => {
+  it('restores all station fields correctly after a full save/restore cycle', async () => {
     loadProfile(MOCK_PROFILE_A)
     const mbStore = useMassBalanceStore()
     mbStore.updateStationWeight(0, 85)
@@ -449,7 +449,7 @@ describe('useSessionPersistenceStore — round-trip save → restore', () => {
     store.saveSession()
 
     // Simulate a fresh page load: read from localStorage
-    const restored = store.restoreSession()
+    const restored = await store.restoreSession()
 
     expect(restored).not.toBeNull()
     expect(restored!.version).toBe(1)

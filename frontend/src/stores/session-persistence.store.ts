@@ -29,6 +29,7 @@ import {
 } from '@/core/domain/session.schema'
 import { migrateSessionPayload } from '@/core/logic/session-migrations'
 import { useNotificationsStore } from '@/stores/notifications.store'
+import { INTEGRITY_FIELD, inspect, seal } from '@/shared/storage/at-rest-integrity'
 
 
 const STORAGE_KEY = 'aerodash:session:payload' as const
@@ -40,6 +41,7 @@ const DEBOUNCE_MS = 300
 export type SessionDropReason =
   | 'unsupported-future-version'
   | 'corrupt'
+  | 'tampered'
 
 /**
  * One-shot notification emitted when the persisted session payload could not
@@ -63,13 +65,15 @@ function buildDropNotification(
     reason === 'unsupported-future-version'
       ? `Saved preflight data was created by a newer app build (v${storedVersion}). ` +
         `Update the app to restore it; this build (v${CURRENT_SESSION_PAYLOAD_VERSION}) cannot read it safely.`
-      : `Saved preflight data could not be restored — the stored payload was corrupt. A fresh session was started.`
+      : reason === 'tampered'
+        ? `Saved preflight data did not match its integrity seal and was not restored — it was changed outside the app. A fresh session was started.`
+        : `Saved preflight data could not be restored — the stored payload was corrupt. A fresh session was started.`
   return { severity: 'INFO', code: 'INFO-SYS-001', reason, message, storedVersion }
 }
 
 function sameContent(stored: string, next: SessionPayload): boolean {
   try {
-    const { savedAt: _a, ...old } = JSON.parse(stored) as SessionPayload
+    const { savedAt: _a, [INTEGRITY_FIELD]: _i, ...old } = JSON.parse(stored) as SessionPayload & { integrity?: string }
     const { savedAt: _b, ...fresh } = next
     return JSON.stringify(old) === JSON.stringify(fresh)
   } catch {
@@ -130,10 +134,23 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
       // demo) keeps the stored bytes, including `savedAt`, untouched.
       const stored = localStorage.getItem(STORAGE_KEY)
       if (stored !== null && sameContent(stored, payload)) return
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+      const text = JSON.stringify(payload)
+      localStorage.setItem(STORAGE_KEY, text)
+      // Written first so a page-hide flush cannot lose it; the seal follows once WebCrypto answers.
+      void sealStored(text)
     } catch {
       // Storage quota exceeded or unavailable — fail silently; the pilot can
       // still operate, they just lose auto-save for this session.
+    }
+  }
+
+  /** Adds the integrity seal unless a newer save replaced the text meanwhile. */
+  async function sealStored(written: string): Promise<void> {
+    try {
+      const sealed = await seal(JSON.parse(written) as object)
+      if (localStorage.getItem(STORAGE_KEY) === written) localStorage.setItem(STORAGE_KEY, JSON.stringify(sealed))
+    } catch {
+      // Unsealed payloads still restore; sealing is best-effort like the save itself.
     }
   }
 
@@ -279,7 +296,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
    *  - The stored payload fails migration / Zod validation. Storage is
    *    cleared and a `corrupt` drop notification is emitted.
    */
-  function restoreSession(): SessionPayload | null {
+  async function restoreSession(): Promise<SessionPayload | null> {
     lastDropNotification.value = null
     publishDrop(null)
 
@@ -307,7 +324,14 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
       return null
     }
 
-    const outcome = migrateSessionPayload(parsed)
+    const { state, body } = await inspect(parsed)
+    if (state === 'tampered') {
+      clearSession()
+      lastDropNotification.value = buildDropNotification('tampered', 0)
+      publishDrop(lastDropNotification.value)
+      return null
+    }
+    const outcome = migrateSessionPayload(body)
 
     if (outcome.kind === 'migrated') {
       return outcome.payload

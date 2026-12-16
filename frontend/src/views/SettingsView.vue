@@ -2,13 +2,16 @@
 import { computed } from 'vue'
 import { useAuthStore, type AuthStatus } from '@/modules/sync/auth.store'
 import { useWorkspaceStore } from '@/modules/sync/workspace.store'
+import { useSigningStore } from '@/modules/sync/signing.store'
 
 const auth = useAuthStore()
 const workspaces = useWorkspaceStore()
+const signing = useSigningStore()
 
 function signOut(): void {
   auth.signOut()
   workspaces.forgetOrganizationData()
+  signing.forget()
 }
 
 const STATUS_TEXT: Record<AuthStatus, string> = {

@@ -101,22 +101,37 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * Authenticated read of the sync API. Rejects when signed out or the API is unavailable; a 401
+   * Authenticated call of the sync API. Rejects when signed out or the API is unavailable; a 401
    * ends the session like any other expired sign-in.
    */
-  async function apiGet<T>(path: string): Promise<T> {
+  async function apiRequest(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<Response> {
     const api = getSyncApiUrl()
     if (!api || !tokens) throw new Error('not signed in')
     const res = await fetch(`${api}${path}`, {
+      method,
       credentials: 'omit',
-      headers: { authorization: `Bearer ${tokens.accessToken}` },
+      headers: {
+        authorization: `Bearer ${tokens.accessToken}`,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
     if (res.status === 401) {
       clear('expired')
       throw new Error('sign-in expired')
     }
+    return res
+  }
+
+  async function apiGet<T>(path: string): Promise<T> {
+    const res = await apiRequest('GET', path)
     if (!res.ok) throw new Error(`request failed: ${res.status}`)
     return (await res.json()) as T
+  }
+
+  /** Resolves with the HTTP status so callers can treat 409 (already registered) as success. */
+  async function apiSend(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<number> {
+    return (await apiRequest(method, path, body)).status
   }
 
   function fail(err: unknown): void {
@@ -130,5 +145,5 @@ export const useAuthStore = defineStore('auth', () => {
     errorCode.value = null
   }
 
-  return { status, account, errorCode, enabled, signIn, handleCallback, signOut, apiGet }
+  return { status, account, errorCode, enabled, signIn, handleCallback, signOut, apiGet, apiSend }
 })

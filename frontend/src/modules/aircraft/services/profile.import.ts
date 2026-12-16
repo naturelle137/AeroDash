@@ -23,6 +23,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import { migrateProfileDocument, CURRENT_PROFILE_SCHEMA_VERSION, type ProfileMigrationOptions } from '@/core/logic/profile-migrations'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
+import { checkExchangeSignature, signExchange, type SignatureCheck, type TrustedSigningKey } from '@/modules/sync/signed-exchange'
 
 
 /**
@@ -301,4 +302,51 @@ export function downloadProfileAsJson(
   anchor.click()
   document.body.removeChild(anchor)
   URL.revokeObjectURL(url)
+}
+
+export interface VerifiedImport {
+  readonly profile: AircraftProfile
+  readonly signature: SignatureCheck
+}
+
+/**
+ * Import that authenticates the file's origin first. A signature that fails, or that no trusted
+ * organization key vouches for, always refuses the file. An unsigned file is refused when
+ * `requireSigned` is set (the verified flow) and otherwise imported like any local draft.
+ * The result is a draft either way: a valid signature never marks a profile verified.
+ */
+export async function importVerifiedProfileFromJson(
+  jsonText: string,
+  trusted: readonly TrustedSigningKey[],
+  requireSigned: boolean,
+  options?: ProfileMigrationOptions,
+): Promise<VerifiedImport> {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(jsonText)
+  } catch (err) {
+    throw new ImportError('Invalid JSON: could not parse exchange file', err)
+  }
+  const signature = await checkExchangeSignature(parsed, trusted)
+  if (signature.status === 'invalid') {
+    throw new ImportError(`Import refused: the signature is invalid (${signature.reason}).`)
+  }
+  if (signature.status === 'untrusted') {
+    throw new ImportError('Import refused: the file is signed by a key none of your organizations trusts.')
+  }
+  if (signature.status === 'unsigned' && requireSigned) {
+    throw new ImportError('Import refused: the file is not signed by a trusted organization signer.')
+  }
+  return { profile: importProfileFromJson(jsonText, options), signature }
+}
+
+/** Exchange file with a detached signature by the caller's organization signing key. */
+export async function exportSignedProfileToJson(
+  profile: AircraftProfile,
+  privateKey: CryptoKey,
+  publicKey: string,
+  options: ExportProfileOptions = {},
+): Promise<string> {
+  const envelope: ExchangeEnvelope = JSON.parse(exportProfileToJson(profile, options)) as ExchangeEnvelope
+  return JSON.stringify(await signExchange(envelope, privateKey, publicKey), null, 2)
 }

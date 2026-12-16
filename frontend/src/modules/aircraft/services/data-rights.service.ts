@@ -17,6 +17,8 @@
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { fleetRepository, DB_NAME, type MigrationDiagnostic } from './fleet.repository'
 import { clearSigningKey } from '@/modules/training/key-store'
+import { clearDeviceSigner } from '@/modules/sync/signing.store'
+import { clearIntegrityKey } from '@/shared/storage/at-rest-integrity'
 
 
 // ─── Storage keys cleared by Delete-All-Data ──────────────────────────────
@@ -168,6 +170,13 @@ export async function wipeAllLocalData(): Promise<WipeReport> {
     await clearSigningKey()
   } catch (err) {
     failures.push({ store: 'indexeddb', key: 'training signing key', detail: err instanceof Error ? err.message : 'IndexedDB clear failed' })
+  }
+
+  try {
+    await clearIntegrityKey()
+    await clearDeviceSigner()
+  } catch (err) {
+    failures.push({ store: 'indexeddb', key: 'integrity and signing keys', detail: err instanceof Error ? err.message : 'IndexedDB clear failed' })
   }
 
   const local = clearPrefixedKeys('localStorage', failures)
