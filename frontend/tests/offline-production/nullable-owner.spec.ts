@@ -6,7 +6,15 @@ test('ownerless wizard creation and legacy exchange persist through cached offli
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+  /** Stored profiles without the at-rest seal; every stored row must carry one (REQ-SC-038). */
   async function rows() {
+    const stored = await storedRows()
+    return stored.map(({ integrity, ...profile }) => {
+      expect(integrity, `at-rest seal of ${String(profile.registration)}`).toMatch(/^[0-9a-f]{64}$/)
+      return profile
+    })
+  }
+  async function storedRows() {
     return page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('aerodash-fleet', 2)
