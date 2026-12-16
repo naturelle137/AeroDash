@@ -49,7 +49,7 @@ function failure(status: number, data: unknown): ShareError {
   return new ShareError(code, MESSAGES[code]!)
 }
 
-async function call(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; data: unknown }> {
+async function call(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; data: unknown }> {
   try {
     return await useAuthStore().apiCall(method, path, body)
   } catch {
