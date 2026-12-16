@@ -105,7 +105,7 @@ export const useAuthStore = defineStore('auth', () => {
    * to interpret; a 401 ends the session like any other expired sign-in. Rejects when signed out
    * or the API is unreachable.
    */
-  async function apiCall(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; data: unknown }> {
+  async function apiCall(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; data: unknown }> {
     const api = getSyncApiUrl()
     if (!api || !tokens) throw new Error('not signed in')
     const res = await fetch(`${api}${path}`, {

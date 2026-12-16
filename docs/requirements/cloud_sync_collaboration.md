@@ -4,7 +4,7 @@
 
 The shipped app is frontend-only. REQ-SC-007/008/015 cover existing local
 aircraft JSON export, validated import and invalid-file rejection. REQ-SC-014 covers the local Flight Preparation JSON export. The backend API enforces organizations, roles and workspace isolation
-(REQ-SC-004, 010-013, 016-020) and the app shows organization aircraft read-only; operation is held.
+(REQ-SC-004, 010-013, 016-020) and the app shows organization aircraft read-only and lets users create organizations and Admins manage members; operation is held.
 Offline-first polling sync of the personal fleet and the organization fleet is implemented for development
 (REQ-SC-002, 009, 036-041). Share-Code requirements describe future behavior; schema `shareCode`
 does not implement network sharing.
@@ -45,7 +45,7 @@ The system shall give the user full access to their Personal Workspace.
 
 While the user is an Org Admin, the system shall permit management of organization users.
 
-**Status:** Implemented in the API (Admin manages members; last admin is protected). The app has no member-management UI yet. Tests: `backend/test/orgs.int.spec.ts`. Operation held by #285.
+**Status:** Implemented in development. The API lets an Admin manage members and protects the last Admin; the Settings view lets a signed-in user create an organization (becoming its Admin) and lets an Admin list members, add one by email address, change roles (Admin / Fleet Admin / Member) and remove members. The API's last-Admin refusal and 403/404/network errors show a message and leave the list unchanged. Non-Admins see no member controls (UI only; the server decides). Absent while `VITE_SYNC_API_URL` is unset. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/org-admin.service.spec.ts`, `frontend/src/modules/sync/OrganizationPanel.spec.ts`, `frontend/tests/sync-e2e/org-admin.spec.ts`. Operation held by #285.
 
 ### REQ-SC-005: Share-Code Generation
 
