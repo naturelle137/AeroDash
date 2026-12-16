@@ -33,6 +33,7 @@ describe('migrations', () => {
       '0001_instance_meta.sql',
       '0002_users_workspaces.sql',
       '0003_organizations.sql',
+      '0004_signing_keys.sql',
     ])
   })
 })
