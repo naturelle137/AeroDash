@@ -3,6 +3,14 @@
 - **Status:** Accepted engineering prerequisite, subject to one independent review and merge.
 - **Date:** 2026-11-17
 - **Owner:** CTO (engineering gate and evidence intake).
+- **Amended:** 2026-12-14 by [ADR-017](017-backend-sync-architecture.md): the hold is split into development and operation.
+
+## Gate split (ADR-017)
+
+- **Development is released.** Backend, OIDC, sync and Share-Code code may be built, merged and tested in development and CI with synthetic data only. Production frontend builds keep sync disabled while `VITE_SYNC_API_URL` is unset.
+- **Operation stays held.** Deploying a backend, creating provider accounts, publishing endpoints or enabling sync for real users waits for the CEO's decision on the processing/deployment record in ADR-017 and the open #285 evidence below.
+
+The sections below describe the original hold; read "implementation" in them as "operation".
 
 ## Decision and limits
 

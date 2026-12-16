@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import MassBalanceView from '@/modules/mass-balance/views/MassBalanceView.vue'
+import { useAuthStore } from '@/modules/sync/auth.store'
 import FleetManagementView from '@/modules/aircraft/views/FleetManagementView.vue'
 
 const router = createRouter({
@@ -67,6 +68,17 @@ const router = createRouter({
       path: '/privacy',
       name: 'privacy',
       component: () => import('@/views/PrivacyView.vue'),
+    },
+    {
+      path: '/settings',
+      name: 'settings',
+      component: () => import('@/views/SettingsView.vue'),
+      beforeEnter: () => (useAuthStore().enabled ? true : { name: 'home' }),
+    },
+    {
+      path: '/auth/callback',
+      name: 'auth-callback',
+      component: () => import('@/modules/sync/AuthCallbackView.vue'),
     },
     {
       path: '/contribute',

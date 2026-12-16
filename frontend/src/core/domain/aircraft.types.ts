@@ -7,7 +7,7 @@
 
 // Re-export the canonical AircraftProfile aggregate-root type from the Zod schema.
 // All runtime validation of stored profiles must use AircraftProfileSchema.
-export type { AircraftProfile } from '../adapters/aircraft.schema'
+export type { AircraftProfile } from '@aerodash/schema/aircraft-schema'
 
 export interface EnvelopePoint {
   armOrMoment: number
@@ -45,10 +45,9 @@ export interface BatteryPackDefinition {
   chemistry?: string
 }
 
-export const STATION_KINDS = ['occupant', 'baggage', 'fuel'] as const
-export const OCCUPANCY_REQUIREMENTS = ['required', 'optional'] as const
-export type OccupancyRequirement = (typeof OCCUPANCY_REQUIREMENTS)[number]
-export type StationKind = (typeof STATION_KINDS)[number]
+export { STATION_KINDS, OCCUPANCY_REQUIREMENTS } from '@aerodash/schema/aircraft-constants'
+import type { OccupancyRequirement, StationKind } from '@aerodash/schema/aircraft-constants'
+export type { OccupancyRequirement, StationKind }
 
 export interface LoadPointDefinition {
   name: string

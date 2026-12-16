@@ -122,17 +122,17 @@ The system shall store per-aircraft wind limits for each applicable component (M
 
 **Status:** Implemented. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/src/core/logic/profile-migrations.spec.ts`.
 
-### REQ-AD-018: Share-Code Storage
+### REQ-AD-018: Share-Code Secrecy
 
-When the user creates a share code for an aircraft, the system shall store the share-code in the aircraft profile.
+When the user publishes an aircraft by share code, the system shall show the code once, keep the aircraft profile's `shareCode` null, and list active shares for revocation in the Fleet view.
 
-**Status:** Partial. Storage of a share code is tested in `frontend/src/core/adapters/aircraft.schema.spec.ts`; no user flow creates share codes while synchronization is unimplemented.
+**Status:** Implemented in development (ADR-017). The code is a bearer secret that exports and backups would copy, so the profile does not keep it; the server stores only its SHA-256. Tests: `frontend/src/modules/aircraft/components/ShareCodePanel.spec.ts`, `backend/test/share.int.spec.ts`, `frontend/tests/sync-e2e/share-code.spec.ts`, `frontend/src/core/adapters/aircraft.schema.spec.ts`. Absent while `VITE_SYNC_API_URL` is unset; operation held by #285.
 
 ### REQ-AD-019: Owner Identifier Storage
 
-While synchronization is unimplemented, the system shall persist `ownerId: null` for a new local profile without a supplied owner value.
+The system shall persist `ownerId: null` for a new local profile without a supplied owner value and shall store the workspace id assigned by the server in a synchronized profile.
 
-**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/fleet.store.spec.ts`, `frontend/src/modules/aircraft/__tests__/IdentitySection.spec.ts`.
+**Status:** Implemented. The server assigns the workspace id on every synchronized write; it never grants access. Tests: `frontend/src/modules/aircraft/__tests__/fleet.store.spec.ts`, `frontend/src/modules/aircraft/__tests__/IdentitySection.spec.ts`, `backend/test/sync.int.spec.ts`.
 
 ### REQ-AD-020: Powertrain Discriminator
 

@@ -2,7 +2,15 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
+/** Stored profiles without the at-rest seal; every stored row must carry one (REQ-SC-044). */
 async function rows(page: Page) {
+  const stored = await storedRows(page) as Record<string, unknown>[]
+  return stored.map(({ integrity, ...profile }) => {
+    expect(integrity, `at-rest seal of ${String(profile.registration)}`).toMatch(/^[0-9a-f]{64}$/)
+    return profile
+  })
+}
+async function storedRows(page: Page) {
   return page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('aerodash-fleet', 2)

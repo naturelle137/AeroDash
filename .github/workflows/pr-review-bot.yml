@@ -87,7 +87,7 @@ jobs:
       # already reviewed this exact commit (idempotency across firings).
       - name: Resolve PR & gate readiness
         id: gate
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
           GATING_WORKFLOWS: ${{ env.GATING_WORKFLOWS }}
         with:
@@ -170,7 +170,7 @@ jobs:
 
       - name: Checkout PR head
         if: ${{ steps.gate.outputs.proceed == 'true' && steps.guard.outputs.configured == 'true' }}
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # workflow_run does not auto-checkout the PR ref — pin to the exact
           # head SHA we verified above (not the branch, which can advance).
@@ -179,7 +179,7 @@ jobs:
 
       - name: Review with Claude Code
         if: ${{ steps.gate.outputs.proceed == 'true' && steps.guard.outputs.configured == 'true' }}
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # API-key alternative: anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}

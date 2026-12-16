@@ -21,6 +21,11 @@ import {
 } from '@/modules/mass-balance/data/occupant-presets'
 import { mapFleetProfileToContext } from '@/modules/mass-balance/services/fleet-profile.mapper'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
+import { useWorkspaceStore } from '@/modules/sync/workspace.store'
+import { useAuthStore } from '@/modules/sync/auth.store'
+import { getSyncApiUrl } from '@/shared/sync/sync-config'
+import FlightPlansPanel, { type OpenOutcome } from '@/modules/sync/FlightPlansPanel.vue'
+import { buildPlanData, checkReopen, type FlightPlanRecord } from '@/modules/sync/flight-plan.service'
 import { useActiveAircraftStore } from '@/modules/aircraft/stores/active-aircraft.store'
 import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
@@ -97,6 +102,11 @@ const fuelPlanning = useFuelPlanning()
 const electricPlanning = useElectricPlanning()
 const annotationStore = useAnnotationStore()
 const fleetStore = useFleetStore()
+const workspaces = useWorkspaceStore()
+/** The aircraft the pilot can pick: the selected organization's fleet, else the local fleet. */
+const fleetProfiles = computed<AircraftProfile[]>(() =>
+  workspaces.orgActive ? workspaces.orgProfiles : fleetStore.profiles,
+)
 const activeAircraftStore = useActiveAircraftStore()
 const sessionPersistenceStore = useSessionPersistenceStore()
 function isOccupantStation(index: number): boolean {
@@ -112,7 +122,7 @@ const mbSource = computed(() => ({
       state: store.uiState,
       ready: fleetStore.fleetLoadState === 'READY' && !pendingSelection.value,
       aircraft: store.aircraft,
-      profile: fleetStore.profiles.find(p => p.id === store.aircraft?.id) ?? null,
+      profile: fleetProfiles.value.find(p => p.id === store.aircraft?.id) ?? null,
       category: store.activeCategoryDef,
       stations: store.availableStations,
       result: store.lastResult,
@@ -132,10 +142,10 @@ const router = useRouter()
 const isFleetLoading = computed(() => fleetStore.fleetLoadState === 'LOADING')
 const isFleetError = computed(() => fleetStore.fleetLoadState === 'ERROR')
 const hasFleet = computed(
-  () => fleetStore.fleetLoadState === 'READY' && fleetStore.profiles.length > 0,
+  () => fleetStore.fleetLoadState === 'READY' && fleetProfiles.value.length > 0,
 )
 const isFleetEmpty = computed(
-  () => fleetStore.fleetLoadState === 'READY' && fleetStore.profiles.length === 0,
+  () => fleetStore.fleetLoadState === 'READY' && fleetProfiles.value.length === 0,
 )
 
 // Draft-aware aircraft picker. The legacy alphabetical-only
@@ -171,17 +181,17 @@ function isExpiredVerified(profile: AircraftProfile): boolean {
 const lastUsedProfile = computed<AircraftProfile | null>(() => {
   const id = activeAircraftStore.activeProfile?.id
   if (!id) return null
-  return fleetStore.profiles.find((p) => p.id === id) ?? null
+  return fleetProfiles.value.find((p) => p.id === id) ?? null
 })
 
 /** Verified fleet profiles, alphabetical by registration. */
 const verifiedProfiles = computed(() =>
-  fleetStore.profiles.filter((p) => p.status === 'verified').sort(byRegistration),
+  fleetProfiles.value.filter((p) => p.status === 'verified').sort(byRegistration),
 )
 
 /** Draft fleet profiles, alphabetical by registration. */
 const draftProfiles = computed(() =>
-  fleetStore.profiles.filter((p) => p.status === 'draft').sort(byRegistration),
+  fleetProfiles.value.filter((p) => p.status === 'draft').sort(byRegistration),
 )
 
 /** Option label — keeps the `[Draft]` suffix the E2E suite asserts on; an expired Verified profile is marked `[Expired]`. */
@@ -222,9 +232,9 @@ const selectedAircraftId = computed<string>(() => {
  * A restored session payload held back until its (expired/draft) profile is
  * acknowledged. Applied on confirm; discarded — with the stale session — on cancel.
  */
-const pendingRestoredPayload = ref<ReturnType<
+const pendingRestoredPayload = ref<Awaited<ReturnType<
   typeof sessionPersistenceStore.restoreSession
-> | null>(null)
+>> | null>(null)
 
 /** Reason a profile must be gated before load, or null when it may load directly. */
 function guardReasonFor(profile: AircraftProfile): PendingReason | null {
@@ -467,7 +477,7 @@ async function runFleetLoad(): Promise<void> {
 onMounted(async () => {
   // Only auto-load on the first mount (initial LOADING state). If a previous
   // attempt errored, let the pilot retry explicitly via the Retry button.
-  if (fleetStore.fleetLoadState === 'LOADING' && fleetStore.profiles.length === 0) {
+  if (fleetStore.fleetLoadState === 'LOADING' && fleetProfiles.value.length === 0) {
     await runFleetLoad()
   }
 
@@ -487,9 +497,9 @@ onMounted(async () => {
       // Full-reload path: attempt to restore the pilot's last session from
       // localStorage. An invalid/stale payload has already been cleared by
       // `restoreSession()`, so a null result means "start clean".
-      const payload = sessionPersistenceStore.restoreSession()
+      const payload = await sessionPersistenceStore.restoreSession()
       if (payload) {
-        const fleetProfile = fleetStore.profiles.find((p) => p.id === payload.aircraftId)
+        const fleetProfile = fleetProfiles.value.find((p) => p.id === payload.aircraftId)
         if (!fleetProfile) {
           // Aircraft no longer in the fleet (deleted between sessions) —
           // discard the payload so it doesn't haunt future reloads.
@@ -851,6 +861,78 @@ function onImportHandover(text: string): void {
     text: 'Imported an unreviewed handover (saved ' + parsed.file.exportedAt + '). Not approved by any instructor. Check and verify every value; acknowledgements were not imported.',
   }
 }
+// ─── Own flight plans in the organization workspace ────────────────────────
+const authStore = useAuthStore()
+/** Plans exist only with sync built in, a signed-in session and an organization selected. */
+const plansAvailable = computed(() => getSyncApiUrl() !== null && authStore.status === 'signed-in' && workspaces.orgActive && !store.isDemoActive)
+
+function planAircraftLabel(aircraftId: string): string | null {
+  return fleetProfiles.value.find((p) => p.id === aircraftId)?.registration ?? null
+}
+
+function loadedLayout() {
+  const aircraft = store.aircraft!
+  return {
+    registration: aircraft.registration,
+    stations: store.stations.map((s) => ({ name: s.name, unit: aircraft.loadPoints[s.index]?.unit || aircraft.sourceUnit })),
+    categories: aircraft.certificationCategories.map((c) => c.category),
+  }
+}
+
+async function buildFlightPlan() {
+  const aircraft = store.aircraft
+  const profile = mbSource.value.profile
+  if (!aircraft || !store.activeCategory || !profile) return { error: 'Load an organization aircraft first.' }
+  try {
+    const data = await buildPlanData({
+      aircraft: { registration: aircraft.registration },
+      massBalance: {
+        activeCategory: store.activeCategory,
+        stations: store.stations.map((s) => ({ name: s.name, unit: aircraft.loadPoints[s.index]?.unit || aircraft.sourceUnit, weight: s.weight, touched: s.touched })),
+      },
+      entries: flightPrepDraft.snapshotEntries(),
+    }, profile)
+    return { aircraftId: aircraft.id, data }
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'The entries could not be saved.' }
+  }
+}
+
+/** Opens a stored plan: entries only, then everything is calculated again from the aircraft data held now. */
+async function openFlightPlan(record: FlightPlanRecord): Promise<OpenOutcome> {
+  const blocked = (message: string): OpenOutcome => ({ kind: 'blocked', message })
+  if (store.isDemoActive) return blocked('Leave the demo first. The plan was not opened.')
+  const profile = fleetProfiles.value.find((p) => p.id === record.aircraftId) ?? null
+  if (!profile) {
+    const missing = await checkReopen(record, null)
+    return blocked(missing.kind === 'blocked' ? missing.message : 'The aircraft of this plan is not in the fleet.')
+  }
+  if (store.aircraft?.id !== profile.id) {
+    // A draft or expired profile needs the pilot's own acknowledgement, which a plan must not bypass.
+    if (guardReasonFor(profile)) return blocked(`Select ${profile.registration} and acknowledge its status first, then open the plan. The plan was not opened.`)
+    loadSelectedProfile(profile)
+    await nextTick()
+    await nextTick()
+  }
+  if (!store.aircraft || store.aircraft.id !== profile.id || !store.activeCategory) return blocked(`${profile.registration} could not be loaded. The plan was not opened.`)
+  const check = await checkReopen(record, { ...loadedLayout(), profile })
+  if (check.kind === 'blocked') return blocked(check.message)
+  const { data } = check
+  store.applyRestoredSession({
+    version: 1,
+    aircraftId: profile.id,
+    activeCategory: data.massBalance.activeCategory,
+    stations: data.massBalance.stations.map((st, index) => ({ index, weight: st.weight, touched: st.touched, verified: false, imported: st.touched || st.weight > 0 })),
+    savedAt: new Date().toISOString(),
+  })
+  flightPrepDraft.applyEntries(data.entries)
+  newPreparation.value?.dismiss()
+  const common = 'Results are calculated again from these entries; nothing was stored as a result. Check and verify every value.'
+  return check.kind === 'changed'
+    ? { kind: 'changed', message: `The aircraft data of ${profile.registration} changed since this plan was saved. The plan was opened with the current data, so results may differ from before. ${common}` }
+    : { kind: 'opened', message: `Opened with the current aircraft data of ${profile.registration}. ${common}` }
+}
+
 // ─── Instructor counter-sign ───────────────────────────────────────────────
 const trainingStore = useTrainingStore()
 const planBlocker = computed(() => {
@@ -1149,7 +1231,7 @@ function onAircraftSelected(event: Event): void {
   }
   catalogueError.value = null
 
-  const fleetProfile = fleetStore.profiles.find((a) => a.id === id)
+  const fleetProfile = fleetProfiles.value.find((a) => a.id === id)
   if (!fleetProfile) return
 
   // A Draft, or a Verified profile whose sign-off has expired, must not be
@@ -1331,6 +1413,16 @@ function onStartDemo(): void {
       </span>
     </div>
 
+    <FlightPlansPanel
+      v-if="plansAvailable && workspaces.active && !store.isDemoActive"
+      :workspace-id="workspaces.active.id"
+      :workspace-name="workspaces.active.name"
+      :aircraft-label="planAircraftLabel"
+      :gate="gateExport"
+      :build="buildFlightPlan"
+      :open="openFlightPlan"
+    />
+
     <AdvancedSection v-if="!store.isDemoActive" summary="Export and hand over">
     <section class="local-export" aria-label="Local preparation export">
       <button type="button" data-testid="flight-prep-export" @click="gateExport(exportFlightPreparation, 'The JSON export')">Export preparation as JSON</button>
@@ -1452,11 +1544,14 @@ function onStartDemo(): void {
         class="fleet-empty"
         aria-label="No aircraft in fleet"
       >
-        <p class="fleet-empty__text">
+        <p v-if="workspaces.orgActive" class="fleet-empty__text">
+          This organization has no aircraft on this device.
+        </p>
+        <p v-else class="fleet-empty__text">
           No aircraft in your fleet yet. Add your first aircraft to start Mass &amp; Balance
           planning.
         </p>
-        <button type="button" class="fleet-empty__cta" @click="onAddAircraft">
+        <button v-if="!workspaces.orgActive" type="button" class="fleet-empty__cta" @click="onAddAircraft">
           + Add Aircraft
         </button>
       </section>

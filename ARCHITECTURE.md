@@ -21,7 +21,9 @@ flowchart LR
 | P2 | `frontend/src/modules/` | Aircraft and preparation features, stores and input/output adapters |
 | P3 | `frontend/src/shared/`, global `stores/`, `plugins/`, `router/`, app views | Navigation, shared components and application services |
 
-P1 imports only core, standard-library APIs and Zod. It returns typed results; upper layers render warnings and enforce acknowledgement. P2 must not depend on shell implementations. See [dependency isolation](docs/architecture/adr/314-DEV-dependency-isolation.md) and [contributor rules](AGENTS.md).
+P1 imports only core, standard-library APIs and Zod. It returns typed results; upper layers render warnings and enforce acknowledgement. P2 must not depend on shell implementations. The canonical `AircraftProfileSchema` and the unit/fuel constants it needs live in the workspace package `packages/schema` (`@aerodash/schema`), imported by the frontend (through re-exporting P1 modules) and by `backend/`; there is no second schema. The backend is not deployed and sync stays disabled in the public build; see [backend/README.md](backend/README.md).
+
+See [dependency isolation](docs/architecture/adr/314-DEV-dependency-isolation.md) and [contributor rules](AGENTS.md).
 
 ## Local profiles and preparation
 
@@ -147,7 +149,7 @@ typed entries for offline exchange. It is editable by anyone, has no approval or
 verification fields, and imports only into the already loaded aircraft with the
 same registration, stations and category. Import validates before applying,
 marks every value unverified and does not restore acknowledgements. Accounts,
-organization roles and remote sharing remain future scope (#285, #286).
+organization roles and remote sharing remain future scope (ADR-017, #286).
 
 ### Instructor counter-sign
 
@@ -171,7 +173,7 @@ value taken straight from a METAR therefore blocks submission and approval.
 
 [PWA lifecycle](docs/architecture/adr/316-pwa-update-lifecycle.md) permits silent updates only for a classified cold start; active-session updates need consent. A failed session-storage check uses the consent path. Online minimum-safe-version checking can block unsafe versions; offline use cannot obtain a fresh remote safety verdict.
 
-The app exposes local data erasure/export and a [contribution handoff](docs/architecture/adr/013-in-app-contribution-intake.md) to GitHub. Cloud/OIDC/organization sync is future scope and must pass the [pre-sync engineering gate](docs/architecture/adr/014-pre-sync-privacy-gate.md) before implementation. No fake API endpoint contract is published for unimplemented services.
+The app exposes local data erasure/export and a [contribution handoff](docs/architecture/adr/013-in-app-contribution-intake.md) to GitHub. Cloud/OIDC/organization sync is future scope, designed in [ADR-017](docs/architecture/adr/017-backend-sync-architecture.md). Development with synthetic data is released; operation must pass the [pre-sync engineering gate](docs/architecture/adr/014-pre-sync-privacy-gate.md). No fake API endpoint contract is published for unimplemented services.
 
 Editable handover files include each station unit and reject profiles with different station names or units before applying any entries. Exchange objects reject unknown fields at every level; older files without units are not accepted.
 

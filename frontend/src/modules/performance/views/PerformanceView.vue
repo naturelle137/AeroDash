@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
+import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
@@ -15,9 +16,12 @@ import { massSourceFromText } from '../services/poh-inspection'
 import { numericInputCode } from '@/core/logic/input-validation-code'
 
 const fleet = useFleetStore()
+const workspaces = useWorkspaceStore()
+/** The selected organization's fleet, else the local fleet. */
+const profiles = computed(() => (workspaces.orgActive ? workspaces.orgProfiles : fleet.profiles))
 const selectedId = ref('')
 const mass = ref('')
-const profile = computed(() => fleet.profiles.find((item) => item.id === selectedId.value) ?? null)
+const profile = computed(() => profiles.value.find((item) => item.id === selectedId.value) ?? null)
 // The standalone lookup applies one entered mass to both groups; Flight Prep uses current masses.
 const step = usePerformanceStep(() => {
   const source = massSourceFromText(mass.value, 'entered lookup mass')
@@ -52,11 +56,11 @@ onMounted(() => fleet.loadAll())
         <div class="help-row"><label for="performance-aircraft">Aircraft profile</label><InfoPopover term="performanceProfile" /></div>
         <select id="performance-aircraft" v-model="selectedId">
           <option value="">Select a profile</option>
-          <option v-for="item in fleet.profiles" :key="item.id" :value="item.id">
+          <option v-for="item in profiles" :key="item.id" :value="item.id">
             {{ item.registration }} — {{ item.model }} ({{ item.status }})
           </option>
         </select>
-        <p v-if="!fleet.profiles.length">No aircraft profiles. Import your own sourced data in Fleet.</p>
+        <p v-if="!profiles.length">No aircraft profiles. Import your own sourced data in Fleet.</p>
       </template>
       <p><RouterLink to="/fleet">Import, review or verify profiles in Fleet.</RouterLink></p>
       <div v-if="profile" class="source-info">

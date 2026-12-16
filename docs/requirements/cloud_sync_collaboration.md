@@ -3,9 +3,11 @@
 ## Implementation boundary
 
 The shipped app is frontend-only. REQ-SC-007/008/015 cover existing local
-aircraft JSON export, validated import and invalid-file rejection. REQ-SC-014 covers the local Flight Preparation JSON export. The remaining remote identity, cloud, Share-Code and
-organization requirements describe future behavior; schema `ownerId`/`shareCode`
-fields do not implement identity or network sharing.
+aircraft JSON export, validated import and invalid-file rejection. REQ-SC-014 covers the local Flight Preparation JSON export; REQ-SC-013 and REQ-SC-020 cover own plans in organization workspaces. The backend API enforces organizations, roles and workspace isolation
+(REQ-SC-004, 010-013, 016-020) and the app shows organization aircraft read-only and lets users create organizations and Admins manage members; operation is held.
+Offline-first polling sync of the personal fleet and the organization fleet is implemented for development
+(REQ-SC-002, 009, 036-041). Share-Code requirements (REQ-SC-005/006) are implemented in development; the schema field `shareCode` stays null because a share code is a bearer secret (REQ-AD-018).
+Signed exchange files (REQ-SC-042/043) take their trust anchor from organization signers; stored data carries an HMAC seal (REQ-SC-044) that detects outside edits only. Synced records pass the same seal path as local ones: the seal never leaves the device.
 
 The briefing pack can be labelled as an unapproved student handover copy for
 local print or PDF. The printed copy is a read-only snapshot. A separate editable handover
@@ -14,7 +16,7 @@ or authenticated counter-signature. The separate offline instructor review
 (REQ-SC-029 to REQ-SC-035) adds those for one student and instructor exchanging
 files; it does not implement accounts or the organization roles of REQ-SC-004.
 
-Future remote changes are subject to the [pre-sync engineering gate](../architecture/adr/014-pre-sync-privacy-gate.md).
+Remote architecture is recorded in [ADR-017](../architecture/adr/017-backend-sync-architecture.md). Development against synthetic data is released; operation is subject to the [pre-sync engineering gate](../architecture/adr/014-pre-sync-privacy-gate.md).
 That prerequisite is not a completed DPIA or approval of a lawful basis; #285
 remains open. Existing offline/manual preparation, local storage, local JSON
 export/import and local data erasure remain available without cloud or accounts.
@@ -25,37 +27,37 @@ export/import and local data erasure remain available without cloud or accounts.
 
 The system shall authenticate users via external Identity Providers (OIDC).
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+**Status:** Implemented in development: Settings sign-in (Authorization Code + PKCE, tokens in memory) and backend token verification (`GET /me`). Absent from public builds while `VITE_SYNC_API_URL` is unset; operation held by #285. Tests: `frontend/src/modules/sync/*.spec.ts`, `backend/test/auth.spec.ts`, `backend/test/backend.int.spec.ts`, `frontend/tests/sync-e2e/sign-in.spec.ts`.
 
 ### REQ-SC-002: Cloud Synchronization
 
 While an internet connection is available, the system shall synchronize local databases with the cloud backend.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+**Status:** Implemented in development: the personal fleet syncs by polling (every 60 s, on reconnect and on demand) once the user switches it on in Settings; the organization fleet is fetched when the organization is selected. Operation held by #285. Tests: `frontend/src/modules/sync/sync-engine.spec.ts`, `frontend/src/modules/sync/sync.store.int.spec.ts`, `backend/test/sync.int.spec.ts`, `frontend/tests/sync-e2e/fleet-sync.spec.ts`.
 
 ### REQ-SC-003: Workspace Segregation
 
 The system shall give the user full access to their Personal Workspace.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+**Status:** Implemented in development: first sign-in creates the user's personal workspace, the account view shows it, and its fleet content syncs (REQ-SC-002). Absent while `VITE_SYNC_API_URL` is unset. Tests: `backend/test/sync.int.spec.ts`, `frontend/tests/sync-e2e/fleet-sync.spec.ts`. Operation held by #285.
 
 ### REQ-SC-004: Role-based Access Control
 
 While the user is an Org Admin, the system shall permit management of organization users.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in development. The API lets an Admin manage members and protects the last Admin; the Settings view lets a signed-in user create an organization (becoming its Admin) and lets an Admin list members, add one by email address, change roles (Admin / Fleet Admin / Member) and remove members. The API's last-Admin refusal and 403/404/network errors show a message and leave the list unchanged. Non-Admins see no member controls (UI only; the server decides). Absent while `VITE_SYNC_API_URL` is unset. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/org-admin.service.spec.ts`, `frontend/src/modules/sync/OrganizationPanel.spec.ts`, `frontend/tests/sync-e2e/org-admin.spec.ts`. Operation held by #285.
 
 ### REQ-SC-005: Share-Code Generation
 
 The system shall allow users to share individual aircraft profiles via a generated unique alphanumeric ID (Share-Code).
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+**Status:** Implemented in the API and the Fleet view (sign-in required). The publisher previews the exact minimised payload (no passenger names, operating costs, verifier sign-off or owner), the server issues a 130-bit code from a CSPRNG, stores only its SHA-256, and applies a lifetime of 1 to 30 days (default 7) and revocation as in ADR-017. Tests: `backend/test/share.int.spec.ts`, `backend/test/share-code.spec.ts`, `frontend/src/modules/sync/share.service.spec.ts`, `frontend/src/modules/aircraft/components/ShareCodePanel.spec.ts`, `frontend/tests/sync-e2e/share-code.spec.ts`. Operation held by #285.
 
 ### REQ-SC-006: Share-Code Import
 
 When a valid Share-Code is entered, the system shall import a copy of the referenced aircraft profile into the user's Personal Workspace.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+**Status:** Implemented. The copy is validated against the canonical schema on server and client and added to the local personal fleet as an unverified draft with a new id. Invalid, unknown, expired and revoked codes are refused with a message and change nothing; lookups are rate-limited per client. Tests as for REQ-SC-005. Operation held by #285.
 
 ### REQ-SC-007: JSON Export
 
@@ -73,31 +75,33 @@ When a local aircraft JSON file passes schema validation, the system shall impor
 
 If Organization Data conflicts during synchronization, then the system shall retain the cloud version as the read-only local version.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #285 and #286).
+**Status:** Implemented in development: the server answers a stale change with the stored organization record, which the device keeps (`resolveConflict`, rule `organization-wins`), and records the conflict in `sync_audit`. Operation held by #285. Tests: `frontend/src/core/adapters/sync-conflict.spec.ts`, `frontend/src/modules/sync/sync-engine.spec.ts`, `backend/test/sync.int.spec.ts`.
 
 ### REQ-SC-010: Organization segregation
 
 The system shall restrict Organization Workspace access to the user’s assigned organization roles.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API and the read-only app view; operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.store.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet.spec.ts`.
 
 ### REQ-SC-011: Fleet admin
 
 While the user is a Fleet Admin, the system shall permit aircraft profile creation.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API and the app (aircraft wizard with an organization selected; the server decides, the client role check is UI only). Operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.write.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet-edit.spec.ts`.
 
 ### REQ-SC-012: Member aircraft access
 
 While the user is a Member, the system shall restrict organization aircraft profiles to read-only access.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API and the read-only app view; operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.store.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet.spec.ts`.
 
 ### REQ-SC-013: Member flight plans
 
 While the user is a Member, the system shall permit creation of their own flight plans using organization aircraft profiles.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+The app saves the entries of the current Flight Preparation as a named plan, lists the user's own plans, reopens, updates and deletes them. A plan holds the entries as typed, the loading weights and a digest of the aircraft data; it holds no result, acknowledgement, passenger name or cost. Opening a plan calculates every result again from the stored entries and the aircraft data on the device. If that data differs from the digest the app says so; if the aircraft is missing or its loading layout differs the plan is not opened and no other aircraft is substituted. Saving offline is refused with a message; local Flight Preparation needs no account. Without `VITE_SYNC_API_URL` the plan controls are absent and no request is made.
+
+**Status:** Implemented in the API and the app (own flight plans on organization aircraft; other members' plans are invisible). Operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/flight-plan.service.spec.ts`, `frontend/src/modules/sync/FlightPlansPanel.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.plans.spec.ts`, `frontend/tests/sync-e2e/flight-plans.spec.ts`.
 
 ### REQ-SC-014: Flight-plan JSON export
 
@@ -112,7 +116,7 @@ results, acknowledgements, aircraft profile data and notes. It is an unverified
 snapshot, not an approval; import and round-trip are not supported. Export is
 local and does not transmit data.
 
-**Status:** Implemented. Local export of the current Flight Preparation entries only; no flight-plan storage, import or sharing exists. Tests: `frontend/src/modules/export/flight-prep-json.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`, `frontend/tests/offline-production/flight-prep-json.spec.ts`.
+**Status:** Implemented. Local export of the current Flight Preparation entries only. Saved organization plans are a separate store (REQ-SC-013) and do not use this file. Tests: `frontend/src/modules/export/flight-prep-json.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`, `frontend/tests/offline-production/flight-prep-json.spec.ts`.
 
 ### REQ-SC-015: Reject invalid JSON
 
@@ -124,37 +128,37 @@ If an aircraft JSON file fails schema validation, then the system shall reject i
 
 The system shall keep Personal Workspace data separate from Organization Workspace data.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API and the read-only app view; operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.store.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet.spec.ts`.
 
 ### REQ-SC-017: Organization fleet management
 
 While the user is an Org Admin, the system shall permit management of the organization fleet.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API and the app for Admin and Fleet Admin. Operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.write.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet-edit.spec.ts`.
 
 ### REQ-SC-018: Fleet admin update
 
 While the user is a Fleet Admin, the system shall permit aircraft profile updates.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API and the app (aircraft editor with an organization selected; a refused, invalid or stale write leaves the device copy unchanged and shows an ERROR notice). Operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.write.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet-edit.spec.ts`.
 
 ### REQ-SC-019: Fleet admin deletion
 
 While the user is a Fleet Admin, the system shall permit aircraft profile deletion.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API and the app (delete with explicit confirmation; refused while flight plans use the aircraft). Operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/workspace.write.spec.ts`, `frontend/src/modules/aircraft/components/OrgFleetList.spec.ts`, `frontend/tests/sync-e2e/org-fleet-edit.spec.ts`.
 
 ### REQ-SC-020: Member plan editing
 
 While the user is a Member, the system shall permit editing of their own flight plans using organization aircraft profiles.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (depends on #286).
+**Status:** Implemented in the API and the app (own flight plans only; reopening a plan and saving over it update the same server record). Operation held by #285. Tests: as REQ-SC-013.
 
 ### REQ-SC-021: Remote processing prerequisite
 
-Before OIDC, cloud synchronization, network Share-Code or organization synchronization code is integrated, the project shall record CTO release of the operation-specific gate in ADR-014.
+Before OIDC, cloud synchronization, network Share-Code or organization synchronization code is integrated, the project shall record CTO release of the operation-specific gate in ADR-014 as amended by ADR-017.
 
-**Status:** Not implemented. ADR-014 defines the gate; no CTO release is recorded and no remote code is integrated (see #285).
+**Status:** Not implemented. ADR-017 releases development with synthetic data; no operation release is recorded and no remote code is integrated (see #285).
 
 ### REQ-SC-022: Existing local data publication
 
@@ -248,3 +252,56 @@ The system shall keep a local record of each submission and decision with who, w
 
 **Status:** Implemented. Tests: `frontend/src/modules/training/training.store.spec.ts`, `frontend/src/stores/personal-data-export.spec.ts`.
 
+### REQ-SC-036: Sync opt-in
+
+While synchronization is not switched on for a workspace, the system shall send no fleet record of that workspace to the server.
+
+**Status:** Implemented in development. Off by default; the switch is per workspace in Settings. Tests: `frontend/src/modules/sync/sync.store.int.spec.ts`, `frontend/src/modules/sync/sync-privacy.store.spec.ts`, `frontend/src/modules/sync/SyncPanel.spec.ts`.
+
+### REQ-SC-037: Explicit upload of existing records
+
+When synchronization is switched on, the system shall upload aircraft already on the device only after the user chooses the upload action.
+
+**Status:** Implemented in development. Records present when sync is switched on are held back and are never deleted from the server while held. Tests: `frontend/src/modules/sync/sync.store.int.spec.ts`, `frontend/src/modules/sync/sync-engine.spec.ts`, `frontend/tests/sync-e2e/fleet-sync.spec.ts`.
+
+### REQ-SC-038: Passenger and cost exclusion
+
+The system shall exclude passenger names and operating costs from synchronized data unless the user opts in for that workspace.
+
+**Status:** Implemented in development. Never sent for organization workspaces; the server also drops them there. Opting out later removes them from the server and keeps them on the device. Tests: `frontend/src/modules/sync/sync-engine.spec.ts`, `backend/test/sync.int.spec.ts`.
+
+### REQ-SC-039: Schema revalidation
+
+If a record sent to or received from the server fails the canonical aircraft schema, then the system shall leave the stored profile unchanged and show an ERROR notification.
+
+**Status:** Implemented in development. The server revalidates every pushed record and rejects it individually; the device revalidates every received record. Tests: `backend/test/sync.int.spec.ts`, `frontend/src/modules/sync/sync-engine.spec.ts`, `frontend/src/modules/sync/workspace.store.spec.ts`, `frontend/src/modules/sync/sync.store.int.spec.ts`.
+
+### REQ-SC-040: Offline edit merge
+
+While the device is offline, the system shall keep local fleet edits and merge them on reconnect using per-record versions without overwriting a newer server version.
+
+**Status:** Implemented in development. Personal records merge field by field against the last agreed state; fields changed on both sides take the server value and the user is notified. Tests: `frontend/src/modules/sync/sync-engine.spec.ts`, `frontend/src/modules/sync/sync.store.int.spec.ts`, `backend/test/sync.int.spec.ts`.
+
+### REQ-SC-041: Deletion propagation
+
+When an aircraft is deleted on one device, the system shall remove it from the user's other synchronized devices.
+
+**Status:** Implemented in development via deletion markers. A deletion is not inferred while stored records are unreadable, and an edit made elsewhere survives a deletion. Tests: `frontend/src/modules/sync/sync-engine.spec.ts`, `frontend/src/modules/sync/sync.store.int.spec.ts`, `backend/test/sync.int.spec.ts`.
+
+### REQ-SC-042: Signed exchange file
+
+Where an organization signer exports an aircraft profile, the system shall add a detached Ed25519 signature over the SHA-256 of the canonical profile.
+
+**Status:** Implemented. Signing needs a sign-in as admin or fleet admin; the non-extractable device key is registered with each such organization. Tests: `frontend/src/modules/sync/signed-exchange.spec.ts`, `frontend/src/modules/sync/signing.store.spec.ts`, `backend/test/orgs.int.spec.ts`.
+
+### REQ-SC-043: Signature check before import
+
+If a signed exchange file has a changed profile, an invalid signature or a key no organization of the user vouches for, then the system shall refuse the import; where the user has an organization trust anchor, the system shall also refuse unsigned files unless the user opts out.
+
+**Status:** Implemented. The trust anchor is the signing keys the API lists for current admins and fleet admins of the user's organizations, cached for offline use; a valid signature authenticates the origin only, and the profile still imports as an unverified draft. Tests: `frontend/src/modules/sync/signed-exchange.spec.ts`, `frontend/src/modules/aircraft/views/__tests__/FleetManagementView.signed-import.spec.ts`.
+
+### REQ-SC-044: Integrity seal of stored data
+
+If a stored fleet record or the saved session no longer matches its HMAC seal, then the system shall reset the fleet record to an unverified draft with a warning, or discard the session with a notice.
+
+**Status:** Implemented as tamper detection against edits outside the app, not as authentication: code running in the app origin can reseal, and records without a seal (earlier builds) load unchanged. Tests: `frontend/src/shared/storage/at-rest-integrity.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.integrity.int.spec.ts`, `frontend/src/stores/__tests__/session-persistence.store.spec.ts`.

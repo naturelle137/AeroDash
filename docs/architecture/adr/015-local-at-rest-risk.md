@@ -22,6 +22,16 @@ same-origin code. Nullable `ownerId` and schema v3 remain unchanged; an owner
 string is not an authenticated principal. Runtime, export formats and erasure
 behavior are unchanged.
 
+## Update: integrity seals and signed exchange
+
+Local confidentiality is unchanged. The app now seals each fleet record and the saved
+session with an HMAC (non-extractable WebCrypto key in a separate IndexedDB database). A
+mismatch demotes the record to an unverified draft, or discards the session. This detects edits
+outside the app. It is not authentication: same-origin code can reseal, and a record without a
+seal reads as written by an earlier build. Origin of shared profiles rests on Ed25519 signatures
+whose trust anchor is the signing keys of organization admins and fleet admins served by the
+API; the local seal supplies none.
+
 ## Source-backed scope
 
 Inspected tree: `873809e28f14cbc3da03828138140c721993fd1a` (`develop`),

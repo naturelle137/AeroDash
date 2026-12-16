@@ -183,6 +183,23 @@ export const useFleetStore = defineStore('fleet', () => {
     )
   }
 
+  /** Records changed outside the app are shown as drafts; the pilot must review and verify them again. */
+  function emitIntegrityNotices(loaded: readonly AircraftProfile[], tampered: readonly string[]): void {
+    publish(
+      tampered.map((id) => {
+        const registration = loaded.find((p) => p.id === id)?.registration ?? id
+        return {
+          id: `WARN-AC-INTEGRITY:${id}`,
+          severity: 'WARNING' as const,
+          message: `${registration}: stored data does not match its integrity seal and was reset to Draft. Review every value, then verify the profile again.`,
+          persistent: true,
+          dismissible: true,
+        }
+      }),
+      'WARN-AC-INTEGRITY',
+    )
+  }
+
   function clearNotifications(): void {
     notificationsStore.clear('fleet')
   }
@@ -194,10 +211,11 @@ export const useFleetStore = defineStore('fleet', () => {
     fleetLoadState.value = 'LOADING'
     fleetLoadError.value = null
     try {
-      const { profiles: loaded, diagnostics } = await fleetRepository.findAllWithDiagnostics()
+      const { profiles: loaded, diagnostics, tampered = [] } = await fleetRepository.findAllWithDiagnostics()
       profiles.value = loaded
       unreadableProfileCount.value = diagnostics.length
       emitMigrationDiagnostics(diagnostics)
+      emitIntegrityNotices(loaded, tampered)
       fleetLoadState.value = 'READY'
     } catch (err) {
       fleetLoadState.value = 'ERROR'
@@ -288,6 +306,24 @@ export const useFleetStore = defineStore('fleet', () => {
       profiles.value[idx] = updated
     }
     return updated
+  }
+
+  /**
+   * Stores a record received by synchronisation as it is, including its status and sign-off: the
+   * record was validated and merged by the sync engine, so the edit rules for pilots do not apply.
+   */
+  async function applySyncedProfile(profile: AircraftProfile): Promise<void> {
+    const parsed = AircraftProfileSchema.parse(profile)
+    await fleetRepository.update(parsed)
+    const idx = profiles.value.findIndex((p) => p.id === parsed.id)
+    if (idx === -1) profiles.value.push(parsed)
+    else profiles.value[idx] = parsed
+  }
+
+  /** Removes a record that was deleted on another device. */
+  async function removeSyncedProfile(id: string): Promise<void> {
+    await fleetRepository.deleteById(id)
+    profiles.value = profiles.value.filter((p) => p.id !== id)
   }
 
   /**
@@ -484,6 +520,8 @@ export const useFleetStore = defineStore('fleet', () => {
     createProfile,
     restoreProfiles,
     updateProfile,
+    applySyncedProfile,
+    removeSyncedProfile,
     deleteProfile,
     verifyProfile,
     reverifyProfile,

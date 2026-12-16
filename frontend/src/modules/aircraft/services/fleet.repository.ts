@@ -23,6 +23,7 @@ import {
 } from '@/core/logic/profile-migrations'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { AircraftProfileSchema, StoredAircraftProfileSchema } from '@/core/adapters/aircraft.schema'
+import { inspect, seal } from '@/shared/storage/at-rest-integrity'
 import { assertNoRegistrationConflicts, MAX_FLEET_IMPORT_PROFILES } from './fleet.import'
 
 
@@ -232,6 +233,22 @@ function applyMigration(raw: unknown, diagnostics: MigrationDiagnostic[]): Aircr
   return undefined
 }
 
+/**
+ * Checks the at-rest seal, then migrates. A record whose seal does not match was changed outside
+ * the app: it still loads, but only as an unverified draft, and its id is reported in `tampered`.
+ */
+async function readDocument(
+  raw: unknown,
+  diagnostics: MigrationDiagnostic[],
+  tampered: string[],
+): Promise<AircraftProfile | undefined> {
+  const { state, body } = await inspect(raw)
+  const profile = applyMigration(body, diagnostics)
+  if (!profile || state !== 'tampered') return profile
+  tampered.push(profile.id)
+  return { ...profile, status: 'draft', verification: undefined }
+}
+
 // ─── CRUD API ──────────────────────────────────────────────────────────────────
 
 /**
@@ -242,7 +259,8 @@ function applyMigration(raw: unknown, diagnostics: MigrationDiagnostic[]): Aircr
  */
 export async function create(profile: AircraftProfile): Promise<void> {
   const parsed = AircraftProfileSchema.parse(profile)
-  await withStore<IDBValidKey>('readwrite', (store) => store.add(parsed))
+  const sealed = await seal(parsed)
+  await withStore<IDBValidKey>('readwrite', (store) => store.add(sealed))
 }
 
 /** Resolve only after commit; conflicts and any failed add abort the whole batch. */
@@ -256,6 +274,7 @@ export async function restoreBatch(profiles: readonly AircraftProfile[]): Promis
     throw new Error('Restored profiles must be unverified drafts.')
   }
   assertNoRegistrationConflicts(parsed, [])
+  const sealed = await Promise.all(parsed.map((p) => seal(p)))
   const db = await openDB()
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite')
@@ -270,7 +289,7 @@ export async function restoreBatch(profiles: readonly AircraftProfile[]): Promis
       try {
         // Reading raw rows prevents overwriting registrations hidden by migration diagnostics.
         assertNoRegistrationConflicts(parsed, request.result)
-        for (const profile of parsed) store.add(profile)
+        for (const profile of sealed) store.add(profile)
       } catch (err) {
         failure = err
         tx.abort()
@@ -292,11 +311,12 @@ export async function restoreBatch(profiles: readonly AircraftProfile[]): Promis
  */
 export function findByIdWithDiagnostics(
   id: string,
-): Promise<{ profile: AircraftProfile | undefined; diagnostics: readonly MigrationDiagnostic[] }> {
-  return withStore<AircraftProfile | undefined>('readonly', (store) => store.get(id)).then((doc) => {
+): Promise<{ profile: AircraftProfile | undefined; diagnostics: readonly MigrationDiagnostic[]; tampered?: readonly string[] }> {
+  return withStore<AircraftProfile | undefined>('readonly', (store) => store.get(id)).then(async (doc) => {
     const diagnostics: MigrationDiagnostic[] = []
-    const profile = doc ? applyMigration(doc, diagnostics) : undefined
-    return { profile, diagnostics }
+    const tampered: string[] = []
+    const profile = doc ? await readDocument(doc, diagnostics, tampered) : undefined
+    return { profile, diagnostics, tampered }
   })
 }
 
@@ -328,15 +348,18 @@ export function findById(id: string): Promise<AircraftProfile | undefined> {
 export function findAllWithDiagnostics(): Promise<{
   profiles: AircraftProfile[]
   diagnostics: readonly MigrationDiagnostic[]
+  /** Ids of records whose at-rest seal failed; they are included, demoted to draft. */
+  tampered?: readonly string[]
 }> {
-  return withStore<AircraftProfile[]>('readonly', (store) => store.getAll()).then((docs) => {
+  return withStore<AircraftProfile[]>('readonly', (store) => store.getAll()).then(async (docs) => {
     const diagnostics: MigrationDiagnostic[] = []
+    const tampered: string[] = []
     const profiles: AircraftProfile[] = []
     for (const doc of docs) {
-      const m = applyMigration(doc, diagnostics)
+      const m = await readDocument(doc, diagnostics, tampered)
       if (m !== undefined) profiles.push(m)
     }
-    return { profiles, diagnostics }
+    return { profiles, diagnostics, tampered }
   })
 }
 
@@ -358,7 +381,8 @@ export function findAll(): Promise<AircraftProfile[]> {
  */
 export async function update(profile: AircraftProfile): Promise<void> {
   const parsed = AircraftProfileSchema.parse(profile)
-  await withStore<IDBValidKey>('readwrite', (store) => store.put(parsed))
+  const sealed = await seal(parsed)
+  await withStore<IDBValidKey>('readwrite', (store) => store.put(sealed))
 }
 
 /**

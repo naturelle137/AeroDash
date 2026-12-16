@@ -18,6 +18,7 @@
     </div>
 
     <div v-else>
+    <p v-if="signError" class="field-error" role="alert">{{ signError }}</p>
     <div class="fleet-status-help">Profile status <InfoPopover term="fleetProfileStatus" /></div>
     <ul class="profiles-list" role="list">
       <li
@@ -152,6 +153,32 @@
             </svg>
           </button>
 
+                    <!-- Signed exchange file: only organization admins and fleet admins can sign -->
+          <button
+            type="button"
+            v-if="signing.canSign"
+            class="icon-btn icon-btn--download btn-download-signed"
+            :aria-label="`Download ${profile.registration} signed exchange file`"
+            :title="`Download ${profile.registration} signed`"
+            @click="onDownloadSigned(profile)"
+          >
+            <svg
+              class="icon-btn__icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12 3v9" />
+              <path d="m7 10 5 5 5-5" />
+              <path d="M5 21h14" />
+            </svg>
+          </button>
+
           <!-- Edit profile (draft: in-place save; verified: saving creates a new Draft) -->
           <button
             type="button"
@@ -273,7 +300,8 @@ import {
 } from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { fleetRepository } from '../services/fleet.repository'
-import { downloadProfileAsJson } from '../services/profile.import'
+import { downloadProfileAsJson, exportSignedProfileToJson, buildExchangeFilename } from '../services/profile.import'
+import { useSigningStore } from '@/modules/sync/signing.store'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import ProfileStatusBadge from './ProfileStatusBadge.vue'
 import PerformanceTablesReview from './PerformanceTablesReview.vue'
@@ -288,6 +316,8 @@ const route = useRoute()
 const fleetStore = useFleetStore()
 const activeStore = useActiveAircraftStore()
 const now = useUtcClock()
+const signing = useSigningStore()
+const signError = ref('')
 
 // ─── REQ-AC-007: verification provenance + expiry display ──────────────────
 
@@ -395,6 +425,25 @@ function onEdit(id: string): void {
 
 function onDownload(profile: AircraftProfile): void {
   downloadProfileAsJson(profile)
+}
+
+async function onDownloadSigned(profile: AircraftProfile): Promise<void> {
+  signError.value = ''
+  try {
+    const signer = await signing.ensureSigner()
+    const json = await exportSignedProfileToJson(profile, signer.privateKey, signer.publicKey)
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = buildExchangeFilename(profile.registration)
+    anchor.rel = 'noopener'
+    document.body.appendChild(anchor)
+    anchor.click()
+    document.body.removeChild(anchor)
+    URL.revokeObjectURL(url)
+  } catch (err) {
+    signError.value = err instanceof Error ? `Signing failed: ${err.message}` : 'Signing failed.'
+  }
 }
 
 function onDelete(profile: AircraftProfile): void {

@@ -7,6 +7,7 @@ export const MANDATORY_JOBS = [
   'type-check',
   'unit-tests',
   'integration',
+  'backend-integration',
   'build',
   'e2e',
   'security',
