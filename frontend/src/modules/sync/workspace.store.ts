@@ -3,9 +3,13 @@ import { computed, ref, watch } from 'vue'
 import { AircraftProfileSchema, type AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { createLogger } from '@/shared/utils/logger'
 import { useAuthStore } from './auth.store'
-import { emptySyncState, runSync, type LocalFleet, type WorkspaceSyncState } from './sync-engine'
+import { v4 as uuidv4 } from 'uuid'
+import { CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
+import { useActiveAircraftStore } from '@/modules/aircraft/stores/active-aircraft.store'
+import { validateIcaoRegistration } from '@/modules/aircraft/services/profile.validator'
+import { emptySyncState, runSync, syncView, type LocalFleet, type PushChange, type PushResult, type WorkspaceSyncState } from './sync-engine'
 import { apiTransport } from './sync-transport'
-import { publishSyncOutcome } from './sync-notices'
+import { clearOrgWriteFailure, publishOrgWriteFailure, publishSyncOutcome } from './sync-notices'
 
 const logger = createLogger('Workspace')
 
@@ -24,6 +28,21 @@ export const ROLE_LABEL: Record<WorkspaceRole, string> = {
   fleet_admin: 'Fleet Admin',
   member: 'Member',
 }
+
+/** Why an organization edit did not reach the server; the local copy is unchanged in every case. */
+export type OrgWriteFailure = 'forbidden' | 'offline' | 'stale' | 'invalid' | 'in_use' | 'failed'
+
+export class OrgWriteError extends Error {
+  constructor(
+    readonly failure: OrgWriteFailure,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'OrgWriteError'
+  }
+}
+
+const NO_PREFS = { includePassengers: false, includeCosts: false, heldLocalIds: [] as string[] }
 
 /** Only the organization fleet is cached for offline use; personal data stays in the local fleet. */
 const CACHE_KEY = 'aerodash:orgFleet:v1'
@@ -161,6 +180,113 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
   }
 
+  /**
+   * Sends one change to the organization and, only after the server applied it, mirrors it into the
+   * device copy. Any other answer (refusal, schema error, newer version, network failure) leaves the
+   * device copy as it was and raises an ERROR notice. The client role check is a convenience; the
+   * server decides.
+   */
+  async function writeOrg(id: string, label: string, make: (ws: WorkspaceSummary, known: AircraftProfile | undefined, version: number) => { change: PushChange; saved: AircraftProfile | null }): Promise<AircraftProfile | null> {
+    const ws = active.value
+    if (!ws || !canEditFleet.value) throw fail(id, label, new OrgWriteError('forbidden', 'Your role cannot change organization aircraft.'))
+    const entry = cache.value[ws.id]
+    const known = entry ? parseProfiles(entry.profiles).profiles.find((p) => p.id === id) : undefined
+    const version = entry?.sync?.records[id]?.version ?? 0
+    let change: PushChange
+    let saved: AircraftProfile | null
+    try {
+      ;({ change, saved } = make(ws, known, version))
+    } catch (err) {
+      throw fail(id, label, new OrgWriteError('invalid', err instanceof Error ? err.message : 'The aircraft is not valid.'))
+    }
+    let result: PushResult | undefined
+    try {
+      const res = await auth.apiPost<{ results: PushResult[] }>(`/workspaces/${ws.id}/sync`, { changes: [change] })
+      result = res.results?.find((r) => r.id === id)
+    } catch (err) {
+      const code = err instanceof Error ? /request failed: (\d+)/.exec(err.message)?.[1] : undefined
+      throw fail(
+        id,
+        label,
+        code === '403' || code === '404'
+          ? new OrgWriteError('forbidden', 'The server refused the change: your role cannot change organization aircraft.')
+          : new OrgWriteError('offline', 'The change could not be sent. Check the connection; nothing was changed.'),
+      )
+    }
+    if (!result) throw fail(id, label, new OrgWriteError('failed', 'The server gave no answer for this change; nothing was changed.'))
+    if (result.status === 'conflict') {
+      void refresh()
+      throw fail(id, label, new OrgWriteError('stale', 'Someone changed this aircraft in the organization first. Your change was not applied; the current version is loaded.'))
+    }
+    if (result.status === 'rejected') {
+      const inUse = result.reason === 'aircraft_in_use'
+      throw fail(
+        id,
+        label,
+        new OrgWriteError(
+          inUse ? 'in_use' : result.reason === 'invalid_profile' ? 'invalid' : 'failed',
+          inUse ? 'Flight plans still use this aircraft, so it cannot be deleted.' : `The server rejected the change (${result.reason}); nothing was changed.`,
+        ),
+      )
+    }
+
+    const profiles = (entry ? parseProfiles(entry.profiles).profiles : []).filter((p) => p.id !== id)
+    if (saved) profiles.push(saved)
+    const records = { ...(entry?.sync ?? emptySyncState()).records, [id]: { version: result.version, profile: saved ? syncView(saved, 'organization', NO_PREFS) : null } }
+    cache.value = {
+      ...cache.value,
+      [ws.id]: { workspace: ws, profiles, savedAt: new Date().toISOString(), sync: { ...(entry?.sync ?? emptySyncState()), records }, ...(entry?.rejectedIds ? { rejectedIds: entry.rejectedIds } : {}) },
+    }
+    writeCache(cache.value)
+    if (activeId.value === ws.id) orgProfiles.value = profiles
+    const activeStore = useActiveAircraftStore()
+    if (activeStore.activeProfile?.id === id) {
+      if (saved) activeStore.setActiveProfile(saved)
+      else activeStore.clearActive()
+    }
+    clearOrgWriteFailure(id)
+    return saved
+  }
+
+  function fail(id: string, label: string, err: OrgWriteError): OrgWriteError {
+    publishOrgWriteFailure(id, label, err.message)
+    return err
+  }
+
+  /** The record as the organization stores it: no owner of its own, no passenger names, no costs. */
+  function orgShape(profile: AircraftProfile, wsId: string): AircraftProfile {
+    const { costPerHour: _c, fuelCostIncluded: _f, ...rest } = profile
+    return AircraftProfileSchema.parse({ ...rest, passengerProfiles: [], ownerId: wsId })
+  }
+
+  async function createOrgAircraft(data: Omit<AircraftProfile, 'id' | 'status' | 'schemaVersion' | 'ownerId'>): Promise<AircraftProfile> {
+    const id = uuidv4()
+    const saved = await writeOrg(id, data.registration, (ws) => {
+      if (!validateIcaoRegistration(data.registration)) throw new Error(`Invalid ICAO registration: "${data.registration}".`)
+      const profile = orgShape({ ...data, id, status: 'draft', schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION, ownerId: ws.id } as AircraftProfile, ws.id)
+      return { change: { id, baseVersion: 0, profile: syncView(profile, 'organization', NO_PREFS) }, saved: profile }
+    })
+    return saved as AircraftProfile
+  }
+
+  /** Same rules as a personal edit: saving a Verified aircraft makes it a Draft again. */
+  async function updateOrgAircraft(id: string, changes: Partial<AircraftProfile>): Promise<AircraftProfile> {
+    const saved = await writeOrg(id, changes.registration ?? orgProfiles.value.find((p) => p.id === id)?.registration ?? id, (ws, known, version) => {
+      if (!known || version === 0) throw new Error('This aircraft is not on the device; reload the organization fleet.')
+      if (changes.registration && !validateIcaoRegistration(changes.registration)) throw new Error(`Invalid ICAO registration: "${changes.registration}".`)
+      const profile = orgShape({ ...known, ...changes, id, status: 'draft', verification: undefined, ownerId: ws.id } as AircraftProfile, ws.id)
+      return { change: { id, baseVersion: version, profile: syncView(profile, 'organization', NO_PREFS) }, saved: profile }
+    })
+    return saved as AircraftProfile
+  }
+
+  async function deleteOrgAircraft(id: string): Promise<void> {
+    await writeOrg(id, orgProfiles.value.find((p) => p.id === id)?.registration ?? id, (_ws, known, version) => {
+      if (!known || version === 0) throw new Error('This aircraft is not on the device; reload the organization fleet.')
+      return { change: { id, baseVersion: version, deleted: true }, saved: null }
+    })
+  }
+
   function select(id: string | null): void {
     activeId.value = id
     if (id) localStorage.setItem(ACTIVE_KEY, id)
@@ -208,6 +334,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     loading,
     select,
     refresh,
+    createOrgAircraft,
+    updateOrgAircraft,
+    deleteOrgAircraft,
     forgetOrganizationData,
   }
 })

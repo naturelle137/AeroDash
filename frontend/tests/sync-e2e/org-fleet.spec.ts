@@ -159,11 +159,13 @@ test('signing out removes the offline copy of organization aircraft', async ({ p
   await expect(page.getByTestId('org-fleet')).toHaveCount(0)
 })
 
-test('a Fleet Admin is not told the fleet is read-only, but gets no edit control here either', async ({ page }) => {
+test('a Fleet Admin is not told the fleet is read-only and gets edit, delete and add controls', async ({ page }) => {
   await simulateStack(page, 'fleet_admin')
   await signIn(page)
   await navigate(page, '/fleet')
   await page.getByTestId('workspace-switcher').selectOption({ label: 'Syn Flying Club (Fleet Admin)' })
   await expect(page.getByTestId('org-access-indicator')).not.toContainText('read-only')
-  await expect(page.getByTestId('org-edit')).toBeDisabled()
+  await expect(page.getByTestId('org-edit')).toBeEnabled()
+  await expect(page.getByTestId('org-delete')).toBeEnabled()
+  await expect(page.getByTestId('org-add')).toBeVisible()
 })
