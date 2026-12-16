@@ -23,7 +23,12 @@ afterAll(() => pool.end())
 describe('migrations', () => {
   it('applies pending migrations once and records them', async () => {
     const first = await migrate(pool, migrationsDir)
-    expect(first).toEqual(['0001_instance_meta.sql', '0002_users_workspaces.sql', '0003_organizations.sql'])
+    expect(first).toEqual([
+      '0001_instance_meta.sql',
+      '0002_users_workspaces.sql',
+      '0003_organizations.sql',
+      '0004_share_codes.sql',
+    ])
     expect(await migrate(pool, migrationsDir)).toEqual([])
 
     const meta = await pool.query("SELECT value FROM instance_meta WHERE key = 'schema_baseline'")
@@ -33,6 +38,7 @@ describe('migrations', () => {
       '0001_instance_meta.sql',
       '0002_users_workspaces.sql',
       '0003_organizations.sql',
+      '0004_share_codes.sql',
     ])
   })
 })
@@ -71,7 +77,11 @@ describe('shared aircraft schema in the backend', () => {
 describe('sign-in against PostgreSQL and a mock OIDC provider', () => {
   it('creates one user and one personal workspace per identity, even for concurrent first requests', async () => {
     const idp = await startMockIdp()
-    const verifier = createTokenVerifier({ issuer: ISSUER, audience: AUDIENCE, jwksUri: `${idp.url}/jwks` })
+    const verifier = createTokenVerifier({
+      issuer: ISSUER,
+      audience: AUDIENCE,
+      jwksUri: `${idp.url}/jwks`,
+    })
     const app = await buildApp({ pool, logLevel: 'silent', verifier })
     const headers = { authorization: `Bearer ${await idp.sign({ email: 'syn@example.test' })}` }
 
@@ -89,7 +99,10 @@ describe('sign-in against PostgreSQL and a mock OIDC provider', () => {
       await idp.sign({}, { aud: 'other' }),
       await idp.sign({}, { iss: 'https://evil.example.test' }),
     ]) {
-      expect((await app.inject({ url: '/me', headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(401)
+      expect(
+        (await app.inject({ url: '/me', headers: { authorization: `Bearer ${token}` } }))
+          .statusCode,
+      ).toBe(401)
     }
     expect((await app.inject('/me')).statusCode).toBe(401)
     expect((await pool.query('SELECT count(*)::int AS n FROM users')).rows).toEqual([{ n: 1 }])

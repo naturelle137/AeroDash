@@ -8,6 +8,12 @@ Cloud Sync & Collaboration Requirements:
   REQ-SC-004:
     title: Role-based Access Control
     file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-005:
+    title: Share-Code Generation
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-006:
+    title: Share-Code Import
+    file: docs/requirements/cloud_sync_collaboration.md
   REQ-SC-010:
     title: Organization segregation
     file: docs/requirements/cloud_sync_collaboration.md
