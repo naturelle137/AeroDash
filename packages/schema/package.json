@@ -12,6 +12,7 @@
     "./fuel-density": "./src/fuel-density.ts",
     "./unit-conversion-constants": "./src/unit-conversion-constants.ts",
     "./unit-normalization": "./src/unit-normalization.ts",
+    "./sync-conflict": "./src/sync-conflict.ts",
     "./units": "./src/units.ts"
   },
   "dependencies": {

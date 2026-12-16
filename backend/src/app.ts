@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance } from 'fastify'
 import type { Pool } from 'pg'
 import { registerAuthRoutes } from './auth/routes'
 import { registerOrgRoutes } from './orgs/routes'
+import { registerSyncRoutes } from './sync/routes'
 import type { TokenVerifier } from './auth/token-verifier'
 import pkg from '../package.json' with { type: 'json' }
 
@@ -23,7 +24,7 @@ export async function buildApp({ pool, logLevel = 'info', verifier, corsOrigins 
   await app.register(rateLimit, { max: rateLimitMax, timeWindow: '1 minute' })
 
   if (corsOrigins.length > 0) {
-    await app.register(cors, { origin: corsOrigins, allowedHeaders: ['authorization'], methods: ['GET', 'HEAD'] })
+    await app.register(cors, { origin: corsOrigins, allowedHeaders: ['authorization', 'content-type'], methods: ['GET', 'HEAD', 'POST'] })
   }
 
   app.get('/health', async (_req, reply) => {
@@ -41,6 +42,7 @@ export async function buildApp({ pool, logLevel = 'info', verifier, corsOrigins 
   if (verifier) {
     registerAuthRoutes(app, pool, verifier)
     registerOrgRoutes(app, pool, verifier)
+    registerSyncRoutes(app, pool, verifier)
   }
 
   return app
