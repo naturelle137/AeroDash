@@ -23,7 +23,7 @@ afterAll(() => pool.end())
 describe('migrations', () => {
   it('applies pending migrations once and records them', async () => {
     const first = await migrate(pool, migrationsDir)
-    expect(first).toEqual(['0001_instance_meta.sql', '0002_users_workspaces.sql', '0003_organizations.sql'])
+    expect(first).toEqual(['0001_instance_meta.sql', '0002_users_workspaces.sql', '0003_organizations.sql', '0004_signing_keys.sql'])
     expect(await migrate(pool, migrationsDir)).toEqual([])
 
     const meta = await pool.query("SELECT value FROM instance_meta WHERE key = 'schema_baseline'")

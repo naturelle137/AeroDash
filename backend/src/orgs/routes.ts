@@ -1,11 +1,12 @@
 import type { FastifyInstance } from 'fastify'
-import { createHash, createPublicKey, randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { AircraftProfileSchema } from '@aerodash/schema'
 import { requireAuth } from '../auth/routes'
 import type { TokenVerifier } from '../auth/token-verifier'
 import { ensureAccount } from '../auth/users'
 import { authorize, isUuid, ORG_ROLES, type Db, type OrgRole } from './access'
+import { isStrongEd25519PublicKey } from './ed25519'
 
 const RoleSchema = z.enum(ORG_ROLES as [OrgRole, ...OrgRole[]])
 const OrgBody = z.object({ name: z.string().trim().min(1).max(120) })
@@ -19,14 +20,11 @@ const PlanBody = z.object({
 
 const SigningKeyBody = z.object({ publicKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })
 
-/** The SHA-256 of the raw 32-byte key identifies it; null when the bytes are not an Ed25519 public key. */
+/** The SHA-256 of the raw 32-byte key identifies it; null for off-curve, non-canonical or small-order keys. */
 function ed25519KeyId(publicKey: string): string | null {
-  try {
-    createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: publicKey }, format: 'jwk' })
-    return createHash('sha256').update(Buffer.from(publicKey, 'base64url')).digest('hex')
-  } catch {
-    return null
-  }
+  const bytes = Buffer.from(publicKey, 'base64url')
+  if (!isStrongEd25519PublicKey(bytes)) return null
+  return createHash('sha256').update(bytes).digest('hex')
 }
 
 const PG_CHECK_VIOLATION = '23514'
