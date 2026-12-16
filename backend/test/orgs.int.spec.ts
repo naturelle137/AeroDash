@@ -6,7 +6,7 @@ import pg from 'pg'
 import { buildApp } from '../src/app'
 import { migrate } from '../src/migrate'
 import { createTokenVerifier } from '../src/auth/token-verifier'
-import { validProfile } from './fixtures'
+import { validPlanData, validProfile } from './fixtures'
 import { AUDIENCE, ISSUER, startMockIdp, type MockIdp } from './mock-idp'
 
 const migrationsDir = fileURLToPath(new URL('../migrations', import.meta.url))
@@ -83,7 +83,7 @@ describe('role × operation matrix on the organization workspace', () => {
     expect((await call(who, 'DELETE', `${w}/aircraft/${removable}`)).statusCode).toBe(del)
     expect((await call(who, 'GET', `${w}/members`)).statusCode).toBe(members)
     expect((await call(who, 'POST', `${w}/members`, { email: 'member@example.test', role: 'member' })).statusCode).toBe(addMember)
-    const created = await call(who, 'POST', `${w}/flight-plans`, { aircraftId, name: 'Plan', data: { legs: [] } })
+    const created = await call(who, 'POST', `${w}/flight-plans`, { aircraftId, name: 'Plan', data: validPlanData() })
     expect(created.statusCode).toBe(plan)
   })
 
@@ -135,7 +135,7 @@ describe('workspace isolation', () => {
       ['GET', `/aircraft`, undefined],
       ['POST', `/aircraft`, profile()],
       ['GET', `/flight-plans`, undefined],
-      ['POST', `/flight-plans`, { aircraftId, name: 'x', data: {} }],
+      ['POST', `/flight-plans`, { aircraftId, name: 'x', data: validPlanData() }],
       ['GET', `/members`, undefined],
     ] as const) {
       const foreign = await call('member', method, `/workspaces/${otherWs}${path}`, body)
@@ -169,7 +169,7 @@ describe('workspace isolation', () => {
   it('refuses to delete an aircraft that still has flight plans and keeps every plan', async () => {
     const w = `/workspaces/${orgWs}`
     const target = (await call('admin', 'POST', `${w}/aircraft`, profile({ registration: 'D-EUSE' }))).json().id
-    const plan = await call('member', 'POST', `${w}/flight-plans`, { aircraftId: target, name: 'Keep me', data: {} })
+    const plan = await call('member', 'POST', `${w}/flight-plans`, { aircraftId: target, name: 'Keep me', data: validPlanData() })
     expect(plan.statusCode).toBe(201)
     for (const who of ['admin', 'fleet']) {
       const res = await call(who, 'DELETE', `${w}/aircraft/${target}`)
@@ -182,7 +182,7 @@ describe('workspace isolation', () => {
 
   it('refuses a flight plan on an aircraft of another workspace', async () => {
     const foreign = (await call('outsider', 'POST', `/workspaces/${otherWs}/aircraft`, profile({ registration: 'D-EOTH' }))).json().id
-    const res = await call('member', 'POST', `/workspaces/${orgWs}/flight-plans`, { aircraftId: foreign, name: 'x', data: {} })
+    const res = await call('member', 'POST', `/workspaces/${orgWs}/flight-plans`, { aircraftId: foreign, name: 'x', data: validPlanData() })
     expect([res.statusCode, res.json()]).toEqual([422, { error: 'unknown_aircraft' }])
   })
 })
@@ -249,18 +249,22 @@ describe('members', () => {
 describe('flight plans are personal', () => {
   it('shows and edits only the caller\'s own plans', async () => {
     const w = `/workspaces/${orgWs}`
-    const mine = await call('member2', 'POST', `${w}/flight-plans`, { aircraftId, name: 'Mine', data: { fuel: 40 } })
+    const mine = await call('member2', 'POST', `${w}/flight-plans`, { aircraftId, name: 'Mine', data: validPlanData({ entries: { fuel: { trip: '40' }, performance: {} } }) })
     expect(mine.statusCode).toBe(201)
     const id = mine.json().id
-    expect((await call('member2', 'PUT', `${w}/flight-plans/${id}`, { aircraftId, name: 'Mine v2', data: { fuel: 45 } })).json().name).toBe('Mine v2')
+    expect((await call('member2', 'PUT', `${w}/flight-plans/${id}`, { aircraftId, name: 'Mine v2', data: validPlanData({ entries: { fuel: { trip: '45' }, performance: {} } }) })).json().name).toBe('Mine v2')
     for (const who of ['fleet', 'admin']) {
       expect((await call(who, 'GET', `${w}/flight-plans/${id}`)).statusCode).toBe(404)
-      expect((await call(who, 'PUT', `${w}/flight-plans/${id}`, { aircraftId, name: 'Hijack', data: {} })).statusCode).toBe(404)
+      expect((await call(who, 'PUT', `${w}/flight-plans/${id}`, { aircraftId, name: 'Hijack', data: validPlanData() })).statusCode).toBe(404)
       expect((await call(who, 'DELETE', `${w}/flight-plans/${id}`)).statusCode).toBe(404)
       expect(((await call(who, 'GET', `${w}/flight-plans`)).json() as { id: string }[]).map((p) => p.id)).not.toContain(id)
     }
-    expect((await call('member2', 'GET', `${w}/flight-plans/${id}`)).json().data).toEqual({ fuel: 45 })
-    expect((await call('member2', 'POST', `${w}/flight-plans`, { aircraftId, name: '', data: {} })).statusCode).toBe(400)
+    expect((await call('member2', 'GET', `${w}/flight-plans/${id}`)).json().data).toEqual(validPlanData({ entries: { fuel: { trip: '45' }, performance: {} } }))
+    expect((await call('member2', 'POST', `${w}/flight-plans`, { aircraftId, name: '', data: validPlanData() })).statusCode).toBe(400)
+    // The envelope is strict: no field outside the schema (passenger names, results) is stored.
+    for (const data of [{ ...validPlanData(), passengers: ['Syn Pilot'] }, validPlanData({ result: { cg: 1 } }), validPlanData({ version: 2 }), {}, validPlanData({ entries: { fuel: {}, performance: {}, passengerNames: [] } })]) {
+      expect((await call('member2', 'POST', `${w}/flight-plans`, { aircraftId, name: 'Bad', data })).statusCode).toBe(400)
+    }
     expect((await call('member2', 'DELETE', `${w}/flight-plans/${id}`)).statusCode).toBe(204)
   })
 })
