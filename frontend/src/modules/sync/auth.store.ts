@@ -105,11 +105,21 @@ export const useAuthStore = defineStore('auth', () => {
    * ends the session like any other expired sign-in.
    */
   async function apiGet<T>(path: string): Promise<T> {
+    return request<T>(path)
+  }
+
+  /** Same session rules as {@link apiGet}; the body is sent as JSON. */
+  async function apiPost<T>(path: string, body: unknown): Promise<T> {
+    return request<T>(path, { method: 'POST', body: JSON.stringify(body) })
+  }
+
+  async function request<T>(path: string, init: { method: string; body: string } | undefined = undefined): Promise<T> {
     const api = getSyncApiUrl()
     if (!api || !tokens) throw new Error('not signed in')
     const res = await fetch(`${api}${path}`, {
       credentials: 'omit',
-      headers: { authorization: `Bearer ${tokens.accessToken}` },
+      ...init,
+      headers: { authorization: `Bearer ${tokens.accessToken}`, ...(init ? { 'content-type': 'application/json' } : {}) },
     })
     if (res.status === 401) {
       clear('expired')
@@ -130,5 +140,5 @@ export const useAuthStore = defineStore('auth', () => {
     errorCode.value = null
   }
 
-  return { status, account, errorCode, enabled, signIn, handleCallback, signOut, apiGet }
+  return { status, account, errorCode, enabled, signIn, handleCallback, signOut, apiGet, apiPost }
 })

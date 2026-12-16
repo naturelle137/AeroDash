@@ -10,6 +10,7 @@ import ErrorBoundary from '@/shared/components/ErrorBoundary.vue'
 import DisclaimerAcknowledgementModal from '@/shared/components/DisclaimerAcknowledgementModal.vue'
 import { wipeAllLocalData } from '@/modules/aircraft/services/data-rights.service'
 import { useAuthStore } from '@/modules/sync/auth.store'
+import { useSyncStore } from '@/modules/sync/sync.store'
 import { useAppLockStore } from '@/stores/app-lock.store'
 import { usePwaUpdateStore } from '@/stores/pwa-update.store'
 import { useAppVersionStore, attachConnectivityRefresh } from '@/stores/app-version.store'
@@ -92,6 +93,8 @@ onBeforeUnmount(() => {
 const { theme, toggleTheme } = useTheme()
 const route = useRoute()
 const auth = useAuthStore()
+// Starts polling once the pilot has signed in and switched synchronisation on.
+useSyncStore()
 
 const sidebarCollapsed = ref(window.matchMedia?.('(min-width: 768px) and (max-width: 1023.98px)').matches ?? false)
 

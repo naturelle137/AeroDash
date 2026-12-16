@@ -17,7 +17,7 @@
       >
         <strong>{{ note.id.split(':')[0] }}</strong>: {{ note.message }}
       </div>
-      <button class="btn-clear-notifications" @click="fleetStore.clearNotifications()">
+      <button class="btn-clear-notifications" @click="fleetStore.clearNotifications(); useNotificationsStore().clear('sync')">
         Dismiss
       </button>
     </div>
@@ -141,7 +141,7 @@ import { previewFleetRestore, validateFleetImportFile, assertNoRegistrationConfl
 
 const fleetStore = useFleetStore()
 const workspaces = useWorkspaceStore()
-const fleetNotices = computed(() => useNotificationsStore().forModules(['fleet']))
+const fleetNotices = computed(() => useNotificationsStore().forModules(['fleet', 'sync']))
 const activeAircraft = useActiveAircraftStore()
 const router = useRouter()
 

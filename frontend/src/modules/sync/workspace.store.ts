@@ -3,6 +3,9 @@ import { computed, ref, watch } from 'vue'
 import { AircraftProfileSchema, type AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { createLogger } from '@/shared/utils/logger'
 import { useAuthStore } from './auth.store'
+import { emptySyncState, runSync, type LocalFleet, type WorkspaceSyncState } from './sync-engine'
+import { apiTransport } from './sync-transport'
+import { publishSyncOutcome } from './sync-notices'
 
 const logger = createLogger('Workspace')
 
@@ -30,6 +33,10 @@ interface CachedOrg {
   workspace: WorkspaceSummary
   profiles: unknown[]
   savedAt: string
+  /** Versions and cursor of the last pass; absent in caches written before versioned sync. */
+  sync?: WorkspaceSyncState
+  /** Records the server sent that failed validation and are still unusable. */
+  rejectedIds?: string[]
 }
 type Cache = Record<string, CachedOrg>
 
@@ -91,7 +98,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     const entry = id ? cache.value[id] : undefined
     const parsed = parseProfiles(entry?.profiles ?? [])
     orgProfiles.value = parsed.profiles
-    rejected.value = parsed.rejected
+    rejected.value = parsed.rejected + (entry?.rejectedIds?.length ?? 0)
     source.value = entry ? 'cached' : 'none'
   }
 
@@ -112,13 +119,37 @@ export const useWorkspaceStore = defineStore('workspace', () => {
         if (activeId.value) select(null)
         return
       }
-      const raw = await auth.apiGet<unknown[]>(`/workspaces/${ws.id}/aircraft`)
+      const prior = cache.value[ws.id]
+      // A cache without versions starts from nothing, so the first versioned pass rebuilds it from the server.
+      const mirror = new Map<string, AircraftProfile>(prior?.sync ? parseProfiles(prior.profiles).profiles.map((p) => [p.id, p]) : [])
+      const local: LocalFleet = {
+        list: () => [...mirror.values()],
+        put: async (p) => void mirror.set(p.id, p),
+        remove: async (id) => void mirror.delete(id),
+      }
+      const out = await runSync({
+        scope: 'organization',
+        prefs: { includePassengers: false, includeCosts: false, heldLocalIds: [] },
+        state: prior?.sync ?? emptySyncState(),
+        local,
+        // Organization copies are read-only on the device, so the upload path is never taken.
+        transport: apiTransport(ws.id, (p) => auth.apiGet(p), () => Promise.reject(new Error('read-only'))),
+        allowDeletes: false,
+        readOnly: true,
+      })
       if (gen !== generation || ws.id !== activeId.value) return
-      const parsed = parseProfiles(raw)
-      orgProfiles.value = parsed.profiles
-      rejected.value = parsed.rejected
+      const bad = new Set(prior?.rejectedIds ?? [])
+      for (const id of out.clearedIds) bad.delete(id)
+      for (const e of out.events) if (e.kind === 'rejected') bad.add(e.id)
+      publishSyncOutcome(out.events, out.clearedIds)
+      const profiles = [...mirror.values()]
+      orgProfiles.value = profiles
+      rejected.value = bad.size
       source.value = 'live'
-      cache.value = { ...cache.value, [ws.id]: { workspace: ws, profiles: parsed.profiles, savedAt: new Date().toISOString() } }
+      cache.value = {
+        ...cache.value,
+        [ws.id]: { workspace: ws, profiles, savedAt: new Date().toISOString(), sync: out.state, rejectedIds: [...bad] },
+      }
       writeCache(cache.value)
     } catch (err) {
       if (gen !== generation) return

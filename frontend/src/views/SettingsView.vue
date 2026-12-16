@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useAuthStore, type AuthStatus } from '@/modules/sync/auth.store'
 import { useWorkspaceStore } from '@/modules/sync/workspace.store'
+import SyncPanel from '@/modules/sync/SyncPanel.vue'
 
 const auth = useAuthStore()
 const workspaces = useWorkspaceStore()
@@ -47,9 +48,10 @@ const signedIn = computed(() => auth.status === 'signed-in')
         Sign in
       </button>
       <p class="settings__note">
-        Signing out removes the offline copy of organization aircraft from this device. Signing in does not upload your local fleet. AeroDash works the same offline and without an account.
+        Signing out removes the offline copy of organization aircraft from this device. Signing in does not upload your local fleet; synchronisation is off until you switch it on below. AeroDash works the same offline and without an account.
       </p>
     </section>
+    <SyncPanel />
   </section>
 </template>
 
