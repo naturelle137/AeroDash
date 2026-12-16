@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-16
+
+### Added
+
+- Offline-first fleet sync behind `VITE_SYNC_API_URL`: opt-in per workspace, field-level merge, organization-wins conflicts, revalidation of every record, visible conflict notices.
+- Add OIDC sign-in (Authorization Code + PKCE) and a personal workspace behind `VITE_SYNC_API_URL`; public builds show no sign-in.
+- Organizations with Admin, Fleet Admin and Member roles, isolated workspaces and a read-only organization fleet in the app, usable offline (sign-in required).
+- Publish one aircraft by share code after a preview of the minimised payload, and import a code as an unverified draft; codes expire (default 7 days) and can be revoked (sign-in required).
+- Fleet Admins and Admins can add, edit and delete organization aircraft in the app (sign-in required); refused or outdated changes leave the device copy unchanged. Members stay read-only.
+- Create an organization and, as its Admin, manage members (add by email, change role, remove) in Settings; the last Admin is protected (sign-in required).
+- Save, list, reopen, update and delete your own flight plans in an organization workspace; results are calculated again on opening (sync build, sign-in required).
+- Aircraft exchange files can be signed by organization admins and fleet admins; imports check the signature against organization keys and refuse changed or untrusted files.
+- Stored fleet records and the saved session carry an integrity seal; changed records are reset to Draft and a changed session is discarded.
+
+### Fixed
+
+- Serve updated aircraft profiles explicitly as JSON.
+
+### Engineering
+
+- Re-run the release audit on the v0.9.0-beta tag; v1.0.0 is not planned and needs CEO validation.
+- Add the `backend/` workspace package (Fastify, PostgreSQL, SQL migrations), the shared `@aerodash/schema` package, a compose dev stack and a CI integration job.
+- Document the backend/sync architecture (ADR-017), split the ADR-014 gate into development and operation, and add the processing/deployment record with hosting options.
+- Pin all GitHub Actions to commit SHAs; CI fails on unpinned `uses:` references.
+- Netlify deploys `develop` again after green CI, retries transient gate failures and an hourly watch opens an issue when a branch head is not published.
+
 ## [0.9.0-beta] - 2026-12-13
 
 ### Added
