@@ -75,7 +75,8 @@ describe('SyncPanel', () => {
     signedIn()
     useSyncPrivacyStore().enable(WS, ['x'])
     const sync = useSyncStore()
-    Object.defineProperty(sync, 'heldCount', { value: 2 })
+    sync.heldCount = 2
+    vi.spyOn(sync, 'refreshHeld').mockResolvedValue(undefined)
     const spy = vi.spyOn(sync, 'uploadExisting').mockImplementation(() => undefined)
     const w = mount(SyncPanel)
     expect(w.find('[data-testid="sync-held"]').text()).toContain('2 aircraft already on this device have not been uploaded')

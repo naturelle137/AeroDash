@@ -47,12 +47,26 @@ export const useSyncStore = defineStore('sync', () => {
 
   const personalId = computed(() => (auth.status === 'signed-in' ? (auth.account?.workspace.id ?? null) : null))
   const enabled = computed(() => personalId.value !== null && privacy.prefsFor(personalId.value).enabled)
-  const heldCount = computed(() => {
+  /** Counted from storage, not from the fleet store's list, which may not be loaded on this screen. */
+  const heldCount = ref(0)
+  async function refreshHeld(): Promise<void> {
     const id = personalId.value
-    if (!id) return 0
+    if (!id) {
+      heldCount.value = 0
+      return
+    }
     const held = new Set(privacy.prefsFor(id).heldLocalIds)
-    return fleet.profiles.filter((p) => held.has(p.id)).length
-  })
+    if (held.size === 0) {
+      heldCount.value = 0
+      return
+    }
+    try {
+      const { profiles } = await fleetRepository.findAllWithDiagnostics()
+      heldCount.value = profiles.filter((p) => held.has(p.id)).length
+    } catch {
+      heldCount.value = held.size
+    }
+  }
 
   function persist(): void {
     try {
@@ -115,6 +129,7 @@ export const useSyncStore = defineStore('sync', () => {
         publishSyncOutcome(out.events, out.clearedIds)
         lastSyncedAt.value = new Date().toISOString()
         lastUploaded.value = out.uploaded
+        await refreshHeld()
         status.value = 'idle'
       } catch (err) {
         status.value = typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'error'
@@ -131,6 +146,7 @@ export const useSyncStore = defineStore('sync', () => {
     if (!id) return
     const { profiles } = await fleetRepository.findAllWithDiagnostics()
     privacy.enable(id, profiles.map((p) => p.id))
+    await refreshHeld()
     await syncNow()
   }
   function disable(): void {
@@ -142,6 +158,7 @@ export const useSyncStore = defineStore('sync', () => {
     const id = personalId.value
     if (!id) return
     privacy.releaseHeld(id)
+    heldCount.value = 0
     void syncNow()
   }
   function setIncludePassengers(value: boolean): void {
@@ -181,5 +198,5 @@ export const useSyncStore = defineStore('sync', () => {
     { immediate: true },
   )
 
-  return { states, status, lastSyncedAt, lastUploaded, enabled, personalId, heldCount, syncNow, enable, disable, uploadExisting, setIncludePassengers, setIncludeCosts, start, stop }
+  return { states, status, lastSyncedAt, lastUploaded, enabled, personalId, heldCount, syncNow, refreshHeld, enable, disable, uploadExisting, setIncludePassengers, setIncludeCosts, start, stop }
 })

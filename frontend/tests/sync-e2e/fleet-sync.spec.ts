@@ -57,7 +57,8 @@ const json = (route: Route, body: unknown, status = 200) =>
 interface Stack {
   personal: FakeServer
   org: FakeServer
-  pushed: () => string
+  /** Simulated outage: Playwright's offline mode does not stop requests that a route fulfils. */
+  down: boolean
 }
 
 async function simulateStack(page: Page, role: 'member' | 'fleet_admin', stack: Stack) {
@@ -77,6 +78,7 @@ async function simulateStack(page: Page, role: 'member' | 'fleet_admin', stack: 
   await page.route(`${API}/**`, async (route) => {
     const req = route.request()
     const url = new URL(req.url())
+    if (stack.down) return route.abort('internetdisconnected')
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...CORS, 'access-control-allow-methods': 'GET,POST' } })
     if (req.headers()['authorization'] !== 'Bearer synthetic-access-token') return json(route, {}, 401)
     if (url.pathname === '/me')
@@ -121,7 +123,7 @@ async function signIn(page: Page) {
   await expect(page.getByTestId('account-status')).toHaveText('You are signed in.')
 }
 
-const newStack = (): Stack => ({ personal: new FakeServer('personal'), org: new FakeServer('organization'), pushed: () => '' })
+const newStack = (): Stack => ({ personal: new FakeServer('personal'), org: new FakeServer('organization'), down: false })
 
 /** Seeds one local aircraft carrying passenger names and costs, then returns to the account screen. */
 async function seedLocalAircraft(page: Page) {
@@ -229,6 +231,7 @@ test.describe('personal fleet sync', () => {
     await expect.poll(() => stack.personal.rows.size).toBe(1)
 
     await context.setOffline(true)
+    stack.down = true
     stageFleetSeed(page, aircraft(LOCAL_ID, 'D-ELOC', { model: 'Edited offline', costPerHour: 150, fuelCostIncluded: true, passengerProfiles: [{ name: 'Syn Passenger', standardWeight: 70, unit: 'kg' }] }))
     await flushFleetSeed(page)
     await page.getByTestId('sync-now').click()
@@ -236,6 +239,7 @@ test.describe('personal fleet sync', () => {
     expect((stack.personal.rows.get(LOCAL_ID)!.profile as { model: string }).model).toBe('107B')
 
     await context.setOffline(false)
+    stack.down = false
     await page.getByTestId('sync-now').click()
     await expect(page.getByTestId('sync-status')).toContainText('Up to date')
     expect((stack.personal.rows.get(LOCAL_ID)!.profile as { model: string }).model).toBe('Edited offline')

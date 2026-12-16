@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { useAuthStore } from './auth.store'
 import { useSyncPrivacyStore } from './sync-privacy.store'
@@ -10,11 +10,13 @@ const sync = useSyncStore()
 const privacy = useSyncPrivacyStore()
 const notifications = useNotificationsStore()
 
+onMounted(() => void sync.refreshHeld())
+
 const prefs = computed(() => (sync.personalId ? privacy.prefsFor(sync.personalId) : null))
 const notices = computed(() => notifications.forModules(['sync']))
 
 const STATUS: Record<string, string> = {
-  idle: 'Up to date',
+  idle: 'Up to date.',
   syncing: 'Synchronising…',
   offline: 'Offline. Changes are kept on this device and sync when the connection returns.',
   error: 'The last synchronisation failed. It is retried automatically.',

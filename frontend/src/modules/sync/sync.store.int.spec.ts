@@ -51,8 +51,6 @@ describe('personal fleet sync', () => {
     const sync = useSyncStore()
     await sync.enable()
     expect(server.rows.size).toBe(0)
-    expect(sync.heldCount).toBe(0) // the fleet store has not loaded yet
-    await useFleetStore().loadAll()
     expect(sync.heldCount).toBe(1)
     await create(syntheticProfile('D-EBBB', B))
     await sync.syncNow()
