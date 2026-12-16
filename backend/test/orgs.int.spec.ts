@@ -165,6 +165,20 @@ describe('workspace isolation', () => {
     expect((await call('admin', 'DELETE', `${w}/aircraft/${made.json().id}`)).statusCode).toBe(204)
   })
 
+  it('refuses to delete an aircraft that still has flight plans and keeps every plan', async () => {
+    const w = `/workspaces/${orgWs}`
+    const target = (await call('admin', 'POST', `${w}/aircraft`, profile({ registration: 'D-EUSE' }))).json().id
+    const plan = await call('member', 'POST', `${w}/flight-plans`, { aircraftId: target, name: 'Keep me', data: {} })
+    expect(plan.statusCode).toBe(201)
+    for (const who of ['admin', 'fleet']) {
+      const res = await call(who, 'DELETE', `${w}/aircraft/${target}`)
+      expect([res.statusCode, res.json()]).toEqual([409, { error: 'aircraft_in_use' }])
+    }
+    expect((await call('member', 'GET', `${w}/flight-plans/${plan.json().id}`)).statusCode).toBe(200)
+    expect((await call('member', 'DELETE', `${w}/flight-plans/${plan.json().id}`)).statusCode).toBe(204)
+    expect((await call('admin', 'DELETE', `${w}/aircraft/${target}`)).statusCode).toBe(204)
+  })
+
   it('refuses a flight plan on an aircraft of another workspace', async () => {
     const foreign = (await call('outsider', 'POST', `/workspaces/${otherWs}/aircraft`, profile({ registration: 'D-EOTH' }))).json().id
     const res = await call('member', 'POST', `/workspaces/${orgWs}/flight-plans`, { aircraftId: foreign, name: 'x', data: {} })

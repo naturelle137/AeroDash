@@ -18,6 +18,7 @@ const PlanBody = z.object({
 })
 
 const PG_CHECK_VIOLATION = '23514'
+const PG_FOREIGN_KEY_VIOLATION = '23503'
 const PG_FK_VIOLATION = '23503'
 const pgCode = (err: unknown): string | undefined => (err as { code?: string } | null)?.code
 
@@ -186,7 +187,13 @@ export function registerOrgRoutes(app: FastifyInstance, db: Db, verifier: TokenV
   app.delete<{ Params: { wid: string; id: string } }>('/workspaces/:wid/aircraft/:id', opts, async (req, reply) => {
     if (!(await authorize(db, req, reply, req.params.wid, 'aircraft:write'))) return
     if (!isUuid(req.params.id)) return reply.code(404).send({ error: 'not_found' })
-    const res = await db.query('DELETE FROM aircraft_profiles WHERE id = $1 AND workspace_id = $2', [req.params.id, req.params.wid])
+    let res
+    try {
+      res = await db.query('DELETE FROM aircraft_profiles WHERE id = $1 AND workspace_id = $2', [req.params.id, req.params.wid])
+    } catch (err) {
+      if (pgCode(err) === PG_FOREIGN_KEY_VIOLATION) return reply.code(409).send({ error: 'aircraft_in_use' })
+      throw err
+    }
     return res.rowCount === 0 ? reply.code(404).send({ error: 'not_found' }) : reply.code(204).send()
   })
 

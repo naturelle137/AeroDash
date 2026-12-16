@@ -76,6 +76,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const rejected = ref(0)
   const loadError = ref<string | null>(null)
   const loading = ref(false)
+  /** Bumped on every refresh, selection, sign-out and session change; answers of older generations are dropped. */
+  let generation = 0
 
   const organizations = computed<WorkspaceSummary[]>(() =>
     (live.value ?? Object.values(cache.value).map((c) => c.workspace)).filter((w) => w.kind === 'organization'),
@@ -94,17 +96,24 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   async function refresh(): Promise<void> {
-    if (auth.status !== 'signed-in') return
+    const gen = ++generation
+    if (auth.status !== 'signed-in') {
+      loading.value = false
+      return
+    }
     loading.value = true
     loadError.value = null
     try {
-      live.value = await auth.apiGet<WorkspaceSummary[]>('/workspaces')
+      const list = await auth.apiGet<WorkspaceSummary[]>('/workspaces')
+      if (gen !== generation) return
+      live.value = list
       const ws = active.value
       if (!ws) {
         if (activeId.value) select(null)
         return
       }
       const raw = await auth.apiGet<unknown[]>(`/workspaces/${ws.id}/aircraft`)
+      if (gen !== generation || ws.id !== activeId.value) return
       const parsed = parseProfiles(raw)
       orgProfiles.value = parsed.profiles
       rejected.value = parsed.rejected
@@ -112,11 +121,12 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       cache.value = { ...cache.value, [ws.id]: { workspace: ws, profiles: parsed.profiles, savedAt: new Date().toISOString() } }
       writeCache(cache.value)
     } catch (err) {
+      if (gen !== generation) return
       // Offline or API down: keep whatever the device already holds.
       loadError.value = err instanceof Error ? err.message : 'request failed'
       showCached(activeId.value)
     } finally {
-      loading.value = false
+      if (gen === generation) loading.value = false
     }
   }
 
@@ -130,6 +140,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   /** Removes the device copy of organization data (explicit sign-out). */
   function forgetOrganizationData(): void {
+    generation++
+    loading.value = false
     cache.value = {}
     writeCache(cache.value)
     localStorage.removeItem(ACTIVE_KEY)
@@ -144,6 +156,10 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     () => auth.status,
     (status) => {
       if (status === 'signed-in') void refresh()
+      else {
+        generation++
+        loading.value = false
+      }
     },
     { immediate: true },
   )

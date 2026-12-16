@@ -116,4 +116,81 @@ describe('workspace store', () => {
     await store.refresh()
     expect(api).not.toHaveBeenCalled()
   })
+
+  describe('stale responses', () => {
+    const ORG2: WorkspaceSummary = { id: 'org-2', kind: 'organization', name: 'Other Club', role: 'member' }
+    const B1 = '22222222-2222-4222-a222-222222222222'
+    function deferred<T>() {
+      let resolve!: (v: T) => void
+      const promise = new Promise<T>((r) => (resolve = r))
+      return { promise, resolve }
+    }
+
+    it('drops a late answer of the previously selected organization', async () => {
+      const slow = deferred<unknown[]>()
+      const api = vi.fn<(path: string) => Promise<unknown>>(async (path) => {
+        if (path === '/workspaces') return [PERSONAL, ORG, ORG2]
+        if (path === `/workspaces/${ORG.id}/aircraft`) return slow.promise
+        if (path === `/workspaces/${ORG2.id}/aircraft`) return [syntheticProfile('D-EBBB', B1)]
+        throw new Error(`unexpected ${path}`)
+      })
+      signedIn(api as unknown as ReturnType<typeof apiDouble>)
+      const store = useWorkspaceStore()
+      await store.refresh()
+      store.select(ORG.id)
+      await vi.waitFor(() => expect(api).toHaveBeenCalledWith(`/workspaces/${ORG.id}/aircraft`))
+      store.select(ORG2.id)
+      await vi.waitFor(() => expect(store.orgProfiles.map((p) => p.registration)).toEqual(['D-EBBB']))
+      slow.resolve([syntheticProfile('D-EAAA', A1)])
+      await new Promise((r) => setTimeout(r, 0))
+      expect(store.activeId).toBe(ORG2.id)
+      expect(store.orgProfiles.map((p) => p.registration)).toEqual(['D-EBBB'])
+      expect(store.loading).toBe(false)
+      expect(JSON.parse(localStorage.getItem('aerodash:orgFleet:v1') ?? '{}')[ORG.id]).toBeUndefined()
+    })
+
+    it('drops a late answer after switching to the personal fleet', async () => {
+      const slow = deferred<unknown[]>()
+      signedIn(apiDouble({ aircraft: () => slow.promise }))
+      const store = useWorkspaceStore()
+      await store.refresh()
+      store.select(ORG.id)
+      store.select(null)
+      slow.resolve([syntheticProfile('D-EAAA', A1)])
+      await new Promise((r) => setTimeout(r, 0))
+      expect(store.orgProfiles).toEqual([])
+      expect(store.source).toBe('none')
+    })
+
+    it('does not restore the cache when sign-out happens during a request', async () => {
+      const slow = deferred<unknown[]>()
+      const auth = signedIn(apiDouble({ aircraft: () => slow.promise }))
+      const store = useWorkspaceStore()
+      await store.refresh()
+      store.select(ORG.id)
+      await vi.waitFor(() => expect(store.loading).toBe(true))
+      auth.signOut()
+      store.forgetOrganizationData()
+      slow.resolve([syntheticProfile('D-EAAA', A1)])
+      await new Promise((r) => setTimeout(r, 0))
+      expect(localStorage.getItem('aerodash:orgFleet:v1')).toBeNull()
+      expect(store.orgProfiles).toEqual([])
+      expect(store.orgActive).toBe(false)
+      expect(store.loading).toBe(false)
+    })
+
+    it('drops a late answer of an older refresh of the same workspace', async () => {
+      const first = deferred<unknown[]>()
+      let calls = 0
+      localStorage.setItem('aerodash:activeWorkspace', ORG.id)
+      signedIn(apiDouble({ aircraft: () => (++calls === 1 ? first.promise : [syntheticProfile('D-ENEW', A1)]) }))
+      const store = useWorkspaceStore() // sign-in already started the first (slow) refresh
+      await vi.waitFor(() => expect(calls).toBe(1))
+      await store.refresh()
+      expect(store.orgProfiles.map((p) => p.registration)).toEqual(['D-ENEW'])
+      first.resolve([syntheticProfile('D-EOLD', A1)])
+      await new Promise((r) => setTimeout(r, 0))
+      expect(store.orgProfiles.map((p) => p.registration)).toEqual(['D-ENEW'])
+    })
+  })
 })

@@ -56,6 +56,7 @@ CREATE TABLE aircraft_profiles (
 CREATE INDEX aircraft_profiles_workspace_idx ON aircraft_profiles (workspace_id);
 
 -- Flight plans belong to one user and one workspace; the aircraft must live in the same workspace.
+-- Deleting an aircraft that still has plans is refused (RESTRICT): plans of other members are never removed silently.
 CREATE TABLE flight_plans (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id  uuid NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
@@ -65,6 +66,6 @@ CREATE TABLE flight_plans (
   data          jsonb NOT NULL,
   created_at    timestamptz NOT NULL DEFAULT now(),
   updated_at    timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (aircraft_id, workspace_id) REFERENCES aircraft_profiles (id, workspace_id) ON DELETE CASCADE
+  FOREIGN KEY (aircraft_id, workspace_id) REFERENCES aircraft_profiles (id, workspace_id) ON DELETE RESTRICT
 );
 CREATE INDEX flight_plans_owner_idx ON flight_plans (workspace_id, owner_user_id);
