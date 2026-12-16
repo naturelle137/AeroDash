@@ -91,6 +91,9 @@
           :source-unit="identityFields.sourceUnit"
         />
         <h3>Passenger Profiles</h3>
+        <p v-if="workspaces.orgActive" class="step-intro" data-testid="org-passenger-note">
+          Organization aircraft do not store passenger names; entries here are not shared with the organization.
+        </p>
         <PassengerProfilesSection v-model="passengerProfiles" section-id="wizard-passengers" />
       </section>
 
@@ -292,10 +295,12 @@ import WindLimitsSection from '../components/WindLimitsSection.vue'
 import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
 import { validPassengerProfile } from '../services/passenger-profile.validator'
 import { hasSourceUnitValues, sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
+import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
 
 const router = useRouter()
 const fleetStore = useFleetStore()
+const workspaces = useWorkspaceStore()
 const activeStore = useActiveAircraftStore()
 
 // ─── Step definitions ───────────────────────────────────────────────────────
@@ -656,11 +661,12 @@ function onExitDismiss(): void {
 
 const savedProfile = ref<AircraftProfile | null>(null)
 
-const postSaveActions: readonly DialogAction[] = [
+const postSaveActions = computed<readonly DialogAction[]>(() => [
   { id: 'fly', label: 'Start flight prep', variant: 'primary', default: true },
-  { id: 'verify', label: 'Verify now', variant: 'secondary' },
+  // Verification is a local sign-off; organization aircraft have none.
+  ...(workspaces.orgActive ? [] : [{ id: 'verify', label: 'Verify now', variant: 'secondary' as const }]),
   { id: 'fleet', label: 'Back to Fleet', variant: 'secondary' },
-]
+])
 
 function onPostSaveChoice(id: string): void {
   const profile = savedProfile.value
@@ -732,7 +738,8 @@ async function persistProfile(): Promise<AircraftProfile | null> {
         : lp
     })
 
-    const created = await fleetStore.createProfile({
+    const create = workspaces.orgActive ? workspaces.createOrgAircraft : fleetStore.createProfile
+    const created = await create({
       registration: identityFields.value.registration.toUpperCase(),
       manufacturer: identityFields.value.manufacturer || 'Unknown',
       model: identityFields.value.model || 'Unknown',
