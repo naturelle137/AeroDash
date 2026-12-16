@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { syntheticProfile } from './workspace.fixtures'
+import { useNotificationsStore } from '@/stores/notifications.store'
 import { useAuthStore } from './auth.store'
 import { useWorkspaceStore, type WorkspaceSummary } from './workspace.store'
 
@@ -9,11 +10,19 @@ const ORG: WorkspaceSummary = { id: 'org-ws', kind: 'organization', name: 'Syn F
 const PERSONAL: WorkspaceSummary = { id: 'p-ws', kind: 'personal', name: 'Personal workspace', role: 'owner' }
 const A1 = '11111111-1111-4111-a111-111111111111'
 
+/** The server's change feed for a list of records; entries without an id get a placeholder one. */
+const feed = (items: unknown[]) => ({
+  cursor: items.length,
+  hasMore: false,
+  records: items.map((p, i) => ({ id: (p as { id?: string }).id ?? `bad-${i}`, version: 1, deleted: false, profile: p })),
+})
+const syncPath = (id: string) => expect.stringContaining(`/workspaces/${id}/sync?since=`) as unknown as string
+const isSync = (path: string, id: string) => path.startsWith(`/workspaces/${id}/sync?since=`)
+
 function apiDouble(over: { aircraft?: () => unknown[] | Promise<unknown[]> } = {}) {
   return vi.fn<(path: string) => Promise<unknown>>(async (path) => {
     if (path === '/workspaces') return [PERSONAL, ORG]
-    if (path === `/workspaces/${ORG.id}/aircraft`)
-      return over.aircraft ? over.aircraft() : [syntheticProfile('D-EAAA', A1), { not: 'a profile' }]
+    if (isSync(path, ORG.id)) return feed(await (over.aircraft ? over.aircraft() : [syntheticProfile('D-EAAA', A1), { not: 'a profile' }]))
     throw new Error(`unexpected ${path}`)
   })
 }
@@ -28,6 +37,76 @@ function signedIn(api: ReturnType<typeof apiDouble>) {
 beforeEach(() => {
   localStorage.clear()
   setActivePinia(createPinia())
+})
+
+describe('organization fleet sync', () => {
+  /** A server double that keeps the records and answers the change feed after a cursor. */
+  function server() {
+    const rows = new Map<string, { version: number; deleted: boolean; profile: unknown; seq: number }>()
+    let seq = 0
+    const set = (id: string, profile: unknown, deleted = false) =>
+      rows.set(id, { version: (rows.get(id)?.version ?? 0) + 1, deleted, profile: deleted ? null : profile, seq: ++seq })
+    const api = vi.fn<(path: string) => Promise<unknown>>(async (path) => {
+      if (path === '/workspaces') return [PERSONAL, ORG]
+      const since = Number(new URL(`http://x${path}`).searchParams.get('since'))
+      const records = [...rows.entries()].filter(([, r]) => r.seq > since).map(([id, r]) => ({ id, ...r }))
+      return { cursor: Math.max(since, ...records.map((r) => r.seq)), hasMore: false, records }
+    })
+    return { api, set }
+  }
+
+  it('applies a deletion marker and a new version on the next pass', async () => {
+    const s = server()
+    s.set(A1, syntheticProfile('D-EAAA', A1))
+    signedIn(s.api)
+    const store = useWorkspaceStore()
+    await store.refresh()
+    store.select(ORG.id)
+    await vi.waitFor(() => expect(store.orgProfiles.map((p) => p.registration)).toEqual(['D-EAAA']))
+    s.set(A1, { ...syntheticProfile('D-EAAA', A1), model: 'Rev B' })
+    await store.refresh()
+    expect(store.orgProfiles[0]!.model).toBe('Rev B')
+    s.set(A1, null, true)
+    await store.refresh()
+    expect(store.orgProfiles).toEqual([])
+    const saved = JSON.parse(localStorage.getItem('aerodash:orgFleet:v1') ?? '{}')[ORG.id]
+    expect(saved.profiles).toEqual([])
+  })
+
+  it('keeps a rejected record flagged with an ERROR notice until a valid version arrives', async () => {
+    const s = server()
+    s.set(A1, { ...syntheticProfile('D-EAAA', A1), loadPoints: 'corrupt' })
+    signedIn(s.api)
+    const store = useWorkspaceStore()
+    await store.refresh()
+    store.select(ORG.id)
+    await vi.waitFor(() => expect(store.rejected).toBe(1))
+    const notices = useNotificationsStore().forModules(['sync'])
+    expect(notices.map((n) => [n.id, n.severity])).toEqual([[`SYNC_RECORD_REJECTED:${A1}`, 'ERROR']])
+    expect(store.orgProfiles).toEqual([])
+    // Later passes no longer see the record in their page, but it stays flagged.
+    await store.refresh()
+    expect(store.rejected).toBe(1)
+    s.set(A1, syntheticProfile('D-EAAA', A1))
+    await store.refresh()
+    expect(store.rejected).toBe(0)
+    expect(useNotificationsStore().forModules(['sync'])).toEqual([])
+    expect(store.orgProfiles.map((p) => p.registration)).toEqual(['D-EAAA'])
+  })
+
+  it('keeps the previous valid copy when a newer version is corrupted', async () => {
+    const s = server()
+    s.set(A1, syntheticProfile('D-EAAA', A1))
+    signedIn(s.api)
+    const store = useWorkspaceStore()
+    await store.refresh()
+    store.select(ORG.id)
+    await vi.waitFor(() => expect(store.orgProfiles).toHaveLength(1))
+    s.set(A1, { ...syntheticProfile('D-EAAA', A1), loadPoints: 'corrupt' })
+    await store.refresh()
+    expect(store.orgProfiles.map((p) => p.registration)).toEqual(['D-EAAA'])
+    expect(store.rejected).toBe(1)
+  })
 })
 
 describe('workspace store', () => {
@@ -130,15 +209,15 @@ describe('workspace store', () => {
       const slow = deferred<unknown[]>()
       const api = vi.fn<(path: string) => Promise<unknown>>(async (path) => {
         if (path === '/workspaces') return [PERSONAL, ORG, ORG2]
-        if (path === `/workspaces/${ORG.id}/aircraft`) return slow.promise
-        if (path === `/workspaces/${ORG2.id}/aircraft`) return [syntheticProfile('D-EBBB', B1)]
+        if (isSync(path, ORG.id)) return feed(await slow.promise)
+        if (isSync(path, ORG2.id)) return feed([syntheticProfile('D-EBBB', B1)])
         throw new Error(`unexpected ${path}`)
       })
       signedIn(api as unknown as ReturnType<typeof apiDouble>)
       const store = useWorkspaceStore()
       await store.refresh()
       store.select(ORG.id)
-      await vi.waitFor(() => expect(api).toHaveBeenCalledWith(`/workspaces/${ORG.id}/aircraft`))
+      await vi.waitFor(() => expect(api).toHaveBeenCalledWith(syncPath(ORG.id)))
       store.select(ORG2.id)
       await vi.waitFor(() => expect(store.orgProfiles.map((p) => p.registration)).toEqual(['D-EBBB']))
       slow.resolve([syntheticProfile('D-EAAA', A1)])

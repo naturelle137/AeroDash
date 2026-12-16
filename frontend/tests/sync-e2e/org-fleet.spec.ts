@@ -72,7 +72,8 @@ async function simulateStack(page: Page, role: 'member' | 'fleet_admin') {
         { id: PERSONAL_WS, kind: 'personal', name: 'Personal workspace', organizationId: null, role: 'owner' },
         { id: ORG_WS, kind: 'organization', name: 'Syn Flying Club', organizationId: 'o1', role },
       ])
-    if (path === `/workspaces/${ORG_WS}/aircraft`) return json(route, [orgAircraft])
+    if (path === `/workspaces/${ORG_WS}/sync`)
+      return json(route, { cursor: 1, hasMore: false, records: [{ id: orgAircraft.id, version: 1, deleted: false, profile: orgAircraft }] })
     return json(route, { error: 'not_found' }, 404)
   })
 }
