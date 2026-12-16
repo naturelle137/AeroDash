@@ -42,3 +42,15 @@ export function validProfile(): Record<string, unknown> {
     ],
   }
 }
+
+/** A valid flight plan payload (synthetic entries) for the plan endpoints. */
+export function validPlanData(over: Record<string, unknown> = {}) {
+  return {
+    version: 1,
+    aircraft: { registration: 'D-ESYN' },
+    profileDigest: 'a'.repeat(64),
+    massBalance: { activeCategory: 'Normal', stations: [{ name: 'Pilot', unit: 'kg', weight: 80, touched: true }] },
+    entries: { fuel: { method: 'direct', directTripFuel: '20' }, performance: { temperature: '15' } },
+    ...over,
+  }
+}
