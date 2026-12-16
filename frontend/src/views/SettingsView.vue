@@ -4,6 +4,7 @@ import { useAuthStore, type AuthStatus } from '@/modules/sync/auth.store'
 import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import { useSigningStore } from '@/modules/sync/signing.store'
 import SyncPanel from '@/modules/sync/SyncPanel.vue'
+import OrganizationPanel from '@/modules/sync/OrganizationPanel.vue'
 
 const auth = useAuthStore()
 const workspaces = useWorkspaceStore()
@@ -55,6 +56,7 @@ const signedIn = computed(() => auth.status === 'signed-in')
       </p>
     </section>
     <SyncPanel />
+    <OrganizationPanel />
   </section>
 </template>
 
