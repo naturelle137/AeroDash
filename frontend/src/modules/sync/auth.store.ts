@@ -101,10 +101,11 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * Authenticated call of the sync API. Rejects when signed out or the API is unavailable; a 401
-   * ends the session like any other expired sign-in.
+   * Authenticated call of the sync API. Answers of any status except 401 are returned for the caller
+   * to interpret; a 401 ends the session like any other expired sign-in. Rejects when signed out
+   * or the API is unreachable.
    */
-  async function apiRequest(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<Response> {
+  async function apiCall(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; data: unknown }> {
     const api = getSyncApiUrl()
     if (!api || !tokens) throw new Error('not signed in')
     const res = await fetch(`${api}${path}`, {
@@ -120,18 +121,20 @@ export const useAuthStore = defineStore('auth', () => {
       clear('expired')
       throw new Error('sign-in expired')
     }
-    return res
+    const data: unknown = res.status === 204 ? null : await res.json().catch(() => null)
+    return { status: res.status, data }
   }
 
+  /** Authenticated read; any non-2xx answer rejects. */
   async function apiGet<T>(path: string): Promise<T> {
-    const res = await apiRequest('GET', path)
-    if (!res.ok) throw new Error(`request failed: ${res.status}`)
-    return (await res.json()) as T
+    const { status, data } = await apiCall('GET', path)
+    if (status < 200 || status >= 300) throw new Error(`request failed: ${status}`)
+    return data as T
   }
 
   /** Resolves with the HTTP status so callers can treat 409 (already registered) as success. */
   async function apiSend(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<number> {
-    return (await apiRequest(method, path, body)).status
+    return (await apiCall(method, path, body)).status
   }
 
   function fail(err: unknown): void {
@@ -145,5 +148,5 @@ export const useAuthStore = defineStore('auth', () => {
     errorCode.value = null
   }
 
-  return { status, account, errorCode, enabled, signIn, handleCallback, signOut, apiGet, apiSend }
+  return { status, account, errorCode, enabled, signIn, handleCallback, signOut, apiGet, apiCall, apiSend }
 })

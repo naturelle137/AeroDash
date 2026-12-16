@@ -51,13 +51,13 @@ While the user is an Org Admin, the system shall permit management of organizati
 
 The system shall allow users to share individual aircraft profiles via a generated unique alphanumeric ID (Share-Code).
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (development per ADR-017; operation held by #285; depends on #286).
+**Status:** Implemented in the API and the Fleet view (sign-in required). The publisher previews the exact minimised payload (no passenger names, operating costs, verifier sign-off or owner), the server issues a 130-bit code from a CSPRNG, stores only its SHA-256, and applies a lifetime of 1 to 30 days (default 7) and revocation as in ADR-017. Tests: `backend/test/share.int.spec.ts`, `backend/test/share-code.spec.ts`, `frontend/src/modules/sync/share.service.spec.ts`, `frontend/src/modules/aircraft/components/ShareCodePanel.spec.ts`, `frontend/tests/sync-e2e/share-code.spec.ts`. Operation held by #285.
 
 ### REQ-SC-006: Share-Code Import
 
 When a valid Share-Code is entered, the system shall import a copy of the referenced aircraft profile into the user's Personal Workspace.
 
-**Status:** Not implemented. Remote feature; the app is frontend-only (development per ADR-017; operation held by #285; depends on #286).
+**Status:** Implemented. The copy is validated against the canonical schema on server and client and added to the local personal fleet as an unverified draft with a new id. Invalid, unknown, expired and revoked codes are refused with a message and change nothing; lookups are rate-limited per client. Tests as for REQ-SC-005. Operation held by #285.
 
 ### REQ-SC-007: JSON Export
 

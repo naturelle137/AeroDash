@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./aircraft-constants": "./src/aircraft-constants.ts",
     "./aircraft-schema": "./src/aircraft.schema.ts",
+    "./share": "./src/share.ts",
     "./fuel-density": "./src/fuel-density.ts",
     "./unit-conversion-constants": "./src/unit-conversion-constants.ts",
     "./unit-normalization": "./src/unit-normalization.ts",
