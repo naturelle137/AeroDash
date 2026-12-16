@@ -22,6 +22,10 @@ import {
 import { mapFleetProfileToContext } from '@/modules/mass-balance/services/fleet-profile.mapper'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import { useWorkspaceStore } from '@/modules/sync/workspace.store'
+import { useAuthStore } from '@/modules/sync/auth.store'
+import { getSyncApiUrl } from '@/shared/sync/sync-config'
+import FlightPlansPanel, { type OpenOutcome } from '@/modules/sync/FlightPlansPanel.vue'
+import { buildPlanData, checkReopen, type FlightPlanRecord } from '@/modules/sync/flight-plan.service'
 import { useActiveAircraftStore } from '@/modules/aircraft/stores/active-aircraft.store'
 import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
@@ -857,6 +861,78 @@ function onImportHandover(text: string): void {
     text: 'Imported an unreviewed handover (saved ' + parsed.file.exportedAt + '). Not approved by any instructor. Check and verify every value; acknowledgements were not imported.',
   }
 }
+// ─── Own flight plans in the organization workspace ────────────────────────
+const authStore = useAuthStore()
+/** Plans exist only with sync built in, a signed-in session and an organization selected. */
+const plansAvailable = computed(() => getSyncApiUrl() !== null && authStore.status === 'signed-in' && workspaces.orgActive && !store.isDemoActive)
+
+function planAircraftLabel(aircraftId: string): string | null {
+  return fleetProfiles.value.find((p) => p.id === aircraftId)?.registration ?? null
+}
+
+function loadedLayout() {
+  const aircraft = store.aircraft!
+  return {
+    registration: aircraft.registration,
+    stations: store.stations.map((s) => ({ name: s.name, unit: aircraft.loadPoints[s.index]?.unit || aircraft.sourceUnit })),
+    categories: aircraft.certificationCategories.map((c) => c.category),
+  }
+}
+
+async function buildFlightPlan() {
+  const aircraft = store.aircraft
+  const profile = mbSource.value.profile
+  if (!aircraft || !store.activeCategory || !profile) return { error: 'Load an organization aircraft first.' }
+  try {
+    const data = await buildPlanData({
+      aircraft: { registration: aircraft.registration },
+      massBalance: {
+        activeCategory: store.activeCategory,
+        stations: store.stations.map((s) => ({ name: s.name, unit: aircraft.loadPoints[s.index]?.unit || aircraft.sourceUnit, weight: s.weight, touched: s.touched })),
+      },
+      entries: flightPrepDraft.snapshotEntries(),
+    }, profile)
+    return { aircraftId: aircraft.id, data }
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'The entries could not be saved.' }
+  }
+}
+
+/** Opens a stored plan: entries only, then everything is calculated again from the aircraft data held now. */
+async function openFlightPlan(record: FlightPlanRecord): Promise<OpenOutcome> {
+  const blocked = (message: string): OpenOutcome => ({ kind: 'blocked', message })
+  if (store.isDemoActive) return blocked('Leave the demo first. The plan was not opened.')
+  const profile = fleetProfiles.value.find((p) => p.id === record.aircraftId) ?? null
+  if (!profile) {
+    const missing = await checkReopen(record, null)
+    return blocked(missing.kind === 'blocked' ? missing.message : 'The aircraft of this plan is not in the fleet.')
+  }
+  if (store.aircraft?.id !== profile.id) {
+    // A draft or expired profile needs the pilot's own acknowledgement, which a plan must not bypass.
+    if (guardReasonFor(profile)) return blocked(`Select ${profile.registration} and acknowledge its status first, then open the plan. The plan was not opened.`)
+    loadSelectedProfile(profile)
+    await nextTick()
+    await nextTick()
+  }
+  if (!store.aircraft || store.aircraft.id !== profile.id || !store.activeCategory) return blocked(`${profile.registration} could not be loaded. The plan was not opened.`)
+  const check = await checkReopen(record, { ...loadedLayout(), profile })
+  if (check.kind === 'blocked') return blocked(check.message)
+  const { data } = check
+  store.applyRestoredSession({
+    version: 1,
+    aircraftId: profile.id,
+    activeCategory: data.massBalance.activeCategory,
+    stations: data.massBalance.stations.map((st, index) => ({ index, weight: st.weight, touched: st.touched, verified: false, imported: st.touched || st.weight > 0 })),
+    savedAt: new Date().toISOString(),
+  })
+  flightPrepDraft.applyEntries(data.entries)
+  newPreparation.value?.dismiss()
+  const common = 'Results are calculated again from these entries; nothing was stored as a result. Check and verify every value.'
+  return check.kind === 'changed'
+    ? { kind: 'changed', message: `The aircraft data of ${profile.registration} changed since this plan was saved. The plan was opened with the current data, so results may differ from before. ${common}` }
+    : { kind: 'opened', message: `Opened with the current aircraft data of ${profile.registration}. ${common}` }
+}
+
 // ─── Instructor counter-sign ───────────────────────────────────────────────
 const trainingStore = useTrainingStore()
 const planBlocker = computed(() => {
@@ -1336,6 +1412,16 @@ function onStartDemo(): void {
         <button type="button" class="session-drop-banner__dismiss" @click="showClearDraftConfirm = false">Keep</button>
       </span>
     </div>
+
+    <FlightPlansPanel
+      v-if="plansAvailable && workspaces.active && !store.isDemoActive"
+      :workspace-id="workspaces.active.id"
+      :workspace-name="workspaces.active.name"
+      :aircraft-label="planAircraftLabel"
+      :gate="gateExport"
+      :build="buildFlightPlan"
+      :open="openFlightPlan"
+    />
 
     <AdvancedSection v-if="!store.isDemoActive" summary="Export and hand over">
     <section class="local-export" aria-label="Local preparation export">
