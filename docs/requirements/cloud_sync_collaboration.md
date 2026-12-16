@@ -6,8 +6,7 @@ The shipped app is frontend-only. REQ-SC-007/008/015 cover existing local
 aircraft JSON export, validated import and invalid-file rejection. REQ-SC-014 covers the local Flight Preparation JSON export; REQ-SC-013 and REQ-SC-020 cover own plans in organization workspaces. The backend API enforces organizations, roles and workspace isolation
 (REQ-SC-004, 010-013, 016-020) and the app shows organization aircraft read-only and lets users create organizations and Admins manage members; operation is held.
 Offline-first polling sync of the personal fleet and the organization fleet is implemented for development
-(REQ-SC-002, 009, 036-041). Share-Code requirements describe future behavior; schema `shareCode`
-does not implement network sharing.
+(REQ-SC-002, 009, 036-041). Share-Code requirements (REQ-SC-005/006) are implemented in development; the schema field `shareCode` stays null because a share code is a bearer secret (REQ-AD-018).
 Signed exchange files (REQ-SC-042/043) take their trust anchor from organization signers; stored data carries an HMAC seal (REQ-SC-044) that detects outside edits only. Synced records pass the same seal path as local ones: the seal never leaves the device.
 
 The briefing pack can be labelled as an unapproved student handover copy for
@@ -40,7 +39,7 @@ While an internet connection is available, the system shall synchronize local da
 
 The system shall give the user full access to their Personal Workspace.
 
-**Status:** Partly implemented: first sign-in creates the user's personal workspace and the account view shows it; workspace content arrives with sync (REQ-SC-002). Operation held by #285.
+**Status:** Implemented in development: first sign-in creates the user's personal workspace, the account view shows it, and its fleet content syncs (REQ-SC-002). Absent while `VITE_SYNC_API_URL` is unset. Tests: `backend/test/sync.int.spec.ts`, `frontend/tests/sync-e2e/fleet-sync.spec.ts`. Operation held by #285.
 
 ### REQ-SC-004: Role-based Access Control
 

@@ -122,11 +122,11 @@ The system shall store per-aircraft wind limits for each applicable component (M
 
 **Status:** Implemented. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/src/core/logic/profile-migrations.spec.ts`.
 
-### REQ-AD-018: Share-Code Storage
+### REQ-AD-018: Share-Code Secrecy
 
-When the user creates a share code for an aircraft, the system shall store the share-code in the aircraft profile.
+When the user publishes an aircraft by share code, the system shall show the code once, keep the aircraft profile's `shareCode` null, and list active shares for revocation in the Fleet view.
 
-**Status:** Partial. Publishing creates a share code (REQ-SC-005), but the code is shown once and is not written to the profile: it is a bearer secret that exports and backups would copy, and the server keeps only its hash (ADR-017). `shareCode` stays null; schema storage is tested in `frontend/src/core/adapters/aircraft.schema.spec.ts`.
+**Status:** Implemented in development (ADR-017). The code is a bearer secret that exports and backups would copy, so the profile does not keep it; the server stores only its SHA-256. Tests: `frontend/src/modules/aircraft/components/ShareCodePanel.spec.ts`, `backend/test/share.int.spec.ts`, `frontend/tests/sync-e2e/share-code.spec.ts`, `frontend/src/core/adapters/aircraft.schema.spec.ts`. Absent while `VITE_SYNC_API_URL` is unset; operation held by #285.
 
 ### REQ-AD-019: Owner Identifier Storage
 
