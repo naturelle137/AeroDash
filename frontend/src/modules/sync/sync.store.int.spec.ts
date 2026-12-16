@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { _resetFleetDbHandleForTest, create, findAll, findById } from '@/modules/aircraft/services/fleet.repository'
+import { _resetFleetDbHandleForTest, create, findAll, findAllWithDiagnostics, findById, fleetRepository } from '@/modules/aircraft/services/fleet.repository'
+import { _resetIntegrityKeyForTest } from '@/shared/storage/at-rest-integrity'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { useAuthStore } from './auth.store'
@@ -30,6 +31,7 @@ function signIn() {
 beforeEach(() => {
   Object.defineProperty(globalThis, 'indexedDB', { value: new IDBFactory(), writable: true, configurable: true })
   _resetFleetDbHandleForTest()
+  _resetIntegrityKeyForTest()
   localStorage.clear()
   setActivePinia(createPinia())
   server = new FakeServer('personal')
@@ -165,5 +167,64 @@ describe('personal fleet sync', () => {
     const pull = vi.spyOn(server, 'pull')
     await Promise.all([sync.syncNow(), sync.syncNow(), sync.syncNow()])
     expect(pull).toHaveBeenCalledTimes(1)
+  })
+})
+
+/** The raw stored row, as a storage editor would see it. */
+async function rawRow(id: string): Promise<Record<string, unknown>> {
+  const db = await fleetRepository.openDB()
+  return new Promise((resolve) => {
+    const get = db.transaction('aircraft_profiles').objectStore('aircraft_profiles').get(id)
+    get.onsuccess = () => resolve(get.result as Record<string, unknown>)
+  })
+}
+
+describe('sync and the at-rest integrity seal', () => {
+  it('seals a pulled record locally and loads it without demotion', async () => {
+    server.setRemote(syntheticProfile('D-EREM', A))
+    signIn()
+    const sync = useSyncStore()
+    await sync.enable()
+    expect((await rawRow(A))['integrity']).toMatch(/^[0-9a-f]{64}$/)
+    const loaded = await findAllWithDiagnostics()
+    expect(loaded.tampered).toEqual([])
+    expect(loaded.profiles[0]).not.toHaveProperty('integrity')
+  })
+
+  it('stores its own seal for a pulled record even when the server copy claims another', async () => {
+    server.setRemote({ ...syntheticProfile('D-EREM', A), integrity: 'f'.repeat(64) })
+    signIn()
+    await useSyncStore().enable()
+    expect((await rawRow(A))['integrity']).not.toBe('f'.repeat(64))
+    expect((await findAllWithDiagnostics()).tampered).toEqual([])
+  })
+
+  it('sends a sealed local record without the seal', async () => {
+    signIn()
+    const sync = useSyncStore()
+    await sync.enable()
+    await create(syntheticProfile('D-EAAA', A))
+    expect((await rawRow(A))['integrity']).toBeDefined()
+    await sync.syncNow()
+    expect(server.pushes).toHaveLength(1)
+    expect(server.pushes[0]!.profile).not.toHaveProperty('integrity')
+    expect(JSON.stringify(server.pushes)).not.toContain('integrity')
+  })
+
+  it('does not push a record changed outside the app as verified', async () => {
+    signIn()
+    const sync = useSyncStore()
+    await sync.enable()
+    await create({ ...syntheticProfile('D-EAAA', A), status: 'verified' })
+    const db = await fleetRepository.openDB()
+    await new Promise<void>((res) => {
+      const tx = db.transaction('aircraft_profiles', 'readwrite')
+      const store = tx.objectStore('aircraft_profiles')
+      const get = store.get(A)
+      get.onsuccess = () => store.put({ ...get.result, registration: 'D-EEDT' })
+      tx.oncomplete = () => res()
+    })
+    await sync.syncNow()
+    expect(server.pushes.at(-1)!.profile).toMatchObject({ registration: 'D-EEDT', status: 'draft' })
   })
 })

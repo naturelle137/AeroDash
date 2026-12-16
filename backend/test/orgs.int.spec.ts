@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createHash, generateKeyPairSync } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import type { FastifyInstance } from 'fastify'
 import pg from 'pg'
@@ -265,5 +266,60 @@ describe('flight plans are personal', () => {
       expect((await call('member2', 'POST', `${w}/flight-plans`, { aircraftId, name: 'Bad', data })).statusCode).toBe(400)
     }
     expect((await call('member2', 'DELETE', `${w}/flight-plans/${id}`)).statusCode).toBe(204)
+  })
+})
+
+describe('signing keys are the trust anchor of signed exchange files', () => {
+  let sigWs = ''
+  beforeAll(async () => {
+    for (const who of ['sadmin', 'sfleet', 'smember', 'sstranger']) {
+      tokens[who] = await idp.sign({ email: `${who}@example.test` }, { sub: who })
+      ids[who] = (await call(who, 'GET', '/me')).json().user.id
+    }
+    sigWs = (await call('sadmin', 'POST', '/organizations', { name: 'Signing Club' })).json().workspace.id
+    for (const [who, role] of [['sfleet', 'fleet_admin'], ['smember', 'member']] as const) {
+      await call('sadmin', 'POST', `/workspaces/${sigWs}/members`, { email: `${who}@example.test`, role })
+    }
+  })
+
+  const fresh = () => {
+    const { publicKey } = generateKeyPairSync('ed25519')
+    return publicKey.export({ format: 'jwk' }).x as string
+  }
+
+  it('lets fleet admins register keys, shows them to every member and refuses members and strangers', async () => {
+    const w = `/workspaces/${sigWs}/signing-keys`
+    const key = fresh()
+    const created = await call('sfleet', 'POST', w, { publicKey: key })
+    expect(created.statusCode).toBe(201)
+    expect(created.json().keyId).toBe(createHash('sha256').update(Buffer.from(key, 'base64url')).digest('hex'))
+    expect((await call('sfleet', 'POST', w, { publicKey: key })).statusCode).toBe(409)
+    expect((await call('smember', 'POST', w, { publicKey: fresh() })).statusCode).toBe(403)
+    expect((await call('sstranger', 'POST', w, { publicKey: fresh() })).statusCode).toBe(404)
+    expect((await call('sfleet', 'POST', w, { publicKey: 'A'.repeat(43) })).statusCode).toBe(400)
+    expect((await call('sfleet', 'POST', w, { publicKey: 'short' })).statusCode).toBe(400)
+    const listed = (await call('smember', 'GET', w)).json() as { keyId: string; publicKey: string }[]
+    expect(listed.map((k) => k.publicKey)).toContain(key)
+    expect((await call('sstranger', 'GET', w)).statusCode).toBe(404)
+  })
+
+  it('stops trusting a key when its owner loses the signer role', async () => {
+    const w = `/workspaces/${sigWs}/signing-keys`
+    const key = fresh()
+    expect((await call('sfleet', 'POST', w, { publicKey: key })).statusCode).toBe(201)
+    expect((await call('sadmin', 'PATCH', `/workspaces/${sigWs}/members/${ids['sfleet']}`, { role: 'member' })).statusCode).toBe(200)
+    expect(((await call('smember', 'GET', w)).json() as { publicKey: string }[]).map((k) => k.publicKey)).not.toContain(key)
+    await call('sadmin', 'PATCH', `/workspaces/${sigWs}/members/${ids['sfleet']}`, { role: 'fleet_admin' })
+    expect(((await call('smember', 'GET', w)).json() as { publicKey: string }[]).map((k) => k.publicKey)).toContain(key)
+  })
+
+  it('lets a signer withdraw only their own key unless an admin acts', async () => {
+    const w = `/workspaces/${sigWs}/signing-keys`
+    const key = fresh()
+    const keyId = (await call('sfleet', 'POST', w, { publicKey: key })).json().keyId
+    expect((await call('smember', 'DELETE', `${w}/${keyId}`)).statusCode).toBe(403)
+    expect((await call('sadmin', 'DELETE', `${w}/${keyId}`)).statusCode).toBe(204)
+    expect((await call('sadmin', 'DELETE', `${w}/${keyId}`)).statusCode).toBe(404)
+    expect((await call('sadmin', 'DELETE', `${w}/nothex`)).statusCode).toBe(404)
   })
 })

@@ -8,6 +8,7 @@ aircraft JSON export, validated import and invalid-file rejection. REQ-SC-014 co
 Offline-first polling sync of the personal fleet and the organization fleet is implemented for development
 (REQ-SC-002, 009, 036-041). Share-Code requirements describe future behavior; schema `shareCode`
 does not implement network sharing.
+Signed exchange files (REQ-SC-042/043) take their trust anchor from organization signers; stored data carries an HMAC seal (REQ-SC-044) that detects outside edits only. Synced records pass the same seal path as local ones: the seal never leaves the device.
 
 The briefing pack can be labelled as an unapproved student handover copy for
 local print or PDF. The printed copy is a read-only snapshot. A separate editable handover
@@ -287,3 +288,21 @@ While the device is offline, the system shall keep local fleet edits and merge t
 When an aircraft is deleted on one device, the system shall remove it from the user's other synchronized devices.
 
 **Status:** Implemented in development via deletion markers. A deletion is not inferred while stored records are unreadable, and an edit made elsewhere survives a deletion. Tests: `frontend/src/modules/sync/sync-engine.spec.ts`, `frontend/src/modules/sync/sync.store.int.spec.ts`, `backend/test/sync.int.spec.ts`.
+
+### REQ-SC-042: Signed exchange file
+
+Where an organization signer exports an aircraft profile, the system shall add a detached Ed25519 signature over the SHA-256 of the canonical profile.
+
+**Status:** Implemented. Signing needs a sign-in as admin or fleet admin; the non-extractable device key is registered with each such organization. Tests: `frontend/src/modules/sync/signed-exchange.spec.ts`, `frontend/src/modules/sync/signing.store.spec.ts`, `backend/test/orgs.int.spec.ts`.
+
+### REQ-SC-043: Signature check before import
+
+If a signed exchange file has a changed profile, an invalid signature or a key no organization of the user vouches for, then the system shall refuse the import; where the user has an organization trust anchor, the system shall also refuse unsigned files unless the user opts out.
+
+**Status:** Implemented. The trust anchor is the signing keys the API lists for current admins and fleet admins of the user's organizations, cached for offline use; a valid signature authenticates the origin only, and the profile still imports as an unverified draft. Tests: `frontend/src/modules/sync/signed-exchange.spec.ts`, `frontend/src/modules/aircraft/views/__tests__/FleetManagementView.signed-import.spec.ts`.
+
+### REQ-SC-044: Integrity seal of stored data
+
+If a stored fleet record or the saved session no longer matches its HMAC seal, then the system shall reset the fleet record to an unverified draft with a warning, or discard the session with a notice.
+
+**Status:** Implemented as tamper detection against edits outside the app, not as authentication: code running in the app origin can reseal, and records without a seal (earlier builds) load unchanged. Tests: `frontend/src/shared/storage/at-rest-integrity.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.integrity.int.spec.ts`, `frontend/src/stores/__tests__/session-persistence.store.spec.ts`.

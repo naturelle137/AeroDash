@@ -132,6 +132,11 @@ export const useAuthStore = defineStore('auth', () => {
     return data as T
   }
 
+  /** Resolves with the HTTP status so callers can treat 409 (already registered) as success. */
+  async function apiSend(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<number> {
+    return (await apiCall(method, path, body)).status
+  }
+
   /** Same session rules as {@link apiGet}; the body is sent as JSON and any non-2xx answer rejects. */
   async function apiPost<T>(path: string, body: unknown): Promise<T> {
     const { status, data } = await apiCall('POST', path, body)
@@ -150,5 +155,5 @@ export const useAuthStore = defineStore('auth', () => {
     errorCode.value = null
   }
 
-  return { status, account, errorCode, enabled, signIn, handleCallback, signOut, apiGet, apiPost, apiCall }
+  return { status, account, errorCode, enabled, signIn, handleCallback, signOut, apiGet, apiCall, apiPost, apiSend }
 })

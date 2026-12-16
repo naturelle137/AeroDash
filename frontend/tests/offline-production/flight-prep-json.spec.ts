@@ -14,6 +14,8 @@ test('exports current inputs locally online and cached offline', async ({ page, 
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   const profile = testPohAircraft()
   await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({ name: 'synthetic.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })) })
+  // The import seals and stores asynchronously; navigate only once the profile is listed.
+  await expect(page.locator('.profile-item').filter({ hasText: 'D-TEST' })).toBeVisible()
   await page.goto('/mass-balance')
   const picker = page.getByLabel('Select aircraft', { exact: true })
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)

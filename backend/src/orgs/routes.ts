@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { requireAuth } from '../auth/routes'
 import type { TokenVerifier } from '../auth/token-verifier'
@@ -8,6 +8,7 @@ import { FlightPlanDataSchema } from '@aerodash/schema/flight-plan'
 import { normalizeProfile } from '../sync/profile'
 import { currentRecord, tombstoneRecord } from '../sync/store'
 import { authorize, isUuid, ORG_ROLES, type Db, type OrgRole } from './access'
+import { isStrongEd25519PublicKey } from './ed25519'
 
 const RoleSchema = z.enum(ORG_ROLES as [OrgRole, ...OrgRole[]])
 const OrgBody = z.object({ name: z.string().trim().min(1).max(120) })
@@ -18,6 +19,15 @@ const PlanBody = z.object({
   name: z.string().trim().min(1).max(200),
   data: FlightPlanDataSchema,
 })
+
+const SigningKeyBody = z.object({ publicKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })
+
+/** The SHA-256 of the raw 32-byte key identifies it; null for off-curve, non-canonical or small-order keys. */
+function ed25519KeyId(publicKey: string): string | null {
+  const bytes = Buffer.from(publicKey, 'base64url')
+  if (!isStrongEd25519PublicKey(bytes)) return null
+  return createHash('sha256').update(bytes).digest('hex')
+}
 
 const PG_CHECK_VIOLATION = '23514'
 const PG_FK_VIOLATION = '23503'
@@ -127,6 +137,56 @@ export function registerOrgRoutes(app: FastifyInstance, db: Db, verifier: TokenV
       if (pgCode(err) === PG_CHECK_VIOLATION) return reply.code(409).send({ error: 'last_admin' })
       throw err
     }
+  })
+
+  // ─── Signing keys (trust anchor of signed exchange files) ────────────────
+
+  app.get<{ Params: { wid: string } }>('/workspaces/:wid/signing-keys', opts, async (req, reply) => {
+    const access = await authorize(db, req, reply, req.params.wid, 'aircraft:read')
+    if (!access) return
+    if (!access.organizationId) return []
+    const { rows } = await db.query<{ key_id: string; public_key: string; user_id: string; email: string | null; display_name: string | null; role: string }>(
+      `SELECT k.key_id, k.public_key, k.user_id, u.email, u.display_name, m.role
+         FROM signing_keys k
+         JOIN memberships m ON m.organization_id = k.organization_id AND m.user_id = k.user_id
+         JOIN users u ON u.id = k.user_id
+        WHERE k.organization_id = $1 AND m.role IN ('admin', 'fleet_admin')
+        ORDER BY k.created_at, k.key_id`,
+      [access.organizationId],
+    )
+    return rows.map((r) => ({
+      keyId: r.key_id,
+      publicKey: r.public_key,
+      signer: r.display_name ?? r.email ?? r.user_id,
+      role: r.role,
+    }))
+  })
+
+  app.post<{ Params: { wid: string } }>('/workspaces/:wid/signing-keys', opts, async (req, reply) => {
+    const access = await authorize(db, req, reply, req.params.wid, 'aircraft:write')
+    if (!access) return
+    if (!access.organizationId) return reply.code(404).send({ error: 'not_found' })
+    const body = SigningKeyBody.safeParse(req.body)
+    const keyId = body.success ? ed25519KeyId(body.data.publicKey) : null
+    if (!body.success || !keyId) return reply.code(400).send({ error: 'invalid_request' })
+    const ins = await db.query(
+      `INSERT INTO signing_keys (organization_id, user_id, key_id, public_key) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
+      [access.organizationId, req.userId, keyId, body.data.publicKey],
+    )
+    if (ins.rowCount === 0) return reply.code(409).send({ error: 'key_exists' })
+    return reply.code(201).send({ keyId, publicKey: body.data.publicKey })
+  })
+
+  /** A signer withdraws their own key; an admin may withdraw any key of the organization. */
+  app.delete<{ Params: { wid: string; keyId: string } }>('/workspaces/:wid/signing-keys/:keyId', opts, async (req, reply) => {
+    const access = await authorize(db, req, reply, req.params.wid, 'aircraft:write')
+    if (!access?.organizationId) return
+    if (!/^[0-9a-f]{64}$/.test(req.params.keyId)) return reply.code(404).send({ error: 'not_found' })
+    const res = await db.query(
+      `DELETE FROM signing_keys WHERE organization_id = $1 AND key_id = $2 AND ($3 OR user_id = $4)`,
+      [access.organizationId, req.params.keyId, access.role === 'admin', req.userId],
+    )
+    return res.rowCount === 0 ? reply.code(404).send({ error: 'not_found' }) : reply.code(204).send()
   })
 
   // ─── Aircraft ────────────────────────────────────────────────────────────

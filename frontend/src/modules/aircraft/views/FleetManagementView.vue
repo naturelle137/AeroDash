@@ -118,7 +118,12 @@
             class="import-file-input"
             @change="onImportFile"
           />
+          <label v-if="signing.hasTrustAnchor" class="import-require-signed">
+            <input v-model="requireSigned" type="checkbox" data-testid="require-signed" />
+            Only accept files signed by my organizations
+          </label>
           <span v-if="importError" class="field-error" role="alert">{{ importError }}</span>
+          <span v-else-if="importNotice" class="import-notice" role="status">{{ importNotice }}</span>
         </div>
       </div>
     </section>
@@ -126,19 +131,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { useFleetStore } from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
-import { importProfileFromJson, validateImportFile, ImportError } from '../services/profile.import'
+import { importVerifiedProfileFromJson, validateImportFile, ImportError } from '../services/profile.import'
 import FleetList from '../components/FleetList.vue'
 import OrgFleetList from '../components/OrgFleetList.vue'
 import ShareCodePanel from '../components/ShareCodePanel.vue'
 import { useAuthStore } from '@/modules/sync/auth.store'
 import WorkspaceSwitcher from '@/modules/sync/WorkspaceSwitcher.vue'
 import { useWorkspaceStore } from '@/modules/sync/workspace.store'
+import { useSigningStore } from '@/modules/sync/signing.store'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { previewFleetRestore, validateFleetImportFile, assertNoRegistrationConflicts } from '../services/fleet.import'
 
@@ -151,6 +157,11 @@ const activeAircraft = useActiveAircraftStore()
 const router = useRouter()
 
 const importError = ref('')
+const importNotice = ref('')
+const signing = useSigningStore()
+/** With an organization trust anchor the verified flow is the default: unsigned files are refused. */
+const requireSigned = ref(false)
+watch(() => signing.hasTrustAnchor, (has) => { requireSigned.value = has }, { immediate: true })
 const fileInputRef = ref<HTMLInputElement | null>(null)
 
 const restorePreview = ref<AircraftProfile[]>([])
@@ -220,6 +231,7 @@ function goToWizard(): void {
 
 async function onImportFile(event: Event): Promise<void> {
   importError.value = ''
+  importNotice.value = ''
   const target = event.target as HTMLInputElement
   const file = target.files?.[0]
   if (!file) return
@@ -229,7 +241,12 @@ async function onImportFile(event: Event): Promise<void> {
     // into memory.
     validateImportFile(file)
     const text = await file.text()
-    const profile = importProfileFromJson(text)
+    const { profile, signature } = await importVerifiedProfileFromJson(text, signing.trusted, requireSigned.value)
+    if (signature.status === 'trusted') {
+      importNotice.value = `Signed by ${signature.signer} (${signature.organization}). Imported as Draft; review before use.`
+    } else {
+      importNotice.value = 'Not signed: origin not authenticated. Imported as Draft.'
+    }
     // Create in fleet via store (handles duplicate detection etc.)
     await fleetStore.createProfile({
       ...profile,
@@ -397,6 +414,15 @@ summary span {
   color: var(--color-text-secondary, #6b7280);
 }
 
+.import-require-signed {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+.import-notice {
+  overflow-wrap: anywhere;
+}
 .import-file-input {
   min-height: 44px;
   max-width: 100%;

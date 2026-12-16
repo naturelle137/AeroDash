@@ -183,6 +183,23 @@ export const useFleetStore = defineStore('fleet', () => {
     )
   }
 
+  /** Records changed outside the app are shown as drafts; the pilot must review and verify them again. */
+  function emitIntegrityNotices(loaded: readonly AircraftProfile[], tampered: readonly string[]): void {
+    publish(
+      tampered.map((id) => {
+        const registration = loaded.find((p) => p.id === id)?.registration ?? id
+        return {
+          id: `WARN-AC-INTEGRITY:${id}`,
+          severity: 'WARNING' as const,
+          message: `${registration}: stored data does not match its integrity seal and was reset to Draft. Review every value, then verify the profile again.`,
+          persistent: true,
+          dismissible: true,
+        }
+      }),
+      'WARN-AC-INTEGRITY',
+    )
+  }
+
   function clearNotifications(): void {
     notificationsStore.clear('fleet')
   }
@@ -194,10 +211,11 @@ export const useFleetStore = defineStore('fleet', () => {
     fleetLoadState.value = 'LOADING'
     fleetLoadError.value = null
     try {
-      const { profiles: loaded, diagnostics } = await fleetRepository.findAllWithDiagnostics()
+      const { profiles: loaded, diagnostics, tampered = [] } = await fleetRepository.findAllWithDiagnostics()
       profiles.value = loaded
       unreadableProfileCount.value = diagnostics.length
       emitMigrationDiagnostics(diagnostics)
+      emitIntegrityNotices(loaded, tampered)
       fleetLoadState.value = 'READY'
     } catch (err) {
       fleetLoadState.value = 'ERROR'

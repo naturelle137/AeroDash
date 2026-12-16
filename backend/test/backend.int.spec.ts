@@ -29,6 +29,7 @@ describe('migrations', () => {
       '0003_organizations.sql',
       '0004_share_codes.sql',
       '0005_sync.sql',
+      '0006_signing_keys.sql',
     ])
     expect(await migrate(pool, migrationsDir)).toEqual([])
 
@@ -41,6 +42,7 @@ describe('migrations', () => {
       '0003_organizations.sql',
       '0004_share_codes.sql',
       '0005_sync.sql',
+      '0006_signing_keys.sql',
     ])
   })
 })

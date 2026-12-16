@@ -232,9 +232,9 @@ const selectedAircraftId = computed<string>(() => {
  * A restored session payload held back until its (expired/draft) profile is
  * acknowledged. Applied on confirm; discarded — with the stale session — on cancel.
  */
-const pendingRestoredPayload = ref<ReturnType<
+const pendingRestoredPayload = ref<Awaited<ReturnType<
   typeof sessionPersistenceStore.restoreSession
-> | null>(null)
+>> | null>(null)
 
 /** Reason a profile must be gated before load, or null when it may load directly. */
 function guardReasonFor(profile: AircraftProfile): PendingReason | null {
@@ -497,7 +497,7 @@ onMounted(async () => {
       // Full-reload path: attempt to restore the pilot's last session from
       // localStorage. An invalid/stale payload has already been cleared by
       // `restoreSession()`, so a null result means "start clean".
-      const payload = sessionPersistenceStore.restoreSession()
+      const payload = await sessionPersistenceStore.restoreSession()
       if (payload) {
         const fleetProfile = fleetProfiles.value.find((p) => p.id === payload.aircraftId)
         if (!fleetProfile) {
