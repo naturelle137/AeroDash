@@ -3,7 +3,7 @@
 ## Implementation boundary
 
 The shipped app is frontend-only. REQ-SC-007/008/015 cover existing local
-aircraft JSON export, validated import and invalid-file rejection. REQ-SC-014 covers the local Flight Preparation JSON export. The backend API enforces organizations, roles and workspace isolation
+aircraft JSON export, validated import and invalid-file rejection. REQ-SC-014 covers the local Flight Preparation JSON export; REQ-SC-013 and REQ-SC-020 cover own plans in organization workspaces. The backend API enforces organizations, roles and workspace isolation
 (REQ-SC-004, 010-013, 016-020) and the app shows organization aircraft read-only; operation is held.
 Offline-first polling sync of the personal fleet and the organization fleet is implemented for development
 (REQ-SC-002, 009, 036-041). Share-Code requirements describe future behavior; schema `shareCode`
@@ -99,7 +99,9 @@ While the user is a Member, the system shall restrict organization aircraft prof
 
 While the user is a Member, the system shall permit creation of their own flight plans using organization aircraft profiles.
 
-**Status:** Implemented in the API (own flight plans on organization aircraft; other members' plans are invisible). The app stores flight preparation locally and does not sync plans yet. Tests: `backend/test/orgs.int.spec.ts`. Operation held by #285.
+The app saves the entries of the current Flight Preparation as a named plan, lists the user's own plans, reopens, updates and deletes them. A plan holds the entries as typed, the loading weights and a digest of the aircraft data; it holds no result, acknowledgement, passenger name or cost. Opening a plan calculates every result again from the stored entries and the aircraft data on the device. If that data differs from the digest the app says so; if the aircraft is missing or its loading layout differs the plan is not opened and no other aircraft is substituted. Saving offline is refused with a message; local Flight Preparation needs no account. Without `VITE_SYNC_API_URL` the plan controls are absent and no request is made.
+
+**Status:** Implemented in the API and the app (own flight plans on organization aircraft; other members' plans are invisible). Operation held by #285. Tests: `backend/test/orgs.int.spec.ts`, `frontend/src/modules/sync/flight-plan.service.spec.ts`, `frontend/src/modules/sync/FlightPlansPanel.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.plans.spec.ts`, `frontend/tests/sync-e2e/flight-plans.spec.ts`.
 
 ### REQ-SC-014: Flight-plan JSON export
 
@@ -114,7 +116,7 @@ results, acknowledgements, aircraft profile data and notes. It is an unverified
 snapshot, not an approval; import and round-trip are not supported. Export is
 local and does not transmit data.
 
-**Status:** Implemented. Local export of the current Flight Preparation entries only; no flight-plan storage, import or sharing exists. Tests: `frontend/src/modules/export/flight-prep-json.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`, `frontend/tests/offline-production/flight-prep-json.spec.ts`.
+**Status:** Implemented. Local export of the current Flight Preparation entries only. Saved organization plans are a separate store (REQ-SC-013) and do not use this file. Tests: `frontend/src/modules/export/flight-prep-json.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`, `frontend/tests/offline-production/flight-prep-json.spec.ts`.
 
 ### REQ-SC-015: Reject invalid JSON
 
@@ -150,7 +152,7 @@ While the user is a Fleet Admin, the system shall permit aircraft profile deleti
 
 While the user is a Member, the system shall permit editing of their own flight plans using organization aircraft profiles.
 
-**Status:** Implemented in the API (own flight plans only). The app does not sync plans yet. Tests: `backend/test/orgs.int.spec.ts`. Operation held by #285.
+**Status:** Implemented in the API and the app (own flight plans only; reopening a plan and saving over it update the same server record). Operation held by #285. Tests: as REQ-SC-013.
 
 ### REQ-SC-021: Remote processing prerequisite
 

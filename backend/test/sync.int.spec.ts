@@ -6,7 +6,7 @@ import pg from 'pg'
 import { buildApp } from '../src/app'
 import { migrate } from '../src/migrate'
 import { createTokenVerifier } from '../src/auth/token-verifier'
-import { validProfile } from './fixtures'
+import { validPlanData, validProfile } from './fixtures'
 import { AUDIENCE, ISSUER, startMockIdp, type MockIdp } from './mock-idp'
 
 const migrationsDir = fileURLToPath(new URL('../migrations', import.meta.url))
@@ -198,7 +198,7 @@ describe('deletion propagation', () => {
   it('organization: members receive the tombstone; a stale delete conflicts; plans block deletion', async () => {
     const id = randomUUID()
     await push('fleet', orgWs, [{ id, baseVersion: 0, profile: profile(id) }])
-    const plan = await call('member', 'POST', `/workspaces/${orgWs}/flight-plans`, { aircraftId: id, name: 'Keep', data: {} })
+    const plan = await call('member', 'POST', `/workspaces/${orgWs}/flight-plans`, { aircraftId: id, name: 'Keep', data: validPlanData() })
     const blocked = (await push('fleet', orgWs, [{ id, baseVersion: 1, deleted: true }])).json()
     expect(blocked.results[0]).toMatchObject({ status: 'rejected', reason: 'aircraft_in_use' })
     await call('member', 'DELETE', `/workspaces/${orgWs}/flight-plans/${plan.json().id}`)
@@ -207,7 +207,7 @@ describe('deletion propagation', () => {
     await push('fleet', orgWs, [{ id, baseVersion: 1, deleted: true }])
     const seen = (await pull('member', orgWs)).records.find((r: { id: string }) => r.id === id)
     expect(seen).toMatchObject({ deleted: true, profile: null })
-    const afterDelete = await call('member', 'POST', `/workspaces/${orgWs}/flight-plans`, { aircraftId: id, name: 'x', data: {} })
+    const afterDelete = await call('member', 'POST', `/workspaces/${orgWs}/flight-plans`, { aircraftId: id, name: 'x', data: validPlanData() })
     expect(afterDelete.statusCode).toBe(422)
   })
 

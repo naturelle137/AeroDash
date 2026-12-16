@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { requireAuth } from '../auth/routes'
 import type { TokenVerifier } from '../auth/token-verifier'
 import { ensureAccount } from '../auth/users'
+import { FlightPlanDataSchema } from '@aerodash/schema/flight-plan'
 import { normalizeProfile } from '../sync/profile'
 import { currentRecord, tombstoneRecord } from '../sync/store'
 import { authorize, isUuid, ORG_ROLES, type Db, type OrgRole } from './access'
@@ -15,7 +16,7 @@ const RoleBody = z.object({ role: RoleSchema })
 const PlanBody = z.object({
   aircraftId: z.uuid(),
   name: z.string().trim().min(1).max(200),
-  data: z.record(z.string(), z.unknown()),
+  data: FlightPlanDataSchema,
 })
 
 const PG_CHECK_VIOLATION = '23514'
