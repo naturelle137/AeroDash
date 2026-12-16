@@ -7,7 +7,7 @@ export const AUDIENCE = 'aerodash-spa'
 
 export interface MockIdp {
   url: string
-  sign(claims?: Record<string, unknown>, opts?: { iss?: string; aud?: string; exp?: number | string; key?: CryptoKey }): Promise<string>
+  sign(claims?: Record<string, unknown>, opts?: { sub?: string; iss?: string; aud?: string; exp?: number | string; key?: CryptoKey }): Promise<string>
   close(): Promise<void>
 }
 
@@ -32,7 +32,7 @@ export async function startMockIdp(): Promise<MockIdp> {
     sign: (claims = {}, opts = {}) =>
       new SignJWT({ ...claims })
         .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
-        .setSubject('pilot-1')
+        .setSubject(opts.sub ?? 'pilot-1')
         .setIssuer(opts.iss ?? ISSUER)
         .setAudience(opts.aud ?? AUDIENCE)
         .setIssuedAt()

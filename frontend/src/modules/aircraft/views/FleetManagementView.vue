@@ -22,13 +22,20 @@
       </button>
     </div>
 
+    <WorkspaceSwitcher />
+
     <!-- Fleet list -->
-    <section class="fleet-section">
+    <section v-if="workspaces.orgActive" class="fleet-section">
+      <h2>Organization Fleet</h2>
+      <OrgFleetList />
+    </section>
+    <section v-else class="fleet-section">
       <h2>Your Fleet</h2>
       <FleetList />
     </section>
 
-    <section class="fleet-section" aria-labelledby="restore-heading" :aria-busy="restoreBusy">
+    <!-- Import and restore write to the local fleet only. -->
+    <section v-if="!workspaces.orgActive" class="fleet-section" aria-labelledby="restore-heading" :aria-busy="restoreBusy">
       <div class="fleet-help-heading"><h2 id="restore-heading">Restore fleet backup</h2><InfoPopover term="fleetBackupRestore" /></div>
       <p>Choose a bulk JSON backup exported from Privacy. Restore adds new unverified drafts;
         review their source data before use. Existing aircraft and preparation stay in place.</p>
@@ -49,7 +56,7 @@
       <p v-if="restoreNotice" role="status">{{ restoreNotice }}</p>
     </section>
 
-    <section class="fleet-section" aria-labelledby="performance-import-help">
+    <section v-if="!workspaces.orgActive" class="fleet-section" aria-labelledby="performance-import-help">
       <div class="fleet-help-heading"><InfoPopover term="fleetTableImport" /></div>
       <details :open="needsTableHelp">
         <summary>
@@ -83,7 +90,7 @@
     </section>
 
     <!-- Add new aircraft -->
-    <section class="add-aircraft-section">
+    <section v-if="!workspaces.orgActive" class="add-aircraft-section">
       <h2>Add New Aircraft</h2>
       <p class="add-aircraft-intro">
         Use the guided wizard to create a new aircraft profile with real envelope data from your
@@ -125,11 +132,15 @@ import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { importProfileFromJson, validateImportFile, ImportError } from '../services/profile.import'
 import FleetList from '../components/FleetList.vue'
+import OrgFleetList from '../components/OrgFleetList.vue'
+import WorkspaceSwitcher from '@/modules/sync/WorkspaceSwitcher.vue'
+import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { previewFleetRestore, validateFleetImportFile, assertNoRegistrationConflicts } from '../services/fleet.import'
 
 
 const fleetStore = useFleetStore()
+const workspaces = useWorkspaceStore()
 const fleetNotices = computed(() => useNotificationsStore().forModules(['fleet']))
 const activeAircraft = useActiveAircraftStore()
 const router = useRouter()

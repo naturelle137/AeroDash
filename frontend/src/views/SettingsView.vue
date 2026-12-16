@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useAuthStore, type AuthStatus } from '@/modules/sync/auth.store'
+import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 
 const auth = useAuthStore()
+const workspaces = useWorkspaceStore()
+
+function signOut(): void {
+  auth.signOut()
+  workspaces.forgetOrganizationData()
+}
 
 const STATUS_TEXT: Record<AuthStatus, string> = {
   'signed-out': 'You are not signed in.',
@@ -29,7 +36,7 @@ const signedIn = computed(() => auth.status === 'signed-in')
         <dt>Workspace</dt>
         <dd data-testid="account-workspace">{{ auth.account.workspace.name }}</dd>
       </dl>
-      <button v-if="signedIn" type="button" class="settings__action" @click="auth.signOut()">Sign out</button>
+      <button v-if="signedIn" type="button" class="settings__action" @click="signOut">Sign out</button>
       <button
         v-else
         type="button"
@@ -40,7 +47,7 @@ const signedIn = computed(() => auth.status === 'signed-in')
         Sign in
       </button>
       <p class="settings__note">
-        Signing in does not upload your local fleet. AeroDash works the same offline and without an account.
+        Signing out removes the offline copy of organization aircraft from this device. Signing in does not upload your local fleet. AeroDash works the same offline and without an account.
       </p>
     </section>
   </section>

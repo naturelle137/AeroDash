@@ -5,6 +5,36 @@ Cloud Sync & Collaboration Requirements:
   REQ-SC-003:
     title: Workspace Segregation
     file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-004:
+    title: Role-based Access Control
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-010:
+    title: Organization segregation
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-011:
+    title: Fleet admin
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-012:
+    title: Member aircraft access
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-013:
+    title: Member flight plans
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-016:
+    title: Workspace isolation
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-017:
+    title: Organization fleet management
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-018:
+    title: Fleet admin update
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-019:
+    title: Fleet admin deletion
+    file: docs/requirements/cloud_sync_collaboration.md
+  REQ-SC-020:
+    title: Member plan editing
+    file: docs/requirements/cloud_sync_collaboration.md
   REQ-SC-023:
     title: Unapproved local handover copy
     file: docs/requirements/cloud_sync_collaboration.md
