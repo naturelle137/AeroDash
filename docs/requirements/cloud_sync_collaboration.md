@@ -5,6 +5,7 @@
 The shipped app is frontend-only. REQ-SC-007/008/015 cover existing local
 aircraft JSON export, validated import and invalid-file rejection. REQ-SC-014 covers the local Flight Preparation JSON export. The backend API enforces organizations, roles and workspace isolation
 (REQ-SC-004, 010-013, 016-020) and the app shows organization aircraft read-only; operation is held.
+Signed exchange files (REQ-SC-036/037) take their trust anchor from organization signers; stored data carries an HMAC seal (REQ-SC-038) that detects outside edits only.
 The remaining cloud sync and Share-Code requirements describe future behavior; schema `ownerId`/`shareCode`
 fields do not implement identity or network sharing.
 
@@ -249,3 +250,20 @@ The system shall keep a local record of each submission and decision with who, w
 
 **Status:** Implemented. Tests: `frontend/src/modules/training/training.store.spec.ts`, `frontend/src/stores/personal-data-export.spec.ts`.
 
+### REQ-SC-036: Signed exchange file
+
+Where an organization signer exports an aircraft profile, the system shall add a detached Ed25519 signature over the SHA-256 of the canonical profile.
+
+**Status:** Implemented. Signing needs a sign-in as admin or fleet admin; the non-extractable device key is registered with each such organization. Tests: `frontend/src/modules/sync/signed-exchange.spec.ts`, `frontend/src/modules/sync/signing.store.spec.ts`, `backend/test/orgs.int.spec.ts`.
+
+### REQ-SC-037: Signature check before import
+
+If a signed exchange file has a changed profile, an invalid signature or a key no organization of the user vouches for, then the system shall refuse the import; where the user has an organization trust anchor, the system shall also refuse unsigned files unless the user opts out.
+
+**Status:** Implemented. The trust anchor is the signing keys the API lists for current admins and fleet admins of the user's organizations, cached for offline use; a valid signature authenticates the origin only, and the profile still imports as an unverified draft. Tests: `frontend/src/modules/sync/signed-exchange.spec.ts`, `frontend/src/modules/aircraft/views/__tests__/FleetManagementView.signed-import.spec.ts`.
+
+### REQ-SC-038: Integrity seal of stored data
+
+If a stored fleet record or the saved session no longer matches its HMAC seal, then the system shall reset the fleet record to an unverified draft with a warning, or discard the session with a notice.
+
+**Status:** Implemented as tamper detection against edits outside the app, not as authentication: code running in the app origin can reseal, and records without a seal (earlier builds) load unchanged. Tests: `frontend/src/shared/storage/at-rest-integrity.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.integrity.int.spec.ts`, `frontend/src/stores/__tests__/session-persistence.store.spec.ts`.

@@ -6,9 +6,12 @@
  * mocked so no actual calculations run.
  */
 
+import 'fake-indexeddb/auto'
+import { IDBFactory } from 'fake-indexeddb'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
+import { _resetIntegrityKeyForTest } from '@/shared/storage/at-rest-integrity'
 import { useSessionPersistenceStore } from '../session-persistence.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import type { MathCoreResult } from '@/core/domain/mass-balance.math-types'
@@ -75,6 +78,8 @@ const MOCK_PROFILE_B: AircraftContext = {
 // ── Setup / teardown ──────────────────────────────────────────────────────────
 
 beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory()
+  _resetIntegrityKeyForTest()
   setActivePinia(createPinia())
   localStorage.clear()
   vi.useFakeTimers()
@@ -226,6 +231,27 @@ describe('useSessionPersistenceStore — saveSession()', () => {
     expect(parsed.aircraftId).toBe('aircraft-uuid-A')
     expect(parsed.activeCategory).toBe('Normal')
     expect(Array.isArray(parsed.stations)).toBe(true)
+  })
+
+  it('seals the saved payload and restores it', async () => {
+    loadProfile(MOCK_PROFILE_A)
+    const store = useSessionPersistenceStore()
+    store.saveSession()
+    await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('aerodash:session:payload')!).integrity).toMatch(/^[0-9a-f]{64}$/))
+    expect((await store.restoreSession())!.aircraftId).toBe('aircraft-uuid-A')
+  })
+
+  it('refuses a sealed payload edited outside the app, clears it and says why', async () => {
+    loadProfile(MOCK_PROFILE_A)
+    const store = useSessionPersistenceStore()
+    store.saveSession()
+    await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('aerodash:session:payload')!).integrity).toBeDefined())
+    const doc = JSON.parse(localStorage.getItem('aerodash:session:payload')!)
+    doc.stations[0].weight = 1
+    localStorage.setItem('aerodash:session:payload', JSON.stringify(doc))
+    expect(await store.restoreSession()).toBeNull()
+    expect(store.consumeDropNotification()?.reason).toBe('tampered')
+    expect(localStorage.getItem('aerodash:session:payload')).toBeNull()
   })
 
   it('payload saved by saveSession() passes restoreSession() validation', async () => {
