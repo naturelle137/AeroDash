@@ -56,6 +56,8 @@
       <p v-if="restoreNotice" role="status">{{ restoreNotice }}</p>
     </section>
 
+    <ShareCodePanel v-if="auth.enabled && !workspaces.orgActive" />
+
     <section v-if="!workspaces.orgActive" class="fleet-section" aria-labelledby="performance-import-help">
       <div class="fleet-help-heading"><InfoPopover term="fleetTableImport" /></div>
       <details :open="needsTableHelp">
@@ -133,6 +135,8 @@ import { useNotificationsStore } from '@/stores/notifications.store'
 import { importProfileFromJson, validateImportFile, ImportError } from '../services/profile.import'
 import FleetList from '../components/FleetList.vue'
 import OrgFleetList from '../components/OrgFleetList.vue'
+import ShareCodePanel from '../components/ShareCodePanel.vue'
+import { useAuthStore } from '@/modules/sync/auth.store'
 import WorkspaceSwitcher from '@/modules/sync/WorkspaceSwitcher.vue'
 import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
@@ -141,6 +145,7 @@ import { previewFleetRestore, validateFleetImportFile, assertNoRegistrationConfl
 
 const fleetStore = useFleetStore()
 const workspaces = useWorkspaceStore()
+const auth = useAuthStore()
 const fleetNotices = computed(() => useNotificationsStore().forModules(['fleet', 'sync']))
 const activeAircraft = useActiveAircraftStore()
 const router = useRouter()

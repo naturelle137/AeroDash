@@ -126,7 +126,7 @@ The system shall store per-aircraft wind limits for each applicable component (M
 
 When the user creates a share code for an aircraft, the system shall store the share-code in the aircraft profile.
 
-**Status:** Partial. Storage of a share code is tested in `frontend/src/core/adapters/aircraft.schema.spec.ts`; no user flow creates share codes while synchronization is unimplemented.
+**Status:** Partial. Publishing creates a share code (REQ-SC-005), but the code is shown once and is not written to the profile: it is a bearer secret that exports and backups would copy, and the server keeps only its hash (ADR-017). `shareCode` stays null; schema storage is tested in `frontend/src/core/adapters/aircraft.schema.spec.ts`.
 
 ### REQ-AD-019: Owner Identifier Storage
 

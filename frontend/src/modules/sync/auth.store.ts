@@ -101,32 +101,42 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * Authenticated read of the sync API. Rejects when signed out or the API is unavailable; a 401
-   * ends the session like any other expired sign-in.
+   * Authenticated call of the sync API. Answers of any status except 401 are returned for the caller
+   * to interpret; a 401 ends the session like any other expired sign-in. Rejects when signed out
+   * or the API is unreachable.
    */
-  async function apiGet<T>(path: string): Promise<T> {
-    return request<T>(path)
-  }
-
-  /** Same session rules as {@link apiGet}; the body is sent as JSON. */
-  async function apiPost<T>(path: string, body: unknown): Promise<T> {
-    return request<T>(path, { method: 'POST', body: JSON.stringify(body) })
-  }
-
-  async function request<T>(path: string, init: { method: string; body: string } | undefined = undefined): Promise<T> {
+  async function apiCall(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; data: unknown }> {
     const api = getSyncApiUrl()
     if (!api || !tokens) throw new Error('not signed in')
     const res = await fetch(`${api}${path}`, {
+      method,
       credentials: 'omit',
-      ...init,
-      headers: { authorization: `Bearer ${tokens.accessToken}`, ...(init ? { 'content-type': 'application/json' } : {}) },
+      headers: {
+        authorization: `Bearer ${tokens.accessToken}`,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
     if (res.status === 401) {
       clear('expired')
       throw new Error('sign-in expired')
     }
-    if (!res.ok) throw new Error(`request failed: ${res.status}`)
-    return (await res.json()) as T
+    const data: unknown = res.status === 204 ? null : await res.json().catch(() => null)
+    return { status: res.status, data }
+  }
+
+  /** Authenticated read; any non-2xx answer rejects. */
+  async function apiGet<T>(path: string): Promise<T> {
+    const { status, data } = await apiCall('GET', path)
+    if (status < 200 || status >= 300) throw new Error(`request failed: ${status}`)
+    return data as T
+  }
+
+  /** Same session rules as {@link apiGet}; the body is sent as JSON and any non-2xx answer rejects. */
+  async function apiPost<T>(path: string, body: unknown): Promise<T> {
+    const { status, data } = await apiCall('POST', path, body)
+    if (status < 200 || status >= 300) throw new Error(`request failed: ${status}`)
+    return data as T
   }
 
   function fail(err: unknown): void {
@@ -140,5 +150,5 @@ export const useAuthStore = defineStore('auth', () => {
     errorCode.value = null
   }
 
-  return { status, account, errorCode, enabled, signIn, handleCallback, signOut, apiGet, apiPost }
+  return { status, account, errorCode, enabled, signIn, handleCallback, signOut, apiGet, apiPost, apiCall }
 })

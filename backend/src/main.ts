@@ -4,6 +4,7 @@ import { createTokenVerifier } from './auth/token-verifier'
 import { buildApp } from './app'
 import { loadConfig } from './config'
 import { migrate } from './migrate'
+import { purgeShares } from './share/routes'
 
 const config = loadConfig()
 const pool = new pg.Pool({ connectionString: config.DATABASE_URL })
@@ -20,7 +21,13 @@ const verifier =
     : undefined
 const app = await buildApp({ pool, logLevel: config.LOG_LEVEL, verifier, corsOrigins: config.CORS_ORIGINS })
 
+const purgeTimer = setInterval(() => {
+  purgeShares(pool).catch((err: unknown) => app.log.error({ err }, 'share purge failed'))
+}, 60 * 60 * 1000)
+purgeTimer.unref()
+
 const shutdown = async () => {
+  clearInterval(purgeTimer)
   await app.close()
   await pool.end()
 }

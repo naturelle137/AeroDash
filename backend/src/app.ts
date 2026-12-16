@@ -5,6 +5,7 @@ import type { Pool } from 'pg'
 import { registerAuthRoutes } from './auth/routes'
 import { registerOrgRoutes } from './orgs/routes'
 import { registerSyncRoutes } from './sync/routes'
+import { registerShareRoutes } from './share/routes'
 import type { TokenVerifier } from './auth/token-verifier'
 import pkg from '../package.json' with { type: 'json' }
 
@@ -16,15 +17,17 @@ export interface AppDeps {
   corsOrigins?: string[]
   /** Requests per minute and client; lifted by tests that issue hundreds of calls. */
   rateLimitMax?: number
+  /** Share-code lookups per minute and client address. */
+  redeemRateLimitMax?: number
 }
 
-export async function buildApp({ pool, logLevel = 'info', verifier, corsOrigins = [], rateLimitMax = 100 }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ pool, logLevel = 'info', verifier, corsOrigins = [], rateLimitMax = 100, redeemRateLimitMax = 10 }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: { level: logLevel } })
 
   await app.register(rateLimit, { max: rateLimitMax, timeWindow: '1 minute' })
 
   if (corsOrigins.length > 0) {
-    await app.register(cors, { origin: corsOrigins, allowedHeaders: ['authorization', 'content-type'], methods: ['GET', 'HEAD', 'POST'] })
+    await app.register(cors, { origin: corsOrigins, allowedHeaders: ['authorization', 'content-type'], methods: ['GET', 'HEAD', 'POST', 'DELETE'] })
   }
 
   app.get('/health', async (_req, reply) => {
@@ -43,6 +46,7 @@ export async function buildApp({ pool, logLevel = 'info', verifier, corsOrigins 
     registerAuthRoutes(app, pool, verifier)
     registerOrgRoutes(app, pool, verifier)
     registerSyncRoutes(app, pool, verifier)
+    registerShareRoutes(app, pool, verifier, { redeemRateLimitMax })
   }
 
   return app
