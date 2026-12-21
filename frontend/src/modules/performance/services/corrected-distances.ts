@@ -105,8 +105,10 @@ export function presentCorrectedOperation(
   available: AvailableDistancesM | null,
   safetyFactor: SafetyFactorSelection = { preset: 'poh-afm', custom: '' },
   lengthUnit?: LengthUnit,
+  /** Aerodrome and runway of this operation, such as "EDDS 25"; named in the title of every result. */
+  place?: string,
 ): CorrectedOperationPresentation {
-  const title = OPERATION_LABELS[operation]
+  const title = place ? `${OPERATION_LABELS[operation]} ${place}` : OPERATION_LABELS[operation]
   const unavailable = (reason: string, rejected?: string): CorrectedOperationPresentation => {
     const omissions = [
       ['Wind component', inputs.headwind, 'kt'], ['Runway slope', inputs.slope, '%'],
