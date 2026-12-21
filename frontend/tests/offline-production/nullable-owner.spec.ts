@@ -69,7 +69,7 @@ test('ownerless wizard creation and legacy exchange persist through cached offli
   await page.getByRole('button', { name: 'Save as Draft', exact: true }).click()
   await page.getByRole('dialog', { name: 'Aircraft saved as draft' }).getByRole('button', { name: 'Back to Fleet', exact: true }).click()
   await expect(page.locator('.profile-item')).toContainText('D-NULL')
-  expect(await rows()).toMatchObject([{ ownerId: null, schemaVersion: 3, status: 'draft' }])
+  expect(await rows()).toMatchObject([{ ownerId: null, schemaVersion: 4, status: 'draft' }])
   await shot('offline-ownerless-created')
 
   const source = testPohAircraft()
@@ -85,7 +85,7 @@ test('ownerless wizard creation and legacy exchange persist through cached offli
   await expect(page.locator('.profile-item')).toHaveCount(2)
   const before = await rows()
   const legacy = before.find((profile) => profile.registration === 'D-TEST')!
-  expect(legacy).toMatchObject({ ownerId: source.ownerId, schemaVersion: 3, status: 'draft', performanceProfiles: source.performanceProfiles })
+  expect(legacy).toMatchObject({ ownerId: source.ownerId, schemaVersion: 4, status: 'draft', performanceProfiles: source.performanceProfiles })
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await expect(page.locator('.profile-item')).toHaveCount(2)
   expect(await rows()).toEqual(before)
