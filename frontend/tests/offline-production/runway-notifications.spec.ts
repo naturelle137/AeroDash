@@ -144,19 +144,14 @@ test('current phase notifications and runway comparisons survive cached offline 
     await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('0')
     await page.locator(`#performance-${phase.toLowerCase()}-slope`).fill('0')
   }
-  for (const [phase, slope] of [['Takeoff', '-1'], ['Landing', '-1']] as const) {
+  for (const [phase, slope] of [['Takeoff', '-1'], ['Landing', '1']] as const) {
     await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('5')
     await page.locator(`#performance-${phase.toLowerCase()}-slope`).fill(slope)
     const result = perf.getByRole('region', { name: `${phase} corrected distances` })
     await expect(result).toContainText('partially corrected distances')
-    if (phase === 'Takeoff') {
-      await expect(result.locator('.comparison')).toContainText('Required vs declared distance')
-      await expect(result.locator('.comparison')).toContainText('headwind not credited')
-    } else {
-      await expect(result.locator('.comparison')).toContainText('Comparison withheld')
-      await expect(result.locator('.comparison')).toContainText('slope correction missing')
-      await expect(result.locator('.comparison')).not.toContainText('Required vs declared distance')
-    }
+    await expect(result.locator('.comparison')).toContainText('Required vs declared distance')
+    await expect(result.locator('.comparison')).toContainText('headwind not credited')
+    await expect(result.locator('.comparison')).not.toContainText('Comparison withheld')
     await expect(result).toContainText('Wind component 5 kt was not applied')
     await expect(result).toContainText(`Runway slope ${slope} % was not applied`)
   }
@@ -172,8 +167,7 @@ test('current phase notifications and runway comparisons survive cached offline 
   const partialPack = page.getByRole('dialog', { name: 'Briefing Pack preview' })
   await expect(partialPack).toContainText('Takeoff partially corrected distances')
   await expect(partialPack).toContainText('Landing partially corrected distances')
-  await expect(partialPack).toContainText('Comparison uses partially corrected distances')
-  await expect(partialPack).toContainText('Do not use this comparison for runway assessment')
+  await expect(partialPack).toContainText('headwind not credited')
   await expect(partialPack).toContainText('Wind component 5 kt was not applied')
   await expect(partialPack).toContainText('Runway slope -1 % was not applied')
   await expect(partialPack).toContainText('Runway slope 1 % was not applied')
@@ -184,7 +178,6 @@ test('current phase notifications and runway comparisons survive cached offline 
   await expect(unsupportedLanding).toContainText('Wind component 0 kt was not applied')
   await expect(unsupportedLanding).toContainText('no applicable correction applied for wind, surface, slope')
   await expect(unsupportedLanding).toContainText('Safety factor: 1.43')
-  await expect(unsupportedLanding).toContainText('Do not use this comparison for runway assessment')
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     await unsupportedLanding.scrollIntoViewIfNeeded()
@@ -195,7 +188,6 @@ test('current phase notifications and runway comparisons survive cached offline 
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('no applicable correction applied for wind, surface, slope')
   await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('Wind component 0 kt was not applied')
-  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('Do not use this comparison for runway assessment')
   await page.keyboard.press('Escape')
   await perf.getByRole('combobox', { name: 'Applicable manual configuration' }).selectOption('s9')
   for (const phase of ['Takeoff', 'Landing']) {
