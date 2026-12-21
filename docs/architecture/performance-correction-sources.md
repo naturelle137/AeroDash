@@ -96,13 +96,18 @@ A signed additive correction in metres may replace the takeoff or landing slope 
 
 ## Runway comparison
 
-When a correction source is unavailable, independently identified manual corrections are applied, missing corrections are named, and the result is marked incomplete. The safety factor still applies; the incomplete result must not be used for runway assessment.
+When a correction source is unavailable, independently identified manual corrections are applied, missing corrections are named, and the result is marked incomplete. The safety factor still applies.
 
 The final distance over 50 ft (corrected distance × the selected safety factor, rounded up) is compared with the
 declared TODA when entered, otherwise TORA (take-off), or LDA (landing), all rounded down to 0.1 m. With a TODA
 the final ground roll must also fit TORA. Margin is `available - required` in metres and as `100 × margin / required`
 (REQ-PF-026). Insufficient length is shown as an alert; sufficient length is a comparison, not an operational approval.
-When a correction is omitted, a partially corrected result cannot assert a fit or a margin; an insufficient comparison remains critical.
+Each omitted correction is classified once (`classifyOmittedCorrection`): `applied` (nothing to correct), `conservative-omission`
+(a benefit that can only shorten the distance: headwind, favourable slope, dry paved surface) or `blocking-omission` (tailwind, an
+unfavourable slope, or a wet, contaminated or unpaved surface without a source). The comparison is computed unless a blocking omission
+exists; it then lists required, declared and difference and names each uncredited benefit, without fit or verdict wording. A blocking
+omission withholds a sufficient comparison and names the missing correction and where to enter it; an insufficient comparison remains
+critical in every case.
 
 ## Safety factor selection
 

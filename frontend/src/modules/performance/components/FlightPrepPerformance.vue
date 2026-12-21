@@ -42,7 +42,9 @@ const legNotes = computed(() => {
   const label = aerodromeLabel(departure)
   return {
     takeoff: `Departure: ${label}.`,
-    landing: flightPlan.local ? `${label} (local flight).` : `Calculated for ${label} (departure aerodrome) with its runway and conditions; landing at the destination is not yet calculated.`,
+    landing: flightPlan.local ? `${label} (local flight).`
+      : props.step.destinationLeg.value ? `Destination ${aerodromeLabel(props.step.destinationLeg.value.record)}: its runway, elevation, QNH, temperature and wind, with the trip-arrival mass.`
+        : 'Choose the destination in the Flight section; landing is not calculated for the departure runway.',
   }
 })
 const runwayActive = computed(() => !!runway.saved || !!runway.storageError || runway.recentError || hasManualRunwayDraftContent(runway.draft))
