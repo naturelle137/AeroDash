@@ -573,7 +573,7 @@ While the current saved runway holds obstacles, the system shall list each in Fl
 
 **Status:** Implemented. A height above AMSL is reduced by the declared field elevation first; the gradient is not shown when nothing remains above it. An obstacle entered per flight before this change stays as one legacy row until saved to the runway or removed. Tests: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`.
 
-### REQ-PF-101: Landing at the destination
+### REQ-PF-102: Landing at the destination
 
 While the flight is not local and a destination is chosen, the system shall calculate landing distance with the destination's saved runway, field elevation, QNH, temperature and wind and the trip-arrival mass, and shall compare it with the destination LDA, while takeoff keeps the departure runway, conditions and takeoff mass.
 
