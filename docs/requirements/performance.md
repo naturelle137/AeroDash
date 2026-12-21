@@ -547,7 +547,7 @@ When both a pilot-entered wind correction and a pilot-entered surface or slope c
 
 **Status:** Implemented with unverified applicability and partial-result restrictions. Surface and slope corrections still change ground roll only. Test: `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
 
-### REQ-PF-096: Profile POH corrections
+### REQ-PF-102: Profile POH corrections
 
 When a Verified aircraft profile with a valid sign-off holds POH wind, surface or slope corrections for an operation, the system shall apply them as the aircraft-manual source and cite each rule's page or section on the corrected distances without per-flight factor entry.
 
