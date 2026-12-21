@@ -147,8 +147,10 @@ function goTo(anchor: string): void {
 }
 
 .decision-row--missing a {
-  display: inline-block;
-  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
   color: inherit;
   text-decoration: underline;
 }
