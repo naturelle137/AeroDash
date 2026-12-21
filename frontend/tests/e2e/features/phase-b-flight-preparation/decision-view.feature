@@ -2,7 +2,7 @@
 Feature: The decision view answers load, fuel and runway at the top of Flight Prep
   Synthetic data verifies software wiring only, not operational performance.
 
-  @e2e @REQ-UI-075 @REQ-UI-078 @REQ-UI-080
+  @e2e @REQ-UI-077 @REQ-UI-080 @REQ-UI-082
   Scenario Outline: A fuel shortfall is named in text and the status card is gone
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" with a payload station and a fuel tank
@@ -19,7 +19,7 @@ Feature: The decision view answers load, fuel and runway at the top of Flight Pr
       | 1440  | 1000   |
       | 390   | 844    |
 
-  @e2e @REQ-UI-079 @REQ-UI-081
+  @e2e @REQ-UI-081 @REQ-UI-083
   Scenario Outline: Runway rows pair the final distances with the saved runway and name what is missing
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg

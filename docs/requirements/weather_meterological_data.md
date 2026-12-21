@@ -491,3 +491,14 @@ When an included report is replaced, discarded or becomes stale, the system shal
 The system shall keep retrieved METAR and TAF text out of the saved flight preparation draft and the JSON export.
 
 **Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`.
+
+### REQ-WX-099: Conditions once per aerodrome
+
+The system shall take temperature, QNH and wind once for each aerodrome of the flight (departure, destination and optional alternate), by METAR or TAF for its ICAO station or by manual entry.
+
+The system shall derive each aerodrome's pressure altitude from its own QNH and the elevation of its saved runway and its wind components from its own wind and runway bearing, using the conservative derivation of Performance.
+
+Where a departure runway is saved and no source is chosen, the system shall derive the takeoff pressure altitude from the departure QNH and elevation, and a QNH or elevation typed in Performance shall override them.
+
+**Status:** Implemented for entry, derived values and the takeoff pressure altitude; landing calculation at the destination is not yet part of Performance. Tests: `frontend/src/modules/flight-plan/services/aerodrome-summary.spec.ts`, `frontend/src/modules/performance/composables/pressure-altitude-input.int.spec.ts`, `frontend/tests/offline-production/flight-section.spec.ts`.
+

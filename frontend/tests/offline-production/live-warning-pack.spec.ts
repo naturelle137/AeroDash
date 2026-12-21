@@ -2,8 +2,11 @@ import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { declareObstacle, deleteAllObstacles } from '../e2e/steps/obstacle-helpers'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
+
+const obstacle = { description: 'Synthetic tree line', height: '50', heightUnit: 'ft', distance: '1000', distanceUnit: 'm' }
 
 // Synthetic data establishes software wiring only, never aircraft applicability.
 test('live partial edits recover, warnings follow their values and inline units fit 320px', async ({ page, context }, info) => {
@@ -80,8 +83,9 @@ test('live partial edits recover, warnings follow their values and inline units 
     await fuel.getByRole('button', { name: 'Dismiss fuel shortfall warning' }).click()
     await expect(fuel.getByRole('button', { name: 'Dismiss fuel shortfall warning' })).toHaveCount(0)
     await expect(decision).toContainText('short by')
-    await perf.getByLabel('Obstacle height above runway').fill('50')
-    await perf.getByLabel('Obstacle distance from runway').fill('1000')
+    // Obstacles are saved once with the runway; drop any left from the previous pass first.
+    if (await page.locator('[data-obstacle-editor]').count()) await deleteAllObstacles(page)
+    await declareObstacle(page, obstacle)
     await expect(summary).toContainText('WARN-PF-001')
     await expect(decision).toContainText('short by')
     const payload = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
@@ -97,10 +101,10 @@ test('live partial edits recover, warnings follow their values and inline units 
     await expect(page.getByText('Overall status')).toHaveCount(0)
     await decision.screenshot({ path: info.outputPath(`decision-view-warning-${info.project.name}-${offline}.png`) })
     await expect(decision).toContainText('short by')
-    await perf.getByLabel('Obstacle distance from runway').fill('')
+    await deleteAllObstacles(page)
     await expect(summary).not.toContainText('WARN-PF-001')
     await expect(decision).toContainText('short by')
-    await perf.getByLabel('Obstacle distance from runway').fill('1000')
+    await declareObstacle(page, obstacle)
     await perf.getByRole('radio', { name: 'Derive from QNH and field elevation' }).check()
     await perf.getByLabel('QNH', { exact: true }).fill('940')
     await perf.getByLabel('Pressure-altitude field elevation', { exact: true }).fill('-100')

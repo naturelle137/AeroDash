@@ -74,7 +74,7 @@ Feature: Warnings can be dismissed or stay at their field and critical notificat
       Given the raw POH workflow viewport is <width> by <height>
       When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
       And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
-      And the pilot enters an obstacle height "50" "ft" at distance "600" "m"
+      And the pilot declares an obstacle height "50" "ft" at distance "600" "m" with the runway
       Then the unverified obstacle warning stays at the obstacle entry without a dismiss control
 
       Examples:

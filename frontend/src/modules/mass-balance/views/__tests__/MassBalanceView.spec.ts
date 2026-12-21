@@ -333,7 +333,7 @@ describe('MassBalanceView integration', () => {
       wrapper.unmount()
     })
 
-    it('drops the listing for a complete wind, shows No-Go on exceedance and lists a rejected gust', async () => {
+    it('drops the listing for a complete wind, lists CRIT-WX-001 on exceedance and a rejected gust', async () => {
       const wrapper = limitedView()
       await select(wrapper, mockProfile.id)
       await enter(wrapper, { 'runway-heading': '270', direction: '270', speed: '10' })

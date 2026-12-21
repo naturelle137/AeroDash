@@ -116,8 +116,9 @@ test('Flight Prep shares current phase masses and converted units online and cac
     await payload.fill('201'); await payload.blur()
     await expect(takeoff).toContainText('withheld')
     await expect(takeoff.locator('dd')).toHaveCount(0)
-    const summary = page.getByRole('region', { name: 'Active preparation notifications' })
-    await expect(summary).toContainText('WARN-PF-004 — Performance data is extrapolated beyond the table limits')
+    // The overall notification list is gone; the extrapolation warning stays with the performance values.
+    const summary = performance
+    await expect(summary).toContainText('Performance data is extrapolated beyond the table limits')
     const viewport = page.viewportSize()!
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 })
