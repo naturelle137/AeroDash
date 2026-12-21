@@ -481,6 +481,23 @@ Feature: Corrected takeoff and landing distances
       | 1440  | 1000   | -5       | 0     | tailwind correction missing        | Required vs declared   | tailwind |
       | 390   | 844    | -5       | 0     | tailwind correction missing        | Required vs declared   | tailwind |
 
+  Scenario Outline: The briefing pack shows required against declared distance with the uncredited headwind
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
+    And the pilot selects the imported aircraft "D-TEST" in Flight Prep
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    And the pilot saves runway "TEST" "27" with TORA "900" "m", LDA "900" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot enters takeoff headwind "11" kt and slope "0" %
+    And the pilot opens the briefing pack
+    Then the briefing pack states "headwind not credited"
+    And the briefing pack evidence is captured as "required-vs-declared-<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
   Scenario Outline: An insufficient runway stays critical when a benefit is not credited
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
