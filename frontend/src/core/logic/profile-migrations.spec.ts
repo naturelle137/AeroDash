@@ -97,7 +97,7 @@ describe('migrateProfileDocument — legacy v0 → v1 stamping', () => {
     expect(result.kind).toBe('migrated')
     if (result.kind !== 'migrated') return
     expect(result.profile.schemaVersion).toBe(CURRENT_PROFILE_SCHEMA_VERSION)
-    expect(result.versionsApplied).toEqual([0, 1, 2])
+    expect(result.versionsApplied).toEqual([0, 1, 2, 3])
   })
 
   it('stamps schemaVersion when the field is the wrong type (string)', () => {
@@ -106,7 +106,7 @@ describe('migrateProfileDocument — legacy v0 → v1 stamping', () => {
     expect(result.kind).toBe('migrated')
     if (result.kind !== 'migrated') return
     expect(result.profile.schemaVersion).toBe(CURRENT_PROFILE_SCHEMA_VERSION)
-    expect(result.versionsApplied).toEqual([0, 1, 2])
+    expect(result.versionsApplied).toEqual([0, 1, 2, 3])
   })
 
   it('stamps schemaVersion when stored value is NaN (corrupt numeric)', () => {
@@ -440,8 +440,8 @@ describe('nullable local owner migration', () => {
         const result = migrateProfileDocument(raw)
         expect(result.kind).toBe('migrated')
         if (result.kind !== 'migrated') throw new Error('Valid local profile rejected')
-        expect(result.profile).toEqual({ ...raw, ownerId: ownerId ?? null, schemaVersion: 3 })
-        expect(result.versionsApplied).toEqual(Array.from({ length: 3 - schemaVersion }, (_, i) => schemaVersion + i))
+        expect(result.profile).toEqual({ ...raw, ownerId: ownerId ?? null, schemaVersion: 4 })
+        expect(result.versionsApplied).toEqual(Array.from({ length: 4 - schemaVersion }, (_, i) => schemaVersion + i))
         expect(raw).toEqual(before)
       }
     }
