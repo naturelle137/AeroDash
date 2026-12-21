@@ -221,11 +221,11 @@ function clearTable(phase: PerformancePhase): void {
 .field { display: flex; flex-direction: column; gap: .25rem; font-size: .875rem; margin-bottom: .5rem; min-width: 0; }
 .check { display: flex; align-items: center; gap: .5rem; min-height: 44px; font-size: .875rem; }
 .perf-table input[type='text'], .perf-table select, .perf-table textarea { min-height: 44px; box-sizing: border-box; max-width: 100%; }
-.perf-table input[type='checkbox'] { width: 24px; height: 24px; }
+.perf-table input[type='checkbox'] { width: 44px; height: 44px; }
 .axis { border: 0; padding: 0; margin: .5rem 0; min-width: 0; }
 .axis legend { font-size: .875rem; font-weight: 600; }
-.axis-values { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.axis-item { display: inline-flex; gap: .25rem; }
+.axis-values { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.axis-item { display: inline-flex; gap: .75rem; }
 .axis-item input { width: 5.5rem; }
 .btn-small { min-height: 44px; min-width: 44px; padding: 0 .75rem; cursor: pointer; }
 .mass-block h4, .readback h4 { margin: .75rem 0 .25rem; font-size: .9375rem; }

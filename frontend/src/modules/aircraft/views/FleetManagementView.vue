@@ -69,8 +69,8 @@
           Add New Aircraft wizard. For each of TOR, TOD, LR and LD declare the units, then type the
           distances or paste the grid from a spreadsheet and compare the rendered table with your
           aircraft's POH/AFM. Saving a verified profile returns it to Draft: use Verify to record your
-          initials and the applicable manual revision, then
-          <RouterLink to="/performance">open Performance</RouterLink> and explicitly select the reviewed snapshot.</p>
+          initials and the applicable manual revision.
+          <RouterLink to="/performance">Open Performance</RouterLink> and explicitly select the reviewed snapshot.</p>
         <p>Alternatively, download a Fleet row's exchange JSON, add or review
           <code>profile.performanceProfiles</code> in a text editor and import it; it becomes a new Draft.
           Expand “Review imported performance tables” on its Fleet row to compare all points.</p>

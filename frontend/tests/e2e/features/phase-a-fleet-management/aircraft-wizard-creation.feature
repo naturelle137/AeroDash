@@ -91,6 +91,7 @@ Feature: Aircraft creation wizard
     And the pilot adds a seat station named "Seats" with arm "40"
     And the pilot clicks "Continue"
     And the pilot clicks "Continue"
+    And the pilot clicks "Continue"
     And the pilot clicks "Save as Draft"
     And the pilot chooses "Back to Fleet" in the saved-draft chooser
     Then the aircraft "D-EBPN" is listed with a "Draft" status badge
