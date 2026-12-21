@@ -37,6 +37,19 @@ test('sticky navigation tracks tall cards, scroll jumps and strip activation', a
     await page.evaluate(top => window.scrollTo(0, top), y)
     await expect(performance).toBeVisible()
     await expect(strips.getByRole('button', { name: /Aircraft.*scroll to section/ })).toBeVisible()
+    const buttons = strips.getByRole('button')
+    await expect(buttons).toHaveCount(6)
+    const boxes = await buttons.evaluateAll(elements => elements.map(element => {
+      const { left, right, width, height } = element.getBoundingClientRect()
+      return { left, right, width, height }
+    }))
+    for (const [index, target] of boxes.entries()) {
+      expect(target.width).toBeGreaterThanOrEqual(44)
+      expect(target.height).toBeGreaterThanOrEqual(44)
+      expect(target.left).toBeGreaterThanOrEqual(0)
+      expect(target.right).toBeLessThanOrEqual(width)
+      if (index) expect(target.left - boxes[index - 1]!.right).toBeGreaterThanOrEqual(8)
+    }
     const box = (await performance.boundingBox())!
     expect(box.y).toBeGreaterThanOrEqual(0)
     expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height)

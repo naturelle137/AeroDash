@@ -72,9 +72,9 @@ test('landing is assessed at the destination with arrival mass and its own runwa
   const takeoff = performance.locator('[data-corrected="takeoff"]')
   const landing = performance.locator('[data-corrected="landing"]')
   await expect(takeoff).toContainText('Takeoff LONG 27 corrected distances')
-  await expect(takeoff).toContainText('Final distance over 50 ft fits the declared TORA')
+  await expect(takeoff.locator('[data-comparison="sufficient"]')).toContainText('TORA 2,000.0 m')
   await expect(landing).toContainText('Landing SHRT 09 corrected distances')
-  await expect(landing).toContainText('Runway insufficient: the final distance over 50 ft exceeds the declared LDA')
+  await expect(landing.locator('[data-comparison="insufficient"]')).toContainText('LDA 200.0 m')
   await expect(performance.locator('[data-landing-conditions]')).toContainText('Landing SHRT 09: pressure altitude')
 
   async function shot(name: string) {
@@ -94,7 +94,7 @@ test('landing is assessed at the destination with arrival mass and its own runwa
   // The same flight with the long runway as destination fits.
   await flight.locator('#flight-destination').selectOption({ label: 'LONG runway 27' })
   await expect(landing).toContainText('Landing LONG 27 corrected distances')
-  await expect(landing).toContainText('Final distance over 50 ft fits the declared LDA')
+  await expect(landing.locator('[data-comparison="sufficient"]')).toContainText('LDA 1,800.0 m')
   await shot('destination-fit')
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
   expect(overflow).toBe(false)

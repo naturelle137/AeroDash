@@ -175,6 +175,8 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
       const settle = () => Promise.race([new Promise(requestAnimationFrame), new Promise((resolve) => setTimeout(resolve, 20))])
       const out = []
       for (const [i, moving] of (all as Element[]).entries()) {
+      // Scrolling cannot centre a fixed target; check fixed targets while centring the page-flow controls instead.
+      if ((planeOf as number[])[i] !== 0) { out.push({ own: null, others: [] }); continue }
       moving.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
       await settle()
       const rectOf = (element: Element) => {
