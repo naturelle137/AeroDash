@@ -200,7 +200,7 @@ When calculating performance, the system shall report the safety margin as `100 
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/performance.safety-factor.spec.ts`.
 
-### REQ-PF-096: Required versus declared distance with uncredited benefits
+### REQ-PF-101: Required versus declared distance with uncredited benefits
 
 While no omitted correction is a blocking omission, the system shall show the required distance, the declared available distance and their difference and shall name each uncredited benefit, without fit or verdict wording.
 
