@@ -190,6 +190,9 @@ function mountView() {
 
 describe('MassBalanceView integration', () => {
   beforeEach(() => {
+    // A session saved by an earlier test would restore asynchronously over this test's selection.
+    localStorage.clear()
+    sessionStorage.clear()
     setActivePinia(createPinia())
     vi.clearAllMocks()
     mockedCalculate.mockReturnValue(buildSuccessResult())
@@ -298,10 +301,14 @@ describe('MassBalanceView integration', () => {
       return mountView()
     }
     async function select(w: ReturnType<typeof mountView>, id: string) {
+      // The fleet loads asynchronously; choose the option only once it exists and wait until it is applied.
+      await vi.waitFor(() => expect(w.find(`select#aircraft-select option[value="${id}"]`).exists()).toBe(true))
       await w.get('select#aircraft-select').setValue(id)
       const confirm = w.findAll('button').find(b => b.text() === 'Switch aircraft')
       if (confirm) await confirm.trigger('click')
       await flushPromises()
+      await vi.waitFor(() => expect(useMassBalanceStore().aircraft?.id).toBe(id))
+      await w.vm.$nextTick()
     }
     async function enter(w: ReturnType<typeof mountView>, values: Record<string, string>) {
       for (const [id, value] of Object.entries(values)) await w.get(`#wind-${id}`).setValue(value)
