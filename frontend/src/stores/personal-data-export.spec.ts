@@ -63,7 +63,7 @@ describe('personal data copy', () => {
     localStorage.setItem('aerodash.performance.manual-runway.v1', JSON.stringify(first))
     localStorage.setItem('aerodash.performance.recent-airports.v1', JSON.stringify([first, second]))
     const result = await exportPersonalData()
-    const migrated = (value: typeof first) => ({ ...value, schemaVersion: 7, verifiedFields: {}, runway: { ...value.runway, icao: 'EDXX' } })
+    const migrated = (value: typeof first) => ({ ...value, schemaVersion: 8, verifiedFields: {}, runway: { ...value.runway, icao: 'EDXX' } })
     expect(result.manualRunway).toEqual(migrated(first))
     expect(result.recentRunways).toEqual([first, second].map(migrated))
     expect(result.complete).toBe(true)
@@ -71,11 +71,11 @@ describe('personal data copy', () => {
   it('keeps airport name, ASDA and slope in the personal data copy and loads a version 3 record without them', async () => {
     const base = { schemaVersion: 5, savedAt: '2026-01-01T00:00:00Z', runway: { aerodrome: 'EDXX', airportName: 'Testfield', designator: '09', tora: { value: 900, unit: 'm' }, lda: { value: 800, unit: 'm' }, asda: { value: 950, unit: 'm' }, slope: { percent: 1.5, direction: 'down' }, fieldElevation: { value: 100, unit: 'm' }, surface: { type: 'paved', condition: 'dry' } } }
     localStorage.setItem('aerodash.performance.manual-runway.v1', JSON.stringify(base))
-    expect((await exportPersonalData()).manualRunway).toEqual({ ...base, schemaVersion: 7, verifiedFields: {}, runway: { ...base.runway, icao: 'EDXX' } })
+    expect((await exportPersonalData()).manualRunway).toEqual({ ...base, schemaVersion: 8, verifiedFields: {}, runway: { ...base.runway, icao: 'EDXX' } })
     const { airportName, asda, slope, ...old } = base.runway
     void airportName; void asda; void slope
     localStorage.setItem('aerodash.performance.manual-runway.v1', JSON.stringify({ ...base, schemaVersion: 3, runway: old }))
-    expect((await exportPersonalData()).manualRunway).toEqual({ ...base, schemaVersion: 7, runway: { ...old, icao: 'EDXX', airportName: undefined } })
+    expect((await exportPersonalData()).manualRunway).toEqual({ ...base, schemaVersion: 8, runway: { ...old, icao: 'EDXX', airportName: undefined } })
   })
   it('includes notes and reports malformed runway and note entries', async () => {
     const note = { id: '1', aircraftId: 'a', anchor: 'takeoff', author: 'Pilot', text: 'Private note', createdAt: 'now', updatedAt: 'now' }
