@@ -299,6 +299,10 @@ interface CardMeta {
   title: string
 }
 
+const SHORT_CARD_TITLES: Record<string, string> = {
+  flight: 'Flight', aircraft: 'Plane', mb: 'M&B', fuel: 'Fuel', weather: 'WX', performance: 'Perf',
+}
+
 const CARD_ORDER = computed<readonly CardMeta[]>(() => [
   { id: 'flight', badge: '00', title: 'Flight' },
   { id: 'aircraft', badge: '01', title: 'Aircraft' },
@@ -697,7 +701,7 @@ const performanceContext = computed<PerformanceStepContext>(() => ({
   }),
 }))
 const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
-const performanceStep = usePerformanceStep(() => performanceContext.value, undefined, () => windInput.value)
+const performanceStep = usePerformanceStep(() => performanceContext.value, undefined, () => windInput.value, { destinationLeg: true })
 // Each module replaces its own key on every recalculation; an emptied list clears it, so reset,
 // aircraft switch and invalidation need no separate path.
 const sharedNotifications = useNotificationsStore()
@@ -1346,6 +1350,7 @@ function onStartDemo(): void {
         <span
           class="prep-sticky-strip__title"
         >{{ card.title }}</span>
+        <span class="prep-sticky-strip__short-title" aria-hidden="true">{{ card.id === 'fuel' && isElectric ? 'Energy' : SHORT_CARD_TITLES[card.id] }}</span>
 
         <!-- Trailing content — same as the in-flow card header so the
              pinned strip carries the card's identity (registration,
@@ -1945,13 +1950,14 @@ function onStartDemo(): void {
   z-index: 150; /* below app header (200) + PWA banner (150), above main content */
   display: flex;
   flex-direction: row;
+  gap: var(--space-2);
   background: var(--color-surface-card);
   border-bottom: 1px solid var(--color-divider);
   pointer-events: none; /* let the underlying scroll show through gaps */
 }
 
 .prep-sticky-strip {
-  margin: 0; /* strips sit edge to edge; the default control margin would grow the fixed stack */
+  margin: 0;
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -1981,7 +1987,7 @@ function onStartDemo(): void {
 }
 
 /* One row: passed cards collapse to their badge, the current card keeps its title. */
-.prep-sticky-strip { position: relative; flex: 1 1 auto; min-width: 0; }
+.prep-sticky-strip { position: relative; flex: 1 1 auto; min-width: 44px; }
 .prep-sticky-strip--compact { flex: 0 0 auto; width: auto; min-width: 44px; justify-content: center; padding: 0 var(--space-2); }
 /* Visually hidden, not removed: title and state stay in the button's accessible name. */
 .prep-sticky-strip--compact > :not(.prep-sticky-strip__badge) {
@@ -2030,8 +2036,11 @@ function onStartDemo(): void {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
 }
+
+.prep-sticky-strip__short-title { display: none; }
 
 /* ── Trailing content (mirrors the in-flow card header) ──────────────── */
 
@@ -2109,6 +2118,32 @@ function onStartDemo(): void {
   .prep-sticky-strip {
     padding: 0 var(--space-4);
     gap: var(--space-2);
+  }
+
+  .prep-sticky-strip--compact {
+    padding: 0 var(--space-2);
+  }
+
+  .prep-sticky-strip:not(.prep-sticky-strip--compact) {
+    justify-content: center;
+    padding: 0 var(--space-2);
+  }
+
+  .prep-sticky-strip:not(.prep-sticky-strip--compact) > :not(.prep-sticky-strip__short-title) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .prep-sticky-strip:not(.prep-sticky-strip--compact) > .prep-sticky-strip__short-title {
+    display: inline;
+    font-size: var(--text-sm);
   }
 }
 

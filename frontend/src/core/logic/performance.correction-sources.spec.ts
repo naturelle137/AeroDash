@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  classifyOmittedCorrection,
   CORRECTION_SOURCE_REGISTER,
   assessCorrectionSources,
   assessmentBasisKey,
@@ -275,5 +276,34 @@ describe('profile facts and basis key', () => {
     expect(assessmentBasisKey(profile, runway('paved', 'wet'), { mass: '900' })).not.toBe(key)
     expect(assessmentBasisKey(profile, null, { mass: '900' })).not.toBe(key)
     expect(assessmentBasisKey(profile, runway('paved', 'dry'), { mass: '901' })).not.toBe(key)
+  })
+})
+
+describe('classifyOmittedCorrection', () => {
+  const paved = { type: 'paved', condition: 'dry' } as const
+  const ctx = (over: Partial<{ operation: 'takeoff' | 'landing'; headwindKt: number; slopePercent: number; surface: { type: 'paved' | 'grass' | 'unpaved'; condition: string } }> = {}) =>
+    ({ operation: 'takeoff', headwindKt: 0, slopePercent: 0, surface: paved, ...over }) as Parameters<typeof classifyOmittedCorrection>[1]
+
+  it.each([
+    ['wind', { headwindKt: 11 }, 'conservative-omission'],
+    ['wind', { headwindKt: 0 }, 'applied'],
+    ['wind', { headwindKt: -1 }, 'blocking-omission'],
+    ['slope', { slopePercent: -1 }, 'conservative-omission'],
+    ['slope', { slopePercent: 0 }, 'applied'],
+    ['slope', { slopePercent: 1 }, 'blocking-omission'],
+    ['slope', { operation: 'landing', slopePercent: 1 }, 'conservative-omission'],
+    ['slope', { operation: 'landing', slopePercent: -1 }, 'blocking-omission'],
+    ['slope', { operation: 'landing', slopePercent: 0 }, 'applied'],
+    ['surface', {}, 'conservative-omission'],
+    ['surface', { surface: { type: 'paved', condition: 'wet' } }, 'blocking-omission'],
+    ['surface', { surface: { type: 'grass', condition: 'dry-short-grass' } }, 'blocking-omission'],
+    ['surface', { surface: { type: 'unpaved', condition: 'dry' } }, 'blocking-omission'],
+  ] as const)('%s %j is %s', (kind, over, outcome) => {
+    expect(classifyOmittedCorrection(kind, ctx(over as never))).toBe(outcome)
+  })
+
+  it('never lets a penalty be a conservative omission, whatever the other inputs', () => {
+    expect(classifyOmittedCorrection('wind', ctx({ headwindKt: -0.1, slopePercent: -5 }))).toBe('blocking-omission')
+    expect(classifyOmittedCorrection('slope', ctx({ headwindKt: 20, slopePercent: 0.1 }))).toBe('blocking-omission')
   })
 })
