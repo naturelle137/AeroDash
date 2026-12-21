@@ -370,11 +370,12 @@ describe('MassBalanceView integration', () => {
       await enter(wrapper, { 'runway-heading': '270', direction: '270', speed: '10' })
       expect(summaryOf(wrapper).text()).not.toMatch(unavailable)
       await enter(wrapper, { speed: '40' })
+      // The assessment settles asynchronously; wait for the observable state instead of one tick (flaky under CI load).
+      await vi.waitFor(() => expect(summaryOf(wrapper).text()).toContain('Overall status: No-Go'))
       expect(summaryOf(wrapper).text()).not.toMatch(unavailable)
-      expect(summaryOf(wrapper).text()).toContain('Overall status: No-Go')
       expect(summaryOf(wrapper).text()).toContain('CRIT-WX-001')
       await enter(wrapper, { gust: 'x' })
-      expect(summaryOf(wrapper).text()).toMatch(unavailable)
+      await vi.waitFor(() => expect(summaryOf(wrapper).text()).toMatch(unavailable))
       wrapper.unmount()
     })
 
