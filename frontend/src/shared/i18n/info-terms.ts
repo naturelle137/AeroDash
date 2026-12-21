@@ -575,8 +575,8 @@ export const INFO_TERMS = {
     de: { label: 'Flottensicherung wiederherstellen', explanation: 'Eine unter Datenschutz exportierte JSON-Flottensicherung auswählen. Nach der Prüfung fügt die Wiederherstellung Flugzeuge als nicht verifizierte Entwürfe hinzu; bestehende Flugzeuge und Vorbereitungen werden nicht ersetzt. Die Datei wird lokal auf diesem Gerät gelesen.' },
   },
   fleetTableImport: {
-    en: { label: 'Supply POH performance tables', explanation: 'Enter the performance tables from your aircraft’s POH/AFM into an aircraft exchange JSON and import it as a draft. AeroDash supplies no performance values. Review the points, units and source before verification.' },
-    de: { label: 'POH-Flugleistungstabellen bereitstellen', explanation: 'Die Flugleistungstabellen aus dem POH/AFM Ihres Flugzeugs in eine Flugzeug-Austauschdatei im JSON-Format eintragen und als Entwurf importieren. AeroDash liefert keine Flugleistungswerte. Punkte, Einheiten und Quelle vor der Verifizierung prüfen.' },
+    en: { label: 'Supply POH performance tables', explanation: 'Enter the performance tables from your aircraft’s POH/AFM in the aircraft wizard or editor, or in an exchange JSON imported as a draft. AeroDash supplies no performance values. Review the points, units and source before verification.' },
+    de: { label: 'POH-Flugleistungstabellen bereitstellen', explanation: 'Die Flugleistungstabellen aus dem POH/AFM Ihres Flugzeugs im Flugzeug-Assistenten oder -Editor eintragen, oder in einer als Entwurf importierten Austauschdatei im JSON-Format. AeroDash liefert keine Flugleistungswerte. Punkte, Einheiten und Quelle vor der Verifizierung prüfen.' },
   },
   annotationResult: {
     en: { label: 'Note result', explanation: 'The result or warning this note belongs to. The note is shown next to it. It is advisory and never clears or changes the result or a warning.' },

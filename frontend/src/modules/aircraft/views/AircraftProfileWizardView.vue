@@ -6,7 +6,7 @@
     </header>
 
     <!-- Step indicator -->
-    <nav class="step-indicator" aria-label="Wizard steps">
+    <nav ref="stepIndicator" class="step-indicator" aria-label="Wizard steps">
       <button
         v-for="(step, idx) in STEPS"
         :key="step.id"
@@ -116,6 +116,15 @@
         <WindLimitsSection v-model="windLimits" section-id="wizard-windlimits" />
       </section>
 
+      <!-- Step: Performance tables -->
+      <section v-else-if="stepId === 'performance'" class="wizard-step">
+        <h2>Step {{ stepNumber }}: Performance Tables</h2>
+        <p class="step-intro">
+          Enter or paste the takeoff and landing tables from your POH/AFM.
+        </p>
+        <PerformanceTablesSection v-model="performanceDrafts" />
+      </section>
+
       <!-- Step: Review & Save -->
       <section v-else-if="stepId === 'review'" class="wizard-step">
         <h2>Step {{ stepNumber }}: Review &amp; Save</h2>
@@ -173,6 +182,14 @@
             <div v-if="windLimits.length === 0" class="review-empty">None entered.</div>
             <div v-for="(wl, i) in windLimits" :key="i" class="review-item">
               {{ wl.component }} — {{ wl.value }} {{ wl.unit ?? 'kt' }} ({{ wl.classification }})
+            </div>
+          </div>
+
+          <div class="review-section">
+            <h3>Performance Tables</h3>
+            <div v-if="!performanceEvaluation.profiles" class="review-empty">None entered.</div>
+            <div v-for="t in performanceEvaluation.profiles ?? []" :key="t.flightPhase" class="review-item">
+              {{ t.flightPhase }} — {{ t.dataPoints.length }} points
             </div>
           </div>
 
@@ -264,7 +281,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import type { MomentUnit } from '@/core/domain/units'
 import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import type {
@@ -292,6 +309,8 @@ import WeighingReportsSection from '../components/WeighingReportsSection.vue'
 import LoadPointsSection from '../components/LoadPointsSection.vue'
 import BatteryPackSection from '../components/BatteryPackSection.vue'
 import WindLimitsSection from '../components/WindLimitsSection.vue'
+import PerformanceTablesSection from '../components/PerformanceTablesSection.vue'
+import { draftsFromProfiles, evaluateDrafts } from '../services/performance-table-entry'
 import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
 import { validPassengerProfile } from '../services/passenger-profile.validator'
 import { hasSourceUnitValues, sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
@@ -317,6 +336,7 @@ const BASE_STEPS = [
   { id: 'weighing', label: 'Weighing' },
   { id: 'load-stations', label: 'Load Stations' },
   { id: 'wind-limits', label: 'Wind Limits' },
+  { id: 'performance', label: 'Performance' },
   { id: 'review', label: 'Review' },
 ] as const
 
@@ -357,8 +377,8 @@ const isElectric = computed(() => identityFields.value.powertrain === 'electric'
 
 const STEPS = computed<readonly WizardStep[]>(() => {
   if (!isElectric.value) return BASE_STEPS
-  // Insert Battery Pack between Load Stations and Review for electric builds.
-  const idx = BASE_STEPS.findIndex((s) => s.id === 'review')
+  // Insert Battery Pack right after Wind Limits for electric builds.
+  const idx = BASE_STEPS.findIndex((s) => s.id === 'performance')
   return [...BASE_STEPS.slice(0, idx), BATTERY_STEP, ...BASE_STEPS.slice(idx)]
 })
 
@@ -386,7 +406,19 @@ const weighingReports = ref<AircraftProfileWeighingReport[]>([
 const loadPoints = ref<AircraftProfileLoadPoint[]>([])
 
 const windLimits = ref<AircraftProfileWindLimit[]>([])
+const performanceDrafts = ref(draftsFromProfiles(undefined))
+const performanceEvaluation = computed(() => evaluateDrafts(performanceDrafts.value))
 const weighingEntries = ref<{ mode: 'cg' | 'moment'; unit: MomentUnit; moment: number | null; key: number; bemInvalid: boolean }[]>([])
+const stepIndicator = ref<HTMLElement | null>(null)
+// The mobile strip scrolls horizontally: keep the active step visible.
+watch(currentStep, async () => {
+  await nextTick()
+  const el = stepIndicator.value?.querySelector<HTMLElement>('.step-btn--active')
+  const nav = stepIndicator.value
+  if (!el || !nav) return
+  nav.scrollLeft = Math.max(0, el.offsetLeft - (nav.clientWidth - el.offsetWidth) / 2)
+}, { flush: 'post' })
+
 watch(() => identityFields.value.sourceUnit, () => {
   weighingReports.value = weighingReports.value.map((row, idx) => {
     const state = weighingEntries.value[idx]
@@ -424,7 +456,8 @@ const isDirty = computed(() => {
     identityFields.value.model !== '' ||
     weighingReports.value.some((r) => r.bem > 0 || (Number.isFinite(r.emptyCg) && r.emptyCg !== 0)) ||
     loadPoints.value.length > 0 ||
-    passengerProfiles.value.length > 0
+    passengerProfiles.value.length > 0 ||
+    Object.values(performanceDrafts.value).some((d) => d.dirty)
   )
 })
 
@@ -499,6 +532,8 @@ function isStepValid(id: StepId): boolean {
       return loadStationsValid.value
     case 'wind-limits':
       return true
+    case 'performance':
+      return !performanceEvaluation.value.blocked
     case 'battery-pack':
       return batteryPackValid.value
     case 'review':
@@ -529,6 +564,8 @@ const continueHint = computed(() => {
       return 'To continue, enter a positive maximum takeoff mass and 4–20 envelope points for each category.'
     case 'weighing':
       return 'To continue, add a weighing report with positive empty mass, weighing date and valid-from date.'
+    case 'performance':
+      return 'To continue, complete or clear each incomplete performance table; missing cells are listed under it.'
     case 'battery-pack':
       return 'To continue, enter positive usable energy and a reserve of zero or more, below usable energy.'
     default:
@@ -543,6 +580,7 @@ const canSave = computed(
     envelopeValid.value &&
     weighingValid.value &&
     loadStationsValid.value &&
+    !performanceEvaluation.value.blocked &&
     (!isElectric.value || batteryPackValid.value),
 )
 
@@ -753,6 +791,7 @@ async function persistProfile(): Promise<AircraftProfile | null> {
       weighingReports: weighingReports.value,
       loadPoints: normalizedLoadPoints,
       windLimits: windLimits.value,
+      ...(performanceEvaluation.value.profiles ? { performanceProfiles: performanceEvaluation.value.profiles } : {}),
       passengerProfiles: passengerProfiles.value,
       powertrain: identityFields.value.powertrain,
       ...(isElectric.value ? { batteryPack: { ...batteryPack.value } } : {}),
@@ -821,7 +860,9 @@ h1 {
 
 .step-indicator {
   display: flex;
-  gap: 0;
+  /* Gap keeps adjacent touch targets apart (touch-flow spacing check, 8 px). */
+  gap: 0.5rem;
+  padding: 0.125rem;
   overflow-x: auto;
   border: 1px solid var(--color-border, #e5e7eb);
   border-radius: 6px;
@@ -836,17 +877,15 @@ h1 {
   gap: 0.25rem;
   padding: 0.625rem 0.5rem;
   min-height: 44px;
+  /* Segmented strip: the global 8 px button margin (theme.css) is what made the buttons wrap to three rows. */
+  margin: 0;
   background: none;
   border: none;
-  border-right: 1px solid var(--color-border, #e5e7eb);
+  border-radius: 4px;
   cursor: pointer;
   font-size: 0.75rem;
   color: var(--color-text-secondary, #6b7280);
   transition: background 0.1s;
-}
-
-.step-btn:last-child {
-  border-right: none;
 }
 
 .step-btn--active {
@@ -893,21 +932,40 @@ h1 {
 }
 
 @media (max-width: 767.98px) {
+  /* One compact row: numbers only, the active step also shows its label. Wrapped rows used to cover fields on short phones. */
   .step-indicator {
     position: sticky;
     top: var(--nav-header-height);
     z-index: 1;
-    flex-wrap: wrap;
-    overflow: visible;
+    flex-wrap: nowrap;
+    overflow-x: auto;
   }
 
   .step-btn {
-    flex: 1 0 33.333%;
+    flex: 1 0 44px;
+    min-width: 44px;
+    position: relative;
+    padding-inline: 0.25rem;
   }
 
-  /* The sticky indicator (three wrapped rows) must not hide the field a keyboard or scroll moves into view. */
+  .step-btn--active {
+    flex-basis: auto;
+    padding-inline: 0.375rem;
+  }
+
+  /* Non-active labels stay in the accessible name but take no space. */
+  .step-btn:not(.step-btn--active) .step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The sticky single-row indicator must not hide the field a keyboard or scroll moves into view. */
   :global(html:has(.step-indicator)) {
-    scroll-padding-top: calc(var(--nav-header-height) + 14rem);
+    scroll-padding-top: calc(var(--nav-header-height) + 6rem);
   }
 }
 

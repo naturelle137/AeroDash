@@ -63,14 +63,17 @@
       <details :open="needsTableHelp">
         <summary>
           <h2 id="performance-import-help">Supply POH performance tables</h2>
-          <span>Export a profile, add sourced <code>performanceProfiles</code>, import as Draft.</span>
+          <span>Enter the tables in the wizard's Performance step or the editor's Performance Tables section.</span>
         </summary>
-        <p>Use a Fleet row's Download button to download an aircraft exchange JSON. Keep its
-          aircraft fields and add or review <code>profile.performanceProfiles</code> in a text editor.
-          Import the file below; it becomes a new Draft. Expand “Review imported performance tables”
-          on its Fleet row, compare all points against your aircraft's POH/AFM, then use Verify to
-          record your initials and the applicable manual revision. <RouterLink to="/performance">Open Performance</RouterLink>
-          and explicitly select the reviewed snapshot.</p>
+        <p>Open a Fleet row's Edit and expand “Performance Tables”, or use the Performance step of the
+          Add New Aircraft wizard. For each of TOR, TOD, LR and LD declare the units, then type the
+          distances or paste the grid from a spreadsheet and compare the rendered table with your
+          aircraft's POH/AFM. Saving a verified profile returns it to Draft: use Verify to record your
+          initials and the applicable manual revision.
+          <RouterLink to="/performance">Open Performance</RouterLink> and explicitly select the reviewed snapshot.</p>
+        <p>Alternatively, download a Fleet row's exchange JSON, add or review
+          <code>profile.performanceProfiles</code> in a text editor and import it; it becomes a new Draft.
+          Expand “Review imported performance tables” on its Fleet row to compare all points.</p>
         <p>Supply exactly one table for each <code>flightPhase</code>:
           <code>TakeoffRoll</code>, <code>TakeoffDistance50ft</code>, <code>LandingRoll</code>,
           <code>LandingDistance50ft</code>. Each table has a <code>dataPoints</code> array; each point
