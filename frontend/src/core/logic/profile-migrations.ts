@@ -44,7 +44,7 @@ import { AircraftProfileSchema, StoredAircraftProfileSchema, type AircraftProfil
  * up-function below MUST raise this constant by exactly one so the migration
  * walker has a target to converge on.
  */
-export const CURRENT_PROFILE_SCHEMA_VERSION = 3 as const
+export const CURRENT_PROFILE_SCHEMA_VERSION = 4 as const
 
 /** Up-function: transform a document from version `fromVersion` to `fromVersion + 1`. */
 export type ProfileMigration = (doc: Record<string, unknown>) => Record<string, unknown>
@@ -62,6 +62,8 @@ export type ProfileMigration = (doc: Record<string, unknown>) => Record<string, 
  * kg/ft/°C/m contract.
  */
 const migrations: ReadonlyMap<number, ProfileMigration> = new Map<number, ProfileMigration>([
+  // The optional maximum landing mass stays absent: no landing limit is ever inferred.
+  [3, (doc) => ({ ...doc, schemaVersion: 4 })],
   // An omitted local owner becomes null; supplied strings remain opaque source data.
   [2, (doc) => ({ ...doc, ownerId: doc.ownerId === undefined ? null : doc.ownerId, schemaVersion: 3 })],
   // Preserve undeclared source values under the legacy kg/ft/°C/m contract.

@@ -151,15 +151,15 @@ describe('burn sequences are independent CG paths', () => {
       expect(result.burnPaths?.map((p) => p.sequenceName)).toEqual(['A', 'B'])
       for (const path of result.burnPaths!) {
         expect(path.points[0]!.label).toBe('Takeoff')
-        expect(path.points.at(-1)!.label).toBe('Landing')
+        expect(path.points.at(-1)!.label).toBe('Tanks empty')
       }
       expect(result.burnPaths![0]!.points.map((p) => p.label)).toEqual([
         'Takeoff',
         'A #1',
         'A #2',
-        'Landing',
+        'Tanks empty',
       ])
-      expect(result.burnPaths![1]!.points.map((p) => p.label)).toEqual(['Takeoff', 'B #1', 'Landing'])
+      expect(result.burnPaths![1]!.points.map((p) => p.label)).toEqual(['Takeoff', 'B #1', 'Tanks empty'])
       expect(result.migrationPath).toEqual(result.burnPaths![0]!.points)
     })
 
@@ -287,14 +287,14 @@ describe('burn sequences are independent CG paths', () => {
       )
       const result = computeMassBalanceCore(input)
       expect(result.burnPaths).toHaveLength(1)
-      expect(result.migrationPath.map((p) => p.label)).toEqual(['Takeoff', 'main #1', 'Landing'])
+      expect(result.migrationPath.map((p) => p.label)).toEqual(['Takeoff', 'main #1', 'Tanks empty'])
       expect(result.burnPaths![0]!.points).toEqual(result.migrationPath)
     })
 
     it('keeps a direct path and no sequence entries without named sequences', () => {
       const result = computeMassBalanceCore(buildInput([{ mass: 30, arm: 3 }], wide, 'moment'))
       expect(result.burnPaths).toEqual([])
-      expect(result.migrationPath.map((p) => p.label)).toEqual(['Takeoff', 'Landing'])
+      expect(result.migrationPath.map((p) => p.label)).toEqual(['Takeoff', 'Tanks empty'])
     })
 
     it('burns tanks left out of a sequence together with its last tank', () => {
@@ -308,7 +308,7 @@ describe('burn sequences are independent CG paths', () => {
         'moment',
       )
       const result = computeMassBalanceCore(input)
-      expect(result.migrationPath.map((p) => p.label)).toEqual(['Takeoff', 'main #1', 'Landing'])
+      expect(result.migrationPath.map((p) => p.label)).toEqual(['Takeoff', 'main #1', 'Tanks empty'])
       expect(result.migrationPath.at(-1)!.mass).toBe(400)
       expect(result.violations).toHaveLength(0)
     })

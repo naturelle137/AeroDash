@@ -54,7 +54,7 @@ The top-level aggregate root. One IndexedDB record = one `AircraftProfile`.
 | `checklistScaffold`         | `ChecklistScaffoldItem[]` |    No    | See Section 3.10.                                 |
 | `passengerProfiles`         | `PassengerProfile[]`      |    No    | Standard passenger weight profiles (M3).          |
 | `status`                    | `'draft' \| 'verified'`   |    No    | Profile verification state (defaults to `draft`). |
-| `schemaVersion`             | `number`                  |    No    | Schema version, currently `3` (defaults to `3`).  |
+| `schemaVersion`             | `number`                  |    No    | Schema version, currently `4` (defaults to `4`).  |
 
 ### 3.2 WeighingReport
 

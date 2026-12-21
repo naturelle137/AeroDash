@@ -329,6 +329,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const aircraftId = computed(() => ctx.value.profile?.id ?? null)
 
-  return { aircraftId, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation }
+  return { aircraftId, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, runwayFacts }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>

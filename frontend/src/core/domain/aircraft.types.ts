@@ -67,6 +67,8 @@ export interface CategoryDefinition {
   category: 'Normal' | 'Utility' | 'Aerobatic'
   maxTakeoffMass: number
   maxZeroFuelMass: number | null
+  /** Optional MLM in the profile's source mass unit; absent when the profile states none. */
+  maxLandingMass?: number | null
   graphType: 'arm' | 'moment'
   envelope: EnvelopePoint[]
 }

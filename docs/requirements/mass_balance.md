@@ -98,11 +98,11 @@ When calculating mass and balance, the system shall provide geometric coordinate
 
 **Status:** Implemented; the result exposes `loadStations` (fuel tanks at usable mass) and Mass & Balance lists them in a table. The chart plots no station arms. Tests: `frontend/src/core/logic/mass-balance.load-stations.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts`.
 
-### REQ-MB-017: Landing CG
+### REQ-MB-017: Tanks-empty CG
 
-When valid loading values are entered, the system shall calculate landing CG.
+When valid loading values are entered, the system shall calculate the CG with all usable fuel burned and label it "tanks empty", never "landing".
 
-**Status:** Implemented; landing mass and CG equal the zero-fuel point (all usable fuel burned); no landing reserve is retained. Tests: `frontend/src/core/logic/mass-balance.logic.spec.ts`.
+**Status:** Implemented; its mass and CG equal the zero-fuel point (all usable fuel burned). The landing is judged at the trip-arrival point in the decision view. Tests: `frontend/src/core/logic/mass-balance.logic.spec.ts`.
 
 ### REQ-MB-018: Tank-transition CG
 

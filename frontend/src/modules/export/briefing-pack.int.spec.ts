@@ -52,7 +52,7 @@ describe('Briefing Pack integration gate', () => {
     const legend = preview.querySelector('figcaption')!.textContent!
     expect(legend).toContain('TOM: takeoff')
     expect(legend).toContain('ZFM: zero fuel')
-    expect(legend).toContain('LM: all usable fuel burned endpoint')
+    expect(legend).toContain('TE: tanks empty (all usable fuel burned)')
     expect(legend).toContain('Mass in kg; CG arm in m')
     expect(preview.querySelector('figure.briefing-chart .info-popover')).toBeNull()
   })

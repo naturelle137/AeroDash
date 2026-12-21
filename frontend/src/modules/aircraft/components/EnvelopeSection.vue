@@ -76,6 +76,23 @@
         />
       </div>
 
+      <!-- MLM -->
+      <div class="field-group">
+        <label :for="`${sectionId}-mlm-${catIdx}`">
+          MLM (Maximum Landing Mass){{ unitSuffix(units?.mass) }} <span class="optional-tag">(optional)</span>
+        </label>
+        <DecimalInput
+          :id="`${sectionId}-mlm-${catIdx}`"
+          :model-value="cat.maxLandingMass ?? null"
+          :allow-null="true"
+          :min="0.001"
+          thousands-ambiguous
+          ambiguity-label="MLM"
+          placeholder="optional"
+          @update:model-value="(v) => patchCategory(catIdx, { maxLandingMass: v })"
+        />
+      </div>
+
       <!-- Graph type -->
       <div class="field-group">
         <span class="label-row">

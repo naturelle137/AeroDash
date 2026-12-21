@@ -564,7 +564,7 @@ describe('Mass & Balance Math-Core Logic', () => {
       expect(result.migrationPath[1]!.label).toBe('main #1')
       expect(result.migrationPath[1]!.mass).toBe(afterFirstBurnMass)
       expect(result.migrationPath[1]!.arm).toBeCloseTo(afterFirstBurnArm, CG_PRECISION)
-      expect(result.migrationPath[2]!.label).toBe('Landing')
+      expect(result.migrationPath[2]!.label).toBe('Tanks empty')
     })
 
     it('checks burn waypoints against envelope in moment space when graphType is moment', () => {

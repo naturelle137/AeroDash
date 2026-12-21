@@ -208,7 +208,7 @@ When a CRITICAL notification is active, the system shall render it as a blocking
 
 The system shall overlay the ZFM CG point on the loading chart.
 
-**Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (ZFM, TOM and LM markers).
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (ZFM, TOM and TE markers).
 
 ### REQ-UI-033: Burn-region overlay
 
@@ -258,11 +258,11 @@ The system shall overlay the takeoff CG point on the loading chart.
 
 **Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (TOM marker).
 
-### REQ-UI-041: Landing point overlay
+### REQ-UI-041: Tanks-empty point overlay
 
-The system shall overlay the landing CG point on the loading chart.
+The system shall overlay the tanks-empty CG point (TE, all usable fuel burned) on the loading chart.
 
-**Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (LM marker).
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (TE marker).
 
 ## Design References
 

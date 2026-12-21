@@ -54,24 +54,24 @@ describe('M&B print presentation with real store calculation', () => {
     expect(snapshot.performance!.groups.map(g => g.rows[0]!.warnings)).toEqual([['Verify fuel mass'], ['Verify fuel mass']])
     expect(input.performance.groups[0]!.rows[0]!.warnings).toBeUndefined()
   })
-  it('prints the advisory status, unavailable assessments and advisory text, and invalidates on a status change (REQ-DOC-038)', async () => {
+  it('prints the unavailable assessments and advisory text without an overall status, and invalidates on a change (REQ-DOC-038)', async () => {
     const input = source()
-    input.advisory = { status: { verdict: 'No-Go', severity: 'CRITICAL' }, unavailable: ['Mass & Balance', 'Wind limits'] }
+    input.advisory = { unavailable: ['Mass & Balance', 'Wind limits'] }
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     const section = () => document.querySelector('[aria-label="Advisory preparation status"]')
-    expect(section()!.textContent).toContain('Overall status: No-Go — highest active severity CRITICAL.')
+    expect(section()!.textContent).not.toContain('Overall status')
     expect(section()!.textContent).toContain('Unavailable assessments: Mass & Balance, Wind limits.')
     expect(section()!.textContent).toContain('not flight approval')
-    input.advisory.status = { verdict: 'Caution', severity: 'WARNING' }
+    input.advisory = { unavailable: ['Mass & Balance'] }
     await nextTick()
     expect(section()).toBeNull()
     expect(document.body.textContent).toContain('Preview invalidated')
     wrapper.unmount()
   })
-  it('prints no status line without notifications and never a Go verdict (REQ-DOC-038)', async () => {
+  it('prints no status line and never a Go verdict (REQ-DOC-038)', async () => {
     const input = source()
-    input.advisory = { status: null, unavailable: [] }
+    input.advisory = { unavailable: [] }
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     const text = document.querySelector('[aria-label="Advisory preparation status"]')!.textContent!

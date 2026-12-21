@@ -108,6 +108,8 @@ const CertificationCategorySchema = z.object({
   category: z.enum(['Normal', 'Utility', 'Aerobatic']),
   mtom: finiteMass().positive(),
   maxZeroFuelMass: finiteMass().positive().nullable(),
+  // Absent or null = the profile states no landing limit; never defaulted.
+  maxLandingMass: finiteMass().positive().nullable().optional(),
   graphType: z.enum(['arm', 'moment']),
   envelope: z.array(EnvelopePointSchema).min(4).max(20),
 })
@@ -239,7 +241,7 @@ export const StoredAircraftProfileSchema = z
       ])
       .default('draft'),
     // M3: Schema version for structured migration safety
-    schemaVersion: z.number().int().positive().finite().default(3),
+    schemaVersion: z.number().int().positive().finite().default(4),
     // v0.4: Verification provenance (REQ-AC-007, H-011). Present only on a
     // Verified snapshot recorded via the sign-off flow; legacy/imported Verified
     // profiles and all Drafts omit it. Optional so pre-provenance Verified
