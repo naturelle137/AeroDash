@@ -6,7 +6,7 @@
     </header>
 
     <!-- Step indicator -->
-    <nav class="step-indicator" aria-label="Wizard steps">
+    <nav ref="stepIndicator" class="step-indicator" aria-label="Wizard steps">
       <button
         v-for="(step, idx) in STEPS"
         :key="step.id"
@@ -281,7 +281,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import type { MomentUnit } from '@/core/domain/units'
 import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import type {
@@ -409,6 +409,16 @@ const windLimits = ref<AircraftProfileWindLimit[]>([])
 const performanceDrafts = ref(draftsFromProfiles(undefined))
 const performanceEvaluation = computed(() => evaluateDrafts(performanceDrafts.value))
 const weighingEntries = ref<{ mode: 'cg' | 'moment'; unit: MomentUnit; moment: number | null; key: number; bemInvalid: boolean }[]>([])
+const stepIndicator = ref<HTMLElement | null>(null)
+// The mobile strip scrolls horizontally: keep the active step visible.
+watch(currentStep, async () => {
+  await nextTick()
+  const el = stepIndicator.value?.querySelector<HTMLElement>('.step-btn--active')
+  const nav = stepIndicator.value
+  if (!el || !nav) return
+  nav.scrollLeft = Math.max(0, el.offsetLeft - (nav.clientWidth - el.offsetWidth) / 2)
+}, { flush: 'post' })
+
 watch(() => identityFields.value.sourceUnit, () => {
   weighingReports.value = weighingReports.value.map((row, idx) => {
     const state = weighingEntries.value[idx]
@@ -931,6 +941,15 @@ h1 {
     z-index: 1;
     flex-wrap: nowrap;
     overflow-x: auto;
+    /* Gap keeps adjacent touch targets apart (touch-flow spacing check). */
+    gap: 0.5rem;
+    padding: 0.125rem;
+  }
+
+  .step-btn,
+  .step-btn:last-child {
+    border-right: none;
+    border-radius: 4px;
   }
 
   .step-btn {
