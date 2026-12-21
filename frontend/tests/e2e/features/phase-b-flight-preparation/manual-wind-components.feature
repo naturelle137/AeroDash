@@ -86,7 +86,7 @@ Feature: Offline manual wind components
     And the pilot opens the briefing pack
     Then the briefing pack states "Headwind: 10.0 kt."
     And the briefing pack states "Crosswind: 17.4 kt from the right"
-    And the briefing pack states "No performance correction applied"
+    And the briefing pack states "See Performance for the wind used in corrections"
     And the briefing pack evidence is captured as "wind-<width>"
     When the pilot returns from the briefing pack
     And the pilot enters runway heading "270", wind from "VRB" and speed "20" "kt"

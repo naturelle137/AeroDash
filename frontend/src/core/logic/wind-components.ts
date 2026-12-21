@@ -1,9 +1,8 @@
 /**
  * Runway wind components from explicit, pilot-entered values — P1.
  *
- * Direction and heading each carry a declared reference. Differing references are
- * reconciled only with a pilot-entered variation; there is no built-in variation.
- * Components are advisory and never feed performance corrections.
+ * Direction and heading each carry a declared reference. The advisory display
+ * converts only with a pilot-entered variation; correction bounds are separate.
  */
 import { MPH_TO_KT } from './unit-conversion-constants'
 
@@ -165,4 +164,33 @@ export function windComponentsInUnit(result: Extract<WindComponentResult, { stat
   if (unit === result.unit) return { unit, headwind: result.headwind, crosswind: result.crosswind }
   const factor = knotsPerUnit(result.unit) / knotsPerUnit(unit)
   return { unit, headwind: floorTenth(result.exact.headwind * factor), crosswind: ceilTenth(result.exact.crosswind * factor) }
+}
+
+/** Conservative components for corrections, in knots. An unknown reference has a
+ * full-circle bound; it is a bound, not an assumed local magnetic variation. */
+export function correctionWindComponents(input: WindComponentInput):
+  | { status: 'unavailable' }
+  | { status: 'valid'; headwind: number; crosswind: number; worstCase: boolean; bound: number } {
+  if (!input || (input.gustSpeed !== undefined && typeof input.gustSpeed !== 'string')) return { status: 'unavailable' }
+  const mean = computeWindComponents(input)
+  if (mean.status !== 'valid') return { status: 'unavailable' }
+  const entries = windEntryErrors({ windDirection: input.windDirection, windSpeed: input.windSpeed, gustSpeed: input.gustSpeed ?? '' })
+  if (Object.keys(entries).length) return { status: 'unavailable' }
+  const speed = parse(input.windSpeed)!
+  const gust = input.gustSpeed?.trim() ? parse(input.gustSpeed)! : speed
+  if (gust > 0 && !input.windDirection.trim()) return { status: 'unavailable' }
+  const factor = knotsPerUnit(mean.unit)
+  const different = input.runwayReference !== input.windReference || !input.runwayReference || input.runwayReference === 'not-stated'
+  const variation = input.variation?.trim() ? parse(input.variation) : undefined
+  if (different && input.variation?.trim() && (variation === undefined || variation < 0 || variation > 180)) return { status: 'unavailable' }
+  const bound = different ? variation ?? 180 : 0
+  const center = (parse(input.windDirection) ?? 0) - parse(input.runwayHeading)!
+  const low = center - bound
+  const high = center + bound
+  const angles = [low, high]
+  for (let angle = Math.ceil(low / 90) * 90; angle <= high; angle += 90) angles.push(angle)
+  const radians = angles.map(angle => angle * Math.PI / 180)
+  const head = Math.min(...radians.map(angle => { const c = Math.cos(angle); return (c < 0 ? gust : speed) * c }))
+  const cross = Math.max(...radians.map(angle => gust * Math.abs(Math.sin(angle))))
+  return { status: 'valid', headwind: floorTenth(head * factor), crosswind: ceilTenth(cross * factor), worstCase: different, bound }
 }

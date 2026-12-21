@@ -8,7 +8,8 @@ import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.sto
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { plainCopy, useDemoScratch } from '@/shared/composables/useDemoScratch'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
-import { resolveScalar } from '@/core/logic/weather-inputs'
+import { resolveScalar, resolveWind } from '@/core/logic/weather-inputs'
+import { correctionWindComponents, type WindComponentInput } from '@/core/logic/wind-components'
 import { usePressureAltitudeInput } from './pressure-altitude-input'
 import { useRangeConfirmation } from './range-confirmation'
 import { temperatureWarning } from '@/core/logic/entry-checks'
@@ -42,7 +43,8 @@ type ComputedResult = { key: string; assessment: PerformanceAssessment; basis: s
  */
 export function usePerformanceStep(context: () => PerformanceStepContext,
   /** Rejected entries owned by the mounting view, published with the step's own. */
-  viewRejected: () => readonly RejectedField[] = () => []) {
+  viewRejected: () => readonly RejectedField[] = () => [],
+  windInput: () => WindComponentInput = () => ({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt' })) {
   const ctx = computed(context)
   const pa = usePressureAltitudeInput(() => ctx.value.profile?.id ?? null)
   const runway = useManualRunwayStore()
@@ -81,6 +83,20 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   const temperatureConfirmation = useRangeConfirmation(() => temperatureWarnings.value.length
     ? JSON.stringify([ctx.value.profile?.id ?? null, temperatureResolved.value]) : null)
   const corrections = reactive(emptyCorrectionInputs())
+  const derivedWind = computed(() => {
+    const input = windInput()
+    const saved = !runway.storageError ? runway.current?.record.runway : undefined
+    const entered = resolveWind({ ...input, gustSpeed: input.gustSpeed ?? '' }, weather.wind)
+    const metar = weather.currentMetarWind
+    const fallback = entered.source === 'none' && metar && saved?.icao === metar.station ? metar : null
+    const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: input.gustSpeed?.trim() || fallback.wind.gust || '' } : entered.value
+    const retrieved = !!fallback || (entered.source === 'weather' && !!weather.windFieldSource('windDirection'))
+    return correctionWindComponents({ ...wind, runwayHeading: input.runwayHeading.trim() || (saved?.heading === undefined ? '' : String(saved.heading)), runwayReference: input.runwayReference, windReference: retrieved ? 'true' : input.windReference, variation: input.variation, variationDirection: input.variationDirection })
+  })
+  const effectiveHeadwind = (operation: Operation) => corrections[operation].headwind.trim() || (derivedWind.value.status === 'valid' ? String(derivedWind.value.headwind) : '')
+  const windDescription = (operation: Operation) => corrections[operation].headwind.trim()
+    ? `${corrections[operation].headwind.trim()} kt (pilot-entered override)${derivedWind.value.status === 'valid' ? `; derived crosswind ${derivedWind.value.crosswind} kt${derivedWind.value.worstCase ? ` (worst case within ±${derivedWind.value.bound}°)` : ''}` : ''}`
+    : derivedWind.value.status === 'valid' ? `${derivedWind.value.headwind} kt; crosswind ${derivedWind.value.crosswind} kt${derivedWind.value.worstCase ? ` (worst case over ±${derivedWind.value.bound}° reference bound${derivedWind.value.bound === 180 ? ', default bound, not local variation' : ', pilot-entered'})` : ' (derived from wind and runway)'}` : 'Not entered'
   const safetyFactors = reactive(defaultSafetyFactors())
   const obstacle = reactive(emptyObstacleInput(units.preferences))
   // A preference (or a cleared entry) sets only the unit of an empty field; typed text keeps its unit.
@@ -110,12 +126,12 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   const profileKey = computed(() => JSON.stringify(ctx.value.profile))
   const inputKey = computed(() => JSON.stringify([
     ctx.value.revision, ctx.value.ready, profileKey.value, ctx.value.category, ctx.value.takeoff, ctx.value.landing,
-    pa.revision.value, temperatureResolved.value, corrections, safetyFactors, obstacle, units.preferences, manualConfiguration.value,
+    pa.revision.value, temperatureResolved.value, derivedWind.value, corrections, safetyFactors, obstacle, units.preferences, manualConfiguration.value,
     runway.saved, runway.draft, runway.storageError, runway.hasUnsavedChanges, runway.assessmentDate, runway.today, runway.automaticDate,
   ]))
   // A pilot-derived factor belongs only to the exact conditions for which it was entered.
   for (const operation of OPERATIONS) {
-    watch(() => JSON.stringify([ctx.value, pa.revision.value, temperatureResolved.value, corrections[operation].headwind, corrections[operation].slope, runway.saved, runway.draft, manualConfiguration.value]), () => {
+    watch(() => JSON.stringify([ctx.value, pa.revision.value, temperatureResolved.value, effectiveHeadwind(operation), corrections[operation].slope, runway.saved, runway.draft, manualConfiguration.value]), () => {
       corrections[operation].windFactor = ''
       corrections[operation].windAddend = ''
       corrections[operation].windSource = ''
@@ -253,7 +269,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   }
 
   const corrected = computed(() => current.value ? OPERATIONS.map((operation) => presentCorrectedOperation(
-    operation, groupOf(operation), sources.value, runwayFacts.value, corrections[operation], availableM.value, safetyFactors[operation], units.preferences.runwayDistance)) : [])
+    operation, groupOf(operation), sources.value, runwayFacts.value, { ...corrections[operation], headwind: effectiveHeadwind(operation) }, availableM.value, safetyFactors[operation], units.preferences.runwayDistance)) : [])
 
   const presentation = computed<PerformancePresentation>(() => {
     const { ready, notReadyReason, profile, category, takeoff, landing } = ctx.value
@@ -272,8 +288,8 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
         { label: 'Outside air temperature', value: `${temperatureResolved.value.value.trim() || 'Not entered'} ${temperatureResolved.value.unit}`, warnings: temperatureWarnings.value },
         { label: 'Outside air temperature source', value: temperatureProvenance.value },
         ...OPERATIONS.flatMap((operation) => [
-          { label: `${OPERATION_LABELS[operation]} headwind component`, value: `${corrections[operation].headwind.trim() || 'Not entered'} kt` },
-          { label: `${OPERATION_LABELS[operation]} runway slope`, value: `${corrections[operation].slope.trim() || 'Not entered'} %${appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation] ? ' (copied from the declared runway slope; unverified)' : ''}` },
+          { label: `${OPERATION_LABELS[operation]} headwind component`, value: windDescription(operation) },
+          { label: `${OPERATION_LABELS[operation]} runway slope`, value: `${corrections[operation].slope.trim() || 'Not entered'} %${appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation] ? ' (copied from the declared runway slope; unverified)' : corrections[operation].slope.trim() ? ' (pilot-entered override)' : ''}` },
           { label: `${OPERATION_LABELS[operation]} pilot-entered surface multiplier`, value: corrections[operation].surfaceFactor ? `${corrections[operation].surfaceFactor} · ${corrections[operation].surfaceSource || 'source and section not entered'} (unverified)` : 'Not entered' },
           { label: `${OPERATION_LABELS[operation]} pilot-entered additive surface correction`, value: corrections[operation].surfaceAddend ? `${corrections[operation].surfaceAddend} m · ${corrections[operation].surfaceSource || 'source and section not entered'} (unverified)` : 'Not entered' },
           { label: `${OPERATION_LABELS[operation]} pilot-entered slope multiplier`, value: corrections[operation].slopeFactor ? `${corrections[operation].slopeFactor} · ${corrections[operation].slopeSource || 'source not entered'} (unverified)` : 'Not entered' },
@@ -310,7 +326,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     draft: pa.draft,
     effectiveDraft: pa.effectiveDraft.value,
     derivation: pa.derivation.value,
-    corrections,
+    corrections: { takeoff: { ...corrections.takeoff, headwind: effectiveHeadwind('takeoff') }, landing: { ...corrections.landing, headwind: effectiveHeadwind('landing') } },
     correctionRequired: { takeoff: !!runwayFacts.value && sources.value?.status === 'assessed' && groupOf('takeoff')?.status === 'success', landing: !!runwayFacts.value && sources.value?.status === 'assessed' && groupOf('landing')?.status === 'success' },
     safetyFactors,
     obstacle,
@@ -329,6 +345,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const aircraftId = computed(() => ctx.value.profile?.id ?? null)
 
-  return { aircraftId, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, runwayFacts }
+  return { aircraftId, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, windDescription, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, runwayFacts }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>

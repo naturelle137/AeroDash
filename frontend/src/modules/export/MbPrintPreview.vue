@@ -352,7 +352,7 @@ onBeforeUnmount(() => {
           </section>
           <section v-if="currentSnapshot.wind" aria-label="Manual wind components">
             <h2>Manual wind components</h2>
-            <p>Advisory only. No performance correction applied.</p>
+            <p>Advisory limit comparison. See Performance for the wind used in corrections.</p>
             <p v-if="currentSnapshot.wind.result.reference.status === 'same'">Heading and wind direction are both declared {{ currentSnapshot.wind.result.reference.reference }} by the pilot.</p>
             <p v-else-if="currentSnapshot.wind.result.reference.status === 'converted'">Wind direction converted from {{ currentSnapshot.wind.result.reference.from }} to {{ currentSnapshot.wind.result.reference.to }} with pilot-entered, unverified variation {{ currentSnapshot.wind.result.reference.variation }}° {{ currentSnapshot.wind.result.reference.direction }} [UNVERIFIED].</p>
             <p v-else class="briefing-warning">Calculated with unreconciled references: heading and wind direction are not both declared true or magnetic, or no variation was entered. The components may be wrong by the magnetic variation.</p>
