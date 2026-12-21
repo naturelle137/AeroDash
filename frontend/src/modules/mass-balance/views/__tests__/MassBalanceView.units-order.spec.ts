@@ -137,7 +137,7 @@ describe('Flight Preparation units', () => {
     await view.vm.$nextTick()
     await chooseMethod(view, 'duration')
     const ids = quantityFields(view.element).map(input => input.id)
-    for (const id of ['station-0', 'station-1', 'fe-consumption', 'fe-trip', 'fe-reserve', 'manual-runway-tora', 'manual-runway-elevation', 'wind-speed', 'performance-temperature', 'performance-obstacle-height', 'weather-qnh']) {
+    for (const id of ['station-0', 'station-1', 'fe-consumption', 'fe-trip', 'fe-reserve', 'manual-runway-tora', 'manual-runway-elevation', 'wind-speed', 'performance-temperature', 'weather-qnh']) {
       expect(ids).toContain(id)
     }
     view.unmount()

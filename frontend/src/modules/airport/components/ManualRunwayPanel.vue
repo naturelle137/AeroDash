@@ -22,7 +22,10 @@ import {
   DAMP_GRASS_THUMB_TEST,
   SURFACE_CONDITIONS,
   SURFACE_TYPES,
+  MAX_OBSTACLE_DESCRIPTION_LENGTH,
+  MAX_RUNWAY_OBSTACLES,
   type ManualRunwayField,
+  type ObstacleField,
 } from '@/core/logic/manual-runway'
 import { useManualRunwayStore } from '../stores/manual-runway.store'
 import { loadAirportSources, saveAirportSources } from '../services/airport-source.repository'
@@ -113,7 +116,9 @@ const savedAt = computed(() => {
   const time = new Date(runway.saved.savedAt)
   return Number.isNaN(time.getTime()) ? 'unavailable' : `${time.toISOString().slice(0, 16).replace('T', ' ')} UTC`
 })
-const errorCount = computed(() => Object.keys(runway.errors).length)
+const errorCount = computed(() => Object.keys(runway.errors).length + Object.values(runway.obstacleErrors).reduce((sum, row) => sum + Object.keys(row).length, 0))
+const obstacleError = (id: string, field: ObstacleField): string | undefined => runway.showErrors ? runway.obstacleErrors[id]?.[field] : undefined
+const obstacleErrorId = (id: string, field: ObstacleField) => `obstacle-${id}-${field}-error`
 
 function selectRecent(record: (typeof runway.recent)[number]): void {
   const selected = `${runway.assessmentDate}: ${freshnessLabels[runwayFreshness(record.runway, runway.assessmentDate)]}`
@@ -429,6 +434,33 @@ if (!runway.loaded) runway.load()
       <p v-if="error('surfaceDepthCm')" :id="describedBy('surfaceDepthCm')" class="field-error">{{ error('surfaceDepthCm') }}</p>
     </fieldset>
 
+    <AdvancedSection summary="Climb-out obstacles (optional)" stack :active="runway.draft.obstacles.length > 0">
+    <fieldset class="obstacles">
+      <legend>Climb-out obstacles (optional, unverified)</legend>
+      <p>Enter obstacles in the take-off direction of this runway once; every flight from it lists them. Distance counts from the end of TODA (TORA if no TODA is declared). Take values from the AIP (AD 2.10) or the aerodrome chart; AeroDash supplies none.</p>
+      <p v-if="error('obstacles')" class="field-error">{{ error('obstacles') }}</p>
+      <div v-for="(row, index) in runway.draft.obstacles" :key="row.id" class="obstacle-row" data-obstacle-editor role="group" :aria-label="`Obstacle ${index + 1}`">
+        <div class="field"><label :for="`${row.id}-description`">Obstacle {{ index + 1 }} description</label><input :id="`${row.id}-description`" v-model="row.description" :maxlength="MAX_OBSTACLE_DESCRIPTION_LENGTH" :aria-invalid="!!obstacleError(row.id, 'description')" :aria-describedby="obstacleError(row.id, 'description') ? obstacleErrorId(row.id, 'description') : undefined" /><p v-if="obstacleError(row.id, 'description')" :id="obstacleErrorId(row.id, 'description')" class="field-error">{{ obstacleError(row.id, 'description') }}</p></div>
+        <div class="value-unit">
+          <div class="field"><label :for="`${row.id}-height`">Obstacle {{ index + 1 }} height</label><input :id="`${row.id}-height`" v-model="row.height" type="text" inputmode="decimal" :aria-invalid="!!obstacleError(row.id, 'height')" :aria-describedby="obstacleError(row.id, 'height') ? obstacleErrorId(row.id, 'height') : undefined" /></div>
+          <div class="field"><label class="sr-only" :for="`${row.id}-height-unit`">Obstacle {{ index + 1 }} height unit</label><select :id="`${row.id}-height-unit`" v-model="row.heightUnit" :aria-invalid="!!obstacleError(row.id, 'heightUnit')"><option value="">Select unit</option><option value="ft">ft</option><option value="m">m</option></select></div>
+        </div>
+        <p v-if="obstacleError(row.id, 'height')" :id="obstacleErrorId(row.id, 'height')" class="field-error">{{ obstacleError(row.id, 'height') }}</p>
+        <p v-if="obstacleError(row.id, 'heightUnit')" class="field-error">{{ obstacleError(row.id, 'heightUnit') }}</p>
+        <div class="field"><label :for="`${row.id}-reference`">Obstacle {{ index + 1 }} height reference</label><select :id="`${row.id}-reference`" v-model="row.heightReference" :aria-invalid="!!obstacleError(row.id, 'heightReference')"><option value="">Select reference</option><option value="aerodrome">Above aerodrome elevation</option><option value="amsl">Above mean sea level (AMSL)</option></select><p v-if="obstacleError(row.id, 'heightReference')" class="field-error">{{ obstacleError(row.id, 'heightReference') }}</p></div>
+        <div class="value-unit">
+          <div class="field"><label :for="`${row.id}-distance`">Obstacle {{ index + 1 }} distance from end of TODA/TORA</label><input :id="`${row.id}-distance`" v-model="row.distance" type="text" inputmode="decimal" :aria-invalid="!!obstacleError(row.id, 'distance')" :aria-describedby="obstacleError(row.id, 'distance') ? obstacleErrorId(row.id, 'distance') : undefined" /></div>
+          <div class="field"><label class="sr-only" :for="`${row.id}-distance-unit`">Obstacle {{ index + 1 }} distance unit</label><select :id="`${row.id}-distance-unit`" v-model="row.distanceUnit" :aria-invalid="!!obstacleError(row.id, 'distanceUnit')"><option value="">Select unit</option><option value="ft">ft</option><option value="m">m</option></select></div>
+        </div>
+        <p v-if="obstacleError(row.id, 'distance')" :id="obstacleErrorId(row.id, 'distance')" class="field-error">{{ obstacleError(row.id, 'distance') }}</p>
+        <p v-if="obstacleError(row.id, 'distanceUnit')" class="field-error">{{ obstacleError(row.id, 'distanceUnit') }}</p>
+        <div class="field"><label :for="`${row.id}-source`">Obstacle {{ index + 1 }} source (e.g. AIP AD 2.10)</label><input :id="`${row.id}-source`" v-model="row.source" maxlength="200" :aria-invalid="!!obstacleError(row.id, 'source')" /><p v-if="obstacleError(row.id, 'source')" class="field-error">{{ obstacleError(row.id, 'source') }}</p></div>
+        <button type="button" class="secondary" @click="runway.removeObstacle(row.id)">Delete obstacle {{ index + 1 }}</button>
+      </div>
+      <div class="actions"><button type="button" :disabled="runway.draft.obstacles.length >= MAX_RUNWAY_OBSTACLES" @click="runway.addObstacle()">Add obstacle</button></div>
+    </fieldset>
+    </AdvancedSection>
+
     <AdvancedSection summary="Source details (optional)">
     <fieldset>
       <legend>Source details (optional)</legend>
@@ -525,6 +557,7 @@ select:disabled { opacity: .6; }
 [aria-invalid="true"] { border-color: var(--color-critical, #c0392b); border-width: 2px; }
 .field-error { color: var(--color-critical, #c0392b); font-weight: 600; }
 .field-error::before { content: '⚠ '; }
+.obstacle-row { display: grid; gap: .5rem; padding-bottom: .75rem; border-bottom: 1px dashed var(--color-border); }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .recent-runways { list-style: none; padding: 0; display: grid; gap: .75rem; overflow-wrap: anywhere; }
 #recent-order { max-width: 100%; }

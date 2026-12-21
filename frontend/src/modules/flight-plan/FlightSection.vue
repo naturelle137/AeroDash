@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import { aerodromeLabel, libraryKey, summarizeAerodrome } from './services/aerodrome-summary'
+import { useFlightPlanStore, type Leg } from './stores/flight-plan.store'
+
+const plan = useFlightPlanStore()
+const runways = useManualRunwayStore()
+if (!runways.loaded) runways.load()
+
+const optionLabel = (record: ManualRunwayRecord) => `${aerodromeLabel(record)}${record.runway.airportName && record.runway.airportName !== record.runway.aerodrome ? ` (${record.runway.airportName})` : ''}`
+const keyOf = (record: ManualRunwayRecord | null) => record ? libraryKey(record.runway) : ''
+const recordFor = (key: string) => plan.library.find(record => libraryKey(record.runway) === key) ?? null
+
+function onSelect(leg: Leg, event: Event): void {
+  const record = recordFor((event.target as HTMLSelectElement).value)
+  if (leg === 'departure') { if (record) plan.selectDeparture(record) }
+  else if (leg === 'destination') plan.selectDestination(record)
+  else plan.selectAlternate(record)
+}
+
+const legs = computed(() => ([
+  { leg: 'departure' as const, title: 'Departure', record: plan.departure, required: true },
+  ...(plan.local ? [] : [{ leg: 'destination' as const, title: 'Destination', record: plan.destination, required: true }]),
+  { leg: 'alternate' as const, title: 'Alternate (optional)', record: plan.alternate, required: false },
+]).map(item => {
+  const weather = plan.weatherOf(item.leg)
+  return {
+    ...item,
+    summary: item.record ? summarizeAerodrome(item.record, weather, { windRetrieved: weather.windFieldSource('windDirection') !== null }) : null,
+    missing: item.leg === 'destination' ? plan.destinationMissing : item.leg === 'alternate' ? plan.alternateMissing : false,
+  }
+}))
+const declared = (record: ManualRunwayRecord) => {
+  const { runway } = record
+  const length = (value?: { value: number; unit: string }) => value ? `${value.value} ${value.unit}` : 'not declared'
+  return `elevation ${runway.fieldElevation.value} ${runway.fieldElevation.unit} · heading ${runway.heading ?? 'not declared'}${runway.heading === undefined ? '' : '°'} · TORA ${length(runway.tora)} · TODA ${length(runway.toda)} · LDA ${length(runway.lda)} · surface ${runway.surface.type}, ${runway.surface.condition}`
+}
+</script>
+
+<template>
+  <div class="flight-section">
+    <p v-if="plan.storageNotice" role="alert">{{ plan.storageNotice }}</p>
+    <label class="field">Planned date and time (local)
+      <input id="flight-datetime" v-model="plan.dateTime" type="datetime-local" />
+    </label>
+    <label class="check"><input id="flight-local" v-model="plan.local" type="checkbox" /> Local flight: destination is the departure aerodrome</label>
+    <p v-if="!plan.library.length" class="hint" data-testid="flight-library-empty">
+      No saved runway yet. Save one under <a href="#prep-card-performance">Manual runway</a> in Performance; every saved runway becomes selectable here.
+    </p>
+    <div class="legs">
+      <section v-for="item in legs" :key="item.leg" class="leg" :aria-label="item.title" :data-testid="`flight-leg-${item.leg}`">
+        <h3>{{ item.title }}</h3>
+        <label class="field">Aerodrome and runway
+          <select :id="`flight-${item.leg}`" :value="keyOf(item.record)" :disabled="!plan.library.length" @change="onSelect(item.leg, $event)">
+            <option value="">{{ item.required ? 'Select a saved runway' : 'No alternate' }}</option>
+            <option v-for="record in plan.library" :key="keyOf(record)" :value="keyOf(record)">{{ optionLabel(record) }}</option>
+          </select>
+        </label>
+        <p v-if="item.missing" role="alert">The selected runway is no longer saved. Select another or save it again.</p>
+        <template v-if="item.record && item.summary">
+          <p class="declared">{{ declared(item.record) }}</p>
+          <dl class="derived" :aria-label="`Conditions at ${item.summary.label}`">
+            <div><dt>Pressure altitude at {{ item.summary.label }}</dt><dd :class="{ missing: item.summary.pressureAltitude.status === 'missing' }">{{ item.summary.pressureAltitude.text }}</dd></div>
+            <div><dt>Wind components on {{ item.summary.label }}</dt><dd :class="{ missing: item.summary.wind.status === 'missing' }">{{ item.summary.wind.text }}</dd></div>
+          </dl>
+        </template>
+      </section>
+    </div>
+    <p class="hint">Temperature, QNH and wind are entered once per aerodrome under Weather. Elevation, heading and distances come from the saved runway.</p>
+  </div>
+</template>
+
+<style scoped>
+.flight-section { display: grid; gap: 1rem; min-width: 0; }
+.legs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem; }
+.leg { border: 1px solid var(--color-border); border-radius: 12px; padding: 1rem; display: grid; gap: .5rem; min-width: 0; align-content: start; }
+h3 { margin: 0; }
+p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.field { display: grid; gap: .25rem; }
+.field select, .field input { min-height: 44px; max-width: 100%; box-sizing: border-box; }
+.check { display: flex; gap: .5rem; align-items: center; min-height: 44px; }
+.check input { width: 44px; height: 44px; flex: none; margin: 0; }
+.derived { display: grid; gap: .5rem; margin: 0; }
+dt { font-weight: 600; }
+dd { margin: 0; overflow-wrap: anywhere; }
+.missing { padding-left: .5rem; border-left: 4px solid var(--color-warning, #ba7b24); }
+.declared, .hint { color: var(--color-text-secondary, inherit); }
+a { color: var(--color-primary); text-decoration: underline; display: inline-flex; align-items: center; min-height: 44px; }
+[role="alert"] { padding: .75rem; border-left: 4px solid var(--color-warning, #ba7b24); }
+</style>
