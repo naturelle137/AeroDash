@@ -781,6 +781,7 @@ const pilotEntries = computed(() => unverifiedEntries({
     elevationVerified: performanceStep.pa.fromDeparture.value || (performanceStep.pa.copiedFromRunway.value && runwayStore.isFieldVerified('fieldElevation')),
   },
   obstacle: performanceStep.obstacle,
+  runwayObstacles: performanceStep.runwayObstacles.value.map(item => ({ row: item.labels.obstacle, description: item.description, height: item.raw.height, distance: item.raw.distance })),
   wind: { runwayHeading: windInput.value.runwayHeading, variation: variationApplies.value ? windInput.value.variation ?? '' : '', variationDirection: windInput.value.variationDirection },
   fuel: isElectric.value ? null : {
     method: fuelPlanning.method.value,

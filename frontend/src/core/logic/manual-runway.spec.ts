@@ -30,7 +30,7 @@ import { FT_TO_M } from './unit-conversion-constants'
 // Synthetic runway; not a real aerodrome or published declaration.
 const draft = (patch: Partial<ManualRunwayDraft> = {}): ManualRunwayDraft => ({
   icao: 'TEST', noIcao: false, airportName: '', designator: '09L', heading: '', tora: '1000', toraUnit: 'ft', lda: '600', ldaUnit: 'm', toda: '', todaUnit: '', asda: '', asdaUnit: '', slope: '', slopeDirection: '',
-  fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '', ...patch,
+  fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '', obstacles: [], ...patch,
 })
 function valid(input: ManualRunwayDraft): ManualRunway {
   const result = validateManualRunway(input)
@@ -318,7 +318,7 @@ describe('storage record recovery', () => {
     expect(recoverManualRunwayRecord(null)).toEqual({ status: 'empty' })
     expect(recoverManualRunwayRecord('{not json')).toEqual({ status: 'corrupt' })
     expect(recoverManualRunwayRecord('null')).toEqual({ status: 'corrupt' })
-    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 8 }))).toEqual({ status: 'unsupported-version', schemaVersion: 8 })
+    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 9 }))).toEqual({ status: 'unsupported-version', schemaVersion: 9 })
     expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 0 }))).toEqual({ status: 'corrupt' })
   })
 
@@ -492,7 +492,7 @@ describe('optional airport name, ASDA and slope', () => {
     const record = createManualRunwayRecord(valid(base), new Date('2026-01-01T00:00:00Z'))
     for (const schemaVersion of [1, 2, 3, 4]) {
       const recovered = recoverManualRunwayRecord(JSON.stringify(asLegacy(record, schemaVersion)))
-      expect(recovered).toMatchObject({ status: 'loaded', record: { schemaVersion: 7 } })
+      expect(recovered).toMatchObject({ status: 'loaded', record: { schemaVersion: 8 } })
       expect(JSON.stringify(recovered)).not.toMatch(/slope|asda|airportName/)
     }
   })

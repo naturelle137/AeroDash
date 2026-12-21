@@ -451,7 +451,7 @@ describe('ManualRunwayPanel', () => {
     await fill(view)
     await view.get('form').trigger('submit')
     const stored = JSON.parse(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)!)
-    expect(stored.schemaVersion).toBe(7)
+    expect(stored.schemaVersion).toBe(8)
     expect(stored.runway.tora).toEqual({ value: 2000, unit: 'ft' })
     expect(stored.runway.lda).toEqual({ value: 550, unit: 'm' })
     expect(stored.runway.fieldElevation).toEqual({ value: -12, unit: 'ft' })
@@ -592,7 +592,7 @@ describe('ManualRunwayPanel', () => {
   it.each([
     ['damaged JSON', '{oops', 'damaged or invalid'],
     ['tampered values', JSON.stringify({ schemaVersion: 1, savedAt: '2026-11-12T10:00:00.000Z', runway: { aerodrome: 'TEST' } }), 'damaged or invalid'],
-    ['future version', JSON.stringify({ schemaVersion: 8, savedAt: '2026-11-12T10:00:00.000Z', runway: {} }), 'newer format version 8'],
+    ['future version', JSON.stringify({ schemaVersion: 9, savedAt: '2026-11-12T10:00:00.000Z', runway: {} }), 'newer format version 9'],
   ])('visibly ignores %s storage and lets the pilot clear it', async (_name, raw, message) => {
     localStorage.setItem(MANUAL_RUNWAY_STORAGE_KEY, raw)
     const view = mount(ManualRunwayPanel)
