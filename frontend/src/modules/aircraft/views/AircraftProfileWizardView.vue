@@ -116,6 +116,15 @@
         <WindLimitsSection v-model="windLimits" section-id="wizard-windlimits" />
       </section>
 
+      <!-- Step: Performance tables -->
+      <section v-else-if="stepId === 'performance'" class="wizard-step">
+        <h2>Step {{ stepNumber }}: Performance Tables</h2>
+        <p class="step-intro">
+          Enter or paste the takeoff and landing tables from your POH/AFM.
+        </p>
+        <PerformanceTablesSection v-model="performanceDrafts" />
+      </section>
+
       <!-- Step: Review & Save -->
       <section v-else-if="stepId === 'review'" class="wizard-step">
         <h2>Step {{ stepNumber }}: Review &amp; Save</h2>
@@ -173,6 +182,14 @@
             <div v-if="windLimits.length === 0" class="review-empty">None entered.</div>
             <div v-for="(wl, i) in windLimits" :key="i" class="review-item">
               {{ wl.component }} — {{ wl.value }} {{ wl.unit ?? 'kt' }} ({{ wl.classification }})
+            </div>
+          </div>
+
+          <div class="review-section">
+            <h3>Performance Tables</h3>
+            <div v-if="!performanceEvaluation.profiles" class="review-empty">None entered.</div>
+            <div v-for="t in performanceEvaluation.profiles ?? []" :key="t.flightPhase" class="review-item">
+              {{ t.flightPhase }} — {{ t.dataPoints.length }} points
             </div>
           </div>
 
@@ -292,6 +309,8 @@ import WeighingReportsSection from '../components/WeighingReportsSection.vue'
 import LoadPointsSection from '../components/LoadPointsSection.vue'
 import BatteryPackSection from '../components/BatteryPackSection.vue'
 import WindLimitsSection from '../components/WindLimitsSection.vue'
+import PerformanceTablesSection from '../components/PerformanceTablesSection.vue'
+import { draftsFromProfiles, evaluateDrafts } from '../services/performance-table-entry'
 import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
 import { validPassengerProfile } from '../services/passenger-profile.validator'
 import { hasSourceUnitValues, sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
@@ -317,6 +336,7 @@ const BASE_STEPS = [
   { id: 'weighing', label: 'Weighing' },
   { id: 'load-stations', label: 'Load Stations' },
   { id: 'wind-limits', label: 'Wind Limits' },
+  { id: 'performance', label: 'Performance' },
   { id: 'review', label: 'Review' },
 ] as const
 
@@ -357,8 +377,8 @@ const isElectric = computed(() => identityFields.value.powertrain === 'electric'
 
 const STEPS = computed<readonly WizardStep[]>(() => {
   if (!isElectric.value) return BASE_STEPS
-  // Insert Battery Pack between Load Stations and Review for electric builds.
-  const idx = BASE_STEPS.findIndex((s) => s.id === 'review')
+  // Insert Battery Pack right after Wind Limits for electric builds.
+  const idx = BASE_STEPS.findIndex((s) => s.id === 'performance')
   return [...BASE_STEPS.slice(0, idx), BATTERY_STEP, ...BASE_STEPS.slice(idx)]
 })
 
@@ -386,6 +406,8 @@ const weighingReports = ref<AircraftProfileWeighingReport[]>([
 const loadPoints = ref<AircraftProfileLoadPoint[]>([])
 
 const windLimits = ref<AircraftProfileWindLimit[]>([])
+const performanceDrafts = ref(draftsFromProfiles(undefined))
+const performanceEvaluation = computed(() => evaluateDrafts(performanceDrafts.value))
 const weighingEntries = ref<{ mode: 'cg' | 'moment'; unit: MomentUnit; moment: number | null; key: number; bemInvalid: boolean }[]>([])
 watch(() => identityFields.value.sourceUnit, () => {
   weighingReports.value = weighingReports.value.map((row, idx) => {
@@ -424,7 +446,8 @@ const isDirty = computed(() => {
     identityFields.value.model !== '' ||
     weighingReports.value.some((r) => r.bem > 0 || (Number.isFinite(r.emptyCg) && r.emptyCg !== 0)) ||
     loadPoints.value.length > 0 ||
-    passengerProfiles.value.length > 0
+    passengerProfiles.value.length > 0 ||
+    Object.values(performanceDrafts.value).some((d) => d.dirty)
   )
 })
 
@@ -499,6 +522,8 @@ function isStepValid(id: StepId): boolean {
       return loadStationsValid.value
     case 'wind-limits':
       return true
+    case 'performance':
+      return !performanceEvaluation.value.blocked
     case 'battery-pack':
       return batteryPackValid.value
     case 'review':
@@ -529,6 +554,8 @@ const continueHint = computed(() => {
       return 'To continue, enter a positive maximum takeoff mass and 4–20 envelope points for each category.'
     case 'weighing':
       return 'To continue, add a weighing report with positive empty mass, weighing date and valid-from date.'
+    case 'performance':
+      return 'To continue, complete or clear each incomplete performance table; missing cells are listed under it.'
     case 'battery-pack':
       return 'To continue, enter positive usable energy and a reserve of zero or more, below usable energy.'
     default:
@@ -543,6 +570,7 @@ const canSave = computed(
     envelopeValid.value &&
     weighingValid.value &&
     loadStationsValid.value &&
+    !performanceEvaluation.value.blocked &&
     (!isElectric.value || batteryPackValid.value),
 )
 
@@ -753,6 +781,7 @@ async function persistProfile(): Promise<AircraftProfile | null> {
       weighingReports: weighingReports.value,
       loadPoints: normalizedLoadPoints,
       windLimits: windLimits.value,
+      ...(performanceEvaluation.value.profiles ? { performanceProfiles: performanceEvaluation.value.profiles } : {}),
       passengerProfiles: passengerProfiles.value,
       powertrain: identityFields.value.powertrain,
       ...(isElectric.value ? { batteryPack: { ...batteryPack.value } } : {}),

@@ -135,6 +135,16 @@
         />
       </AccordionSection>
 
+      <AccordionSection
+        title="Performance Tables"
+        :summary="performanceSummary"
+        :section-id="`${profileId}-performance`"
+        :model-value="openSections.performance"
+        @update:model-value="openSections.performance = $event"
+      >
+        <PerformanceTablesSection v-model="performanceDrafts" />
+      </AccordionSection>
+
       <p v-if="saveError" class="field-error" role="alert">{{ saveError }}</p>
     </div>
 
@@ -200,6 +210,8 @@ import LoadPointsSection from '../components/LoadPointsSection.vue'
 import WeighingReportsSection from '../components/WeighingReportsSection.vue'
 import BatteryPackSection from '../components/BatteryPackSection.vue'
 import WindLimitsSection from '../components/WindLimitsSection.vue'
+import PerformanceTablesSection from '../components/PerformanceTablesSection.vue'
+import { draftsFromProfiles, evaluateDrafts } from '../services/performance-table-entry'
 import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
 import ChecklistsSection from '../components/ChecklistsSection.vue'
 import { normalizeChecklists, validChecklists } from '../services/checklist-editor'
@@ -234,6 +246,7 @@ const openSections = reactive({
   weighing: true,
   battery: true,
   windLimits: false,
+  performance: false,
   operatingCost: false,
   passengers: false,
   checklists: false,
@@ -402,8 +415,17 @@ const windLimitsSummary = computed(() => {
   return n === 1 ? '1 limit' : `${n} limits`
 })
 
+const performanceDrafts = ref(draftsFromProfiles(undefined))
+const performanceEvaluation = computed(() => evaluateDrafts(performanceDrafts.value))
+const performanceSummary = computed(() => {
+  const n = performanceEvaluation.value.profiles?.length ?? 0
+  if (performanceEvaluation.value.blocked) return 'Incomplete'
+  return n === 0 ? 'Not set' : `${n} of 4 tables`
+})
+
 const isDirty = computed(() => {
   if (!source.value || !draft.value) return false
+  if (Object.values(performanceDrafts.value).some((d) => d.dirty)) return true
   if (costText.value !== formatOperatingCost(source.value.costPerHour)) return true
   if (fuelCostIncluded.value !== (source.value.fuelCostIncluded ?? false)) return true
   return JSON.stringify(source.value) !== JSON.stringify(draft.value)
@@ -415,6 +437,7 @@ const canSave = computed(() => {
   const d = draft.value
   if (!d) return false
   if (hasInvalidNumber.value) return false
+  if (performanceEvaluation.value.blocked) return false
   if (!costParse.value.ok) return false
   if (!d.passengerProfiles.every(validPassengerProfile)) return false
   if (!validChecklists(d.checklistScaffold ?? [])) return false
@@ -474,6 +497,7 @@ async function hydrate(): Promise<void> {
   }
   source.value = found
   draft.value = JSON.parse(JSON.stringify(found)) as AircraftProfile
+  performanceDrafts.value = draftsFromProfiles(found.performanceProfiles)
   costText.value = formatOperatingCost(found.costPerHour)
   fuelCostIncluded.value = found.fuelCostIncluded ?? false
 }
@@ -561,6 +585,7 @@ async function onSave(): Promise<void> {
     // it; the fuel qualifier is meaningless without an amount.
     if (!costParse.value.ok) return
     changes.costPerHour = costParse.value.value
+    changes.performanceProfiles = performanceEvaluation.value.profiles
     changes.fuelCostIncluded = costParse.value.value === undefined ? undefined : fuelCostIncluded.value
     // id/status/schemaVersion are managed by the store — do not overwrite.
     delete (changes as { id?: string }).id

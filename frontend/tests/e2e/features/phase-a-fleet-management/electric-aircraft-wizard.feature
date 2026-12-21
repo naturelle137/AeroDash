@@ -42,7 +42,10 @@ Feature: Battery-electric aircraft wizard (Pipistrel Velis Electro)
     Then the reserve floor is rejected and the pilot cannot continue
     When the pilot enters usable energy "24.8", reserve floor "5.0", nominal voltage "345" and chemistry "LiFePO4"
     And the pilot clicks "Continue"
-    Then the wizard is on Step 7 — Review and Save
+    Then the wizard is on Step 7 — Performance Tables
+
+    When the pilot clicks "Continue"
+    Then the wizard is on Step 8 — Review and Save
     And the review shows powertrain "Electric"
     And the review shows battery pack usable energy "24.8"
 
@@ -92,6 +95,7 @@ Feature: Battery-electric aircraft wizard (Pipistrel Velis Electro)
     And the pilot clicks "Continue"
     And the pilot clicks "Continue"
     And the pilot completes the battery step when electric
+    And the pilot clicks "Continue"
     Then the wizard indicator shows "Review" as active among <count> steps without clipping
     When the pilot goes back one wizard step
     Then the wizard indicator shows "<previous>" as active among <count> steps without clipping
@@ -102,8 +106,8 @@ Feature: Battery-electric aircraft wizard (Pipistrel Velis Electro)
 
     Examples:
       | manufacturer | model         | icao | mtom | bem | cg    | count | previous     |
-      | Tecnam       | P2008 JC      | P208 | 630  | 433 | 1.882 | 6     | Wind Limits  |
-      | Pipistrel    | Velis Electro | PIVE | 600  | 428 | 1.920 | 7     | Battery Pack |
+      | Tecnam       | P2008 JC      | P208 | 630  | 433 | 1.882 | 7     | Performance  |
+      | Pipistrel    | Velis Electro | PIVE | 600  | 428 | 1.920 | 8     | Performance  |
 
   @phase-A @e2e
   Scenario Outline: UJ-A-004 Energy view and later reserve correction keep the aircraft electric

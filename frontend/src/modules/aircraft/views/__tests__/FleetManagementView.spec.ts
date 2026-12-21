@@ -57,7 +57,7 @@ describe('performance table help fold', () => {
   ])('is open only when needed: %s', async (_case, profiles, selected, open) => {
     const fold = await mountFleet(profiles, selected)
     expect((fold.element as HTMLDetailsElement).open).toBe(open)
-    expect(fold.find('summary').text()).toContain('add sourced performanceProfiles, import as Draft.')
+    expect(fold.find('summary').text()).toContain('Performance step')
   })
 })
 

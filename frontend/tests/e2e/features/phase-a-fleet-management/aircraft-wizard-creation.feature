@@ -38,7 +38,11 @@ Feature: Aircraft creation wizard
     And the "Continue" button is enabled
 
     When the pilot clicks "Continue"
-    Then the wizard is on Step 6 — Review and Save
+    Then the wizard is on Step 6 — Performance Tables
+    And the "Continue" button is enabled
+
+    When the pilot clicks "Continue"
+    Then the wizard is on Step 7 — Review and Save
 
     When the pilot clicks "Save as Draft"
     Then the saved-draft chooser offers "Start flight prep", "Verify now" and "Back to Fleet"
