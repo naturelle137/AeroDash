@@ -3,6 +3,8 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { RouterView, RouterLink, useRoute } from 'vue-router'
 import { useTheme } from '@/shared/composables/useTheme'
 import AppLogo from '@/shared/components/AppLogo.vue'
+import AppLanguageSwitch from '@/shared/components/AppLanguageSwitch.vue'
+import { bindDocumentLanguage } from '@/shared/i18n/locale'
 import AppVersion from '@/shared/components/AppVersion.vue'
 import ConnectivityStatus from '@/shared/components/ConnectivityStatus.vue'
 import AppLockScreen from '@/shared/components/AppLockScreen.vue'
@@ -90,6 +92,7 @@ onBeforeUnmount(() => {
   detachVersionConnectivity = null
 })
 
+bindDocumentLanguage()
 const { theme, toggleTheme } = useTheme()
 const route = useRoute()
 const auth = useAuthStore()
@@ -216,6 +219,7 @@ const themeLabel = computed(() =>
           <span class="settings-link__label">Settings</span>
         </RouterLink>
         <RouterLink to="/about" class="about-link">About</RouterLink>
+        <AppLanguageSwitch />
         <ConnectivityStatus />
         <!-- Theme toggle -->
         <button

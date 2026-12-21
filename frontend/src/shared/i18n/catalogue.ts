@@ -1,0 +1,28 @@
+import { shell } from './messages/shell'
+import { home } from './messages/home'
+import { massBalance } from './messages/mass-balance'
+import { massBalanceParts } from './messages/mass-balance-parts'
+import { performance } from './messages/performance'
+import { fuel } from './messages/fuel'
+import { weather } from './messages/weather'
+import { airport } from './messages/airport'
+import { notifications } from './messages/notifications'
+
+/** Every area's messages; keys are namespaced `area.name` and unique across areas. */
+export const AREAS = { shell, home, massBalance, massBalanceParts, performance, fuel, weather, airport, notifications } as const
+
+type AreaKeys<A> = A extends { en: infer E } ? keyof E & string : never
+
+export type MessageKey = AreaKeys<(typeof AREAS)[keyof typeof AREAS]>
+export type MessageParams = Readonly<Record<string, string | number>>
+
+function merge(lang: 'en' | 'de'): Readonly<Record<string, string>> {
+  const out: Record<string, string> = {}
+  for (const area of Object.values(AREAS)) Object.assign(out, area[lang])
+  return out
+}
+
+export const CATALOGUE: Readonly<Record<'en' | 'de', Readonly<Record<string, string>>>> = {
+  en: merge('en'),
+  de: merge('de'),
+}
