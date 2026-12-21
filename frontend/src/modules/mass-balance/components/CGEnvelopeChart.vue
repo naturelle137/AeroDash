@@ -174,7 +174,7 @@ const cgMarkers = computed(() => {
 
   // When two CG points are within PROX pixels on screen, their labels would
   // overlap at the default offsets. Stagger the vertically-adjacent labels so
-  // ZFM, TOM, and LM remain legible even for aircraft with no CG migration
+  // ZFM, TOM, and TE remain legible even for aircraft with no CG migration
   // (electric, or combustion with a full-burn start that leaves CG unchanged).
   const PROX = 12
   const tomNearZfm = Math.hypot(tomX - zfmX, tomY - zfmY) < PROX
@@ -182,7 +182,7 @@ const cgMarkers = computed(() => {
   return [
     { key: 'zfm', cx: zfmX, cy: zfmY, label: 'ZFM', labelDy: -10 },
     { key: 'tom', cx: tomX, cy: tomY, label: 'TOM', labelDy: tomNearZfm ? -24 : -10 },
-    { key: 'lm', cx: lmX, cy: lmY, label: 'LM', labelDy: 16 },
+    { key: 'lm', cx: lmX, cy: lmY, label: 'TE', labelDy: 16 },
   ]
 })
 

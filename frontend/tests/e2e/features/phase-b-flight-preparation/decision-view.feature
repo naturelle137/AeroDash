@@ -1,0 +1,39 @@
+@flight-prep @decision-view @advanced-open
+Feature: The decision view answers load, fuel and runway at the top of Flight Prep
+  Synthetic data verifies software wiring only, not operational performance.
+
+  @e2e @REQ-UI-077 @REQ-UI-080 @REQ-UI-082
+  Scenario Outline: A fuel shortfall is named in text and the status card is gone
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" with a payload station and a fuel tank
+    And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
+    And the pilot loads "80" kg payload and "40" kg fuel and plans "55" kg trip fuel
+    Then the decision view shows the Load, Fuel and Runway blocks above the export tools
+    And the decision view marks the fuel as "short by 15.0 kg"
+    And Flight Prep shows no overall status
+    And the decision view fits the viewport
+    And the decision view evidence is captured as "<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
+  @e2e @REQ-UI-081 @REQ-UI-083
+  Scenario Outline: Runway rows pair the final distances with the saved runway and name what is missing
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
+    And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    And the pilot selects manual configuration "s9"
+    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
+    Then the decision view pairs the takeoff roll with "TORA 2,000 m"
+    And the decision view reads the landing roll as "missing: trip fuel"
+    And the decision view evidence is captured as "runway-<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |

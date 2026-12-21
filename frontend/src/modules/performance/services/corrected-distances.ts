@@ -39,6 +39,8 @@ export type CorrectedOperationPresentation =
     /** Document, revision and section of the rule set that supplied every correction. */
     readonly source: string
     readonly partial: boolean
+    /** Final distances as compared with the runway: corrected, times the safety factor, rounded up to whole metres. */
+    readonly finalM: { readonly groundRoll: number; readonly distanceOver50ft: number }
     readonly rows: readonly { readonly label: string; readonly raw: string; readonly corrected: string; readonly factored: string }[]
     readonly notes: readonly string[]
     /** Applied safety factor with its origin, shown beside the final values. */
@@ -284,6 +286,7 @@ export function presentCorrectedOperation(
   const correctedOver50Marker = markers([roll, over50]) + (estimating ? FSM_ESTIMATE_MARKER : '') + windMarker + surfaceMarker + slopeMarker + pohOver50Marker
   return {
     operation, title, status: 'applied', partial,
+    finalM: { groundRoll: Math.ceil(result.groundRoll * factor), distanceOver50ft: Math.ceil(result.distanceOver50ft * factor) },
     source: selected?.pohProfile ? `${selected.document.title}, ${selected.document.identifier}, ${selected.document.revision}; ${pohReferences(pohPhase!).join('; ')}` : selected ? `${selected.document.title}, ${selected.document.identifier}, ${selected.document.revision}; ${selected.section}${estimating && manual.length ? `; ${manual[0]!.selected!.document.title}, ${manual[0]!.selected!.document.revision}; ${manual[0]!.selected!.section}` : ''}` : pilotSurface ? 'Pilot-entered surface correction; source and applicability unverified' : pilotSlope ? `Pilot-entered ${operation} slope correction; source and applicability unverified` : pilotWind ? 'Pilot-entered wind correction; source and applicability unverified' : 'No applicable wind, surface or slope correction source',
     rows: [
       { label: roll.label, raw: `${formatNumberUp(roll.distance)} m${formatFeetSuffix(roll.distance, 'up', lengthUnit)}${baseRollMarker}`, corrected: up(result.groundRoll) + rollMarker, factored: up(result.groundRoll * factor) + rollMarker },

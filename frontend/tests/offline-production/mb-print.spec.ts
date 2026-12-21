@@ -50,7 +50,7 @@ test('current M&B native print, cancellation, guarded transitions and cached off
   await expect(preview).not.toContainText('Profile and source status')
   await expect(preview).not.toContainText('Applicable category limits')
   await expect(preview).toContainText('Pilot in Command assumes full responsibility.')
-  await expect(preview).toContainText('LM: all usable fuel burned endpoint')
+  await expect(preview).toContainText('TE: tanks empty (all usable fuel burned)')
   await expect(preview.getByRole('img')).toBeVisible()
   await expect(preview.locator('table').first()).toContainText('50.0 kg [UNVERIFIED]')
   await page.screenshot({ path: info.outputPath('preview-screen.png') })

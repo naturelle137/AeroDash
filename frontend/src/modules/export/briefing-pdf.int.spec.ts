@@ -65,7 +65,7 @@ describe('Briefing Pack PDF download', () => {
   it('blocks the download until the unverified-data gate is acknowledged, then carries snapshot text and markers (REQ-DOC-002, REQ-DOC-003)', async () => {
     const input = source()
     input.weather = [{ label: 'Temperature', value: '12 °C [UNVERIFIED]', source: 'METAR TEST observed 2026-01-01T12:00Z' }, { label: 'QNH', value: 'Unavailable', source: 'Unavailable' }]
-    input.advisory = { status: { verdict: 'No-Go', severity: 'CRITICAL' }, unavailable: ['Wind limits'] }
+    input.advisory = { unavailable: ['Wind limits'] }
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     buttonByText('Download PDF').click()
@@ -88,7 +88,7 @@ describe('Briefing Pack PDF download', () => {
     expect(text).toContain('[UNVERIFIED]')
     expect(strip(text)).toContain(strip('METAR TEST observed 2026-01-01T12:00Z'))
     expect(text).toContain('Unavailable')
-    expect(strip(text)).toContain(strip('Overall status: No-Go - highest active severity CRITICAL.'))
+    expect(strip(text)).not.toContain(strip('Overall status'))
     expect(strip(text)).toContain(strip('Unavailable assessments: Wind limits.'))
     expect(strip(text)).toContain(strip('not flight approval'))
     expect(strip(text)).toContain(strip('Calculation based on unverified external data. Pilot in Command assumes full responsibility.'))
@@ -174,7 +174,7 @@ describe('Briefing Pack PDF download', () => {
   it('exports condition and factor warnings beside corrected distances', async () => {
     const input = source()
     const base = presentPerformance({ inputKey: 'k', inputs: [], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x') })
-    input.performance = { ...base, groups: [{ id: 'takeoff', title: 'Takeoff', mass: null, status: 'success', reason: null, rows: [{ label: 'Ground roll', value: '100 m', note: 'ESTIMATED EXTRAPOLATED', warnings: ['QNH advisory', 'Temperature advisory'] }] }], extrapolation: { acknowledged: true, details: ['Takeoff Ground roll'], warning: 'Extrapolation advisory' }, corrected: [{ operation: 'takeoff', title: 'Takeoff', status: 'applied', source: 'Synthetic', partial: false, rows: [{ label: 'Ground roll', raw: '100 m', corrected: '110 m', factored: '120 m' }], safetyFactor: '1.10', safetyFactorWarning: 'Low factor', comparison: { status: 'unavailable', summary: '', required: '', availableLabel: '', available: '', margin: '', difference: '', uncredited: [] }, notes: [] }] }
+    input.performance = { ...base, groups: [{ id: 'takeoff', title: 'Takeoff', mass: null, status: 'success', reason: null, rows: [{ label: 'Ground roll', value: '100 m', note: 'ESTIMATED EXTRAPOLATED', warnings: ['QNH advisory', 'Temperature advisory'] }] }], extrapolation: { acknowledged: true, details: ['Takeoff Ground roll'], warning: 'Extrapolation advisory' }, corrected: [{ operation: 'takeoff', title: 'Takeoff', status: 'applied', source: 'Synthetic', partial: false, finalM: { groundRoll: 120, distanceOver50ft: 220 }, rows: [{ label: 'Ground roll', raw: '100 m', corrected: '110 m', factored: '120 m' }], safetyFactor: '1.10', safetyFactorWarning: 'Low factor', comparison: { status: 'unavailable', summary: '', required: '', availableLabel: '', available: '', margin: '', difference: '', uncredited: [] }, notes: [] }] }
     const { text } = await pdfFor(input)
     const corrected = text.split('Takeoff corrected distances')[1]!.split('Safety factor:')[0]!
     for (const warning of ['QNH advisory', 'Temperature advisory', 'Low factor', 'Extrapolation advisory', 'ESTIMATED EXTRAPOLATED']) expect(corrected).toContain(warning)

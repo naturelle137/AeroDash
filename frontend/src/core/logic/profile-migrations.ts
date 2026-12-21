@@ -62,7 +62,8 @@ export type ProfileMigration = (doc: Record<string, unknown>) => Record<string, 
  * kg/ft/°C/m contract.
  */
 const migrations: ReadonlyMap<number, ProfileMigration> = new Map<number, ProfileMigration>([
-  // Performance corrections are optional; an older profile states none and stays unchanged.
+  // The optional maximum landing mass stays absent (no landing limit is ever inferred);
+  // performance corrections are optional; an older profile states none and stays unchanged.
   [3, (doc) => ({ ...doc, schemaVersion: 4 })],
   // An omitted local owner becomes null; supplied strings remain opaque source data.
   [2, (doc) => ({ ...doc, ownerId: doc.ownerId === undefined ? null : doc.ownerId, schemaVersion: 3 })],

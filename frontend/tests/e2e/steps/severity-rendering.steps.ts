@@ -26,10 +26,6 @@ Then('the Mass & Balance banner offers no dismiss control', async ({ page }) => 
   await expect(page.getByTestId('state-banner').getByRole('button')).toHaveCount(0)
 })
 
-Then('the active preparation notifications still list {string}', async ({ page }, message: string) => {
-  await expect(page.getByRole('region', { name: 'Active preparation notifications' })).toContainText(message)
-})
-
 Then('the critical banner is {word}', async ({ page }, rendering: string) => {
   const animation = await page.getByTestId('state-banner').evaluate(el => getComputedStyle(el).animationName)
   // Vue scopes keyframe names with a hash suffix.

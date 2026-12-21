@@ -420,7 +420,7 @@ describe('migrateProfileDocument — missing lookup fuel unit recovery', () => {
 
 
 describe('nullable local owner migration', () => {
-  it.each([0, 1, 2, 3])('preserves complete source data from version %s', (schemaVersion) => {
+  it.each([0, 1, 2, 3, 4])('preserves complete source data from version %s', (schemaVersion) => {
     for (const ownerId of [undefined, null, '', '  legacy-owner  ']) {
       for (const status of ['draft', 'verified']) {
         const raw = buildV1Document({
@@ -447,7 +447,7 @@ describe('nullable local owner migration', () => {
     }
   })
 
-  it.each([0, 1, 2, 3])('rejects invalid owner types at version %s', (schemaVersion) => {
+  it.each([0, 1, 2, 3, 4])('rejects invalid owner types at version %s', (schemaVersion) => {
     for (const ownerId of [42, false, {}, [], ['owner']]) {
       expect(migrateProfileDocument(buildV1Document({ schemaVersion, ownerId })).kind).toBe('corrupt')
     }
@@ -480,5 +480,26 @@ describe('unsupported sourceUnit', () => {
       keepUnsupportedSourceUnit: true,
     })
     expect(outcome.kind).toBe('corrupt')
+  })
+})
+
+describe('maximum landing mass migration', () => {
+  it('moves version 3 to 4 without inventing a landing mass', () => {
+    const raw = buildV1Document({ schemaVersion: 3, ownerId: null })
+    const result = migrateProfileDocument(raw)
+    expect(result.kind).toBe('migrated')
+    if (result.kind !== 'migrated') return
+    expect(result.versionsApplied).toEqual([3])
+    expect(result.profile.schemaVersion).toBe(4)
+    for (const category of result.profile.certificationCategories) expect(category.maxLandingMass ?? null).toBeNull()
+  })
+  it('keeps a stored landing mass and rejects an invalid one', () => {
+    const raw = buildV1Document({ schemaVersion: 4, ownerId: null })
+    const categories = raw.certificationCategories as Record<string, unknown>[]
+    categories[0]!.maxLandingMass = 640
+    const kept = migrateProfileDocument(raw)
+    expect(kept.kind === 'migrated' && kept.profile.certificationCategories[0]!.maxLandingMass).toBe(640)
+    categories[0]!.maxLandingMass = 0
+    expect(migrateProfileDocument(raw).kind).toBe('corrupt')
   })
 })

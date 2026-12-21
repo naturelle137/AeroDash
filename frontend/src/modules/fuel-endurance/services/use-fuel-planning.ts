@@ -115,6 +115,12 @@ export function useFuelPlanning() {
       : null,
   )
   const plan = computed(() => (result.value?.ok ? result.value.plan : null))
+  /** The directly entered trip fuel in kg; null for another method or an entry that is not a valid amount. */
+  const directTripFuelKg = computed(() => {
+    if (method.value !== 'direct') return null
+    const kg = toKg(directTripFuel.value, directTripFuelUnit.value)
+    return Number.isFinite(kg) && kg >= 0 ? kg : null
+  })
   watch([() => Boolean(plan.value?.warning), () => store.notifications.some(n => n.id === 'WARN-FE-001')], ([warning, present]) => {
     if (warning === present) return
     const notifications = toRaw(store.notifications).filter((notification) => notification.id !== 'WARN-FE-001')
@@ -307,6 +313,7 @@ export function useFuelPlanning() {
     fuel,
     result,
     plan,
+    directTripFuelKg,
     arrival,
     arrivalCg,
     tripArrivalPoint,

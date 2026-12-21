@@ -105,8 +105,7 @@ Then('the envelope points are labelled in {string} and {string}', async ({ page 
 })
 
 Then('the preparation warns that a Draft profile is active', async ({ page }) => {
-  const summary = page.getByRole('region', { name: 'Active preparation notifications' })
-  await expect(summary).toContainText('WARNING · WARN-AC-002 — Draft Profile Active')
+  await expect(page.getByTestId('state-banner')).toContainText('Draft Profile Active')
 })
 
 When('the pilot signs off {string} against the POH', async ({ page }, registration: string) => {

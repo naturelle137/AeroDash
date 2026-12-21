@@ -322,7 +322,7 @@ describe('CGEnvelopeChart — CG markers', () => {
     const labelTexts = labels.map((l) => l.text())
     expect(labelTexts).toContain('ZFM')
     expect(labelTexts).toContain('TOM')
-    expect(labelTexts).toContain('LM')
+    expect(labelTexts).toContain('TE')
   })
 
   it('renders cross (×) markers instead of circles when severity is critical', () => {
@@ -756,7 +756,7 @@ describe('CGEnvelopeChart — contextual help', () => {
 
     expect(buttons(wrapper)).toEqual(['Loading envelope chart info'])
     const note = wrapper.get('[role="note"]').text()
-    for (const term of ['TOM', 'ZFM', 'LM', 'Estimated trip arrival', 'it is not trip arrival']) expect(note).toContain(term)
+    for (const term of ['TOM', 'ZFM', 'TE', 'Estimated trip arrival', 'not the landing and not trip arrival']) expect(note).toContain(term)
   })
 
   it('states that the drawn burn-down region is only a drawing aid', () => {
@@ -770,7 +770,7 @@ describe('CGEnvelopeChart — contextual help', () => {
   })
 
   it('provides both explanations in German', () => {
-    expect(infoTerm('envelopeChart', 'de').explanation).toContain('nicht die Ankunft am Ziel')
+    expect(infoTerm('envelopeChart', 'de').explanation).toContain('weder die Landung noch die Ankunft am Ziel')
     expect(infoTerm('burnDownRegion', 'de').explanation).toContain('entscheidet nie über CRIT-MB-003')
   })
 

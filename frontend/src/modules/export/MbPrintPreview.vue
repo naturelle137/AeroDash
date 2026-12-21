@@ -223,7 +223,6 @@ onBeforeUnmount(() => {
           <p v-if="currentSnapshot.lowSafetyMargin"><strong>Calculation based on low safety margin. Pilot in Command assumes full responsibility.</strong></p>
           <section v-if="currentSnapshot.advisory" aria-label="Advisory preparation status">
             <h2>Advisory preparation status</h2>
-            <p v-if="currentSnapshot.advisory.status" class="briefing-warning" :class="{ 'briefing-critical': currentSnapshot.advisory.status.severity === 'CRITICAL' }"><strong>Overall status: {{ currentSnapshot.advisory.status.verdict }}</strong> — highest active severity {{ currentSnapshot.advisory.status.severity }}.</p>
             <p v-if="currentSnapshot.advisory.unavailable.length">Unavailable assessments: {{ currentSnapshot.advisory.unavailable.join(', ') }}.</p>
             <p>Advisory only. This summary is not flight approval or a flight-suitability verdict.</p>
           </section>
@@ -242,7 +241,7 @@ onBeforeUnmount(() => {
           <figure class="briefing-chart">
             <h2>Loading envelope chart</h2>
             <CGEnvelopeChart :result="currentSnapshot.chart.result" :trip-arrival="currentSnapshot.chart.tripArrival" :envelope="currentSnapshot.chart.envelope" :graph-type="currentSnapshot.graphType" :severity="currentSnapshot.chart.severity" print />
-            <figcaption>TOM: takeoff · ZFM: zero fuel · LM: all usable fuel burned endpoint. Mass in kg; {{ currentSnapshot.graphType === 'arm' ? 'CG arm in m' : 'moment in kg·m' }}{{ currentSnapshot.resultMarker }}. The line joins calculated burn points.</figcaption>
+            <figcaption>TOM: takeoff · ZFM: zero fuel · TE: tanks empty (all usable fuel burned). Mass in kg; {{ currentSnapshot.graphType === 'arm' ? 'CG arm in m' : 'moment in kg·m' }}{{ currentSnapshot.resultMarker }}. The line joins calculated burn points.</figcaption>
           </figure>
           <section v-if="currentSnapshot.notifications.length" aria-label="Current M&B notifications">
             <h2>Current M&amp;B notifications</h2>

@@ -108,6 +108,8 @@ const CertificationCategorySchema = z.object({
   category: z.enum(['Normal', 'Utility', 'Aerobatic']),
   mtom: finiteMass().positive(),
   maxZeroFuelMass: finiteMass().positive().nullable(),
+  // Absent or null = the profile states no landing limit; never defaulted.
+  maxLandingMass: finiteMass().positive().nullable().optional(),
   graphType: z.enum(['arm', 'moment']),
   envelope: z.array(EnvelopePointSchema).min(4).max(20),
 })
