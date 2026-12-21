@@ -15,7 +15,7 @@ import type { PerformanceStep } from '../composables/performance-step'
 
 // Without a Weather card on the page (standalone lookup) the override fields start open and carry no Weather link.
 const props = defineProps<{ step: PerformanceStep; canCompute: boolean; weatherOnPage?: boolean; legNotes?: Partial<Record<'takeoff' | 'landing', string>> }>()
-const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, windDescription, safetyFactors, presentation, extrapolationAcknowledged, obstacleAssessment, runwayObstacles, legacyObstacle, aircraftId } = props.step
+const { declaredSlope, declaredSlopes, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, windDescription, safetyFactors, presentation, extrapolationAcknowledged, obstacleAssessment, runwayObstacles, legacyObstacle, aircraftId } = props.step
 const runwayCurrent = computed(() => useManualRunwayStore().current !== null)
 const validationNotifications = computed(() => useNotificationsStore().byModule.performance.filter(note => note.id === 'ERR-SYS-001'))
 const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfaceFactor', 'surfaceAddend', 'surfaceSource', 'slopeFactor', 'slopeAddend', 'slopeSource'] as const
@@ -94,8 +94,8 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
         <div v-for="operation in (['takeoff', 'landing'] as const)" :key="operation">
           <label>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} headwind component (kt, negative = tailwind)<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
           <label>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} runway slope (%, positive = uphill)<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
-          <template v-if="declaredSlope">
-            <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">Use declared slope {{ declaredSlope.label }} for {{ operation }}</button>
+          <template v-if="declaredSlopes[operation]">
+            <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">Use declared slope {{ declaredSlopes[operation]!.label }} for {{ operation }}</button>
             <p class="hint">Declared in the direction of the saved runway; unverified. Check it matches your direction of use.<span v-if="appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]"> Copied from the declared runway slope.</span></p>
           </template>
         </div>
@@ -178,6 +178,8 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
           <p>Density altitude: {{ presentation.conditions.densityAltitude }}</p>
           <InfoPopover term="densityAltitude" />
         </div>
+        <p v-if="presentation.conditions.landing" data-landing-conditions>Landing {{ presentation.conditions.landing.place }}: pressure altitude {{ presentation.conditions.landing.pressureAltitude }} ·
+          Temperature: {{ presentation.conditions.landing.temperature }} · Density altitude: {{ presentation.conditions.landing.densityAltitude }}</p>
       </div>
       <section v-for="item in shownCorrected" :key="item.operation" class="group corrected" :data-corrected="item.operation"
         :aria-label="`${item.title} corrected distances`">

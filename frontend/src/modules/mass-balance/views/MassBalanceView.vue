@@ -697,7 +697,7 @@ const performanceContext = computed<PerformanceStepContext>(() => ({
   }),
 }))
 const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
-const performanceStep = usePerformanceStep(() => performanceContext.value, undefined, () => windInput.value)
+const performanceStep = usePerformanceStep(() => performanceContext.value, undefined, () => windInput.value, { destinationLeg: true })
 // Each module replaces its own key on every recalculation; an emptied list clears it, so reset,
 // aircraft switch and invalidation need no separate path.
 const sharedNotifications = useNotificationsStore()
