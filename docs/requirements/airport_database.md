@@ -476,6 +476,24 @@ If the selected date precedes the saved runway's UTC save date, then the system 
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/modules/export/flight-prep-json.spec.ts`.
 
+### REQ-AP-076: Obstacles saved with the runway
+
+The system shall store up to 20 pilot-entered take-off obstacles with the saved runway, each with description, height with its reference (above aerodrome elevation or AMSL), distance from the end of TODA (TORA when no TODA is declared) and an optional source reference.
+
+**Status:** Implemented. Obstacles stay unverified; AeroDash supplies no obstacle data. Tests: `frontend/src/core/logic/manual-runway-obstacles.spec.ts`, `frontend/src/modules/airport/components/ManualRunwayPanel.obstacles.spec.ts`.
+
+### REQ-AP-077: Obstacle entry validation
+
+If an obstacle description is blank, or its height or distance is blank, non-numeric, non-finite or not above zero, or a unit or height reference is not selected, then the system shall reject the runway save and mark the field.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway-obstacles.spec.ts`, `frontend/src/modules/airport/components/ManualRunwayPanel.obstacles.spec.ts`.
+
+### REQ-AP-078: Obstacle record migration
+
+When a saved runway record from an earlier version is loaded, the system shall keep it without loss and without obstacles.
+
+**Status:** Implemented (record version 8). Export files carry the record, so obstacles round-trip. Test: `frontend/src/core/logic/manual-runway-obstacles.spec.ts`.
+
 ### REQ-AP-153: Airport source replacement
 
 When an import would replace stored airport source records, the system shall require explicit confirmation before replacement.

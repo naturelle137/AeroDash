@@ -27,22 +27,45 @@ function withInput() {
   return { input, stop: () => scope.stop() }
 }
 
-it('resolves the persisted runway elevation only after an explicit copy', () => {
+it('takes the departure runway elevation without a copy and writes nothing', () => {
   saveRunway('-100', 'ft')
   const storedBefore = { ...localStorage }
   const { input, stop } = withInput()
-  input.method.value = 'qnh-elevation'
-  Object.assign(input.draft, { qnh: '1013.25', qnhUnit: 'hPa' })
+  // No method chosen and no elevation typed: the departure supplies the elevation, QNH is still missing.
+  expect(input.effectiveMethod.value).toBe('qnh-elevation')
   expect(input.resolution.value.status).toBe('blocked')
-  expect(input.useRunwayElevation()).toBe(true)
+  Object.assign(input.draft, { qnh: '1013.25', qnhUnit: 'hPa' })
   // Exact standard QNH preserves field elevation, including negative elevations.
   expect(input.resolution.value).toMatchObject({ status: 'ready', method: 'qnh-elevation', displayFt: -100 })
   const resolution = input.resolution.value
   if (resolution.status !== 'ready') throw new Error('expected ready')
   expect(resolution.value).toBe(-100)
+  expect(input.fromDeparture.value).toBe(true)
+  expect(input.draft.elevation).toBe('')
+  expect(input.elevationProvenance.value).toContain('TEST 18')
   // The stored declaration keeps its original value; nothing about PA is written.
   expect(JSON.parse(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)!).runway.fieldElevation).toEqual({ value: -100, unit: 'ft' })
   expect({ ...localStorage }).toEqual(storedBefore)
+  stop()
+})
+
+it('lets a typed elevation override the departure runway and keeps an explicit direct choice', () => {
+  saveRunway('-100', 'ft')
+  const { input, stop } = withInput()
+  Object.assign(input.draft, { qnh: '1013.25', qnhUnit: 'hPa', elevation: '500', elevationUnit: 'ft' })
+  expect(input.fromDeparture.value).toBe(false)
+  expect(input.resolution.value).toMatchObject({ status: 'ready', displayFt: 500 })
+  input.method.value = 'direct'
+  input.direct.value = '2000'
+  input.directUnit.value = 'ft'
+  expect(input.resolution.value).toMatchObject({ status: 'ready', method: 'direct' })
+  stop()
+})
+
+it('derives nothing without a saved departure runway and shows the missing source', () => {
+  const { input, stop } = withInput()
+  expect(input.effectiveMethod.value).toBe('')
+  expect(input.resolution.value).toEqual({ status: 'blocked', message: 'Choose a pressure altitude source.' })
   stop()
 })
 

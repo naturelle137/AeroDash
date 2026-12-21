@@ -153,8 +153,8 @@ describe('AircraftProfileWizardView — post-save chooser & exit modal', () => {
   })
 
   async function advanceToReview(wrapper: Awaited<ReturnType<typeof mountWizard>>['wrapper']) {
-    // identity → envelope → weighing → load-stations → wind-limits → review
-    for (let i = 0; i < 5; i++) {
+    // identity → envelope → weighing → load-stations → wind-limits → performance → review
+    for (let i = 0; i < 6; i++) {
       const cont = wrapper.findAll('button').find((b) => b.text().includes('Continue'))
       expect(cont, `Continue button missing at step ${i}`).toBeDefined()
       await cont!.trigger('click')

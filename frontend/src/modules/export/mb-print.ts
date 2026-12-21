@@ -14,9 +14,8 @@ import type { ArmUnit, MassUnit } from '@/core/domain/units'
 import { formatArm, formatFuelConservativeNonZero, formatMassConservative, formatMassLimitConservative, getDecimalPrecision } from '@/core/logic/display-rounding'
 import type { AircraftContext, CategoryDefinition, EnvelopePoint, MathCoreResult, MassBalanceState, Notification, StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
 
-/** Overall advisory status of the preparation summary; never a favourable verdict. */
+/** Assessments the preparation could not make; the pack never states an overall flight status. */
 export interface PreparationAdvisory {
-  status: { verdict: 'No-Go' | 'Caution'; severity: 'CRITICAL' | 'WARNING' } | null
   unavailable: readonly string[]
 }
 
@@ -169,12 +168,16 @@ function markPerformanceInputs(performance: PerformancePresentation, entries: re
   }
   // The gradient is computed from the typed obstacle.
   if (marked.has('Unverified obstacle constraint')) marked.add('Required geometric gradient')
+  for (const entry of entries) {
+    if (entry.row && /^Unverified obstacle \d+$/.test(entry.row)) marked.add(entry.row.replace('Unverified obstacle', 'Required geometric gradient'))
+  }
   const mark = (value: string, ...rows: string[]) => rows.some(row => marked.has(row)) ? `${value} [UNVERIFIED]` : value
   const altitude = ['Entered pressure altitude', 'Field elevation', 'QNH']
   const conditions = performance.conditions
   return {
     inputs: performance.inputs.map(row => ({ ...row, value: mark(row.value, row.label), warnings: row.warnings?.map(briefingWarning) })),
     conditions: conditions ? {
+      ...(conditions.landing ? { landing: conditions.landing } : {}),
       pressureAltitude: mark(conditions.pressureAltitude, ...altitude),
       temperature: mark(conditions.temperature, 'Outside air temperature'),
       densityAltitude: mark(conditions.densityAltitude, ...altitude, 'Outside air temperature'),
@@ -253,7 +256,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   const windUnit = source.windSpeedUnit === 'kt' ? undefined : source.windSpeedUnit
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
   return {
-    advisory: source.advisory ? { status: source.advisory.status ? { ...source.advisory.status } : null, unavailable: [...source.advisory.unavailable] } : null,
+    advisory: source.advisory ? { unavailable: [...source.advisory.unavailable] } : null,
     weather: source.weather?.map(row => ({ ...row })) ?? [],
     reports: weatherReports(source.reports, now),
     pilotEntries: source.pilotEntries?.map(entry => ({ ...entry })) ?? [],

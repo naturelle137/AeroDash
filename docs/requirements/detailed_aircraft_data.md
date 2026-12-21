@@ -56,6 +56,18 @@ The system shall allow the definition of a maximum of 1000 performance data poin
 
 **Status:** Implemented. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts` (1000-point boundary), `frontend/src/core/logic/profile-migrations.spec.ts`.
 
+### REQ-AD-031: In-app performance table entry
+
+When a pilot enters a performance table in the aircraft wizard or editor, the system shall require declared units and a complete mass × pressure altitude × temperature grid, name each missing cell, and warn without blocking when distance does not rise with mass, pressure altitude or temperature.
+
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/performance-table-entry.spec.ts`, `frontend/src/modules/aircraft/components/PerformanceTablesSection.spec.ts`, `frontend/tests/e2e/features/phase-a-fleet-management/performance-table-entry.feature` (synthetic values).
+
+### REQ-AD-032: Spreadsheet paste of performance grids
+
+When a pilot pastes a tab-, semicolon- or comma-separated grid for one mass, the system shall reject non-numeric, thousands-grouped or surplus cells and refuse axes that differ from the masses already entered.
+
+**Status:** Implemented. Test: `frontend/src/modules/aircraft/__tests__/performance-table-entry.spec.ts`.
+
 ### REQ-AD-010: Checklist Storage
 
 The system shall store checklists associated with each aircraft.

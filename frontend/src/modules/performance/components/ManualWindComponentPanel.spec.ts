@@ -160,7 +160,7 @@ describe('ManualWindComponentPanel', () => {
     expect(alert.find('button').exists()).toBe(false)
     const hint = view.get('.result .hint')
     expect(alert.element.compareDocumentPosition(hint.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(view.get('details.input-help').text()).toContain('Computed from your entries; headwind rounds down')
+    expect(view.get('details.input-help').text()).toContain('The advisory comparison below rounds headwind down')
     expect(view.findAll('.hint').every(h => !h.text().includes('Computed from your entries'))).toBe(true)
     expect(view.findAll('[data-warning="WARN-WX-001"]').every(p => !p.classes().includes('banner--flashing'))).toBe(true)
   })

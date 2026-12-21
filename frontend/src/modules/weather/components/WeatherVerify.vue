@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import InfoPopover from '@/shared/components/InfoPopover.vue'
-import { useWeatherInputsStore, type VerifyField } from '../stores/weather-inputs.store'
+import { inject } from 'vue'
+import { useWeatherInputsStore, type VerifyField, type WeatherInputsStore } from '../stores/weather-inputs.store'
 
 const props = defineProps<{ field: VerifyField; label: string }>()
-const weather = useWeatherInputsStore()
+// The panel provides the store of its aerodrome; standalone use reads the departure.
+const weather = inject<WeatherInputsStore>('weatherInputs', () => useWeatherInputsStore(), true)
 const source = props.field === 'windDirection' || props.field === 'windSpeed' || props.field === 'gustSpeed' ? 'wind' : props.field
 </script>
 

@@ -37,6 +37,19 @@ test('sticky navigation tracks tall cards, scroll jumps and strip activation', a
     await page.evaluate(top => window.scrollTo(0, top), y)
     await expect(performance).toBeVisible()
     await expect(strips.getByRole('button', { name: /Aircraft.*scroll to section/ })).toBeVisible()
+    const buttons = strips.getByRole('button')
+    await expect(buttons).toHaveCount(6)
+    const boxes = await buttons.evaluateAll(elements => elements.map(element => {
+      const { left, right, width, height } = element.getBoundingClientRect()
+      return { left, right, width, height }
+    }))
+    for (const [index, target] of boxes.entries()) {
+      expect(target.width).toBeGreaterThanOrEqual(44)
+      expect(target.height).toBeGreaterThanOrEqual(44)
+      expect(target.left).toBeGreaterThanOrEqual(0)
+      expect(target.right).toBeLessThanOrEqual(width)
+      if (index) expect(target.left - boxes[index - 1]!.right).toBeGreaterThanOrEqual(8)
+    }
     const box = (await performance.boundingBox())!
     expect(box.y).toBeGreaterThanOrEqual(0)
     expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height)
@@ -56,8 +69,9 @@ test('sticky navigation tracks tall cards, scroll jumps and strip activation', a
   await page.keyboard.press('Enter')
   await expect.poll(() => page.locator('#prep-card-performance').evaluate(el => Math.round(el.getBoundingClientRect().top))).toBe(100)
   await screenshot('after-performance-activation')
-  await strips.getByRole('button', { name: /Aircraft.*scroll to section/ }).click()
-  await expect.poll(() => page.locator('#prep-card-aircraft').evaluate(el => Math.round(el.getBoundingClientRect().top)), { intervals: [600] }).toBe(56)
+  // The first card docks directly under the header; later cards sit below the strip row.
+  await strips.getByRole('button', { name: /Flight.*scroll to section/ }).click()
+  await expect.poll(() => page.locator('#prep-card-flight').evaluate(el => Math.round(el.getBoundingClientRect().top)), { intervals: [600] }).toBe(56)
   await page.evaluate(() => window.scrollTo(0, 0))
   await expect(strips).toBeHidden()
   await screenshot('returned-top')

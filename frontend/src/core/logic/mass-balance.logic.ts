@@ -118,7 +118,7 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
     })
   }
 
-  // Landing Mass = Zero Fuel Mass (all usable fuel burned).
+  // End of the burn path: all usable fuel burned, so mass = zero fuel mass. Not the landing.
   const landingMass = zeroFuelMass
   const landingMoment = zeroFuelMoment
 
@@ -137,7 +137,7 @@ export function computeMassBalanceCore(input: MathCoreInput): MathCoreResult {
   const pathPoints = (path: BurnPath): MigrationPoint[] => [
     { ...takeoffCenterOfGravityPoint, label: 'Takeoff' },
     ...path.waypoints,
-    { ...landingCenterOfGravityPoint, label: 'Landing' },
+    { ...landingCenterOfGravityPoint, label: 'Tanks empty' },
   ]
   // Legacy single line: the first path, identical to the former result for one sequence.
   const migrationPath = pathPoints(burnPaths[0]!)

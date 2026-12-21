@@ -190,6 +190,7 @@ describe('POH units end to end', () => {
     await flushPromises()
     await next()
     await next()
+    await next()
     expect(w.get('.review-dl').text()).toMatch(/POH Mass Unit\s*lb\s*POH Arm Unit\s*in/)
     await w.findAll('button').find((b) => b.text().includes('Save as Draft'))!.trigger('click')
     await vi.waitFor(() => expect(fleet.profiles).toHaveLength(1))

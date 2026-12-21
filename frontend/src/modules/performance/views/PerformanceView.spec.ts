@@ -176,8 +176,9 @@ it('composes the manual runway panel without letting runway entry create raw dis
   expect(view.get('[aria-label="Saved manual runway"]').text()).toContain('1000 ft (304.8 m)')
   expect(view.find('[aria-label="Base performance distances"]').exists()).toBe(false)
   expect(view.text()).toContain('Manual runway declaration')
-  // Field elevation is never copied into pressure altitude, and no method is preselected.
-  expect(view.text()).toContain('No method selected')
+  // Field elevation is never copied into pressure altitude: the departure runway supplies only the elevation, and QNH is still missing.
+  expect(view.text()).toContain('Enter QNH for the departure in Weather; elevation comes from the departure runway TEST 27.')
+  expect(view.text()).not.toContain('Derived pressure altitude')
   await field(view, 'Enter pressure altitude directly').setValue(true)
   expect((field(view, 'Pressure altitude').element as HTMLInputElement).value).toBe('')
 })

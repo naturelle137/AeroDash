@@ -16,6 +16,8 @@ import type { WindComponentInput } from '@/core/logic/wind-components'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { useLoadedUnitPreferences } from '../stores/unit-preferences.store'
 import { formatNumberUp } from '../services/performance-presentation'
+import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
+import { aerodromeLabel } from '@/modules/flight-plan/services/aerodrome-summary'
 
 const wind = defineModel<WindComponentInput>('wind', { required: true })
 const props = defineProps<{ step: PerformanceStep; context: PerformanceStepContext; notesEnabled: boolean }>()
@@ -32,6 +34,19 @@ const landingReason = computed(() => {
 // Open while the form holds an entry, a saved declaration or an error so nothing feeding the runway comparison is hidden.
 const runway = useManualRunwayStore()
 if (!runway.loaded) runway.load()
+const flightPlan = useFlightPlanStore()
+// Landing is still calculated for the departure aerodrome; a flight with another destination says so.
+const legNotes = computed(() => {
+  const departure = flightPlan.departure
+  if (!departure) return undefined
+  const label = aerodromeLabel(departure)
+  return {
+    takeoff: `Departure: ${label}.`,
+    landing: flightPlan.local ? `${label} (local flight).`
+      : props.step.destinationLeg.value ? `Destination ${aerodromeLabel(props.step.destinationLeg.value.record)}: its runway, elevation, QNH, temperature and wind, with the trip-arrival mass.`
+        : 'Choose the destination in the Flight section; landing is not calculated for the departure runway.',
+  }
+})
 const runwayActive = computed(() => !!runway.saved || !!runway.storageError || runway.recentError || hasManualRunwayDraftContent(runway.draft))
 </script>
 
@@ -48,7 +63,7 @@ const runwayActive = computed(() => !!runway.saved || !!runway.storageError || r
     </template>
     <section class="panel" aria-labelledby="fp-performance-lookup">
       <h3 id="fp-performance-lookup">Performance lookup</h3>
-      <PerformanceStepPanel weather-on-page :step="step" :can-compute="context.ready && !!context.profile">
+      <PerformanceStepPanel weather-on-page :leg-notes="legNotes" :step="step" :can-compute="context.ready && !!context.profile">
         <template #masses>
           <p>Masses used <InfoPopover term="lookupMasses" /></p>
           <dl class="masses" aria-label="Masses used">

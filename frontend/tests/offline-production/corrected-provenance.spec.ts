@@ -165,7 +165,7 @@ for (const width of [1440, 390]) {
     const corrected = perf.getByRole('region', { name: 'Takeoff corrected distances' })
     const rows = corrected.locator('dl > div')
     await expect(corrected).toContainText('Incomplete: no applicable correction applied for surface')
-    await expect(corrected).toContainText('Do not use this comparison for runway assessment')
+    await expect(corrected).toContainText('surface correction missing')
     const before = await rows.first().innerText()
     await page.locator(`#performance-takeoff-headwind`).fill('-4')
     await expect.poll(() => rows.first().innerText()).not.toBe(before)

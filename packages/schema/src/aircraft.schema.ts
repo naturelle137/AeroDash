@@ -108,6 +108,8 @@ const CertificationCategorySchema = z.object({
   category: z.enum(['Normal', 'Utility', 'Aerobatic']),
   mtom: finiteMass().positive(),
   maxZeroFuelMass: finiteMass().positive().nullable(),
+  // Absent or null = the profile states no landing limit; never defaulted.
+  maxLandingMass: finiteMass().positive().nullable().optional(),
   graphType: z.enum(['arm', 'moment']),
   envelope: z.array(EnvelopePointSchema).min(4).max(20),
 })
@@ -131,6 +133,58 @@ const SurfaceConditionSchema = z.object({
   name: z.string().min(1),
   takeoffFactor: finiteNum().positive(),
   landingFactor: finiteNum().positive(),
+})
+
+/**
+ * Runway conditions a POH surface correction may name. Mirrors the runway condition model
+ * (`SURFACE_CONDITIONS` in core/logic/manual-runway.ts); a core spec keeps both lists identical.
+ */
+export const POH_SURFACE_CONDITIONS = [
+  'dry', 'wet', 'standing-water', 'slush', 'snow', 'ice',
+  'dry-short-grass', 'long-grass', 'wet-grass', 'soft-ground', 'damaged-turf', 'snow-ice',
+  'wet-unpaved', 'wet-soft-ground',
+] as const
+
+/**
+ * One correction as the POH states it: `percent` of the distance per `perUnits` of the condition
+ * (kt of wind, percent of slope, one step of surface), acting on the ground roll or the total
+ * distance. The reference (page or section) is mandatory. Forms outside this shape, such as
+ * additive metres per knot, are not representable.
+ */
+const CorrectionRuleShape = {
+  percent: finiteNum().min(-99).max(1000),
+  perUnits: finiteNum().positive().max(1000),
+  appliesTo: z.enum(['ground-roll', 'total']),
+  reference: z.string().trim().min(1).max(200),
+}
+const CorrectionRuleSchema = z.strictObject(CorrectionRuleShape)
+const HeadwindRuleSchema = z.strictObject({ ...CorrectionRuleShape, percent: CorrectionRuleShape.percent.max(0) })
+const TailwindRuleSchema = z.strictObject({ ...CorrectionRuleShape, percent: CorrectionRuleShape.percent.min(0) })
+const SurfaceCorrectionSchema = z.strictObject({
+  condition: z.enum(POH_SURFACE_CONDITIONS),
+  ...CorrectionRuleShape,
+  // A surface step is one unit; the field stays for a uniform rule shape.
+  perUnits: z.literal(1),
+})
+
+/** Only entered conditions exist: an absent key states nothing, never "no correction". */
+const PhaseCorrectionsSchema = z.strictObject({
+  headwind: HeadwindRuleSchema.optional(),
+  tailwind: TailwindRuleSchema.optional(),
+  surfaces: z.array(SurfaceCorrectionSchema).max(POH_SURFACE_CONDITIONS.length).optional(),
+  uphill: CorrectionRuleSchema.optional(),
+  downhill: CorrectionRuleSchema.optional(),
+}).superRefine((data, ctx) => {
+  const seen = new Set<string>()
+  data.surfaces?.forEach((row, i) => {
+    if (seen.has(row.condition)) ctx.addIssue({ code: 'custom', message: 'DUPLICATE_SURFACE_CONDITION', path: ['surfaces', i, 'condition'] })
+    seen.add(row.condition)
+  })
+})
+
+export const PerformanceCorrectionsSchema = z.strictObject({
+  takeoff: PhaseCorrectionsSchema.optional(),
+  landing: PhaseCorrectionsSchema.optional(),
 })
 
 const SafetyFactorsSchema = z.object({
@@ -239,7 +293,7 @@ export const StoredAircraftProfileSchema = z
       ])
       .default('draft'),
     // M3: Schema version for structured migration safety
-    schemaVersion: z.number().int().positive().finite().default(3),
+    schemaVersion: z.number().int().positive().finite().default(4),
     // v0.4: Verification provenance (REQ-AC-007, H-011). Present only on a
     // Verified snapshot recorded via the sign-off flow; legacy/imported Verified
     // profiles and all Drafts omit it. Optional so pre-provenance Verified
@@ -255,6 +309,8 @@ export const StoredAircraftProfileSchema = z
     windLimits: z.array(WindLimitSchema).optional(),
     surfaceConditions: z.array(SurfaceConditionSchema).optional(),
     safetyFactors: SafetyFactorsSchema.optional(),
+    // The aircraft manual's own wind, surface and slope corrections, entered once per aircraft.
+    performanceCorrections: PerformanceCorrectionsSchema.optional(),
     // M3: Supplementary fields (REQ-AD-006, REQ-AD-007)
     costPerHour: finiteNum().nonnegative().optional(),
     fuelCostIncluded: z.boolean().optional(),
@@ -389,3 +445,7 @@ export type AircraftProfilePowertrain = z.infer<typeof AircraftProfileSchema>['p
 export type AircraftProfileBatteryPack = z.infer<typeof BatteryPackSchema>
 // v0.4 type — verification provenance (REQ-AC-007)
 export type AircraftProfileVerification = z.infer<typeof VerificationProvenanceSchema>
+export type AircraftProfilePerformanceCorrections = z.infer<typeof PerformanceCorrectionsSchema>
+export type AircraftProfilePhaseCorrections = z.infer<typeof PhaseCorrectionsSchema>
+export type AircraftProfileCorrectionRule = z.infer<typeof CorrectionRuleSchema>
+export type AircraftProfileSurfaceCorrection = z.infer<typeof SurfaceCorrectionSchema>

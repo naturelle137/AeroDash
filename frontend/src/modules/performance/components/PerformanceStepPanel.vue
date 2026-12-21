@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import PressureAltitudeFieldset from './PressureAltitudeFieldset.vue'
@@ -7,25 +8,25 @@ import InputHelp from './InputHelp.vue'
 import WeatherLink from './WeatherLink.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
-import { describeGradient, OBSTACLE_SCOPE, OBSTACLE_UNITS } from '../services/obstacle-constraint'
-import { SAFETY_FACTOR_PRESETS } from '../services/corrected-distances'
+import { describeGradient, OBSTACLE_SCOPE } from '../services/obstacle-constraint'
+import { comparisonLine, SAFETY_FACTOR_PRESETS } from '../services/corrected-distances'
 import { SHOWN_WITH_VALUE_IDS } from '../services/performance-presentation'
 import type { PerformanceStep } from '../composables/performance-step'
 
 // Without a Weather card on the page (standalone lookup) the override fields start open and carry no Weather link.
-const props = defineProps<{ step: PerformanceStep; canCompute: boolean; weatherOnPage?: boolean }>()
-const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, safetyFactors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment, aircraftId } = props.step
+const props = defineProps<{ step: PerformanceStep; canCompute: boolean; weatherOnPage?: boolean; legNotes?: Partial<Record<'takeoff' | 'landing', string>> }>()
+const { declaredSlope, declaredSlopes, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, windDescription, safetyFactors, presentation, extrapolationAcknowledged, obstacleAssessment, runwayObstacles, legacyObstacle, aircraftId } = props.step
+const runwayCurrent = computed(() => useManualRunwayStore().current !== null)
 const validationNotifications = computed(() => useNotificationsStore().byModule.performance.filter(note => note.id === 'ERR-SYS-001'))
 const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfaceFactor', 'surfaceAddend', 'surfaceSource', 'slopeFactor', 'slopeAddend', 'slopeSource'] as const
 const hasManualCorrections = (operation: 'takeoff' | 'landing') => MANUAL_CORRECTION_KEYS.some(key => String(corrections[operation][key] ?? '').trim() !== '')
 const OPERATIONS = ['takeoff', 'landing'] as const
 const OPERATION_TITLES = { takeoff: 'Takeoff', landing: 'Landing' } as const
 const usedText = (operation: 'takeoff' | 'landing') => {
-  const headwind = corrections[operation].headwind.trim()
   const slope = corrections[operation].slope.trim()
   const declared = appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]
   return {
-    headwind: headwind ? `${headwind} kt (override)` : 'Not entered (Weather wind not applied)',
+    headwind: windDescription(operation),
     slope: slope ? `${slope} %${declared ? ' (declared runway slope, unverified)' : ' (override)'}` : 'Not entered',
   }
 }
@@ -57,7 +58,6 @@ const missingInWeather = computed(() => !!props.weatherOnPage && temperatureReso
 // Only the Flight Prep surface drops the "No method selected." line, and only while the blocked-reason alert is on screen.
 const paAlertShown = computed(() => !!props.weatherOnPage && props.step.pa.resolution.value.status === 'blocked' && presentation.value.status === 'blocked' && presentation.value.reason === props.step.pa.resolution.value.message)
 const listedNotifications = computed(() => presentation.value.notifications.filter(note => note.id !== 'WARN-PF-001' && note.id !== 'WARN-PF-002' && !SHOWN_WITH_VALUE_IDS.includes(note.id)))
-const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obstacle-${field}-error`, ...(obstacleWarning.value ? ['performance-obstacle-warning'] : [])].join(' ')
 </script>
 
 <template>
@@ -90,12 +90,12 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
         <strong>{{ line.label }}</strong> <span :data-headwind-used="line.operations">Headwind used: <strong>{{ line.headwind }}</strong></span>;
         slope: <strong>{{ line.slope }}</strong>
       </p>
-      <AdvancedSection summary="Wind and slope overrides (optional)" :active="!!declaredSlope || (['takeoff', 'landing'] as const).some(op => !!corrections[op].headwind.trim() || !!corrections[op].slope.trim())" :start-open="!weatherOnPage">
+      <AdvancedSection summary="Advanced override" :active="!!declaredSlope || (['takeoff', 'landing'] as const).some(op => !!corrections[op].headwind.trim() || !!corrections[op].slope.trim())">
         <div v-for="operation in (['takeoff', 'landing'] as const)" :key="operation">
           <label>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} headwind component (kt, negative = tailwind)<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
           <label>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} runway slope (%, positive = uphill)<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
-          <template v-if="declaredSlope">
-            <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">Use declared slope {{ declaredSlope.label }} for {{ operation }}</button>
+          <template v-if="declaredSlopes[operation]">
+            <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">Use declared slope {{ declaredSlopes[operation]!.label }} for {{ operation }}</button>
             <p class="hint">Declared in the direction of the saved runway; unverified. Check it matches your direction of use.<span v-if="appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]"> Copied from the declared runway slope.</span></p>
           </template>
         </div>
@@ -134,21 +134,24 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       </AdvancedSection>
     </fieldset>
     </component>
-    <AdvancedSection summary="Obstacle constraint (optional)" :active="!!(obstacle.height || obstacle.distance)">
+    <AdvancedSection summary="Climb-out obstacles" :active="runwayObstacles.length > 0 || !!legacyObstacle">
     <fieldset class="fields obstacle-inputs">
-      <legend>Obstacle constraint (optional, unverified)</legend>
+      <legend>Climb-out obstacles (unverified)</legend>
       <div><InfoPopover term="obstacle" /> <InfoPopover term="unverified" /></div>
-      <div><label>Obstacle height above runway<input v-model="obstacle.height" id="performance-obstacle-height" type="text" inputmode="decimal"
-        :aria-invalid="obstacleAssessment.status === 'invalid' && !!obstacleAssessment.errors.height" :aria-describedby="obstacleDescribedBy('height')" :class="{ 'field-warned': obstacleWarning }" /></label>
-        <label>Height unit<select v-model="obstacle.heightUnit" id="performance-obstacle-height-unit"><option v-for="unit in OBSTACLE_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
-        <p id="performance-obstacle-height-error" v-if="obstacleAssessment.status === 'invalid' && obstacleAssessment.errors.height" role="alert">{{ obstacleAssessment.errors.height }}</p></div>
-      <div><label>Obstacle distance from runway<input v-model="obstacle.distance" id="performance-obstacle-distance" type="text" inputmode="decimal"
-        :aria-invalid="obstacleAssessment.status === 'invalid' && !!obstacleAssessment.errors.distance" :aria-describedby="obstacleDescribedBy('distance')" :class="{ 'field-warned': obstacleWarning }" /></label>
-        <label>Distance unit<select v-model="obstacle.distanceUnit" id="performance-obstacle-distance-unit"><option v-for="unit in OBSTACLE_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></label>
-        <p id="performance-obstacle-distance-error" v-if="obstacleAssessment.status === 'invalid' && obstacleAssessment.errors.distance" role="alert">{{ obstacleAssessment.errors.distance }}</p></div>
-      <button type="button" :disabled="!obstacle.height && !obstacle.distance" @click="obstacle.height = ''; obstacle.distance = ''">Clear obstacle</button>
+      <p v-if="!runwayObstacles.length && !legacyObstacle" data-obstacles-empty>No obstacles saved with this runway. Add them once under Manual runway (from the AIP AD 2.10 or the aerodrome chart); they then show on every flight from it.</p>
+      <ul v-if="runwayObstacles.length" class="obstacle-list" aria-label="Obstacles saved with the runway">
+        <li v-for="item in runwayObstacles" :key="item.id" data-obstacle-row class="obstacle-active">
+          <strong>{{ item.labels.obstacle }}</strong>: {{ item.text }}<br />Required geometric gradient: {{ item.gradient }}
+        </li>
+      </ul>
+      <div v-if="legacyObstacle" class="obstacle-legacy" data-obstacle-legacy>
+        <p class="obstacle-active" data-obstacle-active><strong>Earlier per-flight obstacle</strong>: {{ legacyObstacle.text }}<template v-if="obstacleAssessment.status === 'active'">. Required geometric gradient: {{ describeGradient(obstacleAssessment) }}. Its distance was counted from the runway, not necessarily from the end of TODA: check it before saving it to the runway.</template></p>
+        <button type="button" :disabled="obstacleAssessment.status !== 'active' || !runwayCurrent" @click="step.saveLegacyObstacleToRunway()">Save to runway</button>
+        <button type="button" @click="step.removeLegacyObstacle()">Remove</button>
+        <p v-if="obstacleAssessment.status === 'active' && !runwayCurrent">Save the manual runway first to keep this obstacle with it.</p>
+      </div>
       <p v-if="obstacleWarning" id="performance-obstacle-warning" class="obstacle-warning" role="status" data-notification="WARN-PF-001"><strong>{{ obstacleWarning.severity }} · {{ obstacleWarning.id }}</strong>: {{ obstacleWarning.message }}</p>
-      <p v-if="obstacleAssessment.status === 'active'" class="obstacle-active" data-obstacle-active>Active obstacle: {{ obstacleAssessment.height }} {{ obstacleAssessment.heightUnit }} at {{ obstacleAssessment.distance }} {{ obstacleAssessment.distanceUnit }}. Unverified, not checked for clearance. Required geometric gradient: {{ describeGradient(obstacleAssessment) }}. {{ OBSTACLE_SCOPE }}</p>
+      <p v-if="runwayObstacles.length || obstacleAssessment.status === 'active'">{{ OBSTACLE_SCOPE }}</p>
     </fieldset>
     </AdvancedSection>
 
@@ -175,10 +178,13 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
           <p>Density altitude: {{ presentation.conditions.densityAltitude }}</p>
           <InfoPopover term="densityAltitude" />
         </div>
+        <p v-if="presentation.conditions.landing" data-landing-conditions>Landing {{ presentation.conditions.landing.place }}: pressure altitude {{ presentation.conditions.landing.pressureAltitude }} ·
+          Temperature: {{ presentation.conditions.landing.temperature }} · Density altitude: {{ presentation.conditions.landing.densityAltitude }}</p>
       </div>
       <section v-for="item in shownCorrected" :key="item.operation" class="group corrected" :data-corrected="item.operation"
         :aria-label="`${item.title} corrected distances`">
         <h3>{{ item.title }} {{ item.status === 'applied' && item.partial ? 'partially corrected' : 'corrected' }} distances <InfoPopover term="distanceBasis" :context="item.title" /></h3>
+        <p v-if="legNotes?.[item.operation]" class="leg-note" :data-testid="`leg-note-${item.operation}`">{{ legNotes[item.operation] }}</p>
         <p v-if="item.status === 'unavailable'" role="status">Not corrected: {{ item.reason }}</p>
         <template v-else>
           <p>Source: {{ item.source }}</p>
@@ -193,9 +199,8 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
             :message="`${item.title}: ${item.safetyFactorWarning}`" :dismiss-label="`Dismiss ${item.operation} safety factor warning`" />
           <p class="comparison" :class="{ 'banner--critical banner--flashing': item.comparison.status === 'insufficient' }" :data-comparison="item.comparison.status" :role="item.comparison.status === 'insufficient' ? 'alert' : 'status'">
             <strong v-if="item.comparison.status === 'insufficient'">CRITICAL · </strong>
-            <strong>{{ item.comparison.status === 'insufficient' ? 'CRIT-PF-002: Insufficient runway' : item.comparison.status === 'sufficient' ? 'Fits declared runway' : 'Runway comparison unavailable' }}</strong>:
-            {{ item.comparison.summary }} Required {{ item.comparison.required }} · {{ item.comparison.availableLabel }}
-            {{ item.comparison.available }} · margin {{ item.comparison.margin }}.</p>
+            <strong>{{ item.comparison.status === 'insufficient' ? 'CRIT-PF-002: Insufficient runway' : item.comparison.status === 'sufficient' ? 'Required vs declared distance' : 'Comparison withheld' }}</strong>:
+            {{ item.comparison.summary }} {{ comparisonLine(item.comparison) }}</p>
           <InfoPopover term="runwayMargin" :context="item.title" />
           <ul class="scope"><li v-for="note in item.notes" :key="note">{{ note }}</li></ul>
         </template>
@@ -206,6 +211,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <div v-for="(group, index) in presentation.groups" :key="group.id" class="group" :data-group="group.id"
         :aria-label="`${group.title} raw distances`" role="group">
         <h3>{{ group.title }} base distances (uncorrected) <InfoPopover term="baseDistances" :context="group.title" /></h3>
+        <p v-if="legNotes?.[group.id]" class="leg-note">{{ legNotes[group.id] }}</p>
         <p v-if="group.mass">Mass: {{ group.mass }}</p>
         <div v-if="group.status !== 'success'" :class="{ 'help-head': presentation.status !== 'assessed' && index === presentation.groups.length - 1 }">
           <p v-if="group.status === 'blocked'" :role="presentation.status === 'blocked' ? undefined : 'alert'">{{ group.title }} unavailable{{ group.massUnavailable && $slots.masses ? ' – see Masses used' : `: ${group.reason}` }}</p>
@@ -229,6 +235,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
 </template>
 
 <style scoped>
+.leg-note { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .performance-step { display: grid; gap: .75rem; min-width: 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
 fieldset { border: 1px solid var(--color-border); border-radius: 8px; margin: 0; min-width: 0; }
@@ -249,6 +256,8 @@ dd { margin: .25rem 0; font-size: 1.4rem; font-weight: 700; }
 .extrapolation { border: 2px solid var(--color-warning); border-radius: 8px; padding: .75rem 1rem; display: grid; gap: .5rem; }
 .acknowledge { display: flex; align-items: center; gap: .75rem; }
 .acknowledge input { min-width: 24px; min-height: 24px; }
+.obstacle-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; grid-column: 1 / -1; }
+.obstacle-legacy { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; }
 .obstacle-active { border-left: 4px solid var(--color-warning); padding-left: .5rem; font-weight: 600; }
 .obstacle-warning { grid-column: 1 / -1; border: 2px solid var(--color-warning); border-radius: 8px; padding: .75rem; background: var(--color-warning-bg); }
 input.field-warned { border: 2px solid var(--color-warning); }

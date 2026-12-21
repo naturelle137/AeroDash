@@ -67,6 +67,7 @@ const CategoryDefinitionSchema = z.object({
   category: z.enum(['Normal', 'Utility', 'Aerobatic']),
   maxTakeoffMass: z.number().positive(),
   maxZeroFuelMass: z.number().positive().nullable(),
+  maxLandingMass: z.number().positive().nullable().optional(),
   graphType: z.enum(['arm', 'moment']),
   envelope: z.array(EnvelopePointSchema).min(3),
 })

@@ -65,6 +65,7 @@ export function mapFleetProfileToContext(profile: AircraftProfile): AircraftCont
       category: cc.category,
       maxTakeoffMass: cc.mtom,
       maxZeroFuelMass: cc.maxZeroFuelMass,
+      maxLandingMass: cc.maxLandingMass ?? null,
       graphType: cc.graphType,
       envelope: cc.envelope,
     })),

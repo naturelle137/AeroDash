@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
+import PerformanceStepPanel from '@/modules/performance/components/PerformanceStepPanel.vue'
 import MassBalanceView from '../MassBalanceView.vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
@@ -293,6 +294,11 @@ describe('MassBalanceView — handover file', () => {
     const verified = { verification: { verifiedOn: today, verifiedBy: 'TS', pohRevision: 'Synthetic', sourceWeighingDate: '2025-01-01' } }
     const electric = { ...verified, powertrain: 'electric' as const, batteryPack: { usableEnergyKwh: 30, reserveFloorKwh: 5 } }
     const type = (selector: string) => async (wrapper: Mounted) => { await wrapper.find(selector).setValue('1') }
+    // An earlier preparation can still carry a per-flight obstacle; it is entered through the step, not an input.
+    const legacyObstacle = (height: string, distance: string) => async (wrapper: Mounted) => {
+      Object.assign(wrapper.findComponent(PerformanceStepPanel).props('step').obstacle, { height, distance })
+      await wrapper.vm.$nextTick()
+    }
     const pressureAltitude = (method: string, selector: string) => async (wrapper: Mounted) => {
       await wrapper.find(`input[name="pa-method"][value="${method}"]`).setValue(true)
       await wrapper.find(selector).setValue('1')
@@ -328,7 +334,7 @@ describe('MassBalanceView — handover file', () => {
       ['a surface multiplier', 'performance.corrections', verified, type('#performance-takeoff-surface-factor')],
       ['a direct pressure altitude', 'performance.entries', verified, pressureAltitude('direct', '#pa-direct')],
       ['a typed field elevation', 'performance.entries', verified, pressureAltitude('qnh-elevation', '#pa-elevation')],
-      ['an obstacle height', 'performance.entries', verified, type('#performance-obstacle-height')],
+      ['an obstacle height', 'performance.entries', verified, legacyObstacle('1', '')],
       ['a wind-panel runway heading', 'performance.entries', verified, type('#wind-runway-heading')],
       ['a wind-panel magnetic variation', 'performance.entries', verified, variation],
       ['a duration fuel plan', 'fuel.plan', verified, fuelPlan('duration', { '#fe-consumption': '1', '#fe-trip': '60', '#fe-reserve': '30' })],
@@ -368,7 +374,8 @@ describe('MassBalanceView — handover file', () => {
       await wrapper.find('select#aircraft-select').setValue(profile.id)
       useMassBalanceStore().updateStationWeight(0, 80)
       await pressureAltitude('qnh-elevation', '#pa-elevation')(wrapper)
-      for (const selector of ['#performance-obstacle-height', '#performance-obstacle-distance', '#performance-takeoff-headwind', '#performance-landing-slope', '#performance-takeoff-surface-factor', '#wind-runway-heading']) await type(selector)(wrapper)
+      await legacyObstacle('1', '1')(wrapper)
+      for (const selector of ['#performance-takeoff-headwind', '#performance-landing-slope', '#performance-takeoff-surface-factor', '#wind-runway-heading']) await type(selector)(wrapper)
       await variation(wrapper)
       const snapshot = assembleMbPrint(wrapper.findComponent(MbPrintPreview).props('source'), new Date())!
       const marked = snapshot.performance!.inputs.filter(row => row.value.endsWith('[UNVERIFIED]')).map(row => row.label)

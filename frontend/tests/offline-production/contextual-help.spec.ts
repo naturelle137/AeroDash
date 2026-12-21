@@ -192,10 +192,10 @@ test('mass-balance, fuel and energy help is operable on touch and keyboard offli
   await expectInfo(page, 'Center of gravity info', 'distance from the reference datum')
   await expectInfo(page, 'Usable and unusable fuel info', 'aircraft profile and the POH/AFM')
   await expectInfo(page, 'Burn sequence info', 'defined in the aircraft profile')
-  await expectInfo(page, 'Loading envelope chart info', 'it is not trip arrival')
+  await expectInfo(page, 'Loading envelope chart info', 'not trip arrival')
   await expectInfo(page, 'Burn-down region info', 'never decides CRIT-MB-003')
   // A tap on the second button must not get lost while the first explanation closes.
-  for (const [name, content] of [['Loading envelope chart info', 'it is not trip arrival'], ['Burn-down region info', 'drawing aid only'], ['Loading envelope chart info', 'it is not trip arrival']]) {
+  for (const [name, content] of [['Loading envelope chart info', 'not trip arrival'], ['Burn-down region info', 'drawing aid only'], ['Loading envelope chart info', 'not trip arrival']]) {
     await page.getByRole('button', { name, exact: true }).click()
     await expect(page.getByRole('note').filter({ hasText: content })).toBeVisible()
   }

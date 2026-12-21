@@ -1,0 +1,50 @@
+import { derivePressureAltitude } from '@/core/logic/pressure-altitude'
+import { correctionWindComponents, type WindReference } from '@/core/logic/wind-components'
+import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
+
+export type LegConditionInput = {
+  qnh: { qnh: string; qnhUnit: string }
+  wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string }
+}
+
+/** The aerodrome and runway a result line belongs to. */
+export function aerodromeLabel(record: ManualRunwayRecord): string {
+  return `${record.runway.aerodrome} runway ${record.runway.designator}`
+}
+
+export function libraryKey(runway: { aerodrome: string; designator: string }): string {
+  return `${runway.aerodrome.toLowerCase()}|${runway.designator.toLowerCase()}`
+}
+
+export type AerodromeSummary = {
+  label: string
+  elevation: string
+  /** Pressure altitude from this aerodrome's QNH and its own elevation; no second input. */
+  pressureAltitude: { status: 'ready'; ft: number; text: string } | { status: 'missing'; text: string }
+  wind: { status: 'ready'; text: string } | { status: 'missing'; text: string }
+}
+
+/**
+ * Conditions entered once for an aerodrome, combined with the saved runway's own elevation and heading.
+ * Wind uses the conservative derivation of the performance corrections; a missing input is named, never defaulted.
+ */
+export function summarizeAerodrome(record: ManualRunwayRecord, conditions: LegConditionInput, options: { windRetrieved?: boolean; runwayReference?: WindReference } = {}): AerodromeSummary {
+  const { runway } = record
+  const elevation = `${runway.fieldElevation.value} ${runway.fieldElevation.unit}`
+  const pa = derivePressureAltitude({ qnh: conditions.qnh.qnh, qnhUnit: conditions.qnh.qnhUnit, elevation: String(runway.fieldElevation.value), elevationUnit: runway.fieldElevation.unit })
+  const pressureAltitude: AerodromeSummary['pressureAltitude'] = pa.status === 'valid'
+    ? { status: 'ready', ft: pa.displayPressureAltitudeFt, text: `${pa.displayPressureAltitudeFt} ft (QNH ${conditions.qnh.qnh.trim()} ${conditions.qnh.qnhUnit}, elevation ${elevation})` }
+    : { status: 'missing', text: conditions.qnh.qnh.trim() ? 'QNH not usable; correct it here.' : 'Enter QNH for this aerodrome.' }
+  const heading = runway.heading
+  let wind: AerodromeSummary['wind']
+  if (!conditions.wind.windSpeed.trim() || !conditions.wind.windDirection.trim()) wind = { status: 'missing', text: 'Enter wind direction and speed for this aerodrome.' }
+  else if (heading === undefined) wind = { status: 'missing', text: `Declare the heading of runway ${runway.designator} to derive wind components.` }
+  else {
+    // METAR, TAF and model wind are true; a typed wind has no stated reference, so the worst case bound applies.
+    const result = correctionWindComponents({ ...conditions.wind, runwayHeading: String(heading), runwayReference: options.runwayReference ?? 'not-stated', windReference: options.windRetrieved ? 'true' : 'not-stated' })
+    wind = result.status === 'valid'
+      ? { status: 'ready', text: `headwind ${result.headwind} kt, crosswind ${result.crosswind} kt${result.worstCase ? ` (worst case over ±${result.bound}°; reference not stated)` : ''}` }
+      : { status: 'missing', text: 'Wind not usable; correct the entry.' }
+  }
+  return { label: aerodromeLabel(record), elevation, pressureAltitude, wind }
+}

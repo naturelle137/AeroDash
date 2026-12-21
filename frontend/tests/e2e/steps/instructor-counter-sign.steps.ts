@@ -1,4 +1,5 @@
 import { expect, type Page, type TestInfo } from '@playwright/test'
+import { declareObstacle, saveRunway } from './obstacle-helpers'
 import { createBdd } from 'playwright-bdd'
 import { flushFleetSeed, stageFleetSeed } from '../fixtures/fleet-seed'
 import { mbScenarioFleet } from '../fixtures/mb-scenario-fleet'
@@ -163,12 +164,12 @@ When('the student enters weather, wind, obstacle and trip entries', async ({ pag
   await page.locator('#weather-wind-speed').fill('8')
   await page.locator('#weather-qnh').fill('1009')
   await page.locator('#wind-runway-heading').fill('90')
-  await page.getByLabel('Obstacle height above runway', { exact: true }).fill('15')
-  await page.getByLabel('Obstacle distance from runway', { exact: true }).fill('600')
+  await declareObstacle(page, { description: 'Synthetic tree', height: '15', heightUnit: 'ft', distance: '600', distanceUnit: 'm' })
 })
 
 When('the student changes the obstacle height', async ({ page }) => {
-  await page.getByLabel('Obstacle height above runway', { exact: true }).fill('30')
+  await page.locator('[data-obstacle-editor] input[id$="-height"]').first().fill('30')
+  await saveRunway(page)
 })
 
 When('the student returns to the preparation later', async ({ page }) => {

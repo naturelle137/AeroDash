@@ -1,4 +1,5 @@
-import { obstacleGradient } from '@/core/logic/obstacle-gradient'
+import { obstacleGradient, runwayObstacleGradient } from '@/core/logic/obstacle-gradient'
+import type { ManualRunway, RunwayObstacle } from '@/core/logic/manual-runway'
 import type { Notification } from '@/core/domain/notification.schema'
 import { ambiguousCommaMessage } from '@/core/logic/decimal-text'
 import { DEFAULT_UNIT_PREFERENCES, type UnitPreferences } from '@/core/logic/unit-preferences'
@@ -56,11 +57,35 @@ export function describeGradient(assessment: ObstacleAssessment): string {
   return gradient === null ? 'Cannot calculate for these values.' : `Approximately ${roundUpFourSignificant(gradient).toPrecision(4)}%`
 }
 
-export const OBSTACLE_SCOPE = 'The gradient is a straight-line height divided by distance from the runway reference; it does not account for ground roll, flight path, terrain or margins. Applicable climb performance is unavailable, so obstacle clearance cannot be determined. Verify using the POH/AFM and official sources.'
+export const OBSTACLE_SCOPE = 'The gradient is a straight-line height divided by distance from the stated reference (end of TODA, or TORA without TODA, for runway obstacles); it does not account for ground roll, flight path, terrain or margins. Applicable climb performance is unavailable, so obstacle clearance cannot be determined. Verify using the POH/AFM and official sources.'
+
+/** The displayed obstacle rows; a runway obstacle gets its own numbered row pair, the earlier per-flight entry keeps its original labels. */
+export const OBSTACLE_ROW_LABELS = ['Unverified obstacle constraint', 'Required geometric gradient'] as const
+export const isObstacleRowLabel = (label: string): boolean =>
+  (OBSTACLE_ROW_LABELS as readonly string[]).includes(label) || /^(Unverified obstacle|Required geometric gradient) \d+$/.test(label)
+export const obstacleRowLabels = (index: number) => ({ obstacle: `Unverified obstacle ${index + 1}`, gradient: `Required geometric gradient ${index + 1}` })
+
+/** TODA when declared, else TORA: the end the obstacle distance is counted from. */
+export const obstacleDistanceBasis = (runway: Pick<ManualRunway, 'toda'>): 'TODA' | 'TORA' => runway.toda ? 'TODA' : 'TORA'
+
+export function describeRunwayObstacle(obstacle: RunwayObstacle, basis: 'TODA' | 'TORA'): string {
+  const { height, distance } = obstacle
+  return `${obstacle.description}: ${height.value} ${height.unit} ${height.reference === 'amsl' ? 'AMSL' : 'above aerodrome elevation'}, ${distance.value} ${distance.unit} beyond the end of ${basis}${obstacle.source ? ` · source: ${obstacle.source}` : ''}`
+}
+
+export function describeRunwayObstacleGradient(obstacle: RunwayObstacle, fieldElevation: ManualRunway['fieldElevation']): string {
+  const gradient = runwayObstacleGradient(obstacle, fieldElevation)
+  return gradient === null ? 'Cannot calculate for these values (height not above the aerodrome elevation).' : `Approximately ${roundUpFourSignificant(gradient).toPrecision(4)}%`
+}
+
+/** One persistent warning while any pilot-entered obstacle is in use. */
+export function unverifiedObstacleNotification(descriptions: readonly string[]): Notification[] {
+  return descriptions.length ? [{
+    id: 'WARN-PF-001', severity: 'WARNING', context: 'Performance.Obstacles', persistent: true, dismissible: false,
+    message: `Unverified obstacle data in use (${descriptions.join('; ')}). Clearance is not calculated or verified.`,
+  }] : []
+}
 
 export function obstacleNotification(assessment: ObstacleAssessment): Notification[] {
-  return assessment.status === 'active' ? [{
-    id: 'WARN-PF-001', severity: 'WARNING', context: 'Performance.Obstacles', persistent: true, dismissible: false,
-    message: `Unverified obstacle data in use (${describeObstacle(assessment)}). Clearance is not calculated or verified.`,
-  }] : []
+  return unverifiedObstacleNotification(assessment.status === 'active' ? [describeObstacle(assessment)] : [])
 }

@@ -1,0 +1,58 @@
+import { z } from 'zod'
+
+export const FLIGHT_PLAN_KEY = 'aerodash.flight-plan.v1'
+
+const text = z.string().max(64)
+const AerodromeRef = z.object({ aerodrome: text, designator: text }).strict()
+const Conditions = z.object({
+  temperature: text,
+  temperatureUnit: z.enum(['°C', '°F']),
+  wind: z.object({ windDirection: text, windSpeed: text, unit: text, gustSpeed: text }).strict(),
+  qnh: z.object({ qnh: text, qnhUnit: text }).strict(),
+}).strict()
+
+const FlightPlanSchema = z.object({
+  version: z.literal(1),
+  dateTime: z.string().max(32),
+  local: z.boolean(),
+  destination: AerodromeRef.nullable(),
+  alternate: AerodromeRef.nullable(),
+  destinationConditions: Conditions,
+  alternateConditions: Conditions,
+}).strict()
+
+export type AerodromeRefValue = z.infer<typeof AerodromeRef>
+export type LegConditions = z.infer<typeof Conditions>
+export type StoredFlightPlan = z.infer<typeof FlightPlanSchema>
+
+export const EMPTY_CONDITIONS: LegConditions = {
+  temperature: '', temperatureUnit: '°C',
+  wind: { windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' },
+  qnh: { qnh: '', qnhUnit: 'hPa' },
+}
+
+/** Without a stored plan the flight is local: destination is the departure. */
+export function emptyFlightPlan(): StoredFlightPlan {
+  return { version: 1, dateTime: '', local: true, destination: null, alternate: null, destinationConditions: structuredClone(EMPTY_CONDITIONS), alternateConditions: structuredClone(EMPTY_CONDITIONS) }
+}
+
+export type FlightPlanLoad = { status: 'empty' | 'loaded'; plan: StoredFlightPlan } | { status: 'error'; plan: StoredFlightPlan; message: string }
+
+export function loadFlightPlan(): FlightPlanLoad {
+  try {
+    const raw = localStorage.getItem(FLIGHT_PLAN_KEY)
+    if (raw === null) return { status: 'empty', plan: emptyFlightPlan() }
+    const parsed = FlightPlanSchema.safeParse(JSON.parse(raw))
+    if (parsed.success) return { status: 'loaded', plan: parsed.data }
+    return { status: 'error', plan: emptyFlightPlan(), message: 'The stored flight plan was not readable and is ignored; the flight is treated as local.' }
+  } catch {
+    return { status: 'error', plan: emptyFlightPlan(), message: 'The stored flight plan could not be read and is ignored; the flight is treated as local.' }
+  }
+}
+
+export function saveFlightPlan(plan: StoredFlightPlan): boolean {
+  try {
+    localStorage.setItem(FLIGHT_PLAN_KEY, JSON.stringify(plan))
+    return true
+  } catch { return false }
+}
