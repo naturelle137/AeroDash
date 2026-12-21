@@ -152,7 +152,7 @@ Feature: Offline manual runway entry
     And the pilot enters takeoff headwind "0" kt and slope "0" %
     And the pilot enters landing headwind "0" kt and slope "0" %
     Then the runway is labelled as a user-entered declaration
-    And the takeoff runway comparison is "Fits declared runway"
+    And the takeoff runway comparison is "Required vs declared distance"
     And the landing runway comparison is "Insufficient runway" with "Required 644 m · LDA 550.0 m"
     And the landing correction evidence is captured as "unlisted-strip-<width>"
     When the pilot enters an obstacle height "50" "ft" at distance "600" "m"

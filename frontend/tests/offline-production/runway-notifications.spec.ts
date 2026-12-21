@@ -83,7 +83,7 @@ test('current phase notifications and runway comparisons survive cached offline 
   for (const phase of ['Takeoff', 'Landing']) {
     await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('0')
     await page.locator(`#performance-${phase.toLowerCase()}-slope`).fill('0')
-    await expect(perf.getByRole('region', { name: `${phase} corrected distances` }).locator('.comparison')).toContainText('Fits declared runway')
+    await expect(perf.getByRole('region', { name: `${phase} corrected distances` }).locator('.comparison')).toContainText('Required vs declared distance')
   }
   const takeoffInputs = perf.getByRole('group', { name: 'Takeoff corrections' })
   const takeoffResult = perf.getByRole('region', { name: 'Takeoff corrected distances' })
@@ -144,15 +144,19 @@ test('current phase notifications and runway comparisons survive cached offline 
     await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('0')
     await page.locator(`#performance-${phase.toLowerCase()}-slope`).fill('0')
   }
-  for (const [phase, slope] of [['Takeoff', '-1'], ['Landing', '1']] as const) {
+  for (const [phase, slope] of [['Takeoff', '-1'], ['Landing', '-1']] as const) {
     await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('5')
     await page.locator(`#performance-${phase.toLowerCase()}-slope`).fill(slope)
     const result = perf.getByRole('region', { name: `${phase} corrected distances` })
     await expect(result).toContainText('partially corrected distances')
-    await expect(result.locator('.comparison')).toContainText('Comparison uses partially corrected distances')
-    await expect(result.locator('.comparison')).toContainText('Runway comparison unavailable')
-    await expect(result.locator('.comparison')).not.toContainText('Fits declared runway')
-    await expect(result.locator('.comparison')).toContainText('Do not use this comparison for runway assessment')
+    if (phase === 'Takeoff') {
+      await expect(result.locator('.comparison')).toContainText('Required vs declared distance')
+      await expect(result.locator('.comparison')).toContainText('headwind not credited')
+    } else {
+      await expect(result.locator('.comparison')).toContainText('Comparison withheld')
+      await expect(result.locator('.comparison')).toContainText('slope correction missing')
+      await expect(result.locator('.comparison')).not.toContainText('Required vs declared distance')
+    }
     await expect(result).toContainText('Wind component 5 kt was not applied')
     await expect(result).toContainText(`Runway slope ${slope} % was not applied`)
   }

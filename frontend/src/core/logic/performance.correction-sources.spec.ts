@@ -281,8 +281,8 @@ describe('profile facts and basis key', () => {
 
 describe('classifyOmittedCorrection', () => {
   const paved = { type: 'paved', condition: 'dry' } as const
-  const ctx = (over: Partial<{ headwindKt: number; slopePercent: number; surface: { type: 'paved' | 'grass' | 'unpaved'; condition: string } }> = {}) =>
-    ({ headwindKt: 0, slopePercent: 0, surface: paved, ...over }) as Parameters<typeof classifyOmittedCorrection>[1]
+  const ctx = (over: Partial<{ operation: 'takeoff' | 'landing'; headwindKt: number; slopePercent: number; surface: { type: 'paved' | 'grass' | 'unpaved'; condition: string } }> = {}) =>
+    ({ operation: 'takeoff', headwindKt: 0, slopePercent: 0, surface: paved, ...over }) as Parameters<typeof classifyOmittedCorrection>[1]
 
   it.each([
     ['wind', { headwindKt: 11 }, 'conservative-omission'],
@@ -291,6 +291,9 @@ describe('classifyOmittedCorrection', () => {
     ['slope', { slopePercent: -1 }, 'conservative-omission'],
     ['slope', { slopePercent: 0 }, 'applied'],
     ['slope', { slopePercent: 1 }, 'blocking-omission'],
+    ['slope', { operation: 'landing', slopePercent: 1 }, 'conservative-omission'],
+    ['slope', { operation: 'landing', slopePercent: -1 }, 'blocking-omission'],
+    ['slope', { operation: 'landing', slopePercent: 0 }, 'applied'],
     ['surface', {}, 'conservative-omission'],
     ['surface', { surface: { type: 'paved', condition: 'wet' } }, 'blocking-omission'],
     ['surface', { surface: { type: 'grass', condition: 'dry-short-grass' } }, 'blocking-omission'],

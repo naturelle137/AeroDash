@@ -176,6 +176,14 @@ When calculating performance, the system shall report the safety margin as `100 
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/performance.safety-factor.spec.ts`.
 
+### REQ-PF-096: Required versus declared distance with uncredited benefits
+
+While no omitted correction is a blocking omission, the system shall show the required distance, the declared available distance and their difference and shall name each uncredited benefit, without fit or verdict wording.
+
+If a tailwind, an unfavourable slope or a wet, contaminated or unpaved surface lacks a correction source, then the system shall withhold a sufficient comparison and name the missing correction and where to enter it.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/performance.correction-sources.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
+
 ### REQ-PF-027: Extrapolation penalty
 
 If worse conditions exceed a positive POH axis maximum by at most 10%, then the system shall apply a single 20% distance penalty to the clamped boundary distance.

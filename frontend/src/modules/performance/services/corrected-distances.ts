@@ -65,16 +65,16 @@ export type RunwayComparison = {
 /** One text line of required, declared and difference; empty when no comparison is shown. */
 export function comparisonLine(c: RunwayComparison): string {
   if (c.status === 'unavailable') return ''
-  return `Required ${c.required} · ${c.availableLabel} ${c.available} · difference ${c.difference ?? c.margin}${c.uncredited?.length ? `; ${c.uncredited.join(', ')}` : ''}.`
+  return `Required ${c.required} · ${c.availableLabel} ${c.available} · difference ${c.margin}${c.uncredited?.length ? `; ${c.uncredited.join(', ')}` : ''}.`
 }
 
 /** Where the pilot supplies a correction whose omission blocks the comparison. */
 const BLOCKING_HINT: Record<CorrectionKind, (headwindKt: number) => string> = {
   wind: (kt) => kt < 0 ? 'tailwind correction missing — enter the POH tailwind correction as a manual wind multiplier or additive correction with its source' : 'wind correction missing — enter the POH wind correction with its source',
-  slope: () => 'uphill slope correction missing — enter the POH slope correction as a manual slope multiplier or additive correction with its source',
+  slope: () => 'slope correction missing — enter the POH slope correction as a manual slope multiplier or additive correction with its source',
   surface: () => 'surface correction missing — enter the POH surface correction for the saved runway surface with its source',
 }
-const UNCREDITED_LABEL: Record<CorrectionKind, string> = { wind: 'headwind not credited', slope: 'downhill not credited', surface: 'dry paved surface not credited' }
+const UNCREDITED_LABEL: Record<CorrectionKind, string> = { wind: 'headwind not credited', slope: 'favourable slope not credited', surface: 'dry paved surface not credited' }
 
 /** Declared available distances in metres, already rounded down so a margin is never overstated. */
 export type AvailableDistancesM = { readonly tora: number; readonly lda: number; readonly toda?: number }
@@ -241,7 +241,7 @@ export function presentCorrectedOperation(
   const sourceId = estimating ? 'fsm' : selected?.id ?? ''
   const comparison = compareWithRunway(operation, Math.ceil(result.distanceOver50ft * factor), Math.ceil(result.groundRoll * factor), available, lengthUnit)
   const missing = rows.filter((row) => !manual.includes(row) && !fsm.includes(row) && !(row.correction === 'wind' && pilotWind) && !(row.correction === 'surface' && pilotSurface) && !(row.correction === 'slope' && pilotSlope) && (row.correction !== 'wind' || headwindKt < 0 || !estimating)).map((row) => row.correction)
-  const omissionContext = { headwindKt, slopePercent, surface: runway.surface }
+  const omissionContext = { operation, headwindKt, slopePercent, surface: runway.surface }
   const notCreditedKinds = new Set<CorrectionKind>(result.notCredited.map((item) => item === 'headwind' ? 'wind' : 'slope'))
   const outcomes = [...missing.filter((kind) => !notCreditedKinds.has(kind)).map((kind) => [kind, classifyOmittedCorrection(kind, omissionContext)] as const), ...[...notCreditedKinds].map((kind) => [kind, 'conservative-omission' as const] as const)]
   const omissions = outcomes.filter(([, outcome]) => outcome !== 'applied')
