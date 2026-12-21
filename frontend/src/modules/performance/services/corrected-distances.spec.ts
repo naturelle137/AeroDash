@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { testPohAircraft } from '../../../../tests/fixtures/poh-aircraft'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { usePerformanceStep, type PerformanceStepContext } from '../composables/performance-step'
 import { comparisonLine, type CorrectedOperationPresentation } from './corrected-distances'
 
@@ -35,6 +36,29 @@ function setup(registration?: string, surface: 'paved' | 'unpaved' | 'grass' = '
 const corrected = (step: ReturnType<typeof setup>['step'], index: number) => step.presentation.value.corrected[index]!
 
 describe('corrected distances in the performance step', () => {
+  it('applies the derived tailwind independently to takeoff and landing distances', () => {
+    const effect = effectScope()
+    effect.run(() => {
+      const { step, runway } = setup()
+      runway.draft.heading = '180'
+      expect(runway.save()).toBe(true)
+      Object.assign(useWeatherInputsStore().wind, { windDirection: '360', windSpeed: '2', unit: 'kt' })
+      step.corrections.takeoff.slope = '0'
+      step.corrections.landing.slope = '0'
+      const tailwind = [corrected(step, 0), corrected(step, 1)]
+      step.corrections.takeoff.headwind = '0'
+      step.corrections.landing.headwind = '0'
+      const calm = [corrected(step, 0), corrected(step, 1)]
+      for (const index of [0, 1]) {
+        const adverse = tailwind[index]!
+        const baseline = calm[index]!
+        if (adverse.status !== 'applied' || baseline.status !== 'applied') throw new Error('expected corrected distances')
+        const number = (value: string) => Number.parseFloat(value.replaceAll(',', ''))
+        expect(number(adverse.rows[0]!.corrected) - number(baseline.rows[0]!.corrected)).toBe(index === 0 ? 30 : 26)
+      }
+    })
+    effect.stop()
+  })
   it.each(['takeoff', 'landing'] as const)('honours pilot ground correction order for %s', (operation) => {
     const effect = effectScope()
     effect.run(() => {
@@ -853,7 +877,7 @@ describe('corrected distances in the performance step', () => {
       if (landing.status !== 'applied') throw new Error('expected applied')
       expect(landing.notes.join(' ')).toContain('Headwind is not credited')
       expect(landing.notes.join(' ')).toContain('650 kg only')
-      expect(step.presentation.value.inputs).toContainEqual({ label: 'Landing headwind component', value: '10 kt' })
+      expect(step.presentation.value.inputs).toContainEqual({ label: 'Landing headwind component', value: '10 kt (pilot-entered override)' })
     })
     effect.stop()
   })

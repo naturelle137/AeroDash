@@ -47,10 +47,10 @@ const effective = computed<WindComponentInput>(() => ({
   variation: input.value.variation ?? '',
   variationDirection: input.value.variationDirection,
 }))
-const needsVariation = computed(() => runwayReference.value !== 'not-stated' && windReference.value !== 'not-stated' && runwayReference.value !== windReference.value)
+const needsVariation = computed(() => runwayReference.value === 'not-stated' || windReference.value === 'not-stated' || runwayReference.value !== windReference.value)
 // Heading or references that shape the components stay visible; only an untouched, blank set is folded away.
 const referencesActive = computed(() => !!(input.value.runwayHeading.trim() || runwayHeading.value || input.value.runwayReference !== 'not-stated' || input.value.windReference !== 'not-stated'
-  || needsVariation.value || errors.value.variation))
+  || errors.value.variation))
 // Flight Prep folds this panel away until a wind, a pilot entry or a notice exists; the standalone page keeps it open.
 const folded = computed(() => !!props.weatherOnPage)
 const windPresent = computed(() => wind.value.source !== 'none' || overridden.value || !!(input.value.runwayHeading.trim() || input.value.runwayReference !== 'not-stated' || input.value.windReference !== 'not-stated')
@@ -140,7 +140,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
     <InfoPopover term="windComponents" />
     <InputHelp label="Wind components">Enter the runway heading, and the wind you obtained from an
       official source in Weather or as an override here. Declare the reference (true or magnetic) of both. Retrieved METAR, TAF and model wind is true. The runway
-      heading is not derived from the designator, and nothing here changes performance results. Computed from your entries; headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</InputHelp>
+      heading is not derived from the designator. Performance uses conservative wind components with a reference uncertainty bound. The advisory comparison below rounds headwind down and tailwind and crosswind up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</InputHelp>
     </div>
     <p><strong>{{ wind.source === 'metar' ? 'Retrieved and unverified' : 'User-entered' }} — advisory only.</strong></p>
     <AdvancedSection summary="Runway heading and references" :active="referencesActive">
@@ -165,6 +165,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
       </div>
       <div v-if="needsVariation" class="field">
         <div class="help-head"><label for="wind-variation">Magnetic variation (°, pilot-entered, unverified)</label> <InfoPopover term="magneticVariation" /></div>
+        <p class="hint">For performance, this magnitude bounds the reference uncertainty on both sides. If blank, the default is ±180°; it is not a local variation.</p>
         <input id="wind-variation" v-model="input.variation" type="text" inputmode="decimal" autocomplete="off" :aria-invalid="!!errors.variation" :aria-describedby="errors.variation ? 'wind-variation-error' : undefined" />
         <div class="help-head"><label for="wind-variation-direction">Variation direction</label> <InfoPopover term="variationDirection" /></div>
         <select id="wind-variation-direction" v-model="directionModel">
