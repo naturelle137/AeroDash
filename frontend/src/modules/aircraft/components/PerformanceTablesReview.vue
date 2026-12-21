@@ -32,8 +32,8 @@ function normalizedPoints(table: Table) {
     <summary>Review imported performance tables</summary>
     <p>Compare every point and table condition against the applicable POH/AFM before verifying.
       Verification records your review; it does not certify the data.</p>
-    <p v-if="!profile.performanceProfiles?.length">No performance tables supplied. Export this profile,
-      add sourced performanceProfiles to the JSON and import it as a new Draft.</p>
+    <p v-if="!profile.performanceProfiles?.length">No performance tables supplied. Enter them in the aircraft
+      editor under “Performance Tables”, or import an exchange JSON with sourced performanceProfiles as a new Draft.</p>
     <div v-if="profile.performanceProfiles?.length" class="review-help">
       <p>Flight phases <InfoPopover term="fleetTablePhase" /></p>
       <p>Source and normalized points <InfoPopover term="fleetTablePoints" /></p>

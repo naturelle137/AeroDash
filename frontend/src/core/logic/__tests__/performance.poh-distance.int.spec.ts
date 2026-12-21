@@ -13,7 +13,7 @@
  */
 
 
-import { CURRENT_PROFILE_SCHEMA_VERSION } from '../profile-migrations'
+import { CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
 import { describe, it, expect } from 'vitest'
 import {
   migrateProfileDocument,

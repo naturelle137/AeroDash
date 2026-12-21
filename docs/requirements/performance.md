@@ -555,6 +555,12 @@ When both a pilot-entered wind correction and a pilot-entered surface or slope c
 
 **Status:** Implemented with unverified applicability and partial-result restrictions. Surface and slope corrections still change ground roll only. Test: `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
 
+### REQ-PF-103: Profile POH corrections
+
+When a Verified aircraft profile with a valid sign-off holds POH wind, surface or slope corrections for an operation, the system shall apply them as the aircraft-manual source and cite each rule's page or section on the corrected distances without per-flight factor entry.
+
+**Status:** Implemented. Contract: [profile POH corrections](../architecture/performance-correction-sources.md#profile-poh-corrections). Tests: `frontend/src/core/logic/performance.poh-corrections.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.poh.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/poh-corrections.feature`.
+
 ### REQ-PF-090: Decimal comma in numeric entries
 
 When a Performance or shared Weather numeric entry contains one decimal comma or one decimal point, the system shall treat both as the same value; if it contains more than one separator or both kinds, the system shall reject it.

@@ -124,6 +124,8 @@ async function createAircraftWithWizard(page: Page, registration: string) {
   await row.getByLabel(/^Arm(?: \([^)]+\))?$/).blur()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
+  // Performance tables step: optional, skipped here.
+  await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Save as Draft' }).click()
 }
 

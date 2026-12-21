@@ -55,6 +55,7 @@ The top-level aggregate root. One IndexedDB record = one `AircraftProfile`.
 | `passengerProfiles`         | `PassengerProfile[]`      |    No    | Standard passenger weight profiles (M3).          |
 | `status`                    | `'draft' \| 'verified'`   |    No    | Profile verification state (defaults to `draft`). |
 | `schemaVersion`             | `number`                  |    No    | Schema version, currently `4` (defaults to `4`).  |
+| `performanceCorrections`    | `PerformanceCorrections`  |    No    | POH wind, surface and slope corrections per phase (v4). |
 
 ### 3.2 WeighingReport
 
@@ -232,6 +233,7 @@ status and provenance; it never binds these strings to authenticated subjects.
 Non-string, non-null owners fail validation. Future versions remain unreadable;
 records rejected on read remain stored for recovery. A normal later save persists
 v3; reads alone do not rewrite existing v2 database records.
+Version 4 adds the optional `performanceCorrections`; the 3 → 4 step only stamps the version, so a profile without corrections stays valid and states none.
 
 Single and fleet imports retain nullable/legacy owners, assign new profile IDs,
 force draft status and discard old verification as before. Export/reload retains

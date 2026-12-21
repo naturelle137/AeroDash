@@ -368,7 +368,7 @@ describe('persisted legacy lookup fuel correction', () => {
 
 
 describe('nullable owner persistence and exchange', () => {
-  it.each([0, 1, 2, 3])('reads version %s without writeback and round-trips owners through exchange', async (schemaVersion) => {
+  it.each([0, 1, 2, 3, 4])('reads version %s without writeback and round-trips owners through exchange', async (schemaVersion) => {
     const { importProfileFromJson, exportProfileToJson } = await import('../services/profile.import')
     for (const ownerId of [undefined, null, '  legacy-owner  ']) {
       const raw = { ...buildProfile(), schemaVersion, ownerId }

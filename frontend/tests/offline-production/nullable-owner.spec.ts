@@ -65,6 +65,7 @@ test('ownerless wizard creation and legacy exchange persist through cached offli
   await page.getByRole('button', { name: 'Continue →', exact: true }).click()
   await page.getByRole('button', { name: 'Continue →', exact: true }).click()
   await page.getByRole('button', { name: 'Continue →', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue →', exact: true }).click()
   await page.getByRole('button', { name: 'Save as Draft', exact: true }).click()
   await page.getByRole('dialog', { name: 'Aircraft saved as draft' }).getByRole('button', { name: 'Back to Fleet', exact: true }).click()
   await expect(page.locator('.profile-item')).toContainText('D-NULL')
