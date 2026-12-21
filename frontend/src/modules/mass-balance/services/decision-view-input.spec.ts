@@ -14,7 +14,7 @@ const result = (violations: MathCoreResult['violations'] = []): MathCoreResult =
 const ready = (massKg: number) => ({ status: 'ready' as const, massKg, origin: 'x' })
 const applied = (operation: 'takeoff' | 'landing', partial = false): CorrectedOperationPresentation => ({
   operation, title: operation, status: 'applied', source: 's', partial, finalM: { groundRoll: 300, distanceOver50ft: 480 }, rows: [], notes: [],
-  safetyFactor: '1.25 (x)', safetyFactorWarning: null, comparison: { status: 'sufficient', availableLabel: 'TORA', required: '', available: '', margin: '', summary: '' },
+  safetyFactor: '1.25 (x)', safetyFactorWarning: null, comparison: { status: 'sufficient', availableLabel: 'TORA', required: '', available: '', margin: '', summary: '', difference: '', uncredited: [] },
 })
 const fuel = (over: Partial<FuelContext> = {}): FuelContext => ({
   usableKg: 80, method: 'duration', requiredKg: 60, reserveMinutes: 30,
