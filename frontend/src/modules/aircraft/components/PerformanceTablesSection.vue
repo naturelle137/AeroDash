@@ -216,7 +216,7 @@ function clearTable(phase: PerformancePhase): void {
 .perf-table > summary { cursor: pointer; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; justify-content: space-between; }
 .perf-title { font-weight: 600; }
 .perf-status { font-size: .8125rem; }
-.perf-status--invalid { color: var(--color-danger, #b91c1c); font-weight: 600; }
+.perf-status--invalid { color: var(--color-critical, #b91c1c); font-weight: 600; }
 .unit-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin: .5rem 0; }
 .field { display: flex; flex-direction: column; gap: .25rem; font-size: .875rem; margin-bottom: .5rem; min-width: 0; }
 .check { display: flex; align-items: center; gap: .5rem; min-height: 44px; font-size: .875rem; }
@@ -235,7 +235,7 @@ function clearTable(phase: PerformancePhase): void {
 .grid-scroll td input { width: 5.5rem; }
 .paste summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .paste textarea { width: 100%; font-family: monospace; }
-.field-error { color: var(--color-danger, #b91c1c); font-size: .875rem; }
+.field-error { color: var(--color-critical, #b91c1c); font-size: .875rem; }
 .field-error p, .perf-warning p { margin: 0; }
 .perf-warning { font-size: .875rem; border-left: 4px solid var(--color-warning, #b45309); padding-left: .5rem; margin: .5rem 0; }
 @media (max-width: 640px) { .unit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
