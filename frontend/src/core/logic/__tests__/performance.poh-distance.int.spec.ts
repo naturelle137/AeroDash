@@ -13,6 +13,7 @@
  */
 
 
+import { CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
 import { describe, it, expect } from 'vitest'
 import {
   migrateProfileDocument,
@@ -135,7 +136,7 @@ describe('integration: raw doc → migration → POH distance computation', () =
     const raw = rawDocument('verified')
     delete (raw as { schemaVersion?: number }).schemaVersion
     const out = expectMigrated(migrateProfileDocument(raw))
-    expect(out.profile.schemaVersion).toBe(3)
+    expect(out.profile.schemaVersion).toBe(CURRENT_PROFILE_SCHEMA_VERSION)
     const result = computePohDistances(out.profile, conditions(925, 1000, 10))
     expect(result.status).toBe('success')
   })

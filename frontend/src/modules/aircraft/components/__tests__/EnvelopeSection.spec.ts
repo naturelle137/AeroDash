@@ -159,3 +159,20 @@ describe('EnvelopeSection — graph type', () => {
     expect(lastEmit[0]?.graphType).toBe('moment')
   })
 })
+
+describe('EnvelopeSection — maximum landing mass', () => {
+  it('offers an optional MLM field that stays empty without a stored value', () => {
+    const wrapper = mount(EnvelopeSection, { props: { modelValue: [makeCategory()], sectionId: 'test' } })
+    const field = wrapper.get('#test-mlm-0')
+    expect((field.element as HTMLInputElement).value).toBe('')
+    expect(wrapper.text()).toContain('MLM (Maximum Landing Mass)')
+  })
+  it('stores the typed MLM and clears it back to null', async () => {
+    const wrapper = mount(EnvelopeSection, { props: { modelValue: [makeCategory()], sectionId: 'test' } })
+    await wrapper.get('#test-mlm-0').setValue('600')
+    await wrapper.get('#test-mlm-0').trigger('blur')
+    const events = wrapper.emitted('update:modelValue')!
+    const emitted = events[events.length - 1]![0] as AircraftProfileCertificationCategory[]
+    expect(emitted[0]!.maxLandingMass).toBe(600)
+  })
+})

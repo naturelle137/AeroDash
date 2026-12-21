@@ -83,6 +83,30 @@ export const MAX_DECLARED_SLOPE_PERCENT = 20
 export const SLOPE_DIRECTIONS = ['up', 'down'] as const
 export type SlopeDirection = (typeof SLOPE_DIRECTIONS)[number]
 
+export const OBSTACLE_LENGTH_UNITS = ['ft', 'm'] as const
+/** Height is stated either above the aerodrome elevation or above mean sea level; the pilot says which. */
+export const OBSTACLE_HEIGHT_REFERENCES = ['aerodrome', 'amsl'] as const
+export type ObstacleHeightReference = (typeof OBSTACLE_HEIGHT_REFERENCES)[number]
+export const MAX_RUNWAY_OBSTACLES = 20
+export const MAX_OBSTACLE_DESCRIPTION_LENGTH = 80
+const OBSTACLE_ID = /^[A-Za-z0-9_-]{1,64}$/
+
+/** One obstacle row of the form; text only, so an empty field can never become zero. */
+export type ObstacleDraft = {
+  /** Stable row key; never shown. */
+  id: string
+  description: string
+  height: string
+  heightUnit: string
+  heightReference: string
+  /** Distance from the end of TODA (TORA when no TODA is declared) in the take-off direction. */
+  distance: string
+  distanceUnit: string
+  source: string
+}
+export type ObstacleField = Exclude<keyof ObstacleDraft, 'id'>
+export type ObstacleErrors = Record<string, Partial<Record<ObstacleField, string>>>
+
 /** Raw form state: every field is text so an empty field can never become zero. */
 export type ManualRunwayDraft = {
   /** ICAO location indicator, four letters A–Z; blank only while `noIcao` is chosen. */
@@ -120,16 +144,18 @@ export type ManualRunwayDraft = {
   source: string
   effectiveDate: string
   expiryDate: string
+  /** Pilot-declared climb-out obstacles; each row is complete or the runway is not saved. */
+  obstacles: ObstacleDraft[]
 }
 export type ManualRunwayField = keyof ManualRunwayDraft
 
 export const EMPTY_MANUAL_RUNWAY_DRAFT: Readonly<ManualRunwayDraft> = Object.freeze({
   icao: '', noIcao: false, airportName: '', designator: '', heading: '', tora: '', toraUnit: '', lda: '', ldaUnit: '', toda: '', todaUnit: '', asda: '', asdaUnit: '', slope: '', slopeDirection: '',
-  fieldElevation: '', fieldElevationUnit: '', surfaceType: '', surfaceCondition: '', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '',
+  fieldElevation: '', fieldElevationUnit: '', surfaceType: '', surfaceCondition: '', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '', obstacles: Object.freeze([]) as unknown as ObstacleDraft[],
 })
 
 export function hasManualRunwayDraftContent(draft: ManualRunwayDraft): boolean {
-  return draft.noIcao || (['icao', 'airportName', 'designator', 'heading', 'tora', 'lda', 'toda', 'asda', 'slope', 'slopeDirection', 'fieldElevation', 'surfaceType', 'surfaceCondition', 'surfaceDepthCm', 'snowType', 'source', 'effectiveDate', 'expiryDate'] as const).some((field) => draft[field].trim() !== '')
+  return draft.noIcao || draft.obstacles.length > 0 || (['icao', 'airportName', 'designator', 'heading', 'tora', 'lda', 'toda', 'asda', 'slope', 'slopeDirection', 'fieldElevation', 'surfaceType', 'surfaceCondition', 'surfaceDepthCm', 'snowType', 'source', 'effectiveDate', 'expiryDate'] as const).some((field) => draft[field].trim() !== '')
 }
 
 /** Control characters are never part of a runway or aerodrome identity. */
@@ -149,6 +175,22 @@ const positiveDistance = z.object({
 }).strict()
 
 const date = z.iso.date()
+
+const obstacleDistance = z.object({ value: z.number().finite().positive(), unit: z.enum(OBSTACLE_LENGTH_UNITS) }).strict()
+export const RunwayObstacleSchema = z.object({
+  id: z.string().regex(OBSTACLE_ID),
+  description: identity(MAX_OBSTACLE_DESCRIPTION_LENGTH),
+  height: obstacleDistance.extend({ reference: z.enum(OBSTACLE_HEIGHT_REFERENCES) }).strict(),
+  distance: obstacleDistance,
+  source: identity(200).optional(),
+}).strict()
+export type RunwayObstacle = {
+  id: string
+  description: string
+  height: { value: number; unit: 'ft' | 'm'; reference: ObstacleHeightReference }
+  distance: { value: number; unit: 'ft' | 'm' }
+  source?: string
+}
 
 const runwayShape = z.object({
   aerodrome: identity(MAX_AERODROME_LENGTH),
@@ -170,6 +212,7 @@ const runwayShape = z.object({
   source: identity(200).optional(),
   effectiveDate: date.optional(),
   expiryDate: date.optional(),
+  obstacles: z.array(RunwayObstacleSchema).min(1).max(MAX_RUNWAY_OBSTACLES).refine((list) => new Set(list.map((item) => item.id)).size === list.length, { message: 'Obstacle ids must be unique.' }).optional(),
   surface: z.object({
     type: z.enum(SURFACE_TYPES),
     condition: z.string(),
@@ -215,6 +258,8 @@ export type ManualRunway = {
   source?: string
   effectiveDate?: string
   expiryDate?: string
+  /** Pilot-declared climb-out obstacles for the take-off direction; absent when none are declared. Unverified. */
+  obstacles?: RunwayObstacle[]
   tora: { value: number; unit: RunwayLengthUnit }
   lda: { value: number; unit: RunwayLengthUnit }
   /** Declared take-off distance available (clearway included); absent when not declared. */
@@ -233,7 +278,9 @@ const UNDECLARED_IN_V3 = { airportName: true, asda: true, slope: true } as const
 const LEGACY_RUNWAY_RECORD_VERSION = 6 as const
 export const RUNWAY_VERIFY_FIELDS = ['tora', 'lda', 'toda', 'asda', 'heading', 'slope', 'fieldElevation', 'surface'] as const
 export type RunwayVerifyField = typeof RUNWAY_VERIFY_FIELDS[number]
-export const MANUAL_RUNWAY_RECORD_VERSION = 7 as const
+export const MANUAL_RUNWAY_RECORD_VERSION = 8 as const
+/** Version 7 had no obstacles; the record is otherwise identical to version 8. */
+const PREVIOUS_RUNWAY_RECORD_VERSION = 7 as const
 const RecordV6Schema = z.object({
   schemaVersion: z.literal(LEGACY_RUNWAY_RECORD_VERSION),
   savedAt: z.iso.datetime(),
@@ -258,7 +305,7 @@ export type ManualRunwayRecord = {
 
 export type ManualRunwayValidation =
   | { status: 'valid'; runway: ManualRunway }
-  | { status: 'invalid'; errors: Partial<Record<ManualRunwayField, string>> }
+  | { status: 'invalid'; errors: Partial<Record<ManualRunwayField, string>>; obstacleErrors: ObstacleErrors }
 
 const parseDecimal = parseDecimalNumber
 
@@ -268,6 +315,38 @@ function isUnit<T extends string>(units: readonly T[], value: string): value is 
 
 function isSurfaceType(value: string): value is SurfaceType {
   return isUnit(SURFACE_TYPES, value)
+}
+
+/** Validate every obstacle row; a blank or invalid field rejects the row, never becomes a default. */
+export function validateObstacleDrafts(rows: readonly ObstacleDraft[]): { obstacles: RunwayObstacle[]; errors: ObstacleErrors } {
+  const errors: ObstacleErrors = {}
+  const obstacles: RunwayObstacle[] = []
+  for (const row of rows) {
+    const rowErrors: Partial<Record<ObstacleField, string>> = {}
+    const description = row.description.trim()
+    if (!isIdentity(description, MAX_OBSTACLE_DESCRIPTION_LENGTH)) rowErrors.description = `Describe the obstacle (1–${MAX_OBSTACLE_DESCRIPTION_LENGTH} characters).`
+    const measure = (field: 'height' | 'distance', unitField: 'heightUnit' | 'distanceUnit', label: string) => {
+      const value = parseDecimal(row[field], true)
+      if (value === null) rowErrors[field] = ambiguousCommaMessage(row[field], label.toLowerCase()) ?? `Enter the ${label.toLowerCase()} as a decimal number.`
+      else if (value <= 0) rowErrors[field] = `${label} must be greater than zero.`
+      if (!isUnit(OBSTACLE_LENGTH_UNITS, row[unitField])) rowErrors[unitField] = `Select the ${label.toLowerCase()} unit (ft or m).`
+      return value
+    }
+    const height = measure('height', 'heightUnit', 'Obstacle height')
+    if (!isUnit(OBSTACLE_HEIGHT_REFERENCES, row.heightReference)) rowErrors.heightReference = 'Select what the height is measured from: aerodrome elevation or mean sea level.'
+    const distance = measure('distance', 'distanceUnit', 'Obstacle distance')
+    const source = row.source.trim()
+    if (source && !isIdentity(source, 200)) rowErrors.source = 'Enter a source reference of at most 200 characters without control characters.'
+    if (Object.keys(rowErrors).length) { errors[row.id] = rowErrors; continue }
+    obstacles.push({
+      id: row.id,
+      description,
+      height: { value: height!, unit: row.heightUnit as 'ft' | 'm', reference: row.heightReference as ObstacleHeightReference },
+      distance: { value: distance!, unit: row.distanceUnit as 'ft' | 'm' },
+      ...(source ? { source } : {}),
+    })
+  }
+  return { obstacles, errors }
 }
 
 /** Validate every field and report all failures; never fill a missing value. */
@@ -358,7 +437,10 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
     if (draft[field] && !date.safeParse(draft[field]).success) errors[field] = 'Enter a valid date.'
   }
   if (draft.effectiveDate && draft.expiryDate && draft.effectiveDate > draft.expiryDate) errors.expiryDate = 'Expiry must not precede the effective date.'
-  if (Object.keys(errors).length) return { status: 'invalid', errors }
+  const obstacleResult = validateObstacleDrafts(draft.obstacles)
+  if (draft.obstacles.length > MAX_RUNWAY_OBSTACLES) errors.obstacles = `Save at most ${MAX_RUNWAY_OBSTACLES} obstacles per runway.`
+  else if (new Set(draft.obstacles.map((row) => row.id)).size !== draft.obstacles.length) errors.obstacles = 'Obstacle rows must be distinct.'
+  if (Object.keys(errors).length || Object.keys(obstacleResult.errors).length) return { status: 'invalid', errors, obstacleErrors: obstacleResult.errors }
   const runway = {
     aerodrome: draft.noIcao ? airportName : icao,
     ...(draft.noIcao ? {} : { icao }),
@@ -368,6 +450,7 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
     ...(source ? { source } : {}),
     ...(draft.effectiveDate ? { effectiveDate: draft.effectiveDate } : {}),
     ...(draft.expiryDate ? { expiryDate: draft.expiryDate } : {}),
+    ...(obstacleResult.obstacles.length ? { obstacles: obstacleResult.obstacles } : {}),
     tora: { value: tora!, unit: draft.toraUnit },
     lda: { value: lda!, unit: draft.ldaUnit },
     ...(toda !== null ? { toda: { value: toda, unit: draft.todaUnit } } : {}),
@@ -378,7 +461,7 @@ export function validateManualRunway(draft: ManualRunwayDraft): ManualRunwayVali
   }
   // The schema is the single persisted contract; validating here keeps both paths identical.
   const parsed = ManualRunwaySchema.safeParse(runway)
-  if (!parsed.success) return { status: 'invalid', errors: { icao: 'Runway inputs could not be validated.' } }
+  if (!parsed.success) return { status: 'invalid', errors: { icao: 'Runway inputs could not be validated.' }, obstacleErrors: {} }
   return { status: 'valid', runway: parsed.data as ManualRunway }
 }
 
@@ -394,6 +477,10 @@ export function draftFromManualRunway(runway: ManualRunway): ManualRunwayDraft {
     source: runway.source ?? '',
     effectiveDate: runway.effectiveDate ?? '',
     expiryDate: runway.expiryDate ?? '',
+    obstacles: (runway.obstacles ?? []).map((item) => ({
+      id: item.id, description: item.description, height: String(item.height.value), heightUnit: item.height.unit, heightReference: item.height.reference,
+      distance: String(item.distance.value), distanceUnit: item.distance.unit, source: item.source ?? '',
+    })),
     tora: String(runway.tora.value),
     toraUnit: runway.tora.unit,
     lda: String(runway.lda.value),
@@ -414,9 +501,18 @@ export function draftFromManualRunway(runway: ManualRunway): ManualRunwayDraft {
   }
 }
 
+function sameObstacles(a: readonly RunwayObstacle[] = [], b: readonly RunwayObstacle[] = []): boolean {
+  return a.length === b.length && a.every((item, index) => {
+    const other = b[index]!
+    return item.id === other.id && item.description === other.description && item.source === other.source
+      && item.height.value === other.height.value && item.height.unit === other.height.unit && item.height.reference === other.height.reference
+      && item.distance.value === other.distance.value && item.distance.unit === other.distance.unit
+  })
+}
+
 export function sameManualRunway(a: ManualRunway, b: ManualRunway): boolean {
   return a.aerodrome === b.aerodrome && a.icao === b.icao && a.needsReview === b.needsReview && a.designator === b.designator && a.heading === b.heading && a.airportName === b.airportName
-    && a.source === b.source && a.effectiveDate === b.effectiveDate && a.expiryDate === b.expiryDate
+    && a.source === b.source && a.effectiveDate === b.effectiveDate && a.expiryDate === b.expiryDate && sameObstacles(a.obstacles, b.obstacles)
     && a.tora.value === b.tora.value && a.tora.unit === b.tora.unit
     && a.lda.value === b.lda.value && a.lda.unit === b.lda.unit
     && a.toda?.value === b.toda?.value && a.toda?.unit === b.toda?.unit
@@ -550,7 +646,12 @@ export function recoverManualRunwayRecord(raw: string | null): ManualRunwayRecov
   if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === LEGACY_RUNWAY_RECORD_VERSION) {
     const legacy = RecordV6Schema.safeParse(value)
     if (!legacy.success) return { status: 'corrupt' }
-    value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION, runway: migrateAerodrome(legacy.data.runway) }
+    value = { ...legacy.data, schemaVersion: PREVIOUS_RUNWAY_RECORD_VERSION, runway: migrateAerodrome(legacy.data.runway) }
+  }
+  if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === PREVIOUS_RUNWAY_RECORD_VERSION) {
+    const legacy = RecordV6Schema.extend({ schemaVersion: z.literal(PREVIOUS_RUNWAY_RECORD_VERSION), runway: ManualRunwaySchema }).safeParse(value)
+    if (!legacy.success) return { status: 'corrupt' }
+    value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION }
   }
   const parsed = ManualRunwayRecordSchema.safeParse(value)
   if (parsed.success && parsed.data.verification && parsed.data.verification.savedAt !== parsed.data.savedAt) delete parsed.data.verification

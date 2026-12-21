@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
@@ -35,8 +35,6 @@ const cases: Case[] = [
   { field: 'pressureAltitude', selector: '#pa-direct', bad: '1,500', good: '1500', code: 'AMBIGUOUS', before: method('direct') },
   { field: 'qnh', selector: '#pa-qnh', bad: '500', good: '1013', code: 'OUT_OF_RANGE', before: pair('#pa-elevation', '100') },
   { field: 'fieldElevation', selector: '#pa-elevation', bad: '99999', good: '100', code: 'OUT_OF_RANGE', before: pair('#pa-qnh', '1013') },
-  { field: 'obstacle.height', selector: '#performance-obstacle-height', bad: '-5', good: '50', code: 'OUT_OF_RANGE', before: async (view) => { await view.get('#performance-obstacle-distance').setValue('500') } },
-  { field: 'obstacle.distance', selector: '#performance-obstacle-distance', bad: '0x10', good: '500', code: 'NOT_A_NUMBER', before: async (view) => { await view.get('#performance-obstacle-height').setValue('50') } },
   ...['takeoff', 'landing'].flatMap((operation): Case[] => [
     { field: `${operation}.headwind`, selector: `#performance-${operation}-headwind`, bad: 'abc', good: '-3', code: 'NOT_A_NUMBER' },
     { field: `${operation}.slope`, selector: `#performance-${operation}-slope`, bad: '100', good: '2', code: 'OUT_OF_RANGE' },
@@ -105,8 +103,10 @@ describe('performance entry validation notification', () => {
   })
 
   it('names a missing obstacle partner until the obstacle is cleared', async () => {
-    const { view, step } = render()
-    await view.get('#performance-obstacle-height').setValue('50')
+    const { step } = render()
+    // An earlier preparation can still carry a per-flight entry; it has no input, only a legacy row.
+    Object.assign(step.obstacle, { height: '50', distance: '' })
+    await nextTick()
     expect(notices()).toEqual(expected('performance.obstacle.distance (MISSING)'))
     Object.assign(step.obstacle, { height: '', distance: '' })
     expect(notices()).toEqual([])

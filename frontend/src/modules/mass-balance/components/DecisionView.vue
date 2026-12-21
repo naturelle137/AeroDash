@@ -1,0 +1,173 @@
+<script setup lang="ts">
+import type { DisplayBlock } from '../services/decision-view-format'
+
+defineProps<{ blocks: readonly DisplayBlock[] }>()
+
+/** Focuses the input a missing row names, or its section when the input has no id of its own. */
+function goTo(anchor: string): void {
+  const target = document.getElementById(anchor)
+  if (!target) return
+  target.scrollIntoView({ block: 'center' })
+  if (target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(target.tagName)) target.focus()
+}
+</script>
+
+<template>
+  <section class="decision-view" aria-labelledby="decision-view-heading" data-testid="decision-view">
+    <h2 id="decision-view-heading" class="decision-view__title">Decision view</h2>
+    <div class="decision-view__blocks">
+      <section
+        v-for="block in blocks"
+        :key="block.id"
+        class="decision-block"
+        :aria-labelledby="`decision-block-${block.id}`"
+        :data-testid="`decision-block-${block.id}`"
+      >
+        <h3 :id="`decision-block-${block.id}`" class="decision-block__title">{{ block.title }}</h3>
+        <p v-for="line in block.caption" :key="line" class="decision-block__caption">{{ line }}</p>
+        <ul class="decision-rows">
+          <li
+            v-for="row in block.rows"
+            :key="row.id"
+            class="decision-row"
+            :class="`decision-row--${row.state}`"
+            :data-testid="`decision-row-${block.id}-${row.id}`"
+            :data-state="row.state"
+          >
+            <span class="decision-row__label">{{ row.label }}</span>
+            <template v-if="row.state === 'ok' || row.state === 'failing'">
+              <span class="decision-row__value">{{ row.value }}</span>
+              <span class="decision-row__limit">{{ row.limit }}</span>
+              <span class="decision-row__difference">
+                <span v-if="row.state === 'failing'" aria-hidden="true">✕ </span>{{ row.difference }}
+              </span>
+            </template>
+            <template v-else-if="row.state === 'missing'">
+              <span class="decision-row__text">
+                <a :href="`#${row.input.anchor}`" @click.prevent="goTo(row.input.anchor)">{{ row.text }}</a>
+              </span>
+            </template>
+            <span v-else-if="row.state === 'statement-ok' || row.state === 'statement-failing'" class="decision-row__text">
+              <span v-if="row.state === 'statement-failing'" aria-hidden="true">✕ </span>{{ row.text }}
+            </span>
+          </li>
+        </ul>
+      </section>
+    </div>
+    <p class="decision-view__note">
+      Unverified data: values come from pilot entries, the aircraft profile and the saved runway. Check them against authoritative sources.
+    </p>
+  </section>
+</template>
+
+<style scoped>
+.decision-view {
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-5) var(--space-6);
+}
+
+.decision-view__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+}
+
+.decision-view__blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.decision-block {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-4);
+}
+
+.decision-block__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+}
+
+.decision-block__caption {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.decision-rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decision-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 var(--space-3);
+  padding: var(--space-2);
+  border-left: 4px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.decision-row__label {
+  font-weight: 600;
+}
+
+.decision-row__value {
+  font-variant-numeric: tabular-nums;
+}
+
+.decision-row__limit {
+  color: var(--color-text-secondary);
+}
+
+.decision-row--failing,
+.decision-row--statement-failing {
+  border-left-color: var(--color-critical);
+  background: color-mix(in srgb, var(--color-critical) 10%, transparent);
+}
+
+.decision-row--failing .decision-row__difference,
+.decision-row--statement-failing .decision-row__text {
+  color: var(--color-critical);
+  font-weight: 700;
+}
+
+.decision-row--missing .decision-row__text {
+  color: var(--color-text-secondary);
+}
+
+.decision-row--missing a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.decision-view__note {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+@media (min-width: 640px) {
+  .decision-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .decision-row__label {
+    grid-column: 1 / -1;
+  }
+}
+</style>

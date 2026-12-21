@@ -196,7 +196,7 @@ While the low-factor export warning is active, the system shall offer a confirma
 
 When a WARNING notification is active, the system shall render it as a dismissible alert or field indicator.
 
-**Status:** Implemented for the Mass & Balance banner. Dismissal is not stored and hides only that banner; a changed, or resolved and recurring, WARNING shows again; calculation, notifications list, export gate and summary are unchanged. Fuel & Endurance `WARN-FE-001`, `WARN-FE-003` and `WARN-FE-004` render as labelled dismissible alerts with the same rules, each dismissed separately; a changed shortfall, reserve deficit or aircraft shows the alert again, and the Briefing Pack still lists a dismissed warning. Performance `WARN-UI-001` renders as a field alert. Performance `WARN-PF-001` renders as a persistent field indicator at the obstacle entry without dismiss control (REQ-PF-009). `WARN-PF-002` (beside each operation's safety factor) and wind-limit `WARN-WX-001` (per exceeded limit) render as labelled dismissible alerts with the same rules; another aircraft or a changed exceeding wind shows them again, and the notification list, export gate and Briefing Pack are unchanged. `WARN-AC-002`, `WARN-FE-002`, `WARN-MB-005` and `WARN-UQ-001` render in the Mass & Balance banner; `WARN-AC-001` and `WARN-AC-002` render in the Fleet page alert. Tests: `frontend/src/modules/performance/services/corrected-distances.spec.ts`; `frontend/src/modules/performance/components/ManualWindComponentPanel.spec.ts`; `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`; `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts`; `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`; `frontend/src/modules/performance/views/PerformanceView.spec.ts`; `frontend/tests/e2e/features/phase-b-flight-preparation/severity-rendering.feature`.
+**Status:** Implemented for the Mass & Balance banner. Dismissal is not stored and hides only that banner; a changed, or resolved and recurring, WARNING shows again; calculation, export gate and decision view are unchanged. Fuel & Endurance `WARN-FE-001`, `WARN-FE-003` and `WARN-FE-004` render as labelled dismissible alerts with the same rules, each dismissed separately; a changed shortfall, reserve deficit or aircraft shows the alert again, and the Briefing Pack still lists a dismissed warning. Performance `WARN-UI-001` renders as a field alert. Performance `WARN-PF-001` renders as a persistent field indicator at the obstacle entry without dismiss control (REQ-PF-009). `WARN-PF-002` (beside each operation's safety factor) and wind-limit `WARN-WX-001` (per exceeded limit) render as labelled dismissible alerts with the same rules; another aircraft or a changed exceeding wind shows them again, and the export gate and Briefing Pack are unchanged. `WARN-AC-002`, `WARN-FE-002`, `WARN-MB-005` and `WARN-UQ-001` render in the Mass & Balance banner; `WARN-AC-001` and `WARN-AC-002` render in the Fleet page alert. Tests: `frontend/src/modules/performance/services/corrected-distances.spec.ts`; `frontend/src/modules/performance/components/ManualWindComponentPanel.spec.ts`; `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`; `frontend/src/modules/fuel-endurance/components/ElectricEnergyCard.int.spec.ts`; `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`; `frontend/src/modules/performance/views/PerformanceView.spec.ts`; `frontend/tests/e2e/features/phase-b-flight-preparation/severity-rendering.feature`.
 
 ### REQ-UI-031: Critical rendering
 
@@ -208,7 +208,7 @@ When a CRITICAL notification is active, the system shall render it as a blocking
 
 The system shall overlay the ZFM CG point on the loading chart.
 
-**Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (ZFM, TOM and LM markers).
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (ZFM, TOM and TE markers).
 
 ### REQ-UI-033: Burn-region overlay
 
@@ -258,11 +258,11 @@ The system shall overlay the takeoff CG point on the loading chart.
 
 **Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (TOM marker).
 
-### REQ-UI-041: Landing point overlay
+### REQ-UI-041: Tanks-empty point overlay
 
-The system shall overlay the landing CG point on the loading chart.
+The system shall overlay the tanks-empty CG point (TE, all usable fuel burned) on the loading chart.
 
-**Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (LM marker).
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts` (TE marker).
 
 ## Design References
 
@@ -358,24 +358,17 @@ When a pilot scrolls or focuses Flight Prep fields and active obstacle warnings 
 
 **Status:** Implemented. Tests: `obstacle-constraint.feature` (obstacle fields and warning), `mobile-input-visibility.feature` (390x844 and 375x667: Mass & Balance loading, fuel, performance, runway, pressure altitude, wind and weather inputs).
 
-### REQ-UI-058: Active preparation notifications
+### REQ-UI-058: Notifications in their sections
 
-The Flight Preparation view shall display current Mass & Balance, fuel/energy, Performance and wind-limit WARNING and CRITICAL notifications from shared preparation state.
-
-**Status:** Implemented. Tests: `frontend/tests/offline-production/live-warning-pack.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
-
-### REQ-UI-059: Unavailable assessments
-
-The Flight Preparation view shall identify unavailable assessments alongside the notification summary.
+The Flight Preparation view shall display each current WARNING and CRITICAL notification in the section of the module that raised it.
 
 **Status:** Implemented. Tests: `frontend/tests/offline-production/live-warning-pack.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
 
-### REQ-UI-060: Advisory summary
+### REQ-UI-060: Decision view is no approval
 
-The Flight Preparation view shall identify the notification summary as advisory and not a flight approval or suitability verdict.
+The Flight Preparation view shall present the decision view as paired values and not as a flight approval, verdict or pilot-limit check.
 
-**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
-
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/src/core/logic/decision-view.spec.ts`.
 
 ### REQ-UI-061: Unsaved aircraft edits
 
@@ -383,27 +376,15 @@ If the pilot leaves the aircraft editor with unsaved changes, then the system sh
 
 **Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/AircraftProfileEditorView.spec.ts`, `frontend/tests/e2e/features/phase-a-fleet-management/editor-unsaved-changes.feature`.
 
-### REQ-UI-062: No-Go overall status
+### REQ-UI-062: No overall status
 
-While a CRITICAL notification is displayed in the preparation summary, the Flight Preparation view shall show the overall status "No-Go" with highest active severity CRITICAL.
+The Flight Preparation view shall not show an overall flight status.
 
-**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
-
-### REQ-UI-063: Caution overall status
-
-While WARNING notifications and no CRITICAL notification are displayed in the preparation summary, the Flight Preparation view shall show the overall status "Caution" with highest active severity WARNING.
-
-**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
-
-### REQ-UI-064: No favourable verdict
-
-The Flight Preparation view shall never show a "Go" overall status.
-
-**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
+**Status:** Implemented. CRITICAL notifications remain in their sections. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
 
 ### REQ-UI-065: Unassessed wind limits
 
-While the selected aircraft has stored wind limits and the wind components or an entered gust cannot be computed, the Flight Preparation view shall list "Wind limits" as an unavailable assessment.
+While the selected aircraft has stored wind limits and the wind components or an entered gust cannot be computed, the Flight Preparation view shall list "Wind limits" as an unavailable assessment in the Performance section.
 
 **Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
 
@@ -462,3 +443,74 @@ The system shall offer access to the English and German user guide from the Home
 The system shall offer access to the English and German user guide from the About view.
 
 **Status:** Implemented. Tests: `frontend/src/views/__tests__/AboutView.spec.ts`, `frontend/tests/offline-production/help.spec.ts`.
+
+### REQ-UI-075: Flight section
+
+The system shall place a Flight section first in Flight Prep with planned date and time, a departure aerodrome with runway, a destination aerodrome with runway, an optional alternate and a local-flight toggle that sets the destination to the departure.
+
+The system shall offer the saved manual runways as the only aerodrome library and shall show each selected runway's declared elevation, bearing, distances and surface.
+
+Where no destination is chosen, the system shall treat the flight as local, and a preparation saved before the Flight section shall keep its saved runway as the departure.
+
+**Status:** Implemented. Tests: `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`, `frontend/src/modules/flight-plan/services/aerodrome-summary.spec.ts`, `frontend/tests/offline-production/flight-section.spec.ts`. The alternate is used only for its conditions; landing at the destination is REQ-PF-102.
+
+### REQ-UI-076: Aerodrome named on results
+
+The system shall name the aerodrome and runway in the title of each takeoff and landing result, on screen and in the Briefing Pack, while the flight has a destination other than the departure.
+
+**Status:** Implemented. Tests: `frontend/src/modules/performance/composables/performance-step.destination.spec.ts`, `frontend/tests/offline-production/destination-landing.spec.ts`.
+
+### REQ-UI-077: Decision view position
+
+The Flight Preparation view shall show the decision view with Load, Fuel and Runways blocks above the export and hand-over tools.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/decision-view.feature`.
+
+### REQ-UI-078: Load answers
+
+The decision view shall pair TOM with MTOM, the trip-arrival mass with MLM (MTOM when the profile states no MLM) and the CG at takeoff and at trip arrival with the forward and aft envelope limit at that mass.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/decision-view.spec.ts`, `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`.
+
+### REQ-UI-079: Burn path statement
+
+The decision view shall state whether the burn path to empty tanks stays inside the envelope.
+
+**Status:** Implemented for combustion aircraft whose takeoff CG lies inside the envelope. Tests: `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`.
+
+### REQ-UI-080: Fuel answer
+
+The decision view shall pair the usable fuel on board with trip plus reserve and name the reserve minutes and the surplus or shortfall in the unit the pilot entered.
+
+**Status:** Implemented for combustion aircraft; electric aircraft keep the energy plan in its section. Tests: `frontend/src/modules/mass-balance/services/decision-view-format.spec.ts`.
+
+### REQ-UI-081: Runway answers
+
+The decision view shall pair, for the saved runway, TOR with TORA, TOD with TODA (TORA without TODA), LD with LDA and LR with LDA, and name the runway, masses, pressure altitude, temperature, wind component, surface and safety factor.
+
+**Status:** Implemented. Rows read missing until corrected distances exist for the aircraft. Tests: `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`.
+
+### REQ-UI-082: Failing value
+
+If a decision-view value lies beyond its limit, then the decision view shall mark the row by colour and by text stating the exceedance or shortfall.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/services/decision-view-format.spec.ts`.
+
+### REQ-UI-083: Missing value
+
+If a decision-view row cannot be computed, then the decision view shall state "missing:" with the one input that supplies it and link to that input.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`.
+
+### REQ-UI-084: Tanks-empty label
+
+The system shall label the all-usable-fuel-burned point "tanks empty" and never "landing" or "LM".
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/mass-balance.logic.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts`.
+
+### REQ-UI-085: Optional maximum landing mass
+
+Where a certification category states a maximum landing mass, the system shall compare the trip-arrival mass with it, and shall never default one.
+
+**Status:** Implemented. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/src/core/logic/profile-migrations.spec.ts`, `frontend/src/modules/aircraft/components/__tests__/EnvelopeSection.spec.ts`.
+

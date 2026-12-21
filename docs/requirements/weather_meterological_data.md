@@ -74,7 +74,7 @@ The system shall label retrieved METAR, TAF and model wind directions as true wi
 
 ### REQ-WX-007e: Reference conversion
 
-Where the wind direction and runway heading have different declared references, the system shall convert the wind direction only with a pilot-entered variation in degrees east or west, labelled pilot-entered and unverified, and shall apply no built-in or default variation.
+Where the wind direction and runway heading have different declared references, the advisory comparison shall convert the wind direction only with a pilot-entered variation in degrees east or west, labelled pilot-entered and unverified.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/wind-components.spec.ts`.
 
@@ -98,7 +98,7 @@ If a wind or gust component exceeds a stored Demonstrated limit, then the system
 
 While the selected profile has a Limit or Demonstrated wind limit and the wind comparison is not valid, the system shall show a non-dismissible "Wind limits not checked" advisory in the Wind panel and state "Wind limits: not checked" in the briefing pack, each naming the missing or invalid runway heading, wind direction or wind speed.
 
-Manual steady wind is compared with stored total-wind, tailwind and crosswind values in knots. Pilot-entered gusts are also compared with stored maximum-gust values. Equality is not an exceedance. A METAR gust that is not below the mean wind and within the supported range is kept with the METAR wind, labelled retrieved and unverified, and compared the same way; a pilot-entered gust takes precedence; variable, calm or invalid groups offer no gust; gusts never enter performance corrections. Missing or invalid inputs do not imply safety, and the advisory clears when the comparison is valid; it has no new notification code and no export gate; pilot-entered gusts use the same direction and unit and are cleared when the effective steady wind direction, speed, unit or source changes.
+Manual steady wind is compared with stored total-wind, tailwind and crosswind values in knots. Pilot-entered gusts are also compared with stored maximum-gust values. Equality is not an exceedance. A METAR gust that is not below the mean wind and within the supported range is kept with the METAR wind, labelled retrieved and unverified, and compared the same way; a pilot-entered gust takes precedence; variable, calm or invalid groups offer no gust; gusts contribute to conservative tailwind and crosswind components used for performance corrections. Missing or invalid inputs do not imply safety, and the advisory clears when the comparison is valid; it has no new notification code and no export gate; pilot-entered gusts use the same direction and unit and are cleared when the effective steady wind direction, speed, unit or source changes.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/wind-limits.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature` (synthetic aircraft and inputs).
 
@@ -491,3 +491,14 @@ When an included report is replaced, discarded or becomes stale, the system shal
 The system shall keep retrieved METAR and TAF text out of the saved flight preparation draft and the JSON export.
 
 **Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`.
+
+### REQ-WX-099: Conditions once per aerodrome
+
+The system shall take temperature, QNH and wind once for each aerodrome of the flight (departure, destination and optional alternate), by METAR or TAF for its ICAO station or by manual entry.
+
+The system shall derive each aerodrome's pressure altitude from its own QNH and the elevation of its saved runway and its wind components from its own wind and runway bearing, using the conservative derivation of Performance.
+
+Where a departure runway is saved and no source is chosen, the system shall derive the takeoff pressure altitude from the departure QNH and elevation, and a QNH or elevation typed in Performance shall override them.
+
+**Status:** Implemented for entry, derived values and the takeoff pressure altitude; landing calculation at the destination is not yet part of Performance. Tests: `frontend/src/modules/flight-plan/services/aerodrome-summary.spec.ts`, `frontend/src/modules/performance/composables/pressure-altitude-input.int.spec.ts`, `frontend/tests/offline-production/flight-section.spec.ts`.
+

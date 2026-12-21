@@ -69,7 +69,7 @@ Given('the pilot opens Performance', async ({ page }) => {
 Given('the browser holds {word} manual runway data', async ({ page }, kind: string) => {
   const raw = kind === 'damaged'
     ? '{"schemaVersion":1,"runway":'
-    : JSON.stringify({ schemaVersion: 8, savedAt: '2026-11-12T10:00:00.000Z', runway: { aerodrome: 'TEST' } })
+    : JSON.stringify({ schemaVersion: 9, savedAt: '2026-11-12T10:00:00.000Z', runway: { aerodrome: 'TEST' } })
   await page.goto('/')
   await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, raw])
 })
@@ -171,10 +171,13 @@ Then('the runway form still holds LDA {string} in {string} and TORA {string} in 
 })
 
 Then('the field elevation is not used as pressure altitude', async ({ page }) => {
-  await expect(page.getByText('No method selected.')).toBeVisible()
+  // The saved runway supplies only the elevation; without QNH nothing is derived and no method is chosen for the pilot.
+  await expect(page.getByTestId('pa-automatic')).toContainText('Enter QNH for the departure in Weather')
+  await expect(page.getByLabel('Derived pressure altitude', { exact: true })).toHaveCount(0)
   await page.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await expect(page.getByLabel('Pressure altitude', { exact: true })).toHaveValue('')
   await page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
+  // Nothing was typed or copied into the elevation field; the departure runway fills it only as a placeholder.
   await expect(page.getByLabel('Pressure-altitude field elevation', { exact: true })).toHaveValue('')
 })
 

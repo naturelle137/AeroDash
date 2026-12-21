@@ -64,6 +64,17 @@ Rules live in `core/logic/performance.tecnam-s9-corrections.ts` (values in `TECN
 
 The supplied Ed. 2 Rev. 7 basic pages 5-7 to 5-14 and S4 pages 5W-7 to 5W-15 state the same corrections and in-service factors as S9. UK CAA Safety Sense 09 remains unsupported; FSM 3/75 is an estimate only (see below).
 
+## Profile POH corrections
+
+The pilot enters the aircraft manual's own corrections once, in the profile step **POH corrections**, per phase (take-off, landing): headwind and tailwind (percent per n kt), uphill and downhill slope (percent per n percent), and a percent per runway condition. Each rule acts on the ground roll or on the total distance and carries a mandatory page or section reference. Only entered conditions exist; additive metres per knot and other forms are not representable and are rejected by the schema (`performanceCorrections`, `core/adapters/aircraft.schema.ts`). AeroDash supplies no values.
+
+When the profile is Verified with a valid sign-off, `pohProfileCandidates` offers one aircraft-manual candidate per correction and operation that precedes built-in rule sets and generic estimates. A Draft, expired or source-changed profile offers none; editing returns the profile to Draft. `evaluatePohCorrections` (`core/logic/performance.poh-corrections.ts`) applies the rules:
+
+- Rules acting on the same distance combine multiplicatively; the POH order is not modelled and the result says so.
+- A ground-roll rule changes the roll and the total by the same amount. A total-distance rule scales the total only; the roll is then marked as not corrected by it, and with a TODA the TORA check is unavailable.
+- A condition without an entered rule is never "no correction": an absent tailwind, adverse slope or surface rule makes the result incomplete. Headwind, favourable slope (downhill take-off, uphill landing) and dry paved without a rule are uncredited and do not withhold the number.
+- Each corrected line cites the rule references. Per-flight pilot multipliers and additive corrections stay as overrides of the same kind.
+
 ## Invalidation
 
 The displayed assessment belongs to one profile snapshot, runway draft and saved record, and lookup
@@ -85,13 +96,18 @@ A signed additive correction in metres may replace the takeoff or landing slope 
 
 ## Runway comparison
 
-When a correction source is unavailable, independently identified manual corrections are applied, missing corrections are named, and the result is marked incomplete. The safety factor still applies; the incomplete result must not be used for runway assessment.
+When a correction source is unavailable, independently identified manual corrections are applied, missing corrections are named, and the result is marked incomplete. The safety factor still applies.
 
 The final distance over 50 ft (corrected distance × the selected safety factor, rounded up) is compared with the
 declared TODA when entered, otherwise TORA (take-off), or LDA (landing), all rounded down to 0.1 m. With a TODA
 the final ground roll must also fit TORA. Margin is `available - required` in metres and as `100 × margin / required`
 (REQ-PF-026). Insufficient length is shown as an alert; sufficient length is a comparison, not an operational approval.
-When a correction is omitted, a partially corrected result cannot assert a fit or a margin; an insufficient comparison remains critical.
+Each omitted correction is classified once (`classifyOmittedCorrection`): `applied` (nothing to correct), `conservative-omission`
+(a benefit that can only shorten the distance: headwind, favourable slope, dry paved surface) or `blocking-omission` (tailwind, an
+unfavourable slope, or a wet, contaminated or unpaved surface without a source). The comparison is computed unless a blocking omission
+exists; it then lists required, declared and difference and names each uncredited benefit, without fit or verdict wording. A blocking
+omission withholds a sufficient comparison and names the missing correction and where to enter it; an insufficient comparison remains
+critical in every case.
 
 ## Safety factor selection
 

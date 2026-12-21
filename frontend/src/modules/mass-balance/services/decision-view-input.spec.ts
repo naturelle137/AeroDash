@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest'
+import { buildDecisionViewInput, type DecisionContext, type FuelContext, type RunwayContext } from './decision-view-input'
+import type { CorrectedOperationPresentation } from '@/modules/performance/services/corrected-distances'
+import type { MathCoreResult } from '@/core/domain/mass-balance.math-types'
+
+const ENVELOPE = [
+  { armOrMoment: 0.8, mass: 500 }, { armOrMoment: 0.8, mass: 1000 }, { armOrMoment: 1.2, mass: 1000 }, { armOrMoment: 1.2, mass: 500 },
+]
+const point = { arm: 1, mass: 900, moment: 900 }
+const result = (violations: MathCoreResult['violations'] = []): MathCoreResult => ({
+  zeroFuelCenterOfGravityPoint: { arm: 1, mass: 800, moment: 800 }, takeoffCenterOfGravityPoint: point, landingCenterOfGravityPoint: { arm: 1, mass: 800, moment: 800 },
+  migrationPath: [], violations, success: true,
+})
+const ready = (massKg: number) => ({ status: 'ready' as const, massKg, origin: 'x' })
+const applied = (operation: 'takeoff' | 'landing', partial = false): CorrectedOperationPresentation => ({
+  operation, title: operation, status: 'applied', source: 's', partial, finalM: { groundRoll: 300, distanceOver50ft: 480 }, rows: [], notes: [],
+  safetyFactor: '1.25 (x)', safetyFactorWarning: null, comparison: { status: 'sufficient', availableLabel: 'TORA', required: '', available: '', margin: '', summary: '', difference: '', uncredited: [] },
+})
+const fuel = (over: Partial<FuelContext> = {}): FuelContext => ({
+  usableKg: 80, method: 'duration', requiredKg: 60, reserveMinutes: 30,
+  entries: { directTrip: '', consumption: '20', trip: '60', reserve: '30' }, arrivalOk: true, arrivalCgReason: null, ...over,
+})
+const runway = (over: Partial<RunwayContext> = {}): RunwayContext => ({
+  id: 'runway', title: 'Runway', caption: [], saved: true, availableM: { tora: 600, lda: 500 },
+  corrected: [applied('takeoff'), applied('landing')],
+  entries: { pressureAltitudeReady: true, temperature: '15', headwind: { takeoff: '0', landing: '0' }, slope: { takeoff: '0', landing: '0' } },
+  masses: { takeoff: ready(900), landing: ready(850) }, ...over,
+})
+const context = (over: Partial<DecisionContext> = {}): DecisionContext => ({
+  hasAircraft: true, electric: false, result: result(), takeoffSource: ready(900), landingSource: ready(850),
+  tripArrival: { massKg: 850, armM: 1, momentKgM: 850 }, arrivalMissing: { label: 'trip duration', anchor: 'fe-trip' },
+  limits: { mtomKg: 1000, mlmKg: null }, envelope: ENVELOPE, graphType: 'arm', fuel: fuel(), runways: [runway()], stationAnchor: 'station-0', ...over,
+})
+
+describe('buildDecisionViewInput', () => {
+  it('uses the trip arrival as the landing point, never the tanks-empty point', () => {
+    const { load } = buildDecisionViewInput(context())
+    expect(load.landing).toMatchObject({ status: 'ok', point: { massKg: 850 } })
+  })
+  it('names the trip input when there is no arrival', () => {
+    const { load } = buildDecisionViewInput(context({ tripArrival: null }))
+    expect(load.landing).toEqual({ status: 'missing', input: { label: 'trip duration', anchor: 'fe-trip' } })
+    expect(load.takeoff.status).toBe('ok')
+  })
+  it('keeps the takeoff mass for an electric aircraft, without burn path or fuel block', () => {
+    const input = buildDecisionViewInput(context({ electric: true, tripArrival: null }))
+    expect(input.load.landing).toEqual(input.load.takeoff)
+    expect(input.load.burnPathInside).toBeNull()
+    expect(input.fuel).toBeNull()
+  })
+  it('passes the profile MLM through and never invents one', () => {
+    expect(buildDecisionViewInput(context()).load.mlmKg).toBeNull()
+    expect(buildDecisionViewInput(context({ limits: { mtomKg: 1000, mlmKg: 850 } })).load.mlmKg).toBe(850)
+  })
+  it('reports the burn path from the migration violation and withholds it when takeoff is outside', () => {
+    expect(buildDecisionViewInput(context()).load.burnPathInside).toEqual({ status: 'ok', inside: true })
+    expect(buildDecisionViewInput(context({ result: result([{ type: 'CG_MIGRATION_EXCEEDED' }]) })).load.burnPathInside).toEqual({ status: 'ok', inside: false })
+    const outside = { ...point, arm: 0.5, moment: 450 }
+    const out = buildDecisionViewInput(context({ result: { ...result(), takeoffCenterOfGravityPoint: outside } }))
+    expect(out.load.burnPathInside).toMatchObject({ status: 'missing', input: { label: 'takeoff inside the envelope' } })
+  })
+  it('names the missing loading when the takeoff mass is unavailable', () => {
+    const input = buildDecisionViewInput(context({ takeoffSource: { status: 'unavailable', reason: 'r' } }))
+    expect(input.load.takeoff).toMatchObject({ status: 'missing', input: { label: 'loading', anchor: 'station-0' } })
+  })
+  it('requires explicit fuel entries one at a time, in entry order', () => {
+    const missing = (entries: Partial<FuelContext['entries']>) => buildDecisionViewInput(context({ fuel: fuel({ requiredKg: null, entries: { ...fuel().entries, ...entries } }) })).fuel!.required
+    expect(missing({ consumption: '' })).toMatchObject({ input: { label: 'average consumption', anchor: 'fe-consumption' } })
+    expect(missing({ trip: ' ' })).toMatchObject({ input: { label: 'trip duration', anchor: 'fe-trip' } })
+    expect(missing({ reserve: '' })).toMatchObject({ input: { label: 'reserve duration', anchor: 'fe-reserve' } })
+    expect(buildDecisionViewInput(context({ fuel: fuel({ requiredKg: null, method: '' }) })).fuel!.required).toMatchObject({ input: { anchor: 'fe-method' } })
+  })
+  it('takes the four runway distances from the final corrected values', () => {
+    const [block] = buildDecisionViewInput(context()).runways
+    expect(block).toMatchObject({ takeoffRoll: { distanceM: 300 }, takeoffDistance: { distanceM: 480 }, landingDistance: { distanceM: 480 }, landingRoll: { distanceM: 300 }, toda: null })
+  })
+  it('passes TODA only when the runway declares it', () => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway({ availableM: { tora: 600, lda: 500, toda: 650 } })] })).runways
+    expect(block!.toda).toEqual({ distanceM: 650 })
+  })
+  it.each([
+    ['no saved runway', { saved: false, availableM: null, corrected: [] }, 'saved runway'],
+    ['no pressure altitude', { corrected: [], entries: { ...runway().entries, pressureAltitudeReady: false } }, 'pressure altitude'],
+    ['no temperature', { corrected: [], entries: { ...runway().entries, temperature: ' ' } }, 'temperature'],
+    ['no takeoff wind', { corrected: [], entries: { ...runway().entries, headwind: { takeoff: '', landing: '0' } } }, 'takeoff wind component'],
+    ['no takeoff slope', { corrected: [], entries: { ...runway().entries, slope: { takeoff: '', landing: '0' } } }, 'takeoff runway slope'],
+  ])('names a single missing input for %s', (_name, over, label) => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway(over as Partial<RunwayContext>)] })).runways
+    expect(block!.takeoffRoll).toMatchObject({ status: 'missing', input: { label } })
+  })
+  it('names the landing wind component with its own input id', () => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway({ corrected: [], entries: { ...runway().entries, headwind: { takeoff: '0', landing: '' } } })] })).runways
+    expect(block!.landingRoll).toMatchObject({ input: { label: 'landing wind component', anchor: 'performance-landing-headwind' } })
+  })
+  it('reads a partially corrected result as missing, never as a number', () => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway({ corrected: [applied('takeoff', true), applied('landing')] })] })).runways
+    expect(block!.takeoffRoll.status).toBe('missing')
+    expect(block!.landingRoll.status).toBe('ok')
+  })
+  it('compares landing with the destination LDA when the flight lands elsewhere', () => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway({ destination: { ldaM: 900 } })] })).runways
+    expect(block!.lda).toEqual({ status: 'ok', distanceM: 900 })
+    expect(block!.tora).toEqual({ status: 'ok', distanceM: 600 })
+  })
+  it('names the destination runway LDA when the destination has none', () => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway({ destination: { ldaM: null } })] })).runways
+    expect(block!.lda).toMatchObject({ status: 'missing', input: { label: 'LDA of the destination runway' } })
+  })
+  it('names the destination aerodrome while a non-local flight has none', () => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway({ corrected: [], destination: { ldaM: null, unset: true } })] })).runways
+    expect(block!.lda).toMatchObject({ status: 'missing', input: { label: 'destination aerodrome', anchor: 'flight-destination' } })
+    expect(block!.landingRoll).toMatchObject({ status: 'missing', input: { label: 'destination aerodrome', anchor: 'flight-destination' } })
+    expect(block!.takeoffRoll.status).toBe('missing')
+  })
+  it('names the declared distance that is missing', () => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway({ availableM: null })] })).runways
+    expect(block!.tora).toMatchObject({ status: 'missing' })
+    expect(block!.lda).toMatchObject({ status: 'missing' })
+  })
+})

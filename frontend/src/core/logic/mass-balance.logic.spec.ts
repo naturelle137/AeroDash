@@ -240,7 +240,7 @@ const cgMigrationScenarios: CgMigrationScenario[] = [
     fuel: [3],
     expectedPath: [
       { arm: 1.877, mass: 433, label: 'Takeoff' },
-      { arm: 1.877, mass: 433, label: 'Landing' },
+      { arm: 1.877, mass: 433, label: 'Tanks empty' },
     ],
   },
   {
@@ -249,7 +249,7 @@ const cgMigrationScenarios: CgMigrationScenario[] = [
     fuel: [60],
     expectedPath: [
       { arm: 1.9074, mass: 585, label: 'Takeoff' },
-      { arm: 1.8748, mass: 528, label: 'Landing' },
+      { arm: 1.8748, mass: 528, label: 'Tanks empty' },
     ],
   },
   {
@@ -258,7 +258,7 @@ const cgMigrationScenarios: CgMigrationScenario[] = [
     fuel: [80],
     expectedPath: [
       { arm: 1.9271, mass: 510, label: 'Takeoff' },
-      { arm: 1.877, mass: 433, label: 'Landing' },
+      { arm: 1.877, mass: 433, label: 'Tanks empty' },
     ],
   },
 ]
@@ -564,7 +564,7 @@ describe('Mass & Balance Math-Core Logic', () => {
       expect(result.migrationPath[1]!.label).toBe('main #1')
       expect(result.migrationPath[1]!.mass).toBe(afterFirstBurnMass)
       expect(result.migrationPath[1]!.arm).toBeCloseTo(afterFirstBurnArm, CG_PRECISION)
-      expect(result.migrationPath[2]!.label).toBe('Landing')
+      expect(result.migrationPath[2]!.label).toBe('Tanks empty')
     })
 
     it('checks burn waypoints against envelope in moment space when graphType is moment', () => {

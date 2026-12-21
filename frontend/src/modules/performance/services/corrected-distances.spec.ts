@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { testPohAircraft } from '../../../../tests/fixtures/poh-aircraft'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { usePerformanceStep, type PerformanceStepContext } from '../composables/performance-step'
+import { comparisonLine, type CorrectedOperationPresentation } from './corrected-distances'
 
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 
@@ -34,6 +36,29 @@ function setup(registration?: string, surface: 'paved' | 'unpaved' | 'grass' = '
 const corrected = (step: ReturnType<typeof setup>['step'], index: number) => step.presentation.value.corrected[index]!
 
 describe('corrected distances in the performance step', () => {
+  it('applies the derived tailwind independently to takeoff and landing distances', () => {
+    const effect = effectScope()
+    effect.run(() => {
+      const { step, runway } = setup()
+      runway.draft.heading = '180'
+      expect(runway.save()).toBe(true)
+      Object.assign(useWeatherInputsStore().wind, { windDirection: '360', windSpeed: '2', unit: 'kt' })
+      step.corrections.takeoff.slope = '0'
+      step.corrections.landing.slope = '0'
+      const tailwind = [corrected(step, 0), corrected(step, 1)]
+      step.corrections.takeoff.headwind = '0'
+      step.corrections.landing.headwind = '0'
+      const calm = [corrected(step, 0), corrected(step, 1)]
+      for (const index of [0, 1]) {
+        const adverse = tailwind[index]!
+        const baseline = calm[index]!
+        if (adverse.status !== 'applied' || baseline.status !== 'applied') throw new Error('expected corrected distances')
+        const number = (value: string) => Number.parseFloat(value.replaceAll(',', ''))
+        expect(number(adverse.rows[0]!.corrected) - number(baseline.rows[0]!.corrected)).toBe(index === 0 ? 30 : 26)
+      }
+    })
+    effect.stop()
+  })
   it.each(['takeoff', 'landing'] as const)('honours pilot ground correction order for %s', (operation) => {
     const effect = effectScope()
     effect.run(() => {
@@ -91,7 +116,7 @@ describe('corrected distances in the performance step', () => {
       const delta = number(result.rows[0]!.corrected) - number(baseline.rows[0]!.corrected)
       expect(number(result.rows[1]!.corrected) - number(baseline.rows[1]!.corrected)).toBe(delta)
       expect(result.partial).toBe(true)
-      expect(result.comparison.margin).toBe('Not available')
+      expect(result.comparison.margin).toContain('UNVERIFIED PILOT-ENTERED')
       expect(result.notes.join(' ')).toContain('Synthetic manual section 2')
       for (const invalid of ['0', '-1', 'Infinity', 'abc']) {
         step.corrections[operation].surfaceFactor = invalid
@@ -120,7 +145,7 @@ describe('corrected distances in the performance step', () => {
     expect(result.rows[0]!.corrected).toContain('UNVERIFIED PILOT-ENTERED SURFACE ADDEND')
     expect(result.notes.join(' ')).toContain('Synthetic section')
     expect(result.partial).toBe(true)
-    expect(result.comparison.margin).toBe('Not available')
+    expect(result.comparison.margin).toContain('UNVERIFIED PILOT-ENTERED')
     input.surfaceFactor = '1'
     expect(corrected(step, index).status).toBe('unavailable')
     input.surfaceFactor = ''
@@ -147,7 +172,7 @@ describe('corrected distances in the performance step', () => {
     if (result.status !== 'applied') throw new Error('expected result')
     for (let i = 0; i < 2; i++) expect(Number.parseFloat(result.rows[i]!.corrected.replaceAll(',', ''))).toBe(Number.parseFloat(baseline.rows[i]!.corrected.replaceAll(',', '')) + 25)
     expect(result.partial).toBe(true)
-    expect(result.comparison.margin).toBe('Not available')
+    expect(result.comparison.margin).toContain('UNVERIFIED PILOT-ENTERED')
     expect(result.notes.join(' ')).toContain('Synthetic section')
     input.slopeFactor = '1'
     expect(corrected(step, 0).status).toBe('unavailable')
@@ -176,7 +201,7 @@ describe('corrected distances in the performance step', () => {
       expect(after.rows[1]!.corrected).toContain(`${Math.ceil(total + roll * 0.2)} m`)
       expect(after.notes.join(' ')).toContain('Synthetic manual section 2')
       expect(after.partial).toBe(true)
-      expect(after.comparison.margin).toBe('Not available')
+      expect(after.comparison.margin).toContain('UNVERIFIED PILOT-ENTERED')
       step.corrections.landing.slope = '-3'
       expect(step.corrections.landing.slopeFactor).toBe('')
       expect(step.corrections.landing.slopeSource).toBe('')
@@ -196,7 +221,7 @@ describe('corrected distances in the performance step', () => {
     for (let i = 0; i < 2; i++) expect(Number.parseFloat(result.rows[i]!.corrected.replaceAll(',', ''))).toBe(Number.parseFloat(baseline.rows[i]!.corrected.replaceAll(',', '')) + 25)
     expect(result.notes.join(' ')).toContain('Synthetic section')
     expect(result.partial).toBe(true)
-    expect(result.comparison.margin).toBe('Not available')
+    expect(result.comparison.margin).toContain('UNVERIFIED PILOT-ENTERED')
     input.slopeFactor = '1'
     expect(corrected(step, 1).status).toBe('unavailable')
     input.slopeFactor = ''
@@ -227,7 +252,7 @@ describe('corrected distances in the performance step', () => {
       expect(after.rows.map(row => row.corrected)).toEqual(before.rows.map(row => `${Math.ceil(Number.parseFloat(row.corrected.replaceAll(',', '')) * 1.2)} m [UNVERIFIED PILOT-ENTERED WIND FACTOR]`))
       expect(after.notes.join(' ')).toContain('Synthetic manual, section 1')
       expect(after.partial).toBe(true)
-      expect(after.comparison.margin).toBe('Not available')
+      expect(after.comparison.margin).toContain('UNVERIFIED PILOT-ENTERED')
       step.corrections[operation].headwind = '-6'
       expect(step.corrections[operation].windFactor).toBe('')
       expect(step.corrections[operation].windSource).toBe('')
@@ -251,7 +276,7 @@ describe('corrected distances in the performance step', () => {
     }
     expect(result.notes.join(' ')).toContain('Synthetic section')
     expect(result.partial).toBe(true)
-    expect(result.comparison.margin).toBe('Not available')
+    expect(result.comparison.margin).toContain('UNVERIFIED PILOT-ENTERED')
     input.windFactor = '1'
     expect(corrected(step, index).status).toBe('unavailable')
     input.windFactor = ''
@@ -425,26 +450,71 @@ describe('corrected distances in the performance step', () => {
     expect(item.rows[0]!.factored).toBe(`${Math.ceil(roll * (operation === 'takeoff' ? 1.1 : 1.67))} m`)
   })
 
-  it.each([['takeoff', '-1'], ['landing', '1']] as const)('marks favourable %s inputs partially corrected', (operation, slope) => {
+  const omissionCase = (operation: 'takeoff' | 'landing', slope: string, check: (item: Extract<CorrectedOperationPresentation, { status: 'applied' }>) => void) => {
     const effect = effectScope()
     effect.run(() => {
-      const { step, runway } = setup()
+      const { step, runway } = setup('D-OTHER')
       Object.assign(step.corrections[operation], { headwind: '5', slope })
-      const item = corrected(step, operation === 'takeoff' ? 0 : 1)
+      const index = operation === 'takeoff' ? 0 : 1
+      const item = corrected(step, index)
       if (item.status !== 'applied') throw new Error('expected applied')
       expect(item.partial).toBe(true)
-      expect(item.comparison.summary).toContain('Comparison uses partially corrected distances')
-      expect(item.comparison.status).toBe('unavailable')
-      expect(item.comparison.margin).toBe('Not available')
-      expect(item.comparison.summary).not.toContain('fits the declared')
-      expect(item.comparison.summary).toContain('Do not use this comparison for runway assessment')
+      expect(item.comparison.summary).not.toMatch(/fits|Do not use this comparison/)
       expect(item.notes.join(' ')).toContain('Wind component 5 kt was not applied')
       expect(item.notes.join(' ')).toContain(`Runway slope ${slope} % was not applied`)
+      check(item)
       Object.assign(runway.draft, { tora: '100', lda: '100' }); runway.save()
-      const short = corrected(step, operation === 'takeoff' ? 0 : 1)
+      const short = corrected(step, index)
       if (short.status !== 'applied') throw new Error('expected applied')
       expect(short.comparison.status).toBe('insufficient')
-      expect(short.comparison.margin).toBe('Not available')
+    })
+    effect.stop()
+  }
+
+  it('shows the takeoff comparison and names the benefits it did not credit', () => {
+    omissionCase('takeoff', '-1', (item) => {
+      expect(item.comparison.status).toBe('sufficient')
+      expect(item.comparison.uncredited).toEqual(expect.arrayContaining(['headwind not credited', 'favourable slope not credited']))
+      expect(comparisonLine(item.comparison)).toMatch(/Required [\d,]+ m .*difference \+[\d,.]+ m.*headwind not credited/)
+    })
+  })
+
+  it('withholds the landing comparison and names the single missing slope correction', () => {
+    omissionCase('landing', '-1', (item) => {
+      expect(item.comparison.status).toBe('unavailable')
+      expect(item.comparison.summary).toContain('Comparison withheld: slope correction missing')
+      expect(comparisonLine(item.comparison)).toBe('')
+    })
+  })
+
+  it('withholds the comparison for a tailwind without a source and names where to enter it', () => {
+    const effect = effectScope()
+    effect.run(() => {
+      const { step, runway } = setup('D-OTHER')
+      Object.assign(step.corrections.landing, { headwind: '-5', slope: '0' })
+      Object.assign(runway.draft, { tora: '5000', lda: '5000' }); runway.save()
+      const item = corrected(step, 1)
+      if (item.status !== 'applied') throw new Error('expected applied')
+      expect(item.comparison.status).toBe('unavailable')
+      expect(item.comparison.summary).toContain('tailwind correction missing — enter the POH tailwind correction')
+    })
+    effect.stop()
+  })
+
+  it.each(['takeoff', 'landing'] as const)('an entered headwind never yields less comparison than 0 kt for %s', (operation) => {
+    const effect = effectScope()
+    effect.run(() => {
+      const { step } = setup('D-OTHER')
+      const index = operation === 'takeoff' ? 0 : 1
+      Object.assign(step.corrections[operation], { headwind: '0', slope: '0' })
+      const calm = corrected(step, index)
+      Object.assign(step.corrections[operation], { headwind: '12', slope: '0' })
+      const windy = corrected(step, index)
+      if (calm.status !== 'applied' || windy.status !== 'applied') throw new Error('expected applied')
+      expect(calm.comparison.status).not.toBe('unavailable')
+      expect(windy.comparison.status).toBe(calm.comparison.status)
+      expect(windy.comparison.difference).toBe(calm.comparison.difference)
+      expect(windy.comparison.uncredited).toContain('headwind not credited')
     })
     effect.stop()
   })
@@ -786,7 +856,9 @@ describe('corrected distances in the performance step', () => {
         const item = corrected(step, 0)
         if (item.status !== 'applied') throw new Error('expected applied')
         expect(item.partial).toBe(true)
-        expect(item.comparison.summary).toContain('Do not use this comparison for runway assessment')
+        expect(item.comparison.status).toBe('sufficient')
+        expect(item.comparison.uncredited).toHaveLength(2)
+        expect(item.comparison.required).toContain('ESTIMATED (FSM 3/75)')
         expect(item.rows[0]!.corrected).toBe('220 m ESTIMATED (FSM 3/75)')
         expect(item.notes.join(' ')).toContain('Headwind is not credited')
         expect(item.notes.join(' ')).toContain('Favourable slope is not credited')
@@ -805,7 +877,7 @@ describe('corrected distances in the performance step', () => {
       if (landing.status !== 'applied') throw new Error('expected applied')
       expect(landing.notes.join(' ')).toContain('Headwind is not credited')
       expect(landing.notes.join(' ')).toContain('650 kg only')
-      expect(step.presentation.value.inputs).toContainEqual({ label: 'Landing headwind component', value: '10 kt' })
+      expect(step.presentation.value.inputs).toContainEqual({ label: 'Landing headwind component', value: '10 kt (pilot-entered override)' })
     })
     effect.stop()
   })
@@ -944,16 +1016,11 @@ describe('corrected distances in the performance step', () => {
     const view = mount(PerformanceStepPanel, { props: { step, canCompute: true }, global: { stubs: { RouterLink: true } } })
     const indicator = () => view.find('.obstacle-inputs [data-notification="WARN-PF-001"]')
     expect(indicator().exists()).toBe(false)
-    expect(view.get('#performance-obstacle-height').attributes('aria-describedby')).toBe('performance-obstacle-height-error')
     Object.assign(step.obstacle, { height: '50', distance: '600' })
     await view.vm.$nextTick()
     expect(indicator().text()).toMatch(/^WARNING · WARN-PF-001: Unverified obstacle data in use/)
     expect(indicator().find('button').exists()).toBe(false)
     expect(view.findAll('[data-notification="WARN-PF-001"]')).toHaveLength(1)
-    for (const id of ['#performance-obstacle-height', '#performance-obstacle-distance']) {
-      expect(view.get(id).attributes('aria-describedby')).toContain('performance-obstacle-warning')
-      expect(view.get(id).classes()).toContain('field-warned')
-    }
     step.obstacle.distance = ''
     await view.vm.$nextTick()
     expect(indicator().exists()).toBe(false)

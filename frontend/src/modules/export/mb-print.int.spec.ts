@@ -54,24 +54,24 @@ describe('M&B print presentation with real store calculation', () => {
     expect(snapshot.performance!.groups.map(g => g.rows[0]!.warnings)).toEqual([['Verify fuel mass'], ['Verify fuel mass']])
     expect(input.performance.groups[0]!.rows[0]!.warnings).toBeUndefined()
   })
-  it('prints the advisory status, unavailable assessments and advisory text, and invalidates on a status change (REQ-DOC-038)', async () => {
+  it('prints the unavailable assessments and advisory text without an overall status, and invalidates on a change (REQ-DOC-038)', async () => {
     const input = source()
-    input.advisory = { status: { verdict: 'No-Go', severity: 'CRITICAL' }, unavailable: ['Mass & Balance', 'Wind limits'] }
+    input.advisory = { unavailable: ['Mass & Balance', 'Wind limits'] }
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     const section = () => document.querySelector('[aria-label="Advisory preparation status"]')
-    expect(section()!.textContent).toContain('Overall status: No-Go — highest active severity CRITICAL.')
+    expect(section()!.textContent).not.toContain('Overall status')
     expect(section()!.textContent).toContain('Unavailable assessments: Mass & Balance, Wind limits.')
     expect(section()!.textContent).toContain('not flight approval')
-    input.advisory.status = { verdict: 'Caution', severity: 'WARNING' }
+    input.advisory = { unavailable: ['Mass & Balance'] }
     await nextTick()
     expect(section()).toBeNull()
     expect(document.body.textContent).toContain('Preview invalidated')
     wrapper.unmount()
   })
-  it('prints no status line without notifications and never a Go verdict (REQ-DOC-038)', async () => {
+  it('prints no status line and never a Go verdict (REQ-DOC-038)', async () => {
     const input = source()
-    input.advisory = { status: null, unavailable: [] }
+    input.advisory = { unavailable: [] }
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     const text = document.querySelector('[aria-label="Advisory preparation status"]')!.textContent!
@@ -693,7 +693,7 @@ describe('M&B print presentation with real store calculation', () => {
     input.performance = { ...base, groups: [
       { id: 'takeoff', title: 'Takeoff', mass: null, status: 'success', reason: null, rows: [{ label: 'Ground roll', value: '100 m', note: 'ESTIMATED — EXTRAPOLATED (+20 % penalty)', warnings: ['QNH advisory', 'Temperature advisory'] }, { label: 'Over 50 ft', value: '200 m', note: null }] },
       { id: 'landing', title: 'Landing', mass: null, status: 'blocked', reason: 'Unavailable', rows: [] },
-    ], extrapolation: { acknowledged: true, details: ['Takeoff Ground roll'], warning: 'Extrapolation advisory' }, corrected: [{ operation: 'takeoff', title: 'Takeoff', status: 'applied', source: 'Synthetic', partial: false, rows: [{ label: 'Ground roll', raw: '100 m', corrected: '110 m', factored: '120 m' }, { label: 'Over 50 ft', raw: '200 m', corrected: '210 m', factored: '220 m' }], safetyFactor: '1.10', safetyFactorWarning: 'WARN-PF-002: Low factor', comparison: { status: 'unavailable', summary: '', required: '', availableLabel: '', available: '', margin: '' }, notes: [] }] }
+    ], extrapolation: { acknowledged: true, details: ['Takeoff Ground roll'], warning: 'Extrapolation advisory' }, corrected: [{ operation: 'takeoff', title: 'Takeoff', status: 'applied', source: 'Synthetic', partial: false, finalM: { groundRoll: 120, distanceOver50ft: 220 }, rows: [{ label: 'Ground roll', raw: '100 m', corrected: '110 m', factored: '120 m' }, { label: 'Over 50 ft', raw: '200 m', corrected: '210 m', factored: '220 m' }], safetyFactor: '1.10', safetyFactorWarning: 'WARN-PF-002: Low factor', comparison: { status: 'unavailable', summary: '', required: '', availableLabel: '', available: '', margin: '', difference: '', uncredited: [] }, notes: [] }] }
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     const section = [...document.querySelectorAll('section')].find(s => s.querySelector('h3')?.textContent === 'Takeoff corrected distances')!
@@ -751,6 +751,21 @@ describe('M&B print presentation with real store calculation', () => {
     input.performance = { ...base, inputKey: 'changed', notifications: [] }
     window.dispatchEvent(new Event('beforeprint'))
     expect(document.querySelector('.mb-print-root')?.hasAttribute('data-print-invalid')).toBe(true)
+    wrapper.unmount()
+  })
+  it('prints each runway obstacle with its warning and the unverified marker on both rows', async () => {
+    const input = source()
+    input.performance = presentPerformance({ inputKey: 'obstacles', inputs: [
+      { label: 'Unverified obstacle 1', value: 'Tree line: 50 ft above aerodrome elevation, 600 m beyond the end of TORA' }, { label: 'Required geometric gradient 1', value: 'Approximately 2.540%' },
+      { label: 'Unverified obstacle 2', value: 'Mast: 400 ft AMSL, 1200 m beyond the end of TORA' }, { label: 'Required geometric gradient 2', value: 'Approximately 7.620%' },
+      { label: 'Temperature', value: '20 °C' }], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x'), notifications: [{ id: 'WARN-PF-001', severity: 'WARNING', context: 'Performance.Obstacles', message: 'Obstacle clearance is not verified.', persistent: true, dismissible: false }] })
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const rows = [...document.querySelectorAll('tr')]
+    for (const label of ['Unverified obstacle 1', 'Required geometric gradient 1', 'Unverified obstacle 2', 'Required geometric gradient 2']) {
+      expect(rows.find(row => row.querySelector('th')?.textContent === label)?.querySelector('td')?.textContent).toContain('Obstacle clearance is not verified.')
+    }
+    expect(rows.find(row => row.querySelector('th')?.textContent === 'Temperature')?.querySelector('td')?.textContent).not.toContain('Obstacle clearance')
     wrapper.unmount()
   })
   it('invalidates the briefing when the added reserve changes', async () => {

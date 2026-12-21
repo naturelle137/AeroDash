@@ -1,0 +1,171 @@
+import type { EnvelopePoint } from '@/core/domain/aircraft.types'
+import type { MathCoreResult } from '@/core/domain/mass-balance.math-types'
+import type { Answer, DecisionViewInput, MissingInput, RunwayInput } from '@/core/logic/decision-view'
+import { envelopeLimitsAtMass } from '@/core/logic/mb.envelope'
+import type { CorrectedOperationPresentation } from '@/modules/performance/services/corrected-distances'
+import type { MassSource } from '@/modules/performance/services/poh-inspection'
+
+type Operation = 'takeoff' | 'landing'
+type Point = { readonly massKg: number; readonly armM: number; readonly momentKgM: number }
+
+const MB = 'prep-card-mb'
+const FUEL = 'prep-card-fuel'
+const PERFORMANCE = 'prep-card-performance'
+
+const input = (label: string, anchor: string): MissingInput => ({ label, anchor })
+const gone = (label: string, anchor: string) => ({ status: 'missing' as const, input: input(label, anchor) })
+
+export interface FuelContext {
+  /** Usable fuel on board; null when the loading gives none. */
+  readonly usableKg: number | null
+  readonly method: '' | 'direct' | 'duration' | string
+  readonly requiredKg: number | null
+  readonly reserveMinutes: number | null
+  /** Raw entries, to name the one that is still empty. */
+  readonly entries: { readonly directTrip: string; readonly consumption: string; readonly trip: string; readonly reserve: string }
+  /** The trip-fuel step reported a reason, such as a trip beyond the usable fuel. */
+  readonly arrivalOk: boolean
+  readonly arrivalCgReason: string | null
+}
+
+export interface RunwayContext {
+  readonly id: string
+  readonly title: string
+  readonly caption: readonly string[]
+  readonly saved: boolean
+  readonly availableM: { readonly tora: number; readonly lda: number; readonly toda?: number } | null
+  /** Set when the flight lands at a destination: its LDA replaces the departure LDA; unset = not chosen yet. */
+  readonly destination?: { readonly ldaM: number | null; readonly unset?: boolean }
+  readonly corrected: readonly CorrectedOperationPresentation[]
+  /** Raw Performance entries used to name the first empty one. */
+  readonly entries: {
+    readonly pressureAltitudeReady: boolean
+    readonly temperature: string
+    readonly headwind: Record<Operation, string>
+    readonly slope: Record<Operation, string>
+  }
+  readonly masses: Record<Operation, MassSource>
+}
+
+export interface DecisionContext {
+  readonly hasAircraft: boolean
+  readonly electric: boolean
+  readonly result: MathCoreResult | null
+  readonly takeoffSource: MassSource
+  readonly landingSource: MassSource
+  readonly tripArrival: Point | null
+  readonly arrivalMissing: MissingInput
+  readonly limits: { readonly mtomKg: number; readonly mlmKg: number | null } | null
+  readonly envelope: EnvelopePoint[]
+  readonly graphType: 'arm' | 'moment'
+  readonly fuel: FuelContext
+  readonly runways: readonly RunwayContext[]
+  /** Anchor of the first incomplete station, for a loading that is not complete. */
+  readonly stationAnchor: string
+}
+
+function takeoffAnswer(ctx: DecisionContext): Answer<{ point: Point }> {
+  if (!ctx.hasAircraft) return gone('aircraft', 'prep-card-aircraft')
+  if (!ctx.limits) return gone('certification category', 'category-select')
+  if (ctx.takeoffSource.status !== 'ready' || !ctx.result) return gone('loading', ctx.stationAnchor)
+  const point = ctx.result.takeoffCenterOfGravityPoint
+  return { status: 'ok', point: { massKg: point.mass, armM: point.arm, momentKgM: point.moment } }
+}
+
+function landingAnswer(ctx: DecisionContext, takeoff: Answer<{ point: Point }>): Answer<{ point: Point }> {
+  if (takeoff.status !== 'ok') return takeoff
+  // Battery use does not change the mass or the CG.
+  if (ctx.electric) return takeoff
+  return ctx.tripArrival ? { status: 'ok', point: ctx.tripArrival } : { status: 'missing', input: ctx.arrivalMissing }
+}
+
+function burnPathAnswer(ctx: DecisionContext, takeoff: Answer<{ point: Point }>): Answer<{ inside: boolean }> | null {
+  if (ctx.electric) return null
+  if (takeoff.status !== 'ok' || !ctx.result) return takeoff.status === 'ok' ? gone('loading', ctx.stationAnchor) : takeoff
+  const { point } = takeoff
+  const limits = envelopeLimitsAtMass(ctx.envelope, ctx.graphType, point.massKg, { arm: point.armM, moment: point.momentKgM })
+  // A path that starts outside the envelope is not assessed by the calculation.
+  if (!limits?.inside) return gone('takeoff inside the envelope', MB)
+  return { status: 'ok', inside: !ctx.result.violations.some((v) => v.type === 'CG_MIGRATION_EXCEEDED') }
+}
+
+/** The single entry that still blocks the fuel comparison, in entry order. */
+function requiredFuelAnswer(fuel: FuelContext): Answer<{ requiredKg: number; reserveMinutes: number | null }> {
+  if (fuel.requiredKg !== null) return { status: 'ok', requiredKg: fuel.requiredKg, reserveMinutes: fuel.reserveMinutes }
+  if (!fuel.method) return gone('fuel planning method', 'fe-method')
+  const empty = fuel.method === 'direct'
+    ? [[fuel.entries.directTrip, 'trip fuel', 'fe-direct-trip']]
+    : [[fuel.entries.consumption, 'average consumption', 'fe-consumption'], [fuel.entries.trip, 'trip duration', 'fe-trip'], [fuel.entries.reserve, 'reserve duration', 'fe-reserve']]
+  const first = empty.find(([raw]) => !raw!.trim())
+  if (first) return gone(first[1]!, first[2]!)
+  // Entered but rejected, for example a trip beyond the usable fuel.
+  return gone(fuel.method === 'direct' ? 'trip fuel' : 'trip duration', fuel.method === 'direct' ? 'fe-direct-trip' : 'fe-trip')
+}
+
+function operationMissing(run: RunwayContext, operation: Operation): MissingInput {
+  const name = operation === 'takeoff' ? 'takeoff' : 'landing'
+  if (!run.saved) return input('saved runway', PERFORMANCE)
+  if (operation === 'landing' && run.destination?.unset) return input('destination aerodrome', 'flight-destination')
+  const mass = run.masses[operation]
+  if (mass.status !== 'ready') return input(operation === 'takeoff' ? 'loading' : 'trip fuel', operation === 'takeoff' ? MB : FUEL)
+  if (!run.entries.pressureAltitudeReady) return input('pressure altitude', PERFORMANCE)
+  if (!run.entries.temperature.trim()) return input('temperature', PERFORMANCE)
+  if (!run.entries.headwind[operation].trim()) return input(`${name} wind component`, `performance-${operation}-headwind`)
+  if (!run.entries.slope[operation].trim()) return input(`${name} runway slope`, `performance-${operation}-slope`)
+  return input('aircraft performance data', PERFORMANCE)
+}
+
+function distances(run: RunwayContext, operation: Operation): { roll: Answer<{ distanceM: number }>; over50: Answer<{ distanceM: number }> } {
+  const item = run.corrected.find((c) => c.operation === operation)
+  if (item?.status === 'applied' && !item.partial) {
+    return { roll: { status: 'ok', distanceM: item.finalM.groundRoll }, over50: { status: 'ok', distanceM: item.finalM.distanceOver50ft } }
+  }
+  const missing = item?.status === 'applied'
+    ? gone('applicable aircraft-manual corrections', PERFORMANCE)
+    : { status: 'missing' as const, input: operationMissing(run, operation) }
+  return { roll: missing, over50: missing }
+}
+
+function runwayInput(run: RunwayContext): RunwayInput {
+  const takeoff = distances(run, 'takeoff')
+  const landing = distances(run, 'landing')
+  const available = (key: 'tora' | 'lda'): Answer<{ distanceM: number }> =>
+    run.availableM ? { status: 'ok', distanceM: run.availableM[key] } : gone(key === 'tora' ? 'TORA of the saved runway' : 'LDA of the saved runway', PERFORMANCE)
+  const lda = (): Answer<{ distanceM: number }> => !run.destination ? available('lda')
+    : run.destination.unset ? gone('destination aerodrome', 'flight-destination')
+    : run.destination.ldaM === null ? gone('LDA of the destination runway', PERFORMANCE) : { status: 'ok', distanceM: run.destination.ldaM }
+  return {
+    id: run.id,
+    title: run.title,
+    caption: run.caption,
+    takeoffRoll: takeoff.roll,
+    takeoffDistance: takeoff.over50,
+    landingDistance: landing.over50,
+    landingRoll: landing.roll,
+    tora: available('tora'),
+    toda: run.availableM?.toda === undefined ? null : { distanceM: run.availableM.toda },
+    lda: lda(),
+  }
+}
+
+/** Maps the current Flight Prep results onto the pure decision-view input; no value is invented here. */
+export function buildDecisionViewInput(ctx: DecisionContext): DecisionViewInput {
+  const takeoff = takeoffAnswer(ctx)
+  const burn = burnPathAnswer(ctx, takeoff)
+  return {
+    load: {
+      takeoff,
+      landing: landingAnswer(ctx, takeoff),
+      mtomKg: ctx.limits?.mtomKg ?? Number.NaN,
+      mlmKg: ctx.limits?.mlmKg ?? null,
+      envelope: ctx.envelope,
+      graphType: ctx.graphType,
+      burnPathInside: burn,
+    },
+    fuel: ctx.electric ? null : {
+      usable: ctx.fuel.usableKg === null ? gone('fuel on board', ctx.stationAnchor) : { status: 'ok', usableKg: ctx.fuel.usableKg },
+      required: requiredFuelAnswer(ctx.fuel),
+    },
+    runways: ctx.runways.map(runwayInput),
+  }
+}

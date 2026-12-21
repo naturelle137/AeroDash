@@ -75,6 +75,13 @@ Then('the derived pressure altitude is {string} from field elevation {string} en
   await expect(qnhSection(page)).toContainText('not the 30 ft/hPa rule of thumb')
 })
 
+Then('the derived pressure altitude is {string} from the departure runway {string}', async ({ page }, pa: string, runway: string) => {
+  await expect(derived(page)).toContainText(`Derived pressure altitude: ${pa}`)
+  // The elevation is typed once, in the saved runway; the field stays an empty override.
+  await expect(qnhSection(page).getByLabel('Pressure-altitude field elevation', { exact: true })).toHaveValue('')
+  await expect(qnhSection(page)).toContainText(`From the departure runway ${runway}`)
+})
+
 Then('the derived pressure altitude is {string} from field elevation {string} copied from runway {string}', async ({ page }, pa: string, elevation: string, runway: string) => {
   await expect(derived(page)).toContainText(`Derived pressure altitude: ${pa}`)
   await expect(qnhSection(page).getByLabel('Pressure-altitude field elevation', { exact: true })).toHaveValue(elevation.split(' ')[0]!)

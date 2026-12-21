@@ -88,7 +88,6 @@ Then('the landing runway comparison is {string} with {string}', async ({ page },
   const landing = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
   await expect(landing.locator('.comparison')).toContainText(verdict)
   await expect(landing.locator('.comparison')).toContainText(distances)
-  await expect(landing.locator('.comparison')).toContainText('Do not use this comparison for runway assessment')
   await expect(landing).toContainText('no applicable correction applied for wind, surface, slope')
 })
 
@@ -256,12 +255,16 @@ Then('the takeoff runway comparison is {string}', async ({ page }, verdict: stri
   await expect(takeoff(page).locator('.comparison')).toContainText(verdict)
 })
 
+Then('the takeoff runway comparison is not {string}', async ({ page }, text: string) => {
+  await expect(takeoff(page).locator('.comparison')).not.toContainText(text)
+})
+
 When('the pilot selects runway distance unit {string}', async ({ page }, unit: string) => {
   await page.getByRole('group', { name: 'Unit preferences' }).getByLabel('Declared runway distances').selectOption(unit)
 })
 
 Then('the takeoff runway comparison shows feet', async ({ page }) => {
-  await expect(takeoff(page).locator('.comparison')).toContainText(/margin \+[\d,.]+ m \(\+[\d,]+ ft\)/)
+  await expect(takeoff(page).locator('.comparison')).toContainText(/difference \+[\d,.]+ m \(\+[\d,]+ ft\)/)
 })
 
 When('the pilot selects the takeoff safety factor {string}', async ({ page }, preset: string) => {
@@ -284,7 +287,7 @@ Then('the partial takeoff and unavailable landing disclose missing corrections',
   await expect(result).toContainText('ESTIMATED (FSM 3/75)')
   await expect(result).toContainText('no applicable correction applied for wind')
   await expect(result).toContainText('partially corrected distances')
-  await expect(result.locator('.comparison')).toContainText('Do not use this comparison for runway assessment')
+  await expect(result.locator('.comparison')).toContainText('tailwind correction missing')
   const landing = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
   await expect(landing).toContainText('Wind component -2 kt was not applied')
   await expect(landing).toContainText('No applicable wind, surface or slope correction source')
@@ -368,7 +371,7 @@ Then('pilot-entered wind multipliers change both distances and clear with change
     await expect(first).not.toHaveText(before)
     await expect(result).toContainText('Synthetic manual section 1')
     await expect(result).toContainText('partially corrected distances')
-    await expect(result).toContainText('Do not use this comparison for runway assessment')
+    await expect(result).toContainText('UNVERIFIED PILOT-ENTERED')
     await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('-3')
     await expect(inputs.getByLabel('Manual POH wind multiplier (optional)')).toHaveValue('')
     await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('-2')
@@ -388,7 +391,7 @@ Then('pilot-entered surface multipliers work for both operations', async ({ page
     await inputs.getByLabel('Surface factor source and section').fill('Synthetic manual section 2')
     await expect(first).not.toHaveText(before)
     await expect(result).toContainText('Synthetic manual section 2')
-    await expect(result).toContainText('Do not use this comparison for runway assessment')
+    await expect(result).toContainText('UNVERIFIED PILOT-ENTERED')
     await page.locator(`#performance-${phase.toLowerCase()}-slope`).fill('1')
     await expect(inputs.getByLabel('Manual ground-roll surface multiplier (optional)')).toHaveValue('')
     await inputs.getByLabel('Manual ground-roll surface multiplier (optional)').fill('1.2')
@@ -437,7 +440,7 @@ Then('a pilot-entered landing slope multiplier changes ground roll and clears wi
   await inputs.getByLabel('Slope factor source and section').fill('Synthetic manual section 2')
   await expect(result.locator('dd').first()).not.toHaveText(before)
   await expect(result).toContainText('airborne segment is unchanged')
-  await expect(result).toContainText('Do not use this comparison for runway assessment')
+  await expect(result).toContainText('UNVERIFIED PILOT-ENTERED')
   await page.locator(`#performance-landing-slope`).fill('-2')
   await expect(inputs.getByLabel('Manual POH landing slope ground-roll multiplier (optional)')).toHaveValue('')
   await inputs.getByLabel('Manual POH landing slope ground-roll multiplier (optional)').fill('1.2')
@@ -453,7 +456,7 @@ Then('pilot-entered additive wind corrections work for both operations', async (
     await inputs.getByLabel('Wind factor source and section').fill('Synthetic manual section 1')
     await expect(result).toContainText('UNVERIFIED PILOT-ENTERED WIND ADDEND')
     await expect(result).toContainText('Synthetic manual section 1')
-    await expect(result).toContainText('Do not use this comparison for runway assessment')
+    await expect(result).toContainText('UNVERIFIED PILOT-ENTERED')
     await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('-4')
     await expect(inputs.getByLabel('Manual additive wind correction to both distances (m, optional)')).toHaveValue('')
     await inputs.getByLabel('Manual additive wind correction to both distances (m, optional)').fill('25')

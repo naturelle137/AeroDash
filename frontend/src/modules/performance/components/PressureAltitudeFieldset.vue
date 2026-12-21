@@ -12,10 +12,12 @@ import { infoTerm } from '@/shared/i18n/info-terms'
 
 const props = defineProps<{ pa: ReturnType<typeof usePressureAltitudeInput>; alertShown?: boolean }>()
 // Destructured refs so the template unwraps them; the composable instance itself is not reactive.
-const { warnings, qnhConfirmation, qnhProvenance, effectiveDraft, method, direct, directUnit, draft, derivation, savedRunway, notice, elevationProvenance, useRunwayElevation } = props.pa
+const { warnings, qnhConfirmation, qnhProvenance, effectiveDraft, effectiveMethod, fromDeparture, departureElevation, method, direct, directUnit, draft, derivation, savedRunway, notice, elevationProvenance, useRunwayElevation } = props.pa
 
 const qnhEmpty = computed(() => !effectiveDraft.value.qnh.trim())
-const elevationEmpty = computed(() => !draft.elevation.trim())
+const elevationEmpty = computed(() => !effectiveDraft.value.elevation.trim())
+// No explicit choice, yet a departure supplies the elevation: derived from its QNH, nothing more to enter.
+const automatic = computed(() => !method.value && effectiveMethod.value === 'qnh-elevation')
 // An empty field is named once in the prompt, never as a red error.
 const prompt = computed(() => {
   const missing = [qnhEmpty.value && 'QNH', elevationEmpty.value && 'field elevation'].filter(Boolean)
@@ -40,7 +42,14 @@ function paError(field: PressureAltitudeField): string | undefined {
     <label class="choice"><input v-model="method" type="radio" name="pa-method" value="qnh-elevation" />
       Derive from QNH and field elevation</label>
     <!-- Flight Prep already shows the "choose how" alert; the extra line would repeat it. -->
-    <p v-if="!method && !alertShown">No method selected.</p>
+    <p v-if="!method && !alertShown && !automatic">No method selected.</p>
+    <section v-if="automatic" aria-label="Pressure altitude from the departure" class="derived" data-testid="pa-automatic">
+      <p v-if="derivation.status === 'valid'">Departure {{ departureElevation?.label }}: pressure altitude <strong>{{ derivation.displayPressureAltitudeFt }} ft</strong> from QNH {{ effectiveDraft.qnh.trim() }} {{ effectiveDraft.qnhUnit }} and elevation {{ effectiveDraft.elevation.trim() }} {{ effectiveDraft.elevationUnit }}. {{ qnhProvenance }}</p>
+      <p v-else-if="qnhEmpty">Enter QNH for the departure in Weather; elevation comes from the departure runway {{ departureElevation?.label }}.</p>
+      <p v-else>QNH is not usable; correct it in Weather.</p>
+      <p v-for="warning in warnings" :key="warning" role="alert" class="range-warning">{{ warning }}</p>
+      <p class="source-note">To override, choose a source below.</p>
+    </section>
     <div v-if="method === 'direct'" class="fields">
       <div class="value-unit"><label for="pa-direct">Pressure altitude<input id="pa-direct" v-model="direct" type="text" inputmode="text" /></label>
         <div class="field unit-field">
@@ -63,7 +72,7 @@ function paError(field: PressureAltitudeField): string | undefined {
             <option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option>
           </select>
         </div>
-        </div><InfoPopover term="fieldElevation" /><div class="value-unit"><label for="pa-elevation">Pressure-altitude field elevation<input id="pa-elevation" v-model="draft.elevation" type="text" inputmode="text" :aria-invalid="!!paError('elevation')" /></label>
+        </div><InfoPopover term="fieldElevation" /><div class="value-unit"><label for="pa-elevation">Pressure-altitude field elevation<input id="pa-elevation" v-model="draft.elevation" type="text" inputmode="text" :placeholder="fromDeparture ? effectiveDraft.elevation : ''" :aria-invalid="!!paError('elevation')" /></label>
         <div class="field unit-field">
           <label class="sr-only" for="pa-elevation-unit">Pressure-altitude field elevation unit</label>
           <select id="pa-elevation-unit" v-model="draft.elevationUnit" :aria-invalid="!!paError('elevationUnit')">
@@ -78,7 +87,7 @@ function paError(field: PressureAltitudeField): string | undefined {
       <button v-if="savedRunway" type="button" class="secondary" @click="useRunwayElevation()">
         Use saved manual runway elevation</button>
       <p v-if="notice" role="status">{{ notice }}</p>
-      <p v-if="draft.elevation">Field elevation source: {{ elevationProvenance }}</p>
+      <p v-if="draft.elevation || fromDeparture">Field elevation source: {{ elevationProvenance }}</p>
       <div v-for="warning in warnings" :key="warning" role="alert" class="range-warning">
         <p>{{ warning }}</p>
         <p v-if="qnhConfirmation.confirmed.value">Confirmed by pilot: this QNH entry is kept. The warning stays active.</p>

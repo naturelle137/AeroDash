@@ -125,3 +125,12 @@ describe('occupancy mapping', () => {
     expect(mapFleetProfileToContext(profile).loadPoints[0]!.occupancy).toBe(occupancy)
   })
 })
+
+describe('maximum landing mass mapping', () => {
+  it('maps an absent MLM to null and keeps a stated one in the source unit', () => {
+    const profile = buildCombustionProfile()
+    expect(mapFleetProfileToContext(profile).certificationCategories[0]!.maxLandingMass).toBeNull()
+    profile.certificationCategories[0]!.maxLandingMass = 1000
+    expect(mapFleetProfileToContext(profile).certificationCategories[0]!.maxLandingMass).toBe(1000)
+  })
+})

@@ -1,9 +1,10 @@
-import type { Operation, RunwayFacts, SourceAssessment } from '@/core/logic/performance.correction-sources'
+import { classifyOmittedCorrection, type CorrectionKind, type Operation, type RunwayFacts, type SourceAssessment } from '@/core/logic/performance.correction-sources'
 import { isOsfBelowMinimum, osfThreshold, OSF_MAX, OSF_MIN, resolveOsf, safetyMargin } from '@/core/logic/performance.safety-factor'
 import type { OperationalSafetyFactorInput, OsfPreset } from '@/core/domain/performance.math-types'
 import { applyTecnamS9Corrections, TECNAM_S9_RULES, TECNAM_S9_SOURCE_IDS, type S9NotCredited } from '@/core/logic/performance.tecnam-s9-corrections'
 import { isDampGrassCondition, isDepthCondition, isSnowCondition } from '@/core/logic/manual-runway'
 import { estimateFsmTakeoff, type FsmNotCredited } from '@/core/logic/performance.fsm-estimates'
+import { evaluatePohCorrections, pohReferences, type PohEvaluation } from '@/core/logic/performance.poh-corrections'
 import { OPERATION_LABELS } from './correction-source-messages'
 import { formatFactorDown, formatNumber, formatNumberDown, formatFeetSuffix, formatNumberUp, formatSignedMargin, LOWER_AXIS_ESTIMATE } from './performance-presentation'
 import { ambiguousCommaMessage } from '@/core/logic/decimal-text'
@@ -38,6 +39,8 @@ export type CorrectedOperationPresentation =
     /** Document, revision and section of the rule set that supplied every correction. */
     readonly source: string
     readonly partial: boolean
+    /** Final distances as compared with the runway: corrected, times the safety factor, rounded up to whole metres. */
+    readonly finalM: { readonly groundRoll: number; readonly distanceOver50ft: number }
     readonly rows: readonly { readonly label: string; readonly raw: string; readonly corrected: string; readonly factored: string }[]
     readonly notes: readonly string[]
     /** Applied safety factor with its origin, shown beside the final values. */
@@ -55,8 +58,26 @@ export type RunwayComparison = {
   readonly required: string
   readonly available: string
   readonly margin: string
+  /** Signed required-versus-declared difference in metres, without a percentage. */
+  readonly difference: string
+  /** Benefits left uncredited that only make the required distance conservative. */
+  readonly uncredited: readonly string[]
   readonly summary: string
 }
+
+/** One text line of required, declared and difference; empty when no comparison is shown. */
+export function comparisonLine(c: RunwayComparison): string {
+  if (c.status === 'unavailable') return ''
+  return `Required ${c.required} · ${c.availableLabel} ${c.available} · difference ${c.margin}${c.uncredited?.length ? `; ${c.uncredited.join(', ')}` : ''}.`
+}
+
+/** Where the pilot supplies a correction whose omission blocks the comparison. */
+const BLOCKING_HINT: Record<CorrectionKind, (headwindKt: number) => string> = {
+  wind: (kt) => kt < 0 ? 'tailwind correction missing — enter the POH tailwind correction as a manual wind multiplier or additive correction with its source' : 'wind correction missing — enter the POH wind correction with its source',
+  slope: () => 'slope correction missing — enter the POH slope correction as a manual slope multiplier or additive correction with its source',
+  surface: () => 'surface correction missing — enter the POH surface correction for the saved runway surface with its source',
+}
+const UNCREDITED_LABEL: Record<CorrectionKind, string> = { wind: 'headwind not credited', slope: 'favourable slope not credited', surface: 'dry paved surface not credited' }
 
 /** Declared available distances in metres, already rounded down so a margin is never overstated. */
 export type AvailableDistancesM = { readonly tora: number; readonly lda: number; readonly toda?: number }
@@ -87,8 +108,10 @@ export function presentCorrectedOperation(
   available: AvailableDistancesM | null,
   safetyFactor: SafetyFactorSelection = { preset: 'poh-afm', custom: '' },
   lengthUnit?: LengthUnit,
+  /** Aerodrome and runway of this operation, such as "EDDS 25"; named in the title of every result. */
+  place?: string,
 ): CorrectedOperationPresentation {
-  const title = OPERATION_LABELS[operation]
+  const title = place ? `${OPERATION_LABELS[operation]} ${place}` : OPERATION_LABELS[operation]
   const unavailable = (reason: string, rejected?: string): CorrectedOperationPresentation => {
     const omissions = [
       ['Wind component', inputs.headwind, 'kt'], ['Runway slope', inputs.slope, '%'],
@@ -133,6 +156,7 @@ export function presentCorrectedOperation(
   const manual = rows.filter((row) => row.selected && TECNAM_S9_SOURCE_IDS.includes(row.selected.id) && !(pilotWind && row.correction === 'wind') && !(pilotSurface && row.correction === 'surface') && !(pilotSlope && row.correction === 'slope'))
   const fsm = operation === 'takeoff' ? rows.filter((row) => row.selected?.estimate && !(pilotSurface && row.correction === 'surface') && !(pilotSlope && row.correction === 'slope')) : []
   const estimating = fsm.length > 0
+  const pohRows = rows.filter((row) => row.selected?.pohProfile && !(pilotWind && row.correction === 'wind') && !(pilotSurface && row.correction === 'surface') && !(pilotSlope && row.correction === 'slope'))
   if (!runway) return unavailable('Save the manual runway to select its surface correction.')
 
   const headwindKt = parseLookupNumber(inputs.headwind)
@@ -170,7 +194,17 @@ export function presentCorrectedOperation(
     })
     result = { ...corrected, notCredited: [...result.notCredited, ...corrected.notCredited] }
   }
-  if (estimating && !pilotWind && !manual.some((row) => row.correction === 'wind') && headwindKt > 0) {
+  let poh: Extract<PohEvaluation, { status: 'applied' }> | null = null
+  const pohPhase = sources.profile.pohCorrections?.[operation]
+  if (pohRows.length && pohPhase) {
+    const evaluated = evaluatePohCorrections(operation, pohPhase, pohRows.map((row) => row.correction), {
+      headwindKt, slopePercent, surfaceCondition: runway.surface.condition, surfaceType: runway.surface.type,
+    }, result)
+    if (evaluated.status === 'invalid') return unavailable(evaluated.reason)
+    poh = evaluated
+    result = { ...result, groundRoll: evaluated.groundRoll, distanceOver50ft: evaluated.distanceOver50ft }
+  }
+  if (estimating && !pilotWind && !manual.some((row) => row.correction === 'wind') && !pohRows.some((row) => row.correction === 'wind') && headwindKt > 0) {
     result = { ...result, notCredited: [...result.notCredited, 'headwind'] }
   }
   const applyGroundCorrection = (kind: 'surface' | 'slope'): boolean => {
@@ -219,11 +253,22 @@ export function presentCorrectedOperation(
   if (!Number.isFinite(result.groundRoll * factor) || !Number.isFinite(result.distanceOver50ft * factor)) return unavailable('Corrected distances exceed the supported numeric range.')
   const threshold = osfThreshold(osf, operation)
   const up = (value: number) => `${formatNumber(Math.ceil(value), 0)} m${formatFeetSuffix(value, 'up', lengthUnit)}`
-  const selected = estimating ? fsm[0]!.selected! : manual[0]?.selected
+  const selected = estimating ? fsm[0]!.selected! : manual[0]?.selected ?? pohRows[0]?.selected
   const sourceId = estimating ? 'fsm' : selected?.id ?? ''
   const comparison = compareWithRunway(operation, Math.ceil(result.distanceOver50ft * factor), Math.ceil(result.groundRoll * factor), available, lengthUnit)
-  const missing = rows.filter((row) => !manual.includes(row) && !fsm.includes(row) && !(row.correction === 'wind' && pilotWind) && !(row.correction === 'surface' && pilotSurface) && !(row.correction === 'slope' && pilotSlope) && (row.correction !== 'wind' || headwindKt < 0 || !estimating)).map((row) => row.correction)
-  const partial = pilotSurface || pilotSlope || pilotWind || result.notCredited.length > 0 || missing.length > 0
+  const missingOther = rows.filter((row) => !manual.includes(row) && !fsm.includes(row) && !pohRows.includes(row) && !(row.correction === 'wind' && pilotWind) && !(row.correction === 'surface' && pilotSurface) && !(row.correction === 'slope' && pilotSlope) && (row.correction !== 'wind' || headwindKt < 0 || !estimating)).map((row) => row.correction)
+  const pohMissing = poh ? [...new Set(poh.missing.map((item) => item.kind))] : []
+  const missing = [...missingOther, ...pohMissing.filter((kind) => !missingOther.includes(kind))]
+  // A total-distance rule leaves the ground roll uncorrected, which matters only where the roll is compared (TORA with a TODA).
+  const pohRollGap = poh !== null && poh.rollNotCorrectedBy.length > 0 && operation === 'takeoff' && available?.toda !== undefined
+  const omissionContext = { operation, headwindKt, slopePercent, surface: runway.surface }
+  const notCreditedKinds = new Set<CorrectionKind>(result.notCredited.map((item) => item === 'headwind' ? 'wind' : 'slope'))
+  const outcomes = [...missing.filter((kind) => !notCreditedKinds.has(kind)).map((kind) => [kind, classifyOmittedCorrection(kind, omissionContext)] as const), ...[...notCreditedKinds].map((kind) => [kind, 'conservative-omission' as const] as const)]
+  const omissions = outcomes.filter(([, outcome]) => outcome !== 'applied')
+  const blocking = omissions.find(([, outcome]) => outcome === 'blocking-omission')?.[0] ?? null
+  const uncredited = outcomes.filter(([, outcome]) => outcome === 'conservative-omission').map(([kind]) => UNCREDITED_LABEL[kind])
+  const withheld = blocking !== null ? BLOCKING_HINT[blocking](headwindKt) : pohRollGap ? 'ground roll is not corrected by a total-distance POH rule, so the TORA check is unavailable' : null
+  const partial = pilotSurface || pilotSlope || pilotWind || omissions.length > 0 || pohRollGap
   const marker = ' ESTIMATED (CAA SSL 07)'
   const extrapolated = ' ESTIMATED — EXTRAPOLATED (+20 % penalty)'
   const markers = (rows: typeof group.distances) =>
@@ -233,25 +278,34 @@ export function presentCorrectedOperation(
   const windMarker = windFactor !== null ? ' [UNVERIFIED PILOT-ENTERED WIND FACTOR]' : windAddend !== null ? ' [UNVERIFIED PILOT-ENTERED WIND ADDEND]' : ''
   const surfaceMarker = surfaceFactor !== null ? ' [UNVERIFIED PILOT-ENTERED SURFACE FACTOR]' : surfaceAddend !== null ? ' [UNVERIFIED PILOT-ENTERED SURFACE ADDEND]' : ''
   const slopeMarker = slopeFactor !== null ? ' [UNVERIFIED PILOT-ENTERED SLOPE FACTOR]' : slopeAddend !== null ? ' [UNVERIFIED PILOT-ENTERED SLOPE ADDEND]' : ''
-  const rollMarker = baseRollMarker + (estimating ? FSM_ESTIMATE_MARKER : '') + windMarker + surfaceMarker + slopeMarker
-  const correctedOver50Marker = markers([roll, over50]) + (estimating ? FSM_ESTIMATE_MARKER : '') + windMarker + surfaceMarker + slopeMarker
+  const cite = (refs: readonly string[]) => (refs.length ? ` [POH: ${refs.join('; ')}]` : '')
+  const unique = (refs: readonly string[]) => [...new Set(refs)]
+  const pohRollMarker = poh ? cite(unique(poh.applied.filter((row) => row.appliesTo === 'ground-roll').map((row) => row.reference))) + (poh.rollNotCorrectedBy.length ? ` [not corrected for the total-distance rule ${poh.rollNotCorrectedBy.join('; ')}]` : '') : ''
+  const pohOver50Marker = poh ? cite(unique(poh.applied.map((row) => row.reference))) : ''
+  const rollMarker = baseRollMarker + (estimating ? FSM_ESTIMATE_MARKER : '') + windMarker + surfaceMarker + slopeMarker + pohRollMarker
+  const correctedOver50Marker = markers([roll, over50]) + (estimating ? FSM_ESTIMATE_MARKER : '') + windMarker + surfaceMarker + slopeMarker + pohOver50Marker
   return {
     operation, title, status: 'applied', partial,
-    source: selected ? `${selected.document.title}, ${selected.document.identifier}, ${selected.document.revision}; ${selected.section}${estimating && manual.length ? `; ${manual[0]!.selected!.document.title}, ${manual[0]!.selected!.document.revision}; ${manual[0]!.selected!.section}` : ''}` : pilotSurface ? 'Pilot-entered surface correction; source and applicability unverified' : pilotSlope ? `Pilot-entered ${operation} slope correction; source and applicability unverified` : pilotWind ? 'Pilot-entered wind correction; source and applicability unverified' : 'No applicable wind, surface or slope correction source',
+    finalM: { groundRoll: Math.ceil(result.groundRoll * factor), distanceOver50ft: Math.ceil(result.distanceOver50ft * factor) },
+    source: selected?.pohProfile ? `${selected.document.title}, ${selected.document.identifier}, ${selected.document.revision}; ${pohReferences(pohPhase!).join('; ')}` : selected ? `${selected.document.title}, ${selected.document.identifier}, ${selected.document.revision}; ${selected.section}${estimating && manual.length ? `; ${manual[0]!.selected!.document.title}, ${manual[0]!.selected!.document.revision}; ${manual[0]!.selected!.section}` : ''}` : pilotSurface ? 'Pilot-entered surface correction; source and applicability unverified' : pilotSlope ? `Pilot-entered ${operation} slope correction; source and applicability unverified` : pilotWind ? 'Pilot-entered wind correction; source and applicability unverified' : 'No applicable wind, surface or slope correction source',
     rows: [
       { label: roll.label, raw: `${formatNumberUp(roll.distance)} m${formatFeetSuffix(roll.distance, 'up', lengthUnit)}${baseRollMarker}`, corrected: up(result.groundRoll) + rollMarker, factored: up(result.groundRoll * factor) + rollMarker },
       { label: over50.label, raw: `${formatNumberUp(over50.distance)} m${formatFeetSuffix(over50.distance, 'up', lengthUnit)}${over50Marker}`, corrected: up(result.distanceOver50ft) + correctedOver50Marker, factored: up(result.distanceOver50ft * factor) + correctedOver50Marker },
     ],
-    comparison: { ...comparison, status: partial && comparison.status === 'sufficient' ? 'unavailable' : comparison.status,
-      required: comparison.required + correctedOver50Marker, margin: partial ? 'Not available' : comparison.margin === 'Not available' ? comparison.margin : comparison.margin + correctedOver50Marker,
-      summary: (partial && comparison.status === 'sufficient' ? 'Runway comparison unavailable.' : rollMarker ? comparison.summary.replace(/(final ground roll of [\d,]+ m)/, `$1${rollMarker}`) : comparison.summary)
-        + (partial ? ' Comparison uses partially corrected distances; see unapplied inputs below. Do not use this comparison for runway assessment; determine the applicable corrections independently from the aircraft manual.' : '') },
+    comparison: withheld ? { ...comparison, status: comparison.status === 'insufficient' ? 'insufficient' : 'unavailable', required: comparison.required + correctedOver50Marker, margin: 'Not available', difference: 'Not available', uncredited,
+      summary: comparison.status === 'insufficient' ? comparison.summary.replace(/(final ground roll of [\d,]+ m)/, `$1${rollMarker}`) + ` Not every correction was applied: ${withheld}.` : `Comparison withheld: ${withheld}.` }
+      : { ...comparison, required: comparison.required + correctedOver50Marker, margin: comparison.margin === 'Not available' ? comparison.margin : comparison.margin + correctedOver50Marker, difference: comparison.difference === 'Not available' ? comparison.difference : comparison.difference + correctedOver50Marker, uncredited,
+        summary: rollMarker ? comparison.summary.replace(/(final ground roll of [\d,]+ m)/, `$1${rollMarker}`) : comparison.summary },
     safetyFactor: `${formatFactorDown(factor)} (${manualFactor === null && safetyFactor.preset === 'poh-afm' ? 'Regulatory baseline; no manual factor' : SAFETY_FACTOR_PRESETS.find((p) => p.value === safetyFactor.preset)!.label})`,
     safetyFactorWarning: isOsfBelowMinimum(osf, operation)
       ? `WARN-PF-002: safety factor ${formatFactorDown(factor)} is below the recommended minimum ${formatFactorDown(threshold)} (${manualFactor === null ? 'regulatory baseline' : `greater of the manual factor ${manualFactor} and the regulatory baseline`}). Advisory; the result is not blocked.`
       : null,
     notes: [
       `Final value = corrected distance × safety factor ${formatFactorDown(factor)}, rounded up to whole metres.${manualFactor === null ? '' : ` The manual states ${manualFactor} as its in-service factor.`}`,
+      ...(poh ? [`Aircraft POH corrections from the verified profile (${sources.profile.pohVerification ? `verified by ${sources.profile.pohVerification.verifiedBy}, POH ${sources.profile.pohVerification.pohRevision}` : 'verified'}): ${poh.applied.length ? poh.applied.map((row) => `${row.label} ×${formatFactorDown(row.factor)} on ${row.appliesTo === 'total' ? 'the total distance' : 'the ground roll'} (${row.reference})`).join('; ') : 'no entered rule applies to the current conditions'}. Rules on the same distance combine multiplicatively; the POH order is not modelled. The pilot entered these values from the manual; AeroDash does not validate them. Check the applicable aircraft manual.`] : []),
+      ...(poh ? poh.notCredited.map((item) => `${item === 'headwind' ? 'Headwind' : 'Favourable slope'} is not credited: the POH corrections state no ${item === 'headwind' ? 'headwind' : `${Number(inputs.slope) > 0 ? 'uphill' : 'downhill'} slope`} rule. ${item === 'headwind' ? `Wind component ${inputs.headwind} kt` : `Runway slope ${inputs.slope} %`} was not applied.`) : []),
+      ...(poh ? poh.missing.map((item) => `${item.reason} It was not applied.`) : []),
+      ...(poh && poh.rollNotCorrectedBy.length ? [`The ground roll is not corrected by ${poh.rollNotCorrectedBy.join('; ')}: the POH states that rule on the total distance only.${pohRollGap ? ' The TORA check of the ground roll is therefore unavailable.' : ''}`] : []),
       ...(estimating ? [FSM_DISCLOSURE] : []),
       ...(estimating && runway.surface.depthCm !== undefined && runway.surface.snowType !== undefined && fsm.some((row) => row.correction === 'surface') && isSnowCondition(runway.surface.type, runway.surface.condition)
         ? [`FSM 3/75 ${runway.surface.type === 'grass' ? 'rows 5a (grass): +20 % then' : 'row'} ${runway.surface.snowType === 'powder' ? '6c (powder snow, maximum 8 cm): +25 %' : '6b (normal / moist snow, maximum 5 cm): +50 %'} on the ground roll for the pilot-selected ${runway.surface.snowType === 'powder' ? 'powder' : 'normal / moist'} snow of ${runway.surface.depthCm} cm. Type and depth are not measured or validated by AeroDash.`] : []),
@@ -267,7 +321,7 @@ export function presentCorrectedOperation(
       ...(windFirst ? ['Pilot-entered wind correction is applied before the pilot-entered ground corrections and the safety factor, as selected; verify this order against the aircraft manual.'] : []),
       ...(windAddend !== null ? [`Pilot-entered additive wind correction ${windAddend} m for ${inputs.headwind} kt, source and section: ${windSource}. Applied to both distances ${windFirst ? 'before' : 'after'} ground corrections and before the safety factor. Source, applicability and ordering are unverified; independently check the aircraft manual.`] : []),
       ...(windFactor !== null ? [`Pilot-entered wind multiplier ${windFactor} for ${inputs.headwind} kt, source: ${windSource}. Applied to both distances. Source and applicability are not verified; independently check the manual and combined corrections.`] : []),
-      ...(missing.length ? [`Incomplete: no applicable correction applied for ${missing.join(', ')}.${missing.includes('wind') ? ` Wind component ${inputs.headwind} kt was not applied.` : ''}${missing.includes('surface') && operation === 'takeoff' && isSnowCondition(runway.surface.type, runway.surface.condition) ? ` The ${runway.surface.type} snow correction was not applied: FSM 3/75 covers it only for an explicitly selected snow type and depth above 0 and at most 5 cm (normal / moist) or 8 cm (powder); ${runway.surface.snowType === undefined ? 'no type' : `${runway.surface.snowType === 'powder' ? 'powder' : 'normal / moist'}`} and ${runway.surface.depthCm === undefined ? 'no depth' : `${runway.surface.depthCm} cm`} were entered.` : ''}${missing.includes('surface') && operation === 'takeoff' && !isSnowCondition(runway.surface.type, runway.surface.condition) && isDepthCondition(runway.surface.type, runway.surface.condition) ? ` The paved ${runway.surface.condition === 'slush' ? 'slush' : 'standing water'} correction was not applied: FSM 3/75 covers it only for an explicit depth above 0 and at most 1 cm${runway.surface.depthCm === undefined ? ', and none was entered' : `, and ${runway.surface.depthCm} cm was entered`}.` : ''}${missing.includes('surface') && operation === 'takeoff' && isDampGrassCondition(runway.surface.type, runway.surface.condition) ? ' The wet grass correction was not applied: FSM 3/75 covers it only after you confirm damp grass without standing water.' : ''}${missing.includes('slope') ? ` Runway slope ${inputs.slope} % was not applied.` : ''} Determine missing corrections independently from the aircraft manual.`] : []),
+      ...(missing.length ? [`Incomplete: no applicable correction applied for ${missing.join(', ')}.${missing.includes('wind') ? ` Wind component ${inputs.headwind} kt was not applied.` : ''}${missingOther.includes('surface') && operation === 'takeoff' && isSnowCondition(runway.surface.type, runway.surface.condition) ? ` The ${runway.surface.type} snow correction was not applied: FSM 3/75 covers it only for an explicitly selected snow type and depth above 0 and at most 5 cm (normal / moist) or 8 cm (powder); ${runway.surface.snowType === undefined ? 'no type' : `${runway.surface.snowType === 'powder' ? 'powder' : 'normal / moist'}`} and ${runway.surface.depthCm === undefined ? 'no depth' : `${runway.surface.depthCm} cm`} were entered.` : ''}${missingOther.includes('surface') && operation === 'takeoff' && !isSnowCondition(runway.surface.type, runway.surface.condition) && isDepthCondition(runway.surface.type, runway.surface.condition) ? ` The paved ${runway.surface.condition === 'slush' ? 'slush' : 'standing water'} correction was not applied: FSM 3/75 covers it only for an explicit depth above 0 and at most 1 cm${runway.surface.depthCm === undefined ? ', and none was entered' : `, and ${runway.surface.depthCm} cm was entered`}.` : ''}${missingOther.includes('surface') && operation === 'takeoff' && isDampGrassCondition(runway.surface.type, runway.surface.condition) ? ' The wet grass correction was not applied: FSM 3/75 covers it only after you confirm damp grass without standing water.' : ''}${missing.includes('slope') ? ` Runway slope ${inputs.slope} % was not applied.` : ''} Determine missing corrections independently from the aircraft manual.`] : []),
       ...result.notCredited.map((item) => `${fsm.some((row) => row.correction === (item === 'headwind' ? 'wind' : 'slope')) || (item === 'headwind' && estimating && !manual.some((row) => row.correction === 'wind')) ? FSM_NOT_CREDITED[item as FsmNotCredited] : NOT_CREDITED[item as S9NotCredited]} ${item === 'headwind' ? `Wind component ${inputs.headwind} kt` : `Runway slope ${inputs.slope} %`} was not applied.`),
       ...(operation === 'landing' && sourceId.startsWith('tecnam-s9-') ? ['The manual landing table exists for 650 kg only; lower masses use it unchanged.'] : []),
       'Check the applicable aircraft manual. This is not an operational approval or go/no-go decision.',
@@ -285,7 +339,7 @@ export function compareWithRunway(operation: Operation, requiredM: number, rollM
   const availableM = available ? (takeoff ? (available.toda ?? available.tora) : available.lda) : null
   const required = `${formatNumber(requiredM, 0)} m${formatFeetSuffix(requiredM, 'up', lengthUnit)}`
   if (availableM === null || !Number.isFinite(availableM) || availableM <= 0) {
-    return { status: 'unavailable', availableLabel, required, available: 'Not available', margin: 'Not available',
+    return { status: 'unavailable', availableLabel, required, available: 'Not available', margin: 'Not available', difference: 'Not available', uncredited: [],
       summary: `Runway ${availableLabel} is not available, so the distance cannot be compared.` }
   }
   const { absolute, percent } = safetyMargin(availableM, requiredM)
@@ -296,9 +350,9 @@ export function compareWithRunway(operation: Operation, requiredM: number, rollM
   const pct = percent === null ? '' : ` (${formatSignedMargin(percent)} %)`
   return {
     status: sufficient ? 'sufficient' : 'insufficient', availableLabel, required,
-    available: `${formatNumberDown(availableM)} m${formatFeetSuffix(availableM, 'down', lengthUnit)}`, margin: `${signed}${pct}`,
+    available: `${formatNumberDown(availableM)} m${formatFeetSuffix(availableM, 'down', lengthUnit)}`, margin: `${signed}${pct}`, difference: signed, uncredited: [],
     summary: sufficient
-      ? `Final distance over 50 ft fits the declared ${availableLabel}.`
+      ? `Final distance over 50 ft against the declared ${availableLabel}.`
       : !rollFits ? `Runway insufficient: the final ground roll of ${formatNumber(rollM, 0)} m exceeds the declared TORA of ${formatNumberDown(available!.tora)} m.`
       : `Runway insufficient: the final distance over 50 ft exceeds the declared ${availableLabel}.`,
   }
