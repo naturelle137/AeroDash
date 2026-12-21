@@ -74,7 +74,7 @@ The system shall label retrieved METAR, TAF and model wind directions as true wi
 
 ### REQ-WX-007e: Reference conversion
 
-Where the wind direction and runway heading have different declared references, the system shall convert the wind direction only with a pilot-entered variation in degrees east or west, labelled pilot-entered and unverified, and shall apply no built-in or default variation.
+Where the wind direction and runway heading have different declared references, the advisory comparison shall convert the wind direction only with a pilot-entered variation in degrees east or west, labelled pilot-entered and unverified.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/wind-components.spec.ts`.
 

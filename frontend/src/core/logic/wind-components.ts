@@ -171,6 +171,7 @@ export function windComponentsInUnit(result: Extract<WindComponentResult, { stat
 export function correctionWindComponents(input: WindComponentInput):
   | { status: 'unavailable' }
   | { status: 'valid'; headwind: number; crosswind: number; worstCase: boolean; bound: number } {
+  if (!input || (input.gustSpeed !== undefined && typeof input.gustSpeed !== 'string')) return { status: 'unavailable' }
   const mean = computeWindComponents(input)
   if (mean.status !== 'valid') return { status: 'unavailable' }
   const entries = windEntryErrors({ windDirection: input.windDirection, windSpeed: input.windSpeed, gustSpeed: input.gustSpeed ?? '' })

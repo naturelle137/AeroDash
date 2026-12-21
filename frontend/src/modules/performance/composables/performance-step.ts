@@ -95,7 +95,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   })
   const effectiveHeadwind = (operation: Operation) => corrections[operation].headwind.trim() || (derivedWind.value.status === 'valid' ? String(derivedWind.value.headwind) : '')
   const windDescription = (operation: Operation) => corrections[operation].headwind.trim()
-    ? `${corrections[operation].headwind.trim()} kt (pilot-entered override)`
+    ? `${corrections[operation].headwind.trim()} kt (pilot-entered override)${derivedWind.value.status === 'valid' ? `; derived crosswind ${derivedWind.value.crosswind} kt${derivedWind.value.worstCase ? ` (worst case within ±${derivedWind.value.bound}°)` : ''}` : ''}`
     : derivedWind.value.status === 'valid' ? `${derivedWind.value.headwind} kt; crosswind ${derivedWind.value.crosswind} kt${derivedWind.value.worstCase ? ` (worst case over ±${derivedWind.value.bound}° reference bound${derivedWind.value.bound === 180 ? ', default bound, not local variation' : ', pilot-entered'})` : ' (derived from wind and runway)'}` : 'Not entered'
   const safetyFactors = reactive(defaultSafetyFactors())
   const obstacle = reactive(emptyObstacleInput(units.preferences))
@@ -289,7 +289,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
         { label: 'Outside air temperature source', value: temperatureProvenance.value },
         ...OPERATIONS.flatMap((operation) => [
           { label: `${OPERATION_LABELS[operation]} headwind component`, value: windDescription(operation) },
-          { label: `${OPERATION_LABELS[operation]} runway slope`, value: `${corrections[operation].slope.trim() || 'Not entered'} %${appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation] ? ' (copied from the declared runway slope; unverified)' : ''}` },
+          { label: `${OPERATION_LABELS[operation]} runway slope`, value: `${corrections[operation].slope.trim() || 'Not entered'} %${appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation] ? ' (copied from the declared runway slope; unverified)' : corrections[operation].slope.trim() ? ' (pilot-entered override)' : ''}` },
           { label: `${OPERATION_LABELS[operation]} pilot-entered surface multiplier`, value: corrections[operation].surfaceFactor ? `${corrections[operation].surfaceFactor} · ${corrections[operation].surfaceSource || 'source and section not entered'} (unverified)` : 'Not entered' },
           { label: `${OPERATION_LABELS[operation]} pilot-entered additive surface correction`, value: corrections[operation].surfaceAddend ? `${corrections[operation].surfaceAddend} m · ${corrections[operation].surfaceSource || 'source and section not entered'} (unverified)` : 'Not entered' },
           { label: `${OPERATION_LABELS[operation]} pilot-entered slope multiplier`, value: corrections[operation].slopeFactor ? `${corrections[operation].slopeFactor} · ${corrections[operation].slopeSource || 'source not entered'} (unverified)` : 'Not entered' },

@@ -2,6 +2,22 @@
 
 ## Requirements
 
+### REQ-PF-096: Wind for corrections
+
+When a valid Weather wind and runway bearing are available, the system shall use their derived along-runway component in takeoff and landing corrections unless the pilot enters an override.
+
+### REQ-PF-097: Uncertain wind references
+
+When wind and runway references differ or are undeclared, the system shall use the worst component within the entered variation magnitude or a labelled default bound of ±180°.
+
+### REQ-PF-098: Gust in corrections
+
+When a valid gust is reported, the system shall calculate headwind credit from mean wind and tailwind and crosswind from gust speed.
+
+### REQ-PF-099: Correction overrides
+
+When the pilot enters a wind component or slope override, the system shall mark it as pilot-entered in Performance and the Briefing Pack.
+
 ### REQ-PF-001: Distinct Performance Variables
 
 When calculating performance, the system shall calculate Takeoff Run (TOR).

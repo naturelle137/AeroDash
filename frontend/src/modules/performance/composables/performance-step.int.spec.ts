@@ -24,7 +24,7 @@ it('uses saved runway and Weather wind for both corrections and marks an overrid
     for (const phase of ['takeoff', 'landing'] as const) expect(step.windDescription(phase)).toContain('10.3 kt')
     step.corrections.takeoff.headwind = '-5'
     expect(step.windDescription('takeoff')).toContain('-5 kt (pilot-entered override)')
-    expect(step.presentation.value.inputs).toContainEqual({ label: 'Takeoff headwind component', value: '-5 kt (pilot-entered override)' })
+    expect(step.presentation.value.inputs.find(row => row.label === 'Takeoff headwind component')?.value).toContain('-5 kt (pilot-entered override); derived crosswind 10 kt')
     expect(step.windDescription('landing')).toContain('10.3 kt')
   })
   scope.stop()
