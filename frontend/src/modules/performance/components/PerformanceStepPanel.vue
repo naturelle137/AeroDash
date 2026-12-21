@@ -8,7 +8,7 @@ import WeatherLink from './WeatherLink.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { describeGradient, OBSTACLE_SCOPE, OBSTACLE_UNITS } from '../services/obstacle-constraint'
-import { SAFETY_FACTOR_PRESETS } from '../services/corrected-distances'
+import { comparisonLine, SAFETY_FACTOR_PRESETS } from '../services/corrected-distances'
 import { SHOWN_WITH_VALUE_IDS } from '../services/performance-presentation'
 import type { PerformanceStep } from '../composables/performance-step'
 
@@ -193,9 +193,8 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
             :message="`${item.title}: ${item.safetyFactorWarning}`" :dismiss-label="`Dismiss ${item.operation} safety factor warning`" />
           <p class="comparison" :class="{ 'banner--critical banner--flashing': item.comparison.status === 'insufficient' }" :data-comparison="item.comparison.status" :role="item.comparison.status === 'insufficient' ? 'alert' : 'status'">
             <strong v-if="item.comparison.status === 'insufficient'">CRITICAL · </strong>
-            <strong>{{ item.comparison.status === 'insufficient' ? 'CRIT-PF-002: Insufficient runway' : item.comparison.status === 'sufficient' ? 'Fits declared runway' : 'Runway comparison unavailable' }}</strong>:
-            {{ item.comparison.summary }} Required {{ item.comparison.required }} · {{ item.comparison.availableLabel }}
-            {{ item.comparison.available }} · margin {{ item.comparison.margin }}.</p>
+            <strong>{{ item.comparison.status === 'insufficient' ? 'CRIT-PF-002: Insufficient runway' : item.comparison.status === 'sufficient' ? 'Required vs declared distance' : 'Comparison withheld' }}</strong>:
+            {{ item.comparison.summary }} {{ comparisonLine(item.comparison) }}</p>
           <InfoPopover term="runwayMargin" :context="item.title" />
           <ul class="scope"><li v-for="note in item.notes" :key="note">{{ note }}</li></ul>
         </template>

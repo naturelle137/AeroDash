@@ -1,4 +1,4 @@
-import type { Operation, RunwayFacts, SourceAssessment } from '@/core/logic/performance.correction-sources'
+import { classifyOmittedCorrection, type CorrectionKind, type Operation, type RunwayFacts, type SourceAssessment } from '@/core/logic/performance.correction-sources'
 import { isOsfBelowMinimum, osfThreshold, OSF_MAX, OSF_MIN, resolveOsf, safetyMargin } from '@/core/logic/performance.safety-factor'
 import type { OperationalSafetyFactorInput, OsfPreset } from '@/core/domain/performance.math-types'
 import { applyTecnamS9Corrections, TECNAM_S9_RULES, TECNAM_S9_SOURCE_IDS, type S9NotCredited } from '@/core/logic/performance.tecnam-s9-corrections'
@@ -55,8 +55,26 @@ export type RunwayComparison = {
   readonly required: string
   readonly available: string
   readonly margin: string
+  /** Signed required-versus-declared difference in metres, without a percentage. */
+  readonly difference: string
+  /** Benefits left uncredited that only make the required distance conservative. */
+  readonly uncredited: readonly string[]
   readonly summary: string
 }
+
+/** One text line of required, declared and difference; empty when no comparison is shown. */
+export function comparisonLine(c: RunwayComparison): string {
+  if (c.status === 'unavailable') return ''
+  return `Required ${c.required} · ${c.availableLabel} ${c.available} · difference ${c.difference ?? c.margin}${c.uncredited?.length ? `; ${c.uncredited.join(', ')}` : ''}.`
+}
+
+/** Where the pilot supplies a correction whose omission blocks the comparison. */
+const BLOCKING_HINT: Record<CorrectionKind, (headwindKt: number) => string> = {
+  wind: (kt) => kt < 0 ? 'tailwind correction missing — enter the POH tailwind correction as a manual wind multiplier or additive correction with its source' : 'wind correction missing — enter the POH wind correction with its source',
+  slope: () => 'uphill slope correction missing — enter the POH slope correction as a manual slope multiplier or additive correction with its source',
+  surface: () => 'surface correction missing — enter the POH surface correction for the saved runway surface with its source',
+}
+const UNCREDITED_LABEL: Record<CorrectionKind, string> = { wind: 'headwind not credited', slope: 'downhill not credited', surface: 'dry paved surface not credited' }
 
 /** Declared available distances in metres, already rounded down so a margin is never overstated. */
 export type AvailableDistancesM = { readonly tora: number; readonly lda: number; readonly toda?: number }
@@ -223,7 +241,14 @@ export function presentCorrectedOperation(
   const sourceId = estimating ? 'fsm' : selected?.id ?? ''
   const comparison = compareWithRunway(operation, Math.ceil(result.distanceOver50ft * factor), Math.ceil(result.groundRoll * factor), available, lengthUnit)
   const missing = rows.filter((row) => !manual.includes(row) && !fsm.includes(row) && !(row.correction === 'wind' && pilotWind) && !(row.correction === 'surface' && pilotSurface) && !(row.correction === 'slope' && pilotSlope) && (row.correction !== 'wind' || headwindKt < 0 || !estimating)).map((row) => row.correction)
-  const partial = pilotSurface || pilotSlope || pilotWind || result.notCredited.length > 0 || missing.length > 0
+  const omissionContext = { headwindKt, slopePercent, surface: runway.surface }
+  const notCreditedKinds = new Set<CorrectionKind>(result.notCredited.map((item) => item === 'headwind' ? 'wind' : 'slope'))
+  const outcomes = [...missing.filter((kind) => !notCreditedKinds.has(kind)).map((kind) => [kind, classifyOmittedCorrection(kind, omissionContext)] as const), ...[...notCreditedKinds].map((kind) => [kind, 'conservative-omission' as const] as const)]
+  const omissions = outcomes.filter(([, outcome]) => outcome !== 'applied')
+  const blocking = omissions.find(([, outcome]) => outcome === 'blocking-omission')?.[0] ?? null
+  const uncredited = outcomes.filter(([, outcome]) => outcome === 'conservative-omission').map(([kind]) => UNCREDITED_LABEL[kind])
+  const withheld = blocking === null ? null : BLOCKING_HINT[blocking](headwindKt)
+  const partial = pilotSurface || pilotSlope || pilotWind || omissions.length > 0
   const marker = ' ESTIMATED (CAA SSL 07)'
   const extrapolated = ' ESTIMATED — EXTRAPOLATED (+20 % penalty)'
   const markers = (rows: typeof group.distances) =>
@@ -242,10 +267,10 @@ export function presentCorrectedOperation(
       { label: roll.label, raw: `${formatNumberUp(roll.distance)} m${formatFeetSuffix(roll.distance, 'up', lengthUnit)}${baseRollMarker}`, corrected: up(result.groundRoll) + rollMarker, factored: up(result.groundRoll * factor) + rollMarker },
       { label: over50.label, raw: `${formatNumberUp(over50.distance)} m${formatFeetSuffix(over50.distance, 'up', lengthUnit)}${over50Marker}`, corrected: up(result.distanceOver50ft) + correctedOver50Marker, factored: up(result.distanceOver50ft * factor) + correctedOver50Marker },
     ],
-    comparison: { ...comparison, status: partial && comparison.status === 'sufficient' ? 'unavailable' : comparison.status,
-      required: comparison.required + correctedOver50Marker, margin: partial ? 'Not available' : comparison.margin === 'Not available' ? comparison.margin : comparison.margin + correctedOver50Marker,
-      summary: (partial && comparison.status === 'sufficient' ? 'Runway comparison unavailable.' : rollMarker ? comparison.summary.replace(/(final ground roll of [\d,]+ m)/, `$1${rollMarker}`) : comparison.summary)
-        + (partial ? ' Comparison uses partially corrected distances; see unapplied inputs below. Do not use this comparison for runway assessment; determine the applicable corrections independently from the aircraft manual.' : '') },
+    comparison: withheld ? { ...comparison, status: comparison.status === 'insufficient' ? 'insufficient' : 'unavailable', required: comparison.required + correctedOver50Marker, margin: 'Not available', difference: 'Not available', uncredited,
+      summary: comparison.status === 'insufficient' ? comparison.summary.replace(/(final ground roll of [\d,]+ m)/, `$1${rollMarker}`) + ` Not every correction was applied: ${withheld}.` : `Comparison withheld: ${withheld}.` }
+      : { ...comparison, required: comparison.required + correctedOver50Marker, margin: comparison.margin === 'Not available' ? comparison.margin : comparison.margin + correctedOver50Marker, difference: comparison.difference === 'Not available' ? comparison.difference : comparison.difference + correctedOver50Marker, uncredited,
+        summary: rollMarker ? comparison.summary.replace(/(final ground roll of [\d,]+ m)/, `$1${rollMarker}`) : comparison.summary },
     safetyFactor: `${formatFactorDown(factor)} (${manualFactor === null && safetyFactor.preset === 'poh-afm' ? 'Regulatory baseline; no manual factor' : SAFETY_FACTOR_PRESETS.find((p) => p.value === safetyFactor.preset)!.label})`,
     safetyFactorWarning: isOsfBelowMinimum(osf, operation)
       ? `WARN-PF-002: safety factor ${formatFactorDown(factor)} is below the recommended minimum ${formatFactorDown(threshold)} (${manualFactor === null ? 'regulatory baseline' : `greater of the manual factor ${manualFactor} and the regulatory baseline`}). Advisory; the result is not blocked.`
@@ -285,7 +310,7 @@ export function compareWithRunway(operation: Operation, requiredM: number, rollM
   const availableM = available ? (takeoff ? (available.toda ?? available.tora) : available.lda) : null
   const required = `${formatNumber(requiredM, 0)} m${formatFeetSuffix(requiredM, 'up', lengthUnit)}`
   if (availableM === null || !Number.isFinite(availableM) || availableM <= 0) {
-    return { status: 'unavailable', availableLabel, required, available: 'Not available', margin: 'Not available',
+    return { status: 'unavailable', availableLabel, required, available: 'Not available', margin: 'Not available', difference: 'Not available', uncredited: [],
       summary: `Runway ${availableLabel} is not available, so the distance cannot be compared.` }
   }
   const { absolute, percent } = safetyMargin(availableM, requiredM)
@@ -296,9 +321,9 @@ export function compareWithRunway(operation: Operation, requiredM: number, rollM
   const pct = percent === null ? '' : ` (${formatSignedMargin(percent)} %)`
   return {
     status: sufficient ? 'sufficient' : 'insufficient', availableLabel, required,
-    available: `${formatNumberDown(availableM)} m${formatFeetSuffix(availableM, 'down', lengthUnit)}`, margin: `${signed}${pct}`,
+    available: `${formatNumberDown(availableM)} m${formatFeetSuffix(availableM, 'down', lengthUnit)}`, margin: `${signed}${pct}`, difference: signed, uncredited: [],
     summary: sufficient
-      ? `Final distance over 50 ft fits the declared ${availableLabel}.`
+      ? `Final distance over 50 ft against the declared ${availableLabel}.`
       : !rollFits ? `Runway insufficient: the final ground roll of ${formatNumber(rollM, 0)} m exceeds the declared TORA of ${formatNumberDown(available!.tora)} m.`
       : `Runway insufficient: the final distance over 50 ft exceeds the declared ${availableLabel}.`,
   }

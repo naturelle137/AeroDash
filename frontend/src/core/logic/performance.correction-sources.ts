@@ -435,3 +435,33 @@ export const CORRECTION_SOURCE_REGISTER: readonly SourceCandidate[] = Object.fre
     coverageLimits: { takeoff: ['downhill slope'], landing: ['uphill slope'] }, evidenceGaps: [...CAA_GAPS, { code: 'range-undefined' }],
   },
 ] satisfies SourceCandidate[])
+
+// ---------------------------------------------------------------------------
+// Outcome of a correction that no source supplied.
+// ---------------------------------------------------------------------------
+
+/**
+ * `applied`: nothing to correct or a source corrected it. `conservative-omission`: the missing
+ * correction could only have shortened the distance, so omitting it never understates it.
+ * `blocking-omission`: it could lengthen the distance (or its direction is unknown), so a comparison
+ * built without it could overstate the margin.
+ */
+export type CorrectionOutcome = 'applied' | 'conservative-omission' | 'blocking-omission'
+
+export type OmissionContext = { headwindKt: number; slopePercent: number; surface: RunwayFacts['surface'] }
+
+/** Only a dry paved surface can be left out without risk; a wet, contaminated or grass surface adds distance. */
+const isDryPaved = (surface: RunwayFacts['surface']) => surface.type === 'paved' && surface.condition === 'dry'
+
+/**
+ * Classify one correction that was not credited. The table is the single place deciding whether an
+ * omitted correction blocks the runway comparison: a benefit (headwind, downhill, dry paved) is
+ * conservative, a penalty (tailwind, uphill, wet/contaminated or unpaved surface) is blocking.
+ */
+export function classifyOmittedCorrection(kind: CorrectionKind, context: OmissionContext): CorrectionOutcome {
+  switch (kind) {
+    case 'wind': return context.headwindKt === 0 ? 'applied' : context.headwindKt > 0 ? 'conservative-omission' : 'blocking-omission'
+    case 'slope': return context.slopePercent === 0 ? 'applied' : context.slopePercent < 0 ? 'conservative-omission' : 'blocking-omission'
+    case 'surface': return isDryPaved(context.surface) ? 'conservative-omission' : 'blocking-omission'
+  }
+}
