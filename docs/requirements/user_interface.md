@@ -462,3 +462,20 @@ The system shall offer access to the English and German user guide from the Home
 The system shall offer access to the English and German user guide from the About view.
 
 **Status:** Implemented. Tests: `frontend/src/views/__tests__/AboutView.spec.ts`, `frontend/tests/offline-production/help.spec.ts`.
+
+### REQ-UI-075: Flight section
+
+The system shall place a Flight section first in Flight Prep with planned date and time, a departure aerodrome with runway, a destination aerodrome with runway, an optional alternate and a local-flight toggle that sets the destination to the departure.
+
+The system shall offer the saved manual runways as the only aerodrome library and shall show each selected runway's declared elevation, bearing, distances and surface.
+
+Where no destination is chosen, the system shall treat the flight as local, and a preparation saved before the Flight section shall keep its saved runway as the departure.
+
+**Status:** Implemented. Tests: `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`, `frontend/src/modules/flight-plan/services/aerodrome-summary.spec.ts`, `frontend/tests/offline-production/flight-section.spec.ts`. The destination and alternate are calculated only for their conditions; landing performance at the destination remains open.
+
+### REQ-UI-076: Aerodrome named on results
+
+The system shall name the aerodrome and runway on each takeoff and landing result and shall state when the landing is still calculated for the departure aerodrome.
+
+**Status:** Implemented. Tests: `frontend/tests/offline-production/flight-section.spec.ts`.
+

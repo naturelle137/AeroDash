@@ -1,7 +1,10 @@
 # Pressure altitude from QNH and field elevation
 
-Performance lookup needs pressure altitude (PA) in ft. The pilot explicitly
-chooses one of two methods; there is no default:
+Performance lookup needs pressure altitude (PA) in ft. The pilot chooses one of
+two methods. Without a choice, a saved departure runway selects the QNH method:
+its declared elevation and the departure QNH from Weather derive the PA, and a
+QNH or elevation typed in Performance overrides them. Without a saved departure
+runway there is no default:
 
 - **Direct**: the PA text is passed unchanged to the raw table lookup.
 - **QNH and field elevation**: P1 `core/logic/pressure-altitude.ts` derives PA.

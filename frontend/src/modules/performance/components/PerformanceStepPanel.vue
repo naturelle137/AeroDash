@@ -13,7 +13,7 @@ import { SHOWN_WITH_VALUE_IDS } from '../services/performance-presentation'
 import type { PerformanceStep } from '../composables/performance-step'
 
 // Without a Weather card on the page (standalone lookup) the override fields start open and carry no Weather link.
-const props = defineProps<{ step: PerformanceStep; canCompute: boolean; weatherOnPage?: boolean }>()
+const props = defineProps<{ step: PerformanceStep; canCompute: boolean; weatherOnPage?: boolean; legNotes?: Partial<Record<'takeoff' | 'landing', string>> }>()
 const { declaredSlope, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, windDescription, safetyFactors, presentation, extrapolationAcknowledged, obstacle, obstacleAssessment, aircraftId } = props.step
 const validationNotifications = computed(() => useNotificationsStore().byModule.performance.filter(note => note.id === 'ERR-SYS-001'))
 const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfaceFactor', 'surfaceAddend', 'surfaceSource', 'slopeFactor', 'slopeAddend', 'slopeSource'] as const
@@ -178,6 +178,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <section v-for="item in shownCorrected" :key="item.operation" class="group corrected" :data-corrected="item.operation"
         :aria-label="`${item.title} corrected distances`">
         <h3>{{ item.title }} {{ item.status === 'applied' && item.partial ? 'partially corrected' : 'corrected' }} distances <InfoPopover term="distanceBasis" :context="item.title" /></h3>
+        <p v-if="legNotes?.[item.operation]" class="leg-note" :data-testid="`leg-note-${item.operation}`">{{ legNotes[item.operation] }}</p>
         <p v-if="item.status === 'unavailable'" role="status">Not corrected: {{ item.reason }}</p>
         <template v-else>
           <p>Source: {{ item.source }}</p>
@@ -205,6 +206,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
       <div v-for="(group, index) in presentation.groups" :key="group.id" class="group" :data-group="group.id"
         :aria-label="`${group.title} raw distances`" role="group">
         <h3>{{ group.title }} base distances (uncorrected) <InfoPopover term="baseDistances" :context="group.title" /></h3>
+        <p v-if="legNotes?.[group.id]" class="leg-note">{{ legNotes[group.id] }}</p>
         <p v-if="group.mass">Mass: {{ group.mass }}</p>
         <div v-if="group.status !== 'success'" :class="{ 'help-head': presentation.status !== 'assessed' && index === presentation.groups.length - 1 }">
           <p v-if="group.status === 'blocked'" :role="presentation.status === 'blocked' ? undefined : 'alert'">{{ group.title }} unavailable{{ group.massUnavailable && $slots.masses ? ' – see Masses used' : `: ${group.reason}` }}</p>
@@ -228,6 +230,7 @@ const obstacleDescribedBy = (field: 'height' | 'distance') => [`performance-obst
 </template>
 
 <style scoped>
+.leg-note { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .performance-step { display: grid; gap: .75rem; min-width: 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
 fieldset { border: 1px solid var(--color-border); border-radius: 8px; margin: 0; min-width: 0; }
