@@ -20,7 +20,7 @@ describe('performance and weather verification help', () => {
     expect(INFO_TERMS[id].de.explanation).not.toMatch(/\d/)
   })
 
-  it.each(['baseDistances', 'windComponentResult', 'windGustResult', 'overallStatus'] as const)('%s never reads as an approval', (id) => {
+  it.each(['baseDistances', 'windComponentResult', 'windGustResult'] as const)('%s never reads as an approval', (id) => {
     for (const lang of ['en', 'de'] as const) expect(INFO_TERMS[id][lang].explanation).not.toMatch(/\b(approved|safe to fly|freigegeben)\b/i)
   })
 

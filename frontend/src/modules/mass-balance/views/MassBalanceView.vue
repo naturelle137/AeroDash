@@ -3,7 +3,7 @@ import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.s
 import { resolveWind } from '@/core/logic/weather-inputs'
 import WeatherPanel from '@/modules/weather/WeatherPanel.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
-import InputHelp from '@/modules/performance/components/InputHelp.vue'
+import DecisionView from '../components/DecisionView.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { hasManualRunwayDraftContent, MANUAL_RUNWAY_RECORD_VERSION, type ManualRunway } from '@/core/logic/manual-runway'
@@ -46,8 +46,9 @@ import InputGroupCard from '@/modules/mass-balance/components/InputGroupCard.vue
 import MassStationInput from '@/modules/mass-balance/components/MassStationInput.vue'
 import CGEnvelopeChart from '@/modules/mass-balance/components/CGEnvelopeChart.vue'
 import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
-import type { PreparationAdvisory } from '@/modules/export/mb-print'
-import { infoTerm } from '@/shared/i18n/info-terms'
+import { decisionView } from '@/core/logic/decision-view'
+import { buildDecisionViewInput, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
+import { describeDecisionBlocks } from '../services/decision-view-format'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import { buildFlightPrepJson, downloadFlightPrepJson } from '@/modules/export/flight-prep-json'
 import UnverifiedExportGate from '@/modules/export/UnverifiedExportGate.vue'
@@ -669,6 +670,8 @@ const categoryLimits = computed(() => {
     maxTakeoffMass: normalizeMassToKg(def.maxTakeoffMass, massUnit),
     maxZeroFuelMass:
       def.maxZeroFuelMass != null ? normalizeMassToKg(def.maxZeroFuelMass, massUnit) : null,
+    maxLandingMass:
+      def.maxLandingMass != null ? normalizeMassToKg(def.maxLandingMass, massUnit) : null,
   }
 })
 
@@ -707,13 +710,7 @@ watch(
   { immediate: true, flush: 'sync' },
 )
 onScopeDispose(() => (['massBalance', 'fuelEnergy'] as const).forEach(m => sharedNotifications.clear(m)))
-const activeSummaryNotifications = computed(() => sharedNotifications.forModules(['massBalance', 'fuelEnergy', 'performance', 'wind']).filter(n => n.severity === 'WARNING' || n.severity === 'CRITICAL'))
 const windCompared = ref(false)
-// Never a favourable verdict: partial assessments cannot establish flight suitability.
-const overallStatus = computed<PreparationAdvisory['status']>(() => {
-  if (activeSummaryNotifications.value.some(n => n.severity === 'CRITICAL')) return { verdict: 'No-Go', severity: 'CRITICAL' }
-  return activeSummaryNotifications.value.length ? { verdict: 'Caution', severity: 'WARNING' } : null
-})
 const unavailableAssessments = computed(() => [
   ...(!store.lastResult || store.hasErrorNotification || !performanceContext.value.ready ? ['Mass & Balance'] : []),
   ...((isElectric.value ? electricPlanning.presentation.value.reason : fuelPlanning.presentation.value.reason) ? [energySectionTitle.value] : []),
@@ -739,6 +736,93 @@ async function onConfirmClearDraft(): Promise<void> {
 }
 
 const runwayStore = useManualRunwayStore()
+
+const decisionBlocks = computed(() => {
+  const step = performanceStep
+  const presentation = step.presentation.value
+  const category = store.activeCategoryDef
+  const limits = categoryLimits.value
+  const entries = {
+    directTrip: fuelPlanning.directTripFuel.value, consumption: fuelPlanning.consumption.value,
+    trip: fuelPlanning.trip.value, reserve: fuelPlanning.reserve.value,
+  }
+  const plan = fuelPlanning.plan.value
+  const arrival = fuelPlanning.arrival.value
+  const fuelOk = fuelPlanning.fuel.value
+  const direct = fuelPlanning.directTripFuelKg.value
+  const reserveMinutes = Number.parseFloat(fuelPlanning.reserve.value.replace(',', '.'))
+  const declared = runwayStore.current?.record.runway
+  const runwayLabel = presentation.runway.status === 'declared' ? presentation.runway.label : null
+  const massLine = (id: 'takeoff' | 'landing') => presentation.groups.find(g => g.id === id)?.mass?.split(' — ')[0]
+  const headwind = (op: 'takeoff' | 'landing') => step.corrections[op].headwind.trim()
+  const factor = (op: 'takeoff' | 'landing') => {
+    const item = presentation.corrected.find(c => c.operation === op)
+    return item?.status === 'applied' ? item.safetyFactor.split(' ')[0] : null
+  }
+  const conditions = presentation.conditions
+  const surface = declared ? `${declared.surface.type === 'paved' ? 'Paved' : declared.surface.type === 'grass' ? 'Grass' : 'Other'}, ${declared.surface.condition}` : null
+  const caption = [
+    ...(massLine('takeoff') ? [`Takeoff mass ${massLine('takeoff')}`] : []),
+    ...(massLine('landing') ? [`landing mass ${massLine('landing')}`] : []),
+    ...(conditions ? [`PA ${conditions.pressureAltitude}`, `temperature ${conditions.temperature}`] : []),
+    ...(headwind('takeoff') ? [`takeoff headwind component ${headwind('takeoff')} kt`] : []),
+    ...(headwind('landing') ? [`landing headwind component ${headwind('landing')} kt`] : []),
+    ...(surface ? [`surface ${surface}`] : []),
+    ...(factor('takeoff') || factor('landing') ? [`safety factor takeoff ${factor('takeoff') ?? '–'}, landing ${factor('landing') ?? '–'}`] : []),
+  ]
+  const runways: RunwayContext[] = [{
+    id: 'runway',
+    title: runwayLabel ? `Runway: ${runwayLabel}` : 'Runway',
+    caption: runwayLabel ? [caption.join(' · ')].filter(Boolean) : [],
+    saved: !!declared && !runwayStore.storageError,
+    availableM: step.availableM.value,
+    corrected: presentation.corrected,
+    entries: {
+      pressureAltitudeReady: step.pa.resolution.value.status === 'ready',
+      temperature: step.temperatureResolved.value.value,
+      headwind: { takeoff: step.corrections.takeoff.headwind, landing: step.corrections.landing.headwind },
+      slope: { takeoff: step.corrections.takeoff.slope, landing: step.corrections.landing.slope },
+    },
+    masses: { takeoff: performanceContext.value.takeoff, landing: performanceContext.value.landing },
+  }]
+  const ctx: DecisionContext = {
+    hasAircraft: !!store.aircraft,
+    electric: isElectric.value,
+    result: store.lastResult,
+    takeoffSource: performanceContext.value.takeoff,
+    landingSource: performanceContext.value.landing,
+    tripArrival: fuelPlanning.tripArrivalPoint.value
+      ? { massKg: fuelPlanning.tripArrivalPoint.value.mass, armM: fuelPlanning.tripArrivalPoint.value.arm, momentKgM: fuelPlanning.tripArrivalPoint.value.moment }
+      : null,
+    arrivalMissing: !fuelPlanning.method.value
+      ? { label: 'fuel planning method', anchor: 'fe-method' }
+      : arrival && !arrival.ok || !arrival
+        ? { label: fuelPlanning.method.value === 'direct' ? 'trip fuel' : 'trip duration', anchor: fuelPlanning.method.value === 'direct' ? 'fe-direct-trip' : 'fe-trip' }
+        : { label: 'burn sequence', anchor: 'fe-sequence' },
+    limits: limits ? { mtomKg: limits.maxTakeoffMass, mlmKg: limits.maxLandingMass } : null,
+    envelope: envelope.value,
+    graphType: category?.graphType ?? 'arm',
+    fuel: {
+      usableKg: fuelOk.ok ? fuelOk.usableFuelKg : null,
+      method: fuelPlanning.method.value ?? '',
+      requiredKg: plan ? plan.requiredFuelKg : direct,
+      reserveMinutes: plan && Number.isFinite(reserveMinutes) ? reserveMinutes : null,
+      entries,
+      arrivalOk: !!arrival?.ok,
+      arrivalCgReason: fuelPlanning.arrivalCg.value && !fuelPlanning.arrivalCg.value.ok ? fuelPlanning.arrivalCg.value.reason : null,
+    },
+    runways,
+    stationAnchor: firstIncompleteStation.value ? `station-${firstIncompleteStation.value.index}` : 'prep-card-mb',
+  }
+  const density = fuelPlanning.density.value
+  const enteredUnit = fuelPlanning.method.value === 'direct' ? fuelPlanning.directTripFuelUnit.value : fuelPlanning.consumptionUnit.value
+  return describeDecisionBlocks(decisionView(buildDecisionViewInput(ctx)).blocks, {
+    mass: resultUnits.preferences.resultMass,
+    arm: resultUnits.preferences.resultArm,
+    runwayDistance: resultUnits.preferences.runwayDistance,
+    fuel: density?.ok && (enteredUnit === 'L' || enteredUnit === 'USG') ? { unit: enteredUnit, densityKgPerL: density.densityKgPerL } : { unit: 'kg' },
+  })
+})
 const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
 
 const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
@@ -1413,6 +1497,8 @@ function onStartDemo(): void {
       </span>
     </div>
 
+    <DecisionView v-if="store.aircraft" :blocks="decisionBlocks" />
+
     <FlightPlansPanel
       v-if="plansAvailable && workspaces.active && !store.isDemoActive"
       :workspace-id="workspaces.active.id"
@@ -1472,23 +1558,6 @@ function onStartDemo(): void {
         Dismiss
       </button>
     </div>
-
-    <section class="prep-card" aria-labelledby="active-notifications-heading">
-      <h2 id="active-notifications-heading">Active preparation notifications</h2>
-      <div aria-live="polite">
-        <p v-if="overallStatus" data-testid="overall-status" :class="`notification--${overallStatus.severity.toLowerCase()}`">
-          <strong>Overall status: {{ overallStatus.verdict }}</strong> — highest active severity {{ overallStatus.severity }}.
-        </p>
-        <ul v-if="activeSummaryNotifications.length">
-          <li v-for="(note, index) in activeSummaryNotifications" :key="`${note.id}-${index}`" :class="`notification--${note.severity.toLowerCase()}`">
-            <strong>{{ note.severity }} · {{ note.id }}</strong> — {{ note.message }}
-          </li>
-        </ul>
-        <p v-else>No active WARNING or CRITICAL notifications in the shared preparation state.</p>
-        <p v-if="unavailableAssessments.length">Unavailable assessments: {{ unavailableAssessments.join(', ') }}. Complete or correct the inputs in those sections.</p>
-      </div>
-      <InputHelp :label="infoTerm('overallStatus').label">{{ infoTerm('overallStatus').explanation }}</InputHelp>
-    </section>
 
     <!-- ═══ AIRCRAFT SELECTION CARD (always visible) ══════════════════════ -->
     <section
@@ -1851,6 +1920,7 @@ function onStartDemo(): void {
         <span class="prep-card__badge">05</span>
         <h2 id="prep-performance-title" class="prep-card__title">Performance</h2>
       </div>
+      <p v-if="unavailableAssessments.includes('Wind limits')" data-testid="wind-limits-unavailable">Unavailable assessments: Wind limits. Enter the wind and the runway heading to compare the wind with the limits stored for this aircraft.</p>
       <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" :notes-enabled="!store.isDemoActive" @wind-compared="windCompared = $event" />
     </section>
 

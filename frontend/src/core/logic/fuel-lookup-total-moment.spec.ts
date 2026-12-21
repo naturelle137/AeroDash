@@ -222,7 +222,7 @@ describe('M&B core with a nonzero-unusable lookup tank', () => {
     expect(result.migrationPath.map((p) => [p.label, p.mass, p.moment])).toEqual([
       ['Takeoff', 620, 1280],
       ['Main #1', 580, 1140],
-      ['Landing', 560, 1120],
+      ['Tanks empty', 560, 1120],
     ])
   })
 

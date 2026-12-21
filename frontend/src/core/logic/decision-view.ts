@@ -86,8 +86,8 @@ export interface LoadInput {
   readonly mlmKg: number | null
   readonly envelope: EnvelopePoint[]
   readonly graphType: 'arm' | 'moment'
-  /** Whether the CG stays inside the envelope on the way to empty tanks. */
-  readonly burnPathInside: Answer<{ readonly inside: boolean }>
+  /** Whether the CG stays inside the envelope on the way to empty tanks; null without fuel to burn. */
+  readonly burnPathInside: Answer<{ readonly inside: boolean }> | null
 }
 
 export interface FuelInput {
@@ -112,7 +112,8 @@ export interface RunwayInput {
 
 export interface DecisionViewInput {
   readonly load: LoadInput
-  readonly fuel: FuelInput
+  /** Null for an aircraft without fuel tanks. */
+  readonly fuel: FuelInput | null
   readonly runways: readonly RunwayInput[]
 }
 
@@ -153,9 +154,11 @@ function loadBlock(load: LoadInput): DecisionBlock {
   rows.push(takeoff.status === 'ok' ? cgRow('cg-takeoff', 'CG at takeoff', takeoff.point, load) : missing('cg-takeoff', 'CG at takeoff', takeoff.input))
   rows.push(landing.status === 'ok' ? cgRow('cg-landing', 'CG at landing (trip arrival)', landing.point, load) : missing('cg-landing', 'CG at landing (trip arrival)', landing.input))
   const burn = load.burnPathInside
-  rows.push(burn.status === 'ok'
-    ? { kind: 'burn-path', id: 'burn-path', label: 'Burn path to empty tanks', inside: burn.inside, failing: !burn.inside }
-    : missing('burn-path', 'Burn path to empty tanks', burn.input))
+  if (burn) {
+    rows.push(burn.status === 'ok'
+      ? { kind: 'burn-path', id: 'burn-path', label: 'Burn path to empty tanks', inside: burn.inside, failing: !burn.inside }
+      : missing('burn-path', 'Burn path to empty tanks', burn.input))
+  }
   return { id: 'load', title: 'Load', caption: [], rows }
 }
 
@@ -196,5 +199,5 @@ function runwayBlock(runway: RunwayInput): DecisionBlock {
 
 /** Builds the Load, Fuel and per-runway blocks from already computed results. */
 export function decisionView(input: DecisionViewInput): DecisionView {
-  return { blocks: [loadBlock(input.load), fuelBlock(input.fuel), ...input.runways.map(runwayBlock)] }
+  return { blocks: [loadBlock(input.load), ...(input.fuel ? [fuelBlock(input.fuel)] : []), ...input.runways.map(runwayBlock)] }
 }

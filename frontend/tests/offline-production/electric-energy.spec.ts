@@ -45,7 +45,7 @@ test('manual electric budget and briefing use current synthetic inputs (REQ-FE-0
   await card.getByLabel('Pilot-added reserve duration (min)').fill('15')
   await expect(card.getByRole('alert').first()).toContainText('below the reserve floor')
   await expect(card).toContainText('-5 kWh')
-  const summary = page.getByRole('region', { name: 'Active preparation notifications' })
+  const summary = page.locator('.fp-view')
   await expect(summary).toContainText('WARN-FE-003')
   await expect(summary).toContainText('WARN-FE-004')
   await expect(summary.getByText('WARN-FE-003')).toHaveCount(1)
@@ -56,8 +56,8 @@ test('manual electric budget and briefing use current synthetic inputs (REQ-FE-0
   await expect(summary).toContainText('WARN-FE-003')
   for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size)
-    await summary.scrollIntoViewIfNeeded()
-    await summary.screenshot({ path: info.outputPath(`electric-warnings-${size.width}.png`) })
+    await card.scrollIntoViewIfNeeded()
+    await card.screenshot({ path: info.outputPath(`electric-warnings-${size.width}.png`) })
     await info.attach(`electric-warnings-${size.width}`, { path: info.outputPath(`electric-warnings-${size.width}.png`), contentType: 'image/png' })
   }
   await page.waitForTimeout(800)

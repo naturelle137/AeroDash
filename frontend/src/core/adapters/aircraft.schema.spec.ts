@@ -227,11 +227,22 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(false)
   })
 
-  it('defaults schemaVersion to 3 when omitted', () => {
+  it('defaults schemaVersion to 4 when omitted', () => {
     const result = AircraftProfileSchema.safeParse(createValidProfile())
     expect(result.success).toBe(true)
     if (!result.success) return
-    expect(result.data.schemaVersion).toBe(3)
+    expect(result.data.schemaVersion).toBe(4)
+  })
+
+  it('keeps the maximum landing mass optional, accepts a positive value and rejects zero', () => {
+    const withMlm = (value: unknown) => AircraftProfileSchema.safeParse(cloneWith((p) => { ((p.certificationCategories as Record<string, unknown>[])[0]!).maxLandingMass = value }))
+    expect(AircraftProfileSchema.safeParse(createValidProfile()).success).toBe(true)
+    const parsed = AircraftProfileSchema.safeParse(createValidProfile())
+    expect(parsed.success && parsed.data.certificationCategories[0]!.maxLandingMass).toBeFalsy()
+    expect(withMlm(600).success).toBe(true)
+    expect(withMlm(null).success).toBe(true)
+    expect(withMlm(0).success).toBe(false)
+    expect(withMlm(-5).success).toBe(false)
   })
 
   it('rejects schemaVersion = 0 (must be positive integer)', () => {

@@ -240,7 +240,7 @@ const cgMigrationScenarios: CgMigrationScenario[] = [
     fuel: [3],
     expectedPath: [
       { arm: 1.877, mass: 433, label: 'Takeoff' },
-      { arm: 1.877, mass: 433, label: 'Landing' },
+      { arm: 1.877, mass: 433, label: 'Tanks empty' },
     ],
   },
   {
@@ -249,7 +249,7 @@ const cgMigrationScenarios: CgMigrationScenario[] = [
     fuel: [60],
     expectedPath: [
       { arm: 1.9074, mass: 585, label: 'Takeoff' },
-      { arm: 1.8748, mass: 528, label: 'Landing' },
+      { arm: 1.8748, mass: 528, label: 'Tanks empty' },
     ],
   },
   {
@@ -258,7 +258,7 @@ const cgMigrationScenarios: CgMigrationScenario[] = [
     fuel: [80],
     expectedPath: [
       { arm: 1.9271, mass: 510, label: 'Takeoff' },
-      { arm: 1.877, mass: 433, label: 'Landing' },
+      { arm: 1.877, mass: 433, label: 'Tanks empty' },
     ],
   },
 ]
