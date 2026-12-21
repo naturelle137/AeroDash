@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import CGEnvelopeChart from '@/modules/mass-balance/components/CGEnvelopeChart.vue'
+import { comparisonLine } from '@/modules/performance/services/corrected-distances'
 import { renderBriefingPdf } from './briefing-pdf'
 import { disclaimerBlocks } from './disclaimer-text'
 import { anchorLabel, type Annotation } from '@/modules/annotations/annotations'
@@ -333,7 +334,7 @@ onBeforeUnmount(() => {
                   <table><tbody><tr v-for="row in item.rows" :key="row.label"><th>{{ row.label }}</th><td :class="{ 'briefing-warning': item.safetyFactorWarning || currentSnapshot.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.warnings?.length || currentSnapshot.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.note }">{{ row.factored }}{{ currentSnapshot.resultMarker }} (raw {{ row.raw }}{{ currentSnapshot.resultMarker }}, corrected {{ row.corrected }}{{ currentSnapshot.resultMarker }})<p v-for="warning in currentSnapshot.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.warnings" :key="warning">{{ warningText(warning) }}</p><p v-if="currentSnapshot.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.note">{{ currentSnapshot.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.note }}</p><p v-if="currentSnapshot.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.note?.includes('EXTRAPOLATED') && currentSnapshot.performance.extrapolation">{{ warningText(currentSnapshot.performance.extrapolation.warning) }}</p><p v-if="item.safetyFactorWarning">{{ warningText(item.safetyFactorWarning) }}</p></td></tr></tbody></table>
                   <p>Safety factor: {{ item.safetyFactor }}</p>
                   <p v-if="item.safetyFactorWarning" class="briefing-warning">{{ warningText(item.safetyFactorWarning) }}</p>
-                  <p :class="{ 'briefing-warning': item.comparison.status === 'insufficient' }">{{ item.comparison.summary }} Required {{ item.comparison.required }}; {{ item.comparison.availableLabel }} {{ item.comparison.available }}; margin {{ item.comparison.margin }}.</p>
+                  <p :class="{ 'briefing-warning': item.comparison.status === 'insufficient' }">{{ item.comparison.summary }} {{ comparisonLine(item.comparison) }}</p>
                   <template v-for="group in currentSnapshot.performance.groups.filter(group => group.id === item.operation)" :key="group.id">
                     <p v-for="warning in [...new Set(group.rows.flatMap(row => row.warnings ?? []))]" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
                     <p v-if="group.rows.some(row => row.note?.includes('EXTRAPOLATED')) && currentSnapshot.performance.extrapolation" class="briefing-warning">{{ warningText(currentSnapshot.performance.extrapolation.warning) }}</p>
