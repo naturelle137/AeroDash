@@ -2,6 +2,8 @@ import type { AircraftProfile } from '../adapters/aircraft.schema'
 import { isSnowCondition, type SurfaceCondition, type SurfaceType } from './manual-runway'
 import { parseSourceUnit } from './unit-normalization'
 import { LB_TO_KG } from './unit-conversion-constants'
+import { pohCoverage, pohReferences, usablePohCorrections, type PohOperation } from './performance.poh-corrections'
+import type { AircraftProfilePerformanceCorrections } from '../adapters/aircraft.schema'
 
 /**
  * Environmental correction source selection and applicability.
@@ -73,6 +75,8 @@ export type SourceCandidate = {
   coverageLimits?: Partial<Record<Operation, readonly string[]>>
   /** Generic estimate adapted to the required target; an unknown POH baseline is disclosed, not a hold. */
   estimate?: true
+  /** The Verified profile's own POH corrections; each rule states its target and condition, the evaluator applies them. */
+  pohProfile?: true
   /** Unresolved evidence gaps recorded at source acceptance. */
   evidenceGaps: readonly EvidenceGap[]
 }
@@ -140,6 +144,9 @@ export type ProfileFacts = {
   baseTablesComplete: boolean
   /** Count of stored legacy surface factors; never accepted as correction provenance. */
   legacySurfaceFactors: number
+  /** The profile's own POH corrections; present only for a Verified profile with a valid sign-off. */
+  pohCorrections?: AircraftProfilePerformanceCorrections
+  pohVerification?: { verifiedBy: string; pohRevision: string }
 }
 
 export type RunwayFacts = {
@@ -181,7 +188,8 @@ function profileMtomKg(profile: AircraftProfile): number | null {
   return massUnit === 'kg' ? max : max * LB_TO_KG
 }
 
-export function profileFacts(profile: AircraftProfile, baseTablesComplete: boolean): ProfileFacts {
+export function profileFacts(profile: AircraftProfile, baseTablesComplete: boolean, now: Date = new Date()): ProfileFacts {
+  const pohCorrections = usablePohCorrections(profile, now)
   return {
     id: profile.id,
     registration: profile.registration,
@@ -190,7 +198,42 @@ export function profileFacts(profile: AircraftProfile, baseTablesComplete: boole
     verified: profile.status === 'verified',
     baseTablesComplete,
     legacySurfaceFactors: profile.surfaceConditions?.length ?? 0,
+    ...(pohCorrections ? {
+      pohCorrections,
+      ...(profile.verification ? { pohVerification: { verifiedBy: profile.verification.verifiedBy, pohRevision: profile.verification.pohRevision } } : {}),
+    } : {}),
   }
+}
+
+/** Source-identity prefix of the profile's POH correction candidates. */
+export const POH_PROFILE_SOURCE_PREFIX = 'profile-poh-'
+
+/**
+ * One aircraft-manual candidate per correction and operation the pilot entered for the Verified
+ * profile. A candidate covers the whole correction; conditions without a rule surface as
+ * missing corrections in the evaluator, never as zero.
+ */
+export function pohProfileCandidates(profile: ProfileFacts): SourceCandidate[] {
+  const corrections = profile.pohCorrections
+  if (!corrections) return []
+  const revision = profile.pohVerification ? `POH ${profile.pohVerification.pohRevision}` : 'POH revision not recorded'
+  const document: SourceDocument = {
+    id: 'profile-poh-corrections',
+    title: 'Aircraft profile POH corrections',
+    identifier: profile.pohVerification ? `Verified by ${profile.pohVerification.verifiedBy}` : 'Verified profile',
+    revision,
+    kind: 'aircraft-manual',
+    origin: "Entered by the pilot from the aircraft's own manual and verified in the profile; AeroDash supplies no values.",
+  }
+  return CORRECTION_KINDS.flatMap((correction) => {
+    const operations = OPERATIONS.filter((operation) => pohCoverage(corrections[operation as PohOperation])[correction])
+    if (!operations.length) return []
+    const references = [...new Set(operations.flatMap((operation) => pohReferences(corrections[operation]!)))]
+    return [{
+      id: `${POH_PROFILE_SOURCE_PREFIX}${correction}`, document, section: references.join('; '), correction, operations,
+      target: 'unspecified' as const, contract: 'source-rule' as const, baseline: 'unspecified' as const, pohProfile: true as const, evidenceGaps: [],
+    }]
+  })
 }
 
 // Mass equality is a configuration discriminator, not a numeric tolerance band.
@@ -218,7 +261,7 @@ function assessCandidate(
     else if (Math.abs(profile.mtomKg - candidate.aircraft.mtomKg) > MASS_MATCH_KG) {
       reasons.push({ code: 'mass-configuration-mismatch', profileMtomKg: profile.mtomKg, sourceMtomKg: candidate.aircraft.mtomKg })
     }
-  } else if (context.aircraftCandidateExists) {
+  } else if (candidate.document.kind !== 'aircraft-manual' && context.aircraftCandidateExists) {
     reasons.push({ code: 'aircraft-source-precedence' })
   }
   if (!candidate.operations.includes(operation)) reasons.push({ code: 'operation-not-covered', operation })
@@ -226,7 +269,7 @@ function assessCandidate(
 
   if (correction === 'surface') {
     if (!runway) reasons.push({ code: 'runway-condition-missing' })
-    else {
+    else if (!candidate.pohProfile) {
       const { condition } = runway.surface
       if (candidate.ambiguousConditions?.includes(condition)) reasons.push({ code: 'condition-mapping-ambiguous', condition })
       // `snow-ice` also exists on other unpaved surfaces, for which an estimate source states no snow row.
@@ -248,7 +291,7 @@ function assessCandidate(
       }
     }
     // A generic uplift assumes a paved-dry baseline; adding it onto a grass baseline counts grass twice.
-    if (!candidate.aircraft && !candidate.estimate) {
+    if (!candidate.aircraft && !candidate.estimate && !candidate.pohProfile) {
       if (context.aircraftBaseline === 'grass') reasons.push({ code: 'baseline-conflict', aircraftBaseline: 'grass' })
       else reasons.push({ code: 'baseline-unknown' })
     }
@@ -281,12 +324,13 @@ export function assessCorrectionSources(
   // A designator match surfaces candidates; mass and any registration scope still apply.
   const forAircraft = (candidate: SourceCandidate) =>
     !candidate.aircraft || candidate.aircraft.icaoTypeDesignator === designator
-  const relevant = register.filter(forAircraft)
+  // The profile's own corrections come first so they win over any built-in aircraft rule.
+  const relevant = [...pohProfileCandidates(profile), ...register].filter(forAircraft)
   const aircraftSurface = relevant.find((candidate) => candidate.aircraft && candidate.correction === 'surface')
 
   const corrections = CORRECTION_KINDS.flatMap((correction) => OPERATIONS.map((operation): CorrectionAssessment => {
     const pool = relevant.filter((candidate) => candidate.correction === correction)
-    const aircraftCandidateExists = pool.some((candidate) => candidate.aircraft && candidate.operations.includes(operation))
+    const aircraftCandidateExists = pool.some((candidate) => candidate.document.kind === 'aircraft-manual' && candidate.operations.includes(operation))
     const candidates = pool.map((candidate) => ({
       candidate,
       reasons: assessCandidate(candidate, correction, operation, profile, runway, {
@@ -302,11 +346,11 @@ export function assessCorrectionSources(
     }
     const base = { correction, operation, required, inputGap: INPUT_GAP[correction], candidates }
     const usable = candidates.filter((item) => item.reasons.length === 0)
-    const selected = usable.find((item) => item.candidate.aircraft) ?? usable[0]
+    const selected = usable.find((item) => item.candidate.document.kind === 'aircraft-manual') ?? usable[0]
     if (selected) return { ...base, status: 'source-identified', selected: selected.candidate, summary: 'source-identified' }
     const summary = !candidates.length
       ? 'no-source'
-      : candidates.some((item) => item.candidate.aircraft) ? 'aircraft-candidate-not-applicable' : 'generic-candidate-not-applicable'
+      : candidates.some((item) => item.candidate.document.kind === 'aircraft-manual') ? 'aircraft-candidate-not-applicable' : 'generic-candidate-not-applicable'
     return { ...base, status: 'unsupported', selected: null, summary }
   }))
 

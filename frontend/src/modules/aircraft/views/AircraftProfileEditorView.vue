@@ -135,6 +135,19 @@
         />
       </AccordionSection>
 
+      <AccordionSection
+        title="POH corrections"
+        :summary="pohCorrectionsSummaryText"
+        :section-id="`${profileId}-pohcorrections`"
+        :model-value="openSections.pohCorrections"
+        @update:model-value="openSections.pohCorrections = $event"
+      >
+        <PohCorrectionsSection
+          v-model="pohCorrections"
+          :section-id="`${profileId}-pohcorrections`"
+        />
+      </AccordionSection>
+
       <p v-if="saveError" class="field-error" role="alert">{{ saveError }}</p>
     </div>
 
@@ -182,6 +195,7 @@ import type {
   AircraftProfileWeighingReport,
   AircraftProfileWindLimit,
 } from '@/core/adapters/aircraft.schema'
+import { PerformanceCorrectionsSchema } from '@/core/adapters/aircraft.schema'
 import { sortEnvelopeCcw } from '@/core/logic/envelope-sort'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
 import { useFleetStore } from '../stores/fleet.store'
@@ -200,6 +214,8 @@ import LoadPointsSection from '../components/LoadPointsSection.vue'
 import WeighingReportsSection from '../components/WeighingReportsSection.vue'
 import BatteryPackSection from '../components/BatteryPackSection.vue'
 import WindLimitsSection from '../components/WindLimitsSection.vue'
+import PohCorrectionsSection from '../components/PohCorrectionsSection.vue'
+import { pohCorrectionsSummary } from '../services/poh-corrections-form'
 import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
 import ChecklistsSection from '../components/ChecklistsSection.vue'
 import { normalizeChecklists, validChecklists } from '../services/checklist-editor'
@@ -234,6 +250,7 @@ const openSections = reactive({
   weighing: true,
   battery: true,
   windLimits: false,
+  pohCorrections: false,
   operatingCost: false,
   passengers: false,
   checklists: false,
@@ -361,6 +378,15 @@ const windLimits = computed<AircraftProfileWindLimit[]>({
   },
 })
 
+const pohCorrections = computed<AircraftProfile['performanceCorrections']>({
+  get: () => draft.value?.performanceCorrections,
+  set(next) {
+    if (!draft.value) return
+    draft.value = { ...draft.value, performanceCorrections: next }
+  },
+})
+const pohCorrectionsSummaryText = computed(() => pohCorrectionsSummary(pohCorrections.value))
+
 // Distinct certification category names — feed the per-station
 // category-restriction UI in LoadPointsSection.
 const availableCategoryNames = computed<AircraftProfileCertificationCategory['category'][]>(
@@ -418,6 +444,7 @@ const canSave = computed(() => {
   if (!costParse.value.ok) return false
   if (!d.passengerProfiles.every(validPassengerProfile)) return false
   if (!validChecklists(d.checklistScaffold ?? [])) return false
+  if (!PerformanceCorrectionsSchema.safeParse(d.performanceCorrections ?? {}).success) return false
   if (!validateIcaoRegistration(d.registration)) return false
   if (d.weighingReports.length < 1) return false
   const weighingOk = d.weighingReports.every(
