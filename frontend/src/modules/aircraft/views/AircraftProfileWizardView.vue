@@ -860,7 +860,9 @@ h1 {
 
 .step-indicator {
   display: flex;
-  gap: 0;
+  /* Gap keeps adjacent touch targets apart (touch-flow spacing check, 8 px). */
+  gap: 0.5rem;
+  padding: 0.125rem;
   overflow-x: auto;
   border: 1px solid var(--color-border, #e5e7eb);
   border-radius: 6px;
@@ -879,15 +881,11 @@ h1 {
   margin: 0;
   background: none;
   border: none;
-  border-right: 1px solid var(--color-border, #e5e7eb);
+  border-radius: 4px;
   cursor: pointer;
   font-size: 0.75rem;
   color: var(--color-text-secondary, #6b7280);
   transition: background 0.1s;
-}
-
-.step-btn:last-child {
-  border-right: none;
 }
 
 .step-btn--active {
@@ -941,15 +939,6 @@ h1 {
     z-index: 1;
     flex-wrap: nowrap;
     overflow-x: auto;
-    /* Gap keeps adjacent touch targets apart (touch-flow spacing check). */
-    gap: 0.5rem;
-    padding: 0.125rem;
-  }
-
-  .step-btn,
-  .step-btn:last-child {
-    border-right: none;
-    border-radius: 4px;
   }
 
   .step-btn {
