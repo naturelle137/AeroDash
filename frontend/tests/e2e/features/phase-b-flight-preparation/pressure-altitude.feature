@@ -120,18 +120,15 @@ Feature: Explicit pressure-altitude method
       | 390   | 844    |
 
   @advanced-open
-  Scenario Outline: A saved runway elevation is used only on request and never outlives its runway
+  Scenario Outline: A saved runway elevation derives pressure altitude without a second input and never outlives its runway
     Given the manual runway viewport is <width> by <height>
     And the pilot opens Performance
     When the pilot saves runway "TEST" "09" with TORA "1000" "m", LDA "900" "m", elevation "-12" "ft" and surface "Paved" "Dry"
     And the pilot derives pressure altitude from QNH "1013.25" "hPa" and field elevation "" ""
-    Then no derived pressure altitude is shown
-    When the pilot copies the saved runway elevation
-    Then the derived pressure altitude is "-12 ft" from field elevation "-12 ft (-12.0 ft)" copied from runway "TEST 09"
+    Then the derived pressure altitude is "-12 ft" from the departure runway "TEST 09"
     When the pilot changes the LDA to "1800" "ft"
-    Then the copied field elevation has been removed
+    Then no derived pressure altitude is shown
     When the pilot saves the runway inputs
-    And the pilot copies the saved runway elevation
     And the pilot deletes all local data from Privacy
     And the pilot returns to Performance without reloading
     Then no pressure-altitude method or derived value remains

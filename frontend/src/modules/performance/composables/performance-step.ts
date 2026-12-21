@@ -301,12 +301,12 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
       inputKey: inputKey.value,
       warnings: [...pa.warnings.value, ...temperatureWarnings.value],
       inputs: [
-        { label: 'Pressure altitude method', value: pa.method.value === 'direct' ? 'Direct entry' : pa.method.value === 'qnh-elevation' ? 'Derived from QNH and field elevation' : 'Not selected' },
-        ...(pa.method.value === 'direct' ? [{ label: 'Entered pressure altitude', value: `${pa.direct.value.trim() || 'Not entered'} ${pa.directUnit.value}` }]
-          : pa.method.value === 'qnh-elevation' ? [
+        { label: 'Pressure altitude method', value: pa.effectiveMethod.value === 'direct' ? 'Direct entry' : pa.effectiveMethod.value === 'qnh-elevation' ? 'Derived from QNH and field elevation' : 'Not selected' },
+        ...(pa.effectiveMethod.value === 'direct' ? [{ label: 'Entered pressure altitude', value: `${pa.direct.value.trim() || 'Not entered'} ${pa.directUnit.value}` }]
+          : pa.effectiveMethod.value === 'qnh-elevation' ? [
             { label: 'QNH', value: `${pa.effectiveDraft.value.qnh.trim() || 'Not entered'} ${pa.effectiveDraft.value.qnhUnit}`, warnings: pa.warnings.value },
             { label: 'QNH source', value: pa.qnhProvenance.value },
-            { label: 'Field elevation', value: `${pa.draft.elevation.trim() || 'Not entered'} ${pa.draft.elevationUnit}` },
+            { label: 'Field elevation', value: `${pa.effectiveDraft.value.elevation.trim() || 'Not entered'} ${pa.effectiveDraft.value.elevationUnit}` },
             { label: 'Field elevation source', value: pa.elevationProvenance.value },
           ] : []),
         { label: 'Outside air temperature', value: `${temperatureResolved.value.value.trim() || 'Not entered'} ${temperatureResolved.value.unit}`, warnings: temperatureWarnings.value },
@@ -346,7 +346,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   useValidationNotification('performance', 'Performance.Validation', () => [...viewRejected(), ...rejectedPerformanceEntries({
     temperature: temperatureResolved.value.value,
-    method: pa.method.value,
+    method: pa.effectiveMethod.value,
     direct: pa.direct.value,
     draft: pa.draft,
     effectiveDraft: pa.effectiveDraft.value,
