@@ -2,6 +2,30 @@
 
 ## Requirements
 
+### REQ-PF-096: Wind for corrections
+
+When a valid Weather wind and runway bearing are available, the system shall use their derived along-runway component in takeoff and landing corrections unless the pilot enters an override.
+
+**Status:** Implemented. Tests: `frontend/src/modules/performance/composables/performance-step.int.spec.ts` and `frontend/tests/e2e/features/phase-b-flight-preparation/metar-runway-wind.feature`.
+
+### REQ-PF-097: Uncertain wind references
+
+When wind and runway references differ or are undeclared, the system shall use the worst component within the entered variation magnitude or a labelled default bound of ±180°.
+
+**Status:** Implemented. The default is an uncertainty bound, not a local variation. Tests: `frontend/src/core/logic/wind-components.spec.ts`.
+
+### REQ-PF-098: Gust in corrections
+
+When a valid gust is reported, the system shall calculate headwind credit from mean wind and tailwind and crosswind from gust speed.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/wind-components.spec.ts`.
+
+### REQ-PF-099: Correction overrides
+
+When the pilot enters a wind component or slope override, the system shall mark it as pilot-entered in Performance and the Briefing Pack.
+
+**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/metar-runway-wind.feature`.
+
 ### REQ-PF-001: Distinct Performance Variables
 
 When calculating performance, the system shall calculate Takeoff Run (TOR).
@@ -535,7 +559,7 @@ If a pressure altitude, field elevation, mass, QNH in hPa or obstacle height or 
 
 **Status:** Implemented. Test: `frontend/src/core/logic/decimal-text.spec.ts`.
 
-### REQ-PF-096: Saved runway obstacles in Flight Prep and briefing
+### REQ-PF-100: Saved runway obstacles in Flight Prep and briefing
 
 While the current saved runway holds obstacles, the system shall list each in Flight Prep takeoff and in the Briefing Pack performance section with its required geometric gradient and no per-flight obstacle entry.
 

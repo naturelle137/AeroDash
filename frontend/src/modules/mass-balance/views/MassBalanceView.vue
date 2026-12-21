@@ -692,7 +692,8 @@ const performanceContext = computed<PerformanceStepContext>(() => ({
     fuelReason: fuelPlanning.presentation.value.reason,
   }),
 }))
-const performanceStep = usePerformanceStep(() => performanceContext.value)
+const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
+const performanceStep = usePerformanceStep(() => performanceContext.value, undefined, () => windInput.value)
 // Each module replaces its own key on every recalculation; an emptied list clears it, so reset,
 // aircraft switch and invalidation need no separate path.
 const sharedNotifications = useNotificationsStore()
@@ -741,7 +742,6 @@ async function onConfirmClearDraft(): Promise<void> {
 const runwayStore = useManualRunwayStore()
 const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
 
-const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
 
 const weatherInputs = useWeatherInputsStore()
 /** Wind that feeds the components: entered or shared wind, else the matching METAR. */
