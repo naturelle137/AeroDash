@@ -452,13 +452,13 @@ The system shall offer the saved manual runways as the only aerodrome library an
 
 Where no destination is chosen, the system shall treat the flight as local, and a preparation saved before the Flight section shall keep its saved runway as the departure.
 
-**Status:** Implemented. Tests: `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`, `frontend/src/modules/flight-plan/services/aerodrome-summary.spec.ts`, `frontend/tests/offline-production/flight-section.spec.ts`. The destination and alternate are calculated only for their conditions; landing performance at the destination remains open.
+**Status:** Implemented. Tests: `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`, `frontend/src/modules/flight-plan/services/aerodrome-summary.spec.ts`, `frontend/tests/offline-production/flight-section.spec.ts`. The alternate is used only for its conditions; landing at the destination is REQ-PF-102.
 
 ### REQ-UI-076: Aerodrome named on results
 
-The system shall name the aerodrome and runway on each takeoff and landing result and shall state when the landing is still calculated for the departure aerodrome.
+The system shall name the aerodrome and runway in the title of each takeoff and landing result, on screen and in the Briefing Pack, while the flight has a destination other than the departure.
 
-**Status:** Implemented. Tests: `frontend/tests/offline-production/flight-section.spec.ts`.
+**Status:** Implemented. Tests: `frontend/src/modules/performance/composables/performance-step.destination.spec.ts`, `frontend/tests/offline-production/destination-landing.spec.ts`.
 
 ### REQ-UI-077: Decision view position
 

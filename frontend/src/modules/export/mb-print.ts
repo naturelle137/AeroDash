@@ -177,6 +177,7 @@ function markPerformanceInputs(performance: PerformancePresentation, entries: re
   return {
     inputs: performance.inputs.map(row => ({ ...row, value: mark(row.value, row.label), warnings: row.warnings?.map(briefingWarning) })),
     conditions: conditions ? {
+      ...(conditions.landing ? { landing: conditions.landing } : {}),
       pressureAltitude: mark(conditions.pressureAltitude, ...altitude),
       temperature: mark(conditions.temperature, 'Outside air temperature'),
       densityAltitude: mark(conditions.densityAltitude, ...altitude, 'Outside air temperature'),

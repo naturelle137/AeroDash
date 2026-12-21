@@ -34,6 +34,8 @@ export interface RunwayContext {
   readonly caption: readonly string[]
   readonly saved: boolean
   readonly availableM: { readonly tora: number; readonly lda: number; readonly toda?: number } | null
+  /** Set when the flight lands at a destination: its LDA replaces the departure LDA; unset = not chosen yet. */
+  readonly destination?: { readonly ldaM: number | null; readonly unset?: boolean }
   readonly corrected: readonly CorrectedOperationPresentation[]
   /** Raw Performance entries used to name the first empty one. */
   readonly entries: {
@@ -103,6 +105,7 @@ function requiredFuelAnswer(fuel: FuelContext): Answer<{ requiredKg: number; res
 function operationMissing(run: RunwayContext, operation: Operation): MissingInput {
   const name = operation === 'takeoff' ? 'takeoff' : 'landing'
   if (!run.saved) return input('saved runway', PERFORMANCE)
+  if (operation === 'landing' && run.destination?.unset) return input('destination aerodrome', 'flight-destination')
   const mass = run.masses[operation]
   if (mass.status !== 'ready') return input(operation === 'takeoff' ? 'loading' : 'trip fuel', operation === 'takeoff' ? MB : FUEL)
   if (!run.entries.pressureAltitudeReady) return input('pressure altitude', PERFORMANCE)
@@ -128,6 +131,9 @@ function runwayInput(run: RunwayContext): RunwayInput {
   const landing = distances(run, 'landing')
   const available = (key: 'tora' | 'lda'): Answer<{ distanceM: number }> =>
     run.availableM ? { status: 'ok', distanceM: run.availableM[key] } : gone(key === 'tora' ? 'TORA of the saved runway' : 'LDA of the saved runway', PERFORMANCE)
+  const lda = (): Answer<{ distanceM: number }> => !run.destination ? available('lda')
+    : run.destination.unset ? gone('destination aerodrome', 'flight-destination')
+    : run.destination.ldaM === null ? gone('LDA of the destination runway', PERFORMANCE) : { status: 'ok', distanceM: run.destination.ldaM }
   return {
     id: run.id,
     title: run.title,
@@ -138,7 +144,7 @@ function runwayInput(run: RunwayContext): RunwayInput {
     landingRoll: landing.roll,
     tora: available('tora'),
     toda: run.availableM?.toda === undefined ? null : { distanceM: run.availableM.toda },
-    lda: available('lda'),
+    lda: lda(),
   }
 }
 

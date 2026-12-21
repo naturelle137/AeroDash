@@ -27,7 +27,11 @@ export interface PerformancePresentation {
   /** Current entered conditions, including blocked/uncomputed input text. */
   readonly inputs: readonly { readonly label: string; readonly value: string; readonly warnings?: readonly string[] }[]
   /** Conditions actually used; null until assessed. */
-  readonly conditions: { readonly pressureAltitude: string; readonly temperature: string; readonly densityAltitude: string } | null
+  readonly conditions: {
+    readonly pressureAltitude: string; readonly temperature: string; readonly densityAltitude: string
+    /** Destination conditions of the landing when it differs from the departure. */
+    readonly landing?: { readonly place: string; readonly pressureAltitude: string; readonly temperature: string; readonly densityAltitude: string }
+  } | null
   readonly groups: readonly PerformanceGroupPresentation[]
   readonly operational: OperationalPresentation
   /** Corrected distances per operation; empty until a result exists. Raw groups stay uncorrected. */
@@ -161,8 +165,8 @@ function extrapolationDetails(group: Extract<GroupAssessment, { status: 'success
   return group.distances.flatMap((row) => row.extrapolation ? [`${title} ${row.label}: ${row.extrapolation.axes.map(({ axis, value, max, fraction }) => `${AXIS_LABELS[axis][0]} ${formatNumber(value)} ${AXIS_LABELS[axis][1]} is ${formatNumber(fraction * 100)} % above the table maximum ${formatNumber(max)} ${AXIS_LABELS[axis][1]}`).join(', ')}`] : [])
 }
 
-function groupPresentation(id: PerformanceGroupId, source: MassSource, group: GroupAssessment | null, acknowledged = true, units: PresentationInput['units'] = {}): PerformanceGroupPresentation {
-  const base = { id, title: TITLES[id], mass: massLabel(source, units.resultMass) }
+function groupPresentation(id: PerformanceGroupId, source: MassSource, group: GroupAssessment | null, acknowledged = true, units: PresentationInput['units'] = {}, place?: string): PerformanceGroupPresentation {
+  const base = { id, title: place ? `${TITLES[id]} ${place}` : TITLES[id], mass: massLabel(source, units.resultMass) }
   if (!group) {
     return { ...base, status: source.status === 'ready' ? 'not-computed' : 'blocked', reason: source.status === 'ready' ? null : source.reason, ...(source.status === 'ready' ? {} : { massUnavailable: true }), rows: [] }
   }
@@ -197,6 +201,10 @@ export type PresentationInput = {
   runway: RunwayPresentation
   operational: OperationalPresentation
   corrected?: readonly CorrectedOperationPresentation[]
+  /** Aerodrome and runway per operation when the flight has a destination; every result line names them. */
+  places?: Partial<Record<PerformanceGroupId, string>>
+  /** Conditions of a landing at another aerodrome than the departure. */
+  landingBasis?: { place: string; conditions: { pressureAltitudeFt: number; temperatureC: number }; pressureAltitude: string; temperature: string }
   /** Extra notifications, such as the unverified-obstacle warning; an active obstacle also adds its scope limit. */
   notifications?: readonly Notification[]
   obstacleActive?: boolean
@@ -237,13 +245,13 @@ export function presentPerformance(input: PresentationInput): PerformancePresent
       reason: assessment ? assessment.message : input.pendingReason,
       conditions: null,
       extrapolation: null,
-      groups: [groupPresentation('takeoff', input.takeoff, null, acknowledged, input.units), groupPresentation('landing', input.landing, null, acknowledged, input.units)]
+      groups: [groupPresentation('takeoff', input.takeoff, null, acknowledged, input.units, input.places?.takeoff), groupPresentation('landing', input.landing, null, acknowledged, input.units, input.places?.landing)]
         .map((group) => assessment && group.status === 'not-computed' ? { ...group, status: 'blocked' as const, reason: assessment.message } : group),
     }
   }
   const groups = [
-    groupPresentation('takeoff', input.takeoff, assessment.takeoff, acknowledged, input.units),
-    groupPresentation('landing', input.landing, assessment.landing, acknowledged, input.units),
+    groupPresentation('takeoff', input.takeoff, assessment.takeoff, acknowledged, input.units, input.places?.takeoff),
+    groupPresentation('landing', input.landing, assessment.landing, acknowledged, input.units, input.places?.landing),
   ]
   const details = (['takeoff', 'landing'] as const).flatMap((id) => {
     const group = assessment[id]
@@ -268,6 +276,10 @@ export function presentPerformance(input: PresentationInput): PerformancePresent
       pressureAltitude: input.pressureAltitudeBasis,
       temperature: temperatureText(assessment.conditions.temperatureC, input.units?.temperature),
       densityAltitude: `${densityAltitude} (approximation, not a POH value)`,
+      ...(input.landingBasis ? { landing: (() => {
+        const landingDa = altitudeText(densityAltitudeFt(input.landingBasis.conditions.pressureAltitudeFt, input.landingBasis.conditions.temperatureC), altitudeUnit)
+        return { place: input.landingBasis.place, pressureAltitude: input.landingBasis.pressureAltitude, temperature: temperatureText(input.landingBasis.conditions.temperatureC, input.units?.temperature), densityAltitude: `${landingDa} (approximation, not a POH value)` }
+      })() } : {}),
     },
     groups: groups.map(group => ({ ...group, rows: group.rows.map(row => ({ ...row, warnings: [...(input.warnings ?? [])] })) })),
   }

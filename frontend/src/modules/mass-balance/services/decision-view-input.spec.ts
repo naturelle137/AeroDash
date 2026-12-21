@@ -97,6 +97,21 @@ describe('buildDecisionViewInput', () => {
     expect(block!.takeoffRoll.status).toBe('missing')
     expect(block!.landingRoll.status).toBe('ok')
   })
+  it('compares landing with the destination LDA when the flight lands elsewhere', () => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway({ destination: { ldaM: 900 } })] })).runways
+    expect(block!.lda).toEqual({ status: 'ok', distanceM: 900 })
+    expect(block!.tora).toEqual({ status: 'ok', distanceM: 600 })
+  })
+  it('names the destination runway LDA when the destination has none', () => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway({ destination: { ldaM: null } })] })).runways
+    expect(block!.lda).toMatchObject({ status: 'missing', input: { label: 'LDA of the destination runway' } })
+  })
+  it('names the destination aerodrome while a non-local flight has none', () => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway({ corrected: [], destination: { ldaM: null, unset: true } })] })).runways
+    expect(block!.lda).toMatchObject({ status: 'missing', input: { label: 'destination aerodrome', anchor: 'flight-destination' } })
+    expect(block!.landingRoll).toMatchObject({ status: 'missing', input: { label: 'destination aerodrome', anchor: 'flight-destination' } })
+    expect(block!.takeoffRoll.status).toBe('missing')
+  })
   it('names the declared distance that is missing', () => {
     const [block] = buildDecisionViewInput(context({ runways: [runway({ availableM: null })] })).runways
     expect(block!.tora).toMatchObject({ status: 'missing' })

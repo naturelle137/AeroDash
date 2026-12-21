@@ -200,6 +200,14 @@ When calculating performance, the system shall report the safety margin as `100 
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/performance.safety-factor.spec.ts`.
 
+### REQ-PF-101: Required versus declared distance with uncredited benefits
+
+While no omitted correction is a blocking omission, the system shall show the required distance, the declared available distance and their difference and shall name each uncredited benefit, without fit or verdict wording.
+
+If a tailwind, an unfavourable slope or a wet, contaminated or unpaved surface lacks a correction source, then the system shall withhold a sufficient comparison and name the missing correction and where to enter it.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/performance.correction-sources.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
+
 ### REQ-PF-027: Extrapolation penalty
 
 If worse conditions exceed a positive POH axis maximum by at most 10%, then the system shall apply a single 20% distance penalty to the clamped boundary distance.
@@ -564,3 +572,11 @@ If a pressure altitude, field elevation, mass, QNH in hPa or obstacle height or 
 While the current saved runway holds obstacles, the system shall list each in Flight Prep takeoff and in the Briefing Pack performance section with its required geometric gradient and no per-flight obstacle entry.
 
 **Status:** Implemented. A height above AMSL is reduced by the declared field elevation first; the gradient is not shown when nothing remains above it. An obstacle entered per flight before this change stays as one legacy row until saved to the runway or removed. Tests: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`.
+
+### REQ-PF-102: Landing at the destination
+
+While the flight is not local and a destination is chosen, the system shall calculate landing distance with the destination's saved runway, field elevation, QNH, temperature and wind and the trip-arrival mass, and shall compare it with the destination LDA, while takeoff keeps the departure runway, conditions and takeoff mass.
+
+If a destination condition is missing or the flight has no destination, then the system shall name the missing input and shall not calculate landing from the departure's runway or conditions.
+
+**Status:** Implemented. The wind keeps the worst-case derivation of REQ-PF-097; a landing headwind override and slope belong to the landing only. The trip distance is still entered by the pilot. Tests: `frontend/src/modules/performance/composables/performance-step.destination.spec.ts`, `frontend/tests/offline-production/destination-landing.spec.ts`.
