@@ -221,7 +221,7 @@ function clearTable(phase: PerformancePhase): void {
 .field { display: flex; flex-direction: column; gap: .25rem; font-size: .875rem; margin-bottom: .5rem; min-width: 0; }
 .check { display: flex; align-items: center; gap: .5rem; min-height: 44px; font-size: .875rem; }
 .perf-table input[type='text'], .perf-table select, .perf-table textarea { min-height: 44px; box-sizing: border-box; max-width: 100%; }
-.perf-table input[type='checkbox'] { width: 44px; height: 44px; }
+.perf-table input[type='checkbox'] { flex-shrink: 0; width: 44px; min-width: 44px; height: 44px; }
 .axis { border: 0; padding: 0; margin: .5rem 0; min-width: 0; }
 .axis legend { font-size: .875rem; font-weight: 600; }
 .axis-values { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
