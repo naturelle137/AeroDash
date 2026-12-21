@@ -18,6 +18,8 @@ In a weighing report you can choose **Empty moment** instead of entering the emp
 
 ## 2. Load and check mass and balance
 
+In **Flight Preparation**, the **Flight** section (00) comes first: choose the planned date and time, the departure from your saved manual runways and, unless it is a local flight, the destination and an optional alternate. Enter temperature, QNH and wind once for each aerodrome in Weather; elevation, bearing and distances come from its saved runway. The departure QNH and runway elevation derive the takeoff pressure altitude unless you choose another source in Performance. Landing is still calculated for the departure aerodrome, and the result says so.
+
 In **Flight Preparation**, select the applicable category and enter occupants, baggage and tank quantities for the actual loading. Check each displayed unit, including unusable fuel, and correct missing or invalid fields. Review the mass limits, CG and envelope chart and all notifications. A seat station that combines several seats (for example a rear bench) takes one mass: the total of all its occupants. Required or optional occupancy, the zero-mass warning and the station limit apply to that total. An empty optional seat is different from an occupant with missing mass. The all-usable-fuel-burned endpoint is not the trip arrival point or a landing-suitability assessment. With several burn sequences the chart labels each sequence path and shades a hatched burn-down region around all of them. The region is convex, may cover positions no sequence reaches, and never decides a limit exceedance; only the sequence paths do. The information buttons below the chart explain the envelope, the plotted points and this region. Changing loading, category or aircraft updates or invalidates dependent results.
 
 ## 3. Plan fuel or electric energy
@@ -48,7 +50,7 @@ Open **Briefing Pack** when it is available. Review the current snapshot and war
 
 ## 6. Start a new preparation and undo it
 
-In **Flight Preparation**, **New preparation** starts over for the selected aircraft. It is not shown in demo mode. Confirm with **Clear and start new**, or choose **Keep entries**. The confirmation names what is cleared: loads (back to the POH defaults), fuel or energy, weather, performance and wind entries and acknowledgements. The aircraft, the saved runway and unit preferences are kept. A bar **New preparation started** with **Undo** stays for 10 seconds. **Undo** restores the entries; retrieved reports, the forecast lookup and acknowledgements do not come back. After the bar closes, the cleared entries are gone. Check every restored value.
+In **Flight Preparation**, **New preparation** starts over for the selected aircraft. It is not shown in demo mode. Confirm with **Clear and start new**, or choose **Keep entries**. The confirmation names what is cleared: loads (back to the POH defaults), fuel or energy, weather (also destination and alternate), performance and wind entries and acknowledgements. The aircraft, the saved runway and unit preferences are kept. A bar **New preparation started** with **Undo** stays for 10 seconds. **Undo** restores the entries; retrieved reports, the forecast lookup and acknowledgements do not come back. After the bar closes, the cleared entries are gone. Check every restored value.
 
 ## 7. Switch the theme
 
