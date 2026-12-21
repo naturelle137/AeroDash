@@ -368,7 +368,7 @@ describe('persisted legacy lookup fuel correction', () => {
 
 
 describe('nullable owner persistence and exchange', () => {
-  it.each([0, 1, 2, 3])('reads version %s without writeback and round-trips owners through exchange', async (schemaVersion) => {
+  it.each([0, 1, 2, 3, 4])('reads version %s without writeback and round-trips owners through exchange', async (schemaVersion) => {
     const { importProfileFromJson, exportProfileToJson } = await import('../services/profile.import')
     for (const ownerId of [undefined, null, '  legacy-owner  ']) {
       const raw = { ...buildProfile(), schemaVersion, ownerId }
@@ -376,7 +376,7 @@ describe('nullable owner persistence and exchange', () => {
       const loaded = await findByIdWithDiagnostics(raw.id)
       expect(loaded.diagnostics).toEqual([])
       expect(loaded.profile?.ownerId).toBe(ownerId ?? null)
-      expect(loaded.profile?.schemaVersion).toBe(3)
+      expect(loaded.profile?.schemaVersion).toBe(CURRENT_PROFILE_SCHEMA_VERSION)
       const stored = await new Promise<unknown>((resolve, reject) => {
         const request = indexedDB.open('aerodash-fleet', 2)
         request.onsuccess = () => {
@@ -401,7 +401,7 @@ describe('nullable owner persistence and exchange', () => {
   })
 
   it('writes null owners into a newly created database with the legacy index retained', async () => {
-    const profile = buildProfile({ schemaVersion: 3, ownerId: null })
+    const profile = buildProfile({ schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION, ownerId: null })
     await create(profile)
     expect(await findById(profile.id)).toEqual(profile)
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
