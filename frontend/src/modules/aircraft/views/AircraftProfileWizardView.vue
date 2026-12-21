@@ -865,6 +865,8 @@ h1 {
   gap: 0.25rem;
   padding: 0.625rem 0.5rem;
   min-height: 44px;
+  /* Segmented strip: the global 8 px button margin (theme.css) is what made the buttons wrap to three rows. */
+  margin: 0;
   background: none;
   border: none;
   border-right: 1px solid var(--color-border, #e5e7eb);
@@ -922,21 +924,40 @@ h1 {
 }
 
 @media (max-width: 767.98px) {
+  /* One compact row: numbers only, the active step also shows its label. Wrapped rows used to cover fields on short phones. */
   .step-indicator {
     position: sticky;
     top: var(--nav-header-height);
     z-index: 1;
-    flex-wrap: wrap;
-    overflow: visible;
+    flex-wrap: nowrap;
+    overflow-x: auto;
   }
 
   .step-btn {
-    flex: 1 0 33.333%;
+    flex: 1 0 44px;
+    min-width: 44px;
+    position: relative;
+    padding-inline: 0.25rem;
   }
 
-  /* The sticky indicator (three wrapped rows) must not hide the field a keyboard or scroll moves into view. */
+  .step-btn--active {
+    flex-basis: auto;
+    padding-inline: 0.375rem;
+  }
+
+  /* Non-active labels stay in the accessible name but take no space. */
+  .step-btn:not(.step-btn--active) .step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The sticky single-row indicator must not hide the field a keyboard or scroll moves into view. */
   :global(html:has(.step-indicator)) {
-    scroll-padding-top: calc(var(--nav-header-height) + 14rem);
+    scroll-padding-top: calc(var(--nav-header-height) + 6rem);
   }
 }
 
