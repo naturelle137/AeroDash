@@ -1,0 +1,107 @@
+import { defineStore } from 'pinia'
+import { computed, ref, watch } from 'vue'
+import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import { useAlternateWeatherStore, useDestinationWeatherStore, useWeatherInputsStore, type WeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
+import { loadFlightPlan, saveFlightPlan, type AerodromeRefValue, type LegConditions, type StoredFlightPlan } from '../services/flight-plan.repository'
+import { libraryKey } from '../services/aerodrome-summary'
+
+export type Leg = 'departure' | 'destination' | 'alternate'
+
+function readConditions(store: WeatherInputsStore): LegConditions {
+  return { temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: { ...store.wind }, qnh: { ...store.qnh } }
+}
+function writeConditions(store: WeatherInputsStore, conditions: LegConditions): void {
+  store.clear()
+  store.temperatureUnit = conditions.temperatureUnit
+  store.temperature = conditions.temperature
+  // Unit first, gust last: a wind edit withdraws the gust.
+  Object.assign(store.qnh, conditions.qnh)
+  Object.assign(store.wind, conditions.wind)
+}
+
+/**
+ * The flight's aerodromes. The departure is the active saved runway, so a preparation made before this
+ * store existed keeps working as a local flight. Destination and alternate are references into the saved
+ * runways (the aerodrome library); conditions of every aerodrome are entered once, in its own weather inputs.
+ */
+export const useFlightPlanStore = defineStore('flightPlan', () => {
+  const runways = useManualRunwayStore()
+  if (!runways.loaded) runways.load()
+  const departureWeather = useWeatherInputsStore()
+  const destinationWeather = useDestinationWeatherStore()
+  const alternateWeather = useAlternateWeatherStore()
+
+  const dateTime = ref('')
+  const local = ref(true)
+  const destinationRef = ref<AerodromeRefValue | null>(null)
+  const alternateRef = ref<AerodromeRefValue | null>(null)
+  const storageNotice = ref<string | null>(null)
+  const loaded = ref(false)
+
+  function load(): void {
+    const result = loadFlightPlan()
+    restore(result.plan)
+    storageNotice.value = result.status === 'error' ? result.message : null
+    loaded.value = true
+  }
+  load()
+
+  /** Saved runways of this device: the active one first, then the recent ones. */
+  const library = computed<ManualRunwayRecord[]>(() => {
+    const seen = new Set<string>()
+    const records: ManualRunwayRecord[] = []
+    for (const record of [runways.current?.record, ...runways.recent]) {
+      if (!record || seen.has(libraryKey(record.runway))) continue
+      seen.add(libraryKey(record.runway))
+      records.push(record)
+    }
+    return records
+  })
+  const find = (ref: AerodromeRefValue | null) => ref ? library.value.find(record => libraryKey(record.runway) === libraryKey(ref)) ?? null : null
+
+  const departure = computed(() => runways.current?.record ?? null)
+  const destination = computed(() => local.value ? departure.value : find(destinationRef.value))
+  const alternate = computed(() => find(alternateRef.value))
+  const destinationMissing = computed(() => !local.value && destinationRef.value !== null && destination.value === null)
+  const alternateMissing = computed(() => alternateRef.value !== null && alternate.value === null)
+
+  function weatherOf(leg: Leg): WeatherInputsStore {
+    return leg === 'departure' ? departureWeather : leg === 'destination' ? (local.value ? departureWeather : destinationWeather) : alternateWeather
+  }
+
+  function selectDeparture(record: ManualRunwayRecord): void { runways.selectRecent(record) }
+  function selectDestination(record: ManualRunwayRecord | null): void { destinationRef.value = record ? { aerodrome: record.runway.aerodrome, designator: record.runway.designator } : null }
+  function selectAlternate(record: ManualRunwayRecord | null): void { alternateRef.value = record ? { aerodrome: record.runway.aerodrome, designator: record.runway.designator } : null }
+
+
+  function snapshot(): StoredFlightPlan {
+    return { version: 1, dateTime: dateTime.value, local: local.value, destination: destinationRef.value, alternate: alternateRef.value, destinationConditions: readConditions(destinationWeather), alternateConditions: readConditions(alternateWeather) }
+  }
+  function restore(plan: StoredFlightPlan): void {
+    dateTime.value = plan.dateTime
+    local.value = plan.local
+    destinationRef.value = plan.destination
+    alternateRef.value = plan.alternate
+    writeConditions(destinationWeather, plan.destinationConditions)
+    writeConditions(alternateWeather, plan.alternateConditions)
+  }
+
+  watch(() => JSON.stringify(snapshot()), () => {
+    if (!loaded.value) return
+    const ok = saveFlightPlan(snapshot())
+    storageNotice.value = ok ? null : 'The flight plan could not be saved in this browser.'
+  }, { flush: 'post' })
+
+  /** A new preparation starts local, without destination, alternate or their conditions. */
+  function clear(): void {
+    dateTime.value = ''
+    local.value = true
+    destinationRef.value = null
+    alternateRef.value = null
+    destinationWeather.clear()
+    alternateWeather.clear()
+  }
+
+  return { dateTime, local, destinationRef, alternateRef, storageNotice, library, departure, destination, alternate, destinationMissing, alternateMissing, weatherOf, selectDeparture, selectDestination, selectAlternate, clear, load, snapshot, restore }
+})

@@ -130,10 +130,10 @@ Feature: Clear flight preparation guidance
     Given the cockpit viewport width is <width>
     And the pilot opens Performance
     When the pilot expands the obstacle constraint
-    And the pilot enters an obstacle height "50" "ft" at distance "600" "m"
+    And the pilot declares an obstacle height "50" "ft" at distance "600" "m" with the runway
     And the pilot tries to collapse the obstacle constraint
     Then the obstacle constraint stays expanded with its unverified warning
-    When the pilot clears the obstacle
+    When the pilot deletes the runway obstacles
     And the pilot tries to collapse the obstacle constraint
     Then the obstacle constraint is collapsed
     Examples:

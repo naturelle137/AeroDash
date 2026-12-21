@@ -16,7 +16,10 @@ import {
   validateManualRunway,
   type ManualRunwayDraft,
   type ManualRunwayField,
+  MAX_RUNWAY_OBSTACLES,
   type ManualRunwayRecord,
+  type ObstacleDraft,
+  type ObstacleErrors,
 } from '@/core/logic/manual-runway'
 import { clearManualRunway, loadManualRunway, saveManualRunway, verifyManualRunway } from '../services/manual-runway.repository'
 import { loadRecentAirports, removeRecentAirport, saveRecentAirport } from '../services/recent-airports.repository'
@@ -28,7 +31,7 @@ import { applyPreferredUnit, convertOnLengthUnitChange } from '@/modules/airport
 
 /** Orchestrates pilot-declared runway inputs; validation and conversion stay in the core. */
 export const useManualRunwayStore = defineStore('manualRunway', () => {
-  const draft = reactive<ManualRunwayDraft>({ ...EMPTY_MANUAL_RUNWAY_DRAFT })
+  const draft = reactive<ManualRunwayDraft>({ ...EMPTY_MANUAL_RUNWAY_DRAFT, obstacles: [] })
   const saved = ref<ManualRunwayRecord | null>(null)
   const recent = ref<ManualRunwayRecord[]>([])
   const recentError = ref(false)
@@ -104,13 +107,46 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
 
   const validation = computed(() => validateManualRunway(draft))
   const errors = computed(() => validation.value.status === 'invalid' ? validation.value.errors : {})
+  const obstacleErrors = computed<ObstacleErrors>(() => validation.value.status === 'invalid' ? validation.value.obstacleErrors : {})
+  let obstacleSequence = 0
+  /** A new row starts in the preferred units; height reference and unit choice are left to the pilot. */
+  function addObstacle(): void {
+    if (draft.obstacles.length >= MAX_RUNWAY_OBSTACLES) return
+    const existing = new Set(draft.obstacles.map((row) => row.id))
+    let id: string
+    do id = `obstacle-${Date.now().toString(36)}-${(obstacleSequence++).toString(36)}`; while (existing.has(id))
+    draft.obstacles.push({ id, description: '', height: '', heightUnit: units.preferences.fieldElevation, heightReference: '', distance: '', distanceUnit: units.preferences.runwayDistance, source: '' })
+  }
+  function removeObstacle(id: string): void {
+    const index = draft.obstacles.findIndex((row) => row.id === id)
+    if (index >= 0) draft.obstacles.splice(index, 1)
+  }
+  /** Saves one filled obstacle with the current declaration; on any failure the form is left as it was. */
+  function appendObstacleAndSave(row: Omit<ObstacleDraft, 'id'>): boolean {
+    if (!current.value || draft.obstacles.length >= MAX_RUNWAY_OBSTACLES) return false
+    addObstacle()
+    const added = draft.obstacles[draft.obstacles.length - 1]!
+    Object.assign(added, row)
+    if (save()) return true
+    removeObstacle(added.id)
+    showErrors.value = false
+    return false
+  }
   /** Only a saved record identical to the current, valid form is a current declaration. */
   const NUMERIC_FIELDS = new Set<string>(['heading', 'tora', 'lda', 'toda', 'asda', 'slope', 'fieldElevation', 'surfaceDepthCm'])
   // Mirrors the inline messages: nothing is reported before the first save attempt.
-  useValidationNotification('runwayInput', 'Runway.Validation', () => !showErrors.value ? [] : Object.keys(errors.value).map((field) => ({
+  const OBSTACLE_NUMERIC = new Set(['height', 'distance'])
+  useValidationNotification('runwayInput', 'Runway.Validation', () => !showErrors.value ? [] : [...Object.keys(errors.value).map((field) => ({
     field: `runway.${field}`,
-    code: NUMERIC_FIELDS.has(field) ? numericInputCode(String(draft[field as ManualRunwayField]), true) : String(draft[field as ManualRunwayField]).trim() === '' ? 'MISSING' as const : 'INVALID_SELECTION' as const,
-  })))
+    code: NUMERIC_FIELDS.has(field) ? numericInputCode(String(draft[field as ManualRunwayField]), true) : typeof draft[field as ManualRunwayField] !== 'string' || String(draft[field as ManualRunwayField]).trim() === '' ? 'MISSING' as const : 'INVALID_SELECTION' as const,
+  })), ...Object.entries(obstacleErrors.value).flatMap(([id, rowErrors]) => {
+    const index = draft.obstacles.findIndex((row) => row.id === id)
+    const row = draft.obstacles[index]
+    return row ? Object.keys(rowErrors).map((field) => {
+      const text = String(row[field as keyof ObstacleDraft])
+      return { field: `runway.obstacles.${index + 1}.${field}`, code: OBSTACLE_NUMERIC.has(field) ? numericInputCode(text, true) : text.trim() === '' ? 'MISSING' as const : 'INVALID_SELECTION' as const }
+    }) : []
+  })])
   const current = computed(() => {
     if (!saved.value || validation.value.status !== 'valid') return null
     if (!sameManualRunway(saved.value.runway, validation.value.runway)) return null
@@ -174,7 +210,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     filling = true
     pilotSurfaceChoice = false
     try {
-      Object.assign(draft, next)
+      Object.assign(draft, next, { obstacles: next.obstacles.map((row) => ({ ...row })) })
       applyPreferences()
     } finally {
       filling = false
@@ -320,5 +356,5 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return true
   }
 
-  return { draft, saved, recent, recentError, selectRecent, removeRecent, weatherSurface, updateWeather, updateForecast, chooseSurface, storageError, notice, showErrors, loaded, assessmentDate, today, automaticDate, selectAssessmentDate, useToday, validation, errors, current, hasUnsavedChanges, verifyError, verification, canVerify, verifyCurrent, isFieldVerified, canToggleFields, toggleField, load, save, revert, clear }
+  return { draft, saved, recent, recentError, selectRecent, removeRecent, weatherSurface, updateWeather, updateForecast, chooseSurface, storageError, notice, showErrors, loaded, assessmentDate, today, automaticDate, selectAssessmentDate, useToday, validation, errors, obstacleErrors, addObstacle, appendObstacleAndSave, removeObstacle, current, hasUnsavedChanges, verifyError, verification, canVerify, verifyCurrent, isFieldVerified, canToggleFields, toggleField, load, save, revert, clear }
 })

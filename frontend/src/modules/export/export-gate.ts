@@ -22,6 +22,8 @@ export function unverifiedEntries(input: {
   /** Only the values the selected pressure-altitude method uses. */
   pressureAltitude: { method: string; direct: string; directUnit: string; elevation: string; elevationUnit: string; elevationVerified: boolean }
   obstacle: ObstacleInput
+  /** Obstacles saved with the runway: pilot-entered, never verified. */
+  runwayObstacles?: readonly { row: string; description: string; height: { value: number; unit: string }; distance: { value: number; unit: string } }[]
   /** Wind panel values that change the wind components. */
   wind: { runwayHeading: string; variation: string; variationDirection?: string }
   /** Combustion fuel plan; distance and speed only when they produced the duration. */
@@ -61,6 +63,10 @@ export function unverifiedEntries(input: {
   if (pa.method === 'qnh-elevation' && !pa.elevationVerified) add('performance.entries', 'Field elevation', pa.elevation, pa.elevationUnit, 'Field elevation')
   add('performance.entries', 'Obstacle height', input.obstacle.height, input.obstacle.heightUnit, 'Unverified obstacle constraint')
   add('performance.entries', 'Obstacle distance', input.obstacle.distance, input.obstacle.distanceUnit, 'Unverified obstacle constraint')
+  for (const item of input.runwayObstacles ?? []) {
+    add('performance.entries', `${item.description} height`, String(item.height.value), item.height.unit, item.row)
+    add('performance.entries', `${item.description} distance`, String(item.distance.value), item.distance.unit, item.row)
+  }
   add('performance.entries', WIND_HEADING_ENTRY, input.wind.runwayHeading, '°')
   add('performance.entries', 'Wind panel magnetic variation', input.wind.variation, `°${input.wind.variationDirection ? ` ${input.wind.variationDirection}` : ''}`)
   return entries

@@ -1016,16 +1016,11 @@ describe('corrected distances in the performance step', () => {
     const view = mount(PerformanceStepPanel, { props: { step, canCompute: true }, global: { stubs: { RouterLink: true } } })
     const indicator = () => view.find('.obstacle-inputs [data-notification="WARN-PF-001"]')
     expect(indicator().exists()).toBe(false)
-    expect(view.get('#performance-obstacle-height').attributes('aria-describedby')).toBe('performance-obstacle-height-error')
     Object.assign(step.obstacle, { height: '50', distance: '600' })
     await view.vm.$nextTick()
     expect(indicator().text()).toMatch(/^WARNING · WARN-PF-001: Unverified obstacle data in use/)
     expect(indicator().find('button').exists()).toBe(false)
     expect(view.findAll('[data-notification="WARN-PF-001"]')).toHaveLength(1)
-    for (const id of ['#performance-obstacle-height', '#performance-obstacle-distance']) {
-      expect(view.get(id).attributes('aria-describedby')).toContain('performance-obstacle-warning')
-      expect(view.get(id).classes()).toContain('field-warned')
-    }
     step.obstacle.distance = ''
     await view.vm.$nextTick()
     expect(indicator().exists()).toBe(false)
