@@ -200,3 +200,37 @@ describe('decisionView runway blocks', () => {
     expect(JSON.stringify(decisionView(input()))).not.toMatch(/go|caution|verdict/i)
   })
 })
+
+describe('decisionView remaining branches', () => {
+  it('omits the fuel block and the burn path for an aircraft without tanks', () => {
+    const base = input()
+    const view = decisionView(input({ fuel: null, load: { ...base.load, burnPathInside: null } }))
+    expect(view.blocks.map((b) => b.id)).toEqual(['load', 'runway-24'])
+    expect(rowsOf(view, 'load').map((r) => r.id)).not.toContain('burn-path')
+  })
+  it('names missing usable fuel', () => {
+    const fuel = { usable: gone('fuel on board', 'station-1'), required: ok({ requiredKg: 1, reserveMinutes: null }) }
+    expect(decisionView(input({ fuel })).blocks[1]!.rows[0]).toMatchObject({ kind: 'missing', input: { anchor: 'station-1' } })
+  })
+  it('measures a CG aft of the limit and one in a notch', () => {
+    const base = input()
+    const aft = { ...base.load, landing: ok({ point: { massKg: 850, armM: 1.25, momentKgM: 1062.5 } }) }
+    expect((rowsOf(decisionView(input({ load: aft })), 'load')[3] as { margin: number }).margin).toBeCloseTo(-0.05, 12)
+    const notch = [
+      { armOrMoment: 0.8, mass: 500 }, { armOrMoment: 0.8, mass: 900 }, { armOrMoment: 1.0, mass: 900 },
+      { armOrMoment: 1.0, mass: 600 }, { armOrMoment: 1.4, mass: 600 }, { armOrMoment: 1.4, mass: 900 },
+      { armOrMoment: 1.6, mass: 900 }, { armOrMoment: 1.6, mass: 500 },
+    ]
+    const load = { ...base.load, envelope: notch, mtomKg: 900, landing: ok({ point: { massKg: 800, armM: 1.2, momentKgM: 960 } }) }
+    expect(rowsOf(decisionView(input({ load })), 'load')[3]).toMatchObject({ failing: true, margin: 0 })
+  })
+  it('names the missing declared distance of a runway', () => {
+    const rows = decisionView(input({ runways: [runway({ tora: gone('TORA', 'a'), takeoffDistance: gone('x', 'b') })] })).blocks[2]!.rows
+    expect(rows[0]).toMatchObject({ kind: 'missing' })
+    expect(rows[1]).toMatchObject({ kind: 'missing' })
+  })
+  it('falls back to TORA when a clearway is absent but TORA is missing', () => {
+    const rows = decisionView(input({ runways: [runway({ toda: null, tora: gone('TORA', 'a') })] })).blocks[2]!.rows
+    expect(rows[1]).toMatchObject({ kind: 'missing', input: { label: 'TORA' } })
+  })
+})
