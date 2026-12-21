@@ -8,6 +8,7 @@ import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
 import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
 import CorrectionSourcePanel from '../components/CorrectionSourcePanel.vue'
 import ManualWindComponentPanel from '../components/ManualWindComponentPanel.vue'
+import type { WindComponentInput } from '@/core/logic/wind-components'
 import PerformanceStepPanel from '../components/PerformanceStepPanel.vue'
 import UnitPreferencesFieldset from '../components/UnitPreferencesFieldset.vue'
 import PerformanceTableBounds from '../components/PerformanceTableBounds.vue'
@@ -21,6 +22,7 @@ const workspaces = useWorkspaceStore()
 const profiles = computed(() => (workspaces.orgActive ? workspaces.orgProfiles : fleet.profiles))
 const selectedId = ref('')
 const mass = ref('')
+const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
 const profile = computed(() => profiles.value.find((item) => item.id === selectedId.value) ?? null)
 // The standalone lookup applies one entered mass to both groups; Flight Prep uses current masses.
 const step = usePerformanceStep(() => {
@@ -34,7 +36,7 @@ const step = usePerformanceStep(() => {
     landing: source,
   }
 }, () => mass.value.trim() && massSourceFromText(mass.value, '').status === 'unavailable'
-  ? [{ field: 'performance.mass', code: numericInputCode(mass.value, true) }] : [])
+  ? [{ field: 'performance.mass', code: numericInputCode(mass.value, true) }] : [], () => windInput.value)
 onMounted(() => fleet.loadAll())
 </script>
 
@@ -98,7 +100,7 @@ onMounted(() => fleet.loadAll())
     </section>
     <UnitPreferencesFieldset />
     <ManualRunwayPanel />
-    <ManualWindComponentPanel />
+    <ManualWindComponentPanel v-model="windInput" />
     <CorrectionSourcePanel v-model:configuration="step.manualConfiguration.value" :profile="profile ?? undefined" :tables-complete="step.tables.value?.status === 'ready'"
       :ready="fleet.fleetLoadState === 'READY'" :inputs-revision="step.inputKey.value" />
   </main>

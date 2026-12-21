@@ -267,7 +267,7 @@ async function check(): Promise<void> {
         <InputHelp :label="infoTerm('pastedMetar').label">{{ infoTerm('pastedMetar').explanation }}</InputHelp>
       </form>
     </AdvancedSection>
-    <p v-if="inputs.wind.gustSpeed.trim() || inputs.currentMetarWind?.wind.gust">A retrieved METAR gust is compared with the aircraft gust limit only; gusts never change performance.</p>
+    <p v-if="inputs.wind.gustSpeed.trim() || inputs.currentMetarWind?.wind.gust">Gusts are used for tailwind and crosswind; headwind credit uses the mean wind.</p>
   </div>
 </template>
 
