@@ -46,7 +46,7 @@ When calculating performance, the system shall report Available Runway minus Ope
 
 ### REQ-PF-008: Custom Obstacle Constraints
 
-The system shall calculate the required geometric gradient from a pilot-entered obstacle height and horizontal distance.
+The system shall calculate the required geometric gradient from a pilot-entered obstacle height and horizontal distance, as saved with the runway.
 
 **Status:** Implemented. The displayed gradient is rounded up at four significant digits, never down; exact values are unchanged. The geometric height/distance gradient is shown; available data does not support a clearance determination. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts` (synthetic obstacle).
 
@@ -534,3 +534,9 @@ When a Performance or shared Weather numeric entry contains one decimal comma or
 If a pressure altitude, field elevation, mass, QNH in hPa or obstacle height or distance contains a comma followed by exactly three digits, then the system shall reject it with an error naming both readings and shall not calculate from it.
 
 **Status:** Implemented. Test: `frontend/src/core/logic/decimal-text.spec.ts`.
+
+### REQ-PF-096: Saved runway obstacles in Flight Prep and briefing
+
+While the current saved runway holds obstacles, the system shall list each in Flight Prep takeoff and in the Briefing Pack performance section with its required geometric gradient and no per-flight obstacle entry.
+
+**Status:** Implemented. A height above AMSL is reduced by the declared field elevation first; the gradient is not shown when nothing remains above it. An obstacle entered per flight before this change stays as one legacy row until saved to the runway or removed. Tests: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`.

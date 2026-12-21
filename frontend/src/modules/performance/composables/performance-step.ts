@@ -15,7 +15,7 @@ import { temperatureWarning } from '@/core/logic/entry-checks'
 import { assessPerformance, inspectTables, parseLookupNumber, type MassSource, type PerformanceAssessment } from '../services/poh-inspection'
 import { OPERATION_LABELS } from '../services/correction-source-messages'
 import { defaultSafetyFactors, emptyCorrectionInputs, presentCorrectedOperation } from '../services/corrected-distances'
-import { assessObstacle, describeGradient, describeObstacle, emptyObstacleInput, obstacleNotification } from '../services/obstacle-constraint'
+import { assessObstacle, describeGradient, describeObstacle, describeRunwayObstacle, describeRunwayObstacleGradient, emptyObstacleInput, obstacleDistanceBasis, obstacleRowLabels, unverifiedObstacleNotification } from '../services/obstacle-constraint'
 import { rejectedPerformanceEntries } from '../services/performance-input-validation'
 import { useValidationNotification, type RejectedField } from '@/shared/composables/useValidationNotification'
 import { presentOperationalAssessment, presentPerformance, SHOWN_WITH_VALUE_IDS, type PerformancePresentation, type RunwayPresentation } from '../services/performance-presentation'
@@ -90,6 +90,30 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   }
   watch(() => [units.preferences.fieldElevation, units.preferences.runwayDistance, obstacle.height.trim() === '', obstacle.distance.trim() === ''], applyObstacleUnits, { flush: 'sync' })
   const obstacleAssessment = computed(() => assessObstacle(obstacle))
+  // Obstacles belong to the saved runway; only the declaration that matches the form is used, like every other runway value.
+  const runwayObstacles = computed(() => {
+    const declared = !runway.storageError && runway.current ? runway.current.record.runway : null
+    if (!declared?.obstacles) return []
+    const basis = obstacleDistanceBasis(declared)
+    return declared.obstacles.map((item, index) => ({
+      id: item.id, raw: item, description: item.description, labels: obstacleRowLabels(index),
+      text: describeRunwayObstacle(item, basis), gradient: describeRunwayObstacleGradient(item, declared.fieldElevation),
+    }))
+  })
+  /** The earlier per-flight entry stays as one row until it is saved to the runway or removed. */
+  const legacyObstacle = computed(() => obstacleAssessment.value.status === 'none' ? null : { assessment: obstacleAssessment.value, text: describeObstacle(obstacleAssessment.value) })
+  function removeLegacyObstacle(): void { obstacle.height = ''; obstacle.distance = '' }
+  /** Moves the earlier entry onto the saved runway; false leaves both unchanged. */
+  function saveLegacyObstacleToRunway(): boolean {
+    const assessment = obstacleAssessment.value
+    if (assessment.status !== 'active' || !runway.current) return false
+    const saved = runway.appendObstacleAndSave({
+      description: 'Earlier per-flight obstacle', height: String(assessment.height), heightUnit: assessment.heightUnit, heightReference: 'aerodrome',
+      distance: String(assessment.distance), distanceUnit: assessment.distanceUnit, source: '',
+    })
+    if (saved) removeLegacyObstacle()
+    return saved
+  }
   const manualConfiguration = ref<ManualConfiguration>('')
   watch(() => JSON.stringify(ctx.value.profile), () => { manualConfiguration.value = '' }, { flush: 'sync' })
 
@@ -282,11 +306,12 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
           { label: `${OPERATION_LABELS[operation]} pilot-entered additive wind correction`, value: corrections[operation].windAddend ? `${corrections[operation].windAddend} m · ${corrections[operation].windSource || 'source not entered'} (unverified)` : 'Not entered' },
           { label: `${OPERATION_LABELS[operation]} safety factor`, value: safetyFactors[operation].preset === 'custom' ? `Custom ${safetyFactors[operation].custom.trim() || 'not entered'}` : safetyFactors[operation].preset },
         ]),
-        { label: 'Unverified obstacle constraint', value: describeObstacle(obstacleAssessment.value) },
+        ...runwayObstacles.value.flatMap((item) => [{ label: item.labels.obstacle, value: item.text }, { label: item.labels.gradient, value: item.gradient }]),
+        ...(legacyObstacle.value || !runwayObstacles.value.length ? [{ label: 'Unverified obstacle constraint', value: describeObstacle(obstacleAssessment.value) }] : []),
         ...(obstacleAssessment.value.status === 'active' ? [{ label: 'Required geometric gradient', value: describeGradient(obstacleAssessment.value) }] : []),
       ],
-      notifications: obstacleNotification(obstacleAssessment.value),
-      obstacleActive: obstacleAssessment.value.status === 'active',
+      notifications: unverifiedObstacleNotification([...runwayObstacles.value.map((item) => item.description), ...(obstacleAssessment.value.status === 'active' ? [describeObstacle(obstacleAssessment.value)] : [])]),
+      obstacleActive: runwayObstacles.value.length > 0 || obstacleAssessment.value.status === 'active',
       aircraft: profile ? { registration: profile.registration, model: `${profile.manufacturer} ${profile.model}`, category } : null,
       takeoff,
       landing,
@@ -329,6 +354,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const aircraftId = computed(() => ctx.value.profile?.id ?? null)
 
-  return { aircraftId, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation }
+  return { aircraftId, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>
