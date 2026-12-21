@@ -11,6 +11,25 @@ import { usePerformanceStep, type PerformanceStepContext } from './performance-s
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 afterEach(() => { vi.restoreAllMocks() })
 
+it('uses saved runway and Weather wind for both corrections and marks an override', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    Object.assign(runway.draft, { icao: 'TEST', designator: '21', heading: '210', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
+    expect(runway.save()).toBe(true)
+    const wind = reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'true' as const, windReference: 'true' as const })
+    Object.assign(useWeatherInputsStore().wind, { windDirection: '240', windSpeed: '12', gustSpeed: '20' })
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 900, origin: 'M&B' } }), undefined, () => wind)
+    expect(step.derivedWind.value).toMatchObject({ status: 'valid', headwind: 10.3, crosswind: 10 })
+    for (const phase of ['takeoff', 'landing'] as const) expect(step.windDescription(phase)).toContain('10.3 kt')
+    step.corrections.takeoff.headwind = '-5'
+    expect(step.windDescription('takeoff')).toContain('-5 kt (pilot-entered override)')
+    expect(step.presentation.value.inputs).toContainEqual({ label: 'Takeoff headwind component', value: '-5 kt (pilot-entered override)' })
+    expect(step.windDescription('landing')).toContain('10.3 kt')
+  })
+  scope.stop()
+})
+
 it('includes unknown dates for an unsaved identified runway in the briefing presentation', () => {
   const scope = effectScope()
   scope.run(() => {

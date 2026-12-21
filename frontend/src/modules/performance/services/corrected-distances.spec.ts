@@ -805,7 +805,7 @@ describe('corrected distances in the performance step', () => {
       if (landing.status !== 'applied') throw new Error('expected applied')
       expect(landing.notes.join(' ')).toContain('Headwind is not credited')
       expect(landing.notes.join(' ')).toContain('650 kg only')
-      expect(step.presentation.value.inputs).toContainEqual({ label: 'Landing headwind component', value: '10 kt' })
+      expect(step.presentation.value.inputs).toContainEqual({ label: 'Landing headwind component', value: '10 kt (pilot-entered override)' })
     })
     effect.stop()
   })

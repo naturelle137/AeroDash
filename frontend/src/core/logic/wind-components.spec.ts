@@ -1,9 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { computeWindComponents, knotsPerUnit, windComponentsInUnit } from './wind-components'
+import { computeWindComponents, correctionWindComponents, knotsPerUnit, windComponentsInUnit } from './wind-components'
 import { windLimitToDisplay } from './unit-preferences'
 
 const calc = (runwayHeading: string, windDirection: string, windSpeed: string, unit = 'kt') =>
   computeWindComponents({ runwayHeading, windDirection, windSpeed, unit })
+
+describe('correction wind components', () => {
+  const base = { runwayHeading: '210', windDirection: '240', windSpeed: '12', unit: 'kt', runwayReference: 'true' as const, windReference: 'true' as const }
+  it('uses mean headwind but gust crosswind', () => {
+    expect(correctionWindComponents({ ...base, gustSpeed: '20' })).toEqual({ status: 'valid', headwind: 10.3, crosswind: 10, worstCase: false, bound: 0 })
+  })
+  it('uses gust for tailwind and a conservative full-circle bound for an unknown reference', () => {
+    expect(correctionWindComponents({ ...base, runwayReference: 'not-stated', gustSpeed: '20' })).toEqual({ status: 'valid', headwind: -20, crosswind: 20, worstCase: true, bound: 180 })
+  })
+  it('checks interior extrema within a declared bound', () => {
+    expect(correctionWindComponents({ ...base, runwayReference: 'magnetic', variation: '100', gustSpeed: '20' })).toEqual({ status: 'valid', headwind: -12.9, crosswind: 20, worstCase: true, bound: 100 })
+  })
+  it('rejects a gust below mean wind', () => {
+    expect(correctionWindComponents({ ...base, gustSpeed: '5' })).toEqual({ status: 'unavailable' })
+  })
+})
 
 // Independent hand-derived vectors (speed 20 unless stated); crosswind > 0 = from the right.
 describe('computeWindComponents', () => {
