@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { helpToggle, msg } from '../fixtures/catalogue'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 
 test('performance help opens and closes with the keyboard online and offline', async ({ page, context }, info) => {
@@ -88,11 +89,12 @@ test('weather and runway help opens with the keyboard offline, keeps values and 
 
 for (const [locale, helps] of [
   ['en-GB', [['Pressure altitude info', 'standard atmosphere'], ['Density altitude info', 'never used for table lookups'], ['Density altitude info', 'not an aircraft limit'], ['Takeoff: Base distances info', 'before any correction']]],
-  ['de-DE', [['Druckhöhe info', 'Standardatmosphäre'], ['Dichtehöhe info', 'nie zum Ablesen der Tabellen'], ['Dichtehöhe info', 'keine Betriebsgrenze'], ['Takeoff: Basisstrecken info', 'vor Korrekturen']]],
+  ['de-DE', [['Druckhöhe info', 'Standardatmosphäre'], ['Dichtehöhe info', 'nie zum Ablesen der Tabellen'], ['Dichtehöhe info', 'keine Betriebsgrenze'], ['Start: Basisstrecken info', 'vor Korrekturen']]],
 ] as const) {
   test.describe(locale, () => {
     test.use({ locale })
     test('calculation basis help is operable by keyboard offline without changing the result', async ({ page, context }, info) => {
+      const lang = locale.startsWith('de') ? 'de' : 'en'
       await openAdvancedSections(page)
       await page.goto('/fleet')
       await page.getByTestId('disclaimer-gate-accept').click()
@@ -104,13 +106,13 @@ for (const [locale, helps] of [
       await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
       await context.setOffline(true)
       expect((await page.goto('/mass-balance'))?.fromServiceWorker()).toBe(true)
-      const picker = page.getByLabel('Select aircraft', { exact: true })
+      const picker = page.getByLabel(msg(lang, 'mb.aircraft.fieldSelect'), { exact: true })
       await picker.selectOption((await picker.locator('option').filter({ hasText: profile.registration }).first().getAttribute('value'))!)
       const performance = page.getByRole('region', { name: 'Performance', exact: true })
-      await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-      await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
-      await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
-      const basis = performance.locator('p').filter({ hasText: /^(Pressure altitude used|Density altitude):/ })
+      await performance.getByRole('radio', { name: msg(lang, 'perf.pa.methodDirect'), exact: true }).check()
+      await performance.getByLabel(msg(lang, 'perf.pa.label'), { exact: true }).fill('1000')
+      await performance.getByLabel(msg(lang, 'perf.bounds.temperatureC'), { exact: true }).fill('10')
+      const basis = performance.locator('p').filter({ hasText: new RegExp(`^(${msg(lang, 'perf.step.paUsed').split(':')[0]}|${msg(lang, 'perf.step.densityAltitude').split(':')[0]}):`) })
       await expect(basis).toHaveCount(2)
       const before = await basis.allInnerTexts()
       for (const [name, content] of helps) await expectInfo(page, name, content)
@@ -301,23 +303,23 @@ test.describe('German help', () => {
     const aircraft = testPohAircraft()
     await importVerified(page, aircraft)
     await page.goto('/mass-balance')
-    const picker = page.getByLabel('Select aircraft', { exact: true })
+    const picker = page.getByLabel(msg('de', 'mb.aircraft.fieldSelect'), { exact: true })
     await picker.selectOption((await picker.locator('option').filter({ hasText: aircraft.registration }).first().getAttribute('value'))!)
 
     async function check(shot: string, helps: [string, string][]) {
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 })
         for (const [name, content] of helps) {
-          const summary = page.getByLabel(`${name} help`, { exact: true })
+          const summary = helpToggle(page, 'de', name)
           await summary.click()
           await expect(summary.locator('..')).toContainText(content)
         }
-        await page.getByLabel(`${helps[0]![0]} help`, { exact: true }).scrollIntoViewIfNeeded()
+        await helpToggle(page, 'de', helps[0]![0]).scrollIntoViewIfNeeded()
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
         const path = info.outputPath(`${shot}-${width}.png`)
         await page.screenshot({ path, animations: 'disabled' })
         await info.attach(`${shot}-${width}`, { path, contentType: 'image/png' })
-        for (const [name] of helps) await page.getByLabel(`${name} help`, { exact: true }).click()
+        for (const [name] of helps) await helpToggle(page, 'de', name).click()
       }
     }
 

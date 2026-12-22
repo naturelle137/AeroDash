@@ -13,17 +13,25 @@ const target = computed(() => (locale.value === 'de' ? 'en' : 'de'))
     type="button"
     class="app-lang"
     :lang="target"
-    :aria-label="t(`shell.language.${target}`)"
-    :title="t('shell.language.switchTo')"
     data-testid="app-language-switch"
     @click="setLocale(target)"
   >
-    {{ target.toUpperCase() }}
+    <span aria-hidden="true">{{ target.toUpperCase() }}</span>
+    <span class="app-lang__name">{{ target.toUpperCase() }} {{ t('shell.language.switchTo') }}: {{ t(`shell.language.${target}`) }}</span>
   </button>
 </template>
 
 <style scoped>
+.app-lang__name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .app-lang {
+  position: relative;
   min-width: 44px;
   min-height: 44px;
   padding: 0 var(--space-2, 0.5rem);

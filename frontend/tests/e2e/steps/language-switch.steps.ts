@@ -9,12 +9,12 @@ Given('the Flight Prep language viewport is {int} by {int}', async ({ page }, wi
 })
 
 When('the pilot chooses the language {string}', async ({ page }, language: string) => {
-  const button = page.getByTestId('app-language-switch').and(page.getByRole('button', { name: language, exact: true }))
+  const button = page.getByTestId('app-language-switch').and(page.getByRole('button', { name: new RegExp(`: ${language}$`) }))
   if (await button.count()) await button.click()
 })
 
 When('the pilot switches the language to {string}', async ({ page }, language: string) => {
-  await page.getByTestId('app-language-switch').and(page.getByRole('button', { name: language, exact: true })).click()
+  await page.getByTestId('app-language-switch').and(page.getByRole('button', { name: new RegExp(`: ${language}$`) })).click()
 })
 
 Then('the Flight Prep is shown in Deutsch', async ({ page }) => {
