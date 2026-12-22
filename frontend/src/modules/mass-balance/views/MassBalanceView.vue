@@ -53,6 +53,7 @@ import { decisionView } from '@/core/logic/decision-view'
 import { buildDecisionViewInput, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
 import { describeDecisionBlocks } from '../services/decision-view-format'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
+import CorrectionSourcePanel from '@/modules/performance/components/CorrectionSourcePanel.vue'
 import { buildFlightPrepJson, downloadFlightPrepJson } from '@/modules/export/flight-prep-json'
 import UnverifiedExportGate from '@/modules/export/UnverifiedExportGate.vue'
 import { exportUnverifiedGate, unverifiedEntries } from '@/modules/export/export-gate'
@@ -705,6 +706,9 @@ const performanceContext = computed<PerformanceStepContext>(() => ({
 }))
 const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
 const performanceStep = usePerformanceStep(() => performanceContext.value, undefined, () => windInput.value, { destinationLeg: true })
+// Reported by the forecast tool, which lives inside the closed area but keeps its own entries.
+const forecastToolActive = ref(false)
+const moreToolsActive = computed(() => forecastToolActive.value || !!performanceStep.manualConfiguration.value || !!handoverNotice.value)
 // Each module replaces its own key on every recalculation; an emptied list clears it, so reset,
 // aircraft switch and invalidation need no separate path.
 const sharedNotifications = useNotificationsStore()
@@ -1534,29 +1538,6 @@ function onStartDemo(): void {
       :open="openFlightPlan"
     />
 
-    <AdvancedSection v-if="!store.isDemoActive" summary="Export and hand over">
-    <section class="local-export" aria-label="Local preparation export">
-      <button type="button" data-testid="flight-prep-export" @click="gateExport(exportFlightPreparation, 'The JSON export')">Export preparation as JSON</button>
-      <p>Local file only. Entries are unverified; check them against authoritative sources. Import is not supported.</p>
-    </section>
-    <HandoverExchange
-      v-if="store.aircraft"
-      :notice="handoverNotice"
-      @export="gateExport(onExportHandover, 'Saving the handover file')"
-      @import="onImportHandover"
-      @dismiss="handoverNotice = null"
-    />
-    <TrainingReview
-      v-if="store.aircraft"
-      :plan="trainingPlan"
-      :blocker="planBlocker"
-      :warnings="reviewWarnings"
-      :review="review"
-      :apply-plan="applyTrainingPlan"
-      :gate-save="(run: () => void) => gateExport(run, 'Saving the review submission')"
-    />
-    </AdvancedSection>
-
     <UnverifiedExportGate v-if="pendingExport && exportGate" :gate="exportGate" :action="pendingExport.label" @acknowledge="acknowledgeExport" @cancel="pendingExport = null" />
 
 
@@ -1947,7 +1928,6 @@ function onStartDemo(): void {
         <h3>Departure conditions: {{ flightPlan.departure.runway.aerodrome }} runway {{ flightPlan.departure.runway.designator }}</h3>
       </section>
       <WeatherPanel :key="preparationRevision" :selection="forecastSelection" @station="weatherStation = $event" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
-      <ForecastSelection :key="preparationRevision" :station="weatherStation" @selection="forecastSelection = $event" :current-qnh="weatherInputs.qnh.qnh" :current-qnh-unit="weatherInputs.qnh.qnhUnit" @apply="weatherInputs.copyRetrieved" />
       <section v-if="!flightPlan.local" class="leg-conditions" data-testid="conditions-destination">
         <h3>Destination conditions: {{ flightPlan.destination ? `${flightPlan.destination.runway.aerodrome} runway ${flightPlan.destination.runway.designator}` : 'select the destination in Flight' }}</h3>
         <WeatherPanel :key="`destination-${preparationRevision}`" :store="destinationWeather" id-prefix="weather-destination" title="Destination weather inputs" @apply="destinationWeather.copyRetrieved" />
@@ -1965,8 +1945,39 @@ function onStartDemo(): void {
         <h2 id="prep-performance-title" class="prep-card__title">Performance</h2>
       </div>
       <p v-if="unavailableAssessments.includes('Wind limits')" data-testid="wind-limits-unavailable">Unavailable assessments: Wind limits. Enter the wind and the runway heading to compare the wind with the limits stored for this aircraft.</p>
-      <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" :notes-enabled="!store.isDemoActive" @wind-compared="windCompared = $event" />
+      <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event" />
     </section>
+
+    <!-- One closed area for trainer and rarely used tools; opens itself while a tool holds an entry or a notice. -->
+    <AdvancedSection summary="More tools" :active="moreToolsActive" stack data-testid="more-tools">
+    <section v-if="!store.isDemoActive" class="local-export" aria-label="Local preparation export">
+      <button type="button" data-testid="flight-prep-export" @click="gateExport(exportFlightPreparation, 'The JSON export')">Export preparation as JSON</button>
+      <p>Local file only. Entries are unverified; check them against authoritative sources. Import is not supported.</p>
+    </section>
+    <HandoverExchange
+      v-if="store.aircraft && !store.isDemoActive"
+      :notice="handoverNotice"
+      @export="gateExport(onExportHandover, 'Saving the handover file')"
+      @import="onImportHandover"
+      @dismiss="handoverNotice = null"
+    />
+    <TrainingReview
+      v-if="store.aircraft && !store.isDemoActive"
+      :plan="trainingPlan"
+      :blocker="planBlocker"
+      :warnings="reviewWarnings"
+      :review="review"
+      :apply-plan="applyTrainingPlan"
+      :gate-save="(run: () => void) => gateExport(run, 'Saving the review submission')"
+    />
+      <ForecastSelection :key="preparationRevision" :station="weatherStation" @selection="forecastSelection = $event" @active="forecastToolActive = $event" :current-qnh="weatherInputs.qnh.qnh" :current-qnh-unit="weatherInputs.qnh.qnhUnit" @apply="weatherInputs.copyRetrieved" />
+      <AdvancedSection v-if="performanceContext.profile" summary="Correction sources" :active="!!performanceStep.manualConfiguration.value">
+        <CorrectionSourcePanel id="correction-sources" v-model:configuration="performanceStep.manualConfiguration.value" :profile="performanceContext.profile" :tables-complete="performanceStep.tables.value?.status === 'ready'" :ready="performanceContext.ready" :inputs-revision="performanceStep.inputKey.value" />
+      </AdvancedSection>
+      <AdvancedSection v-if="!store.isDemoActive && performanceContext.profile && performanceContext.ready" summary="Instructor notes">
+        <AnnotationPanel :key="performanceContext.profile.id" :aircraft-id="performanceContext.profile.id" :warnings="performanceStep.annotationWarnings.value" performance />
+      </AdvancedSection>
+    </AdvancedSection>
 
     <!-- ═══ Operational disclaimer (bottom, non-blocking) ═════════════════ -->
     <div class="disclaimer" role="note" aria-label="Operational disclaimer">
