@@ -70,6 +70,9 @@ describe('flight plan store', () => {
     plan.selectDestination(library[1]!)
     plan.selectAlternate(library[0]!)
     plan.dateTime = '2026-12-24T09:30'
+    plan.alternateMinutes = '30'
+    plan.alternateFuel = '10'
+    plan.alternateFuelUnit = 'lb'
     const departureWeather = useWeatherInputsStore()
     const destinationWeather = useDestinationWeatherStore()
     departureWeather.qnh.qnh = '1013'
@@ -89,6 +92,7 @@ describe('flight plan store', () => {
     expect(restored.dateTime).toBe('2026-12-24T09:30')
     expect(restored.destination?.runway.aerodrome).toBe('TEST')
     expect(restored.alternate?.runway.aerodrome).toBe('ABCD')
+    expect([restored.alternateMinutes, restored.alternateFuel, restored.alternateFuelUnit]).toEqual(['30', '10', 'lb'])
     expect(useDestinationWeatherStore().qnh.qnh).toBe('1003')
     expect(useDestinationWeatherStore().wind).toMatchObject({ windDirection: '270', windSpeed: '12', gustSpeed: '' })
     expect(useDestinationWeatherStore().effectiveWindReference).toBe('magnetic')

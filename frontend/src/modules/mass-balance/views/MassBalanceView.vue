@@ -768,6 +768,7 @@ const decisionBlocks = computed(() => {
   const fuelOk = fuelPlanning.fuel.value
   const direct = fuelPlanning.directTripFuelKg.value
   const reserveMinutes = Number.parseFloat(fuelPlanning.reserve.value.replace(',', '.'))
+  const alternateFuel = fuelPlanning.alternateFuel({ minutes: flightPlan.alternateMinutes, fuel: flightPlan.alternateFuel, unit: flightPlan.alternateFuelUnit })
   const declared = runwayStore.current?.record.runway
   const runwayLabel = presentation.runway.status === 'declared' ? presentation.runway.label : null
   const destination = step.destinationLeg.value
@@ -831,7 +832,12 @@ const decisionBlocks = computed(() => {
       usableKg: fuelOk.ok ? fuelOk.usableFuelKg : null,
       method: fuelPlanning.method.value ?? '',
       requiredKg: plan ? plan.requiredFuelKg : direct,
+      tripKg: plan ? plan.tripFuelKg : direct,
+      reserveKg: plan ? plan.reserveFuelKg : null,
       reserveMinutes: plan && Number.isFinite(reserveMinutes) ? reserveMinutes : null,
+      alternate: flightPlan.alternateRef
+        ? { ...(alternateFuel ? { kg: alternateFuel.kg, minutes: alternateFuel.minutes } : { kg: null, minutes: null }), missingRunway: flightPlan.alternateMissing, entry: fuelPlanning.method.value === 'direct' ? flightPlan.alternateFuel : flightPlan.alternateMinutes }
+        : null,
       entries,
       arrivalOk: !!arrival?.ok,
       arrivalCgReason: fuelPlanning.arrivalCg.value && !fuelPlanning.arrivalCg.value.ok ? fuelPlanning.arrivalCg.value.reason : null,

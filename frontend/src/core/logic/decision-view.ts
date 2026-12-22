@@ -39,6 +39,8 @@ export interface PairRow {
   /** Headroom when positive; the exceedance or shortfall when negative. */
   readonly margin: number
   readonly failing: boolean
+  /** The limit's addends, in order, when it is a sum the pilot should see; their sum is `limit`. */
+  readonly parts?: readonly { readonly label: string; readonly value: number }[]
 }
 
 /** A CG between its forward and aft envelope limit at the mass in question. */
@@ -118,7 +120,15 @@ export interface LoadInput {
 export interface FuelInput {
   readonly usable: Answer<{ readonly usableKg: number }>
   /** Trip plus reserve; trip alone for a direct trip-fuel entry. */
-  readonly required: Answer<{ readonly requiredKg: number; readonly reserveMinutes: number | null }>
+  readonly required: Answer<{
+    readonly requiredKg: number
+    readonly reserveMinutes: number | null
+    /** The addends of `requiredKg`, for the trip, the reserve (null without one). */
+    readonly tripKg?: number
+    readonly reserveKg?: number | null
+  }>
+  /** Null without a planned alternate; otherwise its fuel, which is not a reserve and is never invented. */
+  readonly alternate?: Answer<{ readonly alternateKg: number; readonly minutes: number | null }> | null
 }
 
 export interface RunwayInput {
@@ -206,8 +216,24 @@ function fuelBlock(fuel: FuelInput): DecisionBlock {
   if (fuel.usable.status !== 'ok') row = missing('fuel', label, fuel.usable.input)
   else if (fuel.required.status !== 'ok') row = missing('fuel', label, fuel.required.input)
   else {
-    row = pair('fuel', label, fuel.required.reserveMinutes === null ? 'trip' : 'trip + reserve', 'min', fuel.usable.usableKg, fuel.required.requiredKg)
-    if (fuel.required.reserveMinutes !== null) caption.push(`Reserve: ${fuel.required.reserveMinutes} min`)
+    const { requiredKg, reserveMinutes } = fuel.required
+    const reserveKg = fuel.required.reserveKg ?? null
+    const tripKg = fuel.required.tripKg ?? requiredKg - (reserveKg ?? 0)
+    if (fuel.alternate === undefined || fuel.alternate === null) {
+      row = pair('fuel', label, reserveMinutes === null ? 'trip' : 'trip + reserve', 'min', fuel.usable.usableKg, requiredKg)
+    } else if (fuel.alternate.status !== 'ok') {
+      row = missing('fuel', label, fuel.alternate.input)
+    } else {
+      const { alternateKg, minutes } = fuel.alternate
+      const parts = [
+        { label: 'trip', value: tripKg },
+        { label: 'alternate', value: alternateKg },
+        ...(reserveKg === null ? [] : [{ label: 'reserve', value: reserveKg }]),
+      ]
+      row = { ...pair('fuel', label, parts.map((p) => p.label).join(' + '), 'min', fuel.usable.usableKg, requiredKg + alternateKg), parts }
+      if (minutes !== null) caption.push(`Time to alternate: ${minutes} min`)
+    }
+    if (reserveMinutes !== null) caption.push(`Reserve: ${reserveMinutes} min`)
   }
   return { id: 'fuel', title: 'Fuel', caption, rows: [row] }
 }
