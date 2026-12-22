@@ -60,8 +60,10 @@ Then('the fuel row is {string}', async ({ page }, state: string) => {
 
 Then('the missing time to alternate links to its input', async ({ page }) => {
   await expect(fuelRow(page)).toHaveAttribute('data-state', 'missing')
-  await expect(fuelRow(page).getByRole('link').or(fuelRow(page).getByRole('button')).first()).toBeVisible()
-  await expect(fuel(page).getByLabel('Time to alternate (min)', { exact: true })).toHaveCount(1)
+  const link = fuelRow(page).getByRole('link', { name: 'missing: time to alternate' })
+  await expect(link).toHaveAttribute('href', '#fe-alternate-time')
+  await link.click()
+  await expect(fuel(page).getByLabel('Time to alternate (min)', { exact: true })).toBeFocused()
 })
 
 Then('the fuel plan has no alternate input', async ({ page }) => {
@@ -74,4 +76,17 @@ Then('the briefing pack shows the same alternate fuel answer', async ({ page }) 
   const fuel = page.getByTestId('decision-view-print').getByTestId('decision-block-fuel')
   await expect(fuel).toContainText('trip 20.0 kg + alternate 10.0 kg + reserve 10.0 kg = 40.0 kg')
   await expect(fuel).toContainText('20.0 kg to spare')
+})
+
+When('the pilot enters direct trip fuel {string} and alternate fuel {string}', async ({ page }, trip: string, alternate: string) => {
+  await fuel(page).getByLabel('Planning method').selectOption('direct')
+  await fuel(page).getByLabel('Trip Fuel unit').selectOption('kg')
+  await fuel(page).getByLabel('Trip Fuel (kg)', { exact: true }).fill(trip)
+  await fuel(page).getByLabel('Alternate fuel (kg)', { exact: true }).fill(alternate)
+})
+
+Then('changing the direct fuel unit requires the alternate fuel to be entered again', async ({ page }) => {
+  await fuel(page).getByLabel('Trip Fuel unit').selectOption('lb')
+  await expect(fuel(page).getByLabel('Alternate fuel (lb)', { exact: true })).toHaveValue('')
+  await expect(fuelRow(page)).toContainText('missing: alternate fuel')
 })

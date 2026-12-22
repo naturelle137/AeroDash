@@ -81,7 +81,7 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
           <label for="fe-alternate-fuel">Alternate fuel ({{ FUEL_UNIT_LABELS[directTripFuelUnit] }})</label>
           <InfoPopover term="alternateFuel" />
         </div>
-        <input id="fe-alternate-fuel" v-model="alternateFuel" type="text" inputmode="decimal" />
+        <input id="fe-alternate-fuel" v-model="alternateFuel" type="text" inputmode="decimal" @input="flightPlan.alternateFuelUnit = directTripFuelUnit" />
       </div>
       <template v-if="method === 'duration'">
         <div class="plan-field">

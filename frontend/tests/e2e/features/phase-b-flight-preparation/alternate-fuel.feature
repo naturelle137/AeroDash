@@ -79,3 +79,16 @@ Feature: A planned alternate counts in the fuel answer
       | width | height |
       | 1440  | 1000   |
       | 390   | 844    |
+
+  @e2e
+  Scenario: Direct fuel entry includes alternate fuel and never reinterprets it on a unit change
+    Given the raw POH workflow viewport is 1440 by 1000
+    When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" with a payload station and a fuel tank
+    And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
+    And the pilot saves runway "ALTN" "09" with TORA "1500" "m", LDA "1500" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot selects the saved runway "ALTN" "09" as alternate
+    And the pilot loads "80" kg payload and "60" kg fuel
+    And the pilot enters direct trip fuel "20" and alternate fuel "10"
+    Then the decision view reads the fuel as "trip 20.0 kg + alternate 10.0 kg = 30.0 kg"
+    And changing the direct fuel unit requires the alternate fuel to be entered again

@@ -38,6 +38,7 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
   const alternateRef = ref<AerodromeRefValue | null>(null)
   const alternateMinutes = ref('')
   const alternateFuel = ref('')
+  const alternateFuelUnit = ref<StoredFlightPlan['alternateFuelUnit']>(null)
   const storageNotice = ref<string | null>(null)
   const loaded = ref(false)
 
@@ -78,7 +79,7 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
 
 
   function snapshot(): StoredFlightPlan {
-    return { version: 1, dateTime: dateTime.value, local: local.value, destination: destinationRef.value, alternate: alternateRef.value, alternateMinutes: alternateMinutes.value, alternateFuel: alternateFuel.value, destinationConditions: readConditions(destinationWeather), alternateConditions: readConditions(alternateWeather) }
+    return { version: 1, dateTime: dateTime.value, local: local.value, destination: destinationRef.value, alternate: alternateRef.value, alternateMinutes: alternateMinutes.value, alternateFuel: alternateFuel.value, alternateFuelUnit: alternateFuelUnit.value, destinationConditions: readConditions(destinationWeather), alternateConditions: readConditions(alternateWeather) }
   }
   function restore(plan: StoredFlightPlan): void {
     dateTime.value = plan.dateTime
@@ -87,6 +88,7 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
     alternateRef.value = plan.alternate
     alternateMinutes.value = plan.alternateMinutes
     alternateFuel.value = plan.alternateFuel
+    alternateFuelUnit.value = plan.alternateFuelUnit
     writeConditions(destinationWeather, plan.destinationConditions)
     writeConditions(alternateWeather, plan.alternateConditions)
   }
@@ -105,9 +107,10 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
     alternateRef.value = null
     alternateMinutes.value = ''
     alternateFuel.value = ''
+    alternateFuelUnit.value = null
     destinationWeather.clear()
     alternateWeather.clear()
   }
 
-  return { dateTime, local, destinationRef, alternateRef, alternateMinutes, alternateFuel, storageNotice, library, departure, destination, alternate, destinationMissing, alternateMissing, weatherOf, selectDeparture, selectDestination, selectAlternate, clear, load, snapshot, restore }
+  return { dateTime, local, destinationRef, alternateRef, alternateMinutes, alternateFuel, alternateFuelUnit, storageNotice, library, departure, destination, alternate, destinationMissing, alternateMissing, weatherOf, selectDeparture, selectDestination, selectAlternate, clear, load, snapshot, restore }
 })

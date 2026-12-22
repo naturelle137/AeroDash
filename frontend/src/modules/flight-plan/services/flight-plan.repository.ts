@@ -20,6 +20,7 @@ const FlightPlanSchema = z.object({
   /** Fuel entries for the alternate; kept as typed, blank is unconfigured. */
   alternateMinutes: text.default(''),
   alternateFuel: text.default(''),
+  alternateFuelUnit: z.enum(['kg', 'lb', 'L', 'USG']).nullable().default(null),
   destinationConditions: Conditions,
   alternateConditions: Conditions,
 }).strict()
@@ -36,7 +37,7 @@ export const EMPTY_CONDITIONS: LegConditions = {
 
 /** Without a stored plan the flight is local: destination is the departure. */
 export function emptyFlightPlan(): StoredFlightPlan {
-  return { version: 1, dateTime: '', local: true, destination: null, alternate: null, alternateMinutes: '', alternateFuel: '', destinationConditions: structuredClone(EMPTY_CONDITIONS), alternateConditions: structuredClone(EMPTY_CONDITIONS) }
+  return { version: 1, dateTime: '', local: true, destination: null, alternate: null, alternateMinutes: '', alternateFuel: '', alternateFuelUnit: null, destinationConditions: structuredClone(EMPTY_CONDITIONS), alternateConditions: structuredClone(EMPTY_CONDITIONS) }
 }
 
 export type FlightPlanLoad = { status: 'empty' | 'loaded'; plan: StoredFlightPlan } | { status: 'error'; plan: StoredFlightPlan; message: string }

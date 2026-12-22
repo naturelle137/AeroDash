@@ -768,7 +768,7 @@ const decisionBlocks = computed(() => {
   const fuelOk = fuelPlanning.fuel.value
   const direct = fuelPlanning.directTripFuelKg.value
   const reserveMinutes = Number.parseFloat(fuelPlanning.reserve.value.replace(',', '.'))
-  const alternateFuel = fuelPlanning.alternateFuel({ minutes: flightPlan.alternateMinutes, fuel: flightPlan.alternateFuel })
+  const alternateFuel = fuelPlanning.alternateFuel({ minutes: flightPlan.alternateMinutes, fuel: flightPlan.alternateFuel, unit: flightPlan.alternateFuelUnit })
   const declared = runwayStore.current?.record.runway
   const runwayLabel = presentation.runway.status === 'declared' ? presentation.runway.label : null
   const destination = step.destinationLeg.value

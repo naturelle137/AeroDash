@@ -119,9 +119,9 @@ export function useFuelPlanning() {
    * Fuel to a planned alternate from the pilot's entries: time at the planned consumption (duration method)
    * or a directly entered amount (direct method). Null for a blank, ambiguous or invalid entry.
    */
-  function alternateFuel(entries: { minutes: string; fuel: string }): { kg: number; minutes: number | null } | null {
+  function alternateFuel(entries: { minutes: string; fuel: string; unit: FuelEntryUnit | null }): { kg: number; minutes: number | null } | null {
     if (method.value === 'direct') {
-      if (!entries.fuel.trim() || ambiguousComma(entries.fuel)) return null
+      if (!entries.fuel.trim() || entries.unit !== directTripFuelUnit.value || ambiguousComma(entries.fuel)) return null
       const kg = toKg(entries.fuel, directTripFuelUnit.value)
       return Number.isFinite(kg) && kg >= 0 ? { kg, minutes: null } : null
     }
