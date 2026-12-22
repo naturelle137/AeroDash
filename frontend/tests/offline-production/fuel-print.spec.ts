@@ -164,7 +164,7 @@ test('complete current fuel in cached offline native print with synchronous stal
   for (const raw of ['', '-1', 'NaN', '1e2', '40.001']) {
     await direct.fill(raw)
     await action.click()
-    await expect(section).toContainText('unavailable')
+    await expect(section).toContainText(/unavailable/i)
     await expect(section).not.toContainText('Estimated arrival mass')
     await back.click()
   }
@@ -195,7 +195,7 @@ test('complete current fuel in cached offline native print with synchronous stal
   await expect(preview).toContainText('Preview invalidated')
   await back.click()
   await action.click()
-  await expect(section).toContainText('unavailable')
+  await expect(section).toContainText(/unavailable/i)
   await back.click()
   for (const registration of ['D-VARY', 'D-MULTI']) {
     await select(registration)

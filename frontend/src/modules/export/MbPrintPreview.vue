@@ -251,7 +251,7 @@ onBeforeUnmount(() => {
             <p>Mass and CG use the entered loading and aircraft envelope. Verify the values against the aircraft records.</p>
             <section v-if="page.energy" aria-label="Estimated energy budget">
               <h2>Energy</h2>
-              <p>Electric energy use does not reduce mass. The manual budget assumes constant consumption and a pilot-chosen reserve; no regulatory reserve is assumed.</p>
+              <p>For electric aircraft, electric energy use does not reduce mass. The manual budget assumes constant consumption and a pilot-chosen reserve; no regulatory reserve is assumed.</p>
               <table><tbody><tr v-for="row in page.energy.rows" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
               <p v-if="page.energy.reason">Energy budget unavailable: {{ page.energy.reason }}</p>
               <p v-if="page.energy.enduranceReason">{{ page.energy.enduranceReason }}</p>
@@ -266,6 +266,7 @@ onBeforeUnmount(() => {
               <p>{{ page.appendix.fuelMethod }}</p>
               <p v-if="page.fuelReason">{{ page.fuelReason }}</p>
               <p v-for="warning in page.fuel?.warnings" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
+              <p v-if="page.fuel?.sequence">Selected arrival CG burn sequence: {{ page.fuel.sequence }}</p>
               <p v-if="page.fuel?.cgReason">Estimated arrival CG unavailable: {{ page.fuel.cgReason }}</p>
             </section>
             <p v-if="page.appendix.fuelNote">{{ page.appendix.fuelNote }}</p>
