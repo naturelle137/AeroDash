@@ -58,6 +58,14 @@ export const ENFORCED_FUEL_WEATHER_AIRPORT = [
 export const ENFORCED_NOTIFICATIONS = [
   'modules/export/UnverifiedExportGate.vue',
 ] as const
+export const ENFORCED_FLIGHT_PREP_EXTRAS = [
+  'modules/flight-plan/FlightSection.vue',
+  'modules/sync/FlightPlansPanel.vue',
+  'modules/export/HandoverExchange.vue',
+  'modules/training/TrainingReview.vue',
+  'modules/annotations/AnnotationPanel.vue',
+  'modules/aircraft/components/WindLimitsSummary.vue',
+] as const
 
 export const ENFORCED_COMPONENTS: readonly string[] = [
   ...ENFORCED_SHELL,
@@ -65,4 +73,5 @@ export const ENFORCED_COMPONENTS: readonly string[] = [
   ...ENFORCED_PERFORMANCE,
   ...ENFORCED_FUEL_WEATHER_AIRPORT,
   ...ENFORCED_NOTIFICATIONS,
+  ...ENFORCED_FLIGHT_PREP_EXTRAS,
 ]

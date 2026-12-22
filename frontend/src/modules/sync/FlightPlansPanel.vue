@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { FlightPlanData, FlightPlanRecord } from './flight-plan.service'
+import { useI18n } from '@/shared/i18n/translate'
 import { createPlan, deletePlan, FlightPlanError, listPlans, updatePlan } from './flight-plan.service'
 
 export type OpenOutcome = { kind: 'opened' | 'changed' | 'blocked'; message: string }
 
+const { t } = useI18n()
 const props = defineProps<{
   workspaceId: string
   workspaceName: string
@@ -28,11 +30,11 @@ const confirmDelete = ref<string | null>(null)
 /** Answers of an earlier workspace must not fill the list of the current one. */
 let generation = 0
 
-const utc = (iso: string): string => (Number.isNaN(Date.parse(iso)) ? 'unknown' : new Date(iso).toISOString().slice(0, 16).replace('T', ' ') + ' UTC')
+const utc = (iso: string): string => (Number.isNaN(Date.parse(iso)) ? t('fpx.plans.unknownTime') : new Date(iso).toISOString().slice(0, 16).replace('T', ' ') + ' UTC')
 const sorted = computed(() => [...(plans.value ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
 
 function describe(err: unknown): string {
-  return err instanceof FlightPlanError ? err.message : 'The plan service is not reachable. Nothing was changed.'
+  return err instanceof FlightPlanError ? err.message : t('fpx.plans.unreachable')
 }
 
 async function refresh(): Promise<void> {
@@ -63,10 +65,10 @@ async function save(mode: 'new' | 'update'): Promise<void> {
   const target = opened.value
   const label = (mode === 'update' && target ? target.name : name.value).trim()
   if (!label) {
-    notice.value = { kind: 'error', text: 'Give the plan a name before saving.' }
+    notice.value = { kind: 'error', text: t('fpx.plans.needName') }
     return
   }
-  props.gate(() => void run(mode, label), 'Saving the flight plan')
+  props.gate(() => void run(mode, label), t('fpx.plans.gateLabel'))
 }
 
 async function run(mode: 'new' | 'update', label: string): Promise<void> {
@@ -85,7 +87,7 @@ async function run(mode: 'new' | 'update', label: string): Promise<void> {
         : await createPlan(props.workspaceId, built.aircraftId, label, built.data)
     opened.value = { id: saved.id, name: saved.name }
     name.value = ''
-    notice.value = { kind: 'info', text: `Saved “${saved.name}” in ${props.workspaceName}. Only the entries are stored; results are calculated again when you open it.` }
+    notice.value = { kind: 'info', text: t('fpx.plans.saved', { name: saved.name, workspace: props.workspaceName }) }
     await refresh()
   } catch (err) {
     notice.value = { kind: 'error', text: describe(err) }
@@ -113,7 +115,7 @@ async function remove(record: FlightPlanRecord): Promise<void> {
   try {
     await deletePlan(props.workspaceId, record.id)
     if (opened.value?.id === record.id) opened.value = null
-    notice.value = { kind: 'info', text: `Deleted “${record.name}”.` }
+    notice.value = { kind: 'info', text: t('fpx.plans.deleted', { name: record.name }) }
     await refresh()
   } catch (err) {
     notice.value = { kind: 'error', text: describe(err) }
@@ -125,10 +127,9 @@ async function remove(record: FlightPlanRecord): Promise<void> {
 
 <template>
   <section class="flight-plans" aria-labelledby="flight-plans-heading" data-testid="flight-plans">
-    <h3 id="flight-plans-heading">My flight plans in {{ workspaceName }}</h3>
+    <h3 id="flight-plans-heading">{{ t('fpx.plans.heading', { workspace: workspaceName }) }}</h3>
     <p class="flight-plans__note">
-      Stored on the organization server; only you can see them. A plan holds the entries you typed and the loading weights, never a result, a passenger name or a cost.
-      Opening a plan calculates everything again with the aircraft data on this device.
+      {{ t('fpx.plans.note') }}
     </p>
 
     <div v-if="notice" class="flight-plans__notice" :class="`flight-plans__notice--${notice.kind}`" :role="notice.kind === 'error' ? 'alert' : 'status'" data-testid="plan-notice">
@@ -136,32 +137,32 @@ async function remove(record: FlightPlanRecord): Promise<void> {
     </div>
 
     <div class="flight-plans__save">
-      <label for="flight-plan-name">Plan name</label>
+      <label for="flight-plan-name">{{ t('fpx.plans.name') }}</label>
       <input id="flight-plan-name" v-model="name" type="text" maxlength="200" autocomplete="off" data-testid="plan-name" />
       <div class="flight-plans__actions">
-        <button type="button" data-testid="plan-save-new" :disabled="busy" @click="save('new')">Save as new plan</button>
-        <button v-if="opened" type="button" data-testid="plan-update" :disabled="busy" @click="save('update')">Update “{{ opened.name }}”</button>
+        <button type="button" data-testid="plan-save-new" :disabled="busy" @click="save('new')">{{ t('fpx.plans.saveNew') }}</button>
+        <button v-if="opened" type="button" data-testid="plan-update" :disabled="busy" @click="save('update')">{{ t('fpx.plans.update', { name: opened.name }) }}</button>
       </div>
     </div>
 
     <p v-if="listError" role="alert" class="flight-plans__notice flight-plans__notice--error" data-testid="plan-list-error">
       {{ listError }}
-      <button type="button" @click="refresh()">Retry</button>
+      <button type="button" @click="refresh()">{{ t('fpx.plans.retry') }}</button>
     </p>
-    <p v-else-if="plans === null" role="status">Loading plans…</p>
-    <p v-else-if="plans.length === 0" data-testid="plan-empty">You have no saved plans in this workspace.</p>
+    <p v-else-if="plans === null" role="status">{{ t('fpx.plans.loading') }}</p>
+    <p v-else-if="plans.length === 0" data-testid="plan-empty">{{ t('fpx.plans.empty') }}</p>
     <ul v-else class="flight-plans__list" data-testid="plan-list">
       <li v-for="plan in sorted" :key="plan.id" class="flight-plans__item" data-testid="plan-item">
         <div class="flight-plans__meta">
           <strong class="flight-plans__name">{{ plan.name }}</strong>
-          <span>{{ aircraftLabel(plan.aircraftId) ?? 'Aircraft not in the fleet' }} · saved {{ utc(plan.updatedAt) }}</span>
+          <span>{{ t('fpx.plans.meta', { aircraft: aircraftLabel(plan.aircraftId) ?? t('fpx.plans.noAircraft'), time: utc(plan.updatedAt) }) }}</span>
         </div>
         <div class="flight-plans__actions">
-          <button type="button" data-testid="plan-open" :disabled="busy" @click="openPlan(plan)">Open</button>
-          <button v-if="confirmDelete !== plan.id" type="button" data-testid="plan-delete" :disabled="busy" @click="confirmDelete = plan.id">Delete</button>
+          <button type="button" data-testid="plan-open" :disabled="busy" @click="openPlan(plan)">{{ t('fpx.plans.open') }}</button>
+          <button v-if="confirmDelete !== plan.id" type="button" data-testid="plan-delete" :disabled="busy" @click="confirmDelete = plan.id">{{ t('fpx.plans.delete') }}</button>
           <template v-else>
-            <button type="button" data-testid="plan-delete-confirm" :disabled="busy" @click="remove(plan)">Yes, delete</button>
-            <button type="button" :disabled="busy" @click="confirmDelete = null">Keep</button>
+            <button type="button" data-testid="plan-delete-confirm" :disabled="busy" @click="remove(plan)">{{ t('fpx.plans.deleteConfirm') }}</button>
+            <button type="button" :disabled="busy" @click="confirmDelete = null">{{ t('fpx.plans.keep') }}</button>
           </template>
         </div>
       </li>

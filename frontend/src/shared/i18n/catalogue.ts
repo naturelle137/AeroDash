@@ -7,9 +7,10 @@ import { fuel } from './messages/fuel'
 import { weather } from './messages/weather'
 import { airport } from './messages/airport'
 import { notifications } from './messages/notifications'
+import { flightPrepExtras } from './messages/flight-prep-extras'
 
 /** Every area's messages; keys are namespaced `area.name` and unique across areas. */
-export const AREAS = { shell, home, massBalance, massBalanceParts, performance, fuel, weather, airport, notifications } as const
+export const AREAS = { shell, home, massBalance, massBalanceParts, performance, fuel, weather, airport, notifications, flightPrepExtras } as const
 
 type AreaKeys<A> = A extends { en: infer E } ? keyof E & string : never
 
