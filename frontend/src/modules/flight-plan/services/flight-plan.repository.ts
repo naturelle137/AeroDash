@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { WIND_REFERENCES } from '@/core/logic/wind-components'
 
 export const FLIGHT_PLAN_KEY = 'aerodash.flight-plan.v1'
 
@@ -8,6 +9,8 @@ const Conditions = z.object({
   temperature: text,
   temperatureUnit: z.enum(['°C', '°F']),
   wind: z.object({ windDirection: text, windSpeed: text, unit: text, gustSpeed: text }).strict(),
+  /** Absent in plans saved before the choice existed: not stated. */
+  windReference: z.enum(WIND_REFERENCES).optional(),
   qnh: z.object({ qnh: text, qnhUnit: text }).strict(),
 }).strict()
 

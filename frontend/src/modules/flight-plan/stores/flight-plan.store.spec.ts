@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { MANUAL_RUNWAY_STORAGE_KEY } from '@/modules/airport/services/manual-runway.repository'
 import { RECENT_AIRPORTS_KEY } from '@/modules/airport/services/recent-airports.repository'
-import { useDestinationWeatherStore, useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
+import { useAlternateWeatherStore, useDestinationWeatherStore, useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { FLIGHT_PLAN_KEY } from '../services/flight-plan.repository'
 import { useFlightPlanStore } from './flight-plan.store'
 
@@ -22,6 +22,28 @@ function saveRunway(icao: string, designator: string, elevation: string): void {
 }
 
 describe('flight plan store', () => {
+  it('updates another runway in the library without changing departure or discarding unsaved edits', () => {
+    saveRunway('TEST', '27', '1000')
+    saveRunway('ABCD', '09', '200')
+    const plan = useFlightPlanStore()
+    const runway = useManualRunwayStore()
+    const other = plan.library.find(record => record.runway.aerodrome === 'TEST')!
+    runway.draft.tora = '999'
+    expect(runway.editLibrary(other)).toBe(false)
+    expect(runway.draft.tora).toBe('999')
+    runway.revert()
+    expect(runway.editLibrary(other)).toBe(true)
+    expect(plan.departure?.runway.aerodrome).toBe('ABCD')
+    runway.draft.variation = '2'
+    runway.draft.variationDirection = 'E'
+    expect(runway.save()).toBe(true)
+    expect(plan.departure?.runway.aerodrome).toBe('ABCD')
+    expect(plan.library.find(record => record.runway.aerodrome === 'TEST')?.runway.magneticVariation).toEqual({ degrees: 2, direction: 'E' })
+    setActivePinia(createPinia())
+    const restored = useFlightPlanStore()
+    expect(restored.departure?.runway.aerodrome).toBe('ABCD')
+    expect(restored.library.find(record => record.runway.aerodrome === 'TEST')?.runway.magneticVariation).toEqual({ degrees: 2, direction: 'E' })
+  })
   it('migrates a preparation without a flight plan: the saved runway is the departure and the flight is local', () => {
     saveRunway('TEST', '27', '1000')
     const before = { runway: localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY), recent: localStorage.getItem(RECENT_AIRPORTS_KEY) }
@@ -54,6 +76,8 @@ describe('flight plan store', () => {
     destinationWeather.qnh.qnh = '1003'
     destinationWeather.wind.windDirection = '270'
     destinationWeather.wind.windSpeed = '12'
+    destinationWeather.windReference = 'magnetic'
+    useAlternateWeatherStore().copyRetrieved('wind', { wind: { direction: '070', speed: '8', unit: 'kt' } }, 'Synthetic METAR')
     await nextTick()
     expect(departureWeather.qnh.qnh).toBe('1013')
     expect(plan.weatherOf('destination')).toBe(destinationWeather)
@@ -67,6 +91,8 @@ describe('flight plan store', () => {
     expect(restored.alternate?.runway.aerodrome).toBe('ABCD')
     expect(useDestinationWeatherStore().qnh.qnh).toBe('1003')
     expect(useDestinationWeatherStore().wind).toMatchObject({ windDirection: '270', windSpeed: '12', gustSpeed: '' })
+    expect(useDestinationWeatherStore().effectiveWindReference).toBe('magnetic')
+    expect(useAlternateWeatherStore().effectiveWindReference).toBe('true')
     expect(useWeatherInputsStore().qnh.qnh).toBe('')
   })
 
