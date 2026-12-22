@@ -45,7 +45,11 @@ describe('decision view fuel with an alternate', () => {
   })
   it('shows the addends in the entered volume unit', () => {
     const blocks = describe_(withAlternate(129), { ...units, fuel: { unit: 'L', densityKgPerL: 0.72 } })
-    expect(row(blocks, 'fuel', 'fuel')).toMatchObject({ limit: expect.stringMatching(/^trip .* L \+ alternate .* L \+ reserve .* L = .* L$/) })
+    expect(row(blocks, 'fuel', 'fuel')).toMatchObject({ limit: expect.stringMatching(/^trip .* L \+ alternate .* L \+ reserve .* L [=≈] .* L$/) })
+  })
+  it('marks the displayed sum approximate when separately rounded addends do not add to the total', () => {
+    const input: DecisionViewInput = { ...withAlternate(10), fuel: { usable: ok({ usableKg: 10 }), required: ok({ requiredKg: 0.04, reserveMinutes: 1, tripKg: 0.02, reserveKg: 0.02 }), alternate: ok({ alternateKg: 0.02, minutes: 1 }) } }
+    expect(row(describe_(input), 'fuel', 'fuel')).toMatchObject({ limit: 'trip 0.1 kg + alternate 0.1 kg + reserve 0.1 kg ≈ 0.1 kg' })
   })
 })
 
