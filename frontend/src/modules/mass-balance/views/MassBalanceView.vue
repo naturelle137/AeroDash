@@ -799,6 +799,12 @@ const decisionBlocks = computed(() => {
       slope: { takeoff: step.corrections.takeoff.slope, landing: step.corrections.landing.slope },
     },
     masses: { takeoff: performanceContext.value.takeoff, landing: performanceContext.value.landing },
+    ...(declared?.obstacles?.length ? {
+      climb: {
+        obstacles: declared.obstacles, fieldElevation: declared.fieldElevation, profile: performanceContext.value.profile,
+        ...(performanceContext.value.profile ? { profileId: performanceContext.value.profile.id } : {}), conditions: step.takeoffClimbConditions.value,
+      },
+    } : {}),
   }]
   const ctx: DecisionContext = {
     hasAircraft: !!store.aircraft,
@@ -875,7 +881,7 @@ const pilotEntries = computed(() => unverifiedEntries({
     elevationVerified: performanceStep.pa.fromDeparture.value || (performanceStep.pa.copiedFromRunway.value && runwayStore.isFieldVerified('fieldElevation')),
   },
   obstacle: performanceStep.obstacle,
-  runwayObstacles: performanceStep.runwayObstacles.value.map(item => ({ row: item.labels.obstacle, description: item.description, height: item.raw.height, distance: item.raw.distance })),
+  runwayObstacles: performanceStep.runwayObstacles.value.map(item => ({ row: item.label, description: item.description, height: item.raw.height, distance: item.raw.distance })),
   wind: { runwayHeading: windInput.value.runwayHeading, variation: variationApplies.value ? windInput.value.variation ?? '' : '', variationDirection: windInput.value.variationDirection },
   fuel: isElectric.value ? null : {
     method: fuelPlanning.method.value,

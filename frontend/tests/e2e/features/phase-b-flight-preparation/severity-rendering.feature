@@ -69,19 +69,6 @@ Feature: Warnings can be dismissed or stay at their field and critical notificat
         | 1440  | 1000   |
         | 390   | 844    |
 
-    @e2e @module-pf @REQ-UI-030
-    Scenario Outline: The unverified obstacle warning stays at the obstacle entry
-      Given the raw POH workflow viewport is <width> by <height>
-      When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
-      And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
-      And the pilot declares an obstacle height "50" "ft" at distance "600" "m" with the runway
-      Then the unverified obstacle warning stays at the obstacle entry without a dismiss control
-
-      Examples:
-        | width | height |
-        | 1440  | 1000   |
-        | 390   | 844    |
-
     @e2e @module-wx @REQ-UI-030
     Scenario Outline: A dismissed wind limit warning returns when the wind changes
       Given the raw POH workflow viewport is <width> by <height>

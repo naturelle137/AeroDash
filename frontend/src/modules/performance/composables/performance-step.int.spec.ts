@@ -393,7 +393,7 @@ it('blocks upper excursions when the source prohibits extrapolation', () => {
   scope.stop()
 })
 
-it('records an unverified obstacle, shows its geometric gradient, invalidates on edit and drops it when cleared (REQ-PF-008, REQ-PF-009)', () => {
+it('records an unverified obstacle, invalidates on edit and drops it when cleared, without a gradient or warning', () => {
   const scope = effectScope()
   scope.run(() => {
     const context = reactive<PerformanceStepContext>({
@@ -406,11 +406,11 @@ it('records an unverified obstacle, shows its geometric gradient, invalidates on
     expect(ids()).not.toContain('WARN-PF-001')
     const keyBefore = step.presentation.value.inputKey
     step.obstacle.height = '50'; step.obstacle.distance = '600'; step.obstacle.distanceUnit = 'ft'
-    expect(ids()).toContain('WARN-PF-001')
+    expect(ids()).not.toContain('WARN-PF-001')
     expect(step.presentation.value.inputKey).not.toBe(keyBefore)
     expect(step.presentation.value.inputs).toContainEqual({ label: 'Unverified obstacle constraint', value: '50 ft above the runway at 600 ft from the runway' })
-    expect(step.presentation.value.inputs).toContainEqual({ label: 'Required geometric gradient', value: 'Approximately 8.334%' })
-    expect(step.presentation.value.scope.join(' ')).toContain('clearance cannot be determined')
+    expect(step.presentation.value.inputs.map((row) => row.label)).not.toContain('Required geometric gradient')
+    expect(step.presentation.value.scope.join(' ')).toContain('ESTIMATE')
     step.obstacle.distance = '-1'
     expect(ids()).not.toContain('WARN-PF-001')
     step.obstacle.height = ''; step.obstacle.distance = ''
@@ -693,12 +693,11 @@ it('lists the saved runway obstacles on every flight from it without per-flight 
     expect(step.runwayObstacles.value.map(item => item.description)).toEqual(['Tree line', 'Mast'])
     const inputs = step.presentation.value.inputs
     expect(inputs.find(row => row.label === 'Unverified obstacle 1')!.value).toBe('Tree line: 50 ft above aerodrome elevation, 600 m beyond the end of TORA')
-    expect(inputs.find(row => row.label === 'Required geometric gradient 1')!.value).toBe('Approximately 2.540%')
     expect(inputs.find(row => row.label === 'Unverified obstacle 2')!.value).toContain('400 ft AMSL')
-    expect(inputs.find(row => row.label === 'Required geometric gradient 2')!.value).toBe('Approximately 7.620%')
+    expect(inputs.some(row => /gradient/i.test(row.label))).toBe(false)
     expect(inputs.some(row => row.label === 'Unverified obstacle constraint')).toBe(false)
-    expect(ids()).toContain('WARN-PF-001')
-    expect(step.presentation.value.scope.join(' ')).toContain('clearance cannot be determined')
+    expect(ids()).not.toContain('WARN-PF-001')
+    expect(step.presentation.value.scope.join(' ')).toContain('no turn, acceleration, engine failure')
 
     // A new preparation (empty per-flight state) on the same runway still lists them.
     step.removeLegacyObstacle()

@@ -14,7 +14,7 @@ describe('fleet backup validation', () => {
     source.verification = { verifiedOn: '2026-01-01', verifiedBy: 'TS', pohRevision: 'Synthetic', sourceWeighingDate: '2026-01-01' }
     const [profile] = previewFleetRestore(backup({ profiles: [source] }))
     expect(profile!.id).not.toBe(source.id)
-    expect(profile).toEqual({ ...source, schemaVersion: 4, id: profile!.id, status: 'draft', verification: undefined })
+    expect(profile).toEqual({ ...source, schemaVersion: 5, id: profile!.id, status: 'draft', verification: undefined })
   })
 
   it('keeps a backup record with an unsupported unit instead of dropping or defaulting it', () => {

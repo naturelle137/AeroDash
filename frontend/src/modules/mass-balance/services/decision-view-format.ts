@@ -85,6 +85,20 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
         id: row.id, label: row.label, state: row.inside ? 'statement-ok' : 'statement-failing',
         text: row.inside ? 'stays inside the envelope' : 'leaves the envelope',
       }
+    case 'obstacle': {
+      const { outcome } = row
+      const unit = units.runwayDistance
+      const label = `${row.description} ${distanceText(row.obstacleHeightM, unit, 'up')} at ${distanceText(row.pastEndM, unit, 'down')} past ${row.basis} end`
+      if (outcome.kind === 'missing') return { id: row.id, label, state: 'missing', input: outcome.input, text: `missing: ${outcome.input.label}` }
+      if (outcome.kind === 'within-tod') {
+        return { id: row.id, label, state: 'statement-failing', text: 'inside the takeoff distance to 50 ft: no height estimate' }
+      }
+      // The aircraft's height rounds down and the obstacle's up, so a rounded row never reads better than the exact one.
+      const margin = snap(outcome.marginM)
+      const shown = outcome.above ? `+${distanceText(margin, unit, 'down')}` : `−${distanceText(-margin, unit, 'up')}`
+      const text = `aircraft ≈ ${distanceText(outcome.aircraftHeightM, unit, 'down')} (ESTIMATED) · obstacle ${distanceText(row.obstacleHeightM, unit, 'up')} · ${shown}`
+      return { id: row.id, label, state: outcome.above ? 'statement-ok' : 'statement-failing', text: outcome.above ? text : `${text}: not above the obstacle` }
+    }
     case 'cg': {
       const { arm } = units
       const text = {

@@ -297,7 +297,7 @@ describe('MassBalanceView integration', () => {
     const wrapper = mountView()
     const shared = useNotificationsStore()
     const note = (id: string, severity: 'WARNING' | 'CRITICAL') => ({ id, severity, message: 'Synthetic', persistent: false, dismissible: true })
-    shared.replace('performance', [note('WARN-PF-001', 'WARNING')])
+    shared.replace('performance', [note('WARN-PF-002', 'WARNING')])
     shared.replace('wind', [note('CRIT-WX-001', 'CRITICAL')])
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).not.toContain('Overall status')

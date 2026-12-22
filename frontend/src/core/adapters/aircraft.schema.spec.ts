@@ -227,11 +227,11 @@ describe('AircraftProfileSchema — valid profiles', () => {
     expect(result.success).toBe(false)
   })
 
-  it('defaults schemaVersion to 4 when omitted', () => {
+  it('defaults schemaVersion to 5 when omitted', () => {
     const result = AircraftProfileSchema.safeParse(createValidProfile())
     expect(result.success).toBe(true)
     if (!result.success) return
-    expect(result.data.schemaVersion).toBe(4)
+    expect(result.data.schemaVersion).toBe(5)
   })
 
   it('keeps the maximum landing mass optional, accepts a positive value and rejects zero', () => {
@@ -1450,5 +1450,65 @@ describe('AircraftProfileSchema — remaining stored aircraft data', () => {
 
   it('accepts a null owner (REQ-AD-028)', () => {
     expect(parse((p) => { p.ownerId = null }).success).toBe(true)
+  })
+})
+
+describe('AircraftProfileSchema — POH climb table and climb speed (REQ-PF-104)', () => {
+  // Synthetic values, not aircraft data.
+  const table = () => ({
+    sourceUnits: { pressureAltitude: 'ft', temperature: '°C', rateOfClimb: 'ft/min' },
+    sourceReference: 'synthetic section 5',
+    dataPoints: [{ pressureAltitude: 0, temperature: 15, rateOfClimb: 700 }, { pressureAltitude: 4000, temperature: 15, rateOfClimb: 500 }],
+  })
+  const speed = () => ({ value: 70, unit: 'kt', basis: 'IAS', reference: 'synthetic section 5' })
+  const parse = (over: (p: Record<string, unknown>) => void) => AircraftProfileSchema.safeParse(cloneWith(over))
+  const issues = (r: ReturnType<typeof parse>) => (r.success ? [] : r.error.issues.map((i) => i.message))
+
+  it('stays valid without a climb table or speed and keeps both when given', () => {
+    expect(AircraftProfileSchema.safeParse(createValidProfile()).success).toBe(true)
+    const result = parse((p) => { p.climbPerformance = table(); p.climbSpeed = speed() })
+    expect(result.success).toBe(true)
+    expect(result.success && result.data).toMatchObject({ climbPerformance: table(), climbSpeed: speed() })
+  })
+
+  it('requires the source reference, the rate units and at least one row', () => {
+    expect(parse((p) => { p.climbPerformance = { ...table(), sourceReference: '  ' } }).success).toBe(false)
+    expect(parse((p) => { const t = table() as Record<string, unknown>; delete t.sourceReference; p.climbPerformance = t }).success).toBe(false)
+    expect(parse((p) => { p.climbPerformance = { ...table(), sourceUnits: { pressureAltitude: 'ft', temperature: '°C' } } }).success).toBe(false)
+    expect(parse((p) => { p.climbPerformance = { ...table(), sourceUnits: { pressureAltitude: 'ft', temperature: '°C', rateOfClimb: 'm/h' } } }).success).toBe(false)
+    expect(parse((p) => { p.climbPerformance = { ...table(), dataPoints: [] } }).success).toBe(false)
+  })
+
+  it('rejects non-positive or non-finite rates and unknown keys', () => {
+    for (const rateOfClimb of [0, -100, Number.NaN, Number.POSITIVE_INFINITY, 10_001]) {
+      expect(parse((p) => { p.climbPerformance = { ...table(), dataPoints: [{ pressureAltitude: 0, temperature: 15, rateOfClimb }] } }).success).toBe(false)
+    }
+    expect(parse((p) => { p.climbPerformance = { ...table(), extra: 1 } }).success).toBe(false)
+  })
+
+  it('states a mass on every row with a mass unit, or on none', () => {
+    const withMass = (units: object, rows: object[]) => parse((p) => { p.climbPerformance = { ...table(), sourceUnits: { ...table().sourceUnits, ...units }, dataPoints: rows } })
+    expect(withMass({ mass: 'kg' }, [{ pressureAltitude: 0, temperature: 15, rateOfClimb: 700, mass: 800 }, { pressureAltitude: 0, temperature: 15, rateOfClimb: 600, mass: 1000 }]).success).toBe(true)
+    expect(issues(withMass({ mass: 'kg' }, [{ pressureAltitude: 0, temperature: 15, rateOfClimb: 700, mass: 800 }, { pressureAltitude: 4000, temperature: 15, rateOfClimb: 600 }]))).toContain('CLIMB_MASS_ON_SOME_ROWS')
+    expect(issues(withMass({ mass: 'kg' }, [{ pressureAltitude: 0, temperature: 15, rateOfClimb: 700 }]))).toContain('CLIMB_MASS_UNIT_MISMATCH')
+    expect(issues(withMass({}, [{ pressureAltitude: 0, temperature: 15, rateOfClimb: 700, mass: 800 }]))).toContain('CLIMB_MASS_UNIT_MISMATCH')
+  })
+
+  it('requires every pressure altitude, temperature and mass combination exactly once', () => {
+    const rows = (list: object[]) => parse((p) => { p.climbPerformance = { ...table(), dataPoints: list } })
+    expect(rows([{ pressureAltitude: 0, temperature: 15, rateOfClimb: 700 }, { pressureAltitude: 0, temperature: 15, rateOfClimb: 600 }]).success).toBe(false)
+    expect(issues(rows([{ pressureAltitude: 0, temperature: 15, rateOfClimb: 700 }, { pressureAltitude: 0, temperature: 30, rateOfClimb: 650 }, { pressureAltitude: 4000, temperature: 15, rateOfClimb: 500 }]))).toContain('CLIMB_NOT_A_REGULAR_GRID')
+    expect(rows([
+      { pressureAltitude: 0, temperature: 15, rateOfClimb: 700 }, { pressureAltitude: 0, temperature: 30, rateOfClimb: 650 },
+      { pressureAltitude: 4000, temperature: 15, rateOfClimb: 500 }, { pressureAltitude: 4000, temperature: 30, rateOfClimb: 450 },
+    ]).success).toBe(true)
+  })
+
+  it('accepts IAS or CAS in kt, km/h or mph and nothing else', () => {
+    for (const unit of ['kt', 'km/h', 'mph']) for (const basis of ['IAS', 'CAS']) expect(parse((p) => { p.climbSpeed = { ...speed(), unit, basis } }).success).toBe(true)
+    expect(parse((p) => { p.climbSpeed = { ...speed(), basis: 'TAS' } }).success).toBe(false)
+    expect(parse((p) => { p.climbSpeed = { ...speed(), unit: 'm/s' } }).success).toBe(false)
+    expect(parse((p) => { p.climbSpeed = { ...speed(), value: 0 } }).success).toBe(false)
+    expect(parse((p) => { p.climbSpeed = { ...speed(), reference: '' } }).success).toBe(false)
   })
 })

@@ -35,7 +35,7 @@ The format is defined by and validated against the canonical
 
 New exports use `{ "format": "aerodash-aircraft", "version": 2, "profile": { ... } }`.
 Import also accepts envelope v1 and legacy bare-profile JSON. Future versions fail
-before parsing. The inner profile uses schemaVersion 4; v0 to v3 records migrate on
+before parsing. The inner profile uses schemaVersion 5; v0 to v4 records migrate on
 read without changing source values. Table and point objects reject unknown keys.
 See [performance source units](performance-source-units.md) for per-axis declarations,
 original-value preservation, conversion definitions and reference vectors.
@@ -47,7 +47,7 @@ The executable format is `AircraftProfileSchema` in `frontend/src/core/adapters/
 | Field | Type | Constraint |
 | :---- | :--- | :--------- |
 | `id` | `string` | UUID v4 format |
-| `schemaVersion` | `integer` | Positive integer (currently `4`); `performanceCorrections` round-trips and import returns the profile to Draft |
+| `schemaVersion` | `integer` | Positive integer (currently `5`); `performanceCorrections`, `climbPerformance` and `climbSpeed` round-trip and import returns the profile to Draft |
 | `ownerId` | `string \| null` | Omission becomes null; existing strings preserved exactly, with no identity binding |
 | `registration` | `string` | Non-empty |
 | `manufacturer` | `string` | Non-empty |
@@ -104,6 +104,7 @@ Default exports omit operating-cost fields.
 | Version | Description |
 | :------ | :---------- |
 | `2` | Per-table sourceUnits and sourceReference; legacy normalized contract retained, unknown performance fields rejected |
+| `5` | Optional `climbPerformance` (rate-of-climb table with source units and reference) and `climbSpeed` |
 | `1` | M2 + M3 fields including `costPerHour`, `fuelCostIncluded`, `checklistScaffold`, `passengerProfiles`, `status`, and fully-typed `performanceProfiles` (REQ-AD-008, REQ-AD-009) |
 
 ## Related Documents

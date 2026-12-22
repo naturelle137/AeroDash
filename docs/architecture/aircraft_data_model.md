@@ -56,6 +56,8 @@ The top-level aggregate root. One IndexedDB record = one `AircraftProfile`.
 | `status`                    | `'draft' \| 'verified'`   |    No    | Profile verification state (defaults to `draft`). |
 | `schemaVersion`             | `number`                  |    No    | Schema version, currently `4` (defaults to `4`).  |
 | `performanceCorrections`    | `PerformanceCorrections`  |    No    | POH wind, surface and slope corrections per phase (v4). |
+| `climbPerformance`          | `ClimbPerformance`        |    No    | POH climb table: rate of climb by pressure altitude and temperature, optionally mass; units and page or section reference (v5). |
+| `climbSpeed`                | `ClimbSpeed`              |    No    | POH climb speed, IAS or CAS, with reference (v5). |
 
 ### 3.2 WeighingReport
 
@@ -234,6 +236,7 @@ Non-string, non-null owners fail validation. Future versions remain unreadable;
 records rejected on read remain stored for recovery. A normal later save persists
 v3; reads alone do not rewrite existing v2 database records.
 Version 4 adds the optional `performanceCorrections`; the 3 → 4 step only stamps the version, so a profile without corrections stays valid and states none.
+Version 5 adds the optional `climbPerformance` and `climbSpeed`; the 4 → 5 step only stamps the version, so a profile without them stays valid and its obstacle rows read "missing: POH climb table". The climb table is a separate structure from the distance phases because its values are rates; a table states a mass on every row or on none, forms a regular grid and carries its source units and reference.
 
 Single and fleet imports retain nullable/legacy owners, assign new profile IDs,
 force draft status and discard old verification as before. Export/reload retains

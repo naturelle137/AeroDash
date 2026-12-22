@@ -390,12 +390,9 @@ describe('corrected distances in the performance step', () => {
       const { step } = setup()
       const ids = () => useNotificationsStore().forModules(['performance']).map(n => n.id)
       for (const op of ['takeoff', 'landing'] as const) Object.assign(step.corrections[op], { headwind: '0', slope: '0' })
-      Object.assign(step.obstacle, { height: '50', distance: '500' })
       const others = ids()
-      expect(others).toContain('WARN-PF-001')
       expect(others).not.toContain('ERR-SYS-001')
       step.corrections.takeoff.headwind = 'abc'
-      expect(ids()).toContain('WARN-PF-001')
       expect(ids()).toContain('ERR-SYS-001')
       step.corrections.takeoff.headwind = '0'
       expect(ids()).toEqual(others)
@@ -1010,20 +1007,14 @@ describe('corrected distances in the performance step', () => {
     effect.stop()
   })
 
-  it('renders WARN-PF-001 as a persistent indicator at the obstacle entry without dismiss control', async () => {
+  it('shows no obstacle warning or gradient at the obstacle entry; the estimate belongs to the decision view', async () => {
     const effect = effectScope()
     const { step } = effect.run(() => setup())!
     const view = mount(PerformanceStepPanel, { props: { step, canCompute: true }, global: { stubs: { RouterLink: true } } })
-    const indicator = () => view.find('.obstacle-inputs [data-notification="WARN-PF-001"]')
-    expect(indicator().exists()).toBe(false)
     Object.assign(step.obstacle, { height: '50', distance: '600' })
     await view.vm.$nextTick()
-    expect(indicator().text()).toMatch(/^WARNING · WARN-PF-001: Unverified obstacle data in use/)
-    expect(indicator().find('button').exists()).toBe(false)
-    expect(view.findAll('[data-notification="WARN-PF-001"]')).toHaveLength(1)
-    step.obstacle.distance = ''
-    await view.vm.$nextTick()
-    expect(indicator().exists()).toBe(false)
+    expect(view.find('.obstacle-inputs').text()).not.toMatch(/WARN-PF-001|gradient/i)
+    expect(view.find('[data-notification="WARN-PF-001"]').exists()).toBe(false)
     view.unmount()
     effect.stop()
   })

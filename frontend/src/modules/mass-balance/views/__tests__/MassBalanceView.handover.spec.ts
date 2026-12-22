@@ -379,7 +379,7 @@ describe('MassBalanceView — handover file', () => {
       await variation(wrapper)
       const snapshot = assembleMbPrint(wrapper.findComponent(MbPrintPreview).props('source'), new Date())!
       const marked = snapshot.performance!.inputs.filter(row => row.value.endsWith('[UNVERIFIED]')).map(row => row.label)
-      expect(marked).toEqual(['Field elevation', 'Takeoff headwind component', 'Takeoff pilot-entered surface multiplier', 'Landing runway slope', 'Unverified obstacle constraint', 'Required geometric gradient'])
+      expect(marked).toEqual(['Field elevation', 'Takeoff headwind component', 'Takeoff pilot-entered surface multiplier', 'Landing runway slope', 'Unverified obstacle constraint'])
       expect(unverifiedGate(snapshot)!.items.map(item => item.label)).toEqual(expect.arrayContaining(['Wind panel runway heading', 'Wind panel magnetic variation']))
     })
 

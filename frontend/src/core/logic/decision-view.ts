@@ -13,6 +13,8 @@ export interface MissingInput {
   readonly label: string
   /** Element id of the input or its section. */
   readonly anchor: string
+  /** Route that holds the input when it is not on this page, such as the aircraft profile. */
+  readonly to?: string
 }
 
 /** An answer that is either available or missing for exactly one named input. */
@@ -61,7 +63,30 @@ export interface BurnPathRow {
   readonly failing: boolean
 }
 
-export type DecisionRow = PairRow | CgRow | BurnPathRow | MissingRow
+/** What the climb estimate says about one known obstacle. */
+export type ObstacleOutcome =
+  | { readonly kind: 'missing'; readonly input: MissingInput }
+  | { readonly kind: 'within-tod' }
+  | { readonly kind: 'estimated'; readonly aircraftHeightM: number; readonly marginM: number; readonly above: boolean }
+
+/**
+ * An obstacle with the aircraft's ESTIMATED height at it. A row whose estimate is not above the
+ * obstacle fails; a row never says "clear" and forms no verdict.
+ */
+export interface ObstacleRow {
+  readonly kind: 'obstacle'
+  readonly id: string
+  readonly description: string
+  readonly basis: 'TODA' | 'TORA'
+  /** Declared distance beyond the end of the basis. */
+  readonly pastEndM: number
+  /** Above the aerodrome elevation. */
+  readonly obstacleHeightM: number
+  readonly outcome: ObstacleOutcome
+  readonly failing: boolean
+}
+
+export type DecisionRow = PairRow | CgRow | BurnPathRow | MissingRow | ObstacleRow
 
 export interface DecisionBlock {
   readonly id: string
@@ -108,6 +133,18 @@ export interface RunwayInput {
   /** Absent clearway: the takeoff distance is compared with TORA. */
   readonly toda: { readonly distanceM: number } | null
   readonly lda: Answer<{ readonly distanceM: number }>
+  /** The obstacles saved with the runway, in the order saved. */
+  readonly obstacles?: readonly ObstacleInput[]
+}
+
+export interface ObstacleInput {
+  readonly id: string
+  readonly description: string
+  readonly basis: 'TODA' | 'TORA'
+  readonly pastEndM: number
+  /** Above the aerodrome elevation. */
+  readonly obstacleHeightM: number
+  readonly estimate: Answer<{ readonly outcome: Exclude<ObstacleOutcome, { kind: 'missing' }> }>
 }
 
 export interface DecisionViewInput {
@@ -184,6 +221,11 @@ function runwayBlock(runway: RunwayInput): DecisionBlock {
   const takeoffDistance = runway.toda
     ? against('tod', 'Takeoff distance to 50 ft (TOD)', runway.takeoffDistance, 'TODA', { status: 'ok', ...runway.toda })
     : against('tod', 'Takeoff distance to 50 ft (TOD)', runway.takeoffDistance, 'TORA', runway.tora)
+  const obstacles = (runway.obstacles ?? []).map((o): DecisionRow => {
+    const outcome: ObstacleOutcome = o.estimate.status === 'ok' ? o.estimate.outcome : { kind: 'missing', input: o.estimate.input }
+    const failing = outcome.kind === 'within-tod' || (outcome.kind === 'estimated' && !outcome.above)
+    return { kind: 'obstacle', id: `obstacle-${o.id}`, description: o.description, basis: o.basis, pastEndM: o.pastEndM, obstacleHeightM: o.obstacleHeightM, outcome, failing }
+  })
   return {
     id: runway.id,
     title: runway.title,
@@ -191,6 +233,7 @@ function runwayBlock(runway: RunwayInput): DecisionBlock {
     rows: [
       against('tor', 'Takeoff roll (TOR)', runway.takeoffRoll, 'TORA', runway.tora),
       takeoffDistance,
+      ...obstacles,
       against('ld', 'Landing distance from 50 ft (LD)', runway.landingDistance, 'LDA', runway.lda),
       against('lr', 'Landing roll (LR)', runway.landingRoll, 'LDA', runway.lda),
     ],

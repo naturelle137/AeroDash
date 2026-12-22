@@ -33,7 +33,7 @@ Every notification within the AeroDash system shall map to the following JSON st
 
 | Field             | Type      | Description                                                                                                                       |
 | :---------------- | :-------- | :-------------------------------------------------------------------------------------------------------------------------------- |
-| **`id`**          | `String`  | Unique identifier (e.g., `WARN-PF-001`) used for deduplication and telemetry keying.                                              |
+| **`id`**          | `String`  | Unique identifier (e.g., `WARN-PF-002`) used for deduplication and telemetry keying.                                              |
 | **`severity`**    | `Enum`    | Determines the urgency and interruptive behavior. See Section 3.                                                                  |
 | **`message`**     | `String`  | Localized, human-readable text to be displayed to the pilot.                                                                      |
 | **`context`**     | `String`  | Reference to the source input field or module (e.g., `Performance.RunwayAvailable`). Used by the UI to highlight specific fields. |
@@ -72,7 +72,6 @@ These notification IDs define the intended message contract. See the roadmap for
 | `CRIT-MB-002`  | MTOM Exceeded                      | `CRITICAL` | [REQ-MB-005](../requirements/mass_balance.md#req-mb-005-mtom-exceedance-notification)                     | If the total mass exceeds MTOM.                                                                                                                                                                   |
 | `CRIT-MB-003`  | CG Migration Limit Exceeded        | `CRITICAL` | [REQ-MB-011](../requirements/mass_balance.md#req-mb-011-cg-migration-exceedance)                          | If the CG migration vector exits the envelope at any point.                                                                                                                                       |
 | `CRIT-MB-004`  | MZFM Exceeded                      | `CRITICAL` | [REQ-MB-009](../requirements/mass_balance.md#req-mb-009-mzfm-validation)                                  | If the Zero Fuel Mass exceeds the aircraft's Maximum Zero Fuel Mass.                                                                                                                              |
-| `WARN-PF-001`  | Unverified Obstacle Data           | `WARNING`  | [REQ-PF-009](../requirements/performance.md#req-pf-009-unverified-obstacle-notification)                  | While a pilot-defined obstacle is active.                                                                                                                                                         |
 | `WARN-WX-001`  | Wind Limit Exceeded (Demonstrated) | `WARNING`  | [REQ-WX-009](../requirements/weather_meterological_data.md#req-wx-009-wind-limit-exceedance-notification) | If any wind or gust component exceeds a `Demonstrated` limit of the aircraft.                                                                                                                     |
 | `CRIT-WX-001`  | Wind Limit Exceeded                | `CRITICAL` | [REQ-WX-009](../requirements/weather_meterological_data.md#req-wx-009-wind-limit-exceedance-notification) | If any wind or gust component exceeds a hard `Limit` of the aircraft.                                                                                                                             |
 | `CRIT-PF-002`  | Runway Insufficient                | `CRITICAL` | [REQ-PF-015](../requirements/performance.md#req-pf-015-runway-insufficient-notification)                  | If the Operational Required Distance exceeds the published Available Distance (TORA/LDA).                                                                                                         |
@@ -187,18 +186,6 @@ Raised when any named burn sequence's own path (takeoff, tank transitions, landi
 ```
 
 ### 6.4 Performance (PF)
-
-#### WARN-PF-001 — Unverified Obstacle Data
-
-```json
-{
-  "id": "WARN-PF-001",
-  "severity": "WARNING",
-  "message": "Unverified Obstacle Data",
-  "context": "Performance.Obstacles",
-  "persistent": true
-}
-```
 
 #### CRIT-PF-002 — Runway Insufficient
 

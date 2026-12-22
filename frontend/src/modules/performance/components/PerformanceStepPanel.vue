@@ -8,7 +8,6 @@ import InputHelp from './InputHelp.vue'
 import WeatherLink from './WeatherLink.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
-import { describeGradient, OBSTACLE_SCOPE } from '../services/obstacle-constraint'
 import { comparisonLine, SAFETY_FACTOR_PRESETS } from '../services/corrected-distances'
 import { SHOWN_WITH_VALUE_IDS } from '../services/performance-presentation'
 import type { PerformanceStep } from '../composables/performance-step'
@@ -51,13 +50,12 @@ const hasBaseDistances = computed(() => presentation.value.groups.some(group => 
 // Latched: the fold must not close on the pilot when a later entry withdraws the distances and states why inside.
 const distancesSeen = ref(false)
 watch(hasBaseDistances, (has) => { if (has) distancesSeen.value = true }, { immediate: true })
-const obstacleWarning = computed(() => presentation.value.notifications.find(note => note.id === 'WARN-PF-001'))
-// WARN-PF-001 renders at the obstacle entry, WARN-PF-002 beside each operation's safety factor, and range and extrapolation warnings beside their values.
+// WARN-PF-002 renders beside each operation's safety factor, and range and extrapolation warnings beside their values.
 // With Weather on the page the single used-value line carries the missing-input hint and link.
 const missingInWeather = computed(() => !!props.weatherOnPage && temperatureResolved.value.source === 'none')
 // Only the Flight Prep surface drops the "No method selected." line, and only while the blocked-reason alert is on screen.
 const paAlertShown = computed(() => !!props.weatherOnPage && props.step.pa.resolution.value.status === 'blocked' && presentation.value.status === 'blocked' && presentation.value.reason === props.step.pa.resolution.value.message)
-const listedNotifications = computed(() => presentation.value.notifications.filter(note => note.id !== 'WARN-PF-001' && note.id !== 'WARN-PF-002' && !SHOWN_WITH_VALUE_IDS.includes(note.id)))
+const listedNotifications = computed(() => presentation.value.notifications.filter(note => note.id !== 'WARN-PF-002' && !SHOWN_WITH_VALUE_IDS.includes(note.id)))
 </script>
 
 <template>
@@ -141,17 +139,15 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
       <p v-if="!runwayObstacles.length && !legacyObstacle" data-obstacles-empty>No obstacles saved with this runway. Add them once under Manual runway (from the AIP AD 2.10 or the aerodrome chart); they then show on every flight from it.</p>
       <ul v-if="runwayObstacles.length" class="obstacle-list" aria-label="Obstacles saved with the runway">
         <li v-for="item in runwayObstacles" :key="item.id" data-obstacle-row class="obstacle-active">
-          <strong>{{ item.labels.obstacle }}</strong>: {{ item.text }}<br />Required geometric gradient: {{ item.gradient }}
+          <strong>{{ item.label }}</strong>: {{ item.text }}
         </li>
       </ul>
       <div v-if="legacyObstacle" class="obstacle-legacy" data-obstacle-legacy>
-        <p class="obstacle-active" data-obstacle-active><strong>Earlier per-flight obstacle</strong>: {{ legacyObstacle.text }}<template v-if="obstacleAssessment.status === 'active'">. Required geometric gradient: {{ describeGradient(obstacleAssessment) }}. Its distance was counted from the runway, not necessarily from the end of TODA: check it before saving it to the runway.</template></p>
+        <p class="obstacle-active" data-obstacle-active><strong>Earlier per-flight obstacle</strong>: {{ legacyObstacle.text }}<template v-if="obstacleAssessment.status === 'active'">. Its distance was counted from the runway, not necessarily from the end of TODA: check it before saving it to the runway.</template></p>
         <button type="button" :disabled="obstacleAssessment.status !== 'active' || !runwayCurrent" @click="step.saveLegacyObstacleToRunway()">Save to runway</button>
         <button type="button" @click="step.removeLegacyObstacle()">Remove</button>
         <p v-if="obstacleAssessment.status === 'active' && !runwayCurrent">Save the manual runway first to keep this obstacle with it.</p>
       </div>
-      <p v-if="obstacleWarning" id="performance-obstacle-warning" class="obstacle-warning" role="status" data-notification="WARN-PF-001"><strong>{{ obstacleWarning.severity }} · {{ obstacleWarning.id }}</strong>: {{ obstacleWarning.message }}</p>
-      <p v-if="runwayObstacles.length || obstacleAssessment.status === 'active'">{{ OBSTACLE_SCOPE }}</p>
     </fieldset>
     </AdvancedSection>
 
@@ -259,7 +255,6 @@ dd { margin: .25rem 0; font-size: 1.4rem; font-weight: 700; }
 .obstacle-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; grid-column: 1 / -1; }
 .obstacle-legacy { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; }
 .obstacle-active { border-left: 4px solid var(--color-warning); padding-left: .5rem; font-weight: 600; }
-.obstacle-warning { grid-column: 1 / -1; border: 2px solid var(--color-warning); border-radius: 8px; padding: .75rem; background: var(--color-warning-bg); }
 input.field-warned { border: 2px solid var(--color-warning); }
 .comparison:not(.banner--critical) { border-left: 4px solid var(--color-border); padding-left: .5rem; }
 .comparison.banner--critical { padding: .75rem; font-weight: 600; }
