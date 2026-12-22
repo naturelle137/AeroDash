@@ -28,6 +28,27 @@ function build(over: { takeoffKg?: number; usableKg?: number; requiredKg?: numbe
 const describe_ = (input: DecisionViewInput, u: DecisionUnits = units) => describeDecisionBlocks(decisionView(input).blocks, u)
 const row = (blocks: ReturnType<typeof describe_>, block: string, id: string) => blocks.find((b) => b.id === block)!.rows.find((r) => r.id === id)!
 
+describe('decision view fuel with an alternate', () => {
+  const withAlternate = (usableKg: number): DecisionViewInput => ({
+    ...build(),
+    fuel: {
+      usable: ok({ usableKg }), required: ok({ requiredKg: 76, reserveMinutes: 30, tripKg: 40, reserveKg: 36 }), alternate: ok({ alternateKg: 12, minutes: 20 }),
+    },
+  })
+  it('reads usable against trip + alternate + reserve with the surplus', () => {
+    expect(row(describe_(withAlternate(129)), 'fuel', 'fuel')).toMatchObject({
+      state: 'ok', value: '129.0 kg', limit: 'trip 40.0 kg + alternate 12.0 kg + reserve 36.0 kg = 88.0 kg', difference: '41.0 kg to spare',
+    })
+  })
+  it('stands out as short by the shortfall', () => {
+    expect(row(describe_(withAlternate(80)), 'fuel', 'fuel')).toMatchObject({ state: 'failing', difference: 'short by 8.0 kg' })
+  })
+  it('shows the addends in the entered volume unit', () => {
+    const blocks = describe_(withAlternate(129), { ...units, fuel: { unit: 'L', densityKgPerL: 0.72 } })
+    expect(row(blocks, 'fuel', 'fuel')).toMatchObject({ limit: expect.stringMatching(/^trip .* L \+ alternate .* L \+ reserve .* L = .* L$/) })
+  })
+})
+
 describe('decision view display text', () => {
   it('shows value, limit and difference for a passing mass row', () => {
     expect(row(describe_(build()), 'load', 'tom')).toMatchObject({ state: 'ok', value: '900.0 kg', limit: 'MTOM 1,000.0 kg', difference: '100.0 kg to spare' })

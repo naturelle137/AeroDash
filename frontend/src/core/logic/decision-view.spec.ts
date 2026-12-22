@@ -159,6 +159,34 @@ describe('decisionView fuel block', () => {
     expect(block.rows[0]).toMatchObject({ limitLabel: 'trip' })
     expect(block.caption).toEqual([])
   })
+  describe('with a planned alternate', () => {
+    const base = { usable: ok({ usableKg: 80 }), required: ok({ requiredKg: 60, reserveMinutes: 30, tripKg: 40, reserveKg: 20 }) }
+    it('adds the alternate to trip and reserve and lists the addends', () => {
+      const fuel = { ...base, alternate: ok({ alternateKg: 12, minutes: 36 }) }
+      const block = decisionView(input({ fuel })).blocks[1]!
+      expect(block.rows[0]).toMatchObject({ value: 80, limit: 72, margin: 8, failing: false, limitLabel: 'trip + alternate + reserve' })
+      expect(block.rows[0]).toMatchObject({ parts: [{ label: 'trip', value: 40 }, { label: 'alternate', value: 12 }, { label: 'reserve', value: 20 }] })
+      expect(block.caption).toEqual(['Time to alternate: 36 min', 'Reserve: 30 min'])
+    })
+    it('fails when only the alternate makes the fuel short', () => {
+      const fuel = { ...base, usable: ok({ usableKg: 65 }), alternate: ok({ alternateKg: 12, minutes: 36 }) }
+      expect(decisionView(input({ fuel })).blocks[1]!.rows[0]).toMatchObject({ margin: -7, failing: true })
+      expect(decisionView(input({ fuel: { ...fuel, alternate: null } })).blocks[1]!.rows[0]).toMatchObject({ margin: 5, failing: false })
+    })
+    it('adds no reserve for a direct trip-fuel entry', () => {
+      const fuel = { usable: ok({ usableKg: 80 }), required: ok({ requiredKg: 50, reserveMinutes: null }), alternate: ok({ alternateKg: 10, minutes: null }) }
+      const row = decisionView(input({ fuel })).blocks[1]!.rows[0]
+      expect(row).toMatchObject({ limit: 60, limitLabel: 'trip + alternate', parts: [{ label: 'trip', value: 50 }, { label: 'alternate', value: 10 }] })
+    })
+    it('names the missing alternate input instead of a partial comparison', () => {
+      const fuel = { ...base, alternate: gone('time to alternate', 'fe-alternate-time') }
+      expect(decisionView(input({ fuel })).blocks[1]!.rows[0]).toMatchObject({ kind: 'missing', input: { label: 'time to alternate', anchor: 'fe-alternate-time' } })
+    })
+    it('is unchanged without an alternate', () => {
+      expect(decisionView(input({ fuel: { ...base, alternate: null } })).blocks[1]!.rows[0]).toMatchObject({ limit: 60, limitLabel: 'trip + reserve' })
+      expect(decisionView(input({ fuel: { ...base, alternate: null } })).blocks[1]!.rows[0]).not.toHaveProperty('parts')
+    })
+  })
   it('names the one missing input', () => {
     const fuel = { usable: ok({ usableKg: 54 }), required: gone('trip time', 'fuel-trip') }
     expect(decisionView(input({ fuel })).blocks[1]!.rows[0]).toMatchObject({ kind: 'missing', input: { anchor: 'fuel-trip' } })

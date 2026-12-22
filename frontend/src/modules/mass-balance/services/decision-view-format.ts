@@ -117,9 +117,13 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
         : quantity === 'mass' ? (n, d) => massText(n, units.mass, d) : (n, d) => distanceText(n, units.runwayDistance, d)
       const text = pairTexts(row.value, row.limit, snap(row.margin), row.direction, measure)
       const nothingToSpare = !row.failing && row.margin === 0
+      // Every addend rounds up like the total, so a rounded sum never reads lighter than the exact one.
+      const limit = row.parts
+        ? `${row.parts.map((part) => `${part.label} ${measure(part.value, 'up')}`).join(' + ')} = ${text.limit}`
+        : `${row.limitLabel} ${text.limit}`
       return {
         id: row.id, label: row.label, state: row.failing ? 'failing' : 'ok', value: text.value,
-        limit: `${row.limitLabel} ${text.limit}`, difference: nothingToSpare ? 'at the limit' : text.difference,
+        limit, difference: nothingToSpare ? 'at the limit' : text.difference,
       }
     }
   }
