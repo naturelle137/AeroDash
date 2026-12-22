@@ -1226,6 +1226,7 @@ const printSource = computed(() => {
   const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'
   const copiedWind = entered.source === 'weather' && !!weatherInputs.sourceOf('wind')
   const step = performanceStep
+  const runwayDates = { selected: runwayStore.assessmentDate, device: runwayStore.today }
   const operation = (name: 'takeoff' | 'landing') => ({
     label: name === 'takeoff' ? 'Takeoff' : 'Landing',
     wind: step.windDescription(name), slope: step.corrections[name].slope,
@@ -1235,19 +1236,19 @@ const printSource = computed(() => {
     aerodromes.push(aerodromeAppendix('Departure', flightPlan.departure, {
       temperature, temperatureUnit: step.temperatureResolved.value.unit, qnh, verified: weatherInputs.verified,
       wind, windReference: windReference === 'not-stated' ? 'reference not stated' : windReference, source: [...new Set([windSource, step.temperatureProvenance.value, step.pa.qnhProvenance.value])].join('; '),
-    }, flightPlan.local ? [operation('takeoff'), operation('landing')] : [operation('takeoff')]))
+    }, flightPlan.local ? [operation('takeoff'), operation('landing')] : [operation('takeoff')], runwayDates))
   }
   if (!flightPlan.local && flightPlan.destination && step.destinationLeg.value) {
     aerodromes.push(aerodromeAppendix('Destination', flightPlan.destination, {
       temperature: destinationWeather.temperature, temperatureUnit: destinationWeather.temperatureUnit, qnh: destinationWeather.qnh, verified: destinationWeather.verified,
       wind: destinationWeather.wind, windReference: destinationWeather.windFieldSource('windDirection') ? 'true' : 'reference not stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? 'Weather entered by pilot'))].join('; '),
-    }, [operation('landing')]))
+    }, [operation('landing')], runwayDates))
   }
   if (flightPlan.alternate) {
     aerodromes.push(aerodromeAppendix('Alternate', flightPlan.alternate, {
       temperature: alternateWeather.temperature, temperatureUnit: alternateWeather.temperatureUnit, qnh: alternateWeather.qnh, verified: alternateWeather.verified,
       wind: alternateWeather.wind, windReference: alternateWeather.windFieldSource('windDirection') ? 'true' : 'reference not stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => alternateWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? 'Weather entered by pilot'))].join('; '),
-    }, []))
+    }, [], runwayDates))
   }
   if (!flightPlan.departure || runwayStore.storageError) aerodromes.push({ title: 'Departure: runway unavailable', rows: [
     { label: 'Temperature', value: temperature ? `${temperature} ${step.temperatureResolved.value.unit}` : 'Not entered' },

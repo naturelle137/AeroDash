@@ -1,4 +1,4 @@
-import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
+import { runwayFreshness, type ManualRunwayRecord } from '@/core/logic/manual-runway'
 import type { FuelEntryUnit } from '@/core/logic/fuel-mass'
 import { formatFuelVolume } from '@/core/logic/unit-preferences'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
@@ -10,7 +10,7 @@ export type BriefingAppendix = { aerodromes: AerodromeAppendix[]; fuel: Appendix
 type Weather = { temperature: string; temperatureUnit: string; qnh: { qnh: string; qnhUnit: string }; wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string }; windReference: string; source?: string; verified?: { temperature?: boolean; qnh?: boolean; windDirection?: boolean; windSpeed?: boolean; gustSpeed?: boolean } }
 
 /** A snapshot of the runway and the exact operation inputs used by the decision calculation. */
-export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weather: Weather, operations: { label: string; wind: string; slope: string }[]): AerodromeAppendix {
+export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weather: Weather, operations: { label: string; wind: string; slope: string }[], dates?: { selected: string; device: string }): AerodromeAppendix {
   const r = record.runway
   const quantity = (v: { value: number; unit: string } | undefined) => v ? `${v.value} ${v.unit}` : 'Not entered'
   const rows: AppendixRow[] = [
@@ -27,7 +27,9 @@ export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weat
     ...((weather.temperature.trim() && !weather.verified?.temperature) || (weather.qnh.qnh.trim() && !weather.verified?.qnh) ? ['Temperature / QNH'] : []),
     ...((weather.wind.windDirection.trim() && !weather.verified?.windDirection) || (weather.wind.windSpeed.trim() && !weather.verified?.windSpeed) || (weather.wind.gustSpeed.trim() && !weather.verified?.gustSpeed) ? ['Wind'] : []),
   ]
-  return { title: `${role}: ${r.aerodrome} runway ${r.designator}`, rows, unverified: !record.verification || record.verification.savedAt !== record.savedAt, unverifiedWeather, source: [r.source || 'Pilot declaration; source not entered', r.effectiveDate ? `effective ${r.effectiveDate}` : '', r.expiryDate ? `expires ${r.expiryDate}` : '', record.verification ? `verified ${record.verification.verifiedAt}` : 'unverified', weather.source ?? ''].filter(Boolean).join(' · ') }
+  const dateLabel = (day: string) => ({ 'within-declared-dates': 'within declared dates', 'not-yet-effective': 'not yet effective', expired: 'expired', unknown: 'unknown' })[runwayFreshness(r, day)]
+  const dateCheck = dates ? `declared date check ${dates.selected || 'invalid'}: ${dateLabel(dates.selected)}; device date ${dates.device}: ${dateLabel(dates.device)}; source currency and NOTAM/SUP coverage unverified` : ''
+  return { title: `${role}: ${r.aerodrome} runway ${r.designator}`, rows, unverified: !record.verification || record.verification.savedAt !== record.savedAt, unverifiedWeather, source: [r.source || 'Pilot declaration; source not entered', r.effectiveDate ? `effective ${r.effectiveDate}` : '', r.expiryDate ? `expires ${r.expiryDate}` : '', dateCheck, record.verification ? `verified ${record.verification.verifiedAt}` : 'unverified', weather.source ?? ''].filter(Boolean).join(' · ') }
 }
 
 export function fuelAppendix(input: { unit: FuelEntryUnit; density: number | null; fuelType?: string; onBoard: number | null; consumption: string; trip: number | null; reserve: number | null; alternate: number | null | undefined; arrival: number | null }): { rows: AppendixRow[]; note: string } {

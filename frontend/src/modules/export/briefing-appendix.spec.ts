@@ -17,4 +17,11 @@ describe('briefing appendix', () => {
     expect(result.rows.every(row => !row.value.includes('kg'))).toBe(true)
     expect(result.note).toContain('0.72 kg/L')
   })
+  it('distinguishes selected and device date checks without claiming source currency', () => {
+    const record = createManualRunwayRecord({ aerodrome: 'TEST', designator: '09', tora: { value: 1000, unit: 'm' }, lda: { value: 900, unit: 'm' }, fieldElevation: { value: 0, unit: 'ft' }, surface: { type: 'paved', condition: 'dry' }, effectiveDate: '2026-01-01', expiryDate: '2026-12-01' }, new Date('2026-01-01T00:00:00Z'))
+    const result = aerodromeAppendix('Destination', record, { temperature: '', temperatureUnit: '°C', qnh: { qnh: '', qnhUnit: 'hPa' }, wind: { windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' }, windReference: 'not stated' }, [], { selected: '2026-11-01', device: '2026-12-02' })
+    expect(result.source).toContain('2026-11-01: within declared dates')
+    expect(result.source).toContain('2026-12-02: expired')
+    expect(result.source).toContain('source currency and NOTAM/SUP coverage unverified')
+  })
 })
