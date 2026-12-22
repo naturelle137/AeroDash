@@ -286,7 +286,7 @@ form { display: grid; gap: .4rem; }
 .station-row { flex-wrap: wrap; margin-top: .25rem; }
 /* The empty live region stays mounted for announcements without taking a grid gap. */
 p[role="status"]:empty { position: absolute; }
-.station-row input { margin: 0; flex: 0 1 5.5rem; min-width: 4.5rem; }
+.station-row input { margin: 0; flex: 1 1 4.5rem; min-width: 4.5rem; max-width: 8rem; }
 .station-row button { margin: 0; flex: 0 0 auto; padding-inline: .6rem; white-space: nowrap; }
 .taf-applicable { display: grid; gap: .5rem; justify-items: start; }
 .taf-applicable > .advanced-section { justify-self: stretch; }
