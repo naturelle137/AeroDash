@@ -62,10 +62,9 @@ describe('Briefing Pack PDF download', () => {
   })
   afterEach(() => { document.body.innerHTML = ''; vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
-  it('blocks the download until the unverified-data gate is acknowledged, then carries snapshot text and markers (REQ-DOC-002, REQ-DOC-003)', async () => {
+  it('blocks the download until the unverified-data gate is acknowledged, then carries snapshot text without per-value tags (REQ-DOC-002, REQ-DOC-003)', async () => {
     const input = source()
     input.weather = [{ label: 'Temperature', value: '12 °C [UNVERIFIED]', source: 'METAR TEST observed 2026-01-01T12:00Z' }, { label: 'QNH', value: 'Unavailable', source: 'Unavailable' }]
-    input.advisory = { unavailable: ['Wind limits'] }
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     buttonByText('Download PDF').click()
@@ -85,12 +84,11 @@ describe('Briefing Pack PDF download', () => {
     // out column-wise, hence an order-insensitive comparison) plus the stated chart omission.
     const note = 'Loading envelope chart could not be embedded in this PDF; refer to the M&B results table.'
     expect(words(text)).toEqual([...expectedText(), ...words(note)].sort())
-    expect(text).toContain('[UNVERIFIED]')
+    expect(text).not.toContain('[UNVERIFIED]')
     expect(strip(text)).toContain(strip('METAR TEST observed 2026-01-01T12:00Z'))
     expect(text).toContain('Unavailable')
     expect(strip(text)).not.toContain(strip('Overall status'))
-    expect(strip(text)).toContain(strip('Unavailable assessments: Wind limits.'))
-    expect(strip(text)).toContain(strip('not flight approval'))
+    expect(strip(text)).not.toContain(strip('Advisory preparation status'))
     expect(strip(text)).toContain(strip('Calculation based on unverified external data. Pilot in Command assumes full responsibility.'))
     expect(strip(text)).toContain(strip('NO CERTIFIED AVIATION DEVICE'))
     expect(strip(text)).toContain(strip('Loading envelope chart could not be embedded'))
@@ -117,11 +115,11 @@ describe('Briefing Pack PDF download', () => {
     return { text, sheet }
   }
 
-  it('carries the retrieved report text and its markers into the PDF (REQ-WX-094)', async () => {
+  it('carries the retrieved report text into the PDF without a tag (REQ-WX-094)', async () => {
     const input = source()
     input.reports = { metar: { raw: 'METAR EDDF 211620Z 17004KT 12/08 Q1013', station: 'EDDF', time: '2026-01-01T12:00:00.000Z' }, taf: null }
     const { text } = await pdfFor(input)
-    expect(strip(text)).toContain(strip('METAR EDDF · Observed 2026-01-01T12:00:00.000Z (UTC) · STALE · [UNVERIFIED]'))
+    expect(strip(text)).toContain(strip('METAR EDDF · Observed 2026-01-01T12:00:00.000Z (UTC) · STALE'))
     expect(strip(text)).toContain(strip('METAR EDDF 211620Z 17004KT 12/08 Q1013'))
     expect(strip(text)).toContain(strip('No TAF retrieved'))
   })
@@ -131,8 +129,8 @@ describe('Briefing Pack PDF download', () => {
     input.notifications.push({ id: 'WARN-FE-002', severity: 'WARNING', message: 'Verify fuel mass', context: 'FuelEndurance.Density', persistent: false, dismissible: true })
     input.fuel = { inputKey: 'synthetic', reason: null, method: 'duration', sequence: '', pathAssessment: 'Inside envelope', cgReason: null, warnings: [], rows: [{ label: 'Usable fuel', value: '40 kg' }, { label: 'Trip fuel', value: '20 kg' }] }
     const { text } = await pdfFor(input)
-    expect(strip(text)).toContain(strip('Usable fuel 40 kg [UNVERIFIED] Verify fuel mass'))
-    expect(strip(text)).not.toContain(strip('Trip fuel 20 kg [UNVERIFIED] Verify fuel mass'))
+    expect(strip(text)).toContain(strip('Usable fuel 40 kg Verify fuel mass'))
+    expect(strip(text)).not.toContain(strip('Trip fuel 20 kg Verify fuel mass'))
   })
 
   it('keeps density warnings on the takeoff point and away from zero-fuel endpoints in the PDF', async () => {
@@ -150,7 +148,7 @@ describe('Briefing Pack PDF download', () => {
       warnings: [warning], rows: [{ label: 'Fuel shortfall', value: '30 kg', warnings: [warning] }] }
     const { text, sheet } = await pdfFor(input)
     for (const content of [sheet, text]) {
-      expect(strip(content)).toContain(strip('30 kg [UNVERIFIED] Insufficient fuel for the entered trip plus reserve.'))
+      expect(strip(content)).toContain(strip('30 kg Insufficient fuel for the entered trip plus reserve.'))
       expect(content).not.toContain('WARN-FE-001')
     }
   })
@@ -159,7 +157,7 @@ describe('Briefing Pack PDF download', () => {
     const input = source()
     input.fuel = { inputKey: 'synthetic', reason: null, method: 'duration', sequence: '', pathAssessment: 'Inside envelope', cgReason: null, warnings: [], rows: [{ label: 'Usable fuel', value: '40.0 kg', volume: ` (${volume})` }] }
     const { text, sheet } = await pdfFor(input)
-    for (const content of [sheet, text]) expect(strip(content)).toContain(strip(`40.0 kg (${volume}) [UNVERIFIED]`))
+    for (const content of [sheet, text]) expect(strip(content)).toContain(strip(`40.0 kg (${volume})`))
   })
 
   it('preserves aggregate CG warnings at trajectory level in the PDF', async () => {
@@ -294,7 +292,7 @@ describe('Briefing Pack PDF download', () => {
   it('exports current unavailable arrival CG, runway and performance reasons with valid arrival mass', async () => {
     const input = source()
     const cgReason = 'Choose an explicit named burn sequence for all category-available tanks.'
-    input.fuel = { inputKey: 'synthetic', method: 'direct', sequence: '', reason: null, pathAssessment: 'Unavailable: choose a sequence', cgReason, rows: [{ label: 'Estimated arrival mass', value: '570 kg', warnings: [] }], warnings: [] }
+    input.fuel = { inputKey: 'synthetic', method: 'direct', sequence: '', reason: null, pathAssessment: 'Unavailable: choose a sequence', cgReason, rows: [{ label: 'Trip fuel burned', value: '570 kg', warnings: [] }], warnings: [] }
     input.performance = presentPerformance({ inputKey: 'k', inputs: [], aircraft: null,
       takeoff: { status: 'unavailable', reason: 'Takeoff mass unavailable.' },
       landing: { status: 'unavailable', reason: 'Arrival performance unavailable.' },
@@ -302,9 +300,35 @@ describe('Briefing Pack PDF download', () => {
       runway: { status: 'unavailable', reason: 'Current runway declaration missing.' },
       operational: presentOperationalAssessment(null, 'Operational assessment unavailable.'), notifications: [] })
     const { text, sheet } = await pdfFor(input)
-    for (const message of [cgReason, '570 kg [UNVERIFIED]', 'Current runway declaration missing.', 'Arrival performance unavailable.']) {
+    for (const message of [cgReason, '570 kg', 'Current runway declaration missing.', 'Arrival performance unavailable.']) {
       expect(strip(sheet)).toContain(strip(message))
       expect(strip(text)).toContain(strip(message))
+    }
+  })
+
+  it('puts the decision view alone on page one and the rest into an appendix of at most three pages in total', async () => {
+    const input = source()
+    input.decision = [
+      { id: 'load', title: 'Load', caption: [], rows: [{ id: 'tom', label: 'Takeoff mass', state: 'ok', value: '900.0 kg', limit: 'MTOM 1 000.0 kg', difference: '100.0 kg to spare' }] },
+      { id: 'fuel', title: 'Fuel', caption: [], rows: [{ id: 'usable', label: 'Usable on board', state: 'failing', value: '40.0 kg', limit: 'trip + reserve 70.0 kg', difference: 'short by 30.0 kg' }] },
+      { id: 'runway', title: 'Runway', caption: ['Takeoff mass 900.0 kg'], rows: [{ id: 'roll', label: 'Ground roll', state: 'missing', input: { label: 'headwind', anchor: 'x' }, text: 'Enter the headwind component' }] },
+    ] as never
+    input.performance = presentPerformance({ inputKey: 'k', inputs: [{ label: 'Slope', value: 'Not entered' }, { label: 'Safety factor', value: '1.20' }], aircraft: null,
+      takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x',
+      runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x'), notifications: [] })
+    const { text, sheet } = await pdfFor(input)
+    const raw = [...await readBlob(blobs[0]!)].map(b => String.fromCharCode(b)).join('')
+    const pages = [...raw.matchAll(/stream\n([\s\S]*?)\nendstream/g)].map(m => [...m[1]!.matchAll(/\((.*)\) Tj ET/g)].map(t => t[1]).join(' ')).filter(Boolean)
+    expect(pages.length).toBeGreaterThan(1)
+    expect(pages.length).toBeLessThanOrEqual(3)
+    const first = strip(pages[0]!)
+    for (const expected of ['Load', 'Takeoff mass', 'MTOM 1 000.0 kg', 'FAILS: short by 30.0 kg', 'Enter the headwind component', 'Pilot in Command assumes full responsibility']) expect(first).toContain(strip(expected))
+    expect(first).not.toContain('Loadingenvelope')
+    expect(first).not.toContain('Appendix')
+    expect(strip(pages[1]!)).toMatch(/^Appendix/)
+    for (const content of [sheet, text]) {
+      expect(content).not.toContain('Not entered')
+      expect(content).not.toContain('[UNVERIFIED]')
     }
   })
 

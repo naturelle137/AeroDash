@@ -61,7 +61,7 @@ test('selected temperature, altitude and mass units reach Performance and the Br
   await shot('performance')
 
   await pack.click()
-  const expected = ['50.0 °F [UNVERIFIED] · Density altitude 196 m (approximation, not a POH value)', '900.0 kg (1,984.2 lb) — ', '880.0 kg (1,940.1 lb) — ']
+  const expected = ['50.0 °F · Density altitude 196 m (approximation, not a POH value)', '900.0 kg (1,984.2 lb) — ', '880.0 kg (1,940.1 lb) — ']
   for (const text of expected) await expect(preview).toContainText(text)
   await preview.getByText(/Calculation basis:/).evaluate(node => node.scrollIntoView({ block: 'start' }))
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)

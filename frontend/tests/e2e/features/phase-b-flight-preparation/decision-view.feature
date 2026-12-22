@@ -37,3 +37,31 @@ Feature: The decision view answers load, fuel and runway at the top of Flight Pr
       | width | height |
       | 1440  | 1000   |
       | 390   | 844    |
+
+  @e2e @REQ-DOC-039 @REQ-DOC-040
+  Scenario Outline: The downloaded briefing pack opens with the decision view and keeps the rest in an appendix
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" with a payload station and a fuel tank
+    And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
+    And the pilot loads "80" kg payload and "40" kg fuel and plans "55" kg trip fuel
+    And the pilot opens the briefing pack
+    Then the briefing pack carries no per-value unverified tags
+    And the briefing pack evidence is captured as "decision-page-<width>"
+    When the pilot requests the PDF download of the briefing pack
+    And the pilot acknowledges the unverified data for the PDF download
+    Then the downloaded PDF has at most 3 pages
+    And page one of the downloaded PDF states "Load"
+    And page one of the downloaded PDF states "Fuel"
+    And page one of the downloaded PDF states "Runway"
+    And page one of the downloaded PDF states "short by 15.0 kg"
+    And page one of the downloaded PDF states "Pilot in Command assumes full responsibility."
+    And page one of the downloaded PDF does not state "Loading envelope chart"
+    And page one of the downloaded PDF does not state "Advisory preparation status"
+    And the appendix of the downloaded PDF starts on page two
+    And the downloaded PDF does not state "Not entered"
+    And the downloaded PDF does not state "[UNVERIFIED]"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |

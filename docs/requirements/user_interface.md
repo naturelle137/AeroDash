@@ -184,7 +184,7 @@ The system shall display its release date in the About view.
 
 While the unverified-data warning is displayed, the system shall offer a review action listing every unverified parameter.
 
-**Status:** Implemented for the Briefing Pack confirmation: "Review unverified data" lists each value printed with `[UNVERIFIED]` with its unit and source, and never acknowledges (`frontend/src/modules/export/mb-print.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`).
+**Status:** Implemented for the Briefing Pack confirmation: "Review unverified data" lists each unverified value in the pack with its unit and source, and never acknowledges (`frontend/src/modules/export/mb-print.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`).
 
 ### REQ-UI-029: Low-factor confirmation
 

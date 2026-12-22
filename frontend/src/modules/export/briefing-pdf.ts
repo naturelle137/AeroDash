@@ -3,9 +3,10 @@
 
 export type PdfBlock =
   | { kind: 'heading'; level: 1 | 2 | 3; text: string }
-  | { kind: 'text'; text: string; bold?: boolean }
+  | { kind: 'text'; text: string; bold?: boolean; small?: boolean }
   | { kind: 'row'; cells: string[] }
   | { kind: 'image'; index: number; width: number; height: number }
+  | { kind: 'break' }
 
 export interface PdfImage { jpeg: Uint8Array; width: number; height: number }
 
@@ -80,6 +81,7 @@ export function collectBlocks(root: Element): { blocks: PdfBlock[]; svgs: SVGSVG
   const visit = (el: Element): void => {
     if (el.matches('nav, .briefing-gate, [role="alertdialog"], button')) return
     if (el instanceof SVGSVGElement) { svgs.push(el); blocks.push({ kind: 'image', index: svgs.length - 1, width: 0, height: 0 }); return }
+    if (el.hasAttribute('data-pdf-page-break')) blocks.push({ kind: 'break' })
     if (/^H[1-3]$/.test(el.tagName)) { blocks.push({ kind: 'heading', level: Number(el.tagName[1]) as 1 | 2 | 3, text: textOf(el) }); return }
     if (el.tagName === 'TR') {
       const cells = [...el.children].map(textOf)
@@ -88,7 +90,7 @@ export function collectBlocks(root: Element): { blocks: PdfBlock[]; svgs: SVGSVG
     }
     if (BLOCK_TAGS.has(el.tagName) && !el.querySelector('ul, ol, table, p')) {
       const text = textOf(el)
-      if (text) blocks.push({ kind: 'text', text, bold: !!el.querySelector('strong') && clean(el.querySelector('strong')!.textContent) === text })
+      if (text) blocks.push({ kind: 'text', text, bold: !!el.querySelector('strong') && clean(el.querySelector('strong')!.textContent) === text, ...(el.closest('[data-pdf-small]') ? { small: true } : {}) })
       return
     }
     // Mixed container (e.g. LI with nested list): emit own text first, then children.
@@ -114,7 +116,9 @@ export function buildPdf(blocks: PdfBlock[], images: Array<PdfImage | null>, tit
     page().push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (${escapePdf(text)}) Tj ET`)
   }
   for (const block of blocks) {
-    if (block.kind === 'heading') {
+    if (block.kind === 'break') {
+      if (page().length) { pages.push([]); y = PAGE_H - MARGIN }
+    } else if (block.kind === 'heading') {
       const size = block.level === 1 ? 16 : block.level === 2 ? 12.5 : 11
       const lines = wrap(block.text, size, CONTENT_W)
       y -= block.level === 1 ? 0 : 8
@@ -122,10 +126,13 @@ export function buildPdf(blocks: PdfBlock[], images: Array<PdfImage | null>, tit
       for (const l of lines) { y -= size * 1.25; line(l, MARGIN, size, true) }
       y -= 3
     } else if (block.kind === 'text') {
-      const lines = wrap(block.text, 9.5, CONTENT_W)
-      ensure(Math.min(lines.length, 3) * 12.5)
-      for (const l of lines) { ensure(12.5); y -= 12; line(l, MARGIN, 9.5, !!block.bold); y -= 0.5 }
-      y -= 2.5
+      // Reference text (the legal disclaimer) is set smaller so the appendix stays short.
+      const size = block.small ? 7.5 : 9.5
+      const lead = block.small ? 9 : 12.5
+      const lines = wrap(block.text, size, CONTENT_W)
+      ensure(Math.min(lines.length, 3) * lead)
+      for (const l of lines) { ensure(lead); y -= lead - 0.5; line(l, MARGIN, size, !!block.bold); y -= 0.5 }
+      y -= block.small ? 1.5 : 2.5
     } else if (block.kind === 'row') {
       const colW = CONTENT_W / block.cells.length
       const wrapped = block.cells.map(c => wrap(c, 9, colW - 8))

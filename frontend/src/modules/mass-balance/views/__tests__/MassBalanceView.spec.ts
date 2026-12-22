@@ -284,8 +284,7 @@ describe('MassBalanceView integration', () => {
     shared.replace('wind', [note('CRIT-WX-001', 'CRITICAL')])
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).not.toContain('Overall status')
-    const advisory = wrapper.findComponent(MbPrintPreview).props('source').advisory!
-    expect(Object.keys(advisory)).toEqual(['unavailable'])
+    expect(wrapper.findComponent(MbPrintPreview).props('source')).not.toHaveProperty('advisory')
     wrapper.unmount()
   })
 

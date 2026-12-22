@@ -288,10 +288,14 @@ When('the pilot acknowledges the unverified data', async ({ page }) => {
   await page.getByRole('button', { name: 'Acknowledge unverified data and print' }).click()
 })
 
-Then('the briefing pack is sent to print with unverified values marked', async ({ page }) => {
+Then('the briefing pack is sent to print with the unverified-data line on page one', async ({ page }) => {
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   expect(await page.evaluate(() => (window as unknown as { __printCalls: number }).__printCalls)).toBe(1)
-  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('[UNVERIFIED]')
+  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('Calculation based on unverified external data. Pilot in Command assumes full responsibility.')
+})
+
+Then('the briefing pack carries no per-value unverified tags', async ({ page }) => {
+  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).not.toContainText('[UNVERIFIED]')
 })
 
 When('the pilot requests the PDF download of the briefing pack', async ({ page }) => {
@@ -305,12 +309,14 @@ Then('the PDF download is blocked pending acknowledgment of unverified data', as
 })
 
 let downloadedPdfText = ''
+let downloadedPdfPath = ''
 When('the pilot acknowledges the unverified data for the PDF download', async ({ page, $testInfo }) => {
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Acknowledge unverified data and download PDF' }).click()
   const file = await download
   const path = $testInfo.outputPath(file.suggestedFilename())
   await file.saveAs(path)
+  downloadedPdfPath = path
   await $testInfo.attach('Briefing pack PDF', { path, contentType: 'application/pdf' })
   downloadedPdfText = execFileSync('pdftotext', ['-layout', path, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
 })
@@ -323,6 +329,26 @@ When('the pilot downloads the briefing pack PDF without any warning', async ({ p
   const path = $testInfo.outputPath(file.suggestedFilename())
   await file.saveAs(path)
   downloadedPdfText = execFileSync('pdftotext', ['-layout', path, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
+})
+
+Then('the downloaded PDF has at most {int} pages', async ({ page: _page }, limit: number) => {
+  const pages = Number(/^Pages:\s+(\d+)/m.exec(execFileSync('pdfinfo', [downloadedPdfPath], { encoding: 'utf8' }))?.[1])
+  expect(pages).toBeGreaterThan(1)
+  expect(pages).toBeLessThanOrEqual(limit)
+})
+
+const pdfPageText = (n: number) => execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-layout', downloadedPdfPath, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
+
+Then('page one of the downloaded PDF states {string}', async ({ page: _page }, text: string) => {
+  expect(pdfPageText(1)).toContain(text)
+})
+
+Then('page one of the downloaded PDF does not state {string}', async ({ page: _page }, text: string) => {
+  expect(pdfPageText(1)).not.toContain(text)
+})
+
+Then('the appendix of the downloaded PDF starts on page two', async ({ page: _page }) => {
+  expect(pdfPageText(2)).toMatch(/^ ?Appendix/)
 })
 
 Then('the downloaded PDF does not state {string}', async ({ page: _page }, text: string) => {
