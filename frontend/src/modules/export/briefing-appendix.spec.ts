@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest'
+import { aerodromeAppendix, fuelAppendix } from './briefing-appendix'
+import { createManualRunwayRecord } from '@/core/logic/manual-runway'
+
+describe('briefing appendix', () => {
+  it('keeps destination runway, weather, overrides and zero slope together', () => {
+    const record = createManualRunwayRecord({ aerodrome: 'TEST', designator: '27', tora: { value: 1000, unit: 'm' }, toda: { value: 1100, unit: 'm' }, lda: { value: 850, unit: 'm' }, fieldElevation: { value: 500, unit: 'ft' }, surface: { type: 'paved', condition: 'dry' }, slope: { percent: 0, direction: 'up' } }, new Date('2026-01-01T00:00:00Z'))
+    const result = aerodromeAppendix('Destination', record, { temperature: '12', temperatureUnit: '°C', qnh: { qnh: '1008', qnhUnit: 'hPa' }, wind: { windDirection: '270', windSpeed: '12', unit: 'kt', gustSpeed: '' }, windReference: 'true' }, [{ label: 'Landing', wind: '12 kt (pilot-entered override)', slope: '0' }])
+    expect(result.title).toBe('Destination: TEST runway 27')
+    expect(result.rows).toContainEqual({ label: 'TORA / TODA / LDA', value: '1000 m / 1100 m / 850 m' })
+    expect(result.rows).toContainEqual({ label: 'Wind', value: '270° true, 12 kt' })
+    expect(result.rows).toContainEqual({ label: 'Landing slope used', value: '0 %' })
+  })
+  it('converts fuel from unrounded masses to the entered volume with conservative rounding', () => {
+    const result = fuelAppendix({ unit: 'L', density: 0.72, onBoard: 72, consumption: '20', trip: 14.4, reserve: 7.2, alternate: 3.6, arrival: 57.6 })
+    expect(result.rows.map(row => row.value)).toEqual(['100.0 L', '20 L/h', '20.0 L', '10.0 L', '5.0 L', '80.0 L'])
+    expect(result.rows.every(row => !row.value.includes('kg'))).toBe(true)
+    expect(result.note).toContain('0.72 kg/L')
+  })
+})

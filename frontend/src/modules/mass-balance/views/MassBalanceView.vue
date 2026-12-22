@@ -49,6 +49,7 @@ import InputGroupCard from '@/modules/mass-balance/components/InputGroupCard.vue
 import MassStationInput from '@/modules/mass-balance/components/MassStationInput.vue'
 import CGEnvelopeChart from '@/modules/mass-balance/components/CGEnvelopeChart.vue'
 import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
+import { aerodromeAppendix, fuelAppendix } from '@/modules/export/briefing-appendix'
 import { decisionView } from '@/core/logic/decision-view'
 import { buildDecisionViewInput, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
 import { describeDecisionBlocks } from '../services/decision-view-format'
@@ -1223,7 +1224,50 @@ const printSource = computed(() => {
   const qnh = performanceStep.pa.effectiveDraft.value
   const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'
   const copiedWind = entered.source === 'weather' && !!weatherInputs.sourceOf('wind')
-  return { ...mbSource.value, decision: decisionBlocks.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
+  const step = performanceStep
+  const operation = (name: 'takeoff' | 'landing') => ({
+    label: name === 'takeoff' ? 'Takeoff' : 'Landing',
+    wind: step.windDescription(name), slope: step.corrections[name].slope,
+  })
+  const aerodromes = []
+  if (flightPlan.departure && !runwayStore.storageError) {
+    aerodromes.push(aerodromeAppendix('Departure', flightPlan.departure, {
+      temperature, temperatureUnit: step.temperatureResolved.value.unit, qnh,
+      wind, windReference: windReference === 'not-stated' ? 'reference not stated' : windReference, source: windSource,
+    }, flightPlan.local ? [operation('takeoff'), operation('landing')] : [operation('takeoff')]))
+  }
+  if (!flightPlan.local && flightPlan.destination && step.destinationLeg.value) {
+    aerodromes.push(aerodromeAppendix('Destination', flightPlan.destination, {
+      temperature: destinationWeather.temperature, temperatureUnit: destinationWeather.temperatureUnit, qnh: destinationWeather.qnh,
+      wind: destinationWeather.wind, windReference: destinationWeather.windFieldSource('windDirection') ? 'true' : 'reference not stated', source: destinationWeather.sourceOf('wind') ?? 'Weather entered by pilot',
+    }, [operation('landing')]))
+  }
+  if (flightPlan.alternate) {
+    aerodromes.push(aerodromeAppendix('Alternate', flightPlan.alternate, {
+      temperature: alternateWeather.temperature, temperatureUnit: alternateWeather.temperatureUnit, qnh: alternateWeather.qnh,
+      wind: alternateWeather.wind, windReference: alternateWeather.windFieldSource('windDirection') ? 'true' : 'reference not stated', source: alternateWeather.sourceOf('wind') ?? 'Weather entered by pilot',
+    }, []))
+  }
+  const density = fuelPlanning.density.value
+  const plan = fuelPlanning.plan.value
+  const arrival = fuelPlanning.arrival.value
+  const available = fuelPlanning.fuel.value
+  const alternate = flightPlan.alternateRef ? fuelPlanning.alternateFuel({ minutes: flightPlan.alternateMinutes, fuel: flightPlan.alternateFuel, unit: flightPlan.alternateFuelUnit })?.kg ?? null : undefined
+  const fuelDetail = fuelAppendix({
+    unit: fuelPlanning.method.value === 'direct' ? fuelPlanning.directTripFuelUnit.value : fuelPlanning.consumptionUnit.value,
+    density: density?.ok ? density.densityKgPerL : null, ...(density?.ok ? { fuelType: density.fuelType } : {}),
+    onBoard: available.ok ? available.usableFuelKg : null,
+    consumption: fuelPlanning.method.value === 'duration' ? fuelPlanning.consumption.value : '',
+    trip: plan?.tripFuelKg ?? fuelPlanning.directTripFuelKg.value, reserve: plan?.reserveFuelKg ?? null,
+    alternate, arrival: arrival?.ok ? arrival.remainingFuelKg : null,
+  })
+  const correctionNotes = step.presentation.value.corrected.flatMap(item => item.status === 'applied' ? [
+    `${item.title}: ${item.notes.filter(note => /not applied|not credited|withheld|ESTIMATED|extrapolat/i.test(note)).join(' ')} Safety factor ${item.safetyFactor.split(' ')[0]}.`,
+  ] : [])
+  const appendix = { aerodromes, fuel: fuelDetail.rows, fuelNote: fuelDetail.note, correctionNotes,
+    fuelMethod: fuelPlanning.method.value === 'duration' ? 'Consumption is assumed constant; reserve is pilot chosen.' : 'Trip fuel is entered directly; no reserve is calculated.',
+    aircraftSource: [store.aircraft?.registration ?? 'Aircraft profile', ...new Set(step.presentation.value.corrected.filter(item => item.status === 'applied').map(item => item.source))].join(' · ') }
+  return { ...mbSource.value, appendix, decision: decisionBlocks.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: computeWindComponents(input), gustSource },
     pilotEntries: pilotEntries.value,
     reports: { metar: weatherInputs.metarReport, taf: weatherInputs.tafReport },

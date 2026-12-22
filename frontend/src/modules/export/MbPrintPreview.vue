@@ -231,6 +231,39 @@ onBeforeUnmount(() => {
           <DecisionView :blocks="page.decision" print />
           </div>
           <h2 class="briefing-appendix">Appendix</h2>
+          <template v-if="page.appendix">
+            <h2>Loading</h2>
+            <table><tbody><tr v-for="(row, index) in page.loading" :key="index"><th>{{ row.name }}</th><td>{{ row.quantity }}<span v-for="(note, n) in row.warnings" :key="n"> · {{ warningText(note.message) }}</span></td></tr></tbody></table>
+            <p>{{ page.appendix.aircraftSource }}</p>
+            <p>Mass and CG use the entered loading and aircraft envelope. Verify the values against the aircraft records.</p>
+            <section v-if="page.energy" aria-label="Estimated energy budget">
+              <h2>Energy</h2>
+              <table><tbody><tr v-for="row in page.energy.rows" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
+              <p v-if="page.energy.reason">{{ page.energy.reason }}</p>
+            </section>
+            <section v-else aria-label="Fuel appendix">
+              <h2>Fuel</h2>
+              <table><tbody><tr v-for="row in page.appendix.fuel" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
+
+              <p>{{ page.appendix.fuelMethod }}</p>
+              <p v-if="page.fuelReason">{{ page.fuelReason }}</p>
+            </section>
+            <p v-if="page.appendix.fuelNote">{{ page.appendix.fuelNote }}</p>
+            <section v-for="aerodrome in page.appendix.aerodromes" :key="aerodrome.title" :aria-label="aerodrome.title">
+              <h2>{{ aerodrome.title }}</h2>
+              <table><tbody><tr v-for="row in aerodrome.rows" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
+              <p>Source: {{ aerodrome.source }}</p>
+            </section>
+            <p v-for="note in page.appendix.correctionNotes" :key="note">{{ note }}</p>
+            <p v-for="note in page.performance?.notifications" :key="note.id" class="briefing-warning">{{ warningText(note.message) }}</p>
+            <p v-if="page.performance?.extrapolation" class="briefing-warning">{{ warningText(page.performance.extrapolation.warning) }}</p>
+            <p v-for="(note, index) in page.notifications" :key="index" class="briefing-warning">{{ warningText(note.message) }}</p>
+            <section v-if="annotations?.length" aria-label="Instructor notes">
+              <h2>Instructor notes</h2>
+              <p v-for="n in annotations" :key="n.id">{{ anchorLabel(n.anchor) }} · {{ n.author }}: {{ n.text }}</p>
+            </section>
+          </template>
+          <template v-else>
           <h2>Current loading</h2>
           <table><thead><tr><th>Station</th><th>Quantity</th></tr></thead><tbody>
             <tr v-for="(row, index) in page.loading" :key="index"><td>{{ row.name }}</td><td :class="{ 'briefing-warning': row.warnings.length }">{{ row.quantity }}<p v-for="(note, n) in row.warnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td></tr>
@@ -377,6 +410,7 @@ onBeforeUnmount(() => {
             </template>
             <p v-else>{{ page.performance?.runway.reason ?? 'No current manual runway declaration is available.' }}</p>
           </section>
+          </template>
           <section aria-label="Disclaimer" data-pdf-small>
             <h2>Disclaimer</h2>
             <template v-for="(block, index) in disclaimerContent" :key="index">
