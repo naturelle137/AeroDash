@@ -70,7 +70,7 @@ Then(/^the runway fields "([^"]*)" are (verified|unverified)$/, async ({ page },
 })
 
 Then('the briefing runway carries no unverified marker', async ({ page }) => {
-  const runway = preview(page).getByRole('region', { name: 'Current manual runway' })
+  const runway = preview(page).getByRole('region', { name: /Departure: TEST runway/ })
   await expect(runway).toContainText('TEST')
   await expect(runway).not.toContainText('[UNVERIFIED]')
   await runway.evaluate((el) => el.scrollIntoView())

@@ -1,4 +1,4 @@
-import { runwayFreshness, type ManualRunwayRecord } from '@/core/logic/manual-runway'
+import { runwayFreshness, runwayVerification, SURFACE_CONDITIONS, type ManualRunwayRecord } from '@/core/logic/manual-runway'
 import type { FuelEntryUnit } from '@/core/logic/fuel-mass'
 import { formatFuelVolume } from '@/core/logic/unit-preferences'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
@@ -14,10 +14,13 @@ type Weather = { temperature: string; temperatureUnit: string; qnh: { qnh: strin
 export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weather: Weather, operations: { label: string; wind: string; slope: string }[], dates?: { selected: string; device: string }): AerodromeAppendix {
   const r = record.runway
   const quantity = (v: { value: number; unit: string } | undefined) => v ? `${v.value} ${v.unit}` : 'Not entered'
+  const surface = r.surface
+  const condition = SURFACE_CONDITIONS[surface.type].find(option => option.value === surface.condition)?.label ?? surface.condition
+  const surfaceText = `${surface.type === 'paved' ? 'Paved' : surface.type === 'grass' ? 'Grass' : 'Other / legacy unpaved'} · ${condition}${surface.snowType === undefined ? '' : ` · ${surface.snowType === 'powder' ? 'powder' : 'normal / moist'} snow`}${surface.depthCm === undefined ? '' : ` · depth ${surface.depthCm} cm (pilot-entered)`}${surface.dampConfirmed ? ' · damp grass confirmed by pilot (no standing water)' : ''}`
   const rows: AppendixRow[] = [
     { label: 'TORA / TODA / LDA', value: `${quantity(r.tora)} / ${quantity(r.toda)} / ${quantity(r.lda)}` },
     { label: 'Elevation / heading', value: `${quantity(r.fieldElevation)} / ${r.heading === undefined ? 'Not entered' : `${r.heading}°`}` },
-    { label: 'Surface and condition', value: `${r.surface.type}, ${r.surface.condition}${r.surface.depthCm ? `, ${r.surface.depthCm} cm` : ''}${r.surface.snowType ? `, ${r.surface.snowType}` : ''}` },
+    { label: 'Surface and condition', value: surfaceText },
     { label: 'Declared slope', value: r.slope ? `${r.slope.percent} % ${r.slope.direction}` : 'Not entered' },
     { label: 'Obstacles', value: r.obstacles?.length ? r.obstacles.map(o => describeRunwayObstacle(o, obstacleDistanceBasis(r))).join('; ') : 'None declared' },
     { label: 'Temperature / QNH', value: `${weather.temperature.trim() ? `${weather.temperature} ${weather.temperatureUnit}` : 'Not entered'} / ${weather.qnh.qnh.trim() ? `${weather.qnh.qnh} ${weather.qnh.qnhUnit}` : 'Not entered'}` },
@@ -30,7 +33,8 @@ export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weat
   ]
   const dateLabel = (day: string) => ({ 'within-declared-dates': 'within declared dates', 'not-yet-effective': 'not yet effective', expired: 'expired', unknown: 'unknown' })[runwayFreshness(r, day)]
   const dateCheck = dates ? `declared date check ${dates.selected || 'invalid'}: ${dateLabel(dates.selected)}; device date ${dates.device}: ${dateLabel(dates.device)}; source currency and NOTAM/SUP coverage unverified` : ''
-  return { title: `${role}: ${r.aerodrome} runway ${r.designator}`, rows, unverified: !record.verification || record.verification.savedAt !== record.savedAt, unverifiedWeather, source: [r.source || 'Pilot declaration; source not entered', r.effectiveDate ? `effective ${r.effectiveDate}` : '', r.expiryDate ? `expires ${r.expiryDate}` : '', dateCheck, record.verification ? `verified ${record.verification.verifiedAt}` : 'unverified', weather.source ?? ''].filter(Boolean).join(' · ') }
+  const verification = runwayVerification(record, dates?.device ?? record.savedAt.slice(0, 10))
+  return { title: `${role}: ${r.aerodrome} runway ${r.designator}`, rows, unverified: verification.state !== 'verified', unverifiedWeather, source: ['User-entered, not airport-validated', r.source || 'source not entered', r.effectiveDate ? `effective ${r.effectiveDate}` : '', r.expiryDate ? `expires ${r.expiryDate}` : '', dateCheck, verification.state === 'verified' ? `verified ${verification.verifiedAt}` : 'unverified', weather.source ?? ''].filter(Boolean).join(' · ') }
 }
 
 export function fuelAppendix(input: { unit: FuelEntryUnit; density: number | null; fuelType?: string; onBoard: number | null; consumption: string; trip: number | null; reserve: number | null; alternate: number | null | undefined; arrival: number | null }): { rows: AppendixRow[]; note: string } {

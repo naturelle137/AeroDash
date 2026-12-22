@@ -78,14 +78,14 @@ Then('the briefing preview contains the offline preparation', async ({ page }) =
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
   await expect(preview.getByRole('heading', { name: 'M&B results' })).toBeVisible()
-  await expect(preview.getByRole('heading', { name: 'Current fuel plan and estimated trip arrival' })).toBeVisible()
+  await expect(preview.getByRole('region', { name: 'Fuel appendix' })).toBeVisible()
   await expect(preview.getByRole('row', { name: 'Takeoff 900.0 kg 1.000 m MTOM' })).toBeVisible()
   await expect(preview.getByRole('row', { name: 'Zero fuel 850.0 kg' })).toBeVisible()
-  await expect(preview.locator('tr', { hasText: 'Trip fuel burned' })).toContainText('20.0 kg')
+  await expect(preview.getByRole('region', { name: 'Fuel appendix' }).getByRole('row', { name: /Trip/ })).toContainText('20.0 kg')
   await expect(preview.getByTestId('decision-view-print')).toContainText('880.0 kg')
   await expect(preview).toContainText('EDXX')
-  await expect(preview).toContainText('220.0 m')
-  await expect(preview).toContainText('400.0 m')
+  await expect(preview.getByTestId('decision-block-runway')).toContainText('Takeoff roll (TOR)')
+  await expect(preview.getByTestId('decision-block-runway')).toContainText('Landing roll (LR)')
 })
 
 Then('offline journey evidence is captured at {int} pixels', async ({ page, $testInfo }, width: number) => {

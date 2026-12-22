@@ -135,7 +135,7 @@ test('current phase notifications and runway comparisons survive cached offline 
     await expect(pack).toContainText(`${final.toLocaleString('en-US')} m`)
     await expect(pack).toContainText('2.00')
     const aerodrome = pack.getByRole('region', { name: 'Departure: TEST runway 18' })
-    await expect(aerodrome).toContainText('Source: Synthetic AIP reference')
+    await expect(aerodrome).toContainText('Synthetic AIP reference')
     await expect(aerodrome).toContainText('unverified')
     const path = info.outputPath(`manual-${phase.toLowerCase()}-${info.project.name}.png`)
     await pack.scrollIntoViewIfNeeded()

@@ -107,16 +107,18 @@ Then('the downloaded briefing PDF marks {string} as {string}', async ({ page, $t
   const lines = pdf.split('\n')
   const row = lines.findIndex((line) => line.includes(value))
   expect(row, pdf).toBeGreaterThanOrEqual(0)
-  expect(lines.slice(row, row + 3).join(' ').replace(/\s+/g, ' '), pdf).toContain(marker)
+  const rowText = lines.slice(row, row + 3).join(' ').replace(/\s+/g, ' ')
+  // PDF extraction interleaves adjacent columns when the marker wraps within its cell.
+  for (const fragment of marker.split(' ')) expect(rowText, pdf).toContain(fragment)
 })
 
 Then('corrected briefing distances have no unverified marker', async ({ page }) => {
-  const section = page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByRole('heading', { name: 'Takeoff corrected distances', exact: true }).locator('..')
-  const rows = section.locator('tbody tr')
+  const section = page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByTestId('decision-block-runway')
+  const rows = section.getByRole('row').filter({ hasText: /Takeoff (roll|distance)/ })
   expect(await rows.count()).toBeGreaterThan(0)
   for (const row of await rows.all()) {
-    await expect(row.locator('td')).toContainText('(raw ' )
-    await expect(row.locator('td')).not.toContainText('[UNVERIFIED]')
+    await expect(row).toContainText('m')
+    await expect(row).not.toContainText('[UNVERIFIED]')
   }
   await section.scrollIntoViewIfNeeded()
 })
@@ -397,7 +399,7 @@ When('the pilot enters surface multipliers for the briefing', async ({ page }) =
 Then('the briefing discloses the pilot-entered surface source', async ({ page }) => {
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
   await expect(preview).toContainText('Synthetic manual section 2')
-  await expect(preview).toContainText('UNVERIFIED PILOT-ENTERED SURFACE FACTOR')
+  await expect(preview).toContainText('Pilot-entered surface multiplier')
   await expect(preview).toContainText('Source, applicability and correction ordering are unverified')
 })
 

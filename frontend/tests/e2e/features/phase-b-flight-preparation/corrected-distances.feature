@@ -447,11 +447,13 @@ Feature: Corrected takeoff and landing distances
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot sets temperature "10" °C in Flight Prep
     Then the takeoff distance "418.0 m" is marked "ESTIMATED (CAA SSL 07)"
+    When the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "2000" "m", elevation "100" "ft" and surface "Paved" "Dry"
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
     When the pilot opens the briefing pack
-    Then the briefing pack states "418.0 m"
+    Then the briefing pack states "523 m"
     And the briefing pack states "ESTIMATED (CAA SSL 07)"
     And the briefing pack evidence is captured as "estimate-<width>"
-    And the downloaded briefing PDF marks "418.0 m" as "ESTIMATED (CAA SSL 07)"
+    And the downloaded briefing PDF marks "523 m" as "ESTIMATED (CAA SSL 07)"
 
     Examples:
       | width | height |

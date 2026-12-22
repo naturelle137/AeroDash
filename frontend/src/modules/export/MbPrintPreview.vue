@@ -279,6 +279,13 @@ onBeforeUnmount(() => {
             <p v-if="page.appendix.obstacleMethod">{{ page.appendix.obstacleMethod }}</p>
             <p v-for="warning in [...new Set(page.performance?.inputs.flatMap(row => row.warnings ?? []) ?? [])]" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
             <p v-if="page.windLimitsNotChecked" class="briefing-warning">Wind limits: not checked — {{ page.windLimitsNotChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
+            <p v-if="page.wind?.result.reference.status === 'converted'">Manual wind direction converted from {{ page.wind.result.reference.from }} to {{ page.wind.result.reference.to }} with pilot-entered variation {{ page.wind.result.reference.variation }}° {{ page.wind.result.reference.direction }}.</p>
+            <p v-else-if="page.wind?.result.reference.status === 'unreconciled'" class="briefing-warning">Calculated with unreconciled references: the manual wind components may be wrong by the magnetic variation.</p>
+            <section v-if="page.wind && !page.appendix.aerodromes.some(a => a.rows.some(row => row.label.endsWith(' component')))" aria-label="Manual wind components">
+              <p>Advisory limit comparison. See Performance for the wind used in corrections.</p>
+              <p>{{ page.wind.result.headwind >= 0 ? 'Headwind' : 'Tailwind' }}: {{ Math.abs(page.wind.result.headwind).toFixed(1) }} {{ page.wind.result.unit }}{{ page.wind.also.headwind }}.</p>
+              <p>Crosswind: {{ Math.abs(page.wind.result.crosswind).toFixed(1) }} {{ page.wind.result.unit }}{{ page.wind.also.crosswind }}<template v-if="page.wind.result.crosswind"> from the {{ page.wind.result.crosswind > 0 ? 'right' : 'left' }}</template>.</p>
+            </section>
             <section v-if="page.wind?.notifications.length" aria-label="Manual wind advisories">
               <p v-for="(note, index) in page.wind.notifications" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
             </section>

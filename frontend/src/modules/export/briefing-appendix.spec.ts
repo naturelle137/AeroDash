@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aerodromeAppendix, fuelAppendix } from './briefing-appendix'
-import { createManualRunwayRecord } from '@/core/logic/manual-runway'
+import { createManualRunwayRecord, verifyManualRunwayRecord } from '@/core/logic/manual-runway'
 
 describe('briefing appendix', () => {
   it('keeps destination runway, weather, overrides and zero slope together', () => {
@@ -28,5 +28,13 @@ describe('briefing appendix', () => {
     const record = createManualRunwayRecord({ aerodrome: 'TEST', designator: '09', tora: { value: 1000, unit: 'm' }, lda: { value: 900, unit: 'm' }, fieldElevation: { value: 0, unit: 'ft' }, surface: { type: 'paved', condition: 'dry' }, obstacles: [{ id: 'a', description: 'Trees', height: { value: 50, unit: 'ft', reference: 'aerodrome' }, distance: { value: 600, unit: 'm' } }] }, new Date('2026-01-01T00:00:00Z'))
     const result = aerodromeAppendix('Departure', record, { temperature: '', temperatureUnit: '°C', qnh: { qnh: '', qnhUnit: 'hPa' }, wind: { windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' }, windReference: 'not stated' }, [])
     expect(result.rows.find(row => row.label === 'Obstacles')?.value).toContain('50 ft above aerodrome elevation, 600 m beyond the end of TORA')
+  })
+  it('uses the saved field verification state and respects expiry', () => {
+    const record = verifyManualRunwayRecord(createManualRunwayRecord({ aerodrome: 'TEST', designator: '09', tora: { value: 1000, unit: 'm' }, lda: { value: 900, unit: 'm' }, fieldElevation: { value: 0, unit: 'ft' }, surface: { type: 'paved', condition: 'dry' }, source: 'Test source', expiryDate: '2026-12-01' }, new Date('2026-01-01T00:00:00Z')), new Date('2026-01-02T00:00:00Z'))
+    const weather = { temperature: '', temperatureUnit: '°C', qnh: { qnh: '', qnhUnit: 'hPa' }, wind: { windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' }, windReference: 'not stated' }
+    const verified = aerodromeAppendix('Departure', record, weather, [], { selected: '2026-11-01', device: '2026-11-01' })
+    expect(verified.unverified).toBe(false)
+    expect(verified.source).toContain('verified 2026-01-02')
+    expect(aerodromeAppendix('Departure', record, weather, [], { selected: '2026-11-01', device: '2026-12-02' }).unverified).toBe(true)
   })
 })
