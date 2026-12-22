@@ -1070,7 +1070,6 @@ describe('Briefing Pack fuel volumes', () => {
     const expected: Record<string, string> = { ...massOnly,
       'Usable fuel': `40.0 kg (${usable}) [UNVERIFIED]`,
       'Trip fuel': `20.0 kg (${trip}) [UNVERIFIED]`,
-      'Trip fuel burned': `20.0 kg (${trip}) [UNVERIFIED]`,
       'Required reserve fuel': `5.0 kg (${reserve}) [UNVERIFIED]`,
       'Trip + reserve fuel': `25.0 kg (${required}) [UNVERIFIED]`,
       'Remaining after trip + reserve': `15.0 kg (${remaining}) [UNVERIFIED]`,

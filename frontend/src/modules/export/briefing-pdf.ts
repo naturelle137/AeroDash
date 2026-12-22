@@ -3,17 +3,17 @@
 
 export type PdfBlock =
   | { kind: 'heading'; level: 1 | 2 | 3; text: string }
-  | { kind: 'text'; text: string; bold?: boolean; small?: boolean }
-  | { kind: 'row'; cells: string[] }
+  | { kind: 'text'; text: string; bold?: boolean; small?: boolean; large?: boolean }
+  | { kind: 'row'; cells: string[]; large?: boolean }
   | { kind: 'image'; index: number; width: number; height: number }
-  | { kind: 'break' }
 
 export interface PdfImage { jpeg: Uint8Array; width: number; height: number }
 
 const PAGE_W = 595.28
 const PAGE_H = 841.89
-const MARGIN = 42
+const MARGIN = 36
 const CONTENT_W = PAGE_W - 2 * MARGIN
+const CHART_MAX_H = 170
 // Helvetica advance widths (1/1000 em) for ASCII 32..126; other Latin-1 glyphs use the digit width.
 const HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
   1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
@@ -81,16 +81,15 @@ export function collectBlocks(root: Element): { blocks: PdfBlock[]; svgs: SVGSVG
   const visit = (el: Element): void => {
     if (el.matches('nav, .briefing-gate, [role="alertdialog"], button')) return
     if (el instanceof SVGSVGElement) { svgs.push(el); blocks.push({ kind: 'image', index: svgs.length - 1, width: 0, height: 0 }); return }
-    if (el.hasAttribute('data-pdf-page-break')) blocks.push({ kind: 'break' })
     if (/^H[1-3]$/.test(el.tagName)) { blocks.push({ kind: 'heading', level: Number(el.tagName[1]) as 1 | 2 | 3, text: textOf(el) }); return }
     if (el.tagName === 'TR') {
       const cells = [...el.children].map(textOf)
-      if (cells.some(Boolean)) blocks.push({ kind: 'row', cells })
+      if (cells.some(Boolean)) blocks.push({ kind: 'row', cells, ...(el.closest('[data-pdf-large]') ? { large: true } : {}) })
       return
     }
     if (BLOCK_TAGS.has(el.tagName) && !el.querySelector('ul, ol, table, p')) {
       const text = textOf(el)
-      if (text) blocks.push({ kind: 'text', text, bold: !!el.querySelector('strong') && clean(el.querySelector('strong')!.textContent) === text, ...(el.closest('[data-pdf-small]') ? { small: true } : {}) })
+      if (text) blocks.push({ kind: 'text', text, bold: !!el.querySelector('strong') && clean(el.querySelector('strong')!.textContent) === text, ...(el.closest('[data-pdf-small]') ? { small: true } : {}), ...(el.closest('[data-pdf-large]') ? { large: true } : {}) })
       return
     }
     // Mixed container (e.g. LI with nested list): emit own text first, then children.
@@ -116,38 +115,38 @@ export function buildPdf(blocks: PdfBlock[], images: Array<PdfImage | null>, tit
     page().push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (${escapePdf(text)}) Tj ET`)
   }
   for (const block of blocks) {
-    if (block.kind === 'break') {
-      if (page().length) { pages.push([]); y = PAGE_H - MARGIN }
-    } else if (block.kind === 'heading') {
-      const size = block.level === 1 ? 16 : block.level === 2 ? 12.5 : 11
+    if (block.kind === 'heading') {
+      const size = block.level === 1 ? 16 : block.level === 2 ? 11.5 : 10
       const lines = wrap(block.text, size, CONTENT_W)
-      y -= block.level === 1 ? 0 : 8
+      y -= block.level === 1 ? 0 : block.level === 2 ? 7 : 4
       ensure(lines.length * size * 1.3 + 14)
       for (const l of lines) { y -= size * 1.25; line(l, MARGIN, size, true) }
       y -= 3
     } else if (block.kind === 'text') {
       // Reference text (the legal disclaimer) is set smaller so the appendix stays short.
-      const size = block.small ? 7.5 : 9.5
-      const lead = block.small ? 9 : 12.5
+      const size = block.small ? 6.8 : block.large ? 10 : 8.5
+      const lead = block.small ? 8 : block.large ? 13 : 10.3
       const lines = wrap(block.text, size, CONTENT_W)
       ensure(Math.min(lines.length, 3) * lead)
       for (const l of lines) { ensure(lead); y -= lead - 0.5; line(l, MARGIN, size, !!block.bold); y -= 0.5 }
-      y -= block.small ? 1.5 : 2.5
+      y -= block.small ? 1.5 : 1.5
     } else if (block.kind === 'row') {
       const colW = CONTENT_W / block.cells.length
-      const wrapped = block.cells.map(c => wrap(c, 9, colW - 8))
+      const size = block.large ? 10 : 8.5
+      const lead = block.large ? 12.5 : 10
+      const wrapped = block.cells.map(c => wrap(c, size, colW - 8))
       const rows = Math.max(1, ...wrapped.map(w => w.length))
       // Rows are split line by line so a row taller than a page continues on the next page.
-      ensure(Math.min(rows, 3) * 11.5 + 4)
+      ensure(Math.min(rows, 3) * lead + 4)
       for (let r = 0; r < rows; r++) {
-        ensure(11.5)
-        y -= 11
-        wrapped.forEach((cell, i) => { if (cell[r]) line(cell[r]!, MARGIN + i * colW, 9, false) })
+        ensure(lead)
+        y -= lead - 0.5
+        wrapped.forEach((cell, i) => { if (cell[r]) line(cell[r]!, MARGIN + i * colW, size, false) })
         y -= 0.5
       }
       ensure(6)
       page().push(`0.6 G 0.5 w ${MARGIN} ${(y - 2).toFixed(2)} m ${(MARGIN + CONTENT_W).toFixed(2)} ${(y - 2).toFixed(2)} l S`)
-      y -= 4
+      y -= 3
     } else {
       const img = images[block.index]
       if (!img) {
@@ -156,8 +155,9 @@ export function buildPdf(blocks: PdfBlock[], images: Array<PdfImage | null>, tit
         for (const l of note) { y -= 12.5; line(l, MARGIN, 9.5, true) }
         continue
       }
-      const w = CONTENT_W
-      const h = (img.height / img.width) * w
+      // The envelope chart is a supplement; capping its height keeps the appendix short.
+      const h = Math.min((img.height / img.width) * CONTENT_W, CHART_MAX_H)
+      const w = (img.width / img.height) * h
       ensure(h + 6)
       used.add(block.index)
       y -= h

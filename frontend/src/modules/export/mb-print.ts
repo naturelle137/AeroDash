@@ -132,7 +132,7 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
   return items
 }
 
-const UNVERIFIED_TAG = /(?:\s*·)?\s*\[UNVERIFIED[^\]]*\]/g
+const UNVERIFIED_TAG = /(?:\s*·)?\s*\[UNVERIFIED\]/g
 
 /** Copy of the snapshot without per-value [UNVERIFIED] tags; the pack states unverified data once on page one. */
 export function omitUnverifiedTags<T>(value: T): T {
@@ -152,6 +152,8 @@ function valueWarnings(source: MbPrintSource, contexts: readonly string[]): Noti
 const UNUSED_VALUE = /^Not entered/
 /** Mass and CG rows the Load block already shows. */
 const FUEL_ROWS_IN_LOAD = ['Takeoff mass', 'Estimated arrival mass', 'Estimated arrival CG']
+/** Repeats "Trip fuel" when the plan has one. */
+const TRIP_FUEL_REPEAT = 'Trip fuel burned'
 
 const briefingWarning = (warning: string) => warning.replace(/^WARNING WARN-UI-001: /, 'WARNING: ')
 
@@ -172,7 +174,7 @@ function markRunway(runway: PerformancePresentation['runway']): PerformancePrese
 }
 
 function omitUnusedRunwayRows(runway: PerformancePresentation['runway']): PerformancePresentation['runway'] {
-  return runway.status === 'declared' ? { ...runway, rows: runway.rows.filter(row => !row.value.includes('Not entered')) } : runway
+  return runway.status === 'declared' ? { ...runway, rows: runway.rows.filter(row => !row.value.includes('Not entered') && row.value !== 'Unknown') } : runway
 }
 
 /** One line per phase instead of one entry per correction and rejected source. */
@@ -312,7 +314,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     energy: source.energy ? { ...source.energy, rows: source.energy.rows.map(row => ({ ...row, value: `${row.value} [UNVERIFIED]` })) } : null,
     fuel: source.fuel ? {
       ...source.fuel,
-      rows: source.fuel.rows.filter(row => !FUEL_ROWS_IN_LOAD.includes(row.label) && (!source.fuel?.reason || ['Usable fuel', 'Excluded unusable fuel'].includes(row.label))).map(row => {
+      rows: source.fuel.rows.filter(row => !FUEL_ROWS_IN_LOAD.includes(row.label) && !(row.label === TRIP_FUEL_REPEAT && source.fuel?.rows.some(other => other.label === 'Trip fuel')) && (!source.fuel?.reason || ['Usable fuel', 'Excluded unusable fuel'].includes(row.label))).map(row => {
         const typed = typedFuel && !PROFILE_FUEL_ROWS.includes(row.label)
         const imported = importedLoading && !['Excluded unusable fuel', 'Fuel density used'].includes(row.label)
         return { ...row, typed, value: `${row.value}${row.volume ?? ''}${typed || imported ? ' [UNVERIFIED]' : marker}`,

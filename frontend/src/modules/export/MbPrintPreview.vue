@@ -40,6 +40,10 @@ const eligible = computed(() => canPrintMb(currentSource.value))
 const currentSnapshot = computed(() => currentKey.value === fingerprint.value ? snapshot.value : null)
 /** The pack states unverified data once on page one; values print without per-row tags. */
 const page = computed(() => currentSnapshot.value ? omitUnverifiedTags(currentSnapshot.value) : null)
+/** Raw distances that a corrected row already carries ("raw X, corrected Y") are not printed twice. */
+function rawGroups(performance: NonNullable<MbPrintSnapshot['performance']>) {
+  return performance.groups.filter(group => !performance.corrected.some(item => item.operation === group.id && item.status === 'applied'))
+}
 function invalidate(): void {
   snapshot.value = null
   acknowledged.value = false
@@ -212,6 +216,7 @@ onBeforeUnmount(() => {
           <button type="button" @click="close">Return to preparation to revise</button>
         </section>
         <template v-if="page">
+          <div data-pdf-large>
           <h1>Flight Preparation Briefing Pack</h1>
           <p v-if="review"><strong>Training review: {{ review.label }}</strong></p>
           <p v-if="handover && !review?.approved"><strong>Student handover copy — UNAPPROVED. {{ review ? 'No valid instructor counter-signature is recorded for this plan.' : 'Instructor review and authenticated counter-signature are not recorded by AeroDash.' }}</strong></p>
@@ -225,7 +230,8 @@ onBeforeUnmount(() => {
           <p v-if="page.lowSafetyMargin"><strong>Calculation based on low safety margin. Pilot in Command assumes full responsibility.</strong></p>
           <p><strong>{{ gate ? 'Calculation based on unverified external data. Pilot in Command assumes full responsibility.' : 'Pilot in Command remains responsible for checking every value against the POH/AFM.' }}</strong></p>
           <DecisionView :blocks="page.decision" print />
-          <h2 class="briefing-appendix" data-pdf-page-break>Appendix</h2>
+          </div>
+          <h2 class="briefing-appendix">Appendix</h2>
           <h2>Current loading</h2>
           <table><thead><tr><th>Station</th><th>Quantity</th></tr></thead><tbody>
             <tr v-for="(row, index) in page.loading" :key="index"><td>{{ row.name }}</td><td :class="{ 'briefing-warning': row.warnings.length }">{{ row.quantity }}<p v-for="(note, n) in row.warnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td></tr>
@@ -280,7 +286,8 @@ onBeforeUnmount(() => {
           <section aria-label="Current weather">
             <h2>Current weather used in preparation</h2>
             <p>Unverified pilot inputs and retrieved values; obtain an official weather briefing.</p>
-            <table><tbody><tr v-for="row in page.weather" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}<p>Source and time: {{ row.source }}</p></td></tr></tbody></table>
+            <table><tbody><tr v-for="row in page.weather.filter(row => !row.value.startsWith('Unavailable'))" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}<p>Source and time: {{ row.source }}</p></td></tr></tbody></table>
+            <p v-if="page.weather.some(row => row.value.startsWith('Unavailable'))">Unavailable: {{ page.weather.filter(row => row.value.startsWith('Unavailable')).map(row => row.label).join(', ') }}.</p>
             <p v-if="!page.weather.length">Weather information unavailable.</p>
             <h3>Retrieved reports</h3>
             <p v-if="!page.reports.length">No METAR/TAF retrieved</p>
@@ -332,7 +339,7 @@ onBeforeUnmount(() => {
               <table><tbody><tr v-for="row in page.performance.inputs" :key="row.label"><th>{{ row.label }}</th><td :class="{ 'briefing-warning': row.warnings?.length || page.performance.corrected.some(item => item.status === 'applied' && row.label === `${item.title} safety factor` && item.safetyFactorWarning) || (isObstacleRowLabel(row.label) && page.performance.notifications.some(n => n.context === 'Performance.Obstacles')) }">{{ row.value }}<p v-for="warning in row.warnings" :key="warning">{{ warningText(warning) }}</p><template v-if="isObstacleRowLabel(row.label)"><p v-for="note in page.performance.notifications.filter(n => n.context === 'Performance.Obstacles')" :key="note.id">{{ note.severity }}: {{ warningText(note.message) }}</p></template><p v-for="item in page.performance.corrected.filter(item => item.status === 'applied' && row.label === `${item.title} safety factor` && item.safetyFactorWarning)" :key="item.operation">{{ item.status === 'applied' && item.safetyFactorWarning ? warningText(item.safetyFactorWarning) : '' }}</p></td></tr></tbody></table>
               <p v-if="page.performance.conditions" :class="{ 'briefing-warning': page.performance.inputs.some(row => row.warnings?.length) }">Calculation basis: {{ page.performance.conditions.pressureAltitude }} · {{ page.performance.conditions.temperature }} · Density altitude {{ page.performance.conditions.densityAltitude }}<span v-for="warning in page.performance.inputs.flatMap(row => row.warnings ?? [])" :key="warning"> · {{ warningText(warning) }}</span></p>
               <p v-if="page.performance.conditions?.landing">Landing calculation basis, {{ page.performance.conditions.landing.place }}: {{ page.performance.conditions.landing.pressureAltitude }} · {{ page.performance.conditions.landing.temperature }} · Density altitude {{ page.performance.conditions.landing.densityAltitude }}</p>
-              <section v-for="group in page.performance.groups" :key="group.id">
+              <section v-for="group in rawGroups(page.performance)" :key="group.id">
                 <h3>{{ group.title }}</h3>
                 <p v-if="group.mass" :class="{ 'briefing-warning': page.notifications.some(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO') }">{{ group.mass }}{{ page.resultMarker }}<span v-for="note in page.notifications.filter(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO')" :key="note.message"> · {{ warningText(note.message) }}</span></p>
                 <p v-if="group.reason">{{ group.reason }}</p>
@@ -427,7 +434,6 @@ onBeforeUnmount(() => {
   .mb-print-root[data-print-invalid] .mb-print-sheet, .mb-print-root[data-print-invalid] .mb-print-blocked { display: none; }
   .mb-print-root[data-print-invalid] .mb-print-guard { display: block; }
   .mb-print-sheet h1, .mb-print-sheet h2, .mb-print-sheet thead { break-after: avoid; }
-  .mb-print-sheet .briefing-appendix { break-before: page; margin-top: 0; }
   .mb-print-sheet thead { display: table-header-group; }
   .mb-print-sheet tr { break-inside: avoid; }
   .mb-print-sheet p, .mb-print-sheet li { orphans: 3; widows: 3; }

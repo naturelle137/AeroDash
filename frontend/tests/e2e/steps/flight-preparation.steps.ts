@@ -347,8 +347,10 @@ Then('page one of the downloaded PDF does not state {string}', async ({ page: _p
   expect(pdfPageText(1)).not.toContain(text)
 })
 
-Then('the appendix of the downloaded PDF starts on page two', async ({ page: _page }) => {
-  expect(pdfPageText(2)).toMatch(/^ ?Appendix/)
+Then('the appendix of the downloaded PDF follows the decision view', async ({ page: _page }) => {
+  const text = [1, 2, 3].map(pdfPageText).join(' ')
+  expect(text.indexOf('Appendix')).toBeGreaterThan(text.indexOf('Runway'))
+  expect(text.indexOf('Current loading')).toBeGreaterThan(text.indexOf('Appendix'))
 })
 
 Then('the downloaded PDF does not state {string}', async ({ page: _page }, text: string) => {

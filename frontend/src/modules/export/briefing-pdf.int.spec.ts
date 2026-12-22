@@ -306,7 +306,7 @@ describe('Briefing Pack PDF download', () => {
     }
   })
 
-  it('puts the decision view alone on page one and the rest into an appendix of at most three pages in total', async () => {
+  it('opens with the decision view, follows it with the appendix and stays within three pages', async () => {
     const input = source()
     input.decision = [
       { id: 'load', title: 'Load', caption: [], rows: [{ id: 'tom', label: 'Takeoff mass', state: 'ok', value: '900.0 kg', limit: 'MTOM 1 000.0 kg', difference: '100.0 kg to spare' }] },
@@ -323,9 +323,9 @@ describe('Briefing Pack PDF download', () => {
     expect(pages.length).toBeLessThanOrEqual(3)
     const first = strip(pages[0]!)
     for (const expected of ['Load', 'Takeoff mass', 'MTOM 1 000.0 kg', 'FAILS: short by 30.0 kg', 'Enter the headwind component', 'Pilot in Command assumes full responsibility']) expect(first).toContain(strip(expected))
-    expect(first).not.toContain('Loadingenvelope')
-    expect(first).not.toContain('Appendix')
-    expect(strip(pages[1]!)).toMatch(/^Appendix/)
+    const all = strip(pages.join(' '))
+    expect(all.indexOf('Appendix')).toBeGreaterThan(all.indexOf(strip('Enter the headwind component')))
+    expect(all.indexOf('Currentloading')).toBeGreaterThan(all.indexOf('Appendix'))
     for (const content of [sheet, text]) {
       expect(content).not.toContain('Not entered')
       expect(content).not.toContain('[UNVERIFIED]')

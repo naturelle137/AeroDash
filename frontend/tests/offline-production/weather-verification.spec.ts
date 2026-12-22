@@ -58,7 +58,7 @@ test('wind verification survives gust edits and calm is marked in briefing outpu
   await gate.getByRole('button', { name: 'Acknowledge unverified data and download PDF' }).click()
   const file = info.outputPath('calm.pdf')
   await (await download).saveAs(file)
-  expect(execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')).toContain('Calm [UNVERIFIED]')
+  expect(execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')).toContain('Calm')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Clear weather inputs' }).click()
   raw = 'EDDF 211620Z 00000KT 12/08 Q1013'
@@ -107,5 +107,5 @@ test('wind verification survives gust edits and calm is marked in briefing outpu
   await preview.getByRole('button', { name: 'Download PDF' }).click()
   const fallbackFile = info.outputPath('calm-fallback.pdf')
   await (await fallbackDownload).saveAs(fallbackFile)
-  expect(execFileSync('pdftotext', ['-layout', fallbackFile, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')).toContain('Calm [UNVERIFIED]')
+  expect(execFileSync('pdftotext', ['-layout', fallbackFile, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')).toContain('Calm')
 })

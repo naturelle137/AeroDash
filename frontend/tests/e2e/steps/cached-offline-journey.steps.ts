@@ -82,7 +82,7 @@ Then('the briefing preview contains the offline preparation', async ({ page }) =
   await expect(preview.getByRole('row', { name: 'Takeoff 900.0 kg 1.000 m MTOM' })).toBeVisible()
   await expect(preview.getByRole('row', { name: 'Zero fuel 850.0 kg' })).toBeVisible()
   await expect(preview.locator('tr', { hasText: 'Trip fuel burned' })).toContainText('20.0 kg')
-  await expect(preview.locator('tr', { hasText: 'Estimated arrival mass' })).toContainText('880.0 kg')
+  await expect(preview.getByTestId('decision-view-print')).toContainText('880.0 kg')
   await expect(preview).toContainText('EDXX')
   await expect(preview).toContainText('220.0 m')
   await expect(preview).toContainText('400.0 m')

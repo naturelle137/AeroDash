@@ -234,7 +234,7 @@ The Briefing Pack preview, print and PDF shall state no overall flight status an
 
 ### REQ-DOC-039: Briefing page one is the decision view
 
-The Briefing Pack shall put the aircraft, the date, the Load, Fuel and Runway blocks of the decision view and one line on unverified data and Pilot in Command responsibility on page one, and start the appendix on page two.
+The Briefing Pack shall put the aircraft, the date, the Load, Fuel and Runway blocks of the decision view and one line on unverified data and Pilot in Command responsibility on page one, and continue with the appendix, so that a synthetic walk with one runway and a duration-and-consumption fuel plan takes at most three pages.
 
 **Status:** Implemented. Tests: `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/decision-view.feature`.
 
