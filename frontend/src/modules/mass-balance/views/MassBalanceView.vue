@@ -302,19 +302,23 @@ interface CardMeta {
 }
 
 const SHORT_CARD_TITLES: Record<string, string> = {
-  flight: 'Flight', aircraft: 'Plane', mb: 'M&B', fuel: 'Fuel', weather: 'WX', performance: 'Perf',
+  flight: 'Flight', aircraft: 'Plane', mb: 'Load', fuel: 'Fuel', weather: 'Cond', performance: 'T&L', summary: 'Sum',
 }
 
 const CARD_ORDER = computed<readonly CardMeta[]>(() => [
-  { id: 'flight', badge: '00', title: 'Flight' },
-  { id: 'aircraft', badge: '01', title: 'Aircraft' },
-  { id: 'mb', badge: '02', title: 'Mass & Balance' },
-  { id: 'fuel', badge: '03', title: energySectionTitle.value },
-  { id: 'weather', badge: '04', title: 'Weather' },
-  { id: 'performance', badge: '05', title: 'Performance' },
+  { id: 'flight', badge: '01', title: 'Flight' },
+  { id: 'aircraft', badge: '02', title: 'Aircraft' },
+  { id: 'mb', badge: '03', title: 'Load' },
+  { id: 'fuel', badge: '04', title: energySectionTitle.value },
+  { id: 'weather', badge: '05', title: 'Conditions' },
+  { id: 'performance', badge: '06', title: 'Takeoff & landing' },
+  { id: 'summary', badge: '07', title: 'Summary' },
   // `title` follows the electric/combustion discriminator so the sticky
   // strip chip reads "Energy & Endurance" on a Velis Electro profile.
 ])
+
+/** Section links in the pilot's order; the sticky strip and the link row share it. */
+const sectionLinks = computed(() => CARD_ORDER.value.filter(card => card.id !== 'summary' || store.aircraft).map(card => ({ id: `prep-card-${card.id}`, label: card.title })))
 
 /** Strip height in px — kept in sync with --prep-sticky-h (2.75rem @16px). */
 const STRIP_HEIGHT_PX = 44
@@ -690,7 +694,7 @@ const performanceContext = computed<PerformanceStepContext>(() => ({
   revision: JSON.stringify([store.stations, fuelPlanning.presentation.value.inputKey]),
   ready: fleetStore.fleetLoadState === 'READY' && !pendingSelection.value,
   notReadyReason: pendingSelection.value
-    ? 'Confirm or cancel the pending aircraft selection in section 01 first.'
+    ? 'Confirm or cancel the pending aircraft selection in the Aircraft section first.'
     : 'Load the fleet successfully before computing.',
   profile: mbSource.value.profile,
   category: store.activeCategory,
@@ -1526,8 +1530,6 @@ function onStartDemo(): void {
       </span>
     </div>
 
-    <DecisionView v-if="store.aircraft" :blocks="decisionBlocks" />
-
     <FlightPlansPanel
       v-if="plansAvailable && workspaces.active && !store.isDemoActive"
       :workspace-id="workspaces.active.id"
@@ -1565,9 +1567,13 @@ function onStartDemo(): void {
       </button>
     </div>
 
+    <nav class="prep-nav" aria-label="Flight Prep sections">
+      <a v-for="link in sectionLinks" :key="link.id" :href="`#${link.id}`">{{ link.label }}</a>
+    </nav>
+
     <section id="prep-card-flight" class="prep-card" aria-labelledby="prep-flight-title">
       <div class="prep-card__header">
-        <span class="prep-card__badge">00</span>
+        <span class="prep-card__badge">01</span>
         <h2 id="prep-flight-title" class="prep-card__title">Flight</h2>
       </div>
       <FlightSection />
@@ -1580,7 +1586,7 @@ function onStartDemo(): void {
       aria-label="Aircraft selection"
     >
       <div class="prep-card__header">
-        <span class="prep-card__badge">01</span>
+        <span class="prep-card__badge">02</span>
         <h2 class="prep-card__title">Aircraft</h2>
         <span v-if="aircraftLabel" class="aircraft-label">{{ aircraftLabel }}</span>
       </div>
@@ -1754,8 +1760,8 @@ function onStartDemo(): void {
       aria-label="Mass and Balance"
     >
       <div class="prep-card__header">
-        <span class="prep-card__badge">02</span>
-        <h2 class="prep-card__title">Mass &amp; Balance</h2>
+        <span class="prep-card__badge">03</span>
+        <h2 class="prep-card__title">Load</h2>
         <span v-if="viewModel.mbLocked" class="locked-badge" aria-label="Select an aircraft to unlock">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
             <rect x="2" y="6" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.2" />
@@ -1912,7 +1918,7 @@ function onStartDemo(): void {
       :aria-label="energySectionTitle"
     >
       <div class="prep-card__header">
-        <span class="prep-card__badge">03</span>
+        <span class="prep-card__badge">04</span>
         <h2 class="prep-card__title">{{ energySectionTitle }}</h2>
       </div>
       <ElectricEnergyCard v-if="isElectric" :planning="electricPlanning" />
@@ -1921,8 +1927,8 @@ function onStartDemo(): void {
 
     <section id="prep-card-weather" class="prep-card" aria-labelledby="prep-weather-title">
       <div class="prep-card__header">
-        <span class="prep-card__badge">04</span>
-        <h2 id="prep-weather-title" class="prep-card__title">Weather</h2>
+        <span class="prep-card__badge">05</span>
+        <h2 id="prep-weather-title" class="prep-card__title">Conditions</h2>
       </div>
       <section v-if="flightPlan.departure && (!flightPlan.local || flightPlan.alternate)" class="leg-heading" data-testid="conditions-departure">
         <h3>Departure conditions: {{ flightPlan.departure.runway.aerodrome }} runway {{ flightPlan.departure.runway.designator }}</h3>
@@ -1941,11 +1947,19 @@ function onStartDemo(): void {
     <!-- ═══ Performance ═══════════════════════════════════════════════════ -->
     <section id="prep-card-performance" class="prep-card" aria-labelledby="prep-performance-title">
       <div class="prep-card__header">
-        <span class="prep-card__badge">05</span>
-        <h2 id="prep-performance-title" class="prep-card__title">Performance</h2>
+        <span class="prep-card__badge">06</span>
+        <h2 id="prep-performance-title" class="prep-card__title">Takeoff &amp; landing</h2>
       </div>
       <p v-if="unavailableAssessments.includes('Wind limits')" data-testid="wind-limits-unavailable">Unavailable assessments: Wind limits. Enter the wind and the runway heading to compare the wind with the limits stored for this aircraft.</p>
       <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event" />
+    </section>
+
+    <section v-if="store.aircraft" id="prep-card-summary" class="prep-card" aria-labelledby="prep-summary-title">
+      <div class="prep-card__header">
+        <span class="prep-card__badge">07</span>
+        <h2 id="prep-summary-title" class="prep-card__title">Summary</h2>
+      </div>
+      <DecisionView :blocks="decisionBlocks" />
     </section>
 
     <!-- One closed area for trainer and rarely used tools; opens itself while a tool holds an entry or a notice. -->
@@ -2305,6 +2319,8 @@ function onStartDemo(): void {
   flex-wrap: wrap;
 }
 
+.prep-nav { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 0 var(--space-4); }
+.prep-nav a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--color-primary); text-decoration: underline; }
 .leg-heading h3, .leg-conditions h3 { margin: 0 0 .5rem; }
 .leg-conditions { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--color-border); display: grid; gap: .75rem; }
 .prep-card__badge {

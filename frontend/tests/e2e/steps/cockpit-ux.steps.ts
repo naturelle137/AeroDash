@@ -105,7 +105,7 @@ const SECTION_BUDGETS: Record<string, { fields: number; words: number }> = {
   'prep-card-mb': { fields: 6, words: 166 },
   'prep-card-fuel': { fields: 1, words: 32 },
   'prep-card-performance': { fields: 2, words: 147 },
-  'prep-card-weather': { fields: 9, words: 66 },
+  'prep-card-weather': { fields: 7, words: 66 },
 }
 
 Then('each Flight Prep section shows at most its budgeted fields and words', async ({ page, $testInfo }) => {
@@ -116,6 +116,7 @@ Then('each Flight Prep section shows at most its budgeted fields and words', asy
     expect.soft(measured[id].words, `${id} words`).toBeLessThanOrEqual(budget.words)
   }
   const weather = page.locator('#prep-card-weather')
+  await weather.locator('summary', { hasText: 'Retrieve METAR and TAF' }).click()
   const row = await Promise.all([weather.locator('#weather-icao'), weather.getByRole('button', { name: 'Check METAR', exact: true }), weather.getByRole('button', { name: 'Check TAF', exact: true })].map((control) => control.boundingBox()))
   expect(new Set(row.map((box) => Math.round(box!.y))).size, 'station field and both check buttons share one row').toBe(1)
   expect(row[2]!.x + row[2]!.width, 'station row fits the viewport').toBeLessThanOrEqual(page.viewportSize()!.width)

@@ -106,7 +106,7 @@ for (const [locale, helps] of [
       expect((await page.goto('/mass-balance'))?.fromServiceWorker()).toBe(true)
       const picker = page.getByLabel('Select aircraft', { exact: true })
       await picker.selectOption((await picker.locator('option').filter({ hasText: profile.registration }).first().getAttribute('value'))!)
-      const performance = page.getByRole('region', { name: 'Performance', exact: true })
+      const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
       await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
       await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
       await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')

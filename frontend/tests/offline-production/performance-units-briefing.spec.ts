@@ -32,7 +32,7 @@ test('selected temperature, altitude and mass units reach Performance and the Br
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   await fuel.getByLabel('Planning method').selectOption('direct')
   await fuel.getByLabel('Trip Fuel (kg)').fill('20')
-  const performance = page.getByRole('region', { name: 'Performance', exact: true })
+  const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')

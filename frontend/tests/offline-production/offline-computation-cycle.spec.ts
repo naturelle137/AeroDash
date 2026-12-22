@@ -57,7 +57,7 @@ test('cached app completes aircraft selection, Mass & Balance and Performance of
   await results.scrollIntoViewIfNeeded()
   await capture(page, info, 'offline-cycle-mb-within')
 
-  const performance = page.getByRole('region', { name: 'Performance', exact: true })
+  const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   const takeoff = performance.getByRole('group', { name: 'Takeoff raw distances' })
   const landing = performance.getByRole('group', { name: 'Landing raw distances' })
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
@@ -71,7 +71,7 @@ test('cached app completes aircraft selection, Mass & Balance and Performance of
   await expect(landing).toContainText('880.0 kg')
   await expect(landing.locator('dd')).toHaveText(['400.0 m', '500.0 m'])
 
-  const runway = performance.getByRole('form', { name: 'Manual runway', exact: true })
+  const runway = page.getByRole('form', { name: 'Manual runway', exact: true })
   await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
   await runway.getByLabel('Runway designator', { exact: true }).fill('09')
   await runway.getByLabel('TORA — takeoff run available', { exact: true }).fill('1000')

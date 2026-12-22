@@ -186,8 +186,8 @@ for (const theme of ['light', 'dark'] as const) {
       await fuel.screenshot({ path: `${OUT}/fuel-${theme}-${tag}.png`, scale: 'css' })
       if (theme === 'dark') await assertContrast(page, 'fuel')
 
-      const performance = page.getByRole('region', { name: 'Performance', exact: true })
-      const runway = performance.getByRole('form', { name: 'Manual runway', exact: true })
+      const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
+      const runway = page.getByRole('form', { name: 'Manual runway', exact: true })
       await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
       await runway.getByLabel('Runway designator', { exact: true }).fill('18')
       await runway.getByLabel('TORA — takeoff run available', { exact: true }).fill('1000')

@@ -427,7 +427,8 @@ it('keeps raw reports and pasted METAR collapsed while observation time, source 
   await view.get('#weather-icao').setValue('EDDF')
   await view.get('form').trigger('submit')
   await flushPromises()
-  const sections = view.findAll('details.advanced-section')
+  // The retrieval fold holds the station entry and so stays open; every fold below the report is closed.
+  const sections = view.findAll('details.advanced-section').filter(item => !item.text().startsWith('Retrieve METAR and TAF'))
   expect(sections.every(item => !(item.element as HTMLDetailsElement).open)).toBe(true)
   const hidden = sections.map(item => item.text()).join(' ')
   expect(hidden).toContain('EDDF 211620Z 17004KT 12/08 Q1013')

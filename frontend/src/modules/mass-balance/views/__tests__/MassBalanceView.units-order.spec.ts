@@ -84,15 +84,17 @@ function mountView(electric = false) {
 beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
 
 describe('Flight Preparation card order', () => {
-  it('places Fuel/Endurance before Performance in DOM and sticky navigation order', async () => {
+  it('follows the pilot order in the DOM, the link row and the sticky strip', async () => {
+    const order = ['flight', 'aircraft', 'mb', 'fuel', 'weather', 'performance'].map(id => `prep-card-${id}`)
     const view = mountView()
     await flushPromises()
     const cards = [...view.element.querySelectorAll('section[id^="prep-card-"]')].map(card => card.id)
-    expect(cards.indexOf('prep-card-fuel')).toBeGreaterThan(-1)
-    expect(cards.indexOf('prep-card-fuel')).toBeLessThan(cards.indexOf('prep-card-performance'))
-    const strips = [...view.element.querySelectorAll('.prep-sticky-strip__title')].map(title => title.textContent?.trim())
-    expect(strips.indexOf('Fuel & Endurance')).toBeGreaterThan(-1)
-    expect(strips.indexOf('Fuel & Endurance')).toBeLessThan(strips.indexOf('Performance'))
+    expect(cards.filter(id => order.includes(id))).toEqual(order)
+    const links = [...view.element.querySelectorAll('nav.prep-nav a')].map(link => link.getAttribute('href'))
+    expect(links.slice(0, order.length)).toEqual(order.map(id => `#${id}`))
+    expect([...view.element.querySelectorAll('nav.prep-nav a')].slice(0, order.length).map(link => link.textContent)).toEqual(['Flight', 'Aircraft', 'Load', 'Fuel & Endurance', 'Conditions', 'Takeoff & landing'])
+    const titles = [...view.element.querySelectorAll('.prep-card__title')].map(title => title.textContent?.trim())
+    expect(titles.slice(0, 6)).toEqual(['Flight', 'Aircraft', 'Load', 'Fuel & Endurance', 'Conditions', 'Takeoff & landing'])
     view.unmount()
   })
 })

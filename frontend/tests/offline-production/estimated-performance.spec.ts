@@ -23,7 +23,7 @@ test('estimated distances appear in the briefing online and offline', async ({ p
   await page.goto('/mass-balance')
   const picker = page.getByLabel('Select aircraft', { exact: true })
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
-  const perf = page.getByRole('region', { name: 'Performance', exact: true })
+  const perf = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   async function calculate() {
     await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
     await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
@@ -70,7 +70,7 @@ test('landing estimate and its source appear in the briefing', async ({ page }, 
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   await fuel.getByLabel('Planning method').selectOption('direct')
   await fuel.getByLabel('Trip Fuel (kg)').fill('0')
-  const perf = page.getByRole('region', { name: 'Performance', exact: true })
+  const perf = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
