@@ -273,18 +273,18 @@ if (!runway.loaded) runway.load()
           :aria-invalid="!!error('heading')" :aria-describedby="describedBy('heading')" />
       </div>
       <div class="field">
-        <label for="manual-runway-bearing-reference">Bearing reference</label>
+        <div class="help-head"><label for="manual-runway-bearing-reference">Bearing reference</label><InfoPopover term="windReference" /></div>
         <select id="manual-runway-bearing-reference" v-model="runway.draft.headingReference" :aria-invalid="!!error('headingReference')" :aria-describedby="describedBy('headingReference')">
           <option value="">Not stated</option><option value="magnetic">Magnetic</option><option value="true">True</option>
         </select>
       </div>
       <div class="field">
-        <label for="manual-runway-variation">Magnetic variation of this aerodrome (optional, °)</label>
+        <div class="help-head"><label for="manual-runway-variation">Magnetic variation of this aerodrome (optional, °)</label><InfoPopover term="magneticVariation" /></div>
         <input id="manual-runway-variation" v-model="runway.draft.variation" type="text" inputmode="decimal" autocomplete="off"
           :aria-invalid="!!error('variation')" :aria-describedby="describedBy('variation')" />
       </div>
       <div class="field">
-        <label for="manual-runway-variation-direction">Variation direction</label>
+        <div class="help-head"><label for="manual-runway-variation-direction">Variation direction</label><InfoPopover term="variationDirection" /></div>
         <select id="manual-runway-variation-direction" v-model="runway.draft.variationDirection" :aria-invalid="!!error('variationDirection')" :aria-describedby="describedBy('variationDirection')">
           <option value="">Select E or W</option><option value="E">East (E)</option><option value="W">West (W)</option>
         </select>
