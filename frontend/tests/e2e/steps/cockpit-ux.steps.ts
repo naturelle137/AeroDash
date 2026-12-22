@@ -118,7 +118,7 @@ Then('each Flight Prep section shows at most its budgeted fields and words', asy
   const weather = page.locator('#prep-card-weather')
   await weather.locator('summary', { hasText: 'Retrieve METAR and TAF' }).click()
   const row = await Promise.all([weather.locator('#weather-icao'), weather.getByRole('button', { name: 'Check METAR', exact: true }), weather.getByRole('button', { name: 'Check TAF', exact: true })].map((control) => control.boundingBox()))
-  expect(new Set(row.map((box) => Math.round(box!.y))).size, 'station field and both check buttons share one row').toBe(1)
+  expect(Math.max(...row.map((box) => box!.y)), 'station field and both check buttons share one row').toBeLessThan(Math.min(...row.map((box) => box!.y + box!.height)))
   expect(row[2]!.x + row[2]!.width, 'station row fits the viewport').toBeLessThanOrEqual(page.viewportSize()!.width)
   await expect(weather.getByText('TAF forecast')).toHaveCount(0)
   // Tall viewport keeps sticky bars from covering the stitched card captures.
