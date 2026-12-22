@@ -13,7 +13,7 @@ export type PohRuleKey = 'headwind' | 'tailwind' | 'uphill' | 'downhill' | `surf
 export type PohRuleRow = {
   percent: number
   perUnits: number
-  appliesTo: 'ground-roll' | 'total'
+  appliesTo: 'ground-roll' | 'total' | 'all'
   reference: string
 }
 

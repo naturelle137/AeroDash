@@ -122,6 +122,11 @@ describe('buildDecisionViewInput', () => {
     expect(block.takeoffRoll.status).toBe('missing')
     expect(block.takeoffDistance).toMatchObject({ status: 'ok', distanceM: 480 })
   })
+  it('withholds a roll left uncorrected by a penalty even beside an insufficient result, naming the aircraft profile', () => {
+    const block = blocks(applied('landing', true, { comparison: comparison('insufficient'), withheld: { rollOnly: true, correction: null, label: 'tailwind correction for the ground roll (aircraft profile)' } }))
+    expect(block.landingRoll).toMatchObject({ status: 'missing', input: { label: 'tailwind correction for the ground roll (aircraft profile)', anchor: 'prep-card-aircraft' } })
+    expect(block.landingDistance.status).toBe('ok')
+  })
   it('keeps an insufficient pair visible although the result is partial', () => {
     const block = blocks(applied('takeoff', true, { comparison: comparison('insufficient'), withheld: { rollOnly: false, correction: 'slope', label: 'slope correction' } }))
     expect(block.takeoffRoll.status).toBe('ok')

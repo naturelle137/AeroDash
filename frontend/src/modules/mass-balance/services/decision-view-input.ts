@@ -12,6 +12,7 @@ type Point = { readonly massKg: number; readonly armM: number; readonly momentKg
 const MB = 'prep-card-mb'
 const FUEL = 'prep-card-fuel'
 const PERFORMANCE = 'prep-card-performance'
+const AIRCRAFT = 'prep-card-aircraft'
 
 const input = (label: string, anchor: string): MissingInput => ({ label, anchor })
 const gone = (label: string, anchor: string) => ({ status: 'missing' as const, input: input(label, anchor) })
@@ -136,9 +137,9 @@ function distances(run: RunwayContext, operation: Operation): { roll: Distance; 
   const roll: Distance = { status: 'ok', distanceM: item.finalM.groundRoll }
   const over50: Distance = { status: 'ok', distanceM: item.finalM.distanceOver50ft }
   const held = item.withheld
+  if (held?.rollOnly) return { roll: gone(held.label, AIRCRAFT), over50 }
   // An insufficient pair stays visible: the omitted correction cannot make the shortfall disappear.
   if (!held || item.comparison.status === 'insufficient') return { roll, over50 }
-  if (held.rollOnly) return { roll: gone(held.label, PERFORMANCE), over50 }
   const anchor = held.correction === 'wind' ? `performance-${operation}-headwind` : held.correction === 'slope' ? `performance-${operation}-slope` : PERFORMANCE
   const missing = gone(held.label, anchor)
   return { roll: missing, over50: missing }

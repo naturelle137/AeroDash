@@ -264,18 +264,24 @@ export function presentCorrectedOperation(
   const pohMissing = poh ? [...new Set(poh.missing.map((item) => item.kind))] : []
   const missing = [...missingOther, ...pohMissing.filter((kind) => !missingOther.includes(kind))]
   // A total-distance rule leaves the ground roll uncorrected, which matters only where the roll is compared (TORA with a TODA).
-  const pohRollGap = poh !== null && poh.rollNotCorrectedBy.length > 0 && operation === 'takeoff' && available?.toda !== undefined
+  const rollWithheldBy = poh?.rollWithheldBy ?? []
+  const rollBenefitIgnored = poh?.rollBenefitIgnored ?? []
+  const pohRollGap = rollWithheldBy.length > 0 && operation === 'takeoff' && available?.toda !== undefined
+  const ruleNames = (rows: readonly { readonly name: string }[]) => [...new Set(rows.map((row) => row.name))]
   const omissionContext = { operation, headwindKt, slopePercent, surface: runway.surface }
   const notCreditedKinds = new Set<CorrectionKind>(result.notCredited.map((item) => item === 'headwind' ? 'wind' : 'slope'))
   const outcomes = [...missing.filter((kind) => !notCreditedKinds.has(kind)).map((kind) => [kind, classifyOmittedCorrection(kind, omissionContext)] as const), ...[...notCreditedKinds].map((kind) => [kind, 'conservative-omission' as const] as const)]
   const omissions = outcomes.filter(([, outcome]) => outcome !== 'applied')
   const blocking = omissions.find(([, outcome]) => outcome === 'blocking-omission')?.[0] ?? null
-  const uncredited = outcomes.filter(([, outcome]) => outcome === 'conservative-omission').map(([kind]) => UNCREDITED_LABEL[kind])
+  const uncredited = [
+    ...outcomes.filter(([, outcome]) => outcome === 'conservative-omission').map(([kind]) => UNCREDITED_LABEL[kind]),
+    ...ruleNames(rollBenefitIgnored).map((name) => `${name} not credited to the ground roll`),
+  ]
   const withheld = blocking !== null ? BLOCKING_HINT[blocking](headwindKt) : pohRollGap ? 'ground roll is not corrected by a total-distance POH rule, so the TORA check is unavailable' : null
   const withheldDetail = blocking !== null
     ? { rollOnly: false, correction: blocking, label: blocking === 'wind' ? (headwindKt < 0 ? 'tailwind correction' : 'wind correction') : `${blocking} correction` }
-    : pohRollGap ? { rollOnly: true, correction: null, label: 'ground roll correction' } : null
-  const partial = pilotSurface || pilotSlope || pilotWind || omissions.length > 0 || pohRollGap
+    : rollWithheldBy.length ? { rollOnly: true, correction: null, label: `${ruleNames(rollWithheldBy).join(' and ')} correction for the ground roll (aircraft profile)` } : null
+  const partial = pilotSurface || pilotSlope || pilotWind || omissions.length > 0 || rollWithheldBy.length > 0 || rollBenefitIgnored.length > 0
   const marker = ' ESTIMATED (CAA SSL 07)'
   const extrapolated = ' ESTIMATED — EXTRAPOLATED (+20 % penalty)'
   const markers = (rows: typeof group.distances) =>
@@ -287,7 +293,7 @@ export function presentCorrectedOperation(
   const slopeMarker = slopeFactor !== null ? ' [UNVERIFIED PILOT-ENTERED SLOPE FACTOR]' : slopeAddend !== null ? ' [UNVERIFIED PILOT-ENTERED SLOPE ADDEND]' : ''
   const cite = (refs: readonly string[]) => (refs.length ? ` [POH: ${refs.join('; ')}]` : '')
   const unique = (refs: readonly string[]) => [...new Set(refs)]
-  const pohRollMarker = poh ? cite(unique(poh.applied.filter((row) => row.appliesTo === 'ground-roll').map((row) => row.reference))) + (poh.rollNotCorrectedBy.length ? ` [not corrected for the total-distance rule ${poh.rollNotCorrectedBy.join('; ')}]` : '') : ''
+  const pohRollMarker = poh ? cite(unique(poh.applied.filter((row) => row.appliesTo !== 'total').map((row) => row.reference))) + (rollWithheldBy.length || rollBenefitIgnored.length ? ` [not corrected for the total-distance rule ${unique([...rollWithheldBy, ...rollBenefitIgnored].map((row) => row.reference)).join('; ')}]` : '') : ''
   const pohOver50Marker = poh ? cite(unique(poh.applied.map((row) => row.reference))) : ''
   const rollMarker = baseRollMarker + (estimating ? FSM_ESTIMATE_MARKER : '') + windMarker + surfaceMarker + slopeMarker + pohRollMarker
   const correctedOver50Marker = markers([roll, over50]) + (estimating ? FSM_ESTIMATE_MARKER : '') + windMarker + surfaceMarker + slopeMarker + pohOver50Marker
@@ -309,10 +315,11 @@ export function presentCorrectedOperation(
       : null,
     notes: [
       `Final value = corrected distance × safety factor ${formatFactorDown(factor)}, rounded up to whole metres.${manualFactor === null ? '' : ` The manual states ${manualFactor} as its in-service factor.`}`,
-      ...(poh ? [`Aircraft POH corrections from the verified profile (${sources.profile.pohVerification ? `verified by ${sources.profile.pohVerification.verifiedBy}, POH ${sources.profile.pohVerification.pohRevision}` : 'verified'}): ${poh.applied.length ? poh.applied.map((row) => `${row.label} ×${formatFactorDown(row.factor)} on ${row.appliesTo === 'total' ? 'the total distance' : 'the ground roll'} (${row.reference})`).join('; ') : 'no entered rule applies to the current conditions'}. Rules on the same distance combine multiplicatively; the POH order is not modelled. The pilot entered these values from the manual; AeroDash does not validate them. Check the applicable aircraft manual.`] : []),
+      ...(poh ? [`Aircraft POH corrections from the verified profile (${sources.profile.pohVerification ? `verified by ${sources.profile.pohVerification.verifiedBy}, POH ${sources.profile.pohVerification.pohRevision}` : 'verified'}): ${poh.applied.length ? poh.applied.map((row) => `${row.label} ×${formatFactorDown(row.factor)} on ${row.appliesTo === 'total' ? 'the total distance' : row.appliesTo === 'all' ? 'all distances' : 'the ground roll'} (${row.reference})`).join('; ') : 'no entered rule applies to the current conditions'}. Rules on the same distance combine multiplicatively; the POH order is not modelled. The pilot entered these values from the manual; AeroDash does not validate them. Check the applicable aircraft manual.`] : []),
       ...(poh ? poh.notCredited.map((item) => `${item === 'headwind' ? 'Headwind' : 'Favourable slope'} is not credited: the POH corrections state no ${item === 'headwind' ? 'headwind' : `${Number(inputs.slope) > 0 ? 'uphill' : 'downhill'} slope`} rule. ${item === 'headwind' ? `Wind component ${inputs.headwind} kt` : `Runway slope ${inputs.slope} %`} was not applied.`) : []),
       ...(poh ? poh.missing.map((item) => `${item.reason} It was not applied.`) : []),
-      ...(poh && poh.rollNotCorrectedBy.length ? [`The ground roll is not corrected by ${poh.rollNotCorrectedBy.join('; ')}: the POH states that rule on the total distance only.${pohRollGap ? ' The TORA check of the ground roll is therefore unavailable.' : ''}`] : []),
+      ...(rollWithheldBy.length ? [`The ground roll is not corrected by ${unique(rollWithheldBy.map((row) => row.reference)).join('; ')}: the POH states that ${ruleNames(rollWithheldBy).join(' and ')} rule on the total distance only. The ground roll is withheld; enter the rule for all distances in the aircraft profile if the POH applies it to the roll.${pohRollGap ? ' The TORA check of the ground roll is therefore unavailable.' : ''}`] : []),
+      ...(rollBenefitIgnored.length ? [`The ground roll is not credited with ${ruleNames(rollBenefitIgnored).join(' and ')} (${unique(rollBenefitIgnored.map((row) => row.reference)).join('; ')}): the POH states that rule on the total distance only, and a benefit is not assumed for the roll.`] : []),
       ...(estimating ? [FSM_DISCLOSURE] : []),
       ...(estimating && runway.surface.depthCm !== undefined && runway.surface.snowType !== undefined && fsm.some((row) => row.correction === 'surface') && isSnowCondition(runway.surface.type, runway.surface.condition)
         ? [`FSM 3/75 ${runway.surface.type === 'grass' ? 'rows 5a (grass): +20 % then' : 'row'} ${runway.surface.snowType === 'powder' ? '6c (powder snow, maximum 8 cm): +25 %' : '6b (normal / moist snow, maximum 5 cm): +50 %'} on the ground roll for the pilot-selected ${runway.surface.snowType === 'powder' ? 'powder' : 'normal / moist'} snow of ${runway.surface.depthCm} cm. Type and depth are not measured or validated by AeroDash.`] : []),
