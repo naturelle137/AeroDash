@@ -120,6 +120,7 @@ When('the METAR reports a gust at {string}', async ({ page, $testInfo }, width: 
 })
 
 When('the pilot overrides and clears the runway wind', async ({ page }) => {
+  await page.locator('#weather-wind-reference').selectOption('true')
   await page.locator('#wind-direction').fill('170')
   await page.locator('#wind-speed').fill('10')
   await expect(page.locator('[aria-label="Wind components"]')).toContainText('Headwind10.0 kt')

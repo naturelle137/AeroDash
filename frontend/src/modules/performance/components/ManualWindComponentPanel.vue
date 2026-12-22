@@ -159,7 +159,7 @@ const abs = (value: number) => Math.abs(value).toFixed(1)
         <p v-if="saved && !input.runwayHeading.trim()" class="hint" id="wind-runway-stored">Bearing reference: {{ saved.headingReference ?? 'not stated' }}; magnetic variation: {{ saved.magneticVariation ? `${saved.magneticVariation.degrees}° ${saved.magneticVariation.direction}` : 'not stated' }} (saved with {{ runwayHeading?.label }}).</p>
         <p v-else-if="input.runwayHeading.trim()" class="hint">A heading typed here has no stated reference.</p>
       </div>
-      <div v-if="!weatherOnPage" class="field">
+      <div v-if="!weatherOnPage || wind.source === 'manual'" class="field">
         <div class="help-head"><label for="wind-reference">Wind direction reference</label> <InfoPopover term="windReference" /></div>
         <select id="wind-reference" v-model="windReferenceModel" :disabled="retrieved">
           <option v-for="ref in (['not-stated', 'magnetic', 'true'] as const)" :key="ref" :value="ref">{{ REFERENCE_LABEL[ref] }}</option>
