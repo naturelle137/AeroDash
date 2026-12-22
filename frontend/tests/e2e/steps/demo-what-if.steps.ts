@@ -67,7 +67,6 @@ Then('the original unit preferences are restored', async ({ page }) => {
 
 const outputControls = (page: import('@playwright/test').Page) => [
   page.getByRole('button', { name: 'Briefing Pack', exact: true }),
-  page.getByText('Export and hand over', { exact: true }),
   page.getByRole('button', { name: 'Export preparation as JSON', exact: true }),
 ]
 

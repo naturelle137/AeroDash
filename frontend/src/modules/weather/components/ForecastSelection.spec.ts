@@ -855,33 +855,33 @@ describe('forecast QNH unit placement', () => {
   })
 })
 
-describe('flight time fold', () => {
-  const fold = (view: ReturnType<typeof mount>) => view.get('details.advanced-section').element as HTMLDetailsElement
-  it('is collapsed by default', () => {
+describe('forecast tool activity', () => {
+  const lastActive = (view: ReturnType<typeof mount>) => view.emitted<[boolean]>('active')!.at(-1)![0]
+  it('reports idle while it holds no entry', () => {
     const view = mount(ForecastSelection, { attachTo: document.body })
-    expect(fold(view).querySelector('summary')!.textContent).toContain('Forecast for flight time (optional)')
-    expect(fold(view).open).toBe(false)
+    expect(lastActive(view)).toBe(false)
+    expect([...view.element.querySelectorAll('details')].every(item => !item.open)).toBe(true)
     view.unmount()
   })
-  it('opens for an existing selection', async () => {
+  it('reports active for an existing selection', async () => {
     const view = mount(ForecastSelection, { attachTo: document.body })
     await view.get('input[type="text"]').setValue('Test airfield')
-    expect(fold(view).open).toBe(true)
+    expect(lastActive(view)).toBe(true)
     view.unmount()
   })
-  it('opens for an existing pilot entry', async () => {
+  it('reports active for an existing pilot entry and opens its fold', async () => {
     const view = mount(ForecastSelection, { attachTo: document.body })
     await view.findAll('label').find(item => item.text().includes('Forecast temperature ('))!.get('input').setValue('12')
-    expect(fold(view).open).toBe(true)
+    expect(lastActive(view)).toBe(true)
+    const entry = [...view.element.querySelectorAll('details')].find(item => item.querySelector('summary')!.textContent!.includes('Pilot-entered forecast values'))!
+    expect(entry.open).toBe(true)
     view.unmount()
   })
-  it.each(['Latitude', 'Longitude', 'Flight date and time in UTC', 'QNH source or validity time in UTC'])('stays open while %s holds an entry', async (name) => {
+  it.each(['Latitude', 'Longitude', 'Flight date and time in UTC', 'QNH source or validity time in UTC'])('reports active while %s holds an entry', async (name) => {
     const view = mount(ForecastSelection, { attachTo: document.body })
     const input = view.findAll('label').find(item => item.text().startsWith(name))!.get('input')
     await input.setValue(input.attributes('type') === 'datetime-local' ? '2030-01-01T12:00' : '50')
-    fold(view).open = false
-    await view.get('details.advanced-section').trigger('toggle')
-    expect(fold(view).open).toBe(true)
+    expect(lastActive(view)).toBe(true)
     view.unmount()
   })
 })

@@ -14,7 +14,7 @@ import type { WeatherField } from '../stores/weather-inputs.store'
 import { looksLikeThousands, normalizeDecimal, parseForecast, parseGlobalForecast } from '../forecast'
 
 defineProps<{ currentQnh?: string; currentQnhUnit?: string; station?: string }>()
-const emit = defineEmits<{ apply: [field: WeatherField, values: MetarValues, source: string]; selection: [value: { location: string; time: number; forecast: MetarValues } | null] }>()
+const emit = defineEmits<{ apply: [field: WeatherField, values: MetarValues, source: string]; selection: [value: { location: string; time: number; forecast: MetarValues } | null]; active: [value: boolean] }>()
 const phase = ref('departure')
 const location = ref('')
 const time = ref('')
@@ -237,6 +237,8 @@ const pilotEntryActive = computed(() => [temperature.value, direction.value, spe
 const qnhRecordActive = computed(() => !!qnhUtcTime.value || Object.values(qnhDrafts).some(d => [d.source, d.sourceTime, d.timeKind, d.validFrom, d.validTo].some(Boolean)))
 // Open whenever any inner fold holds an entry, so closing it cannot hide one.
 const forecastActive = computed(() => [location.value, time.value, flightUtcTime.value, latitude.value, longitude.value, forecast.value, globalForecast.value, pilotEntryActive.value, qnhRecordActive.value].some(Boolean))
+// Lets the closed More tools area open itself while any forecast entry exists.
+watch(forecastActive, active => emit('active', active), { immediate: true })
 function focusQnh(): void {
   const section = qnhInput.value?.closest('details')
   if (section) section.open = true
@@ -256,7 +258,7 @@ function apply(field: WeatherField): void {
 
 <template>
   <section class="forecast" aria-label="Time-specific forecast">
-    <AdvancedSection summary="Forecast for flight time (optional)" :active="forecastActive" stack>
+    <AdvancedSection flat summary="Forecast for flight time (optional)">
     <InputHelp :label="infoTerm('timeSpecificForecast').label">{{ infoTerm('timeSpecificForecast').explanation }}</InputHelp>
     <div class="fields">
       <label>Flight phase

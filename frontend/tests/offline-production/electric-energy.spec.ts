@@ -60,7 +60,7 @@ test('manual electric budget and briefing use current synthetic inputs (REQ-FE-0
   await expect(card.getByLabel('Average consumption (kW)')).toHaveValue('20')
   await expect(card.getByLabel('Planned trip duration (min)')).toHaveValue('60')
   await expect(card.getByLabel('Pilot-added reserve duration (min)')).toHaveValue('15')
-  await page.getByText('Export and hand over', { exact: true }).click()
+  await page.getByText('More tools', { exact: true }).click()
   const downloadPromise = page.waitForEvent('download')
   await saveHandover(page)
   const download = await downloadPromise
@@ -96,7 +96,7 @@ test('manual electric budget and briefing use current synthetic inputs (REQ-FE-0
   await page.reload()
   await expect(card.getByLabel('Current available energy (kWh)')).toHaveValue('1,200')
   await expect(card).toContainText('decimal separator or a thousands separator')
-  await page.getByText('Export and hand over', { exact: true }).click()
+  await page.getByText('More tools', { exact: true }).click()
   const ambiguousDownload = page.waitForEvent('download')
   await saveHandover(page)
   const ambiguousHandover = await readFile((await (await ambiguousDownload).path())!)

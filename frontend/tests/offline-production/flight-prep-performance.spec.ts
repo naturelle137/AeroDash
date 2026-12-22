@@ -290,8 +290,8 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await tank.fill('0'); await tank.blur(); await burn.fill('0');
   await expect(takeoff.locator('dd').first()).toContainText('120.0 m')
   await expect(takeoff).not.toContainText('capped at the documented')
-  await performance.getByRole('button', { name: 'Assess correction sources' }).click()
-  const sources = performance.getByRole('region', { name: 'Correction sources', exact: true })
+  await page.getByRole('button', { name: 'Assess correction sources' }).click()
+  const sources = page.getByRole('region', { name: 'Correction sources', exact: true })
   await expect(sources).toContainText('A source is identified for some corrections')
   await expect(sources).toContainText('Not available')
   await shot('source-assessment-offline')
