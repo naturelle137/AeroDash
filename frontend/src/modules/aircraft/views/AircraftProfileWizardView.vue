@@ -122,7 +122,7 @@
         <p class="step-intro">
           Enter or paste the takeoff and landing tables from your POH/AFM.
         </p>
-        <PerformanceTablesSection v-model="performanceDrafts" />
+        <PerformanceTablesSection v-model="performanceDrafts" v-model:climb="climbDraft" />
       </section>
 
       <!-- Step: Review & Save -->
@@ -187,9 +187,15 @@
 
           <div class="review-section">
             <h3>Performance Tables</h3>
-            <div v-if="!performanceEvaluation.profiles" class="review-empty">None entered.</div>
+            <div v-if="!performanceEvaluation.profiles && !climbEvaluation.climbPerformance" class="review-empty">None entered.</div>
             <div v-for="t in performanceEvaluation.profiles ?? []" :key="t.flightPhase" class="review-item">
               {{ t.flightPhase }} — {{ t.dataPoints.length }} points
+            </div>
+            <div v-if="climbEvaluation.climbPerformance" class="review-item">
+              Climb — {{ climbEvaluation.climbPerformance.dataPoints.length }} points
+            </div>
+            <div v-if="climbEvaluation.climbSpeed" class="review-item">
+              Climb speed — {{ climbEvaluation.climbSpeed.value }} {{ climbEvaluation.climbSpeed.unit }} {{ climbEvaluation.climbSpeed.basis }}
             </div>
           </div>
 
@@ -311,6 +317,7 @@ import BatteryPackSection from '../components/BatteryPackSection.vue'
 import WindLimitsSection from '../components/WindLimitsSection.vue'
 import PerformanceTablesSection from '../components/PerformanceTablesSection.vue'
 import { draftsFromProfiles, evaluateDrafts } from '../services/performance-table-entry'
+import { emptyClimbDraft, evaluateClimbDraft, isClimbDirty } from '../services/climb-table-entry'
 import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
 import { validPassengerProfile } from '../services/passenger-profile.validator'
 import { hasSourceUnitValues, sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
@@ -408,6 +415,8 @@ const loadPoints = ref<AircraftProfileLoadPoint[]>([])
 const windLimits = ref<AircraftProfileWindLimit[]>([])
 const performanceDrafts = ref(draftsFromProfiles(undefined))
 const performanceEvaluation = computed(() => evaluateDrafts(performanceDrafts.value))
+const climbDraft = ref(emptyClimbDraft())
+const climbEvaluation = computed(() => evaluateClimbDraft(climbDraft.value))
 const weighingEntries = ref<{ mode: 'cg' | 'moment'; unit: MomentUnit; moment: number | null; key: number; bemInvalid: boolean }[]>([])
 const stepIndicator = ref<HTMLElement | null>(null)
 // The mobile strip scrolls horizontally: keep the active step visible.
@@ -457,7 +466,8 @@ const isDirty = computed(() => {
     weighingReports.value.some((r) => r.bem > 0 || (Number.isFinite(r.emptyCg) && r.emptyCg !== 0)) ||
     loadPoints.value.length > 0 ||
     passengerProfiles.value.length > 0 ||
-    Object.values(performanceDrafts.value).some((d) => d.dirty)
+    Object.values(performanceDrafts.value).some((d) => d.dirty) ||
+    isClimbDirty(climbDraft.value)
   )
 })
 
@@ -533,7 +543,7 @@ function isStepValid(id: StepId): boolean {
     case 'wind-limits':
       return true
     case 'performance':
-      return !performanceEvaluation.value.blocked
+      return !performanceEvaluation.value.blocked && !climbEvaluation.value.blocked
     case 'battery-pack':
       return batteryPackValid.value
     case 'review':
@@ -581,6 +591,7 @@ const canSave = computed(
     weighingValid.value &&
     loadStationsValid.value &&
     !performanceEvaluation.value.blocked &&
+    !climbEvaluation.value.blocked &&
     (!isElectric.value || batteryPackValid.value),
 )
 
@@ -792,6 +803,8 @@ async function persistProfile(): Promise<AircraftProfile | null> {
       loadPoints: normalizedLoadPoints,
       windLimits: windLimits.value,
       ...(performanceEvaluation.value.profiles ? { performanceProfiles: performanceEvaluation.value.profiles } : {}),
+      ...(climbEvaluation.value.climbPerformance ? { climbPerformance: climbEvaluation.value.climbPerformance } : {}),
+      ...(climbEvaluation.value.climbSpeed ? { climbSpeed: climbEvaluation.value.climbSpeed } : {}),
       passengerProfiles: passengerProfiles.value,
       powertrain: identityFields.value.powertrain,
       ...(isElectric.value ? { batteryPack: { ...batteryPack.value } } : {}),

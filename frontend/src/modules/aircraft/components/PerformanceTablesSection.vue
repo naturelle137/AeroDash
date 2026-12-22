@@ -3,7 +3,7 @@
     <p class="section-intro">
       Enter the performance tables of your aircraft's POH/AFM. AeroDash supplies no values: copy
       each table exactly as printed, declare its units, and compare the rendered table with the manual.
-      This step is optional; without tables, Flight Prep cannot calculate distances.
+      This step is optional; without tables, Flight Prep cannot calculate distances, and without the climb table it cannot estimate the height at obstacles.
       Editing a verified profile returns it to Draft; verify it again with your initials and POH revision.
     </p>
 
@@ -96,18 +96,22 @@
 
       <button v-if="!isGridDraftEmpty(modelValue[p.phase])" type="button" class="btn-small" @click="clearTable(p.phase)">Clear {{ p.short }} table</button>
     </details>
+
+    <ClimbTableSection :model-value="climb" :start-open="climbStartOpen" @update:model-value="emit('update:climb', $event)" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
+import ClimbTableSection from './ClimbTableSection.vue'
+import type { ClimbDraft } from '../services/climb-table-entry'
 import {
   PERFORMANCE_PHASES, applyPastedGrid, emptyGridDraft, evaluateDrafts, isGridDraftEmpty, parsePastedGrid, resizeGrid,
   type PerformanceDrafts, type PerformanceGridDraft, type PerformancePhase, type PerformanceUnits,
 } from '../services/performance-table-entry'
 
-const props = defineProps<{ modelValue: PerformanceDrafts }>()
-const emit = defineEmits<{ (e: 'update:modelValue', value: PerformanceDrafts): void }>()
+const props = defineProps<{ modelValue: PerformanceDrafts; climb: ClimbDraft; climbStartOpen?: boolean }>()
+const emit = defineEmits<{ (e: 'update:modelValue', value: PerformanceDrafts): void; (e: 'update:climb', value: ClimbDraft): void }>()
 
 type AxisKey = 'masses' | 'altitudes' | 'temperatures'
 const UNIT_FIELDS: readonly { key: keyof PerformanceUnits; label: string; options: readonly string[] }[] = [
