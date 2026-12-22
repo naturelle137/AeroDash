@@ -230,6 +230,45 @@ export const PerformanceProfileSchema = z.strictObject({
   dataPoints: z.array(PerformanceDataPointSchema).max(1000),
 })
 
+/**
+ * The POH climb table: rate of climb by pressure altitude and temperature, optionally by mass. A
+ * table either states a mass on every row or on none; a regular grid is checked where it is used.
+ * Kept apart from the distance phases because its value is a rate, not a distance.
+ */
+export const CLIMB_RATE_UNITS = ['ft/min', 'm/s'] as const
+export const ClimbPerformanceSchema = z.strictObject({
+  sourceUnits: z.strictObject({
+    mass: z.enum(['kg', 'lb']).optional(),
+    pressureAltitude: z.enum(['ft', 'm']),
+    temperature: z.enum(['°C', '°F']),
+    rateOfClimb: z.enum(CLIMB_RATE_UNITS),
+  }),
+  /** Page or section of the manual the table was copied from. */
+  sourceReference: z.string().trim().min(1).max(500),
+  dataPoints: z.array(z.strictObject({
+    rateOfClimb: finiteNum().positive().max(10_000),
+    pressureAltitude: finiteNum(),
+    temperature: finiteNum(),
+    mass: finiteMass().positive().optional(),
+  })).min(1).max(1000),
+}).superRefine((data, ctx) => {
+  const withMass = data.dataPoints.filter((p) => p.mass !== undefined).length
+  if (withMass !== 0 && withMass !== data.dataPoints.length) ctx.addIssue({ code: 'custom', message: 'CLIMB_MASS_ON_SOME_ROWS', path: ['dataPoints'] })
+  if ((withMass > 0) !== (data.sourceUnits.mass !== undefined)) ctx.addIssue({ code: 'custom', message: 'CLIMB_MASS_UNIT_MISMATCH', path: ['sourceUnits', 'mass'] })
+  const axis = (pick: (p: (typeof data.dataPoints)[number]) => number | undefined) => new Set(data.dataPoints.map(pick)).size
+  const cells = axis((p) => p.pressureAltitude) * axis((p) => p.temperature) * axis((p) => p.mass ?? 0)
+  const distinct = new Set(data.dataPoints.map((p) => `${p.pressureAltitude}|${p.temperature}|${p.mass ?? 0}`)).size
+  if (cells !== data.dataPoints.length || distinct !== data.dataPoints.length) ctx.addIssue({ code: 'custom', message: 'CLIMB_NOT_A_REGULAR_GRID', path: ['dataPoints'] })
+})
+
+/** The speed the POH climb table is flown at; indicated or calibrated, never true airspeed. */
+export const ClimbSpeedSchema = z.strictObject({
+  value: finiteNum().positive().max(1000),
+  unit: z.enum(['kt', 'km/h', 'mph']),
+  basis: z.enum(['IAS', 'CAS']),
+  reference: z.string().trim().min(1).max(200),
+})
+
 // Verification provenance — the human sign-off recorded when a Draft profile is
 // promoted to Verified (REQ-AC-007, H-011). It binds the "Verified" status to
 // *who* attested the data, *which POH revision* they checked it against, and
@@ -293,7 +332,7 @@ export const StoredAircraftProfileSchema = z
       ])
       .default('draft'),
     // M3: Schema version for structured migration safety
-    schemaVersion: z.number().int().positive().finite().default(4),
+    schemaVersion: z.number().int().positive().finite().default(5),
     // v0.4: Verification provenance (REQ-AC-007, H-011). Present only on a
     // Verified snapshot recorded via the sign-off flow; legacy/imported Verified
     // profiles and all Drafts omit it. Optional so pre-provenance Verified
@@ -317,6 +356,9 @@ export const StoredAircraftProfileSchema = z
     checklistScaffold: z.array(ChecklistScaffoldItemSchema).optional(),
     // M4: Performance profiles fully typed (REQ-AD-008, REQ-AD-009)
     performanceProfiles: z.array(PerformanceProfileSchema).optional(),
+    // The POH climb table and the speed it is flown at; both are needed for an obstacle height estimate.
+    climbPerformance: ClimbPerformanceSchema.optional(),
+    climbSpeed: ClimbSpeedSchema.optional(),
     // M3.5: Powertrain discriminator (REQ-AD-020). Legacy combustion-only
     // profiles omit this field and default to 'combustion' on parse, so
     // IndexedDB records persisted before electric support remain valid
@@ -439,6 +481,8 @@ export type AircraftProfilePassengerProfile = z.infer<typeof PassengerProfileSch
 export type AircraftProfileChecklistScaffoldItem = z.infer<typeof ChecklistScaffoldItemSchema>
 // M4 types
 export type AircraftProfilePerformanceProfile = z.infer<typeof PerformanceProfileSchema>
+export type AircraftProfileClimbPerformance = z.infer<typeof ClimbPerformanceSchema>
+export type AircraftProfileClimbSpeed = z.infer<typeof ClimbSpeedSchema>
 export type AircraftProfilePerformanceDataPoint = z.infer<typeof PerformanceDataPointSchema>
 // M3.5 types — powertrain discriminator + battery pack
 export type AircraftProfilePowertrain = z.infer<typeof AircraftProfileSchema>['powertrain']

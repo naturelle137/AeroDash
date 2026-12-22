@@ -21,7 +21,8 @@ import { useLocale } from '@/shared/i18n/locale'
 import { notificationText } from '@/shared/i18n/notification-text'
 import { localizeCoreText } from '../services/core-text'
 import { defaultSafetyFactors, emptyCorrectionInputs, presentCorrectedOperation } from '../services/corrected-distances'
-import { assessObstacle, describeGradient, describeObstacle, describeRunwayObstacle, describeRunwayObstacleGradient, emptyObstacleInput, obstacleDistanceBasis, obstacleRowLabels, unverifiedObstacleNotification, obstacleConstraintLabel, obstacleGradientLabel } from '../services/obstacle-constraint'
+import { assessObstacle, describeObstacle, describeRunwayObstacle, emptyObstacleInput, obstacleDistanceBasis, obstacleRowLabel } from '../services/obstacle-constraint'
+import type { TakeoffClimbConditions } from '../services/obstacle-climb'
 import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
 import { availableDistancesM, legPlace, resolveDestinationLeg, type DestinationLeg } from '../services/destination-leg'
 import { rejectedPerformanceEntries } from '../services/performance-input-validation'
@@ -155,10 +156,19 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (!declared?.obstacles) return []
     const basis = obstacleDistanceBasis(declared)
     return declared.obstacles.map((item, index) => ({
-      id: item.id, raw: item, description: item.description, labels: obstacleRowLabels(index),
-      text: describeRunwayObstacle(item, basis), gradient: describeRunwayObstacleGradient(item, declared.fieldElevation),
+      id: item.id, raw: item, description: item.description, label: obstacleRowLabel(index),
+      text: describeRunwayObstacle(item, basis),
     }))
   })
+  /** The takeoff mass, conditions and wind component of the distance calculation; null until all are known. */
+  const takeoffClimbConditions = computed<TakeoffClimbConditions | null>(() => {
+    const assessment = current.value?.assessment
+    const { takeoff } = ctx.value
+    if (assessment?.status !== 'assessed' || takeoff.status !== 'ready') return null
+    const headwindKt = parseLookupNumber(effectiveHeadwind('takeoff'))
+    return headwindKt === null ? null : { massKg: takeoff.massKg, ...assessment.conditions, headwindKt }
+  })
+
   /** The earlier per-flight entry stays as one row until it is saved to the runway or removed. */
   const legacyObstacle = computed(() => obstacleAssessment.value.status === 'none' ? null : { assessment: obstacleAssessment.value, text: describeObstacle(obstacleAssessment.value) })
   function removeLegacyObstacle(): void { obstacle.height = ''; obstacle.distance = '' }
@@ -410,11 +420,9 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
             { label: translate('perf.in.safetyFactor', { op }), value: safetyFactors[operation].preset === 'custom' ? translate('perf.in.customFactor', { value: safetyFactors[operation].custom.trim() || translate('perf.in.customNotEntered') }) : safetyFactors[operation].preset },
           ]
         }),
-        ...runwayObstacles.value.flatMap((item) => [{ label: item.labels.obstacle, value: item.text }, { label: item.labels.gradient, value: item.gradient }]),
-        ...(legacyObstacle.value || !runwayObstacles.value.length ? [{ label: obstacleConstraintLabel(), value: describeObstacle(obstacleAssessment.value) }] : []),
-        ...(obstacleAssessment.value.status === 'active' ? [{ label: obstacleGradientLabel(), value: describeGradient(obstacleAssessment.value) }] : []),
+        ...runwayObstacles.value.map((item) => ({ label: item.label, value: item.text })),
+        ...(legacyObstacle.value || !runwayObstacles.value.length ? [{ label: translate('perf.obstacle.rowConstraint'), value: describeObstacle(obstacleAssessment.value) }] : []),
       ],
-      notifications: unverifiedObstacleNotification([...runwayObstacles.value.map((item) => item.description), ...(obstacleAssessment.value.status === 'active' ? [describeObstacle(obstacleAssessment.value)] : [])]),
       obstacleActive: runwayObstacles.value.length > 0 || obstacleAssessment.value.status === 'active',
       aircraft: profile ? { registration: profile.registration, model: `${profile.manufacturer} ${profile.model}`, category } : null,
       takeoff,
@@ -460,6 +468,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const aircraftId = computed(() => ctx.value.profile?.id ?? null)
 
-  return { aircraftId, destinationLeg, destinationUnset, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, windDescription, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts }
+  return { aircraftId, destinationLeg, destinationUnset, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, windDescription, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts, takeoffClimbConditions }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>

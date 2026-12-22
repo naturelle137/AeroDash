@@ -26,6 +26,10 @@ export const massBalanceParts = defineMessages({
     // Decision view
     'mbp.decision.title': 'Decision view',
     'mbp.decision.fails': 'FAILS: ',
+    'mbp.decision.obstacle.label': '{description} {height} at {past} past {basis} end',
+    'mbp.decision.obstacle.withinTod': 'inside the takeoff distance to 50 ft: no height estimate',
+    'mbp.decision.obstacle.estimate': 'aircraft ≈ {aircraft} (ESTIMATED) · obstacle {obstacle} · {margin}',
+    'mbp.decision.obstacle.notAbove': '{text}: not above the obstacle',
     'mbp.decision.note': 'Unverified data: values come from pilot entries, the aircraft profile and the saved runway. Check them against authoritative sources.',
     'mbp.decision.block.load': 'Load',
     'mbp.decision.block.fuel': 'Fuel',
@@ -183,6 +187,10 @@ export const massBalanceParts = defineMessages({
 
     'mbp.decision.title': 'Entscheidungsansicht',
     'mbp.decision.fails': 'NICHT ERFÜLLT: ',
+    'mbp.decision.obstacle.label': '{description} {height} in {past} hinter dem {basis}-Ende',
+    'mbp.decision.obstacle.withinTod': 'innerhalb der Startstrecke bis 15 m (50 ft): keine Höhenschätzung',
+    'mbp.decision.obstacle.estimate': 'Flugzeug ≈ {aircraft} (GESCHÄTZT) · Hindernis {obstacle} · {margin}',
+    'mbp.decision.obstacle.notAbove': '{text}: nicht über dem Hindernis',
     'mbp.decision.note': 'Nicht verifizierte Daten: Die Werte stammen aus Eingaben des Piloten, dem Flugzeugprofil und der gespeicherten Bahn. Mit maßgeblichen Quellen abgleichen.',
     'mbp.decision.block.load': 'Beladung',
     'mbp.decision.block.fuel': 'Kraftstoff',

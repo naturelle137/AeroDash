@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { invalidInputViolation } from '@/core/logic/performance.safety-factor'
 import { useLocale } from '@/shared/i18n/locale'
-import { notificationText } from '@/shared/i18n/notification-text'
+import { keyed, notificationText } from '@/shared/i18n/notification-text'
 import { translate } from '@/shared/i18n/translate'
 import type { MessageKey } from '@/shared/i18n/catalogue'
 import UnitPreferencesFieldset from './components/UnitPreferencesFieldset.vue'
@@ -11,7 +11,7 @@ import PerformanceTableBounds from './components/PerformanceTableBounds.vue'
 import { compareWithRunway, comparisonLine } from './services/corrected-distances'
 import { coreTextKey, localizeCoreText } from './services/core-text'
 import { conditionLabel, reasonMessage, OPERATION_LABELS } from './services/correction-source-messages'
-import { describeObstacle, isObstacleRowLabel, obstacleRowLabels, unverifiedObstacleNotification } from './services/obstacle-constraint'
+import { describeObstacle, obstacleRowLabel } from './services/obstacle-constraint'
 import { flightPrepMassSources } from './services/flight-prep-masses'
 import { formatNumber } from './services/performance-presentation'
 import { massSourceFromText } from './services/poh-inspection'
@@ -71,19 +71,18 @@ describe('Performance in German', () => {
     expect(conditionLabel('standing-water')).toBe('Stehendes Wasser')
     expect(reasonMessage({ code: 'range-undefined' } as never)).toBe('Die Quelle nennt keinen gültigen Bereich für diese Korrektur.')
     expect(describeObstacle({ status: 'active', height: 50, heightUnit: 'ft', distance: 300, distanceUnit: 'm' })).toContain('über der Piste')
-    expect(isObstacleRowLabel(obstacleRowLabels(0).obstacle)).toBe(true)
+    expect(obstacleRowLabel(1)).toBe('Ungeprüftes Hindernis 2')
     setLocale('en')
-    expect(isObstacleRowLabel('Ungeprüftes Hindernis 2')).toBe(true)
-    expect(isObstacleRowLabel('Something else')).toBe(false)
+    expect(obstacleRowLabel(1)).toBe('Unverified obstacle 2')
   })
 
   it('re-renders a keyed notification in the chosen language while its source text stays English', () => {
-    const [note] = unverifiedObstacleNotification(['Mast'])
-    expect(note!.message).toBe('Unverified obstacle data in use (Mast). Clearance is not calculated or verified.')
-    expect(notificationText(note!)).toBe(note!.message)
+    const note = { id: 'X', severity: 'WARNING' as const, persistent: false, dismissible: true, ...keyed('perf.pa.noticeEdited') }
+    expect(note.message).toContain('copied field elevation was removed')
+    expect(notificationText(note)).toBe(note.message)
     setLocale('de')
-    expect(notificationText(note!)).toBe('Ungeprüfte Hindernisdaten in Verwendung (Mast). Die Hindernisfreiheit wird weder berechnet noch geprüft.')
-    expect(note!.message).toContain('Unverified obstacle data')
+    expect(notificationText(note)).toContain('Platzhöhe entfernt')
+    expect(note.message).toContain('copied field elevation')
   })
 
   it('renders core sentences from the catalogue and keeps unknown text', () => {

@@ -3,7 +3,6 @@ import {
   createManualRunwayRecord, draftFromManualRunway, MANUAL_RUNWAY_RECORD_VERSION, recoverManualRunwayRecord, sameManualRunway,
   validateManualRunway, validateObstacleDrafts, type ManualRunway, type ObstacleDraft,
 } from './manual-runway'
-import { runwayObstacleGradient } from './obstacle-gradient'
 
 // Synthetic runway and obstacles; not a real aerodrome or published declaration.
 const row = (patch: Partial<ObstacleDraft> = {}): ObstacleDraft => ({
@@ -80,15 +79,5 @@ describe('runway obstacles', () => {
     expect(at([{ ...good[0], distance: { value: null, unit: 'm' } }]).status).toBe('corrupt')
     expect(at([good[0], good[0]]).status).toBe('corrupt')
     expect(at([]).status).toBe('corrupt')
-  })
-
-  it('computes the gradient from the declared reference', () => {
-    const [tree, mast] = withObstacles().obstacles!
-    // 50 ft over 600 m
-    expect(runwayObstacleGradient(tree!, base.fieldElevation)).toBeCloseTo(50 * 0.3048 / 600 * 100, 6)
-    // 400 ft AMSL minus 100 ft elevation = 300 ft over 1200 m
-    expect(runwayObstacleGradient(mast!, base.fieldElevation)).toBeCloseTo(300 * 0.3048 / 1200 * 100, 6)
-    expect(runwayObstacleGradient(mast!, { value: 400, unit: 'ft' })).toBeNull()
-    expect(runwayObstacleGradient(mast!, { value: 200, unit: 'm' })).toBeNull()
   })
 })

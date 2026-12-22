@@ -2,6 +2,7 @@ import type { EnvelopePoint } from '@/core/domain/aircraft.types'
 import type { MathCoreResult } from '@/core/domain/mass-balance.math-types'
 import type { Answer, DecisionViewInput, MissingInput, RunwayInput } from '@/core/logic/decision-view'
 import { envelopeLimitsAtMass } from '@/core/logic/mb.envelope'
+import { obstacleClimbInputs, type ObstacleClimbContext, type TakeoffClimbConditions } from '@/modules/performance/services/obstacle-climb'
 import type { CorrectedOperationPresentation } from '@/modules/performance/services/corrected-distances'
 import type { MassSource } from '@/modules/performance/services/poh-inspection'
 
@@ -45,6 +46,15 @@ export interface RunwayContext {
     readonly slope: Record<Operation, string>
   }
   readonly masses: Record<Operation, MassSource>
+  /** The saved runway's obstacles and what their climb estimate needs; absent when the runway has none. */
+  readonly climb?: {
+    readonly obstacles: ObstacleClimbContext['obstacles']
+    readonly fieldElevation: ObstacleClimbContext['fieldElevation']
+    readonly profile: ObstacleClimbContext['profile']
+    readonly profileId?: string
+    /** The takeoff conditions of the distance calculation; null while they are incomplete. */
+    readonly conditions: TakeoffClimbConditions | null
+  }
 }
 
 export interface DecisionContext {
@@ -152,10 +162,18 @@ function runwayInput(run: RunwayContext): RunwayInput {
   const lda = (): Answer<{ distanceM: number }> => !run.destination ? available('lda')
     : run.destination.unset ? gone('destination aerodrome', 'flight-destination')
     : run.destination.ldaM === null ? gone('LDA of the destination runway', PERFORMANCE) : { status: 'ok', distanceM: run.destination.ldaM }
+  const climb = run.climb
+  const basisLength = (): Answer<{ distanceM: number }> => available('tora').status === 'ok'
+    ? { status: 'ok', distanceM: run.availableM!.toda ?? run.availableM!.tora } : available('tora')
   return {
     id: run.id,
     title: run.title,
     caption: [...run.caption, ...runwayNotes(run)],
+    obstacles: climb?.obstacles.length ? obstacleClimbInputs({
+      obstacles: climb.obstacles, fieldElevation: climb.fieldElevation, basis: run.availableM?.toda === undefined ? 'TORA' : 'TODA',
+      basisLengthM: basisLength(), takeoffDistance: takeoff.over50, profile: climb.profile,
+      conditions: climb.conditions ? { status: 'ok', conditions: climb.conditions } : gone('takeoff conditions', PERFORMANCE),
+    }, climb.profileId) : [],
     takeoffRoll: takeoff.roll,
     takeoffDistance: takeoff.over50,
     landingDistance: landing.over50,

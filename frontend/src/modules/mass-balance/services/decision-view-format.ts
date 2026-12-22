@@ -111,6 +111,20 @@ const MISSING_INPUTS: Readonly<Record<string, MessageKey>> = {
 const lookup = (table: Readonly<Record<string, MessageKey>>, text: string): string => (table[text] ? translate(table[text]) : text)
 
 function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
+  if (row.kind === 'obstacle') {
+    const { outcome } = row
+    const unit = units.runwayDistance
+    const label = translate('mbp.decision.obstacle.label', {
+      description: row.description, height: distanceText(row.obstacleHeightM, unit, 'up'), past: distanceText(row.pastEndM, unit, 'down'), basis: row.basis,
+    })
+    if (outcome.kind === 'missing') return { id: row.id, label, state: 'missing', input: outcome.input, text: translate('mbp.decision.missing', { input: lookup(MISSING_INPUTS, outcome.input.label) }) }
+    if (outcome.kind === 'within-tod') return { id: row.id, label, state: 'statement-failing', text: translate('mbp.decision.obstacle.withinTod') }
+    // The aircraft's height rounds down and the obstacle's up, so a rounded row never reads better than the exact one.
+    const margin = snap(outcome.marginM)
+    const shown = outcome.above ? `+${distanceText(margin, unit, 'down')}` : `−${distanceText(-margin, unit, 'up')}`
+    const text = translate('mbp.decision.obstacle.estimate', { aircraft: distanceText(outcome.aircraftHeightM, unit, 'down'), obstacle: distanceText(row.obstacleHeightM, unit, 'up'), margin: shown })
+    return { id: row.id, label, state: outcome.above ? 'statement-ok' : 'statement-failing', text: outcome.above ? text : translate('mbp.decision.obstacle.notAbove', { text }) }
+  }
   const labelKey = ROW_LABELS[row.id]
   const label = labelKey ? translate(labelKey) : row.label
   switch (row.kind) {

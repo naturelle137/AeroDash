@@ -302,8 +302,8 @@ export const INFO_TERMS = {
     de: { label: 'Leistungskorrekturen', explanation: 'Ein Multiplikator skaliert eine Strecke; eine additive Korrektur verändert sie um die eingegebenen Meter. Anwendbare Wind-, Oberflächen- und Neigungskorrekturen sowie deren Reihenfolge dem Flughandbuch entnehmen. Eingegebene Quelle und Anwendbarkeit werden nicht geprüft.' },
   },
   obstacle: {
-    en: { label: 'Obstacle geometry', explanation: 'Enter obstacle height above the runway and horizontal distance. The geometric gradient does not check obstacle clearance.' },
-    de: { label: 'Hindernisgeometrie', explanation: 'Hindernishöhe über der Bahn und horizontalen Abstand eingeben. Die geometrische Steigung prüft keine Hindernisfreiheit.' },
+    en: { label: 'Obstacle geometry', explanation: 'Obstacles are saved with the runway: height above the runway or sea level and distance beyond the end of TODA. The decision view estimates the aircraft\'s height at each from the aircraft profile\'s POH climb table; the estimate is not a clearance check.' },
+    de: { label: 'Hindernisgeometrie', explanation: 'Hindernisse werden mit der Bahn gespeichert: Höhe über Bahn oder Meer und Abstand hinter dem Ende der TODA. Die Entscheidungsansicht schätzt die Flughöhe an jedem Hindernis aus der POH-Steigflugtabelle des Flugzeugprofils; die Schätzung ist keine Freigabeprüfung.' },
   },
   consumption: {
     en: { label: 'Average consumption', explanation: 'The planned fuel used per hour in kg, lb, L or US gal. Litres and US gallons use the fuel density and are unavailable if it is unknown or differs between tanks. The calculation assumes this rate remains constant throughout the trip.' },

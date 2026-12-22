@@ -65,13 +65,6 @@ Then('the warning {string} is not displayed', async ({ page }, subject: string) 
   await expect(dismissControl(page, subject)).toHaveCount(0)
 })
 
-Then('the unverified obstacle warning stays at the obstacle entry without a dismiss control', async ({ page, $testInfo }) => {
-  const indicator = page.getByRole('group', { name: 'Climb-out obstacles (unverified)' }).locator('[data-notification="WARN-PF-001"]')
-  await expect(indicator).toContainText('WARNING · WARN-PF-001')
-  await expect(indicator.getByRole('button')).toHaveCount(0)
-  await capture(page, $testInfo, indicator, 'WARN-PF-001')
-})
-
 async function capture(page: Page, testInfo: TestInfo, target: Locator, code: string) {
   await target.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const name = `${code}-${page.viewportSize()!.width}`
