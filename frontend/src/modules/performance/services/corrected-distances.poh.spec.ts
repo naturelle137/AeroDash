@@ -8,7 +8,7 @@ import { usePerformanceStep, type PerformanceStepContext } from '../composables/
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 
 // Synthetic corrections; wiring only, not POH data.
-const r = (percent: number, reference: string, appliesTo: 'ground-roll' | 'total' = 'ground-roll', perUnits = 1) => ({ percent, perUnits, appliesTo, reference })
+const r = (percent: number, reference: string, appliesTo: 'ground-roll' | 'total' | 'all' = 'ground-roll', perUnits = 1) => ({ percent, perUnits, appliesTo, reference })
 const corrections = {
   takeoff: {
     headwind: r(-10, 'SYN p.1', 'total', 10), tailwind: r(20, 'SYN p.2', 'ground-roll', 5),
@@ -92,16 +92,37 @@ describe('corrected distances from the verified profile corrections', () => {
       expect(out.rows[1]!.corrected).toContain('SYN p.3')
     })
   })
-  it('leaves the TORA check unavailable when a total-distance rule leaves the roll uncorrected and a TODA is declared', () => {
+  it('leaves the TORA check unavailable when a total-distance penalty leaves the roll uncorrected and a TODA is declared', () => {
+    run(() => {
+      const step = setup({ performanceCorrections: { takeoff: { ...corrections.takeoff, tailwind: r(20, 'SYN p.2', 'total', 5) } } }, 'grass', '1200')
+      Object.assign(step.corrections.takeoff, { headwind: '-10', slope: '0' })
+      const out = takeoff(step)
+      expect(out.partial).toBe(true)
+      expect(out.rows[0]!.corrected).toContain('not corrected for the total-distance rule SYN p.2')
+      expect(out.comparison.status).toBe('unavailable')
+      expect(out.comparison.summary).toContain('TORA check is unavailable')
+      expect(out.withheld).toEqual({ rollOnly: true, correction: null, label: 'tailwind correction for the ground roll (aircraft profile)' })
+    })
+  })
+  it('names a total-distance headwind once as not credited to the roll and does not withhold', () => {
     run(() => {
       const step = setup({}, 'grass', '1200')
       Object.assign(step.corrections.takeoff, { headwind: '10', slope: '0' })
       const out = takeoff(step)
-      expect(out.partial).toBe(true)
-      expect(out.rows[0]!.corrected).toContain('not corrected for the total-distance rule SYN p.1')
-      expect(out.comparison.status).toBe('unavailable')
-      expect(out.comparison.margin).toBe('Not available')
-      expect(out.comparison.summary).toContain('TORA check is unavailable')
+      expect(out.withheld).toBeNull()
+      expect(out.comparison.status).toBe('sufficient')
+      expect(out.comparison.uncredited).toEqual(['headwind not credited to the ground roll'])
+    })
+  })
+  it('corrects both distances with an all-distances tailwind rule', () => {
+    run(() => {
+      const step = setup({ performanceCorrections: { takeoff: { ...corrections.takeoff, tailwind: r(20, 'SYN all', 'all', 5) } } }, 'grass', '1200')
+      Object.assign(step.corrections.takeoff, { headwind: '-10', slope: '0' })
+      const out = takeoff(step)
+      expect(out.withheld).toBeNull()
+      expect(out.rows[0]!.corrected).toContain('SYN all')
+      expect(out.rows[1]!.corrected).toContain('SYN all')
+      expect(out.notes.join(' ')).toContain('on all distances')
     })
   })
 })
