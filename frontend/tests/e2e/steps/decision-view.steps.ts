@@ -37,6 +37,16 @@ Then('the decision view pairs the takeoff roll with {string}', async ({ page }, 
   await expect(tor).toContainText(limit)
 })
 
+Then('the decision view pairs the takeoff distance with {string}', async ({ page }, limit: string) => {
+  const tod = row(page, 'runway', 'tod')
+  await expect(tod).toHaveAttribute('data-state', /^(ok|failing)$/)
+  await expect(tod).toContainText(limit)
+})
+
+Then('the decision view names {string} once', async ({ page }, text: string) => {
+  await expect(view(page).getByText(text)).toHaveCount(1)
+})
+
 Then('the decision view reads the landing roll as {string}', async ({ page }, text: string) => {
   const landing = row(page, 'runway', 'lr')
   await expect(landing).toHaveAttribute('data-state', 'missing')
