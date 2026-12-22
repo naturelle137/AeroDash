@@ -37,3 +37,36 @@ Feature: The decision view answers load, fuel and runway at the top of Flight Pr
       | width | height |
       | 1440  | 1000   |
       | 390   | 844    |
+
+  @e2e @REQ-DOC-039 @REQ-DOC-040
+  Scenario Outline: The downloaded briefing pack opens with the decision view and keeps the rest in a short appendix
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" with a payload station and a fuel tank
+    And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    And the pilot selects manual configuration "s9"
+    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
+    And the pilot loads "80" kg payload and "40" kg fuel and plans "5" kg trip fuel
+    And the pilot plans 30 minutes with 10 minutes reserve and a consumption of "12 L" per hour
+    And the pilot opens the briefing pack
+    Then the briefing pack carries no per-value unverified tags
+    And the briefing pack evidence is captured as "decision-page-<width>"
+    When the pilot requests the PDF download of the briefing pack
+    And the pilot acknowledges the unverified data for the PDF download
+    Then the downloaded PDF has at most 3 pages
+    And page one of the downloaded PDF states "Load"
+    And page one of the downloaded PDF states "Fuel"
+    And page one of the downloaded PDF states "Runway"
+    And page one of the downloaded PDF states "Takeoff roll (TOR)"
+    And page one of the downloaded PDF states "Pilot in Command assumes full responsibility."
+    And page one of the downloaded PDF does not state "Advisory preparation status"
+    And the appendix of the downloaded PDF follows the decision view
+    And the downloaded PDF does not state "Not entered"
+    And the downloaded PDF does not state "[UNVERIFIED]"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |

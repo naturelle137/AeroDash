@@ -44,7 +44,7 @@ test('current M&B native print, cancellation, guarded transitions and cached off
   const preparation = await input.inputValue()
   await action.click()
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview', exact: true })
-  await expect(preview).toContainText('550.0 kg [UNVERIFIED]')
+  await expect(preview).toContainText('550.0 kg')
   await expect(preview).toContainText('WARNING: Implausible mass on required stations:')
   await expect(preview).not.toContainText('WARN-UQ-001')
   await expect(preview).not.toContainText('Profile and source status')
@@ -52,7 +52,7 @@ test('current M&B native print, cancellation, guarded transitions and cached off
   await expect(preview).toContainText('Pilot in Command assumes full responsibility.')
   await expect(preview).toContainText('TE: tanks empty (all usable fuel burned)')
   await expect(preview.getByRole('img')).toBeVisible()
-  await expect(preview.locator('table').first()).toContainText('50.0 kg [UNVERIFIED]')
+  await expect(preview.locator('table').first()).toContainText('50.0 kg')
   await page.screenshot({ path: info.outputPath('preview-screen.png') })
   await info.attach('preview-screen', { path: info.outputPath('preview-screen.png'), contentType: 'image/png' })
   // Invoke the real native window.print contract; observe beforeprint, without replacing print.

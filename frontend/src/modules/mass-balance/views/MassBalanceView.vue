@@ -1203,7 +1203,7 @@ const printSource = computed(() => {
   const qnh = performanceStep.pa.effectiveDraft.value
   const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'
   const copiedWind = entered.source === 'weather' && !!weatherInputs.sourceOf('wind')
-  return { ...mbSource.value, advisory: { unavailable: unavailableAssessments.value }, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
+  return { ...mbSource.value, decision: decisionBlocks.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: computeWindComponents(input), gustSource },
     pilotEntries: pilotEntries.value,
     reports: { metar: weatherInputs.metarReport, taf: weatherInputs.tafReport },

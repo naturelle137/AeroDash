@@ -79,8 +79,8 @@ test('fixed-arm lower boundary retains input, invalidates open print and recover
   await fuel.getByLabel('Trip Fuel (kg)', { exact: true }).fill('10')
   await expect(fuel.getByRole('region', { name: 'Estimated trip arrival', exact: true })).toContainText('570.0 kg')
   await action.click()
-  await expect(preview).toContainText('580.0 kg [UNVERIFIED]')
-  await expect(preview).toContainText('2.034 m [UNVERIFIED]')
+  await expect(preview).toContainText('580.0 kg')
+  await expect(preview).toContainText('2.034 m')
   await shot('valid-print')
   // Real input event while preview is open, then native printing before Vue renders.
   const invalidGuard = await tank.evaluate((element: HTMLInputElement) => {
@@ -130,7 +130,7 @@ test('fixed-arm lower boundary retains input, invalidates open print and recover
   await expect(mass).toContainText('580.0')
   await expect(cg).toContainText('2.034')
   await action.click()
-  await expect(preview).toContainText('580.0 kg [UNVERIFIED]')
+  await expect(preview).toContainText('580.0 kg')
   await shot('offline-recovered-print')
   await page.keyboard.press('Escape')
   // An imported profile with an invalid persisted default fails immediately.

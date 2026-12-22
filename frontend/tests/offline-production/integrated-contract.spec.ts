@@ -242,7 +242,7 @@ test('integrated direct-derived equivalence and expired verification remain expl
   await expect(perf.getByRole('group', { name: 'Takeoff raw distances' }).locator('dd')).toHaveCount(0)
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-  await expect(preview).toContainText('[UNVERIFIED]')
+  await expect(preview).toContainText('Calculation based on unverified external data. Pilot in Command assumes full responsibility.')
   await expect(preview).toContainText(/expired|verification/i)
   await page.screenshot({ path: info.outputPath('expired-prep-pack.png'), fullPage: true })
 })

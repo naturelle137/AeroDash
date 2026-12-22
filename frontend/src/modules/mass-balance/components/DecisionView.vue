@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DisplayBlock } from '../services/decision-view-format'
 
-defineProps<{ blocks: readonly DisplayBlock[] }>()
+defineProps<{ blocks: readonly DisplayBlock[]; print?: boolean }>()
 
 /** Focuses the input a missing row names, or its section when the input has no id of its own. */
 function goTo(anchor: string): void {
@@ -13,7 +13,30 @@ function goTo(anchor: string): void {
 </script>
 
 <template>
-  <section class="decision-view" aria-labelledby="decision-view-heading" data-testid="decision-view">
+  <!-- Print: plain tables so the PDF writer and the printer carry the same rows; no links, no unverified note (the pack states it once). -->
+  <section v-if="print" class="decision-view-print" aria-label="Decision view" data-testid="decision-view-print">
+    <section v-for="block in blocks" :key="block.id" :data-testid="`decision-block-${block.id}`">
+      <h3>{{ block.title }}</h3>
+      <p v-for="line in block.caption" :key="line">{{ line }}</p>
+      <table>
+        <tbody>
+          <tr v-for="row in block.rows" :key="row.id" :class="{ 'briefing-warning': row.state === 'failing' || row.state === 'statement-failing' }" :data-state="row.state">
+            <template v-if="row.state === 'ok' || row.state === 'failing'">
+              <th>{{ row.label }}</th>
+              <td>{{ row.value }}</td>
+              <td>{{ row.limit }}</td>
+              <td>{{ row.state === 'failing' ? 'FAILS: ' : '' }}{{ row.difference }}</td>
+            </template>
+            <template v-else-if="row.state === 'statement-ok' || row.state === 'statement-failing' || row.state === 'missing'">
+              <th>{{ row.label }}</th>
+              <td colspan="3">{{ row.state === 'statement-failing' ? 'FAILS: ' : '' }}{{ row.text }}</td>
+            </template>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </section>
+  <section v-else class="decision-view" aria-labelledby="decision-view-heading" data-testid="decision-view">
     <h2 id="decision-view-heading" class="decision-view__title">Decision view</h2>
     <div class="decision-view__blocks">
       <section
