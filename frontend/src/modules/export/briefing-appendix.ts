@@ -5,9 +5,9 @@ import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/
 import { LB_TO_KG } from '@/core/logic/unit-conversion-constants'
 
 export type AppendixRow = { label: string; value: string }
-export type AerodromeAppendix = { title: string; rows: AppendixRow[]; source: string }
-export type BriefingAppendix = { aerodromes: AerodromeAppendix[]; fuel: AppendixRow[]; fuelNote: string; fuelMethod: string; aircraftSource: string; correctionNotes: string[] }
-type Weather = { temperature: string; temperatureUnit: string; qnh: { qnh: string; qnhUnit: string }; wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string }; windReference: string; source?: string }
+export type AerodromeAppendix = { title: string; rows: AppendixRow[]; source: string; unverified?: boolean; unverifiedWeather?: string[] }
+export type BriefingAppendix = { aerodromes: AerodromeAppendix[]; fuel: AppendixRow[]; fuelNote: string; fuelMethod: string; aircraftSource: string; correctionNotes: string[]; obstacleMethod: string; pressureBasis: string }
+type Weather = { temperature: string; temperatureUnit: string; qnh: { qnh: string; qnhUnit: string }; wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string }; windReference: string; source?: string; verified?: { temperature?: boolean; qnh?: boolean; windDirection?: boolean; windSpeed?: boolean; gustSpeed?: boolean } }
 
 /** A snapshot of the runway and the exact operation inputs used by the decision calculation. */
 export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weather: Weather, operations: { label: string; wind: string; slope: string }[]): AerodromeAppendix {
@@ -18,12 +18,16 @@ export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weat
     { label: 'Elevation / heading', value: `${quantity(r.fieldElevation)} / ${r.heading === undefined ? 'Not entered' : `${r.heading}°`}` },
     { label: 'Surface and condition', value: `${r.surface.type}, ${r.surface.condition}${r.surface.depthCm ? `, ${r.surface.depthCm} cm` : ''}${r.surface.snowType ? `, ${r.surface.snowType}` : ''}` },
     { label: 'Declared slope', value: r.slope ? `${r.slope.percent} % ${r.slope.direction}` : 'Not entered' },
-    { label: 'Obstacles', value: r.obstacles?.length ? r.obstacles.map(o => `${o.description}: ${quantity(o.height)} ${o.height.reference}, ${quantity(o.distance)} past runway end${o.source ? ` (${o.source})` : ''}`).join('; ') : 'None declared' },
+    { label: 'Obstacles', value: r.obstacles?.length ? r.obstacles.map(o => `${o.description}: ${quantity(o.height)} ${o.height.reference}, ${quantity(o.distance)} past ${r.toda ? 'TODA' : 'TORA'} end${o.source ? ` (${o.source})` : ''}`).join('; ') : 'None declared' },
     { label: 'Temperature / QNH', value: `${weather.temperature.trim() ? `${weather.temperature} ${weather.temperatureUnit}` : 'Not entered'} / ${weather.qnh.qnh.trim() ? `${weather.qnh.qnh} ${weather.qnh.qnhUnit}` : 'Not entered'}` },
-    { label: 'Wind', value: weather.wind.windSpeed.trim() ? `${weather.wind.windDirection.trim() ? `${weather.wind.windDirection}°` : 'Direction not entered'} ${weather.windReference}, ${weather.wind.windSpeed} ${weather.wind.unit}${weather.wind.gustSpeed.trim() ? `, gust ${weather.wind.gustSpeed} ${weather.wind.unit}` : ''}` : 'Not entered' },
-    ...operations.flatMap(op => [{ label: `${op.label} component`, value: op.wind }, { label: `${op.label} slope used`, value: op.slope.trim() ? `${op.slope} %` : 'Not entered' }]),
+    { label: 'Wind', value: weather.wind.windSpeed.trim() ? `${weather.wind.windDirection.trim() ? `${weather.wind.windDirection}°` : Number(weather.wind.windSpeed.replace(',', '.')) === 0 ? 'Calm' : 'Direction not entered'} ${weather.windReference}, ${weather.wind.windSpeed} ${weather.wind.unit}${weather.wind.gustSpeed.trim() ? `, gust ${weather.wind.gustSpeed} ${weather.wind.unit}` : ''}` : 'Not entered' },
+    ...operations.flatMap(op => [{ label: `${op.label} component`, value: op.wind }, { label: `${op.label} slope input`, value: op.slope.trim() ? `${op.slope} % (pilot-entered or copied)` : 'Not entered' }]),
   ]
-  return { title: `${role}: ${r.aerodrome} runway ${r.designator}`, rows, source: [r.source || 'Pilot declaration; source not entered', r.effectiveDate ? `effective ${r.effectiveDate}` : '', r.expiryDate ? `expires ${r.expiryDate}` : '', record.verification ? `verified ${record.verification.verifiedAt}` : 'unverified', weather.source ?? ''].filter(Boolean).join(' · ') }
+  const unverifiedWeather = [
+    ...((weather.temperature.trim() && !weather.verified?.temperature) || (weather.qnh.qnh.trim() && !weather.verified?.qnh) ? ['Temperature / QNH'] : []),
+    ...((weather.wind.windDirection.trim() && !weather.verified?.windDirection) || (weather.wind.windSpeed.trim() && !weather.verified?.windSpeed) || (weather.wind.gustSpeed.trim() && !weather.verified?.gustSpeed) ? ['Wind'] : []),
+  ]
+  return { title: `${role}: ${r.aerodrome} runway ${r.designator}`, rows, unverified: !record.verification || record.verification.savedAt !== record.savedAt, unverifiedWeather, source: [r.source || 'Pilot declaration; source not entered', r.effectiveDate ? `effective ${r.effectiveDate}` : '', r.expiryDate ? `expires ${r.expiryDate}` : '', record.verification ? `verified ${record.verification.verifiedAt}` : 'unverified', weather.source ?? ''].filter(Boolean).join(' · ') }
 }
 
 export function fuelAppendix(input: { unit: FuelEntryUnit; density: number | null; fuelType?: string; onBoard: number | null; consumption: string; trip: number | null; reserve: number | null; alternate: number | null | undefined; arrival: number | null }): { rows: AppendixRow[]; note: string } {

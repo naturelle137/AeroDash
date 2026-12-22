@@ -853,6 +853,22 @@ describe('M&B print presentation with real store calculation', () => {
       expect(snapshot.fuel!.rows.map(row => row.value)).toEqual(['40.0 kg', '20.0 kg [UNVERIFIED]'])
       expect(unverifiedGate(snapshot)!.parameters).toEqual(['fuel.plan'])
     })
+    it('lists unverified destination runway and weather even when the aircraft is verified', () => {
+      const input = source()
+      input.profile!.status = 'verified'
+      input.profile!.verification = { verifiedOn: '2026-01-01', verifiedBy: 'T', pohRevision: 'Test', sourceWeighingDate: '2026-01-01' }
+      input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', correctionNotes: [], obstacleMethod: '', pressureBasis: '', aerodromes: [{
+        title: 'Destination: TEST runway 09', source: 'pilot', unverified: true, unverifiedWeather: ['Wind'],
+        rows: [{ label: 'TORA / TODA / LDA', value: '800 m / 900 m / 700 m' }, { label: 'Wind', value: '90° 6 kt' }],
+      }] }
+      const gate = unverifiedGate(assembleMbPrint(input, new Date('2026-01-02'))!)!
+      expect(gate.parameters).toContain('airport.runway')
+      expect(gate.parameters).toContain('weather.inputs')
+      expect(gate.items).toEqual(expect.arrayContaining([
+        expect.objectContaining({ section: 'Destination: TEST runway 09', label: 'TORA / TODA / LDA', value: '800 m / 900 m / 700 m' }),
+        expect.objectContaining({ section: 'Destination: TEST runway 09', label: 'Wind', value: '90° 6 kt' }),
+      ]))
+    })
     it('passes without a gate when nothing is unverified', async () => {
       vi.useFakeTimers()
       vi.setSystemTime(new Date('2026-01-02'))

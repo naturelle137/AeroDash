@@ -46,7 +46,7 @@ test('wind verification survives gust edits and calm is marked in briefing outpu
   await page.locator('#weather-wind-speed').fill('0')
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-  const weather = preview.getByRole('region', { name: 'Current weather' })
+  const weather = preview.getByRole('region', { name: /^Departure:/ })
   await expect(weather).toContainText('Calm')
   await weather.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `../docs/pr-artifacts/agent-7625/calm-${info.project.name}.png` })

@@ -240,12 +240,18 @@ The Briefing Pack shall put the aircraft, the date, the Load, Fuel and Runway bl
 
 ### REQ-DOC-040: Briefing appendix
 
-The Briefing Pack appendix shall hold, in order, the loading table and envelope chart, fuel detail, conditions and their sources, correction details with citations, runway declaration metadata and the full disclaimer, and shall omit rows reading "Not entered", per-row unverified tags, fuel mass and CG rows already shown in Load, and per-source correction rejections beyond one line per phase.
+When producing a Briefing Pack, the system shall include an appendix with loading and envelope details, fuel in the entered unit, and a section for each planned aerodrome in flight order with its runway, conditions, correction inputs and source.
 
-**Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`.
+**Status:** Implemented. Tests: `frontend/src/modules/export/briefing-appendix.spec.ts`, `frontend/tests/offline-production/briefing-appendix.spec.ts`.
 
 ### REQ-DOC-037: Instructor notes in pack
 
 While instructor notes exist for the selected aircraft, the system shall list them, with anchor, self-declared author and text, in a section of the Briefing Pack separate from system notifications.
 
 **Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`.
+
+### REQ-DOC-041: Aerodrome appendix verification
+
+When a Briefing Pack includes unverified aerodrome or weather inputs, the system shall list them in the unverified-data review before export.
+
+**Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/tests/offline-production/briefing-appendix.spec.ts`.

@@ -50,9 +50,10 @@ import MassStationInput from '@/modules/mass-balance/components/MassStationInput
 import CGEnvelopeChart from '@/modules/mass-balance/components/CGEnvelopeChart.vue'
 import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
 import { aerodromeAppendix, fuelAppendix } from '@/modules/export/briefing-appendix'
+import { OBSTACLE_METHOD } from '@/modules/performance/services/obstacle-constraint'
 import { decisionView } from '@/core/logic/decision-view'
 import { buildDecisionViewInput, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
-import { describeDecisionBlocks } from '../services/decision-view-format'
+import { describeDecisionBlocks, markEstimatedRunwayRows } from '../services/decision-view-format'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import CorrectionSourcePanel from '@/modules/performance/components/CorrectionSourcePanel.vue'
 import { buildFlightPrepJson, downloadFlightPrepJson } from '@/modules/export/flight-prep-json'
@@ -848,12 +849,12 @@ const decisionBlocks = computed(() => {
   }
   const density = fuelPlanning.density.value
   const enteredUnit = fuelPlanning.method.value === 'direct' ? fuelPlanning.directTripFuelUnit.value : fuelPlanning.consumptionUnit.value
-  return describeDecisionBlocks(decisionView(buildDecisionViewInput(ctx)).blocks, {
+  return markEstimatedRunwayRows(describeDecisionBlocks(decisionView(buildDecisionViewInput(ctx)).blocks, {
     mass: resultUnits.preferences.resultMass,
     arm: resultUnits.preferences.resultArm,
     runwayDistance: resultUnits.preferences.runwayDistance,
-    fuel: density?.ok && (enteredUnit === 'L' || enteredUnit === 'USG') ? { unit: enteredUnit, densityKgPerL: density.densityKgPerL } : { unit: 'kg' },
-  })
+    fuel: density?.ok && (enteredUnit === 'L' || enteredUnit === 'USG') ? { unit: enteredUnit, densityKgPerL: density.densityKgPerL } : { unit: enteredUnit === 'lb' ? 'lb' : 'kg' },
+  }), presentation.corrected)
 })
 const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
 
@@ -1232,22 +1233,29 @@ const printSource = computed(() => {
   const aerodromes = []
   if (flightPlan.departure && !runwayStore.storageError) {
     aerodromes.push(aerodromeAppendix('Departure', flightPlan.departure, {
-      temperature, temperatureUnit: step.temperatureResolved.value.unit, qnh,
-      wind, windReference: windReference === 'not-stated' ? 'reference not stated' : windReference, source: windSource,
+      temperature, temperatureUnit: step.temperatureResolved.value.unit, qnh, verified: weatherInputs.verified,
+      wind, windReference: windReference === 'not-stated' ? 'reference not stated' : windReference, source: [...new Set([windSource, step.temperatureProvenance.value, step.pa.qnhProvenance.value])].join('; '),
     }, flightPlan.local ? [operation('takeoff'), operation('landing')] : [operation('takeoff')]))
   }
   if (!flightPlan.local && flightPlan.destination && step.destinationLeg.value) {
     aerodromes.push(aerodromeAppendix('Destination', flightPlan.destination, {
-      temperature: destinationWeather.temperature, temperatureUnit: destinationWeather.temperatureUnit, qnh: destinationWeather.qnh,
-      wind: destinationWeather.wind, windReference: destinationWeather.windFieldSource('windDirection') ? 'true' : 'reference not stated', source: destinationWeather.sourceOf('wind') ?? 'Weather entered by pilot',
+      temperature: destinationWeather.temperature, temperatureUnit: destinationWeather.temperatureUnit, qnh: destinationWeather.qnh, verified: destinationWeather.verified,
+      wind: destinationWeather.wind, windReference: destinationWeather.windFieldSource('windDirection') ? 'true' : 'reference not stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? 'Weather entered by pilot'))].join('; '),
     }, [operation('landing')]))
   }
   if (flightPlan.alternate) {
     aerodromes.push(aerodromeAppendix('Alternate', flightPlan.alternate, {
-      temperature: alternateWeather.temperature, temperatureUnit: alternateWeather.temperatureUnit, qnh: alternateWeather.qnh,
-      wind: alternateWeather.wind, windReference: alternateWeather.windFieldSource('windDirection') ? 'true' : 'reference not stated', source: alternateWeather.sourceOf('wind') ?? 'Weather entered by pilot',
+      temperature: alternateWeather.temperature, temperatureUnit: alternateWeather.temperatureUnit, qnh: alternateWeather.qnh, verified: alternateWeather.verified,
+      wind: alternateWeather.wind, windReference: alternateWeather.windFieldSource('windDirection') ? 'true' : 'reference not stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => alternateWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? 'Weather entered by pilot'))].join('; '),
     }, []))
   }
+  if (!flightPlan.departure || runwayStore.storageError) aerodromes.push({ title: 'Departure: runway unavailable', rows: [
+    { label: 'Temperature', value: temperature ? `${temperature} ${step.temperatureResolved.value.unit}` : 'Not entered' },
+    { label: 'QNH', value: qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}` : 'Not entered' },
+    { label: 'Wind', value: wind.windSpeed.trim() ? `${wind.windDirection ? `${wind.windDirection}°` : Number(wind.windSpeed.replace(',', '.')) === 0 ? 'Calm' : 'Direction not entered'} ${windReference === 'not-stated' ? 'reference not stated' : windReference}, ${wind.windSpeed} ${wind.unit}` : 'Not entered' },
+  ], source: `Select a saved departure runway. ${windSource}; ${step.temperatureProvenance.value}` })
+  if (!flightPlan.local && !flightPlan.destination) aerodromes.push({ title: 'Destination: runway unavailable', rows: [], source: 'Select a saved destination runway.' })
+  if (flightPlan.alternateRef && !flightPlan.alternate) aerodromes.push({ title: 'Alternate: runway unavailable', rows: [], source: 'Select a saved alternate runway.' })
   const density = fuelPlanning.density.value
   const plan = fuelPlanning.plan.value
   const arrival = fuelPlanning.arrival.value
@@ -1262,10 +1270,12 @@ const printSource = computed(() => {
     alternate, arrival: arrival?.ok ? arrival.remainingFuelKg : null,
   })
   const correctionNotes = step.presentation.value.corrected.flatMap(item => item.status === 'applied' ? [
-    `${item.title}: ${item.notes.filter(note => /not applied|not credited|withheld|ESTIMATED|extrapolat/i.test(note)).join(' ')} Safety factor ${item.safetyFactor.split(' ')[0]}.`,
+    `${item.title}: ${item.notes.filter(note => /not applied|not credited|withheld|ESTIMATED|extrapolat|not validated by it|not conservative|pilot-entered/i.test(note)).join(' ')} Safety factor ${item.safetyFactor.split(' ')[0]}.`,
   ] : [])
   const appendix = { aerodromes, fuel: fuelDetail.rows, fuelNote: fuelDetail.note, correctionNotes,
-    fuelMethod: fuelPlanning.method.value === 'duration' ? 'Consumption is assumed constant; reserve is pilot chosen.' : 'Trip fuel is entered directly; no reserve is calculated.',
+    obstacleMethod: flightPlan.departure?.runway.obstacles?.length ? OBSTACLE_METHOD : '',
+    pressureBasis: step.pa.effectiveMethod.value === 'direct' ? `Pressure altitude used: ${step.pa.direct.value || 'Not entered'} ${step.pa.directUnit.value}.` : '',
+    fuelMethod: fuelPlanning.method.value === 'duration' ? 'Consumption is assumed constant; reserve is pilot chosen.' : fuelPlanning.method.value === 'direct' ? 'Trip fuel is entered directly; no reserve is calculated.' : 'Choose a planning method.',
     aircraftSource: [store.aircraft?.registration ?? 'Aircraft profile', ...new Set(step.presentation.value.corrected.filter(item => item.status === 'applied').map(item => item.source))].join(' · ') }
   return { ...mbSource.value, appendix, decision: decisionBlocks.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: computeWindComponents(input), gustSource },

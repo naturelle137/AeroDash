@@ -9,7 +9,7 @@ describe('briefing appendix', () => {
     expect(result.title).toBe('Destination: TEST runway 27')
     expect(result.rows).toContainEqual({ label: 'TORA / TODA / LDA', value: '1000 m / 1100 m / 850 m' })
     expect(result.rows).toContainEqual({ label: 'Wind', value: '270° true, 12 kt' })
-    expect(result.rows).toContainEqual({ label: 'Landing slope used', value: '0 %' })
+    expect(result.rows).toContainEqual({ label: 'Landing slope input', value: '0 % (pilot-entered or copied)' })
   })
   it('converts fuel from unrounded masses to the entered volume with conservative rounding', () => {
     const result = fuelAppendix({ unit: 'L', density: 0.72, onBoard: 72, consumption: '20', trip: 14.4, reserve: 7.2, alternate: 3.6, arrival: 57.6 })

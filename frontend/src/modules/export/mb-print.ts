@@ -76,8 +76,8 @@ export function unverifiedGate(snapshot: MbPrintSnapshot) {
   const parameters = [...new Set([...(snapshot.unverified ? ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope'] : []),
     ...(items.some(item => item.section === 'M&B results') ? ['massBalance.results'] : []),
     ...(items.some(item => item.section === 'Loading') ? ['massBalance.loading'] : []),
-    ...(snapshot.runwayUnverified ? ['airport.runway'] : []),
-    ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) ? ['weather.inputs'] : []),
+    ...(snapshot.runwayUnverified || snapshot.appendix?.aerodromes.some(leg => leg.unverified) ? ['airport.runway'] : []),
+    ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) || snapshot.appendix?.aerodromes.some(leg => leg.unverifiedWeather?.length) ? ['weather.inputs'] : []),
     ...(snapshot.reports.length ? ['weather.reports'] : []),
     ...(snapshot.unverified && snapshot.fuel?.rows.length ? ['fuel.plan'] : []),
     ...(snapshot.energy?.rows.length ? ['energy.plan'] : []),
@@ -119,6 +119,13 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
   if (snapshot.runwayUnverified && snapshot.performance?.runway.status === 'declared') {
     const source = snapshot.performance.runway.rows.find(row => row.label === 'Source reference')?.value ?? 'Unknown'
     for (const row of snapshot.performance.runway.rows) add('Airport runway', row.label, row.value, source)
+  }
+  for (const aerodrome of snapshot.appendix?.aerodromes ?? []) {
+    for (const row of aerodrome.rows) {
+      if ((aerodrome.unverified && ['TORA / TODA / LDA', 'Elevation / heading', 'Surface and condition', 'Declared slope', 'Obstacles'].includes(row.label)) || aerodrome.unverifiedWeather?.includes(row.label)) {
+        items.push({ section: aerodrome.title, label: row.label, value: row.value, unit: '', source: aerodrome.source })
+      }
+    }
   }
   for (const row of snapshot.weather) add('Weather', row.label, row.value, row.source)
   // Raw text is listed whole; its leading digits are not a value with a unit.

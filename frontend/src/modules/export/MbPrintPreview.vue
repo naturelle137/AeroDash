@@ -233,13 +233,31 @@ onBeforeUnmount(() => {
           <h2 class="briefing-appendix">Appendix</h2>
           <template v-if="page.appendix">
             <h2>Loading</h2>
-            <table><tbody><tr v-for="(row, index) in page.loading" :key="index"><th>{{ row.name }}</th><td>{{ row.quantity }}<span v-for="(note, n) in row.warnings" :key="n"> · {{ warningText(note.message) }}</span></td></tr></tbody></table>
-            <p>{{ page.appendix.aircraftSource }}</p>
+            <table><tbody><tr v-for="(row, index) in page.loading" :key="index"><th>{{ row.name }}</th><td>{{ row.quantity }}<span v-for="(note, n) in row.warnings" :key="n"> · {{ note.severity }}: {{ warningText(note.message) }}</span></td></tr></tbody></table>
+          <h2>M&amp;B results</h2>
+          <table><thead><tr><th>Endpoint</th><th>Mass</th><th>CG arm</th><th>Applicable limit</th></tr></thead><tbody>
+            <tr v-for="row in page.points" :key="row.label"><td>{{ row.label }}</td><td :class="{ 'briefing-warning': row.massWarnings.length, 'briefing-critical': row.massWarnings.some(n => n.severity === 'CRITICAL') }">{{ row.mass }}<p v-for="(note, n) in row.massWarnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td><td :class="{ 'briefing-warning': row.cgWarnings.length, 'briefing-critical': row.cgWarnings.some(n => n.severity === 'CRITICAL') }">{{ row.cg }}<p v-for="(note, n) in row.cgWarnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td><td>{{ row.limit }}</td></tr>
+          </tbody></table>
+          <section v-if="page.cgTrajectoryWarnings.length" aria-label="CG trajectory warnings">
+            <h3>CG trajectory warnings</h3>
+            <p v-for="(note, index) in page.cgTrajectoryWarnings" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
+          </section>
+          <figure class="briefing-chart">
+            <h2>Loading envelope chart</h2>
+            <CGEnvelopeChart :result="page.chart.result" :trip-arrival="page.chart.tripArrival" :envelope="page.chart.envelope" :graph-type="page.graphType" :severity="page.chart.severity" print />
+            <figcaption>TOM: takeoff · ZFM: zero fuel · TE: tanks empty (all usable fuel burned). Mass in kg; {{ page.graphType === 'arm' ? 'CG arm in m' : 'moment in kg·m' }}{{ page.resultMarker }}. The line joins calculated burn points.</figcaption>
+          </figure>
+            <p>Aircraft source: {{ page.appendix.aircraftSource }} · {{ page.status }}<template v-if="page.provenance?.revision"> · POH revision {{ page.provenance.revision }}</template></p>
             <p>Mass and CG use the entered loading and aircraft envelope. Verify the values against the aircraft records.</p>
             <section v-if="page.energy" aria-label="Estimated energy budget">
               <h2>Energy</h2>
+              <p>Electric energy use does not reduce mass. The manual budget assumes constant consumption and a pilot-chosen reserve; no regulatory reserve is assumed.</p>
               <table><tbody><tr v-for="row in page.energy.rows" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
-              <p v-if="page.energy.reason">{{ page.energy.reason }}</p>
+              <p v-if="page.energy.reason">Energy budget unavailable: {{ page.energy.reason }}</p>
+              <p v-if="page.energy.enduranceReason">{{ page.energy.enduranceReason }}</p>
+              <p v-if="page.energy.reserveReason">{{ page.energy.reserveReason }}</p>
+              <p v-if="page.energy.reserveWarning" class="briefing-warning">{{ warningText(page.energy.reserveWarning) }}</p>
+              <p v-if="page.energy.warning" class="briefing-warning">{{ warningText(page.energy.warning) }}</p>
             </section>
             <section v-else aria-label="Fuel appendix">
               <h2>Fuel</h2>
@@ -247,6 +265,8 @@ onBeforeUnmount(() => {
 
               <p>{{ page.appendix.fuelMethod }}</p>
               <p v-if="page.fuelReason">{{ page.fuelReason }}</p>
+              <p v-for="warning in page.fuel?.warnings" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
+              <p v-if="page.fuel?.cgReason">Estimated arrival CG unavailable: {{ page.fuel.cgReason }}</p>
             </section>
             <p v-if="page.appendix.fuelNote">{{ page.appendix.fuelNote }}</p>
             <section v-for="aerodrome in page.appendix.aerodromes" :key="aerodrome.title" :aria-label="aerodrome.title">
@@ -254,6 +274,9 @@ onBeforeUnmount(() => {
               <table><tbody><tr v-for="row in aerodrome.rows" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
               <p>Source: {{ aerodrome.source }}</p>
             </section>
+            <p v-if="page.appendix.pressureBasis">{{ page.appendix.pressureBasis }}</p>
+            <p v-if="page.appendix.obstacleMethod">{{ page.appendix.obstacleMethod }}</p>
+            <p v-if="page.windLimitsNotChecked" class="briefing-warning">Wind limits: not checked — {{ page.windLimitsNotChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
             <p v-for="note in page.appendix.correctionNotes" :key="note">{{ note }}</p>
             <p v-for="note in page.performance?.notifications" :key="note.id" class="briefing-warning">{{ warningText(note.message) }}</p>
             <p v-if="page.performance?.extrapolation" class="briefing-warning">{{ warningText(page.performance.extrapolation.warning) }}</p>
