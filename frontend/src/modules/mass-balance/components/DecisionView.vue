@@ -67,7 +67,8 @@ function goTo(anchor: string): void {
             </template>
             <template v-else-if="row.state === 'missing'">
               <span class="decision-row__text">
-                <a :href="`#${row.input.anchor}`" @click.prevent="goTo(row.input.anchor)">{{ row.text }}</a>
+                <RouterLink v-if="row.input.to" :to="row.input.to">{{ row.text }}</RouterLink>
+                <a v-else :href="`#${row.input.anchor}`" @click.prevent="goTo(row.input.anchor)">{{ row.text }}</a>
               </span>
             </template>
             <span v-else-if="row.state === 'statement-ok' || row.state === 'statement-failing'" class="decision-row__text">

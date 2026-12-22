@@ -101,7 +101,7 @@ describe('raw table inspection service', () => {
 
   it('rejects unsupported versions', () => {
     const future = testPohAircraft()
-    future.schemaVersion = 5
+    future.schemaVersion = 6
     expect(inspectTables(future)).toMatchObject({ status: 'blocked', reason: 'profile' })
   })
 

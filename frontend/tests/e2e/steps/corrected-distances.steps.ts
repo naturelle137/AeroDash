@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
+import { importAndVerify } from './profile-import-helpers'
 
 const { Given, When, Then } = createBdd()
 const takeoff = (page: Page) => page.getByRole('region', { name: 'Takeoff corrected distances', exact: true })
@@ -34,20 +35,6 @@ Given('the production app is cached for offline performance', async ({ page }) =
 When('the pilot clears the runway surface condition', async ({ page }) => {
   await page.getByLabel('Surface condition', { exact: true }).selectOption('')
 })
-
-async function importAndVerify(page: Page, profile: ReturnType<typeof testPohAircraft>) {
-  await page.goto('/fleet')
-  await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({
-    name: 'Test-wiring-only.aerodash.json', mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })),
-  })
-  await page.getByRole('button', { name: `Verify ${profile.registration}`, exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Verifier initials').fill('TS')
-  await dialog.getByLabel('POH revision').fill('Test wiring only - no real POH')
-  await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
-  await expect(dialog).toBeHidden()
-}
 
 When('I import and verify a synthetic POH profile for registration {string} declaring type {string} and maximum mass {int} kg',
   async ({ page }, registration: string, icaoTypeDesignator: string, mtom: number) => {

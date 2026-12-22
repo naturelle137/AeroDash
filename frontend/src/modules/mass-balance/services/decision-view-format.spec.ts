@@ -80,3 +80,38 @@ describe('decision view display text', () => {
     expect(row(blocks, 'load', 'landing-mass')).toMatchObject({ state: 'missing', text: 'missing: trip fuel', input: { anchor: 'fe-trip' } })
   })
 })
+
+describe('obstacle rows', () => {
+  const run = (obstacle: object, u: DecisionUnits = units) => {
+    const input = build()
+    input.runways = [{ ...input.runways[0]!, obstacles: [{ id: 'trees', description: 'Trees', basis: 'TODA', pastEndM: 300.9, obstacleHeightM: 14.2, ...obstacle } as never] }]
+    return row(describe_(input, u), 'runway', 'obstacle-trees')
+  }
+  const est = (aircraftHeightM: number, marginM: number, above: boolean) => ({ estimate: ok({ outcome: { kind: 'estimated', aircraftHeightM, marginM, above } }) })
+
+  it('reads the estimate beside the obstacle with its margin, rounding the aircraft down and the obstacle up', () => {
+    expect(run(est(41.9, 26.7, true))).toEqual({
+      id: 'obstacle-trees', label: 'Trees 15 m at 300 m past TODA end', state: 'statement-ok',
+      text: 'aircraft ≈ 41 m (ESTIMATED) · obstacle 15 m · +26 m',
+    })
+  })
+
+  it('stands out in text and state when the estimate is not above the obstacle', () => {
+    expect(run(est(12.5, -1.7, false))).toMatchObject({ state: 'statement-failing', text: 'aircraft ≈ 12 m (ESTIMATED) · obstacle 15 m · −2 m: not above the obstacle' })
+    expect(run(est(14.2, 0, false))).toMatchObject({ state: 'statement-failing' })
+  })
+
+  it('says an obstacle inside the TOD has no estimate', () => {
+    expect(run({ estimate: ok({ outcome: { kind: 'within-tod' } }) })).toMatchObject({ state: 'statement-failing', text: 'inside the takeoff distance to 50 ft: no height estimate' })
+  })
+
+  it('names the missing climb table with the profile link', () => {
+    const input = { label: 'POH climb table (aircraft profile)', anchor: 'fleet', to: '/fleet/abc/edit' }
+    expect(run({ estimate: { status: 'missing', input } })).toMatchObject({ state: 'missing', input, text: 'missing: POH climb table (aircraft profile)', label: 'Trees 15 m at 300 m past TODA end' })
+  })
+
+  it('adds feet to the heights and the distance when the pilot works in feet', () => {
+    const r = run(est(41.9, 26.7, true), { ...units, runwayDistance: 'ft' })
+    expect(r).toMatchObject({ label: 'Trees 15 m (47 ft) at 300 m (987 ft) past TODA end', text: 'aircraft ≈ 41 m (137 ft) (ESTIMATED) · obstacle 15 m (47 ft) · +26 m (87 ft)' })
+  })
+})

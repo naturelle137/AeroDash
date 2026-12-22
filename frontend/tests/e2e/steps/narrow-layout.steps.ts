@@ -23,7 +23,7 @@ async function reachable(page: Page, target: Locator, touch = false) {
 }
 
 Then('the narrow preparation layout is reachable', async ({ page, $testInfo }) => {
-  await reachable(page, page.locator('[data-notification="WARN-PF-001"]'))
+  await reachable(page, page.locator('[data-obstacle-row]').first())
   await reachable(page, page.getByRole('button', { name: 'Briefing Pack', exact: true }), true)
   await $testInfo.attach(`preparation-${page.viewportSize()!.width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })

@@ -724,35 +724,21 @@ describe('M&B print presentation with real store calculation', () => {
     expect(document.querySelector('.mb-print-sheet')!.textContent).not.toContain('Calculation basis:')
     wrapper.unmount()
   })
-  it('attaches obstacle warnings only to the affected available inputs and invalidates the snapshot', async () => {
+  it('prints each runway obstacle as an input row, without a gradient, and the climb-estimate method once', async () => {
     const input = source()
-    const base = presentPerformance({ inputKey: 'obstacle', inputs: [{ label: 'Unverified obstacle constraint', value: '50 ft at 1000 ft' }, { label: 'Required geometric gradient', value: 'Approximately 5%' }, { label: 'Temperature', value: '20 °C' }], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x'), notifications: [{ id: 'WARN-PF-001', severity: 'WARNING', context: 'Performance.Obstacles', message: 'Obstacle clearance is not verified.', persistent: true, dismissible: false }] })
-    input.performance = base
+    input.performance = presentPerformance({ inputKey: 'obstacles', obstacleActive: true, inputs: [
+      { label: 'Unverified obstacle 1', value: 'Tree line: 50 ft above aerodrome elevation, 600 m beyond the end of TORA' },
+      { label: 'Unverified obstacle 2', value: 'Mast: 400 ft AMSL, 1200 m beyond the end of TORA' },
+      { label: 'Temperature', value: '20 °C' }], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x') })
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     const rows = [...document.querySelectorAll('tr')]
-    for (const label of ['Unverified obstacle constraint', 'Required geometric gradient']) {
-      expect(rows.find(row => row.querySelector('th')?.textContent === label)?.querySelector('td')?.textContent).toContain('Obstacle clearance is not verified.')
+    for (const label of ['Unverified obstacle 1', 'Unverified obstacle 2']) {
+      expect(rows.some(row => row.querySelector('th')?.textContent === label)).toBe(true)
     }
-    expect(rows.find(row => row.querySelector('th')?.textContent === 'Temperature')?.querySelector('td')?.textContent).not.toContain('Obstacle clearance')
-    input.performance = { ...base, inputKey: 'changed', notifications: [] }
-    window.dispatchEvent(new Event('beforeprint'))
-    expect(document.querySelector('.mb-print-root')?.hasAttribute('data-print-invalid')).toBe(true)
-    wrapper.unmount()
-  })
-  it('prints each runway obstacle with its warning and the unverified marker on both rows', async () => {
-    const input = source()
-    input.performance = presentPerformance({ inputKey: 'obstacles', inputs: [
-      { label: 'Unverified obstacle 1', value: 'Tree line: 50 ft above aerodrome elevation, 600 m beyond the end of TORA' }, { label: 'Required geometric gradient 1', value: 'Approximately 2.540%' },
-      { label: 'Unverified obstacle 2', value: 'Mast: 400 ft AMSL, 1200 m beyond the end of TORA' }, { label: 'Required geometric gradient 2', value: 'Approximately 7.620%' },
-      { label: 'Temperature', value: '20 °C' }], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x'), notifications: [{ id: 'WARN-PF-001', severity: 'WARNING', context: 'Performance.Obstacles', message: 'Obstacle clearance is not verified.', persistent: true, dismissible: false }] })
-    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
-    await wrapper.get('button').trigger('click')
-    const rows = [...document.querySelectorAll('tr')]
-    for (const label of ['Unverified obstacle 1', 'Required geometric gradient 1', 'Unverified obstacle 2', 'Required geometric gradient 2']) {
-      expect(rows.find(row => row.querySelector('th')?.textContent === label)?.querySelector('td')?.textContent).toContain('Obstacle clearance is not verified.')
-    }
-    expect(rows.find(row => row.querySelector('th')?.textContent === 'Temperature')?.querySelector('td')?.textContent).not.toContain('Obstacle clearance')
+    const text = document.body.textContent ?? ''
+    expect(text).not.toMatch(/geometric gradient|Obstacle clearance is not verified/)
+    expect(text.match(/Obstacle heights: the aircraft is 50 ft above the runway/g)).toHaveLength(1)
     wrapper.unmount()
   })
   it('invalidates the briefing when the added reserve changes', async () => {

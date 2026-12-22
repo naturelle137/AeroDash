@@ -234,3 +234,31 @@ describe('decisionView remaining branches', () => {
     expect(rows[1]).toMatchObject({ kind: 'missing', input: { label: 'TORA' } })
   })
 })
+
+describe('decisionView obstacle rows', () => {
+  const estimate = (outcome: object) => ok({ outcome }) as never
+  const obstacle = (id: string, over: object = {}) => ({ id, description: 'Trees', basis: 'TODA' as const, pastEndM: 300, obstacleHeightM: 15, estimate: estimate({ kind: 'estimated', aircraftHeightM: 41, marginM: 26, above: true }), ...over })
+  const rows = (obstacles: object[]) => decisionView(input({ runways: [runway({ obstacles: obstacles as never })] })).blocks[2]!.rows
+
+  it('puts one row per obstacle after the takeoff distance, in the order saved', () => {
+    const list = rows([obstacle('a'), obstacle('b')])
+    expect(list.map((r) => r.id)).toEqual(['tor', 'tod', 'obstacle-a', 'obstacle-b', 'ld', 'lr'])
+    expect(list[2]).toMatchObject({ kind: 'obstacle', description: 'Trees', basis: 'TODA', pastEndM: 300, obstacleHeightM: 15, failing: false })
+  })
+
+  it('fails a row whose estimate is not above the obstacle or lies within the TOD, never a missing one', () => {
+    const [above, level, within, gone] = rows([
+      obstacle('1'),
+      obstacle('2', { estimate: estimate({ kind: 'estimated', aircraftHeightM: 15, marginM: 0, above: false }) }),
+      obstacle('3', { estimate: estimate({ kind: 'within-tod' }) }),
+      obstacle('4', { estimate: { status: 'missing', input: { label: 'POH climb table (aircraft profile)', anchor: 'fleet', to: '/fleet' } } }),
+    ]).slice(2, 6)
+    expect([above, level, within, gone].map((r) => (r as { failing: boolean }).failing)).toEqual([false, true, true, false])
+    expect(gone).toMatchObject({ kind: 'obstacle', outcome: { kind: 'missing', input: { to: '/fleet' } } })
+  })
+
+  it('has no obstacle rows without obstacles', () => {
+    expect(rows([]).map((r) => r.id)).toEqual(['tor', 'tod', 'ld', 'lr'])
+    expect(decisionView(input({ runways: [runway()] })).blocks[2]!.rows).toHaveLength(4)
+  })
+})

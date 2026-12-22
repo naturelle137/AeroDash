@@ -97,7 +97,7 @@ describe('migrateProfileDocument — legacy v0 → v1 stamping', () => {
     expect(result.kind).toBe('migrated')
     if (result.kind !== 'migrated') return
     expect(result.profile.schemaVersion).toBe(CURRENT_PROFILE_SCHEMA_VERSION)
-    expect(result.versionsApplied).toEqual([0, 1, 2, 3])
+    expect(result.versionsApplied).toEqual([0, 1, 2, 3, 4])
   })
 
   it('stamps schemaVersion when the field is the wrong type (string)', () => {
@@ -106,7 +106,7 @@ describe('migrateProfileDocument — legacy v0 → v1 stamping', () => {
     expect(result.kind).toBe('migrated')
     if (result.kind !== 'migrated') return
     expect(result.profile.schemaVersion).toBe(CURRENT_PROFILE_SCHEMA_VERSION)
-    expect(result.versionsApplied).toEqual([0, 1, 2, 3])
+    expect(result.versionsApplied).toEqual([0, 1, 2, 3, 4])
   })
 
   it('stamps schemaVersion when stored value is NaN (corrupt numeric)', () => {
@@ -162,7 +162,7 @@ describe('migrateProfileDocument — unsupported future version (downgrade scena
     // must report unsupported-future-version BEFORE Zod ever sees them so
     // diagnostics are unambiguous (rollback signal, not schema corruption).
     const doc = buildV1Document({
-      schemaVersion: 5,
+      schemaVersion: 6,
       // unknown future field that does not exist in current schema
       futureField: { nested: 'data' } as unknown,
     })
@@ -440,8 +440,8 @@ describe('nullable local owner migration', () => {
         const result = migrateProfileDocument(raw)
         expect(result.kind).toBe('migrated')
         if (result.kind !== 'migrated') throw new Error('Valid local profile rejected')
-        expect(result.profile).toEqual({ ...raw, ownerId: ownerId ?? null, schemaVersion: 4 })
-        expect(result.versionsApplied).toEqual(Array.from({ length: 4 - schemaVersion }, (_, i) => schemaVersion + i))
+        expect(result.profile).toEqual({ ...raw, ownerId: ownerId ?? null, schemaVersion: 5 })
+        expect(result.versionsApplied).toEqual(Array.from({ length: 5 - schemaVersion }, (_, i) => schemaVersion + i))
         expect(raw).toEqual(before)
       }
     }
@@ -484,13 +484,13 @@ describe('unsupported sourceUnit', () => {
 })
 
 describe('maximum landing mass migration', () => {
-  it('moves version 3 to 4 without inventing a landing mass', () => {
+  it('moves version 3 to 5 without inventing a landing mass', () => {
     const raw = buildV1Document({ schemaVersion: 3, ownerId: null })
     const result = migrateProfileDocument(raw)
     expect(result.kind).toBe('migrated')
     if (result.kind !== 'migrated') return
-    expect(result.versionsApplied).toEqual([3])
-    expect(result.profile.schemaVersion).toBe(4)
+    expect(result.versionsApplied).toEqual([3, 4])
+    expect(result.profile.schemaVersion).toBe(5)
     for (const category of result.profile.certificationCategories) expect(category.maxLandingMass ?? null).toBeNull()
   })
   it('keeps a stored landing mass and rejects an invalid one', () => {

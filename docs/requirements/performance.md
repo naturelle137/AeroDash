@@ -68,17 +68,17 @@ When calculating performance, the system shall report Available Runway minus Ope
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/performance.safety-factor.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`.
 
-### REQ-PF-008: Custom Obstacle Constraints
+### REQ-PF-008: Estimated height at saved obstacles
 
-The system shall calculate the required geometric gradient from a pilot-entered obstacle height and horizontal distance, as saved with the runway.
+For each obstacle saved with the departure runway, the system shall show the aircraft's estimated height above the aerodrome at the obstacle next to the obstacle height, marked ESTIMATED, derived from the verified aircraft's POH climb table and climb speed with 50 ft at the factored takeoff distance, the POH climb gradient from there, no headwind credit and the full tailwind added.
 
-**Status:** Implemented. The displayed gradient is rounded up at four significant digits, never down; exact values are unchanged. The geometric height/distance gradient is shown; available data does not support a clearance determination. Test: `frontend/src/modules/performance/composables/performance-step.int.spec.ts` (synthetic obstacle).
+**Status:** Implemented. Ground speed is the true airspeed at the POH climb speed and the density altitude; mass, pressure altitude and temperature are those of the takeoff distance. The aircraft's height rounds down and the obstacle's up. The method and its limits (no turn, acceleration or engine-failure segment) appear once in the briefing appendix; no verdict and no pilot margin. Tests: `frontend/src/core/logic/performance.climb-clearance.spec.ts`, `frontend/src/modules/performance/services/obstacle-climb.spec.ts`, `frontend/src/modules/mass-balance/services/decision-view-format.spec.ts`.
 
-### REQ-PF-009: Unverified Obstacle Notification
+### REQ-PF-009: Obstacle rows without an estimate or not above the obstacle
 
-While a pilot-defined obstacle is active, the system shall emit a persistent WARNING notification (`WARN-PF-001`) alerting the pilot that unverified obstacle data is in use.
+If the estimated height is not above the obstacle, then the system shall mark the row by colour and text. If the obstacle lies within the takeoff distance to 50 ft, then the system shall say so and show no height estimate. If the aircraft profile has no climb table or climb speed, then the system shall read "missing: POH climb table (aircraft profile)" or the climb speed and link to the profile.
 
-**Status:** Implemented. Tests: `frontend/src/modules/performance/services/obstacle-constraint.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`.
+**Status:** Implemented. A climb table that must be extended past its range gives no estimate and reads missing; more than 10 % beyond the worse end of an axis gives none at all (REQ-PF-010). No row reads as clear. Tests: `frontend/src/core/logic/decision-view.spec.ts`, `frontend/src/modules/performance/services/obstacle-climb.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/obstacle-climb.feature`.
 
 ### REQ-PF-010: Extrapolation Limits and Penalties
 
@@ -575,9 +575,9 @@ If a pressure altitude, field elevation, mass, QNH in hPa or obstacle height or 
 
 ### REQ-PF-100: Saved runway obstacles in Flight Prep and briefing
 
-While the current saved runway holds obstacles, the system shall list each in Flight Prep takeoff and in the Briefing Pack performance section with its required geometric gradient and no per-flight obstacle entry.
+While the current saved runway holds obstacles, the system shall list each in Flight Prep takeoff and in the Briefing Pack performance section as an input row and shall offer no per-flight obstacle entry.
 
-**Status:** Implemented. A height above AMSL is reduced by the declared field elevation first; the gradient is not shown when nothing remains above it. An obstacle entered per flight before this change stays as one legacy row until saved to the runway or removed. Tests: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`.
+**Status:** Implemented. A height above AMSL is reduced by the declared field elevation first. An obstacle entered per flight before this change stays as one legacy row until saved to the runway or removed. Tests: `frontend/src/modules/performance/composables/performance-step.int.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`.
 
 ### REQ-PF-102: Landing at the destination
 
@@ -586,3 +586,9 @@ While the flight is not local and a destination is chosen, the system shall calc
 If a destination condition is missing or the flight has no destination, then the system shall name the missing input and shall not calculate landing from the departure's runway or conditions.
 
 **Status:** Implemented. The wind keeps the worst-case derivation of REQ-PF-097; a landing headwind override and slope belong to the landing only. The trip distance is still entered by the pilot. Tests: `frontend/src/modules/performance/composables/performance-step.destination.spec.ts`, `frontend/tests/offline-production/destination-landing.spec.ts`.
+
+### REQ-PF-104: Profile climb table and climb speed
+
+Where the aircraft profile states a POH climb table (rate of climb by pressure altitude and temperature, optionally mass) with its page or section reference and a POH climb speed (IAS or CAS), the system shall verify them with the profile, return the profile to Draft on edit and round-trip them in the exchange file.
+
+**Status:** Implemented for exchange-file entry; in-app grid entry is not available. A table states a mass on every row or on none, forms a regular grid and declares its source units; profiles without them stay valid. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/src/core/logic/profile-migrations.spec.ts`, `frontend/src/modules/aircraft/__tests__/fleet.import.spec.ts`.

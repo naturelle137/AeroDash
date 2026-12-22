@@ -3,7 +3,6 @@ import { createBdd } from 'playwright-bdd'
 import { declareObstacle, deleteAllObstacles, enterRunwayObstacle, saveRunway } from './obstacle-helpers'
 
 const { When, Then } = createBdd()
-const warning = (page: Page) => page.locator('[data-notification="WARN-PF-001"]')
 
 const entryOf = (height: string, heightUnit: string, distance: string, distanceUnit: string) => ({ description: 'Synthetic tree line', height, heightUnit, distance, distanceUnit })
 
@@ -35,8 +34,6 @@ Then('the Flight Prep lists the obstacle {string} and {string} without input', a
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toContainText(first)
   await expect(rows.nth(1)).toContainText(second)
-  await expect(rows.nth(0)).toContainText('Required geometric gradient: Approximately 2.540%')
-  await expect(rows.nth(1)).toContainText('Required geometric gradient: Approximately 7.620%')
   await expect(page.locator('.obstacle-inputs input')).toHaveCount(0)
   const path = $testInfo.outputPath('obstacle-two-rows.png')
   await page.locator('.obstacle-inputs').screenshot({ path })
@@ -59,9 +56,9 @@ When('the pilot tries to collapse the obstacle constraint', async ({ page }) => 
   await toggled
 })
 
-Then('the obstacle constraint stays expanded with its unverified warning', async ({ page, $testInfo }) => {
+Then('the obstacle constraint stays expanded with its saved obstacle', async ({ page, $testInfo }) => {
   await expect(obstacleSection(page)).toHaveAttribute('open', '')
-  await expect(warning(page)).toBeVisible()
+  await expect(page.locator('[data-obstacle-row]').first()).toBeVisible()
   const path = $testInfo.outputPath('obstacle-stays-open.png')
   await obstacleSection(page).screenshot({ path })
   await $testInfo.attach('obstacle-stays-open', { path, contentType: 'image/png' })
@@ -83,20 +80,28 @@ When('the pilot reloads and still sees the obstacle with the runway', async ({ p
   await expect(page.locator('[data-obstacle-row]')).toContainText('50 ft above aerodrome elevation, 600 m beyond the end of TORA')
 })
 
-Then('the unverified obstacle warning is shown', async ({ page }) => {
-  await expect(warning(page)).toContainText('WARN-PF-001')
-  await expect(warning(page)).toContainText('Unverified obstacle data in use')
-  await expect(page.locator('[data-obstacle-row]').first()).toContainText('Approximately 2.540%')
-  await expect(page.locator('.obstacle-inputs')).toContainText('clearance cannot be determined')
+Then('the saved obstacle is listed with the runway', async ({ page }) => {
+  await expect(page.locator('[data-obstacle-row]').first()).toContainText('above aerodrome elevation')
+  await expectNoRetiredWarning(page)
 })
 
-Then('no unverified obstacle warning is shown', async ({ page }) => {
-  await expect(warning(page)).toHaveCount(0)
+Then('the saved obstacles are listed with the runway', async ({ page }) => {
+  await expect(page.locator('[data-obstacle-row]')).not.toHaveCount(0)
+  await expectNoRetiredWarning(page)
 })
 
-Then('the obstacle rows and warning are accessible around mobile navigation', async ({ page, $testInfo }) => {
+Then('no obstacle is listed with the runway', async ({ page }) => {
+  await expect(page.locator('[data-obstacle-row]')).toHaveCount(0)
+})
+
+async function expectNoRetiredWarning(page: Page) {
+  await expect(page.locator('[data-notification="WARN-PF-001"]')).toHaveCount(0)
+  await expect(page.locator('.obstacle-inputs')).not.toContainText(/gradient|clearance cannot be determined/i)
+}
+
+Then('the obstacle rows are accessible around mobile navigation', async ({ page, $testInfo }) => {
   if (page.viewportSize()!.width >= 768) return
-  for (const selector of ['[data-obstacle-row]', '[data-notification="WARN-PF-001"]']) {
+  for (const selector of ['[data-obstacle-row]']) {
     const target = page.locator(selector).first()
     await target.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
     await expect.poll(async () => target.evaluate((el) => {

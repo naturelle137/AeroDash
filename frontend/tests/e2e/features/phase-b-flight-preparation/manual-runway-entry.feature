@@ -156,13 +156,12 @@ Feature: Offline manual runway entry
     And the landing runway comparison is "Insufficient runway" with "Required 644 m · LDA 550.0 m"
     And the landing correction evidence is captured as "unlisted-strip-<width>"
     When the pilot declares an obstacle height "50" "ft" at distance "600" "m" with the runway
-    Then the unverified obstacle warning is shown
+    Then the saved obstacle is listed with the runway
     And the obstacle evidence is captured as "unlisted-strip-<width>"
     When the pilot opens the briefing pack
     Then the briefing pack states "Test family strip"
     And the briefing pack states "User-entered, not airport-validated"
-    And the briefing pack states "WARNING: Unverified obstacle data in use"
-    And the briefing pack states "clearance cannot be determined"
+    And the briefing pack states "missing: POH climb table (aircraft profile)"
     And the briefing pack states "the final distance over 50 ft exceeds the declared LDA"
     And the briefing pack evidence is captured as "unlisted-strip-<width>"
 
