@@ -27,8 +27,9 @@ async function saveRunway(page: Page, icao: string, designator: string, elevatio
 test('stored level runways and per-leg wind survive reload and count a tailwind', async ({ page }, info) => {
   await page.goto('/fleet')
   await page.getByTestId('disclaimer-gate-accept').click()
-  // The accepted manual excerpt (type P208, 650 kg) makes the correction rules reachable.
-  const profile = { ...testPohAircraft(), registration: 'D-EBPN', icaoTypeDesignator: 'P208' }
+  // Synthetic rules and tables exercise the correction path; they are not POH data.
+  const profile = { ...testPohAircraft(), registration: 'D-EBPN', icaoTypeDesignator: 'P208', schemaVersion: 4,
+    performanceCorrections: { landing: { tailwind: { percent: 10, perUnits: 2, appliesTo: 'all', reference: 'SYNTHETIC p. 1' } } } }
   profile.weighingReports[0]!.bem = 500
   profile.certificationCategories[0]!.mtom = 650
   profile.loadPoints = [
@@ -96,9 +97,12 @@ test('stored level runways and per-leg wind survive reload and count a tailwind'
   await expect(page.locator('#weather-destination-wind-reference')).toHaveValue('true')
   await expect(departure).toContainText('headwind 10.6 kt')
   await expect(destination).toContainText('headwind 7.4 kt')
+  const landingDistance = performance.locator('[data-corrected="landing"] .distances dd').last()
+  const headwindDistance = Number((await landingDistance.innerText()).match(/^[\d,.]+/)![0].replaceAll(',', ''))
   await page.locator('#weather-destination-wind-direction').fill('230')
   await expect(destination).toContainText('tailwind')
   await expect(performance.locator('[data-headwind-used~="landing"]')).toContainText('tailwind')
+  await expect.poll(async () => Number((await landingDistance.innerText()).match(/^[\d,.]+/)![0].replaceAll(',', ''))).toBeGreaterThan(headwindDistance)
   await page.locator('#weather-destination-wind-reference').selectOption('magnetic')
   await destination.getByRole('link', { name: 'missing: magnetic variation of EDXB' }).click()
   await expect(page.locator('#manual-runway-icao')).toHaveValue('EDXB')
