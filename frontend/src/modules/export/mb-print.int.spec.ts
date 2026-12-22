@@ -54,6 +54,19 @@ describe('M&B print presentation with real store calculation', () => {
     expect(snapshot.performance!.groups.map(g => g.rows[0]!.warnings)).toEqual([['Verify fuel mass'], ['Verify fuel mass']])
     expect(input.performance.groups[0]!.rows[0]!.warnings).toBeUndefined()
   })
+  it('retains fuel and condition warnings in the compact appendix', async () => {
+    const input = source()
+    input.appendix = { fuel: [{ label: 'Arrival', value: '0 kg' }], fuelNote: '', fuelMethod: '', aircraftSource: '', correctionNotes: [], obstacleMethod: '', pressureBasis: '', aerodromes: [] }
+    input.fuel = { inputKey: 'f', reason: null, method: 'direct', sequence: '', pathAssessment: '', cgReason: null, warnings: [], rows: [{ label: 'Fuel shortfall', value: '2 kg', warnings: ['Insufficient fuel for the entered trip plus reserve.'] }] }
+    input.performance = presentPerformance({ inputKey: 'p', inputs: [{ label: 'QNH', value: '940 hPa', warnings: ['WARNING WARN-UI-001: QNH advisory'] }], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x') })
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const text = document.querySelector('.mb-print-sheet')!.textContent!
+    expect(text).toContain('Insufficient fuel for the entered trip plus reserve.')
+    expect(text).toContain('QNH advisory')
+    expect(text).not.toContain('WARN-UI-001')
+    wrapper.unmount()
+  })
   it('prints no status line and never a Go verdict (REQ-DOC-038)', async () => {
     const input = source()
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })

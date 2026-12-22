@@ -265,7 +265,7 @@ onBeforeUnmount(() => {
 
               <p>{{ page.appendix.fuelMethod }}</p>
               <p v-if="page.fuelReason">{{ page.fuelReason }}</p>
-              <p v-for="warning in page.fuel?.warnings" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
+              <p v-for="warning in [...new Set([...(page.fuel?.warnings ?? []), ...(page.fuel?.rows.flatMap(row => row.warnings ?? []) ?? [])])]" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
               <p v-if="page.fuel?.sequence">Selected arrival CG burn sequence: {{ page.fuel.sequence }}</p>
               <p v-if="page.fuel?.cgReason">Estimated arrival CG unavailable: {{ page.fuel.cgReason }}</p>
             </section>
@@ -277,6 +277,7 @@ onBeforeUnmount(() => {
             </section>
             <p v-if="page.appendix.pressureBasis">{{ page.appendix.pressureBasis }}</p>
             <p v-if="page.appendix.obstacleMethod">{{ page.appendix.obstacleMethod }}</p>
+            <p v-for="warning in [...new Set(page.performance?.inputs.flatMap(row => row.warnings ?? []) ?? [])]" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
             <p v-if="page.windLimitsNotChecked" class="briefing-warning">Wind limits: not checked — {{ page.windLimitsNotChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
             <p v-for="note in page.appendix.correctionNotes" :key="note">{{ note }}</p>
             <p v-for="note in page.performance?.notifications" :key="note.id" class="briefing-warning">{{ warningText(note.message) }}</p>
