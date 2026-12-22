@@ -53,6 +53,7 @@
           >
             <option value="ground-roll">Ground roll</option>
             <option value="total">Total distance (to 50 ft)</option>
+            <option value="all">All distances (ground roll and total)</option>
           </select>
         </div>
         <div class="field-group reference">

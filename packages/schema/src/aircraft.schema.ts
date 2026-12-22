@@ -147,14 +147,14 @@ export const POH_SURFACE_CONDITIONS = [
 
 /**
  * One correction as the POH states it: `percent` of the distance per `perUnits` of the condition
- * (kt of wind, percent of slope, one step of surface), acting on the ground roll or the total
- * distance. The reference (page or section) is mandatory. Forms outside this shape, such as
+ * (kt of wind, percent of slope, one step of surface), acting on the ground roll, the total
+ * distance or all distances (ground roll and total). The reference (page or section) is mandatory. Forms outside this shape, such as
  * additive metres per knot, are not representable.
  */
 const CorrectionRuleShape = {
   percent: finiteNum().min(-99).max(1000),
   perUnits: finiteNum().positive().max(1000),
-  appliesTo: z.enum(['ground-roll', 'total']),
+  appliesTo: z.enum(['ground-roll', 'total', 'all']),
   reference: z.string().trim().min(1).max(200),
 }
 const CorrectionRuleSchema = z.strictObject(CorrectionRuleShape)
