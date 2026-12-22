@@ -112,7 +112,7 @@ type ClimbCube = { readonly cube: PerformanceCube3D; readonly withMass: boolean 
 /** The table as a cube of rates of climb (m/s) in SI axes; `null` for a table that is not a regular grid. */
 function climbCube(raw: unknown): ClimbCube | { readonly message: string } {
   const parsed = ClimbPerformanceSchema.safeParse(raw)
-  if (!parsed.success) return { message: 'The climb table is not valid: check its units, reference and that every row states a mass or none does.' }
+  if (!parsed.success) return { message: 'The climb table is not valid: check its units and reference, that every row states a mass or none does, and that every combination of altitude, temperature and mass appears once.' }
   const { sourceUnits: units, dataPoints } = parsed.data
   const withMass = units.mass !== undefined
   const points = dataPoints.map((p) => ({
@@ -176,7 +176,8 @@ export function climbClearance(input: ClimbClearanceInput): ClimbClearanceResult
   const speedKt = speed.data.value * knotsPer(speed.data.unit)
   const trueAirspeed = trueAirspeedMs(speedKt, densityAltFt)
   const groundSpeedMs = trueAirspeed + c.tailwindKt * MS_PER_KT
-  if (!finite(rateOfClimbMs, trueAirspeed, groundSpeedMs) || groundSpeedMs <= 0 || rateOfClimbMs <= 0) {
+  // A density altitude beyond the model's atmosphere gives no true airspeed.
+  if (!finite(rateOfClimbMs, trueAirspeed, groundSpeedMs)) {
     return fail('invalid_input', 'The conditions give no usable climb speed or rate of climb.')
   }
   const gradient = rateOfClimbMs / groundSpeedMs

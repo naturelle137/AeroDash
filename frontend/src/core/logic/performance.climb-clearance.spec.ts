@@ -68,15 +68,23 @@ describe('climbClearance', () => {
     expect(climbClearance(input({ conditions: { tailwindKt: -5 } }))).toMatchObject({ status: 'failure', reason: 'invalid_input' })
   })
 
-  it('reads mass, lb, °F, m and m/s source units', () => {
-    const t = table([
-      point(0, 59, 3.556, 680.388555), point(0, 59, 3.048, 1000), point(1219.2, 59, 3.556, 680.388555), point(1219.2, 59, 3.048, 1000),
-    ], { mass: 'lb', pressureAltitude: 'm', temperature: '°F', rateOfClimb: 'm/s' })
-    // 4000 ft is 1219.2 m; 59 °F is 15 °C. The two mass columns are 1500 lb and 1000 (lb) = 453.59 kg.
-    const heavy = { massKg: 680.388555, pressureAltitudeFt: 0, temperatureC: 15, tailwindKt: 0 }
-    const withLb = table([point(0, 59, 3.556, 1500), point(0, 59, 3.048, 2000)], { mass: 'lb', pressureAltitude: 'ft', temperature: '°F', rateOfClimb: 'm/s' })
-    expect(ok(climbClearance(input({ table: withLb, conditions: heavy }))).rateOfClimbMs).toBeCloseTo(3.556, 9)
-    expect(ok(climbClearance(input({ table: t, conditions: { ...heavy, massKg: 453.59237 } }))).status).toBe('ok')
+  it('converts pounds to kilograms, metres to feet and °F to °C in the table', () => {
+    const lb = table([point(0, 15, 800, 1500), point(0, 15, 600, 2000)], { mass: 'lb' })
+    // 1750 lb = 793.7866 kg, half way between the rows: 700 ft/min.
+    expect(ok(climbClearance(input({ table: lb, conditions: { massKg: 1750 * 0.45359237 } }))).rateOfClimbMs).toBeCloseTo(700 * 0.3048 / 60, 9)
+    expect(ok(climbClearance(input({ table: lb, conditions: { massKg: 1500 * 0.45359237 } }))).rateOfClimbMs).toBeCloseTo(800 * 0.3048 / 60, 9)
+    const metres = table([point(0, 15, 700), point(1219.2, 15, 500)], { pressureAltitude: 'm' })
+    // 1219.2 m = 4000 ft; 2000 ft is half way.
+    expect(ok(climbClearance(input({ table: metres, conditions: { pressureAltitudeFt: 2000 } }))).rateOfClimbMs).toBeCloseTo(600 * 0.3048 / 60, 9)
+    expect(ok(climbClearance(input({ table: metres, conditions: { pressureAltitudeFt: 4000 } }))).rateOfClimbMs).toBeCloseTo(500 * 0.3048 / 60, 9)
+    const fahrenheit = table([point(0, 32, 800), point(0, 68, 700)], { temperature: '°F' })
+    // 32 °F = 0 °C and 68 °F = 20 °C; 10 °C is half way.
+    expect(ok(climbClearance(input({ table: fahrenheit, conditions: { temperatureC: 10 } }))).rateOfClimbMs).toBeCloseTo(750 * 0.3048 / 60, 9)
+    expect(ok(climbClearance(input({ table: fahrenheit, conditions: { temperatureC: 20 } }))).rateOfClimbMs).toBeCloseTo(700 * 0.3048 / 60, 9)
+  })
+
+  it('reads a rate of climb in m/s as it is', () => {
+    expect(ok(climbClearance(input({ table: table([point(0, 15, 3.5)], { rateOfClimb: 'm/s' }) }))).rateOfClimbMs).toBeCloseTo(3.5, 9)
   })
 
   it('takes the rate at the table mass; a lower mass earns no credit and a mass between rows interpolates', () => {
@@ -102,10 +110,30 @@ describe('climbClearance', () => {
     expect(cold.rateOfClimbMs).toBeCloseTo(700 * 0.3048 / 60, 9)
   })
 
-  it('blocks a table that rises with an axis when it would have to be extended', () => {
-    const t = table([point(0, 15, 500), point(4000, 15, 700)])
-    expect(ok(climbClearance(input({ table: t, conditions: { pressureAltitudeFt: 2000 } }))).extrapolated).toBe(false)
-    expect(climbClearance(input({ table: t, conditions: { pressureAltitudeFt: 4100 } }))).toMatchObject({ status: 'failure', reason: 'invalid_table' })
+  it('extends a table only when its rate of climb never rises along an axis', () => {
+    const grid = (rows: Array<[number, number, number, number?]>) => table(rows.map(([pa, t, roc, mass]) => point(pa, t, roc, mass)))
+    const message = (r: ReturnType<typeof climbClearance>) => r.status === 'failure' ? `${r.reason}: ${r.message}` : r.status
+    const rising = 'invalid_table: The climb table rises along an axis, so it cannot be extended beyond its range.'
+    // Within range every shape interpolates.
+    expect(ok(climbClearance(input({ table: grid([[0, 15, 500], [4000, 15, 700]]), conditions: { pressureAltitudeFt: 2000 } }))).extrapolated).toBe(false)
+    // Each axis alone, extended 5 % past its maximum.
+    expect(message(climbClearance(input({ table: grid([[0, 15, 500], [4000, 15, 700]]), conditions: { pressureAltitudeFt: 4100 } })))).toBe(rising)
+    expect(message(climbClearance(input({ table: grid([[0, 0, 500], [0, 20, 700]]), conditions: { temperatureC: 21 } })))).toBe(rising)
+    expect(message(climbClearance(input({ table: grid([[0, 15, 500, 800], [0, 15, 700, 1000]]), conditions: { massKg: 1040 } })))).toBe(rising)
+    // The same shapes falling, and level, are extended with the penalty.
+    for (const [rows, over] of [
+      [[[0, 15, 700], [4000, 15, 500]], { pressureAltitudeFt: 4100 }],
+      [[[0, 0, 700], [0, 20, 500]], { temperatureC: 21 }],
+      [[[0, 15, 700, 800], [0, 15, 500, 1000]], { massKg: 1040 }],
+      [[[0, 15, 700], [4000, 15, 700]], { pressureAltitudeFt: 4100 }],
+      [[[0, 0, 700], [0, 20, 700]], { temperatureC: 21 }],
+      [[[0, 15, 700, 800], [0, 15, 700, 1000]], { massKg: 1040 }],
+    ] as const) {
+      expect(ok(climbClearance(input({ table: grid(rows as never), conditions: over }))).extrapolated).toBe(true)
+    }
+    // A rise on the second altitude row, the second temperature or the second mass of a full grid also blocks.
+    expect(message(climbClearance(input({ table: grid([[0, 0, 700], [0, 20, 650], [4000, 0, 600], [4000, 20, 640]]), conditions: { pressureAltitudeFt: 4100 } })))).toBe(rising)
+    expect(message(climbClearance(input({ table: grid([[0, 15, 700, 800], [0, 15, 600, 1000], [4000, 15, 500, 800], [4000, 15, 550, 1000]]), conditions: { pressureAltitudeFt: 4100 } })))).toBe(rising)
   })
 
   it('fails with a typed reason and no height for unusable tables, speeds and inputs', () => {
@@ -126,7 +154,18 @@ describe('climbClearance', () => {
     expect(reasons(climbClearance(input({ conditions: { temperatureC: Number.NaN } })))).toBe('invalid_input')
     expect(reasons(climbClearance(input({ conditions: { pressureAltitudeFt: Number.POSITIVE_INFINITY } })))).toBe('invalid_input')
     expect(reasons(climbClearance(input({ conditions: { tailwindKt: Number.NaN } })))).toBe('invalid_input')
-    expect(climbClearance(input({ table: undefined }))).toHaveProperty('message')
+    const message = (r: ReturnType<typeof climbClearance>) => r.status === 'failure' ? r.message : ''
+    expect(message(climbClearance(input({ table: undefined })))).toMatch(/climb table is not valid/)
+    expect(message(climbClearance(input({ table: table([point(0, 15, 700), point(0, 15, 600)]) })))).toMatch(/appears once/)
+    expect(message(climbClearance(input({ speed: undefined })))).toMatch(/climb speed/)
+    expect(message(climbClearance(input({ todM: 0 })))).toMatch(/valid numbers/)
+    expect(message(climbClearance(input({ obstacles: [{ id: 'x', distanceM: 500, heightM: 0 }] })))).toMatch(/Obstacle distances and heights/)
+    expect(message(climbClearance(input({ conditions: { massKg: 5000, pressureAltitudeFt: 0 }, table: table([point(0, 15, 700, 800), point(0, 15, 600, 1000)]) })))).toMatch(/more than 10%/)
+    // One unusable obstacle among usable ones withholds every estimate.
+    expect(reasons(climbClearance(input({ obstacles: [{ id: 'good', distanceM: 700, heightM: 15 }, { id: 'bad', distanceM: 700, heightM: -1 }] })))).toBe('invalid_input')
+    // A density altitude beyond the atmosphere model has no true airspeed.
+    const high = table([point(200_000, 15, 700)])
+    expect(message(climbClearance(input({ table: high, conditions: { pressureAltitudeFt: 200_000 } })))).toMatch(/no usable climb speed/)
   })
 
   it('converts speed units to knots', () => {

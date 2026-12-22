@@ -83,8 +83,8 @@ describe('decision view display text', () => {
 
 describe('obstacle rows', () => {
   const run = (obstacle: object, u: DecisionUnits = units) => {
-    const input = build()
-    input.runways = [{ ...input.runways[0]!, obstacles: [{ id: 'trees', description: 'Trees', basis: 'TODA', pastEndM: 300.9, obstacleHeightM: 14.2, ...obstacle } as never] }]
+    const base = build()
+    const input = { ...base, runways: [{ ...base.runways[0]!, obstacles: [{ id: 'trees', description: 'Trees', basis: 'TODA', pastEndM: 300.9, obstacleHeightM: 14.2, ...obstacle } as never] }] }
     return row(describe_(input, u), 'runway', 'obstacle-trees')
   }
   const est = (aircraftHeightM: number, marginM: number, above: boolean) => ({ estimate: ok({ outcome: { kind: 'estimated', aircraftHeightM, marginM, above } }) })

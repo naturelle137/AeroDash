@@ -15,7 +15,7 @@ const ok = <T extends object>(value: T): Answer<T> => ({ status: 'ok', ...value 
 const context = (over: Partial<ObstacleClimbContext> = {}): ObstacleClimbContext => ({
   obstacles: [tree], fieldElevation: { value: 100, unit: 'ft' }, basis: 'TODA', basisLengthM: ok({ distanceM: 400 }), takeoffDistance: ok({ distanceM: 450 }),
   conditions: ok({ conditions: { massKg: 900, pressureAltitudeFt: 0, temperatureC: 15, headwindKt: 8 } }),
-  profile: { status: 'verified', climbPerformance, climbSpeed } as ObstacleClimbContext['profile'],
+  profile: { status: 'verified', climbPerformance, climbSpeed } as unknown as ObstacleClimbContext['profile'],
   ...over,
 })
 
@@ -51,16 +51,16 @@ describe('obstacleClimbInputs', () => {
   })
 
   it('names the profile climb table first, with a link to that profile', () => {
-    const none = obstacleClimbInputs(context({ profile: { status: 'verified' } as ObstacleClimbContext['profile'] }), 'abc')
+    const none = obstacleClimbInputs(context({ profile: { status: 'verified' } as unknown as ObstacleClimbContext['profile'] }), 'abc')
     expect(none[0]!.estimate).toEqual({ status: 'missing', input: { label: 'POH climb table (aircraft profile)', anchor: 'fleet', to: '/fleet/abc/edit' } })
     const noProfile = obstacleClimbInputs(context({ profile: null }))
     expect(noProfile[0]!.estimate).toMatchObject({ status: 'missing', input: { label: 'POH climb table (aircraft profile)', to: '/fleet' } })
-    const noSpeed = obstacleClimbInputs(context({ profile: { status: 'verified', climbPerformance } as ObstacleClimbContext['profile'] }), 'abc')
+    const noSpeed = obstacleClimbInputs(context({ profile: { status: 'verified', climbPerformance } as unknown as ObstacleClimbContext['profile'] }), 'abc')
     expect(noSpeed[0]!.estimate).toMatchObject({ status: 'missing', input: { label: 'POH climb speed (aircraft profile)' } })
   })
 
   it('never uses the climb data of a Draft profile', () => {
-    const draft = obstacleClimbInputs(context({ profile: { status: 'draft', climbPerformance, climbSpeed } as ObstacleClimbContext['profile'] }), 'abc')
+    const draft = obstacleClimbInputs(context({ profile: { status: 'draft', climbPerformance, climbSpeed } as unknown as ObstacleClimbContext['profile'] }), 'abc')
     expect(draft[0]!.estimate).toMatchObject({ status: 'missing', input: { label: 'verified aircraft profile', to: '/fleet/abc/edit' } })
   })
 
@@ -74,9 +74,9 @@ describe('obstacleClimbInputs', () => {
   it('gives no estimate when the conditions leave the climb table by more than the guard allows or need extending', () => {
     const tooHot = obstacleClimbInputs(context({ conditions: ok({ conditions: { massKg: 900, pressureAltitudeFt: 1, temperatureC: 15, headwindKt: 0 } }) }), 'abc')
     expect(tooHot[0]!.estimate).toMatchObject({ status: 'missing', input: { label: 'POH climb table covering these conditions (aircraft profile)' } })
-    const extended = obstacleClimbInputs(context({ conditions: ok({ conditions: { massKg: 900, pressureAltitudeFt: 0, temperatureC: 15, headwindKt: 0 } }), profile: { status: 'verified', climbSpeed, climbPerformance: { ...climbPerformance, dataPoints: [{ pressureAltitude: 1000, temperature: 15, rateOfClimb: 700 }, { pressureAltitude: 2000, temperature: 15, rateOfClimb: 600 }] } } as ObstacleClimbContext['profile'] }))
+    const extended = obstacleClimbInputs(context({ conditions: ok({ conditions: { massKg: 900, pressureAltitudeFt: 0, temperatureC: 15, headwindKt: 0 } }), profile: { status: 'verified', climbSpeed, climbPerformance: { ...climbPerformance, dataPoints: [{ pressureAltitude: 1000, temperature: 15, rateOfClimb: 700 }, { pressureAltitude: 2000, temperature: 15, rateOfClimb: 600 }] } } as unknown as ObstacleClimbContext['profile'] }))
     expect(extended[0]!.estimate.status).toBe('ok')
-    const pa = obstacleClimbInputs(context({ conditions: ok({ conditions: { massKg: 900, pressureAltitudeFt: 2150, temperatureC: 15, headwindKt: 0 } }), profile: { status: 'verified', climbSpeed, climbPerformance: { ...climbPerformance, dataPoints: [{ pressureAltitude: 1000, temperature: 15, rateOfClimb: 700 }, { pressureAltitude: 2000, temperature: 15, rateOfClimb: 600 }] } } as ObstacleClimbContext['profile'] }))
+    const pa = obstacleClimbInputs(context({ conditions: ok({ conditions: { massKg: 900, pressureAltitudeFt: 2150, temperatureC: 15, headwindKt: 0 } }), profile: { status: 'verified', climbSpeed, climbPerformance: { ...climbPerformance, dataPoints: [{ pressureAltitude: 1000, temperature: 15, rateOfClimb: 700 }, { pressureAltitude: 2000, temperature: 15, rateOfClimb: 600 }] } } as unknown as ObstacleClimbContext['profile'] }))
     expect(pa[0]!.estimate).toMatchObject({ status: 'missing' })
   })
 

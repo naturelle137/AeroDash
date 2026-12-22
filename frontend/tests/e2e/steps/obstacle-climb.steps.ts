@@ -10,7 +10,7 @@ const fuelledProfile = (registration: string) => {
   const base = testPohAircraft()
   return {
     ...base, registration, icaoTypeDesignator: 'P208', status: 'draft' as const,
-    weighingReports: [{ ...base.weighingReports[0]!, bem: 750 }],
+    certificationCategories: [{ ...base.certificationCategories[0]!, mtom: 650 }],
     loadPoints: [
       { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: 1, armLookup: [], operationalLimit: 1000, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: null },
       { name: 'Synthetic tank', kind: 'fuel', arm: 1, armLookup: [], operationalLimit: 100, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } },
@@ -59,7 +59,8 @@ When('the pilot follows the missing climb table link of {string}', async ({ page
 
 Then('the aircraft profile editor of {string} is open', async ({ page }, registration: string) => {
   await expect(page).toHaveURL(/\/fleet\/[^/]+\/edit$/)
-  await expect(page.getByRole('heading', { name: new RegExp(registration) }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Edit Aircraft', level: 1 })).toBeVisible()
+  await expect(page.getByRole('main').locator('strong', { hasText: registration }).first()).toBeVisible()
 })
 
 Then('the obstacle evidence of the decision view is captured as {string}', async ({ page, $testInfo }, name: string) => {

@@ -44,7 +44,7 @@ Then('the envelope chart and results are fully visible without horizontal scroll
 
 Then('the narrow briefing layout is reachable', async ({ page, $testInfo }) => {
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-  await reachable(page, preview.getByText('WARNING: Unverified obstacle data in use', { exact: false }).first())
+  await reachable(page, preview.getByText('above aerodrome elevation', { exact: false }).first())
   for (const name of ['Back to preparation', 'Print Briefing Pack']) {
     await reachable(page, preview.getByRole('button', { name }), true)
   }

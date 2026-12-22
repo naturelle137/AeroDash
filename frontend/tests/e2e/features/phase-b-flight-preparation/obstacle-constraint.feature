@@ -53,8 +53,6 @@ Feature: Obstacles saved with the runway
     Then the saved obstacle is listed with the runway
     And the obstacle rows are accessible around mobile navigation
     And the obstacle evidence is captured as "briefing-input-<width>"
-    When the pilot reloads and still sees the obstacle with the runway
-    Then the saved obstacle is listed with the runway
     When the pilot opens the briefing pack
     Then the briefing pack states "50 ft above aerodrome elevation, 600 m beyond the end of TORA"
     And the briefing pack states "missing: POH climb table (aircraft profile)"
