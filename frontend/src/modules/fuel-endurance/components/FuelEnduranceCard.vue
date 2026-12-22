@@ -10,12 +10,19 @@ import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { FUEL_UNIT_LABELS, useFuelPlanning, type FuelPlanning } from '../services/use-fuel-planning'
+import { useTripTimeHelper } from '../services/use-trip-time-helper'
+import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
+import { storeToRefs } from 'pinia'
 const units = Object.entries(FUEL_UNIT_LABELS) as [keyof typeof FUEL_UNIT_LABELS, string][]
 const resultUnits = useLoadedUnitPreferences()
 const store = useMassBalanceStore()
 // Display only (REQ-SYS-051): rounded from the unrounded kg value in the selected unit.
 const up = (kg: number) => `${formatMassConservativeNonZero(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
 const down = (kg: number) => `${formatFuelConservativeNonZero(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
+// The alternate's fuel entries belong to the flight plan, so they are saved with it; no alternate, no input.
+const flightPlan = useFlightPlanStore()
+const { alternateMinutes, alternateFuel } = storeToRefs(flightPlan)
+const alternateHelper = useTripTimeHelper(alternateMinutes)
 const props = defineProps<{ planning?: FuelPlanning }>()
 const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, arrivalCgDisplay, volumeText, presentation } = props.planning ?? useFuelPlanning()
 // A different aircraft or shortfall is a changed warning, so it reappears after dismissal.
@@ -64,10 +71,17 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
         </div>
         <div class="with-unit">
           <input id="fe-direct-trip" v-model="directTripFuel" type="text" inputmode="decimal" />
-          <select v-model="directTripFuelUnit" aria-label="Trip Fuel unit">
+          <select v-model="directTripFuelUnit" aria-label="Trip Fuel unit" @change="alternateFuel = ''">
             <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="(unit === 'L' || unit === 'USG') && !density?.ok">{{ label }}</option>
           </select>
         </div>
+      </div>
+      <div v-if="method === 'direct' && flightPlan.alternate" class="plan-field">
+        <div class="help-head">
+          <label for="fe-alternate-fuel">Alternate fuel ({{ FUEL_UNIT_LABELS[directTripFuelUnit] }})</label>
+          <InfoPopover term="alternateFuel" />
+        </div>
+        <input id="fe-alternate-fuel" v-model="alternateFuel" type="text" inputmode="decimal" @input="flightPlan.alternateFuelUnit = directTripFuelUnit" />
       </div>
       <template v-if="method === 'duration'">
         <div class="plan-field">
@@ -97,6 +111,14 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
           </div>
           <input id="fe-reserve" v-model="reserve" type="text" inputmode="decimal" />
         </div>
+        <div v-if="flightPlan.alternate" class="plan-field">
+          <div class="help-head">
+            <label for="fe-alternate-time">Time to alternate (min)</label>
+            <InfoPopover term="alternateTime" />
+          </div>
+          <input id="fe-alternate-time" v-model="alternateMinutes" type="text" inputmode="decimal" data-testid="fe-alternate-time" />
+        </div>
+        <TripTimeHelper v-if="flightPlan.alternate" :helper="alternateHelper" id-prefix="fe-alternate-helper" duration-label="time to alternate" />
       </template>
     </fieldset>
     <p v-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ volumeUnavailableReason }}</p>

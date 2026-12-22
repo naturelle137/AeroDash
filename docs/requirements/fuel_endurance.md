@@ -350,3 +350,9 @@ When rejecting an ambiguous planning input, the system shall explain both possib
 When a current trip arrival CG is available, the system shall display its estimated arrival mass and CG as a separately labelled point on the screen and briefing pack envelope charts.
 
 **Status:** Implemented. Tests: `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts`, `frontend/tests/offline-production/mixed-arrival-cg.spec.ts`.
+
+### REQ-FE-058: Alternate fuel comparison
+
+When a flight has a planned alternate, the system shall include its entered fuel in the usable fuel comparison in Flight Preparation and the Briefing Pack.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/decision-view.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/alternate-fuel.feature`.

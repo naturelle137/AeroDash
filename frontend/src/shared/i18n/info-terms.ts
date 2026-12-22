@@ -314,6 +314,14 @@ export const INFO_TERMS = {
     en: { label: 'Reserve duration', explanation: 'Additional time selected by the pilot to calculate a reserve budget; no regulatory minimum is supplied.' },
     de: { label: 'Reservedauer', explanation: 'Zusätzliche, vom Piloten gewählte Zeit zur Berechnung einer Reserve; ein vorgeschriebenes Minimum wird nicht vorgegeben.' },
   },
+  alternateTime: {
+    en: { label: 'Time to alternate', explanation: 'Flight time from the destination to the planned alternate, entered by the pilot. Its fuel is added to the trip and reserve fuel at the planned consumption.' },
+    de: { label: 'Zeit zum Ausweichflugplatz', explanation: 'Flugzeit vom Zielflugplatz zum geplanten Ausweichflugplatz, vom Piloten eingegeben. Der Kraftstoff dafür wird mit dem geplanten Verbrauch zu Strecken- und Reservekraftstoff addiert.' },
+  },
+  alternateFuel: {
+    en: { label: 'Alternate fuel', explanation: 'Fuel for the flight from the destination to the planned alternate, entered by the pilot. It is added to the trip fuel; no reserve is added.' },
+    de: { label: 'Kraftstoff zum Ausweichflugplatz', explanation: 'Kraftstoff für den Flug vom Zielflugplatz zum geplanten Ausweichflugplatz, vom Piloten eingegeben. Er wird zum Streckenkraftstoff addiert; keine Reserve wird ergänzt.' },
+  },
   availableEnergy: {
     en: { label: 'Available energy', explanation: 'Current energy available for the calculation, entered by the pilot in kilowatt-hours.' },
     de: { label: 'Verfügbare Energie', explanation: 'Aktuell für die Berechnung verfügbare Energie, vom Piloten in Kilowattstunden eingegeben.' },
