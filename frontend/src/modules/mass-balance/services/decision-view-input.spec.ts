@@ -12,10 +12,11 @@ const result = (violations: MathCoreResult['violations'] = []): MathCoreResult =
   migrationPath: [], violations, success: true,
 })
 const ready = (massKg: number) => ({ status: 'ready' as const, massKg, origin: 'x' })
-const applied = (operation: 'takeoff' | 'landing', partial = false): CorrectedOperationPresentation => ({
-  operation, title: operation, status: 'applied', source: 's', partial, finalM: { groundRoll: 300, distanceOver50ft: 480 }, rows: [], notes: [],
+const applied = (operation: 'takeoff' | 'landing', partial = false, over: Record<string, unknown> = {}): CorrectedOperationPresentation => ({
+  operation, title: operation, status: 'applied', source: 's', partial, pilotEntered: false, withheld: null, finalM: { groundRoll: 300, distanceOver50ft: 480 }, rows: [], notes: [],
   safetyFactor: '1.25 (x)', safetyFactorWarning: null, comparison: { status: 'sufficient', availableLabel: 'TORA', required: '', available: '', margin: '', summary: '', difference: '', uncredited: [] },
-})
+  ...over,
+} as CorrectedOperationPresentation)
 const fuel = (over: Partial<FuelContext> = {}): FuelContext => ({
   usableKg: 80, method: 'duration', requiredKg: 60, reserveMinutes: 30,
   entries: { directTrip: '', consumption: '20', trip: '60', reserve: '30' }, arrivalOk: true, arrivalCgReason: null, ...over,
@@ -92,10 +93,39 @@ describe('buildDecisionViewInput', () => {
     const [block] = buildDecisionViewInput(context({ runways: [runway({ corrected: [], entries: { ...runway().entries, headwind: { takeoff: '0', landing: '' } } })] })).runways
     expect(block!.landingRoll).toMatchObject({ input: { label: 'landing wind component', anchor: 'performance-landing-headwind' } })
   })
-  it('reads a partially corrected result as missing, never as a number', () => {
-    const [block] = buildDecisionViewInput(context({ runways: [runway({ corrected: [applied('takeoff', true), applied('landing')] })] })).runways
-    expect(block!.takeoffRoll.status).toBe('missing')
-    expect(block!.landingRoll.status).toBe('ok')
+  const blocks = (takeoff: CorrectedOperationPresentation, extra: Partial<RunwayContext> = {}) =>
+    buildDecisionViewInput(context({ runways: [runway({ corrected: [takeoff, applied('landing')], ...extra })] })).runways[0]!
+  const comparison = (status: 'sufficient' | 'insufficient' | 'unavailable', uncredited: string[] = []) =>
+    ({ status, availableLabel: 'TORA', required: '', available: '', margin: '', summary: '', difference: '', uncredited })
+  it('shows the numbers and one note when a headwind is not credited', () => {
+    const block = blocks(applied('takeoff', true, { comparison: comparison('sufficient', ['headwind not credited']) }))
+    expect(block).toMatchObject({ takeoffRoll: { status: 'ok', distanceM: 300 }, takeoffDistance: { status: 'ok', distanceM: 480 }, caption: ['headwind not credited'] })
+  })
+  it('shows the numbers for a level runway left uncredited', () => {
+    const block = blocks(applied('takeoff', true, { comparison: comparison('sufficient', ['favourable slope not credited']) }))
+    expect(block.takeoffRoll.status).toBe('ok')
+    expect(block.caption).toEqual(['favourable slope not credited'])
+  })
+  it('shows pilot-entered corrections and marks them', () => {
+    const block = blocks(applied('takeoff', true, { pilotEntered: true }))
+    expect(block.takeoffRoll.status).toBe('ok')
+    expect(block.caption).toEqual(['includes pilot-entered corrections (unverified)'])
+  })
+  it('names a blocking tailwind correction as missing at the wind input', () => {
+    const block = blocks(applied('takeoff', true, { comparison: comparison('unavailable'), withheld: { rollOnly: false, correction: 'wind', label: 'tailwind correction' } }))
+    expect(block.takeoffRoll).toMatchObject({ status: 'missing', input: { label: 'tailwind correction', anchor: 'performance-takeoff-headwind' } })
+    expect(block.takeoffDistance.status).toBe('missing')
+    expect(block.landingRoll.status).toBe('ok')
+  })
+  it('withholds only the ground roll for a total-distance rule', () => {
+    const block = blocks(applied('takeoff', true, { comparison: comparison('unavailable'), withheld: { rollOnly: true, correction: null, label: 'ground roll correction' } }))
+    expect(block.takeoffRoll.status).toBe('missing')
+    expect(block.takeoffDistance).toMatchObject({ status: 'ok', distanceM: 480 })
+  })
+  it('keeps an insufficient pair visible although the result is partial', () => {
+    const block = blocks(applied('takeoff', true, { comparison: comparison('insufficient'), withheld: { rollOnly: false, correction: 'slope', label: 'slope correction' } }))
+    expect(block.takeoffRoll.status).toBe('ok')
+    expect(block.takeoffDistance.status).toBe('ok')
   })
   it('compares landing with the destination LDA when the flight lands elsewhere', () => {
     const [block] = buildDecisionViewInput(context({ runways: [runway({ destination: { ldaM: 900 } })] })).runways

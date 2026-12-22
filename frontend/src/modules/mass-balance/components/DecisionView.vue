@@ -2,7 +2,7 @@
 import { useI18n } from '@/shared/i18n/translate'
 import type { DisplayBlock } from '../services/decision-view-format'
 
-defineProps<{ blocks: readonly DisplayBlock[] }>()
+defineProps<{ blocks: readonly DisplayBlock[]; print?: boolean }>()
 
 const { t } = useI18n()
 
@@ -10,13 +10,38 @@ const { t } = useI18n()
 function goTo(anchor: string): void {
   const target = document.getElementById(anchor)
   if (!target) return
+  // The input may sit in a closed fold such as More tools.
+  for (let fold = target.closest('details'); fold; fold = fold.parentElement?.closest('details') ?? null) fold.open = true
   target.scrollIntoView({ block: 'center' })
   if (target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(target.tagName)) target.focus()
 }
 </script>
 
 <template>
-  <section class="decision-view" aria-labelledby="decision-view-heading" data-testid="decision-view">
+  <!-- Print: plain tables so the PDF writer and the printer carry the same rows; no links, no unverified note (the pack states it once). -->
+  <section v-if="print" class="decision-view-print" :aria-label="t('mbp.decision.title')" data-testid="decision-view-print">
+    <section v-for="block in blocks" :key="block.id" :data-testid="`decision-block-${block.id}`">
+      <h3>{{ block.title }}</h3>
+      <p v-for="line in block.caption" :key="line">{{ line }}</p>
+      <table>
+        <tbody>
+          <tr v-for="row in block.rows" :key="row.id" :class="{ 'briefing-warning': row.state === 'failing' || row.state === 'statement-failing' }" :data-state="row.state">
+            <template v-if="row.state === 'ok' || row.state === 'failing'">
+              <th>{{ row.label }}</th>
+              <td>{{ row.value }}</td>
+              <td>{{ row.limit }}</td>
+              <td>{{ row.state === 'failing' ? t('mbp.decision.fails') : '' }}{{ row.difference }}</td>
+            </template>
+            <template v-else-if="row.state === 'statement-ok' || row.state === 'statement-failing' || row.state === 'missing'">
+              <th>{{ row.label }}</th>
+              <td colspan="3">{{ row.state === 'statement-failing' ? t('mbp.decision.fails') : '' }}{{ row.text }}</td>
+            </template>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </section>
+  <section v-else class="decision-view" aria-labelledby="decision-view-heading" data-testid="decision-view">
     <h2 id="decision-view-heading" class="decision-view__title">{{ t('mbp.decision.title') }}</h2>
     <div class="decision-view__blocks">
       <section

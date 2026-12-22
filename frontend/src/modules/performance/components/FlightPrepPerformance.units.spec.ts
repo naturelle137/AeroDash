@@ -11,7 +11,7 @@ const PanelStub = { template: '<div><slot name="masses" /></div>' }
 function mountWith(takeoffKg: number, landingKg: number, profile: unknown = null, masses?: object) {
   return mount(FlightPrepPerformance, {
     props: {
-      wind: {} as never, notesEnabled: false,
+      wind: {} as never,
       step: { tables: undefined, inputKey: '', manualConfiguration: {} } as never,
       context: { profile, ready: false, notReadyReason: 'x',
         takeoff: { status: 'ready', massKg: takeoffKg, origin: 'M&B' },

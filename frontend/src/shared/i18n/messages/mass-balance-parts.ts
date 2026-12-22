@@ -25,6 +25,7 @@ export const massBalanceParts = defineMessages({
 
     // Decision view
     'mbp.decision.title': 'Decision view',
+    'mbp.decision.fails': 'FAILS: ',
     'mbp.decision.note': 'Unverified data: values come from pilot entries, the aircraft profile and the saved runway. Check them against authoritative sources.',
     'mbp.decision.block.load': 'Load',
     'mbp.decision.block.fuel': 'Fuel',
@@ -181,6 +182,7 @@ export const massBalanceParts = defineMessages({
     'ui.advanced.active': 'aktiv',
 
     'mbp.decision.title': 'Entscheidungsansicht',
+    'mbp.decision.fails': 'NICHT ERFÜLLT: ',
     'mbp.decision.note': 'Nicht verifizierte Daten: Die Werte stammen aus Eingaben des Piloten, dem Flugzeugprofil und der gespeicherten Bahn. Mit maßgeblichen Quellen abgleichen.',
     'mbp.decision.block.load': 'Beladung',
     'mbp.decision.block.fuel': 'Kraftstoff',

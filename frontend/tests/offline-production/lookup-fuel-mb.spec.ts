@@ -160,7 +160,7 @@ test('lookup fuel M&B uses total-moment differences on screen, chart, print and 
   await expect(critical).toBeVisible()
   await expect(action).toBeEnabled()
   await action.click()
-  await expect(preview).toContainText('2.100 m [UNVERIFIED]')
+  await expect(preview).toContainText('2.100 m')
   await expect(preview.locator('td.briefing-critical').first()).toContainText('CG Out of Envelope')
   await page.keyboard.press('Escape')
   await shot('lookup-q50-arm-critical')
@@ -175,10 +175,10 @@ test('lookup fuel M&B uses total-moment differences on screen, chart, print and 
   await shot('lookup-q30-arm-chart')
 
   await action.click()
-  await expect(preview).toContainText('580.0 kg [UNVERIFIED]')
-  await expect(preview).toContainText('2.017 m [UNVERIFIED]')
-  await expect(preview).toContainText('560.0 kg [UNVERIFIED]')
-  await expect(preview).toContainText('2.000 m [UNVERIFIED]')
+  await expect(preview).toContainText('580.0 kg')
+  await expect(preview).toContainText('2.017 m')
+  await expect(preview).toContainText('560.0 kg')
+  await expect(preview).toContainText('2.000 m')
   await shot('lookup-q30-print')
   // Changing the tank load while the preview is open invalidates the snapshot.
   await tank.evaluate((element: HTMLInputElement) => {
@@ -246,9 +246,9 @@ test('lookup fuel M&B uses total-moment differences on screen, chart, print and 
   const section = preview.getByRole('region', {
     name: 'Current fuel plan and estimated trip arrival',
   })
-  await expect(section).toContainText('Estimated arrival mass')
-  await expect(section).toContainText('2.009 m [UNVERIFIED]')
-  await expect(preview).toContainText('2.017 m [UNVERIFIED]')
+  await expect(section).toContainText('Usable fuel remaining on arrival')
+  await expect(preview.getByTestId('decision-view-print')).toContainText('2.009 m')
+  await expect(preview).toContainText('2.017 m')
   await shot('lookup-print-fuel-section')
   await preview.getByRole('button', { name: 'Back to preparation' }).click()
 
@@ -299,7 +299,7 @@ test('lookup fuel M&B uses total-moment differences on screen, chart, print and 
   await load('30')
   await expect(takeoffCg).toContainText('2.017')
   await action.click()
-  await expect(preview).toContainText('2.017 m [UNVERIFIED]')
+  await expect(preview).toContainText('2.017 m')
   await shot('lookup-offline-print')
   await page.keyboard.press('Escape')
   await context.setOffline(false)

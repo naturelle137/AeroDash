@@ -9,7 +9,7 @@ const row = (page: Page, block: string, id: string) => view(page).getByTestId(`d
 Then('the decision view shows the Load, Fuel and Runway blocks above the export tools', async ({ page }) => {
   for (const block of ['load', 'fuel', 'runway']) await expect(view(page).getByTestId(`decision-block-${block}`)).toBeVisible()
   const decision = (await view(page).boundingBox())!
-  const tools = (await page.getByText('Export and hand over', { exact: true }).boundingBox())!
+  const tools = (await page.getByText('More tools', { exact: true }).boundingBox())!
   expect(decision.y + decision.height).toBeLessThanOrEqual(tools.y)
 })
 
@@ -35,6 +35,16 @@ Then('the decision view pairs the takeoff roll with {string}', async ({ page }, 
   const tor = row(page, 'runway', 'tor')
   await expect(tor).toHaveAttribute('data-state', /^(ok|failing)$/)
   await expect(tor).toContainText(limit)
+})
+
+Then('the decision view pairs the takeoff distance with {string}', async ({ page }, limit: string) => {
+  const tod = row(page, 'runway', 'tod')
+  await expect(tod).toHaveAttribute('data-state', /^(ok|failing)$/)
+  await expect(tod).toContainText(limit)
+})
+
+Then('the decision view names {string} once', async ({ page }, text: string) => {
+  await expect(view(page).getByText(text)).toHaveCount(1)
 })
 
 Then('the decision view reads the landing roll as {string}', async ({ page }, text: string) => {

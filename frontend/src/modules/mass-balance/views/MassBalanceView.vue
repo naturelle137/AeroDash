@@ -54,6 +54,7 @@ import { decisionView } from '@/core/logic/decision-view'
 import { buildDecisionViewInput, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
 import { describeDecisionBlocks } from '../services/decision-view-format'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
+import CorrectionSourcePanel from '@/modules/performance/components/CorrectionSourcePanel.vue'
 import { buildFlightPrepJson, downloadFlightPrepJson } from '@/modules/export/flight-prep-json'
 import UnverifiedExportGate from '@/modules/export/UnverifiedExportGate.vue'
 import { exportUnverifiedGate, unverifiedEntries } from '@/modules/export/export-gate'
@@ -714,6 +715,9 @@ const performanceContext = computed<PerformanceStepContext>(() => ({
 }))
 const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
 const performanceStep = usePerformanceStep(() => performanceContext.value, undefined, () => windInput.value, { destinationLeg: true })
+// Reported by the forecast tool, which lives inside the closed area but keeps its own entries.
+const forecastToolActive = ref(false)
+const moreToolsActive = computed(() => forecastToolActive.value || !!performanceStep.manualConfiguration.value || !!handoverNotice.value)
 // Each module replaces its own key on every recalculation; an emptied list clears it, so reset,
 // aircraft switch and invalidation need no separate path.
 const sharedNotifications = useNotificationsStore()
@@ -1214,7 +1218,7 @@ const printSource = computed(() => {
   const qnh = performanceStep.pa.effectiveDraft.value
   const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'
   const copiedWind = entered.source === 'weather' && !!weatherInputs.sourceOf('wind')
-  return { ...mbSource.value, advisory: { unavailable: unavailableAssessments.value }, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
+  return { ...mbSource.value, decision: decisionBlocks.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: computeWindComponents(input), gustSource },
     pilotEntries: pilotEntries.value,
     reports: { metar: weatherInputs.metarReport, taf: weatherInputs.tafReport },
@@ -1543,29 +1547,6 @@ function onStartDemo(): void {
       :build="buildFlightPlan"
       :open="openFlightPlan"
     />
-
-    <AdvancedSection v-if="!store.isDemoActive" :summary="t('mb.export.summary')">
-    <section class="local-export" :aria-label="t('mb.export.label')">
-      <button type="button" data-testid="flight-prep-export" @click="gateExport(exportFlightPreparation, t('mb.export.actionJson'))">{{ t('mb.export.button') }}</button>
-      <p>{{ t('mb.export.note') }}</p>
-    </section>
-    <HandoverExchange
-      v-if="store.aircraft"
-      :notice="handoverNotice"
-      @export="gateExport(onExportHandover, t('mb.export.actionHandover'))"
-      @import="onImportHandover"
-      @dismiss="handoverNotice = null"
-    />
-    <TrainingReview
-      v-if="store.aircraft"
-      :plan="trainingPlan"
-      :blocker="planBlocker"
-      :warnings="reviewWarnings"
-      :review="review"
-      :apply-plan="applyTrainingPlan"
-      :gate-save="(run: () => void) => gateExport(run, t('mb.export.actionReview'))"
-    />
-    </AdvancedSection>
 
     <UnverifiedExportGate v-if="pendingExport && exportGate" :gate="exportGate" :action="pendingExport.label" @acknowledge="acknowledgeExport" @cancel="pendingExport = null" />
 
@@ -1956,7 +1937,6 @@ function onStartDemo(): void {
         <h3>{{ t('mb.weather.departure', { where: t('mb.weather.runwayOf', { aerodrome: flightPlan.departure.runway.aerodrome, designator: flightPlan.departure.runway.designator }) }) }}</h3>
       </section>
       <WeatherPanel :key="preparationRevision" :selection="forecastSelection" @station="weatherStation = $event" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
-      <ForecastSelection :key="preparationRevision" :station="weatherStation" @selection="forecastSelection = $event" :current-qnh="weatherInputs.qnh.qnh" :current-qnh-unit="weatherInputs.qnh.qnhUnit" @apply="weatherInputs.copyRetrieved" />
       <section v-if="!flightPlan.local" class="leg-conditions" data-testid="conditions-destination">
         <h3>{{ t('mb.weather.destination', { where: flightPlan.destination ? t('mb.weather.runwayOf', { aerodrome: flightPlan.destination.runway.aerodrome, designator: flightPlan.destination.runway.designator }) : t('mb.weather.selectDestination') }) }}</h3>
         <WeatherPanel :key="`destination-${preparationRevision}`" :store="destinationWeather" id-prefix="weather-destination" :title="t('mb.weather.destinationInputs')" @apply="destinationWeather.copyRetrieved" />
@@ -1974,8 +1954,39 @@ function onStartDemo(): void {
         <h2 id="prep-performance-title" class="prep-card__title">{{ t('mb.card.performance') }}</h2>
       </div>
       <p v-if="unavailableAssessments.includes('Wind limits')" data-testid="wind-limits-unavailable">{{ t('mb.performance.windLimitsUnavailable') }}</p>
-      <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" :notes-enabled="!store.isDemoActive" @wind-compared="windCompared = $event" />
+      <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event" />
     </section>
+
+    <!-- One closed area for trainer and rarely used tools; opens itself while a tool holds an entry or a notice. -->
+    <AdvancedSection :summary="t('mb.moreTools')" :active="moreToolsActive" stack data-testid="more-tools">
+    <section v-if="!store.isDemoActive" class="local-export" :aria-label="t('mb.export.label')">
+      <button type="button" data-testid="flight-prep-export" @click="gateExport(exportFlightPreparation, t('mb.export.actionJson'))">{{ t('mb.export.button') }}</button>
+      <p>{{ t('mb.export.note') }}</p>
+    </section>
+    <HandoverExchange
+      v-if="store.aircraft && !store.isDemoActive"
+      :notice="handoverNotice"
+      @export="gateExport(onExportHandover, t('mb.export.actionHandover'))"
+      @import="onImportHandover"
+      @dismiss="handoverNotice = null"
+    />
+    <TrainingReview
+      v-if="store.aircraft && !store.isDemoActive"
+      :plan="trainingPlan"
+      :blocker="planBlocker"
+      :warnings="reviewWarnings"
+      :review="review"
+      :apply-plan="applyTrainingPlan"
+      :gate-save="(run: () => void) => gateExport(run, t('mb.export.actionReview'))"
+    />
+      <ForecastSelection :key="preparationRevision" :station="weatherStation" @selection="forecastSelection = $event" @active="forecastToolActive = $event" :current-qnh="weatherInputs.qnh.qnh" :current-qnh-unit="weatherInputs.qnh.qnhUnit" @apply="weatherInputs.copyRetrieved" />
+      <AdvancedSection v-if="performanceContext.profile" :summary="t('perf.sources.heading')" :active="!!performanceStep.manualConfiguration.value">
+        <CorrectionSourcePanel id="correction-sources" v-model:configuration="performanceStep.manualConfiguration.value" :profile="performanceContext.profile" :tables-complete="performanceStep.tables.value?.status === 'ready'" :ready="performanceContext.ready" :inputs-revision="performanceStep.inputKey.value" />
+      </AdvancedSection>
+      <AdvancedSection v-if="!store.isDemoActive && performanceContext.profile && performanceContext.ready" :summary="t('perf.instructorNotes')">
+        <AnnotationPanel :key="performanceContext.profile.id" :aircraft-id="performanceContext.profile.id" :warnings="performanceStep.annotationWarnings.value" performance />
+      </AdvancedSection>
+    </AdvancedSection>
 
     <!-- ═══ Operational disclaimer (bottom, non-blocking) ═════════════════ -->
     <div class="disclaimer" role="note" :aria-label="t('mb.disclaimer.label')">

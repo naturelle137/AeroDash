@@ -184,7 +184,7 @@ The system shall display its release date in the About view.
 
 While the unverified-data warning is displayed, the system shall offer a review action listing every unverified parameter.
 
-**Status:** Implemented for the Briefing Pack confirmation: "Review unverified data" lists each value printed with `[UNVERIFIED]` with its unit and source, and never acknowledges (`frontend/src/modules/export/mb-print.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`).
+**Status:** Implemented for the Briefing Pack confirmation: "Review unverified data" lists each unverified value in the pack with its unit and source, and never acknowledges (`frontend/src/modules/export/mb-print.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`).
 
 ### REQ-UI-029: Low-factor confirmation
 
@@ -462,7 +462,7 @@ The system shall name the aerodrome and runway in the title of each takeoff and 
 
 ### REQ-UI-077: Decision view position
 
-The Flight Preparation view shall show the decision view with Load, Fuel and Runways blocks above the export and hand-over tools.
+The Flight Preparation view shall show the decision view with Load, Fuel and Runways blocks above More tools.
 
 **Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/decision-view.feature`.
 
@@ -514,3 +514,8 @@ Where a certification category states a maximum landing mass, the system shall c
 
 **Status:** Implemented. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts`, `frontend/src/core/logic/profile-migrations.spec.ts`, `frontend/src/modules/aircraft/components/__tests__/EnvelopeSection.spec.ts`.
 
+### REQ-UI-086: More tools area
+
+The Flight Preparation view shall hold the JSON preparation export, handover file export and import, instructor counter-sign, instructor notes, forecast retrieval, the QNH source and validity record and the per-flight manual correction source fields in one closed More tools area after the main sections.
+
+**Status:** Implemented. The area opens itself while a tool holds an entry or a handover notice, so a value that feeds a result is never hidden. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/more-tools.feature`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.

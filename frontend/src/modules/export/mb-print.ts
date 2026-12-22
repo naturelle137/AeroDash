@@ -13,15 +13,12 @@ import { evaluateVerificationFreshness } from '@/core/logic/profile-verification
 import { massToDisplay, armToDisplay, momentToDisplay, momentUnitLabel, ARM_DISPLAY_DECIMALS } from '@/core/logic/mb-display-units'
 import type { ArmUnit, MassUnit } from '@/core/domain/units'
 import { formatArm, formatFuelConservativeNonZero, formatMassConservative, formatMassLimitConservative, getDecimalPrecision } from '@/core/logic/display-rounding'
+import type { DisplayBlock } from '@/modules/mass-balance/services/decision-view-format'
 import type { AircraftContext, CategoryDefinition, EnvelopePoint, MathCoreResult, MassBalanceState, Notification, StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
 
-/** Assessments the preparation could not make; the pack never states an overall flight status. */
-export interface PreparationAdvisory {
-  unavailable: readonly string[]
-}
-
 export interface MbPrintSource {
-  advisory?: PreparationAdvisory
+  /** The Flight Prep decision view; page one of the pack. The pack states no overall flight status. */
+  decision?: readonly DisplayBlock[]
   performance?: PerformancePresentation
   weather?: { label: string; value: string; source: string }[]
   reports?: { metar: RetrievedMetar | null; taf: RetrievedTaf | null }
@@ -136,12 +133,28 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
   return items
 }
 
+const UNVERIFIED_TAG = /(?:\s*·)?\s*\[UNVERIFIED\]/g
+
+/** Copy of the snapshot without per-value [UNVERIFIED] tags; the pack states unverified data once on page one. */
+export function omitUnverifiedTags<T>(value: T): T {
+  if (typeof value === 'string') return value.replace(UNVERIFIED_TAG, '') as T
+  if (Array.isArray(value)) return value.map(omitUnverifiedTags) as T
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, omitUnverifiedTags(v)])) as T
+  return value
+}
+
 /** Associate exact source notifications with the values they qualify. */
 function valueWarnings(source: MbPrintSource, contexts: readonly string[]): Notification[] {
   return source.notifications.filter(n => n.severity !== 'INFO' &&
     (contexts.includes(n.context ?? '') || n.context === 'Aircraft.Status' ||
       n.context === 'MassBalance.Validation'))
 }
+
+const UNUSED_VALUE = /^Not entered/
+/** Mass and CG rows the Load block already shows. */
+const FUEL_ROWS_IN_LOAD = ['Takeoff mass', 'Estimated arrival mass', 'Estimated arrival CG']
+/** Repeats "Trip fuel" when the plan has one. */
+const TRIP_FUEL_REPEAT = 'Trip fuel burned'
 
 const briefingWarning = (warning: string) => warning.replace(/^WARNING WARN-UI-001: /, 'WARNING: ')
 
@@ -161,6 +174,23 @@ function markRunway(runway: PerformancePresentation['runway']): PerformancePrese
   return { ...copy, rows: copy.rows.map(row => MARKED_RUNWAY_ROWS.includes(row.label) && !row.verified ? { ...row, value: `${row.value} [UNVERIFIED]` } : row) }
 }
 
+function omitUnusedRunwayRows(runway: PerformancePresentation['runway']): PerformancePresentation['runway'] {
+  return runway.status === 'declared' ? { ...runway, rows: runway.rows.filter(row => !row.value.includes('Not entered') && row.value !== 'Unknown') } : runway
+}
+
+/** One line per phase instead of one entry per correction and rejected source. */
+function operationalLines(operational: PerformancePresentation['operational']): string[] {
+  const phases = new Map<string, { corrections: string[]; summaries: Set<string> }>()
+  for (const row of operational.rows) {
+    const [phase = row.label, correction = ''] = row.label.split(' — ')
+    const entry = phases.get(phase) ?? { corrections: [], summaries: new Set<string>() }
+    entry.corrections.push(correction)
+    entry.summaries.add(row.value)
+    phases.set(phase, entry)
+  }
+  return [...phases].map(([phase, { corrections, summaries }]) => `${phase}: ${corrections.join(', ')} — ${[...summaries].join(' ')}`)
+}
+
 /** Marks the typed values, and the weather rows already marked, where Performance prints them again. */
 function markPerformanceInputs(performance: PerformancePresentation, entries: readonly UnverifiedEntry[], weather: NonNullable<MbPrintSource['weather']>) {
   const marked = new Set(entries.flatMap(entry => entry.row ? [entry.row] : []))
@@ -176,7 +206,7 @@ function markPerformanceInputs(performance: PerformancePresentation, entries: re
   const altitude = ['Entered pressure altitude', 'Field elevation', 'QNH']
   const conditions = performance.conditions
   return {
-    inputs: performance.inputs.map(row => ({ ...row, value: mark(row.value, row.label), warnings: row.warnings?.map(briefingWarning) })),
+    inputs: performance.inputs.filter(row => !row.value.includes('Not entered')).map(row => ({ ...row, value: mark(row.value, row.label), warnings: row.warnings?.map(briefingWarning) })),
     conditions: conditions ? {
       ...(conditions.landing ? { landing: conditions.landing } : {}),
       pressureAltitude: mark(conditions.pressureAltitude, ...altitude),
@@ -257,15 +287,17 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   const windUnit = source.windSpeedUnit === 'kt' ? undefined : source.windSpeedUnit
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
   return {
-    advisory: source.advisory ? { unavailable: [...source.advisory.unavailable] } : null,
-    weather: source.weather?.map(row => ({ ...row })) ?? [],
+    decision: JSON.parse(JSON.stringify(source.decision ?? [])) as DisplayBlock[],
+    // Unused inputs and unavailable values carry no information; the decision view names what is missing.
+    weather: source.weather?.filter(row => !UNUSED_VALUE.test(row.value)).map(row => ({ ...row })) ?? [],
     reports: weatherReports(source.reports, now),
     pilotEntries: source.pilotEntries?.map(entry => ({ ...entry })) ?? [],
     wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', also: alsoWind(source.wind.result, windUnit), notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource, windUnit), markers: windMarkers(source) } : null,
     windLimitsNotChecked: source.wind?.result.status === 'valid' ? null : source.wind ? windLimitsNotChecked(source.wind.input, profile.windLimits) : null,
     performance: source.performance ? {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
-      runway: markRunway(source.performance.runway),
+      operationalLines: operationalLines(source.performance.operational),
+      runway: omitUnusedRunwayRows(markRunway(source.performance.runway)),
       ...markPerformanceInputs(source.performance, source.pilotEntries ?? [], source.weather ?? []),
       notifications: source.performance.notifications.filter(n => !SHOWN_WITH_VALUE_IDS.includes(n.id)).map(n => ({ ...n })),
       groups: source.performance.groups.map(group => ({ ...group, rows: group.rows.map(row => ({ ...row,
@@ -283,7 +315,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     energy: source.energy ? { ...source.energy, rows: source.energy.rows.map(row => ({ ...row, value: `${row.value} [UNVERIFIED]` })) } : null,
     fuel: source.fuel ? {
       ...source.fuel,
-      rows: source.fuel.rows.filter(row => !source.fuel?.reason || ['Usable fuel', 'Excluded unusable fuel'].includes(row.label)).map(row => {
+      rows: source.fuel.rows.filter(row => !FUEL_ROWS_IN_LOAD.includes(row.label) && !(row.label === TRIP_FUEL_REPEAT && source.fuel?.rows.some(other => other.label === 'Trip fuel')) && (!source.fuel?.reason || ['Usable fuel', 'Excluded unusable fuel'].includes(row.label))).map(row => {
         const typed = typedFuel && !PROFILE_FUEL_ROWS.includes(row.label)
         const imported = importedLoading && !['Excluded unusable fuel', 'Fuel density used'].includes(row.label)
         return { ...row, typed, value: `${row.value}${row.volume ?? ''}${typed || imported ? ' [UNVERIFIED]' : marker}`,

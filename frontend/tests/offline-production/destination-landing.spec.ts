@@ -62,7 +62,7 @@ test('landing is assessed at the destination with arrival mass and its own runwa
   await page.locator('#weather-destination-temperature').fill('18')
 
   const performance = page.getByRole('region', { name: 'Performance', exact: true })
-  await performance.locator('select').filter({ hasText: 'Unknown or other configuration' }).selectOption('s9')
+  await page.locator('select').filter({ hasText: 'Unknown or other configuration' }).selectOption('s9')
   for (const operation of ['takeoff', 'landing']) {
     await performance.locator(`#performance-${operation}-headwind`).fill('0')
     await performance.locator(`#performance-${operation}-slope`).fill('0')

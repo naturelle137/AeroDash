@@ -464,7 +464,7 @@ When the system reports a Weather entry error or range warning, the system shall
 
 ### REQ-WX-094: Briefing report text
 
-While the Weather panel shows a retrieved METAR or TAF, the system shall include in the Briefing Pack its raw text, station and observation or issue time, marked `[UNVERIFIED]`.
+While the Weather panel shows a retrieved METAR or TAF, the system shall include in the Briefing Pack its raw text, station and observation or issue time; the pack states unverified data once on page one.
 
 **Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/src/modules/weather/WeatherPanel.spec.ts`.
 

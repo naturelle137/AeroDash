@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
-import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { hasManualRunwayDraftContent } from '@/core/logic/manual-runway'
-import CorrectionSourcePanel from './CorrectionSourcePanel.vue'
 import ManualWindComponentPanel from './ManualWindComponentPanel.vue'
 import PerformanceStepPanel from './PerformanceStepPanel.vue'
 import PerformanceTableBounds from './PerformanceTableBounds.vue'
@@ -22,11 +20,11 @@ import { useI18n } from '@/shared/i18n/translate'
 
 const { t } = useI18n()
 const wind = defineModel<WindComponentInput>('wind', { required: true })
-const props = defineProps<{ step: PerformanceStep; context: PerformanceStepContext; notesEnabled: boolean }>()
+const props = defineProps<{ step: PerformanceStep; context: PerformanceStepContext }>()
 defineEmits<{ windCompared: [complete: boolean] }>()
 const massUnit = useLoadedUnitPreferences()
 const shownMass = (kg: number) => `${formatNumberUp(massToDisplay(kg, massUnit.preferences.resultMass))} ${massUnit.preferences.resultMass}`
-const { tables, rangeAttention, inputKey, manualConfiguration } = props.step
+const { tables, rangeAttention } = props.step
 // The takeoff reason already stands in the line above; the shared mass source keeps it for other readers.
 const landingReason = computed(() => {
   const { takeoff, landing } = props.context
@@ -82,18 +80,13 @@ const runwayActive = computed(() => !!runway.saved || !!runway.storageError || r
           </dl>
         </template>
       </PerformanceStepPanel>
-      <AdvancedSection v-if="notesEnabled && context.profile && context.ready" :summary="t('perf.instructorNotes')">
-        <AnnotationPanel v-if="notesEnabled && context.profile && context.ready" :key="context.profile.id" :aircraft-id="context.profile.id" :warnings="step.annotationWarnings.value" performance />
-      </AdvancedSection>
     </section>
     <AdvancedSection class="runway-fold" :summary="t('perf.manualRunway')" stack :active="runwayActive">
       <ManualRunwayPanel compact />
     </AdvancedSection>
     <ManualWindComponentPanel v-model="wind" weather-on-page :aircraft-id="context.profile?.id" :wind-limits="context.profile?.windLimits" @compared="$emit('windCompared', $event)" />
-    <AdvancedSection :summary="t('perf.unitsAndSources')" :active="!!manualConfiguration">
+    <AdvancedSection :summary="t('perf.unitsAndSources')">
       <UnitPreferencesFieldset />
-      <CorrectionSourcePanel v-model:configuration="manualConfiguration" :profile="context.profile ?? undefined" :tables-complete="tables?.status === 'ready'"
-      :ready="context.ready" :inputs-revision="inputKey" />
     </AdvancedSection>
   </div>
 </template>

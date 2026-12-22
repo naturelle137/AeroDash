@@ -42,7 +42,7 @@ describe('Briefing Pack help', () => {
 
   it('places a help beside each control and keeps the gate text', () => {
     for (const term of TERMS) expect(source).toContain(`term="${term}"`)
-    expect(source).toContain('every unverified value is then marked [UNVERIFIED] inline')
+    expect(source).toContain('page one of the pack then states that it rests on unverified data')
     expect(source).toContain('Handover names (optional, printed as unverified, not stored)')
     expect(infoTerm('briefingDisabled', 'en').label).toBe('Why unavailable')
   })

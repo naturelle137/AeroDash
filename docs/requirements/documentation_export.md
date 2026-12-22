@@ -10,15 +10,15 @@ When the user requests an eligible Briefing Pack preview in Flight Preparation, 
 
 ### REQ-DOC-002: Unverified Data Marker
 
-The system shall append the text marker `[UNVERIFIED]` to any parameter value in the generated output (PDF/Print) that has the status `Unverified`.
+The system shall state unverified data once, on page one of the generated output (PDF/Print), and shall not tag individual values or rows with `[UNVERIFIED]`.
 
-**Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`.
+**Status:** Implemented; the unverified-data review lists every unverified value with unit and source before acknowledgment. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`.
 
 ### REQ-DOC-003: Unverified Data Disclaimer
 
 If the calculation contains `Unverified` data, then the system shall include a disclaimer section in the export stating: "Calculation based on unverified external data. Pilot in Command assumes full responsibility."
 
-**Status:** Implemented for every value marked `[UNVERIFIED]` in the pack. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`.
+**Status:** Implemented as the single page-one line whenever the pack contains unverified values. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`.
 
 ### REQ-DOC-004: Low Safety Margin Disclaimer
 
@@ -226,11 +226,23 @@ If the loading envelope chart cannot be rendered into the PDF, the system shall 
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)
 
-### REQ-DOC-038: Unavailable assessments in pack
+### REQ-DOC-038: No overall status in pack
 
-The Briefing Pack preview, print and PDF shall carry the unavailable assessments and the advisory not-flight-approval text of the current preparation.
+The Briefing Pack preview, print and PDF shall state no overall flight status and no "Advisory preparation status" section.
 
 **Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
+
+### REQ-DOC-039: Briefing page one is the decision view
+
+The Briefing Pack shall put the aircraft, the date, the Load, Fuel and Runway blocks of the decision view and one line on unverified data and Pilot in Command responsibility on page one, and continue with the appendix, so that a synthetic walk with one runway and a duration-and-consumption fuel plan takes at most three pages.
+
+**Status:** Implemented. Tests: `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/decision-view.feature`.
+
+### REQ-DOC-040: Briefing appendix
+
+The Briefing Pack appendix shall hold, in order, the loading table and envelope chart, fuel detail, conditions and their sources, correction details with citations, runway declaration metadata and the full disclaimer, and shall omit rows reading "Not entered", per-row unverified tags, fuel mass and CG rows already shown in Load, and per-source correction rejections beyond one line per phase.
+
+**Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`.
 
 ### REQ-DOC-037: Instructor notes in pack
 
