@@ -141,6 +141,7 @@ Feature: Flight preparation fits a narrow viewport
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot selects manual configuration "s4"
     And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Grass" "Dry (short grass ≤3 cm)"
+    And the pilot saves zero magnetic variation for the runway
     And the pilot assesses correction sources
     Then the "assessment" layout is fully visible
     When the pilot enters runway heading "270", wind from "330" and speed "20" "kt"

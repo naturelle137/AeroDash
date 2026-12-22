@@ -187,8 +187,11 @@ Feature: Offline manual wind components
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
-    And the pilot enters runway heading "270", wind from "330" and speed "20" "kt"
-    Then the wind components are marked as calculated with unreconciled references
+    And the pilot enters unreferenced heading "270", wind from "330" and speed "20" "kt"
+    Then the wind components name the missing variation
+    When the pilot opens the briefing pack
+    Then the briefing pack does not contain manual wind components
+    When the pilot returns from the briefing pack
     When the pilot declares a magnetic runway heading and a true wind with variation "10" "E"
     Then the wind components show "Headwind" "12.8 kt" and crosswind "15.4 kt from the right"
     When the pilot opens the briefing pack
@@ -197,7 +200,7 @@ Feature: Offline manual wind components
     When the pilot returns from the briefing pack
     And the pilot declares the wind reference "Not stated"
     And the pilot opens the briefing pack
-    Then the briefing pack states "Calculated with unreconciled references"
+    Then the briefing pack states "unstated reference bounded by stored variation"
 
     Examples:
       | width | height |

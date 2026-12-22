@@ -75,7 +75,7 @@ import ForecastSelection from '@/modules/weather/components/ForecastSelection.vu
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import UndoToast from '@/shared/components/UndoToast.vue'
 import NewPreparationAction from '@/shared/components/NewPreparationAction.vue'
-import { computeWindComponents, runwayWindReferences, type WindComponentInput } from '@/core/logic/wind-components'
+import { computeWindComponents, correctionWindComponents, runwayWindReferences, type WindComponentInput } from '@/core/logic/wind-components'
 import FlightPrepPerformance from '@/modules/performance/components/FlightPrepPerformance.vue'
 import { usePerformanceStep, type PerformanceStepContext } from '@/modules/performance/composables/performance-step'
 import { flightPrepMassSources } from '@/modules/performance/services/flight-prep-masses'
@@ -1214,13 +1214,17 @@ const printSource = computed(() => {
   const gustSource: 'pilot' | 'retrieved' = !windInput.value.gustSpeed?.trim() && (fallback !== null || (entered.source === 'weather' && !!weatherInputs.windFieldSource('gustSpeed'))) ? 'retrieved' : 'pilot'
   const input: WindComponentInput = { ...wind, runwayHeading: windInput.value.runwayHeading.trim() || (runway?.heading === undefined ? '' : String(runway.heading)),
     ...runwayWindReferences(runway ?? {}), runwayReference: windInput.value.runwayHeading.trim() ? 'not-stated' : runwayWindReferences(runway ?? {}).runwayReference, windReference }
+  const correction = correctionWindComponents(input)
+  const windResult = correction.status === 'missing-variation' || (correction.status === 'valid' && correction.bounded)
+    ? { status: 'invalid' as const, errors: { variation: 'Wind reference is uncertain; check magnetic variation.' } }
+    : computeWindComponents(input)
   const windSource = fallback ? `METAR ${fallback.station} via wxdecoder.com, observed ${fallback.time}` : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? 'Manual Weather entry; time unavailable' : entered.source === 'manual' ? 'Manual Performance entry; time unavailable' : 'Unavailable'
   const temperature = performanceStep.temperatureResolved.value.value.trim()
   const qnh = performanceStep.pa.effectiveDraft.value
   const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'
   const copiedWind = entered.source === 'weather' && !!weatherInputs.sourceOf('wind')
   return { ...mbSource.value, decision: decisionBlocks.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
-    wind: { input, result: computeWindComponents(input), gustSource },
+    wind: { input, result: windResult, gustSource },
     pilotEntries: pilotEntries.value,
     reports: { metar: weatherInputs.metarReport, taf: weatherInputs.tafReport },
     weather: [
