@@ -3,16 +3,18 @@ import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import PerformanceTablesSection from './PerformanceTablesSection.vue'
 import { draftsFromProfiles, evaluateDrafts } from '../services/performance-table-entry'
+import { emptyClimbDraft, evaluateClimbDraft } from '../services/climb-table-entry'
 
 // Synthetic wiring values only; not POH data.
 function mountSection() {
   const model = ref(draftsFromProfiles(undefined))
+  const climb = ref(emptyClimbDraft())
   const wrapper = mount({
     components: { PerformanceTablesSection },
-    setup: () => ({ model }),
-    template: '<PerformanceTablesSection v-model="model" />',
+    setup: () => ({ model, climb }),
+    template: '<PerformanceTablesSection v-model="model" v-model:climb="climb" />',
   })
-  return { wrapper, model }
+  return { wrapper, model, climb }
 }
 
 describe('PerformanceTablesSection', () => {
@@ -44,5 +46,26 @@ describe('PerformanceTablesSection', () => {
     await wrapper.findAll('button').find((b) => b.text() === 'Apply pasted grid')!.trigger('click')
     expect(wrapper.text()).toContain('"abc" is not a plain number')
     expect(model.value.TakeoffRoll.altitudes).toEqual([])
+  })
+
+  it('enters a climb table by paste and a climb speed, and reads both back', async () => {
+    const { wrapper, climb } = mountSection()
+    const summary = () => wrapper.get('[data-testid="perf-CLIMB-summary"]')
+    expect(summary().text()).toContain('Not entered')
+    expect(wrapper.text()).toContain('gradient tables and Vx/Vy pairs without a rate of climb cannot be entered')
+
+    await wrapper.get('[aria-label="Climb table source reference"]').setValue('synthetic page 5-9')
+    await wrapper.get('[aria-label="Climb mass 1 paste"]').setValue('x\t0\t20\n0\t700\t650\n4000\t500\t450')
+    await wrapper.findAll('button').find((b) => b.text() === 'Apply pasted grid' && b.element.closest('#climb-table'))!.trigger('click')
+    expect(summary().text()).toContain('4 points')
+    expect(wrapper.get('[data-testid="perf-CLIMB-readback"]').text()).toContain('rate of climb in ft/min')
+    expect(evaluateClimbDraft(climb.value).climbSpeed).toBeUndefined()
+
+    await wrapper.get('[aria-label="Climb speed value"]').setValue('70')
+    await wrapper.get('[aria-label="Climb speed source reference"]').setValue('synthetic page 5-9')
+    const result = evaluateClimbDraft(climb.value)
+    expect(result.blocked).toBe(false)
+    expect(result.climbSpeed).toEqual({ value: 70, unit: 'kt', basis: 'IAS', reference: 'synthetic page 5-9' })
+    expect(result.climbPerformance?.dataPoints).toHaveLength(4)
   })
 })

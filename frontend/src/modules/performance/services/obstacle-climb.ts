@@ -26,7 +26,8 @@ export interface ObstacleClimbContext {
 }
 
 const PROFILE_LINK = '/fleet'
-const profileInput = (label: string, id: string | undefined): MissingInput => ({ label, anchor: 'fleet', to: id ? `/fleet/${id}/edit` : PROFILE_LINK })
+/** `climb` opens the climb section of the profile editor. */
+const profileInput = (label: string, id: string | undefined, climb = false): MissingInput => ({ label, anchor: 'fleet', to: id ? `/fleet/${id}/edit${climb ? '?section=climb' : ''}` : PROFILE_LINK })
 const toM = (value: number, unit: 'ft' | 'm') => unit === 'ft' ? value * FT_TO_M : value
 
 /** Height above the aerodrome elevation in metres; zero or less when the declared height is not above it. */
@@ -50,8 +51,8 @@ export function obstacleClimbInputs(ctx: ObstacleClimbContext, profileId?: strin
   const gone = (missing: MissingInput) => rows.map((row): ObstacleInput => ({ ...row, estimate: { status: 'missing', input: missing } }))
   const { profile } = ctx
   if (profile && profile.status !== 'verified') return gone(profileInput('verified aircraft profile', profileId))
-  if (!profile?.climbPerformance) return gone(profileInput('POH climb table (aircraft profile)', profileId))
-  if (!profile.climbSpeed) return gone(profileInput('POH climb speed (aircraft profile)', profileId))
+  if (!profile?.climbPerformance) return gone(profileInput('POH climb table (aircraft profile)', profileId, true))
+  if (!profile.climbSpeed) return gone(profileInput('POH climb speed (aircraft profile)', profileId, true))
   if (ctx.takeoffDistance.status !== 'ok') return gone(ctx.takeoffDistance.input)
   if (ctx.basisLengthM.status !== 'ok') return gone(ctx.basisLengthM.input)
   if (ctx.conditions.status !== 'ok') return gone(ctx.conditions.input)
@@ -67,7 +68,7 @@ export function obstacleClimbInputs(ctx: ObstacleClimbContext, profileId?: strin
     obstacles: climb,
   })
   // An unusable table, or one that must be extended past its range, gives no height at all.
-  const unusable: MissingInput = profileInput('POH climb table covering these conditions (aircraft profile)', profileId)
+  const unusable: MissingInput = profileInput('POH climb table covering these conditions (aircraft profile)', profileId, true)
   return rows.map((row): ObstacleInput => {
     if (row.obstacleHeightM <= 0) return { ...row, estimate: { status: 'missing', input: { label: 'obstacle height above the aerodrome elevation (saved runway)', anchor: 'prep-card-performance' } } }
     if (result.status !== 'ok' || result.extrapolated) return { ...row, estimate: { status: 'missing', input: unusable } }
