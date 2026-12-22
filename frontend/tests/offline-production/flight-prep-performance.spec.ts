@@ -35,7 +35,7 @@ test('Flight Prep shares current phase masses and converted units online and cac
   const option = picker.locator('option').filter({ hasText: 'D-TEST' }).first()
   const selectedId = (await option.getAttribute('value'))!
   await picker.selectOption(selectedId)
-  const performance = page.getByRole('region', { name: 'Performance', exact: true })
+  const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   const takeoff = performance.getByRole('group', { name: 'Takeoff raw distances' })
   const landing = performance.getByRole('group', { name: 'Landing raw distances' })
   const payload = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
@@ -44,7 +44,7 @@ test('Flight Prep shares current phase masses and converted units online and cac
   const method = fuel.getByLabel('Planning method')
   const burn = fuel.getByLabel('Trip Fuel (kg)')
   const preferences = performance.getByRole('group', { name: 'Unit preferences' })
-  const runway = performance.getByRole('form', { name: 'Manual runway', exact: true })
+  const runway = page.getByRole('form', { name: 'Manual runway', exact: true })
   const pa = performance.getByLabel('Pressure altitude', { exact: true })
     async function conditions() {
     await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()

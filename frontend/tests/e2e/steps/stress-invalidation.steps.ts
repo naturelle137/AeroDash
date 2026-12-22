@@ -3,9 +3,9 @@ import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
 
 const { Given, When, Then } = createBdd()
-const performance = (page: Page) => page.getByRole('region', { name: 'Performance', exact: true })
+const performance = (page: Page) => page.getByRole('region', { name: 'Takeoff & landing', exact: true })
 const takeoff = (page: Page) => performance(page).getByRole('group', { name: 'Takeoff raw distances' })
-const runway = (page: Page) => performance(page).getByRole('form', { name: 'Manual runway', exact: true })
+const runway = (page: Page) => page.getByRole('form', { name: 'Manual runway', exact: true })
 const preview = (page: Page) => page.getByRole('dialog', { name: 'Briefing Pack preview' })
 
 Given('a synthetic preparation at {int} pixels wide', async ({ page }, width: number) => {

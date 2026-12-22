@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 // Synthetic aerodromes; not published declarations.
 async function saveRunway(page: Page, icao: string, designator: string, elevation: string, heading: string) {
-  const runway = page.locator('#prep-card-performance').getByRole('form', { name: 'Manual runway' })
+  const runway = page.getByRole('form', { name: 'Manual runway' })
   const fold = page.locator('details.runway-fold')
   if (!(await fold.evaluate((details: HTMLDetailsElement) => details.open))) await fold.locator('> summary').click()
   await runway.locator('details').evaluateAll((all) => all.forEach((details) => { (details as HTMLDetailsElement).open = true }))

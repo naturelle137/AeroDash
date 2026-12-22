@@ -27,7 +27,7 @@ test('electric landing distances use the unchanged takeoff mass and invalidate o
   await page.goto('/mass-balance')
   const picker = page.getByLabel('Select aircraft', { exact: true })
   await picker.selectOption((await picker.locator('option').filter({ hasText: profile.registration }).first().getAttribute('value'))!)
-  const performance = page.getByRole('region', { name: 'Performance', exact: true })
+  const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   const landing = performance.getByRole('group', { name: 'Landing raw distances' })
   const payload = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
   await payload.fill('100'); await payload.blur()

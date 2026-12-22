@@ -209,11 +209,13 @@ async function check(): Promise<void> {
           <div class="unit-field"><label class="sr-only" :for="`${idp}-wind-unit`">Wind speed unit</label><select :id="`${idp}-wind-unit`" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
           <div :id="`${idp}-wind-speed-check`" class="entry-check" aria-live="polite"><p v-if="errors.windSpeed" class="field-error">{{ errors.windSpeed }}</p></div><WeatherVerify field="windSpeed" label="wind speed" /><InputHelp :label="infoTerm('windSpeed').label">{{ infoTerm('windSpeed').explanation }}</InputHelp>
         </div>
+        <AdvancedSection summary="Gust (optional)" :active="!!inputs.wind.gustSpeed || !!errors.gustSpeed">
         <div class="value-unit">
           <label>Gust speed (optional)<input :id="`${idp}-wind-gust`" v-bind="checked(`${idp}-wind-gust`, errors.gustSpeed)" v-model="inputs.wind.gustSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
           <span class="unit-note" data-testid="weather-gust-unit">{{ inputs.wind.unit }}</span>
           <div :id="`${idp}-wind-gust-check`" class="entry-check" aria-live="polite"><p v-if="errors.gustSpeed" class="field-error">{{ errors.gustSpeed }}</p></div><WeatherVerify field="gustSpeed" label="gust speed" />
         </div>
+        </AdvancedSection>
         <div class="value-unit">
           <label>QNH<input :id="`${idp}-qnh`" v-bind="checked(`${idp}-qnh`, errors.qnh, warnings.qnh)" v-model="inputs.qnh.qnh" type="text" inputmode="decimal" autocomplete="off" /></label>
           <div class="unit-field"><label class="sr-only" :for="`${idp}-qnh-unit`">QNH unit</label><select :id="`${idp}-qnh-unit`" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
@@ -225,17 +227,19 @@ async function check(): Promise<void> {
       </p>
       <button v-if="clearable" type="button" @click="clearInputs">Clear weather inputs</button>
     </fieldset>
-    <form @submit.prevent="check">
-      <div class="help-head">
-        <label :for="`${idp}-icao`">ICAO station code</label>
-  <InputHelp :label="infoTerm('metar').label">{{ infoTerm('metar').explanation }}</InputHelp>
-      </div>
-      <div class="entry station-row">
-        <input :id="`${idp}-icao`" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading || tafView?.loading" @input="clearReport(); emit('station', icao.trim().toUpperCase())" />
-        <button type="submit" :disabled="loading || !online">Check METAR</button>
-        <button type="button" :disabled="tafView?.loading || !online" @click="tafView?.check()">Check TAF</button>
-      </div>
-    </form>
+    <AdvancedSection summary="Retrieve METAR and TAF" :active="!!icao || !!report || loading">
+      <form @submit.prevent="check">
+        <div class="help-head">
+          <label :for="`${idp}-icao`">ICAO station code</label>
+          <InputHelp :label="infoTerm('metar').label">{{ infoTerm('metar').explanation }}</InputHelp>
+        </div>
+        <div class="entry station-row">
+          <input :id="`${idp}-icao`" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading || tafView?.loading" @input="clearReport(); emit('station', icao.trim().toUpperCase())" />
+          <button type="submit" :disabled="loading || !online">Check METAR</button>
+          <button type="button" :disabled="tafView?.loading || !online" @click="tafView?.check()">Check TAF</button>
+        </div>
+      </form>
+    </AdvancedSection>
     <p role="status">{{ online ? message : 'Offline: METAR retrieval is unavailable.' }}</p>
     <div v-if="report">
       <p>METAR {{ report.station }} via wxdecoder.com · Observed: {{ report.time }} UTC ({{ age(report.time) }}){{ report.stale ? ' · OUTDATED' : '' }}</p>

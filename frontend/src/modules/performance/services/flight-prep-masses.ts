@@ -29,17 +29,17 @@ export function flightPrepMassSources(input: FlightPrepMassInput): { takeoff: Ma
 
 function takeoffSource(input: FlightPrepMassInput): MassSource {
   const unavailable = (reason: string): MassSource => ({ status: 'unavailable', reason })
-  if (!input.hasAircraft) return unavailable('Select an aircraft in section 01.')
-  if (input.uiState === 'UNCONFIGURED') return unavailable('Complete every required Mass & Balance station in section 02.')
+  if (!input.hasAircraft) return unavailable('Select an aircraft in the Aircraft section.')
+  if (input.uiState === 'UNCONFIGURED') return unavailable('Complete every required Mass & Balance station in Load.')
   if (input.uiState === 'ERROR_CRITICAL' || input.hasErrorNotification) {
-    return unavailable('Mass & Balance has an error or limit violation. Resolve it in section 02.')
+    return unavailable('Mass & Balance has an error or limit violation. Resolve it in Load.')
   }
   const result = input.lastResult
   if ((input.uiState !== 'VERIFIED_SAFE' && input.uiState !== 'WARNING') || !result?.success) {
-    return unavailable('No valid current Mass & Balance result. Complete section 02.')
+    return unavailable('No valid current Mass & Balance result. Complete Load.')
   }
   if (result.violations.some((violation) => violation.type === 'STATION_LIMIT_EXCEEDED')) {
-    return unavailable('A station limit is exceeded. Correct the loading in section 02.')
+    return unavailable('A station limit is exceeded. Correct the loading in Load.')
   }
   const mass = result.takeoffCenterOfGravityPoint.mass
   if (!Number.isFinite(mass) || mass <= 0) return unavailable('Mass & Balance takeoff mass is not a positive value.')
@@ -53,7 +53,7 @@ function landingSource(input: FlightPrepMassInput, takeoff: Extract<MassSource, 
   }
   const arrival = input.arrival
   if (!arrival) {
-    return { status: 'unavailable', reason: `No trip-arrival mass. ${input.fuelReason ?? 'Enter the trip in Fuel & Endurance (section 03).'} The all-usable-fuel-burned endpoint is not used for landing.` }
+    return { status: 'unavailable', reason: `No trip-arrival mass. ${input.fuelReason ?? 'Enter the trip in Fuel & Endurance.'} The all-usable-fuel-burned endpoint is not used for landing.` }
   }
   if (!arrival.ok) return { status: 'unavailable', reason: `Trip-arrival mass is invalid: ${arrival.reason}` }
   if (!Number.isFinite(arrival.arrivalMassKg) || arrival.arrivalMassKg <= 0) {

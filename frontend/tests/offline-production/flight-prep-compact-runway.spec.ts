@@ -7,7 +7,7 @@ test.beforeEach(({ page }) => openAdvancedSections(page))
 test('keeps stored airport source records on the Airport page and every recent-list control in Flight Prep', async ({ page }, info) => {
   await page.goto('/mass-balance')
   await page.getByTestId('disclaimer-gate-accept').click()
-  const runway = page.locator('#prep-card-performance').getByRole('form', { name: 'Manual runway' })
+  const runway = page.getByRole('form', { name: 'Manual runway' })
   await runway.locator('#manual-runway-icao').fill('TEST')
   await runway.locator('#manual-runway-designator').fill('27')
   await runway.locator('#manual-runway-tora').fill('1000')

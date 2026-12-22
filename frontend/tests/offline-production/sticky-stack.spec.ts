@@ -21,7 +21,7 @@ test('sticky navigation tracks tall cards, scroll jumps and strip activation', a
   const picker = page.getByLabel('Select aircraft', { exact: true })
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).getAttribute('value'))!)
   const strips = page.getByRole('navigation', { name: 'Scrolled-past sections' })
-  const performance = strips.getByRole('button', { name: /Performance.*scroll to section/ })
+  const performance = strips.getByRole('button', { name: /Takeoff & landing.*scroll to section/ })
   async function screenshot(name: string) {
     const path = info.outputPath(`${name}-${width}.png`)
     await page.screenshot({ path })

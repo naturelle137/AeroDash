@@ -42,7 +42,7 @@ test('live partial edits recover, warnings follow their values and inline units 
   const decision = page.getByTestId('decision-view')
   await expect(page.getByText('Overall status')).toHaveCount(0)
   await expect(summary).toContainText('Unavailable assessments:')
-  const perf = page.getByRole('region', { name: 'Performance', exact: true })
+  const perf = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   const takeoff = perf.getByRole('group', { name: 'Takeoff raw distances' })
   const landing = perf.getByRole('group', { name: 'Landing raw distances' })
@@ -146,7 +146,8 @@ test('live partial edits recover, warnings follow their values and inline units 
     for (const width of [originalViewport.width, 320]) {
       await page.setViewportSize({ width, height: 1000 })
       for (const [inputId, unitId] of [['pa-qnh', 'pa-qnh-unit'], ['pa-elevation', 'pa-elevation-unit'], ['manual-runway-tora', 'manual-runway-tora-unit'], ['manual-runway-lda', 'manual-runway-lda-unit'], ['manual-runway-elevation', 'manual-runway-elevation-unit']]) {
-        const input = perf.locator(`#${inputId}`); const unit = perf.locator(`#${unitId}`)
+        const scope = inputId.startsWith('manual-runway') ? page : perf
+        const input = scope.locator(`#${inputId}`); const unit = scope.locator(`#${unitId}`)
         await input.scrollIntoViewIfNeeded()
         const a = (await input.boundingBox())!; const b = (await unit.boundingBox())!
         expect(b.x).toBeGreaterThanOrEqual(a.x + a.width)
@@ -160,9 +161,9 @@ test('live partial edits recover, warnings follow their values and inline units 
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
     const sticky = page.getByRole('navigation', { name: 'Scrolled-past sections' })
     await expect(sticky.getByRole('button', { name: /Fuel & Endurance.*scroll to section/ })).toBeVisible()
-    await expect(sticky.getByRole('button', { name: /Performance.*scroll to section/ })).toBeVisible()
+    await expect(sticky.getByRole('button', { name: /Takeoff & landing.*scroll to section/ })).toBeVisible()
     const navigation = await sticky.getByRole('button').allTextContents()
-    expect(navigation.findIndex(s => s.includes('Fuel & Endurance'))).toBeLessThan(navigation.findIndex(s => s.includes('Performance')))
+    expect(navigation.findIndex(s => s.includes('Fuel & Endurance'))).toBeLessThan(navigation.findIndex(s => s.includes('Takeoff & landing')))
     const unassessed = await perf.getByTestId('wind-limits-unavailable').textContent()
     await action.click()
     const decisionPage = preview.getByTestId('decision-view-print')

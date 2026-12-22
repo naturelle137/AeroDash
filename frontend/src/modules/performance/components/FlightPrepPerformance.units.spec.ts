@@ -4,7 +4,6 @@ import { mount } from '@vue/test-utils'
 import { useLoadedUnitPreferences } from '../stores/unit-preferences.store'
 import FlightPrepPerformance from './FlightPrepPerformance.vue'
 import { flightPrepMassSources, type FlightPrepMassInput } from '../services/flight-prep-masses'
-import { RECENT_AIRPORTS_KEY } from '@/modules/airport/services/recent-airports.repository'
 
 // Masses used follow the saved result mass unit (REQ-SYS-051); lookup inputs stay in kg.
 const PanelStub = { template: '<div><slot name="masses" /></div>' }
@@ -41,24 +40,12 @@ describe('Unavailable masses', () => {
 
   it.each([false, true])('states the takeoff reason once when Mass & Balance is invalid (electric: %s)', (electric) => {
     expect(lines({ uiState: 'ERROR_CRITICAL', electric })).toEqual([
-      'Unavailable: Mass & Balance has an error or limit violation. Resolve it in section 02.',
+      'Unavailable: Mass & Balance has an error or limit violation. Resolve it in Load.',
       'Unavailable: No trip-arrival mass without a valid takeoff mass.',
     ])
   })
   it('keeps the own landing reason when takeoff is valid and the trip arrival is missing', () => {
     expect(lines({})[1]).toBe('Unavailable: No trip-arrival mass. Enter the trip. The all-usable-fuel-burned endpoint is not used for landing.')
-  })
-})
-
-describe('Manual runway fold', () => {
-  beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
-  const open = () => (mountWith(1, 1).get('details.runway-fold').element as HTMLDetailsElement).open
-  it('stays closed without saved data', () => {
-    expect(open()).toBe(false)
-  })
-  it('opens so the storage warning is visible when the recent history is damaged and nothing is saved', () => {
-    localStorage.setItem(RECENT_AIRPORTS_KEY, '{broken')
-    expect(open()).toBe(true)
   })
 })
 

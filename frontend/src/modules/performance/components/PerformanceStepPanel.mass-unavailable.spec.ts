@@ -7,7 +7,7 @@ import PerformanceStepPanel from './PerformanceStepPanel.vue'
 
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 
-const REASON = 'Mass & Balance has an error or limit violation. Resolve it in section 02.'
+const REASON = 'Mass & Balance has an error or limit violation. Resolve it in Load.'
 function render(withMassesSlot: boolean) {
   return mount(defineComponent({
     setup() {
