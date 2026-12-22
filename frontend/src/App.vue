@@ -666,6 +666,20 @@ const themeLabel = computed(() =>
   .app-header {
     padding: 0 var(--space-1);
   }
+  /* Keep slack for wider fallback fonts: header start/end must not fill the row exactly. */
+  .app-header__start {
+    flex-shrink: 0;
+    gap: 0;
+  }
+  .app-header__end {
+    min-width: 0;
+  }
+  .header-logo-link :deep(.app-logo__img) {
+    height: 22px !important;
+  }
+  .about-link {
+    padding: var(--space-2) 2px;
+  }
   .settings-link__label {
     position: absolute;
     width: 1px;

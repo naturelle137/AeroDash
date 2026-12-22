@@ -49,6 +49,21 @@ summary:focus-visible {
   border-radius: 6px;
   line-height: 1.5;
 }
+/* 320 px phones: the header is full, so show only the ●/○ state mark (aria-label and the live status text stay for assistive tech). */
+@media (max-width: 360px) {
+  summary {
+    min-width: 44px;
+    justify-content: center;
+  }
+  summary > span[role='status'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 /* Anchor to the sticky header so the popover cannot extend past the left edge. */
 @media (max-width: 480px) {
   .connectivity {
