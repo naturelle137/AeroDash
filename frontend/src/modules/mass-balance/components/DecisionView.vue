@@ -7,6 +7,8 @@ defineProps<{ blocks: readonly DisplayBlock[]; print?: boolean }>()
 function goTo(anchor: string): void {
   const target = document.getElementById(anchor)
   if (!target) return
+  // The input may sit in a closed fold such as More tools.
+  for (let fold = target.closest('details'); fold; fold = fold.parentElement?.closest('details') ?? null) fold.open = true
   target.scrollIntoView({ block: 'center' })
   if (target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(target.tagName)) target.focus()
 }

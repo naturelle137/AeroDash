@@ -9,7 +9,7 @@ const row = (page: Page, block: string, id: string) => view(page).getByTestId(`d
 Then('the decision view shows the Load, Fuel and Runway blocks above the export tools', async ({ page }) => {
   for (const block of ['load', 'fuel', 'runway']) await expect(view(page).getByTestId(`decision-block-${block}`)).toBeVisible()
   const decision = (await view(page).boundingBox())!
-  const tools = (await page.getByText('Export and hand over', { exact: true }).boundingBox())!
+  const tools = (await page.getByText('More tools', { exact: true }).boundingBox())!
   expect(decision.y + decision.height).toBeLessThanOrEqual(tools.y)
 })
 

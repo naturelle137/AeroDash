@@ -121,7 +121,7 @@ function distances(run: RunwayContext, operation: Operation): { roll: Answer<{ d
     return { roll: { status: 'ok', distanceM: item.finalM.groundRoll }, over50: { status: 'ok', distanceM: item.finalM.distanceOver50ft } }
   }
   const missing = item?.status === 'applied'
-    ? gone('applicable aircraft-manual corrections', PERFORMANCE)
+    ? gone('applicable aircraft-manual corrections', 'correction-sources')
     : { status: 'missing' as const, input: operationMissing(run, operation) }
   return { roll: missing, over50: missing }
 }

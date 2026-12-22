@@ -33,6 +33,7 @@ vi.mock('@/modules/aircraft/services/fleet.repository', () => ({
 }))
 
 import { calculateMassBalance } from '@/core/adapters/mass-balance.adapter'
+import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 
 const mockedCalculate = vi.mocked(calculateMassBalance)
 
@@ -265,14 +266,30 @@ describe('MassBalanceView integration', () => {
     wrapper.unmount()
   })
 
-  it('places the decision view above the export and hand-over tools', async () => {
+  it('places the decision view above More tools', async () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)
     const wrapper = mountView()
     await wrapper.vm.$nextTick()
     const html = wrapper.html()
     expect(html.indexOf('data-testid="decision-view"')).toBeGreaterThan(-1)
-    expect(html.indexOf('data-testid="decision-view"')).toBeLessThan(html.indexOf('Export and hand over'))
+    expect(html.indexOf('data-testid="decision-view"')).toBeLessThan(html.indexOf('More tools'))
+    wrapper.unmount()
+  })
+
+  it('keeps trainer and rare tools in one closed More tools area after the main sections', async () => {
+    const store = useMassBalanceStore()
+    store.loadProfile(mockProfile)
+    const wrapper = mountView()
+    await wrapper.vm.$nextTick()
+    const area = wrapper.get('[data-testid="more-tools"]')
+    expect((area.element as HTMLDetailsElement).open).toBe(false)
+    expect(area.find('[data-testid="flight-prep-export"]').exists()).toBe(true)
+    expect(area.find('[data-testid="handover-exchange"]').exists()).toBe(true)
+    expect(area.find('section[aria-label="Time-specific forecast"]').exists()).toBe(true)
+    for (const id of ['prep-card-weather', 'prep-card-performance']) expect(wrapper.get(`#${id}`).find('section[aria-label="Time-specific forecast"]').exists()).toBe(false)
+    const html = wrapper.html()
+    expect(html.indexOf('id="prep-card-performance"')).toBeLessThan(html.indexOf('data-testid="more-tools"'))
     wrapper.unmount()
   })
 
@@ -669,7 +686,7 @@ describe('MassBalanceView — demo isolation', () => {
     const offered = () => ({
       briefingPack: wrapper.findAll('button').some((b) => b.text() === 'Briefing Pack'),
       preview: document.querySelector('.mb-print-root') !== null,
-      exportSection: wrapper.findAll('summary').some((s) => s.text() === 'Export and hand over'),
+      exportSection: wrapper.findComponent(HandoverExchange).exists(),
       jsonExport: wrapper.find('[data-testid="flight-prep-export"]').exists(),
     })
     const all = (value: boolean) => ({ briefingPack: value, preview: value, exportSection: value, jsonExport: value })
