@@ -52,7 +52,7 @@ describe('obstacleClimbInputs', () => {
 
   it('names the profile climb table first, with a link to that profile', () => {
     const none = obstacleClimbInputs(context({ profile: { status: 'verified' } as unknown as ObstacleClimbContext['profile'] }), 'abc')
-    expect(none[0]!.estimate).toEqual({ status: 'missing', input: { label: 'POH climb table (aircraft profile)', anchor: 'fleet', to: '/fleet/abc/edit' } })
+    expect(none[0]!.estimate).toEqual({ status: 'missing', input: { label: 'POH climb table (aircraft profile)', anchor: 'fleet', to: '/fleet/abc/edit?section=climb' } })
     const noProfile = obstacleClimbInputs(context({ profile: null }))
     expect(noProfile[0]!.estimate).toMatchObject({ status: 'missing', input: { label: 'POH climb table (aircraft profile)', to: '/fleet' } })
     const noSpeed = obstacleClimbInputs(context({ profile: { status: 'verified', climbPerformance } as unknown as ObstacleClimbContext['profile'] }), 'abc')
