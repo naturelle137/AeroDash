@@ -81,6 +81,29 @@ Feature: The decision view estimates the aircraft's height at each obstacle save
     And the obstacle evidence of the decision view is captured as "missing-<width>"
     When the pilot follows the missing climb table link of "Trees"
     Then the aircraft profile editor of "D-EBPN" is open
+    And the climb section of the aircraft editor is open
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
+  @e2e @REQ-PF-104
+  Scenario Outline: A climb table entered in the aircraft editor gives the obstacle row its estimate
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import a synthetic POH profile "D-EBPN" without a climb table
+    And the pilot enters the synthetic climb table and climb speed in the editor of "D-EBPN"
+    And I verify the synthetic POH profile "D-EBPN" in Fleet
+    And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
+    And the pilot loads "80" kg payload and "40" kg fuel and plans "5" kg trip fuel
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    And the pilot selects manual configuration "s9"
+    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot saves the obstacle "Trees" of height "15" "m" at distance "300" "m" with the runway
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
+    Then the decision view row for "Trees" reads "aircraft ≈ 203 m (ESTIMATED) · obstacle 15 m · +188 m"
+    And the obstacle evidence of the decision view is captured as "entered-<width>"
 
     Examples:
       | width | height |

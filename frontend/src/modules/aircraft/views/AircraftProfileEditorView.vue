@@ -142,7 +142,7 @@
         :model-value="openSections.performance"
         @update:model-value="openSections.performance = $event"
       >
-        <PerformanceTablesSection v-model="performanceDrafts" />
+        <PerformanceTablesSection v-model="performanceDrafts" v-model:climb="climbDraft" :climb-start-open="route.query.section === 'climb'" />
       </AccordionSection>
 
       <AccordionSection
@@ -226,6 +226,7 @@ import BatteryPackSection from '../components/BatteryPackSection.vue'
 import WindLimitsSection from '../components/WindLimitsSection.vue'
 import PerformanceTablesSection from '../components/PerformanceTablesSection.vue'
 import { draftsFromProfiles, evaluateDrafts } from '../services/performance-table-entry'
+import { climbDraftFromProfile, emptyClimbDraft, evaluateClimbDraft, isClimbDirty } from '../services/climb-table-entry'
 import PohCorrectionsSection from '../components/PohCorrectionsSection.vue'
 import { pohCorrectionsSummary } from '../services/poh-corrections-form'
 import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
@@ -443,15 +444,18 @@ const windLimitsSummary = computed(() => {
 
 const performanceDrafts = ref(draftsFromProfiles(undefined))
 const performanceEvaluation = computed(() => evaluateDrafts(performanceDrafts.value))
+const climbDraft = ref(emptyClimbDraft())
+const climbEvaluation = computed(() => evaluateClimbDraft(climbDraft.value))
 const performanceSummary = computed(() => {
-  const n = performanceEvaluation.value.profiles?.length ?? 0
-  if (performanceEvaluation.value.blocked) return 'Incomplete'
-  return n === 0 ? 'Not set' : `${n} of 4 tables`
+  const n = (performanceEvaluation.value.profiles?.length ?? 0) + (climbEvaluation.value.climbPerformance ? 1 : 0)
+  if (performanceEvaluation.value.blocked || climbEvaluation.value.blocked) return 'Incomplete'
+  return n === 0 ? 'Not set' : `${n} of 5 tables`
 })
 
 const isDirty = computed(() => {
   if (!source.value || !draft.value) return false
   if (Object.values(performanceDrafts.value).some((d) => d.dirty)) return true
+  if (isClimbDirty(climbDraft.value)) return true
   if (costText.value !== formatOperatingCost(source.value.costPerHour)) return true
   if (fuelCostIncluded.value !== (source.value.fuelCostIncluded ?? false)) return true
   return JSON.stringify(source.value) !== JSON.stringify(draft.value)
@@ -463,7 +467,7 @@ const canSave = computed(() => {
   const d = draft.value
   if (!d) return false
   if (hasInvalidNumber.value) return false
-  if (performanceEvaluation.value.blocked) return false
+  if (performanceEvaluation.value.blocked || climbEvaluation.value.blocked) return false
   if (!costParse.value.ok) return false
   if (!d.passengerProfiles.every(validPassengerProfile)) return false
   if (!validChecklists(d.checklistScaffold ?? [])) return false
@@ -525,6 +529,8 @@ async function hydrate(): Promise<void> {
   source.value = found
   draft.value = JSON.parse(JSON.stringify(found)) as AircraftProfile
   performanceDrafts.value = draftsFromProfiles(found.performanceProfiles)
+  climbDraft.value = climbDraftFromProfile(found.climbPerformance, found.climbSpeed)
+  if (route.query.section === 'climb') openSections.performance = true
   costText.value = formatOperatingCost(found.costPerHour)
   fuelCostIncluded.value = found.fuelCostIncluded ?? false
 }
@@ -613,6 +619,8 @@ async function onSave(): Promise<void> {
     if (!costParse.value.ok) return
     changes.costPerHour = costParse.value.value
     changes.performanceProfiles = performanceEvaluation.value.profiles
+    changes.climbPerformance = climbEvaluation.value.climbPerformance
+    changes.climbSpeed = climbEvaluation.value.climbSpeed
     changes.fuelCostIncluded = costParse.value.value === undefined ? undefined : fuelCostIncluded.value
     // id/status/schemaVersion are managed by the store — do not overwrite.
     delete (changes as { id?: string }).id
