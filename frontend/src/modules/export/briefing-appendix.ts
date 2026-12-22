@@ -3,6 +3,7 @@ import type { FuelEntryUnit } from '@/core/logic/fuel-mass'
 import { formatFuelVolume } from '@/core/logic/unit-preferences'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
 import { LB_TO_KG } from '@/core/logic/unit-conversion-constants'
+import { describeRunwayObstacle, obstacleDistanceBasis } from '@/modules/performance/services/obstacle-constraint'
 
 export type AppendixRow = { label: string; value: string }
 export type AerodromeAppendix = { title: string; rows: AppendixRow[]; source: string; unverified?: boolean; unverifiedWeather?: string[] }
@@ -18,7 +19,7 @@ export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weat
     { label: 'Elevation / heading', value: `${quantity(r.fieldElevation)} / ${r.heading === undefined ? 'Not entered' : `${r.heading}°`}` },
     { label: 'Surface and condition', value: `${r.surface.type}, ${r.surface.condition}${r.surface.depthCm ? `, ${r.surface.depthCm} cm` : ''}${r.surface.snowType ? `, ${r.surface.snowType}` : ''}` },
     { label: 'Declared slope', value: r.slope ? `${r.slope.percent} % ${r.slope.direction}` : 'Not entered' },
-    { label: 'Obstacles', value: r.obstacles?.length ? r.obstacles.map(o => `${o.description}: ${quantity(o.height)} ${o.height.reference}, ${quantity(o.distance)} past ${r.toda ? 'TODA' : 'TORA'} end${o.source ? ` (${o.source})` : ''}`).join('; ') : 'None declared' },
+    { label: 'Obstacles', value: r.obstacles?.length ? r.obstacles.map(o => describeRunwayObstacle(o, obstacleDistanceBasis(r))).join('; ') : 'None declared' },
     { label: 'Temperature / QNH', value: `${weather.temperature.trim() ? `${weather.temperature} ${weather.temperatureUnit}` : 'Not entered'} / ${weather.qnh.qnh.trim() ? `${weather.qnh.qnh} ${weather.qnh.qnhUnit}` : 'Not entered'}` },
     { label: 'Wind', value: weather.wind.windSpeed.trim() ? `${weather.wind.windDirection.trim() ? `${weather.wind.windDirection}°` : Number(weather.wind.windSpeed.replace(',', '.')) === 0 ? 'Calm' : 'Direction not entered'} ${weather.windReference}, ${weather.wind.windSpeed} ${weather.wind.unit}${weather.wind.gustSpeed.trim() ? `, gust ${weather.wind.gustSpeed} ${weather.wind.unit}` : ''}` : 'Not entered' },
     ...operations.flatMap(op => [{ label: `${op.label} component`, value: op.wind }, { label: `${op.label} slope input`, value: op.slope.trim() ? `${op.slope} % (pilot-entered or copied)` : 'Not entered' }]),

@@ -279,6 +279,9 @@ onBeforeUnmount(() => {
             <p v-if="page.appendix.obstacleMethod">{{ page.appendix.obstacleMethod }}</p>
             <p v-for="warning in [...new Set(page.performance?.inputs.flatMap(row => row.warnings ?? []) ?? [])]" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
             <p v-if="page.windLimitsNotChecked" class="briefing-warning">Wind limits: not checked — {{ page.windLimitsNotChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
+            <section v-if="page.wind?.notifications.length" aria-label="Manual wind advisories">
+              <p v-for="(note, index) in page.wind.notifications" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
+            </section>
             <p v-for="note in page.appendix.correctionNotes" :key="note">{{ note }}</p>
             <section v-if="page.performance?.notifications.length" aria-label="Performance notifications">
               <p v-for="note in page.performance.notifications" :key="note.id" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>

@@ -1274,7 +1274,7 @@ const printSource = computed(() => {
     `${item.title}: ${item.notes.filter(note => /not applied|not credited|withheld|ESTIMATED|extrapolat|not validated by it|not conservative|pilot-entered/i.test(note)).join(' ')} Safety factor ${item.safetyFactor.split(' ')[0]}.`,
   ] : [])
   const appendix = { aerodromes, fuel: fuelDetail.rows, fuelNote: fuelDetail.note, correctionNotes,
-    obstacleMethod: flightPlan.departure?.runway.obstacles?.length ? OBSTACLE_METHOD : '',
+    obstacleMethod: [flightPlan.departure, flightPlan.destination, flightPlan.alternate].some(record => record?.runway.obstacles?.length) ? OBSTACLE_METHOD : '',
     pressureBasis: step.pa.effectiveMethod.value === 'direct' ? `Pressure altitude used: ${step.pa.direct.value || 'Not entered'} ${step.pa.directUnit.value}.` : '',
     fuelMethod: fuelPlanning.method.value === 'duration' ? 'Consumption is assumed constant; reserve is pilot chosen.' : fuelPlanning.method.value === 'direct' ? 'Trip fuel is entered directly; no reserve is calculated.' : 'Choose a planning method.',
     aircraftSource: [store.aircraft?.registration ?? 'Aircraft profile', ...new Set(step.presentation.value.corrected.filter(item => item.status === 'applied').map(item => item.source))].join(' · ') }

@@ -24,4 +24,9 @@ describe('briefing appendix', () => {
     expect(result.source).toContain('2026-12-02: expired')
     expect(result.source).toContain('source currency and NOTAM/SUP coverage unverified')
   })
+  it('states obstacle height reference and distance basis in plain language', () => {
+    const record = createManualRunwayRecord({ aerodrome: 'TEST', designator: '09', tora: { value: 1000, unit: 'm' }, lda: { value: 900, unit: 'm' }, fieldElevation: { value: 0, unit: 'ft' }, surface: { type: 'paved', condition: 'dry' }, obstacles: [{ id: 'a', description: 'Trees', height: { value: 50, unit: 'ft', reference: 'aerodrome' }, distance: { value: 600, unit: 'm' } }] }, new Date('2026-01-01T00:00:00Z'))
+    const result = aerodromeAppendix('Departure', record, { temperature: '', temperatureUnit: '°C', qnh: { qnh: '', qnhUnit: 'hPa' }, wind: { windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '' }, windReference: 'not stated' }, [])
+    expect(result.rows.find(row => row.label === 'Obstacles')?.value).toContain('50 ft above aerodrome elevation, 600 m beyond the end of TORA')
+  })
 })
