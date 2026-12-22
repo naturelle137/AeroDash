@@ -115,15 +115,33 @@ function operationMissing(run: RunwayContext, operation: Operation): MissingInpu
   return input('aircraft performance data', PERFORMANCE)
 }
 
-function distances(run: RunwayContext, operation: Operation): { roll: Answer<{ distanceM: number }>; over50: Answer<{ distanceM: number }> } {
+type Distance = Answer<{ distanceM: number }>
+
+function distances(run: RunwayContext, operation: Operation): { roll: Distance; over50: Distance } {
   const item = run.corrected.find((c) => c.operation === operation)
-  if (item?.status === 'applied' && !item.partial) {
-    return { roll: { status: 'ok', distanceM: item.finalM.groundRoll }, over50: { status: 'ok', distanceM: item.finalM.distanceOver50ft } }
+  if (item?.status !== 'applied') {
+    const missing = { status: 'missing' as const, input: operationMissing(run, operation) }
+    return { roll: missing, over50: missing }
   }
-  const missing = item?.status === 'applied'
-    ? gone('applicable aircraft-manual corrections', 'correction-sources')
-    : { status: 'missing' as const, input: operationMissing(run, operation) }
+  const roll: Distance = { status: 'ok', distanceM: item.finalM.groundRoll }
+  const over50: Distance = { status: 'ok', distanceM: item.finalM.distanceOver50ft }
+  const held = item.withheld
+  // An insufficient pair stays visible: the omitted correction cannot make the shortfall disappear.
+  if (!held || item.comparison.status === 'insufficient') return { roll, over50 }
+  if (held.rollOnly) return { roll: gone(held.label, PERFORMANCE), over50 }
+  const anchor = held.correction === 'wind' ? `performance-${operation}-headwind` : held.correction === 'slope' ? `performance-${operation}-slope` : PERFORMANCE
+  const missing = gone(held.label, anchor)
   return { roll: missing, over50: missing }
+}
+
+/** One note for benefits left uncredited and one for pilot-entered corrections, never per value. */
+function runwayNotes(run: RunwayContext): string[] {
+  const applied = run.corrected.flatMap((c) => (c.status === 'applied' && !(c.withheld && !c.withheld.rollOnly) ? [c] : []))
+  const uncredited = [...new Set(applied.flatMap((c) => c.comparison.uncredited))]
+  return [
+    ...(uncredited.length ? [uncredited.join(', ')] : []),
+    ...(applied.some((c) => c.pilotEntered) ? ['includes pilot-entered corrections (unverified)'] : []),
+  ]
 }
 
 function runwayInput(run: RunwayContext): RunwayInput {
@@ -137,7 +155,7 @@ function runwayInput(run: RunwayContext): RunwayInput {
   return {
     id: run.id,
     title: run.title,
-    caption: run.caption,
+    caption: [...run.caption, ...runwayNotes(run)],
     takeoffRoll: takeoff.roll,
     takeoffDistance: takeoff.over50,
     landingDistance: landing.over50,

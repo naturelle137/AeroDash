@@ -38,6 +38,26 @@ Feature: The decision view answers load, fuel and runway at the top of Flight Pr
       | 1440  | 1000   |
       | 390   | 844    |
 
+  @e2e @REQ-UI-081
+  Scenario Outline: A headwind that is not credited keeps the runway pairs and is named once
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
+    And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    And the pilot selects manual configuration "s9"
+    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot enters takeoff headwind "10" kt and slope "0" %
+    Then the decision view pairs the takeoff roll with "TORA 2,000 m"
+    And the decision view pairs the takeoff distance with "TORA 2,000 m"
+    And the decision view names "headwind not credited" once
+    And the decision view evidence is captured as "headwind-<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
   @e2e @REQ-DOC-039 @REQ-DOC-040
   Scenario Outline: The downloaded briefing pack opens with the decision view and keeps the rest in a short appendix
     Given the raw POH workflow viewport is <width> by <height>

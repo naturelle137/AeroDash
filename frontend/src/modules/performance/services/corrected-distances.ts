@@ -39,6 +39,10 @@ export type CorrectedOperationPresentation =
     /** Document, revision and section of the rule set that supplied every correction. */
     readonly source: string
     readonly partial: boolean
+    /** Pilot-entered wind, surface or slope corrections are part of the result; they are unverified. */
+    readonly pilotEntered: boolean
+    /** Set when the comparison is withheld: the correction to supply, or only the ground roll for a total-distance rule. */
+    readonly withheld: { readonly rollOnly: boolean; readonly correction: CorrectionKind | null; readonly label: string } | null
     /** Final distances as compared with the runway: corrected, times the safety factor, rounded up to whole metres. */
     readonly finalM: { readonly groundRoll: number; readonly distanceOver50ft: number }
     readonly rows: readonly { readonly label: string; readonly raw: string; readonly corrected: string; readonly factored: string }[]
@@ -268,6 +272,9 @@ export function presentCorrectedOperation(
   const blocking = omissions.find(([, outcome]) => outcome === 'blocking-omission')?.[0] ?? null
   const uncredited = outcomes.filter(([, outcome]) => outcome === 'conservative-omission').map(([kind]) => UNCREDITED_LABEL[kind])
   const withheld = blocking !== null ? BLOCKING_HINT[blocking](headwindKt) : pohRollGap ? 'ground roll is not corrected by a total-distance POH rule, so the TORA check is unavailable' : null
+  const withheldDetail = blocking !== null
+    ? { rollOnly: false, correction: blocking, label: blocking === 'wind' ? (headwindKt < 0 ? 'tailwind correction' : 'wind correction') : `${blocking} correction` }
+    : pohRollGap ? { rollOnly: true, correction: null, label: 'ground roll correction' } : null
   const partial = pilotSurface || pilotSlope || pilotWind || omissions.length > 0 || pohRollGap
   const marker = ' ESTIMATED (CAA SSL 07)'
   const extrapolated = ' ESTIMATED — EXTRAPOLATED (+20 % penalty)'
@@ -285,7 +292,7 @@ export function presentCorrectedOperation(
   const rollMarker = baseRollMarker + (estimating ? FSM_ESTIMATE_MARKER : '') + windMarker + surfaceMarker + slopeMarker + pohRollMarker
   const correctedOver50Marker = markers([roll, over50]) + (estimating ? FSM_ESTIMATE_MARKER : '') + windMarker + surfaceMarker + slopeMarker + pohOver50Marker
   return {
-    operation, title, status: 'applied', partial,
+    operation, title, status: 'applied', partial, pilotEntered: pilotSurface || pilotSlope || pilotWind, withheld: withheldDetail,
     finalM: { groundRoll: Math.ceil(result.groundRoll * factor), distanceOver50ft: Math.ceil(result.distanceOver50ft * factor) },
     source: selected?.pohProfile ? `${selected.document.title}, ${selected.document.identifier}, ${selected.document.revision}; ${pohReferences(pohPhase!).join('; ')}` : selected ? `${selected.document.title}, ${selected.document.identifier}, ${selected.document.revision}; ${selected.section}${estimating && manual.length ? `; ${manual[0]!.selected!.document.title}, ${manual[0]!.selected!.document.revision}; ${manual[0]!.selected!.section}` : ''}` : pilotSurface ? 'Pilot-entered surface correction; source and applicability unverified' : pilotSlope ? `Pilot-entered ${operation} slope correction; source and applicability unverified` : pilotWind ? 'Pilot-entered wind correction; source and applicability unverified' : 'No applicable wind, surface or slope correction source',
     rows: [
