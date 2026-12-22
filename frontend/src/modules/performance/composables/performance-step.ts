@@ -3,7 +3,8 @@ import type { TemperatureUnit } from '@/core/domain/units'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { assessCorrectionSources, OPERATIONS, profileFacts, type ManualConfiguration, type Operation, type RunwayFacts } from '@/core/logic/performance.correction-sources'
-import { airacCyclesSinceSave, describeAiracAge, hasManualRunwayDraftContent, daysToDeclaredEffect, daysToDeclaredExpiry, runwayFreshness, SURFACE_CONDITIONS, validateManualRunway } from '@/core/logic/manual-runway'
+import { airacCyclesSinceSave, describeAiracAge, hasManualRunwayDraftContent, daysToDeclaredEffect, daysToDeclaredExpiry, runwayFreshness, validateManualRunway } from '@/core/logic/manual-runway'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { plainCopy, useDemoScratch } from '@/shared/composables/useDemoScratch'
@@ -14,9 +15,13 @@ import { usePressureAltitudeInput } from './pressure-altitude-input'
 import { useRangeConfirmation } from './range-confirmation'
 import { temperatureWarning } from '@/core/logic/entry-checks'
 import { assessPerformance, inspectTables, parseLookupNumber, type MassSource, type PerformanceAssessment } from '../services/poh-inspection'
-import { OPERATION_LABELS } from '../services/correction-source-messages'
+import { OPERATION_LABELS, surfaceTypeLabel, conditionLabel } from '../services/correction-source-messages'
+import { formatNumber as formatLocalised, translate } from '@/shared/i18n/translate'
+import { useLocale } from '@/shared/i18n/locale'
+import { notificationText } from '@/shared/i18n/notification-text'
+import { localizeCoreText } from '../services/core-text'
 import { defaultSafetyFactors, emptyCorrectionInputs, presentCorrectedOperation } from '../services/corrected-distances'
-import { assessObstacle, describeGradient, describeObstacle, describeRunwayObstacle, describeRunwayObstacleGradient, emptyObstacleInput, obstacleDistanceBasis, obstacleRowLabels, unverifiedObstacleNotification } from '../services/obstacle-constraint'
+import { assessObstacle, describeGradient, describeObstacle, describeRunwayObstacle, describeRunwayObstacleGradient, emptyObstacleInput, obstacleDistanceBasis, obstacleRowLabels, unverifiedObstacleNotification, obstacleConstraintLabel, obstacleGradientLabel } from '../services/obstacle-constraint'
 import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
 import { availableDistancesM, legPlace, resolveDestinationLeg, type DestinationLeg } from '../services/destination-leg'
 import { rejectedPerformanceEntries } from '../services/performance-input-validation'
@@ -54,6 +59,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   /** Flight Prep only: landing then uses the Flight section's destination when the flight is not local. */
   options: { destinationLeg?: boolean } = {}) {
   const ctx = computed(context)
+  const { locale } = useLocale()
   const pa = usePressureAltitudeInput(() => ctx.value.profile?.id ?? null)
   const runway = useManualRunwayStore()
   const units = useLoadedUnitPreferences()
@@ -77,10 +83,10 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   })
   const temperatureProvenance = computed(() => {
     const { source } = temperatureResolved.value
-    if (source === 'manual') return 'Manual entry here overrides the Weather value.'
-    if (source === 'metar' && temperatureResolved.value.source === 'metar') return `METAR ${temperatureResolved.value.station} via wxdecoder.com, observed ${temperatureResolved.value.time} (retrieved, unverified).`
-    if (source === 'none') return 'Not entered. Enter temperature here or in Weather.'
-    return `From Weather (${weather.sourceOf('temperature') ?? 'manual entry'}${weather.sourceOf('temperature') ? weather.verified.temperature ? '; retrieved, verified by pilot' : '; retrieved, unverified' : ''}).`
+    if (source === 'manual') return translate('perf.prov.manual')
+    if (source === 'metar' && temperatureResolved.value.source === 'metar') return translate('perf.prov.metar', { station: temperatureResolved.value.station, time: temperatureResolved.value.time })
+    if (source === 'none') return translate('perf.prov.noneTemperature')
+    return translate('perf.prov.weather', { source: weather.sourceOf('temperature') ?? translate('perf.prov.manualEntry'), state: weather.sourceOf('temperature') ? translate(weather.verified.temperature ? 'perf.prov.verified' : 'perf.prov.unverified') : '' })
   })
   // Only a valid, explicitly entered value is judged; blank or invalid text keeps the existing input validation.
   const temperatureWarnings = computed(() => {
@@ -122,12 +128,17 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   const effectiveHeadwind = (operation: Operation) => corrections[operation].headwind.trim() || (legWind(operation).status === 'valid' ? String((legWind(operation) as { headwind: number }).headwind) : '')
   const windDescription = (operation: Operation) => {
     const wind = legWind(operation)
-    const where = operation === 'landing' && destinationLeg.value ? ` (destination ${destinationLeg.value.place})` : ''
+    const where = operation === 'landing' && destinationLeg.value ? translate('perf.wind.destination', { place: destinationLeg.value.place }) : ''
     const override = corrections[operation].headwind.trim()
-    const crosswind = wind.status === 'valid' ? `${override ? '; derived crosswind' : '; crosswind'} ${wind.crosswind} kt${wind.worstCase ? ` (worst case ${override ? 'within' : 'over'} ±${wind.bound}°${override ? ')' : ` reference bound${wind.bound === 180 ? ', default bound, not local variation' : ', pilot-entered'})`}` : ''}` : ''
-    if (override) return `${override} kt (pilot-entered override)${crosswind}${where}`
-    if (wind.status !== 'valid') return 'Not entered'
-    return `${wind.headwind} kt${crosswind}${wind.worstCase ? '' : ' (derived from wind and runway)'}${where}`
+    const plain = (value: number) => formatLocalised(value, { maximumFractionDigits: 20 })
+    const worst = wind.status === 'valid' && wind.worstCase
+      ? override ? translate('perf.wind.worstWithin', { bound: plain(wind.bound) })
+        : translate('perf.wind.worstOver', { bound: plain(wind.bound), note: translate(wind.bound === 180 ? 'perf.wind.defaultBound' : 'perf.wind.pilotBound') })
+      : ''
+    const crosswind = wind.status === 'valid' ? translate(override ? 'perf.wind.crosswindDerivedPart' : 'perf.wind.crosswindPart', { value: plain(wind.crosswind), worst }) : ''
+    if (override) return translate('perf.wind.override', { value: override, crosswind, where })
+    if (wind.status !== 'valid') return translate('perf.common.notEntered')
+    return translate('perf.wind.derived', { value: plain(wind.headwind), crosswind, derived: wind.worstCase ? '' : translate('perf.wind.derivedFrom'), where })
   }
   const safetyFactors = reactive(defaultSafetyFactors())
   const obstacle = reactive(emptyObstacleInput(units.preferences))
@@ -248,7 +259,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
       result.value = { key, assessment: { status: 'blocked', reason, message }, basis: '' }
     }
     if (!ready) return block('profile', notReadyReason)
-    if (!profile) return block('profile', 'Select an aircraft profile before computing.')
+    if (!profile) return block('profile', translate('perf.step.selectBeforeCompute'))
     const resolved = pa.resolution.value
     if (resolved.status === 'blocked') return block('input', resolved.message)
     const now = new Date()
@@ -260,7 +271,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
       const blockLanding = (message: string): void => {
         assessment = { ...(assessment as Extract<typeof assessment, { status: 'assessed' }>), landing: { status: 'blocked', massKg: null, reason: 'mass', message } }
       }
-      if (!leg) blockLanding('Landing: choose the destination aerodrome in the Flight section; the departure runway is not used for another destination.')
+      if (!leg) blockLanding(translate('perf.step.landingChooseDestination'))
       else if (leg.pressureAltitude.status === 'missing') blockLanding(leg.pressureAltitude.message)
       else if (leg.temperature.status === 'missing') blockLanding(leg.temperature.message)
       else {
@@ -272,59 +283,69 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
       }
     }
     const basis = resolved.method === 'direct'
-      ? `${resolved.entered}${resolved.displayFt === null ? '' : ` (${resolved.displayFt} ft, rounded up; unrounded value used)`}, entered directly`
-      : `${resolved.displayFt} ft, derived from QNH and field elevation (unrounded value used)`
+      ? translate('perf.step.basisDirect', { entered: resolved.entered, rounded: resolved.displayFt === null ? '' : translate('perf.step.basisRounded', { ft: formatLocalised(resolved.displayFt) }) })
+      : translate('perf.step.basisDerived', { ft: formatLocalised(resolved.displayFt) })
     result.value = { key, assessment, basis, landingBasis }
   }
 
   // Synchronous recomputation also covers incomplete edits before a native print event.
   watch(inputKey, compute, { flush: 'sync', immediate: true })
+  // Messages inside the result are written in the chosen language, so a switch recomputes them without touching the key.
+  watch(locale, compute, { flush: 'sync' })
 
   const runwayPresentation = computed<RunwayPresentation>(() => {
     if (runway.storageError) return { status: 'unavailable', reason: runway.storageError }
     const declared = runway.current
+    const unknown = () => translate('perf.common.unknown')
+    const plain = (value: number) => formatLocalised(value, { maximumFractionDigits: 20 })
+    const freshness = (value: ReturnType<typeof runwayFreshness>) => translate(`perf.fresh.${value}` as MessageKey)
     if (!declared) {
-      const reason = runway.hasUnsavedChanges ? 'Manual runway has unsaved changes. Save or discard them to use a current declaration.' : 'No saved manual runway declaration.'
+      const reason = translate(runway.hasUnsavedChanges ? 'perf.rwy.unsaved' : 'perf.rwy.none')
       const { effectiveDate, expiryDate, source } = runway.draft
       if (!runway.hasUnsavedChanges && !hasManualRunwayDraftContent(runway.draft)) return { status: 'unavailable', reason }
       const selected = runwayFreshness(runway.draft, runway.assessmentDate)
       const device = runwayFreshness(runway.draft, runway.today)
       const validation = validateManualRunway(runway.draft)
       const dateError = validation.status === 'invalid' ? validation.errors.effectiveDate || validation.errors.expiryDate : undefined
-      return { status: 'unavailable', reason: `${reason} Unsaved source: ${source.trim() || 'Unknown'} (user-declared, unverified); effective: ${effectiveDate || 'Unknown'}; expiry (inclusive): ${expiryDate || 'Unknown'}. Unsaved declaration date check: ${runway.assessmentDate || 'Invalid date'}: ${selected}; device date ${runway.today}: ${device}.${dateError ? ` Date check unavailable: ${dateError}` : ''}${!runway.automaticDate && selected !== device ? ' The selected and device date checks differ; confirm the intended date.' : ''} Pilot-declared dates only; source currency is unverified and NOTAM/SUP coverage is unknown.` }
+      return { status: 'unavailable', reason: `${reason} ${translate('perf.rwy.unsavedDetail', {
+        source: source.trim() || unknown(), effective: effectiveDate || unknown(), expiry: expiryDate || unknown(),
+        date: runway.assessmentDate || translate('perf.rwy.invalidDate'), selected: freshness(selected), today: runway.today, device: freshness(device),
+      })}${dateError ? ` ${translate('perf.rwy.dateUnavailable', { error: dateError })}` : ''}${!runway.automaticDate && selected !== device ? ` ${translate('perf.rwy.datesDiffer')}` : ''} ${translate('perf.rwy.pilotDeclared')}` }
     }
     const { aerodrome, airportName, designator, heading, tora, lda, toda, asda, slope, fieldElevation, surface, source, effectiveDate, expiryDate } = declared.record.runway
     const dateChecksDiffer = !runway.automaticDate && runwayFreshness(declared.record.runway, runway.assessmentDate) !== runwayFreshness(declared.record.runway, runway.today)
-    const condition = SURFACE_CONDITIONS[surface.type].find((option) => option.value === surface.condition)?.label ?? surface.condition
+    const condition = conditionLabel(surface.condition)
     const elevationOther = fieldElevation.unit === 'ft' ? `${declared.display.fieldElevationM} m` : `${declared.display.fieldElevationFt} ft`
+    const days = (value: number | null) => (value === null ? unknown() : String(value))
+    const L = (key: MessageKey) => translate(key)
     return {
       status: 'declared',
       ...(runway.verification.state === 'verified' ? { verifiedAt: runway.verification.verifiedAt } : {}),
-      label: `${aerodrome}${airportName && airportName !== aerodrome ? ` (${airportName})` : ''} — runway ${designator}`,
+      label: translate('perf.rwy.label', { aerodrome: `${aerodrome}${airportName && airportName !== aerodrome ? ` (${airportName})` : ''}`, designator }),
       rows: [
-        ...(heading ? [{ label: 'Heading', verified: runway.isFieldVerified('heading'), value: `${heading}°` }] : []),
-        { label: 'TORA', verified: runway.isFieldVerified('tora'), value: `${tora.value} ${tora.unit} (${declared.display.toraM} m)` },
-        { label: 'LDA', verified: runway.isFieldVerified('lda'), value: `${lda.value} ${lda.unit} (${declared.display.ldaM} m)` },
-        ...(toda ? [{ label: 'TODA', verified: runway.isFieldVerified('toda'), value: `${toda.value} ${toda.unit} (${declared.display.todaM} m)` }] : []),
-        ...(asda ? [{ label: 'ASDA (as declared)', verified: runway.isFieldVerified('asda'), value: `${asda.value} ${asda.unit}` }] : []),
-        ...(slope ? [{ label: 'Declared slope', verified: runway.isFieldVerified('slope'), value: `${slope.percent} % ${slope.direction} (pilot-declared)` }] : []),
-        { label: 'Field elevation', verified: runway.isFieldVerified('fieldElevation'), value: `${fieldElevation.value} ${fieldElevation.unit} (${elevationOther})` },
-        { label: 'Source reference', value: `${source ?? 'Unknown'} (user-declared, unverified)` },
-        { label: 'Pilot verification', value: runway.verification.state === 'verified' ? `Verified against the entered source on ${runway.verification.verifiedAt} (UTC)` : runway.verification.state === 'expired' ? `Expired with the declared expiry date (verified ${runway.verification.verifiedAt} UTC)` : 'Not verified' },
-        { label: 'Declared effective date', value: effectiveDate ?? 'Unknown' },
-        { label: 'Declared expiry date (inclusive)', value: expiryDate ?? 'Unknown' },
-        { label: 'Declared date check', value: `${runway.assessmentDate || 'Invalid date'}: ${runwayFreshness(declared.record.runway, runway.assessmentDate)}; source currency unverified` },
-        ...(!runway.automaticDate ? [{ label: 'Device-date check', value: `${runway.today}: ${runwayFreshness(declared.record.runway, runway.today)}; source currency unverified` }] : []),
-        { label: 'AIRAC age of saved declaration', value: describeAiracAge(airacCyclesSinceSave(declared.record.savedAt, runway.assessmentDate)) },
-        { label: 'Days to declared effect', value: daysToDeclaredEffect(declared.record.runway, runway.assessmentDate)?.toString() ?? 'Unknown' },
-        { label: 'Days to declared expiry', value: daysToDeclaredExpiry(declared.record.runway, runway.assessmentDate)?.toString() ?? 'Unknown' },
+        ...(heading ? [{ label: L('perf.rwy.heading'), verified: runway.isFieldVerified('heading'), value: `${heading}°` }] : []),
+        { label: 'TORA', verified: runway.isFieldVerified('tora'), value: `${plain(tora.value)} ${tora.unit} (${declared.display.toraM} m)` },
+        { label: 'LDA', verified: runway.isFieldVerified('lda'), value: `${plain(lda.value)} ${lda.unit} (${declared.display.ldaM} m)` },
+        ...(toda ? [{ label: 'TODA', verified: runway.isFieldVerified('toda'), value: `${plain(toda.value)} ${toda.unit} (${declared.display.todaM} m)` }] : []),
+        ...(asda ? [{ label: L('perf.rwy.asda'), verified: runway.isFieldVerified('asda'), value: `${plain(asda.value)} ${asda.unit}` }] : []),
+        ...(slope ? [{ label: L('perf.rwy.slope'), verified: runway.isFieldVerified('slope'), value: translate('perf.rwy.slopeValue', { percent: plain(slope.percent), direction: slope.direction }) }] : []),
+        { label: L('perf.rwy.elevation'), verified: runway.isFieldVerified('fieldElevation'), value: `${plain(fieldElevation.value)} ${fieldElevation.unit} (${elevationOther})` },
+        { label: L('perf.rwy.sourceRef'), value: translate('perf.rwy.sourceValue', { source: source ?? unknown() }) },
+        { label: L('perf.rwy.verification'), value: runway.verification.state === 'verified' ? translate('perf.rwy.verifiedOn', { at: runway.verification.verifiedAt }) : runway.verification.state === 'expired' ? translate('perf.rwy.expiredVerif', { at: runway.verification.verifiedAt }) : L('perf.rwy.notVerified') },
+        { label: L('perf.rwy.effective'), value: effectiveDate ?? unknown() },
+        { label: L('perf.rwy.expiry'), value: expiryDate ?? unknown() },
+        { label: L('perf.rwy.dateCheck'), value: translate('perf.rwy.dateCheckValue', { date: runway.assessmentDate || translate('perf.rwy.invalidDate'), state: freshness(runwayFreshness(declared.record.runway, runway.assessmentDate)) }) },
+        ...(!runway.automaticDate ? [{ label: L('perf.rwy.deviceCheck'), value: translate('perf.rwy.deviceCheckValue', { date: runway.today, state: freshness(runwayFreshness(declared.record.runway, runway.today)) }) }] : []),
+        { label: L('perf.rwy.airac'), value: localizeCoreText(describeAiracAge(airacCyclesSinceSave(declared.record.savedAt, runway.assessmentDate))) },
+        { label: L('perf.rwy.daysEffect'), value: days(daysToDeclaredEffect(declared.record.runway, runway.assessmentDate)) },
+        { label: L('perf.rwy.daysExpiry'), value: days(daysToDeclaredExpiry(declared.record.runway, runway.assessmentDate)) },
         ...(!runway.automaticDate ? [
-          { label: 'Device-date days to declared effect', value: daysToDeclaredEffect(declared.record.runway, runway.today)?.toString() ?? 'Unknown' },
-          { label: 'Device-date days to declared expiry', value: daysToDeclaredExpiry(declared.record.runway, runway.today)?.toString() ?? 'Unknown' },
+          { label: L('perf.rwy.deviceDaysEffect'), value: days(daysToDeclaredEffect(declared.record.runway, runway.today)) },
+          { label: L('perf.rwy.deviceDaysExpiry'), value: days(daysToDeclaredExpiry(declared.record.runway, runway.today)) },
         ] : []),
-        { label: 'Surface', verified: runway.isFieldVerified('surface'), value: `${surface.type === 'paved' ? 'Paved' : surface.type === 'grass' ? 'Grass' : 'Other / legacy unpaved'} · ${condition}${surface.snowType === undefined ? '' : ` · ${surface.snowType === 'powder' ? 'powder' : 'normal / moist'} snow`}${surface.depthCm === undefined ? '' : ` · depth ${surface.depthCm} cm (pilot-entered)`}${surface.dampConfirmed ? ' · damp grass confirmed by pilot (no standing water)' : ''}` },
+        { label: L('perf.rwy.surface'), verified: runway.isFieldVerified('surface'), value: `${surfaceTypeLabel(surface.type)} · ${condition}${surface.snowType === undefined ? '' : ` · ${translate('perf.rwy.snowType', { type: translate(surface.snowType === 'powder' ? 'perf.snow.powder' : 'perf.snow.normal') })}`}${surface.depthCm === undefined ? '' : ` · ${translate('perf.rwy.depth', { depth: plain(surface.depthCm) })}`}${surface.dampConfirmed ? ` · ${translate('perf.rwy.damp')}` : ''}` },
       ],
-      note: `User-entered, not airport-validated. ${runway.automaticDate ? 'The check date follows the device’s local date; check the device date.' : 'The selected check date does not advance automatically; confirm it for your flight.'} ${dateChecksDiffer ? 'The selected and device date checks differ; confirm the intended date. ' : ''}NOTAM/SUP coverage is unknown; check declared dates and restrictions against official sources. Converted available distances are rounded down.`,
+      note: `${translate('perf.rwy.noteUser')} ${translate(runway.automaticDate ? 'perf.rwy.noteAuto' : 'perf.rwy.noteManual')} ${dateChecksDiffer ? `${translate('perf.rwy.datesDiffer')} ` : ''}${translate('perf.rwy.noteNotam')}`,
     }
   })
 
@@ -351,41 +372,47 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   const corrected = computed(() => current.value ? OPERATIONS.map((operation) => presentCorrectedOperation(
     operation, groupOf(operation), operation === 'landing' ? landingSources.value : sources.value, operation === 'landing' ? landingFacts.value : runwayFacts.value, { ...corrections[operation], headwind: effectiveHeadwind(operation) }, operation === 'landing' ? landingAvailableM.value : availableM.value, safetyFactors[operation], units.preferences.runwayDistance, places.value?.[operation])) : [])
 
+  const notEntered = () => translate('perf.common.notEntered')
   const presentation = computed<PerformancePresentation>(() => {
     const { ready, notReadyReason, profile, category, takeoff, landing } = ctx.value
     return presentPerformance({
       inputKey: inputKey.value,
       warnings: [...pa.warnings.value, ...temperatureWarnings.value],
       inputs: [
-        { label: 'Pressure altitude method', value: pa.effectiveMethod.value === 'direct' ? 'Direct entry' : pa.effectiveMethod.value === 'qnh-elevation' ? 'Derived from QNH and field elevation' : 'Not selected' },
-        ...(pa.effectiveMethod.value === 'direct' ? [{ label: 'Entered pressure altitude', value: `${pa.direct.value.trim() || 'Not entered'} ${pa.directUnit.value}` }]
+        { label: translate('perf.in.method'), value: pa.effectiveMethod.value === 'direct' ? translate('perf.in.methodDirect') : pa.effectiveMethod.value === 'qnh-elevation' ? translate('perf.in.methodDerived') : translate('perf.in.methodNone') },
+        ...(pa.effectiveMethod.value === 'direct' ? [{ label: translate('perf.in.enteredPa'), value: `${pa.direct.value.trim() || notEntered()} ${pa.directUnit.value}` }]
           : pa.effectiveMethod.value === 'qnh-elevation' ? [
-            { label: 'QNH', value: `${pa.effectiveDraft.value.qnh.trim() || 'Not entered'} ${pa.effectiveDraft.value.qnhUnit}`, warnings: pa.warnings.value },
-            { label: 'QNH source', value: pa.qnhProvenance.value },
-            { label: 'Field elevation', value: `${pa.effectiveDraft.value.elevation.trim() || 'Not entered'} ${pa.effectiveDraft.value.elevationUnit}` },
-            { label: 'Field elevation source', value: pa.elevationProvenance.value },
+            { label: 'QNH', value: `${pa.effectiveDraft.value.qnh.trim() || notEntered()} ${pa.effectiveDraft.value.qnhUnit}`, warnings: pa.warnings.value },
+            { label: translate('perf.in.qnhSource'), value: pa.qnhProvenance.value },
+            { label: translate('perf.in.elevation'), value: `${pa.effectiveDraft.value.elevation.trim() || notEntered()} ${pa.effectiveDraft.value.elevationUnit}` },
+            { label: translate('perf.in.elevationSource'), value: pa.elevationProvenance.value },
           ] : []),
-        { label: 'Outside air temperature', value: `${temperatureResolved.value.value.trim() || 'Not entered'} ${temperatureResolved.value.unit}`, warnings: temperatureWarnings.value },
-        { label: 'Outside air temperature source', value: temperatureProvenance.value },
+        { label: translate('perf.in.oat'), value: `${temperatureResolved.value.value.trim() || notEntered()} ${temperatureResolved.value.unit}`, warnings: temperatureWarnings.value },
+        { label: translate('perf.in.oatSource'), value: temperatureProvenance.value },
         ...(destinationLeg.value ? [
-          { label: 'Landing aerodrome and runway', value: `${destinationLeg.value.place} (destination, Flight section)` },
-          { label: 'Landing pressure altitude', value: destinationLeg.value.pressureAltitude.status === 'ready' ? destinationLeg.value.pressureAltitude.basis : destinationLeg.value.pressureAltitude.message },
-          { label: 'Landing outside air temperature', value: destinationLeg.value.temperature.status === 'ready' ? destinationLeg.value.temperature.text : destinationLeg.value.temperature.message },
+          { label: translate('perf.in.landingPlace'), value: translate('perf.in.landingPlaceValue', { place: destinationLeg.value.place }) },
+          { label: translate('perf.in.landingPa'), value: destinationLeg.value.pressureAltitude.status === 'ready' ? destinationLeg.value.pressureAltitude.basis : destinationLeg.value.pressureAltitude.message },
+          { label: translate('perf.in.landingOat'), value: destinationLeg.value.temperature.status === 'ready' ? destinationLeg.value.temperature.text : destinationLeg.value.temperature.message },
         ] : []),
-        ...OPERATIONS.flatMap((operation) => [
-          { label: `${OPERATION_LABELS[operation]} headwind component`, value: windDescription(operation) },
-          { label: `${OPERATION_LABELS[operation]} runway slope`, value: `${corrections[operation].slope.trim() || 'Not entered'} %${appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation] ? ' (copied from the declared runway slope; unverified)' : corrections[operation].slope.trim() ? ' (pilot-entered override)' : ''}` },
-          { label: `${OPERATION_LABELS[operation]} pilot-entered surface multiplier`, value: corrections[operation].surfaceFactor ? `${corrections[operation].surfaceFactor} · ${corrections[operation].surfaceSource || 'source and section not entered'} (unverified)` : 'Not entered' },
-          { label: `${OPERATION_LABELS[operation]} pilot-entered additive surface correction`, value: corrections[operation].surfaceAddend ? `${corrections[operation].surfaceAddend} m · ${corrections[operation].surfaceSource || 'source and section not entered'} (unverified)` : 'Not entered' },
-          { label: `${OPERATION_LABELS[operation]} pilot-entered slope multiplier`, value: corrections[operation].slopeFactor ? `${corrections[operation].slopeFactor} · ${corrections[operation].slopeSource || 'source not entered'} (unverified)` : 'Not entered' },
-          { label: `${OPERATION_LABELS[operation]} pilot-entered additive slope correction`, value: corrections[operation].slopeAddend ? `${corrections[operation].slopeAddend} m · ${corrections[operation].slopeSource || 'source not entered'} (unverified)` : 'Not entered' },
-          { label: `${OPERATION_LABELS[operation]} pilot-entered wind multiplier`, value: corrections[operation].windFactor ? `${corrections[operation].windFactor} · ${corrections[operation].windSource || 'source not entered'} (unverified)` : 'Not entered' },
-          { label: `${OPERATION_LABELS[operation]} pilot-entered additive wind correction`, value: corrections[operation].windAddend ? `${corrections[operation].windAddend} m · ${corrections[operation].windSource || 'source not entered'} (unverified)` : 'Not entered' },
-          { label: `${OPERATION_LABELS[operation]} safety factor`, value: safetyFactors[operation].preset === 'custom' ? `Custom ${safetyFactors[operation].custom.trim() || 'not entered'}` : safetyFactors[operation].preset },
-        ]),
+        ...OPERATIONS.flatMap((operation) => {
+          const op = OPERATION_LABELS[operation]
+          const c = corrections[operation]
+          const unverified = (value: string) => `${value} (${translate('perf.in.unverified')})`
+          return [
+            { label: translate('perf.in.headwind', { op }), value: windDescription(operation) },
+            { label: translate('perf.in.slope', { op }), value: `${c.slope.trim() || notEntered()} %${appliedSlope[operation] !== null && c.slope === appliedSlope[operation] ? ` ${translate('perf.in.slopeCopied')}` : c.slope.trim() ? ` ${translate('perf.in.slopeOverride')}` : ''}` },
+            { label: translate('perf.in.surfaceFactor', { op }), value: c.surfaceFactor ? unverified(`${c.surfaceFactor} · ${c.surfaceSource || translate('perf.in.noSourceSection')}`) : notEntered() },
+            { label: translate('perf.in.surfaceAddend', { op }), value: c.surfaceAddend ? unverified(`${c.surfaceAddend} m · ${c.surfaceSource || translate('perf.in.noSourceSection')}`) : notEntered() },
+            { label: translate('perf.in.slopeFactor', { op }), value: c.slopeFactor ? unverified(`${c.slopeFactor} · ${c.slopeSource || translate('perf.in.noSource')}`) : notEntered() },
+            { label: translate('perf.in.slopeAddend', { op }), value: c.slopeAddend ? unverified(`${c.slopeAddend} m · ${c.slopeSource || translate('perf.in.noSource')}`) : notEntered() },
+            { label: translate('perf.in.windFactor', { op }), value: c.windFactor ? unverified(`${c.windFactor} · ${c.windSource || translate('perf.in.noSource')}`) : notEntered() },
+            { label: translate('perf.in.windAddend', { op }), value: c.windAddend ? unverified(`${c.windAddend} m · ${c.windSource || translate('perf.in.noSource')}`) : notEntered() },
+            { label: translate('perf.in.safetyFactor', { op }), value: safetyFactors[operation].preset === 'custom' ? translate('perf.in.customFactor', { value: safetyFactors[operation].custom.trim() || translate('perf.in.customNotEntered') }) : safetyFactors[operation].preset },
+          ]
+        }),
         ...runwayObstacles.value.flatMap((item) => [{ label: item.labels.obstacle, value: item.text }, { label: item.labels.gradient, value: item.gradient }]),
-        ...(legacyObstacle.value || !runwayObstacles.value.length ? [{ label: 'Unverified obstacle constraint', value: describeObstacle(obstacleAssessment.value) }] : []),
-        ...(obstacleAssessment.value.status === 'active' ? [{ label: 'Required geometric gradient', value: describeGradient(obstacleAssessment.value) }] : []),
+        ...(legacyObstacle.value || !runwayObstacles.value.length ? [{ label: obstacleConstraintLabel(), value: describeObstacle(obstacleAssessment.value) }] : []),
+        ...(obstacleAssessment.value.status === 'active' ? [{ label: obstacleGradientLabel(), value: describeGradient(obstacleAssessment.value) }] : []),
       ],
       notifications: unverifiedObstacleNotification([...runwayObstacles.value.map((item) => item.description), ...(obstacleAssessment.value.status === 'active' ? [describeObstacle(obstacleAssessment.value)] : [])]),
       obstacleActive: runwayObstacles.value.length > 0 || obstacleAssessment.value.status === 'active',
@@ -396,11 +423,11 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
       extrapolationAcknowledged: extrapolationAcknowledged.value,
       pressureAltitudeBasis: current.value?.basis ?? '',
       pendingReason: !ready ? notReadyReason
-        : !profile ? 'Select an aircraft profile.'
-          : 'Choose the pressure-altitude method and enter the current conditions.',
+        : !profile ? translate('perf.step.selectProfile')
+          : translate('perf.step.chooseMethod'),
       units: units.preferences,
       runway: runwayPresentation.value,
-      operational: presentOperationalAssessment(sources.value, !ready ? notReadyReason : 'Select an aircraft profile.'),
+      operational: presentOperationalAssessment(sources.value, !ready ? notReadyReason : translate('perf.step.selectProfile')),
       corrected: corrected.value,
       places: places.value,
       landingBasis: current.value?.landingBasis,
@@ -423,7 +450,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const annotationWarnings = computed(() => [...new Set([
     ...pa.warnings.value, ...temperatureWarnings.value,
-    ...presentation.value.notifications.filter(n => n.severity !== 'INFO' && !SHOWN_WITH_VALUE_IDS.includes(n.id)).map(n => `${n.id} · ${n.message}`),
+    ...presentation.value.notifications.filter(n => n.severity !== 'INFO' && !SHOWN_WITH_VALUE_IDS.includes(n.id)).map(n => `${n.id} · ${notificationText(n)}`),
     ...(presentation.value.extrapolation ? [presentation.value.extrapolation.warning] : []),
     ...presentation.value.corrected.flatMap(item => item.status === 'applied' ? [
       ...(item.safetyFactorWarning ? [`${item.title}: ${item.safetyFactorWarning}`] : []),

@@ -4,6 +4,9 @@ import type { Notification } from '@/core/domain/notification.schema'
 import { ambiguousCommaMessage } from '@/core/logic/decimal-text'
 import { DEFAULT_UNIT_PREFERENCES, type UnitPreferences } from '@/core/logic/unit-preferences'
 import { parseLookupNumber } from './poh-inspection'
+import { formatNumber as formatLocalised, translate } from '@/shared/i18n/translate'
+import { keyed } from '@/shared/i18n/notification-text'
+import { localiseDecimal, localizeCoreText } from './core-text'
 
 export const OBSTACLE_UNITS = ['ft', 'm'] as const
 export type ObstacleUnit = typeof OBSTACLE_UNITS[number]
@@ -20,28 +23,32 @@ export type ObstacleAssessment =
   | { status: 'invalid'; errors: { height?: string; distance?: string } }
   | { status: 'active'; height: number; heightUnit: ObstacleUnit; distance: number; distanceUnit: ObstacleUnit }
 
-function field(raw: string, label: string): { value: number } | { error: string } {
+function field(raw: string, which: 'height' | 'distance'): { value: number } | { error: string } {
+  const label = translate(which === 'height' ? 'perf.obstacle.height' : 'perf.obstacle.distance')
   const value = parseLookupNumber(raw, true)
-  if (value === null) return { error: ambiguousCommaMessage(raw, label.toLowerCase()) ?? `${label} must be a number, for example 150.` }
-  if (value <= 0) return { error: `${label} must be greater than zero.` }
+  // The core names the field in English; the label is mapped back to the chosen language.
+  if (value === null) return { error: localizeCoreText(ambiguousCommaMessage(raw, which === 'height' ? 'obstacle height' : 'obstacle distance')) ?? translate('perf.obstacle.notNumber', { label }) }
+  if (value <= 0) return { error: translate('perf.obstacle.notPositive', { label }) }
   return { value }
 }
 
 /** Both fields blank is "no obstacle"; any partial or invalid entry is never active. */
 export function assessObstacle(input: ObstacleInput): ObstacleAssessment {
   if (!input.height.trim() && !input.distance.trim()) return { status: 'none' }
-  const height = input.height.trim() ? field(input.height, 'Obstacle height') : { error: 'Enter the obstacle height or clear the distance.' }
-  const distance = input.distance.trim() ? field(input.distance, 'Obstacle distance') : { error: 'Enter the obstacle distance or clear the height.' }
+  const height = input.height.trim() ? field(input.height, 'height') : { error: translate('perf.obstacle.enterHeight') }
+  const distance = input.distance.trim() ? field(input.distance, 'distance') : { error: translate('perf.obstacle.enterDistance') }
   if ('error' in height || 'error' in distance) {
     return { status: 'invalid', errors: { ...('error' in height ? { height: height.error } : {}), ...('error' in distance ? { distance: distance.error } : {}) } }
   }
   return { status: 'active', height: height.value, heightUnit: input.heightUnit, distance: distance.value, distanceUnit: input.distanceUnit }
 }
 
+const plain = (value: number) => formatLocalised(value, { maximumFractionDigits: 20 })
+
 export function describeObstacle(assessment: ObstacleAssessment): string {
   return assessment.status === 'active'
-    ? `${assessment.height} ${assessment.heightUnit} above the runway at ${assessment.distance} ${assessment.distanceUnit} from the runway`
-    : assessment.status === 'invalid' ? 'Invalid entry, not used' : 'None'
+    ? translate('perf.obstacle.describe', { height: plain(assessment.height), heightUnit: assessment.heightUnit, distance: plain(assessment.distance), distanceUnit: assessment.distanceUnit })
+    : assessment.status === 'invalid' ? translate('perf.obstacle.invalid') : translate('perf.obstacle.none')
 }
 
 /** Rounds up at four significant digits so the displayed gradient is never below the calculated one; exact values stay unchanged. */
@@ -52,37 +59,48 @@ export function roundUpFourSignificant(value: number): number {
 }
 
 export function describeGradient(assessment: ObstacleAssessment): string {
-  if (assessment.status !== 'active') return 'Not available'
+  if (assessment.status !== 'active') return translate('perf.common.notAvailable')
   const gradient = obstacleGradient(assessment.height, assessment.heightUnit, assessment.distance, assessment.distanceUnit)
-  return gradient === null ? 'Cannot calculate for these values.' : `Approximately ${roundUpFourSignificant(gradient).toPrecision(4)}%`
+  return gradient === null ? translate('perf.obstacle.cannotCalculate') : translate('perf.obstacle.approximately', { value: localiseDecimal(roundUpFourSignificant(gradient).toPrecision(4)) })
 }
 
-export const OBSTACLE_SCOPE = 'The gradient is a straight-line height divided by distance from the stated reference (end of TODA, or TORA without TODA, for runway obstacles); it does not account for ground roll, flight path, terrain or margins. Applicable climb performance is unavailable, so obstacle clearance cannot be determined. Verify using the POH/AFM and official sources.'
+export const obstacleScope = (): string => translate('perf.obstacle.scope')
 
 /** The displayed obstacle rows; a runway obstacle gets its own numbered row pair, the earlier per-flight entry keeps its original labels. */
-export const OBSTACLE_ROW_LABELS = ['Unverified obstacle constraint', 'Required geometric gradient'] as const
+export const obstacleConstraintLabel = (): string => translate('perf.obstacle.rowConstraint')
+export const obstacleGradientLabel = (): string => translate('perf.obstacle.rowGradient')
+/** True for a row label in either language, so a print view recognises rows built before a language switch. */
 export const isObstacleRowLabel = (label: string): boolean =>
-  (OBSTACLE_ROW_LABELS as readonly string[]).includes(label) || /^(Unverified obstacle|Required geometric gradient) \d+$/.test(label)
-export const obstacleRowLabels = (index: number) => ({ obstacle: `Unverified obstacle ${index + 1}`, gradient: `Required geometric gradient ${index + 1}` })
+  (['en', 'de'] as const).some((locale) => {
+    const fixed = [translate('perf.obstacle.rowConstraint', undefined, locale), translate('perf.obstacle.rowGradient', undefined, locale)]
+    const prefixes = [translate('perf.obstacle.rowNumbered', { n: '' }, locale), translate('perf.obstacle.rowGradientNumbered', { n: '' }, locale)]
+    return fixed.includes(label) || prefixes.some((prefix) => label.startsWith(prefix) && /^\d+$/.test(label.slice(prefix.length)))
+  })
+export const obstacleRowLabels = (index: number) => ({ obstacle: translate('perf.obstacle.rowNumbered', { n: index + 1 }), gradient: translate('perf.obstacle.rowGradientNumbered', { n: index + 1 }) })
 
 /** TODA when declared, else TORA: the end the obstacle distance is counted from. */
 export const obstacleDistanceBasis = (runway: Pick<ManualRunway, 'toda'>): 'TODA' | 'TORA' => runway.toda ? 'TODA' : 'TORA'
 
 export function describeRunwayObstacle(obstacle: RunwayObstacle, basis: 'TODA' | 'TORA'): string {
   const { height, distance } = obstacle
-  return `${obstacle.description}: ${height.value} ${height.unit} ${height.reference === 'amsl' ? 'AMSL' : 'above aerodrome elevation'}, ${distance.value} ${distance.unit} beyond the end of ${basis}${obstacle.source ? ` · source: ${obstacle.source}` : ''}`
+  return translate('perf.obstacle.runwayRow', {
+    description: obstacle.description, height: plain(height.value), heightUnit: height.unit,
+    reference: translate(height.reference === 'amsl' ? 'perf.obstacle.amsl' : 'perf.obstacle.aboveAerodrome'),
+    distance: plain(distance.value), distanceUnit: distance.unit, basis,
+    source: obstacle.source ? translate('perf.obstacle.source', { source: obstacle.source }) : '',
+  })
 }
 
 export function describeRunwayObstacleGradient(obstacle: RunwayObstacle, fieldElevation: ManualRunway['fieldElevation']): string {
   const gradient = runwayObstacleGradient(obstacle, fieldElevation)
-  return gradient === null ? 'Cannot calculate for these values (height not above the aerodrome elevation).' : `Approximately ${roundUpFourSignificant(gradient).toPrecision(4)}%`
+  return gradient === null ? translate('perf.obstacle.cannotCalculateElevation') : translate('perf.obstacle.approximately', { value: localiseDecimal(roundUpFourSignificant(gradient).toPrecision(4)) })
 }
 
 /** One persistent warning while any pilot-entered obstacle is in use. */
 export function unverifiedObstacleNotification(descriptions: readonly string[]): Notification[] {
   return descriptions.length ? [{
     id: 'WARN-PF-001', severity: 'WARNING', context: 'Performance.Obstacles', persistent: true, dismissible: false,
-    message: `Unverified obstacle data in use (${descriptions.join('; ')}). Clearance is not calculated or verified.`,
+    ...keyed('perf.obstacle.warning', { descriptions: descriptions.join('; ') }),
   }] : []
 }
 

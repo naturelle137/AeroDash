@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from '@/shared/i18n/translate'
 import type { DisplayBlock } from '../services/decision-view-format'
 
 defineProps<{ blocks: readonly DisplayBlock[] }>()
+
+const { t } = useI18n()
 
 /** Focuses the input a missing row names, or its section when the input has no id of its own. */
 function goTo(anchor: string): void {
@@ -14,7 +17,7 @@ function goTo(anchor: string): void {
 
 <template>
   <section class="decision-view" aria-labelledby="decision-view-heading" data-testid="decision-view">
-    <h2 id="decision-view-heading" class="decision-view__title">Decision view</h2>
+    <h2 id="decision-view-heading" class="decision-view__title">{{ t('mbp.decision.title') }}</h2>
     <div class="decision-view__blocks">
       <section
         v-for="block in blocks"
@@ -55,7 +58,7 @@ function goTo(anchor: string): void {
       </section>
     </div>
     <p class="decision-view__note">
-      Unverified data: values come from pilot entries, the aircraft profile and the saved runway. Check them against authoritative sources.
+      {{ t('mbp.decision.note') }}
     </p>
   </section>
 </template>

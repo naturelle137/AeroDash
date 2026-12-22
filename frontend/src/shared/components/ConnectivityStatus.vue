@@ -1,20 +1,19 @@
 <script setup lang="ts">
 import { useConnectivityStore } from '@/modules/connectivity/connectivity.store'
+import { useI18n } from '@/shared/i18n/translate'
 
+const { t } = useI18n()
 const { online } = useConnectivityStore()
 </script>
 
 <template>
   <details class="connectivity">
-    <summary :aria-label="`Browser ${online ? 'online' : 'offline'}, connectivity details`">
+    <summary :aria-label="online ? t('shell.connectivity.ariaOnline') : t('shell.connectivity.ariaOffline')">
       <span aria-hidden="true">{{ online ? '●' : '○' }}</span>
-      <span role="status" aria-live="polite" aria-atomic="true">Browser {{ online ? 'online' : 'offline' }}</span>
+      <span role="status" aria-live="polite" aria-atomic="true">{{ online ? t('shell.connectivity.online') : t('shell.connectivity.offline') }}</span>
     </summary>
     <p class="connectivity__help">
-      Browser-reported connectivity only; Internet access, offline cache readiness and source freshness
-      are not verified. After a successful online load and caching, local Fleet, M&amp;B, raw Performance
-      and saved runway inputs can be used offline. Check aircraft data against the POH/AFM.
-      Weather, airport queries and cloud sync remain unavailable.
+      {{ t('shell.connectivity.help') }}
     </p>
   </details>
 </template>

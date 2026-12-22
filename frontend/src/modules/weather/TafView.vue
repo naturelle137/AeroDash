@@ -3,21 +3,24 @@ import { fetchWeatherJson } from '@/shared/utils/bounded-fetch'
 import { useConnectivityStore } from '@/modules/connectivity/connectivity.store'
 
 const { online } = useConnectivityStore()
+const { t } = useI18n()
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
+import { useI18n } from '@/shared/i18n/translate'
+import { msg, msgText, type Msg } from './weather-text'
 import { tafLiquid, tafWind, type TafWind } from './taf-surface'
 
 const props = defineProps<{ embedded?: boolean; flightTime?: number; station?: string }>()
 const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; wind: [value: { station: string; issued: string; validFrom: string; validTo: string; wind: TafWind } | null]; report: [value: { raw: string; station: string; issued: string; to: string } | null] }>()
 let request = 0
 function clearReport(): void { request++; report.value = null }
-function offline(): void { clearReport(); loading.value = false; message.value = 'Offline: TAF retrieval is unavailable.' }
+function offline(): void { clearReport(); loading.value = false; message.value = msg('wx.taf.offline') }
 onMounted(() => window.addEventListener('offline', offline))
 
 const icao = ref('')
-const message = ref('Enter a station to retrieve a TAF.')
+const message = ref<Msg>(msg('wx.taf.enter'))
 // The embedded card stays hidden until a retrieval was started; the panel states the empty state once.
 const started = ref(!props.embedded)
 const report = ref<{ raw: string; station: string; issued: string; from: string; to: string; start: number; end: number; body: string } | null>(null)
@@ -58,16 +61,16 @@ async function check(): Promise<void> {
   clearReport()
   const currentRequest = request
   const station = (props.embedded ? props.station ?? '' : icao.value).trim().toUpperCase()
-  if (!/^[A-Z]{4}$/.test(station)) { message.value = 'Enter a four-letter ICAO station code.'; return }
-  if (!navigator.onLine) { message.value = 'Offline: TAF retrieval is unavailable.'; return }
+  if (!/^[A-Z]{4}$/.test(station)) { message.value = msg('wx.icaoInvalid'); return }
+  if (!navigator.onLine) { message.value = msg('wx.taf.offline'); return }
   loading.value = true
-  message.value = 'Loading TAF…'
+  message.value = msg('wx.taf.loading')
   try {
     const data = await fetchWeatherJson(`https://wxdecoder.com/api/wx/${station}`, { credentials: 'omit' })
     if (currentRequest !== request || !navigator.onLine) return
     if (!data || typeof data !== 'object' || !('taf' in data)) throw new Error('malformed')
     const taf = data.taf
-    if (taf === null) { message.value = 'No TAF available for this station.'; return }
+    if (taf === null) { message.value = msg('wx.taf.none'); return }
     if (!taf || typeof taf !== 'object' || !('raw' in taf) || typeof taf.raw !== 'string' || !('station' in taf) || taf.station !== station || !('issueTime' in taf) || !('validFrom' in taf) || !('validTo' in taf)) throw new Error('malformed')
     const issued = timestamp(taf.issueTime), from = timestamp(taf.validFrom), to = timestamp(taf.validTo)
     const raw = taf.raw.match(/^TAF\s+(?:(?:AMD|COR)\s+)?([A-Z]{4})\s+(\d{2})(\d{2})(\d{2})Z\s+(\d{2})(\d{2})\/(\d{2})(\d{2})\b/)
@@ -75,10 +78,10 @@ async function check(): Promise<void> {
     if (!raw || raw[1] !== station || !Number.isFinite(issued) || !Number.isFinite(from) || !Number.isFinite(to) || issued > Date.now() || issued < from - 24 * 60 * 60 * 1000 || issued >= to || from >= to || Number(raw[2]) !== issueDate.getUTCDate() || Number(raw[3]) !== issueDate.getUTCHours() || Number(raw[4]) !== issueDate.getUTCMinutes() || issueDate.getUTCSeconds() !== 0 || Number(raw[6]) > 24 || Number(raw[8]) > 24 || !matchesPeriod(from, raw[5]!, raw[6]!) || !matchesPeriod(to, raw[7]!, raw[8]!)) throw new Error('malformed')
     now.value = Date.now()
     report.value = { raw: taf.raw, station, issued: new Date(issued).toISOString(), from: new Date(from).toISOString(), to: new Date(to).toISOString(), start: from, end: to, body: taf.raw.slice(raw[0].length).trim() }
-    message.value = 'Forecast retrieved; verify with an authorised source.'
+    message.value = msg('wx.taf.retrieved')
   } catch (error) {
     if (currentRequest !== request) return
-    message.value = error instanceof SyntaxError || (error instanceof Error && error.message === 'malformed') ? 'Malformed TAF response; no forecast displayed.' : 'TAF retrieval failed or is unavailable.'
+    message.value = msg(error instanceof SyntaxError || (error instanceof Error && error.message === 'malformed') ? 'wx.taf.malformed' : 'wx.taf.failed')
   } finally { if (currentRequest === request) loading.value = false }
 }
 defineExpose({ check, loading })
@@ -86,31 +89,31 @@ defineExpose({ check, loading })
 
 <template>
   <component :is="embedded ? 'div' : 'main'" :class="{ 'weather-view': !embedded }">
-    <h1 v-if="!embedded">Weather</h1>
+    <h1 v-if="!embedded">{{ t('wx.taf.title') }}</h1>
     <section v-if="started" aria-labelledby="taf-heading">
-      <div class="help-head"><h2 id="taf-heading">TAF forecast</h2>
-        <InputHelp :label="infoTerm('taf').label">{{ infoTerm('taf').explanation }} Applicable liquid precipitation may suggest Wet for the matching runway in Flight Prep. Verify the actual condition; manual and saved choices take precedence. An eligible forecast wind for the selected station and flight time can be copied to Flight Prep only when you choose to replace it. Copied wind is retrieved and unverified. Temperature and QNH are not taken from the TAF.</InputHelp></div>
-      <p v-if="!embedded">For education and situational awareness only, not an official briefing or a go/no-go authority. Obtain required weather from an authorised briefing source.</p>
+      <div class="help-head"><h2 id="taf-heading">{{ t('wx.taf.heading') }}</h2>
+        <InputHelp :label="infoTerm('taf').label">{{ infoTerm('taf').explanation }} {{ t('wx.taf.help') }}</InputHelp></div>
+      <p v-if="!embedded">{{ t('wx.taf.disclaimer') }}</p>
       <form v-if="!embedded" @submit.prevent="check">
-        <label for="taf-icao">ICAO station code</label>
+        <label for="taf-icao">{{ t('wx.icao') }}</label>
         <div class="entry">
           <input id="taf-icao" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading" @input="clearReport" />
-          <button type="submit" :disabled="loading || !online">Check TAF</button>
+          <button type="submit" :disabled="loading || !online">{{ t('wx.checkTaf') }}</button>
         </div>
       </form>
-      <p role="status">{{ online ? message : 'Offline: TAF retrieval is unavailable.' }}</p>
+      <p role="status">{{ online ? msgText(message) : t('wx.taf.offline') }}</p>
       <div v-if="report">
-        <p>Unverified · Station: {{ report.station }} · Issued: {{ report.issued }} · Valid: {{ report.from }} to {{ report.to }} · forecast, not an observation</p>
-        <p v-if="now < report.start">Forecast validity has not started.</p>
-        <p v-if="now >= report.end" role="alert">EXPIRED forecast — obtain current weather.</p>
-        <AdvancedSection summary="Raw TAF and sources">
+        <p>{{ t('wx.taf.line', { station: report.station, issued: report.issued, from: report.from, to: report.to }) }}</p>
+        <p v-if="now < report.start">{{ t('wx.taf.notStarted') }}</p>
+        <p v-if="now >= report.end" role="alert">{{ t('wx.taf.expired') }}</p>
+        <AdvancedSection :summary="t('wx.taf.raw')">
           <div class="details">
             <p>{{ report.raw }}</p>
-            <p>Weather data via <a href="https://wxdecoder.com">wxdecoder.com</a>. Sources: NOAA/NWS Aviation Weather Center, National Weather Service and FAA.</p>
+            <p>{{ t('wx.dataVia') }} <a href="https://wxdecoder.com">{{ 'wxdecoder.com' }}</a>. {{ t('wx.dataSources') }}</p>
           </div>
         </AdvancedSection>
       </div>
-      <p v-if="report && !applicable">No applicable surface suggestion: the forecast is outside its validity or contains unsupported or ambiguous groups.</p>
+      <p v-if="report && !applicable">{{ t('wx.taf.noSuggestion') }}</p>
     </section>
   </component>
 </template>

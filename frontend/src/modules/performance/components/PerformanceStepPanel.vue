@@ -8,7 +8,11 @@ import InputHelp from './InputHelp.vue'
 import WeatherLink from './WeatherLink.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
-import { describeGradient, OBSTACLE_SCOPE } from '../services/obstacle-constraint'
+import { describeGradient, obstacleScope } from '../services/obstacle-constraint'
+import { useI18n } from '@/shared/i18n/translate'
+import { notificationText } from '@/shared/i18n/notification-text'
+import { localizeCoreText } from '../services/core-text'
+import { OPERATION_LABELS, operationLower } from '../services/correction-source-messages'
 import { comparisonLine, SAFETY_FACTOR_PRESETS } from '../services/corrected-distances'
 import { SHOWN_WITH_VALUE_IDS } from '../services/performance-presentation'
 import type { PerformanceStep } from '../composables/performance-step'
@@ -16,18 +20,19 @@ import type { PerformanceStep } from '../composables/performance-step'
 // Without a Weather card on the page (standalone lookup) the override fields start open and carry no Weather link.
 const props = defineProps<{ step: PerformanceStep; canCompute: boolean; weatherOnPage?: boolean; legNotes?: Partial<Record<'takeoff' | 'landing', string>> }>()
 const { declaredSlope, declaredSlopes, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, windDescription, safetyFactors, presentation, extrapolationAcknowledged, obstacleAssessment, runwayObstacles, legacyObstacle, aircraftId } = props.step
+const { t } = useI18n()
+const temperaturePlaceholder = computed(() => (temperatureResolved.value.source === 'weather' || temperatureResolved.value.source === 'metar' ? `${temperatureResolved.value.value} ${temperatureResolved.value.unit}` : ''))
 const runwayCurrent = computed(() => useManualRunwayStore().current !== null)
 const validationNotifications = computed(() => useNotificationsStore().byModule.performance.filter(note => note.id === 'ERR-SYS-001'))
 const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfaceFactor', 'surfaceAddend', 'surfaceSource', 'slopeFactor', 'slopeAddend', 'slopeSource'] as const
 const hasManualCorrections = (operation: 'takeoff' | 'landing') => MANUAL_CORRECTION_KEYS.some(key => String(corrections[operation][key] ?? '').trim() !== '')
 const OPERATIONS = ['takeoff', 'landing'] as const
-const OPERATION_TITLES = { takeoff: 'Takeoff', landing: 'Landing' } as const
 const usedText = (operation: 'takeoff' | 'landing') => {
   const slope = corrections[operation].slope.trim()
   const declared = appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]
   return {
     headwind: windDescription(operation),
-    slope: slope ? `${slope} %${declared ? ' (declared runway slope, unverified)' : ' (override)'}` : 'Not entered',
+    slope: slope ? `${slope} %${declared ? t('perf.step.slopeDeclared') : t('perf.step.slopeOverride')}` : t('perf.common.notEntered'),
   }
 }
 // One line while both phases read the same, so an identical fact is not stated twice.
@@ -35,16 +40,16 @@ const usedLines = computed(() => {
   const takeoff = usedText('takeoff')
   const landing = usedText('landing')
   return takeoff.headwind === landing.headwind && takeoff.slope === landing.slope
-    ? [{ operations: 'takeoff landing', label: 'Takeoff and landing:', ...takeoff }]
-    : [{ operations: 'takeoff', label: 'Takeoff:', ...takeoff }, { operations: 'landing', label: 'Landing:', ...landing }]
+    ? [{ operations: 'takeoff landing', label: t('perf.step.takeoffLandingColon'), ...takeoff }]
+    : [{ operations: 'takeoff', label: t('perf.step.takeoffColon'), ...takeoff }, { operations: 'landing', label: t('perf.step.landingColon'), ...landing }]
 })
 const safetyFactorText = (operation: 'takeoff' | 'landing') => {
   const { preset, custom } = safetyFactors[operation]
-  if (preset === 'custom') return `custom ${custom.trim() || 'not entered'}`
-  return preset === 'poh-afm' ? 'manual' : SAFETY_FACTOR_PRESETS.find(p => p.value === preset)!.label.replace(/ \(.*\)$/, '')
+  if (preset === 'custom') return t('perf.step.safetyCustom', { value: custom.trim() || t('perf.in.customNotEntered') })
+  return preset === 'poh-afm' ? t('perf.step.safetyManual') : SAFETY_FACTOR_PRESETS.find(p => p.value === preset)!.label.replace(/ \(.*\)$/, '')
 }
 const correctionsActive = computed(() => OPERATIONS.some(op => hasManualCorrections(op) || safetyFactors[op].preset !== 'poh-afm'))
-const correctionsHint = computed(() => OPERATIONS.map(op => `${OPERATION_TITLES[op]}: POH ${hasManualCorrections(op) ? 'entered' : 'none'}, safety ${safetyFactorText(op)}`).join(' · '))
+const correctionsHint = computed(() => OPERATIONS.map(op => t('perf.step.correctionsHint', { op: OPERATION_LABELS[op], poh: t(hasManualCorrections(op) ? 'perf.step.pohEntered' : 'perf.step.pohNone'), safety: safetyFactorText(op) })).join(' · '))
 // Without a base distance the uncorrected group already states why; repeating it per operation adds only text.
 const shownCorrected = computed(() => presentation.value.corrected.filter(item => presentation.value.groups.some(group => group.id === item.operation && group.status === 'success')))
 const hasBaseDistances = computed(() => presentation.value.groups.some(group => group.status === 'success'))
@@ -61,163 +66,161 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
 </script>
 
 <template>
-  <form class="performance-step" novalidate aria-label="Performance lookup conditions" @submit.prevent>
+  <form class="performance-step" novalidate :aria-label="t('perf.step.formLabel')" @submit.prevent>
     <slot name="masses" />
-    <p v-for="note in validationNotifications" :key="note.id" role="alert" :data-notification="note.id"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ note.message }}</p>
+    <p v-for="note in validationNotifications" :key="note.id" role="alert" :data-notification="note.id"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ notificationText(note) }}</p>
     <div class="used-value">
       <div class="help-head">
-        <p id="performance-temperature-used">Temperature used: <strong>{{ temperatureResolved.value.trim() ? `${temperatureResolved.value.trim()} ${temperatureResolved.unit}` : 'Not entered' }}</strong><template v-if="missingInWeather"> · <WeatherLink target="weather-temperature">Edit temperature in Weather</WeatherLink></template></p>
+        <p id="performance-temperature-used">{{ t('perf.step.temperatureUsed') }} <strong>{{ temperatureResolved.value.trim() ? `${temperatureResolved.value.trim()} ${temperatureResolved.unit}` : t('perf.common.notEntered') }}</strong><template v-if="missingInWeather"> · <WeatherLink target="weather-temperature">{{ t('perf.step.editTemperature') }}</WeatherLink></template></p>
         <InfoPopover term="temperature" />
       </div>
       <p v-if="!missingInWeather" id="performance-temperature-source" class="source-note">{{ temperatureProvenance }}</p>
-      <WeatherLink v-if="weatherOnPage && !missingInWeather" target="weather-temperature">Edit temperature in Weather</WeatherLink>
+      <WeatherLink v-if="weatherOnPage && !missingInWeather" target="weather-temperature">{{ t('perf.step.editTemperature') }}</WeatherLink>
     </div>
     <div v-for="warning in temperatureWarnings" :key="warning" role="alert" data-warning="WARN-UI-001" class="range-warning">
-      <p>{{ warning }}</p>
-      <p v-if="temperatureConfirmation.confirmed.value">Confirmed by pilot: this temperature entry is kept. The warning stays active.</p>
-      <button v-else type="button" @click="temperatureConfirmation.confirm()">Confirm temperature {{ temperatureResolved.value.trim() }} {{ temperatureResolved.unit }} entry</button>
+      <p>{{ localizeCoreText(warning) }}</p>
+      <p v-if="temperatureConfirmation.confirmed.value">{{ t('perf.step.temperatureConfirmed') }}</p>
+      <button v-else type="button" @click="temperatureConfirmation.confirm()">{{ t('perf.step.temperatureConfirm', { value: temperatureResolved.value.trim(), unit: temperatureResolved.unit }) }}</button>
     </div>
-    <AdvancedSection summary="Temperature override (optional)" :active="temperatureResolved.source === 'manual'" :start-open="!weatherOnPage">
-      <label>Temperature ({{ temperatureUnit }})<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperatureResolved.source === 'weather' || temperatureResolved.source === 'metar' ? `${temperatureResolved.value} ${temperatureResolved.unit}` : ''" aria-describedby="performance-temperature-source" /></label>
-      <label>Performance temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
+    <AdvancedSection :summary="t('perf.step.temperatureOverride')" :active="temperatureResolved.source === 'manual'" :start-open="!weatherOnPage">
+      <label>{{ t('perf.step.temperature', { unit: temperatureUnit }) }}<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperaturePlaceholder" aria-describedby="performance-temperature-source" /></label>
+      <label>{{ t('perf.step.temperatureUnit') }}<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
     </AdvancedSection>
     <PressureAltitudeFieldset :pa="step.pa" :alert-shown="paAlertShown" />
     <fieldset class="fields correction-inputs" aria-labelledby="performance-wind-legend">
-      <legend class="help-head"><span id="performance-wind-legend">Wind and slope</span>
+      <legend class="help-head"><span id="performance-wind-legend">{{ t('perf.step.windAndSlope') }}</span>
         <InfoPopover term="performanceCorrections" />
       </legend>
       <p v-for="line in usedLines" :key="line.operations" class="used-headwind">
-        <strong>{{ line.label }}</strong> <span :data-headwind-used="line.operations">Headwind used: <strong>{{ line.headwind }}</strong></span>;
-        slope: <strong>{{ line.slope }}</strong>
+        <strong>{{ line.label }}</strong> <span :data-headwind-used="line.operations">{{ t('perf.step.headwindUsed') }} <strong>{{ line.headwind }}</strong></span>;
+        {{ t('perf.step.slopeLower') }} <strong>{{ line.slope }}</strong>
       </p>
-      <AdvancedSection summary="Advanced override" :active="!!declaredSlope || (['takeoff', 'landing'] as const).some(op => !!corrections[op].headwind.trim() || !!corrections[op].slope.trim())">
+      <AdvancedSection :summary="t('perf.step.advancedOverride')" :active="!!declaredSlope || (['takeoff', 'landing'] as const).some(op => !!corrections[op].headwind.trim() || !!corrections[op].slope.trim())">
         <div v-for="operation in (['takeoff', 'landing'] as const)" :key="operation">
-          <label>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} headwind component (kt, negative = tailwind)<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
-          <label>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} runway slope (%, positive = uphill)<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
+          <label>{{ t('perf.step.headwindLabel', { op: OPERATION_LABELS[operation] }) }}<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
+          <label>{{ t('perf.step.slopeLabel', { op: OPERATION_LABELS[operation] }) }}<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
           <template v-if="declaredSlopes[operation]">
-            <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">Use declared slope {{ declaredSlopes[operation]!.label }} for {{ operation }}</button>
-            <p class="hint">Declared in the direction of the saved runway; unverified. Check it matches your direction of use.<span v-if="appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]"> Copied from the declared runway slope.</span></p>
+            <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">{{ t('perf.step.useDeclaredSlope', { slope: declaredSlopes[operation]!.label, op: operationLower(operation) }) }}</button>
+            <p class="hint">{{ t('perf.step.declaredHint') }}<span v-if="appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]"> {{ t('perf.step.declaredCopied') }}</span></p>
           </template>
         </div>
-        <div><InfoPopover term="runwaySlope" /><InputHelp label="Wind and slope">Enter the wind component along the runway in knots: positive for headwind, negative for tailwind, and zero for calm. Enter runway slope in percent in the direction of use: positive uphill, negative downhill, and zero for level.</InputHelp></div>
+        <div><InfoPopover term="runwaySlope" /><InputHelp :label="t('perf.step.windAndSlope')">{{ t('perf.step.windSlopeHelp') }}</InputHelp></div>
       </AdvancedSection>
     </fieldset>
-    <component :is="weatherOnPage ? AdvancedSection : 'div'" v-bind="weatherOnPage ? { summary: 'Corrections and safety factors', hint: correctionsHint, active: correctionsActive, stack: true } : {}" class="corrections-group">
+    <component :is="weatherOnPage ? AdvancedSection : 'div'" v-bind="weatherOnPage ? { summary: t('perf.step.correctionsSummary'), hint: correctionsHint, active: correctionsActive, stack: true } : {}" class="corrections-group">
     <fieldset v-for="operation in OPERATIONS" :key="operation" class="fields correction-inputs">
-      <legend>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} corrections</legend>
-      <AdvancedSection summary="POH correction factors (optional)" :active="hasManualCorrections(operation)" :flat="weatherOnPage">
-      <label>Manual POH wind multiplier (optional)<input v-model="corrections[operation].windFactor" :id="`performance-${operation}-wind-factor`" type="text" inputmode="decimal" /></label>
-      <label>Manual additive wind correction to both distances (m, optional)<input v-model="corrections[operation].windAddend" :id="`performance-${operation}-wind-addend`" type="text" inputmode="text" /></label>
-      <label>Wind factor source and section<input v-model="corrections[operation].windSource" :id="`performance-${operation}-wind-source`" type="text" /></label>
-      <div class="help-head"><p>Source and applicability are not verified.</p><InfoPopover term="windCorrectionInput" /></div>
-      <label>Manual ground-roll surface multiplier (optional)<input v-model="corrections[operation].surfaceFactor" :id="`performance-${operation}-surface-factor`" type="text" inputmode="decimal" /></label>
-      <label>Manual additive surface correction to ground roll (m, optional)<input v-model="corrections[operation].surfaceAddend" :id="`performance-${operation}-surface-addend`" type="text" inputmode="text" /></label>
-      <label>Surface factor source and section<input v-model="corrections[operation].surfaceSource" :id="`performance-${operation}-surface-source`" type="text" /></label>
-      <div class="help-head"><p>Source and applicability are unverified.</p><InfoPopover term="surfaceCorrectionInput" /></div>
-        <label>Manual POH {{ operation }} slope ground-roll multiplier (optional)<input v-model="corrections[operation].slopeFactor" :id="`performance-${operation}-slope-factor`" type="text" inputmode="decimal" /></label>
-        <label>Manual additive {{ operation }} slope correction to ground roll (m, optional)<input v-model="corrections[operation].slopeAddend" :id="`performance-${operation}-slope-addend`" type="text" inputmode="text" /></label>
-        <label>Slope factor source and section<input v-model="corrections[operation].slopeSource" :id="`performance-${operation}-slope-source`" type="text" /></label>
-        <div class="help-head"><p>Source and applicability are not verified.</p><InfoPopover term="slopeCorrectionInput" /></div>
-      <div v-if="(corrections[operation].surfaceFactor || corrections[operation].surfaceAddend) && (corrections[operation].slopeFactor || corrections[operation].slopeAddend)" class="help-head"><label>Pilot-entered ground correction order
-        <select v-model="corrections[operation].groundOrder"><option value="surface-first">Surface then slope</option><option value="slope-first">Slope then surface</option></select></label>
+      <legend>{{ t('perf.step.correctionsLegend', { op: OPERATION_LABELS[operation] }) }}</legend>
+      <AdvancedSection :summary="t('perf.step.pohFactors')" :active="hasManualCorrections(operation)" :flat="weatherOnPage">
+      <label>{{ t('perf.step.f.windFactor') }}<input v-model="corrections[operation].windFactor" :id="`performance-${operation}-wind-factor`" type="text" inputmode="decimal" /></label>
+      <label>{{ t('perf.step.f.windAddend') }}<input v-model="corrections[operation].windAddend" :id="`performance-${operation}-wind-addend`" type="text" inputmode="text" /></label>
+      <label>{{ t('perf.step.f.windSource') }}<input v-model="corrections[operation].windSource" :id="`performance-${operation}-wind-source`" type="text" /></label>
+      <div class="help-head"><p>{{ t('perf.step.notVerified') }}</p><InfoPopover term="windCorrectionInput" /></div>
+      <label>{{ t('perf.step.f.surfaceFactor') }}<input v-model="corrections[operation].surfaceFactor" :id="`performance-${operation}-surface-factor`" type="text" inputmode="decimal" /></label>
+      <label>{{ t('perf.step.f.surfaceAddend') }}<input v-model="corrections[operation].surfaceAddend" :id="`performance-${operation}-surface-addend`" type="text" inputmode="text" /></label>
+      <label>{{ t('perf.step.f.surfaceSource') }}<input v-model="corrections[operation].surfaceSource" :id="`performance-${operation}-surface-source`" type="text" /></label>
+      <div class="help-head"><p>{{ t('perf.step.unverifiedSource') }}</p><InfoPopover term="surfaceCorrectionInput" /></div>
+        <label>{{ t('perf.step.f.slopeFactor', { op: operationLower(operation) }) }}<input v-model="corrections[operation].slopeFactor" :id="`performance-${operation}-slope-factor`" type="text" inputmode="decimal" /></label>
+        <label>{{ t('perf.step.f.slopeAddend', { op: operationLower(operation) }) }}<input v-model="corrections[operation].slopeAddend" :id="`performance-${operation}-slope-addend`" type="text" inputmode="text" /></label>
+        <label>{{ t('perf.step.f.slopeSource') }}<input v-model="corrections[operation].slopeSource" :id="`performance-${operation}-slope-source`" type="text" /></label>
+        <div class="help-head"><p>{{ t('perf.step.notVerified') }}</p><InfoPopover term="slopeCorrectionInput" /></div>
+      <div v-if="(corrections[operation].surfaceFactor || corrections[operation].surfaceAddend) && (corrections[operation].slopeFactor || corrections[operation].slopeAddend)" class="help-head"><label>{{ t('perf.step.groundOrder') }}
+        <select v-model="corrections[operation].groundOrder"><option value="surface-first">{{ t('perf.step.surfaceThenSlope') }}</option><option value="slope-first">{{ t('perf.step.slopeThenSurface') }}</option></select></label>
         <InfoPopover term="groundCorrectionOrder" /></div>
-      <div v-if="(corrections[operation].windFactor || corrections[operation].windAddend) && (corrections[operation].surfaceFactor || corrections[operation].surfaceAddend || corrections[operation].slopeFactor || corrections[operation].slopeAddend)" class="help-head"><label>Pilot-entered wind correction order
-        <select v-model="corrections[operation].windOrder"><option value="after-ground">After ground corrections</option><option value="before-ground">Before ground corrections</option></select></label>
+      <div v-if="(corrections[operation].windFactor || corrections[operation].windAddend) && (corrections[operation].surfaceFactor || corrections[operation].surfaceAddend || corrections[operation].slopeFactor || corrections[operation].slopeAddend)" class="help-head"><label>{{ t('perf.step.windOrder') }}
+        <select v-model="corrections[operation].windOrder"><option value="after-ground">{{ t('perf.step.afterGround') }}</option><option value="before-ground">{{ t('perf.step.beforeGround') }}</option></select></label>
         <InfoPopover term="windCorrectionOrder" /></div>
       </AdvancedSection>
-      <AdvancedSection summary="Safety factor" :active="safetyFactors[operation].preset !== 'poh-afm'" :flat="weatherOnPage">
-      <div><label>Safety factor
+      <AdvancedSection   :summary="t('perf.step.safetyFactor')" :active="safetyFactors[operation].preset !== 'poh-afm'" :flat="weatherOnPage">
+      <div><label>{{ t('perf.step.safetyFactor') }}
         <select v-model="safetyFactors[operation].preset" :id="`performance-${operation}-safety-factor`">
           <option v-for="preset in SAFETY_FACTOR_PRESETS" :key="preset.value" :value="preset.value">{{ preset.label }}</option>
         </select></label><InfoPopover term="safetyFactor" :context="operation" /></div>
-      <label v-if="safetyFactors[operation].preset === 'custom'">Custom safety factor (1.00–3.00)<input v-model="safetyFactors[operation].custom" :id="`performance-${operation}-safety-factor-custom`" type="text" inputmode="decimal" /></label>
+      <label v-if="safetyFactors[operation].preset === 'custom'">{{ t('perf.step.customFactor') }}<input v-model="safetyFactors[operation].custom" :id="`performance-${operation}-safety-factor-custom`" type="text" inputmode="decimal" /></label>
       </AdvancedSection>
     </fieldset>
     </component>
-    <AdvancedSection summary="Climb-out obstacles" :active="runwayObstacles.length > 0 || !!legacyObstacle">
+    <AdvancedSection :summary="t('perf.step.obstacles')" :active="runwayObstacles.length > 0 || !!legacyObstacle">
     <fieldset class="fields obstacle-inputs">
-      <legend>Climb-out obstacles (unverified)</legend>
+      <legend>{{ t('perf.step.obstaclesLegend') }}</legend>
       <div><InfoPopover term="obstacle" /> <InfoPopover term="unverified" /></div>
-      <p v-if="!runwayObstacles.length && !legacyObstacle" data-obstacles-empty>No obstacles saved with this runway. Add them once under Manual runway (from the AIP AD 2.10 or the aerodrome chart); they then show on every flight from it.</p>
-      <ul v-if="runwayObstacles.length" class="obstacle-list" aria-label="Obstacles saved with the runway">
+      <p v-if="!runwayObstacles.length && !legacyObstacle" data-obstacles-empty>{{ t('perf.step.noObstacles') }}</p>
+      <ul v-if="runwayObstacles.length" class="obstacle-list" :aria-label="t('perf.step.obstacleList')">
         <li v-for="item in runwayObstacles" :key="item.id" data-obstacle-row class="obstacle-active">
-          <strong>{{ item.labels.obstacle }}</strong>: {{ item.text }}<br />Required geometric gradient: {{ item.gradient }}
+          <strong>{{ item.labels.obstacle }}</strong>: {{ item.text }}<br />{{ t('perf.step.requiredGradient', { value: item.gradient }) }}
         </li>
       </ul>
       <div v-if="legacyObstacle" class="obstacle-legacy" data-obstacle-legacy>
-        <p class="obstacle-active" data-obstacle-active><strong>Earlier per-flight obstacle</strong>: {{ legacyObstacle.text }}<template v-if="obstacleAssessment.status === 'active'">. Required geometric gradient: {{ describeGradient(obstacleAssessment) }}. Its distance was counted from the runway, not necessarily from the end of TODA: check it before saving it to the runway.</template></p>
-        <button type="button" :disabled="obstacleAssessment.status !== 'active' || !runwayCurrent" @click="step.saveLegacyObstacleToRunway()">Save to runway</button>
-        <button type="button" @click="step.removeLegacyObstacle()">Remove</button>
-        <p v-if="obstacleAssessment.status === 'active' && !runwayCurrent">Save the manual runway first to keep this obstacle with it.</p>
+        <p class="obstacle-active" data-obstacle-active><strong>{{ t('perf.step.earlierObstacle') }}</strong>: {{ legacyObstacle.text }}<template v-if="obstacleAssessment.status === 'active'">. {{ t('perf.step.requiredGradient', { value: describeGradient(obstacleAssessment) }) }}. {{ t('perf.step.earlierNote') }}</template></p>
+        <button type="button" :disabled="obstacleAssessment.status !== 'active' || !runwayCurrent" @click="step.saveLegacyObstacleToRunway()">{{ t('perf.step.saveToRunway') }}</button>
+        <button type="button" @click="step.removeLegacyObstacle()">{{ t('perf.step.remove') }}</button>
+        <p v-if="obstacleAssessment.status === 'active' && !runwayCurrent">{{ t('perf.step.saveRunwayFirst') }}</p>
       </div>
-      <p v-if="obstacleWarning" id="performance-obstacle-warning" class="obstacle-warning" role="status" data-notification="WARN-PF-001"><strong>{{ obstacleWarning.severity }} · {{ obstacleWarning.id }}</strong>: {{ obstacleWarning.message }}</p>
-      <p v-if="runwayObstacles.length || obstacleAssessment.status === 'active'">{{ OBSTACLE_SCOPE }}</p>
+      <p v-if="obstacleWarning" id="performance-obstacle-warning" class="obstacle-warning" role="status" data-notification="WARN-PF-001"><strong>{{ obstacleWarning.severity }} · {{ obstacleWarning.id }}</strong>: {{ notificationText(obstacleWarning) }}</p>
+      <p v-if="runwayObstacles.length || obstacleAssessment.status === 'active'">{{ obstacleScope() }}</p>
     </fieldset>
     </AdvancedSection>
 
-    <section class="results" :aria-label="presentation.status === 'assessed' ? 'Base performance distances' : 'Performance results'" :data-status="presentation.status" aria-live="polite">
-      <section v-if="listedNotifications.length" aria-label="Performance notifications">
-        <p v-for="note in listedNotifications" :key="note.id" role="alert" :data-notification="note.id" :class="{ 'banner--critical banner--flashing': note.severity === 'CRITICAL' }"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ note.message }}</p>
+    <section class="results" :aria-label="presentation.status === 'assessed' ? t('perf.step.baseDistances') : t('perf.step.results')" :data-status="presentation.status" aria-live="polite">
+      <section v-if="listedNotifications.length" :aria-label="t('perf.step.notifications')">
+        <p v-for="note in listedNotifications" :key="note.id" role="alert" :data-notification="note.id" :class="{ 'banner--critical banner--flashing': note.severity === 'CRITICAL' }"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ notificationText(note) }}</p>
       </section>
       <p v-if="presentation.status !== 'assessed'" :role="presentation.status === 'blocked' ? 'alert' : 'status'">
         {{ presentation.reason }}</p>
-      <section v-if="presentation.extrapolation" class="extrapolation" aria-label="Extrapolated data" data-extrapolation>
-        <p role="alert"><strong>EXTRAPOLATED DATA</strong>: {{ presentation.extrapolation.warning }}</p>
+      <section v-if="presentation.extrapolation" class="extrapolation" :aria-label="t('perf.step.extrapolatedData')" data-extrapolation>
+        <p role="alert"><strong>{{ t('perf.step.extrapolatedHeading') }}</strong>: {{ presentation.extrapolation.warning }}</p>
         <InfoPopover term="boundedExtrapolation" />
         <ul class="scope"><li v-for="line in presentation.extrapolation.details" :key="line">{{ line }}</li></ul>
         <label class="acknowledge"><input id="performance-extrapolation-ack" v-model="extrapolationAcknowledged" type="checkbox" />
-          Pilot-in-Command acknowledges extrapolated data</label>
+          {{ t('perf.step.acknowledge') }}</label>
       </section>
       <div v-if="presentation.conditions">
         <div class="help-head">
-          <p>Pressure altitude used: {{ presentation.conditions.pressureAltitude }} ·
-            Temperature: {{ presentation.conditions.temperature }}</p>
+          <p>{{ t('perf.step.paUsed', { pa: presentation.conditions.pressureAltitude, temperature: presentation.conditions.temperature }) }}</p>
           <InfoPopover term="pressureAltitude" />
         </div>
         <div class="help-head">
-          <p>Density altitude: {{ presentation.conditions.densityAltitude }}</p>
+          <p>{{ t('perf.step.densityAltitude', { value: presentation.conditions.densityAltitude }) }}</p>
           <InfoPopover term="densityAltitude" />
         </div>
-        <p v-if="presentation.conditions.landing" data-landing-conditions>Landing {{ presentation.conditions.landing.place }}: pressure altitude {{ presentation.conditions.landing.pressureAltitude }} ·
-          Temperature: {{ presentation.conditions.landing.temperature }} · Density altitude: {{ presentation.conditions.landing.densityAltitude }}</p>
+        <p v-if="presentation.conditions.landing" data-landing-conditions>{{ t('perf.step.landingConditions', { place: presentation.conditions.landing.place, pa: presentation.conditions.landing.pressureAltitude, temperature: presentation.conditions.landing.temperature, da: presentation.conditions.landing.densityAltitude }) }}</p>
       </div>
       <section v-for="item in shownCorrected" :key="item.operation" class="group corrected" :data-corrected="item.operation"
-        :aria-label="`${item.title} corrected distances`">
-        <h3>{{ item.title }} {{ item.status === 'applied' && item.partial ? 'partially corrected' : 'corrected' }} distances <InfoPopover term="distanceBasis" :context="item.title" /></h3>
+        :aria-label="t('perf.step.correctedAria', { title: item.title })">
+        <h3>{{ t(item.status === 'applied' && item.partial ? 'perf.step.partiallyCorrected' : 'perf.step.corrected', { title: item.title }) }} <InfoPopover term="distanceBasis" :context="item.title" /></h3>
         <p v-if="legNotes?.[item.operation]" class="leg-note" :data-testid="`leg-note-${item.operation}`">{{ legNotes[item.operation] }}</p>
-        <p v-if="item.status === 'unavailable'" role="status">Not corrected: {{ item.reason }}</p>
+        <p v-if="item.status === 'unavailable'" role="status">{{ t('perf.step.notCorrected', { reason: item.reason }) }}</p>
         <template v-else>
-          <p>Source: {{ item.source }}</p>
+          <p>{{ t('perf.step.source', { source: item.source }) }}</p>
           <dl class="distances">
             <div v-for="row in item.rows" :key="row.label">
               <dt>{{ row.label }}</dt>
-              <dd>{{ row.factored }}<InfoPopover v-if="row.factored.includes('ESTIMATED (FSM 3/75)')" term="fsmEstimate" :context="`${item.title}: ${row.label}`" /><InfoPopover v-if="row.factored.includes('ESTIMATED (CAA SSL 07)')" term="caaEstimate" :context="`${item.title}: ${row.label}`" /><small class="note">Raw {{ row.raw }} · corrected {{ row.corrected }} · final incl. safety factor</small></dd>
+              <dd>{{ row.factored }}<InfoPopover v-if="row.factored.includes('ESTIMATED (FSM 3/75)')" term="fsmEstimate" :context="`${item.title}: ${row.label}`" /><InfoPopover v-if="row.factored.includes('ESTIMATED (CAA SSL 07)')" term="caaEstimate" :context="`${item.title}: ${row.label}`" /><small class="note">{{ t('perf.step.rowNote', { raw: row.raw, corrected: row.corrected }) }}</small></dd>
             </div>
           </dl>
-          <p>Safety factor: {{ item.safetyFactor }}</p>
+          <p>{{ t('perf.step.safetyFactorLine', { value: item.safetyFactor }) }}</p>
           <DismissibleWarning v-if="item.safetyFactorWarning" :key="`${aircraftId} ${item.safetyFactorWarning}`" data-warning="WARN-PF-002"
-            :message="`${item.title}: ${item.safetyFactorWarning}`" :dismiss-label="`Dismiss ${item.operation} safety factor warning`" />
+            :message="`${item.title}: ${item.safetyFactorWarning}`" :dismiss-label="t('perf.step.dismissSafety', { op: operationLower(item.operation) })" />
           <p class="comparison" :class="{ 'banner--critical banner--flashing': item.comparison.status === 'insufficient' }" :data-comparison="item.comparison.status" :role="item.comparison.status === 'insufficient' ? 'alert' : 'status'">
-            <strong v-if="item.comparison.status === 'insufficient'">CRITICAL · </strong>
-            <strong>{{ item.comparison.status === 'insufficient' ? 'CRIT-PF-002: Insufficient runway' : item.comparison.status === 'sufficient' ? 'Required vs declared distance' : 'Comparison withheld' }}</strong>:
+            <strong v-if="item.comparison.status === 'insufficient'">{{ t('perf.step.criticalPrefix') }}</strong>
+            <strong>{{ item.comparison.status === 'insufficient' ? t('perf.step.insufficient') : item.comparison.status === 'sufficient' ? t('perf.step.sufficient') : t('perf.step.withheld') }}</strong>:
             {{ item.comparison.summary }} {{ comparisonLine(item.comparison) }}</p>
           <InfoPopover term="runwayMargin" :context="item.title" />
           <ul class="scope"><li v-for="note in item.notes" :key="note">{{ note }}</li></ul>
         </template>
       </section>
       <!-- Flight Prep only: nothing to show before the first distances. The key re-applies start-open when they appear. -->
-      <AdvancedSection :key="String(!!weatherOnPage && distancesSeen)" summary="Uncorrected table distances" :start-open="(!weatherOnPage || distancesSeen) && !presentation.corrected.some(item => item.status === 'applied')">
-      <p v-if="hasBaseDistances">Base distances are uncorrected table values without operational factors or runway assessment.</p>
+      <AdvancedSection :key="String(!!weatherOnPage && distancesSeen)" :summary="t('perf.step.uncorrected')" :start-open="(!weatherOnPage || distancesSeen) && !presentation.corrected.some(item => item.status === 'applied')">
+      <p v-if="hasBaseDistances">{{ t('perf.step.baseNote') }}</p>
       <div v-for="(group, index) in presentation.groups" :key="group.id" class="group" :data-group="group.id"
-        :aria-label="`${group.title} raw distances`" role="group">
-        <h3>{{ group.title }} base distances (uncorrected) <InfoPopover term="baseDistances" :context="group.title" /></h3>
+        :aria-label="t('perf.step.rawAria', { title: group.title })" role="group">
+        <h3>{{ t('perf.step.baseHeading', { title: group.title }) }} <InfoPopover term="baseDistances" :context="group.title" /></h3>
         <p v-if="legNotes?.[group.id]" class="leg-note">{{ legNotes[group.id] }}</p>
-        <p v-if="group.mass">Mass: {{ group.mass }}</p>
+        <p v-if="group.mass">{{ t('perf.step.massLine', { mass: group.mass }) }}</p>
         <div v-if="group.status !== 'success'" :class="{ 'help-head': presentation.status !== 'assessed' && index === presentation.groups.length - 1 }">
-          <p v-if="group.status === 'blocked'" :role="presentation.status === 'blocked' ? undefined : 'alert'">{{ group.title }} unavailable{{ group.massUnavailable && $slots.masses ? ' – see Masses used' : `: ${group.reason}` }}</p>
-          <p v-else>Not computed.</p>
+          <p v-if="group.status === 'blocked'" :role="presentation.status === 'blocked' ? undefined : 'alert'">{{ group.massUnavailable && $slots.masses ? t('perf.step.unavailableSeeMasses', { title: group.title }) : t('perf.step.unavailableReason', { title: group.title, reason: group.reason ?? '' }) }}</p>
+          <p v-else>{{ t('perf.step.notComputed') }}</p>
           <!-- Without a result no group has rows, so the scope help closes the last group's line. -->
-          <InputHelp v-if="presentation.status !== 'assessed' && index === presentation.groups.length - 1" label="Uncorrected distances scope">{{ presentation.scope.join(' ') }}</InputHelp>
+          <InputHelp v-if="presentation.status !== 'assessed' && index === presentation.groups.length - 1" :label="t('perf.step.scopeLabel')">{{ presentation.scope.join(' ') }}</InputHelp>
         </div>
         <dl v-else class="distances">
           <div v-for="row in group.rows" :key="row.label">

@@ -1,3 +1,4 @@
+import { keyed } from '@/shared/i18n/notification-text'
 import { compareWindLimits, windLimitsNotChecked } from '@/core/logic/wind-limits'
 import { windComponentsInUnit, type WindComponentInput, type WindComponentResult, type WindSpeedUnit } from '@/core/logic/wind-components'
 import { SHOWN_WITH_VALUE_IDS, type PerformancePresentation } from '@/modules/performance/services/performance-presentation'
@@ -84,9 +85,9 @@ export function unverifiedGate(snapshot: MbPrintSnapshot) {
     ...(snapshot.energy?.rows.length ? ['energy.plan'] : []),
     ...((snapshot.unverified && snapshot.performance?.groups.length) || items.some(item => item.section === 'Performance') ? ['performance.results'] : []),
     ...snapshot.pilotEntries.map(entry => entry.parameter)])]
-  const notification: Notification = { id: 'CRIT-UI-001', severity: 'CRITICAL', message: 'Unverified Data Present',
+  const notification: Notification = { id: 'CRIT-UI-001', severity: 'CRITICAL', ...keyed('notif.export.unverified'),
     context: 'UI.Validation', persistent: true, dismissible: false,
-    action: { label: 'Review', event: 'ui.review_unverified', payload: { parameters, canForceSave: true } } }
+    action: { label: 'Review', labelKey: 'notif.export.review', event: 'ui.review_unverified', payload: { parameters, canForceSave: true } } }
   return { notification, parameters, status: snapshot.status, items }
 }
 

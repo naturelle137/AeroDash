@@ -1,6 +1,7 @@
 import type { MathCoreResult } from '@/core/domain/mass-balance.math-types'
 import type { MassBalanceState } from '@/modules/mass-balance/stores/mass-balance.types'
 import type { MassSource } from './poh-inspection'
+import { translate } from '@/shared/i18n/translate'
 
 export type FlightPrepMassInput = {
   hasAircraft: boolean
@@ -22,42 +23,42 @@ export type FlightPrepMassInput = {
 export function flightPrepMassSources(input: FlightPrepMassInput): { takeoff: MassSource; landing: MassSource } {
   const takeoff = takeoffSource(input)
   if (takeoff.status === 'unavailable') {
-    return { takeoff, landing: { status: 'unavailable', reason: `No trip-arrival mass without a valid takeoff mass. ${takeoff.reason}` } }
+    return { takeoff, landing: { status: 'unavailable', reason: translate('perf.mass.noArrivalWithoutTakeoff', { reason: takeoff.reason }) } }
   }
   return { takeoff, landing: landingSource(input, takeoff) }
 }
 
 function takeoffSource(input: FlightPrepMassInput): MassSource {
   const unavailable = (reason: string): MassSource => ({ status: 'unavailable', reason })
-  if (!input.hasAircraft) return unavailable('Select an aircraft in section 01.')
-  if (input.uiState === 'UNCONFIGURED') return unavailable('Complete every required Mass & Balance station in section 02.')
+  if (!input.hasAircraft) return unavailable(translate('perf.selectAircraft'))
+  if (input.uiState === 'UNCONFIGURED') return unavailable(translate('perf.mass.completeStations'))
   if (input.uiState === 'ERROR_CRITICAL' || input.hasErrorNotification) {
-    return unavailable('Mass & Balance has an error or limit violation. Resolve it in section 02.')
+    return unavailable(translate('perf.mass.error'))
   }
   const result = input.lastResult
   if ((input.uiState !== 'VERIFIED_SAFE' && input.uiState !== 'WARNING') || !result?.success) {
-    return unavailable('No valid current Mass & Balance result. Complete section 02.')
+    return unavailable(translate('perf.mass.noResult'))
   }
   if (result.violations.some((violation) => violation.type === 'STATION_LIMIT_EXCEEDED')) {
-    return unavailable('A station limit is exceeded. Correct the loading in section 02.')
+    return unavailable(translate('perf.mass.stationLimit'))
   }
   const mass = result.takeoffCenterOfGravityPoint.mass
-  if (!Number.isFinite(mass) || mass <= 0) return unavailable('Mass & Balance takeoff mass is not a positive value.')
-  return { status: 'ready', massKg: mass, origin: 'current Mass & Balance takeoff mass' }
+  if (!Number.isFinite(mass) || mass <= 0) return unavailable(translate('perf.mass.takeoffNotPositive'))
+  return { status: 'ready', massKg: mass, origin: translate('perf.mass.originTakeoff') }
 }
 
 function landingSource(input: FlightPrepMassInput, takeoff: Extract<MassSource, { status: 'ready' }>): MassSource {
   if (input.electric) {
     // Takeoff is already valid here; battery energy use does not change mass.
-    return { ...takeoff, origin: 'current Mass & Balance takeoff mass; electric energy use does not reduce mass' }
+    return { ...takeoff, origin: translate('perf.mass.originElectric') }
   }
   const arrival = input.arrival
   if (!arrival) {
-    return { status: 'unavailable', reason: `No trip-arrival mass. ${input.fuelReason ?? 'Enter the trip in Fuel & Endurance (section 03).'} The all-usable-fuel-burned endpoint is not used for landing.` }
+    return { status: 'unavailable', reason: translate('perf.mass.noArrival', { reason: input.fuelReason ?? translate('perf.mass.enterTrip') }) }
   }
-  if (!arrival.ok) return { status: 'unavailable', reason: `Trip-arrival mass is invalid: ${arrival.reason}` }
+  if (!arrival.ok) return { status: 'unavailable', reason: translate('perf.mass.arrivalInvalid', { reason: arrival.reason }) }
   if (!Number.isFinite(arrival.arrivalMassKg) || arrival.arrivalMassKg <= 0) {
-    return { status: 'unavailable', reason: 'Trip-arrival mass is not a positive value.' }
+    return { status: 'unavailable', reason: translate('perf.mass.arrivalNotPositive') }
   }
-  return { status: 'ready', massKg: arrival.arrivalMassKg, origin: 'current trip-arrival mass (takeoff mass minus trip fuel)' }
+  return { status: 'ready', massKg: arrival.arrivalMassKg, origin: translate('perf.mass.originArrival') }
 }

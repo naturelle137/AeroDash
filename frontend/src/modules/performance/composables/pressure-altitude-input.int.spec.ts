@@ -1,3 +1,4 @@
+import { translate } from '@/shared/i18n/translate'
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope } from 'vue'
 import { beforeEach, expect, it } from 'vitest'
@@ -85,7 +86,8 @@ it('drops a copied elevation after erasure re-reads an empty runway store', () =
   expect(input.draft.elevationUnit).toBe('ft')
   expect(input.revision.value).not.toBe(before)
   expect(input.resolution.value.status).toBe('blocked')
-  expect(input.notice.value).toContain('copied field elevation was removed')
+  expect(input.notice.value).toBe('perf.pa.noticeEdited')
+  expect(translate('perf.pa.noticeEdited', undefined, 'en')).toContain('copied field elevation was removed')
   stop()
 })
 

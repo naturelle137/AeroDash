@@ -1,3 +1,4 @@
+import { useLocale } from '@/shared/i18n/locale'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -890,7 +891,7 @@ describe('manual source dates', () => {
 })
 
 describe('runway help language', () => {
-  const helpText = (view: VueWrapper, label: string) => view.get(`summary[aria-label="${label} help"] + p`).text()
+  const helpText = (view: VueWrapper, label: string) => view.get(`summary[aria-label="${label} help"] + p, summary[aria-label="Hilfe: ${label}"] + p`).text()
 
   it('keeps the English meaning and states that no database or lookup is used', () => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-GB')
@@ -902,11 +903,12 @@ describe('runway help language', () => {
   })
 
   it('shows German runway help for a German locale', () => {
-    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
+    useLocale().setLocale('de')
     const view = mount(ManualRunwayPanel)
     expect(helpText(view, 'Quelle der Bahndaten')).toContain('weder eine Flugplatzdatenbank noch eine Online-Abfrage')
     expect(helpText(view, 'ASDA')).toContain('berechnet oder vergleicht aber keine Startabbruchstrecke')
     expect(helpText(view, 'Flugplatzhöhe')).toContain('nicht die Druckhöhe')
     view.unmount()
+    useLocale().setLocale('en')
   })
 })

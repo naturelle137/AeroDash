@@ -15,6 +15,7 @@ import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-pref
 import { formatArmInUnit, armToDisplay } from '@/core/logic/mb-display-units'
 import { tripTimeHelperChecks, useTripTimeHelper } from './use-trip-time-helper'
 import { NotificationSchema } from '@/core/domain/notification.schema'
+import { keyed } from '@/shared/i18n/notification-text'
 
 export const FUEL_UNIT_LABELS: Record<FuelEntryUnit, string> = { kg: 'kg', lb: 'lb', L: 'L', USG: 'US gal' }
 const unitLabel = (unit: FuelEntryUnit) => FUEL_UNIT_LABELS[unit]
@@ -128,7 +129,7 @@ export function useFuelPlanning() {
       notifications.push(NotificationSchema.parse({
         id: 'WARN-FE-001',
         severity: 'WARNING',
-        message: 'Insufficient fuel for the entered trip plus reserve.',
+        ...keyed('fuel.notice.shortfall'),
         context: 'FuelEndurance.Duration',
       }))
     }

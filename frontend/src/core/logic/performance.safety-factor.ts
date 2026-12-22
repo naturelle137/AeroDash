@@ -176,6 +176,8 @@ export function invalidInputViolation(field: string, code: string): PerformanceV
     code,
     context: 'Performance.Validation',
     message: `Invalid input: ${label} (${code})`,
+    messageKey: 'perf.err.invalidInput',
+    params: { label, code },
   }
 }
 

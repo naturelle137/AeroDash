@@ -5,6 +5,8 @@ import type { TemperatureUnit } from '@/core/domain/units'
 import { correctionWindComponents, type WindReference } from '@/core/logic/wind-components'
 import { parseLookupNumber } from './poh-inspection'
 import type { AvailableDistancesM } from './corrected-distances'
+import { formatNumber as formatLocalised, translate } from '@/shared/i18n/translate'
+import { localizeCoreText } from './core-text'
 
 export type LegWeather = {
   qnh: { qnh: string; qnhUnit: string }
@@ -41,14 +43,14 @@ export function availableDistancesM(record: ManualRunwayRecord): AvailableDistan
 export function resolveDestinationLeg(record: ManualRunwayRecord, weather: LegWeather, runwayReference: WindReference = 'not-stated'): DestinationLeg {
   const place = legPlace(record)
   const { runway } = record
-  const elevation = `${runway.fieldElevation.value} ${runway.fieldElevation.unit}`
+  const elevation = `${formatLocalised(runway.fieldElevation.value, { maximumFractionDigits: 20 })} ${runway.fieldElevation.unit}`
   const derivation = derivePressureAltitude({ qnh: weather.qnh.qnh, qnhUnit: weather.qnh.qnhUnit, elevation: String(runway.fieldElevation.value), elevationUnit: runway.fieldElevation.unit })
   const pressureAltitude: DestinationLeg['pressureAltitude'] = derivation.status === 'valid'
-    ? { status: 'ready', ft: derivation.pressureAltitudeFt, basis: `${derivation.displayPressureAltitudeFt} ft, derived from ${place} QNH ${weather.qnh.qnh.trim()} ${weather.qnh.qnhUnit} and elevation ${elevation} (unrounded value used)` }
-    : { status: 'missing', message: weather.qnh.qnh.trim() ? `${place}: QNH is not usable (${Object.values(derivation.errors)[0] ?? 'invalid'}).` : `${place}: enter QNH for the destination in the Flight section.` }
+    ? { status: 'ready', ft: derivation.pressureAltitudeFt, basis: translate('perf.leg.paBasis', { pa: formatLocalised(derivation.displayPressureAltitudeFt), place, qnh: weather.qnh.qnh.trim(), qnhUnit: weather.qnh.qnhUnit, elevation }) }
+    : { status: 'missing', message: weather.qnh.qnh.trim() ? translate('perf.leg.qnhNotUsable', { place, error: localizeCoreText(Object.values(derivation.errors)[0] ?? translate('perf.leg.invalid')) }) : translate('perf.leg.enterQnh', { place }) }
   const entered = parseLookupNumber(weather.temperature)
   const temperature: DestinationLeg['temperature'] = entered === null
-    ? { status: 'missing', message: weather.temperature.trim() ? `${place}: temperature is not a usable number.` : `${place}: enter the destination temperature in the Flight section.` }
+    ? { status: 'missing', message: weather.temperature.trim() ? translate('perf.leg.tempNotUsable', { place }) : translate('perf.leg.enterTemp', { place }) }
     : { status: 'ready', c: temperatureC(entered, weather.temperatureUnit), text: `${weather.temperature.trim()} ${weather.temperatureUnit}` }
   const wind = correctionWindComponents({ ...weather.wind, runwayHeading: runway.heading === undefined ? '' : String(runway.heading), runwayReference, windReference: weather.windRetrieved ? 'true' : 'not-stated' })
   return { record, place, pressureAltitude, temperature, wind }
