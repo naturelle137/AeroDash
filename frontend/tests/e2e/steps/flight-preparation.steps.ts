@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { expect } from '@playwright/test'
+import { chooseUnit } from '../../fixtures/unit-choice'
 import { createBdd } from 'playwright-bdd'
 
 const { Given, When, Then } = createBdd()
@@ -401,8 +402,8 @@ Then(
 )
 
 When('the pilot shows the results in pounds and inches', async ({ page }) => {
-  await page.getByLabel('Result mass unit', { exact: true }).selectOption('lb')
-  await page.getByLabel('Result arm unit', { exact: true }).selectOption('in')
+  await chooseUnit(page, 'Result mass unit', 'lb')
+  await chooseUnit(page, 'Result arm unit', 'in')
 })
 
 Then('the load station table is headed in pounds, inches and inch-pounds', async ({ page }) => {

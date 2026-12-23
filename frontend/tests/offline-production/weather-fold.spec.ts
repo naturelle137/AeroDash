@@ -8,7 +8,7 @@ test('forecast tools sit in the closed More tools area and temperature controls'
   await expect(forecast.getByRole('button', { name: 'Retrieve US forecast' })).toBeHidden()
   await expect(page.locator('#prep-card-weather').getByRole('region', { name: 'Time-specific forecast' })).toHaveCount(0)
   const temperature = await page.locator('#weather-temperature').boundingBox()
-  const unit = await page.getByLabel('Weather temperature unit').boundingBox()
+  const unit = await page.getByRole('button', { name: 'Weather temperature unit: ' }).boundingBox()
   expect(temperature).not.toBeNull()
   expect(unit).not.toBeNull()
   expect(Math.abs(temperature!.y - unit!.y)).toBeLessThan(5)

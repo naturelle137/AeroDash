@@ -8,6 +8,7 @@ import {
 import type { usePressureAltitudeInput } from '../composables/pressure-altitude-input'
 import InputHelp from './InputHelp.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 import { useI18n } from '@/shared/i18n/translate'
 import { localizeCoreText } from '../services/core-text'
@@ -23,6 +24,8 @@ const elevationEmpty = computed(() => !effectiveDraft.value.elevation.trim())
 // No explicit choice, yet a departure supplies the elevation: derived from its QNH, nothing more to enter.
 const automatic = computed(() => !method.value && effectiveMethod.value === 'qnh-elevation')
 // An empty field is named once in the prompt, never as a red error.
+// A departure that supplies the elevation derives the pressure altitude on its own; choosing another source is an override.
+const folded = computed(() => departureElevation.value !== null)
 const prompt = computed(() => {
   const missing = [qnhEmpty.value && t('perf.pa.nameQnh'), elevationEmpty.value && t('perf.pa.nameElevation')].filter(Boolean) as string[]
   return missing.length === 2 ? t('perf.pa.promptBoth', { a: missing[0]!, b: missing[1]! }) : missing.length ? t('perf.pa.promptOne', { a: missing[0]! }) : ''
@@ -42,12 +45,6 @@ function paError(field: PressureAltitudeField): string | undefined {
     <legend class="help-head">{{ t('perf.pa.source') }}
       <InputHelp :label="infoTerm('pressureAltitude').label">{{ infoTerm('pressureAltitudeEntry').explanation }} {{ infoTerm('pressureAltitude').explanation }}</InputHelp>
     </legend>
-    <label class="choice"><input v-model="method" type="radio" name="pa-method" value="direct" />
-      {{ t('perf.pa.methodDirect') }}</label>
-    <label class="choice"><input v-model="method" type="radio" name="pa-method" value="qnh-elevation" />
-      {{ t('perf.pa.methodDerive') }}</label>
-    <!-- Flight Prep already shows the "choose how" alert; the extra line would repeat it. -->
-    <p v-if="!method && !alertShown && !automatic">{{ t('perf.pa.noMethod') }}</p>
     <section v-if="automatic" :aria-label="t('perf.pa.fromDepartureAria')" class="derived" data-testid="pa-automatic">
       <p v-if="derivation.status === 'valid'">{{ t('perf.pa.departurePre', { label: departureElevation?.label ?? '' }) }}<strong>{{ feet(derivation.displayPressureAltitudeFt) }} ft</strong>{{ t('perf.pa.departurePost', { qnh: effectiveDraft.qnh.trim(), qnhUnit: effectiveDraft.qnhUnit, elevation: effectiveDraft.elevation.trim(), elevationUnit: effectiveDraft.elevationUnit, source: qnhProvenance }) }}</p>
       <p v-else-if="qnhEmpty">{{ t('perf.pa.departureEnterQnh', { label: departureElevation?.label ?? '' }) }}</p>
@@ -55,6 +52,14 @@ function paError(field: PressureAltitudeField): string | undefined {
       <p v-for="warning in warnings" :key="warning" role="alert" class="range-warning">{{ localizeCoreText(warning) }}</p>
       <p class="source-note">{{ t('perf.pa.override') }}</p>
     </section>
+    <component :is="folded ? AdvancedSection : 'div'" v-bind="folded ? { summary: t('perf.pa.overrideSummary'), active: !!method, stack: true } : {}" class="pa-choices">
+      <label class="choice"><input v-model="method" type="radio" name="pa-method" value="direct" />
+        {{ t('perf.pa.methodDirect') }}</label>
+      <label class="choice"><input v-model="method" type="radio" name="pa-method" value="qnh-elevation" />
+        {{ t('perf.pa.methodDerive') }}</label>
+      <!-- Flight Prep already shows the "choose how" alert; the extra line would repeat it. -->
+      <p v-if="!method && !alertShown && !automatic">{{ t('perf.pa.noMethod') }}</p>
+    </component>
     <div v-if="method === 'direct'" class="fields">
       <div class="value-unit"><label for="pa-direct">{{ t('perf.pa.label') }}<input id="pa-direct" v-model="direct" type="text" inputmode="text" /></label>
         <div class="field unit-field">
@@ -111,6 +116,7 @@ function paError(field: PressureAltitudeField): string | undefined {
 </template>
 
 <style scoped>
+.pa-choices { display: grid; gap: .5rem; }
 .pa-method { border: 1px solid var(--color-border); border-radius: 8px; padding: 1rem; margin: 1rem 0; display: grid; gap: .5rem; min-width: 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
 label { display: grid; gap: .5rem; }

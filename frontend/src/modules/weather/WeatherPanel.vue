@@ -7,6 +7,7 @@ import TafView from './TafView.vue'
 import WeatherVerify from './components/WeatherVerify.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
+import UnitChoice from '@/shared/components/UnitChoice.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 import { translate, useI18n } from '@/shared/i18n/translate'
 import { entryCheckText, msg, msgText, type Msg } from './weather-text'
@@ -211,7 +212,7 @@ async function check(): Promise<void> {
       </legend>
       <div class="grid">
         <div class="value-unit"><label>{{ t('wx.panel.temperature', { unit: inputs.temperatureUnit }) }}<input :id="`${idp}-temperature`" v-bind="checked(`${idp}-temperature`, errors.temperature, warnings.temperature)" ref="temperatureInput" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
-        <div class="unit-field"><label class="sr-only" :for="`${idp}-temperature-unit`">{{ t('wx.panel.temperatureUnit') }}</label><select :id="`${idp}-temperature-unit`" :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></div><div :id="`${idp}-temperature-check`" class="entry-check" aria-live="polite"><p v-if="errors.temperature" class="field-error">{{ errors.temperature }}</p><p v-if="warnings.temperature" data-warning="WARN-UI-001">{{ warnings.temperature }}</p></div><WeatherVerify field="temperature" :label="t('wx.vfield.temperature')" /><InputHelp :label="infoTerm('temperature').label">{{ infoTerm('temperature').explanation }}</InputHelp></div>
+        <div class="unit-field"><UnitChoice :id="`${idp}-temperature-unit`" :label="t('wx.panel.temperatureUnit')" :options="['°C', '°F']" :model-value="inputs.temperatureUnit" @update:model-value="inputs.setTemperatureUnit($event as '°C' | '°F')" /></div><div :id="`${idp}-temperature-check`" class="entry-check" aria-live="polite"><p v-if="errors.temperature" class="field-error">{{ errors.temperature }}</p><p v-if="warnings.temperature" data-warning="WARN-UI-001">{{ warnings.temperature }}</p></div><WeatherVerify field="temperature" :label="t('wx.vfield.temperature')" /><InputHelp :label="infoTerm('temperature').label">{{ infoTerm('temperature').explanation }}</InputHelp></div>
         <div><label>{{ t('wx.panel.windFrom') }}<input :id="`${idp}-wind-direction`" v-bind="checked(`${idp}-wind-direction`, errors.windDirection)" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label><div :id="`${idp}-wind-direction-check`" class="entry-check" aria-live="polite"><p v-if="errors.windDirection" class="field-error">{{ errors.windDirection }}</p></div><WeatherVerify field="windDirection" :label="t('wx.vfield.windDirection')" /><InputHelp :label="infoTerm('windDirection').label">{{ infoTerm('windDirection').explanation }}</InputHelp></div>
         <div><label :for="`${idp}-wind-reference`">{{ t('wx.panel.windReference') }}</label>
           <select :id="`${idp}-wind-reference`" :value="inputs.effectiveWindReference" :disabled="!!inputs.windFieldSource('windDirection')" @change="inputs.windReference = ($event.target as HTMLSelectElement).value as typeof inputs.windReference">
@@ -221,7 +222,7 @@ async function check(): Promise<void> {
         </div>
         <div class="value-unit">
           <label>{{ t('wx.panel.windSpeed') }}<input :id="`${idp}-wind-speed`" v-bind="checked(`${idp}-wind-speed`, errors.windSpeed)" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
-          <div class="unit-field"><label class="sr-only" :for="`${idp}-wind-unit`">{{ t('wx.panel.windSpeedUnit') }}</label><select :id="`${idp}-wind-unit`" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
+          <div class="unit-field"><UnitChoice :id="`${idp}-wind-unit`" :label="t('wx.panel.windSpeedUnit')" :options="WIND_SPEED_UNITS" :model-value="inputs.wind.unit" @update:model-value="inputs.setWindUnit($event)" /></div>
           <div :id="`${idp}-wind-speed-check`" class="entry-check" aria-live="polite"><p v-if="errors.windSpeed" class="field-error">{{ errors.windSpeed }}</p></div><WeatherVerify field="windSpeed" :label="t('wx.vfield.windSpeed')" /><InputHelp :label="infoTerm('windSpeed').label">{{ infoTerm('windSpeed').explanation }}</InputHelp>
         </div>
         <AdvancedSection :summary="t('wx.panel.gustOptional')" :active="!!inputs.wind.gustSpeed || !!errors.gustSpeed">
@@ -233,7 +234,7 @@ async function check(): Promise<void> {
         </AdvancedSection>
         <div class="value-unit">
           <label>QNH<input :id="`${idp}-qnh`" v-bind="checked(`${idp}-qnh`, errors.qnh, warnings.qnh)" v-model="inputs.qnh.qnh" type="text" inputmode="decimal" autocomplete="off" /></label>
-          <div class="unit-field"><label class="sr-only" :for="`${idp}-qnh-unit`">{{ t('wx.panel.qnhUnit') }}</label><select :id="`${idp}-qnh-unit`" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
+          <div class="unit-field"><UnitChoice :id="`${idp}-qnh-unit`" :label="t('wx.panel.qnhUnit')" :options="QNH_UNITS" :model-value="inputs.qnh.qnhUnit" @update:model-value="inputs.setQnhUnit($event)" /></div>
           <div :id="`${idp}-qnh-check`" class="entry-check" aria-live="polite"><p v-if="errors.qnh" class="field-error">{{ errors.qnh }}</p><p v-if="warnings.qnh" data-warning="WARN-UI-001">{{ warnings.qnh }}</p></div><WeatherVerify field="qnh" :label="t('wx.vfield.qnh')" /><InputHelp :label="infoTerm('qnh').label">{{ infoTerm('qnh').explanation }}</InputHelp>
         </div>
       </div>

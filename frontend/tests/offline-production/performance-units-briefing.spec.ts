@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
+import { chooseUnit } from '../fixtures/unit-choice'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 
@@ -45,7 +46,7 @@ test('selected temperature, altitude and mass units reach Performance and the Br
   const preferences = performance.getByRole('group', { name: 'Unit preferences' })
   await preferences.getByLabel('Temperature unit', { exact: true }).selectOption('°F')
   await preferences.getByLabel('Pressure alt. unit', { exact: true }).selectOption('m')
-  await page.getByLabel('Result mass unit', { exact: true }).selectOption('lb')
+  await chooseUnit(page, 'Result mass unit', 'lb')
 
   // The entries keep their own units; only the calculation basis follows the preferences.
   await expect(takeoff.locator('dd')).toHaveText(['220.0 m', '320.0 m'])

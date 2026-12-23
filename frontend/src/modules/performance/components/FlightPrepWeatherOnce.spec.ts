@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, nextTick } from 'vue'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { usePerformanceStep, type PerformanceStep } from '../composables/performance-step'
 import ManualWindComponentPanel from './ManualWindComponentPanel.vue'
@@ -131,6 +132,17 @@ describe('temperature entered once in Weather', () => {
     expect(warning.element.closest('details')).toBeNull()
   })
 
+  it('states a declared runway slope as text and leaves the override closed and unflagged', () => {
+    const runway = useManualRunwayStore(); runway.load()
+    Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1.5', slopeDirection: 'down' })
+    expect(runway.save()).toBe(true)
+    const { view, section } = render()
+    const fold = section('Advanced override')[0]!
+    expect(isOpen(fold)).toBe(false)
+    expect(fold.get('summary').text()).not.toContain('active')
+    expect(view.get('.used-headwind').text()).toContain('-1.5 % (declared runway slope, unverified)')
+  })
+
   it('keeps the advanced override folded without a Weather link when no Weather card is on the page', () => {
     const { view, section } = render(false)
     expect(isOpen(section('Temperature override')[0]!)).toBe(true)
@@ -172,8 +184,6 @@ describe('wind entered once in Weather', () => {
     const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true }, global: { stubs } })
     const error = view.find('#wind-windDirection-error')
     expect(error.exists()).toBe(true)
-    const holder = error.element.closest('details') as HTMLDetailsElement
-    expect(holder.querySelector('summary')!.textContent).toContain('Manual wind components')
-    expect(holder.open).toBe(true)
+    expect(error.element.closest('details')).toBeNull()
   })
 })
