@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -15,7 +16,7 @@ test('keeps stored airport source records on the Airport page and every recent-l
   await runway.locator('#manual-runway-elevation').fill('100')
   await runway.locator('#manual-runway-surface-type').selectOption('paved')
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   await expect(runway.getByRole('region', { name: 'Recently used airports' }).locator('.select-recent')).toHaveCount(1)
   await expect(runway.getByRole('region', { name: 'Stored airport source records' })).toHaveCount(0)
   await expect(runway.locator('#incomplete-source-only')).toBeAttached()

@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
+import { saveRunwayInputs } from '../../runway-save'
 
 const { Given, When, Then } = createBdd()
 const performance = (page: Page) => page.getByRole('region', { name: 'Takeoff & landing', exact: true })
@@ -87,7 +88,7 @@ When('the pilot reloads during preparation', async ({ page }) => {
   await form.getByLabel('Field elevation', { exact: true }).fill('1000')
   await form.getByLabel('Surface type', { exact: true }).selectOption('paved')
   await form.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-  await form.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(form)
   await form.getByLabel('Runway designator', { exact: true }).fill('27')
   const payload = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
   await payload.fill('120')

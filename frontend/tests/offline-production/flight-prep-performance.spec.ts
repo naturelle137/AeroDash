@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { saveBriefingRunway } from '../fixtures/briefing-runway'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -183,7 +184,7 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await expect(runway.getByLabel('Field elevation', { exact: true })).toHaveValue('304.8')
   await runway.getByLabel('Surface type', { exact: true }).selectOption('paved')
   await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   await preferences.getByLabel('Field elevation', { exact: true }).selectOption('m')
   await preferences.getByLabel('Declared runway distances', { exact: true }).selectOption('ft')
   await performance.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()

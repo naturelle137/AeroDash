@@ -1,6 +1,7 @@
 import { expect, type Page, type TestInfo } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { readFile } from 'node:fs/promises'
+import { saveRunwayInputs } from '../../runway-save'
 
 const { Given, When, Then } = createBdd()
 
@@ -54,7 +55,7 @@ When('the pilot saves runway {string} {string} with source {string}', async ({ p
   await form.getByLabel('Surface type', { exact: true }).selectOption('paved')
   await form.getByLabel('Surface condition', { exact: true }).selectOption('dry')
   await form.getByLabel('Source reference', { exact: true }).fill(source)
-  await form.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(form)
 })
 
 When('the pilot verifies the runway field {string}', async ({ page }, field: string) => {

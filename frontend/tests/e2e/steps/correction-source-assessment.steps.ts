@@ -97,7 +97,17 @@ Then('the correction source assessment has been cleared', async ({ page }) => {
   await expect(assessment(page)).toHaveCount(0)
 })
 
+When('the pilot returns to the Performance page without reloading', async ({ page }) => {
+  await page.locator('nav a[href="/"]:visible').first().evaluate((link: HTMLElement) => link.click())
+  await page.getByRole('main').getByRole('link', { name: /^Performance/ }).click()
+  await expect(page.locator('main.performance-view')).toBeVisible()
+  // A reload would have dropped the marker set before the wipe.
+  expect(await page.evaluate(() => (window as unknown as { __sameDocument?: string }).__sameDocument)).toBe('before-wipe')
+})
+
 Then('no aircraft profile can be assessed', async ({ page }) => {
+  // The select appears once the fleet has loaded.
+  await expect(page.getByLabel('Aircraft profile', { exact: true })).toBeVisible()
   await expect(page.getByLabel('Aircraft profile', { exact: true }).locator('option')).toHaveCount(1)
   await expect(assessButton(page)).toBeDisabled()
 })

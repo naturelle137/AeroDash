@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { saveRunwayInputs, submitRunwayInputs } from '../../runway-save'
 
 const runwayForm = (page: Page) => page.locator('form[aria-labelledby="manual-runway-heading"]')
 
@@ -16,7 +17,7 @@ async function saveSyntheticRunway(page: Page) {
   await form.getByLabel('Field elevation', { exact: true }).fill('100')
   await form.getByLabel('Surface type', { exact: true }).selectOption({ label: 'Paved' })
   await form.getByLabel('Surface condition', { exact: true }).selectOption({ label: 'Dry' })
-  await form.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(form)
   await expect(form.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
 }
 
@@ -37,8 +38,13 @@ export async function enterRunwayObstacle(page: Page, entry: ObstacleEntry) {
   await row.locator('select[id$="-distance-unit"]').selectOption(entry.distanceUnit)
 }
 
+/** For entries that must not be stored: submits where a button exists, otherwise just lets the entry settle. */
+export async function trySaveRunway(page: Page) {
+  await submitRunwayInputs(runwayForm(page))
+}
+
 export async function saveRunway(page: Page) {
-  await runwayForm(page).getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runwayForm(page))
 }
 
 /** Saves the obstacle with the runway, creating a synthetic runway first when none is saved. */

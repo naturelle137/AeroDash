@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs, submitRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -52,7 +53,7 @@ test('current phase notifications and runway comparisons survive cached offline 
   await runway.getByLabel('Source reference', { exact: true }).fill('Synthetic AIP reference')
   await runway.getByLabel('Effective date').fill('2026-10-29')
   await runway.getByLabel('Expiry date').fill('2026-11-26')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   await runway.getByLabel('Check date').fill('2026-11-27')
   await expect(runway).toContainText('Expired according to the declared date')
   const recent = runway.getByRole('region', { name: 'Recently used airports' })
@@ -100,15 +101,16 @@ test('current phase notifications and runway comparisons survive cached offline 
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('Synthetic takeoff slope section')
   await page.keyboard.press('Escape')
+  // A revised source is stored on its own; the pack then names it as the runway's source.
   await runway.getByLabel('Source reference', { exact: true }).fill('Synthetic revised source')
+  await submitRunwayInputs(runway)
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
-  const draftPack = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-  await expect(draftPack).not.toContainText('Synthetic revised source')
-  await expect(draftPack.getByTestId('decision-block-runway')).toContainText('missing: saved runway')
-  await draftPack.getByTestId('decision-block-runway').scrollIntoViewIfNeeded()
-  const draftPath = info.outputPath(`unsaved-runway-${info.project.name}.png`)
-  await page.screenshot({ path: draftPath, animations: 'disabled' })
-  await info.attach('unsaved-runway', { path: draftPath, contentType: 'image/png' })
+  const revisedPack = page.getByRole('dialog', { name: 'Briefing Pack preview' })
+  await expect(revisedPack.getByRole('region', { name: /^Departure: / })).toContainText('Synthetic revised source')
+  await revisedPack.getByRole('region', { name: /^Departure: / }).scrollIntoViewIfNeeded()
+  const revisedPath = info.outputPath(`revised-runway-${info.project.name}.png`)
+  await page.screenshot({ path: revisedPath, animations: 'disabled' })
+  await info.attach('revised-runway', { path: revisedPath, contentType: 'image/png' })
   await page.keyboard.press('Escape')
   await runway.getByLabel('Source reference', { exact: true }).fill('Synthetic AIP reference')
   await page.locator(`#performance-takeoff-slope`).fill('0')
@@ -246,7 +248,7 @@ test('current phase notifications and runway comparisons survive cached offline 
   await runway.getByLabel('TORA — takeoff run available', { exact: true }).fill('100')
   await expect(lowFactor).toHaveCount(0)
   await runway.getByLabel('LDA — landing distance available', { exact: true }).fill('100')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   await expect(notes.locator('[data-notification="CRIT-PF-002"]')).toContainText('Takeoff:')
   await expect(notes.locator('[data-notification="CRIT-PF-002"]')).toContainText('Landing:')
   await notes.scrollIntoViewIfNeeded()
@@ -271,6 +273,6 @@ test('current phase notifications and runway comparisons survive cached offline 
   }
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const unavailable = page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByTestId('decision-block-runway')
-  await expect(unavailable).toContainText('missing: saved runway')
+  await expect(unavailable).toContainText(/missing: /)
   await expect(unavailable).not.toContainText('to spare')
 })

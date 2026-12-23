@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -21,7 +22,7 @@ async function saveRunway(page: Page, icao: string, designator: string, elevatio
   await runway.locator('#manual-runway-slope-direction').selectOption('up')
   await runway.locator('#manual-runway-surface-type').selectOption('paved')
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   await expect(runway.getByText('Manual runway inputs saved on this device.')).toBeVisible()
 }
 
@@ -99,8 +100,10 @@ test('an alternate with enough LDA is judged with its own conditions and the lig
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
   await expect(preview).toContainText('landing: ALTN 09')
-  await expect(preview).toContainText('Alternate aerodrome and runway')
-  await expect(preview).toContainText('Alternate pressure altitude')
+  const alternate = preview.getByRole('region', { name: 'Alternate: ALTN runway 09' })
+  await expect(alternate).toContainText('18 °C / 1003 hPa')
+  await expect(alternate).toContainText('Landing componentheadwind 5 kt; crosswind 0 kt')
+  await expect(alternate).toContainText('Landing slope input0.5 %')
 })
 
 test('a short alternate LDA stands out', async ({ page }, info) => {

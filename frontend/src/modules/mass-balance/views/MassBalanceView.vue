@@ -54,7 +54,7 @@ import { OBSTACLE_METHOD } from '@/modules/performance/services/obstacle-constra
 import { decisionView } from '@/core/logic/decision-view'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { formatNumberUp } from '@/modules/performance/services/performance-presentation'
-import { buildDecisionViewInput, type AlternateContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
+import { buildDecisionViewInput, runwayDraftMissing, type AlternateContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
 import { describeDecisionBlocks, markEstimatedRunwayRows } from '../services/decision-view-format'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import CorrectionSourcePanel from '@/modules/performance/components/CorrectionSourcePanel.vue'
@@ -822,6 +822,7 @@ const decisionBlocks = computed(() => {
     title: `${runwayLabel ? `Runway: ${runwayLabel}` : 'Runway'}${destination ? ` · landing: ${destination.place}` : ''}`,
     caption: runwayLabel ? [caption.join(' · '), ...assumed].filter(Boolean) : [],
     saved: !!declared && !runwayStore.storageError,
+    draftMissing: declared ? null : runwayDraftMissing(runwayStore.errors),
     availableM: step.availableM.value,
     ...(destination ? { destination: { ldaM: step.landingAvailableM.value?.lda ?? null } } : step.destinationUnset.value ? { destination: { ldaM: null, unset: true } } : {}),
     corrected: presentation.corrected,
@@ -1257,6 +1258,17 @@ const printSource = computed(() => {
     label: name === 'takeoff' ? 'Takeoff' : 'Landing',
     wind: step.windDescription(name) === 'Not entered' ? 'Not entered for decision' : step.windDescription(name), slope: step.corrections[name].slope,
   })
+  // The alternate landing uses the derived component and the declared slope of its saved runway.
+  const alternateOperation = () => {
+    const leg = step.alternateLeg.value
+    const wind = leg?.wind
+    const slope = leg?.record.runway.slope
+    return {
+      label: 'Landing',
+      wind: wind?.status === 'valid' ? `${wind.headwind >= 0 ? 'headwind' : 'tailwind'} ${Math.abs(wind.headwind)} kt; crosswind ${wind.crosswind} kt` : 'Not entered for decision',
+      slope: slope ? `${slope.direction === 'down' && slope.percent > 0 ? '-' : ''}${slope.percent}` : '',
+    }
+  }
   const aerodromes = []
   if (flightPlan.departure && !runwayStore.storageError) {
     aerodromes.push(aerodromeAppendix('Departure', flightPlan.departure, {
@@ -1274,7 +1286,7 @@ const printSource = computed(() => {
     aerodromes.push(aerodromeAppendix('Alternate', flightPlan.alternate, {
       temperature: alternateWeather.temperature, temperatureUnit: alternateWeather.temperatureUnit, qnh: alternateWeather.qnh, verified: alternateWeather.verified,
       wind: alternateWeather.wind, windReference: alternateWeather.windFieldSource('windDirection') ? 'true' : 'reference not stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => alternateWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? 'Weather entered by pilot'))].join('; '),
-    }, [], runwayDates))
+    }, [alternateOperation()], runwayDates))
   }
   if (!flightPlan.departure || runwayStore.storageError) aerodromes.push({ title: 'Departure: runway unavailable', rows: [
     { label: 'Temperature', value: temperature ? `${temperature} ${step.temperatureResolved.value.unit}` : 'Not entered' },

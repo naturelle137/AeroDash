@@ -1,4 +1,5 @@
-import { expect, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { saveRunwayInputs } from '../runway-save'
 
 /** Synthetic declaration used to exercise the decision view, not real aviation data. */
 export async function saveBriefingRunway(page: Page) {
@@ -8,8 +9,7 @@ export async function saveBriefingRunway(page: Page) {
   }
   await runway.getByLabel('Surface type', { exact: true }).selectOption('paved')
   await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
-  await expect(runway.getByText('Manual runway inputs saved on this device.')).toBeVisible()
+  await saveRunwayInputs(runway)
   for (const phase of ['takeoff', 'landing']) {
     await page.locator(`#performance-${phase}-headwind`).fill('0')
     await page.locator(`#performance-${phase}-slope`).fill('0')

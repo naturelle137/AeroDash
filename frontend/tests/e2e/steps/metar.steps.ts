@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
+import { saveRunwayInputs } from '../../runway-save'
 
 const { Given, When, Then } = createBdd()
 
@@ -66,11 +67,11 @@ Then('the synthetic METAR is displayed at {string}', async ({ page, $testInfo },
   const surfacePath = $testInfo.outputPath(`metar-surface-${width}.png`)
   await runway.screenshot({ path: surfacePath })
   await $testInfo.attach(`METAR surface ${width}`, { path: surfacePath, contentType: 'image/png' })
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   const saved = page.getByRole('region', { name: 'Saved manual runway' })
   await expect(saved).toContainText('manual METAR EDDF')
   await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   await expect(saved).not.toContainText('manual METAR EDDF')
 })
 

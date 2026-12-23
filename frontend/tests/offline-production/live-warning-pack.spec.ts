@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { declareObstacle, deleteAllObstacles } from '../e2e/steps/obstacle-helpers'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -47,7 +48,7 @@ test('live partial edits recover, warnings follow their values and inline units 
   await runway.locator('#manual-runway-elevation').fill('0')
   await runway.locator('#manual-runway-surface-type').selectOption('paved')
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   // Notifications now stand in their sections; the view as a whole is searched for them.
   const summary = page.locator('.fp-view')
   const decision = page.getByTestId('decision-view')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildDecisionViewInput, type DecisionContext, type FuelContext, type RunwayContext } from './decision-view-input'
+import { buildDecisionViewInput, runwayDraftMissing, type DecisionContext, type FuelContext, type RunwayContext } from './decision-view-input'
 import type { CorrectedOperationPresentation } from '@/modules/performance/services/corrected-distances'
 import type { MathCoreResult } from '@/core/domain/mass-balance.math-types'
 
@@ -102,7 +102,7 @@ describe('buildDecisionViewInput', () => {
     expect(block!.toda).toEqual({ distanceM: 650 })
   })
   it.each([
-    ['no saved runway', { saved: false, availableM: null, corrected: [] }, 'saved runway'],
+    ['no runway typed', { saved: false, availableM: null, corrected: [] }, 'runway'],
     ['no pressure altitude', { corrected: [], entries: { ...runway().entries, pressureAltitudeReady: false } }, 'pressure altitude'],
     ['no temperature', { corrected: [], entries: { ...runway().entries, temperature: ' ' } }, 'temperature'],
     ['no takeoff wind', { corrected: [], entries: { ...runway().entries, headwind: { takeoff: '', landing: '0' } } }, 'takeoff wind component'],
@@ -110,6 +110,15 @@ describe('buildDecisionViewInput', () => {
   ])('names a single missing input for %s', (_name, over, label) => {
     const [block] = buildDecisionViewInput(context({ runways: [runway(over as Partial<RunwayContext>)] })).runways
     expect(block!.takeoffRoll).toMatchObject({ status: 'missing', input: { label } })
+  })
+  it('links a runway that is not stored to the first field it still needs', () => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway({ saved: false, availableM: null, corrected: [], draftMissing: runwayDraftMissing({ lda: 'Enter LDA', fieldElevation: 'Enter elevation' }) })] })).runways
+    expect(block!.takeoffRoll).toMatchObject({ status: 'missing', input: { label: 'LDA', anchor: 'manual-runway-lda' } })
+    expect(block!.tora).toMatchObject({ status: 'missing', input: { label: 'LDA', anchor: 'manual-runway-lda' } })
+  })
+  it('sends an empty runway form to its first field', () => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway({ saved: false, availableM: null, corrected: [] })] })).runways
+    expect(block!.takeoffRoll).toMatchObject({ input: { label: 'runway', anchor: 'manual-runway-icao' } })
   })
   it('names the landing wind component with its own input id', () => {
     const [block] = buildDecisionViewInput(context({ runways: [runway({ corrected: [], entries: { ...runway().entries, headwind: { takeoff: '0', landing: '' } } })] })).runways
@@ -161,7 +170,7 @@ describe('buildDecisionViewInput', () => {
   })
   it('names the destination runway LDA when the destination has none', () => {
     const [block] = buildDecisionViewInput(context({ runways: [runway({ destination: { ldaM: null } })] })).runways
-    expect(block!.lda).toMatchObject({ status: 'missing', input: { label: 'LDA of the destination runway' } })
+    expect(block!.lda).toMatchObject({ status: 'missing', input: { label: 'LDA of the destination runway', anchor: 'flight-destination' } })
   })
   it('names the destination aerodrome while a non-local flight has none', () => {
     const [block] = buildDecisionViewInput(context({ runways: [runway({ corrected: [], destination: { ldaM: null, unset: true } })] })).runways

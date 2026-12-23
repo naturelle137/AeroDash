@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -108,7 +109,7 @@ test('complete current briefing pack with chart, persistent action and native st
   await expect(action).toBeEnabled()
   await action.click()
   await expect(preview).toBeVisible()
-  await expect(preview.getByTestId('decision-block-runway')).toContainText('missing: saved runway')
+  await expect(preview.getByTestId('decision-block-runway')).toContainText(/missing: /)
   await expect(preview.getByRole('region', { name: 'Departure: runway unavailable' })).toContainText('Not entered')
   const initialScreenshot = info.outputPath(`unavailable-${info.project.name}.png`)
   await page.screenshot({ path: initialScreenshot, fullPage: true, scale: 'css' })
@@ -215,7 +216,7 @@ test('complete current briefing pack with chart, persistent action and native st
     await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
     await action.click()
     const unknownRunway = preview.getByRole('region', { name: 'Departure: runway unavailable' })
-    await expect(preview.getByTestId('decision-block-runway')).toContainText('missing: saved runway')
+    await expect(preview.getByTestId('decision-block-runway')).toContainText(/missing: /)
     await expect(unknownRunway).toContainText('Select a saved departure runway')
     await unknownRunway.evaluate(el => el.scrollIntoView({ block: 'center' }))
     await page.screenshot({ path: info.outputPath(`unknown-draft-${offline ? 'offline' : 'online'}.png`) })
@@ -228,14 +229,15 @@ test('complete current briefing pack with chart, persistent action and native st
     await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
     await runway.getByLabel('Effective date', { exact: true }).fill('2026-01-01')
     await runway.getByLabel('Expiry date', { exact: true }).fill('2026-12-31')
-    await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
-    await runway.getByLabel('Runway designator', { exact: true }).fill('27')
+    await saveRunwayInputs(runway)
+    // A complete edit would be stored by itself; an invalid TODA keeps it an unsaved draft.
+    await runway.locator('#manual-runway-toda').fill('x')
     await runway.getByLabel('Check date', { exact: true }).fill('2027-01-01')
     await expect(runway.getByRole('region', { name: 'Recently used airports' })).toContainText('Expired according to the declared date')
     await runway.screenshot({ path: info.outputPath(`recent-date-${offline ? 'offline' : 'online'}.png`) })
     await action.click()
     const draftRunway = preview.getByRole('region', { name: 'Departure: runway unavailable' })
-    await expect(preview.getByTestId('decision-block-runway')).toContainText('missing: saved runway')
+    await expect(preview.getByTestId('decision-block-runway')).toContainText(/missing: /)
     await draftRunway.evaluate(el => el.scrollIntoView({ block: 'center' }))
     const draftScreenshot = info.outputPath(`draft-briefing-${offline ? 'offline' : 'online'}.png`)
     await page.screenshot({ path: draftScreenshot })
@@ -243,7 +245,7 @@ test('complete current briefing pack with chart, persistent action and native st
     await page.keyboard.press('Escape')
     await runway.getByLabel('Expiry date', { exact: true }).fill('2025-01-01')
     await action.click()
-    await expect(preview.getByTestId('decision-block-runway')).toContainText('missing: saved runway')
+    await expect(preview.getByTestId('decision-block-runway')).toContainText(/missing: /)
     await draftRunway.evaluate(el => el.scrollIntoView({ block: 'center' }))
     const invalidScreenshot = info.outputPath(`invalid-draft-${offline ? 'offline' : 'online'}.png`)
     await page.screenshot({ path: invalidScreenshot })
