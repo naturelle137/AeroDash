@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 // Synthetic values test interface wiring only.
 test('verify one field, reload and mark all in the saved runway', async ({ page, context }, info) => {
   await openAdvancedSections(page)
-  await page.goto('/performance')
+  await page.goto('/mass-balance')
   await page.getByTestId('disclaimer-gate-accept').click()
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.reload()
@@ -18,7 +19,7 @@ test('verify one field, reload and mark all in the saved runway', async ({ page,
   await form.getByLabel('Surface type', { exact: true }).selectOption('paved')
   await form.getByLabel('Surface condition', { exact: true }).selectOption('dry')
   await form.getByLabel('Source reference', { exact: true }).fill('Synthetic source')
-  await form.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(form)
   const saved = page.getByRole('region', { name: 'Saved manual runway' })
   await saved.getByRole('button', { name: 'Unverified TORA' }).click()
   await expect(saved.getByRole('button', { name: 'Verified TORA' })).toHaveAttribute('aria-pressed', 'true')

@@ -127,9 +127,10 @@ Feature: Explicit pressure-altitude method
     And the pilot derives pressure altitude from QNH "1013.25" "hPa" and field elevation "" ""
     Then the derived pressure altitude is "-12 ft" from the departure runway "TEST 09"
     When the pilot changes the LDA to "1800" "ft"
+    Then the derived pressure altitude is "-12 ft" from the departure runway "TEST 09"
+    When the pilot changes the LDA to "" "ft"
     Then no derived pressure altitude is shown
-    When the pilot saves the runway inputs
-    And the pilot deletes all local data from Privacy
+    When the pilot deletes all local data from Privacy
     And the pilot returns to Performance without reloading
     Then no pressure-altitude method or derived value remains
     And no saved runway is shown

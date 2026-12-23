@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { readFile } from 'node:fs/promises'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -36,7 +37,7 @@ test('exports current inputs locally online and cached offline', async ({ page, 
   await runway.locator('#runway-effective').fill('2026-07-01')
   await runway.locator('#runway-expiry').fill('2026-07-31')
   await runway.locator('#runway-assessment-date').fill('2026-07-01')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   for (const offline of [false, true]) {
     await context.setOffline(offline)
     if (offline) {
@@ -44,7 +45,7 @@ test('exports current inputs locally online and cached offline', async ({ page, 
       await page.reload()
       await runway.locator('#runway-assessment-date').fill('2026-07-01')
     }
-    await runway.locator('#manual-runway-designator').fill('27')
+    await runway.locator('#manual-runway-lda').fill('')
     const button = page.getByTestId('flight-prep-export')
     await runway.getByRole('region', { name: 'Runway date check' }).scrollIntoViewIfNeeded()
     const path = info.outputPath(`flight-prep-json-${offline ? 'offline' : 'online'}.png`)
@@ -85,7 +86,7 @@ test('exports current inputs locally online and cached offline', async ({ page, 
     await expect(gate).toBeVisible()
     const [download] = await Promise.all([page.waitForEvent('download'), gate.getByRole('button', { name: 'Acknowledge unverified data and continue' }).click()])
     const data = JSON.parse(await readFile((await download.path())!, 'utf8'))
-    expect(data).toMatchObject({ format: 'aerodash-flight-preparation', version: 1, runway: { draft: { icao: 'EDXX', designator: '27', toda: '' }, saved: null, assessmentDate: '2026-07-01', deviceDate: '2026-08-01', automaticDate: false, dateCheck: { selected: 'unknown', device: 'unknown', draft: { selected: 'within-declared-dates', device: 'expired' } } }, units: { pressureAltitudeDirect: 'ft unless entries.performance.pressureAltitude.directUnit is m' } })
+    expect(data).toMatchObject({ format: 'aerodash-flight-preparation', version: 1, runway: { draft: { icao: 'EDXX', designator: '09', lda: '', toda: '' }, saved: null, assessmentDate: '2026-07-01', deviceDate: '2026-08-01', automaticDate: false, dateCheck: { selected: 'unknown', device: 'unknown', draft: { selected: 'within-declared-dates', device: 'expired' } } }, units: { pressureAltitudeDirect: 'ft unless entries.performance.pressureAltitude.directUnit is m' } })
     expect(data.runway.dateCheck.intervals).toEqual({ selected: { effect: null, expiry: null }, device: { effect: null, expiry: null }, draft: { selected: { effect: 0, expiry: 30 }, device: { effect: -31, expiry: -1 } } })
     if (!offline) expect(data).toMatchObject({ aircraft: { registration: 'D-TEST' }, entries: { performance: { temperature: '12', pressureAltitude: { direct: '1234' } } } })
     expect(data.notice).toContain('Unverified')

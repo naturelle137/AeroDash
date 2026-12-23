@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -19,7 +20,7 @@ test('checks dates before restoring a recent declaration offline', async ({ page
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
   await runway.locator('#runway-effective').fill('2020-01-01')
   await runway.locator('#runway-expiry').fill('2020-12-31')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   await context.setOffline(true)
   await page.reload()
   await runway.locator('#runway-assessment-date').fill('2020-06-01')

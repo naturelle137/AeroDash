@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { saveRunwayInputs } from '../runway-save'
 
 test('wind verification survives gust edits and calm is marked in briefing outputs', async ({ page }, info) => {
   await openAdvancedSections(page)
@@ -92,7 +93,7 @@ test('wind verification survives gust edits and calm is marked in briefing outpu
   await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
   await runway.getByLabel('Effective date', { exact: true }).fill('2026-01-01')
   await runway.getByLabel('Expiry date', { exact: true }).fill('2026-12-31')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   await expect(weather).toContainText('Calm')
   await preview.getByRole('button', { name: 'Print Briefing Pack', exact: true }).click()

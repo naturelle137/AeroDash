@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -20,7 +21,7 @@ async function saveRunway(page: Page, icao: string, designator: string, elevatio
   await runway.locator('#manual-runway-elevation').fill(elevation)
   await runway.locator('#manual-runway-surface-type').selectOption('paved')
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   await expect(runway.getByText('Manual runway inputs saved on this device.')).toBeVisible()
 }
 
@@ -108,7 +109,7 @@ test('stored level runways and per-leg wind survive reload and count a tailwind'
   await expect(page.locator('#manual-runway-icao')).toHaveValue('EDXB')
   await page.locator('#manual-runway-variation').fill('2')
   await page.locator('#manual-runway-variation-direction').selectOption('E')
-  await page.getByRole('form', { name: 'Manual runway' }).getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(page)
   await expect(page.locator('#flight-departure')).toHaveValue('edxa|26')
   await expect(destination).toContainText('tailwind')
   await page.reload()

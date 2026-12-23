@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { saveRunwayInputs } from '../runway-save'
 
 // Synthetic aircraft and aerodromes; wiring only, not published declarations or POH values.
 const INPUT_BUDGET = 25
@@ -17,7 +18,7 @@ async function saveRunway(page: Page, icao: string, designator: string, elevatio
   await runway.locator('#manual-runway-elevation').fill(elevation)
   await runway.locator('#manual-runway-surface-type').selectOption('paved')
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   await expect(runway.getByText('Manual runway inputs saved on this device.')).toBeVisible()
 }
 

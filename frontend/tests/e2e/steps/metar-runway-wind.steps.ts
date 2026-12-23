@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
+import { saveRunwayInputs } from '../../runway-save'
 
 const { When, Then } = createBdd()
 
@@ -8,7 +9,7 @@ When('a synthetic METAR wind of 240 degrees and 12 knots is retrieved', async ({
   await form.locator('#manual-runway-bearing').fill('210')
   await form.locator('#manual-runway-bearing-reference').selectOption('true')
   await form.getByLabel('Runway designator').fill('21')
-  await form.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(form)
   const time = new Date(); time.setUTCSeconds(0, 0)
   const stamp = `${String(time.getUTCDate()).padStart(2, '0')}${String(time.getUTCHours()).padStart(2, '0')}${String(time.getUTCMinutes()).padStart(2, '0')}Z`
   await page.route('https://wxdecoder.com/api/wx/EDDF', route => route.fulfill({ json: { metar: { station: 'EDDF', raw: `EDDF ${stamp} 24012KT CAVOK 10/08 Q1013`, reportTime: time.toISOString(), reportTimeKnown: true } }, headers: { 'access-control-allow-origin': '*' } }))
@@ -61,7 +62,7 @@ When('the pilot saves a synthetic runway with a heading', async ({ page }) => {
   await form.getByLabel('Field elevation', { exact: true }).fill('0')
   await form.getByLabel('Surface type').selectOption('paved')
   await form.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-  await form.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(form)
   await expect(form.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
 })
 
