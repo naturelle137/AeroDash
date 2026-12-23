@@ -38,7 +38,11 @@ describe('Flight Prep extras in German', () => {
     })
   })
   it('words the aerodrome summary in German with a decimal comma', () => {
-    const summary = summarizeAerodrome(record, { qnh: { qnh: '1013.25', qnhUnit: 'hPa' }, wind: { windDirection: '270', windSpeed: '10', unit: 'kt', gustSpeed: '' } })
+    const conditions = { qnh: { qnh: '1013.25', qnhUnit: 'hPa' }, wind: { windDirection: '270', windSpeed: '10', unit: 'kt', gustSpeed: '' } }
+    // Without a stored variation the unstated references derive nothing; the German text names what is missing.
+    expect(summarizeAerodrome(record, conditions).wind.text).toBe('fehlt: Missweisung von TEST')
+    const stated = { ...record, runway: { ...record.runway, headingReference: 'true' as const } }
+    const summary = summarizeAerodrome(stated, conditions, { windReference: 'true' })
     expect(summary.label).toBe('TEST Piste 27')
     expect(summary.pressureAltitude.text).toBe('1000 ft (QNH 1013.25 hPa, Platzhöhe 1000 ft)')
     expect(summary.wind.text).toMatch(/^Gegenwind .* kt, Seitenwind .* kt/)

@@ -1,5 +1,5 @@
 import { derivePressureAltitude } from '@/core/logic/pressure-altitude'
-import { correctionWindComponents, type WindReference } from '@/core/logic/wind-components'
+import { correctionWindComponents, runwayWindReferences, type WindReference } from '@/core/logic/wind-components'
 import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
 import { formatNumber, translate } from '@/shared/i18n/translate'
 
@@ -22,14 +22,14 @@ export type AerodromeSummary = {
   elevation: string
   /** Pressure altitude from this aerodrome's QNH and its own elevation; no second input. */
   pressureAltitude: { status: 'ready'; ft: number; text: string } | { status: 'missing'; text: string }
-  wind: { status: 'ready'; text: string } | { status: 'missing'; text: string }
+  wind: { status: 'ready'; text: string } | { status: 'missing'; text: string; /** Set when the stored variation of the runway is what is missing. */ field?: 'magnetic-variation' }
 }
 
 /**
  * Conditions entered once for an aerodrome, combined with the saved runway's own elevation and heading.
  * Wind uses the conservative derivation of the performance corrections; a missing input is named, never defaulted.
  */
-export function summarizeAerodrome(record: ManualRunwayRecord, conditions: LegConditionInput, options: { windRetrieved?: boolean; runwayReference?: WindReference } = {}): AerodromeSummary {
+export function summarizeAerodrome(record: ManualRunwayRecord, conditions: LegConditionInput, options: { windReference?: WindReference } = {}): AerodromeSummary {
   const { runway } = record
   const elevation = `${formatNumber(runway.fieldElevation.value)} ${runway.fieldElevation.unit}`
   const pa = derivePressureAltitude({ qnh: conditions.qnh.qnh, qnhUnit: conditions.qnh.qnhUnit, elevation: String(runway.fieldElevation.value), elevationUnit: runway.fieldElevation.unit })
@@ -41,11 +41,13 @@ export function summarizeAerodrome(record: ManualRunwayRecord, conditions: LegCo
   if (!conditions.wind.windSpeed.trim() || !conditions.wind.windDirection.trim()) wind = { status: 'missing', text: translate('fpx.sum.windEnter') }
   else if (heading === undefined) wind = { status: 'missing', text: translate('fpx.sum.windHeading', { designator: runway.designator }) }
   else {
-    // METAR, TAF and model wind are true; a typed wind has no stated reference, so the worst case bound applies.
-    const result = correctionWindComponents({ ...conditions.wind, runwayHeading: String(heading), runwayReference: options.runwayReference ?? 'not-stated', windReference: options.windRetrieved ? 'true' : 'not-stated' })
+    // METAR, TAF and model wind are true; a typed wind has the reference the pilot chose for this aerodrome.
+    const result = correctionWindComponents({ ...conditions.wind, runwayHeading: String(heading), ...runwayWindReferences(runway), windReference: options.windReference ?? 'not-stated' })
     wind = result.status === 'valid'
-      ? { status: 'ready', text: translate('fpx.sum.windComponents', { headwind: formatNumber(result.headwind + 0), crosswind: formatNumber(result.crosswind + 0) }) + (result.worstCase ? translate('fpx.sum.windWorstCase', { bound: formatNumber(result.bound) }) : '') }
-      : { status: 'missing', text: translate('fpx.sum.windUnusable') }
+      ? { status: 'ready', text: translate(result.headwind >= 0 ? 'fpx.sum.windComponents' : 'fpx.sum.windComponentsTail', { headwind: formatNumber(Math.abs(result.headwind) + 0), crosswind: formatNumber(result.crosswind + 0) }) + (result.bounded ? translate('fpx.sum.windWorstCase', { bound: formatNumber(result.bound) }) : '') }
+      : result.status === 'missing-variation'
+        ? { status: 'missing', text: translate('perf.wind.missingVariation', { aerodrome: runway.aerodrome }), field: 'magnetic-variation' }
+        : { status: 'missing', text: translate('fpx.sum.windUnusable') }
   }
   return { label: aerodromeLabel(record), elevation, pressureAltitude, wind }
 }

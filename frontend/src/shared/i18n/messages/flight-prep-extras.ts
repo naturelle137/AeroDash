@@ -29,7 +29,8 @@ export const flightPrepExtras = defineMessages({
     'fpx.sum.windEnter': 'Enter wind direction and speed for this aerodrome.',
     'fpx.sum.windHeading': 'Declare the heading of runway {designator} to derive wind components.',
     'fpx.sum.windComponents': 'headwind {headwind} kt, crosswind {crosswind} kt',
-    'fpx.sum.windWorstCase': ' (worst case over ±{bound}°; reference not stated)',
+    'fpx.sum.windComponentsTail': 'tailwind {headwind} kt, crosswind {crosswind} kt',
+    'fpx.sum.windWorstCase': ' (unstated reference bounded by variation ±{bound}°)',
     'fpx.sum.windUnusable': 'Wind not usable; correct the entry.',
 
     'fpx.plans.heading': 'My flight plans in {workspace}',
@@ -167,7 +168,8 @@ export const flightPrepExtras = defineMessages({
     'fpx.sum.windEnter': 'Windrichtung und -geschwindigkeit für diesen Flugplatz eingeben.',
     'fpx.sum.windHeading': 'Die Richtung der Piste {designator} angeben, um Windkomponenten abzuleiten.',
     'fpx.sum.windComponents': 'Gegenwind {headwind} kt, Seitenwind {crosswind} kt',
-    'fpx.sum.windWorstCase': ' (ungünstigster Fall über ±{bound}°; Bezug nicht angegeben)',
+    'fpx.sum.windComponentsTail': 'Rückenwind {headwind} kt, Seitenwind {crosswind} kt',
+    'fpx.sum.windWorstCase': ' (nicht angegebener Bezug durch Missweisung ±{bound}° begrenzt)',
     'fpx.sum.windUnusable': 'Wind nicht verwendbar; Eingabe korrigieren.',
 
     'fpx.plans.heading': 'Meine Flugpläne in {workspace}',

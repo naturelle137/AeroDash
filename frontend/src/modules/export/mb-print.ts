@@ -288,7 +288,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     reports: weatherReports(source.reports, now),
     pilotEntries: source.pilotEntries?.map(entry => ({ ...entry })) ?? [],
     wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', also: alsoWind(source.wind.result, windUnit), notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource, windUnit), markers: windMarkers(source) } : null,
-    windLimitsNotChecked: source.wind?.result.status === 'valid' ? null : source.wind ? windLimitsNotChecked(source.wind.input, profile.windLimits) : null,
+    windLimitsNotChecked: source.wind?.result.status === 'valid' ? null : source.wind?.result.status === 'invalid' && source.wind.result.errors.variation && profile.windLimits?.length ? 'wind reference is uncertain' : source.wind ? windLimitsNotChecked(source.wind.input, profile.windLimits) : null,
     performance: source.performance ? {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
       operationalLines: operationalLines(source.performance.operational),

@@ -157,6 +157,7 @@ if (!runway.loaded) runway.load()
 <template>
   <form class="panel manual-runway" novalidate aria-labelledby="manual-runway-heading" @submit.prevent="runway.save()">
     <h2 id="manual-runway-heading">{{ t('apt.title') }}</h2>
+    <p v-if="runway.editingLibrary" role="status">{{ t('apt.editing', { aerodrome: runway.editingLibrary.runway.aerodrome, designator: runway.editingLibrary.runway.designator }) }} <button type="button" @click="runway.cancelLibraryEdit()">{{ t('apt.cancelEdit') }}</button></p>
     <p class="provenance"><strong>{{ t('apt.provenance') }}</strong></p>
     <InputHelp :label="info('runwaySource').label">{{ info('runwaySource').explanation }}</InputHelp>
     <p v-if="runway.storageError" role="alert" class="storage-error">{{ loc(runway.storageError) }}</p>
@@ -202,7 +203,7 @@ if (!runway.loaded) runway.load()
       <p v-else-if="sourceSaveStatus === 'unavailable'" role="alert">{{ t('apt.sources.unavailable') }}</p>
     </section>
     </AdvancedSection>
-    <AdvancedSection v-if="runway.recent.length" :summary="t('apt.recent.summary', { count: runway.recent.length })">
+    <AdvancedSection v-if="runway.recent.length && !runway.editingLibrary" :summary="t('apt.recent.summary', { count: runway.recent.length })">
     <section :aria-label="t('apt.recent.title')">
       <h3>{{ t('apt.recent.title') }}</h3>
       <label for="recent-search">{{ t('apt.recent.search') }}</label>
@@ -274,7 +275,7 @@ if (!runway.loaded) runway.load()
       </div>
     </div>
     <p v-if="runway.saved?.runway.needsReview" class="field-error" role="alert">{{ t('apt.needsReview', { aerodrome: runway.saved.runway.aerodrome, airportName: runway.saved.runway.airportName ?? '' }) }}</p>
-    <AdvancedSection :summary="t('apt.nameBearing')" :active="!!(runway.draft.airportName || runway.draft.noIcao || runway.saved?.runway.needsReview || error('icao') || runway.draft.heading || error('airportName') || error('heading'))">
+    <AdvancedSection :summary="t('apt.nameBearing')" :active="!!(runway.draft.airportName || runway.draft.noIcao || runway.saved?.runway.needsReview || error('icao') || runway.draft.heading || runway.draft.headingReference || runway.draft.variation || error('airportName') || error('heading') || error('headingReference') || error('variation') || error('variationDirection'))">
       <div class="field">
         <label class="inline-check"><input id="manual-runway-no-icao" v-model="runway.draft.noIcao" type="checkbox" @change="runway.draft.icao = ''" /> {{ t('apt.noIcao') }}</label>
       </div>
@@ -288,10 +289,30 @@ if (!runway.loaded) runway.load()
         <input id="manual-runway-bearing" v-model="runway.draft.heading" type="text" inputmode="decimal" autocomplete="off"
           :aria-invalid="!!error('heading')" :aria-describedby="describedBy('heading')" />
       </div>
+      <div class="field">
+        <div class="help-head"><label for="manual-runway-bearing-reference">{{ t('apt.bearingReference') }}</label><InfoPopover term="windReference" /></div>
+        <select id="manual-runway-bearing-reference" v-model="runway.draft.headingReference" :aria-invalid="!!error('headingReference')" :aria-describedby="describedBy('headingReference')">
+          <option value="">{{ t('perf.wind.refNotStated') }}</option><option value="magnetic">{{ t('perf.wind.refMagnetic') }}</option><option value="true">{{ t('perf.wind.refTrue') }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <div class="help-head"><label for="manual-runway-variation">{{ t('apt.variationLabel') }}</label><InfoPopover term="magneticVariation" /></div>
+        <input id="manual-runway-variation" v-model="runway.draft.variation" type="text" inputmode="decimal" autocomplete="off"
+          :aria-invalid="!!error('variation')" :aria-describedby="describedBy('variation')" />
+      </div>
+      <div class="field">
+        <div class="help-head"><label for="manual-runway-variation-direction">{{ t('perf.wind.variationDirection') }}</label><InfoPopover term="variationDirection" /></div>
+        <select id="manual-runway-variation-direction" v-model="runway.draft.variationDirection" :aria-invalid="!!error('variationDirection')" :aria-describedby="describedBy('variationDirection')">
+          <option value="">{{ t('perf.wind.selectEW') }}</option><option value="E">{{ t('perf.wind.east') }}</option><option value="W">{{ t('perf.wind.west') }}</option>
+        </select>
+      </div>
     </AdvancedSection>
     <p v-if="error('icao')" :id="describedBy('icao')" class="field-error">{{ error('icao') }}</p>
     <p v-if="error('airportName')" :id="describedBy('airportName')" class="field-error">{{ error('airportName') }}</p>
     <p v-if="error('heading')" :id="describedBy('heading')" class="field-error">{{ error('heading') }}</p>
+    <p v-if="error('headingReference')" :id="describedBy('headingReference')" class="field-error">{{ error('headingReference') }}</p>
+    <p v-if="error('variation')" :id="describedBy('variation')" class="field-error">{{ error('variation') }}</p>
+    <p v-if="error('variationDirection')" :id="describedBy('variationDirection')" class="field-error">{{ error('variationDirection') }}</p>
     <p v-if="error('designator')" :id="describedBy('designator')" class="field-error">{{ error('designator') }}</p>
 
     <fieldset>
@@ -502,12 +523,12 @@ if (!runway.loaded) runway.load()
     <div class="actions">
       <button type="submit">{{ t('apt.save') }}</button>
       <button v-if="runway.hasUnsavedChanges" type="button" @click="runway.revert()">{{ t('apt.discard') }}</button>
-      <button type="button" class="secondary" @click="runway.clear()">{{ t('apt.clear') }}</button>
+      <button v-if="!runway.editingLibrary" type="button" class="secondary" @click="runway.clear()">{{ t('apt.clear') }}</button>
     </div>
     <p v-if="runway.notice" role="status">{{ loc(runway.notice) }}</p>
     <p v-if="runway.hasUnsavedChanges" role="status" class="unsaved">{{ t('apt.unsaved', { aerodrome: runway.saved?.runway.aerodrome ?? '', designator: runway.saved?.runway.designator ?? '' }) }}</p>
 
-    <section v-if="runway.current" :aria-label="t('apt.sum.label')" class="summary">
+    <section v-if="runway.current && !runway.editingLibrary" :aria-label="t('apt.sum.label')" class="summary">
       <h3>{{ runway.current.record.runway.aerodrome }}<span v-if="runway.current.record.runway.airportName && runway.current.record.runway.airportName !== runway.current.record.runway.aerodrome"> ({{ runway.current.record.runway.airportName }})</span> — {{ t('apt.sum.runway', { designator: runway.current.record.runway.designator }) }}</h3>
       <p class="provenance">{{ t('apt.sum.provenance', { time: savedAt }) }}</p>
       <dl>
@@ -515,6 +536,7 @@ if (!runway.loaded) runway.load()
         <div><dt>{{ t('apt.sum.effective') }}</dt><dd>{{ runway.current.record.runway.effectiveDate || t('apt.unknown') }}</dd></div>
         <div><dt>{{ t('apt.sum.expiry') }}</dt><dd>{{ runway.current.record.runway.expiryDate || t('apt.unknown') }}</dd></div>
         <div v-if="runway.current.record.runway.heading"><dt>{{ t('apt.sum.heading') }} <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('heading')" :disabled="!runway.canToggleFields" @click="runway.toggleField('heading')">{{ runway.isFieldVerified('heading') ? t('apt.verified') : t('apt.unverified') }}<span class="sr-only"> {{ t('apt.sum.heading') }}</span></button></dt><dd>{{ show(runway.current.record.runway.heading) }}°</dd></div>
+        <div><dt>{{ t('apt.sum.variation') }}</dt><dd>{{ runway.current.record.runway.magneticVariation ? t('apt.sum.variationValue', { degrees: show(runway.current.record.runway.magneticVariation.degrees), direction: runway.current.record.runway.magneticVariation.direction }) : t('apt.sum.notStated') }}</dd></div>
         <div><dt>TORA <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('tora')" :disabled="!runway.canToggleFields" @click="runway.toggleField('tora')">{{ runway.isFieldVerified('tora') ? t('apt.verified') : t('apt.unverified') }}<span class="sr-only"> TORA</span></button></dt><dd>{{ show(runway.current.record.runway.tora.value) }} {{ runway.current.record.runway.tora.unit }}
           <span class="normalized">({{ `${show(runway.current.display.toraM)} m` }})</span></dd></div>
         <div><dt>LDA <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('lda')" :disabled="!runway.canToggleFields" @click="runway.toggleField('lda')">{{ runway.isFieldVerified('lda') ? t('apt.verified') : t('apt.unverified') }}<span class="sr-only"> LDA</span></button></dt><dd>{{ show(runway.current.record.runway.lda.value) }} {{ runway.current.record.runway.lda.unit }}
@@ -526,6 +548,7 @@ if (!runway.loaded) runway.load()
         <div><dt>{{ t('apt.elevation') }} <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('fieldElevation')" :disabled="!runway.canToggleFields" @click="runway.toggleField('fieldElevation')">{{ runway.isFieldVerified('fieldElevation') ? t('apt.verified') : t('apt.unverified') }}<span class="sr-only"> {{ t('apt.elevation') }}</span></button></dt><dd>{{ show(runway.current.record.runway.fieldElevation.value) }} {{ runway.current.record.runway.fieldElevation.unit }}
           <span class="normalized">({{ runway.current.record.runway.fieldElevation.unit === 'ft' ? `${show(runway.current.display.fieldElevationM)} m` : `${show(runway.current.display.fieldElevationFt)} ft` }})</span></dd></div>
         <div><dt>{{ t('apt.sum.surface') }} <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('surface')" :disabled="!runway.canToggleFields" @click="runway.toggleField('surface')">{{ runway.isFieldVerified('surface') ? t('apt.verified') : t('apt.unverified') }}<span class="sr-only"> {{ t('apt.sum.surface') }}</span></button></dt><dd>{{ surfaceTypeLabels[runway.current.record.runway.surface.type] }} · {{ conditionLabel }}<span v-if="runway.current.record.runway.surface.snowType"> · {{ t(runway.current.record.runway.surface.snowType === 'powder' ? 'apt.sum.snowPowder' : 'apt.sum.snowNormal') }}</span><span v-if="runway.current.record.runway.surface.dampConfirmed"> · {{ t('apt.sum.damp') }}</span><span v-if="runway.current.record.runway.surface.depthCm !== undefined"> · {{ t('apt.sum.depth', { depth: show(runway.current.record.runway.surface.depthCm) }) }}</span><span v-if="runway.current.record.weatherSurface"> · {{ runway.current.record.weatherSurface.source ?? 'METAR' }}{{ runway.current.record.weatherSurface.source === 'manual METAR' ? '' : ' via wxdecoder.com' }} {{ runway.current.record.weatherSurface.station }} · {{ runway.current.record.weatherSurface.time }} <span v-if="runway.current.record.weatherSurface.source === 'TAF'"> · {{ t('apt.wx.valid', { from: runway.current.record.weatherSurface.validFrom ?? '', to: runway.current.record.weatherSurface.validTo ?? '' }) }}</span> {{ t('apt.sum.wxTail') }}</span></dd></div>
+
       </dl>
       <p role="status" data-testid="runway-verification">
         <strong>{{ t('apt.ver.label') }}</strong>

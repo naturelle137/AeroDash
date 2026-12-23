@@ -28,11 +28,19 @@ describe('aerodrome summary', () => {
     const noHeading = { ...record, runway: { ...record.runway, heading: undefined } }
     expect(summarizeAerodrome(noHeading, { ...empty, wind: { windDirection: '270', windSpeed: '10', unit: 'kt', gustSpeed: '' } }).wind.text).toContain('Declare the heading of runway 27')
   })
-  it('reuses the conservative wind derivation: worst case without a stated reference, exact with matching true references', () => {
+  it('names the missing variation for an unstated reference and derives exactly once both references are stated', () => {
     const wind = { windDirection: '270', windSpeed: '10', unit: 'kt', gustSpeed: '' }
     const unstated = summarizeAerodrome(record, { ...empty, wind })
-    expect(unstated.wind.text).toContain('worst case over ±180°')
-    const stated = summarizeAerodrome(record, { ...empty, wind }, { windRetrieved: true, runwayReference: 'true' })
+    expect(unstated.wind).toEqual({ status: 'missing', text: 'missing: magnetic variation of TEST', field: 'magnetic-variation' })
+    expect(unstated.wind.text).not.toContain('180')
+    const bounded = summarizeAerodrome({ ...record, runway: { ...record.runway, magneticVariation: { degrees: 5, direction: 'E' } } }, { ...empty, wind })
+    expect(bounded.wind.text).toContain('bounded by variation ±5°')
+    const stated = summarizeAerodrome({ ...record, runway: { ...record.runway, headingReference: 'true' } }, { ...empty, wind }, { windReference: 'true' })
     expect(stated.wind).toEqual({ status: 'ready', text: 'headwind 10 kt, crosswind 0 kt' })
+  })
+  it('names a tailwind', () => {
+    const wind = { windDirection: '090', windSpeed: '10', unit: 'kt', gustSpeed: '' }
+    const summary = summarizeAerodrome({ ...record, runway: { ...record.runway, headingReference: 'true' } }, { ...empty, wind }, { windReference: 'true' })
+    expect(summary.wind.text).toContain('tailwind 10 kt')
   })
 })

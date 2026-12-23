@@ -17,7 +17,7 @@ import { resolveWind } from '@/core/logic/weather-inputs'
 import { numericInputCode, type InputValidationCode } from '@/core/logic/input-validation-code'
 import { useValidationNotification, type RejectedField } from '@/shared/composables/useValidationNotification'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
-import { computeWindComponents, convertWindSpeedText, windComponentsInUnit, WIND_SPEED_UNITS, type WindReference, type VariationDirection, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
+import { computeWindComponents, correctionWindComponents, convertWindSpeedText, runwayWindReferences, windComponentsInUnit, WIND_SPEED_UNITS, type WindReference, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
 
 const { t, n } = useI18n()
 const units = useLoadedUnitPreferences()
@@ -41,30 +41,33 @@ const wind = computed(() => {
 })
 // Retrieved METAR, TAF and model wind is true; a manual wind has only the reference the pilot declares.
 const retrieved = computed(() => wind.value.source === 'metar' || (wind.value.source === 'weather' && weather.windFieldSource('windDirection') !== null))
-const windReference = computed(() => (retrieved.value ? 'true' : input.value.windReference ?? 'not-stated') as WindReference)
-const runwayReference = computed(() => input.value.runwayReference ?? 'not-stated')
+// The reference of a typed wind is the pilot's choice for this aerodrome, kept with the flight.
+const windReference = computed(() => (retrieved.value ? 'true' : weather.windReference) as WindReference)
+const saved = computed(() => runwayStore.current?.record.runway)
+// Reference and variation belong to the saved runway; a heading typed here has no stated reference.
+const stored = computed(() => runwayWindReferences(saved.value ?? {}))
+const runwayReference = computed<WindReference>(() => input.value.runwayHeading.trim() ? 'not-stated' : stored.value.runwayReference ?? 'not-stated')
 const effective = computed<WindComponentInput>(() => ({
   ...wind.value.value,
   runwayHeading: input.value.runwayHeading.trim() ? input.value.runwayHeading : runwayHeading.value?.text ?? '',
   runwayReference: runwayReference.value,
   windReference: windReference.value,
-  variation: input.value.variation ?? '',
-  variationDirection: input.value.variationDirection,
+  variation: stored.value.variation,
+  variationDirection: stored.value.variationDirection,
 }))
+// Needed unless both references are stated and equal.
 const needsVariation = computed(() => runwayReference.value === 'not-stated' || windReference.value === 'not-stated' || runwayReference.value !== windReference.value)
+const variationMissing = computed(() => needsVariation.value && !saved.value?.magneticVariation && !!saved.value)
 // Heading or references that shape the components stay visible; only an untouched, blank set is folded away.
-const referencesActive = computed(() => !!(input.value.runwayHeading.trim() || runwayHeading.value || input.value.runwayReference !== 'not-stated' || input.value.windReference !== 'not-stated'
-  || errors.value.variation))
+const referencesActive = computed(() => !!(input.value.runwayHeading.trim() || runwayHeading.value || weather.windReference !== 'not-stated'))
 // Flight Prep folds this panel away until a wind, a pilot entry or a notice exists; the standalone page keeps it open.
 const folded = computed(() => !!props.weatherOnPage)
-const windPresent = computed(() => wind.value.source !== 'none' || overridden.value || !!(input.value.runwayHeading.trim() || input.value.runwayReference !== 'not-stated' || input.value.windReference !== 'not-stated')
+const windPresent = computed(() => wind.value.source !== 'none' || overridden.value || !!(input.value.runwayHeading.trim() || weather.windReference !== 'not-stated')
   || notifications.value.length > 0 || Object.keys(errors.value).length > 0 || gustResult.value?.status === 'invalid')
 const reference = computed(() => result.value.status === 'valid' ? result.value.reference : null)
 const referenceLower = (ref: 'true' | 'magnetic') => t(ref === 'true' ? 'perf.wind.refTrueLower' : 'perf.wind.refMagneticLower')
 const referenceLabel = (ref: WindReference) => t(ref === 'true' ? 'perf.wind.refTrue' : ref === 'magnetic' ? 'perf.wind.refMagnetic' : 'perf.wind.refNotStated')
-const windReferenceModel = computed({ get: () => windReference.value, set: (value: WindReference) => { input.value.windReference = value } })
-const runwayReferenceModel = computed({ get: () => runwayReference.value, set: (value: WindReference) => { input.value.runwayReference = value } })
-const directionModel = computed({ get: () => input.value.variationDirection ?? '', set: (value: string) => { input.value.variationDirection = value === '' ? undefined : value as VariationDirection } })
+const windReferenceModel = computed({ get: () => windReference.value, set: (value: WindReference) => { weather.windReference = value } })
 const provenance = computed(() => {
   if (wind.value.source === 'manual') return t('perf.wind.provManual')
   if (wind.value.source === 'metar') return t('perf.prov.metar', { station: weather.currentMetarWind!.station, time: weather.currentMetarWind!.time })
@@ -85,8 +88,10 @@ const displayUnit = computed(() => units.preferences.windSpeed === 'kt' ? undefi
 const shown = computed(() => result.value.status === 'valid' ? windComponentsInUnit(result.value, displayUnit.value ?? result.value.unit) : null)
 const gustShown = computed(() => gustResult.value?.status === 'valid' ? windComponentsInUnit(gustResult.value, displayUnit.value ?? gustResult.value.unit) : null)
 const gustSource = computed<'pilot' | 'retrieved'>(() => !input.value.gustSpeed?.trim() && (wind.value.source === 'metar' || (wind.value.source === 'weather' && !!weather.windFieldSource('gustSpeed'))) && effective.value.gustSpeed?.trim() ? 'retrieved' : 'pilot')
-const notifications = computed(() => compareWindLimits(effective.value, props.windLimits, gustSource.value, displayUnit.value))
-const notChecked = computed(() => windLimitsNotChecked(effective.value, props.windLimits))
+const conservative = computed(() => correctionWindComponents(effective.value))
+const uncertain = computed(() => conservative.value.status === 'missing-variation' || (conservative.value.status === 'valid' && conservative.value.bounded))
+const notifications = computed(() => uncertain.value ? [] : compareWindLimits(effective.value, props.windLimits, gustSource.value, displayUnit.value))
+const notChecked = computed(() => uncertain.value && props.windLimits?.length ? 'Wind limits are not checked while the reference is uncertain.' : windLimitsNotChecked(effective.value, props.windLimits))
 const input = defineModel<WindComponentInput>({ default: () => reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' }) })
 // The saved preference sets only the unit of an empty wind entry; typed text converts through the selector.
 const entryEmpty = () => !input.value.windSpeed.trim() && !input.value.gustSpeed?.trim()
@@ -101,14 +106,14 @@ function limitKeyed(message: string): Pick<Notification, 'messageKey' | 'params'
 watch(notifications, list => shared.replace('wind', list.map(({ id, severity, message }) => ({ id, severity: severity as Notification['severity'], message, ...limitKeyed(message), context: 'Wind.Limits', persistent: false, dismissible: true }))), { immediate: true, flush: 'sync' })
 onScopeDispose(() => shared.clear('wind'))
 // A heading typed for one runway must not silently apply to another selected runway.
-watch(() => runwayStore.current?.record.runway && [runwayStore.current.record.runway.aerodrome, runwayStore.current.record.runway.designator, runwayStore.current.record.runway.heading], () => { input.value.runwayHeading = ''; input.value.runwayReference = 'not-stated' }, { flush: 'sync' })
+watch(() => runwayStore.current?.record.runway && [runwayStore.current.record.runway.aerodrome, runwayStore.current.record.runway.designator, runwayStore.current.record.runway.heading], () => { input.value.runwayHeading = '' }, { flush: 'sync' })
 watch(() => [input.value.windDirection, input.value.windSpeed, input.value.unit], () => { input.value.gustSpeed = '' }, { flush: 'sync' })
 watch([() => wind.value.source, () => wind.value.value.windDirection, () => wind.value.value.windSpeed, () => wind.value.value.unit], () => { input.value.gustSpeed = '' }, { flush: 'sync' })
 const gustResult = computed(() => effective.value.gustSpeed?.trim() ? computeWindComponents({ ...effective.value, windSpeed: effective.value.gustSpeed ?? '' }) : null)
 // Computed, so results recompute or clear synchronously with every edit.
 const result = computed(() => computeWindComponents(effective.value))
 // Reported from the comparison inputs themselves: input errors can be suppressed or never raised.
-watch(() => result.value.status === 'valid' && gustResult.value?.status !== 'invalid', complete => emit('compared', complete), { immediate: true, flush: 'sync' })
+watch(() => result.value.status === 'valid' && !uncertain.value && gustResult.value?.status !== 'invalid', complete => emit('compared', complete), { immediate: true, flush: 'sync' })
 const overridden = computed(() => [input.value.windDirection, input.value.windSpeed, input.value.gustSpeed].some(text => !!text?.trim()))
 const usedWind = computed(() => {
   const { windDirection, windSpeed, unit, gustSpeed } = effective.value
@@ -159,30 +164,19 @@ const abs = (value: number) => localiseDecimal(Math.abs(value).toFixed(1))
           :placeholder="runwayHeading?.text ?? ''" :aria-invalid="!!errors.runwayHeading" :aria-describedby="describedBy('runwayHeading')" />
         <p v-if="runwayHeading && !input.runwayHeading.trim()" class="hint">{{ t('perf.wind.headingHint', { heading: runwayHeading.text, label: runwayHeading.label }) }}</p>
         <p v-if="errors.runwayHeading" id="wind-runwayHeading-error" class="field-error">{{ localizeCoreText(errors.runwayHeading) }}</p>
-        <div class="help-head"><label for="wind-runway-reference">{{ t('perf.wind.runwayRef') }}</label> <InfoPopover term="windReference" /></div>
-        <select id="wind-runway-reference" v-model="runwayReferenceModel">
-          <option v-for="ref in (['not-stated', 'magnetic', 'true'] as const)" :key="ref" :value="ref">{{ referenceLabel(ref) }}</option>
-        </select>
+        <p v-if="saved && !input.runwayHeading.trim()" class="hint" id="wind-runway-stored">{{ t('perf.wind.storedRefs', { reference: saved.headingReference ? referenceLower(saved.headingReference) : t('perf.wind.notStatedLower'), variation: saved.magneticVariation ? `${plain(saved.magneticVariation.degrees)}° ${saved.magneticVariation.direction}` : t('perf.wind.notStatedLower'), label: runwayHeading?.label ?? '' }) }}</p>
+        <p v-else-if="input.runwayHeading.trim()" class="hint">{{ t('perf.wind.typedNoRef') }}</p>
       </div>
-      <div class="field">
+      <div v-if="!weatherOnPage || wind.source === 'manual'" class="field">
         <div class="help-head"><label for="wind-reference">{{ t('perf.wind.windRef') }}</label> <InfoPopover term="windReference" /></div>
         <select id="wind-reference" v-model="windReferenceModel" :disabled="retrieved">
           <option v-for="ref in (['not-stated', 'magnetic', 'true'] as const)" :key="ref" :value="ref">{{ referenceLabel(ref) }}</option>
         </select>
         <p v-if="retrieved" class="hint">{{ t('perf.wind.trueHint') }}</p>
       </div>
-      <div v-if="needsVariation" class="field">
-        <div class="help-head"><label for="wind-variation">{{ t('perf.wind.variation') }}</label> <InfoPopover term="magneticVariation" /></div>
-        <p class="hint">{{ t('perf.wind.variationHint') }}</p>
-        <input id="wind-variation" v-model="input.variation" type="text" inputmode="decimal" autocomplete="off" :aria-invalid="!!errors.variation" :aria-describedby="errors.variation ? 'wind-variation-error' : undefined" />
-        <div class="help-head"><label for="wind-variation-direction">{{ t('perf.wind.variationDirection') }}</label> <InfoPopover term="variationDirection" /></div>
-        <select id="wind-variation-direction" v-model="directionModel">
-          <option value="">{{ t('perf.wind.selectEW') }}</option>
-          <option value="E">{{ t('perf.wind.east') }}</option>
-          <option value="W">{{ t('perf.wind.west') }}</option>
-        </select>
-        <p v-if="errors.variation" id="wind-variation-error" class="field-error">{{ localizeCoreText(errors.variation) }}</p>
-      </div>
+      <p v-if="variationMissing" class="field-error" id="wind-variation-missing" role="alert">
+        <WeatherLink target="manual-runway-variation">{{ t('perf.wind.missingVariation', { aerodrome: saved!.aerodrome }) }}</WeatherLink>
+      </p>
     </div>
     </AdvancedSection>
     <div class="used-wind">
@@ -225,7 +219,11 @@ const abs = (value: number) => localiseDecimal(Math.abs(value).toFixed(1))
     </AdvancedSection>
     <div role="status" :aria-label="t('perf.wind.componentsLabel')" class="result">
       <p v-if="notChecked && !folded" class="advisory" data-advisory="wind-limits-not-checked"><strong>{{ t('perf.wind.limitsNotChecked') }}</strong> {{ localizeCoreText(notChecked) }}. {{ localizeCoreText(WIND_LIMITS_NOT_CHECKED_NOTE) }}</p>
-      <template v-if="result.status === 'valid'">
+      <template v-if="result.status === 'valid' && uncertain">
+        <p v-if="conservative.status === 'missing-variation'">{{ t('perf.wind.missingVariation', { aerodrome: saved?.aerodrome ?? t('perf.wind.theAerodrome') }) }}</p>
+        <p v-else-if="conservative.status === 'valid'">{{ t('perf.wind.conservative', { kind: conservative.headwind >= 0 ? t('perf.wind.headwindLower') : t('perf.wind.tailwindWord'), head: plain(Math.abs(conservative.headwind)), cross: plain(conservative.crosswind) }) }}</p>
+      </template>
+      <template v-else-if="result.status === 'valid'">
         <p v-if="Number(effective.windSpeed.replace(',', '.')) === 0">{{ t('perf.wind.calm', { unit: result.unit }) }}</p>
         <InfoPopover v-if="shown" term="windComponentResult" />
         <dl v-if="shown">

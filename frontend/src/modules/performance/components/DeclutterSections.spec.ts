@@ -2,6 +2,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
+import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import ManualWindComponentPanel from './ManualWindComponentPanel.vue'
 
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
@@ -26,13 +27,14 @@ describe('wind references section', () => {
   it('opens when a reference is declared', async () => {
     const view = panel()
     ;(view.get('details.advanced-section').element as HTMLDetailsElement).open = true
-    await view.get('#wind-reference').setValue('magnetic')
+    useWeatherInputsStore().windReference = 'magnetic'
+    await view.vm.$nextTick()
     expect(view.get('details.advanced-section summary').text()).toContain('· active')
   })
 })
 
 describe('runway optional sections', () => {
-  const NAME = 'Airport name and bearing'
+  const NAME = 'Airport name, bearing and variation'
   const ELEVATION = 'Field elevation (optional)'
 
   it('start closed when blank', () => {

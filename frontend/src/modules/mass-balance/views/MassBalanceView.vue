@@ -76,7 +76,7 @@ import ForecastSelection from '@/modules/weather/components/ForecastSelection.vu
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import UndoToast from '@/shared/components/UndoToast.vue'
 import NewPreparationAction from '@/shared/components/NewPreparationAction.vue'
-import { computeWindComponents, type WindComponentInput } from '@/core/logic/wind-components'
+import { computeWindComponents, correctionWindComponents, runwayWindReferences, type WindComponentInput } from '@/core/logic/wind-components'
 import FlightPrepPerformance from '@/modules/performance/components/FlightPrepPerformance.vue'
 import { usePerformanceStep, type PerformanceStepContext } from '@/modules/performance/composables/performance-step'
 import { flightPrepMassSources } from '@/modules/performance/services/flight-prep-masses'
@@ -880,14 +880,8 @@ const componentWind = computed(() => {
   const metar = weatherInputs.currentMetarWind
   const fallback = entered.source === 'none' && metar && runway?.icao === metar.station ? metar : null
   const retrieved = fallback !== null || (entered.source === 'weather' && weatherInputs.windFieldSource('windDirection') !== null)
-  return { runway, entered, metar, fallback, windReference: retrieved ? 'true' as const : windInput.value.windReference ?? 'not-stated' }
+  return { runway, entered, metar, fallback, windReference: retrieved ? 'true' as const : weatherInputs.windReference }
 })
-/** The wind panel applies the typed variation only between two declared, differing references. */
-const variationApplies = computed(() => {
-  const references = [windInput.value.runwayReference ?? 'not-stated', componentWind.value.windReference]
-  return !references.includes('not-stated') && references[0] !== references[1]
-})
-
 // Save and Export proceed only after the pilot acknowledges CRIT-UI-001 for unverified data.
 const pendingExport = ref<{ run: () => void; label: string } | null>(null)
 const pilotEntries = computed(() => unverifiedEntries({
@@ -904,7 +898,8 @@ const pilotEntries = computed(() => unverifiedEntries({
   },
   obstacle: performanceStep.obstacle,
   runwayObstacles: performanceStep.runwayObstacles.value.map(item => ({ row: item.label, description: item.description, height: item.raw.height, distance: item.raw.distance })),
-  wind: { runwayHeading: windInput.value.runwayHeading, variation: variationApplies.value ? windInput.value.variation ?? '' : '', variationDirection: windInput.value.variationDirection },
+  // The variation is saved with the runway, which the runway entry of this gate already covers.
+  wind: { runwayHeading: windInput.value.runwayHeading, variation: '' },
   fuel: isElectric.value ? null : {
     method: fuelPlanning.method.value,
     directTripFuel: fuelPlanning.directTripFuel.value,
@@ -1197,7 +1192,8 @@ function startNewPreparation(): () => Promise<void> {
 const effectiveWind = computed(() => {
   const resolved = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
   const retrieved = resolved.source === 'weather' && weatherInputs.windFieldSource('windDirection') !== null
-  return { runwayHeading: windInput.value.runwayHeading, ...resolved.value, runwayReference: windInput.value.runwayReference ?? 'not-stated', windReference: retrieved ? 'true' as const : windInput.value.windReference ?? 'not-stated', variation: windInput.value.variation ?? '', ...(windInput.value.variationDirection ? { variationDirection: windInput.value.variationDirection } : {}) }
+  const stored = runwayWindReferences(runwayStore.current?.record.runway ?? {})
+  return { runwayHeading: windInput.value.runwayHeading, ...resolved.value, ...stored, runwayReference: windInput.value.runwayHeading.trim() ? 'not-stated' as const : stored.runwayReference ?? 'not-stated', windReference: retrieved ? 'true' as const : weatherInputs.windReference }
 })
 
 function exportFlightPreparation(): void {
@@ -1229,14 +1225,18 @@ const printSource = computed(() => {
   // A pilot-typed gust always wins; otherwise a gust is retrieved exactly when its wind is.
   const gustSource: 'pilot' | 'retrieved' = !windInput.value.gustSpeed?.trim() && (fallback !== null || (entered.source === 'weather' && !!weatherInputs.windFieldSource('gustSpeed'))) ? 'retrieved' : 'pilot'
   const input: WindComponentInput = { ...wind, runwayHeading: windInput.value.runwayHeading.trim() || (runway?.heading === undefined ? '' : String(runway.heading)),
-    runwayReference: windInput.value.runwayReference ?? 'not-stated', windReference, variation: windInput.value.variation ?? '', variationDirection: windInput.value.variationDirection }
+    ...runwayWindReferences(runway ?? {}), runwayReference: windInput.value.runwayHeading.trim() ? 'not-stated' : runwayWindReferences(runway ?? {}).runwayReference, windReference }
+  const correction = correctionWindComponents(input)
+  const windResult = correction.status === 'missing-variation' || (correction.status === 'valid' && correction.bounded)
+    ? { status: 'invalid' as const, errors: { variation: 'Wind reference is uncertain; check magnetic variation.' } }
+    : computeWindComponents(input)
   const windSource = fallback ? `METAR ${fallback.station} via wxdecoder.com, observed ${fallback.time}` : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? 'Manual Weather entry; time unavailable' : entered.source === 'manual' ? 'Manual Performance entry; time unavailable' : 'Unavailable'
   const temperature = performanceStep.temperatureResolved.value.value.trim()
   const qnh = performanceStep.pa.effectiveDraft.value
   const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'
   const copiedWind = entered.source === 'weather' && !!weatherInputs.sourceOf('wind')
   return { ...mbSource.value, decision: decisionBlocks.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
-    wind: { input, result: computeWindComponents(input), gustSource },
+    wind: { input, result: windResult, gustSource },
     pilotEntries: pilotEntries.value,
     reports: { metar: weatherInputs.metarReport, taf: weatherInputs.tafReport },
     weather: [

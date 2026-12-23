@@ -1,8 +1,8 @@
 /**
  * Runway wind components from explicit, pilot-entered values — P1.
  *
- * Direction and heading each carry a declared reference. The advisory display
- * converts only with a pilot-entered variation; correction bounds are separate.
+ * Direction and heading each carry a declared reference. Both are converted with the
+ * variation stored for the aerodrome; an unstated reference is bounded by that variation.
  */
 import { MPH_TO_KT } from './unit-conversion-constants'
 
@@ -166,11 +166,13 @@ export function windComponentsInUnit(result: Extract<WindComponentResult, { stat
   return { unit, headwind: floorTenth(result.exact.headwind * factor), crosswind: ceilTenth(result.exact.crosswind * factor) }
 }
 
-/** Conservative components for corrections, in knots. An unknown reference has a
- * full-circle bound; it is a bound, not an assumed local magnetic variation. */
-export function correctionWindComponents(input: WindComponentInput):
+/** Components for corrections, in knots. Exact when both references are stated; an unstated one is bounded by the stored variation, and without a variation nothing is derived. */
+export type CorrectionWind =
   | { status: 'unavailable' }
-  | { status: 'valid'; headwind: number; crosswind: number; worstCase: boolean; bound: number } {
+  | { status: 'missing-variation' }
+  | { status: 'valid'; headwind: number; crosswind: number; bounded: boolean; bound: number }
+
+export function correctionWindComponents(input: WindComponentInput): CorrectionWind {
   if (!input || (input.gustSpeed !== undefined && typeof input.gustSpeed !== 'string')) return { status: 'unavailable' }
   const mean = computeWindComponents(input)
   if (mean.status !== 'valid') return { status: 'unavailable' }
@@ -180,11 +182,24 @@ export function correctionWindComponents(input: WindComponentInput):
   const gust = input.gustSpeed?.trim() ? parse(input.gustSpeed)! : speed
   if (gust > 0 && !input.windDirection.trim()) return { status: 'unavailable' }
   const factor = knotsPerUnit(mean.unit)
-  const different = input.runwayReference !== input.windReference || !input.runwayReference || input.runwayReference === 'not-stated'
-  const variation = input.variation?.trim() ? parse(input.variation) : undefined
-  if (different && input.variation?.trim() && (variation === undefined || variation < 0 || variation > 180)) return { status: 'unavailable' }
-  const bound = different ? variation ?? 180 : 0
-  const center = (parse(input.windDirection) ?? 0) - parse(input.runwayHeading)!
+  if (gust === 0) return { status: 'valid', headwind: 0, crosswind: 0, bounded: false, bound: 0 }
+  const runway = input.runwayReference ?? 'not-stated'
+  const wind = input.windReference ?? 'not-stated'
+  const known = runway !== 'not-stated' && wind !== 'not-stated'
+  const variationText = input.variation?.trim()
+  const variation = variationText ? parse(variationText) : undefined
+  if (variationText && (variation === undefined || variation < 0 || variation > 180)) return { status: 'unavailable' }
+  let direction = parse(input.windDirection) ?? 0
+  let bound = 0
+  if (!known || runway !== wind) {
+    if (variation === undefined) return { status: 'missing-variation' }
+    if (known) {
+      const converted = reconcileReferences(input, direction)
+      if (converted.reference.status !== 'converted') return { status: 'missing-variation' }
+      direction = converted.direction!
+    } else bound = variation
+  }
+  const center = direction - parse(input.runwayHeading)!
   const low = center - bound
   const high = center + bound
   const angles = [low, high]
@@ -192,5 +207,20 @@ export function correctionWindComponents(input: WindComponentInput):
   const radians = angles.map(angle => angle * Math.PI / 180)
   const head = Math.min(...radians.map(angle => { const c = Math.cos(angle); return (c < 0 ? gust : speed) * c }))
   const cross = Math.max(...radians.map(angle => gust * Math.abs(Math.sin(angle))))
-  return { status: 'valid', headwind: floorTenth(head * factor), crosswind: ceilTenth(cross * factor), worstCase: different, bound }
+  return { status: 'valid', headwind: floorTenth(head * factor), crosswind: ceilTenth(cross * factor), bounded: bound > 0, bound }
+}
+
+/** Reference and variation fields of a wind input, taken from the values stored with the saved runway. */
+export function runwayWindReferences(runway: { headingReference?: 'true' | 'magnetic'; magneticVariation?: { degrees: number; direction: VariationDirection } }):
+  Pick<WindComponentInput, 'runwayReference' | 'variation' | 'variationDirection'> {
+  return {
+    runwayReference: runway.headingReference ?? 'not-stated',
+    variation: runway.magneticVariation ? String(runway.magneticVariation.degrees) : '',
+    ...(runway.magneticVariation ? { variationDirection: runway.magneticVariation.direction } : {}),
+  }
+}
+
+/** Names the stored value a wind component is missing; shown wherever the component would be. */
+export function missingVariationText(aerodrome: string): string {
+  return `missing: magnetic variation of ${aerodrome}`
 }

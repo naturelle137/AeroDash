@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import {
   EMPTY_MANUAL_RUNWAY_DRAFT,
+  createManualRunwayRecord,
+  hasManualRunwayDraftContent,
   normalizeIcaoInput,
   SURFACE_CONDITIONS,
   draftFromManualRunway,
@@ -33,6 +35,7 @@ import { applyPreferredUnit, convertOnLengthUnitChange } from '@/modules/airport
 export const useManualRunwayStore = defineStore('manualRunway', () => {
   const draft = reactive<ManualRunwayDraft>({ ...EMPTY_MANUAL_RUNWAY_DRAFT, obstacles: [] })
   const saved = ref<ManualRunwayRecord | null>(null)
+  const editingLibrary = ref<ManualRunwayRecord | null>(null)
   const recent = ref<ManualRunwayRecord[]>([])
   const recentError = ref(false)
   const storageError = ref<string | null>(null)
@@ -133,7 +136,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return false
   }
   /** Only a saved record identical to the current, valid form is a current declaration. */
-  const NUMERIC_FIELDS = new Set<string>(['heading', 'tora', 'lda', 'toda', 'asda', 'slope', 'fieldElevation', 'surfaceDepthCm'])
+  const NUMERIC_FIELDS = new Set<string>(['heading', 'variation', 'tora', 'lda', 'toda', 'asda', 'slope', 'fieldElevation', 'surfaceDepthCm'])
   // Mirrors the inline messages: nothing is reported before the first save attempt.
   const OBSTACLE_NUMERIC = new Set(['height', 'distance'])
   useValidationNotification('runwayInput', 'Runway.Validation', () => !showErrors.value ? [] : [...Object.keys(errors.value).map((field) => ({
@@ -148,23 +151,23 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     }) : []
   })])
   const current = computed(() => {
-    if (!saved.value || validation.value.status !== 'valid') return null
-    if (!sameManualRunway(saved.value.runway, validation.value.runway)) return null
+    if (!saved.value) return null
+    if (!editingLibrary.value && (validation.value.status !== 'valid' || !sameManualRunway(saved.value.runway, validation.value.runway))) return null
     const normalized = normalizeManualRunway(saved.value.runway)
     return normalized ? { record: saved.value, display: formatNormalizedManualRunway(normalized) } : null
   })
   const hasUnsavedChanges = computed(() => saved.value !== null && current.value === null)
   /** Verification applies to the current declaration only and ends with its declared expiry date. */
   const verification = computed(() => current.value ? runwayVerification(current.value.record, today.value) : { state: 'unverified' as const })
-  const canVerify = computed(() => !massBalance.isDemoActive && !storageError.value && !!current.value && canVerifyRunway(current.value.record, today.value))
+  const canVerify = computed(() => !editingLibrary.value && !massBalance.isDemoActive && !storageError.value && !!current.value && canVerifyRunway(current.value.record, today.value))
   const draftFields: Record<RunwayVerifyField, (keyof ManualRunwayDraft)[]> = {
     tora: ['tora', 'toraUnit'], lda: ['lda', 'ldaUnit'], toda: ['toda', 'todaUnit'], asda: ['asda', 'asdaUnit'],
-    heading: ['heading'], slope: ['slope', 'slopeDirection'], fieldElevation: ['fieldElevation', 'fieldElevationUnit'],
+    heading: ['heading', 'headingReference', 'variation', 'variationDirection'], slope: ['slope', 'slopeDirection'], fieldElevation: ['fieldElevation', 'fieldElevationUnit'],
     surface: ['surfaceType', 'surfaceCondition', 'surfaceDepthCm', 'snowType', 'surfaceDampConfirmed'],
   }
   for (const [field, keys] of Object.entries(draftFields) as [RunwayVerifyField, (keyof ManualRunwayDraft)[]][]) {
     watch(() => keys.map(key => draft[key]), () => {
-      if (filling || massBalance.isDemoActive || !saved.value?.verifiedFields?.[field]) return
+      if (filling || editingLibrary.value || massBalance.isDemoActive || !saved.value?.verifiedFields?.[field]) return
       const verifiedFields = { ...saved.value.verifiedFields }
       delete verifiedFields[field]
       saved.value = { ...saved.value, verifiedFields }
@@ -174,7 +177,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   }
   for (const key of ['icao', 'noIcao', 'airportName', 'designator', 'source', 'effectiveDate', 'expiryDate'] as const) {
     watch(() => draft[key], () => {
-      if (filling || massBalance.isDemoActive || !saved.value?.verifiedFields) return
+      if (filling || editingLibrary.value || massBalance.isDemoActive || !saved.value?.verifiedFields) return
       saved.value = { ...saved.value, verifiedFields: {} }
       const written = saveManualRunway(saved.value.runway, new Date(saved.value.savedAt), saved.value.weatherSurface, {})
       if (written.status === 'error') { storageError.value = written.message; verifyError.value = written.message }
@@ -218,6 +221,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   }
 
   function load(): void {
+    editingLibrary.value = null
     const result = loadManualRunway()
     const history = loadRecentAirports()
     recent.value = history ?? []
@@ -251,6 +255,21 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
       notice.value = null
       return false
     }
+    if (editingLibrary.value) {
+      const original = editingLibrary.value.runway
+      if (result.runway.aerodrome !== original.aerodrome || result.runway.designator !== original.designator) {
+        notice.value = 'Keep the aerodrome and runway designator when editing a saved runway.'
+        return false
+      }
+      const history = saveRecentAirport(createManualRunwayRecord(result.runway, now))
+      if (!history) { recentError.value = true; notice.value = 'The saved runway could not be updated.'; return false }
+      recent.value = history
+      editingLibrary.value = null
+      fill(saved.value ? draftFromManualRunway(saved.value.runway) : { ...EMPTY_MANUAL_RUNWAY_DRAFT, obstacles: [] })
+      showErrors.value = false
+      notice.value = 'Saved runway updated on this device; departure is unchanged.'
+      return true
+    }
     const previous = saved.value
     const provenance = weatherSurface.value ?? (!pilotSurfaceChoice && previous?.runway.icao === result.runway.icao && previous?.runway.aerodrome === result.runway.aerodrome && previous.runway.surface.type === result.runway.surface.type && previous.runway.surface.condition === result.runway.surface.condition ? previous.weatherSurface : undefined)
     const written = saveManualRunway(result.runway, now, provenance, previous?.verifiedFields)
@@ -270,6 +289,23 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return true
   }
 
+  function editLibrary(record: ManualRunwayRecord): boolean {
+    if (massBalance.isDemoActive || editingLibrary.value || hasUnsavedChanges.value || (!saved.value && hasManualRunwayDraftContent(draft))) {
+      notice.value = 'Save or discard the current runway edits before editing another runway.'
+      return false
+    }
+    if (saved.value && sameManualRunway(saved.value.runway, record.runway)) return true
+    editingLibrary.value = record
+    fill(draftFromManualRunway(record.runway))
+    notice.value = null
+    return true
+  }
+  function cancelLibraryEdit(): void {
+    editingLibrary.value = null
+    fill(saved.value ? draftFromManualRunway(saved.value.runway) : { ...EMPTY_MANUAL_RUNWAY_DRAFT, obstacles: [] })
+    showErrors.value = false
+  }
+
   /** Records the pilot's confirmation of the saved declaration against its entered source; false leaves everything unchanged. */
   function verifyCurrent(now = new Date(), field?: RunwayVerifyField): boolean {
     if (!canVerify.value || !current.value) return false
@@ -284,7 +320,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return true
   }
 
-  const canToggleFields = computed(() => !massBalance.isDemoActive && !storageError.value && !!current.value?.record.runway.source && runwayFreshness(current.value.record.runway, today.value) !== 'expired')
+  const canToggleFields = computed(() => !editingLibrary.value && !massBalance.isDemoActive && !storageError.value && !!current.value?.record.runway.source && runwayFreshness(current.value.record.runway, today.value) !== 'expired')
   function toggleField(field: RunwayVerifyField): void {
     if (!current.value || !canToggleFields.value) return
     if (!isFieldVerified(field)) { verifyCurrent(new Date(), field); return }
@@ -297,6 +333,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   }
 
   function selectRecent(record: ManualRunwayRecord): void {
+    if (editingLibrary.value) { notice.value = 'Finish or cancel the runway edit first.'; return }
     if (massBalance.isDemoActive) {
       notice.value = DEMO_BLOCKED
       return
@@ -339,6 +376,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   }
 
   function clear(): boolean {
+    if (editingLibrary.value) { notice.value = 'Finish or cancel the runway edit first.'; return false }
     if (massBalance.isDemoActive) {
       notice.value = DEMO_BLOCKED
       return false
@@ -356,5 +394,5 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return true
   }
 
-  return { draft, saved, recent, recentError, selectRecent, removeRecent, weatherSurface, updateWeather, updateForecast, chooseSurface, storageError, notice, showErrors, loaded, assessmentDate, today, automaticDate, selectAssessmentDate, useToday, validation, errors, obstacleErrors, addObstacle, appendObstacleAndSave, removeObstacle, current, hasUnsavedChanges, verifyError, verification, canVerify, verifyCurrent, isFieldVerified, canToggleFields, toggleField, load, save, revert, clear }
+  return { draft, saved, recent, recentError, editingLibrary, editLibrary, cancelLibraryEdit, selectRecent, removeRecent, weatherSurface, updateWeather, updateForecast, chooseSurface, storageError, notice, showErrors, loaded, assessmentDate, today, automaticDate, selectAssessmentDate, useToday, validation, errors, obstacleErrors, addObstacle, appendObstacleAndSave, removeObstacle, current, hasUnsavedChanges, verifyError, verification, canVerify, verifyCurrent, isFieldVerified, canToggleFields, toggleField, load, save, revert, clear }
 })

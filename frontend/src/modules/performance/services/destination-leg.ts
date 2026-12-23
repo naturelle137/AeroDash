@@ -2,7 +2,7 @@ import { derivePressureAltitude } from '@/core/logic/pressure-altitude'
 import { normalizeManualRunway, type ManualRunwayRecord } from '@/core/logic/manual-runway'
 import { temperatureC } from '@/core/logic/temperature'
 import type { TemperatureUnit } from '@/core/domain/units'
-import { correctionWindComponents, type WindReference } from '@/core/logic/wind-components'
+import { correctionWindComponents, runwayWindReferences, type WindReference } from '@/core/logic/wind-components'
 import { parseLookupNumber } from './poh-inspection'
 import type { AvailableDistancesM } from './corrected-distances'
 import { formatNumber as formatLocalised, translate } from '@/shared/i18n/translate'
@@ -13,8 +13,8 @@ export type LegWeather = {
   temperature: string
   temperatureUnit: TemperatureUnit
   wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string }
-  /** True when the wind was retrieved (METAR/TAF/model wind is true, not magnetic). */
-  windRetrieved: boolean
+  /** Reference of the wind direction: true for retrieved wind, else the pilot's choice for this aerodrome. */
+  windReference: WindReference
 }
 
 export type DestinationLeg = {
@@ -40,7 +40,7 @@ export function availableDistancesM(record: ManualRunwayRecord): AvailableDistan
  * Landing inputs of a flight to another aerodrome: the destination's own saved runway, QNH,
  * temperature and wind. A missing input is named, never taken from the departure.
  */
-export function resolveDestinationLeg(record: ManualRunwayRecord, weather: LegWeather, runwayReference: WindReference = 'not-stated'): DestinationLeg {
+export function resolveDestinationLeg(record: ManualRunwayRecord, weather: LegWeather): DestinationLeg {
   const place = legPlace(record)
   const { runway } = record
   const elevation = `${formatLocalised(runway.fieldElevation.value, { maximumFractionDigits: 20 })} ${runway.fieldElevation.unit}`
@@ -52,6 +52,6 @@ export function resolveDestinationLeg(record: ManualRunwayRecord, weather: LegWe
   const temperature: DestinationLeg['temperature'] = entered === null
     ? { status: 'missing', message: weather.temperature.trim() ? translate('perf.leg.tempNotUsable', { place }) : translate('perf.leg.enterTemp', { place }) }
     : { status: 'ready', c: temperatureC(entered, weather.temperatureUnit), text: `${weather.temperature.trim()} ${weather.temperatureUnit}` }
-  const wind = correctionWindComponents({ ...weather.wind, runwayHeading: runway.heading === undefined ? '' : String(runway.heading), runwayReference, windReference: weather.windRetrieved ? 'true' : 'not-stated' })
+  const wind = correctionWindComponents({ ...weather.wind, runwayHeading: runway.heading === undefined ? '' : String(runway.heading), ...runwayWindReferences(runway), windReference: weather.windReference })
   return { record, place, pressureAltitude, temperature, wind }
 }

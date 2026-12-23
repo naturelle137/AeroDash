@@ -18,7 +18,7 @@ import type { PerformanceStep } from '../composables/performance-step'
 
 // Without a Weather card on the page (standalone lookup) the override fields start open and carry no Weather link.
 const props = defineProps<{ step: PerformanceStep; canCompute: boolean; weatherOnPage?: boolean; legNotes?: Partial<Record<'takeoff' | 'landing', string>> }>()
-const { declaredSlope, declaredSlopes, appliedSlope, applyDeclaredSlope, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, windDescription, safetyFactors, presentation, extrapolationAcknowledged, obstacleAssessment, runwayObstacles, legacyObstacle, aircraftId } = props.step
+const { declaredSlope, declaredSlopes, effectiveSlope, missingVariationOf, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, windDescription, safetyFactors, presentation, extrapolationAcknowledged, obstacleAssessment, runwayObstacles, legacyObstacle, aircraftId } = props.step
 const { t } = useI18n()
 const temperaturePlaceholder = computed(() => (temperatureResolved.value.source === 'weather' || temperatureResolved.value.source === 'metar' ? `${temperatureResolved.value.value} ${temperatureResolved.value.unit}` : ''))
 const runwayCurrent = computed(() => useManualRunwayStore().current !== null)
@@ -27,11 +27,11 @@ const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfa
 const hasManualCorrections = (operation: 'takeoff' | 'landing') => MANUAL_CORRECTION_KEYS.some(key => String(corrections[operation][key] ?? '').trim() !== '')
 const OPERATIONS = ['takeoff', 'landing'] as const
 const usedText = (operation: 'takeoff' | 'landing') => {
-  const slope = corrections[operation].slope.trim()
-  const declared = appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]
+  const override = corrections[operation].slope.trim()
+  const slope = effectiveSlope(operation)
   return {
     headwind: windDescription(operation),
-    slope: slope ? `${slope} %${declared ? t('perf.step.slopeDeclared') : t('perf.step.slopeOverride')}` : t('perf.common.notEntered'),
+    slope: slope ? `${slope} %${override ? t('perf.step.slopeOverride') : t('perf.step.slopeDeclared')}` : t('perf.common.notEntered'),
   }
 }
 // One line while both phases read the same, so an identical fact is not stated twice.
@@ -93,14 +93,14 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
         <strong>{{ line.label }}</strong> <span :data-headwind-used="line.operations">{{ t('perf.step.headwindUsed') }} <strong>{{ line.headwind }}</strong></span>;
         {{ t('perf.step.slopeLower') }} <strong>{{ line.slope }}</strong>
       </p>
+      <p v-for="operation in OPERATIONS.filter(op => missingVariationOf(op))" :key="`variation-${operation}`" class="used-headwind" role="alert">
+        <WeatherLink target="manual-runway-variation" :runway="operation === 'landing' ? step.destinationLeg.value?.record : undefined">{{ t('perf.step.enterVariation', { aerodrome: missingVariationOf(operation) ?? '' }) }}</WeatherLink> {{ t('perf.step.toDeriveWind', { op: operationLower(operation) }) }}
+      </p>
       <AdvancedSection :summary="t('perf.step.advancedOverride')" :active="!!declaredSlope || (['takeoff', 'landing'] as const).some(op => !!corrections[op].headwind.trim() || !!corrections[op].slope.trim())">
         <div v-for="operation in (['takeoff', 'landing'] as const)" :key="operation">
           <label>{{ t('perf.step.headwindLabel', { op: OPERATION_LABELS[operation] }) }}<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
           <label>{{ t('perf.step.slopeLabel', { op: OPERATION_LABELS[operation] }) }}<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>
-          <template v-if="declaredSlopes[operation]">
-            <button type="button" :id="`performance-${operation}-apply-declared-slope`" @click="applyDeclaredSlope(operation)">{{ t('perf.step.useDeclaredSlope', { slope: declaredSlopes[operation]!.label, op: operationLower(operation) }) }}</button>
-            <p class="hint">{{ t('perf.step.declaredHint') }}<span v-if="appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation]"> {{ t('perf.step.declaredCopied') }}</span></p>
-          </template>
+          <p v-if="declaredSlopes[operation] && !corrections[operation].slope.trim()" class="hint">{{ t('perf.step.countedFromRunway', { slope: declaredSlopes[operation]!.label }) }}</p>
         </div>
         <div><InfoPopover term="runwaySlope" /><InputHelp :label="t('perf.step.windAndSlope')">{{ t('perf.step.windSlopeHelp') }}</InputHelp></div>
       </AdvancedSection>

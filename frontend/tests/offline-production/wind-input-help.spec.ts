@@ -1,12 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 
-const shot = (name: string, width: number, theme: string) => `../docs/pr-artifacts/issue-1714/${name}-${theme}-${width}.png`
-
 const HELP = [
-  ['Runway heading reference', 'True or magnetic direction info', 'true north or from magnetic north'],
+  ['Bearing reference', 'True or magnetic direction info', 'true north or from magnetic north'],
   ['Wind direction reference', 'True or magnetic direction info', 'true north or from magnetic north'],
-  ['Magnetic variation (°, pilot-entered, unverified)', 'Magnetic variation info', 'between true north and magnetic north'],
+  ['Magnetic variation of this aerodrome (optional, °)', 'Magnetic variation info', 'between true north and magnetic north'],
   ['Variation direction', 'Variation direction info', 'East or west'],
   ['Gust speed (optional, same unit)', 'Gust speed info', 'peak wind speed'],
 ] as const
@@ -38,20 +36,20 @@ for (const theme of ['light', 'dark'] as const) {
     await context.setOffline(true)
     await page.reload()
     const panel = page.locator('section[aria-labelledby="manual-wind-heading"]')
-    await panel.getByLabel('Runway heading reference', { exact: true }).selectOption('magnetic')
     await panel.getByLabel('Wind direction reference', { exact: true }).selectOption('true')
     for (const [label, button, text] of HELP) {
-      await expect(panel.getByLabel(label, { exact: true })).toBeVisible()
-      const toggle = panel.locator(`.help-head:has(label:text-is("${label}"))`).getByRole('button', { name: button, exact: true })
+      const container = ['Bearing reference', 'Magnetic variation of this aerodrome (optional, °)', 'Variation direction'].includes(label) ? page.getByRole('form', { name: 'Manual runway' }) : panel
+      await expect(container.getByLabel(label, { exact: true })).toBeVisible()
+      const toggle = container.locator(`.help-head:has(label:text-is("${label}"))`).getByRole('button', { name: button, exact: true })
       await toggle.scrollIntoViewIfNeeded()
       const box = (await toggle.boundingBox())!
       expect(box.width).toBeGreaterThanOrEqual(44)
       expect(box.height).toBeGreaterThanOrEqual(44)
       await toggle.focus()
       await page.keyboard.press('Enter')
-      await expect(panel.getByRole('note').filter({ hasText: text })).toBeVisible()
+      await expect(container.getByRole('note').filter({ hasText: text })).toBeVisible()
       await expectFits(page)
-      if (label === 'Magnetic variation (°, pilot-entered, unverified)') await panel.screenshot({ path: shot('wind-input-help', width, theme), animations: 'disabled' })
+      if (label === 'Magnetic variation of this aerodrome (optional, °)') await container.screenshot({ path: info.outputPath(`wind-input-help-${theme}-${width}.png`), animations: 'disabled' })
       await page.keyboard.press('Escape')
     }
   })

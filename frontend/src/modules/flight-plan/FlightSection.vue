@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
+import WeatherLink from '@/modules/performance/components/WeatherLink.vue'
 import { hasManualRunwayDraftContent } from '@/core/logic/manual-runway'
 import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
@@ -36,7 +37,7 @@ const legs = computed(() => ([
   const weather = plan.weatherOf(item.leg)
   return {
     ...item,
-    summary: item.record ? summarizeAerodrome(item.record, weather, { windRetrieved: weather.windFieldSource('windDirection') !== null }) : null,
+    summary: item.record ? summarizeAerodrome(item.record, weather, { windReference: weather.effectiveWindReference }) : null,
     missing: item.leg === 'destination' ? plan.destinationMissing : item.leg === 'alternate' ? plan.alternateMissing : false,
   }
 }))
@@ -78,7 +79,7 @@ const declared = (record: ManualRunwayRecord) => {
           <p class="declared">{{ declared(item.record) }}</p>
           <dl class="derived" :aria-label="t('fpx.flight.conditionsAt', { label: item.summary.label })">
             <div><dt>{{ t('fpx.flight.paAt', { label: item.summary.label }) }}</dt><dd :class="{ missing: item.summary.pressureAltitude.status === 'missing' }">{{ item.summary.pressureAltitude.text }}</dd></div>
-            <div><dt>{{ t('fpx.flight.windAt', { label: item.summary.label }) }}</dt><dd :class="{ missing: item.summary.wind.status === 'missing' }">{{ item.summary.wind.text }}</dd></div>
+            <div><dt>{{ t('fpx.flight.windAt', { label: item.summary.label }) }}</dt><dd :class="{ missing: item.summary.wind.status === 'missing' }"><WeatherLink v-if="item.summary.wind.status === 'missing' && item.summary.wind.field === 'magnetic-variation'" target="manual-runway-variation" :runway="item.record">{{ item.summary.wind.text }}</WeatherLink><template v-else>{{ item.summary.wind.text }}</template></dd></div>
           </dl>
         </template>
       </section>

@@ -10,7 +10,7 @@ import { translate } from '@/shared/i18n/translate'
 export type Leg = 'departure' | 'destination' | 'alternate'
 
 function readConditions(store: WeatherInputsStore): LegConditions {
-  return { temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: { ...store.wind }, qnh: { ...store.qnh } }
+  return { temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: { ...store.wind }, windReference: store.effectiveWindReference, qnh: { ...store.qnh } }
 }
 function writeConditions(store: WeatherInputsStore, conditions: LegConditions): void {
   store.clear()
@@ -19,6 +19,7 @@ function writeConditions(store: WeatherInputsStore, conditions: LegConditions): 
   // Unit first, gust last: a wind edit withdraws the gust.
   Object.assign(store.qnh, conditions.qnh)
   Object.assign(store.wind, conditions.wind)
+  store.windReference = conditions.windReference ?? 'not-stated'
 }
 
 /**

@@ -63,6 +63,7 @@ export const massBalanceParts = defineMessages({
     'mbp.decision.burnOutside': 'leaves the envelope',
     'mbp.decision.missing': 'missing: {input}',
     'mbp.decision.reserve': 'Reserve: {minutes} min',
+    'mbp.decision.alternateTime': 'Time to alternate: {minutes} min',
     'mbp.decision.cap.takeoffMass': 'Takeoff mass {value}',
     'mbp.decision.cap.landingMass': 'landing mass {value}',
     'mbp.decision.cap.pa': 'PA {value}',
@@ -99,6 +100,9 @@ export const massBalanceParts = defineMessages({
     'mbp.decision.in.destinationLda': 'LDA of the destination runway',
     'mbp.decision.in.fuelOnBoard': 'fuel on board',
     'mbp.decision.in.burnSequence': 'burn sequence',
+    'mbp.decision.in.alternateRunway': 'alternate runway',
+    'mbp.decision.in.alternateFuel': 'alternate fuel',
+    'mbp.decision.in.alternateTime': 'time to alternate',
 
     // Result summary
     'mbp.result.aria': 'Calculation results',
@@ -226,6 +230,7 @@ export const massBalanceParts = defineMessages({
     'mbp.decision.burnOutside': 'verlässt die Hüllkurve',
     'mbp.decision.missing': 'fehlt: {input}',
     'mbp.decision.reserve': 'Reserve: {minutes} min',
+    'mbp.decision.alternateTime': 'Zeit zum Ausweichflugplatz: {minutes} min',
     'mbp.decision.cap.takeoffMass': 'Startmasse {value}',
     'mbp.decision.cap.landingMass': 'Landemasse {value}',
     'mbp.decision.cap.pa': 'Druckhöhe {value}',
@@ -262,6 +267,9 @@ export const massBalanceParts = defineMessages({
     'mbp.decision.in.destinationLda': 'LDA der Zielbahn',
     'mbp.decision.in.fuelOnBoard': 'Kraftstoff an Bord',
     'mbp.decision.in.burnSequence': 'Verbrauchsreihenfolge',
+    'mbp.decision.in.alternateRunway': 'Bahn des Ausweichflugplatzes',
+    'mbp.decision.in.alternateFuel': 'Kraftstoff zum Ausweichflugplatz',
+    'mbp.decision.in.alternateTime': 'Zeit zum Ausweichflugplatz',
 
     'mbp.result.aria': 'Berechnungsergebnisse',
     'mbp.result.title': 'Ergebnisse',

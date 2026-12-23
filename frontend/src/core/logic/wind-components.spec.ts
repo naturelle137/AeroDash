@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeWindComponents, correctionWindComponents, knotsPerUnit, windComponentsInUnit } from './wind-components'
+import { computeWindComponents, correctionWindComponents, knotsPerUnit, missingVariationText, runwayWindReferences, windComponentsInUnit } from './wind-components'
 import { windLimitToDisplay } from './unit-preferences'
 
 const calc = (runwayHeading: string, windDirection: string, windSpeed: string, unit = 'kt') =>
@@ -8,13 +8,29 @@ const calc = (runwayHeading: string, windDirection: string, windSpeed: string, u
 describe('correction wind components', () => {
   const base = { runwayHeading: '210', windDirection: '240', windSpeed: '12', unit: 'kt', runwayReference: 'true' as const, windReference: 'true' as const }
   it('uses mean headwind but gust crosswind', () => {
-    expect(correctionWindComponents({ ...base, gustSpeed: '20' })).toEqual({ status: 'valid', headwind: 10.3, crosswind: 10, worstCase: false, bound: 0 })
+    expect(correctionWindComponents({ ...base, gustSpeed: '20' })).toEqual({ status: 'valid', headwind: 10.3, crosswind: 10, bounded: false, bound: 0 })
   })
-  it('uses gust for tailwind and a conservative full-circle bound for an unknown reference', () => {
-    expect(correctionWindComponents({ ...base, runwayReference: 'not-stated', gustSpeed: '20' })).toEqual({ status: 'valid', headwind: -20, crosswind: 20, worstCase: true, bound: 180 })
+  it('derives nothing for an unstated reference without a stored variation, never a full-circle bound', () => {
+    expect(correctionWindComponents({ ...base, runwayReference: 'not-stated', gustSpeed: '20' })).toEqual({ status: 'missing-variation' })
+    expect(correctionWindComponents({ ...base, windReference: 'not-stated' })).toEqual({ status: 'missing-variation' })
+    expect(correctionWindComponents({ ...base, runwayReference: 'magnetic', variationDirection: 'E' })).toEqual({ status: 'missing-variation' })
   })
-  it('checks interior extrema within a declared bound', () => {
-    expect(correctionWindComponents({ ...base, runwayReference: 'magnetic', variation: '100', gustSpeed: '20' })).toEqual({ status: 'valid', headwind: -12.9, crosswind: 20, worstCase: true, bound: 100 })
+  it('bounds an unstated reference by the stored variation and checks interior extrema', () => {
+    expect(correctionWindComponents({ ...base, runwayReference: 'not-stated', variation: '100', gustSpeed: '20' })).toEqual({ status: 'valid', headwind: -12.9, crosswind: 20, bounded: true, bound: 100 })
+  })
+  it('converts differing stated references with the stored variation instead of bounding them', () => {
+    // True wind 230 with 3 degrees east variation is 227 magnetic; runway 257 magnetic: 30 degrees off.
+    const result = correctionWindComponents({ runwayHeading: '257', windDirection: '230', windSpeed: '12', unit: 'kt', runwayReference: 'magnetic', windReference: 'true', variation: '3', variationDirection: 'E' })
+    expect(result).toEqual({ status: 'valid', headwind: 10.3, crosswind: 6, bounded: false, bound: 0 })
+    expect(correctionWindComponents({ runwayHeading: '257', windDirection: '230', windSpeed: '12', unit: 'kt', runwayReference: 'magnetic', windReference: 'true', variation: '3' })).toEqual({ status: 'missing-variation' })
+  })
+  it('gives the bet walk values with equal stated references and no variation', () => {
+    // EDXA 26 bearing 257, wind 230/12: 27 degrees off, 12 cos 27 = 10.69; EDXB 05 bearing 048, wind 070/8: 22 degrees off, 8 cos 22 = 7.42.
+    expect(correctionWindComponents({ runwayHeading: '257', windDirection: '230', windSpeed: '12', unit: 'kt', runwayReference: 'magnetic', windReference: 'magnetic' })).toMatchObject({ status: 'valid', headwind: 10.6, bounded: false })
+    expect(correctionWindComponents({ runwayHeading: '048', windDirection: '070', windSpeed: '8', unit: 'kt', runwayReference: 'magnetic', windReference: 'magnetic' })).toMatchObject({ status: 'valid', headwind: 7.4, bounded: false })
+  })
+  it('a real tailwind stays a tailwind with equal references', () => {
+    expect(correctionWindComponents({ runwayHeading: '090', windDirection: '270', windSpeed: '10', unit: 'kt', runwayReference: 'magnetic', windReference: 'magnetic' })).toMatchObject({ status: 'valid', headwind: -10 })
   })
   it('rejects a gust below mean wind', () => {
     expect(correctionWindComponents({ ...base, gustSpeed: '5' })).toEqual({ status: 'unavailable' })
@@ -26,14 +42,19 @@ describe('correction wind components', () => {
   it('does not credit a gust as extra headwind', () => {
     expect(correctionWindComponents({ ...base, windDirection: '210', gustSpeed: '30' })).toMatchObject({ status: 'valid', headwind: 12, crosswind: 0 })
   })
-  it('rejects missing direction for a nonzero gust and an invalid uncertainty bound', () => {
+  it('rejects missing direction for a nonzero gust and an invalid variation', () => {
     expect(correctionWindComponents({ ...base, windDirection: '', windSpeed: '0', gustSpeed: '5' })).toEqual({ status: 'unavailable' })
     expect(correctionWindComponents({ ...base, runwayReference: 'not-stated', variation: '181' })).toEqual({ status: 'unavailable' })
     expect(correctionWindComponents({ ...base, gustSpeed: 'oops' })).toEqual({ status: 'unavailable' })
   })
   it('handles a bound that crosses north and zero wind', () => {
-    expect(correctionWindComponents({ ...base, runwayHeading: '350', windDirection: '10', runwayReference: 'magnetic', variation: '30' })).toMatchObject({ status: 'valid', headwind: 7.7, crosswind: 9.2, bound: 30 })
+    expect(correctionWindComponents({ ...base, runwayHeading: '350', windDirection: '10', runwayReference: 'not-stated', variation: '30' })).toMatchObject({ status: 'valid', headwind: 7.7, crosswind: 9.2, bound: 30 })
     expect(correctionWindComponents({ ...base, windDirection: '', windSpeed: '0' })).toMatchObject({ status: 'valid', headwind: 0, crosswind: 0 })
+  })
+  it('reads reference and variation from the values stored with the runway', () => {
+    expect(runwayWindReferences({})).toEqual({ runwayReference: 'not-stated', variation: '' })
+    expect(runwayWindReferences({ headingReference: 'magnetic', magneticVariation: { degrees: 3, direction: 'W' } })).toEqual({ runwayReference: 'magnetic', variation: '3', variationDirection: 'W' })
+    expect(missingVariationText('EDXA')).toBe('missing: magnetic variation of EDXA')
   })
 })
 

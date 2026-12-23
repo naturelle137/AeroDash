@@ -106,10 +106,17 @@ const MISSING_INPUTS: Readonly<Record<string, MessageKey>> = {
   'applicable aircraft-manual corrections': 'mbp.decision.in.corrections',
   'TORA of the saved runway': 'mbp.decision.in.tora', 'LDA of the saved runway': 'mbp.decision.in.lda',
   'LDA of the destination runway': 'mbp.decision.in.destinationLda', 'fuel on board': 'mbp.decision.in.fuelOnBoard',
-  'burn sequence': 'mbp.decision.in.burnSequence',
+  'burn sequence': 'mbp.decision.in.burnSequence', 'alternate runway': 'mbp.decision.in.alternateRunway',
+  'alternate fuel': 'mbp.decision.in.alternateFuel', 'time to alternate': 'mbp.decision.in.alternateTime',
 }
 
 const lookup = (table: Readonly<Record<string, MessageKey>>, text: string): string => (table[text] ? translate(table[text]) : text)
+
+/** A missing input's label: a known name, the withheld ground-roll rule, or the core's own words. */
+function missingInput(label: string): string {
+  const rule = /^(.+) correction for the ground roll \(aircraft profile\)$/.exec(label)
+  return rule ? translate('perf.withheld.rollLabel', { names: rule[1]! }) : lookup(MISSING_INPUTS, label)
+}
 
 function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
   if (row.kind === 'obstacle') {
@@ -118,7 +125,7 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
     const label = translate('mbp.decision.obstacle.label', {
       description: row.description, height: distanceText(row.obstacleHeightM, unit, 'up'), past: distanceText(row.pastEndM, unit, 'down'), basis: row.basis,
     })
-    if (outcome.kind === 'missing') return { id: row.id, label, state: 'missing', input: outcome.input, text: translate('mbp.decision.missing', { input: lookup(MISSING_INPUTS, outcome.input.label) }) }
+    if (outcome.kind === 'missing') return { id: row.id, label, state: 'missing', input: outcome.input, text: translate('mbp.decision.missing', { input: missingInput(outcome.input.label) }) }
     if (outcome.kind === 'within-tod') return { id: row.id, label, state: 'statement-failing', text: translate('mbp.decision.obstacle.withinTod') }
     // The aircraft's height rounds down and the obstacle's up, so a rounded row never reads better than the exact one.
     const margin = snap(outcome.marginM)
@@ -130,7 +137,7 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
   const label = labelKey ? translate(labelKey) : row.label
   switch (row.kind) {
     case 'missing':
-      return { id: row.id, label, state: 'missing', input: row.input, text: translate('mbp.decision.missing', { input: lookup(MISSING_INPUTS, row.input.label) }) }
+      return { id: row.id, label, state: 'missing', input: row.input, text: translate('mbp.decision.missing', { input: missingInput(row.input.label) }) }
     case 'burn-path':
       return {
         id: row.id, label, state: row.inside ? 'statement-ok' : 'statement-failing',
@@ -213,6 +220,8 @@ function captionSegment(segment: string): string {
 function captionLine(line: string): string {
   const reserve = /^Reserve: (\d+(?:\.\d+)?) min$/.exec(line)
   if (reserve) return translate('mbp.decision.reserve', { minutes: localizeNumberText(reserve[1]!) })
+  const alternate = /^Time to alternate: (\d+(?:\.\d+)?) min$/.exec(line)
+  if (alternate) return translate('mbp.decision.alternateTime', { minutes: localizeNumberText(alternate[1]!) })
   return line.split(' · ').map(captionSegment).join(' · ')
 }
 
