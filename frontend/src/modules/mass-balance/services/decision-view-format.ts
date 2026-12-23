@@ -6,6 +6,9 @@ import { formatFuelConservative, formatMassConservative } from '@/core/logic/dis
 import { ARM_DISPLAY_DECIMALS, armToDisplay, massToDisplay } from '@/core/logic/mb-display-units'
 import { formatFuelVolume, type FuelVolumeUnit, type LengthUnit } from '@/core/logic/unit-preferences'
 import { formatFeetSuffix, formatNumber } from '@/modules/performance/services/performance-presentation'
+import type { MessageKey } from '@/shared/i18n/catalogue'
+import { localizeNumberText } from '@/shared/i18n/number-text'
+import { translate } from '@/shared/i18n/translate'
 
 /** Unit of the fuel row: the one the pilot entered. Kilograms when no volume density applies. */
 export type FuelDisplay = { readonly unit: 'kg' } | { readonly unit: 'lb' } | { readonly unit: FuelVolumeUnit; readonly densityKgPerL: number }
@@ -59,7 +62,7 @@ function fuelText(kg: number, display: FuelDisplay, direction: Direction): strin
 function armText(m: number, unit: ArmUnit, direction: Direction | 'nearest'): string {
   const decimals = ARM_DISPLAY_DECIMALS[unit]
   const shown = armToDisplay(m, unit)
-  return `${direction === 'nearest' ? shown.toFixed(decimals) : round(shown, decimals, direction)} ${unit}`
+  return `${formatNumber(direction === 'nearest' ? Number(shown.toFixed(decimals)) : Number(round(shown, decimals, direction)), decimals)} ${unit}`
 }
 
 type Measure = (n: number, direction: Direction) => string
@@ -74,44 +77,85 @@ function pairTexts(
   return {
     value: measure(value, valueRound),
     limit: measure(limit, limitRound),
-    difference: failing ? `${direction === 'max' ? 'exceeds by' : 'short by'} ${size}` : `${size} to spare`,
+    difference: translate(failing ? (direction === 'max' ? 'mbp.decision.exceeds' : 'mbp.decision.short') : 'mbp.decision.spare', { size }),
   }
 }
 
+// The pure core names rows, blocks and missing inputs in English. Rows and blocks are keyed by their
+// stable ids and missing inputs by their label, so the display layer chooses the language.
+const ROW_LABELS: Readonly<Record<string, MessageKey>> = {
+  tom: 'mbp.decision.row.tom', 'landing-mass': 'mbp.decision.row.landingMass', 'cg-takeoff': 'mbp.decision.row.cgTakeoff',
+  'cg-landing': 'mbp.decision.row.cgLanding', 'burn-path': 'mbp.decision.row.burnPath', fuel: 'mbp.decision.row.fuel',
+  tod: 'mbp.decision.row.tod', ld: 'mbp.decision.row.ld', tor: 'mbp.decision.row.tor', lr: 'mbp.decision.row.lr',
+}
+
+const LIMIT_LABELS: Readonly<Record<string, MessageKey>> = {
+  trip: 'mbp.decision.limit.trip', 'trip + reserve': 'mbp.decision.limit.tripReserve',
+  alternate: 'mbp.decision.limit.alternate', reserve: 'mbp.decision.limit.reserve',
+}
+
+const MISSING_INPUTS: Readonly<Record<string, MessageKey>> = {
+  'mass within the envelope range': 'mbp.decision.in.envelopeRange', aircraft: 'mbp.decision.in.aircraft',
+  'certification category': 'mbp.decision.in.category', loading: 'mbp.decision.in.loading',
+  'takeoff inside the envelope': 'mbp.decision.in.takeoffInside', 'fuel planning method': 'mbp.decision.in.fuelMethod',
+  'trip fuel': 'mbp.decision.in.tripFuel', 'average consumption': 'mbp.decision.in.consumption',
+  'trip duration': 'mbp.decision.in.tripDuration', 'reserve duration': 'mbp.decision.in.reserveDuration',
+  'saved runway': 'mbp.decision.in.savedRunway', 'destination aerodrome': 'mbp.decision.in.destination',
+  'pressure altitude': 'mbp.decision.in.pressureAltitude', temperature: 'mbp.decision.in.temperature',
+  'takeoff wind component': 'mbp.decision.in.takeoffWind', 'landing wind component': 'mbp.decision.in.landingWind',
+  'takeoff runway slope': 'mbp.decision.in.takeoffSlope', 'landing runway slope': 'mbp.decision.in.landingSlope',
+  'aircraft performance data': 'mbp.decision.in.performanceData',
+  'applicable aircraft-manual corrections': 'mbp.decision.in.corrections',
+  'TORA of the saved runway': 'mbp.decision.in.tora', 'LDA of the saved runway': 'mbp.decision.in.lda',
+  'LDA of the destination runway': 'mbp.decision.in.destinationLda', 'fuel on board': 'mbp.decision.in.fuelOnBoard',
+  'burn sequence': 'mbp.decision.in.burnSequence', 'alternate runway': 'mbp.decision.in.alternateRunway',
+  'alternate fuel': 'mbp.decision.in.alternateFuel', 'time to alternate': 'mbp.decision.in.alternateTime',
+}
+
+const lookup = (table: Readonly<Record<string, MessageKey>>, text: string): string => (table[text] ? translate(table[text]) : text)
+
+/** A missing input's label: a known name, the withheld ground-roll rule, or the core's own words. */
+function missingInput(label: string): string {
+  const rule = /^(.+) correction for the ground roll \(aircraft profile\)$/.exec(label)
+  return rule ? translate('perf.withheld.rollLabel', { names: rule[1]! }) : lookup(MISSING_INPUTS, label)
+}
+
 function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
+  if (row.kind === 'obstacle') {
+    const { outcome } = row
+    const unit = units.runwayDistance
+    const label = translate('mbp.decision.obstacle.label', {
+      description: row.description, height: distanceText(row.obstacleHeightM, unit, 'up'), past: distanceText(row.pastEndM, unit, 'down'), basis: row.basis,
+    })
+    if (outcome.kind === 'missing') return { id: row.id, label, state: 'missing', input: outcome.input, text: translate('mbp.decision.missing', { input: missingInput(outcome.input.label) }) }
+    if (outcome.kind === 'within-tod') return { id: row.id, label, state: 'statement-failing', text: translate('mbp.decision.obstacle.withinTod') }
+    // The aircraft's height rounds down and the obstacle's up, so a rounded row never reads better than the exact one.
+    const margin = snap(outcome.marginM)
+    const shown = outcome.above ? `+${distanceText(margin, unit, 'down')}` : `−${distanceText(-margin, unit, 'up')}`
+    const text = translate('mbp.decision.obstacle.estimate', { aircraft: distanceText(outcome.aircraftHeightM, unit, 'down'), obstacle: distanceText(row.obstacleHeightM, unit, 'up'), margin: shown })
+    return { id: row.id, label, state: outcome.above ? 'statement-ok' : 'statement-failing', text: outcome.above ? text : translate('mbp.decision.obstacle.notAbove', { text }) }
+  }
+  const labelKey = ROW_LABELS[row.id]
+  const label = labelKey ? translate(labelKey) : row.label
   switch (row.kind) {
     case 'missing':
-      return { id: row.id, label: row.label, state: 'missing', input: row.input, text: `missing: ${row.input.label}` }
+      return { id: row.id, label, state: 'missing', input: row.input, text: translate('mbp.decision.missing', { input: missingInput(row.input.label) }) }
     case 'burn-path':
       return {
-        id: row.id, label: row.label, state: row.inside ? 'statement-ok' : 'statement-failing',
-        text: row.inside ? 'stays inside the envelope' : 'leaves the envelope',
+        id: row.id, label, state: row.inside ? 'statement-ok' : 'statement-failing',
+        text: translate(row.inside ? 'mbp.decision.burnInside' : 'mbp.decision.burnOutside'),
       }
-    case 'obstacle': {
-      const { outcome } = row
-      const unit = units.runwayDistance
-      const label = `${row.description} ${distanceText(row.obstacleHeightM, unit, 'up')} at ${distanceText(row.pastEndM, unit, 'down')} past ${row.basis} end`
-      if (outcome.kind === 'missing') return { id: row.id, label, state: 'missing', input: outcome.input, text: `missing: ${outcome.input.label}` }
-      if (outcome.kind === 'within-tod') {
-        return { id: row.id, label, state: 'statement-failing', text: 'inside the takeoff distance to 50 ft: no height estimate' }
-      }
-      // The aircraft's height rounds down and the obstacle's up, so a rounded row never reads better than the exact one.
-      const margin = snap(outcome.marginM)
-      const shown = outcome.above ? `+${distanceText(margin, unit, 'down')}` : `−${distanceText(-margin, unit, 'up')}`
-      const text = `aircraft ≈ ${distanceText(outcome.aircraftHeightM, unit, 'down')} (ESTIMATED) · obstacle ${distanceText(row.obstacleHeightM, unit, 'up')} · ${shown}`
-      return { id: row.id, label, state: outcome.above ? 'statement-ok' : 'statement-failing', text: outcome.above ? text : `${text}: not above the obstacle` }
-    }
     case 'cg': {
       const { arm } = units
       const text = {
         value: armText(row.armM, arm, 'nearest'),
-        limit: `fwd ${armText(row.forwardLimitM, arm, 'up')} – aft ${armText(row.aftLimitM, arm, 'down')}`,
+        limit: translate('mbp.decision.cgLimits', { fwd: armText(row.forwardLimitM, arm, 'up'), aft: armText(row.aftLimitM, arm, 'down') }),
       }
       const margin = row.failing
-        ? row.armM < row.forwardLimitM ? `forward of the limit by ${armText(-row.margin, arm, 'up')}`
-          : row.armM > row.aftLimitM ? `aft of the limit by ${armText(-row.margin, arm, 'up')}` : 'outside the envelope'
-        : `${armText(row.margin, arm, 'down')} to the nearer limit`
-      return { id: row.id, label: `${row.label}, ${massText(row.massKg, units.mass, 'up')}`, state: row.failing ? 'failing' : 'ok', ...text, difference: margin }
+        ? row.armM < row.forwardLimitM ? translate('mbp.decision.cgForward', { size: armText(-row.margin, arm, 'up') })
+          : row.armM > row.aftLimitM ? translate('mbp.decision.cgAft', { size: armText(-row.margin, arm, 'up') }) : translate('mbp.decision.cgOutside')
+        : translate('mbp.decision.cgNearer', { size: armText(row.margin, arm, 'down') })
+      return { id: row.id, label: `${label}, ${massText(row.massKg, units.mass, 'up')}`, state: row.failing ? 'failing' : 'ok', ...text, difference: margin }
     }
     case 'pair': {
       const quantity = row.id === 'fuel' ? 'fuel' : row.id === 'tom' || row.id === 'landing-mass' ? 'mass' : 'distance'
@@ -126,19 +170,68 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
       const displayedSum = parts?.reduce((sum, part) => sum + displayedNumber(part.text), 0)
       const equals = displayedSum !== undefined && Number.isFinite(displayedSum) && Math.abs(displayedSum - displayedNumber(text.limit)) < 1e-8
       const limit = parts
-        ? `${parts.map((part) => `${part.label} ${part.text}`).join(' + ')} ${equals ? '=' : '≈'} ${text.limit}`
-        : `${row.limitLabel} ${text.limit}`
+        ? `${parts.map((part) => `${lookup(LIMIT_LABELS, part.label)} ${part.text}`).join(' + ')} ${equals ? '=' : '≈'} ${text.limit}`
+        : `${lookup(LIMIT_LABELS, row.limitLabel)} ${text.limit}`
       return {
-        id: row.id, label: row.label, state: row.failing ? 'failing' : 'ok', value: text.value,
-        limit, difference: nothingToSpare ? 'at the limit' : text.difference,
+        id: row.id, label, state: row.failing ? 'failing' : 'ok', value: text.value,
+        limit, difference: nothingToSpare ? translate('mbp.decision.atLimit') : text.difference,
       }
     }
   }
 }
 
+/** Runway block title as the view builds it: "Runway", "Runway: EDDF 07L", optionally " · landing: EDDM". */
+function blockTitle(block: DecisionBlock): string {
+  if (block.id === 'load') return translate('mbp.decision.block.load')
+  if (block.id === 'fuel') return translate('mbp.decision.block.fuel')
+  const match = /^Runway(?:: (.+?))?(?: · landing: (.+))?$/s.exec(block.title)
+  if (!match) return block.title
+  const named = match[1] === undefined ? translate('mbp.decision.runway') : translate('mbp.decision.runwayNamed', { name: match[1] })
+  return match[2] === undefined ? named : `${named}${translate('mbp.decision.landingAt', { place: match[2] })}`
+}
+
+const CAPTION_SEGMENTS: readonly (readonly [RegExp, MessageKey, readonly string[]])[] = [
+  [/^Takeoff mass (.+)$/s, 'mbp.decision.cap.takeoffMass', ['value']],
+  [/^landing mass (.+)$/s, 'mbp.decision.cap.landingMass', ['value']],
+  [/^PA (.+)$/s, 'mbp.decision.cap.pa', ['value']],
+  [/^temperature (.+)$/s, 'mbp.decision.cap.temperature', ['value']],
+  [/^takeoff headwind component (.+) kt$/s, 'mbp.decision.cap.takeoffHeadwind', ['value']],
+  [/^landing headwind component (.+) kt$/s, 'mbp.decision.cap.landingHeadwind', ['value']],
+  [/^surface (.+)$/s, 'mbp.decision.cap.surface', ['value']],
+  [/^safety factor takeoff (.+), landing (.+)$/s, 'mbp.decision.cap.safety', ['takeoff', 'landing']],
+]
+
+const SURFACES: Readonly<Record<string, MessageKey>> = {
+  Paved: 'mbp.decision.surface.paved', Grass: 'mbp.decision.surface.grass', Other: 'mbp.decision.surface.other',
+}
+
+function captionSegment(segment: string): string {
+  for (const [pattern, key, names] of CAPTION_SEGMENTS) {
+    const match = pattern.exec(segment)
+    if (!match) continue
+    const params = Object.fromEntries(names.map((name, i) => [name, localizeNumberText(match[i + 1]!)]))
+    if (key === 'mbp.decision.cap.surface') {
+      const [kind, ...rest] = (match[1] ?? '').split(', ')
+      params.value = [lookup(SURFACES, kind ?? ''), ...rest].join(', ')
+    }
+    return translate(key, params)
+  }
+  return segment
+}
+
+function captionLine(line: string): string {
+  const reserve = /^Reserve: (\d+(?:\.\d+)?) min$/.exec(line)
+  if (reserve) return translate('mbp.decision.reserve', { minutes: localizeNumberText(reserve[1]!) })
+  const alternate = /^Time to alternate: (\d+(?:\.\d+)?) min$/.exec(line)
+  if (alternate) return translate('mbp.decision.alternateTime', { minutes: localizeNumberText(alternate[1]!) })
+  return line.split(' · ').map(captionSegment).join(' · ')
+}
+
 /** Display-ready blocks; the visible text and the accessible text come from this one result. */
 export function describeDecisionBlocks(blocks: readonly DecisionBlock[], units: DecisionUnits): DisplayBlock[] {
-  return blocks.map((block) => ({ id: block.id, title: block.title, caption: block.caption, rows: block.rows.map((row) => describeRow(row, units)) }))
+  return blocks.map((block) => ({
+    id: block.id, title: blockTitle(block), caption: block.caption.map(captionLine), rows: block.rows.map((row) => describeRow(row, units)),
+  }))
 }
 
 /** Carry estimate markings from each calculated distance to the paired answer using it. */

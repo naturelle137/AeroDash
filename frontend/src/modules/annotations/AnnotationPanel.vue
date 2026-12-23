@@ -2,16 +2,24 @@
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
+import type { MessageKey } from '@/shared/i18n/catalogue'
+import { useI18n } from '@/shared/i18n/translate'
 import { useAnnotationStore } from './annotation.store'
-import { ANNOTATION_ANCHORS, AUTHOR_MAX, TEXT_MAX, anchorLabel, warningAnchor, type AnnotationAnchor } from './annotations'
+import { ANNOTATION_ANCHORS, AUTHOR_MAX, TEXT_MAX, warningAnchor, type AnnotationAnchor } from './annotations'
 
+const { t } = useI18n()
 const props = withDefaults(defineProps<{ aircraftId: string; performance?: boolean; warnings?: string[]; fold?: boolean }>(), { performance: false, fold: false })
+/** Result names in the chosen language; a warning anchor carries the warning text itself. */
+function anchorLabel(anchor: AnnotationAnchor): string {
+  if (anchor.startsWith('warning:')) return t('fpx.anno.warning', { text: decodeURIComponent(anchor.split(':').slice(2).join(':')) })
+  return t(`fpx.anno.${anchor}` as MessageKey)
+}
 const uid = `annotation-${useId()}`
 const store = useAnnotationStore()
 const scope = computed(() => props.performance ? 'performance' : 'mb')
 const notes = computed(() => store.forAircraft(props.aircraftId).filter(n => n.anchor.startsWith('warning:') ? n.anchor.startsWith(`warning:${scope.value}:`) : props.performance ? n.anchor.endsWith('Distance') : !n.anchor.endsWith('Distance')))
 const anchors = computed(() => {
-  const results: { id: AnnotationAnchor; label: string }[] = ANNOTATION_ANCHORS.filter(a => props.performance ? a.id.endsWith('Distance') : !a.id.endsWith('Distance'))
+  const results: { id: AnnotationAnchor; label: string }[] = ANNOTATION_ANCHORS.filter(a => props.performance ? a.id.endsWith('Distance') : !a.id.endsWith('Distance')).map(a => ({ id: a.id, label: anchorLabel(a.id) }))
   const warningIds = new Set([...(props.warnings ?? []).map(w => warningAnchor(scope.value, w)), ...notes.value.map(n => n.anchor).filter(a => a.startsWith('warning:'))])
   return [...results, ...Array.from(warningIds, id => ({ id, label: anchorLabel(id) }))]
 })
@@ -46,39 +54,39 @@ function save(): void {
 </script>
 
 <template>
-  <component :is="fold ? AdvancedSection : 'div'" v-bind="fold ? { summary: `Instructor notes (${notes.length})`, startOpen: notes.length > 0 } : {}">
-  <section class="annotation-panel" aria-label="Instructor notes" data-testid="annotation-panel">
-    <h3>Instructor notes</h3>
+  <component :is="fold ? AdvancedSection : 'div'" v-bind="fold ? { summary: t('fpx.anno.fold', { count: notes.length }), startOpen: notes.length > 0 } : {}">
+  <section class="annotation-panel" :aria-label="t('fpx.anno.heading')" data-testid="annotation-panel">
+    <h3>{{ t('fpx.anno.heading') }}</h3>
     <ul v-if="notes.length" class="annotation-panel__list">
       <li v-for="n in notes" :key="n.id" data-testid="annotation-item">
-        <strong>Instructor note on {{ anchorLabel(n.anchor) }}</strong> · {{ n.author }} (self-declared) · {{ n.updatedAt.slice(0, 16).replace('T', ' ') }} UTC
+        <strong>{{ t('fpx.anno.itemTitle', { anchor: anchorLabel(n.anchor) }) }}</strong> · {{ n.author }} {{ t('fpx.anno.selfDeclared') }} · {{ n.updatedAt.slice(0, 16).replace('T', ' ') }} UTC
         <p>{{ n.text }}</p>
-        <button type="button" :aria-label="`Edit note on ${anchorLabel(n.anchor)} by ${n.author}`" @click="edit(n.id)">Edit</button>
-        <button type="button" :aria-label="`Delete note on ${anchorLabel(n.anchor)} by ${n.author}`" @click="store.remove(n.id)">Delete</button>
+        <button type="button" :aria-label="t('fpx.anno.editAria', { anchor: anchorLabel(n.anchor), author: n.author })" @click="edit(n.id)">{{ t('fpx.anno.edit') }}</button>
+        <button type="button" :aria-label="t('fpx.anno.deleteAria', { anchor: anchorLabel(n.anchor), author: n.author })" @click="store.remove(n.id)">{{ t('fpx.anno.delete') }}</button>
       </li>
     </ul>
-    <p v-else>No instructor notes for this aircraft.</p>
-    <p v-if="store.persistError" role="alert">Notes could not be saved on this device.</p>
-    <button v-if="!formOpen" ref="addButton" type="button" @click="open">Add instructor note</button>
+    <p v-else>{{ t('fpx.anno.none') }}</p>
+    <p v-if="store.persistError" role="alert">{{ t('fpx.anno.persistError') }}</p>
+    <button v-if="!formOpen" ref="addButton" type="button" @click="open">{{ t('fpx.anno.add') }}</button>
     <form v-else class="annotation-panel__form" @submit.prevent="save">
-      <p class="annotation-panel__hint">Advisory teaching notes, stored on this device only. The author name is self-declared and unverified. A note never clears or changes a system warning.</p>
+      <p class="annotation-panel__hint">{{ t('fpx.anno.formHint') }}</p>
       <div>
-        <span class="annotation-panel__label"><label :for="`${uid}-result`">Result</label><InfoPopover term="annotationResult" /></span>
+        <span class="annotation-panel__label"><label :for="`${uid}-result`">{{ t('fpx.anno.result') }}</label><InfoPopover term="annotationResult" /></span>
         <select :id="`${uid}-result`" ref="resultField" v-model="anchor" :disabled="!!editingId">
           <option v-for="a in anchors" :key="a.id" :value="a.id">{{ a.label }}</option>
         </select>
       </div>
       <div>
-        <span class="annotation-panel__label"><label :for="`${uid}-author`">Author</label><InfoPopover term="annotationAuthor" /></span>
+        <span class="annotation-panel__label"><label :for="`${uid}-author`">{{ t('fpx.anno.author') }}</label><InfoPopover term="annotationAuthor" /></span>
         <input :id="`${uid}-author`" v-model="author" type="text" :maxlength="AUTHOR_MAX" autocomplete="off">
       </div>
       <div>
-        <span class="annotation-panel__label"><label :for="`${uid}-note`">Note</label><InfoPopover term="annotationNote" /></span>
+        <span class="annotation-panel__label"><label :for="`${uid}-note`">{{ t('fpx.anno.note') }}</label><InfoPopover term="annotationNote" /></span>
         <textarea :id="`${uid}-note`" ref="noteField" v-model="text" :maxlength="TEXT_MAX" rows="3" />
       </div>
       <p v-if="error" role="alert">{{ error }}</p>
-      <button type="submit">{{ editingId ? 'Save note' : 'Add note' }}</button>
-      <button type="button" @click="close">Cancel</button>
+      <button type="submit">{{ editingId ? t('fpx.anno.saveNote') : t('fpx.anno.addNote') }}</button>
+      <button type="button" @click="close">{{ t('fpx.anno.cancel') }}</button>
     </form>
   </section>
   </component>

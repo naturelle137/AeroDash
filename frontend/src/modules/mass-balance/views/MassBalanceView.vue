@@ -15,6 +15,8 @@ import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind
 import { normalizeMassToKg, parseSourceUnit } from '@/core/logic/unit-normalization'
 import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { translate, useI18n } from '@/shared/i18n/translate'
+import { notificationText } from '@/shared/i18n/notification-text'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
@@ -85,6 +87,7 @@ import { usePerformanceStep, type PerformanceStepContext } from '@/modules/perfo
 import { flightPrepMassSources } from '@/modules/performance/services/flight-prep-masses'
 
 
+const { t, n } = useI18n()
 const resultUnits = useLoadedUnitPreferences()
 const catalogueError = ref<string | null>(null)
 
@@ -206,8 +209,8 @@ const draftProfiles = computed(() =>
 /** Option label — keeps the `[Draft]` suffix the E2E suite asserts on; an expired Verified profile is marked `[Expired]`. */
 function optionLabel(aircraft: AircraftProfile): string {
   const base = `${aircraft.registration} — ${aircraft.manufacturer} ${aircraft.model}`
-  if (aircraft.status === 'draft') return `${base} [Draft]`
-  if (isExpiredVerified(aircraft)) return `${base} [Expired]`
+  if (aircraft.status === 'draft') return `${base} [${t('mb.aircraft.tagDraft')}]`
+  if (isExpiredVerified(aircraft)) return `${base} [${t('mb.aircraft.tagExpired')}]`
   return base
 }
 
@@ -260,19 +263,19 @@ const pendingAck = computed(() => {
   const reg = p.profile.registration
   if (p.reason === 'draft') {
     return {
-      heading: 'WARN-AC-002 — Draft Profile.',
-      body: `“${reg}” is unverified. Verify its data against the POH/AFM before using it for a Go/No-Go decision.`,
+      heading: t('mb.ack.draftHeading'),
+      body: t('mb.ack.draftBody', { reg }),
     }
   }
   if (p.reason === 'expired-source-changed') {
     return {
-      heading: 'Verification expired.',
-      body: `“${reg}” was verified, but its source weighing report has since changed. Re-verify it against the POH/AFM before using it for a Go/No-Go decision.`,
+      heading: t('mb.ack.expiredHeading'),
+      body: t('mb.ack.changedBody', { reg }),
     }
   }
   return {
-    heading: 'Verification expired.',
-    body: `“${reg}” has an invalid verification date or has reached the ${VERIFICATION_VALIDITY_DAYS}-day verification limit. Re-verify it against the POH/AFM before using it for a Go/No-Go decision.`,
+    heading: t('mb.ack.expiredHeading'),
+    body: t('mb.ack.agedBody', { reg, days: n(VERIFICATION_VALIDITY_DAYS) }),
   }
 })
 
@@ -305,18 +308,26 @@ interface CardMeta {
   title: string
 }
 
-const SHORT_CARD_TITLES: Record<string, string> = {
-  flight: 'Flight', aircraft: 'Plane', mb: 'Load', fuel: 'Fuel', weather: 'Cond', performance: 'T&L', summary: 'Sum',
+function shortCardTitle(id: string): string {
+  switch (id) {
+    case 'flight': return t('mb.card.short.flight')
+    case 'aircraft': return t('mb.card.short.aircraft')
+    case 'mb': return t('mb.card.short.mb')
+    case 'fuel': return isElectric.value ? t('mb.card.short.energy') : t('mb.card.short.fuel')
+    case 'weather': return t('mb.card.short.weather')
+    case 'summary': return t('mb.card.short.summary')
+    default: return t('mb.card.short.performance')
+  }
 }
 
 const CARD_ORDER = computed<readonly CardMeta[]>(() => [
-  { id: 'flight', badge: '01', title: 'Flight' },
-  { id: 'aircraft', badge: '02', title: 'Aircraft' },
-  { id: 'mb', badge: '03', title: 'Load' },
+  { id: 'flight', badge: '01', title: t('mb.card.flight') },
+  { id: 'aircraft', badge: '02', title: t('mb.card.aircraft') },
+  { id: 'mb', badge: '03', title: t('mb.card.mb') },
   { id: 'fuel', badge: '04', title: energySectionTitle.value },
-  { id: 'weather', badge: '05', title: 'Conditions' },
-  { id: 'performance', badge: '06', title: 'Takeoff & landing' },
-  { id: 'summary', badge: '07', title: 'Summary' },
+  { id: 'weather', badge: '05', title: t('mb.card.weather') },
+  { id: 'performance', badge: '06', title: t('mb.card.performance') },
+  { id: 'summary', badge: '07', title: t('mb.card.summary') },
   // `title` follows the electric/combustion discriminator so the sticky
   // strip chip reads "Energy & Endurance" on a Velis Electro profile.
 ])
@@ -661,7 +672,7 @@ const activeWindLimits = computed(() => activeAircraftStore.activeProfile?.windL
 
 const isElectric = computed(() => store.aircraft?.powertrain === 'electric')
 
-const energySectionTitle = computed(() => (isElectric.value ? 'Energy & Endurance' : 'Fuel & Endurance'))
+const energySectionTitle = computed(() => (isElectric.value ? t('mb.card.energy') : t('mb.card.fuel')))
 
 
 const categories = computed(
@@ -699,8 +710,8 @@ const performanceContext = computed<PerformanceStepContext>(() => ({
   revision: JSON.stringify([store.stations, fuelPlanning.presentation.value.inputKey]),
   ready: fleetStore.fleetLoadState === 'READY' && !pendingSelection.value,
   notReadyReason: pendingSelection.value
-    ? 'Confirm or cancel the pending aircraft selection in the Aircraft section first.'
-    : 'Load the fleet successfully before computing.',
+    ? t('mb.error.pendingSelection')
+    : t('mb.error.fleetNotLoaded'),
   profile: mbSource.value.profile,
   category: store.activeCategory,
   ...flightPrepMassSources({
@@ -735,8 +746,9 @@ watch(
 onScopeDispose(() => (['massBalance', 'fuelEnergy'] as const).forEach(m => sharedNotifications.clear(m)))
 const windCompared = ref(false)
 const unavailableAssessments = computed(() => [
-  ...(!store.lastResult || store.hasErrorNotification || !performanceContext.value.ready ? ['Mass & Balance'] : []),
-  ...((isElectric.value ? electricPlanning.presentation.value.reason : fuelPlanning.presentation.value.reason) ? [energySectionTitle.value] : []),
+  // The Briefing Pack is an English document; these names stay English whatever the app language.
+  ...(!store.lastResult || store.hasErrorNotification || !performanceContext.value.ready ? [translate('mb.card.mb', undefined, 'en')] : []),
+  ...((isElectric.value ? electricPlanning.presentation.value.reason : fuelPlanning.presentation.value.reason) ? [translate(isElectric.value ? 'mb.card.energy' : 'mb.card.fuel', undefined, 'en')] : []),
   ...performanceStep.presentation.value.groups.filter(group => group.status !== 'success').map(group => `${group.title} performance`),
   ...(performanceContext.value.profile?.windLimits?.length && !windCompared.value ? ['Wind limits'] : []),
 ])
@@ -784,17 +796,18 @@ const decisionBlocks = computed(() => {
     return item?.status === 'applied' ? item.safetyFactor.split(' ')[0] : null
   }
   const conditions = presentation.conditions
-  const surface = declared ? `${declared.surface.type === 'paved' ? 'Paved' : declared.surface.type === 'grass' ? 'Grass' : 'Other'}, ${declared.surface.condition}` : null
+  const surfaceType = declared?.surface.type === 'paved' ? t('mb.decision.surfacePaved') : declared?.surface.type === 'grass' ? t('mb.decision.surfaceGrass') : t('mb.decision.surfaceOther')
+  const surface = declared ? `${surfaceType}, ${declared.surface.condition}` : null
   const caption = [
-    ...(massLine('takeoff') ? [`Takeoff mass ${massLine('takeoff')}`] : []),
-    ...(massLine('landing') ? [`landing mass ${massLine('landing')}`] : []),
-    ...(conditions ? [`PA ${conditions.pressureAltitude}`, `temperature ${conditions.temperature}`] : []),
-    ...(surface ? [`surface ${surface}`] : []),
-    ...(factor('takeoff') || factor('landing') ? [`safety factor takeoff ${factor('takeoff') ?? '–'}, landing ${factor('landing') ?? '–'}`] : []),
+    ...(massLine('takeoff') ? [t('mb.decision.takeoffMass', { value: massLine('takeoff') ?? '' })] : []),
+    ...(massLine('landing') ? [t('mb.decision.landingMass', { value: massLine('landing') ?? '' })] : []),
+    ...(conditions ? [t('mb.decision.pressureAltitude', { value: conditions.pressureAltitude }), t('mb.decision.temperature', { value: conditions.temperature })] : []),
+    ...(surface ? [t('mb.decision.surface', { value: surface })] : []),
+    ...(factor('takeoff') || factor('landing') ? [t('mb.decision.safetyFactor', { takeoff: factor('takeoff') ?? '–', landing: factor('landing') ?? '–' })] : []),
   ]
   const assumed = (['takeoff', 'landing'] as const).flatMap((op) => {
     const text = step.assumedConditions.value[op]
-    return text ? [`${op === 'takeoff' ? 'Takeoff' : 'Landing'}${op === 'landing' && destination ? ` ${destination.place}` : ''} assumes ${text}`] : []
+    return text ? [t('mb.decision.assumes', { op: `${t(op === 'takeoff' ? 'mb.decision.opTakeoff' : 'mb.decision.opLanding')}${op === 'landing' && destination ? ` ${destination.place}` : ''}`, text })] : []
   })
   const alternateContext = (): AlternateContext => {
     const landing = step.alternateLanding.value
@@ -804,9 +817,9 @@ const decisionBlocks = computed(() => {
     const massText = (kg: number) => `${formatNumberUp(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
     const corrected = landing?.corrected
     const lines = [
-      ...(landing?.conditions ? [`assumes ${landing.conditions}`] : []),
-      ...(alt?.status === 'ready' ? [`Mass at the alternate ${massText(alt.massKg)} (takeoff mass minus trip fuel minus alternate fuel)`] : []),
-      ...(corrected?.status === 'applied' ? [`safety factor ${corrected.safetyFactor.split(' ')[0]}`] : []),
+      ...(landing?.conditions ? [t('mb.decision.alternateAssumes', { text: landing.conditions })] : []),
+      ...(alt?.status === 'ready' ? [t('mb.decision.alternateMass', { mass: massText(alt.massKg) })] : []),
+      ...(corrected?.status === 'applied' ? [t('mb.decision.alternateFactor', { value: corrected.safetyFactor.split(' ')[0] ?? '' })] : []),
     ]
     return {
       place,
@@ -819,7 +832,7 @@ const decisionBlocks = computed(() => {
   }
   const runways: RunwayContext[] = [{
     id: 'runway',
-    title: `${runwayLabel ? `Runway: ${runwayLabel}` : 'Runway'}${destination ? ` · landing: ${destination.place}` : ''}`,
+    title: `${runwayLabel ? t('mb.decision.runwayNamed', { label: runwayLabel }) : t('mb.decision.runway')}${destination ? t('mb.decision.landingAt', { place: destination.place }) : ''}`,
     caption: runwayLabel ? [caption.join(' · '), ...assumed].filter(Boolean) : [],
     saved: !!declared && !runwayStore.storageError,
     draftMissing: declared ? null : runwayDraftMissing(runwayStore.errors),
@@ -850,10 +863,10 @@ const decisionBlocks = computed(() => {
       ? { massKg: fuelPlanning.tripArrivalPoint.value.mass, armM: fuelPlanning.tripArrivalPoint.value.arm, momentKgM: fuelPlanning.tripArrivalPoint.value.moment }
       : null,
     arrivalMissing: !fuelPlanning.method.value
-      ? { label: 'fuel planning method', anchor: 'fe-method' }
+      ? { label: t('mb.decision.missingMethod'), anchor: 'fe-method' }
       : arrival && !arrival.ok || !arrival
-        ? { label: fuelPlanning.method.value === 'direct' ? 'trip fuel' : 'trip duration', anchor: fuelPlanning.method.value === 'direct' ? 'fe-direct-trip' : 'fe-trip' }
-        : { label: 'burn sequence', anchor: 'fe-sequence' },
+        ? { label: fuelPlanning.method.value === 'direct' ? t('mb.decision.missingTripFuel') : t('mb.decision.missingTripDuration'), anchor: fuelPlanning.method.value === 'direct' ? 'fe-direct-trip' : 'fe-trip' }
+        : { label: t('mb.decision.missingSequence'), anchor: 'fe-sequence' },
     limits: limits ? { mtomKg: limits.maxTakeoffMass, mlmKg: limits.maxLandingMass } : null,
     envelope: envelope.value,
     graphType: category?.graphType ?? 'arm',
@@ -955,7 +968,7 @@ function acknowledgeExport(): void {
 function onExportHandover(): void {
   const aircraft = store.aircraft
   if (!aircraft || !store.activeCategory) {
-    handoverNotice.value = { kind: 'error', text: 'Load an aircraft first.' }
+    handoverNotice.value = { kind: 'error', text: t('mb.error.loadAircraft') }
     return
   }
   downloadHandoverFile(buildHandoverFile({
@@ -973,12 +986,12 @@ function onExportHandover(): void {
 function onImportHandover(text: string): void {
   const aircraft = store.aircraft
   if (!aircraft || store.isDemoActive) {
-    handoverNotice.value = { kind: 'error', text: 'Load the aircraft named in the file and leave the demo first.' }
+    handoverNotice.value = { kind: 'error', text: t('mb.error.loadFileAircraft') }
     return
   }
   const parsed = parseHandoverFile(text)
   if (!parsed.ok) {
-    handoverNotice.value = { kind: 'error', text: `${parsed.error} Nothing was imported.` }
+    handoverNotice.value = { kind: 'error', text: t('mb.handover.nothingImported', { error: parsed.error }) }
     return
   }
   const mismatch = handoverMismatch(parsed.file, {
@@ -1001,7 +1014,7 @@ function onImportHandover(text: string): void {
   newPreparation.value?.dismiss()
   handoverNotice.value = {
     kind: 'imported',
-    text: 'Imported an unreviewed handover (saved ' + parsed.file.exportedAt + '). Not approved by any instructor. Check and verify every value; acknowledgements were not imported.',
+    text: t('mb.handover.imported', { when: parsed.file.exportedAt }),
   }
 }
 // ─── Own flight plans in the organization workspace ────────────────────────
@@ -1025,7 +1038,7 @@ function loadedLayout() {
 async function buildFlightPlan() {
   const aircraft = store.aircraft
   const profile = mbSource.value.profile
-  if (!aircraft || !store.activeCategory || !profile) return { error: 'Load an organization aircraft first.' }
+  if (!aircraft || !store.activeCategory || !profile) return { error: t('mb.error.loadOrgAircraft') }
   try {
     const data = await buildPlanData({
       aircraft: { registration: aircraft.registration },
@@ -1037,27 +1050,27 @@ async function buildFlightPlan() {
     }, profile)
     return { aircraftId: aircraft.id, data }
   } catch (err) {
-    return { error: err instanceof Error ? err.message : 'The entries could not be saved.' }
+    return { error: err instanceof Error ? err.message : t('mb.error.entriesNotSaved') }
   }
 }
 
 /** Opens a stored plan: entries only, then everything is calculated again from the aircraft data held now. */
 async function openFlightPlan(record: FlightPlanRecord): Promise<OpenOutcome> {
   const blocked = (message: string): OpenOutcome => ({ kind: 'blocked', message })
-  if (store.isDemoActive) return blocked('Leave the demo first. The plan was not opened.')
+  if (store.isDemoActive) return blocked(t('mb.plan.leaveDemo'))
   const profile = fleetProfiles.value.find((p) => p.id === record.aircraftId) ?? null
   if (!profile) {
     const missing = await checkReopen(record, null)
-    return blocked(missing.kind === 'blocked' ? missing.message : 'The aircraft of this plan is not in the fleet.')
+    return blocked(missing.kind === 'blocked' ? missing.message : t('mb.plan.notInFleet'))
   }
   if (store.aircraft?.id !== profile.id) {
     // A draft or expired profile needs the pilot's own acknowledgement, which a plan must not bypass.
-    if (guardReasonFor(profile)) return blocked(`Select ${profile.registration} and acknowledge its status first, then open the plan. The plan was not opened.`)
+    if (guardReasonFor(profile)) return blocked(t('mb.plan.acknowledgeFirst', { reg: profile.registration }))
     loadSelectedProfile(profile)
     await nextTick()
     await nextTick()
   }
-  if (!store.aircraft || store.aircraft.id !== profile.id || !store.activeCategory) return blocked(`${profile.registration} could not be loaded. The plan was not opened.`)
+  if (!store.aircraft || store.aircraft.id !== profile.id || !store.activeCategory) return blocked(t('mb.plan.notLoaded', { reg: profile.registration }))
   const check = await checkReopen(record, { ...loadedLayout(), profile })
   if (check.kind === 'blocked') return blocked(check.message)
   const { data } = check
@@ -1070,25 +1083,25 @@ async function openFlightPlan(record: FlightPlanRecord): Promise<OpenOutcome> {
   })
   flightPrepDraft.applyEntries(data.entries)
   newPreparation.value?.dismiss()
-  const common = 'Results are calculated again from these entries; nothing was stored as a result. Check and verify every value.'
+  const common = t('mb.plan.common')
   return check.kind === 'changed'
-    ? { kind: 'changed', message: `The aircraft data of ${profile.registration} changed since this plan was saved. The plan was opened with the current data, so results may differ from before. ${common}` }
-    : { kind: 'opened', message: `Opened with the current aircraft data of ${profile.registration}. ${common}` }
+    ? { kind: 'changed', message: t('mb.plan.changed', { reg: profile.registration, common }) }
+    : { kind: 'opened', message: t('mb.plan.opened', { reg: profile.registration, common }) }
 }
 
 // ─── Instructor counter-sign ───────────────────────────────────────────────
 const trainingStore = useTrainingStore()
 const planBlocker = computed(() => {
-  if (!store.aircraft || !store.activeCategory || !mbSource.value.profile) return 'Load an aircraft first.'
-  if (store.isDemoActive) return 'Leave the demo first.'
-  if (hasManualRunwayDraftContent(runwayStore.draft) && !runwayStore.current) return 'Save the manual runway inputs first.'
+  if (!store.aircraft || !store.activeCategory || !mbSource.value.profile) return t('mb.error.loadAircraft')
+  if (store.isDemoActive) return t('mb.error.leaveDemo')
+  if (hasManualRunwayDraftContent(runwayStore.draft) && !runwayStore.current) return t('mb.error.saveRunway')
   // A value taken straight from a retrieved METAR is not part of the entries, so no decision could cover it.
   const fromMetar = [
-    ...(performanceStep.temperatureResolved.value.source === 'metar' ? ['temperature'] : []),
+    ...(performanceStep.temperatureResolved.value.source === 'metar' ? [t('mb.review.temperature')] : []),
     ...(performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && performanceStep.pa.qnhResolved.value.source === 'metar' ? ['QNH'] : []),
-    ...(componentWind.value.fallback ? ['wind'] : []),
+    ...(componentWind.value.fallback ? [t('mb.review.wind')] : []),
   ]
-  if (fromMetar.length) return `Enter ${fromMetar.join(', ')} in Weather first: a value used straight from a METAR cannot be counter-signed.`
+  if (fromMetar.length) return t('mb.review.fromMetar', { items: fromMetar.join(', ') })
   return null
 })
 const trainingPlan = computed<TrainingPlan | null>(() => {
@@ -1113,12 +1126,12 @@ const trainingPlan = computed<TrainingPlan | null>(() => {
 })
 const review = useReviewStatus(() => trainingPlan.value, () => store.aircraft?.registration ?? null)
 const showReviewState = computed(() => !!store.aircraft && !store.isDemoActive && (trainingStore.data.role !== 'none' || review.record.value !== null))
-const reviewWarnings = computed(() => notifications.value.filter((n) => n.severity !== 'INFO').map((n) => `${n.id} · ${n.message}`))
+const reviewWarnings = computed(() => notifications.value.filter((n) => n.severity !== 'INFO').map((n) => `${n.id} · ${notificationText(n)}`))
 
 async function applyTrainingPlan(plan: TrainingPlan): Promise<string | null> {
   const aircraft = store.aircraft
   const profile = mbSource.value.profile
-  if (!aircraft || !profile || store.isDemoActive) return 'Load the aircraft named in the file and leave the demo first.'
+  if (!aircraft || !profile || store.isDemoActive) return t('mb.error.loadFileAircraft')
   const mismatch = handoverMismatch(plan, {
     registration: aircraft.registration,
     stations: store.stations.map((s) => ({ name: s.name, unit: aircraft.loadPoints[s.index]?.unit || aircraft.sourceUnit })),
@@ -1127,7 +1140,7 @@ async function applyTrainingPlan(plan: TrainingPlan): Promise<string | null> {
   if (mismatch) return mismatch
   // A decision about different aircraft data would be meaningless for the student.
   if (canonicalJson(reviewedProfile(profile)) !== canonicalJson(plan.profile)) {
-    return `The aircraft data of ${aircraft.registration} on this device differs from the student's. Import the student's aircraft profile first; nothing was opened.`
+    return t('mb.review.profileDiffers', { reg: aircraft.registration })
   }
   store.applyRestoredSession({
     version: 1,
@@ -1233,7 +1246,7 @@ function exportFlightPreparation(): void {
 }
 
 function markRunwayVerified(): string | null {
-  return runwayStore.verifyCurrent() ? null : runwayStore.verifyError ?? 'The saved runway cannot be verified now.'
+  return runwayStore.verifyCurrent() ? null : runwayStore.verifyError ?? t('mb.error.runwayNotVerifiable')
 }
 
 const printSource = computed(() => {
@@ -1364,9 +1377,9 @@ const viewModel = computed(() => {
 
     statusHint:
       state === 'UNCONFIGURED'
-        ? 'Complete required fields'
+        ? t('mb.hint.complete')
         : state === 'UNVERIFIED'
-          ? 'Review and verify inputs'
+          ? t('mb.hint.verify')
           : null,
 
     bannerSeverity,
@@ -1405,6 +1418,12 @@ const resetSnapshot = ref<{ index: number; weight: number; imported?: boolean }[
 const resetCandidateCount = computed(
   () => stations.value.filter((s) => s.touched && s.weight > 0).length,
 )
+
+const resetMessage = computed(() => {
+  const count = resetCandidateCount.value
+  if (count === 0) return t('mb.reset.messageNone')
+  return t(count === 1 ? 'mb.reset.messageOne' : 'mb.reset.messageMany', { count: n(count) })
+})
 
 function onResetPayload(): void {
   showResetConfirm.value = true
@@ -1472,7 +1491,7 @@ function loadSelectedProfile(fleetProfile: AircraftProfile): void {
   const mapped = mapFleetProfileToContext(fleetProfile)
   const validation = AircraftContextSchema.safeParse(mapped)
   if (!validation.success) {
-    catalogueError.value = `Aircraft profile "${fleetProfile.id}" failed validation — data may be corrupted.`
+    catalogueError.value = t('mb.error.profileInvalid', { id: fleetProfile.id })
     return
   }
 
@@ -1528,7 +1547,7 @@ function onStartDemo(): void {
       v-if="stuckCards.length > 0"
       class="prep-sticky-stack"
       role="navigation"
-      aria-label="Scrolled-past sections"
+      :aria-label="t('mb.sticky.label')"
     >
       <button
         v-for="(card, index) in stuckCards"
@@ -1549,7 +1568,7 @@ function onStartDemo(): void {
         <span
           class="prep-sticky-strip__title"
         >{{ card.title }}</span>
-        <span class="prep-sticky-strip__short-title" aria-hidden="true">{{ card.id === 'fuel' && isElectric ? 'Energy' : SHORT_CARD_TITLES[card.id] }}</span>
+        <span class="prep-sticky-strip__short-title" aria-hidden="true">{{ shortCardTitle(card.id) }}</span>
 
         <!-- Trailing content — same as the in-flow card header so the
              pinned strip carries the card's identity (registration,
@@ -1566,24 +1585,24 @@ function onStartDemo(): void {
               <rect x="2" y="6" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.2" />
               <path d="M4 6V4a3 3 0 016 0v2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
             </svg>
-            <span class="prep-sticky-strip__locked-text">Select aircraft to unlock</span>
+            <span class="prep-sticky-strip__locked-text">{{ t('mb.locked.badge') }}</span>
           </span>
           <span
             v-else-if="viewModel.bannerSeverity"
             class="prep-sticky-strip__state-badge"
             :class="`prep-sticky-strip__state-badge--${viewModel.bannerSeverity}`"
           >
-            {{ viewModel.isSafe ? 'WITHIN LIMITS' : viewModel.isWarning ? 'WARNING' : 'CRITICAL' }}
+            {{ viewModel.isSafe ? t('mb.state.withinLimits') : viewModel.isWarning ? t('mb.state.warning') : t('mb.state.critical') }}
           </span>
         </template>
-        <span class="sr-only">, scroll to section</span>
+        <span class="sr-only">{{ t('mb.sticky.scrollTo') }}</span>
       </button>
     </div>
 
     <!-- ═══ Page header ════════════════════════════════════════════════════ -->
     <div class="fp-page-header">
-      <h1 class="fp-page-title">Flight Preparation</h1>
-      <p class="fp-page-sub">Mass &amp; Balance · {{ isElectric ? 'Energy' : 'Fuel' }} · Performance · Weather</p>
+      <h1 class="fp-page-title">{{ t('mb.page.title') }}</h1>
+      <p class="fp-page-sub">{{ t('mb.page.sub', { energy: isElectric ? t('mb.page.subEnergy') : t('mb.page.subFuel') }) }}</p>
     </div>
 
     <!-- Hidden during a demo so a what-if copy is never printed as the real plan. -->
@@ -1594,9 +1613,9 @@ function onStartDemo(): void {
     <!-- Demo / what-if: edits run on a scratch copy; autosave is suspended and
          discarding restores the saved plan unchanged. Local only; no approval. -->
     <div v-if="store.isDemoActive" class="demo-banner" role="status" data-testid="demo-banner">
-      <strong>DEMO — what-if copy.</strong>
+      <strong>{{ t('mb.demo.title') }}</strong>
       <span class="demo-banner__message">
-        Changes are not saved. Discard to return to the saved plan.
+        {{ t('mb.demo.message') }}
       </span>
       <button
         type="button"
@@ -1604,28 +1623,27 @@ function onStartDemo(): void {
         data-testid="demo-discard"
         @click="store.exitDemo()"
       >
-        Discard demo
+        {{ t('mb.demo.discard') }}
       </button>
     </div>
     <div v-else-if="store.aircraft" class="demo-start">
       <button type="button" class="demo-start__button" data-testid="demo-start" @click="onStartDemo">
-        Start demo (what-if)
+        {{ t('mb.demo.start') }}
       </button>
       <NewPreparationAction ref="newPreparation" :key="store.aircraft.id" :registration="store.aircraft.registration" :clear="startNewPreparation" />
     </div>
 
     <div v-if="showDraftBanner" class="session-drop-banner" role="status" aria-live="polite" data-testid="restored-draft-banner">
-      <strong>Restored draft</strong>
+      <strong>{{ t('mb.draft.title') }}</strong>
       <span class="session-drop-banner__message">
-        Mass &amp; Balance, energy planning and performance entries were restored from this device<template v-if="draftStore.restored"> (saved {{ draftStore.restored.savedAt }})</template>.
-        Check every value; acknowledgements were not restored.
+        {{ t('mb.draft.message', { saved: draftStore.restored ? t('mb.draft.savedAt', { when: draftStore.restored.savedAt }) : '' }) }}
       </span>
-      <button type="button" class="session-drop-banner__dismiss" @click="massBalanceRestored = false; draftStore.restored = null">Dismiss</button>
-      <button v-if="!showClearDraftConfirm" type="button" class="session-drop-banner__dismiss" data-testid="clear-draft" @click="showClearDraftConfirm = true">Clear draft</button>
-      <span v-else role="alertdialog" aria-label="Confirm clearing the draft">
-        Clear all restored entries? This cannot be undone.
-        <button type="button" class="session-drop-banner__dismiss" data-testid="confirm-clear-draft" @click="onConfirmClearDraft">Yes, clear draft</button>
-        <button type="button" class="session-drop-banner__dismiss" @click="showClearDraftConfirm = false">Keep</button>
+      <button type="button" class="session-drop-banner__dismiss" @click="massBalanceRestored = false; draftStore.restored = null">{{ t('mb.action.dismiss') }}</button>
+      <button v-if="!showClearDraftConfirm" type="button" class="session-drop-banner__dismiss" data-testid="clear-draft" @click="showClearDraftConfirm = true">{{ t('mb.draft.clear') }}</button>
+      <span v-else role="alertdialog" :aria-label="t('mb.draft.clearLabel')">
+        {{ t('mb.draft.clearQuestion') }}
+        <button type="button" class="session-drop-banner__dismiss" data-testid="confirm-clear-draft" @click="onConfirmClearDraft">{{ t('mb.draft.clearConfirm') }}</button>
+        <button type="button" class="session-drop-banner__dismiss" @click="showClearDraftConfirm = false">{{ t('mb.action.keep') }}</button>
       </span>
     </div>
 
@@ -1659,21 +1677,21 @@ function onStartDemo(): void {
       <button
         type="button"
         class="session-drop-banner__dismiss"
-        aria-label="Dismiss notification"
+        :aria-label="t('mb.session.dismissLabel')"
         @click="dismissSessionDropBanner"
       >
-        Dismiss
+        {{ t('mb.action.dismiss') }}
       </button>
     </div>
 
-    <nav class="prep-nav" aria-label="Flight Prep sections">
+    <nav class="prep-nav" :aria-label="t('mb.nav.label')">
       <a v-for="link in sectionLinks" :key="link.id" :href="`#${link.id}`">{{ link.label }}</a>
     </nav>
 
     <section id="prep-card-flight" class="prep-card" aria-labelledby="prep-flight-title">
       <div class="prep-card__header">
         <span class="prep-card__badge">01</span>
-        <h2 id="prep-flight-title" class="prep-card__title">Flight</h2>
+        <h2 id="prep-flight-title" class="prep-card__title">{{ t('mb.card.flight') }}</h2>
       </div>
       <FlightSection />
     </section>
@@ -1682,11 +1700,11 @@ function onStartDemo(): void {
     <section
       id="prep-card-aircraft"
       class="prep-card prep-card--aircraft"
-      aria-label="Aircraft selection"
+      :aria-label="t('mb.aircraft.label')"
     >
       <div class="prep-card__header">
         <span class="prep-card__badge">02</span>
-        <h2 class="prep-card__title">Aircraft</h2>
+        <h2 class="prep-card__title">{{ t('mb.card.aircraft') }}</h2>
         <span v-if="aircraftLabel" class="aircraft-label">{{ aircraftLabel }}</span>
       </div>
 
@@ -1701,11 +1719,11 @@ function onStartDemo(): void {
         class="inline-alert inline-alert--critical fleet-error"
         role="alert"
       >
-        <span>Loading your fleet is taking longer than expected. Your device storage may be busy.</span>
+        <span>{{ t('mb.fleet.slow') }}</span>
         <div class="fleet-error__actions">
-          <button type="button" class="retry-btn" @click="onRetry">Retry</button>
+          <button type="button" class="retry-btn" @click="onRetry">{{ t('mb.action.retry') }}</button>
           <button type="button" class="retry-btn retry-btn--ghost" @click="onGoToFleet">
-            Go to Fleet
+            {{ t('mb.fleet.goToFleet') }}
           </button>
         </div>
       </div>
@@ -1713,7 +1731,7 @@ function onStartDemo(): void {
       <!-- Fleet hydrating -->
       <div v-else-if="isFleetLoading" class="loading" aria-busy="true" aria-live="polite">
         <span class="loading-spinner" aria-hidden="true" />
-        <span>Loading your fleet…</span>
+        <span>{{ t('mb.fleet.loading') }}</span>
       </div>
 
       <!-- Fleet load error -->
@@ -1723,24 +1741,23 @@ function onStartDemo(): void {
         role="alert"
       >
         <span>{{ fleetStore.fleetLoadError }}</span>
-        <button type="button" class="retry-btn" @click="onRetry">Retry</button>
+        <button type="button" class="retry-btn" @click="onRetry">{{ t('mb.action.retry') }}</button>
       </div>
 
       <!-- Empty fleet CTA (REQ-AC-001, UJ-F-002) -->
       <section
         v-else-if="isFleetEmpty"
         class="fleet-empty"
-        aria-label="No aircraft in fleet"
+        :aria-label="t('mb.fleet.emptyLabel')"
       >
         <p v-if="workspaces.orgActive" class="fleet-empty__text">
-          This organization has no aircraft on this device.
+          {{ t('mb.fleet.emptyOrg') }}
         </p>
         <p v-else class="fleet-empty__text">
-          No aircraft in your fleet yet. Add your first aircraft to start Mass &amp; Balance
-          planning.
+          {{ t('mb.fleet.empty') }}
         </p>
         <button v-if="!workspaces.orgActive" type="button" class="fleet-empty__cta" @click="onAddAircraft">
-          + Add Aircraft
+          {{ t('mb.fleet.add') }}
         </button>
       </section>
 
@@ -1750,19 +1767,19 @@ function onStartDemo(): void {
           <!-- Label text changes so "Select aircraft" is absent from rendered text after an aircraft is loaded -->
           <div class="help-head">
             <label for="aircraft-select" class="field-label">
-              {{ store.aircraft ? 'Aircraft' : 'Select aircraft' }}
+              {{ store.aircraft ? t('mb.aircraft.fieldLoaded') : t('mb.aircraft.fieldSelect') }}
             </label>
             <InfoPopover term="massBalanceAircraft" />
           </div>
           <select
             id="aircraft-select"
             :value="selectedAircraftId"
-            aria-label="Select aircraft"
+            :aria-label="t('mb.aircraft.fieldSelect')"
             class="aircraft-select"
             @change="onAircraftSelected"
           >
-            <option value="">— choose aircraft —</option>
-            <optgroup v-if="lastUsedProfile" label="Last used">
+            <option value="">{{ t('mb.aircraft.choose') }}</option>
+            <optgroup v-if="lastUsedProfile" :label="t('mb.aircraft.groupLastUsed')">
               <option
                 :value="lastUsedProfile.id"
                 :class="{
@@ -1772,7 +1789,7 @@ function onStartDemo(): void {
                 {{ optionLabel(lastUsedProfile) }}
               </option>
             </optgroup>
-            <optgroup v-if="verifiedProfiles.length > 0" label="Verified">
+            <optgroup v-if="verifiedProfiles.length > 0" :label="t('mb.aircraft.groupVerified')">
               <option
                 v-for="aircraft in verifiedProfiles"
                 :key="aircraft.id"
@@ -1782,7 +1799,7 @@ function onStartDemo(): void {
                 {{ optionLabel(aircraft) }}
               </option>
             </optgroup>
-            <optgroup v-if="draftProfiles.length > 0" label="Draft">
+            <optgroup v-if="draftProfiles.length > 0" :label="t('mb.aircraft.groupDraft')">
               <option
                 v-for="aircraft in draftProfiles"
                 :key="aircraft.id"
@@ -1801,7 +1818,7 @@ function onStartDemo(): void {
             v-if="pendingAck"
             class="draft-ack"
             role="alertdialog"
-            aria-label="Unverified profile acknowledgement"
+            :aria-label="t('mb.ack.label')"
           >
             <p class="draft-ack__message">
               <strong>{{ pendingAck.heading }}</strong>
@@ -1809,10 +1826,10 @@ function onStartDemo(): void {
             </p>
             <div class="draft-ack__actions">
               <button type="button" class="draft-ack__btn draft-ack__btn--cancel" @click="onCancelSelection">
-                Cancel
+                {{ t('mb.action.cancel') }}
               </button>
               <button type="button" class="draft-ack__btn draft-ack__btn--continue" @click="onConfirmSelection">
-                Continue anyway
+                {{ t('mb.ack.continue') }}
               </button>
             </div>
           </div>
@@ -1820,14 +1837,14 @@ function onStartDemo(): void {
 
         <div v-if="categories.length > 1" class="aircraft-selector-field">
           <div class="help-head">
-            <label class="field-label" for="category-select">Category</label>
+            <label class="field-label" for="category-select">{{ t('mb.aircraft.category') }}</label>
             <InfoPopover term="massBalanceCategory" />
           </div>
           <select
             id="category-select"
             :value="activeCategory"
             :disabled="viewModel.inputsDisabled"
-            aria-label="Certification category"
+            :aria-label="t('mb.aircraft.categoryLabel')"
             class="aircraft-select"
             @change="onCategoryChange(($event.target as HTMLSelectElement).value)"
           >
@@ -1847,7 +1864,7 @@ function onStartDemo(): void {
       <!-- Mass-balance profile-loading spinner (distinct from fleet hydration) -->
       <div v-if="viewModel.isLoading" class="loading" aria-busy="true" aria-live="polite">
         <span class="loading-spinner" aria-hidden="true" />
-        <span>Loading aircraft profile…</span>
+        <span>{{ t('mb.aircraft.loadingProfile') }}</span>
       </div>
     </section>
 
@@ -1856,20 +1873,20 @@ function onStartDemo(): void {
       id="prep-card-mb"
       class="prep-card prep-card--mb"
       :class="{ 'prep-card--locked': viewModel.mbLocked }"
-      aria-label="Mass and Balance"
+      :aria-label="t('mb.card.mbRegion')"
     >
       <div class="prep-card__header">
         <span class="prep-card__badge">03</span>
-        <h2 class="prep-card__title">Load</h2>
-        <span v-if="viewModel.mbLocked" class="locked-badge" aria-label="Select an aircraft to unlock">
+        <h2 class="prep-card__title">{{ t('mb.card.mb') }}</h2>
+        <span v-if="viewModel.mbLocked" class="locked-badge" :aria-label="t('mb.locked.label')">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
             <rect x="2" y="6" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.2" />
             <path d="M4 6V4a3 3 0 016 0v2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
           </svg>
-          Select aircraft to unlock
+          {{ t('mb.locked.badge') }}
         </span>
         <span v-else-if="viewModel.bannerSeverity" class="state-badge" :class="`state-badge--${viewModel.bannerSeverity}`">
-          {{ viewModel.isSafe ? 'WITHIN LIMITS' : viewModel.isWarning ? 'WARNING' : 'CRITICAL' }}
+          {{ viewModel.isSafe ? t('mb.state.withinLimits') : viewModel.isWarning ? t('mb.state.warning') : t('mb.state.critical') }}
         </span>
       </div>
 
@@ -1880,7 +1897,7 @@ function onStartDemo(): void {
           <path d="M12 18V13a8 8 0 0116 0v5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           <circle cx="20" cy="27" r="2" fill="currentColor" />
         </svg>
-        <p class="locked-hint">Select an aircraft above to start Mass &amp; Balance</p>
+        <p class="locked-hint">{{ t('mb.locked.hint') }}</p>
       </div>
 
       <!-- Active M&B content -->
@@ -1895,7 +1912,7 @@ function onStartDemo(): void {
           data-testid="state-banner"
         >
           <strong v-if="viewModel.isWarning || viewModel.isError" class="state-banner__label">
-            {{ viewModel.isWarning ? 'WARNING' : 'CRITICAL' }}
+            {{ viewModel.isWarning ? t('mb.state.warning') : t('mb.state.critical') }}
           </strong>
           <button
             v-if="viewModel.isWarning"
@@ -1903,7 +1920,7 @@ function onStartDemo(): void {
             class="state-banner__dismiss"
             @click="dismissWarningBanner"
           >
-            Dismiss warning
+            {{ t('mb.banner.dismissWarning') }}
           </button>
           <div
             v-for="n in notifications"
@@ -1911,16 +1928,16 @@ function onStartDemo(): void {
             class="notification"
             :class="`notification--${n.severity.toLowerCase()}`"
           >
-            {{ n.message }}
+            {{ notificationText(n) }}
           </div>
           <div v-if="viewModel.isSafe" class="notification notification--success">
-            Mass &amp; Balance within entered limits — verify against POH/AFM
+            {{ t('mb.banner.withinLimits') }}
           </div>
         </div>
 
         <!-- Status hint (UNCONFIGURED / UNVERIFIED) -->
         <p v-if="viewModel.statusHint || firstIncompleteStation" class="status-hint" role="status">
-          {{ viewModel.statusHint || 'Review input errors' }}
+          {{ viewModel.statusHint || t('mb.hint.errors') }}
           <button
             v-if="firstIncompleteStation"
             type="button"
@@ -1928,7 +1945,7 @@ function onStartDemo(): void {
             :aria-controls="`station-${firstIncompleteStation.index}`"
             @click="focusFirstIncompleteStation"
           >
-            Review {{ firstIncompleteStation.name }}
+            {{ t('mb.hint.review', { name: firstIncompleteStation.name }) }}
           </button>
         </p>
 
@@ -1967,13 +1984,13 @@ function onStartDemo(): void {
                 class="reset-btn"
                 :disabled="viewModel.inputsDisabled"
                 aria-describedby="reset-payload-hint"
-                title="Clears every station weight back to its POH default. Aircraft profile, fuel sequences and Verified status are kept."
+                :title="t('mb.reset.title')"
                 @click="onResetPayload"
               >
-                Reset Payload
+                {{ t('mb.reset.button') }}
               </button>
               <p id="reset-payload-hint" class="reset-hint sr-only">
-                Clears station weights only — the aircraft profile, fuel sequences and Verified status are preserved.
+                {{ t('mb.reset.hint') }}
               </p>
             </div>
           </section>
@@ -1996,7 +2013,7 @@ function onStartDemo(): void {
               :result="lastResult"
               :limits="categoryLimits"
               :can-export="viewModel.canExport"
-              :station-name="(i: number) => store.aircraft?.loadPoints[i]?.name ?? `Station ${i + 1}`"
+              :station-name="(i: number) => store.aircraft?.loadPoints[i]?.name ?? t('mb.station.default', { n: n(i + 1) })"
               :mass-unit="resultUnits.preferences.resultMass"
               :arm-unit="resultUnits.preferences.resultArm"
               @update:mass-unit="resultUnits.set('resultMass', $event)"
@@ -2004,7 +2021,7 @@ function onStartDemo(): void {
               :show-limit-difference="!pendingSelection && !viewModel.isLoading"
               :export-requires-confirmation="viewModel.exportRequiresConfirmation"
             />
-            <AnnotationPanel v-if="store.aircraft && !store.isDemoActive" :aircraft-id="store.aircraft.id" fold :warnings="notifications.filter(n => n.severity !== 'INFO').map(n => `${n.id} · ${n.message}`)" />
+            <AnnotationPanel v-if="store.aircraft && !store.isDemoActive" :aircraft-id="store.aircraft.id" fold :warnings="notifications.filter(n => n.severity !== 'INFO').map(n => `${n.id} · ${notificationText(n)}`)" />
           </aside>
         </div>
       </template>
@@ -2027,19 +2044,19 @@ function onStartDemo(): void {
     <section id="prep-card-weather" class="prep-card" aria-labelledby="prep-weather-title">
       <div class="prep-card__header">
         <span class="prep-card__badge">05</span>
-        <h2 id="prep-weather-title" class="prep-card__title">Conditions</h2>
+        <h2 id="prep-weather-title" class="prep-card__title">{{ t('mb.card.weather') }}</h2>
       </div>
       <section v-if="flightPlan.departure && (!flightPlan.local || flightPlan.alternate)" class="leg-heading" data-testid="conditions-departure">
-        <h3>Departure conditions: {{ flightPlan.departure.runway.aerodrome }} runway {{ flightPlan.departure.runway.designator }}</h3>
+        <h3>{{ t('mb.weather.departure', { where: t('mb.weather.runwayOf', { aerodrome: flightPlan.departure.runway.aerodrome, designator: flightPlan.departure.runway.designator }) }) }}</h3>
       </section>
       <WeatherPanel :key="preparationRevision" :selection="forecastSelection" @station="weatherStation = $event" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
       <section v-if="!flightPlan.local" class="leg-conditions" data-testid="conditions-destination">
-        <h3>Destination conditions: {{ flightPlan.destination ? `${flightPlan.destination.runway.aerodrome} runway ${flightPlan.destination.runway.designator}` : 'select the destination in Flight' }}</h3>
-        <WeatherPanel :key="`destination-${preparationRevision}`" :store="destinationWeather" id-prefix="weather-destination" title="Destination weather inputs" @apply="destinationWeather.copyRetrieved" />
+        <h3>{{ t('mb.weather.destination', { where: flightPlan.destination ? t('mb.weather.runwayOf', { aerodrome: flightPlan.destination.runway.aerodrome, designator: flightPlan.destination.runway.designator }) : t('mb.weather.selectDestination') }) }}</h3>
+        <WeatherPanel :key="`destination-${preparationRevision}`" :store="destinationWeather" id-prefix="weather-destination" :title="t('mb.weather.destinationInputs')" @apply="destinationWeather.copyRetrieved" />
       </section>
       <section v-if="flightPlan.alternate" id="conditions-alternate" class="leg-conditions" data-testid="conditions-alternate">
-        <h3>Alternate conditions: {{ flightPlan.alternate.runway.aerodrome }} runway {{ flightPlan.alternate.runway.designator }}</h3>
-        <WeatherPanel :key="`alternate-${preparationRevision}`" :store="alternateWeather" id-prefix="weather-alternate" title="Alternate weather inputs" @apply="alternateWeather.copyRetrieved" />
+        <h3>{{ t('mb.weather.alternate', { where: t('mb.weather.runwayOf', { aerodrome: flightPlan.alternate.runway.aerodrome, designator: flightPlan.alternate.runway.designator }) }) }}</h3>
+        <WeatherPanel :key="`alternate-${preparationRevision}`" :store="alternateWeather" id-prefix="weather-alternate" :title="t('mb.weather.alternateInputs')" @apply="alternateWeather.copyRetrieved" />
       </section>
     </section>
 
@@ -2047,30 +2064,30 @@ function onStartDemo(): void {
     <section id="prep-card-performance" class="prep-card" aria-labelledby="prep-performance-title">
       <div class="prep-card__header">
         <span class="prep-card__badge">06</span>
-        <h2 id="prep-performance-title" class="prep-card__title">Takeoff &amp; landing</h2>
+        <h2 id="prep-performance-title" class="prep-card__title">{{ t('mb.card.performance') }}</h2>
       </div>
-      <p v-if="unavailableAssessments.includes('Wind limits')" data-testid="wind-limits-unavailable">Unavailable assessments: Wind limits. Enter the wind and the runway heading to compare the wind with the limits stored for this aircraft.</p>
+      <p v-if="unavailableAssessments.includes('Wind limits')" data-testid="wind-limits-unavailable">{{ t('mb.performance.windLimitsUnavailable') }}</p>
       <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event" />
     </section>
 
     <section v-if="store.aircraft" id="prep-card-summary" class="prep-card" aria-labelledby="prep-summary-title">
       <div class="prep-card__header">
         <span class="prep-card__badge">07</span>
-        <h2 id="prep-summary-title" class="prep-card__title">Summary</h2>
+        <h2 id="prep-summary-title" class="prep-card__title">{{ t('mb.card.summary') }}</h2>
       </div>
       <DecisionView :blocks="decisionBlocks" />
     </section>
 
     <!-- One closed area for trainer and rarely used tools; opens itself while a tool holds an entry or a notice. -->
-    <AdvancedSection summary="More tools" :active="moreToolsActive" stack data-testid="more-tools">
-    <section v-if="!store.isDemoActive" class="local-export" aria-label="Local preparation export">
-      <button type="button" data-testid="flight-prep-export" @click="gateExport(exportFlightPreparation, 'The JSON export')">Export preparation as JSON</button>
-      <p>Local file only. Entries are unverified; check them against authoritative sources. Import is not supported.</p>
+    <AdvancedSection :summary="t('mb.moreTools')" :active="moreToolsActive" stack data-testid="more-tools">
+    <section v-if="!store.isDemoActive" class="local-export" :aria-label="t('mb.export.label')">
+      <button type="button" data-testid="flight-prep-export" @click="gateExport(exportFlightPreparation, t('mb.export.actionJson'))">{{ t('mb.export.button') }}</button>
+      <p>{{ t('mb.export.note') }}</p>
     </section>
     <HandoverExchange
       v-if="store.aircraft && !store.isDemoActive"
       :notice="handoverNotice"
-      @export="gateExport(onExportHandover, 'Saving the handover file')"
+      @export="gateExport(onExportHandover, t('mb.export.actionHandover'))"
       @import="onImportHandover"
       @dismiss="handoverNotice = null"
     />
@@ -2081,34 +2098,29 @@ function onStartDemo(): void {
       :warnings="reviewWarnings"
       :review="review"
       :apply-plan="applyTrainingPlan"
-      :gate-save="(run: () => void) => gateExport(run, 'Saving the review submission')"
+      :gate-save="(run: () => void) => gateExport(run, t('mb.export.actionReview'))"
     />
       <ForecastSelection :key="preparationRevision" :station="weatherStation" @selection="forecastSelection = $event" @active="forecastToolActive = $event" :current-qnh="weatherInputs.qnh.qnh" :current-qnh-unit="weatherInputs.qnh.qnhUnit" @apply="weatherInputs.copyRetrieved" />
-      <AdvancedSection v-if="performanceContext.profile" summary="Correction sources" :active="!!performanceStep.manualConfiguration.value">
+      <AdvancedSection v-if="performanceContext.profile" :summary="t('perf.sources.heading')" :active="!!performanceStep.manualConfiguration.value">
         <CorrectionSourcePanel id="correction-sources" v-model:configuration="performanceStep.manualConfiguration.value" :profile="performanceContext.profile" :tables-complete="performanceStep.tables.value?.status === 'ready'" :ready="performanceContext.ready" :inputs-revision="performanceStep.inputKey.value" />
       </AdvancedSection>
-      <AdvancedSection v-if="!store.isDemoActive && performanceContext.profile && performanceContext.ready" summary="Instructor notes">
+      <AdvancedSection v-if="!store.isDemoActive && performanceContext.profile && performanceContext.ready" :summary="t('perf.instructorNotes')">
         <AnnotationPanel :key="performanceContext.profile.id" :aircraft-id="performanceContext.profile.id" :warnings="performanceStep.annotationWarnings.value" performance />
       </AdvancedSection>
     </AdvancedSection>
 
     <!-- ═══ Operational disclaimer (bottom, non-blocking) ═════════════════ -->
-    <div class="disclaimer" role="note" aria-label="Operational disclaimer">
-      <strong>Advisory only</strong> — verify all results against the official POH/AFM before
-      flight. This tool is not a certified aviation device.
+    <div class="disclaimer" role="note" :aria-label="t('mb.disclaimer.label')">
+      <strong>{{ t('mb.disclaimer.lead') }}</strong> {{ t('mb.disclaimer.body') }}
     </div>
 
     <!-- Reset Payload confirmation + undo -->
     <ConfirmDialog
       :open="showResetConfirm"
-      title="Reset payload?"
-      :message="
-        resetCandidateCount > 0
-          ? `Discard ${resetCandidateCount} entered ${resetCandidateCount === 1 ? 'weight' : 'weights'} and reset all stations to POH defaults? You can undo for a few seconds.`
-          : 'Reset all stations to POH defaults?'
-      "
-      confirm-label="Reset"
-      cancel-label="Keep"
+      :title="t('mb.reset.dialogTitle')"
+      :message="resetMessage"
+      :confirm-label="t('mb.reset.confirm')"
+      :cancel-label="t('mb.action.keep')"
       variant="danger"
       @confirm="onConfirmReset"
       @cancel="onCancelReset"
@@ -2116,8 +2128,8 @@ function onStartDemo(): void {
 
     <UndoToast
       :open="resetSnapshot !== null"
-      message="Payload reset"
-      action-label="Undo"
+      :message="t('mb.reset.toast')"
+      :action-label="t('mb.reset.undo')"
       :duration="5000"
       @undo="onUndoReset"
       @dismiss="onDismissResetUndo"

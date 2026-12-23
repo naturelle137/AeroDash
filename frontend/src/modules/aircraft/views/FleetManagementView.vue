@@ -15,10 +15,10 @@
         class="notification"
         :class="`notification--${note.severity.toLowerCase()}`"
       >
-        <strong>{{ note.id.split(':')[0] }}</strong>: {{ note.message }}
+        <strong>{{ note.id.split(':')[0] }}</strong>: {{ notificationText(note) }}
       </div>
       <button class="btn-clear-notifications" @click="fleetStore.clearNotifications(); useNotificationsStore().clear('sync')">
-        Dismiss
+        {{ t('notif.dismiss') }}
       </button>
     </div>
 
@@ -140,6 +140,8 @@ import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { useFleetStore } from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
+import { useI18n } from '@/shared/i18n/translate'
+import { notificationText } from '@/shared/i18n/notification-text'
 import { importVerifiedProfileFromJson, validateImportFile, ImportError } from '../services/profile.import'
 import FleetList from '../components/FleetList.vue'
 import OrgFleetList from '../components/OrgFleetList.vue'
@@ -152,6 +154,7 @@ import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { previewFleetRestore, validateFleetImportFile, assertNoRegistrationConflicts } from '../services/fleet.import'
 
 
+const { t } = useI18n()
 const fleetStore = useFleetStore()
 const workspaces = useWorkspaceStore()
 const auth = useAuthStore()

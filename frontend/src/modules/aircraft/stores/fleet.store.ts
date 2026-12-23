@@ -14,6 +14,7 @@
  */
 
 import { useNotificationsStore } from '@/stores/notifications.store'
+import { keyed } from '@/shared/i18n/notification-text'
 import type { Notification } from '@/core/domain/notification.schema'
 import { CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
 import { isVerificationDateValid } from '@/core/logic/profile-verification'
@@ -141,7 +142,7 @@ export const useFleetStore = defineStore('fleet', () => {
       {
         id: `WARN-AC-002:${profile.id}`,
         severity: 'WARNING',
-        message: `Draft Profile Active — "${profile.registration}" is unverified; verify data before safety-critical use.`,
+        ...keyed('notif.fleet.draftActive', { registration: profile.registration }),
         persistent: false,
         dismissible: true,
       },
@@ -153,7 +154,7 @@ export const useFleetStore = defineStore('fleet', () => {
       {
         id: `WARN-AC-001:${registration}`,
         severity: 'WARNING',
-        message: `Registration "${registration}" already exists in your fleet. Check for duplicate entries.`,
+        ...keyed('notif.fleet.duplicate', { registration }),
         persistent: false,
         dismissible: true,
       },
@@ -191,7 +192,7 @@ export const useFleetStore = defineStore('fleet', () => {
         return {
           id: `WARN-AC-INTEGRITY:${id}`,
           severity: 'WARNING' as const,
-          message: `${registration}: stored data does not match its integrity seal and was reset to Draft. Review every value, then verify the profile again.`,
+          ...keyed('notif.fleet.integrity', { registration }),
           persistent: true,
           dismissible: true,
         }

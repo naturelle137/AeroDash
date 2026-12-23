@@ -32,11 +32,12 @@ import {
   parseSourceUnit,
   sourceUnitProblem,
 } from '@/core/logic/unit-normalization'
-import { normalizeFuelQuantityToKg, isFuelQuantityUnit, hasMixedFuelDensity, mixedFuelDensityReason } from '@/core/logic/fuel-mass'
+import { normalizeFuelQuantityToKg, isFuelQuantityUnit, hasMixedFuelDensity } from '@/core/logic/fuel-mass'
 import { isKnownFuelType } from '@/core/logic/fuel-density'
+import { keyed } from '@/shared/i18n/notification-text'
+import { fuelInvalidInput } from '@/modules/mass-balance/stores/mass-balance-notices'
 import {
   selectActiveWeighingReport,
-  weighingSelectionReason,
 } from '@/core/logic/weighing-report-selection'
 import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind'
 import {
@@ -66,10 +67,28 @@ function lookupFuelNotification(tankName: string, reason: string): Notification 
   return {
     id: 'ERR-SYS-001',
     severity: 'ERROR',
-    message: `Invalid input: ${tankName} — ${reason}`,
+    ...fuelInvalidInput(tankName, reason),
     context: 'MassBalance.Validation',
     persistent: false,
     dismissible: true,
+  }
+}
+
+/** Without a field name the English text starts with "Input", so that stays the generic subject. */
+function outOfRange(field: string | undefined) {
+  return keyed('notif.mb.outOfRange', { field: field ?? 'Input' })
+}
+
+function weighingNotice(selection: Exclude<ReturnType<typeof selectActiveWeighingReport>, { status: 'active' }>) {
+  switch (selection.status) {
+    case 'none':
+      return keyed('notif.mb.weighing.none')
+    case 'not-yet-valid':
+      return keyed('notif.mb.weighing.notYetValid', { date: selection.firstValidFrom })
+    case 'ambiguous':
+      return keyed('notif.mb.weighing.ambiguous', { date: selection.validFrom })
+    case 'invalid-date':
+      return keyed('notif.mb.weighing.invalidDate')
   }
 }
 
@@ -77,7 +96,7 @@ function stationLimitNotification(stationIndex: number | undefined): Notificatio
   return {
     id: 'WARN-MB-005',
     severity: 'WARNING',
-    message: `Station ${stationIndex ?? ''} limit exceeded`,
+    ...keyed('notif.mb.stationLimit', { index: stationIndex ?? '' }),
     context: 'MassBalance.Stations',
     persistent: false,
     dismissible: true,
@@ -484,7 +503,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
       const unitProblem = sourceUnitProblem(this.aircraft.sourceUnit)
       if (unitProblem) {
         this.notifications = [
-          { id: 'CRIT-SYS-001', severity: 'CRITICAL', message: unitProblem, context: 'System', persistent: true, dismissible: false },
+          { id: 'CRIT-SYS-001', severity: 'CRITICAL', ...keyed('notif.mb.unitUnsupported'), context: 'System', persistent: true, dismissible: false },
         ]
         this.lastResult = null
         return
@@ -496,7 +515,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
           ? {
               id: 'WARN-AC-002',
               severity: 'WARNING',
-              message: 'Draft Profile Active',
+              ...keyed('notif.mb.draftProfile'),
               context: 'Aircraft.Status',
               persistent: true,
               dismissible: true,
@@ -533,10 +552,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
         const crit: Notification = {
           id: 'CRIT-SYS-001',
           severity: 'CRITICAL',
-          message:
-            selection.status === 'none'
-              ? 'No valid weighing report found'
-              : `No valid weighing report found: ${weighingSelectionReason(selection)}`,
+          ...weighingNotice(selection),
           context: 'System',
           persistent: false,
           dismissible: true,
@@ -588,7 +604,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
           ? [{
               id: 'ERR-FE-003',
               severity: 'ERROR' as const,
-              message: mixedFuelDensityReason(def.name),
+              ...keyed('notif.mb.mixedDensity', { tank: def.name }),
               context: 'FuelEndurance.Density',
               persistent: false,
               dismissible: true,
@@ -665,7 +681,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
               fuelFallbackNotes.push({
                 id: 'WARN-FE-002',
                 severity: 'WARNING',
-                message: `Unknown fuel type${primaryFuel ? ` "${primaryFuel}"` : ''} — using conservative fallback density; verify fuel mass`,
+                ...(primaryFuel ? keyed('notif.mb.unknownFuelNamed', { fuel: primaryFuel }) : keyed('notif.mb.unknownFuel')),
                 context: 'FuelEndurance.Density',
                 persistent: false,
                 dismissible: true,
@@ -692,7 +708,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
         const crit: Notification = {
           id: 'CRIT-SYS-002',
           severity: 'CRITICAL',
-          message: 'Calculation failed unexpectedly — verify inputs and retry',
+          ...keyed('notif.mb.calcFailed'),
           context: 'System',
           persistent: false,
           dismissible: true,
@@ -727,7 +743,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
               ? {
                   id: 'WARN-UI-001',
                   severity: 'WARNING',
-                  message: `${v.field ?? 'Input'} is out of standard operational range`,
+                  ...outOfRange(v.field),
                   context: 'MassBalance.Validation',
                   persistent: false,
                   dismissible: true,
@@ -735,7 +751,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
               : {
                   id: 'ERR-SYS-001',
                   severity: 'ERROR',
-                  message: `Invalid input: ${v.field ?? 'unknown'} (${v.code ?? 'validation failed'})`,
+                  ...keyed('notif.mb.invalidInput', { field: v.field ?? 'unknown', code: v.code ?? 'validation failed' }),
                   context: 'MassBalance.Validation',
                   persistent: false,
                   dismissible: true,
@@ -762,7 +778,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
             return {
               id: 'CRIT-MB-002',
               severity: 'CRITICAL',
-              message: 'MTOM Exceeded',
+              ...keyed('notif.mb.mtom'),
               context: 'MassBalance.TotalMass',
               persistent: false,
               dismissible: true,
@@ -771,7 +787,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
             return {
               id: 'CRIT-MB-004',
               severity: 'CRITICAL',
-              message: 'MZFM Exceeded',
+              ...keyed('notif.mb.mzfm'),
               context: 'MassBalance.ZFM',
               persistent: false,
               dismissible: true,
@@ -780,7 +796,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
             return {
               id: 'CRIT-MB-001',
               severity: 'CRITICAL',
-              message: 'CG Out of Envelope',
+              ...keyed('notif.mb.cgEnvelope'),
               context: 'MassBalance.CG',
               persistent: false,
               dismissible: true,
@@ -789,7 +805,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
             return {
               id: 'CRIT-MB-003',
               severity: 'CRITICAL',
-              message: 'CG Migration Limit Exceeded',
+              ...keyed('notif.mb.cgMigration'),
               context: 'MassBalance.CG',
               persistent: false,
               dismissible: true,
@@ -803,7 +819,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
               return {
                 id: 'WARN-UI-001',
                 severity: 'WARNING',
-                message: `${v.field ?? 'Input'} is out of standard operational range`,
+                ...outOfRange(v.field),
                 context: 'MassBalance.Validation',
                 persistent: false,
                 dismissible: true,
@@ -812,7 +828,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
             return {
               id: 'ERR-SYS-001',
               severity: 'ERROR',
-              message: `Invalid input: ${v.field ?? 'unknown'} (${v.code ?? 'validation failed'})`,
+              ...keyed('notif.mb.invalidInput', { field: v.field ?? 'unknown', code: v.code ?? 'validation failed' }),
               context: 'MassBalance.Validation',
               persistent: false,
               dismissible: true,
@@ -821,7 +837,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
             return {
               id: 'UNKNOWN',
               severity: 'WARNING',
-              message: 'Unknown Safety Violation',
+              ...keyed('notif.mb.unknownViolation'),
               context: 'System',
               persistent: false,
               dismissible: true,
@@ -878,7 +894,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
         {
           id: 'WARN-UQ-001',
           severity: 'WARNING',
-          message: `Implausible mass on required station${zeroNames.length === 1 ? '' : 's'}: ${zeroNames.join(', ')} — verify input`,
+          ...keyed(zeroNames.length === 1 ? 'notif.mb.implausibleOne' : 'notif.mb.implausibleMany', { names: zeroNames.join(', ') }),
           context: 'MassBalance.Plausibility',
           persistent: true,
           dismissible: true,

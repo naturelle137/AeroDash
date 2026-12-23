@@ -13,7 +13,9 @@ import { useLoadedUnitPreferences } from '../stores/unit-preferences.store'
 import { formatNumberUp } from '../services/performance-presentation'
 import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
 import { aerodromeLabel } from '@/modules/flight-plan/services/aerodrome-summary'
+import { useI18n } from '@/shared/i18n/translate'
 
+const { t } = useI18n()
 const wind = defineModel<WindComponentInput>('wind', { required: true })
 const props = defineProps<{ step: PerformanceStep; context: PerformanceStepContext }>()
 defineEmits<{ windCompared: [complete: boolean] }>()
@@ -33,47 +35,47 @@ const legNotes = computed(() => {
   if (!departure) return undefined
   const label = aerodromeLabel(departure)
   return {
-    takeoff: `Departure: ${label}.`,
-    landing: flightPlan.local ? `${label} (local flight).`
-      : props.step.destinationLeg.value ? `Destination ${aerodromeLabel(props.step.destinationLeg.value.record)}: its runway, elevation, QNH, temperature and wind, with the trip-arrival mass.`
-        : 'Choose the destination in the Flight section; landing is not calculated for the departure runway.',
+    takeoff: t('perf.leg.departure', { label }),
+    landing: flightPlan.local ? t('perf.leg.local', { label })
+      : props.step.destinationLeg.value ? t('perf.leg.destination', { label: aerodromeLabel(props.step.destinationLeg.value.record) })
+        : t('perf.leg.chooseDestination'),
   }
 })
 </script>
 
 <template>
   <div class="flight-prep-performance">
-    <p v-if="!context.profile" role="status">{{ context.ready ? 'Select an aircraft in the Aircraft section.' : context.notReadyReason }}</p>
+    <p v-if="!context.profile" role="status">{{ context.ready ? t('perf.selectAircraft') : context.notReadyReason }}</p>
     <template v-else>
-      <p v-if="context.profile.status !== 'verified'" class="aircraft">Draft profile</p>
+      <p v-if="context.profile.status !== 'verified'" class="aircraft">{{ t('perf.draftProfile') }}</p>
       <PerformanceTableBounds v-if="tables?.status === 'blocked'" :tables="tables" />
-      <AdvancedSection class="ranges-fold" summary="Supported table ranges" :active="rangeAttention" stack>
-        <p><RouterLink to="/fleet">Open Fleet</RouterLink></p>
+      <AdvancedSection class="ranges-fold" :summary="t('perf.ranges.summary')" :active="rangeAttention" stack>
+        <p><RouterLink to="/fleet">{{ t('perf.openFleet') }}</RouterLink></p>
         <PerformanceTableBounds v-if="tables?.status === 'ready'" :tables="tables" />
       </AdvancedSection>
     </template>
     <section class="panel" aria-labelledby="fp-performance-lookup">
-      <h3 id="fp-performance-lookup">Performance lookup</h3>
+      <h3 id="fp-performance-lookup">{{ t('perf.lookup.heading') }}</h3>
       <PerformanceStepPanel weather-on-page :leg-notes="legNotes" :step="step" :can-compute="context.ready && !!context.profile">
         <template #masses>
-          <p>Masses used <InfoPopover term="lookupMasses" /></p>
-          <dl class="masses" aria-label="Masses used">
+          <p>{{ t('perf.masses.used') }} <InfoPopover term="lookupMasses" /></p>
+          <dl class="masses" :aria-label="t('perf.masses.used')">
             <div>
-              <dt>Takeoff mass (TOR, TOD)</dt>
+              <dt>{{ t('perf.masses.takeoff') }}</dt>
               <dd v-if="context.takeoff.status === 'ready'">{{ shownMass(context.takeoff.massKg) }} — {{ context.takeoff.origin }}</dd>
-              <dd v-else class="unavailable">Unavailable: {{ context.takeoff.reason }}</dd>
+              <dd v-else class="unavailable">{{ t('perf.masses.unavailable', { reason: context.takeoff.reason }) }}</dd>
             </div>
             <div>
-              <dt>Landing mass (LR, LD)</dt>
+              <dt>{{ t('perf.masses.landing') }}</dt>
               <dd v-if="context.landing.status === 'ready'">{{ shownMass(context.landing.massKg) }} — {{ context.landing.origin }}</dd>
-              <dd v-else class="unavailable">Unavailable: {{ landingReason }}</dd>
+              <dd v-else class="unavailable">{{ t('perf.masses.unavailable', { reason: landingReason }) }}</dd>
             </div>
           </dl>
         </template>
       </PerformanceStepPanel>
     </section>
     <ManualWindComponentPanel v-model="wind" weather-on-page :aircraft-id="context.profile?.id" :wind-limits="context.profile?.windLimits" @compared="$emit('windCompared', $event)" />
-    <AdvancedSection summary="Units">
+    <AdvancedSection :summary="t('perf.unitsAndSources')">
       <UnitPreferencesFieldset />
     </AdvancedSection>
   </div>

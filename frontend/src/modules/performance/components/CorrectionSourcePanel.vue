@@ -14,6 +14,7 @@ import {
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import type { InfoTermId } from '@/shared/i18n/info-terms'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import { useI18n } from '@/shared/i18n/translate'
 import {
   BLOCKER_MESSAGES,
   CORRECTION_LABELS,
@@ -21,6 +22,8 @@ import {
   OPERATION_LABELS,
   SUMMARY_MESSAGES,
   conditionLabel,
+  operationLower,
+  surfaceTypeLabel,
   candidateProvenance,
   reasonMessage,
   requirementMessage,
@@ -43,6 +46,7 @@ const props = defineProps<{
   inputsRevision: string
 }>()
 
+const { t } = useI18n()
 const emit = defineEmits<{ 'update:configuration': [value: ManualConfiguration] }>()
 
 const runway = useManualRunwayStore()
@@ -85,7 +89,7 @@ function candidatesOf(rows: CorrectionAssessment[]) {
     for (const { candidate, reasons } of row.candidates) {
       const entry = byId.get(candidate.id) ?? {
         ...candidateProvenance(candidate),
-        kind: candidate.document.kind === 'aircraft-manual' ? 'Aircraft manual candidate' : 'Generic guidance candidate',
+        kind: t(candidate.document.kind === 'aircraft-manual' ? 'perf.sources.aircraftCandidate' : 'perf.sources.genericCandidate'),
         perOperation: [],
       }
       entry.perOperation.push({ operation: OPERATION_LABELS[row.operation], reasons: reasons.map(reasonMessage) })
@@ -96,7 +100,7 @@ function candidatesOf(rows: CorrectionAssessment[]) {
   return [...byId.entries()].map(([id, value]) => {
     const [first, ...rest] = value.perOperation
     const same = first && rest.every((item) => item.reasons.join('\n') === first.reasons.join('\n'))
-    const perOperation = same && rest.length ? [{ operation: 'Takeoff and landing', reasons: first.reasons }] : value.perOperation
+    const perOperation = same && rest.length ? [{ operation: t('perf.op.takeoffAndLanding'), reasons: first.reasons }] : value.perOperation
     return { id, ...value, perOperation }
   })
 }
@@ -104,59 +108,56 @@ function candidatesOf(rows: CorrectionAssessment[]) {
 
 <template>
   <section class="panel correction-sources" aria-labelledby="correction-sources-heading">
-    <h2 id="correction-sources-heading">Correction sources</h2>
-    <p>Checks which source supplies wind, surface and slope corrections.</p>
-    <p v-if="runwayFacts">Runway: {{ runwayFacts.label }} — {{ runwayFacts.surface.type === 'paved' ? 'Paved' : runwayFacts.surface.type === 'grass' ? 'Grass' : 'Other / legacy unpaved' }},
-      {{ conditionLabel(runwayFacts.surface.condition) }} (user-entered).</p>
-    <p v-else-if="runway.hasUnsavedChanges">The manual runway has unsaved changes. Save it to include its surface condition.</p>
-    <p v-else>No saved manual runway. The surface source cannot be matched without a runway condition.</p>
+    <h2 id="correction-sources-heading">{{ t('perf.sources.heading') }}</h2>
+    <p>{{ t('perf.sources.intro') }}</p>
+    <p v-if="runwayFacts">{{ t('perf.sources.runway', { label: runwayFacts.label, type: surfaceTypeLabel(runwayFacts.surface.type), condition: conditionLabel(runwayFacts.surface.condition) }) }}</p>
+    <p v-else-if="runway.hasUnsavedChanges">{{ t('perf.sources.runwayUnsaved') }}</p>
+    <p v-else>{{ t('perf.sources.runwayNone') }}</p>
     <div v-if="profile?.icaoTypeDesignator.trim().toUpperCase() === 'P208'" class="config-field">
-    <label>Applicable manual configuration
+    <label>{{ t('perf.sources.config') }}
       <select :value="configuration" @change="emit('update:configuration', ($event.target as HTMLSelectElement).value as ManualConfiguration)">
-        <option value="">Unknown or other configuration</option>
-        <option value="basic">P2008 JC basic (630 kg)</option>
-        <option value="s4">P2008 JC Supplement S4 (650 kg)</option>
-        <option value="s9">P2008 JC Supplement S9 (650 kg, D-EBPN)</option>
+        <option value="">{{ t('perf.sources.configUnknown') }}</option>
+        <option value="basic">{{ t('perf.sources.configBasic') }}</option>
+        <option value="s4">{{ t('perf.sources.configS4') }}</option>
+        <option value="s9">{{ t('perf.sources.configS9') }}</option>
       </select>
     </label>
     <InfoPopover term="manualConfiguration" />
     </div>
-    <button type="button" :disabled="!profile || !ready" @click="assess">Assess correction sources</button>
+    <button type="button" :disabled="!profile || !ready" @click="assess">{{ t('perf.sources.assess') }}</button>
 
-    <section v-if="assessment" aria-label="Correction source assessment" aria-live="polite">
+    <section v-if="assessment" :aria-label="t('perf.sources.assessmentAria')" aria-live="polite">
       <p v-if="assessment.status === 'blocked'" role="alert">{{ BLOCKER_MESSAGES[assessment.reason] }}</p>
       <template v-else>
-        <p v-if="!anyIdentified" class="verdict" role="alert">No correction source is available for
-          {{ assessment.profile.registration }}. No wind, surface or slope correction can be applied.</p>
-        <p v-else class="verdict" role="alert">A source is identified for some corrections. A corrected distance needs every wind, surface and slope source for that operation and your wind and slope inputs.</p>
-        <p v-if="assessment.legacyFactorsIgnored">This profile stores surface factors without source, target or range
-          evidence. They are not used.</p>
-        <article v-for="group in groups" :key="group.correction" class="correction" :aria-label="`${CORRECTION_LABELS[group.correction]} source`">
+        <p v-if="!anyIdentified" class="verdict" role="alert">{{ t('perf.sources.verdictNone', { registration: assessment.profile.registration }) }}</p>
+        <p v-else class="verdict" role="alert">{{ t('perf.sources.verdictSome') }}</p>
+        <p v-if="assessment.legacyFactorsIgnored">{{ t('perf.sources.legacyIgnored') }}</p>
+        <article v-for="group in groups" :key="group.correction" class="correction" :aria-label="t('perf.sources.groupAria', { label: CORRECTION_LABELS[group.correction] })">
           <h3>{{ CORRECTION_LABELS[group.correction] }}</h3>
           <dl>
             <div v-for="row in group.rows" :key="row.operation">
               <dt>{{ OPERATION_LABELS[row.operation] }}</dt>
-              <dd>{{ SUMMARY_MESSAGES[row.summary] }} <InfoPopover :term="VERDICT_TERMS[row.summary]" :context="`${CORRECTION_LABELS[group.correction]} ${OPERATION_LABELS[row.operation].toLowerCase()}`" /></dd>
+              <dd>{{ SUMMARY_MESSAGES[row.summary] }} <InfoPopover :term="VERDICT_TERMS[row.summary]" :context="`${CORRECTION_LABELS[group.correction]} ${operationLower(row.operation)}`" /></dd>
             </div>
           </dl>
           <p class="required">{{ requirementMessage(group.rows[0]!.required, group.correction) }}</p>
           <p v-if="group.rows[0]!.inputGap">{{ INPUT_GAP_MESSAGES[group.rows[0]!.inputGap] }}</p>
           <details>
-            <summary>Source details</summary>
-            <p v-if="!group.rows.some((row) => row.candidates.length)">No inspected source covers this correction.</p>
+            <summary>{{ t('perf.sources.details') }}</summary>
+            <p v-if="!group.rows.some((row) => row.candidates.length)">{{ t('perf.sources.noneInspected') }}</p>
             <div v-for="candidate in candidatesOf(group.rows)" :key="candidate.id" class="candidate">
-              <p><strong>{{ candidate.kind }} — {{ candidate.perOperation.every((item) => !item.reasons.length) ? 'source identified' : 'not applied' }}</strong></p>
-              <p>Document: {{ candidate.title }} · {{ candidate.identifier }}, {{ candidate.revision }}</p>
-              <p>Section: {{ candidate.section }}</p>
-              <p>Origin: {{ candidate.origin }}</p>
+              <p><strong>{{ candidate.kind }} — {{ candidate.perOperation.every((item) => !item.reasons.length) ? t('perf.sources.identifiedLower') : t('perf.sources.notApplied') }}</strong></p>
+              <p>{{ t('perf.sources.document', { title: candidate.title, identifier: candidate.identifier, revision: candidate.revision }) }}</p>
+              <p>{{ t('perf.sources.section', { section: candidate.section }) }}</p>
+              <p>{{ t('perf.sources.origin', { origin: candidate.origin }) }}</p>
               <div v-for="operation in candidate.perOperation" :key="operation.operation">
-                <p>{{ operation.operation }} — {{ operation.reasons.length ? "why it cannot be used:" : "source identified." }}</p>
+                <p>{{ operation.operation }} — {{ operation.reasons.length ? t('perf.sources.whyNot') : t('perf.sources.identifiedDot') }}</p>
                 <ul><li v-for="reason in operation.reasons" :key="reason">{{ reason }}</li></ul>
               </div>
             </div>
           </details>
         </article>
-        <p>Verify these sources against your aircraft’s official POH/AFM.</p>
+        <p>{{ t('perf.sources.verify') }}</p>
       </template>
     </section>
   </section>

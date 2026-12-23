@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
+import { useI18n } from '@/shared/i18n/translate'
+
+const { t, locale } = useI18n()
 </script>
 
 <template>
   <ul class="help-links">
-    <li><RouterLink to="/help">User guide</RouterLink></li>
-    <li><RouterLink to="/help#section-11">Notification reference</RouterLink></li>
-    <li lang="de"><RouterLink to="/help?lang=de">Benutzerhandbuch</RouterLink></li>
-    <li lang="de"><RouterLink to="/help?lang=de#section-11">Benachrichtigungsreferenz</RouterLink></li>
+    <li><RouterLink :to="locale === 'de' ? '/help?lang=de' : '/help'">{{ t('home.help.guide') }}</RouterLink></li>
+    <li><RouterLink :to="locale === 'de' ? '/help?lang=de#section-11' : '/help#section-11'">{{ t('home.help.notifications') }}</RouterLink></li>
   </ul>
 </template>
 

@@ -13,17 +13,22 @@ import { normalizePerformanceTable } from '@/core/adapters/performance-source-un
 import { CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
 import { EXTRAPOLATION_CAP_FRACTION } from '@/core/logic/performance.extrapolation'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
+import { formatNumber as formatLocalised, translate } from '@/shared/i18n/translate'
+import { localizeCoreText } from './core-text'
+import { operationLower } from './correction-source-messages'
 
 export const PHASES = [
   'TakeoffRoll', 'TakeoffDistance50ft', 'LandingRoll', 'LandingDistance50ft',
 ] as const
 export type Phase = typeof PHASES[number]
+/** The label is read on access so it follows the chosen language. */
 export const PHASE_INFO = {
-  TakeoffRoll: { key: 'takeoffRoll', label: 'TOR — Takeoff roll' },
-  TakeoffDistance50ft: { key: 'takeoffDistance50ft', label: 'TOD — Takeoff distance to 50 ft' },
-  LandingRoll: { key: 'landingRoll', label: 'LR — Landing roll' },
-  LandingDistance50ft: { key: 'landingDistance50ft', label: 'LD — Landing distance from 50 ft' },
-} as const satisfies Record<Phase, { key: keyof PohDistances; label: string }>
+  TakeoffRoll: { key: 'takeoffRoll' as const, get label() { return translate('perf.phase.takeoffRoll') } },
+  TakeoffDistance50ft: { key: 'takeoffDistance50ft' as const, get label() { return translate('perf.phase.takeoffDistance50ft') } },
+  LandingRoll: { key: 'landingRoll' as const, get label() { return translate('perf.phase.landingRoll') } },
+  LandingDistance50ft: { key: 'landingDistance50ft' as const, get label() { return translate('perf.phase.landingDistance50ft') } },
+} satisfies Record<Phase, { key: keyof PohDistances; label: string }>
+export const phaseLabel = (phase: Phase): string => PHASE_INFO[phase].label
 export const GROUP_PHASES = {
   takeoff: ['TakeoffRoll', 'TakeoffDistance50ft'],
   landing: ['LandingRoll', 'LandingDistance50ft'],
@@ -98,9 +103,9 @@ export function inspectTables(raw: unknown): TableInspection | InspectionFailure
     ? sourceUnitProblem((raw as { sourceUnit: string }).sourceUnit)
     : null
   if (unitProblem) return blocked('profile', unitProblem)
-  if (!parsed.success) return blocked('profile', 'Invalid aircraft profile or performance source-unit declarations. Review sourceUnits (all four axes: kg/lb, ft/m, °C/°F, m/ft) and re-import a valid Fleet exchange file.')
+  if (!parsed.success) return blocked('profile', translate('perf.insp.invalidProfile'))
   const profile = parsed.data
-  if (profile.schemaVersion > CURRENT_PROFILE_SCHEMA_VERSION) return blocked('profile', 'Unsupported profile version. Update AeroDash before using this profile.')
+  if (profile.schemaVersion > CURRENT_PROFILE_SCHEMA_VERSION) return blocked('profile', translate('perf.insp.unsupportedVersion'))
   const tables = profile.performanceProfiles ?? []
   const cubes = {} as Record<Phase, PerformanceCube3D>
   const bounds = {} as TableInspection['bounds']
@@ -108,16 +113,16 @@ export function inspectTables(raw: unknown): TableInspection | InspectionFailure
   for (const phase of PHASES) {
     const matches = tables.filter((table) => table.flightPhase === phase)
     if (matches.length === 0) continue
-    if (matches.length !== 1) return blocked('tables', `${phase}: require exactly one table (missing or duplicate phase). Update the Fleet exchange file and import it as a Draft.`)
+    if (matches.length !== 1) return blocked('tables', translate('perf.insp.oneTable', { phase }))
     extrapolationAllowed[phase] = matches[0]!.extrapolation !== 'prohibited'
     const normalized = normalizePerformanceTable(matches[0])
     if (normalized.status === 'failure') return blocked('tables', normalized.message)
     const points = normalized.table.dataPoints
-    if (points.some((point) => point.distance <= 0)) return blocked('tables', `${phase}: every distance must be positive. Review the source table.`)
+    if (points.some((point) => point.distance <= 0)) return blocked('tables', translate('perf.insp.positive', { phase }))
     try {
       cubes[phase] = pivotDataPointsToCube(points)
     } catch {
-      return blocked('tables', `${phase}: require a complete rectangular grid without duplicate coordinates. Review the source table.`)
+      return blocked('tables', translate('perf.insp.grid', { phase }))
     }
     const cube = cubes[phase]
     bounds[phase] = { mass: range(cube.massAxis), pressureAltitude: range(cube.altitudeAxis), temperature: range(cube.temperatureAxis) }
@@ -125,7 +130,7 @@ export function inspectTables(raw: unknown): TableInspection | InspectionFailure
   const provenance = {} as TableInspection['provenance']
   for (const group of ['takeoff', 'landing'] as const) {
     const [roll, distance] = GROUP_PHASES[group]
-    if (!cubes[roll] && !cubes[distance]) return blocked('tables', `No ${group} table: add a ${roll} or ${distance} table to the Fleet exchange file and import it as a Draft.`)
+    if (!cubes[roll] && !cubes[distance]) return blocked('tables', translate('perf.insp.noTable', { group: operationLower(group), roll, distance }))
     for (const phase of [roll, distance]) {
       provenance[phase] = cubes[phase] ? 'poh' : 'estimated'
       if (!cubes[phase]) {
@@ -149,45 +154,48 @@ export function parseLookupNumber(raw: string | number, thousandsAmbiguous = fal
 /** A pilot-entered mass for the standalone lookup, applied to the named group. */
 export function massSourceFromText(text: string, origin: string): MassSource {
   const value = parseLookupNumber(text, true)
-  if (value === null) return { status: 'unavailable', reason: ambiguousCommaMessage(text, 'mass') ?? 'Enter a mass in kg.' }
-  if (value <= 0) return { status: 'unavailable', reason: 'Mass must be positive (kg).' }
+  if (value === null) return { status: 'unavailable', reason: localizeCoreText(ambiguousCommaMessage(text, 'mass')) ?? translate('perf.insp.enterMass') }
+  if (value <= 0) return { status: 'unavailable', reason: translate('perf.insp.massPositive') }
   return { status: 'ready', massKg: value, origin }
 }
 
-const fmt = (value: number) => Number(value.toFixed(3)).toString()
+/** Locale-aware number text; shows the value as JS would, so no digit is added or lost. */
+const plain = (value: number) => formatLocalised(value, { maximumFractionDigits: 20 })
+const fmt = (value: number) => formatLocalised(Number(value.toFixed(3)), { maximumFractionDigits: 20 })
+const localisedMass = (text: string) => formatLocalised(Number(text), { minimumFractionDigits: (text.split('.')[1] ?? '').length, maximumFractionDigits: (text.split('.')[1] ?? '').length })
 
 const AXIS_TEXT = {
-  mass: { name: 'mass', unit: 'kg' },
-  pressureAltitude: { name: 'pressure altitude', unit: 'ft' },
-  temperature: { name: 'temperature', unit: '°C' },
+  mass: { name: () => translate('perf.axis.mass'), unit: 'kg' },
+  pressureAltitude: { name: () => translate('perf.axis.pressureAltitude'), unit: 'ft' },
+  temperature: { name: () => translate('perf.axis.temperature'), unit: '°C' },
 } as const
 
 function lookupMessage(label: string, massKg: number, origin: string, result: Extract<ExtrapolatedLookupResult, { status: 'blocked' }>, conditions: { pressureAltitudeFt: number; temperatureC: number }): { reason: 'envelope' | 'tables' | 'mass'; message: string } {
   const r = result.range
   switch (result.reason) {
     case 'pressure-altitude-outside':
-      return { reason: 'envelope', message: `${label}: pressure altitude ${fmt(conditions.pressureAltitudeFt)} ft is outside the table (${r!.min} to ${r!.max} ft). The boundary cap is unsupported or upper extrapolation is unavailable.` }
+      return { reason: 'envelope', message: translate('perf.insp.paOutside', { label, value: fmt(conditions.pressureAltitudeFt), min: plain(r!.min), max: plain(r!.max) }) }
     case 'temperature-outside':
-      return { reason: 'envelope', message: `${label}: temperature ${fmt(conditions.temperatureC)} °C is outside the table (${r!.min} to ${r!.max} °C). The boundary cap is unsupported or upper extrapolation is unavailable.` }
+      return { reason: 'envelope', message: translate('perf.insp.tempOutside', { label, value: fmt(conditions.temperatureC), min: plain(r!.min), max: plain(r!.max) }) }
     case 'mass-above-table':
-      return { reason: 'envelope', message: `${label}: ${origin} ${formatMassConservative(massKg)} kg is above the table maximum ${formatFuelConservative(r!.max)} kg.` }
+      return { reason: 'envelope', message: translate('perf.insp.massAbove', { label, origin, mass: localisedMass(formatMassConservative(massKg)), max: localisedMass(formatFuelConservative(r!.max)) }) }
     case 'extrapolation-beyond-cap': {
       const axis = AXIS_TEXT[result.axis!]
       const isMass = result.axis === 'mass'
       const value = isMass ? massKg : result.axis === 'pressureAltitude' ? conditions.pressureAltitudeFt : conditions.temperatureC
       // Mass shows rounded up and its table limit rounded down, so neither understates the excess.
-      const shown = isMass ? formatMassConservative(value) : fmt(value)
-      const shownMax = isMass ? formatFuelConservative(r!.max) : fmt(r!.max)
-      return { reason: 'envelope', message: `${label}: ${axis.name} ${shown} ${axis.unit} exceeds the table maximum ${shownMax} ${axis.unit} by more than the fixed ${EXTRAPOLATION_CAP_FRACTION * 100} % extrapolation limit. No distance is calculated.` }
+      const shown = isMass ? localisedMass(formatMassConservative(value)) : fmt(value)
+      const shownMax = isMass ? localisedMass(formatFuelConservative(r!.max)) : fmt(r!.max)
+      return { reason: 'envelope', message: translate('perf.insp.beyondCap', { label, axis: axis.name(), value: shown, unit: axis.unit, max: shownMax, percent: plain(EXTRAPOLATION_CAP_FRACTION * 100) }) }
     }
     case 'extrapolation-unsupported-table':
-      return { reason: 'tables', message: `${label}: the requested conditions exceed the table maximum, but the table decreases along at least one axis, so a conservative extrapolation is not defined. Review the source table.` }
+      return { reason: 'tables', message: translate('perf.insp.unsupportedTable', { label }) }
     case 'mass-below-table-unsupported':
-      return { reason: 'tables', message: `${label}: ${origin} ${formatFuelConservative(massKg)} kg is below the table minimum ${formatMassConservative(r!.min)} kg, and the table decreases with mass somewhere, so no documented best case can be capped. Review the source table.` }
+      return { reason: 'tables', message: translate('perf.insp.massBelow', { label, origin, mass: localisedMass(formatFuelConservative(massKg)), min: localisedMass(formatMassConservative(r!.min)) }) }
     case 'invalid-input':
-      return { reason: 'mass', message: `${label}: ${origin} must be a positive mass in kg.` }
+      return { reason: 'mass', message: translate('perf.insp.invalidMass', { label, origin }) }
     case 'invalid-distance':
-      return { reason: 'tables', message: `${label}: lookup did not produce a positive distance. Review the source table.` }
+      return { reason: 'tables', message: translate('perf.insp.invalidDistance', { label }) }
   }
 }
 
@@ -199,7 +207,7 @@ function assessGroup(tables: TableInspection, group: PerformanceGroupId, mass: M
     const result = lookupPhaseDistanceWithExtrapolation(tables.cubes[phase], { mass: mass.massKg, pressureAltitude: conditions.pressureAltitudeFt, temperature: conditions.temperatureC }, tables.extrapolationAllowed[phase])
     if (result.status === 'blocked') return { status: 'blocked', massKg: mass.massKg, ...lookupMessage(label, mass.massKg, mass.origin, result, conditions) }
     const { distance, provenance } = resolveDistance(tables.provenance[phase] === 'poh' ? result.distance : null, result.distance, group, phase === GROUP_PHASES[group][0] ? 'roll' : 'distance')
-    if (!Number.isFinite(distance) || distance <= 0) return { status: 'blocked', massKg: mass.massKg, reason: 'tables', message: `${label}: estimated distance is invalid.` }
+    if (!Number.isFinite(distance) || distance <= 0) return { status: 'blocked', massKg: mass.massKg, reason: 'tables', message: translate('perf.insp.estimatedInvalid', { label }) }
     distances.push({ phase, label, distance, provenance, massTreatment: result.massTreatment, lookupMass: result.lookupMass, massRange: result.massRange, lowerAxisCaps: result.lowerAxisCaps, extrapolation: result.extrapolation ?? null })
   }
   return { status: 'success', massKg: mass.massKg, origin: mass.origin, distances, extrapolated: distances.some((row) => row.extrapolation) }
@@ -213,12 +221,12 @@ export function assessPerformance(raw: unknown, inputs: AssessmentInputs, now: D
   const tables = inspectTables(raw)
   if (tables.status === 'blocked') return tables
   const { profile } = tables
-  if (profile.status !== 'verified') return blocked('draft', 'Draft profile: review the imported tables in Fleet and explicitly verify the profile before computing.')
-  if (evaluateVerificationFreshness(profile, now).requiresReverification) return blocked('draft', 'Profile verification has expired or its source changed. Re-verify in Fleet.')
+  if (profile.status !== 'verified') return blocked('draft', translate('perf.insp.draft'))
+  if (evaluateVerificationFreshness(profile, now).requiresReverification) return blocked('draft', translate('perf.insp.expired'))
   const pressureAltitudeFt = parseLookupNumber(inputs.pressureAltitude, true)
-  if (pressureAltitudeFt === null) return blocked('input', ambiguousCommaMessage(String(inputs.pressureAltitude), 'pressure altitude') ?? 'Enter a pressure altitude in ft.')
+  if (pressureAltitudeFt === null) return blocked('input', localizeCoreText(ambiguousCommaMessage(String(inputs.pressureAltitude), 'pressure altitude')) ?? translate('perf.insp.enterPa'))
   const temperatureC = parseLookupNumber(inputs.temperature)
-  if (temperatureC === null) return blocked('input', 'Enter an outside air temperature in °C.')
+  if (temperatureC === null) return blocked('input', translate('perf.insp.enterTemp'))
   const conditions = { pressureAltitudeFt, temperatureC }
   return {
     status: 'assessed',

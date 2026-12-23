@@ -8,7 +8,10 @@ import WeatherVerify from './components/WeatherVerify.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
+import { translate, useI18n } from '@/shared/i18n/translate'
+import { entryCheckText, msg, msgText, type Msg } from './weather-text'
 import type { TafWind } from './taf-surface'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 import { computed, onMounted, onUnmounted, provide, ref } from 'vue'
 import { metarLiquid, metarHeavyRain } from './metar-surface'
 import { useWeatherInputsStore, type WeatherField, type WeatherInputsStore } from './stores/weather-inputs.store'
@@ -20,6 +23,7 @@ import { windEntryErrors } from '@/core/logic/wind-components'
 import { parseDecimalNumber } from '@/core/logic/decimal-text'
 import type { QnhUnit } from '@/core/logic/pressure-altitude'
 
+const { t } = useI18n()
 const temperatureInput = ref<HTMLInputElement | null>(null)
 const clearable = computed(() => [inputs.temperature, inputs.wind.windDirection, inputs.wind.windSpeed, inputs.wind.gustSpeed, inputs.qnh.qnh].some(Boolean)
   || Object.keys(inputs.sources).length > 0 || Object.values(inputs.verified).some(Boolean))
@@ -29,23 +33,28 @@ function clearInputs(): void {
   temperatureInput.value?.focus()
 }
 const isHpa = computed(() => inputs.qnh.qnhUnit === 'hPa')
-const errors = computed(() => ({
+const rawErrors = computed(() => ({
   ...windEntryErrors(inputs.wind),
   temperature: numberEntryError(inputs.temperature, 'Temperature'),
   qnh: numberEntryError(inputs.qnh.qnh, 'QNH', isHpa.value),
 }))
+// The core words these checks in English; the display maps each known sentence to the chosen language.
+const errors = computed(() => Object.fromEntries(Object.entries(rawErrors.value).map(([field, text]) => [field, entryCheckText(text)])) as Record<keyof typeof rawErrors.value, string | null | undefined>)
 const warnings = computed(() => {
   const temperature = parseDecimalNumber(inputs.temperature)
   const qnh = parseDecimalNumber(inputs.qnh.qnh, isHpa.value)
   return {
-    temperature: temperature === null ? null : temperatureWarning(temperature, inputs.temperatureUnit),
-    qnh: qnh === null ? null : qnhWarning(qnh, inputs.qnh.qnhUnit as QnhUnit),
+    temperature: temperature === null ? null : entryCheckText(temperatureWarning(temperature, inputs.temperatureUnit)),
+    qnh: qnh === null ? null : entryCheckText(qnhWarning(qnh, inputs.qnh.qnhUnit as QnhUnit)),
   }
 })
 // Ties a field to its message for assistive technology.
 const checked = (id: string, error: string | null | undefined, warning?: string | null) =>
   ({ 'aria-invalid': !!error, 'aria-describedby': error || warning ? `${id}-check` : undefined })
 const props = withDefaults(defineProps<{ selection?: { location: string; time: number; forecast: MetarValues } | null; store?: WeatherInputsStore; idPrefix?: string; title?: string }>(), { idPrefix: 'weather', title: 'Weather inputs for Flight Prep' })
+// Callers hand over the English heading; the known ones are shown in the chosen language.
+const TITLES: Record<string, MessageKey> = { 'Weather inputs for Flight Prep': 'wx.panel.title', 'Destination weather inputs': 'wx.panel.titleDestination', 'Alternate weather inputs': 'wx.panel.titleAlternate' }
+const heading = computed(() => (TITLES[props.title] ? t(TITLES[props.title]!) : props.title))
 const inputs = props.store ?? useWeatherInputsStore()
 provide('weatherInputs', inputs)
 const idp = props.idPrefix
@@ -57,7 +66,7 @@ const applicableTaf = computed(() => taf.value && props.selection && taf.value.s
 const now = ref(Date.now())
 const age = (time: string): string => {
   const minutes = Math.ceil((now.value - Date.parse(time)) / 60000)
-  return minutes < 1 ? 'less than 1 min ago' : `${minutes} min ago`
+  return minutes < 1 ? translate('wx.panel.ageLessThanMinute') : translate('wx.panel.ageMinutes', { minutes })
 }
 let ageTimer: ReturnType<typeof setInterval> | undefined
 const refreshAge = (): void => { now.value = Date.now() }
@@ -81,7 +90,7 @@ function apply(field: WeatherField): void {
   emit('apply', field, values.value, `METAR ${current.station} via wxdecoder.com, observed ${current.time}`)
 }
 const manualMetar = ref('')
-const manualMessage = ref('')
+const manualMessage = ref<Msg | null>(null)
 function useManualMetar(): void {
   clearReport()
   const raw = manualMetar.value.trim().toUpperCase()
@@ -93,17 +102,17 @@ function useManualMetar(): void {
   if (observed.getTime() > now) observed.setUTCDate(observed.getUTCDate() - 1)
   const liquid = match ? metarLiquid(match[5]!) : null
   if (!match || Number(match[2]) !== observed.getUTCDate() || Number(match[3]) > 23 || Number(match[4]) > 59 || now - observed.getTime() > 3600000 || liquid === null) {
-    manualMessage.value = 'Invalid or outdated METAR; no surface suggestion. Verify the report and observation time.'
+    manualMessage.value = msg('wx.panel.manualInvalid')
     return
   }
   const time = observed.toISOString()
   emit('observation', { station: match[1]!, time, source: 'manual METAR', liquid, heavy: metarHeavyRain(match[5]!) === true })
-  manualMessage.value = `Manual METAR ${match[1]}, observed ${time} UTC (unverified). Verify the actual runway condition.`
-  expiry = setTimeout(() => { emit('observation', null); manualMessage.value = 'Manual METAR is outdated; verify current conditions.' }, 3600000 - (now - observed.getTime()) + 1)
+  manualMessage.value = msg('wx.panel.manualAccepted', { station: match[1]!, time })
+  expiry = setTimeout(() => { emit('observation', null); manualMessage.value = msg('wx.panel.manualOutdated') }, 3600000 - (now - observed.getTime()) + 1)
 }
 const icao = ref('')
 const tafView = ref<InstanceType<typeof TafView> | null>(null)
-const message = ref('')
+const message = ref<Msg | null>(null)
 const report = ref<{ raw: string; station: string; time: string; stale: boolean } | null>(null)
 const loading = ref(false)
 let expiry: ReturnType<typeof setTimeout> | undefined
@@ -111,7 +120,7 @@ let request = 0
 function offline(): void {
   clearReport()
   loading.value = false
-  message.value = 'Offline: METAR retrieval is unavailable.'
+  message.value = msg('wx.panel.offline')
 }
 onMounted(() => {
   window.addEventListener('offline', offline)
@@ -140,22 +149,22 @@ async function check(): Promise<void> {
   const currentRequest = request
   const station = icao.value.trim().toUpperCase()
   if (!/^[A-Z]{4}$/.test(station)) {
-    message.value = 'Enter a four-letter ICAO station code.'
+    message.value = msg('wx.icaoInvalid')
     return
   }
   if (!navigator.onLine) {
-    message.value = 'Offline: METAR retrieval is unavailable.'
+    message.value = msg('wx.panel.offline')
     return
   }
   loading.value = true
-  message.value = 'Loading METAR…'
+  message.value = msg('wx.panel.loading')
   try {
     const data = await fetchWeatherJson(`https://wxdecoder.com/api/wx/${station}`, { credentials: 'omit' })
     if (currentRequest !== request || !navigator.onLine) return
     if (!data || typeof data !== 'object' || !('metar' in data)) throw new Error('malformed')
     const metar: unknown = data.metar
     if (metar === null) {
-      message.value = 'No METAR available for this station.'
+      message.value = msg('wx.panel.none')
       return
     }
     if (!metar || typeof metar !== 'object' || !('raw' in metar) || typeof metar.raw !== 'string' || !('station' in metar) || metar.station !== station || !('reportTime' in metar) || typeof metar.reportTime !== 'string' || !('reportTimeKnown' in metar) || metar.reportTimeKnown !== true) throw new Error('malformed')
@@ -174,19 +183,19 @@ async function check(): Promise<void> {
       const liquid = metarLiquid(metar.raw.slice(rawMatch[0].length).trim())
       emit('observation', liquid === null ? null : { station, time: observed.toISOString(), liquid, heavy: metarHeavyRain(metar.raw.slice(rawMatch[0].length).trim()) === true })
     }
-    message.value = report.value.stale ? 'Outdated observation: verify current weather with an authorised source.' : 'Observation retrieved; verify with an authorised source.'
+    message.value = msg(report.value.stale ? 'wx.panel.outdatedObservation' : 'wx.panel.retrieved')
     if (!report.value.stale) {
       expiry = setTimeout(() => {
         if (report.value) report.value.stale = true
         inputs.currentMetarWind = null
         inputs.currentMetar = null
         emit('observation', null)
-        message.value = 'Outdated observation: verify current weather with an authorised source.'
+        message.value = msg('wx.panel.outdatedObservation')
       }, 60 * 60 * 1000 - (Date.now() - time) + 1)
     }
   } catch (error) {
     if (currentRequest !== request) return
-    message.value = error instanceof Error && error.message === 'malformed' ? 'Malformed METAR response; no report displayed.' : 'METAR retrieval failed or is unavailable.'
+    message.value = msg(error instanceof Error && error.message === 'malformed' ? 'wx.panel.malformed' : 'wx.panel.failed')
   } finally {
     if (currentRequest === request) loading.value = false
   }
@@ -195,92 +204,92 @@ async function check(): Promise<void> {
 
 <template>
   <div class="weather-panel">
-    <p>Not an official briefing or go/no-go authority; use an authorised source.</p>
+    <p>{{ t('wx.panel.notOfficial') }}</p>
     <fieldset class="inputs">
-      <legend class="help-head">{{ title }}
+      <legend class="help-head">{{ heading }}
         <InputHelp :label="infoTerm('weatherInputs').label">{{ infoTerm('weatherInputs').explanation }} {{ infoTerm('windReference').explanation }}</InputHelp>
       </legend>
       <div class="grid">
-        <div class="value-unit"><label>Temperature ({{ inputs.temperatureUnit }})<input :id="`${idp}-temperature`" v-bind="checked(`${idp}-temperature`, errors.temperature, warnings.temperature)" ref="temperatureInput" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
-        <div class="unit-field"><label class="sr-only" :for="`${idp}-temperature-unit`">Weather temperature unit</label><select :id="`${idp}-temperature-unit`" :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></div><div :id="`${idp}-temperature-check`" class="entry-check" aria-live="polite"><p v-if="errors.temperature" class="field-error">{{ errors.temperature }}</p><p v-if="warnings.temperature" data-warning="WARN-UI-001">{{ warnings.temperature }}</p></div><WeatherVerify field="temperature" label="temperature" /><InputHelp :label="infoTerm('temperature').label">{{ infoTerm('temperature').explanation }}</InputHelp></div>
-        <div><label>Wind from (°, 1–360)<input :id="`${idp}-wind-direction`" v-bind="checked(`${idp}-wind-direction`, errors.windDirection)" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label><div :id="`${idp}-wind-direction-check`" class="entry-check" aria-live="polite"><p v-if="errors.windDirection" class="field-error">{{ errors.windDirection }}</p></div><WeatherVerify field="windDirection" label="wind direction" /><InputHelp :label="infoTerm('windDirection').label">{{ infoTerm('windDirection').explanation }}</InputHelp></div>
-        <div><label :for="`${idp}-wind-reference`">Wind direction reference</label>
+        <div class="value-unit"><label>{{ t('wx.panel.temperature', { unit: inputs.temperatureUnit }) }}<input :id="`${idp}-temperature`" v-bind="checked(`${idp}-temperature`, errors.temperature, warnings.temperature)" ref="temperatureInput" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
+        <div class="unit-field"><label class="sr-only" :for="`${idp}-temperature-unit`">{{ t('wx.panel.temperatureUnit') }}</label><select :id="`${idp}-temperature-unit`" :value="inputs.temperatureUnit" @change="inputs.setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></div><div :id="`${idp}-temperature-check`" class="entry-check" aria-live="polite"><p v-if="errors.temperature" class="field-error">{{ errors.temperature }}</p><p v-if="warnings.temperature" data-warning="WARN-UI-001">{{ warnings.temperature }}</p></div><WeatherVerify field="temperature" :label="t('wx.vfield.temperature')" /><InputHelp :label="infoTerm('temperature').label">{{ infoTerm('temperature').explanation }}</InputHelp></div>
+        <div><label>{{ t('wx.panel.windFrom') }}<input :id="`${idp}-wind-direction`" v-bind="checked(`${idp}-wind-direction`, errors.windDirection)" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label><div :id="`${idp}-wind-direction-check`" class="entry-check" aria-live="polite"><p v-if="errors.windDirection" class="field-error">{{ errors.windDirection }}</p></div><WeatherVerify field="windDirection" :label="t('wx.vfield.windDirection')" /><InputHelp :label="infoTerm('windDirection').label">{{ infoTerm('windDirection').explanation }}</InputHelp></div>
+        <div><label :for="`${idp}-wind-reference`">{{ t('wx.panel.windReference') }}</label>
           <select :id="`${idp}-wind-reference`" :value="inputs.effectiveWindReference" :disabled="!!inputs.windFieldSource('windDirection')" @change="inputs.windReference = ($event.target as HTMLSelectElement).value as typeof inputs.windReference">
-            <option value="not-stated">Not stated</option><option value="true">True</option><option value="magnetic">Magnetic</option>
+            <option value="not-stated">{{ t('perf.wind.refNotStated') }}</option><option value="true">{{ t('perf.wind.refTrue') }}</option><option value="magnetic">{{ t('perf.wind.refMagnetic') }}</option>
           </select>
-          <p v-if="inputs.windFieldSource('windDirection')">Retrieved wind direction is true.</p>
+          <p v-if="inputs.windFieldSource('windDirection')">{{ t('wx.panel.retrievedTrue') }}</p>
         </div>
         <div class="value-unit">
-          <label>Wind speed<input :id="`${idp}-wind-speed`" v-bind="checked(`${idp}-wind-speed`, errors.windSpeed)" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
-          <div class="unit-field"><label class="sr-only" :for="`${idp}-wind-unit`">Wind speed unit</label><select :id="`${idp}-wind-unit`" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
-          <div :id="`${idp}-wind-speed-check`" class="entry-check" aria-live="polite"><p v-if="errors.windSpeed" class="field-error">{{ errors.windSpeed }}</p></div><WeatherVerify field="windSpeed" label="wind speed" /><InputHelp :label="infoTerm('windSpeed').label">{{ infoTerm('windSpeed').explanation }}</InputHelp>
+          <label>{{ t('wx.panel.windSpeed') }}<input :id="`${idp}-wind-speed`" v-bind="checked(`${idp}-wind-speed`, errors.windSpeed)" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
+          <div class="unit-field"><label class="sr-only" :for="`${idp}-wind-unit`">{{ t('wx.panel.windSpeedUnit') }}</label><select :id="`${idp}-wind-unit`" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
+          <div :id="`${idp}-wind-speed-check`" class="entry-check" aria-live="polite"><p v-if="errors.windSpeed" class="field-error">{{ errors.windSpeed }}</p></div><WeatherVerify field="windSpeed" :label="t('wx.vfield.windSpeed')" /><InputHelp :label="infoTerm('windSpeed').label">{{ infoTerm('windSpeed').explanation }}</InputHelp>
         </div>
-        <AdvancedSection summary="Gust (optional)" :active="!!inputs.wind.gustSpeed || !!errors.gustSpeed">
+        <AdvancedSection :summary="t('wx.panel.gustOptional')" :active="!!inputs.wind.gustSpeed || !!errors.gustSpeed">
         <div class="value-unit">
-          <label>Gust speed (optional)<input :id="`${idp}-wind-gust`" v-bind="checked(`${idp}-wind-gust`, errors.gustSpeed)" v-model="inputs.wind.gustSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
+          <label>{{ t('wx.panel.gustSpeed') }}<input :id="`${idp}-wind-gust`" v-bind="checked(`${idp}-wind-gust`, errors.gustSpeed)" v-model="inputs.wind.gustSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
           <span class="unit-note" data-testid="weather-gust-unit">{{ inputs.wind.unit }}</span>
-          <div :id="`${idp}-wind-gust-check`" class="entry-check" aria-live="polite"><p v-if="errors.gustSpeed" class="field-error">{{ errors.gustSpeed }}</p></div><WeatherVerify field="gustSpeed" label="gust speed" />
+          <div :id="`${idp}-wind-gust-check`" class="entry-check" aria-live="polite"><p v-if="errors.gustSpeed" class="field-error">{{ errors.gustSpeed }}</p></div><WeatherVerify field="gustSpeed" :label="t('wx.vfield.gustSpeed')" />
         </div>
         </AdvancedSection>
         <div class="value-unit">
           <label>QNH<input :id="`${idp}-qnh`" v-bind="checked(`${idp}-qnh`, errors.qnh, warnings.qnh)" v-model="inputs.qnh.qnh" type="text" inputmode="decimal" autocomplete="off" /></label>
-          <div class="unit-field"><label class="sr-only" :for="`${idp}-qnh-unit`">QNH unit</label><select :id="`${idp}-qnh-unit`" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
-          <div :id="`${idp}-qnh-check`" class="entry-check" aria-live="polite"><p v-if="errors.qnh" class="field-error">{{ errors.qnh }}</p><p v-if="warnings.qnh" data-warning="WARN-UI-001">{{ warnings.qnh }}</p></div><WeatherVerify field="qnh" label="QNH" /><InputHelp :label="infoTerm('qnh').label">{{ infoTerm('qnh').explanation }}</InputHelp>
+          <div class="unit-field"><label class="sr-only" :for="`${idp}-qnh-unit`">{{ t('wx.panel.qnhUnit') }}</label><select :id="`${idp}-qnh-unit`" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
+          <div :id="`${idp}-qnh-check`" class="entry-check" aria-live="polite"><p v-if="errors.qnh" class="field-error">{{ errors.qnh }}</p><p v-if="warnings.qnh" data-warning="WARN-UI-001">{{ warnings.qnh }}</p></div><WeatherVerify field="qnh" :label="t('wx.vfield.qnh')" /><InputHelp :label="infoTerm('qnh').label">{{ infoTerm('qnh').explanation }}</InputHelp>
         </div>
       </div>
       <p v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
-        <template v-if="inputs.sourceOf(field)">{{ field }} source: {{ inputs.sourceOf(field) }} (retrieved)<template v-if="field === 'wind' && inputs.windFieldSource('windDirection')"> — wind direction is true (reference of METAR, TAF and model wind)</template></template>
+        <template v-if="inputs.sourceOf(field)">{{ t('wx.panel.source', { field: t(`wx.src.${field}`), source: inputs.sourceOf(field)! }) }}<template v-if="field === 'wind' && inputs.windFieldSource('windDirection')">{{ ' — ' + t('wx.panel.windTrue') }}</template></template>
       </p>
-      <button v-if="clearable" type="button" @click="clearInputs">Clear weather inputs</button>
+      <button v-if="clearable" type="button" @click="clearInputs">{{ t('wx.panel.clear') }}</button>
     </fieldset>
-    <AdvancedSection summary="Retrieve METAR and TAF" :active="!!icao || !!report || loading">
+    <AdvancedSection :summary="t('wx.panel.retrieve')" :active="!!icao || !!report || loading">
       <form @submit.prevent="check">
         <div class="help-head">
-          <label :for="`${idp}-icao`">ICAO station code</label>
+          <label :for="`${idp}-icao`">{{ t('wx.icao') }}</label>
           <InputHelp :label="infoTerm('metar').label">{{ infoTerm('metar').explanation }}</InputHelp>
         </div>
         <div class="entry station-row">
           <input :id="`${idp}-icao`" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading || tafView?.loading" @input="clearReport(); emit('station', icao.trim().toUpperCase())" />
-          <button type="submit" :disabled="loading || !online">Check METAR</button>
-          <button type="button" :disabled="tafView?.loading || !online" @click="tafView?.check()">Check TAF</button>
+          <button type="submit" :disabled="loading || !online">{{ t('wx.panel.checkMetar') }}</button>
+          <button type="button" :disabled="tafView?.loading || !online" @click="tafView?.check()">{{ t('wx.checkTaf') }}</button>
         </div>
       </form>
     </AdvancedSection>
-    <p role="status">{{ online ? message : 'Offline: METAR retrieval is unavailable.' }}</p>
+    <p role="status">{{ online ? msgText(message) : t('wx.panel.offline') }}</p>
     <div v-if="report">
-      <p>METAR {{ report.station }} via wxdecoder.com · Observed: {{ report.time }} UTC ({{ age(report.time) }}){{ report.stale ? ' · OUTDATED' : '' }}</p>
-      <div v-if="!report.stale" class="entry" aria-label="Apply observation to Flight Prep">
-        <button v-if="values.wind && !(applicableTaf && report.station === applicableTaf.station)" type="button" @click="apply('wind')">Replace wind: METAR {{ values.wind.direction || 'calm' }} / {{ values.wind.speed }} {{ values.wind.unit }}</button>
-        <button v-if="values.temperature" type="button" @click="apply('temperature')">Replace temperature: METAR {{ values.temperature }} °C</button>
-        <button v-if="values.qnh" type="button" @click="apply('qnh')">Replace QNH: METAR {{ values.qnh }} hPa</button>
+      <p>{{ t('wx.panel.metarLine', { station: report.station, time: report.time, age: age(report.time) }) }}{{ report.stale ? ' · ' + t('wx.outdated') : '' }}</p>
+      <div v-if="!report.stale" class="entry" :aria-label="t('wx.panel.applyObservation')">
+        <button v-if="values.wind && !(applicableTaf && report.station === applicableTaf.station)" type="button" @click="apply('wind')">{{ t('wx.panel.replaceWindMetar', { direction: values.wind.direction || t('wx.calm'), speed: values.wind.speed, unit: values.wind.unit }) }}</button>
+        <button v-if="values.temperature" type="button" @click="apply('temperature')">{{ t('wx.panel.replaceTemperatureMetar', { value: values.temperature }) }}</button>
+        <button v-if="values.qnh" type="button" @click="apply('qnh')">{{ t('wx.panel.replaceQnhMetar', { value: values.qnh }) }}</button>
       </div>
-      <p v-if="observationOnly.length">No forecast for {{ observationOnly.join(', ') }}: METAR observation only.</p>
-      <AdvancedSection summary="Raw METAR and sources">
+      <p v-if="observationOnly.length">{{ t('wx.panel.observationOnly', { fields: observationOnly.map(field => t(`wx.src.${field}`)).join(', ') }) }}</p>
+      <AdvancedSection :summary="t('wx.panel.rawMetar')">
         <div class="details">
           <p>{{ report.raw }}</p>
-          <p>Weather data via <a href="https://wxdecoder.com">wxdecoder.com</a>. Sources: NOAA/NWS Aviation Weather Center, National Weather Service and FAA.</p>
+          <p>{{ t('wx.dataVia') }} <a href="https://wxdecoder.com">{{ 'wxdecoder.com' }}</a>. {{ t('wx.dataSources') }}</p>
         </div>
       </AdvancedSection>
     </div>
-    <div v-if="applicableTaf" class="taf-applicable" aria-label="Apply forecast wind to Flight Prep">
-      <p>TAF {{ applicableTaf.station }} wind · issued {{ applicableTaf.issued }} UTC ({{ age(applicableTaf.issued) }}) · valid {{ applicableTaf.validFrom }} to {{ applicableTaf.validTo }} UTC · forecast, not an observation</p>
-      <button type="button" @click="applyTaf">Replace wind: TAF {{ applicableTaf.wind.direction || 'calm' }} / {{ applicableTaf.wind.speed }} {{ applicableTaf.wind.unit }}</button>
-      <AdvancedSection summary="TAF wind details">
-        <p class="details">Forecast wind for selected flight time {{ new Date(props.selection!.time).toISOString() }}. Temperature and QNH are not taken from the TAF.</p>
+    <div v-if="applicableTaf" class="taf-applicable" :aria-label="t('wx.panel.applyForecastWind')">
+      <p>{{ t('wx.panel.tafLine', { station: applicableTaf.station, issued: applicableTaf.issued, age: age(applicableTaf.issued), from: applicableTaf.validFrom, to: applicableTaf.validTo }) }}</p>
+      <button type="button" @click="applyTaf">{{ t('wx.panel.replaceWindTaf', { direction: applicableTaf.wind.direction || t('wx.calm'), speed: applicableTaf.wind.speed, unit: applicableTaf.wind.unit }) }}</button>
+      <AdvancedSection :summary="t('wx.panel.tafWindDetails')">
+        <p class="details">{{ t('wx.panel.tafWindFor', { time: new Date(props.selection!.time).toISOString() }) }}</p>
       </AdvancedSection>
     </div>
-    <p v-if="report && taf && report.station !== taf.station" role="alert">The METAR station {{ report.station }} differs from the TAF station {{ taf.station }}.</p>
+    <p v-if="report && taf && report.station !== taf.station" role="alert">{{ t('wx.panel.stationDiffers', { metar: report.station, taf: taf.station }) }}</p>
     <TafView ref="tafView" embedded :station="icao" :flight-time="props.selection?.time" @forecast="emit('forecast', $event)" @wind="taf = $event" @report="inputs.tafReport = $event" />
-    <AdvancedSection summary="Runway surface from pasted METAR (optional)" :active="!!manualMetar || !!manualMessage">
+    <AdvancedSection :summary="t('wx.panel.pasted')" :active="!!manualMetar || !!manualMessage">
       <form class="details" @submit.prevent="useManualMetar">
-        <label :for="metarId">Paste METAR for runway surface</label>
-        <textarea :id="metarId" v-model="manualMetar" rows="3" @input="clearReport(); manualMessage = ''" @focus="($event.target as HTMLTextAreaElement).scrollIntoView({ block: 'nearest' })" />
-        <button type="submit">Use pasted METAR</button>
-        <p v-if="manualMessage" role="status">{{ manualMessage }}</p>
+        <label :for="metarId">{{ t('wx.panel.pasteLabel') }}</label>
+        <textarea :id="metarId" v-model="manualMetar" rows="3" @input="clearReport(); manualMessage = null" @focus="($event.target as HTMLTextAreaElement).scrollIntoView({ block: 'nearest' })" />
+        <button type="submit">{{ t('wx.panel.usePasted') }}</button>
+        <p v-if="manualMessage" role="status">{{ msgText(manualMessage) }}</p>
         <InputHelp :label="infoTerm('pastedMetar').label">{{ infoTerm('pastedMetar').explanation }}</InputHelp>
       </form>
     </AdvancedSection>
-    <p v-if="inputs.wind.gustSpeed.trim() || inputs.currentMetarWind?.wind.gust">Gusts are used for tailwind and crosswind; headwind credit uses the mean wind.</p>
+    <p v-if="inputs.wind.gustSpeed.trim() || inputs.currentMetarWind?.wind.gust">{{ t('wx.panel.gusts') }}</p>
   </div>
 </template>
 

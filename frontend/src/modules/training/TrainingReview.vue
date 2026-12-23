@@ -3,10 +3,12 @@ import { computed, ref, watch } from 'vue'
 import { MAX_TRAINING_FILE_BYTES, TrainingPlanSchema, type DecisionFile, type SubmissionFile, type TrainingPlan, type TrainingRole } from '@/core/domain/training-review.schema'
 import { canAct, parseDecisionFile, parseSubmissionFile } from '@/core/logic/training-review'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import { useI18n } from '@/shared/i18n/translate'
 import { downloadTrainingFile } from './download'
 import { useTrainingStore } from './training.store'
 import type { Review } from './use-review-status'
 
+const { t } = useI18n()
 const props = defineProps<{
   plan: TrainingPlan | null
   /** Why no plan can be taken from the screen right now. */
@@ -37,7 +39,7 @@ watch(decision, () => { compared.value = false })
 async function run(action: () => unknown): Promise<void> {
   notice.value = null
   try { await action() } catch (error) {
-    notice.value = { kind: 'error', text: error instanceof Error ? error.message : 'The action failed.' }
+    notice.value = { kind: 'error', text: error instanceof Error ? error.message : t('fpx.train.failed') }
   }
 }
 
@@ -54,20 +56,20 @@ const fileName = (registration: string, kind: string) => `${registration.replace
 function submit(): void {
   void run(async () => {
     const parsed = TrainingPlanSchema.safeParse(JSON.parse(props.review.planText.value))
-    if (!parsed.success) throw new Error('The plan contains an entry that cannot be submitted. Check the inputs.')
+    if (!parsed.success) throw new Error(t('fpx.train.cannotSubmit'))
     const file = await training.submit(parsed.data)
     downloadTrainingFile(file, fileName(file.plan.aircraft.registration, 'submission'))
-    notice.value = { kind: 'info', text: 'Submission saved. Give the file to your instructor.' }
+    notice.value = { kind: 'info', text: t('fpx.train.submitted') }
   })
 }
 
 function decide(kind: 'approved' | 'returned'): void {
   void run(async () => {
-    if (kind === 'returned' && !comment.value.trim()) throw new Error('Say what has to change before returning the plan.')
+    if (kind === 'returned' && !comment.value.trim()) throw new Error(t('fpx.train.needComment'))
     const file = await training.decide(props.plan!.aircraft.registration, kind, comment.value, props.warnings)
     comment.value = ''
     saveDecision(file)
-    notice.value = { kind: 'info', text: 'Decision saved. Give the file back to the student.' }
+    notice.value = { kind: 'info', text: t('fpx.train.decided') }
   })
 }
 function saveDecision(file: DecisionFile): void {
@@ -84,96 +86,95 @@ async function readFile(event: Event, open: (text: string) => unknown): Promise<
 
 async function openSubmission(text: string): Promise<void> {
   const parsed = parseSubmissionFile(text)
-  if (!parsed.ok) throw new Error(`${parsed.error} Nothing was opened.`)
+  if (!parsed.ok) throw new Error(t('fpx.train.nothingOpened', { error: parsed.error }))
   const file: SubmissionFile = parsed.file
   const refusal = await props.applyPlan(file.plan)
   if (refusal) throw new Error(refusal)
   await training.receive(file)
-  notice.value = { kind: 'info', text: `Opened the plan of ${file.student}. Review Mass & Balance and performance, then decide.` }
+  notice.value = { kind: 'info', text: t('fpx.train.opened', { student: file.student }) }
 }
 
 async function openDecision(text: string): Promise<void> {
   const parsed = parseDecisionFile(text)
-  if (!parsed.ok) throw new Error(`${parsed.error} Nothing was recorded.`)
+  if (!parsed.ok) throw new Error(t('fpx.train.nothingRecorded', { error: parsed.error }))
   await training.receiveDecision(parsed.file)
-  notice.value = { kind: 'info', text: 'Instructor decision recorded.' }
+  notice.value = { kind: 'info', text: t('fpx.train.recorded') }
 }
 
 const audit = computed(() => training.data.audit
   .filter((event) => event.registration === props.plan?.aircraft.registration)
   .slice().reverse())
-const EVENT_LABELS = { submitted: 'Submitted', received: 'Opened for review', approved: 'Counter-signed', returned: 'Returned' }
+const eventLabel = (event: 'submitted' | 'received' | 'approved' | 'returned') => t(`fpx.train.event.${event}`)
 </script>
 
 <template>
   <section class="training" aria-labelledby="training-title" data-testid="training-review">
-    <h2 id="training-title" class="training__title">Instructor counter-sign</h2>
+    <h2 id="training-title" class="training__title">{{ t('fpx.train.title') }}</h2>
     <p class="training__hint">
-      Offline file exchange between student and instructor. Roles and names are self-declared. A counter-signature
-      shows that the holder of a key approved exactly this plan; it is not a legal signature or certification.
+      {{ t('fpx.train.hint') }}
     </p>
 
     <div class="training__field">
-      <span class="training__label"><label for="training-role">My training role</label><InfoPopover term="trainingRole" /></span>
+      <span class="training__label"><label for="training-role">{{ t('fpx.train.role') }}</label><InfoPopover term="trainingRole" /></span>
       <select id="training-role" :value="role" data-testid="training-role" @change="onRole">
-        <option value="none">Not used</option>
-        <option value="student">Student</option>
-        <option value="instructor">Instructor</option>
+        <option value="none">{{ t('fpx.train.roleNone') }}</option>
+        <option value="student">{{ t('fpx.train.roleStudent') }}</option>
+        <option value="instructor">{{ t('fpx.train.roleInstructor') }}</option>
       </select>
     </div>
 
     <template v-if="role !== 'none'">
       <div class="training__field">
-        <span class="training__label"><label for="training-name">My name</label><InfoPopover term="trainingName" /></span>
+        <span class="training__label"><label for="training-name">{{ t('fpx.train.name') }}</label><InfoPopover term="trainingName" /></span>
         <input id="training-name" type="text" maxlength="80" autocomplete="off" :value="training.data.name" data-testid="training-name" @change="onName">
       </div>
       <p v-if="blocker" role="status">{{ blocker }}</p>
-      <p>Covers loading, fuel or energy, performance with its correction factors, weather and wind entries, the manual runway and the aircraft data. Fetched METAR or TAF text is not covered; copy values used from it into Weather.</p>
+      <p>{{ t('fpx.train.covers') }}</p>
     </template>
 
     <template v-if="role === 'student'">
-      <button type="button" :disabled="!allowed('submit')" data-testid="training-submit" @click="gateSave(submit)">Submit for review</button>
+      <button type="button" :disabled="!allowed('submit')" data-testid="training-submit" @click="gateSave(submit)">{{ t('fpx.train.submit') }}</button>
       <div class="training__file">
-        <span class="training__label"><label for="training-decision-file">Open instructor decision</label><InfoPopover term="trainingDecisionFile" /></span>
+        <span class="training__label"><label for="training-decision-file">{{ t('fpx.train.openDecision') }}</label><InfoPopover term="trainingDecisionFile" /></span>
         <input id="training-decision-file" type="file" accept=".json,application/json" data-testid="training-decision-file" @change="readFile($event, openDecision)">
       </div>
-      <p v-if="decision?.body.comment" class="training__comment">Instructor comment: {{ decision.body.comment }}</p>
+      <p v-if="decision?.body.comment" class="training__comment">{{ t('fpx.train.comment', { comment: decision.body.comment }) }}</p>
       <div v-if="status === 'untrusted' && decision" class="training__trust" data-testid="training-trust">
-        <p>Ask {{ decision.body.instructor }} to read out the key shown on their device. It must be <strong>{{ review.fingerprint.value }}</strong>.</p>
+        <p>{{ t('fpx.train.askKey', { name: decision.body.instructor }) }} {{ t('fpx.train.mustBe') }} <strong>{{ review.fingerprint.value }}</strong>.</p>
         <div class="training__check">
-          <label class="training__check"><input v-model="compared" type="checkbox"> I compared this key with my instructor in person</label>
+          <label class="training__check"><input v-model="compared" type="checkbox"> {{ t('fpx.train.compared') }}</label>
           <InfoPopover term="trainingKeyCompare" />
         </div>
-        <button type="button" :disabled="!compared" @click="run(() => training.trust(decision!))">Trust this instructor key</button>
+        <button type="button" :disabled="!compared" @click="run(() => training.trust(decision!))">{{ t('fpx.train.trust') }}</button>
       </div>
-      <ul v-if="training.data.confirmedKeys.length" aria-label="Trusted instructor keys">
+      <ul v-if="training.data.confirmedKeys.length" :aria-label="t('fpx.train.trustedKeys')">
         <li v-for="key in training.data.confirmedKeys" :key="key.fingerprint">
           {{ key.name }} · {{ key.fingerprint }}
-          <button type="button" @click="run(() => training.untrust(key.fingerprint))">Remove trust</button>
+          <button type="button" @click="run(() => training.untrust(key.fingerprint))">{{ t('fpx.train.removeTrust') }}</button>
         </li>
       </ul>
     </template>
 
     <template v-if="role === 'instructor'">
-      <label class="training__file">Open student submission
+      <label class="training__file">{{ t('fpx.train.openSubmission') }}
         <input type="file" accept=".json,application/json" data-testid="training-submission-file" @change="readFile($event, openSubmission)">
       </label>
-      <p class="training__hint">Opening a submission replaces the entries and the saved manual runway on this device.</p>
-      <p v-if="own && !decision" data-testid="training-own-submission">You submitted this plan from this device. Only a second device can counter-sign or return it.</p>
+      <p class="training__hint">{{ t('fpx.train.replaces') }}</p>
+      <p v-if="own && !decision" data-testid="training-own-submission">{{ t('fpx.train.own') }}</p>
       <template v-else-if="record && !decision">
-        <ul v-if="warnings.length" aria-label="Warnings on the reviewed plan">
+        <ul v-if="warnings.length" :aria-label="t('fpx.train.warningsAria')">
           <li v-for="warning in warnings" :key="warning">{{ warning }}</li>
         </ul>
-        <label class="training__field">Comment (required to return)
+        <label class="training__field">{{ t('fpx.train.commentLabel') }}
           <textarea v-model="comment" maxlength="500" data-testid="training-comment" />
         </label>
-        <label class="training__check"><input v-model="reviewed" type="checkbox"> I reviewed Mass &amp; Balance and performance, including warnings and sources</label>
-        <button type="button" :disabled="!allowed('approve') || !reviewed" data-testid="training-approve" @click="decide('approved')">Counter-sign</button>
-        <button type="button" :disabled="!allowed('return')" data-testid="training-return" @click="decide('returned')">Return for changes</button>
+        <label class="training__check"><input v-model="reviewed" type="checkbox"> {{ t('fpx.train.reviewed') }}</label>
+        <button type="button" :disabled="!allowed('approve') || !reviewed" data-testid="training-approve" @click="decide('approved')">{{ t('fpx.train.approve') }}</button>
+        <button type="button" :disabled="!allowed('return')" data-testid="training-return" @click="decide('returned')">{{ t('fpx.train.return') }}</button>
       </template>
       <template v-else-if="decision">
-        <p v-if="review.fingerprint.value" data-testid="training-own-key">Key of this decision: <strong>{{ review.fingerprint.value }}</strong></p>
-        <button type="button" @click="saveDecision(decision)">Save decision file again</button>
+        <p v-if="review.fingerprint.value" data-testid="training-own-key">{{ t('fpx.train.ownKey') }} <strong>{{ review.fingerprint.value }}</strong></p>
+        <button type="button" @click="saveDecision(decision)">{{ t('fpx.train.saveAgain') }}</button>
       </template>
     </template>
 
@@ -182,10 +183,10 @@ const EVENT_LABELS = { submitted: 'Submitted', received: 'Opened for review', ap
     </p>
 
     <details v-if="audit.length" data-testid="training-audit">
-      <summary>Review record ({{ audit.length }})</summary>
+      <summary>{{ t('fpx.train.record', { count: audit.length }) }}</summary>
       <ul>
         <li v-for="(event, index) in audit" :key="index">
-          {{ event.at.slice(0, 16).replace('T', ' ') }} UTC · {{ EVENT_LABELS[event.event] }} · student {{ event.student }}<template v-if="event.instructor"> · instructor {{ event.instructor }} · key {{ event.keyFingerprint }}</template> · plan {{ event.planDigest.slice(0, 12) }}
+          {{ t('fpx.train.auditLine', { at: event.at.slice(0, 16).replace('T', ' '), event: eventLabel(event.event), student: event.student }) }}<template v-if="event.instructor">{{ t('fpx.train.auditInstructor', { instructor: event.instructor, key: event.keyFingerprint ?? '' }) }}</template>{{ t('fpx.train.auditPlan', { digest: event.planDigest.slice(0, 12) }) }}
         </li>
       </ul>
     </details>

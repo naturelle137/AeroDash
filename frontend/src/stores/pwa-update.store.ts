@@ -15,6 +15,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { useNotificationsStore } from '@/stores/notifications.store'
+import { keyed } from '@/shared/i18n/notification-text'
 
 export const usePwaUpdateStore = defineStore('pwaUpdate', () => {
   const needsUpdate = ref(false)
@@ -56,10 +57,10 @@ export const usePwaUpdateStore = defineStore('pwaUpdate', () => {
       {
         id: 'INFO-SYS-001',
         severity: 'INFO',
-        message: 'A new version of AeroDash is available.',
+        ...keyed('notif.pwa.available'),
         persistent: true,
         dismissible: false,
-        action: { label: 'Reload to update', event: 'pwa-update-apply' },
+        action: { label: 'Reload to update', labelKey: 'notif.pwa.reload', event: 'pwa-update-apply' },
       },
     ])
   }

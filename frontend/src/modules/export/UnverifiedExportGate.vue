@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from '@/shared/i18n/translate'
+import { notificationText } from '@/shared/i18n/notification-text'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { useModalFocus } from '@/shared/composables/useModalFocus'
 import type { exportUnverifiedGate } from './export-gate'
 
+const { t } = useI18n()
 defineProps<{ gate: NonNullable<ReturnType<typeof exportUnverifiedGate>>; action: string }>()
 const emit = defineEmits<{ acknowledge: []; cancel: [] }>()
 
@@ -19,11 +22,11 @@ useModalFocus(gateEl, { initialFocus: () => cancelBtn.value, onEscape: () => {
 
 <template>
   <section ref="gateEl" role="alertdialog" aria-modal="true" aria-labelledby="export-gate-title" class="export-gate" data-testid="export-gate">
-    <h2 id="export-gate-title">CRITICAL {{ gate.notification.id }} · {{ gate.notification.message }}</h2>
-    <p>This preparation contains unverified data ({{ gate.status }}). {{ action }} proceeds only after acknowledgment; entries stay unverified in the file.</p>
-    <ul aria-label="Unverified fields"><li v-for="field in gate.parameters" :key="field"><code>{{ field }}</code></li></ul>
-    <button type="button" @click="$emit('acknowledge')">Acknowledge unverified data and continue</button>
-    <button ref="cancelBtn" type="button" @click="$emit('cancel')">Cancel</button>
+    <h2 id="export-gate-title">{{ t('notif.export.gateCritical') }} {{ gate.notification.id }} · {{ notificationText(gate.notification) }}</h2>
+    <p>{{ t('notif.export.gateSummary', { status: gate.status, action }) }}</p>
+    <ul :aria-label="t('notif.export.gateFields')"><li v-for="field in gate.parameters" :key="field"><code>{{ field }}</code></li></ul>
+    <button type="button" @click="$emit('acknowledge')">{{ t('notif.export.gateAcknowledge') }}</button>
+    <button ref="cancelBtn" type="button" @click="$emit('cancel')">{{ t('notif.export.gateCancel') }}</button>
     <InfoPopover term="unverifiedExport" />
   </section>
 </template>

@@ -1,3 +1,6 @@
+import { detectDisclaimerLanguage } from '../disclaimer/useDisclaimerLanguage'
+import { useLocale } from './locale'
+
 export type Locale = 'en' | 'de'
 
 export interface InfoTerm {
@@ -607,12 +610,12 @@ export const INFO_TERMS = {
 export type InfoTermId = keyof typeof INFO_TERMS
 
 /**
- * Browser language wins: index.html ships a static lang="en" that is not a user choice.
- * The document language is only a fallback when the browser reports none.
+ * The app language: the stored choice, else the browser language. Reading the shared locale ref
+ * makes a render that calls this re-run when the pilot switches language.
  */
 export function currentLocale(): Locale {
-  const lang = (typeof navigator !== 'undefined' ? navigator.language : '') || (typeof document !== 'undefined' ? document.documentElement.lang : '')
-  return lang.toLowerCase().startsWith('de') ? 'de' : 'en'
+  void useLocale().locale.value
+  return detectDisclaimerLanguage()
 }
 
 export function infoTerm(id: InfoTermId, locale: Locale = currentLocale()): InfoTerm {

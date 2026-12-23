@@ -5,6 +5,7 @@ import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.sto
 import { useAlternateWeatherStore, useDestinationWeatherStore, useWeatherInputsStore, type WeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { loadFlightPlan, saveFlightPlan, type AerodromeRefValue, type LegConditions, type StoredFlightPlan } from '../services/flight-plan.repository'
 import { libraryKey } from '../services/aerodrome-summary'
+import { translate } from '@/shared/i18n/translate'
 
 export type Leg = 'departure' | 'destination' | 'alternate'
 
@@ -40,13 +41,17 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
   const alternateMinutes = ref('')
   const alternateFuel = ref('')
   const alternateFuelUnit = ref<StoredFlightPlan['alternateFuelUnit']>(null)
-  const storageNotice = ref<string | null>(null)
+  const repositoryNotice = ref<string | null>(null)
+  const saveFailed = ref(false)
+  /** The repository's message, or the localised save failure; re-read when the language changes. */
+  const storageNotice = computed<string | null>(() => saveFailed.value ? translate('fpx.flight.saveFailed') : repositoryNotice.value)
   const loaded = ref(false)
 
   function load(): void {
     const result = loadFlightPlan()
     restore(result.plan)
-    storageNotice.value = result.status === 'error' ? result.message : null
+    repositoryNotice.value = result.status === 'error' ? result.message : null
+    saveFailed.value = false
     loaded.value = true
   }
   load()
@@ -97,7 +102,8 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
   watch(() => JSON.stringify(snapshot()), () => {
     if (!loaded.value) return
     const ok = saveFlightPlan(snapshot())
-    storageNotice.value = ok ? null : 'The flight plan could not be saved in this browser.'
+    saveFailed.value = !ok
+    if (ok) repositoryNotice.value = null
   }, { flush: 'post' })
 
   /** A new preparation starts local, without destination, alternate or their conditions. */
