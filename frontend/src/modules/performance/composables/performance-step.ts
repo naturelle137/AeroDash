@@ -171,7 +171,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (override) return translate('perf.wind.override', { value: override, crosswind, where })
     if (wind.status === 'missing-variation') return `${translate('perf.wind.missingVariation', { aerodrome: missingVariationOf(operation) ?? translate('perf.wind.theAerodrome') })}${where}`
     if (wind.status !== 'valid') return translate('perf.common.notEntered')
-    return translate('perf.wind.derived', { value: `${wind.headwind >= 0 ? '' : `${translate('perf.wind.tailwindWord')} `}${plain(wind.headwind)}`, crosswind, derived: wind.bounded ? '' : translate('perf.wind.derivedFrom'), where })
+    return translate('perf.wind.derived', { value: `${translate(wind.headwind >= 0 ? 'perf.wind.headwindWord' : 'perf.wind.tailwindWord')} ${plain(Math.abs(wind.headwind))}`, crosswind, derived: wind.bounded ? '' : translate('perf.wind.derivedFrom'), where })
   }
   // A saved slope counts as entered, 0 % included; a typed value overrides it.
   const declaredSlopeOf = (operation: Operation, record = legRecord(operation)) => {

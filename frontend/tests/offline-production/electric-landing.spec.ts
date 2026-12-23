@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveBriefingRunway } from '../fixtures/briefing-runway'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -27,6 +28,7 @@ test('electric landing distances use the unchanged takeoff mass and invalidate o
   await page.goto('/mass-balance')
   const picker = page.getByLabel('Select aircraft', { exact: true })
   await picker.selectOption((await picker.locator('option').filter({ hasText: profile.registration }).first().getAttribute('value'))!)
+  await saveBriefingRunway(page)
   const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   const landing = performance.getByRole('group', { name: 'Landing raw distances' })
   const payload = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
@@ -46,7 +48,7 @@ test('electric landing distances use the unchanged takeoff mass and invalidate o
     const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
     await expect(preview).toContainText('850.0 kg')
     await expect(preview).toContainText('electric energy use does not reduce mass')
-    await expect(preview).toContainText('370.0 m')
+    await expect(preview.getByTestId('decision-block-runway').getByRole('row').filter({ hasText: 'Landing roll (LR)' })).toContainText('530 m')
     const path = info.outputPath(`electric-landing-briefing-${width}.png`)
     await page.screenshot({ path, animations: 'disabled' })
     await info.attach(`electric-landing-briefing-${width}`, { path, contentType: 'image/png' })

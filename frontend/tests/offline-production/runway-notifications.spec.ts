@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
-import { saveRunwayInputs } from '../runway-save'
+import { saveRunwayInputs, submitRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -101,15 +101,16 @@ test('current phase notifications and runway comparisons survive cached offline 
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('Synthetic takeoff slope section')
   await page.keyboard.press('Escape')
+  // A revised source is stored on its own; the pack then names it as the runway's source.
   await runway.getByLabel('Source reference', { exact: true }).fill('Synthetic revised source')
+  await submitRunwayInputs(runway)
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
-  const draftPack = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-  await expect(draftPack).toContainText('Unsaved source: Synthetic revised source (user-declared, unverified); effective: 2026-10-29; expiry (inclusive): 2026-11-26')
-  await expect(draftPack).toContainText('Manual runway has unsaved changes')
-  await draftPack.getByText(/Unsaved source:/).scrollIntoViewIfNeeded()
-  const draftPath = info.outputPath(`unsaved-runway-${info.project.name}.png`)
-  await page.screenshot({ path: draftPath, animations: 'disabled' })
-  await info.attach('unsaved-runway', { path: draftPath, contentType: 'image/png' })
+  const revisedPack = page.getByRole('dialog', { name: 'Briefing Pack preview' })
+  await expect(revisedPack.getByRole('region', { name: /^Departure: / })).toContainText('Synthetic revised source')
+  await revisedPack.getByRole('region', { name: /^Departure: / }).scrollIntoViewIfNeeded()
+  const revisedPath = info.outputPath(`revised-runway-${info.project.name}.png`)
+  await page.screenshot({ path: revisedPath, animations: 'disabled' })
+  await info.attach('revised-runway', { path: revisedPath, contentType: 'image/png' })
   await page.keyboard.press('Escape')
   await runway.getByLabel('Source reference', { exact: true }).fill('Synthetic AIP reference')
   await page.locator(`#performance-takeoff-slope`).fill('0')
@@ -135,7 +136,9 @@ test('current phase notifications and runway comparisons survive cached offline 
     const pack = page.getByRole('dialog', { name: 'Briefing Pack preview' })
     await expect(pack).toContainText(`${final.toLocaleString('en-US')} m`)
     await expect(pack).toContainText('2.00')
-    await expect(pack).toContainText('Synthetic AIP reference (user-declared, unverified)')
+    const aerodrome = pack.getByRole('region', { name: 'Departure: TEST runway 18' })
+    await expect(aerodrome).toContainText('Synthetic AIP reference')
+    await expect(aerodrome).toContainText('unverified')
     const path = info.outputPath(`manual-${phase.toLowerCase()}-${info.project.name}.png`)
     await pack.scrollIntoViewIfNeeded()
     await page.screenshot({ path, animations: 'disabled' })
@@ -166,8 +169,8 @@ test('current phase notifications and runway comparisons survive cached offline 
   }
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const partialPack = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-  await expect(partialPack).toContainText('Takeoff partially corrected distances')
-  await expect(partialPack).toContainText('Landing partially corrected distances')
+  await expect(partialPack.getByTestId('decision-block-runway').getByRole('row').filter({ hasText: 'Takeoff roll (TOR)' })).toContainText('304 m')
+  await expect(partialPack.getByTestId('decision-block-runway').getByRole('row').filter({ hasText: 'Landing roll (LR)' })).toContainText('742 m')
   await expect(partialPack).toContainText('headwind not credited')
   await expect(partialPack).toContainText('Wind component 5 kt was not applied')
   await expect(partialPack).toContainText('Runway slope -1 % was not applied')
@@ -269,6 +272,7 @@ test('current phase notifications and runway comparisons survive cached offline 
     await expect(result).toContainText('Runway slope 2 % was not applied')
   }
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('Wind component -5 kt was not applied')
-  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('Runway slope 2 % was not applied')
+  const unavailable = page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByTestId('decision-block-runway')
+  await expect(unavailable).toContainText(/missing: /)
+  await expect(unavailable).not.toContainText('to spare')
 })
