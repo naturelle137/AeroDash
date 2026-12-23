@@ -525,3 +525,21 @@ The Flight Preparation view shall hold the JSON preparation export, handover fil
 The Flight Preparation view shall order its sections Flight, Aircraft, Load, Fuel, Conditions, Takeoff & landing, Summary, with a link to each, and shall show at most 25 inputs in the main flow of a cross-country flight with a saved aircraft and saved aerodromes while More tools is closed.
 
 **Status:** Implemented. Tests: `frontend/tests/offline-production/flight-prep-order.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts`.
+
+### REQ-UI-088: Plan the return flight
+
+When the pilot plans the return flight from a two-aerodrome preparation of a combustion aircraft with a fuel arrival estimate, the Flight Preparation view shall swap departure and destination, keep the alternate, the load and the fuel entries, and take the destination conditions as departure conditions.
+
+**Status:** Implemented. Destination conditions, date and time, and the entries tied to the aerodrome left behind start empty. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/return-flight.feature`, `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`.
+
+### REQ-UI-089: Estimated fuel load of a return flight
+
+When a return flight is planned, the Flight Preparation view shall set each tank to its unusable fuel plus the usable fuel the arrival estimate leaves in it, in the tank's unit rounded down, and mark that load and the load and fuel answers as estimated until the pilot confirms or changes it.
+
+**Status:** Implemented. Several tanks empty in the order of the chosen burn sequence. Tests: `frontend/src/modules/fuel-endurance/services/return-tank-loads.spec.ts`, `frontend/src/modules/mass-balance/stores/estimated-load.spec.ts`.
+
+### REQ-UI-090: Keep the other flight direction
+
+When a return flight is planned, the Flight Preparation view shall keep the outbound preparation on the device and let the pilot switch between the two directions, also after a reload.
+
+**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/return-flight.feature`, `frontend/src/modules/mass-balance/composables/use-return-flight.spec.ts`.
