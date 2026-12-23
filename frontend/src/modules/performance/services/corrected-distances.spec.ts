@@ -41,8 +41,10 @@ describe('corrected distances in the performance step', () => {
     effect.run(() => {
       const { step, runway } = setup()
       runway.draft.heading = '180'
+      runway.draft.headingReference = 'true'
       expect(runway.save()).toBe(true)
       Object.assign(useWeatherInputsStore().wind, { windDirection: '360', windSpeed: '2', unit: 'kt' })
+      useWeatherInputsStore().windReference = 'true'
       step.corrections.takeoff.slope = '0'
       step.corrections.landing.slope = '0'
       const tailwind = [corrected(step, 0), corrected(step, 1)]

@@ -61,6 +61,8 @@ When('the pilot prepares mass, fuel and manual runway performance offline', asyn
   const runway = page.getByRole('form', { name: 'Manual runway', exact: true })
   await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
   await runway.getByLabel('Runway designator', { exact: true }).fill('18')
+  await runway.locator('#manual-runway-variation').fill('0')
+  await runway.locator('#manual-runway-variation-direction').selectOption('E')
   await runway.getByLabel('TORA — takeoff run available', { exact: true }).fill('1000')
   await runway.getByLabel('LDA — landing distance available', { exact: true }).fill('900')
   await runway.getByLabel('Field elevation', { exact: true }).fill('1000')

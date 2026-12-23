@@ -9,6 +9,7 @@ import { OCCUPANT_PRESET_MASSES_KG, OCCUPANT_PRESET_MASSES_LB } from '@/modules/
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import type {
   AircraftContext,
   MathCoreResult,
@@ -360,6 +361,9 @@ describe('MassBalanceView integration', () => {
     it('drops the listing for a complete wind, lists CRIT-WX-001 on exceedance and a rejected gust', async () => {
       const wrapper = limitedView()
       await select(wrapper, mockProfile.id)
+      const runway = useManualRunwayStore()
+      Object.assign(runway.draft, { icao: 'TEST', designator: '27', heading: '270', headingReference: 'true', variation: '0', variationDirection: 'E', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
+      expect(runway.save()).toBe(true)
       await enter(wrapper, { 'runway-heading': '270', direction: '270', speed: '10' })
       expect(summaryOf(wrapper).text()).not.toMatch(unavailable)
       await enter(wrapper, { speed: '40' })

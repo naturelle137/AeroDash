@@ -10,7 +10,9 @@ When a valid Weather wind and runway bearing are available, the system shall use
 
 ### REQ-PF-097: Uncertain wind references
 
-When wind and runway references differ or are undeclared, the system shall use the worst component within the entered variation magnitude or a labelled default bound of ±180°.
+When wind and runway references differ, the system shall convert using the variation stored with the runway.
+When a wind or runway reference is undeclared, the system shall use the worst component within the stored variation magnitude.
+When a needed variation is missing, the system shall identify the missing aerodrome variation.
 
 **Status:** Implemented. The default is an uncertainty bound, not a local variation. Tests: `frontend/src/core/logic/wind-components.spec.ts`.
 
