@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { saveRunwayInputs } from '../../runway-save'
 import { createBdd } from 'playwright-bdd'
@@ -30,10 +31,12 @@ Then('Takeoff and landing shows no derivation', async ({ page }) => {
 })
 
 Then('Takeoff and landing evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
-  await page.locator('#prep-card-performance').scrollIntoViewIfNeeded()
-  const path = $testInfo.outputPath(`takeoff-landing-${name}.png`)
-  await page.screenshot({ path, fullPage: true })
-  await $testInfo.attach(`takeoff-landing-${name}`, { path, contentType: 'image/png' })
+  const card = page.locator('#prep-card-performance')
+  await card.scrollIntoViewIfNeeded()
+  mkdirSync('../docs/pr-artifacts/agent-10377-1865-takeoff-landing', { recursive: true })
+  const path = `../docs/pr-artifacts/agent-10377-1865-takeoff-landing/${name}.png`
+  await card.screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach(name, { path, contentType: 'image/png' })
 })
 
 When('the pilot saves runway {string} {string} with true bearing {string}, TORA {string} m, LDA {string} m and elevation {string} ft', async ({ page }, aerodrome: string, designator: string, bearing: string, tora: string, lda: string, elevation: string) => {

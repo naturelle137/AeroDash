@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useI18n } from '../i18n/translate'
 
 // Collapsed by default; opens and stays open while it holds an active entry so
@@ -7,7 +7,13 @@ import { useI18n } from '../i18n/translate'
 const props = defineProps<{ summary: string; active?: boolean; startOpen?: boolean; stack?: boolean; hint?: string; flat?: boolean }>()
 const { t } = useI18n()
 const open = ref(!!props.active || !!props.startOpen)
-watch(() => props.active, (active) => { if (active) open.value = true })
+const root = ref<HTMLElement | null>(null)
+// A section that holds an active entry must not sit hidden inside a closed parent section.
+function openAncestors() {
+  for (let parent = root.value?.parentElement?.closest('details') ?? null; parent; parent = parent.parentElement?.closest('details') ?? null) parent.open = true
+}
+watch(() => props.active, (active) => { if (active) { open.value = true; openAncestors() } })
+onMounted(() => { if (props.active) openAncestors() })
 function onToggle(event: Event) {
   const details = event.target as HTMLDetailsElement
   if (props.active) details.open = true
@@ -17,7 +23,7 @@ function onToggle(event: Event) {
 
 <template>
   <div v-if="flat" class="advanced-section__body advanced-section__flat"><slot /></div>
-  <details v-else class="advanced-section" :open="open" @toggle="onToggle">
+  <details v-else ref="root" class="advanced-section" :open="open" @toggle="onToggle">
     <summary>{{ summary }}<span v-if="active" class="advanced-section__active"> · {{ t('ui.advanced.active') }}</span><small v-if="hint" class="advanced-section__hint">{{ hint }}</small></summary>
     <div class="advanced-section__body" :class="{ 'advanced-section__body--stack': stack }"><slot /></div>
   </details>

@@ -267,6 +267,20 @@ describe('MassBalanceView integration', () => {
     wrapper.unmount()
   })
 
+  it('shows the Summary runway pairs, without the Load and Fuel blocks, in Takeoff & landing', async () => {
+    const store = useMassBalanceStore()
+    store.loadProfile(mockProfile)
+    const wrapper = mountView()
+    await wrapper.vm.$nextTick()
+    const text = (selector: string) => wrapper.findAll(selector).map((el) => el.text().replace(/\s+/g, ' '))
+    const summary = text('#prep-card-summary [data-testid^="decision-row-runway-"]')
+    expect(summary.length).toBeGreaterThan(0)
+    expect(text('#prep-card-performance [data-testid^="step-decision-row-runway-"]')).toEqual(summary)
+    expect(wrapper.find('#prep-card-performance [data-testid="step-decision-block-load"]').exists()).toBe(false)
+    expect(wrapper.find('#prep-card-performance [data-testid="step-decision-block-fuel"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('ends the main flow with the Summary section holding the decision view, above More tools', async () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)

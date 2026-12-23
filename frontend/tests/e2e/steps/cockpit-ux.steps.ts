@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
+import { onPerformancePage } from '../../fixtures/overrides'
 const { Given, When, Then } = createBdd()
 
 Given('the cockpit viewport width is {int}', async ({ page }, width: number) => {
@@ -242,6 +243,7 @@ When('the pilot sets a takeoff safety factor of 1.5 and reloads the page', async
 })
 
 Then('the corrections fold is open and its summary shows the takeoff safety factor 1.5', async ({ page, $testInfo }) => {
+  await onPerformancePage(page)
   const fold = correctionsFold(page)
   await expect.poll(() => fold.evaluate((el: HTMLDetailsElement) => el.open)).toBe(true)
   await expect(fold.locator(':scope > summary')).toContainText('Takeoff: POH none, safety custom 1.5')
@@ -254,6 +256,7 @@ const windPanel = (page: Page) => page.locator('#prep-card-performance section[a
 const windReferences = (page: Page) => windPanel(page).locator('details', { has: page.locator(':scope > summary', { hasText: 'Runway heading and references' }) })
 
 Then('the manual wind components show no wind and keep their references closed', async ({ page, $testInfo }) => {
+  await onPerformancePage(page)
   await expect(windPanel(page)).toHaveCount(1)
   await expect(page.locator('#wind-used')).toBeVisible()
   expect(await windReferences(page).evaluate((el: HTMLDetailsElement) => el.open)).toBe(false)
@@ -263,6 +266,7 @@ Then('the manual wind components show no wind and keep their references closed',
 })
 
 Then('the manual wind components show the wind as advisory text with references still closed', async ({ page, $testInfo }) => {
+  await onPerformancePage(page)
   await expect(windPanel(page)).toContainText('User-entered — advisory only.')
   await expect(page.locator('#wind-used')).toContainText('330')
   expect(await windReferences(page).evaluate((el: HTMLDetailsElement) => el.open)).toBe(false)

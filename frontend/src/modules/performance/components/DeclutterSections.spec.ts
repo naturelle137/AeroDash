@@ -12,7 +12,8 @@ const isOpen = (view: VueWrapper, summary: string) =>
 
 describe('wind references section', () => {
   const panel = () => mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
-  const NAME = 'Runway heading and references'
+  // The heading and reference fields share the one wind override fold in Flight Prep.
+  const NAME = 'Wind override'
 
   it('starts closed while heading and references are blank', () => {
     expect(isOpen(panel(), NAME)).toBe(false)
@@ -20,8 +21,10 @@ describe('wind references section', () => {
 
   it('opens when a heading is entered', async () => {
     const view = panel()
+    ;(view.get('details.advanced-section').element as HTMLDetailsElement).open = true
     await view.get('#wind-runway-heading').setValue('270')
     expect(isOpen(view, NAME)).toBe(true)
+    expect(view.get('details.advanced-section summary').text()).toContain('· active')
   })
 
   it('opens when a reference is declared', async () => {

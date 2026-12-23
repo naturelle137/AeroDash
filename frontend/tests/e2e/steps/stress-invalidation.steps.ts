@@ -3,6 +3,7 @@ import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
 import { saveRunwayInputs } from '../../runway-save'
 
+import { onPerformancePage } from '../../fixtures/overrides'
 const { Given, When, Then } = createBdd()
 const performance = (page: Page) => page.getByRole('region', { name: 'Takeoff & landing', exact: true })
 const takeoff = (page: Page) => performance(page).getByRole('group', { name: 'Takeoff raw distances' })
@@ -10,6 +11,7 @@ const runway = (page: Page) => page.getByRole('form', { name: 'Manual runway', e
 const preview = (page: Page) => page.getByRole('dialog', { name: 'Briefing Pack preview' })
 
 Given('a synthetic preparation at {int} pixels wide', async ({ page }, width: number) => {
+  await onPerformancePage(page)
   await page.setViewportSize({ width, height: 900 })
   const profile = testPohAircraft()
   profile.weighingReports[0]!.bem = 750
@@ -38,6 +40,7 @@ Given('a synthetic preparation at {int} pixels wide', async ({ page }, width: nu
 })
 
 When('the pilot rapidly alternates aircraft, runway and wind inputs', async ({ page }) => {
+  await onPerformancePage(page)
   const picker = page.getByLabel('Select aircraft', { exact: true })
   const wind = page.getByRole('region', { name: 'Manual wind components', exact: true })
   for (const [registration, designator, direction] of [['D-NEXT', '09', '90'], ['D-TEST', '27', '270'], ['D-NEXT', '09', '90']]) {
@@ -50,6 +53,7 @@ When('the pilot rapidly alternates aircraft, runway and wind inputs', async ({ p
 })
 
 Then('only results for the current preparation are visible', async ({ page, $testInfo }) => {
+  await onPerformancePage(page)
   await expect(takeoff(page).locator('dd')).toHaveCount(0)
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   await expect(preview(page)).not.toContainText('220.0 m')
@@ -59,6 +63,7 @@ Then('only results for the current preparation are visible', async ({ page, $tes
 })
 
 When('an input changes with the briefing open', async ({ page }) => {
+  await onPerformancePage(page)
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   await expect(preview(page).getByRole('region', { name: 'Departure: runway unavailable' })).toContainText('10 °C')
   const guarded = await performance(page).getByLabel('Temperature (°C)', { exact: true }).evaluate((input: HTMLInputElement) => {
@@ -80,6 +85,7 @@ Then('the stale briefing cannot be printed or downloaded', async ({ page }) => {
 })
 
 When('the pilot reloads during preparation', async ({ page }) => {
+  await onPerformancePage(page)
   const form = runway(page)
   await form.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
   await form.getByLabel('Runway designator', { exact: true }).fill('18')
@@ -100,6 +106,7 @@ When('the pilot reloads during preparation', async ({ page }) => {
 })
 
 Then('the saved runway and the latest preparation entries return', async ({ page, $testInfo }) => {
+  await onPerformancePage(page)
   // The banner marks the finished restore; entry fields are empty before it.
   await expect(page.getByTestId('restored-draft-banner')).toBeVisible()
   await expect(runway(page).getByLabel('Runway designator', { exact: true })).toHaveValue('18')

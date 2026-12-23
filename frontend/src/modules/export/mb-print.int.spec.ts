@@ -67,6 +67,17 @@ describe('M&B print presentation with real store calculation', () => {
     expect(text).not.toContain('WARN-UI-001')
     wrapper.unmount()
   })
+  it('carries the performance derivation in the appendix, which the Takeoff & landing step does not show', async () => {
+    const input = source()
+    input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', correctionNotes: [], obstacleMethod: '', pressureBasis: '', aerodromes: [] }
+    input.performance = { ...presentPerformance({ inputKey: 'p', inputs: [], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'No source.') }), conditions: { pressureAltitude: '1800 ft', temperature: '15 °C', densityAltitude: '2,100 ft' } }
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const text = document.querySelector('.mb-print-sheet')!.textContent!
+    expect(text.indexOf('Current Performance')).toBeGreaterThan(text.indexOf('Appendix'))
+    expect(text).toContain('Calculation basis: 1800 ft · 15 °C · Density altitude 2,100 ft')
+    wrapper.unmount()
+  })
   it('prints no status line and never a Go verdict (REQ-DOC-038)', async () => {
     const input = source()
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })

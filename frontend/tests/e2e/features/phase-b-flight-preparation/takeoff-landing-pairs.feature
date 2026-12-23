@@ -17,9 +17,12 @@ Feature: Takeoff and landing shows the runway pairs and keeps the derivation in 
     Then Takeoff and landing fits "<screen>" px and at most 150 words
     And Takeoff and landing shows the same runway pairs as the Summary
     And Takeoff and landing shows no derivation
-    When the pilot opens the briefing pack
-    Then the briefing pack states "Density altitude"
     And Takeoff and landing evidence is captured as "pairs-<width>"
+    When the pilot switches the language to "Deutsch"
+    Then Takeoff and landing evidence is captured as "pairs-de-<width>"
+    When the pilot switches the language to "English"
+    And the pilot opens the briefing pack
+    Then the briefing pack states "Density altitude"
 
     Examples:
       | width | height | screen |

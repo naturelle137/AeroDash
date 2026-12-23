@@ -153,9 +153,9 @@ const abs = (value: number) => localiseDecimal(Math.abs(value).toFixed(1))
     <div class="body">
     <div class="help-head"><h3 v-if="!folded" id="manual-wind-heading">{{ t('perf.wind.manual') }}</h3><strong v-else>{{ t('perf.corr.wind') }}</strong>
     <InfoPopover term="windComponents" />
-    <InputHelp v-if="!folded" :label="t('perf.wind.componentsLabel')">{{ t('perf.wind.help') }}</InputHelp>
+    <InputHelp :label="t('perf.wind.componentsLabel')">{{ t('perf.wind.help') }}</InputHelp>
     </div>
-    <p v-if="!missingInWeather && !weatherOnPage"><strong>{{ wind.source === 'metar' ? t('perf.wind.retrieved') : t('perf.wind.userEntered') }} — {{ t('perf.wind.advisory') }}</strong></p>
+    <p v-if="!missingInWeather && (!weatherOnPage || wind.source === 'manual' || wind.source === 'metar')"><strong>{{ wind.source === 'metar' ? t('perf.wind.retrieved') : t('perf.wind.userEntered') }} — {{ t('perf.wind.advisory') }}</strong></p>
     <p v-if="variationMissing" class="field-error" id="wind-variation-missing" role="alert">
       <WeatherLink target="manual-runway-variation">{{ t('perf.wind.missingVariation', { aerodrome: saved!.aerodrome }) }}</WeatherLink>
     </p>

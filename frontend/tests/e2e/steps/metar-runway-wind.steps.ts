@@ -2,6 +2,7 @@ import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { saveRunwayInputs } from '../../runway-save'
 
+import { onPerformancePage } from '../../fixtures/overrides'
 const { When, Then } = createBdd()
 
 When('a synthetic METAR wind of 240 degrees and 12 knots is retrieved', async ({ page }) => {
@@ -19,6 +20,7 @@ When('a synthetic METAR wind of 240 degrees and 12 knots is retrieved', async ({
 })
 
 Then('the METAR wind feeds conservative performance corrections at {string}', async ({ page }, width: string) => {
+  await onPerformancePage(page)
   const line = page.locator('[data-headwind-used~="takeoff"]')
   await expect(line).toContainText('10.3 kt; crosswind 6 kt')
   for (const phase of ['takeoff', 'landing']) await page.locator(`#performance-${phase}-slope`).fill('0')
@@ -67,6 +69,7 @@ When('the pilot saves a synthetic runway with a heading', async ({ page }) => {
 })
 
 Then('current METAR wind is used for the runway at {string}', async ({ page, $testInfo }, width: string) => {
+  await onPerformancePage(page)
   const panel = page.locator('#prep-card-performance')
   await expect(panel.locator('[aria-label="Wind components"]')).toContainText('Headwind4.0 kt')
   await expect(panel).toContainText('retrieved, unverified')

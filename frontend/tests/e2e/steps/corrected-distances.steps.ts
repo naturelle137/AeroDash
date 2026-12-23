@@ -7,6 +7,7 @@ import { importAndVerify } from './profile-import-helpers'
 import { saveRunwayInputs, submitRunwayInputs } from '../../runway-save'
 import { atRunwayForm } from './runway-page'
 
+import { onPerformancePage } from '../../fixtures/overrides'
 const { Given, When, Then } = createBdd()
 const takeoff = (page: Page) => page.getByRole('region', { name: 'Takeoff corrected distances', exact: true })
 
@@ -77,6 +78,7 @@ Then('the estimated arrival mass is {string}', async ({ page }, mass: string) =>
 })
 
 Then('the landing runway comparison is {string} with {string}', async ({ page }, verdict: string, distances: string) => {
+  await onPerformancePage(page)
   const landing = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
   await expect(landing.locator('.comparison')).toContainText(verdict)
   await expect(landing.locator('.comparison')).toContainText(distances)
@@ -93,6 +95,7 @@ When('I import and verify a synthetic POH profile for registration {string} publ
 })
 
 Then('the takeoff distance {string} is marked {string}', async ({ page, $testInfo }, value: string, marker: string) => {
+  await onPerformancePage(page)
   const group = page.getByRole('group', { name: 'Takeoff raw distances' })
   await expect(group).toContainText(`${value}${marker}`)
   await group.scrollIntoViewIfNeeded()
@@ -134,6 +137,7 @@ When('the pilot enters takeoff headwind {string} kt and slope {string} %', async
 })
 
 Then('the corrected takeoff distances are {string}', async ({ page }, expected: string) => {
+  await onPerformancePage(page)
   const region = takeoff(page)
   await expect(region).toBeVisible()
   if (expected.startsWith('unavailable: ')) {
@@ -146,6 +150,7 @@ Then('the corrected takeoff distances are {string}', async ({ page }, expected: 
 })
 
 Then('the corrected takeoff distances are marked as an estimate from the LBA advisory', async ({ page }) => {
+  await onPerformancePage(page)
   const region = takeoff(page)
   await expect(region).toContainText('LBA Flugsicherheitsmitteilung FSM 3/75')
   await expect(region).toContainText('ESTIMATED (FSM 3/75)')
@@ -162,12 +167,14 @@ When('the pilot saves the standing water depth {string} cm', async ({ page }, de
 })
 
 Then('the corrected takeoff distances apply the LBA standing water estimate for {string} cm', async ({ page }, depth: string) => {
+  await onPerformancePage(page)
   const region = takeoff(page)
   await expect(region).toContainText('ESTIMATED (FSM 3/75)')
   await expect(region).toContainText(`pilot-entered depth of ${depth} cm`)
 })
 
 Then('the corrected takeoff distances disclose the unapplied standing water correction', async ({ page }) => {
+  await onPerformancePage(page)
   const region = takeoff(page)
   await expect(region).toContainText('standing water correction was not applied')
   await expect(region).toContainText('explicit depth above 0 and at most 1 cm')
@@ -191,18 +198,21 @@ When('the pilot saves the damp grass confirmation', async ({ page }) => {
 })
 
 Then('the corrected takeoff distances apply the LBA snow estimate for {string} cm', async ({ page }, depth: string) => {
+  await onPerformancePage(page)
   const region = takeoff(page)
   await expect(region).toContainText('ESTIMATED (FSM 3/75)')
   await expect(region).toContainText(`snow of ${depth} cm`)
 })
 
 Then('the corrected takeoff distances disclose the unapplied snow correction', async ({ page }) => {
+  await onPerformancePage(page)
   const region = takeoff(page)
   await expect(region).toContainText('snow correction was not applied')
   await expect(region).toContainText('explicitly selected snow type and depth')
 })
 
 Then('the corrected takeoff distances compound the grass surcharge with the snow row', async ({ page }) => {
+  await onPerformancePage(page)
   await expect(takeoff(page)).toContainText('rows 5a (grass): +20 % then 6c (powder snow, maximum 8 cm): +25 %')
 })
 
@@ -238,16 +248,19 @@ Then('the damp grass confirmation is withdrawn', async ({ page }) => {
 })
 
 Then('the corrected takeoff distances apply the LBA damp grass estimate', async ({ page }) => {
+  await onPerformancePage(page)
   const region = takeoff(page)
   await expect(region).toContainText('ESTIMATED (FSM 3/75)')
   await expect(region).toContainText('rows 5a and 5b (damp grass)')
 })
 
 Then('the corrected takeoff distances disclose the unapplied wet grass correction', async ({ page }) => {
+  await onPerformancePage(page)
   await expect(takeoff(page)).toContainText('wet grass correction was not applied')
 })
 
 Then('the corrected distance evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
+  await onPerformancePage(page)
   expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
   await takeoff(page).scrollIntoViewIfNeeded()
   const path = $testInfo.outputPath(`corrected-distances-${name}.png`)
@@ -256,10 +269,12 @@ Then('the corrected distance evidence is captured as {string}', async ({ page, $
 })
 
 Then('the takeoff runway comparison is {string}', async ({ page }, verdict: string) => {
+  await onPerformancePage(page)
   await expect(takeoff(page).locator('.comparison')).toContainText(verdict)
 })
 
 Then('the takeoff runway comparison is not {string}', async ({ page }, text: string) => {
+  await onPerformancePage(page)
   await expect(takeoff(page).locator('.comparison')).not.toContainText(text)
 })
 
@@ -268,6 +283,7 @@ When('the pilot selects runway distance unit {string}', async ({ page }, unit: s
 })
 
 Then('the takeoff runway comparison shows feet', async ({ page }) => {
+  await onPerformancePage(page)
   await expect(takeoff(page).locator('.comparison')).toContainText(/difference \+[\d,.]+ m \(\+[\d,]+ ft\)/)
 })
 
@@ -276,6 +292,7 @@ When('the pilot selects the takeoff safety factor {string}', async ({ page }, pr
 })
 
 Then('the takeoff safety factor warning is {string}', async ({ page }, state: string) => {
+  await onPerformancePage(page)
   const warning = takeoff(page).locator('[data-warning="WARN-PF-002"]')
   if (state === 'shown') await expect(warning).toContainText('WARN-PF-002')
   else await expect(warning).toHaveCount(0)
@@ -287,6 +304,7 @@ When('the pilot enters landing headwind {string} kt and slope {string} %', async
 })
 
 Then('the partial takeoff and unavailable landing disclose missing corrections', async ({ page }) => {
+  await onPerformancePage(page)
   const result = takeoff(page)
   await expect(result).toContainText('ESTIMATED (FSM 3/75)')
   await expect(result).toContainText('no applicable correction applied for wind')
@@ -305,6 +323,7 @@ Then('the partial takeoff and unavailable landing disclose missing corrections',
 })
 
 Then('the landing correction shows its source and final ground roll {string}', async ({ page }, value: string) => {
+  await onPerformancePage(page)
   const region = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
   await expect(region).toContainText('Tecnam P2008 JC Aircraft Flight Manual')
   await expect(region.locator('dd').first()).toContainText(value)
@@ -312,6 +331,7 @@ Then('the landing correction shows its source and final ground roll {string}', a
 })
 
 Then('the landing correction evidence is captured as {string}', async ({ page, $testInfo }, width: string) => {
+  await onPerformancePage(page)
   expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
   await page.getByRole('region', { name: 'Landing corrected distances', exact: true }).scrollIntoViewIfNeeded()
   const path = $testInfo.outputPath(`landing-correction-${width}.png`)
@@ -330,6 +350,7 @@ When('the pilot sets temperature {string} °C in Flight Prep', async ({ page }, 
 })
 
 Then('Flight Prep identifies the raw distance scope and captures evidence', async ({ page, $testInfo }) => {
+  await onPerformancePage(page)
   const results = page.getByRole('region', { name: 'Base performance distances', exact: true })
   await expect(results.getByRole('group', { name: 'Takeoff raw distances' }).locator('dd').first()).toBeVisible()
   await expect(results).toContainText('Base distances are uncorrected table values without operational factors or runway assessment.')
@@ -341,6 +362,7 @@ Then('Flight Prep identifies the raw distance scope and captures evidence', asyn
 })
 
 Then("changing each phase's conditions updates its final distance", async ({ page }) => {
+  await onPerformancePage(page)
   for (const phase of ['Takeoff', 'Landing']) {
     const inputs = page.getByRole('group', { name: `${phase} corrections` })
     const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
@@ -364,6 +386,7 @@ Then("changing each phase's conditions updates its final distance", async ({ pag
 })
 
 Then('pilot-entered wind multipliers change both distances and clear with changed conditions', async ({ page }) => {
+  await onPerformancePage(page)
   for (const phase of ['Takeoff', 'Landing']) {
     const inputs = page.getByRole('group', { name: `${phase} corrections` })
     const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
@@ -385,6 +408,7 @@ Then('pilot-entered wind multipliers change both distances and clear with change
 })
 
 Then('pilot-entered surface multipliers work for both operations', async ({ page }) => {
+  await onPerformancePage(page)
   for (const phase of ['Takeoff', 'Landing']) {
     const inputs = page.getByRole('group', { name: `${phase} corrections` })
     const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
@@ -436,6 +460,7 @@ Then('the printed and PDF briefing disclose the pilot-entered surface source', a
 })
 
 Then('a pilot-entered landing slope multiplier changes ground roll and clears with slope', async ({ page }) => {
+  await onPerformancePage(page)
   const inputs = page.getByRole('group', { name: 'Landing corrections' })
   const result = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
   const before = await result.locator('dd').first().innerText()
@@ -452,6 +477,7 @@ Then('a pilot-entered landing slope multiplier changes ground roll and clears wi
 })
 
 Then('pilot-entered additive wind corrections work for both operations', async ({ page }) => {
+  await onPerformancePage(page)
   for (const phase of ['Takeoff', 'Landing']) {
     const inputs = page.getByRole('group', { name: `${phase} corrections` })
     const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
@@ -469,6 +495,7 @@ Then('pilot-entered additive wind corrections work for both operations', async (
 })
 
 Then('the pilot-entered landing wind correction order changes the corrected distances', async ({ page }) => {
+  await onPerformancePage(page)
   const inputs = page.getByRole('group', { name: 'Landing corrections' })
   const result = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
   await inputs.getByLabel('Manual POH landing slope ground-roll multiplier (optional)').fill('1.2')
@@ -484,6 +511,7 @@ Then('the pilot-entered landing wind correction order changes the corrected dist
 })
 
 Then('an additive wind correction of {string} metres is refused with both readings for both operations', async ({ page }, value: string) => {
+  await onPerformancePage(page)
   for (const phase of ['Takeoff', 'Landing']) {
     const inputs = page.getByRole('group', { name: `${phase} corrections` })
     const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
@@ -496,6 +524,7 @@ Then('an additive wind correction of {string} metres is refused with both readin
 })
 
 Then('invalid correction inputs block the result and show validation evidence for {int}', async ({ page }, width: number) => {
+  await onPerformancePage(page)
   await page.locator('#performance-landing-headwind').fill('0')
   await page.locator('#performance-landing-slope').fill('0')
   const headwind = page.locator('#performance-takeoff-headwind')

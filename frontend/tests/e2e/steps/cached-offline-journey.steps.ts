@@ -2,6 +2,7 @@ import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
 import { saveRunwayInputs } from '../../runway-save'
+import { runwayPairsComputed } from '../../fixtures/overrides'
 
 const { Given, When, Then } = createBdd()
 
@@ -73,8 +74,11 @@ When('the pilot prepares mass, fuel and manual runway performance offline', asyn
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
-  await expect(performance.getByRole('group', { name: 'Takeoff raw distances' }).locator('dd')).toHaveText(['220.0 m', '320.0 m'])
-  await expect(performance.getByRole('group', { name: 'Landing raw distances' }).locator('dd')).toHaveText(['400.0 m', '500.0 m'])
+  // The pairs no longer wait for pressure altitude or temperature; the uncorrected table values are in the Briefing Pack appendix.
+  await expect.poll(async () => {
+    const rows = await runwayPairsComputed(page)
+    return rows.length === 4 && rows.every(row => !/missing: (pressure altitude|temperature|loading|runway)/.test(row))
+  }).toBe(true)
 })
 
 Then('the briefing preview contains the offline preparation', async ({ page }) => {

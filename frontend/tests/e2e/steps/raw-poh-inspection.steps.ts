@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
 
+import { onPerformancePage } from '../../fixtures/overrides'
 const { Given, When, Then } = createBdd()
 const result = (page: Page) => page.getByRole('region', { name: 'Base performance distances', exact: true })
 async function importFile(page: Page, profile: unknown) {
@@ -95,6 +96,7 @@ Then('four raw Test distances are computed inside the envelope', async ({ page }
   await assertDistances(page)
 })
 Then('editing inputs immediately updates or withholds raw distances', async ({ page }) => {
+  await onPerformancePage(page)
   for (const label of ['Mass (kg)', 'Pressure altitude', 'Temperature (°C)']) {
     await page.getByLabel(label, { exact: true }).fill('901')
     if (label === 'Temperature (°C)') await expect(result(page)).toHaveCount(0)
@@ -172,6 +174,7 @@ When('I import a Test POH profile with {string}', async ({ page }, problem: stri
   await importFile(page, p)
 })
 Then('the table problem {string} blocks raw distances after explicit verification', async ({ page }, message: string) => {
+  await onPerformancePage(page)
   await verify(page)
   await openPerformanceFromFleetHelp(page)
   await selectOnlyProfile(page)

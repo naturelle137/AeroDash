@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
 
+import { onPerformancePage } from '../../fixtures/overrides'
 const { When, Then } = createBdd()
 const PHASES = [['TOR', 0], ['TOD', 1], ['LR', 2], ['LD', 3]] as const
 
@@ -85,6 +86,7 @@ When('the pilot saves the aircraft editor', async ({ page }) => {
 })
 
 Then('Flight Prep computes the four synthetic raw distances from the entered tables', async ({ page }) => {
+  await onPerformancePage(page)
   await page.locator('nav a[href="/"]:visible').first().click()
   await page.getByRole('main').getByRole('link', { name: /^Performance/ }).click()
   const select = page.getByLabel('Aircraft profile', { exact: true })

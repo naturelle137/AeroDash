@@ -525,3 +525,9 @@ The Flight Preparation view shall hold the JSON preparation export, handover fil
 The Flight Preparation view shall order its sections Flight, Aircraft, Load, Fuel, Conditions, Takeoff & landing, Summary, with a link to each, and shall show at most 25 inputs in the main flow of a cross-country flight with a saved aircraft and saved aerodromes while More tools is closed.
 
 **Status:** Implemented. Tests: `frontend/tests/offline-production/flight-prep-order.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts`.
+
+### REQ-UI-088: Takeoff & landing shows pairs
+
+The Takeoff & landing section shall show, per leg, the runway pairs of the Summary with their wording, ESTIMATED marks and missing-input links, with the derivation (table values, corrections, density altitude, method text) only in the Briefing Pack appendix.
+
+**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/takeoff-landing-pairs.feature`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
