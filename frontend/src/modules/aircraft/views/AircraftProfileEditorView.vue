@@ -191,7 +191,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import type {
   AircraftProfile,
@@ -550,6 +550,10 @@ async function hydrate(): Promise<void> {
   performanceDrafts.value = draftsFromProfiles(found.performanceProfiles)
   climbDraft.value = climbDraftFromProfile(found.climbPerformance, found.climbSpeed)
   if (route.query.section === 'climb') openSections.performance = true
+  if (route.query.section === 'poh-corrections') {
+    openSections.pohCorrections = true
+    void nextTick(() => document.getElementById(`${profileId.value}-pohcorrections`)?.scrollIntoView({ block: 'start' }))
+  }
   costText.value = formatOperatingCost(found.costPerHour)
   fuelCostIncluded.value = found.fuelCostIncluded ?? false
 }

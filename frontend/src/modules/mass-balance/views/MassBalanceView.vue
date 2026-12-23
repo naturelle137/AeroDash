@@ -796,13 +796,21 @@ const decisionBlocks = computed(() => {
     return item?.status === 'applied' ? item.safetyFactor.split(' ')[0] : null
   }
   const conditions = presentation.conditions
-  const surfaceType = declared?.surface.type === 'paved' ? t('mb.decision.surfacePaved') : declared?.surface.type === 'grass' ? t('mb.decision.surfaceGrass') : t('mb.decision.surfaceOther')
-  const surface = declared ? `${surfaceType}, ${declared.surface.condition}` : null
+  const surfaceOf = (runway: { surface: { type: string; condition: string } } | undefined) => {
+    if (!runway) return null
+    const type = runway.surface.type === 'paved' ? t('mb.decision.surfacePaved') : runway.surface.type === 'grass' ? t('mb.decision.surfaceGrass') : t('mb.decision.surfaceOther')
+    return `${type}, ${runway.surface.condition}`
+  }
+  const conditionsLine = (pa: string, temperature: string, surface: string | null) => [
+    t('mb.decision.pressureAltitude', { value: pa }), t('mb.decision.temperature', { value: temperature }), ...(surface ? [t('mb.decision.surface', { value: surface })] : []),
+  ]
+  // With a destination each group names its own conditions; the shared line keeps only what all rows have in common.
+  const departureLine = conditions ? conditionsLine(conditions.pressureAltitude, conditions.temperature, surfaceOf(declared)) : []
+  const landingLine = conditions?.landing ? conditionsLine(conditions.landing.pressureAltitude, conditions.landing.temperature, surfaceOf(destination?.record.runway)) : []
   const caption = [
     ...(massLine('takeoff') ? [t('mb.decision.takeoffMass', { value: massLine('takeoff') ?? '' })] : []),
     ...(massLine('landing') ? [t('mb.decision.landingMass', { value: massLine('landing') ?? '' })] : []),
-    ...(conditions ? [t('mb.decision.pressureAltitude', { value: conditions.pressureAltitude }), t('mb.decision.temperature', { value: conditions.temperature })] : []),
-    ...(surface ? [t('mb.decision.surface', { value: surface })] : []),
+    ...(destination ? [] : departureLine),
     ...(factor('takeoff') || factor('landing') ? [t('mb.decision.safetyFactor', { takeoff: factor('takeoff') ?? '–', landing: factor('landing') ?? '–' })] : []),
   ]
   const assumed = (['takeoff', 'landing'] as const).flatMap((op) => {
@@ -816,6 +824,9 @@ const decisionBlocks = computed(() => {
     const alt = performanceContext.value.alternateLanding
     const massText = (kg: number) => `${formatNumberUp(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
     const corrected = landing?.corrected
+    const alternateLeg = step.alternateLeg.value
+    const conditionLine = alternateLeg && alternateLeg.pressureAltitude.status !== 'missing' && alternateLeg.temperature.status !== 'missing'
+      ? `${alternateLeg.place}: ${conditionsLine(alternateLeg.pressureAltitude.basis, alternateLeg.temperature.text, surfaceOf(alternateLeg.record.runway)).join(' · ')}` : null
     const lines = [
       ...(landing?.conditions ? [t('mb.decision.alternateAssumes', { text: landing.conditions })] : []),
       ...(alt?.status === 'ready' ? [t('mb.decision.alternateMass', { mass: massText(alt.massKg) })] : []),
@@ -827,6 +838,7 @@ const decisionBlocks = computed(() => {
       missing: landing ? landing.missing : { label: 'alternate runway', anchor: 'flight-alternate' },
       massMissing: landing?.massMissing ?? false,
       corrected: corrected ?? null,
+      ...(conditionLine ? { conditions: conditionLine } : {}),
       caption: lines.length ? [lines.join(' · ')] : [],
     }
   }
@@ -845,6 +857,14 @@ const decisionBlocks = computed(() => {
       headwind: { takeoff: step.corrections.takeoff.headwind, landing: step.corrections.landing.headwind },
       slope: { takeoff: step.corrections.takeoff.slope, landing: step.corrections.landing.slope },
     },
+    missingVariation: {
+      takeoff: step.missingVariationOf('takeoff') ? { aerodrome: step.missingVariationOf('takeoff')! } : null,
+      landing: step.missingVariationOf('landing') ? { aerodrome: step.missingVariationOf('landing')!, ...(destination ? { runway: destination.record } : {}) } : null,
+    },
+    ...(destination && declared ? {
+      takeoffConditions: `${declared.aerodrome}: ${departureLine.join(' · ')}`,
+      ...(landingLine.length ? { landingConditions: `${destination.place}: ${landingLine.join(' · ')}` } : {}),
+    } : {}),
     masses: { takeoff: performanceContext.value.takeoff, landing: performanceContext.value.landing },
     ...(declared?.obstacles?.length ? {
       climb: {
@@ -855,6 +875,7 @@ const decisionBlocks = computed(() => {
   }]
   const ctx: DecisionContext = {
     hasAircraft: !!store.aircraft,
+    profileId: step.aircraftId.value,
     electric: isElectric.value,
     result: store.lastResult,
     takeoffSource: performanceContext.value.takeoff,
@@ -895,7 +916,7 @@ const decisionBlocks = computed(() => {
     arm: resultUnits.preferences.resultArm,
     runwayDistance: resultUnits.preferences.runwayDistance,
     fuel: density?.ok && (enteredUnit === 'L' || enteredUnit === 'USG') ? { unit: enteredUnit, densityKgPerL: density.densityKgPerL } : { unit: enteredUnit === 'lb' ? 'lb' : 'kg' },
-  }), presentation.corrected)
+  }), presentation.corrected, step.alternateLanding.value?.corrected)
 })
 const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
 

@@ -148,6 +148,29 @@ describe('buildDecisionViewInput', () => {
     expect(block.takeoffDistance.status).toBe('missing')
     expect(block.landingRoll.status).toBe('ok')
   })
+  it('links a blocking correction to the aircraft profile when one is active, not to the override', () => {
+    for (const [correction, label] of [['wind', 'tailwind correction'], ['slope', 'slope correction'], ['surface', 'surface correction']] as const) {
+      const [block] = buildDecisionViewInput(context({ profileId: 'abc', runways: [runway({ corrected: [applied('takeoff', true, { comparison: comparison('unavailable'), withheld: { rollOnly: false, correction, label } }), applied('landing')] })] })).runways
+      expect(block!.takeoffRoll).toMatchObject({ status: 'missing', input: { label: `${label} (aircraft profile)`, to: '/fleet/abc/edit?section=poh-corrections' } })
+    }
+  })
+  it('links a withheld ground roll to the aircraft profile corrections', () => {
+    const [block] = buildDecisionViewInput(context({ profileId: 'abc', runways: [runway({ corrected: [applied('takeoff', true, { comparison: comparison('unavailable'), withheld: { rollOnly: true, correction: null, label: 'tailwind correction for the ground roll (aircraft profile)' } }), applied('landing')] })] })).runways
+    expect(block!.takeoffRoll).toMatchObject({ input: { label: 'tailwind correction for the ground roll (aircraft profile)', to: '/fleet/abc/edit?section=poh-corrections' } })
+  })
+  it('names the missing magnetic variation instead of the wind component, and opens the destination runway for the landing', () => {
+    const destinationRunway = { id: 'r' } as unknown as import('@/core/logic/manual-runway').ManualRunwayRecord
+    const [block] = buildDecisionViewInput(context({ runways: [runway({
+      corrected: [], entries: { ...runway().entries, headwind: { takeoff: '', landing: '' } },
+      missingVariation: { takeoff: { aerodrome: 'EDXD' }, landing: { aerodrome: 'EDXE', runway: destinationRunway } },
+    })] })).runways
+    expect(block!.takeoffRoll).toMatchObject({ input: { label: 'magnetic variation of EDXD', anchor: 'manual-runway-variation' } })
+    expect(block!.landingRoll).toMatchObject({ input: { label: 'magnetic variation of EDXE', anchor: 'manual-runway-variation', runway: destinationRunway } })
+  })
+  it('names each group\'s own conditions', () => {
+    const [block] = buildDecisionViewInput(context({ runways: [runway({ takeoffConditions: 'EDXA: PA 1,394 ft', landingConditions: 'EDXB: PA 509 ft' })] })).runways
+    expect(block).toMatchObject({ takeoffConditions: 'EDXA: PA 1,394 ft', landingConditions: 'EDXB: PA 509 ft' })
+  })
   it('withholds only the ground roll for a total-distance rule', () => {
     const block = blocks(applied('takeoff', true, { comparison: comparison('unavailable'), withheld: { rollOnly: true, correction: null, label: 'ground roll correction' } }))
     expect(block.takeoffRoll.status).toBe('missing')
