@@ -1,7 +1,6 @@
 import { ENFORCED_WIZARD } from './enforced-wizard'
 import { ENFORCED_TABLES } from './enforced-tables'
 import { ENFORCED_FLEET } from './enforced-fleet'
-import { ENFORCED_PRINT } from './enforced-print'
 import { ENFORCED_PAGES } from './enforced-pages'
 import { ENFORCED_SYNC } from './enforced-sync'
 
@@ -65,6 +64,9 @@ export const ENFORCED_FUEL_WEATHER_AIRPORT = [
 export const ENFORCED_NOTIFICATIONS = [
   'modules/export/UnverifiedExportGate.vue',
 ] as const
+export const ENFORCED_BRIEFING = [
+  'modules/export/MbPrintPreview.vue',
+] as const
 export const ENFORCED_FLIGHT_PREP_EXTRAS = [
   'modules/flight-plan/FlightSection.vue',
   'modules/sync/FlightPlansPanel.vue',
@@ -80,11 +82,11 @@ export const ENFORCED_COMPONENTS: readonly string[] = [
   ...ENFORCED_PERFORMANCE,
   ...ENFORCED_FUEL_WEATHER_AIRPORT,
   ...ENFORCED_NOTIFICATIONS,
+  ...ENFORCED_BRIEFING,
   ...ENFORCED_FLIGHT_PREP_EXTRAS,
   ...ENFORCED_WIZARD,
   ...ENFORCED_TABLES,
   ...ENFORCED_FLEET,
-  ...ENFORCED_PRINT,
   ...ENFORCED_PAGES,
   ...ENFORCED_SYNC,
 ]

@@ -35,7 +35,7 @@ describe('Briefing Pack in German', () => {
     expect(sheet.textContent).toContain('Zurück zur Vorbereitung')
     expect(sheet.textContent).toContain('Anhang')
     expect(sheet.textContent).toContain('Haftungsausschluss')
-    expect(sheet.textContent).toContain('Ergebnisse Masse und Schwerpunkt')
+    expect(sheet.textContent).toContain('Masse & Schwerpunkt: Ergebnisse')
     expect(sheet.textContent).not.toContain('Flight Preparation Briefing Pack')
     expect(sheet.textContent).not.toContain('Back to preparation')
     const buttons = [...sheet.querySelectorAll('button')].find(b => b.textContent === 'Briefing-Paket drucken')!

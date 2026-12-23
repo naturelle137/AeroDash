@@ -3,55 +3,78 @@ import type { FuelEntryUnit } from '@/core/logic/fuel-mass'
 import { formatFuelVolume } from '@/core/logic/unit-preferences'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
 import { LB_TO_KG } from '@/core/logic/unit-conversion-constants'
+import { translate as t, formatNumber } from '@/shared/i18n/translate'
+import { localizeNumberText as ln } from '@/shared/i18n/number-text'
+import type { MessageKey } from '@/shared/i18n/catalogue'
+import { localDecimal as td } from '@/modules/weather/weather-text'
 import { describeRunwayObstacle, obstacleDistanceBasis } from '@/modules/performance/services/obstacle-constraint'
 
-export type AppendixRow = { label: string; value: string }
+/** `id` names the row for logic that must not depend on the language of its label. */
+export type AppendixRow = { id?: string; label: string; value: string }
 export type AerodromeAppendix = { title: string; rows: AppendixRow[]; source: string; unverified?: boolean; unverifiedWeather?: string[] }
+/** Rows of the declared runway that print as unverified until the runway is verified. */
+export const RUNWAY_ROW_IDS = ['runway', 'elevation', 'surface', 'slope', 'obstacles'] as const
 export type BriefingAppendix = { aerodromes: AerodromeAppendix[]; fuel: AppendixRow[]; fuelNote: string; fuelMethod: string; aircraftSource: string; correctionNotes: string[]; obstacleMethod: string; pressureBasis: string }
 type Weather = { temperature: string; temperatureUnit: string; qnh: { qnh: string; qnhUnit: string }; wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string }; windReference: string; source?: string; verified?: { temperature?: boolean; qnh?: boolean; windDirection?: boolean; windSpeed?: boolean; gustSpeed?: boolean } }
+
+const ROLE_KEYS: Readonly<Record<string, MessageKey>> = { Departure: 'bp.role.departure', Destination: 'bp.role.destination', Alternate: 'bp.role.alternate' }
+const SURFACE_TYPE_KEYS = { paved: 'bp.ap.paved', grass: 'bp.ap.grass', unpaved: 'bp.ap.unpaved' } as const
+const num = (value: number) => formatNumber(value, { maximumFractionDigits: 20 })
 
 /** A snapshot of the runway and the exact operation inputs used by the decision calculation. */
 export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weather: Weather, operations: { label: string; wind: string; slope: string }[], dates?: { selected: string; device: string }): AerodromeAppendix {
   const r = record.runway
-  const quantity = (v: { value: number; unit: string } | undefined) => v ? `${v.value} ${v.unit}` : 'Not entered'
+  const notEntered = t('bp.notEntered')
+  const quantity = (v: { value: number; unit: string } | undefined) => v ? `${num(v.value)} ${v.unit}` : notEntered
   const surface = r.surface
-  const condition = SURFACE_CONDITIONS[surface.type].find(option => option.value === surface.condition)?.label ?? surface.condition
-  const surfaceText = `${surface.type === 'paved' ? 'Paved' : surface.type === 'grass' ? 'Grass' : 'Other / legacy unpaved'} · ${condition}${surface.snowType === undefined ? '' : ` · ${surface.snowType === 'powder' ? 'powder' : 'normal / moist'} snow`}${surface.depthCm === undefined ? '' : ` · depth ${surface.depthCm} cm (pilot-entered)`}${surface.dampConfirmed ? ' · damp grass confirmed by pilot (no standing water)' : ''}`
+  const condition = SURFACE_CONDITIONS[surface.type].some(option => option.value === surface.condition) ? t(`apt.cond.${surface.condition}` as MessageKey) : surface.condition
+  const surfaceText = [t(SURFACE_TYPE_KEYS[surface.type]), condition,
+    ...(surface.snowType === undefined ? [] : [t(surface.snowType === 'powder' ? 'bp.ap.snowPowder' : 'bp.ap.snowNormal')]),
+    ...(surface.depthCm === undefined ? [] : [t('bp.ap.depth', { depth: num(surface.depthCm) })]),
+    ...(surface.dampConfirmed ? [t('bp.ap.damp')] : [])].join(' · ')
+  const windText = weather.wind.windSpeed.trim()
+    ? `${weather.wind.windDirection.trim() ? `${weather.wind.windDirection}°` : Number(weather.wind.windSpeed.replace(',', '.')) === 0 ? t('bp.ap.calm') : t('bp.ap.directionNotEntered')} ${t(weather.windReference === 'true' ? 'bp.ref.true' : weather.windReference === 'magnetic' ? 'bp.ref.magnetic' : 'bp.ref.notStated')}, ${td(weather.wind.windSpeed)} ${weather.wind.unit}${weather.wind.gustSpeed.trim() ? `, ${t('bp.ap.gust')} ${td(weather.wind.gustSpeed)} ${weather.wind.unit}` : ''}`
+    : notEntered
   const rows: AppendixRow[] = [
-    { label: 'TORA / TODA / LDA', value: `${quantity(r.tora)} / ${quantity(r.toda)} / ${quantity(r.lda)}` },
-    { label: 'Elevation / heading', value: `${quantity(r.fieldElevation)} / ${r.heading === undefined ? 'Not entered' : `${r.heading}°`}` },
-    { label: 'Surface and condition', value: surfaceText },
-    { label: 'Declared slope', value: r.slope ? `${r.slope.percent} % ${r.slope.direction}` : 'Not entered' },
-    { label: 'Obstacles', value: r.obstacles?.length ? r.obstacles.map(o => describeRunwayObstacle(o, obstacleDistanceBasis(r))).join('; ') : 'None declared' },
-    { label: 'Temperature / QNH', value: `${weather.temperature.trim() ? `${weather.temperature} ${weather.temperatureUnit}` : 'Not entered'} / ${weather.qnh.qnh.trim() ? `${weather.qnh.qnh} ${weather.qnh.qnhUnit}` : 'Not entered'}` },
-    { label: 'Wind', value: weather.wind.windSpeed.trim() ? `${weather.wind.windDirection.trim() ? `${weather.wind.windDirection}°` : Number(weather.wind.windSpeed.replace(',', '.')) === 0 ? 'Calm' : 'Direction not entered'} ${weather.windReference}, ${weather.wind.windSpeed} ${weather.wind.unit}${weather.wind.gustSpeed.trim() ? `, gust ${weather.wind.gustSpeed} ${weather.wind.unit}` : ''}` : 'Not entered' },
-    ...operations.flatMap(op => [{ label: `${op.label} component`, value: op.wind }, { label: `${op.label} slope input`, value: op.slope.trim() ? `${op.slope} % (pilot-entered or copied)` : 'Not entered' }]),
+    { id: 'runway', label: t('bp.ap.row.runway'), value: `${quantity(r.tora)} / ${quantity(r.toda)} / ${quantity(r.lda)}` },
+    { id: 'elevation', label: t('bp.ap.row.elevation'), value: `${quantity(r.fieldElevation)} / ${r.heading === undefined ? notEntered : `${r.heading}°`}` },
+    { id: 'surface', label: t('bp.ap.row.surface'), value: surfaceText },
+    { id: 'slope', label: t('bp.ap.row.slope'), value: r.slope ? `${num(r.slope.percent)} % ${t(r.slope.direction === 'up' ? 'bp.ap.up' : 'bp.ap.down')}` : notEntered },
+    { id: 'obstacles', label: t('bp.ap.row.obstacles'), value: r.obstacles?.length ? r.obstacles.map(o => describeRunwayObstacle(o, obstacleDistanceBasis(r))).join('; ') : t('bp.ap.noObstacles') },
+    { id: 'tempQnh', label: t('bp.ap.row.tempQnh'), value: `${weather.temperature.trim() ? `${td(weather.temperature)} ${weather.temperatureUnit}` : notEntered} / ${weather.qnh.qnh.trim() ? `${td(weather.qnh.qnh)} ${weather.qnh.qnhUnit}` : notEntered}` },
+    { id: 'wind', label: t('bp.ap.row.wind'), value: windText },
+    ...operations.flatMap(op => [
+      { id: 'component', label: t('bp.ap.row.component', { op: op.label }), value: op.wind },
+      { id: 'slopeInput', label: t('bp.ap.row.slopeInput', { op: op.label }), value: op.slope.trim() ? t('bp.ap.slopeInput', { slope: td(op.slope) }) : notEntered },
+    ]),
   ]
   const unverifiedWeather = [
-    ...((weather.temperature.trim() && !weather.verified?.temperature) || (weather.qnh.qnh.trim() && !weather.verified?.qnh) ? ['Temperature / QNH'] : []),
-    ...((weather.wind.windDirection.trim() && !weather.verified?.windDirection) || (weather.wind.windSpeed.trim() && !weather.verified?.windSpeed) || (weather.wind.gustSpeed.trim() && !weather.verified?.gustSpeed) ? ['Wind'] : []),
+    ...((weather.temperature.trim() && !weather.verified?.temperature) || (weather.qnh.qnh.trim() && !weather.verified?.qnh) ? ['tempQnh'] : []),
+    ...((weather.wind.windDirection.trim() && !weather.verified?.windDirection) || (weather.wind.windSpeed.trim() && !weather.verified?.windSpeed) || (weather.wind.gustSpeed.trim() && !weather.verified?.gustSpeed) ? ['wind'] : []),
   ]
-  const dateLabel = (day: string) => ({ 'within-declared-dates': 'within declared dates', 'not-yet-effective': 'not yet effective', expired: 'expired', unknown: 'unknown' })[runwayFreshness(r, day)]
-  const dateCheck = dates ? `declared date check ${dates.selected || 'invalid'}: ${dateLabel(dates.selected)}; device date ${dates.device}: ${dateLabel(dates.device)}; source currency and NOTAM/SUP coverage unverified` : ''
+  const dateLabel = (day: string) => t(({ 'within-declared-dates': 'bp.ap.date.within', 'not-yet-effective': 'bp.ap.date.notYet', expired: 'bp.ap.date.expired', unknown: 'bp.ap.date.unknown' } as const)[runwayFreshness(r, day)])
+  const dateCheck = dates ? t('bp.ap.dateCheck', { selected: dates.selected || t('bp.ap.invalid'), selectedState: dateLabel(dates.selected), device: dates.device, deviceState: dateLabel(dates.device) }) : ''
   const verification = runwayVerification(record, dates?.device ?? record.savedAt.slice(0, 10))
-  return { title: `${role}: ${r.aerodrome} runway ${r.designator}`, rows, unverified: verification.state !== 'verified', unverifiedWeather, source: ['User-entered, not airport-validated', r.source || 'source not entered', r.effectiveDate ? `effective ${r.effectiveDate}` : '', r.expiryDate ? `expires ${r.expiryDate}` : '', dateCheck, verification.state === 'verified' ? `verified ${verification.verifiedAt}` : 'unverified', weather.source ?? ''].filter(Boolean).join(' · ') }
+  const roleKey = ROLE_KEYS[role]
+  return { title: t('bp.ap.title', { role: roleKey ? t(roleKey) : role, aerodrome: r.aerodrome, designator: r.designator }), rows, unverified: verification.state !== 'verified', unverifiedWeather,
+    source: [t('bp.ap.userEntered'), r.source || t('bp.ap.noSource'), r.effectiveDate ? t('bp.ap.effective', { date: r.effectiveDate }) : '', r.expiryDate ? t('bp.ap.expires', { date: r.expiryDate }) : '', dateCheck, verification.state === 'verified' ? t('bp.ap.verifiedAt', { date: verification.verifiedAt }) : t('bp.ap.unverified'), weather.source ?? ''].filter(Boolean).join(' · ') }
 }
 
 export function fuelAppendix(input: { unit: FuelEntryUnit; density: number | null; fuelType?: string; onBoard: number | null; consumption: string; trip: number | null; reserve: number | null; alternate: number | null | undefined; arrival: number | null }): { rows: AppendixRow[]; note: string } {
   const format = (kg: number | null, direction: 'up' | 'down') => {
-    if (kg === null || !Number.isFinite(kg)) return 'Unavailable'
-    if (input.unit === 'L' || input.unit === 'USG') return input.density ? formatFuelVolume(kg, input.density, input.unit, direction) : 'Unavailable: fuel density required'
+    if (kg === null || !Number.isFinite(kg)) return t('bp.unavailable')
+    if (input.unit === 'L' || input.unit === 'USG') return input.density ? ln(formatFuelVolume(kg, input.density, input.unit, direction)) : t('bp.fuel.densityRequired')
     const value = input.unit === 'lb' ? kg / LB_TO_KG : kg
-    return `${direction === 'up' ? formatMassConservativeNonZero(value) : formatFuelConservativeNonZero(value)} ${input.unit}`
+    return ln(`${direction === 'up' ? formatMassConservativeNonZero(value) : formatFuelConservativeNonZero(value)} ${input.unit}`)
   }
   const rows = [
-    { label: 'Usable on board', value: format(input.onBoard, 'down') },
-    ...(input.consumption.trim() ? [{ label: 'Consumption', value: `${input.consumption} ${input.unit === 'USG' ? 'US gal' : input.unit}/h` }] : []),
-    { label: 'Trip', value: format(input.trip, 'up') },
-    { label: 'Reserve', value: format(input.reserve, 'up') },
-    ...(input.alternate !== undefined ? [{ label: 'Alternate', value: format(input.alternate, 'up') }] : []),
-    { label: 'Arrival', value: format(input.arrival, 'down') },
+    { id: 'onBoard', label: t('bp.fuel.row.onBoard'), value: format(input.onBoard, 'down') },
+    ...(input.consumption.trim() ? [{ id: 'consumption', label: t('bp.fuel.row.consumption'), value: `${td(input.consumption)} ${input.unit === 'USG' ? 'US gal' : input.unit}/h` }] : []),
+    { id: 'trip', label: t('bp.fuel.row.trip'), value: format(input.trip, 'up') },
+    { id: 'reserve', label: t('bp.fuel.row.reserve'), value: format(input.reserve, 'up') },
+    ...(input.alternate !== undefined ? [{ id: 'alternate', label: t('bp.fuel.row.alternate'), value: format(input.alternate, 'up') }] : []),
+    { id: 'arrival', label: t('bp.fuel.row.arrival'), value: format(input.arrival, 'down') },
   ]
-  const note = input.density && (input.unit === 'L' || input.unit === 'USG') ? `Conversion uses ${input.density} kg/L${input.fuelType ? ` (${input.fuelType})` : ''}.` : input.unit === 'lb' ? `Conversion uses ${LB_TO_KG} kg/lb.` : ''
+  const note = input.density && (input.unit === 'L' || input.unit === 'USG') ? t('bp.fuel.convDensity', { density: num(input.density), type: input.fuelType ? ` (${input.fuelType})` : '' }) : input.unit === 'lb' ? t('bp.fuel.convLb', { factor: num(LB_TO_KG) }) : ''
   return { rows, note }
 }
