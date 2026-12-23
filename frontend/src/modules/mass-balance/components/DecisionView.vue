@@ -158,7 +158,7 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
 
 .decision-row {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 0 var(--space-3);
   padding: var(--space-2);
   border-left: 4px solid transparent;
@@ -210,13 +210,9 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
   font-size: var(--text-sm);
 }
 
-@media (min-width: 640px) {
-  .decision-row {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .decision-row__label {
-    grid-column: 1 / -1;
-  }
+.decision-row__label,
+.decision-row__text,
+.decision-row__difference {
+  grid-column: 1 / -1;
 }
 </style>

@@ -335,6 +335,35 @@ const CARD_ORDER = computed<readonly CardMeta[]>(() => [
 /** Section links in the pilot's order; the sticky strip and the link row share it. */
 const sectionLinks = computed(() => CARD_ORDER.value.filter(card => card.id !== 'summary' || store.aircraft).map(card => ({ id: `prep-card-${card.id}`, label: card.title })))
 
+/** Scrolls so a card sits just under the pinned strip; instant, so a reload lands on it. */
+function jumpToCard(id: string, target = `prep-card-${id}`): void {
+  const el = document.getElementById(target)
+  if (!el) return
+  window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - getNavHeaderHeightPx() - STRIP_HEIGHT_PX)
+}
+
+function editFlight(): void {
+  jumpToCard('flight')
+}
+
+// A complete flight opens on the answers; an incomplete one stays on the Flight step. Only the
+// opening counts: once the pilot touches the page, later completion never moves it.
+let answerOpeningArmed = false
+let answerOpeningTimer: ReturnType<typeof setTimeout> | null = null
+const OPENING_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
+function disarmAnswerOpening(): void {
+  answerOpeningArmed = false
+  if (answerOpeningTimer !== null) clearTimeout(answerOpeningTimer)
+  answerOpeningTimer = null
+  for (const name of OPENING_EVENTS) window.removeEventListener(name, disarmAnswerOpening)
+}
+function armAnswerOpening(): void {
+  if (typeof window === 'undefined') return
+  answerOpeningArmed = true
+  for (const name of OPENING_EVENTS) window.addEventListener(name, disarmAnswerOpening, { passive: true })
+  answerOpeningTimer = setTimeout(disarmAnswerOpening, 5000)
+}
+
 /** Strip height in px — kept in sync with --prep-sticky-h (2.75rem @16px). */
 const STRIP_HEIGHT_PX = 44
 
@@ -504,6 +533,7 @@ async function runFleetLoad(): Promise<void> {
 }
 
 onMounted(async () => {
+  armAnswerOpening()
   // Only auto-load on the first mount (initial LOADING state). If a previous
   // attempt errored, let the pilot retry explicitly via the Retry button.
   if (fleetStore.fleetLoadState === 'LOADING' && fleetProfiles.value.length === 0) {
@@ -587,6 +617,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
   stickyCleanup?.()
   stickyCleanup = null
+  disarmAnswerOpening()
   clearLoadWatchdog()
 })
 
@@ -918,6 +949,17 @@ const decisionBlocks = computed(() => {
     fuel: density?.ok && (enteredUnit === 'L' || enteredUnit === 'USG') ? { unit: enteredUnit, densityKgPerL: density.densityKgPerL } : { unit: enteredUnit === 'lb' ? 'lb' : 'kg' },
   }), presentation.corrected, step.alternateLanding.value?.corrected)
 })
+
+/** Complete = every answer is computed or names its missing input, and none is a missing row. */
+const flightComplete = computed(() => !!store.aircraft && decisionBlocks.value.length > 0
+  && decisionBlocks.value.every(block => block.rows.every(row => row.state !== 'missing')))
+watch(flightComplete, async (complete) => {
+  if (!complete || !answerOpeningArmed) return
+  disarmAnswerOpening()
+  await nextTick()
+  jumpToCard('summary', 'decision-view-heading')
+}, { flush: 'post' })
+
 const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
 
 
@@ -2095,6 +2137,7 @@ function onStartDemo(): void {
       <div class="prep-card__header">
         <span class="prep-card__badge">07</span>
         <h2 id="prep-summary-title" class="prep-card__title">{{ t('mb.card.summary') }}</h2>
+        <button type="button" class="prep-card__action" data-testid="edit-flight" @click="editFlight">{{ t('mb.summary.editFlight') }}</button>
       </div>
       <DecisionView :blocks="decisionBlocks" />
     </section>
@@ -2451,6 +2494,7 @@ function onStartDemo(): void {
   flex-wrap: wrap;
 }
 
+.prep-card__action { margin-left: auto; min-height: 44px; min-width: 44px; padding: 0 var(--space-3); background: none; border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-primary); cursor: pointer; }
 .prep-nav { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 0 var(--space-4); }
 .prep-nav a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--color-primary); text-decoration: underline; }
 .leg-heading h3, .leg-conditions h3 { margin: 0 0 .5rem; }
