@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
+import { chooseUnit } from '../../fixtures/unit-choice'
 import { saveSyntheticRunway } from './manual-wind-components.steps'
 
 const { When, Then } = createBdd()
@@ -27,6 +28,8 @@ Then('Performance shows the Weather temperature, wind and QNH as coming from Wea
   await expect(page.locator('#performance-temperature-source')).toContainText('From Weather')
   await expect(page.getByText('Wind from Weather (manual entry)')).toBeVisible()
   await expect(page.locator('[aria-label="Wind components"]')).toContainText('Headwind10.0 kt')
+  await expect(page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true })).toBeHidden()
+  await page.locator('summary', { hasText: 'Pressure altitude source override' }).click()
   await page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
   await expect(page.locator('#pa-qnh-source')).toContainText('QNH used: 1013 hPa')
   await expect(page.locator('#pa-qnh-source')).toContainText('From Weather')
@@ -74,8 +77,9 @@ Then('the weather-first evidence is captured as {string}', async ({ page, $testI
 })
 
 When('the pilot changes the Weather wind unit to {string} and QNH unit to {string}', async ({ page }, windUnit: string, qnhUnit: string) => {
-  await page.locator('#weather-wind-unit').selectOption(windUnit)
-  await page.locator('#weather-qnh-unit').selectOption(qnhUnit)
+  const conditions = page.getByRole('region', { name: 'Conditions', exact: true })
+  await chooseUnit(conditions, 'Wind speed unit', windUnit)
+  await chooseUnit(conditions, 'QNH unit', qnhUnit)
 })
 
 Then('the Weather wind speed reads {string} and the QNH reads {string}', async ({ page }, speed: string, qnh: string) => {

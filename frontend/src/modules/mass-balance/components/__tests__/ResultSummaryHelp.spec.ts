@@ -38,8 +38,8 @@ describe('result summary help', () => {
       'Mass column info', 'Arm column info', 'Moment column info',
       'Result mass unit: Result units info', 'Result arm unit: Result units info',
     ]))
-    expect(view.get('[data-testid="result-mass-unit"]').attributes('aria-label')).toBe('Result mass unit')
-    expect(view.get('[data-testid="result-arm-unit"]').attributes('aria-label')).toBe('Result arm unit')
+    expect(view.get('[data-testid="result-mass-unit"] button').attributes('aria-label')).toBe('Result mass unit: kg. Change')
+    expect(view.get('[data-testid="result-arm-unit"] button').attributes('aria-label')).toBe('Result arm unit: m. Change')
     expect(view.findAll('thead th').map((th) => th.text())).toEqual(['Station', 'Mass (kg)', 'Arm (m)', 'Moment (kg·m)'])
     const help = view.get('[data-testid="load-station-column-help"] .info-popover__button')
     await help.trigger('click')

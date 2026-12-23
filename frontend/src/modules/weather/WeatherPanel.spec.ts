@@ -480,13 +480,25 @@ it('shows no station hint or TAF card before any request', async () => {
 })
 
 describe('Weather QNH unit placement', () => {
-  it('keeps the QNH unit label screen-reader-only in the QNH row', () => {
+  it('shows each unit as text with a one-tap change and no picker until used', async () => {
     setActivePinia(createPinia())
     const view = mount(WeatherPanel)
+    expect(view.find('#weather-qnh-unit').exists()).toBe(false)
+    expect(view.find('#weather-wind-unit').exists()).toBe(false)
+    expect(view.find('#weather-temperature-unit').exists()).toBe(false)
+    expect(view.get('button[aria-label^="QNH unit"]').text()).toContain('hPa')
+    await view.get('button[aria-label^="QNH unit"]').trigger('click')
+    expect((view.get('#weather-qnh-unit').element as HTMLSelectElement).value).toBe('hPa')
+    view.unmount()
+  })
+  it('keeps the QNH unit label screen-reader-only in the QNH row', async () => {
+    setActivePinia(createPinia())
+    const view = mount(WeatherPanel)
+    await view.get('button[aria-label^="QNH unit"]').trigger('click')
     const labels = view.findAll('label').filter(item => item.text() === 'QNH unit')
     expect(labels).toHaveLength(1)
     const label = labels[0]!
-    expect(label.classes()).toContain('sr-only')
+    expect(label.classes()).toContain('unit-choice__label')
     const select = view.get('#weather-qnh-unit').element
     expect(label.attributes('for')).toBe('weather-qnh-unit')
     const row = select.closest('.value-unit')!

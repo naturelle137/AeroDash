@@ -58,12 +58,12 @@ const effective = computed<WindComponentInput>(() => ({
 // Needed unless both references are stated and equal.
 const needsVariation = computed(() => runwayReference.value === 'not-stated' || windReference.value === 'not-stated' || runwayReference.value !== windReference.value)
 const variationMissing = computed(() => needsVariation.value && !saved.value?.magneticVariation && !!saved.value)
-// Heading or references that shape the components stay visible; only an untouched, blank set is folded away.
-const referencesActive = computed(() => !!(input.value.runwayHeading.trim() || runwayHeading.value || weather.windReference !== 'not-stated'))
-// Flight Prep folds this panel away until a wind, a pilot entry or a notice exists; the standalone page keeps it open.
+// Heading or references that shape the components, wherever they come from; worded in the prompts below.
+const referencesUsed = computed(() => !!(input.value.runwayHeading.trim() || runwayHeading.value || weather.windReference !== 'not-stated'))
+// Only a heading typed here or a reference the pilot chose is an override; a saved runway heading is shown as text.
+const referencesActive = computed(() => !!(input.value.runwayHeading.trim() || weather.windReference !== 'not-stated'))
+// Flight Prep shows the derived wind as text and keeps every input closed until the pilot types one; the standalone page keeps them open.
 const folded = computed(() => !!props.weatherOnPage)
-const windPresent = computed(() => wind.value.source !== 'none' || overridden.value || !!(input.value.runwayHeading.trim() || weather.windReference !== 'not-stated')
-  || notifications.value.length > 0 || Object.keys(errors.value).length > 0 || gustResult.value?.status === 'invalid')
 const reference = computed(() => result.value.status === 'valid' ? result.value.reference : null)
 const referenceLower = (ref: 'true' | 'magnetic') => t(ref === 'true' ? 'perf.wind.refTrueLower' : 'perf.wind.refMagneticLower')
 const referenceLabel = (ref: WindReference) => t(ref === 'true' ? 'perf.wind.refTrue' : ref === 'magnetic' ? 'perf.wind.refMagnetic' : 'perf.wind.refNotStated')
@@ -150,22 +150,20 @@ const abs = (value: number) => localiseDecimal(Math.abs(value).toFixed(1))
 <template>
   <section :class="{ panel: !folded }" :aria-labelledby="folded ? undefined : 'manual-wind-heading'" :aria-label="folded ? t('perf.wind.manual') : undefined">
     <p v-if="notChecked && folded" class="advisory" data-advisory="wind-limits-not-checked"><strong>{{ t('perf.wind.limitsNotChecked') }}</strong> {{ localizeCoreText(notChecked) }}. {{ localizeCoreText(WIND_LIMITS_NOT_CHECKED_NOTE) }}</p>
-    <component :is="folded ? AdvancedSection : 'div'" v-bind="folded ? { summary: t('perf.wind.manual'), active: windPresent, stack: true } : {}" :class="{ body: !folded }">
-    <div class="help-head"><h3 v-if="!folded" id="manual-wind-heading">{{ t('perf.wind.manual') }}</h3>
+    <div class="body">
+    <div class="help-head"><h3 v-if="!folded" id="manual-wind-heading">{{ t('perf.wind.manual') }}</h3><strong v-else>{{ t('perf.corr.wind') }}</strong>
     <InfoPopover term="windComponents" />
     <InputHelp :label="t('perf.wind.componentsLabel')">{{ t('perf.wind.help') }}</InputHelp>
     </div>
-    <p><strong>{{ wind.source === 'metar' ? t('perf.wind.retrieved') : t('perf.wind.userEntered') }} — {{ t('perf.wind.advisory') }}</strong></p>
-    <AdvancedSection :summary="t('perf.wind.refsSummary')" :active="referencesActive">
+    <p v-if="!missingInWeather"><strong>{{ wind.source === 'metar' ? t('perf.wind.retrieved') : t('perf.wind.userEntered') }} — {{ t('perf.wind.advisory') }}</strong></p>
+    <AdvancedSection :summary="t('perf.wind.refsSummary')" :active="referencesActive" :start-open="!weatherOnPage">
     <div class="fields">
       <div class="field">
         <label for="wind-runway-heading">{{ t('perf.wind.runwayHeading') }}</label> <InfoPopover term="runwayHeading" />
         <input id="wind-runway-heading" v-model="input.runwayHeading" type="text" inputmode="decimal" autocomplete="off"
           :placeholder="runwayHeading?.text ?? ''" :aria-invalid="!!errors.runwayHeading" :aria-describedby="describedBy('runwayHeading')" />
-        <p v-if="runwayHeading && !input.runwayHeading.trim()" class="hint">{{ t('perf.wind.headingHint', { heading: runwayHeading.text, label: runwayHeading.label }) }}</p>
         <p v-if="errors.runwayHeading" id="wind-runwayHeading-error" class="field-error">{{ localizeCoreText(errors.runwayHeading) }}</p>
-        <p v-if="saved && !input.runwayHeading.trim()" class="hint" id="wind-runway-stored">{{ t('perf.wind.storedRefs', { reference: saved.headingReference ? referenceLower(saved.headingReference) : t('perf.wind.notStatedLower'), variation: saved.magneticVariation ? `${plain(saved.magneticVariation.degrees)}° ${saved.magneticVariation.direction}` : t('perf.wind.notStatedLower'), label: runwayHeading?.label ?? '' }) }}</p>
-        <p v-else-if="input.runwayHeading.trim()" class="hint">{{ t('perf.wind.typedNoRef') }}</p>
+        <p v-if="input.runwayHeading.trim()" class="hint">{{ t('perf.wind.typedNoRef') }}</p>
       </div>
       <div v-if="!weatherOnPage || wind.source === 'manual'" class="field">
         <div class="help-head"><label for="wind-reference">{{ t('perf.wind.windRef') }}</label> <InfoPopover term="windReference" /></div>
@@ -174,12 +172,16 @@ const abs = (value: number) => localiseDecimal(Math.abs(value).toFixed(1))
         </select>
         <p v-if="retrieved" class="hint">{{ t('perf.wind.trueHint') }}</p>
       </div>
-      <p v-if="variationMissing" class="field-error" id="wind-variation-missing" role="alert">
-        <WeatherLink target="manual-runway-variation">{{ t('perf.wind.missingVariation', { aerodrome: saved!.aerodrome }) }}</WeatherLink>
-      </p>
     </div>
     </AdvancedSection>
+    <p v-if="variationMissing" class="field-error" id="wind-variation-missing" role="alert">
+      <WeatherLink target="manual-runway-variation">{{ t('perf.wind.missingVariation', { aerodrome: saved!.aerodrome }) }}</WeatherLink>
+    </p>
     <div class="used-wind">
+      <template v-if="runwayHeading && !input.runwayHeading.trim()">
+        <p id="wind-runway-used">{{ t('perf.wind.runwayUsed', { heading: runwayHeading.text, label: runwayHeading.label }) }}</p>
+        <p v-if="saved" class="hint" id="wind-runway-stored">{{ t('perf.wind.storedRefs', { reference: saved.headingReference ? referenceLower(saved.headingReference) : t('perf.wind.notStatedLower'), variation: saved.magneticVariation ? `${plain(saved.magneticVariation.degrees)}° ${saved.magneticVariation.direction}` : t('perf.wind.notStatedLower'), label: runwayHeading?.label ?? '' }) }}</p>
+      </template>
       <p id="wind-used">{{ t('perf.wind.used') }} <strong>{{ usedWind }}</strong><template v-if="missingInWeather"> · <WeatherLink target="weather-wind-direction">{{ t('perf.wind.editInWeather') }}</WeatherLink></template></p>
       <p v-if="!missingInWeather" class="source-note">{{ provenance }}</p>
       <p v-if="gustSource === 'retrieved'" id="wind-gust-help">{{ t(weather.verified.gustSpeed && wind.source === 'weather' ? 'perf.wind.gustVerified' : 'perf.wind.gustMetar') }}{{ t('perf.wind.gustReplace') }}</p>
@@ -259,9 +261,9 @@ const abs = (value: number) => localiseDecimal(Math.abs(value).toFixed(1))
         <p v-else-if="reference" class="hint">{{ t('perf.wind.sameRef', { reference: referenceLower(reference.reference) }) }}</p>
       </template>
       <p v-else-if="result.status === 'invalid'">{{ t('perf.wind.invalid') }}<template v-if="errors.runwayHeading && !referencesActive"> {{ t('perf.wind.enterHeadingUnder') }}</template></p>
-      <p v-else>{{ t(referencesActive ? 'perf.wind.enterAll' : 'perf.wind.enterDirSpeed') }}</p>
+      <p v-else-if="!missingInWeather || referencesUsed">{{ t(referencesUsed ? 'perf.wind.enterAll' : 'perf.wind.enterDirSpeed') }}</p>
     </div>
-    </component>
+    </div>
   </section>
 </template>
 
