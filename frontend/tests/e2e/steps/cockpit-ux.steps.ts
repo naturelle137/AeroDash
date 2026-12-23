@@ -250,22 +250,22 @@ Then('the corrections fold is open and its summary shows the takeoff safety fact
   await $testInfo.attach('corrections-open', { path, contentType: 'image/png' })
 })
 
-const windFold = (page: Page) => page.locator('#prep-card-performance details', { has: page.locator(':scope > summary', { hasText: 'Manual wind components' }) })
+const windPanel = (page: Page) => page.locator('#prep-card-performance section[aria-label="Manual wind components"]')
+const windReferences = (page: Page) => windPanel(page).locator('details', { has: page.locator(':scope > summary', { hasText: 'Runway heading and references' }) })
 
-Then('the manual wind components fold is collapsed', async ({ page, $testInfo }) => {
-  const fold = windFold(page)
-  await expect(fold).toHaveCount(1)
-  expect(await fold.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false)
-  await expect(page.locator('#wind-used')).toBeHidden()
+Then('the manual wind components show no wind and keep their references closed', async ({ page, $testInfo }) => {
+  await expect(windPanel(page)).toHaveCount(1)
+  await expect(page.locator('#wind-used')).toBeVisible()
+  expect(await windReferences(page).evaluate((el: HTMLDetailsElement) => el.open)).toBe(false)
   const path = $testInfo.outputPath('wind-collapsed.png')
   await page.locator('#prep-card-performance').screenshot({ path, animations: 'disabled' })
   await $testInfo.attach('wind-collapsed', { path, contentType: 'image/png' })
 })
 
-Then('the manual wind components fold is open and labelled advisory only', async ({ page, $testInfo }) => {
-  const fold = windFold(page)
-  await expect.poll(() => fold.evaluate((el: HTMLDetailsElement) => el.open)).toBe(true)
-  await expect(fold).toContainText('User-entered — advisory only.')
+Then('the manual wind components show the wind as advisory text with references still closed', async ({ page, $testInfo }) => {
+  await expect(windPanel(page)).toContainText('User-entered — advisory only.')
+  await expect(page.locator('#wind-used')).toContainText('330')
+  expect(await windReferences(page).evaluate((el: HTMLDetailsElement) => el.open)).toBe(false)
   const path = $testInfo.outputPath('wind-open.png')
   await page.locator('#prep-card-performance').screenshot({ path, animations: 'disabled' })
   await $testInfo.attach('wind-open', { path, contentType: 'image/png' })

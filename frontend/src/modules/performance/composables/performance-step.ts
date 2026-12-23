@@ -3,6 +3,7 @@ import type { TemperatureUnit } from '@/core/domain/units'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { assessCorrectionSources, OPERATIONS, profileFacts, type ManualConfiguration, type Operation, type RunwayFacts } from '@/core/logic/performance.correction-sources'
+import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
 import { airacCyclesSinceSave, describeAiracAge, hasManualRunwayDraftContent, daysToDeclaredEffect, daysToDeclaredExpiry, runwayFreshness, validateManualRunway } from '@/core/logic/manual-runway'
 import type { MessageKey } from '@/shared/i18n/catalogue'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
@@ -50,7 +51,7 @@ export type AlternateLanding = {
   /** LDA of the alternate runway, rounded down like the runway display. */
   ldaM: number | null
   /** Set when mass or an alternate input is not available: the one input that would supply it. */
-  missing: { label: string; anchor: string } | null
+  missing: { label: string; anchor: string; runway?: ManualRunwayRecord } | null
   /** True when only the mass on arrival is missing; the caller names the entry that supplies it. */
   massMissing: boolean
   corrected: CorrectedOperationPresentation | null
@@ -402,6 +403,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (!mass || mass.status !== 'ready') return { ...base, missing: null, massMissing: true }
     if (leg.pressureAltitude.status === 'missing') return missing('alternate QNH', 'weather-alternate-qnh')
     if (leg.temperature.status === 'missing') return missing('alternate temperature', 'weather-alternate-temperature')
+    if (leg.wind.status === 'missing-variation') return { ...base, missing: { label: `magnetic variation of ${leg.record.runway.aerodrome}`, anchor: 'manual-runway-variation', runway: leg.record } }
     if (leg.wind.status !== 'valid') return missing('alternate wind and runway heading', 'weather-alternate-wind-direction')
     const slope = declaredSlopeOf('landing', leg.record)
     if (!slope) return missing('declared slope of the alternate runway', 'flight-alternate')
@@ -524,6 +526,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     effectiveDraft: pa.effectiveDraft.value,
     derivation: pa.derivation.value,
     corrections: { takeoff: { ...corrections.takeoff, headwind: effectiveHeadwind('takeoff'), slope: effectiveSlope('takeoff') }, landing: { ...corrections.landing, headwind: effectiveHeadwind('landing'), slope: effectiveSlope('landing') } },
+    missingVariation: { takeoff: missingVariationOf('takeoff') !== null, landing: missingVariationOf('landing') !== null },
     correctionRequired: { takeoff: !!runwayFacts.value && sources.value?.status === 'assessed' && groupOf('takeoff')?.status === 'success', landing: !!landingFacts.value && landingSources.value?.status === 'assessed' && groupOf('landing')?.status === 'success' },
     safetyFactors,
     obstacle,

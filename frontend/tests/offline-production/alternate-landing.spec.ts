@@ -102,7 +102,7 @@ test('an alternate with enough LDA is judged with its own conditions and the lig
   await expect(preview).toContainText('landing: ALTN 09')
   const alternate = preview.getByRole('region', { name: 'Alternate: ALTN runway 09' })
   await expect(alternate).toContainText('18 °C / 1003 hPa')
-  await expect(alternate).toContainText('Landing componentheadwind 5 kt; crosswind 0 kt')
+  await expect(alternate).toContainText('Landing componentHeadwind 5 kt; crosswind 0 kt')
   await expect(alternate).toContainText('Landing slope input0.5 %')
 })
 

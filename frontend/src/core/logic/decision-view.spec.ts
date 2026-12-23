@@ -304,4 +304,18 @@ describe('landing-only runway group', () => {
     expect(block.rows[0]).toMatchObject({ kind: 'pair', failing: true, margin: -100 })
     expect(block.rows[1]).toMatchObject({ kind: 'pair', failing: false, margin: 100 })
   })
+  it('keys each group\'s conditions to its first row and gives a landing-only group no takeoff note', () => {
+    const answer = (distanceM: number) => ({ status: 'ok' as const, distanceM })
+    const base = { caption: [], takeoffRoll: answer(1), takeoffDistance: answer(1), landingDistance: answer(500), landingRoll: answer(300), tora: answer(1), toda: null, lda: answer(400) }
+    const view = decisionView({
+      load: { takeoff: { status: 'ok', point: { massKg: 900, armM: 1, momentKgM: 900 } }, landing: { status: 'ok', point: { massKg: 880, armM: 1, momentKgM: 880 } }, mtomKg: 1000, mlmKg: 900, envelope: [], graphType: 'arm', burnPathInside: null },
+      fuel: null,
+      runways: [
+        { ...base, id: 'runway', title: 'R', takeoffConditions: 'EDXA: grass', landingConditions: 'EDXB: paved' },
+        { ...base, id: 'alt', title: 'A', landingOnly: true, takeoffConditions: 'ignored', landingConditions: 'ALTN: paved' },
+      ],
+    })
+    expect(view.blocks.find((b) => b.id === 'runway')!.groupNotes).toEqual({ tor: 'EDXA: grass', ld: 'EDXB: paved' })
+    expect(view.blocks.find((b) => b.id === 'alt')!.groupNotes).toEqual({ ld: 'ALTN: paved' })
+  })
 })
