@@ -215,4 +215,36 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
 .decision-row__difference {
   grid-column: 1 / -1;
 }
+
+/* Narrow screens: tighter padding and a three-line row (label; value and limit; difference), so the
+   answers sit close together and the label keeps the full width. */
+@media (max-width: 639px) {
+  .decision-view {
+    padding: var(--space-2);
+  }
+
+  .decision-view__title {
+    margin-bottom: var(--space-2);
+  }
+
+  .decision-view__blocks {
+    gap: var(--space-2);
+  }
+
+  .decision-block {
+    padding: var(--space-2);
+  }
+
+  .decision-rows {
+    gap: 0;
+  }
+
+  .decision-row {
+    padding: var(--space-1);
+  }
+
+  .decision-row__limit {
+    text-align: right;
+  }
+}
 </style>

@@ -5,11 +5,29 @@ import { createBdd } from 'playwright-bdd'
 
 const { When, Then } = createBdd()
 
-const inFirstViewport = async (page: Page, testId: string) => {
-  const box = await page.getByTestId('decision-view').getByTestId(testId).boundingBox()
-  expect(box, `${testId} is rendered`).not.toBeNull()
-  expect(box!.y).toBeGreaterThanOrEqual(0)
-  expect(box!.y).toBeLessThan(page.viewportSize()!.height)
+// Visible means the title is fully inside the viewport and the block's first content line starts
+// there too, with nothing pinned (header, section strip, bottom bars) on top of either: the element
+// at the point just inside each must belong to the block.
+const visibleInFirstViewport = async (page: Page, blockId: string) => {
+  const result = await page.evaluate((id) => {
+    const block = document.querySelector(`[data-testid="decision-view"] [data-testid="decision-block-${id}"]`)
+    const title = block?.querySelector('h3')
+    const first = title?.nextElementSibling
+    if (!block || !title || !first) return null
+    const probe = (el: Element) => {
+      const box = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(box.left + 8, box.top + 4)
+      return { top: box.top, bottom: box.bottom, covered: !hit || !block.contains(hit) }
+    }
+    return { height: window.innerHeight, title: probe(title), first: probe(first) }
+  }, blockId)
+  expect(result, `${blockId} renders a title and content`).not.toBeNull()
+  if (!result) return
+  expect(result.title.top, `${blockId} title starts inside the viewport`).toBeGreaterThanOrEqual(0)
+  expect(result.title.bottom, `${blockId} title ends inside the viewport`).toBeLessThanOrEqual(result.height)
+  expect(result.title.covered, `${blockId} title is not covered by pinned bars`).toBe(false)
+  expect(result.first.top, `${blockId} content starts inside the viewport`).toBeLessThan(result.height)
+  expect(result.first.covered, `${blockId} content start is not covered by pinned bars`).toBe(false)
 }
 
 When('the pilot reloads Flight Prep', async ({ page }) => {
@@ -24,7 +42,7 @@ When('the pilot chooses to edit the flight', async ({ page }) => {
 Then('the load, fuel and runway answers are in the first viewport', async ({ page }) => {
   // The scroll happens once the restored flight has computed.
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
-  for (const id of ['load', 'fuel', 'runway']) await inFirstViewport(page, `decision-block-${id}`)
+  for (const id of ['load', 'fuel', 'runway']) await visibleInFirstViewport(page, id)
 })
 
 Then('the Flight step is in the first viewport', async ({ page }) => {

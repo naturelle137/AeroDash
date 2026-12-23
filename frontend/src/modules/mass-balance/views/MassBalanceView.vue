@@ -2133,7 +2133,7 @@ function onStartDemo(): void {
       <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event" />
     </section>
 
-    <section v-if="store.aircraft" id="prep-card-summary" class="prep-card" aria-labelledby="prep-summary-title">
+    <section v-if="store.aircraft" id="prep-card-summary" class="prep-card prep-card--summary" aria-labelledby="prep-summary-title">
       <div class="prep-card__header">
         <span class="prep-card__badge">07</span>
         <h2 id="prep-summary-title" class="prep-card__title">{{ t('mb.card.summary') }}</h2>
@@ -2467,6 +2467,11 @@ function onStartDemo(): void {
   box-shadow: var(--shadow-sm);
   padding: var(--space-5) var(--space-6);
   transition: border-color var(--transition-normal);
+}
+
+.prep-card--summary { padding-inline: var(--space-3); }
+@media (min-width: 640px) {
+  .prep-card--summary { padding-inline: var(--space-6); }
 }
 
 .prep-card--aircraft {
