@@ -50,8 +50,11 @@ export function useReturnFlight(deps: ReturnFlightDeps) {
   const offered = computed(() => !!mb.aircraft && mb.aircraft.powertrain !== 'electric' && !mb.isDemoActive
     && !flightPlan.local && !!flightPlan.departure && !!flightPlan.destination && !!deps.fuelPlanning.arrival.value?.ok
     && !flyingBack())
+  const runwayBusy = () => !!(runways.editingLibrary || runways.enteringLeg || runways.hasUnsavedChanges)
+  // Read only while the action is offered: the view must not follow every runway keystroke otherwise.
   const blocker = computed(() => {
-    if (runways.editingLibrary || runways.enteringLeg || runways.hasUnsavedChanges) return 'mbp.return.runwayEdit' as const
+    if (!offered.value) return null
+    if (runwayBusy()) return 'mbp.return.runwayEdit' as const
     return loads.value && !loads.value.ok && loads.value.reason === 'sequence' ? 'mbp.return.sequence' as const : null
   })
   /** The stored direction of the loaded aircraft, if any. */
@@ -128,7 +131,7 @@ export function useReturnFlight(deps: ReturnFlightDeps) {
   async function switchDirection(): Promise<void> {
     status.value = null
     const target = other.value
-    if (!target || blocker.value === 'mbp.return.runwayEdit') { status.value = 'mbp.return.restoreFailed'; return }
+    if (!target || runwayBusy()) { status.value = 'mbp.return.restoreFailed'; return }
     const runway = flightPlan.library.find((record) => libraryKey(record.runway) === libraryKey(target.departure))
     const leaving = current(target.holds === 'outbound' ? 'return' : 'outbound')
     if (!runway || !store(leaving)) { status.value = 'mbp.return.restoreFailed'; return }
