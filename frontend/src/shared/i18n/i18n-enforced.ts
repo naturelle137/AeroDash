@@ -18,6 +18,8 @@ export const ENFORCED_MASS_BALANCE = [
   'modules/mass-balance/views/MassBalanceView.vue',
   'modules/mass-balance/components/ResultSummary.vue',
   'modules/mass-balance/components/DecisionView.vue',
+  'modules/mass-balance/components/DecisionRows.vue',
+  'modules/mass-balance/components/AnswerLine.vue',
   'modules/mass-balance/components/MassStationInput.vue',
   'modules/mass-balance/components/CGEnvelopeChart.vue',
   'modules/mass-balance/components/InputGroupCard.vue',

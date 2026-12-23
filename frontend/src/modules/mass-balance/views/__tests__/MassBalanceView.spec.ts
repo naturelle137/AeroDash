@@ -279,6 +279,49 @@ describe('MassBalanceView integration', () => {
     wrapper.unmount()
   })
 
+  it('ends Load, Fuel and Takeoff & landing with the Summary blocks, value for value', async () => {
+    mockedCalculate.mockReturnValue(buildSuccessResult({ takeoffCenterOfGravityPoint: { arm: 1.91, mass: 700, moment: 1337 } }))
+    const store = useMassBalanceStore()
+    store.loadProfile(mockProfile)
+    const wrapper = mountView()
+    await wrapper.vm.$nextTick()
+
+    const block = (prefix: 'answer' | 'decision', id: string) => {
+      const root = prefix === 'answer' ? wrapper.get(`[data-testid="answer-${id}"]`) : wrapper.get(`[data-testid="decision-view"] [data-testid="decision-block-${id}"]`)
+      return {
+        texts: root.findAll('h3, p, li').map((el) => el.text()),
+        states: root.findAll('li[data-state]').map((el) => el.attributes('data-state')),
+      }
+    }
+    const expectEqual = () => {
+      for (const id of ['load', 'fuel', 'runway']) expect(block('answer', id)).toEqual(block('decision', id))
+    }
+    const card = (anchor: string, id: string) => wrapper.get(anchor).find(`[data-testid="answer-${id}"]`).exists()
+    expect(card('#prep-card-mb', 'load')).toBe(true)
+    expect(card('#prep-card-fuel', 'fuel')).toBe(true)
+    expect(card('#prep-card-performance', 'runway')).toBe(true)
+    expect(wrapper.findAll('[data-testid^="answer-row-"]').length).toBeGreaterThan(0)
+    expectEqual()
+
+    // Values, not only missing inputs: a changed loading and fuel plan reach both places alike.
+    const before = block('answer', 'fuel').texts
+    store.updateStationWeight(0, 90)
+    await wrapper.get('#fe-method').setValue('duration')
+    await wrapper.get('#fe-consumption').setValue('30')
+    await wrapper.get('#fe-trip').setValue('60')
+    await wrapper.get('#fe-reserve').setValue('45')
+    await flushPromises()
+    expect(block('answer', 'fuel').texts).not.toEqual(before)
+    expect(block('answer', 'load').states).toContain('failing')
+    expectEqual()
+    wrapper.unmount()
+  })
+
+  it('shows no answer line without an aircraft', () => {
+    const wrapper = mountView()
+    expect(wrapper.find('[data-testid^="answer-"]').exists()).toBe(false)
+  })
+
   it('keeps trainer and rare tools in one closed More tools area after the main sections', async () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)

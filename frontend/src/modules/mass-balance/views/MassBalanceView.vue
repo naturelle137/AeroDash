@@ -6,6 +6,7 @@ import FlightSection from '@/modules/flight-plan/FlightSection.vue'
 import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
 import { useAlternateWeatherStore, useDestinationWeatherStore } from '@/modules/weather/stores/weather-inputs.store'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
+import AnswerLine from '../components/AnswerLine.vue'
 import DecisionView from '../components/DecisionView.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
@@ -917,6 +918,15 @@ const decisionBlocks = computed(() => {
     runwayDistance: resultUnits.preferences.runwayDistance,
     fuel: density?.ok && (enteredUnit === 'L' || enteredUnit === 'USG') ? { unit: enteredUnit, densityKgPerL: density.densityKgPerL } : { unit: enteredUnit === 'lb' ? 'lb' : 'kg' },
   }), presentation.corrected, step.alternateLanding.value?.corrected)
+})
+/** Each step's answer is the Summary's own block; like the Summary it needs an aircraft. */
+const answerBlocks = computed(() => {
+  const blocks = store.aircraft ? decisionBlocks.value : []
+  return {
+    load: blocks.filter((block) => block.id === 'load'),
+    fuel: blocks.filter((block) => block.id === 'fuel'),
+    runways: blocks.filter((block) => block.id !== 'load' && block.id !== 'fuel'),
+  }
 })
 const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
 
@@ -1973,6 +1983,7 @@ function onStartDemo(): void {
         <!-- Two-column (desktop) / stacked (mobile) layout -->
         <div class="mb-layout">
           <!-- Left column: station inputs -->
+          <div class="mb-layout__column">
           <section class="mb-layout__inputs">
             <InputGroupCard>
               <MassStationInput
@@ -1992,29 +2003,31 @@ function onStartDemo(): void {
                 @update:weight="onStationWeightChange(station.index, $event)"
               />
             </InputGroupCard>
-
-            <div class="input-actions">
-              <!--
-                Surface Reset-Payload semantics so the affordance is clear
-                before the pilot taps. The button itself remains the primary
-                control; the native `title` is the tooltip surface on pointer
-                devices, and a sibling caption restates the intent for touch /
-                screen-reader use where `title` is unreliable.
-              -->
-              <button
-                class="reset-btn"
-                :disabled="viewModel.inputsDisabled"
-                aria-describedby="reset-payload-hint"
-                :title="t('mb.reset.title')"
-                @click="onResetPayload"
-              >
-                {{ t('mb.reset.button') }}
-              </button>
-              <p id="reset-payload-hint" class="reset-hint sr-only">
-                {{ t('mb.reset.hint') }}
-              </p>
-            </div>
           </section>
+          <!-- Outside the scrolling inputs so it is never clipped, and ahead of the chart on a phone. -->
+          <AnswerLine :blocks="answerBlocks.load" />
+          <div class="input-actions">
+            <!--
+              Surface Reset-Payload semantics so the affordance is clear
+              before the pilot taps. The button itself remains the primary
+              control; the native `title` is the tooltip surface on pointer
+              devices, and a sibling caption restates the intent for touch /
+              screen-reader use where `title` is unreliable.
+            -->
+            <button
+              class="reset-btn"
+              :disabled="viewModel.inputsDisabled"
+              aria-describedby="reset-payload-hint"
+              :title="t('mb.reset.title')"
+              @click="onResetPayload"
+            >
+              {{ t('mb.reset.button') }}
+            </button>
+            <p id="reset-payload-hint" class="reset-hint sr-only">
+              {{ t('mb.reset.hint') }}
+            </p>
+          </div>
+          </div>
 
           <!-- Right column: chart + result summary -->
           <aside class="mb-layout__results">
@@ -2059,7 +2072,9 @@ function onStartDemo(): void {
         <h2 class="prep-card__title">{{ energySectionTitle }}</h2>
       </div>
       <ElectricEnergyCard v-if="isElectric" :planning="electricPlanning" />
-      <FuelEnduranceCard v-else :planning="fuelPlanning" />
+      <FuelEnduranceCard v-else :planning="fuelPlanning">
+        <template #answer><AnswerLine :blocks="answerBlocks.fuel" /></template>
+      </FuelEnduranceCard>
     </section>
 
     <section id="prep-card-weather" class="prep-card" aria-labelledby="prep-weather-title">
@@ -2089,6 +2104,7 @@ function onStartDemo(): void {
       </div>
       <p v-if="unavailableAssessments.includes('Wind limits')" data-testid="wind-limits-unavailable">{{ t('mb.performance.windLimitsUnavailable') }}</p>
       <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event" />
+      <AnswerLine :blocks="answerBlocks.runways" />
     </section>
 
     <section v-if="store.aircraft" id="prep-card-summary" class="prep-card" aria-labelledby="prep-summary-title">
@@ -2947,8 +2963,8 @@ function onStartDemo(): void {
   gap: var(--space-4);
 }
 
-.mb-layout__inputs {
-  flex: 1;
+.mb-layout__column {
+  min-width: 0;
 }
 
 .input-actions {
@@ -3015,8 +3031,11 @@ function onStartDemo(): void {
     align-items: flex-start;
   }
 
-  .mb-layout__inputs {
+  .mb-layout__column {
     flex: 0 0 42%;
+  }
+
+  .mb-layout__inputs {
     overflow-y: auto;
     max-height: calc(100vh - 16rem);
   }
