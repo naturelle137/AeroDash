@@ -1229,7 +1229,7 @@ const printSource = computed(() => {
   const runwayDates = { selected: runwayStore.assessmentDate, device: runwayStore.today }
   const operation = (name: 'takeoff' | 'landing') => ({
     label: name === 'takeoff' ? 'Takeoff' : 'Landing',
-    wind: step.corrections[name].headwind.trim() ? step.windDescription(name) : 'Not entered for decision', slope: step.corrections[name].slope,
+    wind: step.windDescription(name) === 'Not entered' ? 'Not entered for decision' : step.windDescription(name), slope: step.corrections[name].slope,
   })
   const aerodromes = []
   if (flightPlan.departure && !runwayStore.storageError) {

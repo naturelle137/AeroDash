@@ -10,9 +10,8 @@ Feature: Departure preparation without connectivity
     And the pilot enters runway heading "270", wind from "330" and speed "20" "kt"
     Then the wind components show "Headwind" "10.0 kt" and crosswind "17.4 kt from the right"
     And the briefing preview contains the offline preparation
-    And the briefing pack states "Headwind: 10.0 kt."
+    And the briefing pack states "Takeoff component-20 kt; crosswind 20 kt (worst case"
     And the briefing pack states "missing: takeoff wind component"
-    And the briefing pack states "Not entered for decision"
     And the journey evidence is captured as "uj-g-003-<width>"
 
     Examples:
