@@ -297,21 +297,28 @@ describe('MassBalanceView integration', () => {
       for (const id of ['load', 'fuel', 'runway']) expect(block('answer', id)).toEqual(block('decision', id))
     }
     const card = (anchor: string, id: string) => wrapper.get(anchor).find(`[data-testid="answer-${id}"]`).exists()
-    expect(card('#prep-card-mb', 'load')).toBe(true)
-    expect(card('#prep-card-fuel', 'fuel')).toBe(true)
-    expect(card('#prep-card-performance', 'runway')).toBe(true)
-    expect(wrapper.findAll('[data-testid^="answer-row-"]').length).toBeGreaterThan(0)
-    expectEqual()
+    // An untouched step would only list what is missing.
+    expect(card('#prep-card-fuel', 'fuel')).toBe(false)
+    expect(card('#prep-card-performance', 'runway')).toBe(false)
 
-    // Values, not only missing inputs: a changed loading and fuel plan reach both places alike.
-    const before = block('answer', 'fuel').texts
     store.updateStationWeight(0, 90)
+    const runway = useManualRunwayStore()
+    Object.assign(runway.draft, { icao: 'TEST', designator: '27', heading: '270', headingReference: 'true', variation: '0', variationDirection: 'E', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
+    expect(runway.save()).toBe(true)
     await wrapper.get('#fe-method').setValue('duration')
     await wrapper.get('#fe-consumption').setValue('30')
+    await flushPromises()
+    // Entered but not yet computable: the line names the next input.
+    expect(card('#prep-card-fuel', 'fuel')).toBe(true)
+    expect(block('answer', 'fuel').states).toEqual(['missing'])
+    expect(card('#prep-card-mb', 'load')).toBe(true)
+    expect(card('#prep-card-performance', 'runway')).toBe(true)
+    expectEqual()
+
     await wrapper.get('#fe-trip').setValue('60')
     await wrapper.get('#fe-reserve').setValue('45')
     await flushPromises()
-    expect(block('answer', 'fuel').texts).not.toEqual(before)
+    expect(block('answer', 'fuel').states).not.toContain('missing')
     expect(block('answer', 'load').states).toContain('failing')
     expectEqual()
     wrapper.unmount()

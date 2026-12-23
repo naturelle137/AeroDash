@@ -137,6 +137,11 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
   gap: 2px;
 }
 
+/* A row that links to an input keeps the spacing between touch targets. */
+.decision-rows--compact .decision-row--missing + .decision-row--missing {
+  margin-top: var(--space-2);
+}
+
 .decision-rows--compact .decision-row {
   display: flex;
   flex-wrap: wrap;

@@ -919,13 +919,19 @@ const decisionBlocks = computed(() => {
     fuel: density?.ok && (enteredUnit === 'L' || enteredUnit === 'USG') ? { unit: enteredUnit, densityKgPerL: density.densityKgPerL } : { unit: enteredUnit === 'lb' ? 'lb' : 'kg' },
   }), presentation.corrected, step.alternateLanding.value?.corrected)
 })
-/** Each step's answer is the Summary's own block; like the Summary it needs an aircraft. */
+/**
+ * Each step's answer is the Summary's own block; like the Summary it needs an aircraft. An
+ * untouched step shows none: it would only repeat that every input is still missing.
+ */
 const answerBlocks = computed(() => {
   const blocks = store.aircraft ? decisionBlocks.value : []
+  const answered = (block: (typeof blocks)[number]) => block.rows.some((row) => row.state !== 'missing')
+  const started = (entered: boolean, list: typeof blocks) => (entered || list.some(answered) ? list : [])
+  const { directTripFuel, consumption, trip, reserve } = fuelPlanning
   return {
-    load: blocks.filter((block) => block.id === 'load'),
-    fuel: blocks.filter((block) => block.id === 'fuel'),
-    runways: blocks.filter((block) => block.id !== 'load' && block.id !== 'fuel'),
+    load: started(store.stations.some((station) => station.weight > 0), blocks.filter((block) => block.id === 'load')),
+    fuel: started([directTripFuel, consumption, trip, reserve].some((field) => field.value.trim() !== ''), blocks.filter((block) => block.id === 'fuel')),
+    runways: started(!!runwayStore.current, blocks.filter((block) => block.id !== 'load' && block.id !== 'fuel')),
   }
 })
 const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
