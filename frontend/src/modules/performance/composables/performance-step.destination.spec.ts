@@ -10,10 +10,10 @@ import { usePerformanceStep } from './performance-step'
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 
 // Synthetic aerodromes; not published declarations.
-function saveRunway(icao: string, designator: string, heading: string, lda: string, elevation: string): void {
+function saveRunway(icao: string, designator: string, heading: string, lda: string, elevation: string, extra: Record<string, string> = { headingReference: 'true' }): void {
   const runway = useManualRunwayStore()
   runway.load()
-  Object.assign(runway.draft, { icao, designator, heading, tora: lda, toraUnit: 'm', lda, ldaUnit: 'm', fieldElevationUnit: 'ft', fieldElevation: elevation, surfaceType: 'paved', surfaceCondition: 'dry' })
+  Object.assign(runway.draft, { icao, designator, heading, tora: lda, toraUnit: 'm', lda, ldaUnit: 'm', fieldElevationUnit: 'ft', fieldElevation: elevation, surfaceType: 'paved', surfaceCondition: 'dry', ...extra })
   expect(runway.save(new Date('2026-11-12T08:00:00.000Z'))).toBe(true)
 }
 
@@ -36,6 +36,7 @@ function setup(landingMassKg = 900) {
   Object.assign(destination.qnh, { qnh: '1003', qnhUnit: 'hPa' })
   destination.temperature = '18'
   Object.assign(destination.wind, { windDirection: '90', windSpeed: '10' })
+  destination.windReference = 'true'
   const step = usePerformanceStep(() => ({
     ready: true, notReadyReason: '', profile: s9Profile(), category: 'Normal', revision: '',
     takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: landingMassKg, origin: 'arrival' },
@@ -73,9 +74,9 @@ it('lands with the destination runway, conditions and arrival mass while takeoff
     expect(landing.temperature).toContain('18')
     expect(presentation.groups[1]!.mass).toContain('900')
     expect(presentation.groups[0]!.mass).toContain('900')
-    // The destination wind (090, 10 kt, reference not stated: worst case) is used, never the departure wind.
+    // The destination wind (090, 10 kt, true like the runway bearing) is used as entered, never the departure wind.
     step.corrections.landing.headwind = ''
-    expect(step.windDescription('landing')).toMatch(/^-10 kt; crosswind 10 kt .*\(destination SHRT 09\)$/)
+    expect(step.windDescription('landing')).toMatch(/^10 kt; crosswind 0 kt .*\(destination SHRT 09\)$/)
     expect(step.windDescription('takeoff')).toContain('0 kt (pilot-entered override)')
     expect(step.windDescription('takeoff')).not.toContain('destination')
     step.corrections.landing.headwind = '0'
@@ -114,6 +115,23 @@ it('does not land on the departure runway while the flight has no destination', 
     expect(landing.status).toBe('blocked')
     expect(landing.reason).toContain('choose the destination aerodrome')
     expect(step.presentation.value.groups.find(group => group.id === 'takeoff')!.status).toBe('success')
+  })
+  scope.stop()
+})
+
+it('counts a tailwind at the destination as a tailwind and names a missing variation instead of a worst case', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const { plan, step, record, destination } = setup()
+    plan.local = false
+    plan.selectDestination(record('SHRT'))
+    step.corrections.landing.headwind = ''
+    destination.wind.windDirection = '270'
+    expect(step.windDescription('landing')).toMatch(/^tailwind -10 kt; crosswind 0 kt .*\(destination SHRT 09\)$/)
+    destination.windReference = 'not-stated'
+    expect(step.windDescription('landing')).toBe('missing: magnetic variation of SHRT (destination SHRT 09)')
+    expect(step.missingVariationOf('landing')).toBe('SHRT')
+    expect(step.windDescription('landing')).not.toContain('180')
   })
   scope.stop()
 })

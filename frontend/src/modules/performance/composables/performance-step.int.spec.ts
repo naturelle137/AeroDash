@@ -15,10 +15,11 @@ it('uses saved runway and Weather wind for both corrections and marks an overrid
   const scope = effectScope()
   scope.run(() => {
     const runway = useManualRunwayStore(); runway.load()
-    Object.assign(runway.draft, { icao: 'TEST', designator: '21', heading: '210', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
+    Object.assign(runway.draft, { icao: 'TEST', designator: '21', heading: '210', headingReference: 'true', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
     expect(runway.save()).toBe(true)
     const wind = reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'true' as const, windReference: 'true' as const })
     Object.assign(useWeatherInputsStore().wind, { windDirection: '240', windSpeed: '12', gustSpeed: '20' })
+    useWeatherInputsStore().windReference = 'true'
     const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 900, origin: 'M&B' } }), undefined, () => wind)
     expect(step.derivedWind.value).toMatchObject({ status: 'valid', headwind: 10.3, crosswind: 10 })
     for (const phase of ['takeoff', 'landing'] as const) expect(step.windDescription(phase)).toContain('10.3 kt')
@@ -555,7 +556,7 @@ it('shows the calculation basis and masses in the selected units without changin
   scope.stop()
 })
 
-it('copies the declared slope only on request and withdraws it when the runway changes', () => {
+it('uses the declared slope automatically and withdraws it when the runway changes', () => {
   const scope = effectScope()
   scope.run(() => {
     const runway = useManualRunwayStore(); runway.load()
@@ -566,10 +567,9 @@ it('copies the declared slope only on request and withdraws it when the runway c
     expect(step.corrections.takeoff.slope).toBe('')
     expect(step.corrections.landing.slope).toBe('')
     expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([expect.objectContaining({ label: 'ASDA (as declared)', value: '950 m' }), expect.objectContaining({ label: 'Declared slope' })]) })
-    step.applyDeclaredSlope('takeoff')
-    expect(step.corrections.takeoff.slope).toBe('-1.5')
+    expect(step.effectiveSlope('takeoff')).toBe('-1.5')
     expect(step.corrections.landing.slope).toBe('')
-    expect(step.presentation.value.inputs.find((row) => row.label === 'Takeoff runway slope')!.value).toContain('copied from the declared runway slope')
+    expect(step.presentation.value.inputs.find((row) => row.label === 'Takeoff runway slope')!.value).toContain('declared runway slope')
     runway.draft.designator = '36'
     expect(step.corrections.takeoff.slope).toBe('')
     expect(step.declaredSlope.value).toBeNull()
@@ -584,7 +584,6 @@ it('keeps a slope the pilot typed when the runway changes', () => {
     Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1', slopeDirection: 'up' })
     runway.save()
     const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
-    step.applyDeclaredSlope('landing')
     step.corrections.landing.slope = '2'
     runway.draft.designator = '36'
     expect(step.corrections.landing.slope).toBe('2')
@@ -609,8 +608,7 @@ it('yields no distances for invalid Fahrenheit, slope or ASDA entries and recove
     }
     step.temperature.value = '59'
     expect(step.presentation.value.status).toBe('assessed')
-    step.applyDeclaredSlope('takeoff')
-    expect(step.corrections.takeoff.slope).toBe('1')
+    expect(step.effectiveSlope('takeoff')).toBe('1')
     for (const bad of [{ slope: '1e999' }, { slope: '-1' }, { slope: '1,200' }, { slope: 'NaN' }, { slopeDirection: '' }, { asda: '1,200' }, { asda: '0' }, { asda: 'NaN' }, { asdaUnit: '' }]) {
       Object.assign(runway.draft, valid, bad)
       expect([bad, runway.save()]).toEqual([bad, false])

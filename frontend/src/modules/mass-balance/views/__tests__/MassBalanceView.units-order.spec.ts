@@ -209,13 +209,15 @@ describe('Flight Preparation units', () => {
   it('shows a unit at every Wind and Runway result', async () => {
     const view = mountView()
     await view.vm.$nextTick()
+    const runway = useManualRunwayStore()
+    Object.assign(runway.draft, { icao: 'TEST', designator: '18', heading: '270', headingReference: 'true', variation: '0', variationDirection: 'E', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
+    expect(runway.save()).toBe(true)
     await view.get('#wind-speed').setValue('12')
     await view.get('#wind-direction').setValue('250')
     await view.get('#wind-runway-heading').setValue('270')
     const wind = [...view.element.querySelectorAll('.manual-wind dl dd, [aria-label="Wind components"] dd')]
     expect(wind.length).toBeGreaterThan(1)
     for (const dd of wind) expect(textOf(dd)).toMatch(/\d (?:kt|km\/h|mph|m\/s)(?:\s|$)/)
-    const runway = useManualRunwayStore()
     Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', toda: '1100', todaUnit: 'm', asda: '950', asdaUnit: 'm', slope: '1', slopeDirection: 'up', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
     expect(runway.save()).toBe(true)
     await view.vm.$nextTick()

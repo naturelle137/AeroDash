@@ -9,7 +9,7 @@ import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-pref
 import { plainCopy, useDemoScratch } from '@/shared/composables/useDemoScratch'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { resolveScalar, resolveWind } from '@/core/logic/weather-inputs'
-import { correctionWindComponents, type WindComponentInput } from '@/core/logic/wind-components'
+import { correctionWindComponents, missingVariationText, runwayWindReferences, type WindComponentInput } from '@/core/logic/wind-components'
 import { usePressureAltitudeInput } from './pressure-altitude-input'
 import { useRangeConfirmation } from './range-confirmation'
 import { temperatureWarning } from '@/core/logic/entry-checks'
@@ -114,7 +114,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (!record) return null
     const store = flightPlan.weatherOf('destination')
     return resolveDestinationLeg(record, {
-      qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windRetrieved: !!store.windFieldSource('windDirection'),
+      qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference,
     })
   })
   /** The planned alternate with its own saved runway, QNH, temperature and wind; null without one. */
@@ -124,8 +124,8 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (!record) return null
     const store = flightPlan.weatherOf('alternate')
     return resolveDestinationLeg(record, {
-      qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windRetrieved: !!store.windFieldSource('windDirection'),
-    }, 'not-stated', 'alternate')
+      qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference,
+    }, 'alternate')
   })
   /** Set when the flight is not local but no destination is chosen: landing must not silently use the departure. */
   const destinationUnset = computed(() => !!flightPlan && !flightPlan.local && !destinationLeg.value)
@@ -141,19 +141,36 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     const fallback = entered.source === 'none' && metar && saved?.icao === metar.station ? metar : null
     const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: input.gustSpeed?.trim() || fallback.wind.gust || '' } : entered.value
     const retrieved = !!fallback || (entered.source === 'weather' && !!weather.windFieldSource('windDirection'))
-    return correctionWindComponents({ ...wind, runwayHeading: input.runwayHeading.trim() || (saved?.heading === undefined ? '' : String(saved.heading)), runwayReference: input.runwayReference, windReference: retrieved ? 'true' : input.windReference, variation: input.variation, variationDirection: input.variationDirection })
+    return correctionWindComponents({ ...wind, runwayHeading: input.runwayHeading.trim() || (saved?.heading === undefined ? '' : String(saved.heading)), ...(saved ? runwayWindReferences(saved) : {}), ...(input.runwayHeading.trim() ? { runwayReference: 'not-stated' as const } : {}), windReference: retrieved ? 'true' : weather.windReference })
   })
   const legWind = (operation: Operation) => operation === 'landing' && destinationLeg.value ? destinationLeg.value.wind : derivedWind.value
-  const effectiveHeadwind = (operation: Operation) => corrections[operation].headwind.trim() || (legWind(operation).status === 'valid' ? String((legWind(operation) as { headwind: number }).headwind) : '')
+  const effectiveHeadwind = (operation: Operation) => {
+    const wind = legWind(operation)
+    return corrections[operation].headwind.trim() || (wind.status === 'valid' ? String(wind.headwind) : '')
+  }
+  /** Names the aerodrome whose stored variation a wind component needs, or null when nothing is missing. */
+  const missingVariationOf = (operation: Operation): string | null => {
+    if (legWind(operation).status !== 'missing-variation') return null
+    return legRecord(operation)?.runway.aerodrome ?? null
+  }
   const windDescription = (operation: Operation) => {
     const wind = legWind(operation)
     const where = operation === 'landing' && destinationLeg.value ? ` (destination ${destinationLeg.value.place})` : ''
     const override = corrections[operation].headwind.trim()
-    const crosswind = wind.status === 'valid' ? `${override ? '; derived crosswind' : '; crosswind'} ${wind.crosswind} kt${wind.worstCase ? ` (worst case ${override ? 'within' : 'over'} ±${wind.bound}°${override ? ')' : ` reference bound${wind.bound === 180 ? ', default bound, not local variation' : ', pilot-entered'})`}` : ''}` : ''
+    const crosswind = wind.status === 'valid' ? `${override ? '; derived crosswind' : '; crosswind'} ${wind.crosswind} kt${wind.bounded ? ` (unstated reference bounded by stored variation ±${wind.bound}°)` : ''}` : ''
     if (override) return `${override} kt (pilot-entered override)${crosswind}${where}`
+    if (wind.status === 'missing-variation') return `${missingVariationText(missingVariationOf(operation) ?? 'the aerodrome')}${where}`
     if (wind.status !== 'valid') return 'Not entered'
-    return `${wind.headwind} kt${crosswind}${wind.worstCase ? '' : ' (derived from wind and runway)'}${where}`
+    return `${wind.headwind >= 0 ? '' : 'tailwind '}${wind.headwind} kt${crosswind}${wind.bounded ? '' : ' (derived from wind and runway)'}${where}`
   }
+  // A saved slope counts as entered, 0 % included; a typed value overrides it.
+  const declaredSlopeOf = (operation: Operation) => {
+    const slope = legRecord(operation)?.runway.slope
+    return slope ? { text: `${slope.direction === 'down' && slope.percent > 0 ? '-' : ''}${slope.percent}`, label: slope.percent === 0 ? '0 % (level)' : `${slope.percent} % ${slope.direction}` } : null
+  }
+  const declaredSlopes = computed(() => ({ takeoff: declaredSlopeOf('takeoff'), landing: declaredSlopeOf('landing') }))
+  const declaredSlope = computed(() => declaredSlopes.value.takeoff ?? declaredSlopes.value.landing)
+  const effectiveSlope = (operation: Operation) => corrections[operation].slope.trim() || declaredSlopes.value[operation]?.text || ''
   const safetyFactors = reactive(defaultSafetyFactors())
   const obstacle = reactive(emptyObstacleInput(units.preferences))
   // A preference (or a cleared entry) sets only the unit of an empty field; typed text keeps its unit.
@@ -213,7 +230,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   ]))
   // A pilot-derived factor belongs only to the exact conditions for which it was entered.
   for (const operation of OPERATIONS) {
-    watch(() => JSON.stringify([ctx.value, pa.revision.value, temperatureResolved.value, effectiveHeadwind(operation), corrections[operation].slope, runway.saved, runway.draft, manualConfiguration.value, destinationLeg.value?.record]), () => {
+    watch(() => JSON.stringify([ctx.value, pa.revision.value, temperatureResolved.value, effectiveHeadwind(operation), effectiveSlope(operation), runway.saved, runway.draft, manualConfiguration.value, destinationLeg.value?.record]), () => {
       corrections[operation].windFactor = ''
       corrections[operation].windAddend = ''
       corrections[operation].windSource = ''
@@ -225,28 +242,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
       corrections[operation].slopeSource = ''
     }, { flush: 'sync' })
   }
-  // The declared runway slope is only ever copied by an explicit pilot action; the copied text is remembered
-  // so a later runway change withdraws exactly that value and never a slope the pilot typed.
-  const declaredSlopeOf = (operation: Operation, record = legRecord(operation)) => {
-    const slope = record?.runway.slope
-    return slope ? { text: `${slope.direction === 'down' ? '-' : ''}${slope.percent}`, label: `${slope.percent} % ${slope.direction}` } : null
-  }
-  const declaredSlopes = computed(() => ({ takeoff: declaredSlopeOf('takeoff'), landing: declaredSlopeOf('landing') }))
-  const declaredSlope = computed(() => declaredSlopes.value.takeoff ?? declaredSlopes.value.landing)
-  const appliedSlope = reactive<Record<Operation, string | null>>({ takeoff: null, landing: null })
-  function applyDeclaredSlope(operation: Operation): void {
-    const declared = declaredSlopes.value[operation]
-    if (!declared) return
-    corrections[operation].slope = declared.text
-    appliedSlope[operation] = declared.text
-  }
-  watch(() => JSON.stringify([runway.saved?.runway, runway.draft, runway.storageError, destinationLeg.value?.record.runway]), () => {
-    for (const operation of OPERATIONS) {
-      if (appliedSlope[operation] === null) continue
-      if (corrections[operation].slope === appliedSlope[operation]) corrections[operation].slope = ''
-      appliedSlope[operation] = null
-    }
-  }, { flush: 'sync' })
   const result = shallowRef<ComputedResult | null>(null)
   // Bound to the exact input key: any later input, profile, mass or runway change leaves the key behind.
   const acknowledgedKey = ref<string | null>(null)
@@ -398,7 +393,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   }
 
   const corrected = computed(() => current.value ? OPERATIONS.map((operation) => presentCorrectedOperation(
-    operation, groupOf(operation), operation === 'landing' ? landingSources.value : sources.value, operation === 'landing' ? landingFacts.value : runwayFacts.value, { ...corrections[operation], headwind: effectiveHeadwind(operation) }, operation === 'landing' ? landingAvailableM.value : availableM.value, safetyFactors[operation], units.preferences.runwayDistance, places.value?.[operation])) : [])
+    operation, groupOf(operation), operation === 'landing' ? landingSources.value : sources.value, operation === 'landing' ? landingFacts.value : runwayFacts.value, { ...corrections[operation], headwind: effectiveHeadwind(operation), slope: effectiveSlope(operation) }, operation === 'landing' ? landingAvailableM.value : availableM.value, safetyFactors[operation], units.preferences.runwayDistance, places.value?.[operation])) : [])
 
   /** The takeoff mass, conditions and wind component of the distance calculation; null until all are known. */
   const takeoffClimbConditions = computed<TakeoffClimbConditions | null>(() => {
@@ -450,7 +445,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
         ...alternateInputs.value,
         ...OPERATIONS.flatMap((operation) => [
           { label: `${OPERATION_LABELS[operation]} headwind component`, value: windDescription(operation) },
-          { label: `${OPERATION_LABELS[operation]} runway slope`, value: `${corrections[operation].slope.trim() || 'Not entered'} %${appliedSlope[operation] !== null && corrections[operation].slope === appliedSlope[operation] ? ' (copied from the declared runway slope; unverified)' : corrections[operation].slope.trim() ? ' (pilot-entered override)' : ''}` },
+          { label: `${OPERATION_LABELS[operation]} runway slope`, value: `${effectiveSlope(operation) || 'Not entered'} %${!corrections[operation].slope.trim() && declaredSlopes.value[operation] ? ' (declared runway slope; unverified)' : corrections[operation].slope.trim() ? ' (pilot-entered override)' : ''}` },
           { label: `${OPERATION_LABELS[operation]} pilot-entered surface multiplier`, value: corrections[operation].surfaceFactor ? `${corrections[operation].surfaceFactor} · ${corrections[operation].surfaceSource || 'source and section not entered'} (unverified)` : 'Not entered' },
           { label: `${OPERATION_LABELS[operation]} pilot-entered additive surface correction`, value: corrections[operation].surfaceAddend ? `${corrections[operation].surfaceAddend} m · ${corrections[operation].surfaceSource || 'source and section not entered'} (unverified)` : 'Not entered' },
           { label: `${OPERATION_LABELS[operation]} pilot-entered slope multiplier`, value: corrections[operation].slopeFactor ? `${corrections[operation].slopeFactor} · ${corrections[operation].slopeSource || 'source not entered'} (unverified)` : 'Not entered' },
@@ -488,7 +483,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     draft: pa.draft,
     effectiveDraft: pa.effectiveDraft.value,
     derivation: pa.derivation.value,
-    corrections: { takeoff: { ...corrections.takeoff, headwind: effectiveHeadwind('takeoff') }, landing: { ...corrections.landing, headwind: effectiveHeadwind('landing') } },
+    corrections: { takeoff: { ...corrections.takeoff, headwind: effectiveHeadwind('takeoff'), slope: effectiveSlope('takeoff') }, landing: { ...corrections.landing, headwind: effectiveHeadwind('landing'), slope: effectiveSlope('landing') } },
     correctionRequired: { takeoff: !!runwayFacts.value && sources.value?.status === 'assessed' && groupOf('takeoff')?.status === 'success', landing: !!landingFacts.value && landingSources.value?.status === 'assessed' && groupOf('landing')?.status === 'success' },
     safetyFactors,
     obstacle,
@@ -507,6 +502,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const aircraftId = computed(() => ctx.value.profile?.id ?? null)
 
-  return { aircraftId, destinationLeg, destinationUnset, alternateLeg, alternateLanding, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, windDescription, declaredSlope, appliedSlope, applyDeclaredSlope, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts, takeoffClimbConditions }
+  return { aircraftId, destinationLeg, destinationUnset, alternateLeg, alternateLanding, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, windDescription, declaredSlope, effectiveSlope, missingVariationOf, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts, takeoffClimbConditions }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>

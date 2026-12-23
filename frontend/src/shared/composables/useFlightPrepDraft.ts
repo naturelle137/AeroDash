@@ -20,7 +20,7 @@ function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPl
   const weather = useWeatherInputsStore()
   return {
     weather: { temperature: weather.temperature, temperatureUnit: weather.temperatureUnit, ...(weather.sourceOf('temperature') ? { source: weather.sourceOf('temperature')! } : {}) },
-    weatherDetails: { wind: { ...weather.wind }, qnh: { ...weather.qnh }, sources: { ...(weather.sourceOf('wind') ? { wind: weather.sources.wind } : {}), ...(weather.sourceOf('qnh') ? { qnh: weather.sources.qnh } : {}) }, verified: { ...weather.verified } },
+    weatherDetails: { wind: { ...weather.wind }, windReference: weather.windReference, qnh: { ...weather.qnh }, sources: { ...(weather.sourceOf('wind') ? { wind: weather.sources.wind } : {}), ...(weather.sourceOf('qnh') ? { qnh: weather.sources.qnh } : {}) }, verified: { ...weather.verified } },
     fuel: isElectric ? { method: '', sequence: '', directTripFuel: '', consumption: '', trip: '', reserve: '' } : {
       method: fuel.method.value as Fields['fuel']['method'],
       sequence: fuel.sequence.value,
@@ -115,6 +115,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     }
     if (draft.weatherDetails) {
       Object.assign(weather.wind, draft.weatherDetails.wind)
+      weather.windReference = draft.weatherDetails.windReference ?? 'not-stated'
       Object.assign(weather.qnh, draft.weatherDetails.qnh)
       Object.assign(weather.sources, draft.weatherDetails.sources)
       for (const field of ['temperature', 'qnh', 'windDirection', 'windSpeed', 'gustSpeed'] as const) {
@@ -196,7 +197,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     const weather = useWeatherInputsStore()
     const saved = plainCopy({
       fields: collect(fuel, step, electric, mb.aircraft?.powertrain === 'electric'),
-      weather: { temperature: weather.temperature, temperatureUnit: weather.temperatureUnit, wind: weather.wind, qnh: weather.qnh, sources: weather.sources, verified: weather.verified },
+      weather: { temperature: weather.temperature, temperatureUnit: weather.temperatureUnit, wind: weather.wind, windReference: weather.windReference, qnh: weather.qnh, sources: weather.sources, verified: weather.verified },
       configuration: step.manualConfiguration.value,
       corrections: step.corrections,
     })
@@ -208,6 +209,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
       weather.temperatureUnit = saved.weather.temperatureUnit
       weather.temperature = saved.weather.temperature
       Object.assign(weather.wind, saved.weather.wind)
+      weather.windReference = saved.weather.windReference
       Object.assign(weather.qnh, saved.weather.qnh)
       weather.sources = saved.weather.sources
       weather.verified = saved.weather.verified

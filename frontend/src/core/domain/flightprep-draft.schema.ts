@@ -37,6 +37,7 @@ export const FlightPrepDraftSchema = z.object({
   weather: z.object({ temperature: text, temperatureUnit: z.enum(TEMPERATURE_UNITS).optional(), source: z.string().max(1000).optional() }).strict().optional(),
   weatherDetails: z.object({
     wind: z.object({ windDirection: text, windSpeed: text, unit: text, gustSpeed: text }).strict(),
+    windReference: z.enum(['true', 'magnetic', 'not-stated']).optional(),
     qnh: z.object({ qnh: text, qnhUnit: text }).strict(),
     sources: z.object({ wind: z.object({ source: z.string().max(1000), value: z.string().max(1000) }).strict().optional(), qnh: z.object({ source: z.string().max(1000), value: z.string().max(1000) }).strict().optional() }).strict(),
     verified: z.object({ temperature: z.boolean().optional(), qnh: z.boolean().optional(), windDirection: z.boolean().optional(), windSpeed: z.boolean().optional(), gustSpeed: z.boolean().optional() }).strict(),

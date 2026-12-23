@@ -29,6 +29,11 @@ async function enter(page: Page, entry: Entry) {
 async function save(page: Page) {
   await panel(page).getByRole('button', { name: 'Save runway inputs', exact: true }).click()
 }
+When('the pilot saves zero magnetic variation for the runway', async ({ page }) => {
+  await panel(page).locator('#manual-runway-variation').fill('0')
+  await panel(page).locator('#manual-runway-variation-direction').selectOption('E')
+  await save(page)
+})
 async function openPerformance(page: Page) {
   // Client-side navigation keeps working without network once the shell is loaded.
   await page.locator('nav a[href="/"]:visible').first().click()
@@ -241,8 +246,8 @@ When('the pilot declares airport name {string}, ASDA {string} {string} and slope
   await form.getByLabel('Airport name (optional)', { exact: true }).fill(name)
   await form.getByLabel('ASDA unit', { exact: true }).selectOption(unit)
   await form.getByLabel('ASDA — accelerate-stop distance available (optional)', { exact: true }).fill(asda)
-  await form.getByLabel('Declared runway slope (optional, %)', { exact: true }).fill(slope)
-  await form.getByLabel('Slope direction in the direction of this runway', { exact: true }).selectOption({ label: direction === 'Down' ? 'Down (downhill)' : 'Up (uphill)' })
+  await form.getByLabel('Declared runway slope (optional, %; 0 = level)', { exact: true }).fill(slope)
+  await form.getByLabel('Slope direction in the direction of this runway (not needed at 0 %)', { exact: true }).selectOption({ label: direction === 'Down' ? 'Down (downhill)' : 'Up (uphill)' })
 })
 
 Then('the saved runway shows airport name {string}, ASDA {string} and slope {string}', async ({ page }, name: string, asda: string, slope: string) => {
@@ -251,14 +256,6 @@ Then('the saved runway shows airport name {string}, ASDA {string} and slope {str
   await expect(summary(page).locator('div').filter({ has: page.getByText('Declared slope', { exact: true }) }).locator('dd')).toHaveText(slope)
 })
 
-When('the pilot uses the declared slope for takeoff', async ({ page }) => {
-  await page.getByRole('button', { name: /Use declared slope .* for takeoff/ }).click()
-})
-
-Then('the takeoff runway slope is empty', async ({ page }) => {
-  await expect(page.locator('#performance-takeoff-slope')).toHaveValue('')
-})
-
-Then('the takeoff runway slope is {string}', async ({ page }, value: string) => {
-  await expect(page.locator('#performance-takeoff-slope')).toHaveValue(value)
+Then('the takeoff uses runway slope {string}', async ({ page }, value: string) => {
+  await expect(page.locator('[data-headwind-used~="takeoff"]').locator('..')).toContainText(`slope: ${value}`)
 })
