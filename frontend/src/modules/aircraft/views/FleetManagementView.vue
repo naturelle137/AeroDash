@@ -1,6 +1,6 @@
 <template>
   <div class="fleet-management-view">
-    <h1>Aircraft Fleet Management</h1>
+    <h1>{{ t('fleet.mgmt.title') }}</h1>
 
     <!-- Notifications banner -->
     <div
@@ -26,31 +26,30 @@
 
     <!-- Fleet list -->
     <section v-if="workspaces.orgActive" class="fleet-section">
-      <h2>Organization Fleet</h2>
+      <h2>{{ t('fleet.mgmt.orgFleet') }}</h2>
       <OrgFleetList />
     </section>
     <section v-else class="fleet-section">
-      <h2>Your Fleet</h2>
+      <h2>{{ t('fleet.mgmt.yourFleet') }}</h2>
       <FleetList />
     </section>
 
     <!-- Import and restore write to the local fleet only. -->
     <section v-if="!workspaces.orgActive" class="fleet-section" aria-labelledby="restore-heading" :aria-busy="restoreBusy">
-      <div class="fleet-help-heading"><h2 id="restore-heading">Restore fleet backup</h2><InfoPopover term="fleetBackupRestore" /></div>
-      <p>Choose a bulk JSON backup exported from Privacy. Restore adds new unverified drafts;
-        review their source data before use. Existing aircraft and preparation stay in place.</p>
-      <label for="restore-file">Fleet backup (.json, up to 5 MB / 100 profiles)</label>
+      <div class="fleet-help-heading"><h2 id="restore-heading">{{ t('fleet.mgmt.restoreTitle') }}</h2><InfoPopover term="fleetBackupRestore" /></div>
+      <p>{{ t('fleet.mgmt.restoreIntro') }}</p>
+      <label for="restore-file">{{ t('fleet.mgmt.restoreFile') }}</label>
       <input id="restore-file" type="file" accept=".json" class="import-file-input"
         :disabled="restoreBusy" @change="onRestoreFile" />
       <p v-if="restoreError" role="alert">{{ restoreError }}</p>
       <div v-if="restorePreview.length" data-testid="restore-preview">
-        <p>Review {{ restorePreview.length }} aircraft. All will be imported as Draft.</p>
+        <p>{{ t('fleet.mgmt.restoreReview', { count: restorePreview.length }) }}</p>
         <ul><li v-for="profile in restorePreview" :key="profile.id">{{ profile.registration }}</li></ul>
         <button type="button" class="btn btn-primary" :disabled="restoreBusy" @click="onConfirmRestore">
-          Confirm restore
+          {{ t('fleet.mgmt.restoreConfirm') }}
         </button>
         <button type="button" class="btn" :disabled="restoreBusy" @click="restorePreview = []; restoreError = ''">
-          Cancel restore
+          {{ t('fleet.mgmt.restoreCancel') }}
         </button>
       </div>
       <p v-if="restoreNotice" role="status">{{ restoreNotice }}</p>
@@ -62,44 +61,22 @@
       <div class="fleet-help-heading"><InfoPopover term="fleetTableImport" /></div>
       <details :open="needsTableHelp">
         <summary>
-          <h2 id="performance-import-help">Supply POH performance tables</h2>
-          <span>Enter the tables in the wizard's Performance step or the editor's Performance Tables section.</span>
+          <h2 id="performance-import-help">{{ t('fleet.mgmt.tablesTitle') }}</h2>
+          <span>{{ t('fleet.mgmt.tablesSub') }}</span>
         </summary>
-        <p>Open a Fleet row's Edit and expand “Performance Tables”, or use the Performance step of the
-          Add New Aircraft wizard. For each of TOR, TOD, LR and LD declare the units, then type the
-          distances or paste the grid from a spreadsheet and compare the rendered table with your
-          aircraft's POH/AFM. Saving a verified profile returns it to Draft: use Verify to record your
-          initials and the applicable manual revision.
-          <RouterLink to="/performance">Open Performance</RouterLink> and explicitly select the reviewed snapshot.</p>
-        <p>Alternatively, download a Fleet row's exchange JSON, add or review
-          <code>profile.performanceProfiles</code> in a text editor and import it; it becomes a new Draft.
-          Expand “Review imported performance tables” on its Fleet row to compare all points.</p>
-        <p>Supply exactly one table for each <code>flightPhase</code>:
-          <code>TakeoffRoll</code>, <code>TakeoffDistance50ft</code>, <code>LandingRoll</code>,
-          <code>LandingDistance50ft</code>. Each table has a <code>dataPoints</code> array; each point
-          has numeric <code>mass</code>, <code>pressureAltitude</code>,
-          <code>temperature</code>, and positive <code>distance</code> in the table's source units.
-          Declare <code>sourceUnits: {"mass":"kg","pressureAltitude":"ft","temperature":"°C","distance":"m"}</code>
-          on each table. Supported units: mass kg/lb, pressure altitude ft/m, temperature °C/°F,
-          distance m/ft; mixed units are supported. All four declarations are required together.
-          Unknown fields, incomplete or unsupported declarations are rejected. Without sourceUnits,
-          the legacy contract is kg/ft/°C/m, independent of M&amp;B sourceUnit.
-          Add an optional <code>sourceReference</code> with manual revision, section/page and conditions.
-          Include every mass × altitude × temperature combination once per table.</p>
-        <p>No performance values are supplied by AeroDash. Preserve the applicable POH/AFM citation
-          in your review's revision entry (include section/page where possible). Check source units,
-          configuration and table conditions yourself; do not combine tables for different configurations.
-          Missing tables and points outside any table's bounds block calculation. Imported status never
-          substitutes for explicit review. Existing profiles without tables remain usable for M&amp;B.</p>
+        <p>{{ t('fleet.mgmt.help1') }}
+          <RouterLink to="/performance">{{ t('fleet.mgmt.openPerformance') }}</RouterLink> {{ t('fleet.mgmt.help1b') }}</p>
+        <p>{{ t('fleet.mgmt.help2') }}</p>
+        <p>{{ t('fleet.mgmt.help3') }}</p>
+        <p>{{ t('fleet.mgmt.help4') }}</p>
       </details>
     </section>
 
     <!-- Add new aircraft -->
     <section v-if="!workspaces.orgActive" class="add-aircraft-section">
-      <h2>Add New Aircraft</h2>
+      <h2>{{ t('fleet.mgmt.addTitle') }}</h2>
       <p class="add-aircraft-intro">
-        Use the guided wizard to create a new aircraft profile with real envelope data from your
-        POH/AFM. This ensures your Mass &amp; Balance calculations use correct limits.
+        {{ t('fleet.mgmt.addIntro') }}
       </p>
       <div class="add-aircraft-actions">
         <button
@@ -107,11 +84,11 @@
           class="btn btn-primary btn-add-wizard"
           @click="goToWizard"
         >
-          + Add New Aircraft
+          {{ t('fleet.mgmt.addButton') }}
         </button>
         <div class="import-section">
           <label for="import-file-input" class="import-label">
-            Or import from Exchange File (.json)
+            {{ t('fleet.mgmt.importLabel') }}
           </label>
           <input
             id="import-file-input"
@@ -123,7 +100,7 @@
           />
           <label v-if="signing.hasTrustAnchor" class="import-require-signed">
             <input v-model="requireSigned" type="checkbox" data-testid="require-signed" />
-            Only accept files signed by my organizations
+            {{ t('fleet.mgmt.requireSigned') }}
           </label>
           <span v-if="importError" class="field-error" role="alert">{{ importError }}</span>
           <span v-else-if="importNotice" class="import-notice" role="status">{{ importNotice }}</span>
@@ -142,6 +119,7 @@ import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { useI18n } from '@/shared/i18n/translate'
 import { notificationText } from '@/shared/i18n/notification-text'
+import { fleetErrorText } from '../services/fleet-error-text'
 import { importVerifiedProfileFromJson, validateImportFile, ImportError } from '../services/profile.import'
 import FleetList from '../components/FleetList.vue'
 import OrgFleetList from '../components/OrgFleetList.vue'
@@ -198,7 +176,7 @@ async function onRestoreFile(event: Event): Promise<void> {
     assertNoRegistrationConflicts(preview, fleetStore.profiles)
     restorePreview.value = preview
   } catch (err) {
-    restoreError.value = err instanceof Error ? err.message : 'Restore failed. No aircraft were imported.'
+    restoreError.value = err instanceof Error ? fleetErrorText(err) : t('fleet.mgmt.restoreFailed')
   } finally {
     input.value = ''
     restoreBusy.value = false
@@ -213,9 +191,9 @@ async function onConfirmRestore(): Promise<void> {
     const count = restorePreview.value.length
     await fleetStore.restoreProfiles(restorePreview.value)
     restorePreview.value = []
-    restoreNotice.value = `Restored ${count} aircraft as Draft. Review their data before use.`
+    restoreNotice.value = t('fleet.mgmt.restored', { count })
   } catch (err) {
-    restoreError.value = err instanceof Error ? `Restore failed: ${err.message}` : 'Restore failed. No aircraft were imported.'
+    restoreError.value = err instanceof Error ? t('fleet.mgmt.restoreFailedDetail', { detail: fleetErrorText(err) }) : t('fleet.mgmt.restoreFailed')
   } finally {
     restoreBusy.value = false
   }
@@ -249,9 +227,9 @@ async function onImportFile(event: Event): Promise<void> {
     const text = await file.text()
     const { profile, signature } = await importVerifiedProfileFromJson(text, signing.trusted, requireSigned.value)
     if (signature.status === 'trusted') {
-      importNotice.value = `Signed by ${signature.signer} (${signature.organization}). Imported as Draft; review before use.`
+      importNotice.value = t('fleet.mgmt.importSigned', { signer: signature.signer, org: signature.organization })
     } else {
-      importNotice.value = 'Not signed: origin not authenticated. Imported as Draft.'
+      importNotice.value = t('fleet.mgmt.importUnsigned')
     }
     // Create in fleet via store (handles duplicate detection etc.)
     await fleetStore.createProfile({
@@ -260,11 +238,11 @@ async function onImportFile(event: Event): Promise<void> {
     } as Omit<AircraftProfile, 'id' | 'status' | 'schemaVersion'>)
   } catch (err) {
     if (err instanceof ImportError) {
-      importError.value = err.message
+      importError.value = fleetErrorText(err)
     } else if (err instanceof Error) {
-      importError.value = `Import failed: ${err.message}`
+      importError.value = t('fleet.mgmt.importFailedDetail', { detail: fleetErrorText(err) })
     } else {
-      importError.value = 'Import failed: unknown error'
+      importError.value = t('fleet.mgmt.importFailedUnknown')
     }
   } finally {
     // Reset file input

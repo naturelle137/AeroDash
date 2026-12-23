@@ -1,0 +1,18 @@
+export const ENFORCED_PAGES = [
+  'views/PrivacyView.vue',
+  'views/SettingsView.vue',
+  'views/AboutView.vue',
+  'views/ContributeView.vue',
+  'views/HelpView.vue',
+  'shared/components/ContributeBugForm.vue',
+  'shared/components/ContributeFeatureForm.vue',
+  'shared/components/ContributePromotionPanel.vue',
+  'shared/components/ContributeSecurityCard.vue',
+  'shared/components/ContributeCategoryGrid.vue',
+  'shared/components/DisclaimerBody.vue',
+  'shared/components/DisclaimerLanguageSwitch.vue',
+  'shared/components/DisclaimerAcknowledgementModal.vue',
+  'shared/components/AppVersion.vue',
+  'shared/components/AppLogo.vue',
+  'modules/training/ReviewBadge.vue',
+] as const

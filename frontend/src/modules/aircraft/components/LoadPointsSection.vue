@@ -1,15 +1,11 @@
 <template>
   <div class="load-points-section">
     <p class="section-intro">
-      Load stations describe every place mass can be applied in the aircraft — seats, baggage
-      areas, and fuel tanks. Each station has an arm (distance from the reference datum) and a
-      unit. Fuel tanks carry additional metadata (unusable fuel, permissible fuel types, burn
-      sequences) used by mass &amp; balance and fuel planning.
+      {{ t('wiz.lp.intro') }}
     </p>
 
     <div v-if="modelValue.length === 0" class="empty-state">
-      No load stations yet. Add seats, baggage areas and fuel tanks so this aircraft can be
-      used for mass &amp; balance.
+      {{ t('wiz.lp.empty') }}
     </div>
 
     <div
@@ -20,19 +16,19 @@
     >
       <div class="row-header">
         <div class="field-group field-name">
-          <label :for="`${sectionId}-name-${idx}`">Station Name</label>
+          <label :for="`${sectionId}-name-${idx}`">{{ t('wiz.lp.name') }}</label>
           <input
             :id="`${sectionId}-name-${idx}`"
             :value="lp.name"
             type="text"
-            placeholder="e.g. Pilot, Front Baggage, Fuel Tank"
+            :placeholder="t('wiz.lp.namePlaceholder')"
             @input="patchRow(idx, { name: ($event.target as HTMLInputElement).value })"
           />
         </div>
         <button
           type="button"
           class="btn-remove-row"
-          title="Remove station"
+          :title="t('wiz.lp.remove')"
           @click="removeRow(idx)"
         >
           ✕
@@ -41,8 +37,8 @@
 
       <div class="row-grid">
         <div class="field-group">
-          <label :for="`${sectionId}-arm-${idx}`">Arm{{ unitSuffix(units?.arm) }}</label>
-          <InfoPopover term="stationArm" :context="`Station ${idx + 1}`" />
+          <label :for="`${sectionId}-arm-${idx}`">{{ t('wiz.lp.arm') }}{{ unitSuffix(units?.arm) }}</label>
+          <InfoPopover term="stationArm" :context="t('wiz.lp.stationN', { n: idx + 1 })" />
           <DecimalInput
             :id="`${sectionId}-arm-${idx}`"
             :key="lp.armLookup.length > 0 ? 'table' : 'single'"
@@ -50,79 +46,76 @@
             :allow-null="true"
             :required="lp.armLookup.length === 0"
             :disabled="lp.armLookup.length > 0"
-            :placeholder="lp.armLookup.length > 0 ? 'Uses arm table' : '1.900'"
+            :placeholder="lp.armLookup.length > 0 ? t('wiz.lp.usesArmTable') : '1.900'"
             @update:model-value="(v) => patchRow(idx, { arm: v })"
           />
           <span v-if="lp.armLookup.length > 0" class="field-hint">
-            This station uses a variable-arm lookup table ({{ lp.armLookup.length }} rows).
+            {{ t('wiz.lp.armTableNote', { count: lp.armLookup.length }) }}
           </span>
         </div>
 
         <div class="field-group">
-          <label :for="`${sectionId}-limit-${idx}`">Operational Limit</label>
+          <label :for="`${sectionId}-limit-${idx}`">{{ t('wiz.lp.limit') }}</label>
           <DecimalInput
             :id="`${sectionId}-limit-${idx}`"
             :model-value="lp.operationalLimit"
             :allow-null="true"
             :min="0"
             thousands-ambiguous
-            ambiguity-label="Operational limit"
-            placeholder="optional"
+            :ambiguity-label="t('wiz.lp.limitAmb')"
+            :placeholder="t('wiz.env.optionalPlaceholder')"
             @update:model-value="(v) => patchRow(idx, { operationalLimit: v })"
           />
-          <span class="field-hint">Maximum quantity allowed at this station.</span>
+          <span class="field-hint">{{ t('wiz.lp.limitHint') }}</span>
         </div>
 
         <div class="field-group">
-          <label :for="`${sectionId}-qty-${idx}`">Default Quantity</label>
+          <label :for="`${sectionId}-qty-${idx}`">{{ t('wiz.lp.defaultQty') }}</label>
           <DecimalInput
             :id="`${sectionId}-qty-${idx}`"
             :model-value="lp.defaultQuantity"
             :min="0"
             thousands-ambiguous
-            ambiguity-label="Default quantity"
+            :ambiguity-label="t('wiz.lp.defaultQtyAmb')"
             @update:model-value="(v) => patchRow(idx, { defaultQuantity: v ?? 0 })"
           />
-          <span class="field-hint">Empty means 0 {{ lp.unit }}.</span>
+          <span class="field-hint">{{ t('wiz.lp.emptyMeansZero', { unit: lp.unit }) }}</span>
           <span
             v-if="willPromoteToUnusable(lp)"
             class="field-hint field-hint--info"
             role="note"
           >
-            Will save as {{ lp.fuelTank!.unusableFuel }} {{ lp.unit }} — a fuel tank cannot
-            default below its unusable fuel.
+            {{ t('wiz.lp.promote', { qty: lp.fuelTank!.unusableFuel, unit: lp.unit }) }}
           </span>
         </div>
 
         <div class="field-group">
-          <label :for="`${sectionId}-unit-${idx}`">Unit</label>
-          <InfoPopover term="stationUnit" :context="`Station ${idx + 1}`" />
+          <label :for="`${sectionId}-unit-${idx}`">{{ t('wiz.lp.unit') }}</label>
+          <InfoPopover term="stationUnit" :context="t('wiz.lp.stationN', { n: idx + 1 })" />
           <select
             :id="`${sectionId}-unit-${idx}`"
             :value="lp.unit"
             :aria-describedby="lp.unit === '' ? `${sectionId}-unit-guidance-${idx}` : undefined"
             @change="patchRow(idx, { unit: ($event.target as HTMLSelectElement).value })"
           >
-            <option v-if="lp.unit === ''" value="" disabled>Missing unit — select from source</option>
-            <optgroup label="Mass">
-              <option value="kg">kg (kilograms)</option>
-              <option value="lb">lb (pounds)</option>
+            <option v-if="lp.unit === ''" value="" disabled>{{ t('wiz.lp.unitMissingOption') }}</option>
+            <optgroup :label="t('wiz.lp.groupMass')">
+              <option value="kg">{{ t('wiz.lp.kg') }}</option>
+              <option value="lb">{{ t('wiz.lp.lb') }}</option>
             </optgroup>
-            <optgroup label="Volume (fuel)">
-              <option value="L">L (litres)</option>
-              <option value="USG">USG (US gallons)</option>
-              <option value="IMPgal">IMP gal (imperial gallons)</option>
+            <optgroup :label="t('wiz.lp.groupVolume')">
+              <option value="L">{{ t('wiz.lp.L') }}</option>
+              <option value="USG">{{ t('wiz.lp.USG') }}</option>
+              <option value="IMPgal">{{ t('wiz.lp.IMPgal') }}</option>
             </optgroup>
           </select>
           <p v-if="lp.unit === ''" :id="`${sectionId}-unit-guidance-${idx}`" class="field-hint" role="alert">
-            Missing fuel quantity unit. Check the aircraft's approved POH/AFM or tank source
-            data, then select its declared unit and save. M&amp;B remains blocked until corrected;
-            quantities and lookup values are not converted by this selection.
+            {{ t('wiz.lp.unitMissingGuidance') }}
           </p>
         </div>
 
         <div v-if="!lp.fuelTank" class="field-group">
-          <label :for="`${sectionId}-kind-${idx}`">Station Type</label>
+          <label :for="`${sectionId}-kind-${idx}`">{{ t('wiz.lp.type') }}</label>
           <select
             :id="`${sectionId}-kind-${idx}`"
             :value="lp.kind === 'baggage' ? 'baggage' : 'occupant'"
@@ -132,22 +125,22 @@
               })
             "
           >
-            <option value="occupant">Seat (pilot, crew, passenger)</option>
-            <option value="baggage">Baggage / cargo</option>
+            <option value="occupant">{{ t('wiz.lp.typeSeat') }}</option>
+            <option value="baggage">{{ t('wiz.lp.typeBaggage') }}</option>
           </select>
-          <span class="field-hint">Required seats warn at zero; optional seats may be empty. Baggage may be empty. A seat station may stand for a bench or several seats: enter one mass, the total of all its occupants.</span>
+          <span class="field-hint">{{ t('wiz.lp.typeHint') }}</span>
         </div>
         <div v-if="!lp.fuelTank && lp.kind !== 'baggage'" class="field-group">
-          <label :for="`${sectionId}-occupancy-${idx}`">Occupancy</label>
+          <label :for="`${sectionId}-occupancy-${idx}`">{{ t('wiz.lp.occupancy') }}</label>
           <select
             :id="`${sectionId}-occupancy-${idx}`"
             :value="lp.occupancy ?? 'required'"
             @change="patchRow(idx, { occupancy: ($event.target as HTMLSelectElement).value as 'required' | 'optional' })"
           >
-            <option value="required">Required occupant / crew aggregate</option>
-            <option value="optional">Optional passenger (zero means empty)</option>
+            <option value="required">{{ t('wiz.lp.occRequired') }}</option>
+            <option value="optional">{{ t('wiz.lp.occOptional') }}</option>
           </select>
-          <span class="field-hint">Older profiles default to required. Configure from your aircraft's loading arrangement.</span>
+          <span class="field-hint">{{ t('wiz.lp.occupancyHint') }}</span>
         </div>
       </div>
 
@@ -158,7 +151,7 @@
         v-if="availableCategories.length > 1"
         class="field-group category-restriction"
       >
-        <span class="fuel-types-label">Allowed in Categories</span>
+        <span class="fuel-types-label">{{ t('wiz.lp.allowedCategories') }}</span>
         <div class="fuel-types-checkboxes">
           <label
             v-for="cat in availableCategories"
@@ -172,7 +165,7 @@
                 toggleCategory(idx, cat, ($event.target as HTMLInputElement).checked)
               "
             />
-            <span>{{ cat }}</span>
+            <span>{{ categoryLabel(cat) }}</span>
           </label>
         </div>
         <span
@@ -180,11 +173,10 @@
           class="field-error"
           role="alert"
         >
-          Select at least one category, or leave all checked for unrestricted use.
+          {{ t('wiz.lp.categoryError') }}
         </span>
         <span v-else class="field-hint">
-          Uncheck categories in which this station is not certified (e.g. rear seats in
-          Aerobatic). Leaving all checked means the station is available in every category.
+          {{ t('wiz.lp.categoryHint') }}
         </span>
       </div>
 
@@ -195,15 +187,15 @@
             :checked="!!lp.fuelTank"
             @change="toggleFuelTank(idx, ($event.target as HTMLInputElement).checked)"
           />
-          <span>This station is a fuel tank</span>
+          <span>{{ t('wiz.lp.isFuelTank') }}</span>
         </label>
 
         <div v-if="lp.fuelTank" class="fuel-tank-fields">
           <div class="fuel-tank-grid">
             <div class="field-group">
               <span class="label-row">
-                <label :for="`${sectionId}-unusable-${idx}`">Unusable Fuel</label>
-                <InfoPopover term="unusableFuel" :context="`Station ${idx + 1}`" />
+                <label :for="`${sectionId}-unusable-${idx}`">{{ t('wiz.lp.unusable') }}</label>
+                <InfoPopover term="unusableFuel" :context="t('wiz.lp.stationN', { n: idx + 1 })" />
               </span>
               <DecimalInput
                 :id="`${sectionId}-unusable-${idx}`"
@@ -211,14 +203,14 @@
                 :min="0"
                 required
                 thousands-ambiguous
-                ambiguity-label="Unusable fuel"
+                :ambiguity-label="t('wiz.lp.unusableAmb')"
                 @update:model-value="(v) => patchFuelTank(idx, { unusableFuel: v ?? Number.NaN })"
               />
-              <span class="field-hint">Quantity (in this station's unit) that cannot be burned. Enter 0 if none.</span>
+              <span class="field-hint">{{ t('wiz.lp.unusableHint') }}</span>
             </div>
 
             <div class="field-group">
-              <span class="fuel-types-label">Permissible Fuel Types</span>
+              <span class="fuel-types-label">{{ t('wiz.lp.fuelTypes') }}</span>
               <div class="fuel-types-checkboxes">
                 <label v-for="type in FUEL_TYPES" :key="type" class="checkbox-inline">
                   <input
@@ -236,7 +228,7 @@
                 class="field-error"
                 role="alert"
               >
-                At least one permissible fuel type is required.
+                {{ t('wiz.lp.fuelTypesError') }}
               </span>
             </div>
           </div>
@@ -247,22 +239,21 @@
                waypoints as fuel drains. -->
           <div class="burn-seq-block">
             <div class="burn-seq-header">
-              <span class="fuel-types-label">Burn Sequences</span>
+              <span class="fuel-types-label">{{ t('wiz.lp.burnSequences') }}</span>
               <button
                 type="button"
                 class="btn-add-seq"
                 @click="addBurnSequence(idx)"
               >
-                + Add Sequence Entry
+                {{ t('wiz.lp.addSequence') }}
               </button>
             </div>
             <p class="field-hint burn-seq-intro">
-              Assign this tank a position in one or more drain orders. Position 1 drains
-              first. Leave empty for tanks with no explicit order (treated as single-tank burn).
+              {{ t('wiz.lp.burnIntro') }}
             </p>
 
             <div v-if="lp.fuelTank.burnSequences.length === 0" class="burn-seq-empty">
-              No burn sequence entries yet.
+              {{ t('wiz.lp.noSequences') }}
             </div>
 
             <div
@@ -271,11 +262,11 @@
               class="burn-seq-row"
             >
               <div class="field-group burn-seq-name">
-                <label :for="`${sectionId}-bs-name-${idx}-${bsIdx}`">Sequence Name</label>
+                <label :for="`${sectionId}-bs-name-${idx}-${bsIdx}`">{{ t('wiz.lp.sequenceName') }}</label>
                 <input
                   :id="`${sectionId}-bs-name-${idx}-${bsIdx}`"
                   type="text"
-                  placeholder="e.g. Standard"
+                  :placeholder="t('wiz.lp.sequencePlaceholder')"
                   :value="bs.sequenceName"
                   @input="
                     patchBurnSequence(idx, bsIdx, {
@@ -285,7 +276,7 @@
                 />
               </div>
               <div class="field-group burn-seq-ord">
-                <label :for="`${sectionId}-bs-ord-${idx}-${bsIdx}`">Position</label>
+                <label :for="`${sectionId}-bs-ord-${idx}-${bsIdx}`">{{ t('wiz.lp.position') }}</label>
                 <DecimalInput
                   :id="`${sectionId}-bs-ord-${idx}-${bsIdx}`"
                   :model-value="bs.ordinalPosition"
@@ -298,7 +289,7 @@
               <button
                 type="button"
                 class="btn-remove-row btn-remove-seq"
-                title="Remove sequence entry"
+                :title="t('wiz.lp.removeSequence')"
                 @click="removeBurnSequence(idx, bsIdx)"
               >
                 ✕
@@ -310,40 +301,38 @@
               class="field-error"
               role="alert"
             >
-              A tank cannot appear twice in the same sequence — sequence names must be unique
-              within a tank.
+              {{ t('wiz.lp.duplicateSequence') }}
             </span>
             <span
               v-if="hasInvalidOrdinal(lp.fuelTank.burnSequences)"
               class="field-error"
               role="alert"
             >
-              Position must be a positive integer (1, 2, 3…).
+              {{ t('wiz.lp.invalidOrdinal') }}
             </span>
             <span
               v-if="hasBlankSequenceName(lp.fuelTank.burnSequences)"
               class="field-error"
               role="alert"
             >
-              Sequence name cannot be empty.
+              {{ t('wiz.lp.blankSequence') }}
             </span>
           </div>
         </div>
       </div>
     </div>
 
-    <button type="button" class="btn-add-row" @click="addRow">+ Add Load Station</button>
+    <button type="button" class="btn-add-row" @click="addRow">{{ t('wiz.lp.addStation') }}</button>
     <button
       v-if="!isElectric"
       type="button"
       class="btn-add-row btn-add-fuel"
       @click="addFuelTank"
     >
-      + Add Fuel Tank
+      {{ t('wiz.lp.addFuelTank') }}
     </button>
     <p v-else class="section-intro section-intro--electric">
-      This aircraft is battery-electric — fuel tanks are not available. Battery pack capacity is
-      managed in the dedicated Battery Pack section.
+      {{ t('wiz.lp.electricNote') }}
     </p>
   </div>
 </template>
@@ -351,7 +340,8 @@
 <script setup lang="ts">
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { computed } from 'vue'
-import { sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
+import { useI18n } from '@/shared/i18n/translate'
+import { sourceUnitLabels } from '../services/source-unit-labels'
 import type {
   AircraftProfileFuelTankExtension,
   AircraftProfileLoadPoint,
@@ -394,7 +384,18 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
+
 const units = computed(() => sourceUnitLabels(props.sourceUnit))
+
+/** "(lb·in)" or "(unit missing)". */
+function unitSuffix(unit: string | undefined): string {
+  return ` (${unit ?? t('wiz.unitMissing')})`
+}
+
+function categoryLabel(category: Category): string {
+  return t(`wiz.category.${category}`)
+}
 const isElectric = computed(() => props.powertrain === 'electric')
 
 const emit = defineEmits<{

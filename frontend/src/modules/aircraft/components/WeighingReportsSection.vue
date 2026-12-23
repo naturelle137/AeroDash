@@ -1,9 +1,7 @@
 <template>
   <div class="weighing-reports-section">
     <p class="section-intro">
-      Each weighing report records the aircraft's Basic Empty Mass (BEM), Empty CG, and its
-      effective date. Reports are kept in full history so every M&amp;B calculation can reference
-      the record that was valid on the flight date.
+      {{ t('fleet.weigh.intro') }}
     </p>
 
     <div
@@ -14,8 +12,8 @@
     >
       <div class="field-group">
         <span class="label-row">
-          <label :for="`${sectionId}-bem-${idx}`">BEM{{ unitSuffix(units?.mass) }}</label>
-          <InfoPopover term="basicEmptyMass" :context="`Report ${idx + 1}`" />
+          <label :for="`${sectionId}-bem-${idx}`">{{ t('fleet.weigh.bem') }}{{ unitSuffix(units?.mass) }}</label>
+          <InfoPopover term="basicEmptyMass" :context="t('fleet.weigh.report', { n: idx + 1 })" />
         </span>
         <DecimalInput
           :id="`${sectionId}-bem-${idx}`"
@@ -23,44 +21,44 @@
           :min="0.001"
           required
           thousands-ambiguous
-          ambiguity-label="BEM"
-          placeholder="e.g. 432.5"
+          :ambiguity-label="t('fleet.weigh.bem')"
+          :placeholder="t('fleet.weigh.bemPh')"
           @update:model-value="(v) => updateBem(idx, v)"
           @reject="invalidateBem(idx)"
         />
       </div>
       <div class="field-group">
-        <label :for="`${sectionId}-mode-${idx}`">CG entry method</label>
+        <label :for="`${sectionId}-mode-${idx}`">{{ t('fleet.weigh.cgMethod') }}</label>
         <select :id="`${sectionId}-mode-${idx}`" :value="entries[idx]?.mode ?? 'cg'" @change="setMode(idx, ($event.target as HTMLSelectElement).value)">
-          <option value="cg">Direct CG</option>
-          <option value="moment">Empty moment</option>
+          <option value="cg">{{ t('fleet.weigh.directCg') }}</option>
+          <option value="moment">{{ t('fleet.weigh.emptyMoment') }}</option>
         </select>
       </div>
       <div v-if="entries[idx]?.mode === 'moment'" class="field-group">
-        <label :for="`${sectionId}-moment-unit-${idx}`">Moment unit</label>
+        <label :for="`${sectionId}-moment-unit-${idx}`">{{ t('fleet.weigh.momentUnit') }}</label>
         <select :id="`${sectionId}-moment-unit-${idx}`" :value="entries[idx]?.unit" @change="setMomentUnit(idx, ($event.target as HTMLSelectElement).value as MomentUnit)">
           <option v-for="unit in MOMENT_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
-        <label :for="`${sectionId}-moment-${idx}`">Empty moment</label>
-        <DecimalInput :key="entries[idx]?.key" :id="`${sectionId}-moment-${idx}`" :model-value="entries[idx]?.moment ?? null" required thousands-ambiguous ambiguity-label="Empty moment" @update:model-value="(v) => updateMoment(idx, v)" @reject="invalidateMoment(idx)" />
+        <label :for="`${sectionId}-moment-${idx}`">{{ t('fleet.weigh.emptyMoment') }}</label>
+        <DecimalInput :key="entries[idx]?.key" :id="`${sectionId}-moment-${idx}`" :model-value="entries[idx]?.moment ?? null" required thousands-ambiguous :ambiguity-label="t('fleet.weigh.emptyMoment')" @update:model-value="(v) => updateMoment(idx, v)" @reject="invalidateMoment(idx)" />
       </div>
       <div class="field-group">
         <span class="label-row">
-          <label :for="`${sectionId}-cg-${idx}`">Empty CG{{ unitSuffix(units?.arm) }}</label>
-          <InfoPopover term="emptyCg" :context="`Report ${idx + 1}`" />
+          <label :for="`${sectionId}-cg-${idx}`">{{ t('fleet.weigh.emptyCg') }}{{ unitSuffix(units?.arm) }}</label>
+          <InfoPopover term="emptyCg" :context="t('fleet.weigh.report', { n: idx + 1 })" />
         </span>
         <DecimalInput
           v-if="entries[idx]?.mode !== 'moment'"
           :id="`${sectionId}-cg-${idx}`"
           :model-value="report.emptyCg"
           required
-          placeholder="e.g. 1.882"
+          :placeholder="t('fleet.weigh.cgPh')"
           @update:model-value="(v) => patchRow(idx, { emptyCg: v ?? Number.NaN })"
         />
-        <output v-else :id="`${sectionId}-cg-${idx}`" :aria-invalid="!Number.isFinite(report.emptyCg)">{{ Number.isFinite(report.emptyCg) && units ? formatArmInUnit(report.emptyCg, units.arm) : 'Enter a valid moment and BEM' }}{{ unitSuffix(units?.arm) }}</output>
+        <output v-else :id="`${sectionId}-cg-${idx}`" :aria-invalid="!Number.isFinite(report.emptyCg)">{{ Number.isFinite(report.emptyCg) && units ? formatArmInUnit(report.emptyCg, units.arm) : t('fleet.weigh.needMoment') }}{{ unitSuffix(units?.arm) }}</output>
       </div>
       <div class="field-group">
-        <label :for="`${sectionId}-wdate-${idx}`">Weighing Date</label>
+        <label :for="`${sectionId}-wdate-${idx}`">{{ t('fleet.weigh.date') }}</label>
         <input
           :id="`${sectionId}-wdate-${idx}`"
           :value="report.weighingDate"
@@ -69,7 +67,7 @@
         />
       </div>
       <div class="field-group">
-        <label :for="`${sectionId}-vfrom-${idx}`">Valid From</label>
+        <label :for="`${sectionId}-vfrom-${idx}`">{{ t('fleet.weigh.validFrom') }}</label>
         <input
           :id="`${sectionId}-vfrom-${idx}`"
           :value="report.validFrom"
@@ -83,29 +81,30 @@
           class="not-yet-valid"
           role="status"
         >
-          ⚠ Not yet valid — not used for M&amp;B until {{ report.validFrom }} (UTC)
+          ⚠ {{ t('fleet.weigh.notYetValid', { date: report.validFrom }) }}
         </span>
       </div>
       <button
         type="button"
         class="btn-remove-row"
         :disabled="modelValue.length <= 1"
-        :title="modelValue.length <= 1 ? 'At least one weighing report is required' : 'Remove'"
+        :title="modelValue.length <= 1 ? t('fleet.weigh.atLeastOneTitle') : t('fleet.weigh.remove')"
         @click="removeRow(idx)"
       >
         ✕
       </button>
     </div>
 
-    <button type="button" class="btn-add-row" @click="addRow">+ Add Weighing Report</button>
+    <button type="button" class="btn-add-row" @click="addRow">{{ t('fleet.weigh.add') }}</button>
 
     <p v-if="modelValue.length === 0" class="field-error" role="alert">
-      At least one weighing report is required.
+      {{ t('fleet.weigh.atLeastOne') }}
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from '@/shared/i18n/translate'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { computed, reactive, watch } from 'vue'
 import { MOMENT_UNITS, type MomentUnit } from '@/core/domain/units'
@@ -118,6 +117,7 @@ import { useUtcClock } from '@/shared/composables/useUtcClock'
 import { sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
 
 
+const { t } = useI18n()
 const props = defineProps<{
   modelValue: AircraftProfileWeighingReport[]
   sectionId: string

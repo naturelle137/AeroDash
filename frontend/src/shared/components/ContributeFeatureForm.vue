@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from '@/shared/i18n/translate'
 import type { FeatureRequestInput } from '@/core/logic/github-issue-url'
 
 const TITLE_MAX = 200
+const { t } = useI18n()
 const DOD_SEED = '- [ ] '
 
 const emit = defineEmits<{
@@ -92,13 +94,12 @@ function onSubmit(): void {
 <template>
   <form class="contribute-form" data-testid="feature-form" @submit.prevent="onSubmit">
     <p class="contribute-form__intro">
-      Tell us your idea. We'll move you to GitHub in the next step — you can
-      edit anything before submitting there.
+      {{ t('pg.contrib.feat.intro') }}
     </p>
 
     <label class="field">
-      <span class="field__label">Title</span>
-      <span class="field__help">A short summary of the idea, in one line.</span>
+      <span class="field__label">{{ t('pg.contrib.form.title') }}</span>
+      <span class="field__help">{{ t('pg.contrib.feat.titleHelp') }}</span>
       <input
         v-model="title"
         type="text"
@@ -108,27 +109,27 @@ function onSubmit(): void {
         :maxlength="TITLE_MAX + 50"
       />
       <span v-if="titleTooLong" class="field__error" role="alert">
-        Title must be {{ TITLE_MAX }} characters or fewer.
+        {{ t('pg.contrib.form.titleTooLong', { max: TITLE_MAX }) }}
       </span>
     </label>
 
     <label class="field">
-      <span class="field__label">Problem statement / use case</span>
+      <span class="field__label">{{ t('pg.contrib.feat.problem') }}</span>
       <span class="field__help">
-        What are you trying to do? Try the form: "As a pilot, I want to … so that …".
+        {{ t('pg.contrib.feat.problemHelp') }}
       </span>
       <textarea
         v-model="problem"
         data-testid="feature-problem"
         rows="4"
         :aria-required="true"
-        placeholder="As a pilot, I want to ... so that ..."
+        :placeholder="t('pg.contrib.feat.problemPlaceholder')"
       />
     </label>
 
     <label class="field">
-      <span class="field__label">Proposed solution</span>
-      <span class="field__help">How could AeroDash help? Describe your ideal version.</span>
+      <span class="field__label">{{ t('pg.contrib.feat.solution') }}</span>
+      <span class="field__help">{{ t('pg.contrib.feat.solutionHelp') }}</span>
       <textarea
         v-model="solution"
         data-testid="feature-solution"
@@ -138,9 +139,9 @@ function onSubmit(): void {
     </label>
 
     <label class="field">
-      <span class="field__label">Definition of Done / checklist</span>
+      <span class="field__label">{{ t('pg.contrib.feat.dod') }}</span>
       <span class="field__help">
-        What would need to be done for this to be "finished"? A short checklist is fine.
+        {{ t('pg.contrib.feat.dodHelp') }}
       </span>
       <textarea
         v-model="dod"
@@ -155,10 +156,10 @@ function onSubmit(): void {
       :open="showAdvanced"
       @toggle="(e) => (showAdvanced = (e.target as HTMLDetailsElement).open)"
     >
-      <summary>Advanced (optional)</summary>
+      <summary>{{ t('pg.contrib.form.advanced') }}</summary>
       <label class="field">
-        <span class="field__label">Related requirement</span>
-        <span class="field__help">Skip if unsure. Format: REQ-SYS-XXX.</span>
+        <span class="field__label">{{ t('pg.contrib.feat.req') }}</span>
+        <span class="field__help">{{ t('pg.contrib.feat.reqHelp') }}</span>
         <input
           v-model="reqId"
           type="text"
@@ -167,9 +168,9 @@ function onSubmit(): void {
         />
       </label>
       <label class="field">
-        <span class="field__label">Potential safety impact</span>
+        <span class="field__label">{{ t('pg.contrib.feat.safety') }}</span>
         <span class="field__help">
-          Could this feature affect a Go/No-Go decision? Skip if you don't know.
+          {{ t('pg.contrib.feat.safetyHelp') }}
         </span>
         <textarea
           v-model="safetyImpact"
@@ -185,7 +186,7 @@ function onSubmit(): void {
       role="status"
       data-testid="feature-offline-note"
     >
-      You need a connection to open GitHub — try again when online.
+      {{ t('pg.contrib.form.offline') }}
     </p>
 
     <div class="contribute-form__actions">
@@ -195,16 +196,16 @@ function onSubmit(): void {
         data-testid="feature-back"
         @click="emit('back')"
       >
-        ← Back
+        {{ t('pg.contrib.form.back') }}
       </button>
       <button
         type="submit"
         class="btn btn-primary"
         data-testid="feature-submit"
         :disabled="!canSubmit"
-        :aria-label="canSubmit ? 'Open GitHub to submit (opens github.com in a new tab)' : 'Fill all required fields to enable submission'"
+        :aria-label="canSubmit ? t('pg.contrib.form.submitAria') : t('pg.contrib.form.submitDisabledAria')"
       >
-        Open GitHub to submit ↗
+        {{ t('pg.contrib.form.submit') }}
       </button>
     </div>
   </form>
