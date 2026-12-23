@@ -100,7 +100,7 @@ for (const [locale, helps] of [
       await page.getByTestId('disclaimer-gate-accept').click()
       const profile = testPohAircraft()
       profile.registration = 'D-HELPD'
-      await importVerified(page, profile)
+      await importVerified(page, profile, lang)
       await page.evaluate(async () => { await navigator.serviceWorker.ready })
       await page.reload()
       await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
@@ -128,13 +128,13 @@ for (const [locale, helps] of [
 }
 
 // Synthetic arithmetic profiles only, never POH/AFM data.
-async function importVerified(page: Page, profile: ReturnType<typeof testPohAircraft>) {
-  await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({ name: 'synthetic-help.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })) })
-  await page.getByRole('button', { name: `Verify ${profile.registration}`, exact: true }).click()
+async function importVerified(page: Page, profile: ReturnType<typeof testPohAircraft>, lang: 'en' | 'de' = 'en') {
+  await page.getByLabel(msg(lang, 'fleet.mgmt.importLabel'), { exact: true }).setInputFiles({ name: 'synthetic-help.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })) })
+  await page.getByRole('button', { name: msg(lang, 'fleet.list.verifyAria').replace('{reg}', profile.registration), exact: true }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Verifier initials').fill('TS')
-  await dialog.getByLabel('POH revision').fill('Synthetic arithmetic only')
-  await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
+  await dialog.getByLabel(msg(lang, 'fleet.verify.initials')).fill('TS')
+  await dialog.getByLabel(msg(lang, 'fleet.verify.revisionAria')).fill('Synthetic arithmetic only')
+  await dialog.getByRole('button', { name: msg(lang, 'fleet.verify.confirm'), exact: true }).click()
   await expect(dialog).toBeHidden()
 }
 
@@ -301,7 +301,7 @@ test.describe('German help', () => {
     await page.goto('/fleet')
     await page.getByTestId('disclaimer-gate-accept').click()
     const aircraft = testPohAircraft()
-    await importVerified(page, aircraft)
+    await importVerified(page, aircraft, 'de')
     await page.goto('/mass-balance')
     const picker = page.getByLabel(msg('de', 'mb.aircraft.fieldSelect'), { exact: true })
     await picker.selectOption((await picker.locator('option').filter({ hasText: aircraft.registration }).first().getAttribute('value'))!)

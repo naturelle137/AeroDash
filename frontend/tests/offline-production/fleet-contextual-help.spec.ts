@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { msg } from '../fixtures/catalogue'
 
 for (const [locale, names] of [
   ['en-GB', ['Profile status info', 'Restore fleet backup info', 'Supply POH performance tables info']],
@@ -8,14 +9,15 @@ for (const [locale, names] of [
 ] as const) {
   test.describe(locale, () => {
     test.use({ locale })
+    const lang = locale.startsWith('de') ? 'de' : 'en'
     test('Fleet help works online and offline and fits the viewport', async ({ page, context }, info) => {
       await page.goto('/fleet')
       await page.getByTestId('disclaimer-gate-accept').click()
-      await page.getByLabel('Or import from Exchange File (.json)', { exact: true }).setInputFiles({
+      await page.getByLabel(msg(lang, 'fleet.mgmt.importLabel'), { exact: true }).setInputFiles({
         name: 'synthetic.json', mimeType: 'application/json',
         buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile: testPohAircraft() })),
       })
-      await expect(page.getByRole('status', { name: 'Profile status: Draft', exact: true })).toBeVisible()
+      await expect(page.getByRole('status', { name: msg(lang, 'fleet.badge.aria').replace('{status}', msg(lang, 'fleet.badge.draft')), exact: true })).toBeVisible()
       await page.evaluate(async () => { await navigator.serviceWorker.ready })
       await page.reload()
       await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
