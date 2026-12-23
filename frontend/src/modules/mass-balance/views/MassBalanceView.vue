@@ -16,6 +16,7 @@ import { normalizeMassToKg, parseSourceUnit } from '@/core/logic/unit-normalizat
 import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { translate, useI18n } from '@/shared/i18n/translate'
+import { notificationText } from '@/shared/i18n/notification-text'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
@@ -1123,7 +1124,7 @@ const trainingPlan = computed<TrainingPlan | null>(() => {
 })
 const review = useReviewStatus(() => trainingPlan.value, () => store.aircraft?.registration ?? null)
 const showReviewState = computed(() => !!store.aircraft && !store.isDemoActive && (trainingStore.data.role !== 'none' || review.record.value !== null))
-const reviewWarnings = computed(() => notifications.value.filter((n) => n.severity !== 'INFO').map((n) => `${n.id} · ${n.message}`))
+const reviewWarnings = computed(() => notifications.value.filter((n) => n.severity !== 'INFO').map((n) => `${n.id} · ${notificationText(n)}`))
 
 async function applyTrainingPlan(plan: TrainingPlan): Promise<string | null> {
   const aircraft = store.aircraft
@@ -1861,7 +1862,7 @@ function onStartDemo(): void {
             class="notification"
             :class="`notification--${n.severity.toLowerCase()}`"
           >
-            {{ n.message }}
+            {{ notificationText(n) }}
           </div>
           <div v-if="viewModel.isSafe" class="notification notification--success">
             {{ t('mb.banner.withinLimits') }}
@@ -1954,7 +1955,7 @@ function onStartDemo(): void {
               :show-limit-difference="!pendingSelection && !viewModel.isLoading"
               :export-requires-confirmation="viewModel.exportRequiresConfirmation"
             />
-            <AnnotationPanel v-if="store.aircraft && !store.isDemoActive" :aircraft-id="store.aircraft.id" fold :warnings="notifications.filter(n => n.severity !== 'INFO').map(n => `${n.id} · ${n.message}`)" />
+            <AnnotationPanel v-if="store.aircraft && !store.isDemoActive" :aircraft-id="store.aircraft.id" fold :warnings="notifications.filter(n => n.severity !== 'INFO').map(n => `${n.id} · ${notificationText(n)}`)" />
           </aside>
         </div>
       </template>

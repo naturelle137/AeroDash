@@ -468,7 +468,9 @@ describe('MassBalanceView integration', () => {
     it('shows a changed WARNING again', async () => {
       const { store, wrapper } = await warningView()
       await wrapper.find('.state-banner__dismiss').trigger('click')
-      store.notifications = [{ ...store.notifications[0]!, message: 'Different warning text' }]
+      // A notification without a catalogue key renders its own text.
+      const { messageKey: _key, params: _params, ...source } = store.notifications[0]!
+      store.notifications = [{ ...source, message: 'Different warning text' }]
       await wrapper.vm.$nextTick()
       expect(banner(wrapper).exists()).toBe(true)
       expect(banner(wrapper).text()).toContain('Different warning text')

@@ -5,6 +5,8 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import MassBalanceView from '../MassBalanceView.vue'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import { useLocale } from '@/shared/i18n/locale'
+import { keyed } from '@/shared/i18n/notification-text'
+import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import type { MathCoreResult } from '@/modules/mass-balance/stores/mass-balance.types'
 
@@ -118,6 +120,24 @@ describe('MassBalanceView language', () => {
       const ack = view.get('.draft-ack')
       expect(ack.text()).toContain(heading)
       expect(ack.text()).toContain(action)
+      view.unmount()
+    }
+  })
+
+  it('shows Mass & Balance notifications in the chosen language', async () => {
+    seedFleet([draftProfile])
+    for (const [lang, shown, absent] of [['de', 'Entwurfsprofil in Verwendung', 'Draft Profile Active'], ['en', 'Draft Profile Active', 'Entwurfsprofil in Verwendung']] as const) {
+      setLocale(lang)
+      const view = mountView()
+      await flushPromises()
+      await view.get('#aircraft-select').setValue('draft-1')
+      await flushPromises()
+      await view.get('.draft-ack button').trigger('click')
+      await flushPromises()
+      useMassBalanceStore().$patch({ uiState: 'WARNING', notifications: [{ id: 'WARN-AC-002', severity: 'WARNING', ...keyed('notif.mb.draftProfile'), context: 'Aircraft.Status', persistent: true, dismissible: true }] })
+      await flushPromises()
+      expect(view.text()).toContain(shown)
+      expect(view.text()).not.toContain(absent)
       view.unmount()
     }
   })
