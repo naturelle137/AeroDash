@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
+import { useI18n } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 import { useAuthStore } from '@/modules/sync/auth.store'
 import {
   listShares,
@@ -17,6 +19,7 @@ import {
 import { useFleetStore } from '../stores/fleet.store'
 import { importProfileFromJson } from '../services/profile.import'
 
+const { t } = useI18n()
 const auth = useAuthStore()
 const fleet = useFleetStore()
 
@@ -43,7 +46,18 @@ const previewJson = computed(() => (preview.value ? JSON.stringify(preview.value
 
 /** Stored timestamps are shown in UTC so the same code reads the same on every device. */
 const utc = (iso: string): string => `${new Date(iso).toISOString().slice(0, 16).replace('T', ' ')} UTC`
-const message = (err: unknown): string => (err instanceof ShareError ? err.message : 'Something went wrong. Nothing was changed.')
+const SHARE_ERRORS = ['invalid_code', 'unknown_code', 'expired', 'revoked', 'invalid_payload', 'invalid_profile', 'too_many_share_codes', 'rate_limited', 'unavailable']
+/** The service words its errors in English; known codes are shown in the chosen language. */
+const shareErrorText = (err: ShareError): string =>
+  SHARE_ERRORS.includes(err.code) ? t(`fleet.share.err.${err.code}` as MessageKey) : err.message
+const EXCLUDED_KEYS: Record<string, MessageKey> = {
+  'Passenger profiles': 'fleet.share.excl.passengers',
+  'Operating costs': 'fleet.share.excl.costs',
+  'Verification sign-off (verifier initials, date, POH revision)': 'fleet.share.excl.verification',
+  'Owner and previous share code': 'fleet.share.excl.owner',
+}
+const excludedLabel = (field: string): string => (EXCLUDED_KEYS[field] ? t(EXCLUDED_KEYS[field]) : field)
+const message = (err: unknown): string => (err instanceof ShareError ? shareErrorText(err) : t('fleet.share.err.generic'))
 
 watch([selectedId, ttlDays], () => {
   preview.value = null
@@ -116,12 +130,12 @@ async function onImport(): Promise<void> {
     codeInput.value = ''
     importMessage.value = {
       kind: 'ok',
-      text: `${created.registration} was added to your fleet as an unverified draft. Check every value against your own POH/AFM before use.`,
+      text: t('fleet.share.imported', { reg: created.registration }),
     }
   } catch (err) {
     importMessage.value = {
       kind: 'error',
-      text: err instanceof ShareError ? err.message : `Import failed. No aircraft was added.${err instanceof Error ? ` ${err.message}` : ''}`,
+      text: err instanceof ShareError ? shareErrorText(err) : t('fleet.share.importFailed') + (err instanceof Error ? ` ${err.message}` : ''),
     }
   } finally {
     importing.value = false
@@ -131,65 +145,64 @@ async function onImport(): Promise<void> {
 
 <template>
   <section class="share" aria-labelledby="share-heading" data-testid="share-panel">
-    <h2 id="share-heading">Share by code</h2>
+    <h2 id="share-heading">{{ t('fleet.share.title') }}</h2>
 
     <p v-if="!signedIn" data-testid="share-signed-out">
-      Publishing and importing a share code need a sign-in. <RouterLink to="/settings">Open Settings</RouterLink>
-      to sign in. AeroDash works the same without an account.
+      {{ t('fleet.share.signedOutA') }} <RouterLink to="/settings">{{ t('fleet.share.openSettings') }}</RouterLink>
+      {{ t('fleet.share.signedOutB') }}
     </p>
 
     <template v-else>
       <div class="share__block">
-        <h3>Publish one aircraft</h3>
+        <h3>{{ t('fleet.share.publishTitle') }}</h3>
         <div class="share__row">
           <div class="share__field">
-            <label for="share-aircraft">Aircraft</label>
+            <label for="share-aircraft">{{ t('fleet.share.aircraft') }}</label>
             <select id="share-aircraft" v-model="selectedId" data-testid="share-aircraft">
-              <option value="" disabled>Choose an aircraft</option>
+              <option value="" disabled>{{ t('fleet.share.choose') }}</option>
               <option v-for="p in fleet.profiles" :key="p.id" :value="p.id">{{ p.registration }} — {{ p.manufacturer }} {{ p.model }}</option>
             </select>
           </div>
           <div class="share__field">
-            <label for="share-ttl">Valid for</label>
+            <label for="share-ttl">{{ t('fleet.share.validFor') }}</label>
             <select id="share-ttl" v-model.number="ttlDays" data-testid="share-ttl">
-              <option v-for="d in TTL_CHOICES" :key="d" :value="d">{{ d }} {{ d === 1 ? 'day' : 'days' }}</option>
+              <option v-for="d in TTL_CHOICES" :key="d" :value="d">{{ d === 1 ? t('fleet.share.day', { n: d }) : t('fleet.share.days', { n: d }) }}</option>
             </select>
           </div>
         </div>
         <button type="button" class="share__btn" :disabled="!selected || busy" data-testid="share-preview-btn" @click="onPreview">
-          Preview payload
+          {{ t('fleet.share.preview') }}
         </button>
 
         <div v-if="preview" class="share__preview" data-testid="share-preview-block">
-          <p>This exact data is uploaded and anyone with the code can read it:</p>
+          <p>{{ t('fleet.share.previewIntro') }}</p>
           <pre data-testid="share-preview" tabindex="0">{{ previewJson }}</pre>
-          <p>Not included:</p>
+          <p>{{ t('fleet.share.notIncluded') }}</p>
           <ul>
-            <li v-for="f in SHARE_EXCLUDED_FIELDS" :key="f">{{ f }}</li>
+            <li v-for="f in SHARE_EXCLUDED_FIELDS" :key="f">{{ excludedLabel(f) }}</li>
           </ul>
           <p class="share__warn">
-            Copies already received cannot be recalled. Revoking a code only stops new imports. Recipients get an unverified draft and
-            must check it against their own POH/AFM.
+            {{ t('fleet.share.warn') }}
           </p>
           <button type="button" class="share__btn share__btn--primary" :disabled="busy" data-testid="share-publish" @click="onPublish">
-            Publish and create code
+            {{ t('fleet.share.publish') }}
           </button>
         </div>
         <p v-if="publishError" role="alert" class="share__error">{{ publishError }}</p>
 
         <div v-if="published" class="share__code" role="status" data-testid="share-code-block">
-          <p>Share code (shown once; AeroDash stores only a hash):</p>
+          <p>{{ t('fleet.share.codeIntro') }}</p>
           <output class="share__code-value" data-testid="share-code">{{ published.code }}</output>
-          <button type="button" class="share__btn" @click="onCopy">{{ copied ? 'Copied' : 'Copy code' }}</button>
-          <p>Valid until {{ utc(published.expiresAt) }}.</p>
+          <button type="button" class="share__btn" @click="onCopy">{{ copied ? t('fleet.share.copied') : t('fleet.share.copy') }}</button>
+          <p>{{ t('fleet.share.validUntil', { when: utc(published.expiresAt) }) }}</p>
         </div>
       </div>
 
       <div class="share__block">
-        <h3>Import by code</h3>
+        <h3>{{ t('fleet.share.importTitle') }}</h3>
         <form class="share__row" @submit.prevent="onImport">
           <div class="share__field share__field--grow">
-            <label for="share-code-input">Share code</label>
+            <label for="share-code-input">{{ t('fleet.share.code') }}</label>
             <input
               id="share-code-input"
               v-model="codeInput"
@@ -202,7 +215,7 @@ async function onImport(): Promise<void> {
             />
           </div>
           <button type="submit" class="share__btn share__btn--primary" :disabled="importing || !codeInput.trim()" data-testid="share-import">
-            Import as draft
+            {{ t('fleet.share.importBtn') }}
           </button>
         </form>
         <p
@@ -216,17 +229,17 @@ async function onImport(): Promise<void> {
       </div>
 
       <div class="share__block">
-        <h3>Your share codes</h3>
+        <h3>{{ t('fleet.share.yourCodes') }}</h3>
         <p v-if="sharesError" role="alert" class="share__error">{{ sharesError }}</p>
-        <p v-else-if="shares.length === 0">No share codes yet.</p>
+        <p v-else-if="shares.length === 0">{{ t('fleet.share.none') }}</p>
         <ul v-else class="share__list" data-testid="share-list">
           <li v-for="s in shares" :key="s.id" class="share__item">
             <span class="share__label">{{ s.label }}</span>
             <span class="share__status" :data-status="s.status">
-              {{ s.status === 'active' ? `Active until ${utc(s.expiresAt)}` : s.status === 'revoked' ? 'Revoked' : `Expired ${utc(s.expiresAt)}` }}
+              {{ s.status === 'active' ? t('fleet.share.activeUntil', { when: utc(s.expiresAt) }) : s.status === 'revoked' ? t('fleet.share.revoked') : t('fleet.share.expiredAt', { when: utc(s.expiresAt) }) }}
             </span>
-            <button v-if="s.status === 'active'" type="button" class="share__btn" :aria-label="`Revoke share code for ${s.label}`" @click="onRevoke(s)">
-              Revoke
+            <button v-if="s.status === 'active'" type="button" class="share__btn" :aria-label="t('fleet.share.revokeAria', { label: s.label })" @click="onRevoke(s)">
+              {{ t('fleet.share.revoke') }}
             </button>
           </li>
         </ul>

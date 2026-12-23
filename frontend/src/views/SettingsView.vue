@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from '@/shared/i18n/translate'
 import { useAuthStore, type AuthStatus } from '@/modules/sync/auth.store'
 import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import { useSigningStore } from '@/modules/sync/signing.store'
 import SyncPanel from '@/modules/sync/SyncPanel.vue'
 import OrganizationPanel from '@/modules/sync/OrganizationPanel.vue'
 
+const { t } = useI18n()
 const auth = useAuthStore()
 const workspaces = useWorkspaceStore()
 const signing = useSigningStore()
@@ -16,32 +18,25 @@ function signOut(): void {
   signing.forget()
 }
 
-const STATUS_TEXT: Record<AuthStatus, string> = {
-  'signed-out': 'You are not signed in.',
-  'signing-in': 'Signing in…',
-  'signed-in': 'You are signed in.',
-  expired: 'Your sign-in expired. Sign in again to continue.',
-  error: 'Sign-in failed. Try again.',
-}
-const statusText = computed(() => STATUS_TEXT[auth.status])
+const statusText = computed(() => t(`pg.settings.status.${auth.status satisfies AuthStatus}` as const))
 const signedIn = computed(() => auth.status === 'signed-in')
 </script>
 
 <template>
   <section class="settings">
-    <h1>Settings</h1>
+    <h1>{{ t('pg.settings.title') }}</h1>
     <section class="settings__account" aria-labelledby="account-heading" data-testid="account-section">
-      <h2 id="account-heading">Account</h2>
+      <h2 id="account-heading">{{ t('pg.settings.account') }}</h2>
       <p data-testid="account-status" role="status">{{ statusText }}</p>
       <dl v-if="signedIn && auth.account" class="settings__details">
-        <dt>Signed in as</dt>
+        <dt>{{ t('pg.settings.signedInAs') }}</dt>
         <dd data-testid="account-name">
-          {{ auth.account.user.displayName ?? auth.account.user.email ?? 'Pilot' }}
+          {{ auth.account.user.displayName ?? auth.account.user.email ?? t('pg.settings.pilot') }}
         </dd>
-        <dt>Workspace</dt>
+        <dt>{{ t('pg.settings.workspace') }}</dt>
         <dd data-testid="account-workspace">{{ auth.account.workspace.name }}</dd>
       </dl>
-      <button v-if="signedIn" type="button" class="settings__action" @click="signOut">Sign out</button>
+      <button v-if="signedIn" type="button" class="settings__action" @click="signOut">{{ t('pg.settings.signOut') }}</button>
       <button
         v-else
         type="button"
@@ -49,10 +44,10 @@ const signedIn = computed(() => auth.status === 'signed-in')
         :disabled="auth.status === 'signing-in'"
         @click="auth.signIn()"
       >
-        Sign in
+        {{ t('pg.settings.signIn') }}
       </button>
       <p class="settings__note">
-        Signing out removes the offline copy of organization aircraft from this device. Signing in does not upload your local fleet; synchronisation is off until you switch it on below. AeroDash works the same offline and without an account.
+        {{ t('pg.settings.note') }}
       </p>
     </section>
     <SyncPanel />

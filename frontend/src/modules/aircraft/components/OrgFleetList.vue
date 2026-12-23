@@ -3,38 +3,43 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
-import { ROLE_LABEL, useWorkspaceStore } from '@/modules/sync/workspace.store'
+import { useWorkspaceStore } from '@/modules/sync/workspace.store'
+import { useI18n } from '@/shared/i18n/translate'
 import { useUtcClock } from '@/shared/composables/useUtcClock'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
 import ProfileStatusBadge from './ProfileStatusBadge.vue'
 
+const { t } = useI18n()
 const workspaces = useWorkspaceStore()
 const activeStore = useActiveAircraftStore()
 const now = useUtcClock()
 const router = useRouter()
 
 const role = computed(() => workspaces.active?.role ?? 'member')
+function roleLabel(): string {
+  return t(`fleet.org.role.${role.value}`)
+}
 const accessText = computed(() =>
   workspaces.canEditFleet
-    ? `${ROLE_LABEL[role.value]}: you can add, edit and delete organization aircraft. Changes reach every member.`
-    : `${ROLE_LABEL[role.value]}: organization aircraft are read-only for you.`,
+    ? t('fleet.org.accessEdit', { role: roleLabel() })
+    : t('fleet.org.accessReadOnly', { role: roleLabel() }),
 )
 const sourceText = computed(() =>
   workspaces.source === 'cached'
-    ? 'Offline copy from your last sync. It may be out of date.'
+    ? t('fleet.org.sourceCached')
     : workspaces.source === 'live'
-      ? 'Up to date.'
+      ? t('fleet.org.sourceLive')
       : '',
 )
 
 const pendingDelete = ref<AircraftProfile | null>(null)
 const deleteError = ref('')
 const deleting = ref(false)
-const deleteActions: DialogAction[] = [
-  { id: 'delete', label: 'Delete for everyone', variant: 'danger' },
-  { id: 'cancel', label: 'Keep aircraft', variant: 'secondary', default: true },
-]
+const deleteActions = computed<DialogAction[]>(() => [
+  { id: 'delete', label: t('fleet.org.deleteEveryone'), variant: 'danger' },
+  { id: 'cancel', label: t('fleet.org.keep'), variant: 'secondary', default: true },
+])
 
 async function onDeleteChoice(id: string): Promise<void> {
   const target = pendingDelete.value
@@ -46,7 +51,7 @@ async function onDeleteChoice(id: string): Promise<void> {
     deleteError.value = ''
   } catch (err) {
     pendingDelete.value = null
-    deleteError.value = err instanceof Error ? err.message : 'Delete failed.'
+    deleteError.value = err instanceof Error ? err.message : t('fleet.org.deleteFailed')
   } finally {
     deleting.value = false
   }
@@ -69,16 +74,16 @@ function expired(profile: AircraftProfile): boolean {
     </p>
     <p v-if="sourceText" class="org-fleet__source" role="status">{{ sourceText }}</p>
     <p v-if="workspaces.rejected > 0" class="org-fleet__warning" role="alert">
-      {{ workspaces.rejected }} organization aircraft failed validation and are hidden.
+      {{ t('fleet.org.rejected', { count: workspaces.rejected }) }}
     </p>
     <p v-if="deleteError" class="org-fleet__warning" role="alert" data-testid="org-delete-error">{{ deleteError }}</p>
     <div v-if="workspaces.canEditFleet" class="org-fleet__add">
       <button type="button" class="org-fleet__btn" data-testid="org-add" @click="router.push({ name: 'fleet-new' })">
-        + Add organization aircraft
+        {{ t('fleet.org.add') }}
       </button>
     </div>
     <p v-if="workspaces.orgProfiles.length === 0" class="org-fleet__empty">
-      This organization has no aircraft{{ workspaces.source === 'none' ? ' on this device' : '' }}.
+      {{ workspaces.source === 'none' ? t('fleet.org.emptyDevice') : t('fleet.org.empty') }}
     </p>
     <ul v-else class="org-fleet__list">
       <li
@@ -100,35 +105,35 @@ function expired(profile: AircraftProfile): boolean {
             :aria-pressed="activeStore.activeProfile?.id === profile.id ? 'true' : 'false'"
             @click="activeStore.setActiveProfile(profile)"
           >
-            {{ activeStore.activeProfile?.id === profile.id ? 'Active' : `Select ${profile.registration}` }}
+            {{ activeStore.activeProfile?.id === profile.id ? t('fleet.org.active') : t('fleet.org.select', { reg: profile.registration }) }}
           </button>
           <button
             type="button"
             class="org-fleet__btn"
             :disabled="!workspaces.canEditFleet"
-            :aria-label="workspaces.canEditFleet ? `Edit ${profile.registration}` : `Edit ${profile.registration} (not available for organization aircraft)`"
+            :aria-label="workspaces.canEditFleet ? t('fleet.org.editAria', { reg: profile.registration }) : t('fleet.org.editAriaNo', { reg: profile.registration })"
             data-testid="org-edit"
             @click="router.push({ name: 'fleet-edit', params: { id: profile.id } })"
           >
-            Edit
+            {{ t('fleet.org.edit') }}
           </button>
           <button
             type="button"
             class="org-fleet__btn"
             :disabled="!workspaces.canEditFleet"
-            :aria-label="workspaces.canEditFleet ? `Delete ${profile.registration}` : `Delete ${profile.registration} (not available for organization aircraft)`"
+            :aria-label="workspaces.canEditFleet ? t('fleet.org.deleteAria', { reg: profile.registration }) : t('fleet.org.deleteAriaNo', { reg: profile.registration })"
             data-testid="org-delete"
             @click="deleteError = ''; pendingDelete = profile"
           >
-            Delete
+            {{ t('fleet.org.delete') }}
           </button>
         </div>
       </li>
     </ul>
     <ActionChoiceDialog
       :open="pendingDelete !== null && !deleting"
-      :title="`Delete ${pendingDelete?.registration ?? ''}?`"
-      :message="`${pendingDelete?.registration ?? 'This aircraft'} is removed for every member of ${workspaces.active?.name ?? 'the organization'}. Members who already synced lose it at their next sync. This cannot be undone.`"
+      :title="t('fleet.org.deleteTitle', { reg: pendingDelete?.registration ?? '' })"
+      :message="t('fleet.org.deleteMessage', { subject: pendingDelete?.registration ?? t('fleet.org.thisAircraft'), org: workspaces.active?.name ?? t('fleet.org.theOrg') })"
       :actions="deleteActions"
       @choose="onDeleteChoice"
       @dismiss="onDeleteDismiss"

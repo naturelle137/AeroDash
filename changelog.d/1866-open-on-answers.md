@@ -1,0 +1,1 @@
+- A complete flight opens on the answer blocks; Edit flight returns to the Flight step.

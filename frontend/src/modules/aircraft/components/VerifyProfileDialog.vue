@@ -17,16 +17,15 @@
         :aria-labelledby="titleId"
         @keydown.esc.prevent="onCancel"
       >
-        <h2 :id="titleId" class="verify-dialog__title">Verify {{ registration }}</h2>
+        <h2 :id="titleId" class="verify-dialog__title">{{ t('fleet.verify.title', { reg: registration }) }}</h2>
         <p class="verify-dialog__intro">
-          Confirm you have checked this profile against the official POH/AFM. Your sign-off is
-          recorded with the profile.
+          {{ t('fleet.verify.intro') }}
         </p>
 
         <InfoPopover term="profileSignoff" />
 
         <label class="verify-dialog__field">
-          <span class="verify-dialog__label">Verifier initials</span>
+          <span class="verify-dialog__label">{{ t('fleet.verify.initials') }}</span>
           <input
             ref="initialsEl"
             v-model="verifiedBy"
@@ -35,13 +34,13 @@
             class="verify-dialog__input"
             maxlength="10"
             autocomplete="off"
-            aria-label="Verifier initials"
-            placeholder="e.g. JS"
+            :aria-label="t('fleet.verify.initials')"
+            :placeholder="t('fleet.verify.initialsPh')"
           />
         </label>
 
         <label class="verify-dialog__field">
-          <span class="verify-dialog__label">POH / AFM revision</span>
+          <span class="verify-dialog__label">{{ t('fleet.verify.revision') }}</span>
           <input
             v-model="pohRevision"
             :disabled="busy"
@@ -49,25 +48,25 @@
             class="verify-dialog__input"
             maxlength="40"
             autocomplete="off"
-            aria-label="POH revision"
-            placeholder="e.g. Rev 7"
+            :aria-label="t('fleet.verify.revisionAria')"
+            :placeholder="t('fleet.verify.revisionPh')"
           />
         </label>
 
         <label class="verify-dialog__field">
-          <span class="verify-dialog__label">Verification date</span>
+          <span class="verify-dialog__label">{{ t('fleet.verify.date') }}</span>
           <input
             v-model="verifiedOn"
             :disabled="busy"
             type="date"
             :max="today"
             class="verify-dialog__input"
-            aria-label="Verification date"
+            :aria-label="t('fleet.verify.date')"
           />
         </label>
 
         <p v-if="!canConfirm" class="verify-dialog__hint" role="status">
-          Enter your initials, POH revision and a valid date on or before today (UTC).
+          {{ t('fleet.verify.hint') }}
         </p>
 
         <p v-if="error" class="verify-dialog__hint" role="alert">{{ error }}</p>
@@ -79,7 +78,7 @@
             :disabled="busy"
             @click="onCancel"
           >
-            Cancel
+            {{ t('fleet.verify.cancel') }}
           </button>
           <button
             type="button"
@@ -87,7 +86,7 @@
             :disabled="busy || !canConfirm"
             @click="onConfirm"
           >
-            Verify
+            {{ t('fleet.verify.confirm') }}
           </button>
         </div>
       </div>
@@ -96,12 +95,14 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from '@/shared/i18n/translate'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { isVerificationDateValid } from '@/core/logic/profile-verification'
 import { computed, ref, watch } from 'vue'
 import { useModalFocus } from '@/shared/composables/useModalFocus'
 import type { VerificationSignoff } from '../stores/fleet.store'
 
+const { t } = useI18n()
 let uid = 0
 const titleId = `verify-${++uid}-title`
 

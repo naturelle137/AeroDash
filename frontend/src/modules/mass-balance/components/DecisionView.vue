@@ -38,7 +38,7 @@ const { t } = useI18n()
   </section>
   <section v-else class="decision-view" aria-labelledby="decision-view-heading" data-testid="decision-view">
     <h2 id="decision-view-heading" class="decision-view__title">{{ t('mbp.decision.title') }}</h2>
-    <div class="decision-view__blocks">
+    <div id="decision-view-blocks" class="decision-view__blocks">
       <section
         v-for="block in blocks"
         :key="block.id"
@@ -100,5 +100,36 @@ const { t } = useI18n()
   margin: var(--space-3) 0 0;
   color: var(--color-text-secondary);
   font-size: var(--text-sm);
+}
+
+/* Narrow screens: tight rows, the difference beside its label where it fits, and the caption below
+   the pairs, so the tightest pair of every question fits the first screen. */
+@media (max-width: 639px) {
+  .decision-view {
+    padding: var(--space-2);
+  }
+
+  .decision-view__title {
+    margin-bottom: var(--space-2);
+  }
+
+  .decision-view__blocks {
+    gap: var(--space-2);
+  }
+
+  .decision-block {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .decision-block__title {
+    margin-bottom: 0;
+  }
+
+  .decision-block__caption {
+    order: 1;
+    margin: var(--space-1) 0 0;
+  }
 }
 </style>

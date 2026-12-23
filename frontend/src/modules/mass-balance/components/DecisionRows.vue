@@ -76,7 +76,7 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
 
 .decision-row {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 0 var(--space-3);
   padding: var(--space-2);
   border-left: 4px solid transparent;
@@ -122,13 +122,42 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
   text-decoration: underline;
 }
 
-@media (min-width: 640px) {
-  .decision-row {
-    grid-template-columns: 1fr 1fr;
+.decision-row__label,
+.decision-row__text,
+.decision-row__difference {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 639px) {
+  .decision-rows {
+    gap: 0;
   }
 
-  .decision-row__label {
-    grid-column: 1 / -1;
+  .decision-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--space-2);
+    padding: 2px var(--space-1);
+    line-height: 1.3;
+  }
+
+  .decision-row__difference {
+    order: 1;
+    margin-left: auto;
+  }
+
+  /* Value and limit always start their own line. */
+  .decision-row--ok::before,
+  .decision-row--failing::before {
+    content: '';
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  .decision-row__value,
+  .decision-row__limit {
+    order: 3;
   }
 }
 

@@ -30,3 +30,14 @@ describe('migrated components carry no raw UI text', () => {
     expect(findRawText(sources[`/src/${file}`] ?? '')).toEqual([])
   })
 })
+
+describe('every component is covered', () => {
+  // Components with no text of their own may stay unlisted; any other .vue file must be migrated.
+  it('has no unlisted component with raw UI text', () => {
+    const listed = new Set(ENFORCED_COMPONENTS)
+    const offenders = Object.entries(sources)
+      .map(([path, source]) => ({ file: path.replace('/src/', ''), count: findRawText(source).length }))
+      .filter(({ file, count }) => !listed.has(file) && !file.includes('/__tests__/') && count > 0)
+    expect(offenders).toEqual([])
+  })
+})

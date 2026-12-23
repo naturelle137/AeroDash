@@ -27,13 +27,11 @@
          editor deterministic. Pilots who genuinely need a different powertrain
          should delete the profile and create a new one. -->
     <fieldset v-if="!lockPowertrain" class="powertrain-fieldset">
-      <legend>Powertrain</legend>
+      <legend>{{ t('wiz.id.powertrain') }}</legend>
       <p class="field-hint">
-        Pick the energy source for this airframe. Combustion shows fuel tanks
-        and burn sequences. Electric shows a battery pack instead — there is
-        no fuel mass to enter and Mass &amp; Balance does not migrate in flight.
+        {{ t('wiz.id.powertrainHint') }}
       </p>
-      <div class="powertrain-options" role="radiogroup" aria-label="Powertrain">
+      <div class="powertrain-options" role="radiogroup" :aria-label="t('wiz.id.powertrain')">
         <label
           class="powertrain-option"
           :class="{ 'powertrain-option--active': local.powertrain === 'combustion' }"
@@ -45,8 +43,8 @@
             :checked="local.powertrain === 'combustion'"
             @change="patch({ powertrain: 'combustion' })"
           />
-          <span class="powertrain-option__title">Combustion</span>
-          <span class="powertrain-option__sub">Piston / turbine — fuel tanks &amp; burn sequence</span>
+          <span class="powertrain-option__title">{{ t('wiz.combustion') }}</span>
+          <span class="powertrain-option__sub">{{ t('wiz.id.combustionSub') }}</span>
         </label>
         <label
           class="powertrain-option"
@@ -59,28 +57,27 @@
             :checked="local.powertrain === 'electric'"
             @change="patch({ powertrain: 'electric' })"
           />
-          <span class="powertrain-option__title">Electric</span>
-          <span class="powertrain-option__sub">Battery pack — energy in kWh, mass fixed at BEM</span>
+          <span class="powertrain-option__title">{{ t('wiz.electric') }}</span>
+          <span class="powertrain-option__sub">{{ t('wiz.id.electricSub') }}</span>
         </label>
       </div>
     </fieldset>
 
-    <div v-else class="powertrain-readonly" aria-label="Powertrain (read-only)">
-      <span class="powertrain-readonly__label">Powertrain</span>
+    <div v-else class="powertrain-readonly" :aria-label="t('wiz.id.powertrainReadonly')">
+      <span class="powertrain-readonly__label">{{ t('wiz.id.powertrain') }}</span>
       <span
         class="powertrain-readonly__value"
         :class="{ 'powertrain-readonly__value--electric': local.powertrain === 'electric' }"
       >
-        {{ local.powertrain === 'electric' ? 'Electric' : 'Combustion' }}
+        {{ local.powertrain === 'electric' ? t('wiz.electric') : t('wiz.combustion') }}
       </span>
       <span class="field-hint">
-        Propulsion type is set when the aircraft is first created. Delete the
-        profile and recreate if the energy source actually changes.
+        {{ t('wiz.id.powertrainLocked') }}
       </span>
     </div>
 
     <div class="field-group">
-      <label :for="`${sectionId}-registration`">Registration</label>
+      <label :for="`${sectionId}-registration`">{{ t('wiz.id.registration') }}</label>
       <input
         :id="`${sectionId}-registration`"
         :value="local.registration"
@@ -97,26 +94,25 @@
     </div>
 
     <div class="field-group">
-      <label :for="`${sectionId}-sourceUnit`">POH Mass Unit</label>
+      <label :for="`${sectionId}-sourceUnit`">{{ t('wiz.id.massUnit') }}</label>
       <InfoPopover term="pohMassUnit" />
       <select
         :id="`${sectionId}-sourceUnit`"
         :value="declared?.massUnit ?? ''"
         @change="onUnitChange($event, 'massUnit')"
       >
-        <option v-if="!declared" value="" disabled>Not declared — select from POH</option>
-        <option value="kg">kg (kilograms)</option>
-        <option value="lb">lb (pounds)</option>
+        <option v-if="!declared" value="" disabled>{{ t('wiz.id.massUnitNone') }}</option>
+        <option value="kg">{{ t('wiz.id.kg') }}</option>
+        <option value="lb">{{ t('wiz.id.lb') }}</option>
       </select>
       <span v-if="unitProblem" class="field-error" role="alert">{{ unitProblem }}</span>
       <span class="field-hint">
-        Mass unit used by this aircraft's POH/AFM. Per-station quantities and fuel volume units
-        are configured in <strong>Load Stations</strong>.
+        {{ t('wiz.id.massUnitHint', { link: t('wiz.id.loadStationsLink') }) }}
       </span>
     </div>
 
     <div class="field-group">
-      <label :for="`${sectionId}-armUnit`">POH Arm Unit</label>
+      <label :for="`${sectionId}-armUnit`">{{ t('wiz.id.armUnit') }}</label>
       <InfoPopover term="pohArmUnit" />
       <select
         :id="`${sectionId}-armUnit`"
@@ -124,19 +120,19 @@
         :disabled="!declared"
         @change="onUnitChange($event, 'armUnit')"
       >
-        <option v-if="!declared" value="" disabled>Select the mass unit first</option>
-        <option value="m">m (metres)</option>
-        <option value="in">in (inches)</option>
-        <option value="ft">ft (feet)</option>
+        <option v-if="!declared" value="" disabled>{{ t('wiz.id.armUnitNone') }}</option>
+        <option value="m">{{ t('wiz.id.m') }}</option>
+        <option value="in">{{ t('wiz.id.in') }}</option>
+        <option value="ft">{{ t('wiz.id.ft') }}</option>
       </select>
       <span class="field-hint">
-        Length unit of POH/AFM arms and CG positions. Moments use the mass unit × this unit.
+        {{ t('wiz.id.armUnitHint') }}
       </span>
     </div>
 
     <ActionChoiceDialog
       :open="pendingUnit !== null"
-      title="Change the POH unit?"
+      :title="t('wiz.id.unitDialogTitle')"
       :message="unitChangeMessage"
       :actions="unitChangeActions"
       @choose="onUnitChoice"
@@ -144,13 +140,13 @@
     />
 
     <div class="field-group">
-      <label :for="`${sectionId}-refDatumDesc`">Reference Datum — Description</label>
+      <label :for="`${sectionId}-refDatumDesc`">{{ t('wiz.id.datumDesc') }}</label>
       <InfoPopover term="referenceDatum" context="Description" />
       <input
         :id="`${sectionId}-refDatumDesc`"
         :value="local.referenceDatumDescription"
         type="text"
-        placeholder="Leading edge of wing root"
+        :placeholder="t('wiz.id.datumDescPlaceholder')"
         @input="
           patch({ referenceDatumDescription: ($event.target as HTMLInputElement).value })
         "
@@ -158,13 +154,13 @@
     </div>
 
     <div class="field-group">
-      <label :for="`${sectionId}-refDatumLoc`">Reference Datum — Location</label>
+      <label :for="`${sectionId}-refDatumLoc`">{{ t('wiz.id.datumLoc') }}</label>
       <InfoPopover term="referenceDatum" context="Location" />
       <input
         :id="`${sectionId}-refDatumLoc`"
         :value="local.referenceDatumLocation"
         type="text"
-        placeholder="Station 0"
+        :placeholder="t('wiz.id.datumLocPlaceholder')"
         @input="patch({ referenceDatumLocation: ($event.target as HTMLInputElement).value })"
       />
     </div>
@@ -173,6 +169,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from '@/shared/i18n/translate'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AircraftModelSelector from './AircraftModelSelector.vue'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
@@ -199,6 +196,8 @@ export interface IdentityFields {
   /** System-generated in a future cloud sync feature; never exposed as a user input. */
   shareCode: string | null
 }
+
+const { t } = useI18n()
 
 const props = withDefaults(
   defineProps<{
@@ -264,20 +263,25 @@ const unitProblem = computed(() => (local.value.sourceUnit.trim() ? sourceUnitPr
 const pendingUnit = ref<string | null>(null)
 
 // Keeping the current unit takes focus so a stray tap cannot reinterpret the numbers.
-const unitChangeActions: DialogAction[] = [
-  { id: 'change', label: 'Change unit, keep numbers', variant: 'danger' },
-  { id: 'keep', label: 'Keep current unit', variant: 'secondary', default: true },
-]
+const unitChangeActions = computed<DialogAction[]>(() => [
+  { id: 'change', label: t('wiz.id.changeUnit'), variant: 'danger' },
+  { id: 'keep', label: t('wiz.id.keepUnit'), variant: 'secondary', default: true },
+])
 
 function describeUnit(sourceUnit: string): string {
   const units = declaredSourceUnit(sourceUnit) && sourceUnitLabels(sourceUnit)
-  return units ? `mass ${units.mass}, arm ${units.arm}, moment ${units.moment}` : 'an undeclared unit'
+  return units
+    ? t('wiz.id.describeUnit', { mass: units.mass, arm: units.arm, moment: units.moment })
+    : t('wiz.id.undeclaredUnit')
 }
 
 const unitChangeMessage = computed(() =>
   pendingUnit.value === null
     ? ''
-    : `Entered numbers are not converted. Envelope, weighing and load station values stay as typed and will be read as ${describeUnit(pendingUnit.value)} instead of ${describeUnit(local.value.sourceUnit)}. Weighing entries made as a moment are cleared. Check every value against the POH/AFM.`,
+    : t('wiz.id.unitChangeMessage', {
+        next: describeUnit(pendingUnit.value),
+        current: describeUnit(local.value.sourceUnit),
+      }),
 )
 
 function onUnitChange(event: Event, dimension: 'massUnit' | 'armUnit'): void {
