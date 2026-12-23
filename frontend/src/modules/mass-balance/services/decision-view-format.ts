@@ -39,6 +39,7 @@ export interface DisplayBlock {
   readonly title: string
   readonly caption: readonly string[]
   readonly rows: readonly DisplayRow[]
+  readonly groupNotes?: Readonly<Record<string, string>>
 }
 
 type Direction = 'up' | 'down'
@@ -110,6 +111,8 @@ const MISSING_INPUTS: Readonly<Record<string, MessageKey>> = {
   'LDA of the destination runway': 'mbp.decision.in.destinationLda', 'fuel on board': 'mbp.decision.in.fuelOnBoard',
   'burn sequence': 'mbp.decision.in.burnSequence', 'alternate runway': 'mbp.decision.in.alternateRunway',
   'alternate fuel': 'mbp.decision.in.alternateFuel', 'time to alternate': 'mbp.decision.in.alternateTime',
+  'tailwind correction': 'mbp.decision.in.tailwindCorrection', 'wind correction': 'mbp.decision.in.windCorrection',
+  'slope correction': 'mbp.decision.in.slopeCorrection', 'surface correction': 'mbp.decision.in.surfaceCorrection',
 }
 
 const lookup = (table: Readonly<Record<string, MessageKey>>, text: string): string => (table[text] ? translate(table[text]) : text)
@@ -117,7 +120,11 @@ const lookup = (table: Readonly<Record<string, MessageKey>>, text: string): stri
 /** A missing input's label: a known name, the withheld ground-roll rule, or the core's own words. */
 function missingInput(label: string): string {
   const rule = /^(.+) correction for the ground roll \(aircraft profile\)$/.exec(label)
-  return rule ? translate('perf.withheld.rollLabel', { names: rule[1]! }) : lookup(MISSING_INPUTS, label)
+  if (rule) return translate('perf.withheld.rollLabel', { names: rule[1]! })
+  const variation = /^magnetic variation of (.+)$/s.exec(label)
+  if (variation) return translate('mbp.decision.in.variation', { aerodrome: variation[1]! })
+  const profile = /^(.+) \(aircraft profile\)$/s.exec(label)
+  return profile ? translate('mbp.decision.in.profile', { name: lookup(MISSING_INPUTS, profile[1]!) }) : lookup(MISSING_INPUTS, label)
 }
 
 function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
@@ -230,23 +237,30 @@ function captionLine(line: string): string {
 /** Display-ready blocks; the visible text and the accessible text come from this one result. */
 export function describeDecisionBlocks(blocks: readonly DecisionBlock[], units: DecisionUnits): DisplayBlock[] {
   return blocks.map((block) => ({
-    id: block.id, title: blockTitle(block), caption: block.caption.map(captionLine), rows: block.rows.map((row) => describeRow(row, units)),
+    id: block.id, title: blockTitle(block), caption: block.caption.map(captionLine), ...(block.groupNotes ? { groupNotes: block.groupNotes } : {}),
+    rows: block.rows.map((row) => describeRow(row, units)),
   }))
 }
 
 /** Carry estimate markings from each calculated distance to the paired answer using it. */
-export function markEstimatedRunwayRows(blocks: DisplayBlock[], corrected: readonly CorrectedOperationPresentation[]): DisplayBlock[] {
-  const markers = new Map<string, string>()
-  for (const operation of corrected) {
-    if (operation.status !== 'applied') continue
-    for (const [index, row] of operation.rows.entries()) {
-      const id = operation.operation === 'takeoff' ? (index === 0 ? 'tor' : 'tod') : (index === 0 ? 'lr' : 'ld')
-      const estimates = row.factored.match(/ESTIMATED(?: \([^)]*\)| — EXTRAPOLATED \([^)]*\))?/g)
-      if (estimates?.length) markers.set(id, [...new Set(estimates)].join(' · '))
+export function markEstimatedRunwayRows(
+  blocks: DisplayBlock[], corrected: readonly CorrectedOperationPresentation[], alternate?: CorrectedOperationPresentation | null,
+): DisplayBlock[] {
+  const collect = (operations: readonly CorrectedOperationPresentation[]) => {
+    const markers = new Map<string, string>()
+    for (const operation of operations) {
+      if (operation.status !== 'applied') continue
+      for (const [index, row] of operation.rows.entries()) {
+        const id = operation.operation === 'takeoff' ? (index === 0 ? 'tor' : 'tod') : (index === 0 ? 'lr' : 'ld')
+        const estimates = row.factored.match(/ESTIMATED(?: \([^)]*\)| — EXTRAPOLATED \([^)]*\))?/g)
+        if (estimates?.length) markers.set(id, [...new Set(estimates)].join(' · '))
+      }
     }
+    return markers
   }
+  const byBlock = new Map([['runway', collect(corrected)], ['alternate-landing', collect(alternate ? [alternate] : [])]])
   return blocks.map(block => ({ ...block, rows: block.rows.map(row => {
-    const marker = block.id === 'runway' ? markers.get(row.id) : undefined
+    const marker = byBlock.get(block.id)?.get(row.id)
     return marker && (row.state === 'ok' || row.state === 'failing') ? { ...row, value: `${row.value} ${marker}` } : row
   }) }))
 }
