@@ -777,7 +777,6 @@ const decisionBlocks = computed(() => {
   const runwayLabel = presentation.runway.status === 'declared' ? presentation.runway.label : null
   const destination = step.destinationLeg.value
   const massLine = (id: 'takeoff' | 'landing') => presentation.groups.find(g => g.id === id)?.mass?.split(' — ')[0]
-  const headwind = (op: 'takeoff' | 'landing') => step.corrections[op].headwind.trim()
   const factor = (op: 'takeoff' | 'landing') => {
     const item = presentation.corrected.find(c => c.operation === op)
     return item?.status === 'applied' ? item.safetyFactor.split(' ')[0] : null
@@ -788,11 +787,13 @@ const decisionBlocks = computed(() => {
     ...(massLine('takeoff') ? [`Takeoff mass ${massLine('takeoff')}`] : []),
     ...(massLine('landing') ? [`landing mass ${massLine('landing')}`] : []),
     ...(conditions ? [`PA ${conditions.pressureAltitude}`, `temperature ${conditions.temperature}`] : []),
-    ...(headwind('takeoff') ? [`takeoff headwind component ${headwind('takeoff')} kt`] : []),
-    ...(headwind('landing') ? [`landing headwind component ${headwind('landing')} kt`] : []),
     ...(surface ? [`surface ${surface}`] : []),
     ...(factor('takeoff') || factor('landing') ? [`safety factor takeoff ${factor('takeoff') ?? '–'}, landing ${factor('landing') ?? '–'}`] : []),
   ]
+  const assumed = (['takeoff', 'landing'] as const).flatMap((op) => {
+    const text = step.assumedConditions.value[op]
+    return text ? [`${op === 'takeoff' ? 'Takeoff' : 'Landing'}${op === 'landing' && destination ? ` ${destination.place}` : ''} assumes ${text}`] : []
+  })
   const alternateContext = (): AlternateContext => {
     const landing = step.alternateLanding.value
     const ref = flightPlan.alternateRef
@@ -801,6 +802,7 @@ const decisionBlocks = computed(() => {
     const massText = (kg: number) => `${formatNumberUp(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
     const corrected = landing?.corrected
     const lines = [
+      ...(landing?.conditions ? [`assumes ${landing.conditions}`] : []),
       ...(alt?.status === 'ready' ? [`Mass at the alternate ${massText(alt.massKg)} (takeoff mass minus trip fuel minus alternate fuel)`] : []),
       ...(corrected?.status === 'applied' ? [`safety factor ${corrected.safetyFactor.split(' ')[0]}`] : []),
     ]
@@ -816,7 +818,7 @@ const decisionBlocks = computed(() => {
   const runways: RunwayContext[] = [{
     id: 'runway',
     title: `${runwayLabel ? `Runway: ${runwayLabel}` : 'Runway'}${destination ? ` · landing: ${destination.place}` : ''}`,
-    caption: runwayLabel ? [caption.join(' · ')].filter(Boolean) : [],
+    caption: runwayLabel ? [caption.join(' · '), ...assumed].filter(Boolean) : [],
     saved: !!declared && !runwayStore.storageError,
     availableM: step.availableM.value,
     ...(destination ? { destination: { ldaM: step.landingAvailableM.value?.lda ?? null } } : step.destinationUnset.value ? { destination: { ldaM: null, unset: true } } : {}),

@@ -14,6 +14,7 @@ import { usePressureAltitudeInput } from './pressure-altitude-input'
 import { useRangeConfirmation } from './range-confirmation'
 import { temperatureWarning } from '@/core/logic/entry-checks'
 import { assessPerformance, inspectTables, parseLookupNumber, type MassSource, type PerformanceAssessment } from '../services/poh-inspection'
+import { describeAssumedConditions } from '../services/assumed-conditions'
 import { OPERATION_LABELS } from '../services/correction-source-messages'
 import { defaultSafetyFactors, emptyCorrectionInputs, presentCorrectedOperation, type CorrectedOperationPresentation } from '../services/corrected-distances'
 import { assessObstacle, describeObstacle, describeRunwayObstacle, emptyObstacleInput, obstacleDistanceBasis, obstacleRowLabel } from '../services/obstacle-constraint'
@@ -48,6 +49,8 @@ export type AlternateLanding = {
   /** True when only the mass on arrival is missing; the caller names the entry that supplies it. */
   massMissing: boolean
   corrected: CorrectedOperationPresentation | null
+  /** The wind component and slope its calculation assumed. */
+  conditions?: string | null
 }
 
 type ComputedResult = {
@@ -383,7 +386,11 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (group.status !== 'success' || group.extrapolated) return missing('alternate conditions inside the POH table range', 'weather-alternate-qnh')
     const facts = factsOf('landing', leg.record)
     const corrected = presentCorrectedOperation('landing', group, sourcesOf(facts), facts, { ...emptyCorrectionInputs().landing, headwind: String(leg.wind.headwind), slope: slope.text }, available, safetyFactors.landing, units.preferences.runwayDistance, place)
-    return { ...base, missing: null, corrected }
+    const conditions = describeAssumedConditions({
+      headwind: String(leg.wind.headwind), slope: slope.text, wind: leg.wind, override: false,
+      uncredited: corrected.status === 'applied' ? corrected.comparison.uncredited : [],
+    })
+    return { ...base, missing: null, corrected, conditions }
   })
   const groupOf = (operation: Operation) => {
     const assessment = current.value?.assessment
@@ -394,6 +401,15 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const corrected = computed(() => current.value ? OPERATIONS.map((operation) => presentCorrectedOperation(
     operation, groupOf(operation), operation === 'landing' ? landingSources.value : sources.value, operation === 'landing' ? landingFacts.value : runwayFacts.value, { ...corrections[operation], headwind: effectiveHeadwind(operation), slope: effectiveSlope(operation) }, operation === 'landing' ? landingAvailableM.value : availableM.value, safetyFactors[operation], units.preferences.runwayDistance, places.value?.[operation])) : [])
+
+  /** The wind component and slope each calculation used, taken from the very values passed to it. */
+  const assumedConditions = computed(() => Object.fromEntries(OPERATIONS.map((operation) => {
+    const item = corrected.value.find((c) => c.operation === operation)
+    return [operation, describeAssumedConditions({
+      headwind: effectiveHeadwind(operation), slope: effectiveSlope(operation), wind: legWind(operation),
+      override: !!corrections[operation].headwind.trim(), uncredited: item?.status === 'applied' ? item.comparison.uncredited : [],
+    })]
+  })) as Record<Operation, string | null>)
 
   /** The takeoff mass, conditions and wind component of the distance calculation; null until all are known. */
   const takeoffClimbConditions = computed<TakeoffClimbConditions | null>(() => {
@@ -502,6 +518,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const aircraftId = computed(() => ctx.value.profile?.id ?? null)
 
-  return { aircraftId, destinationLeg, destinationUnset, alternateLeg, alternateLanding, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, windDescription, declaredSlope, effectiveSlope, missingVariationOf, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts, takeoffClimbConditions }
+  return { aircraftId, destinationLeg, destinationUnset, alternateLeg, alternateLanding, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, assumedConditions, windDescription, declaredSlope, effectiveSlope, missingVariationOf, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts, takeoffClimbConditions }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>
