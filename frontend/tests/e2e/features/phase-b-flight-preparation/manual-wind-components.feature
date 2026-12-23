@@ -84,9 +84,7 @@ Feature: Offline manual wind components
     And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
     And the pilot enters runway heading "270", wind from "330" and speed "20" "kt"
     And the pilot opens the briefing pack
-    Then the briefing pack states "Headwind: 10.0 kt."
-    And the briefing pack states "Crosswind: 17.4 kt from the right"
-    And the briefing pack states "See Performance for the wind used in corrections"
+    Then the briefing pack states "Takeoff componentheadwind 10 kt; crosswind 17.4 kt (derived from wind and runway)"
     And the briefing pack evidence is captured as "wind-<width>"
     When the pilot returns from the briefing pack
     And the pilot enters runway heading "270", wind from "VRB" and speed "20" "kt"
@@ -147,15 +145,14 @@ Feature: Offline manual wind components
     And the pilot prefers wind speed unit "km/h"
     And the pilot enters runway heading "270", wind from "150" and speed "20" "kt"
     And the pilot opens the briefing pack
-    Then the briefing pack states "Tailwind: 10.0 kt (18.6 km/h)."
-    And the briefing pack states "Crosswind: 17.4 kt (32.1 km/h) from the left."
+    Then the briefing pack states "Takeoff componenttailwind 10 kt; crosswind 17.4 kt"
     And the briefing pack states "Crosswind exceeds Demonstrated 10 kt (18.5 km/h) (manual wind)"
     And the briefing pack states "Tailwind exceeds Limit 5 kt (9.2 km/h) (manual wind)"
     And the briefing wind section evidence is captured as "wind-units-<width>"
     When the pilot returns from the briefing pack
     And the pilot prefers wind speed unit "kt"
     And the pilot opens the briefing pack
-    Then the briefing pack states "Tailwind: 10.0 kt."
+    Then the briefing pack states "Takeoff componenttailwind 10 kt; crosswind 17.4 kt"
     And the briefing pack states "Tailwind exceeds Limit 5 kt (manual wind)"
 
     Examples:

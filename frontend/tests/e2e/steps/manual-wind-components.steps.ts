@@ -108,7 +108,7 @@ When('the pilot returns from the briefing pack', async ({ page }) => {
 })
 
 Then('the briefing wind section evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
-  const section = page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByRole('region', { name: 'Manual wind components' })
+  const section = page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByRole('region', { name: /^Departure: / })
   await section.evaluate(el => el.scrollIntoView({ block: 'start' }))
   const path = $testInfo.outputPath(`briefing-${name}.png`)
   await section.screenshot({ path })
@@ -116,7 +116,9 @@ Then('the briefing wind section evidence is captured as {string}', async ({ page
 })
 
 Then('the briefing pack does not contain manual wind components', async ({ page }) => {
-  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByRole('region', { name: 'Manual wind components' })).toHaveCount(0)
+  const pack = page.getByRole('dialog', { name: 'Briefing Pack preview' })
+  await expect(pack.getByRole('region', { name: 'Manual wind components' })).toHaveCount(0)
+  await expect(pack.getByRole('region', { name: /^Departure: / })).not.toContainText('crosswind')
 })
 
 When('the pilot imports a synthetic aircraft with wind limits', async ({ page }) => {
