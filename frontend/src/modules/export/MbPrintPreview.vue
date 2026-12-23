@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
             <section v-if="page.wind && !page.appendix.aerodromes.some(a => a.rows.some(row => row.id === 'component' && !row.value.startsWith(t('bp.notEntered'))))" :aria-label="t('bp.wind.label')">
               <p>{{ t('bp.wind.advisory') }}</p>
               <p>{{ t(page.wind.result.headwind >= 0 ? 'bp.headwind' : 'bp.tailwind') }}: {{ packNumber(page.wind.result.headwind) }} {{ page.wind.result.unit }}{{ page.wind.also.headwind }}.</p>
-              <p>{{ t('bp.crosswind') }}: {{ packNumber(page.wind.result.crosswind) }} {{ page.wind.result.unit }}{{ page.wind.also.crosswind }}<template v-if="page.wind.result.crosswind"> {{ t(page.wind.result.crosswind > 0 ? 'bp.fromRight' : 'bp.fromLeft') }}</template>.</p>
+              <p>{{ t('bp.crosswind') }}: {{ packNumber(page.wind.result.crosswind) }} {{ page.wind.result.unit }}{{ page.wind.also.crosswind }}<template v-if="page.wind.result.crosswind">{{' '}}{{ t(page.wind.result.crosswind > 0 ? 'bp.fromRight' : 'bp.fromLeft') }}</template>.</p>
             </section>
             <section v-if="page.wind?.notifications.length" :aria-label="t('bp.wind.advisories')">
               <p v-for="(note, index) in page.wind.notifications" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ severityText(note.severity) }}: {{ noteText(note) }}</p>
@@ -410,7 +410,7 @@ onBeforeUnmount(() => {
             <p v-if="Number(page.wind.input.windSpeed.replace(',', '.')) === 0">{{ t('bp.wind.calm') }}</p>
             <p>{{ t(page.wind.result.headwind >= 0 ? 'bp.headwind' : 'bp.tailwind') }}: {{ packNumber(page.wind.result.headwind) }} {{ page.wind.result.unit }}{{ page.wind.also.headwind }}.</p>
             <p v-for="(note, index) in page.wind.notifications.filter(n => n.provenance === 'manual wind' && n.component === 'MaxTailwind')" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ severityText(note.severity) }}: {{ noteText(note) }}</p>
-            <p>{{ t('bp.crosswind') }}: {{ packNumber(page.wind.result.crosswind) }} {{ page.wind.result.unit }}{{ page.wind.also.crosswind }}<template v-if="page.wind.result.crosswind"> {{ t(page.wind.result.crosswind > 0 ? 'bp.fromRight' : 'bp.fromLeft') }}</template>.</p>
+            <p>{{ t('bp.crosswind') }}: {{ packNumber(page.wind.result.crosswind) }} {{ page.wind.result.unit }}{{ page.wind.also.crosswind }}<template v-if="page.wind.result.crosswind">{{' '}}{{ t(page.wind.result.crosswind > 0 ? 'bp.fromRight' : 'bp.fromLeft') }}</template>.</p>
             <p v-for="(note, index) in page.wind.notifications.filter(n => n.provenance === 'manual wind' && n.component === 'MaxCrosswind')" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ severityText(note.severity) }}: {{ noteText(note) }}</p>
             <p>{{ t('bp.wind.rounding') }}</p>
           </section>

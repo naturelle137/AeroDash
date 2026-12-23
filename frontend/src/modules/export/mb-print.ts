@@ -181,7 +181,8 @@ const briefingWarning = (warning: string) => warning.replace(/^WARNING WARN-UI-0
 /** Fuel rows that come from the loading and profile alone, not from the typed plan. */
 const PROFILE_FUEL_ROWS = ['Usable fuel', 'Excluded unusable fuel', 'Takeoff mass', 'Fuel density used']
 
-const markedRunwayRows = () => ['apt.label.tora', 'apt.label.lda', 'apt.label.toda', 'perf.rwy.asda', 'perf.rwy.slope', 'perf.rwy.elevation', 'perf.rwy.heading', 'perf.rwy.surface'].map(key => t(key as MessageKey))
+/** TORA, LDA and TODA are language-neutral acronyms; the producer prints them literally (the apt.label.* keys are lowercase sentence fragments in English). */
+const markedRunwayRows = () => ['TORA', 'LDA', 'TODA', ...(['perf.rwy.asda', 'perf.rwy.slope', 'perf.rwy.elevation', 'perf.rwy.heading', 'perf.rwy.surface'] as const).map(key => t(key as MessageKey))]
 
 function runwayIsUnverified(runway: PerformancePresentation['runway'] | undefined): boolean {
   return runway?.status === 'declared' && !runway.verifiedAt
