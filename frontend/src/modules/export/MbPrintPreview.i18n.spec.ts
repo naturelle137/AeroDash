@@ -41,7 +41,7 @@ describe('Briefing Pack in German', () => {
     const buttons = [...sheet.querySelectorAll('button')].find(b => b.textContent === 'Briefing-Paket drucken')!
     buttons.click()
     await nextTick()
-    expect(document.querySelector('.briefing-gate')!.textContent).toContain('enthält unverifizierte Daten')
+    expect(document.querySelector('.briefing-gate')!.textContent).toContain('enthält ungeprüfte Daten')
     wrapper.unmount()
   })
 })
