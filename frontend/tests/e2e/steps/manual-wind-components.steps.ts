@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
+import { saveRunwayInputs } from '../../runway-save'
 
 const { When, Then } = createBdd()
 const panel = (page: Page) => page.getByRole('region', { name: 'Manual wind components', exact: true })
@@ -38,7 +39,7 @@ export async function saveSyntheticRunway(page: Page, designator: string, bearin
   await form.getByLabel('Field elevation', { exact: true }).fill('0')
   await form.getByLabel('Surface type', { exact: true }).selectOption({ label: 'Paved' })
   await form.getByLabel('Surface condition', { exact: true }).selectOption({ label: 'Dry' })
-  await form.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(form)
   await expect(form.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
 }
 When('the pilot saves runway {string} with bearing {string}', async ({ page }, designator: string, bearing: string) => saveSyntheticRunway(page, designator, bearing))
@@ -186,7 +187,7 @@ When('the pilot declares a magnetic runway heading and a true wind with variatio
   await form.locator('#manual-runway-bearing-reference').selectOption('magnetic')
   await form.locator('#manual-runway-variation').fill(variation)
   await form.locator('#manual-runway-variation-direction').selectOption(direction)
-  await form.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(form)
   await panel(page).getByLabel('Runway heading (°, 1–360)', { exact: true }).fill('')
   await panel(page).getByLabel('Wind direction reference', { exact: true }).selectOption('true')
 })

@@ -4,6 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
 import { importAndVerify } from './profile-import-helpers'
+import { saveRunwayInputs } from '../../runway-save'
+import { atRunwayForm } from './runway-page'
 
 const { Given, When, Then } = createBdd()
 const takeoff = (page: Page) => page.getByRole('region', { name: 'Takeoff corrected distances', exact: true })
@@ -147,9 +149,11 @@ Then('the corrected takeoff distances are marked as an estimate from the LBA adv
 })
 
 When('the pilot saves the standing water depth {string} cm', async ({ page }, depth: string) => {
-  await page.getByLabel('Depth (cm), optional', { exact: true }).fill(depth)
-  await page.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+  await atRunwayForm(page, async () => {
+    await page.getByLabel('Depth (cm), optional', { exact: true }).fill(depth)
+    await saveRunwayInputs(page)
+    await expect(page.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+  })
 })
 
 Then('the corrected takeoff distances apply the LBA standing water estimate for {string} cm', async ({ page }, depth: string) => {
@@ -165,16 +169,20 @@ Then('the corrected takeoff distances disclose the unapplied standing water corr
 })
 
 When('the pilot saves the snow type {string} and depth {string} cm', async ({ page }, snowType: string, depth: string) => {
-  await page.getByLabel('Snow type', { exact: true }).selectOption({ label: snowType })
-  await page.getByLabel('Depth (cm), optional', { exact: true }).fill(depth)
-  await page.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+  await atRunwayForm(page, async () => {
+    await page.getByLabel('Snow type', { exact: true }).selectOption({ label: snowType })
+    await page.getByLabel('Depth (cm), optional', { exact: true }).fill(depth)
+    await saveRunwayInputs(page)
+    await expect(page.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+  })
 })
 
 When('the pilot saves the damp grass confirmation', async ({ page }) => {
-  await page.getByLabel('Damp grass, no standing water', { exact: true }).check()
-  await page.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+  await atRunwayForm(page, async () => {
+    await page.getByLabel('Damp grass, no standing water', { exact: true }).check()
+    await saveRunwayInputs(page)
+    await expect(page.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+  })
 })
 
 Then('the corrected takeoff distances apply the LBA snow estimate for {string} cm', async ({ page }, depth: string) => {
@@ -212,7 +220,7 @@ Then('a reload restores the {string} snow type and depth {string} cm', async ({ 
 
 When('the pilot changes the saved surface condition to {string}', async ({ page }, condition: string) => {
   await page.getByLabel('Surface condition', { exact: true }).selectOption({ label: condition })
-  await page.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(page)
   await expect(page.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
 })
 

@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
+import { saveRunwayInputs } from '../../runway-save'
 
 const { Given, When, Then } = createBdd()
 
@@ -68,7 +69,7 @@ When('the pilot prepares mass, fuel and manual runway performance offline', asyn
   await runway.getByLabel('Field elevation', { exact: true }).fill('1000')
   await runway.getByLabel('Surface type', { exact: true }).selectOption('paved')
   await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')

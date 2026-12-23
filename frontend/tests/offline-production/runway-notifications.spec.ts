@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -52,7 +53,7 @@ test('current phase notifications and runway comparisons survive cached offline 
   await runway.getByLabel('Source reference', { exact: true }).fill('Synthetic AIP reference')
   await runway.getByLabel('Effective date').fill('2026-10-29')
   await runway.getByLabel('Expiry date').fill('2026-11-26')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   await runway.getByLabel('Check date').fill('2026-11-27')
   await expect(runway).toContainText('Expired according to the declared date')
   const recent = runway.getByRole('region', { name: 'Recently used airports' })
@@ -244,7 +245,7 @@ test('current phase notifications and runway comparisons survive cached offline 
   await runway.getByLabel('TORA — takeoff run available', { exact: true }).fill('100')
   await expect(lowFactor).toHaveCount(0)
   await runway.getByLabel('LDA — landing distance available', { exact: true }).fill('100')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   await expect(notes.locator('[data-notification="CRIT-PF-002"]')).toContainText('Takeoff:')
   await expect(notes.locator('[data-notification="CRIT-PF-002"]')).toContainText('Landing:')
   await notes.scrollIntoViewIfNeeded()

@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test'
 import process from 'node:process'
 import { createBdd } from 'playwright-bdd'
+import { atRunwayForm } from './runway-page'
+import { submitRunwayInputs } from '../../runway-save'
 
 const { Given, When, Then } = createBdd()
 const STORAGE_KEY = 'aerodash.performance.manual-runway.v1'
@@ -27,17 +29,20 @@ async function enter(page: Page, entry: Entry) {
   if (entry.condition) await form.getByLabel('Surface condition', { exact: true }).selectOption({ label: entry.condition })
 }
 async function save(page: Page) {
-  await panel(page).getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await submitRunwayInputs(panel(page))
 }
 When('the pilot saves zero magnetic variation for the runway', async ({ page }) => {
-  await panel(page).locator('#manual-runway-variation').fill('0')
-  await panel(page).locator('#manual-runway-variation-direction').selectOption('E')
-  await save(page)
+  await atRunwayForm(page, async () => {
+    await panel(page).locator('#manual-runway-variation').fill('0')
+    await panel(page).locator('#manual-runway-variation-direction').selectOption('E')
+    await save(page)
+  })
 })
 async function openPerformance(page: Page) {
   // Client-side navigation keeps working without network once the shell is loaded.
   await page.locator('nav a[href="/"]:visible').first().click()
-  await page.getByRole('main').getByRole('link', { name: /^Performance/ }).click()
+  // The runway is entered in Flight Preparation, next to its Takeoff & landing section; there is no separate runway form in Performance.
+  await page.getByRole('main').getByRole('link', { name: /^Mass & Balance/ }).click()
   await expect(page.getByRole('heading', { name: 'Manual runway', exact: true })).toBeVisible()
 }
 
@@ -82,9 +87,19 @@ Given('the browser holds {word} manual runway data', async ({ page }, kind: stri
 When('the pilot saves runway {string} {string} with TORA {string} {string}, LDA {string} {string}, elevation {string} {string} and surface {string} {string}',
   async ({ page }, aerodrome: string, designator: string, tora: string, toraUnit: string, lda: string, ldaUnit: string,
     elevation: string, elevationUnit: string, surfaceType: string, condition: string) => {
+    // The runway form is in Flight Preparation; from Performance, go there and come back.
+    const fromPerformance = new URL(page.url()).pathname === '/performance'
+    if (fromPerformance) {
+      await page.locator('nav a[href="/"]:visible').first().click()
+      await page.getByRole('main').getByRole('link', { name: /^Mass & Balance/ }).click()
+    }
     await enter(page, { aerodrome, designator, tora, toraUnit, lda, ldaUnit, elevation, elevationUnit, surfaceType, condition })
     await save(page)
     await expect(panel(page).getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+    if (fromPerformance) {
+      await page.locator('nav a[href="/"]:visible').first().click()
+      await page.getByRole('main').getByRole('link', { name: /^Performance/ }).click()
+    }
   })
 
 When('the pilot enters runway {string} {string} with TORA {string} {string}, LDA {string} {string}, elevation {string} {string} and surface {string} {string}',
@@ -119,13 +134,19 @@ When('the pilot saves an unlisted grass strip {string} runway {string} heading {
 When('the pilot saves the runway inputs', async ({ page }) => { await save(page) })
 
 When('the pilot changes the LDA to {string} {string}', async ({ page }, value: string, unit: string) => {
-  await panel(page).getByLabel('LDA unit', { exact: true }).selectOption(unit)
-  await panel(page).getByLabel('LDA — landing distance available', { exact: true }).fill(value)
+  await atRunwayForm(page, async () => {
+    await panel(page).getByLabel('LDA unit', { exact: true }).selectOption(unit)
+    await panel(page).getByLabel('LDA — landing distance available', { exact: true }).fill(value)
+    // An entry that stays valid is stored on its own after a pause; let it settle before leaving Flight Prep.
+    await submitRunwayInputs(panel(page))
+  })
 })
 
 When('the pilot reloads the app', async ({ page }) => {
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Manual runway', exact: true })).toBeVisible()
+  // The runway form is only on the Flight Prep page.
+  if (new URL(page.url()).pathname === '/mass-balance') await expect(page.getByRole('heading', { name: 'Manual runway', exact: true })).toBeVisible()
+  else await expect(page.locator('#main-content')).toBeVisible()
 })
 
 When('the pilot deletes all local data from Privacy', async ({ page }) => {
@@ -209,7 +230,7 @@ Then('the runway form is empty', async ({ page }) => {
 })
 
 Then('saving is refused because {string}', async ({ page, $testInfo }, message: string) => {
-  await expect(panel(page).getByRole('alert').filter({ hasText: 'Runway inputs not saved' })).toBeVisible()
+  await expect(panel(page).getByRole('alert').filter({ hasText: /Runway inputs (not saved|incomplete)/ })).toBeVisible()
   await expect(panel(page).locator('.field-error').filter({ hasText: message })).toBeVisible()
   expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBeNull()
   const path = $testInfo.outputPath(`manual-runway-refused-${page.viewportSize()!.width}.png`)

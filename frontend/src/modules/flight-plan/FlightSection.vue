@@ -13,7 +13,7 @@ const plan = useFlightPlanStore()
 const runways = useManualRunwayStore()
 if (!runways.loaded) runways.load()
 // Open while the form holds an entry that is not saved yet or an error; saved runways are read from the selectors above and stay out of the way.
-const runwayActive = computed(() => !!runways.storageError || runways.recentError || (hasManualRunwayDraftContent(runways.draft) && !runways.current))
+const runwayActive = computed(() => !!runways.storageError || runways.recentError || (hasManualRunwayDraftContent(runways.draft) && !runways.current && !runways.enteringLeg))
 
 const optionLabel = (record: ManualRunwayRecord) => `${aerodromeLabel(record)}${record.runway.airportName && record.runway.airportName !== record.runway.aerodrome ? ` (${record.runway.airportName})` : ''}`
 const keyOf = (record: ManualRunwayRecord | null) => record ? libraryKey(record.runway) : ''
@@ -24,6 +24,16 @@ function onSelect(leg: Leg, event: Event): void {
   if (leg === 'departure') { if (record) plan.selectDeparture(record) }
   else if (leg === 'destination') plan.selectDestination(record)
   else plan.selectAlternate(record)
+}
+
+function onEntered(leg: 'destination' | 'alternate', record: ManualRunwayRecord): void {
+  if (leg === 'destination') plan.selectDestination(record)
+  else plan.selectAlternate(record)
+}
+function newRunway(leg: 'destination' | 'alternate'): void {
+  if (!runways.startEntry(leg)) return
+  const fold = document.querySelector<HTMLDetailsElement>('details.runway-fold')
+  if (fold) { fold.open = true; fold.scrollIntoView?.({ block: 'start' }) }
 }
 
 const legs = computed(() => ([
@@ -53,7 +63,7 @@ const declared = (record: ManualRunwayRecord) => {
     </label>
     <label class="check"><input id="flight-local" v-model="plan.local" type="checkbox" /> Local flight: destination is the departure aerodrome</label>
     <p v-if="!plan.library.length" class="hint" data-testid="flight-library-empty">
-      No saved runway yet. Save one under Manual runway below; every saved runway becomes selectable here.
+      No runway yet. Enter one under Manual runway below; it is used at once and added to the library.
     </p>
     <div class="legs">
       <section v-for="item in legs" :key="item.leg" class="leg" :aria-label="item.title" :data-testid="`flight-leg-${item.leg}`">
@@ -64,6 +74,7 @@ const declared = (record: ManualRunwayRecord) => {
             <option v-for="record in plan.library" :key="keyOf(record)" :value="keyOf(record)">{{ optionLabel(record) }}</option>
           </select>
         </label>
+        <button v-if="item.leg !== 'departure'" type="button" class="secondary" :data-testid="`flight-new-${item.leg}`" @click="newRunway(item.leg)">New aerodrome/runway</button>
         <p v-if="item.missing" role="alert">The selected runway is no longer saved. Select another or save it again.</p>
         <template v-if="item.record && item.summary">
           <p class="declared">{{ declared(item.record) }}</p>
@@ -74,8 +85,8 @@ const declared = (record: ManualRunwayRecord) => {
         </template>
       </section>
     </div>
-    <AdvancedSection v-if="runways.loaded" class="runway-fold" summary="Manual runway" stack :active="runwayActive" :start-open="!plan.library.length">
-      <ManualRunwayPanel compact />
+    <AdvancedSection v-if="runways.loaded" class="runway-fold" summary="Manual runway" stack :active="runwayActive || !!runways.enteringLeg" :start-open="!plan.library.length">
+      <ManualRunwayPanel compact @entered="onEntered" />
     </AdvancedSection>
     <p class="hint">Temperature, QNH and wind are entered once per aerodrome under Conditions. Elevation, heading and distances come from the saved runway.</p>
   </div>
@@ -89,6 +100,7 @@ h3 { margin: 0; }
 p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
 .field { display: grid; gap: .25rem; }
 .field select, .field input { min-height: 44px; max-width: 100%; box-sizing: border-box; }
+.leg > button { min-height: 44px; justify-self: start; max-width: 100%; }
 .check { display: flex; gap: .5rem; align-items: center; min-height: 44px; }
 .check input { width: 44px; height: 44px; flex: none; margin: 0; }
 .derived { display: grid; gap: .5rem; margin: 0; }

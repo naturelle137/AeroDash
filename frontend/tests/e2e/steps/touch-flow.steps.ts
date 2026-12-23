@@ -43,7 +43,7 @@ When('the pilot opens the Weather screen', async ({ page }) => {
 When('the pilot opens the Performance screen', async ({ page }) => {
   // The mobile bottom navigation does not list Performance, so the route is opened directly.
   await page.goto('/performance')
-  await expect(page.getByRole('heading', { name: 'Manual runway', exact: true })).toBeVisible()
+  await expect(page.locator('main.performance-view')).toBeVisible()
 })
 
 When('I switch pressure altitude methods using their labels and keyboard', async ({ page }) => {
@@ -223,11 +223,14 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
 })
 
 Then('runway actions accept touch or keyboard activation', async ({ page }) => {
+  // The runway form is in Flight Preparation, and a complete entry is stored without a save button.
+  if (new URL(page.url()).pathname !== '/mass-balance') await page.goto('/mass-balance')
   const lda = page.getByLabel('LDA — landing distance available', { exact: true })
   const saved = page.getByRole('region', { name: 'Saved manual runway', exact: true })
   const touch = await page.evaluate(() => navigator.maxTouchPoints > 0)
-  for (const name of ['Discard changes', 'Save runway inputs', 'Clear runway inputs']) {
-    await lda.fill('800')
+  for (const name of ['Discard changes', 'Clear runway inputs']) {
+    // An incomplete entry stays an unsaved change that can be discarded.
+    await lda.fill(name === 'Discard changes' ? '' : '800')
     const button = page.getByRole('button', { name, exact: true })
     if (touch) await button.tap()
     else {
@@ -235,7 +238,8 @@ Then('runway actions accept touch or keyboard activation', async ({ page }) => {
       await button.press('Enter')
     }
     if (name === 'Discard changes') await expect(lda).toHaveValue('1800')
-    if (name === 'Save runway inputs') await expect(saved).toContainText('800 ft')
     if (name === 'Clear runway inputs') await expect(saved).toHaveCount(0)
   }
+  await page.getByLabel('LDA — landing distance available', { exact: true }).fill('800')
+  await expect(page.getByRole('button', { name: 'Save runway inputs', exact: true })).toHaveCount(0)
 })

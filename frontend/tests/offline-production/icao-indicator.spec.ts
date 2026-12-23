@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -32,14 +33,13 @@ test('a validated ICAO indicator is uppercased, saved, restored and matches the 
   const icao = runway.getByLabel('ICAO location indicator', { exact: true })
   await icao.fill('ed1f')
   await declare(runway)
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
   await expect(runway).toContainText('four-letter ICAO location indicator')
   await icao.fill('eddf')
   await expect(icao).toHaveValue('EDDF')
   await page.locator('#weather-icao').fill('EDDF')
   await page.getByRole('button', { name: 'Check METAR' }).click()
   await expect(runway.getByLabel('Surface condition', { exact: true })).toHaveValue('wet')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   await expect(page.getByRole('region', { name: 'Saved manual runway' })).toContainText('EDDF')
   await page.reload()
   await expect(runway.getByLabel('ICAO location indicator', { exact: true })).toHaveValue('EDDF')
@@ -54,7 +54,6 @@ test('a strip without an ICAO indicator needs a name and gets no automatic weath
   await runway.getByLabel('No ICAO indicator', { exact: true }).check()
   await expect(runway.getByLabel('ICAO location indicator', { exact: true })).toBeDisabled()
   await declare(runway)
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
   await expect(runway).toContainText('Enter the airport name')
   await runway.getByLabel('Airport name', { exact: true }).fill('EDDF')
   await page.locator('#weather-icao').fill('EDDF')
@@ -63,7 +62,7 @@ test('a strip without an ICAO indicator needs a name and gets no automatic weath
   await expect(runway.getByLabel('Surface condition', { exact: true })).toHaveValue('')
   await expect(runway).not.toContainText('suggested by METAR')
   await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   await page.reload()
   await expect(runway.getByLabel('No ICAO indicator', { exact: true })).toBeChecked()
   await expect(runway.getByLabel('Airport name', { exact: true })).toHaveValue('EDDF')

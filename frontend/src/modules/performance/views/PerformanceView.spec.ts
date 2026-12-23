@@ -1,11 +1,16 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
 import { beforeEach, expect, it, vi } from 'vitest'
+import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
 import { testPohAircraft } from '../../../../tests/fixtures/poh-aircraft'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import PerformanceView from './PerformanceView.vue'
 import { candidateProvenance } from '../services/correction-source-messages'
 import { CORRECTION_SOURCE_REGISTER } from '@/core/logic/performance.correction-sources'
+
+// The runway form lives in Flight Prep; the host places it beside the view so these tests keep driving the real store.
+const Host = defineComponent({ render: () => h('div', [h(PerformanceView), h(ManualRunwayPanel)]) })
 
 beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
 
@@ -38,7 +43,7 @@ it('formats supported ranges without rounding lookup boundaries', async () => {
   fleet.profiles = [profile]
   fleet.fleetLoadState = 'READY'
   vi.spyOn(fleet, 'loadAll').mockResolvedValue()
-  const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
+  const view = mount(Host, { global: { stubs: { RouterLink: true } } })
   await flushPromises()
   await view.get('select').setValue(profile.id)
   expect(view.get('.bounds caption').text()).toBe('All four tables')
@@ -71,7 +76,7 @@ function mountWith(profile = testPohAircraft()) {
   fleet.profiles = [profile]
   fleet.fleetLoadState = 'READY'
   vi.spyOn(fleet, 'loadAll').mockResolvedValue()
-  const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
+  const view = mount(Host, { global: { stubs: { RouterLink: true } } })
   return { view, select: async () => { await flushPromises(); await view.get('select').setValue(profile.id) } }
 }
 
@@ -104,7 +109,7 @@ it('uses persisted profiles and immediately clears results on numeric, selection
   fleet.profiles = [testPohAircraft(), { ...testPohAircraft(), id: '00000000-0000-4000-a000-000000000429', status: 'draft' }]
   fleet.fleetLoadState = 'READY'
   vi.spyOn(fleet, 'loadAll').mockResolvedValue()
-  const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
+  const view = mount(Host, { global: { stubs: { RouterLink: true } } })
   await flushPromises()
   await view.get('select').setValue(fleet.profiles[0]!.id)
   await fillLookup(view, '900', '1000', '10')
@@ -128,7 +133,7 @@ it('reports storage error with retry and blocks computation', async () => {
   fleet.fleetLoadState = 'ERROR'
   fleet.fleetLoadError = 'Test read failure'
   vi.spyOn(fleet, 'loadAll').mockResolvedValue()
-  const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
+  const view = mount(Host, { global: { stubs: { RouterLink: true } } })
   await flushPromises()
   expect(view.get('[role="alert"]').text()).toContain('Test read failure')
   expect(view.find('form[aria-label="Performance lookup conditions"] button[type="submit"]').exists()).toBe(false)
@@ -141,7 +146,7 @@ it('clears results on source-unit and provenance edits and visibly blocks invali
   fleet.profiles = [testPohAircraft()]
   fleet.fleetLoadState = 'READY'
   vi.spyOn(fleet, 'loadAll').mockResolvedValue()
-  const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
+  const view = mount(Host, { global: { stubs: { RouterLink: true } } })
   await flushPromises()
   await view.get('select').setValue(fleet.profiles[0]!.id)
   await fillLookup(view, '900', '1000', '10')
@@ -163,7 +168,7 @@ it('composes the manual runway panel without letting runway entry create raw dis
   fleet.profiles = [testPohAircraft()]
   fleet.fleetLoadState = 'READY'
   vi.spyOn(fleet, 'loadAll').mockResolvedValue()
-  const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
+  const view = mount(Host, { global: { stubs: { RouterLink: true } } })
   await flushPromises()
   const panel = view.get('form[aria-labelledby="manual-runway-heading"]')
   for (const [selector, value] of [
@@ -188,7 +193,7 @@ async function mountReady() {
   fleet.profiles = [testPohAircraft()]
   fleet.fleetLoadState = 'READY'
   vi.spyOn(fleet, 'loadAll').mockResolvedValue()
-  const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
+  const view = mount(Host, { global: { stubs: { RouterLink: true } } })
   await flushPromises()
   await view.get('select').setValue(fleet.profiles[0]!.id)
   await field(view, 'Mass (kg)').setValue('900')
@@ -378,7 +383,10 @@ it('assesses correction sources on request and clears the assessment when any ba
   await field(view, 'Mass (kg)').setValue('900')
   expect(assessment(view).exists()).toBe(false)
   await assessButton(view).trigger('click')
-  await view.get('#manual-runway-icao').setValue('TEST')
+  // Another view of the same store, as Flight Prep is: a runway edit there changes the basis.
+  const runwayForm = mount(ManualRunwayPanel)
+  await runwayForm.get('#manual-runway-icao').setValue('TEST')
+  await flushPromises()
   expect(assessment(view).exists()).toBe(false)
   await assessButton(view).trigger('click')
   fleet.profiles = [{ ...tecnamLike, registration: 'D-TESU' }]
@@ -398,7 +406,7 @@ it('marks missing candidate provenance without inventing it', async () => {
     fleet.profiles = [testPohAircraft()]
     fleet.fleetLoadState = 'READY'
     vi.spyOn(fleet, 'loadAll').mockResolvedValue()
-    const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
+    const view = mount(Host, { global: { stubs: { RouterLink: true } } })
     await flushPromises()
     await view.get('#performance-aircraft').setValue(fleet.profiles[0]!.id)
     await assessButton(view).trigger('click')
@@ -416,7 +424,7 @@ it('refuses source assessment for a Draft or a profile without complete base tab
   fleet.profiles = [{ ...testPohAircraft(), performanceProfiles: [] }, { ...testPohAircraft(), id: '00000000-0000-4000-a000-000000000429', status: 'draft' }]
   fleet.fleetLoadState = 'READY'
   vi.spyOn(fleet, 'loadAll').mockResolvedValue()
-  const view = mount(PerformanceView, { global: { stubs: { RouterLink: true } } })
+  const view = mount(Host, { global: { stubs: { RouterLink: true } } })
   await flushPromises()
   await view.get('#performance-aircraft').setValue(fleet.profiles[0]!.id)
   await assessButton(view).trigger('click')

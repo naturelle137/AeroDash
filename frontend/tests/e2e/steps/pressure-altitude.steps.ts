@@ -9,6 +9,11 @@ const radio = (page: Page, name: string) => page.getByRole('radio', { name, exac
 
 
 When('the pilot sets mass {string} kg and temperature {string} °C for the Test profile', async ({ page }, mass: string, temperature: string) => {
+  // The runway was entered in Flight Preparation; the profile and tables are on the Performance page.
+  if (new URL(page.url()).pathname !== '/performance') {
+    await page.locator('nav a[href="/"]:visible').first().click()
+    await page.getByRole('main').getByRole('link', { name: /^Performance/ }).click()
+  }
   const select = page.getByLabel('Aircraft profile', { exact: true })
   const id = await select.locator('option').nth(1).getAttribute('value')
   await select.selectOption(id!)

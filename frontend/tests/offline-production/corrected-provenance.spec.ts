@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -34,7 +35,7 @@ for (const phase of ['TakeoffRoll', 'TakeoffDistance50ft'] as const) {
     await runway.getByLabel('Field elevation', { exact: true }).fill('100')
     await runway.getByLabel('Surface type', { exact: true }).selectOption('paved')
     await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-    await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+    await saveRunwayInputs(runway)
     await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
     await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
     await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
@@ -93,7 +94,7 @@ test('FSM corrections retain extrapolated and estimated provenance in the briefi
   for (const [label, value] of [['ICAO location indicator', 'TEST'], ['Runway designator', '18'], ['TORA — takeoff run available', '100'], ['TODA — takeoff distance available (optional)', '5000'], ['LDA — landing distance available', '900'], ['Field elevation', '100']]) await runway.getByLabel(label!, { exact: true }).fill(value!)
   await runway.getByLabel('Surface type', { exact: true }).selectOption('paved')
   await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await perf.getByLabel('Pressure altitude', { exact: true }).fill('2100')
   await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
@@ -155,7 +156,7 @@ for (const width of [1440, 390]) {
     await runway.getByLabel('Field elevation', { exact: true }).fill('100')
     await runway.getByLabel('Surface type', { exact: true }).selectOption('paved')
     await runway.getByLabel('Surface condition', { exact: true }).selectOption('wet')
-    await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+    await saveRunwayInputs(runway)
     await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
     await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
     await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')

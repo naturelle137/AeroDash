@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
@@ -34,6 +34,7 @@ import { loadAirportSources, saveAirportSources } from '../services/airport-sour
 const props = defineProps<{ compact?: boolean }>()
 
 const runway = useManualRunwayStore()
+const emit = defineEmits<{ entered: [leg: 'destination' | 'alternate', record: NonNullable<ReturnType<typeof runway.saveEntry>>] }>()
 const recentStatus = ref('all')
 const recentDate = ref('selected')
 const recentSearch = ref('')
@@ -133,6 +134,39 @@ function describedBy(field: ManualRunwayField): string | undefined {
   return error(field) ? `manual-runway-${field}-error` : undefined
 }
 
+// Flight Prep has no save step: a complete, valid declaration is stored after a short pause in typing, which also puts it into the library.
+// An incomplete one reports its missing values at the fields once the pilot has started typing.
+const AUTO_SAVE_DELAY_MS = 600
+let autoSaveTimer: ReturnType<typeof setTimeout> | undefined
+let pendingSave: (() => void) | null = null
+function flushAutoSave(): void {
+  clearTimeout(autoSaveTimer)
+  const run = pendingSave
+  pendingSave = null
+  run?.()
+}
+if (props.compact) {
+  watch(() => JSON.stringify(runway.draft), () => {
+    clearTimeout(autoSaveTimer)
+    pendingSave = null
+    if (!hasManualRunwayDraftContent(runway.draft)) { runway.showErrors = false; return }
+    runway.showErrors = true
+    if (runway.editingLibrary || runway.validation.status !== 'valid') return
+    if (runway.enteringLeg) {
+      pendingSave = () => {
+        const leg = runway.enteringLeg
+        const record = leg ? runway.saveEntry() : null
+        if (leg && record) emit('entered', leg, record)
+      }
+    } else if (!runway.current) {
+      pendingSave = () => { if (!runway.current && runway.validation.status === 'valid') runway.save() }
+    } else return
+    autoSaveTimer = setTimeout(flushAutoSave, AUTO_SAVE_DELAY_MS)
+  }, { flush: 'sync' })
+  // Leaving Flight Prep right after typing must not lose the entry.
+  onScopeDispose(flushAutoSave)
+}
+
 // Synchronous local storage: restore before first render so no empty form flashes.
 if (!runway.loaded) runway.load()
 </script>
@@ -141,6 +175,7 @@ if (!runway.loaded) runway.load()
   <form class="panel manual-runway" novalidate aria-labelledby="manual-runway-heading" @submit.prevent="runway.save()">
     <h2 id="manual-runway-heading">Manual runway</h2>
     <p v-if="runway.editingLibrary" role="status">Editing saved runway {{ runway.editingLibrary.runway.aerodrome }} {{ runway.editingLibrary.runway.designator }}. The departure remains unchanged. <button type="button" @click="runway.cancelLibraryEdit()">Cancel runway edit</button></p>
+    <p v-if="runway.enteringLeg" role="status">New aerodrome and runway for the {{ runway.enteringLeg }}; the departure stays unchanged. <button type="button" @click="runway.cancelEntry()">Cancel new runway</button></p>
     <p class="provenance"><strong>User-entered — not validated against airport data.</strong></p>
     <InputHelp :label="infoTerm('runwaySource').label">{{ infoTerm('runwaySource').explanation }}</InputHelp>
     <p v-if="runway.storageError" role="alert" class="storage-error">{{ runway.storageError }}</p>
@@ -494,7 +529,7 @@ if (!runway.loaded) runway.load()
     </fieldset>
     </AdvancedSection>
 
-    <p v-if="runway.showErrors && errorCount" role="alert">Runway inputs not saved: correct {{ errorCount }}
+    <p v-if="runway.showErrors && errorCount" role="alert">Runway inputs {{ props.compact ? 'incomplete' : 'not saved' }}: correct {{ errorCount }}
       {{ errorCount === 1 ? 'field' : 'fields' }}.</p>
     <div v-if="draftCheck || draftDateError" aria-label="Date check before saving">
       <p v-if="draftDateError">Date check unavailable: {{ draftDateError }}</p>
@@ -505,7 +540,7 @@ if (!runway.loaded) runway.load()
       </template>
     </div>
     <div class="actions">
-      <button type="submit">Save runway inputs</button>
+      <button v-if="!props.compact || runway.editingLibrary" type="submit">Save runway inputs</button>
       <button v-if="runway.hasUnsavedChanges" type="button" @click="runway.revert()">Discard changes</button>
       <button v-if="!runway.editingLibrary" type="button" class="secondary" @click="runway.clear()">Clear runway inputs</button>
     </div>
