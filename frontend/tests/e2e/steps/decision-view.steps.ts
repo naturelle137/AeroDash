@@ -59,3 +59,15 @@ Then('the decision view evidence is captured as {string}', async ({ page, $testI
   await view(page).screenshot({ path })
   await $testInfo.attach(`decision-view-${name}`, { path, contentType: 'image/png' })
 })
+
+Then('the decision view names the runway assumptions {string} and {string}', async ({ page }, first: string, second: string) => {
+  const block = view(page).getByTestId('decision-block-runway')
+  await expect(block).toContainText(first)
+  await expect(block).toContainText(second)
+})
+
+Then('the briefing pack names the same runway assumptions', async ({ page }) => {
+  await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
+  const block = page.getByTestId('decision-view-print').getByTestId('decision-block-runway')
+  for (const text of ['Takeoff assumes headwind 10 kt', 'level', 'Landing assumes tailwind 3 kt', 'slope 1 % up']) await expect(block).toContainText(text)
+})

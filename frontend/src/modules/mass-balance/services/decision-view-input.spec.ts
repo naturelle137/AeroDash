@@ -175,3 +175,43 @@ describe('buildDecisionViewInput', () => {
     expect(block!.lda).toMatchObject({ status: 'missing' })
   })
 })
+
+describe('buildDecisionViewInput alternate landing', () => {
+  const alternate = (over: Partial<NonNullable<DecisionContext['alternate']>> = {}): NonNullable<DecisionContext['alternate']> => ({
+    place: 'ALTN 09', ldaM: 400, missing: null, massMissing: false, corrected: applied('landing'), caption: [], ...over,
+  })
+  const group = (over: Partial<DecisionContext> = {}) => buildDecisionViewInput(context({ alternate: alternate(), ...over })).runways[1]!
+
+  it('adds no group without an alternate', () => {
+    expect(buildDecisionViewInput(context()).runways).toHaveLength(1)
+    expect(buildDecisionViewInput(context({ alternate: null })).runways).toHaveLength(1)
+  })
+  it('adds a landing-only group compared with the alternate LDA', () => {
+    expect(group()).toMatchObject({
+      id: 'alternate-landing', title: 'Alternate · landing: ALTN 09', landingOnly: true,
+      landingDistance: { status: 'ok', distanceM: 480 }, landingRoll: { status: 'ok', distanceM: 300 }, lda: { status: 'ok', distanceM: 400 },
+    })
+  })
+  it('keeps the destination landing mass for the MLM row, lighter at the alternate', () => {
+    const input = buildDecisionViewInput(context({ limits: { mtomKg: 1000, mlmKg: 850 }, alternate: alternate() }))
+    expect(input.load.landing).toMatchObject({ status: 'ok', point: { massKg: 850 } })
+    expect(input.load.mlmKg).toBe(850)
+  })
+  it('names the alternate input that is missing', () => {
+    const missing = { label: 'alternate QNH', anchor: 'weather-alternate-qnh' }
+    expect(group({ alternate: alternate({ missing, corrected: null }) })).toMatchObject({ landingRoll: { status: 'missing', input: missing }, landingDistance: { status: 'missing', input: missing } })
+  })
+  it('names the alternate fuel while only the mass is missing', () => {
+    const missing = group({ alternate: alternate({ massMissing: true, corrected: null }) }).landingRoll
+    expect(missing).toEqual({ status: 'missing', input: { label: 'alternate fuel', anchor: 'flight-alternate' } })
+    const noTime = group({ alternate: alternate({ massMissing: true, corrected: null }), fuel: fuel({ alternate: { kg: null, minutes: null, entry: '' } }) }).landingRoll
+    expect(noTime).toMatchObject({ status: 'missing', input: { label: 'time to alternate', anchor: 'fe-alternate-time' } })
+  })
+  it('names the trip when the destination arrival is missing', () => {
+    expect(group({ alternate: alternate({ massMissing: true, corrected: null }), landingSource: { status: 'unavailable', reason: 'x' }, tripArrival: null }).landingRoll)
+      .toEqual({ status: 'missing', input: { label: 'trip duration', anchor: 'fe-trip' } })
+  })
+  it('names a missing alternate LDA', () => {
+    expect(group({ alternate: alternate({ ldaM: null }) }).lda).toMatchObject({ status: 'missing', input: { label: 'LDA of the alternate runway' } })
+  })
+})

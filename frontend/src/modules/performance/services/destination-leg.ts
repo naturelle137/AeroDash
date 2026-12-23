@@ -37,20 +37,20 @@ export function availableDistancesM(record: ManualRunwayRecord): AvailableDistan
 }
 
 /**
- * Landing inputs of a flight to another aerodrome: the destination's own saved runway, QNH,
+ * Landing inputs of a flight to another aerodrome (or of its planned alternate): the destination's own saved runway, QNH,
  * temperature and wind. A missing input is named, never taken from the departure.
  */
-export function resolveDestinationLeg(record: ManualRunwayRecord, weather: LegWeather): DestinationLeg {
+export function resolveDestinationLeg(record: ManualRunwayRecord, weather: LegWeather, name: 'destination' | 'alternate' = 'destination'): DestinationLeg {
   const place = legPlace(record)
   const { runway } = record
   const elevation = `${formatLocalised(runway.fieldElevation.value, { maximumFractionDigits: 20 })} ${runway.fieldElevation.unit}`
   const derivation = derivePressureAltitude({ qnh: weather.qnh.qnh, qnhUnit: weather.qnh.qnhUnit, elevation: String(runway.fieldElevation.value), elevationUnit: runway.fieldElevation.unit })
   const pressureAltitude: DestinationLeg['pressureAltitude'] = derivation.status === 'valid'
     ? { status: 'ready', ft: derivation.pressureAltitudeFt, basis: translate('perf.leg.paBasis', { pa: formatLocalised(derivation.displayPressureAltitudeFt), place, qnh: weather.qnh.qnh.trim(), qnhUnit: weather.qnh.qnhUnit, elevation }) }
-    : { status: 'missing', message: weather.qnh.qnh.trim() ? translate('perf.leg.qnhNotUsable', { place, error: localizeCoreText(Object.values(derivation.errors)[0] ?? translate('perf.leg.invalid')) }) : translate('perf.leg.enterQnh', { place }) }
+    : { status: 'missing', message: weather.qnh.qnh.trim() ? translate('perf.leg.qnhNotUsable', { place, error: localizeCoreText(Object.values(derivation.errors)[0] ?? translate('perf.leg.invalid')) }) : translate(name === 'destination' ? 'perf.leg.enterQnh' : 'perf.leg.enterQnhAlternate', { place }) }
   const entered = parseLookupNumber(weather.temperature)
   const temperature: DestinationLeg['temperature'] = entered === null
-    ? { status: 'missing', message: weather.temperature.trim() ? translate('perf.leg.tempNotUsable', { place }) : translate('perf.leg.enterTemp', { place }) }
+    ? { status: 'missing', message: weather.temperature.trim() ? translate('perf.leg.tempNotUsable', { place }) : translate(name === 'destination' ? 'perf.leg.enterTemp' : 'perf.leg.enterTempAlternate', { place }) }
     : { status: 'ready', c: temperatureC(entered, weather.temperatureUnit), text: `${weather.temperature.trim()} ${weather.temperatureUnit}` }
   const wind = correctionWindComponents({ ...weather.wind, runwayHeading: runway.heading === undefined ? '' : String(runway.heading), ...runwayWindReferences(runway), windReference: weather.windReference })
   return { record, place, pressureAltitude, temperature, wind }

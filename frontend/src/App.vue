@@ -659,6 +659,14 @@ const themeLabel = computed(() =>
   .about-link {
     padding: var(--space-2) var(--space-1);
   }
+  .settings-link__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* 320 px phones: the header holds logo, About, language, status and theme; trim its padding to keep it inside the viewport. */
@@ -679,14 +687,6 @@ const themeLabel = computed(() =>
   }
   .about-link {
     padding: var(--space-2) 2px;
-  }
-  .settings-link__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 }
 

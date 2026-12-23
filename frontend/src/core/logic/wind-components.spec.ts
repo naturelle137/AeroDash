@@ -21,7 +21,7 @@ describe('correction wind components', () => {
   it('converts differing stated references with the stored variation instead of bounding them', () => {
     // True wind 230 with 3 degrees east variation is 227 magnetic; runway 257 magnetic: 30 degrees off.
     const result = correctionWindComponents({ runwayHeading: '257', windDirection: '230', windSpeed: '12', unit: 'kt', runwayReference: 'magnetic', windReference: 'true', variation: '3', variationDirection: 'E' })
-    expect(result).toEqual({ status: 'valid', headwind: 10.3, crosswind: 6, bounded: false, bound: 0 })
+    expect(result).toEqual({ status: 'valid', headwind: 10.3, crosswind: 6, bounded: false, bound: 0, converted: { from: 'true', to: 'magnetic', variation: 3, direction: 'E' } })
     expect(correctionWindComponents({ runwayHeading: '257', windDirection: '230', windSpeed: '12', unit: 'kt', runwayReference: 'magnetic', windReference: 'true', variation: '3' })).toEqual({ status: 'missing-variation' })
   })
   it('gives the bet walk values with equal stated references and no variation', () => {
