@@ -15,6 +15,13 @@ describe('raw text detector', () => {
   })
 })
 
+describe('the Briefing Pack and its chart are covered', () => {
+  it('lists every component in modules/export and the CG chart', () => {
+    const exported = Object.keys(sources).filter((file) => file.startsWith('/src/modules/export/')).map((file) => file.replace('/src/', ''))
+    for (const file of [...exported, 'modules/mass-balance/components/CGEnvelopeChart.vue']) expect({ file, enforced: ENFORCED_COMPONENTS.includes(file) }).toEqual({ file, enforced: true })
+  })
+})
+
 describe('migrated components carry no raw UI text', () => {
   it('lists existing files', () => {
     for (const file of ENFORCED_COMPONENTS) expect({ file, found: typeof sources[`/src/${file}`] }).toEqual({ file, found: 'string' })

@@ -103,7 +103,7 @@ export function collectBlocks(root: Element): { blocks: PdfBlock[]; svgs: SVGSVG
   return { blocks, svgs }
 }
 
-export function buildPdf(blocks: PdfBlock[], images: Array<PdfImage | null>, title: string): Uint8Array {
+export function buildPdf(blocks: PdfBlock[], images: Array<PdfImage | null>, title: string, chartMissing = 'Loading envelope chart could not be embedded in this PDF; refer to the M&B results table.'): Uint8Array {
   const pages: string[][] = [[]]
   const used = new Set<number>()
   let y = PAGE_H - MARGIN
@@ -150,7 +150,7 @@ export function buildPdf(blocks: PdfBlock[], images: Array<PdfImage | null>, tit
     } else {
       const img = images[block.index]
       if (!img) {
-        const note = wrap('Loading envelope chart could not be embedded in this PDF; refer to the M&B results table.', 9.5, CONTENT_W)
+        const note = wrap(chartMissing, 9.5, CONTENT_W)
         ensure(note.length * 12.5)
         for (const l of note) { y -= 12.5; line(l, MARGIN, 9.5, true) }
         continue
@@ -263,8 +263,8 @@ export async function rasterizeSvg(svg: SVGSVGElement, scale = 2): Promise<PdfIm
 }
 
 // The chart is supplementary: if it cannot be rasterized the PDF still carries the tabular M&B data.
-export async function renderBriefingPdf(root: Element, title: string): Promise<Uint8Array> {
+export async function renderBriefingPdf(root: Element, title: string, chartMissing?: string): Promise<Uint8Array> {
   const { blocks, svgs } = collectBlocks(root)
   const images = await Promise.all(svgs.map(s => rasterizeSvg(s)))
-  return buildPdf(blocks, images, title)
+  return buildPdf(blocks, images, title, chartMissing)
 }

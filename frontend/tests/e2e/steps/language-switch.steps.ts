@@ -43,3 +43,50 @@ Then('no Flight Prep text is clipped', async ({ page }) => {
   )
   expect(clipped).toEqual([])
 })
+
+When('the pilot opens the Briefing Pack', async ({ page }) => {
+  await page.locator('.briefing-action button').click()
+  await expect(page.locator('.mb-print-sheet')).toBeVisible()
+})
+
+// Words that only the other language's pack uses in headings, row labels and result lines.
+const ENGLISH_PACK_WORDS = ['Flight Preparation Briefing Pack', 'Appendix', 'Applicable limit', 'Loading envelope chart', 'Generated:', 'Not entered', 'Source:']
+const GERMAN_PACK_WORDS = ['Briefing-Paket zur Flugvorbereitung', 'Anhang', 'Geltende Grenze', 'Beladungs-Hüllkurvendiagramm', 'Erstellt:']
+
+async function packText(page: import('@playwright/test').Page): Promise<string> {
+  // The legal disclaimer is bilingual by design.
+  return page.locator('.mb-print-sheet').evaluate((sheet) => {
+    const copy = sheet.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('[data-pdf-small], nav').forEach((node) => node.remove())
+    return copy.textContent ?? ''
+  })
+}
+
+Then('the Briefing Pack is shown in {word}', async ({ page }, language: string) => {
+  const text = await packText(page)
+  const [present, absent] = language === 'Deutsch' ? [GERMAN_PACK_WORDS, ENGLISH_PACK_WORDS] : [ENGLISH_PACK_WORDS.slice(0, 5), GERMAN_PACK_WORDS]
+  for (const word of present) expect(text).toContain(word)
+  for (const word of absent) expect(text).not.toContain(word)
+  // Decimal comma in German, decimal point in English, in the printed masses.
+  expect(text).toMatch(language === 'Deutsch' ? /\d,\d kg/ : /\d\.\d kg/)
+  expect(text).not.toMatch(language === 'Deutsch' ? /\d\.\d kg/ : /\d,\d kg/)
+})
+
+Then('the Briefing Pack chart is labelled in {word}', async ({ page }, language: string) => {
+  const chart = page.locator('figure.briefing-chart')
+  const axes = language === 'Deutsch' ? ['Schwerpunkt-Hebelarm (m)', 'Masse (kg)'] : ['CG Arm (m)', 'Mass (kg)']
+  await expect(chart.locator('.axis-label')).toHaveText(axes)
+  await expect(chart.locator('figcaption')).toContainText(language === 'Deutsch' ? 'Masse in kg; Schwerpunktarm in m' : 'Mass in kg; CG arm in m')
+})
+
+Then('the Briefing Pack evidence is captured for page one and the appendix', async ({ page }) => {
+  const shotDir = process.env.LANGUAGE_SHOTS
+  if (!shotDir) return
+  const width = page.viewportSize()?.width
+  const language = await page.locator('html').getAttribute('lang')
+  const sheet = page.locator('.mb-print-sheet')
+  await sheet.evaluate((el) => { el.parentElement!.scrollTop = 0 })
+  await page.screenshot({ path: `${shotDir}/briefing-page-one-${language}-${width}.png` })
+  await page.locator('.briefing-appendix').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await page.screenshot({ path: `${shotDir}/briefing-appendix-${language}-${width}.png` })
+})

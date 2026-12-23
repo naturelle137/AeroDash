@@ -15,7 +15,7 @@ import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind
 import { normalizeMassToKg, parseSourceUnit } from '@/core/logic/unit-normalization'
 import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { translate, useI18n } from '@/shared/i18n/translate'
+import { formatNumber, translate, useI18n } from '@/shared/i18n/translate'
 import { notificationText } from '@/shared/i18n/notification-text'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -1323,7 +1323,7 @@ const printSource = computed(() => {
   const windResult = correction.status === 'missing-variation' || (correction.status === 'valid' && correction.bounded)
     ? { status: 'invalid' as const, errors: { variation: 'Wind reference is uncertain; check magnetic variation.' } }
     : computeWindComponents(input)
-  const windSource = fallback ? `METAR ${fallback.station} via wxdecoder.com, observed ${fallback.time}` : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? 'Manual Weather entry; time unavailable' : entered.source === 'manual' ? 'Manual Performance entry; time unavailable' : 'Unavailable'
+  const windSource = fallback ? t('bp.src.metar', { station: fallback.station, time: fallback.time }) : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? t('bp.src.manualWeather') : entered.source === 'manual' ? t('bp.src.manualPerformance') : t('bp.unavailable')
   const temperature = performanceStep.temperatureResolved.value.value.trim()
   const qnh = performanceStep.pa.effectiveDraft.value
   const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'
@@ -1331,8 +1331,8 @@ const printSource = computed(() => {
   const step = performanceStep
   const runwayDates = { selected: runwayStore.assessmentDate, device: runwayStore.today }
   const operation = (name: 'takeoff' | 'landing') => ({
-    label: name === 'takeoff' ? 'Takeoff' : 'Landing',
-    wind: step.windDescription(name) === 'Not entered' ? 'Not entered for decision' : step.windDescription(name), slope: step.corrections[name].slope,
+    label: t(name === 'takeoff' ? 'perf.op.takeoff' : 'perf.op.landing'),
+    wind: step.windDescription(name) === t('perf.common.notEntered') ? t('bp.notEnteredForDecision') : step.windDescription(name), slope: step.corrections[name].slope,
   })
   // The alternate landing uses the derived component and the declared slope of its saved runway.
   const alternateOperation = () => {
@@ -1340,8 +1340,8 @@ const printSource = computed(() => {
     const wind = leg?.wind
     const slope = leg?.record.runway.slope
     return {
-      label: 'Landing',
-      wind: wind?.status === 'valid' ? `${wind.headwind >= 0 ? 'headwind' : 'tailwind'} ${Math.abs(wind.headwind)} kt; crosswind ${wind.crosswind} kt` : 'Not entered for decision',
+      label: t('perf.op.landing'),
+      wind: wind?.status === 'valid' ? t('bp.altWind', { direction: t(wind.headwind >= 0 ? 'bp.headwind' : 'bp.tailwind'), headwind: formatNumber(Math.abs(wind.headwind), { maximumFractionDigits: 20 }), crosswind: formatNumber(wind.crosswind, { maximumFractionDigits: 20 }) }) : t('bp.notEnteredForDecision'),
       slope: slope ? `${slope.direction === 'down' && slope.percent > 0 ? '-' : ''}${slope.percent}` : '',
     }
   }
@@ -1349,28 +1349,28 @@ const printSource = computed(() => {
   if (flightPlan.departure && !runwayStore.storageError) {
     aerodromes.push(aerodromeAppendix('Departure', flightPlan.departure, {
       temperature, temperatureUnit: step.temperatureResolved.value.unit, qnh, verified: weatherInputs.verified,
-      wind, windReference: windReference === 'not-stated' ? 'reference not stated' : windReference, source: [...new Set([windSource, step.temperatureProvenance.value, step.pa.qnhProvenance.value])].join('; '),
+      wind, windReference, source: [...new Set([windSource, step.temperatureProvenance.value, step.pa.qnhProvenance.value])].join('; '),
     }, flightPlan.local ? [operation('takeoff'), operation('landing')] : [operation('takeoff')], runwayDates))
   }
   if (!flightPlan.local && flightPlan.destination && step.destinationLeg.value) {
     aerodromes.push(aerodromeAppendix('Destination', flightPlan.destination, {
       temperature: destinationWeather.temperature, temperatureUnit: destinationWeather.temperatureUnit, qnh: destinationWeather.qnh, verified: destinationWeather.verified,
-      wind: destinationWeather.wind, windReference: destinationWeather.windFieldSource('windDirection') ? 'true' : 'reference not stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? 'Weather entered by pilot'))].join('; '),
+      wind: destinationWeather.wind, windReference: destinationWeather.windFieldSource('windDirection') ? 'true' : 'not-stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? t('bp.src.pilotWeather')))].join('; '),
     }, [operation('landing')], runwayDates))
   }
   if (flightPlan.alternate) {
     aerodromes.push(aerodromeAppendix('Alternate', flightPlan.alternate, {
       temperature: alternateWeather.temperature, temperatureUnit: alternateWeather.temperatureUnit, qnh: alternateWeather.qnh, verified: alternateWeather.verified,
-      wind: alternateWeather.wind, windReference: alternateWeather.windFieldSource('windDirection') ? 'true' : 'reference not stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => alternateWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? 'Weather entered by pilot'))].join('; '),
+      wind: alternateWeather.wind, windReference: alternateWeather.windFieldSource('windDirection') ? 'true' : 'not-stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => alternateWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? t('bp.src.pilotWeather')))].join('; '),
     }, [alternateOperation()], runwayDates))
   }
-  if (!flightPlan.departure || runwayStore.storageError) aerodromes.push({ title: 'Departure: runway unavailable', rows: [
-    { label: 'Temperature', value: temperature ? `${temperature} ${step.temperatureResolved.value.unit}` : 'Not entered' },
-    { label: 'QNH', value: qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}` : 'Not entered' },
-    { label: 'Wind', value: wind.windSpeed.trim() ? `${wind.windDirection ? `${wind.windDirection}°` : Number(wind.windSpeed.replace(',', '.')) === 0 ? 'Calm' : 'Direction not entered'} ${windReference === 'not-stated' ? 'reference not stated' : windReference}, ${wind.windSpeed} ${wind.unit}` : 'Not entered' },
-  ], source: `Select a saved departure runway. ${windSource}; ${step.temperatureProvenance.value}` })
-  if (!flightPlan.local && !flightPlan.destination) aerodromes.push({ title: 'Destination: runway unavailable', rows: [], source: 'Select a saved destination runway.' })
-  if (flightPlan.alternateRef && !flightPlan.alternate) aerodromes.push({ title: 'Alternate: runway unavailable', rows: [], source: 'Select a saved alternate runway.' })
+  if (!flightPlan.departure || runwayStore.storageError) aerodromes.push({ title: t('bp.ap.runwayUnavailable', { role: t('bp.role.departure') }), rows: [
+    { id: 'temperature', label: t('wx.field.Temperature'), value: temperature ? `${temperature} ${step.temperatureResolved.value.unit}` : t('bp.notEntered') },
+    { id: 'qnh', label: t('wx.field.QNH'), value: qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}` : t('bp.notEntered') },
+    { id: 'wind', label: t('bp.ap.row.wind'), value: wind.windSpeed.trim() ? `${wind.windDirection ? `${wind.windDirection}°` : Number(wind.windSpeed.replace(',', '.')) === 0 ? t('bp.ap.calm') : t('bp.ap.directionNotEntered')} ${t(windReference === 'true' ? 'bp.ref.true' : windReference === 'magnetic' ? 'bp.ref.magnetic' : 'bp.ref.notStated')}, ${wind.windSpeed} ${wind.unit}` : t('bp.notEntered') },
+  ], source: `${t('bp.src.selectRunway', { role: t('bp.role.departureLower') })} ${windSource}; ${step.temperatureProvenance.value}` })
+  if (!flightPlan.local && !flightPlan.destination) aerodromes.push({ title: t('bp.ap.runwayUnavailable', { role: t('bp.role.destination') }), rows: [], source: t('bp.src.selectRunway', { role: t('bp.role.destinationLower') }) })
+  if (flightPlan.alternateRef && !flightPlan.alternate) aerodromes.push({ title: t('bp.ap.runwayUnavailable', { role: t('bp.role.alternate') }), rows: [], source: t('bp.src.selectRunway', { role: t('bp.role.alternateLower') }) })
   const density = fuelPlanning.density.value
   const plan = fuelPlanning.plan.value
   const arrival = fuelPlanning.arrival.value
@@ -1385,23 +1385,23 @@ const printSource = computed(() => {
     alternate, arrival: arrival?.ok ? arrival.remainingFuelKg : null,
   })
   const correctionNotes = step.presentation.value.corrected.flatMap(item => item.status === 'applied' ? [
-    `${item.title}: ${item.notes.filter(note => /not applied|not credited|withheld|ESTIMATED|extrapolat|not validated by it|not conservative|pilot-entered/i.test(note)).join(' ')} Safety factor ${item.safetyFactor.split(' ')[0]}.`,
+    `${item.title}: ${item.notes.filter(note => /not applied|not credited|withheld|ESTIMATED|extrapolat|not validated by it|not conservative|pilot-entered|nicht angewendet|nicht angerechnet|zurückgehalten|GESCHÄTZT|extrapolier|nicht durch dieses bestätigt|nicht konservativ|vom Piloten eingegeben/i.test(note)).join(' ')} ${t('bp.safetyFactorLabel')} ${item.safetyFactor.split(' ')[0]}.`,
   ] : [])
   const appendix = { aerodromes, fuel: fuelDetail.rows, fuelNote: fuelDetail.note, correctionNotes,
     obstacleMethod: [flightPlan.departure, flightPlan.destination, flightPlan.alternate].some(record => record?.runway.obstacles?.length) ? OBSTACLE_METHOD : '',
-    pressureBasis: step.pa.effectiveMethod.value === 'direct' ? `Pressure altitude used: ${step.pa.direct.value || 'Not entered'} ${step.pa.directUnit.value}.` : '',
-    fuelMethod: fuelPlanning.method.value === 'duration' ? 'Consumption is assumed constant; reserve is pilot chosen.' : fuelPlanning.method.value === 'direct' ? 'Trip fuel is entered directly; no reserve is calculated.' : 'Choose a planning method.',
-    aircraftSource: [store.aircraft?.registration ?? 'Aircraft profile', ...new Set(step.presentation.value.corrected.filter(item => item.status === 'applied').map(item => item.source))].join(' · ') }
+    pressureBasis: step.pa.effectiveMethod.value === 'direct' ? t('bp.pressureUsed', { value: step.pa.direct.value || t('bp.notEntered'), unit: step.pa.directUnit.value }) : '',
+    fuelMethod: fuelPlanning.method.value === 'duration' ? t('bp.fuel.methodDuration') : fuelPlanning.method.value === 'direct' ? t('bp.fuel.methodDirect') : t('bp.fuel.methodNone'),
+    aircraftSource: [store.aircraft?.registration ?? t('bp.aircraftProfile'), ...new Set(step.presentation.value.corrected.filter(item => item.status === 'applied').map(item => item.source))].join(' · ') }
   return { ...mbSource.value, appendix, decision: decisionBlocks.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: windResult, gustSource },
     pilotEntries: pilotEntries.value,
     reports: { metar: weatherInputs.metarReport, taf: weatherInputs.tafReport },
     weather: [
-      { label: 'Temperature', value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit}${marker(performanceStep.temperatureResolved.value.source === 'weather' && !!weatherInputs.sourceOf('temperature') && weatherInputs.verified.temperature)}` : 'Unavailable', source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('retrieved') ? '' : 'Source time unavailable.'}` : 'Unavailable' },
-      { label: 'QNH', value: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}${marker(!performanceStep.pa.draft.qnh.trim() && !!weatherInputs.sourceOf('qnh') && weatherInputs.verified.qnh)}` : 'Unavailable or not used', source: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('retrieved') ? '' : 'Source time unavailable.'}` : 'Unavailable or not used' },
-      { label: 'Wind direction', value: wind.windSpeed.trim() ? wind.windDirection ? `${wind.windDirection}°${marker(copiedWind && !!weatherInputs.windFieldSource('windDirection') && weatherInputs.verified.windDirection)}` : Number(wind.windSpeed.replace(',', '.')) === 0 ? `Calm${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : 'Direction unavailable' : 'Unavailable', source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource(wind.windDirection ? 'windDirection' : 'windSpeed')) ? windSource : 'Manual entry; time unavailable' },
-      { label: 'Wind speed', value: wind.windSpeed.trim() ? `${wind.windSpeed} ${wind.unit}${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : 'Unavailable', source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource('windSpeed')) ? windSource : 'Manual entry; time unavailable' },
-      { label: 'Gust', value: wind.gustSpeed.trim() ? `${wind.gustSpeed} ${wind.unit}${marker(copiedWind && gustSource === 'retrieved' && weatherInputs.verified.gustSpeed)}` : 'Unavailable', source: wind.gustSpeed.trim() ? (gustSource === 'retrieved' ? `${windSource} (retrieved)` : 'Manual entry; time unavailable') : 'Unavailable' },
+      { label: t('wx.field.Temperature'), value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit}${marker(performanceStep.temperatureResolved.value.source === 'weather' && !!weatherInputs.sourceOf('temperature') && weatherInputs.verified.temperature)}` : t('bp.unavailable'), source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('retrieved') ? '' : t('bp.sourceTimeUnavailable')}` : t('bp.unavailable') },
+      { label: t('wx.field.QNH'), value: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}${marker(!performanceStep.pa.draft.qnh.trim() && !!weatherInputs.sourceOf('qnh') && weatherInputs.verified.qnh)}` : t('bp.unavailableOrUnused'), source: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('retrieved') ? '' : t('bp.sourceTimeUnavailable')}` : t('bp.unavailableOrUnused') },
+      { label: t('wx.field.WindDirection'), value: wind.windSpeed.trim() ? wind.windDirection ? `${wind.windDirection}°${marker(copiedWind && !!weatherInputs.windFieldSource('windDirection') && weatherInputs.verified.windDirection)}` : Number(wind.windSpeed.replace(',', '.')) === 0 ? `${t('bp.ap.calm')}${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : t('bp.directionUnavailable') : t('bp.unavailable'), source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource(wind.windDirection ? 'windDirection' : 'windSpeed')) ? windSource : t('bp.src.manualEntry') },
+      { label: t('wx.field.WindSpeed'), value: wind.windSpeed.trim() ? `${wind.windSpeed} ${wind.unit}${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : t('bp.unavailable'), source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource('windSpeed')) ? windSource : t('bp.src.manualEntry') },
+      { label: t('fpx.wind.gust'), value: wind.gustSpeed.trim() ? `${wind.gustSpeed} ${wind.unit}${marker(copiedWind && gustSource === 'retrieved' && weatherInputs.verified.gustSpeed)}` : t('bp.unavailable'), source: wind.gustSpeed.trim() ? (gustSource === 'retrieved' ? t('bp.src.retrieved', { source: windSource }) : t('bp.src.manualEntry')) : t('bp.unavailable') },
     ] }
 })
 
