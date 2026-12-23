@@ -8,9 +8,15 @@ import { weather } from './messages/weather'
 import { airport } from './messages/airport'
 import { notifications } from './messages/notifications'
 import { flightPrepExtras } from './messages/flight-prep-extras'
+import { aircraftWizard } from './messages/wizard'
+import { aircraftTables } from './messages/perftables'
+import { aircraftFleet } from './messages/fleet'
+import { mbPrint } from './messages/print'
+import { pages } from './messages/pages'
+import { syncArea } from './messages/sync'
 
 /** Every area's messages; keys are namespaced `area.name` and unique across areas. */
-export const AREAS = { shell, home, massBalance, massBalanceParts, performance, fuel, weather, airport, notifications, flightPrepExtras } as const
+export const AREAS = { shell, home, massBalance, massBalanceParts, performance, fuel, weather, airport, notifications, flightPrepExtras, aircraftWizard, aircraftTables, aircraftFleet, mbPrint, pages, syncArea } as const
 
 type AreaKeys<A> = A extends { en: infer E } ? keyof E & string : never
 

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import CGEnvelopeChart from '@/modules/mass-balance/components/CGEnvelopeChart.vue'
@@ -9,8 +11,21 @@ import { anchorLabel, type Annotation } from '@/modules/annotations/annotations'
 import DecisionView from '@/modules/mass-balance/components/DecisionView.vue'
 import { assembleMbPrint, canPrintMb, omitUnverifiedTags, unverifiedGate, type MbPrintSnapshot, type MbPrintSource } from './mb-print'
 
+const { t, n } = useI18n()
 const disclaimerContent = disclaimerBlocks()
 import { WIND_LIMITS_NOT_CHECKED_NOTE } from '@/core/logic/wind-limits'
+/** One decimal in the chosen language's number format; the sign is shown by the Headwind/Tailwind wording. */
+const tenths = (value: number) => n(Math.abs(value), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const POINT_LABELS: Record<string, MessageKey> = { Takeoff: 'bpk.point.takeoff', 'Zero fuel': 'bpk.point.zeroFuel', 'All usable fuel burned': 'bpk.point.tanksEmpty' }
+const pointLabel = (label: string) => POINT_LABELS[label] ? t(POINT_LABELS[label]) : label
+const SECTION_LABELS: Record<string, MessageKey> = {
+  Loading: 'bpk.section.loading', 'M&B results': 'bpk.section.results', 'Weighing reports': 'bpk.section.weighing', Envelope: 'bpk.section.envelope',
+  'Fuel plan': 'bpk.section.fuel', 'Energy plan': 'bpk.section.energy', 'Airport runway': 'bpk.section.runway', Weather: 'bpk.section.weather',
+  'Pilot entries': 'bpk.section.pilot', Performance: 'bpk.section.perf',
+}
+const sectionLabel = (section: string) => SECTION_LABELS[section] ? t(SECTION_LABELS[section]) : section
+const windRef = (reference: string | undefined) => reference === 'true' ? t('bpk.wind.refTrue') : reference === 'magnetic' ? t('bpk.wind.refMagnetic') : t('bpk.wind.refNotStated')
+const runwayRef = (reference: string | undefined) => reference === 'true' ? t('bpk.wind.runwayTrue') : reference === 'magnetic' ? t('bpk.wind.runwayMagnetic') : t('bpk.wind.runwayNotStated')
 const warningText = (text: string) => text.replace(/\b(?:WARN|CRIT|ERR|INFO)-[A-Z0-9]+-\d+\b(?:\s*[—·:]\s*|\s+|$)/g, '')
 const props = defineProps<{ source: MbPrintSource; readSource?: () => MbPrintSource; annotations?: Annotation[]; canMarkVerified?: boolean; markVerified?: () => string | null; review?: { label: string; approved: boolean } | null }>()
 // Read live dependencies even when the parent render has not flushed before native print.
@@ -114,7 +129,7 @@ async function downloadPdf(): Promise<void> {
   if (!sheet || !snapshot.value) return
   exporting.value = true
   try {
-    const bytes = await renderBriefingPdf(sheet, 'Flight Preparation Briefing Pack')
+    const bytes = await renderBriefingPdf(sheet, t('bpk.title'))
     // Inputs may change while the chart is rasterized; a stale snapshot must not be saved.
     if (key !== currentKey.value || !currentSnapshot.value) { invalidate(); return }
     const stamp = snapshot.value.generated.replace(/\D/g, '').slice(0, 12)
@@ -169,259 +184,259 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="briefing-action">
-    <button type="button" class="cta-btn" :disabled="!eligible" @click="open">Briefing Pack</button>
+    <button type="button" class="cta-btn" :disabled="!eligible" @click="open">{{ t('bpk.open') }}</button>
     <InfoPopover v-if="!eligible" term="briefingDisabled" />
   </div>
   <Teleport to="body">
     <div ref="printRoot" class="mb-print-root" :class="{ 'mb-print-root--open': opened }">
-      <section v-if="opened" role="dialog" aria-modal="true" aria-label="Briefing Pack preview" class="mb-print-sheet">
-        <nav class="mb-print-controls" aria-label="Print controls">
-          <button ref="closeButton" type="button" @click="close">Back to preparation</button>
-          <button type="button" :disabled="!currentSnapshot || !eligible" @click="print">Print Briefing Pack</button>
-          <button type="button" :disabled="!currentSnapshot || !eligible || exporting" @click="downloadPdf">Download PDF</button>
+      <section v-if="opened" role="dialog" aria-modal="true" :aria-label="t('bpk.previewAria')" class="mb-print-sheet">
+        <nav class="mb-print-controls" :aria-label="t('bpk.controlsAria')">
+          <button ref="closeButton" type="button" @click="close">{{ t('bpk.back') }}</button>
+          <button type="button" :disabled="!currentSnapshot || !eligible" @click="print">{{ t('bpk.print') }}</button>
+          <button type="button" :disabled="!currentSnapshot || !eligible || exporting" @click="downloadPdf">{{ t('bpk.pdf') }}</button>
           <InfoPopover term="briefingOutput" />
-          <button type="button" :disabled="!currentSnapshot || exporting" :aria-pressed="handover" @click="handover = !handover">{{ handover ? 'Remove handover label' : 'Prepare unapproved handover copy' }}</button>
+          <button type="button" :disabled="!currentSnapshot || exporting" :aria-pressed="handover" @click="handover = !handover">{{ handover ? t('bpk.handover.remove') : t('bpk.handover.add') }}</button>
           <InfoPopover term="briefingHandover" />
         </nav>
         <fieldset v-if="handover" class="mb-print-controls">
-          <legend>Handover names (optional, printed as unverified, not stored)</legend>
-          <label>Student name <input v-model.trim="studentName" type="text" maxlength="80" autocomplete="off"></label>
-          <label>Instructor name <input v-model.trim="instructorName" type="text" maxlength="80" autocomplete="off"></label>
-          <label>Handover note (optional, unverified, not stored) <textarea v-model.trim="handoverNote" maxlength="500"></textarea></label>
+          <legend>{{ t('bpk.handover.legend') }}</legend>
+          <label>{{ t('bpk.handover.student') }} <input v-model.trim="studentName" type="text" maxlength="80" autocomplete="off"></label>
+          <label>{{ t('bpk.handover.instructor') }} <input v-model.trim="instructorName" type="text" maxlength="80" autocomplete="off"></label>
+          <label>{{ t('bpk.handover.noteLabel') }} <textarea v-model.trim="handoverNote" maxlength="500"></textarea></label>
         </fieldset>
         <section v-if="gating && gate && !acknowledged" role="alertdialog" aria-modal="true" aria-labelledby="crit-ui-001-title" class="briefing-gate">
           <h2 id="crit-ui-001-title">{{ gate.notification.id }} · {{ gate.notification.message }}</h2>
-          <p>The Briefing Pack contains unverified data ({{ gate.status }}). {{ pendingAction === 'pdf' ? 'The PDF download' : 'Printing' }} proceeds only after acknowledgment; page one of the pack then states that it rests on unverified data and that the Pilot in Command is responsible. <InfoPopover term="briefingUnverified" /></p>
-          <ul aria-label="Unverified fields"><li v-for="field in gate.parameters" :key="field"><code>{{ field }}</code></li></ul>
-          <button type="button" :aria-expanded="reviewing" aria-controls="unverified-review" @click="reviewing = !reviewing">{{ reviewing ? 'Hide unverified data' : 'Review unverified data' }}</button>
-          <section v-if="reviewing" id="unverified-review" aria-label="Unverified data review">
-            <p>Reviewing does not acknowledge. {{ gate.items.length }} unverified value{{ gate.items.length === 1 ? '' : 's' }} in this preview:</p>
-            <table><thead><tr><th>Parameter</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
-              <tr v-for="(item, index) in gate.items" :key="index"><td>{{ item.section }} · {{ item.label }}</td><td>{{ item.value }}</td><td>{{ item.unit }}</td><td>{{ item.source }}</td></tr>
+          <p>{{ t(pendingAction === 'pdf' ? 'bpk.gate.introPdf' : 'bpk.gate.introPrint', { status: gate.status }) }} <InfoPopover term="briefingUnverified" /></p>
+          <ul :aria-label="t('bpk.gate.fieldsAria')"><li v-for="field in gate.parameters" :key="field"><code>{{ field }}</code></li></ul>
+          <button type="button" :aria-expanded="reviewing" aria-controls="unverified-review" @click="reviewing = !reviewing">{{ reviewing ? t('bpk.gate.hide') : t('bpk.gate.review') }}</button>
+          <section v-if="reviewing" id="unverified-review" :aria-label="t('bpk.gate.reviewAria')">
+            <p>{{ gate.items.length === 1 ? t('bpk.gate.countOne') : t('bpk.gate.countMany', { count: gate.items.length }) }}</p>
+            <table><thead><tr><th>{{ t('bpk.gate.colParameter') }}</th><th>{{ t('bpk.gate.colValue') }}</th><th>{{ t('bpk.gate.colUnit') }}</th><th>{{ t('bpk.gate.colSource') }}</th></tr></thead><tbody>
+              <tr v-for="(item, index) in gate.items" :key="index"><td>{{ sectionLabel(item.section) }} · {{ item.label }}</td><td>{{ item.value }}</td><td>{{ item.unit }}</td><td>{{ item.source }}</td></tr>
             </tbody></table>
           </section>
           <template v-if="canMarkVerified && markVerified && currentSnapshot?.runwayUnverified">
-            <p>The preview closes and must be reopened; nothing is acknowledged.</p>
-            <button type="button" @click="markAllVerified">Mark all as Verified</button>
+            <p>{{ t('bpk.gate.reopen') }}</p>
+            <button type="button" @click="markAllVerified">{{ t('bpk.gate.markAll') }}</button>
             <p v-if="markError" role="alert">{{ markError }}</p>
           </template>
-          <button type="button" @click="acknowledge">{{ pendingAction === 'pdf' ? 'Acknowledge unverified data and download PDF' : 'Acknowledge unverified data and print' }}</button>
-          <button type="button" @click="gating = false">Cancel</button>
+          <button type="button" @click="acknowledge">{{ pendingAction === 'pdf' ? t('bpk.gate.ackPdf') : t('bpk.gate.ackPrint') }}</button>
+          <button type="button" @click="gating = false">{{ t('bpk.gate.cancel') }}</button>
         </section>
         <section v-else-if="gating && currentSnapshot?.lowSafetyMargin && !lowFactorAcknowledged" role="alertdialog" aria-modal="true" aria-labelledby="crit-ui-002-title" class="briefing-gate">
-          <h2 id="crit-ui-002-title">CRITICAL CRIT-UI-002 · Low safety factor</h2>
+          <h2 id="crit-ui-002-title">{{ t('bpk.low.title') }}</h2>
           <p v-for="item in currentSnapshot.performance?.corrected.filter(item => item.status === 'applied' && item.safetyFactorWarning)" :key="item.operation">{{ item.title }}: {{ item.status === 'applied' ? item.safetyFactorWarning : '' }}</p>
-          <button type="button" @click="acknowledgeLowFactor">Continue with low safety factor</button>
-          <button type="button" @click="close">Return to preparation to revise</button>
+          <button type="button" @click="acknowledgeLowFactor">{{ t('bpk.low.continue') }}</button>
+          <button type="button" @click="close">{{ t('bpk.low.revise') }}</button>
         </section>
         <template v-if="page">
           <div data-pdf-large>
-          <h1>Flight Preparation Briefing Pack</h1>
-          <p v-if="review"><strong>Training review: {{ review.label }}</strong></p>
-          <p v-if="handover && !review?.approved"><strong>Student handover copy — UNAPPROVED. {{ review ? 'No valid instructor counter-signature is recorded for this plan.' : 'Instructor review and authenticated counter-signature are not recorded by AeroDash.' }}</strong></p>
+          <h1>{{ t('bpk.title') }}</h1>
+          <p v-if="review"><strong>{{ t('bpk.review', { label: review.label }) }}</strong></p>
+          <p v-if="handover && !review?.approved"><strong>{{ t('bpk.unapproved', { detail: review ? t('bpk.unapprovedReview') : t('bpk.unapprovedNoReview') }) }}</strong></p>
           <template v-if="handover">
-            <p>Prepared by (self-declared, unverified): {{ studentName || '________________' }}</p>
-            <p>Instructor review outside AeroDash (self-declared, unverified): {{ instructorName || '________________' }} · Date: ________ · Signature: ________________</p>
-            <p v-if="handoverNote">Handover note (self-declared, unverified): {{ handoverNote }}</p>
+            <p>{{ t('bpk.preparedBy', { name: studentName || '________________' }) }}</p>
+            <p>{{ t('bpk.instructorReview', { name: instructorName || '________________' }) }}</p>
+            <p v-if="handoverNote">{{ t('bpk.handoverNote', { note: handoverNote }) }}</p>
           </template>
           <p>{{ page.identity }} · {{ page.category }}</p>
-          <p>Generated: {{ page.generated }}</p>
-          <p v-if="page.lowSafetyMargin"><strong>Calculation based on low safety margin. Pilot in Command assumes full responsibility.</strong></p>
-          <p><strong>{{ gate ? 'Calculation based on unverified external data. Pilot in Command assumes full responsibility.' : 'Pilot in Command remains responsible for checking every value against the POH/AFM.' }}</strong></p>
+          <p>{{ t('bpk.generated', { when: page.generated }) }}</p>
+          <p v-if="page.lowSafetyMargin"><strong>{{ t('bpk.lowMargin') }}</strong></p>
+          <p><strong>{{ gate ? t('bpk.unverifiedResp') : t('bpk.verifyPoh') }}</strong></p>
           <DecisionView :blocks="page.decision" print />
           </div>
-          <h2 class="briefing-appendix">Appendix</h2>
+          <h2 class="briefing-appendix">{{ t('bpk.appendix') }}</h2>
           <template v-if="page.appendix">
-            <h2>Loading</h2>
+            <h2>{{ t('bpk.loading') }}</h2>
             <table><tbody><tr v-for="(row, index) in page.loading" :key="index"><th>{{ row.name }}</th><td>{{ row.quantity }}<span v-for="(note, n) in row.warnings" :key="n"> · {{ note.severity }}: {{ warningText(note.message) }}</span></td></tr></tbody></table>
-          <h2>M&amp;B results</h2>
-          <table><thead><tr><th>Endpoint</th><th>Mass</th><th>CG arm</th><th>Applicable limit</th></tr></thead><tbody>
-            <tr v-for="row in page.points" :key="row.label"><td>{{ row.label }}</td><td :class="{ 'briefing-warning': row.massWarnings.length, 'briefing-critical': row.massWarnings.some(n => n.severity === 'CRITICAL') }">{{ row.mass }}<p v-for="(note, n) in row.massWarnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td><td :class="{ 'briefing-warning': row.cgWarnings.length, 'briefing-critical': row.cgWarnings.some(n => n.severity === 'CRITICAL') }">{{ row.cg }}<p v-for="(note, n) in row.cgWarnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td><td>{{ row.limit }}</td></tr>
+          <h2>{{ t('bpk.mbResults') }}</h2>
+          <table><thead><tr><th>{{ t('bpk.col.endpoint') }}</th><th>{{ t('bpk.col.mass') }}</th><th>{{ t('bpk.col.cg') }}</th><th>{{ t('bpk.col.limit') }}</th></tr></thead><tbody>
+            <tr v-for="row in page.points" :key="row.label"><td>{{ pointLabel(row.label) }}</td><td :class="{ 'briefing-warning': row.massWarnings.length, 'briefing-critical': row.massWarnings.some(n => n.severity === 'CRITICAL') }">{{ row.mass }}<p v-for="(note, n) in row.massWarnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td><td :class="{ 'briefing-warning': row.cgWarnings.length, 'briefing-critical': row.cgWarnings.some(n => n.severity === 'CRITICAL') }">{{ row.cg }}<p v-for="(note, n) in row.cgWarnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td><td>{{ row.limit }}</td></tr>
           </tbody></table>
-          <section v-if="page.cgTrajectoryWarnings.length" aria-label="CG trajectory warnings">
-            <h3>CG trajectory warnings</h3>
+          <section v-if="page.cgTrajectoryWarnings.length" :aria-label="t('bpk.cgWarnAria')">
+            <h3>{{ t('bpk.cgWarnTitle') }}</h3>
             <p v-for="(note, index) in page.cgTrajectoryWarnings" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
           </section>
           <figure class="briefing-chart">
-            <h2>Loading envelope chart</h2>
+            <h2>{{ t('bpk.chart.title') }}</h2>
             <CGEnvelopeChart :result="page.chart.result" :trip-arrival="page.chart.tripArrival" :envelope="page.chart.envelope" :graph-type="page.graphType" :severity="page.chart.severity" print />
-            <figcaption>TOM: takeoff · ZFM: zero fuel · TE: tanks empty (all usable fuel burned). Mass in kg; {{ page.graphType === 'arm' ? 'CG arm in m' : 'moment in kg·m' }}{{ page.resultMarker }}. The line joins calculated burn points.</figcaption>
+            <figcaption>{{ t('bpk.chart.caption', { axis: page.graphType === 'arm' ? t('bpk.chart.axisArm') : t('bpk.chart.axisMoment'), marker: page.resultMarker }) }}</figcaption>
           </figure>
-            <p>Aircraft source: {{ page.appendix.aircraftSource }} · {{ page.status }}<template v-if="page.provenance?.revision"> · POH revision {{ page.provenance.revision }}</template></p>
-            <p>Mass and CG use the entered loading and aircraft envelope. Verify the values against the aircraft records.</p>
-            <section v-if="page.energy" aria-label="Estimated energy budget">
-              <h2>Energy</h2>
-              <p>For electric aircraft, electric energy use does not reduce mass. The manual budget assumes constant consumption and a pilot-chosen reserve; no regulatory reserve is assumed.</p>
+            <p>{{ t('bpk.aircraftSource', { source: page.appendix.aircraftSource }) }} · {{ page.status }}<template v-if="page.provenance?.revision"> · {{ t('bpk.pohRevision', { revision: page.provenance.revision }) }}</template></p>
+            <p>{{ t('bpk.verifyRecords') }}</p>
+            <section v-if="page.energy" :aria-label="t('bpk.energy.aria')">
+              <h2>{{ t('bpk.energy.titleShort') }}</h2>
+              <p>{{ t('bpk.energy.introShort') }}</p>
               <table><tbody><tr v-for="row in page.energy.rows" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
-              <p v-if="page.energy.reason">Energy budget unavailable: {{ page.energy.reason }}</p>
+              <p v-if="page.energy.reason">{{ t('bpk.energy.unavailable', { reason: page.energy.reason }) }}</p>
               <p v-if="page.energy.enduranceReason">{{ page.energy.enduranceReason }}</p>
               <p v-if="page.energy.reserveReason">{{ page.energy.reserveReason }}</p>
               <p v-if="page.energy.reserveWarning" class="briefing-warning">{{ warningText(page.energy.reserveWarning) }}</p>
               <p v-if="page.energy.warning" class="briefing-warning">{{ warningText(page.energy.warning) }}</p>
             </section>
-            <section v-else aria-label="Fuel appendix">
-              <h2>Fuel</h2>
+            <section v-else :aria-label="t('bpk.fuel.aria')">
+              <h2>{{ t('bpk.fuel.title') }}</h2>
               <table><tbody><tr v-for="row in page.appendix.fuel" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
 
               <p>{{ page.appendix.fuelMethod }}</p>
               <p v-if="page.fuelReason">{{ page.fuelReason }}</p>
               <p v-for="warning in [...new Set([...(page.fuel?.warnings ?? []), ...(page.fuel?.rows.flatMap(row => row.warnings ?? []) ?? [])])]" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
-              <p v-if="page.fuel?.sequence">Selected arrival CG burn sequence: {{ page.fuel.sequence }}</p>
-              <p v-if="page.fuel?.cgReason">Estimated arrival CG unavailable: {{ page.fuel.cgReason }}</p>
+              <p v-if="page.fuel?.sequence">{{ t('bpk.fuel.sequence', { sequence: page.fuel.sequence }) }}</p>
+              <p v-if="page.fuel?.cgReason">{{ t('bpk.fuel.cgUnavailable', { reason: page.fuel.cgReason }) }}</p>
             </section>
             <p v-if="page.appendix.fuelNote">{{ page.appendix.fuelNote }}</p>
             <section v-for="aerodrome in page.appendix.aerodromes" :key="aerodrome.title" :aria-label="aerodrome.title">
               <h2>{{ aerodrome.title }}</h2>
               <table><tbody><tr v-for="row in aerodrome.rows" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
-              <p>Source: {{ aerodrome.source }}</p>
+              <p>{{ t('bpk.source', { source: aerodrome.source }) }}</p>
             </section>
             <p v-if="page.appendix.pressureBasis">{{ page.appendix.pressureBasis }}</p>
             <p v-if="page.appendix.obstacleMethod">{{ page.appendix.obstacleMethod }}</p>
             <p v-for="warning in [...new Set(page.performance?.inputs.flatMap(row => row.warnings ?? []) ?? [])]" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
-            <p v-if="page.windLimitsNotChecked" class="briefing-warning">Wind limits: not checked — {{ page.windLimitsNotChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
-            <p v-if="page.wind?.result.reference.status === 'converted'">Manual wind direction converted from {{ page.wind.result.reference.from }} to {{ page.wind.result.reference.to }} with pilot-entered variation {{ page.wind.result.reference.variation }}° {{ page.wind.result.reference.direction }}.</p>
-            <p v-else-if="page.wind?.result.reference.status === 'unreconciled'" class="briefing-warning">Calculated with unreconciled references: the manual wind components may be wrong by the magnetic variation.</p>
-            <section v-if="page.wind && !page.appendix.aerodromes.some(a => a.rows.some(row => row.label.endsWith(' component') && !row.value.startsWith('Not entered')))" aria-label="Manual wind components">
-              <p>Advisory limit comparison. See Performance for the wind used in corrections.</p>
-              <p>{{ page.wind.result.headwind >= 0 ? 'Headwind' : 'Tailwind' }}: {{ Math.abs(page.wind.result.headwind).toFixed(1) }} {{ page.wind.result.unit }}{{ page.wind.also.headwind }}.</p>
-              <p>Crosswind: {{ Math.abs(page.wind.result.crosswind).toFixed(1) }} {{ page.wind.result.unit }}{{ page.wind.also.crosswind }}<template v-if="page.wind.result.crosswind"> from the {{ page.wind.result.crosswind > 0 ? 'right' : 'left' }}</template>.</p>
+            <p v-if="page.windLimitsNotChecked" class="briefing-warning">{{ t('bpk.wnc.line', { reason: page.windLimitsNotChecked, note: WIND_LIMITS_NOT_CHECKED_NOTE }) }}</p>
+            <p v-if="page.wind?.result.reference.status === 'converted'">{{ t('bpk.wind.convertedManual', { from: page.wind.result.reference.from, to: page.wind.result.reference.to, variation: page.wind.result.reference.variation, direction: page.wind.result.reference.direction }) }}</p>
+            <p v-else-if="page.wind?.result.reference.status === 'unreconciled'" class="briefing-warning">{{ t('bpk.wind.unreconciledShort') }}</p>
+            <section v-if="page.wind && !page.appendix.aerodromes.some(a => a.rows.some(row => row.label.endsWith(' component') && !row.value.startsWith('Not entered')))" :aria-label="t('bpk.wind.aria')">
+              <p>{{ t('bpk.wind.advisory') }}</p>
+              <p>{{ t(page.wind.result.headwind >= 0 ? 'bpk.wind.headwind' : 'bpk.wind.tailwind', { value: tenths(page.wind.result.headwind), unit: page.wind.result.unit, also: page.wind.also.headwind }) }}</p>
+              <p>{{ t('bpk.wind.crosswind', { value: tenths(page.wind.result.crosswind), unit: page.wind.result.unit, also: page.wind.also.crosswind, side: page.wind.result.crosswind ? ' ' + t(page.wind.result.crosswind > 0 ? 'bpk.wind.fromRight' : 'bpk.wind.fromLeft') : '' }) }}</p>
             </section>
-            <section v-if="page.wind?.notifications.length" aria-label="Manual wind advisories">
+            <section v-if="page.wind?.notifications.length" :aria-label="t('bpk.wind.advisoriesAria')">
               <p v-for="(note, index) in page.wind.notifications" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
             </section>
             <p v-for="note in page.appendix.correctionNotes" :key="note">{{ note }}</p>
-            <section v-if="page.performance?.notifications.length" aria-label="Performance notifications">
+            <section v-if="page.performance?.notifications.length" :aria-label="t('bpk.perf.notifAria')">
               <p v-for="note in page.performance.notifications" :key="note.id" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
             </section>
             <p v-if="page.performance?.extrapolation" class="briefing-warning">{{ warningText(page.performance.extrapolation.warning) }}</p>
             <p v-for="(note, index) in page.notifications" :key="index" class="briefing-warning">{{ warningText(note.message) }}</p>
-            <section v-if="annotations?.length" aria-label="Instructor notes">
-              <h2>Instructor notes</h2>
+            <section v-if="annotations?.length" :aria-label="t('bpk.notes.aria')">
+              <h2>{{ t('bpk.notes.title') }}</h2>
               <p v-for="n in annotations" :key="n.id">{{ anchorLabel(n.anchor) }} · {{ n.author }}: {{ n.text }}</p>
             </section>
           </template>
           <template v-else>
-          <h2>Current loading</h2>
-          <table><thead><tr><th>Station</th><th>Quantity</th></tr></thead><tbody>
+          <h2>{{ t('bpk.currentLoading') }}</h2>
+          <table><thead><tr><th>{{ t('bpk.col.station') }}</th><th>{{ t('bpk.col.quantity') }}</th></tr></thead><tbody>
             <tr v-for="(row, index) in page.loading" :key="index"><td>{{ row.name }}</td><td :class="{ 'briefing-warning': row.warnings.length }">{{ row.quantity }}<p v-for="(note, n) in row.warnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td></tr>
           </tbody></table>
-          <h2>M&amp;B results</h2>
-          <table><thead><tr><th>Endpoint</th><th>Mass</th><th>CG arm</th><th>Applicable limit</th></tr></thead><tbody>
-            <tr v-for="row in page.points" :key="row.label"><td>{{ row.label }}</td><td :class="{ 'briefing-warning': row.massWarnings.length, 'briefing-critical': row.massWarnings.some(n => n.severity === 'CRITICAL') }">{{ row.mass }}<p v-for="(note, n) in row.massWarnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td><td :class="{ 'briefing-warning': row.cgWarnings.length, 'briefing-critical': row.cgWarnings.some(n => n.severity === 'CRITICAL') }">{{ row.cg }}<p v-for="(note, n) in row.cgWarnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td><td>{{ row.limit }}</td></tr>
+          <h2>{{ t('bpk.mbResults') }}</h2>
+          <table><thead><tr><th>{{ t('bpk.col.endpoint') }}</th><th>{{ t('bpk.col.mass') }}</th><th>{{ t('bpk.col.cg') }}</th><th>{{ t('bpk.col.limit') }}</th></tr></thead><tbody>
+            <tr v-for="row in page.points" :key="row.label"><td>{{ pointLabel(row.label) }}</td><td :class="{ 'briefing-warning': row.massWarnings.length, 'briefing-critical': row.massWarnings.some(n => n.severity === 'CRITICAL') }">{{ row.mass }}<p v-for="(note, n) in row.massWarnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td><td :class="{ 'briefing-warning': row.cgWarnings.length, 'briefing-critical': row.cgWarnings.some(n => n.severity === 'CRITICAL') }">{{ row.cg }}<p v-for="(note, n) in row.cgWarnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td><td>{{ row.limit }}</td></tr>
           </tbody></table>
-          <section v-if="page.cgTrajectoryWarnings.length" aria-label="CG trajectory warnings">
-            <h3>CG trajectory warnings</h3>
+          <section v-if="page.cgTrajectoryWarnings.length" :aria-label="t('bpk.cgWarnAria')">
+            <h3>{{ t('bpk.cgWarnTitle') }}</h3>
             <p v-for="(note, index) in page.cgTrajectoryWarnings" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
           </section>
           <figure class="briefing-chart">
-            <h2>Loading envelope chart</h2>
+            <h2>{{ t('bpk.chart.title') }}</h2>
             <CGEnvelopeChart :result="page.chart.result" :trip-arrival="page.chart.tripArrival" :envelope="page.chart.envelope" :graph-type="page.graphType" :severity="page.chart.severity" print />
-            <figcaption>TOM: takeoff · ZFM: zero fuel · TE: tanks empty (all usable fuel burned). Mass in kg; {{ page.graphType === 'arm' ? 'CG arm in m' : 'moment in kg·m' }}{{ page.resultMarker }}. The line joins calculated burn points.</figcaption>
+            <figcaption>{{ t('bpk.chart.caption', { axis: page.graphType === 'arm' ? t('bpk.chart.axisArm') : t('bpk.chart.axisMoment'), marker: page.resultMarker }) }}</figcaption>
           </figure>
-          <section v-if="page.notifications.length" aria-label="Current M&B notifications">
-            <h2>Current M&amp;B notifications</h2>
+          <section v-if="page.notifications.length" :aria-label="t('bpk.mbNotifAria')">
+            <h2>{{ t('bpk.mbNotifTitle') }}</h2>
             <ul><li v-for="(note, index) in page.notifications" :key="index"><strong>{{ note.severity }} · {{ note.context ?? 'MassBalance' }}</strong>: {{ warningText(note.message) }}</li></ul>
           </section>
-          <section v-if="annotations?.length" aria-label="Instructor notes">
-            <h2>Instructor notes (advisory; not system notifications)</h2>
-            <ul><li v-for="n in annotations" :key="n.id"><strong>Instructor note on {{ anchorLabel(n.anchor) }}</strong> · {{ n.author }} (self-declared, unverified): {{ n.text }}</li></ul>
-            <p>Instructor notes do not clear, replace or change any warning above.</p>
+          <section v-if="annotations?.length" :aria-label="t('bpk.notes.aria')">
+            <h2>{{ t('bpk.notes.titleLong') }}</h2>
+            <ul><li v-for="n in annotations" :key="n.id">{{ t('bpk.notes.item', { anchor: anchorLabel(n.anchor), author: n.author, text: n.text }) }}</li></ul>
+            <p>{{ t('bpk.notes.noEffect') }}</p>
           </section>
-          <section v-if="page.energy" aria-label="Estimated energy budget">
-            <h2>Estimated energy budget</h2>
-            <p>Manual estimate assumes constant pilot-entered consumption. Verify against the aircraft POH/AFM; this does not determine flight suitability. The pilot-added reserve is separate from the aircraft profile reserve floor; no regulatory reserve is assumed. Battery use does not change aircraft mass.</p>
-            <p v-if="page.energy.enduranceReason">Endurance estimate unavailable: {{ page.energy.enduranceReason }}</p>
-            <p v-if="page.energy.reason">Energy budget unavailable: {{ page.energy.reason }}</p>
-            <p v-if="page.energy.reserveReason">Added reserve budget unavailable: {{ page.energy.reserveReason }}</p>
+          <section v-if="page.energy" :aria-label="t('bpk.energy.aria')">
+            <h2>{{ t('bpk.energy.title') }}</h2>
+            <p>{{ t('bpk.energy.intro') }}</p>
+            <p v-if="page.energy.enduranceReason">{{ t('bpk.energy.enduranceUnavailable', { reason: page.energy.enduranceReason }) }}</p>
+            <p v-if="page.energy.reason">{{ t('bpk.energy.unavailable', { reason: page.energy.reason }) }}</p>
+            <p v-if="page.energy.reserveReason">{{ t('bpk.energy.reserveUnavailable', { reason: page.energy.reserveReason }) }}</p>
             <table v-if="page.energy.rows.length"><tbody><tr v-for="row in page.energy.rows" :key="row.label"><td>{{ row.label }}</td><td :class="{ 'briefing-warning': page.energy.warning && ['Estimated remaining energy', 'Difference to reserve floor'].includes(row.label) }">{{ row.value }}<p v-if="page.energy.warning && ['Estimated remaining energy', 'Difference to reserve floor'].includes(row.label)">{{ warningText(page.energy.warning) }}</p></td></tr></tbody></table>
             <p v-if="page.energy.reserveWarning">{{ warningText(page.energy.reserveWarning) }}</p>
             <p v-if="page.energy.warning">{{ warningText(page.energy.warning) }}</p>
           </section>
-          <section v-if="page.fuel" aria-label="Current fuel plan and estimated trip arrival">
-            <h2>Current fuel plan and estimated trip arrival</h2>
-            <p v-if="page.fuel.method">Manual method: {{ page.fuel.method === 'duration' ? 'Duration and consumption' : 'Direct Trip Fuel' }}.</p>
-            <p v-if="page.fuelReason">Fuel plan / trip arrival unavailable: {{ page.fuelReason }}</p>
-            <table v-if="page.fuel.rows.length"><thead><tr><th>Parameter</th><th>Value</th></tr></thead><tbody>
+          <section v-if="page.fuel" :aria-label="t('bpk.fuel.planAria')">
+            <h2>{{ t('bpk.fuel.planTitle') }}</h2>
+            <p v-if="page.fuel.method">{{ t('bpk.fuel.method', { method: page.fuel.method === 'duration' ? t('bpk.fuel.methodDuration') : t('bpk.fuel.methodDirect') }) }}</p>
+            <p v-if="page.fuelReason">{{ t('bpk.fuel.planUnavailable', { reason: page.fuelReason ?? '' }) }}</p>
+            <table v-if="page.fuel.rows.length"><thead><tr><th>{{ t('bpk.col.parameter') }}</th><th>{{ t('bpk.col.value') }}</th></tr></thead><tbody>
               <tr v-for="row in page.fuel.rows" :key="row.label"><td>{{ row.label }}</td><td :class="{ 'briefing-warning': row.warnings?.length }">{{ row.value }}<p v-for="warning in row.warnings" :key="warning">{{ warningText(warning) }}</p></td></tr>
             </tbody></table>
-            <p>Trip burn path: {{ page.fuel.pathAssessment.replace(/\.$/, '') }}. Based on the selected burn sequence and entered tank geometry; verify against the aircraft POH/AFM. This does not determine operational or landing suitability.</p>
-            <p v-if="page.fuel.sequence">Selected arrival CG burn sequence: {{ page.fuel.sequence }}</p>
-            <p v-if="page.fuel.cgReason">Estimated arrival CG unavailable: {{ page.fuel.cgReason }}</p>
+            <p>{{ t('bpk.fuel.pathAssessment', { path: page.fuel.pathAssessment.replace(/\.$/, '') }) }}</p>
+            <p v-if="page.fuel.sequence">{{ t('bpk.fuel.sequence', { sequence: page.fuel.sequence }) }}</p>
+            <p v-if="page.fuel.cgReason">{{ t('bpk.fuel.cgUnavailable', { reason: page.fuel.cgReason }) }}</p>
             <ul v-if="page.fuel.warnings.length"><li v-for="warning in page.fuel.warnings" :key="warning">{{ warningText(warning) }}</li></ul>
-            <p v-if="page.fuel.method === 'duration'">User-supplied consumption is assumed constant. Reserve is user chosen; no regulatory minimum is supplied.</p>
-            <p v-else-if="page.fuel.method === 'direct'">Direct Trip Fuel is the explicit mass expected to burn during the trip. No duration, consumption, endurance or reserve budget is calculated.</p>
+            <p v-if="page.fuel.method === 'duration'">{{ t('bpk.fuel.durationNote') }}</p>
+            <p v-else-if="page.fuel.method === 'direct'">{{ t('bpk.fuel.directNote') }}</p>
           </section>
-          <p v-if="!page.fuel && !page.energy">Fuel plan / trip arrival unavailable: {{ page.fuelReason }}</p>
-          <section aria-label="Current weather">
-            <h2>Current weather used in preparation</h2>
-            <p>Unverified pilot inputs and retrieved values; obtain an official weather briefing.</p>
-            <table><tbody><tr v-for="row in page.weather.filter(row => !row.value.startsWith('Unavailable'))" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}<p>Source and time: {{ row.source }}</p></td></tr></tbody></table>
-            <p v-if="page.weather.some(row => row.value.startsWith('Unavailable'))">Unavailable: {{ page.weather.filter(row => row.value.startsWith('Unavailable')).map(row => row.label).join(', ') }}.</p>
-            <p v-if="!page.weather.length">Weather information unavailable.</p>
-            <h3>Retrieved reports</h3>
-            <p v-if="!page.reports.length">No METAR/TAF retrieved</p>
+          <p v-if="!page.fuel && !page.energy">{{ t('bpk.fuel.planUnavailable', { reason: page.fuelReason ?? '' }) }}</p>
+          <section :aria-label="t('bpk.weather.aria')">
+            <h2>{{ t('bpk.weather.title') }}</h2>
+            <p>{{ t('bpk.weather.intro') }}</p>
+            <table><tbody><tr v-for="row in page.weather.filter(row => !row.value.startsWith('Unavailable'))" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}<p>{{ t('bpk.weather.sourceTime', { source: row.source }) }}</p></td></tr></tbody></table>
+            <p v-if="page.weather.some(row => row.value.startsWith('Unavailable'))">{{ t('bpk.weather.unavailableList', { labels: page.weather.filter(row => row.value.startsWith('Unavailable')).map(row => row.label).join(', ') }) }}</p>
+            <p v-if="!page.weather.length">{{ t('bpk.weather.none') }}</p>
+            <h3>{{ t('bpk.weather.reports') }}</h3>
+            <p v-if="!page.reports.length">{{ t('bpk.weather.noReports') }}</p>
             <template v-else>
               <template v-for="report in page.reports" :key="report.type">
                 <p><strong>{{ report.heading }}</strong></p>
                 <p>{{ report.raw }}</p>
               </template>
-              <p v-for="type in (['METAR', 'TAF'] as const).filter(type => !page?.reports.some(report => report.type === type))" :key="type">No {{ type }} retrieved</p>
-              <p>Reports via wxdecoder.com; obtain an official weather briefing.</p>
+              <p v-for="type in (['METAR', 'TAF'] as const).filter(type => !page?.reports.some(report => report.type === type))" :key="type">{{ t('bpk.weather.noType', { type }) }}</p>
+              <p>{{ t('bpk.weather.via') }}</p>
             </template>
           </section>
-          <section v-if="page.windLimitsNotChecked" aria-label="Wind limits not checked">
-            <h2>Wind limits</h2>
-            <p class="briefing-warning">Wind limits: not checked — {{ page.windLimitsNotChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
+          <section v-if="page.windLimitsNotChecked" :aria-label="t('bpk.wnc.aria')">
+            <h2>{{ t('bpk.wnc.title') }}</h2>
+            <p class="briefing-warning">{{ t('bpk.wnc.line', { reason: page.windLimitsNotChecked, note: WIND_LIMITS_NOT_CHECKED_NOTE }) }}</p>
           </section>
-          <section v-if="page.wind" aria-label="Manual wind components">
-            <h2>Manual wind components</h2>
-            <p>Advisory limit comparison. See Performance for the wind used in corrections.</p>
-            <p v-if="page.wind.result.reference.status === 'same'">Heading and wind direction are both declared {{ page.wind.result.reference.reference }} by the pilot.</p>
-            <p v-else-if="page.wind.result.reference.status === 'converted'">Wind direction converted from {{ page.wind.result.reference.from }} to {{ page.wind.result.reference.to }} with the saved variation {{ page.wind.result.reference.variation }}° {{ page.wind.result.reference.direction }}.</p>
-            <p v-else class="briefing-warning">Calculated with unreconciled references: heading and wind direction are not both declared true or magnetic, or no variation was entered. The components may be wrong by the magnetic variation.</p>
-            <p>Wind direction reference: {{ page.wind.input.windReference === 'true' ? 'true (retrieved or declared true)' : page.wind.input.windReference === 'magnetic' ? 'magnetic (pilot-declared)' : 'not stated' }}; runway heading reference: {{ page.wind.input.runwayReference ?? 'not-stated' }}.</p>
-            <p>Runway heading: {{ page.wind.input.runwayHeading }}°{{ page.wind.markers.heading }}; wind from: {{ page.wind.input.windDirection || 'calm' }}{{ page.wind.markers.direction }}; speed: {{ page.wind.input.windSpeed }} {{ page.wind.result.unit }}{{ page.wind.markers.speed }}.</p>
+          <section v-if="page.wind" :aria-label="t('bpk.wind.aria')">
+            <h2>{{ t('bpk.wind.title') }}</h2>
+            <p>{{ t('bpk.wind.advisory') }}</p>
+            <p v-if="page.wind.result.reference.status === 'same'">{{ t('bpk.wind.same', { reference: page.wind.result.reference.reference }) }}</p>
+            <p v-else-if="page.wind.result.reference.status === 'converted'">{{ t('bpk.wind.converted', { from: page.wind.result.reference.from, to: page.wind.result.reference.to, variation: page.wind.result.reference.variation, direction: page.wind.result.reference.direction }) }}</p>
+            <p v-else class="briefing-warning">{{ t('bpk.wind.unreconciled') }}</p>
+            <p>{{ t('bpk.wind.refs', { wind: windRef(page.wind.input.windReference), runway: runwayRef(page.wind.input.runwayReference) }) }}</p>
+            <p>{{ t('bpk.wind.values', { heading: page.wind.input.runwayHeading, headingMark: page.wind.markers.heading, direction: page.wind.input.windDirection || t('bpk.wind.calmWord'), directionMark: page.wind.markers.direction, speed: page.wind.input.windSpeed, unit: page.wind.result.unit, speedMark: page.wind.markers.speed }) }}</p>
             <p v-for="(note, index) in page.wind.notifications.filter(n => n.provenance === 'manual wind' && n.component === 'MaxTotalWind')" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
-            <p v-if="page.wind.input.gustSpeed">{{ page.wind.gustSource === 'retrieved' ? 'METAR gust (retrieved, unverified):' : 'Pilot-entered gust:' }} {{ page.wind.input.gustSpeed }} {{ page.wind.result.unit }}{{ page.wind.markers.gust }}.</p>
+            <p v-if="page.wind.input.gustSpeed">{{ t(page.wind.gustSource === 'retrieved' ? 'bpk.wind.gustRetrieved' : 'bpk.wind.gustPilot', { value: page.wind.input.gustSpeed, unit: page.wind.result.unit, mark: page.wind.markers.gust }) }}</p>
             <p v-for="(note, index) in page.wind.notifications.filter(n => n.provenance.endsWith(' gust'))" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
-            <p v-if="Number(page.wind.input.windSpeed.replace(',', '.')) === 0">Calm wind.</p>
-            <p>{{ page.wind.result.headwind >= 0 ? 'Headwind' : 'Tailwind' }}: {{ Math.abs(page.wind.result.headwind).toFixed(1) }} {{ page.wind.result.unit }}{{ page.wind.also.headwind }}.</p>
+            <p v-if="Number(page.wind.input.windSpeed.replace(',', '.')) === 0">{{ t('bpk.wind.calm') }}</p>
+            <p>{{ t(page.wind.result.headwind >= 0 ? 'bpk.wind.headwind' : 'bpk.wind.tailwind', { value: tenths(page.wind.result.headwind), unit: page.wind.result.unit, also: page.wind.also.headwind }) }}</p>
             <p v-for="(note, index) in page.wind.notifications.filter(n => n.provenance === 'manual wind' && n.component === 'MaxTailwind')" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
-            <p>Crosswind: {{ Math.abs(page.wind.result.crosswind).toFixed(1) }} {{ page.wind.result.unit }}{{ page.wind.also.crosswind }}<template v-if="page.wind.result.crosswind"> from the {{ page.wind.result.crosswind > 0 ? 'right' : 'left' }}</template>.</p>
+            <p>{{ t('bpk.wind.crosswind', { value: tenths(page.wind.result.crosswind), unit: page.wind.result.unit, also: page.wind.also.crosswind, side: page.wind.result.crosswind ? ' ' + t(page.wind.result.crosswind > 0 ? 'bpk.wind.fromRight' : 'bpk.wind.fromLeft') : '' }) }}</p>
             <p v-for="(note, index) in page.wind.notifications.filter(n => n.provenance === 'manual wind' && n.component === 'MaxCrosswind')" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
-            <p>Headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</p>
+            <p>{{ t('bpk.wind.rounding') }}</p>
           </section>
-          <section aria-label="Current Performance">
-            <h2>Current Performance</h2>
+          <section :aria-label="t('bpk.perf.aria')">
+            <h2>{{ t('bpk.perf.title') }}</h2>
             <template v-if="page.performance">
               <p v-if="page.performance.reason">{{ page.performance.reason }}</p>
-              <section v-if="page.performance.notifications.length" aria-label="Performance notifications">
-                <h3>Performance notifications</h3>
+              <section v-if="page.performance.notifications.length" :aria-label="t('bpk.perf.notifAria')">
+                <h3>{{ t('bpk.perf.notifTitle') }}</h3>
                 <p v-for="note in page.performance.notifications" :key="note.id" class="briefing-warning"><strong>{{ note.severity }}</strong>: {{ warningText(note.message) }}</p>
               </section>
-              <section v-if="page.performance.extrapolation" aria-label="Extrapolated performance data">
-                <h3>Extrapolated performance data</h3>
+              <section v-if="page.performance.extrapolation" :aria-label="t('bpk.perf.extraAria')">
+                <h3>{{ t('bpk.perf.extraTitle') }}</h3>
                 <p class="briefing-warning"><strong>{{ warningText(page.performance.extrapolation.warning) }}</strong></p>
-                <p>{{ page.performance.extrapolation.acknowledged ? 'Acknowledged by the pilot in command.' : 'Not acknowledged by the pilot in command: extrapolated results are withheld.' }}</p>
+                <p>{{ page.performance.extrapolation.acknowledged ? t('bpk.perf.acknowledged') : t('bpk.perf.notAcknowledged') }}</p>
                 <ul><li v-for="detail in page.performance.extrapolation.details" :key="detail">{{ detail }}</li></ul>
               </section>
               <table><tbody><tr v-for="row in page.performance.inputs" :key="row.label"><th>{{ row.label }}</th><td :class="{ 'briefing-warning': row.warnings?.length || page.performance.corrected.some(item => item.status === 'applied' && row.label === `${item.title} safety factor` && item.safetyFactorWarning) }">{{ row.value }}<p v-for="warning in row.warnings" :key="warning">{{ warningText(warning) }}</p><p v-for="item in page.performance.corrected.filter(item => item.status === 'applied' && row.label === `${item.title} safety factor` && item.safetyFactorWarning)" :key="item.operation">{{ item.status === 'applied' && item.safetyFactorWarning ? warningText(item.safetyFactorWarning) : '' }}</p></td></tr></tbody></table>
-              <p v-if="page.performance.conditions" :class="{ 'briefing-warning': page.performance.inputs.some(row => row.warnings?.length) }">Calculation basis: {{ page.performance.conditions.pressureAltitude }} · {{ page.performance.conditions.temperature }} · Density altitude {{ page.performance.conditions.densityAltitude }}<span v-for="warning in page.performance.inputs.flatMap(row => row.warnings ?? [])" :key="warning"> · {{ warningText(warning) }}</span></p>
-              <p v-if="page.performance.conditions?.landing">Landing calculation basis, {{ page.performance.conditions.landing.place }}: {{ page.performance.conditions.landing.pressureAltitude }} · {{ page.performance.conditions.landing.temperature }} · Density altitude {{ page.performance.conditions.landing.densityAltitude }}</p>
+              <p v-if="page.performance.conditions" :class="{ 'briefing-warning': page.performance.inputs.some(row => row.warnings?.length) }">{{ t('bpk.perf.basis', { pa: page.performance.conditions.pressureAltitude, temp: page.performance.conditions.temperature, da: page.performance.conditions.densityAltitude }) }}<span v-for="warning in page.performance.inputs.flatMap(row => row.warnings ?? [])" :key="warning"> · {{ warningText(warning) }}</span></p>
+              <p v-if="page.performance.conditions?.landing">{{ t('bpk.perf.landingBasis', { place: page.performance.conditions.landing.place, pa: page.performance.conditions.landing.pressureAltitude, temp: page.performance.conditions.landing.temperature, da: page.performance.conditions.landing.densityAltitude }) }}</p>
               <section v-for="group in rawGroups(page.performance)" :key="group.id">
                 <h3>{{ group.title }}</h3>
                 <p v-if="group.mass" :class="{ 'briefing-warning': page.notifications.some(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO') }">{{ group.mass }}{{ page.resultMarker }}<span v-for="note in page.notifications.filter(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO')" :key="note.message"> · {{ warningText(note.message) }}</span></p>
                 <p v-if="group.reason">{{ group.reason }}</p>
-                <p v-else-if="group.status !== 'success'">No current {{ group.title.toLowerCase() }} distances computed.</p>
+                <p v-else-if="group.status !== 'success'">{{ t('bpk.perf.noDistances', { title: group.title.toLowerCase() }) }}</p>
                 <table v-if="group.rows.length"><tbody><tr v-for="row in group.rows" :key="row.label"><th>{{ row.label }}</th><td :class="{ 'briefing-warning': row.warnings?.length || row.note?.includes('EXTRAPOLATED') }">{{ row.value }}{{ page.resultMarker }}<p v-for="warning in row.warnings" :key="warning">{{ warningText(warning) }}</p><p v-if="row.note">{{ row.note }}</p><p v-if="row.note?.includes('EXTRAPOLATED') && page.performance.extrapolation">{{ warningText(page.performance.extrapolation.warning) }}</p></td></tr></tbody></table>
               </section>
               <section v-for="item in page.performance.corrected" :key="item.operation">
-                <h3>{{ item.title }} {{ item.status === 'applied' && item.partial ? 'partially corrected' : 'corrected' }} distances</h3>
-                <p v-if="item.status === 'unavailable'">Not corrected: {{ item.reason }}</p>
+                <h3>{{ t(item.status === 'applied' && item.partial ? 'bpk.perf.correctedPartial' : 'bpk.perf.corrected', { title: item.title }) }}</h3>
+                <p v-if="item.status === 'unavailable'">{{ t('bpk.perf.notCorrected', { reason: item.reason }) }}</p>
                 <template v-else>
-                  <p>Source: {{ item.source }}</p>
-                  <table><tbody><tr v-for="row in item.rows" :key="row.label"><th>{{ row.label }}</th><td :class="{ 'briefing-warning': item.safetyFactorWarning || page.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.warnings?.length || page.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.note }">{{ row.factored }}{{ page.resultMarker }} (raw {{ row.raw }}{{ page.resultMarker }}, corrected {{ row.corrected }}{{ page.resultMarker }})<p v-for="warning in page.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.warnings" :key="warning">{{ warningText(warning) }}</p><p v-if="page.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.note">{{ page.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.note }}</p><p v-if="page.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.note?.includes('EXTRAPOLATED') && page.performance.extrapolation">{{ warningText(page.performance.extrapolation.warning) }}</p><p v-if="item.safetyFactorWarning">{{ warningText(item.safetyFactorWarning) }}</p></td></tr></tbody></table>
-                  <p>Safety factor: {{ item.safetyFactor }}</p>
+                  <p>{{ t('bpk.source', { source: item.source }) }}</p>
+                  <table><tbody><tr v-for="row in item.rows" :key="row.label"><th>{{ row.label }}</th><td :class="{ 'briefing-warning': item.safetyFactorWarning || page.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.warnings?.length || page.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.note }">{{ t('bpk.perf.correctedRow', { factored: row.factored, raw: row.raw, corrected: row.corrected, mark: page.resultMarker }) }}<p v-for="warning in page.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.warnings" :key="warning">{{ warningText(warning) }}</p><p v-if="page.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.note">{{ page.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.note }}</p><p v-if="page.performance.groups.find(group => group.id === item.operation)?.rows.find(base => base.label === row.label)?.note?.includes('EXTRAPOLATED') && page.performance.extrapolation">{{ warningText(page.performance.extrapolation.warning) }}</p><p v-if="item.safetyFactorWarning">{{ warningText(item.safetyFactorWarning) }}</p></td></tr></tbody></table>
+                  <p>{{ t('bpk.perf.safetyFactor', { factor: item.safetyFactor }) }}</p>
                   <p v-if="item.safetyFactorWarning" class="briefing-warning">{{ warningText(item.safetyFactorWarning) }}</p>
                   <p :class="{ 'briefing-warning': item.comparison.status === 'insufficient' }">{{ item.comparison.summary }} {{ comparisonLine(item.comparison) }}</p>
                   <template v-for="group in page.performance.groups.filter(group => group.id === item.operation)" :key="group.id">
@@ -431,35 +446,35 @@ onBeforeUnmount(() => {
                   <p v-for="note in item.notes" :key="note">{{ note }}</p>
                 </template>
               </section>
-              <h3>Operational assessment unavailable</h3>
+              <h3>{{ t('bpk.perf.opUnavailable') }}</h3>
               <p>{{ page.performance.operational.reason }}</p>
               <p v-for="line in page.performance.operationalLines" :key="line">{{ line }}</p>
               <p v-for="scope in page.performance.scope" :key="scope">{{ scope }}</p>
             </template>
-            <p v-else>Current Performance inputs and results are unavailable.</p>
+            <p v-else>{{ t('bpk.perf.unavailable') }}</p>
           </section>
-          <section aria-label="Current manual runway">
-            <h2>Manual runway declarations</h2>
+          <section :aria-label="t('bpk.runway.aria')">
+            <h2>{{ t('bpk.runway.title') }}</h2>
             <template v-if="page.performance?.runway.status === 'declared'">
               <p>{{ page.performance.runway.label }}</p>
               <table><tbody><tr v-for="row in page.performance.runway.rows" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
               <p>{{ page.performance.runway.note }}</p>
             </template>
-            <p v-else>{{ page.performance?.runway.reason ?? 'No current manual runway declaration is available.' }}</p>
+            <p v-else>{{ page.performance?.runway.reason ?? t('bpk.runway.none') }}</p>
           </section>
           </template>
-          <section aria-label="Disclaimer" data-pdf-small>
-            <h2>Disclaimer</h2>
+          <section :aria-label="t('bpk.disclaimer.aria')" data-pdf-small>
+            <h2>{{ t('bpk.disclaimer.title') }}</h2>
             <template v-for="(block, index) in disclaimerContent" :key="index">
               <h3 v-if="block.kind === 'heading'">{{ block.text }}</h3>
               <p v-else>{{ block.text }}</p>
             </template>
           </section>
         </template>
-        <p v-else role="status">Preview invalidated. Return to preparation, review the current inputs and open a new Briefing Pack preview.</p>
+        <p v-else role="status">{{ t('bpk.invalidated') }}</p>
       </section>
-      <p class="mb-print-guard">Preview unavailable or invalidated. Return to Flight Preparation and open an eligible current Briefing Pack preview.</p>
-      <p v-if="!opened" class="mb-print-blocked">Open an eligible current Briefing Pack preview from Flight Preparation before printing.</p>
+      <p class="mb-print-guard">{{ t('bpk.guard') }}</p>
+      <p v-if="!opened" class="mb-print-blocked">{{ t('bpk.blocked') }}</p>
     </div>
   </Teleport>
 </template>

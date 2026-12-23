@@ -1,3 +1,10 @@
+import { ENFORCED_WIZARD } from './enforced-wizard'
+import { ENFORCED_TABLES } from './enforced-tables'
+import { ENFORCED_FLEET } from './enforced-fleet'
+import { ENFORCED_PRINT } from './enforced-print'
+import { ENFORCED_PAGES } from './enforced-pages'
+import { ENFORCED_SYNC } from './enforced-sync'
+
 /**
  * Components that must carry no raw UI text: every visible string, `aria-label`,
  * `title`, `placeholder` and `alt` goes through the message catalogue. Globs are
@@ -74,4 +81,10 @@ export const ENFORCED_COMPONENTS: readonly string[] = [
   ...ENFORCED_FUEL_WEATHER_AIRPORT,
   ...ENFORCED_NOTIFICATIONS,
   ...ENFORCED_FLIGHT_PREP_EXTRAS,
+  ...ENFORCED_WIZARD,
+  ...ENFORCED_TABLES,
+  ...ENFORCED_FLEET,
+  ...ENFORCED_PRINT,
+  ...ENFORCED_PAGES,
+  ...ENFORCED_SYNC,
 ]

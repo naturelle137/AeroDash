@@ -1,4 +1,5 @@
 import { keyed } from '@/shared/i18n/notification-text'
+import { translate } from '@/shared/i18n/translate'
 import { compareWindLimits, windLimitsNotChecked } from '@/core/logic/wind-limits'
 import { windComponentsInUnit, type WindComponentInput, type WindComponentResult, type WindSpeedUnit } from '@/core/logic/wind-components'
 import { SHOWN_WITH_VALUE_IDS, type PerformancePresentation } from '@/modules/performance/services/performance-presentation'
@@ -253,11 +254,11 @@ function loadingQuantity(quantity: number, station: AircraftContext['loadPoints'
 function weatherReports(reports: MbPrintSource['reports'], now: Date) {
   const { metar, taf } = reports ?? {}
   return [
-    ...(metar ? [{ type: 'METAR' as const, station: metar.station, time: `Observed ${metar.time}`, raw: metar.raw,
+    ...(metar ? [{ type: 'METAR' as const, station: metar.station, time: translate('bpk.rep.observed', { time: metar.time }), raw: metar.raw,
       stale: now.getTime() - Date.parse(metar.time) > 60 * 60 * 1000 }] : []),
-    ...(taf ? [{ type: 'TAF' as const, station: taf.station, time: `Issued ${taf.issued}, valid to ${taf.to}`, raw: taf.raw,
+    ...(taf ? [{ type: 'TAF' as const, station: taf.station, time: translate('bpk.rep.issued', { issued: taf.issued, to: taf.to }), raw: taf.raw,
       stale: now.getTime() >= Date.parse(taf.to) }] : []),
-  ].map(report => ({ ...report, heading: `${report.type} ${report.station} · ${report.time} (UTC) · ${report.stale ? 'STALE · ' : ''}[UNVERIFIED]` }))
+  ].map(report => ({ ...report, heading: `${report.type} ${report.station} · ${report.time} (UTC) · ${report.stale ? `${translate('bpk.rep.stale')} · ` : ''}[UNVERIFIED]` }))
 }
 
 /** Presentation only: retain the store's results and notification text without recalculation. */
@@ -329,7 +330,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
         ...(row.label === 'Takeoff mass' ? source.notifications.filter(n => n.context === 'MassBalance.TotalMass' && n.severity !== 'INFO').map(n => n.message) : [])] } }),
       warnings: source.fuel.warnings.map(fuelWarning),
     } : null,
-    fuelReason: source.fuel?.reason ?? (!source.fuel ? 'Current fuel plan is unavailable.' : null),
+    fuelReason: source.fuel?.reason ?? (!source.fuel ? translate('bpk.fuelCurrentUnavailable') : null),
     generated: `${now.toISOString()} (UTC)`,
     identity: `${aircraft.registration} — ${aircraft.manufacturer} ${aircraft.model}`,
     category: category.category,
@@ -367,9 +368,9 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
       massWarnings: valueWarnings(source, label === 'Takeoff' ? ['MassBalance.TotalMass', 'FuelEndurance.Density'] : label === 'Zero fuel' ? ['MassBalance.ZFM'] : []),
       cgWarnings: valueWarnings(source, label === 'Takeoff' ? ['FuelEndurance.Density'] : []).concat(label === 'Takeoff' && result.violations.some(v => v.type === 'CG_OUT_OF_ENVELOPE')
         ? source.notifications.filter(n => n.context === 'MassBalance.CG' && n.id === 'CRIT-MB-001' && n.severity !== 'INFO') : []),
-      limit: label === 'Takeoff' ? `MTOM: ${massLimit(normalizeMassToKg(category.maxTakeoffMass, massUnit))}` : label === 'Zero fuel' && category.maxZeroFuelMass !== null ? `MZFM: ${massLimit(normalizeMassToKg(category.maxZeroFuelMass, massUnit))}` : 'Not specified' })),
+      limit: label === 'Takeoff' ? `MTOM: ${massLimit(normalizeMassToKg(category.maxTakeoffMass, massUnit))}` : label === 'Zero fuel' && category.maxZeroFuelMass !== null ? `MZFM: ${massLimit(normalizeMassToKg(category.maxZeroFuelMass, massUnit))}` : translate('bpk.notSpecified') })),
     mtom: massLimit(normalizeMassToKg(category.maxTakeoffMass, massUnit)),
-    mzfm: category.maxZeroFuelMass === null ? 'Not specified' : massLimit(normalizeMassToKg(category.maxZeroFuelMass, massUnit)),
+    mzfm: category.maxZeroFuelMass === null ? translate('bpk.notSpecified') : massLimit(normalizeMassToKg(category.maxZeroFuelMass, massUnit)),
     graphType: category.graphType,
     envelope: category.envelope.map(p => ({
       mass: mass(normalizeMassToKg(p.mass, massUnit)),

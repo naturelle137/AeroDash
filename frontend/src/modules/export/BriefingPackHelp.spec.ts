@@ -1,3 +1,4 @@
+import { mbPrint } from '@/shared/i18n/messages/print'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { INFO_TERMS, infoTerm } from '@/shared/i18n/info-terms'
@@ -42,8 +43,8 @@ describe('Briefing Pack help', () => {
 
   it('places a help beside each control and keeps the gate text', () => {
     for (const term of TERMS) expect(source).toContain(`term="${term}"`)
-    expect(source).toContain('page one of the pack then states that it rests on unverified data')
-    expect(source).toContain('Handover names (optional, printed as unverified, not stored)')
+    expect(mbPrint.en['bpk.gate.introPrint']).toContain('page one of the pack then states that it rests on unverified data')
+    expect(mbPrint.en['bpk.handover.legend']).toBe('Handover names (optional, printed as unverified, not stored)')
     expect(infoTerm('briefingDisabled', 'en').label).toBe('Why unavailable')
   })
 })

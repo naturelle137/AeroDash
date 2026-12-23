@@ -34,7 +34,7 @@ Then('no Flight Prep text is clipped', async ({ page }) => {
   if (shotDir) {
     const width = page.viewportSize()?.width
     const language = await page.locator('html').getAttribute('lang')
-    await page.screenshot({ path: `${shotDir}/flight-prep-${language}-${width}.png`, fullPage: true })
+    await page.screenshot({ path: `${shotDir}/${(await page.evaluate(() => location.pathname)).replace(/\W+/g, '-').replace(/^-/, '')}-${language}-${width}.png`, fullPage: true })
   }
   const clipped = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('main button, main label, main h1, main h2, main h3, main legend, main summary')]
@@ -42,4 +42,16 @@ Then('no Flight Prep text is clipped', async ({ page }) => {
       .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 40)}`),
   )
   expect(clipped).toEqual([])
+})
+
+When('the pilot opens the screen {string}', async ({ page }, path: string) => {
+  // Client-side navigation keeps the chosen language, which a reload would also do.
+  await page.evaluate((target) => {
+    window.history.pushState({}, '', target)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }, path)
+})
+
+Then('the screen heading is {string}', async ({ page }, heading: string) => {
+  await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
 })

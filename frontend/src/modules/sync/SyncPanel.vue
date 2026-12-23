@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { useI18n } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 import { notificationText } from '@/shared/i18n/notification-text'
 import { useAuthStore } from './auth.store'
 import { useSyncPrivacyStore } from './sync-privacy.store'
@@ -18,14 +19,14 @@ onMounted(() => void sync.refreshHeld())
 const prefs = computed(() => (sync.personalId ? privacy.prefsFor(sync.personalId) : null))
 const notices = computed(() => notifications.forModules(['sync']))
 
-const STATUS: Record<string, string> = {
-  idle: 'Up to date.',
-  syncing: 'Synchronising…',
-  offline: 'Offline. Changes are kept on this device and sync when the connection returns.',
-  error: 'The last synchronisation failed. It is retried automatically.',
+const STATUS: Record<string, MessageKey> = {
+  idle: 'sync.panel.status.idle',
+  syncing: 'sync.panel.status.syncing',
+  offline: 'sync.panel.status.offline',
+  error: 'sync.panel.status.error',
 }
-const statusText = computed(() => STATUS[sync.status])
-const lastSynced = computed(() => (sync.lastSyncedAt ? new Date(sync.lastSyncedAt).toUTCString() : 'not yet'))
+const statusText = computed(() => t(STATUS[sync.status]!))
+const lastSynced = computed(() => (sync.lastSyncedAt ? new Date(sync.lastSyncedAt).toUTCString() : t('sync.panel.notYet')))
 
 function toggleSync(event: Event): void {
   if ((event.target as HTMLInputElement).checked) void sync.enable()
@@ -38,7 +39,7 @@ function dismiss(id: string): void {
 
 <template>
   <section v-if="auth.status === 'signed-in' && prefs" class="sync-panel" aria-labelledby="sync-heading" data-testid="sync-panel">
-    <h2 id="sync-heading">Synchronisation</h2>
+    <h2 id="sync-heading">{{ t('sync.panel.title') }}</h2>
 
     <div v-if="notices.length > 0" class="sync-panel__notices" data-testid="sync-notices">
       <div
@@ -55,38 +56,38 @@ function dismiss(id: string): void {
 
     <label class="sync-panel__option">
       <input type="checkbox" data-testid="sync-enabled" :checked="prefs.enabled" @change="toggleSync" />
-      <span>Synchronise my personal fleet across my devices</span>
+      <span>{{ t('sync.panel.enable') }}</span>
     </label>
 
     <template v-if="prefs.enabled">
-      <p role="status" data-testid="sync-status">{{ statusText }} Last synchronised: {{ lastSynced }}.</p>
+      <p role="status" data-testid="sync-status">{{ t('sync.panel.lastSynced', { status: statusText, when: lastSynced }) }}</p>
       <button type="button" class="sync-panel__button" data-testid="sync-now" :disabled="sync.status === 'syncing'" @click="sync.syncNow()">
-        Synchronise now
+        {{ t('sync.panel.now') }}
       </button>
 
       <fieldset class="sync-panel__fieldset">
-        <legend>Also send</legend>
+        <legend>{{ t('sync.panel.alsoSend') }}</legend>
         <label class="sync-panel__option">
           <input type="checkbox" data-testid="sync-passengers" :checked="prefs.includePassengers" @change="sync.setIncludePassengers(($event.target as HTMLInputElement).checked)" />
-          <span>Passenger names and standard weights</span>
+          <span>{{ t('sync.panel.passengers') }}</span>
         </label>
         <label class="sync-panel__option">
           <input type="checkbox" data-testid="sync-costs" :checked="prefs.includeCosts" @change="sync.setIncludeCosts(($event.target as HTMLInputElement).checked)" />
-          <span>Operating costs</span>
+          <span>{{ t('sync.panel.costs') }}</span>
         </label>
-        <p class="sync-panel__note">Off by default. Turning an option off removes the values from the server at the next synchronisation; they stay on this device.</p>
+        <p class="sync-panel__note">{{ t('sync.panel.optionNote') }}</p>
       </fieldset>
 
       <div v-if="sync.heldCount > 0" class="sync-panel__held" data-testid="sync-held">
-        <p>{{ sync.heldCount }} aircraft already on this device have not been uploaded.</p>
+        <p>{{ t('sync.panel.held', { count: sync.heldCount }) }}</p>
         <button type="button" class="sync-panel__button" data-testid="sync-upload-existing" @click="sync.uploadExisting()">
-          Upload {{ sync.heldCount }} existing aircraft
+          {{ t('sync.panel.upload', { count: sync.heldCount }) }}
         </button>
       </div>
     </template>
 
     <p class="sync-panel__note">
-      Organization aircraft are read-only and are fetched when you select the organization. Switching synchronisation on does not upload anything that is already on this device.
+      {{ t('sync.panel.orgNote') }}
     </p>
   </section>
 </template>
