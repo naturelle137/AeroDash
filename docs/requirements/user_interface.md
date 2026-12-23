@@ -452,7 +452,7 @@ The system shall offer the saved manual runways as the only aerodrome library an
 
 Where no destination is chosen, the system shall treat the flight as local, and a preparation saved before the Flight section shall keep its saved runway as the departure.
 
-**Status:** Implemented. Tests: `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`, `frontend/src/modules/flight-plan/services/aerodrome-summary.spec.ts`, `frontend/tests/offline-production/flight-section.spec.ts`. The alternate is used only for its conditions; landing at the destination is REQ-PF-102.
+**Status:** Implemented. Tests: `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`, `frontend/src/modules/flight-plan/services/aerodrome-summary.spec.ts`, `frontend/tests/offline-production/flight-section.spec.ts`. Landing at the destination is REQ-PF-102, at the alternate REQ-PF-110.
 
 ### REQ-UI-076: Aerodrome named on results
 

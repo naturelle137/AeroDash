@@ -589,6 +589,14 @@ If a destination condition is missing or the flight has no destination, then the
 
 **Status:** Implemented. The wind keeps the worst-case derivation of REQ-PF-097; a landing headwind override and slope belong to the landing only. The trip distance is still entered by the pilot. Tests: `frontend/src/modules/performance/composables/performance-step.destination.spec.ts`, `frontend/tests/offline-production/destination-landing.spec.ts`.
 
+### REQ-PF-110: Landing at the planned alternate
+
+While the flight has a planned alternate, the system shall calculate its landing distance and landing roll with the alternate's saved runway, field elevation, QNH, temperature, wind and declared slope and the mass on arrival there (takeoff mass minus trip fuel minus alternate fuel), compare them with the alternate LDA as a third runway group in Flight Prep and the Briefing Pack, and list the alternate's runway and conditions in the Briefing Pack appendix.
+
+If an alternate input is missing, then the system shall name it as missing at the place where it is entered and shall not use the departure's or the destination's values; without an alternate the system shall show no alternate inputs and leave the answers unchanged.
+
+**Status:** Implemented. The Mass & Balance landing-mass row keeps the heavier destination arrival mass. A result outside the POH table range is withheld at the alternate. Tests: `frontend/src/modules/performance/composables/performance-step.alternate.spec.ts`, `frontend/src/modules/performance/services/flight-prep-masses.spec.ts`, `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`, `frontend/tests/offline-production/alternate-landing.spec.ts`.
+
 ### REQ-PF-104: Profile climb table and climb speed
 
 Where the aircraft profile states a POH climb table (rate of climb by pressure altitude and temperature, optionally mass) with its page or section reference and a POH climb speed (IAS or CAS), the system shall verify them with the profile, return the profile to Draft on edit and round-trip them in the exchange file.

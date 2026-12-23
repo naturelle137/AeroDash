@@ -170,7 +170,7 @@ export function windComponentsInUnit(result: Extract<WindComponentResult, { stat
 export type CorrectionWind =
   | { status: 'unavailable' }
   | { status: 'missing-variation' }
-  | { status: 'valid'; headwind: number; crosswind: number; bounded: boolean; bound: number }
+  | { status: 'valid'; headwind: number; crosswind: number; bounded: boolean; bound: number; converted?: { from: 'true' | 'magnetic'; to: 'true' | 'magnetic'; variation: number; direction: VariationDirection } }
 
 export function correctionWindComponents(input: WindComponentInput): CorrectionWind {
   if (!input || (input.gustSpeed !== undefined && typeof input.gustSpeed !== 'string')) return { status: 'unavailable' }
@@ -191,12 +191,14 @@ export function correctionWindComponents(input: WindComponentInput): CorrectionW
   if (variationText && (variation === undefined || variation < 0 || variation > 180)) return { status: 'unavailable' }
   let direction = parse(input.windDirection) ?? 0
   let bound = 0
+  let converted: Extract<ReferenceStatus, { status: 'converted' }> | undefined
   if (!known || runway !== wind) {
     if (variation === undefined) return { status: 'missing-variation' }
     if (known) {
-      const converted = reconcileReferences(input, direction)
-      if (converted.reference.status !== 'converted') return { status: 'missing-variation' }
-      direction = converted.direction!
+      const reconciled = reconcileReferences(input, direction)
+      if (reconciled.reference.status !== 'converted') return { status: 'missing-variation' }
+      direction = reconciled.direction!
+      converted = reconciled.reference
     } else bound = variation
   }
   const center = direction - parse(input.runwayHeading)!
@@ -207,7 +209,7 @@ export function correctionWindComponents(input: WindComponentInput): CorrectionW
   const radians = angles.map(angle => angle * Math.PI / 180)
   const head = Math.min(...radians.map(angle => { const c = Math.cos(angle); return (c < 0 ? gust : speed) * c }))
   const cross = Math.max(...radians.map(angle => gust * Math.abs(Math.sin(angle))))
-  return { status: 'valid', headwind: floorTenth(head * factor), crosswind: ceilTenth(cross * factor), bounded: bound > 0, bound }
+  return { status: 'valid', headwind: floorTenth(head * factor), crosswind: ceilTenth(cross * factor), bounded: bound > 0, bound, ...(converted ? { converted: { from: converted.from, to: converted.to, variation: converted.variation, direction: converted.direction } } : {}) }
 }
 
 /** Reference and variation fields of a wind input, taken from the values stored with the saved runway. */

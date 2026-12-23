@@ -145,6 +145,8 @@ export interface RunwayInput {
   readonly lda: Answer<{ readonly distanceM: number }>
   /** The obstacles saved with the runway, in the order saved. */
   readonly obstacles?: readonly ObstacleInput[]
+  /** A group that answers only the landing pair, such as the planned alternate; takeoff rows are omitted. */
+  readonly landingOnly?: boolean
 }
 
 export interface ObstacleInput {
@@ -257,9 +259,11 @@ function runwayBlock(runway: RunwayInput): DecisionBlock {
     title: runway.title,
     caption: runway.caption,
     rows: [
-      against('tor', 'Takeoff roll (TOR)', runway.takeoffRoll, 'TORA', runway.tora),
-      takeoffDistance,
-      ...obstacles,
+      ...(runway.landingOnly ? [] : [
+        against('tor', 'Takeoff roll (TOR)', runway.takeoffRoll, 'TORA', runway.tora),
+        takeoffDistance,
+        ...obstacles,
+      ]),
       against('ld', 'Landing distance from 50 ft (LD)', runway.landingDistance, 'LDA', runway.lda),
       against('lr', 'Landing roll (LR)', runway.landingRoll, 'LDA', runway.lda),
     ],

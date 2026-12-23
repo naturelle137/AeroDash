@@ -52,7 +52,9 @@ import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
 import { aerodromeAppendix, fuelAppendix } from '@/modules/export/briefing-appendix'
 import { OBSTACLE_METHOD } from '@/modules/performance/services/obstacle-constraint'
 import { decisionView } from '@/core/logic/decision-view'
-import { buildDecisionViewInput, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
+import { massToDisplay } from '@/core/logic/mb-display-units'
+import { formatNumberUp } from '@/modules/performance/services/performance-presentation'
+import { buildDecisionViewInput, type AlternateContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
 import { describeDecisionBlocks, markEstimatedRunwayRows } from '../services/decision-view-format'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import CorrectionSourcePanel from '@/modules/performance/components/CorrectionSourcePanel.vue'
@@ -692,6 +694,7 @@ const categoryLimits = computed(() => {
 
 // Performance reuses the selected profile/category and the current masses; it
 // never asks for a second aircraft or mass entry.
+const flightPlan = useFlightPlanStore()
 const performanceContext = computed<PerformanceStepContext>(() => ({
   revision: JSON.stringify([store.stations, fuelPlanning.presentation.value.inputKey]),
   ready: fleetStore.fleetLoadState === 'READY' && !pendingSelection.value,
@@ -708,6 +711,7 @@ const performanceContext = computed<PerformanceStepContext>(() => ({
     electric: isElectric.value,
     arrival: fuelPlanning.arrival.value,
     fuelReason: fuelPlanning.presentation.value.reason,
+    ...(flightPlan.alternateRef ? { alternate: { fuelKg: fuelPlanning.alternateFuel({ minutes: flightPlan.alternateMinutes, fuel: flightPlan.alternateFuel, unit: flightPlan.alternateFuelUnit })?.kg ?? null } } : {}),
   }),
 }))
 const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
@@ -775,7 +779,6 @@ const decisionBlocks = computed(() => {
   const runwayLabel = presentation.runway.status === 'declared' ? presentation.runway.label : null
   const destination = step.destinationLeg.value
   const massLine = (id: 'takeoff' | 'landing') => presentation.groups.find(g => g.id === id)?.mass?.split(' — ')[0]
-  const headwind = (op: 'takeoff' | 'landing') => step.corrections[op].headwind.trim()
   const factor = (op: 'takeoff' | 'landing') => {
     const item = presentation.corrected.find(c => c.operation === op)
     return item?.status === 'applied' ? item.safetyFactor.split(' ')[0] : null
@@ -786,15 +789,38 @@ const decisionBlocks = computed(() => {
     ...(massLine('takeoff') ? [`Takeoff mass ${massLine('takeoff')}`] : []),
     ...(massLine('landing') ? [`landing mass ${massLine('landing')}`] : []),
     ...(conditions ? [`PA ${conditions.pressureAltitude}`, `temperature ${conditions.temperature}`] : []),
-    ...(headwind('takeoff') ? [`takeoff headwind component ${headwind('takeoff')} kt`] : []),
-    ...(headwind('landing') ? [`landing headwind component ${headwind('landing')} kt`] : []),
     ...(surface ? [`surface ${surface}`] : []),
     ...(factor('takeoff') || factor('landing') ? [`safety factor takeoff ${factor('takeoff') ?? '–'}, landing ${factor('landing') ?? '–'}`] : []),
   ]
+  const assumed = (['takeoff', 'landing'] as const).flatMap((op) => {
+    const text = step.assumedConditions.value[op]
+    return text ? [`${op === 'takeoff' ? 'Takeoff' : 'Landing'}${op === 'landing' && destination ? ` ${destination.place}` : ''} assumes ${text}`] : []
+  })
+  const alternateContext = (): AlternateContext => {
+    const landing = step.alternateLanding.value
+    const ref = flightPlan.alternateRef
+    const place = landing?.place ?? (ref ? `${ref.aerodrome} ${ref.designator}` : '')
+    const alt = performanceContext.value.alternateLanding
+    const massText = (kg: number) => `${formatNumberUp(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
+    const corrected = landing?.corrected
+    const lines = [
+      ...(landing?.conditions ? [`assumes ${landing.conditions}`] : []),
+      ...(alt?.status === 'ready' ? [`Mass at the alternate ${massText(alt.massKg)} (takeoff mass minus trip fuel minus alternate fuel)`] : []),
+      ...(corrected?.status === 'applied' ? [`safety factor ${corrected.safetyFactor.split(' ')[0]}`] : []),
+    ]
+    return {
+      place,
+      ldaM: landing?.ldaM ?? null,
+      missing: landing ? landing.missing : { label: 'alternate runway', anchor: 'flight-alternate' },
+      massMissing: landing?.massMissing ?? false,
+      corrected: corrected ?? null,
+      caption: lines.length ? [lines.join(' · ')] : [],
+    }
+  }
   const runways: RunwayContext[] = [{
     id: 'runway',
     title: `${runwayLabel ? `Runway: ${runwayLabel}` : 'Runway'}${destination ? ` · landing: ${destination.place}` : ''}`,
-    caption: runwayLabel ? [caption.join(' · ')].filter(Boolean) : [],
+    caption: runwayLabel ? [caption.join(' · '), ...assumed].filter(Boolean) : [],
     saved: !!declared && !runwayStore.storageError,
     availableM: step.availableM.value,
     ...(destination ? { destination: { ldaM: step.landingAvailableM.value?.lda ?? null } } : step.destinationUnset.value ? { destination: { ldaM: null, unset: true } } : {}),
@@ -845,6 +871,7 @@ const decisionBlocks = computed(() => {
       arrivalCgReason: fuelPlanning.arrivalCg.value && !fuelPlanning.arrivalCg.value.ok ? fuelPlanning.arrivalCg.value.reason : null,
     },
     runways,
+    alternate: flightPlan.alternateRef ? alternateContext() : null,
     stationAnchor: firstIncompleteStation.value ? `station-${firstIncompleteStation.value.index}` : 'prep-card-mb',
   }
   const density = fuelPlanning.density.value
@@ -860,7 +887,6 @@ const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(
 
 
 const weatherInputs = useWeatherInputsStore()
-const flightPlan = useFlightPlanStore()
 const destinationWeather = useDestinationWeatherStore()
 const alternateWeather = useAlternateWeatherStore()
 /** Wind that feeds the components: entered or shared wind, else the matching METAR. */
@@ -1999,7 +2025,7 @@ function onStartDemo(): void {
         <h3>Destination conditions: {{ flightPlan.destination ? `${flightPlan.destination.runway.aerodrome} runway ${flightPlan.destination.runway.designator}` : 'select the destination in Flight' }}</h3>
         <WeatherPanel :key="`destination-${preparationRevision}`" :store="destinationWeather" id-prefix="weather-destination" title="Destination weather inputs" @apply="destinationWeather.copyRetrieved" />
       </section>
-      <section v-if="flightPlan.alternate" class="leg-conditions" data-testid="conditions-alternate">
+      <section v-if="flightPlan.alternate" id="conditions-alternate" class="leg-conditions" data-testid="conditions-alternate">
         <h3>Alternate conditions: {{ flightPlan.alternate.runway.aerodrome }} runway {{ flightPlan.alternate.runway.designator }}</h3>
         <WeatherPanel :key="`alternate-${preparationRevision}`" :store="alternateWeather" id-prefix="weather-alternate" title="Alternate weather inputs" @apply="alternateWeather.copyRetrieved" />
       </section>
