@@ -496,8 +496,11 @@ describe('ResultSummary display units', () => {
   it('keeps kg / m / kg·m by default and emits unit changes', async () => {
     const w = mount(ResultSummary, { props: { result: lbResult, limits: defaultLimits, canExport: false } })
     expect(w.text()).toContain('Moment (kg·m)')
-    await w.get('[data-testid="result-mass-unit"]').setValue('lb')
-    await w.get('[data-testid="result-arm-unit"]').setValue('ft')
+    expect(w.findAll('select')).toHaveLength(0)
+    await w.get('[data-testid="result-mass-unit"] button').trigger('click')
+    await w.get('[data-testid="result-mass-unit"] select').setValue('lb')
+    await w.get('[data-testid="result-arm-unit"] button').trigger('click')
+    await w.get('[data-testid="result-arm-unit"] select').setValue('ft')
     expect(w.emitted('update:massUnit')![0]).toEqual(['lb'])
     expect(w.emitted('update:armUnit')![0]).toEqual(['ft'])
   })

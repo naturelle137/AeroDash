@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import UnitChoice from '@/shared/components/UnitChoice.vue'
 import type { MathCoreResult } from '@/modules/mass-balance/stores/mass-balance.types'
 import {
   formatMassConservative,
@@ -56,8 +57,7 @@ const emit = defineEmits<{
   (e: 'update:armUnit', unit: ArmUnit): void
 }>()
 
-function choose(event: Event, kind: 'mass' | 'arm'): void {
-  const value = (event.target as HTMLSelectElement).value
+function choose(value: string, kind: 'mass' | 'arm'): void {
   if (kind === 'mass' && (MASS_UNITS as readonly string[]).includes(value)) emit('update:massUnit', value as MassUnit)
   if (kind === 'arm' && (ARM_UNITS as readonly string[]).includes(value)) emit('update:armUnit', value as ArmUnit)
 }
@@ -118,21 +118,13 @@ const exactLimitNames = computed(() =>
     <template v-else>
       <div class="result-summary__units">
         <div class="result-summary__unit-field">
-          <label>
-            Result mass unit
-            <select :value="massUnit" aria-label="Result mass unit" data-testid="result-mass-unit" @change="choose($event, 'mass')">
-              <option v-for="u in MASS_UNITS" :key="u" :value="u">{{ u }}</option>
-            </select>
-          </label>
+          <span>Result mass unit</span>
+          <UnitChoice label="Result mass unit" data-testid="result-mass-unit" :options="MASS_UNITS" :model-value="massUnit" @update:model-value="choose($event, 'mass')" />
           <InfoPopover term="resultUnits" context="Result mass unit" />
         </div>
         <div class="result-summary__unit-field">
-          <label>
-            Result arm unit
-            <select :value="armUnit" aria-label="Result arm unit" data-testid="result-arm-unit" @change="choose($event, 'arm')">
-              <option v-for="u in ARM_UNITS" :key="u" :value="u">{{ u }}</option>
-            </select>
-          </label>
+          <span>Result arm unit</span>
+          <UnitChoice label="Result arm unit" data-testid="result-arm-unit" :options="ARM_UNITS" :model-value="armUnit" @update:model-value="choose($event, 'arm')" />
           <InfoPopover term="resultUnits" context="Result arm unit" />
         </div>
       </div>

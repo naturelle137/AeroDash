@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
+import { chooseUnit } from '../../fixtures/unit-choice'
 import { createBdd } from 'playwright-bdd'
 import { AIRCRAFT_CATALOGUE } from '../../../src/modules/mass-balance/data/aircraft-catalogue'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
@@ -182,8 +183,8 @@ Then('every mass and balance result is labelled {string} or {string}', async ({ 
 })
 
 When('the pilot chooses result units {string} and {string}', async ({ page }, mass: string, arm: string) => {
-  await page.getByLabel('Result mass unit', { exact: true }).selectOption(mass)
-  await page.getByLabel('Result arm unit', { exact: true }).selectOption(arm)
+  await chooseUnit(page, 'Result mass unit', mass)
+  await chooseUnit(page, 'Result arm unit', arm)
 })
 
 Then('the takeoff mass limit reads {string}', async ({ page }, limit: string) => {

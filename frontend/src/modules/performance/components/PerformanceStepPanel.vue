@@ -14,7 +14,7 @@ import type { PerformanceStep } from '../composables/performance-step'
 
 // Without a Weather card on the page (standalone lookup) the override fields start open and carry no Weather link.
 const props = defineProps<{ step: PerformanceStep; canCompute: boolean; weatherOnPage?: boolean; legNotes?: Partial<Record<'takeoff' | 'landing', string>> }>()
-const { declaredSlope, declaredSlopes, effectiveSlope, missingVariationOf, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, windDescription, safetyFactors, presentation, extrapolationAcknowledged, obstacleAssessment, runwayObstacles, legacyObstacle, aircraftId } = props.step
+const { declaredSlopes, effectiveSlope, missingVariationOf, temperature, temperatureUnit, setTemperatureUnit, temperatureProvenance, temperatureResolved, temperatureWarnings, temperatureConfirmation, corrections, windDescription, safetyFactors, presentation, extrapolationAcknowledged, obstacleAssessment, runwayObstacles, legacyObstacle, aircraftId } = props.step
 const runwayCurrent = computed(() => useManualRunwayStore().current !== null)
 const validationNotifications = computed(() => useNotificationsStore().byModule.performance.filter(note => note.id === 'ERR-SYS-001'))
 const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfaceFactor', 'surfaceAddend', 'surfaceSource', 'slopeFactor', 'slopeAddend', 'slopeSource'] as const
@@ -91,7 +91,7 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
       <p v-for="operation in OPERATIONS.filter(op => missingVariationOf(op))" :key="`variation-${operation}`" class="used-headwind" role="alert">
         <WeatherLink target="manual-runway-variation" :runway="operation === 'landing' ? step.destinationLeg.value?.record : undefined">Enter the magnetic variation of {{ missingVariationOf(operation) }}</WeatherLink> to derive the {{ operation }} wind component.
       </p>
-      <AdvancedSection summary="Advanced override" :active="!!declaredSlope || (['takeoff', 'landing'] as const).some(op => !!corrections[op].headwind.trim() || !!corrections[op].slope.trim())">
+      <AdvancedSection summary="Advanced override" :active="(['takeoff', 'landing'] as const).some(op => !!corrections[op].headwind.trim() || !!corrections[op].slope.trim())">
         <div v-for="operation in (['takeoff', 'landing'] as const)" :key="operation">
           <label>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} headwind component (kt, negative = tailwind)<input v-model="corrections[operation].headwind" :id="`performance-${operation}-headwind`" type="text" inputmode="text" /></label>
           <label>{{ operation === 'takeoff' ? 'Takeoff' : 'Landing' }} runway slope (%, positive = uphill)<input v-model="corrections[operation].slope" :id="`performance-${operation}-slope`" type="text" inputmode="text" /></label>

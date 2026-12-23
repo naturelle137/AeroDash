@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { chooseUnit } from '../fixtures/unit-choice'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
@@ -12,7 +13,7 @@ test('temperature entry converts and retains units offline', async ({ page, cont
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   await context.setOffline(true)
   await page.locator('#weather-temperature').fill('15')
-  await page.getByLabel('Weather temperature unit').selectOption('°F')
+  await chooseUnit(page, 'Weather temperature unit', '°F')
   await expect(page.locator('#weather-temperature')).toHaveValue('59')
   await page.locator('#weather-temperature').scrollIntoViewIfNeeded()
   const weatherShot = info.outputPath('temperature-weather.png')

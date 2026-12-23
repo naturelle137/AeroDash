@@ -8,6 +8,7 @@ import {
 import type { usePressureAltitudeInput } from '../composables/pressure-altitude-input'
 import InputHelp from './InputHelp.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 
 const props = defineProps<{ pa: ReturnType<typeof usePressureAltitudeInput>; alertShown?: boolean }>()
@@ -19,6 +20,8 @@ const elevationEmpty = computed(() => !effectiveDraft.value.elevation.trim())
 // No explicit choice, yet a departure supplies the elevation: derived from its QNH, nothing more to enter.
 const automatic = computed(() => !method.value && effectiveMethod.value === 'qnh-elevation')
 // An empty field is named once in the prompt, never as a red error.
+// A departure that supplies the elevation derives the pressure altitude on its own; choosing another source is an override.
+const folded = computed(() => departureElevation.value !== null)
 const prompt = computed(() => {
   const missing = [qnhEmpty.value && 'QNH', elevationEmpty.value && 'field elevation'].filter(Boolean)
   return missing.length ? `Enter ${missing.join(' and ')}.` : ''
@@ -37,19 +40,21 @@ function paError(field: PressureAltitudeField): string | undefined {
     <legend class="help-head">Pressure altitude source
       <InputHelp :label="infoTerm('pressureAltitude').label">{{ infoTerm('pressureAltitudeEntry').explanation }} {{ infoTerm('pressureAltitude').explanation }}</InputHelp>
     </legend>
-    <label class="choice"><input v-model="method" type="radio" name="pa-method" value="direct" />
-      Enter pressure altitude directly</label>
-    <label class="choice"><input v-model="method" type="radio" name="pa-method" value="qnh-elevation" />
-      Derive from QNH and field elevation</label>
-    <!-- Flight Prep already shows the "choose how" alert; the extra line would repeat it. -->
-    <p v-if="!method && !alertShown && !automatic">No method selected.</p>
     <section v-if="automatic" aria-label="Pressure altitude from the departure" class="derived" data-testid="pa-automatic">
       <p v-if="derivation.status === 'valid'">Departure {{ departureElevation?.label }}: pressure altitude <strong>{{ derivation.displayPressureAltitudeFt }} ft</strong> from QNH {{ effectiveDraft.qnh.trim() }} {{ effectiveDraft.qnhUnit }} and elevation {{ effectiveDraft.elevation.trim() }} {{ effectiveDraft.elevationUnit }}. {{ qnhProvenance }}</p>
       <p v-else-if="qnhEmpty">Enter QNH for the departure in Weather; elevation comes from the departure runway {{ departureElevation?.label }}.</p>
       <p v-else>QNH is not usable; correct it in Weather.</p>
       <p v-for="warning in warnings" :key="warning" role="alert" class="range-warning">{{ warning }}</p>
-      <p class="source-note">To override, choose a source below.</p>
+      <p class="source-note">To override, open the source override below.</p>
     </section>
+    <component :is="folded ? AdvancedSection : 'div'" v-bind="folded ? { summary: 'Pressure altitude source override', active: !!method, stack: true } : {}" class="pa-choices">
+      <label class="choice"><input v-model="method" type="radio" name="pa-method" value="direct" />
+      Enter pressure altitude directly</label>
+      <label class="choice"><input v-model="method" type="radio" name="pa-method" value="qnh-elevation" />
+      Derive from QNH and field elevation</label>
+      <!-- Flight Prep already shows the "choose how" alert; the extra line would repeat it. -->
+      <p v-if="!method && !alertShown && !automatic">No method selected.</p>
+    </component>
     <div v-if="method === 'direct'" class="fields">
       <div class="value-unit"><label for="pa-direct">Pressure altitude<input id="pa-direct" v-model="direct" type="text" inputmode="text" /></label>
         <div class="field unit-field">
@@ -113,6 +118,7 @@ function paError(field: PressureAltitudeField): string | undefined {
 </template>
 
 <style scoped>
+.pa-choices { display: grid; gap: .5rem; }
 .pa-method { border: 1px solid var(--color-border); border-radius: 8px; padding: 1rem; margin: 1rem 0; display: grid; gap: .5rem; min-width: 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
 label { display: grid; gap: .5rem; }
