@@ -10,7 +10,7 @@ import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.
 import { emptyCorrectionInputs, defaultSafetyFactors } from '@/modules/performance/services/corrected-distances'
 import { emptyObstacleInput } from '@/modules/performance/services/obstacle-constraint'
 import type { WindComponentInput } from '@/core/logic/wind-components'
-import { useReturnFlight } from './use-return-flight'
+import { useReturnFlight, type ReturnFlightDeps } from './use-return-flight'
 
 beforeEach(() => {
   localStorage.clear()
@@ -44,7 +44,7 @@ function setup() {
   const mb = useMassBalanceStore()
   mb.loadProfile(syntheticFuelContext())
   mb.updateStationWeight(0, 50)
-  const applied = vi.fn<(entries: ReturnType<typeof entries>) => void>()
+  const applied = vi.fn<ReturnFlightDeps['applyEntries']>()
   const flight = useReturnFlight({
     fuelPlanning: { arrival: ref({ ok: true, tripFuelKg: 10 }), sequence: ref('') } as unknown as FuelPlanning,
     collectEntries: entries,
