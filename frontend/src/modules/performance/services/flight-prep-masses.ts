@@ -12,6 +12,8 @@ export type FlightPrepMassInput = {
   arrival: { ok: true; arrivalMassKg: number } | { ok: false; reason: string } | null
   /** Fuel planning reason when no arrival exists. */
   fuelReason: string | null
+  /** Present when an alternate is planned; `fuelKg` is its fuel, null while it cannot be computed. */
+  alternate?: { fuelKg: number | null }
 }
 
 /**
@@ -19,12 +21,26 @@ export type FlightPrepMassInput = {
  * uses only the current trip-arrival mass, electric landing the takeoff mass. The fuel-burn endpoint (all usable fuel burned)
  * is never a landing mass, and an invalid takeoff mass invalidates the arrival.
  */
-export function flightPrepMassSources(input: FlightPrepMassInput): { takeoff: MassSource; landing: MassSource } {
+export function flightPrepMassSources(input: FlightPrepMassInput): { takeoff: MassSource; landing: MassSource; alternateLanding?: MassSource } {
   const takeoff = takeoffSource(input)
   if (takeoff.status === 'unavailable') {
-    return { takeoff, landing: { status: 'unavailable', reason: `No trip-arrival mass without a valid takeoff mass. ${takeoff.reason}` } }
+    const landing: MassSource = { status: 'unavailable', reason: `No trip-arrival mass without a valid takeoff mass. ${takeoff.reason}` }
+    return { takeoff, landing, ...(input.alternate ? { alternateLanding: { status: 'unavailable', reason: `No mass at the alternate without a valid takeoff mass. ${takeoff.reason}` } as MassSource } : {}) }
   }
-  return { takeoff, landing: landingSource(input, takeoff) }
+  const landing = landingSource(input, takeoff)
+  return { takeoff, landing, ...(input.alternate ? { alternateLanding: alternateSource(input, landing) } : {}) }
+}
+
+/** Arrival at the alternate: the destination arrival mass less the fuel flown to the alternate; never heavier than the destination arrival. */
+function alternateSource(input: FlightPrepMassInput, destination: MassSource): MassSource {
+  if (destination.status !== 'ready') return { status: 'unavailable', reason: `No mass at the alternate without the trip-arrival mass. ${destination.reason}` }
+  // Battery energy use does not change the mass.
+  if (input.electric) return { ...destination, origin: 'current Mass & Balance takeoff mass; electric energy use does not reduce mass' }
+  const fuelKg = input.alternate?.fuelKg ?? null
+  if (fuelKg === null) return { status: 'unavailable', reason: 'No mass at the alternate: the alternate fuel is not entered.' }
+  const massKg = destination.massKg - fuelKg
+  if (!Number.isFinite(massKg) || massKg <= 0) return { status: 'unavailable', reason: 'Mass at the alternate is not a positive value.' }
+  return { status: 'ready', massKg, origin: 'takeoff mass minus trip fuel minus alternate fuel' }
 }
 
 function takeoffSource(input: FlightPrepMassInput): MassSource {

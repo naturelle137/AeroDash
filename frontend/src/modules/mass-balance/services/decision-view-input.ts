@@ -70,6 +70,19 @@ export interface RunwayContext {
   }
 }
 
+/** The planned alternate's landing: its own conditions and the mass on arrival there. */
+export interface AlternateContext {
+  /** "EDDS 25". */
+  readonly place: string
+  readonly ldaM: number | null
+  /** Set when an alternate input is missing; the one input that would supply it. */
+  readonly missing: MissingInput | null
+  /** True while only the mass on arrival is missing. */
+  readonly massMissing: boolean
+  readonly corrected: CorrectedOperationPresentation | null
+  readonly caption: readonly string[]
+}
+
 export interface DecisionContext {
   readonly hasAircraft: boolean
   readonly electric: boolean
@@ -83,6 +96,8 @@ export interface DecisionContext {
   readonly graphType: 'arm' | 'moment'
   readonly fuel: FuelContext
   readonly runways: readonly RunwayContext[]
+  /** Null without a planned alternate. */
+  readonly alternate?: AlternateContext | null
   /** Anchor of the first incomplete station, for a loading that is not complete. */
   readonly stationAnchor: string
 }
@@ -206,6 +221,40 @@ function runwayInput(run: RunwayContext): RunwayInput {
   }
 }
 
+/** Landing pair at the alternate; every missing input is named where it is entered. */
+function alternateInput(alt: AlternateContext, ctx: DecisionContext, takeoff: Answer<{ point: Point }>): RunwayInput {
+  const lda: Distance = alt.ldaM === null ? gone('LDA of the alternate runway', 'flight-alternate') : { status: 'ok', distanceM: alt.ldaM }
+  const both = (m: MissingInput): { roll: Distance; over50: Distance } => ({ roll: { status: 'missing', input: m }, over50: { status: 'missing', input: m } })
+  const answers = (): { roll: Distance; over50: Distance } => {
+    if (alt.missing) return both(alt.missing)
+    if (alt.massMissing) {
+      if (takeoff.status !== 'ok') return both(takeoff.input)
+      if (!ctx.electric && ctx.landingSource.status !== 'ready') return both(ctx.arrivalMissing)
+      const fuel = alternateFuelAnswer(ctx.fuel)
+      return both(fuel && fuel.status !== 'ok' ? fuel.input : input('alternate fuel', 'flight-alternate'))
+    }
+    const item = alt.corrected
+    if (item?.status !== 'applied') return both(input('aircraft performance data at the alternate', 'prep-card-performance'))
+    const held = item.withheld
+    // A withheld correction leaves both values unknown; an insufficient pair stays visible.
+    if (held && !held.rollOnly && item.comparison.status !== 'insufficient') return both(input(held.label, 'flight-alternate'))
+    return {
+      roll: held?.rollOnly ? gone(held.label, AIRCRAFT) : { status: 'ok', distanceM: item.finalM.groundRoll },
+      over50: { status: 'ok', distanceM: item.finalM.distanceOver50ft },
+    }
+  }
+  const { roll, over50 } = answers()
+  const unavailable = { status: 'missing' as const, input: input('takeoff', 'prep-card-performance') }
+  return {
+    id: 'alternate-landing',
+    title: `Alternate · landing: ${alt.place}`,
+    caption: alt.caption,
+    landingOnly: true,
+    takeoffRoll: unavailable, takeoffDistance: unavailable, tora: unavailable, toda: null,
+    landingDistance: over50, landingRoll: roll, lda,
+  }
+}
+
 /** Maps the current Flight Prep results onto the pure decision-view input; no value is invented here. */
 export function buildDecisionViewInput(ctx: DecisionContext): DecisionViewInput {
   const takeoff = takeoffAnswer(ctx)
@@ -225,6 +274,6 @@ export function buildDecisionViewInput(ctx: DecisionContext): DecisionViewInput 
       required: requiredFuelAnswer(ctx.fuel),
       alternate: alternateFuelAnswer(ctx.fuel),
     },
-    runways: ctx.runways.map(runwayInput),
+    runways: [...ctx.runways.map(runwayInput), ...(ctx.alternate ? [alternateInput(ctx.alternate, ctx, takeoff)] : [])],
   }
 }
