@@ -19,6 +19,8 @@ export type PerformanceEntries = {
   derivation: PressureAltitudeDerivation
   corrections: CorrectionInputs
   correctionRequired: Record<'takeoff' | 'landing', boolean>
+  /** The wind component waits for a stored magnetic variation; that input is named where it is entered, not as a rejected entry. */
+  missingVariation?: Record<'takeoff' | 'landing', boolean>
   safetyFactors: SafetyFactorSelections
   obstacle: ObstacleInput
   obstacleAssessment: ObstacleAssessment
@@ -57,6 +59,7 @@ export function rejectedPerformanceEntries(entries: PerformanceEntries): Rejecte
   for (const operation of OPERATIONS) {
     const inputs = entries.corrections[operation]
     for (const key of ['headwind', 'slope'] as const) {
+      if (key === 'headwind' && entries.missingVariation?.[operation]) continue
       if (entries.correctionRequired[operation] && !inputs[key].trim()) rejected.push({ field: `performance.${operation}.${key}`, code: 'MISSING' })
     }
     number(`${operation}.headwind`, inputs.headwind)

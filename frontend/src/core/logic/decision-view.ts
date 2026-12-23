@@ -6,6 +6,7 @@
  * value lies beyond its own limit.
  */
 import type { EnvelopePoint } from '../domain/aircraft.types'
+import type { ManualRunwayRecord } from './manual-runway'
 import { envelopeLimitsAtMass } from './mb.envelope'
 
 /** The one input that would make a missing row computable, and where it is entered. */
@@ -15,6 +16,8 @@ export interface MissingInput {
   readonly anchor: string
   /** Route that holds the input when it is not on this page, such as the aircraft profile. */
   readonly to?: string
+  /** A saved runway other than the current one (such as the destination's) that holds the input; it is opened for editing first. */
+  readonly runway?: ManualRunwayRecord
 }
 
 /** An answer that is either available or missing for exactly one named input. */
@@ -96,6 +99,8 @@ export interface DecisionBlock {
   /** Facts that qualify the rows, such as the reserve minutes or the runway conditions. */
   readonly caption: readonly string[]
   readonly rows: readonly DecisionRow[]
+  /** Conditions of one group of rows, keyed by the id of the group's first row (`tor` for takeoff, `ld` for landing). */
+  readonly groupNotes?: Readonly<Record<string, string>>
 }
 
 export interface CgPointInput {
@@ -147,6 +152,9 @@ export interface RunwayInput {
   readonly obstacles?: readonly ObstacleInput[]
   /** A group that answers only the landing pair, such as the planned alternate; takeoff rows are omitted. */
   readonly landingOnly?: boolean
+  /** The aerodrome, pressure altitude, temperature and surface each group of rows was calculated for. */
+  readonly takeoffConditions?: string
+  readonly landingConditions?: string
 }
 
 export interface ObstacleInput {
@@ -258,6 +266,10 @@ function runwayBlock(runway: RunwayInput): DecisionBlock {
     id: runway.id,
     title: runway.title,
     caption: runway.caption,
+    ...(runway.takeoffConditions || runway.landingConditions ? { groupNotes: {
+      ...(runway.takeoffConditions && !runway.landingOnly ? { tor: runway.takeoffConditions } : {}),
+      ...(runway.landingConditions ? { ld: runway.landingConditions } : {}),
+    } } : {}),
     rows: [
       ...(runway.landingOnly ? [] : [
         against('tor', 'Takeoff roll (TOR)', runway.takeoffRoll, 'TORA', runway.tora),

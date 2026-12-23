@@ -1,10 +1,18 @@
 <script setup lang="ts">
+import { nextTick } from 'vue'
+import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import type { DisplayBlock } from '../services/decision-view-format'
 
 defineProps<{ blocks: readonly DisplayBlock[]; print?: boolean }>()
 
 /** Focuses the input a missing row names, or its section when the input has no id of its own. */
-function goTo(anchor: string): void {
+async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> {
+  // A runway other than the current one is opened for editing first, so that its field exists.
+  if (runway) {
+    if (!useManualRunwayStore().editLibrary(runway)) return
+    await nextTick()
+  }
   const target = document.getElementById(anchor)
   if (!target) return
   // The input may sit in a closed fold such as More tools.
@@ -22,7 +30,9 @@ function goTo(anchor: string): void {
       <p v-for="line in block.caption" :key="line">{{ line }}</p>
       <table>
         <tbody>
-          <tr v-for="row in block.rows" :key="row.id" :class="{ 'briefing-warning': row.state === 'failing' || row.state === 'statement-failing' }" :data-state="row.state">
+          <template v-for="row in block.rows" :key="row.id">
+          <tr v-if="block.groupNotes?.[row.id]" class="decision-group-note"><td colspan="4">{{ block.groupNotes[row.id] }}</td></tr>
+          <tr :class="{ 'briefing-warning': row.state === 'failing' || row.state === 'statement-failing' }" :data-state="row.state">
             <template v-if="row.state === 'ok' || row.state === 'failing'">
               <th>{{ row.label }}</th>
               <td>{{ row.value }}</td>
@@ -34,6 +44,7 @@ function goTo(anchor: string): void {
               <td colspan="3">{{ row.state === 'statement-failing' ? 'FAILS: ' : '' }}{{ row.text }}</td>
             </template>
           </tr>
+          </template>
         </tbody>
       </table>
     </section>
@@ -51,9 +62,9 @@ function goTo(anchor: string): void {
         <h3 :id="`decision-block-${block.id}`" class="decision-block__title">{{ block.title }}</h3>
         <p v-for="line in block.caption" :key="line" class="decision-block__caption">{{ line }}</p>
         <ul class="decision-rows">
+          <template v-for="row in block.rows" :key="row.id">
+          <li v-if="block.groupNotes?.[row.id]" class="decision-group-note" :data-testid="`decision-conditions-${block.id}-${row.id}`">{{ block.groupNotes[row.id] }}</li>
           <li
-            v-for="row in block.rows"
-            :key="row.id"
             class="decision-row"
             :class="`decision-row--${row.state}`"
             :data-testid="`decision-row-${block.id}-${row.id}`"
@@ -70,13 +81,14 @@ function goTo(anchor: string): void {
             <template v-else-if="row.state === 'missing'">
               <span class="decision-row__text">
                 <RouterLink v-if="row.input.to" :to="row.input.to">{{ row.text }}</RouterLink>
-                <a v-else :href="`#${row.input.anchor}`" @click.prevent="goTo(row.input.anchor)">{{ row.text }}</a>
+                <a v-else :href="`#${row.input.anchor}`" @click.prevent="goTo(row.input.anchor, row.input.runway)">{{ row.text }}</a>
               </span>
             </template>
             <span v-else-if="row.state === 'statement-ok' || row.state === 'statement-failing'" class="decision-row__text">
               <span v-if="row.state === 'statement-failing'" aria-hidden="true">✕ </span>{{ row.text }}
             </span>
           </li>
+          </template>
         </ul>
       </section>
     </div>
@@ -131,6 +143,14 @@ function goTo(anchor: string): void {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.decision-group-note {
+  margin-top: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .decision-row {

@@ -36,6 +36,7 @@ export interface DisplayBlock {
   readonly title: string
   readonly caption: readonly string[]
   readonly rows: readonly DisplayRow[]
+  readonly groupNotes?: Readonly<Record<string, string>>
 }
 
 type Direction = 'up' | 'down'
@@ -138,22 +139,28 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
 
 /** Display-ready blocks; the visible text and the accessible text come from this one result. */
 export function describeDecisionBlocks(blocks: readonly DecisionBlock[], units: DecisionUnits): DisplayBlock[] {
-  return blocks.map((block) => ({ id: block.id, title: block.title, caption: block.caption, rows: block.rows.map((row) => describeRow(row, units)) }))
+  return blocks.map((block) => ({ id: block.id, title: block.title, caption: block.caption, ...(block.groupNotes ? { groupNotes: block.groupNotes } : {}), rows: block.rows.map((row) => describeRow(row, units)) }))
 }
 
 /** Carry estimate markings from each calculated distance to the paired answer using it. */
-export function markEstimatedRunwayRows(blocks: DisplayBlock[], corrected: readonly CorrectedOperationPresentation[]): DisplayBlock[] {
-  const markers = new Map<string, string>()
-  for (const operation of corrected) {
-    if (operation.status !== 'applied') continue
-    for (const [index, row] of operation.rows.entries()) {
-      const id = operation.operation === 'takeoff' ? (index === 0 ? 'tor' : 'tod') : (index === 0 ? 'lr' : 'ld')
-      const estimates = row.factored.match(/ESTIMATED(?: \([^)]*\)| — EXTRAPOLATED \([^)]*\))?/g)
-      if (estimates?.length) markers.set(id, [...new Set(estimates)].join(' · '))
+export function markEstimatedRunwayRows(
+  blocks: DisplayBlock[], corrected: readonly CorrectedOperationPresentation[], alternate?: CorrectedOperationPresentation | null,
+): DisplayBlock[] {
+  const collect = (operations: readonly CorrectedOperationPresentation[]) => {
+    const markers = new Map<string, string>()
+    for (const operation of operations) {
+      if (operation.status !== 'applied') continue
+      for (const [index, row] of operation.rows.entries()) {
+        const id = operation.operation === 'takeoff' ? (index === 0 ? 'tor' : 'tod') : (index === 0 ? 'lr' : 'ld')
+        const estimates = row.factored.match(/ESTIMATED(?: \([^)]*\)| — EXTRAPOLATED \([^)]*\))?/g)
+        if (estimates?.length) markers.set(id, [...new Set(estimates)].join(' · '))
+      }
     }
+    return markers
   }
+  const byBlock = new Map([['runway', collect(corrected)], ['alternate-landing', collect(alternate ? [alternate] : [])]])
   return blocks.map(block => ({ ...block, rows: block.rows.map(row => {
-    const marker = block.id === 'runway' ? markers.get(row.id) : undefined
+    const marker = byBlock.get(block.id)?.get(row.id)
     return marker && (row.state === 'ok' || row.state === 'failing') ? { ...row, value: `${row.value} ${marker}` } : row
   }) }))
 }
