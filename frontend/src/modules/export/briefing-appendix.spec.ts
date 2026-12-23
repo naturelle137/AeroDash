@@ -7,9 +7,9 @@ describe('briefing appendix', () => {
     const record = createManualRunwayRecord({ aerodrome: 'TEST', designator: '27', tora: { value: 1000, unit: 'm' }, toda: { value: 1100, unit: 'm' }, lda: { value: 850, unit: 'm' }, fieldElevation: { value: 500, unit: 'ft' }, surface: { type: 'paved', condition: 'dry' }, slope: { percent: 0, direction: 'up' } }, new Date('2026-01-01T00:00:00Z'))
     const result = aerodromeAppendix('Destination', record, { temperature: '12', temperatureUnit: '°C', qnh: { qnh: '1008', qnhUnit: 'hPa' }, wind: { windDirection: '270', windSpeed: '12', unit: 'kt', gustSpeed: '' }, windReference: 'true' }, [{ label: 'Landing', wind: '12 kt (pilot-entered override)', slope: '0' }])
     expect(result.title).toBe('Destination: TEST runway 27')
-    expect(result.rows).toContainEqual({ label: 'TORA / TODA / LDA', value: '1000 m / 1100 m / 850 m' })
-    expect(result.rows).toContainEqual({ label: 'Wind', value: '270° true, 12 kt' })
-    expect(result.rows).toContainEqual({ label: 'Landing slope input', value: '0 % (pilot-entered or copied)' })
+    expect(result.rows).toContainEqual({ id: 'runway', label: 'TORA / TODA / LDA', value: '1000 m / 1100 m / 850 m' })
+    expect(result.rows).toContainEqual({ id: 'wind', label: 'Wind', value: '270° true, 12 kt' })
+    expect(result.rows).toContainEqual({ id: 'slopeInput', label: 'Landing slope input', value: '0 % (pilot-entered or copied)' })
   })
   it('converts fuel from unrounded masses to the entered volume with conservative rounding', () => {
     const result = fuelAppendix({ unit: 'L', density: 0.72, onBoard: 72, consumption: '20', trip: 14.4, reserve: 7.2, alternate: 3.6, arrival: 57.6 })
