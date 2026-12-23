@@ -957,7 +957,7 @@ watch(flightComplete, async (complete) => {
   if (!complete || !answerOpeningArmed) return
   disarmAnswerOpening()
   await nextTick()
-  jumpToCard('summary', 'decision-view-heading')
+  jumpToCard('summary', 'decision-view-blocks')
 }, { flush: 'post' })
 
 const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)

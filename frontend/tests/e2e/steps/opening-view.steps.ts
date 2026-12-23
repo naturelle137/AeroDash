@@ -5,29 +5,32 @@ import { createBdd } from 'playwright-bdd'
 
 const { When, Then } = createBdd()
 
-// Visible means the title is fully inside the viewport and the block's first content line starts
-// there too, with nothing pinned (header, section strip, bottom bars) on top of either: the element
-// at the point just inside each must belong to the block.
-const visibleInFirstViewport = async (page: Page, blockId: string) => {
-  const result = await page.evaluate((id) => {
+// Visible means fully inside the viewport with nothing pinned (header, section strip, bottom bars) on
+// top: the element just inside the top and the bottom edge must belong to the block. Checked for the
+// title and the deciding rows: every load and fuel row, and the runway pair with the least to spare.
+const answersInFirstViewport = async (page: Page, blockId: string) => {
+  const probes = await page.evaluate((id) => {
     const block = document.querySelector(`[data-testid="decision-view"] [data-testid="decision-block-${id}"]`)
-    const title = block?.querySelector('h3')
-    const first = title?.nextElementSibling
-    if (!block || !title || !first) return null
-    const probe = (el: Element) => {
-      const box = el.getBoundingClientRect()
-      const hit = document.elementFromPoint(box.left + 8, box.top + 4)
-      return { top: box.top, bottom: box.bottom, covered: !hit || !block.contains(hit) }
+    if (!block) return []
+    let rows = [...block.querySelectorAll<HTMLElement>('.decision-row')]
+    if (id === 'runway') {
+      const spare = (row: HTMLElement) => row.dataset.state === 'failing' ? -1
+        : Number.parseFloat((row.querySelector('.decision-row__difference')?.textContent ?? '').replace(/[^\d.]/g, ''))
+      rows = rows.filter(row => Number.isFinite(spare(row))).sort((a, b) => spare(a) - spare(b)).slice(0, 1)
     }
-    return { height: window.innerHeight, title: probe(title), first: probe(first) }
+    return [block.querySelector('h3')!, ...rows].map((el) => {
+      const box = el.getBoundingClientRect()
+      const uncovered = (y: number) => block.contains(document.elementFromPoint(box.left + 8, y))
+      return { name: el.textContent!.trim().replace(/\s+/g, ' '), top: box.top, bottom: box.bottom, height: window.innerHeight,
+        uncovered: uncovered(box.top + 4) && uncovered(box.bottom - 4) }
+    })
   }, blockId)
-  expect(result, `${blockId} renders a title and content`).not.toBeNull()
-  if (!result) return
-  expect(result.title.top, `${blockId} title starts inside the viewport`).toBeGreaterThanOrEqual(0)
-  expect(result.title.bottom, `${blockId} title ends inside the viewport`).toBeLessThanOrEqual(result.height)
-  expect(result.title.covered, `${blockId} title is not covered by pinned bars`).toBe(false)
-  expect(result.first.top, `${blockId} content starts inside the viewport`).toBeLessThan(result.height)
-  expect(result.first.covered, `${blockId} content start is not covered by pinned bars`).toBe(false)
+  expect(probes.length, `${blockId} renders a title and a deciding row`).toBeGreaterThan(1)
+  for (const probe of probes) {
+    expect(probe.top, `${probe.name} starts inside the viewport`).toBeGreaterThanOrEqual(0)
+    expect(probe.bottom, `${probe.name} ends inside the viewport`).toBeLessThanOrEqual(probe.height)
+    expect(probe.uncovered, `${probe.name} is not covered by pinned bars`).toBe(true)
+  }
 }
 
 When('the pilot reloads Flight Prep', async ({ page }) => {
@@ -42,7 +45,7 @@ When('the pilot chooses to edit the flight', async ({ page }) => {
 Then('the load, fuel and runway answers are in the first viewport', async ({ page }) => {
   // The scroll happens once the restored flight has computed.
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
-  for (const id of ['load', 'fuel', 'runway']) await visibleInFirstViewport(page, id)
+  for (const id of ['load', 'fuel', 'runway']) await answersInFirstViewport(page, id)
 })
 
 Then('the Flight step is in the first viewport', async ({ page }) => {
