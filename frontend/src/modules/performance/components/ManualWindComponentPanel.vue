@@ -151,11 +151,11 @@ const abs = (value: number) => localiseDecimal(Math.abs(value).toFixed(1))
   <section :class="{ panel: !folded }" :aria-labelledby="folded ? undefined : 'manual-wind-heading'" :aria-label="folded ? t('perf.wind.manual') : undefined">
     <p v-if="notChecked && folded" class="advisory" data-advisory="wind-limits-not-checked"><strong>{{ t('perf.wind.limitsNotChecked') }}</strong> {{ localizeCoreText(notChecked) }}. {{ localizeCoreText(WIND_LIMITS_NOT_CHECKED_NOTE) }}</p>
     <div class="body">
-    <div class="help-head"><h3 v-if="!folded" id="manual-wind-heading">{{ t('perf.wind.manual') }}</h3>
+    <div class="help-head"><h3 v-if="!folded" id="manual-wind-heading">{{ t('perf.wind.manual') }}</h3><strong v-else>{{ t('perf.corr.wind') }}</strong>
     <InfoPopover term="windComponents" />
     <InputHelp :label="t('perf.wind.componentsLabel')">{{ t('perf.wind.help') }}</InputHelp>
     </div>
-    <p><strong>{{ wind.source === 'metar' ? t('perf.wind.retrieved') : t('perf.wind.userEntered') }} — {{ t('perf.wind.advisory') }}</strong></p>
+    <p v-if="!missingInWeather"><strong>{{ wind.source === 'metar' ? t('perf.wind.retrieved') : t('perf.wind.userEntered') }} — {{ t('perf.wind.advisory') }}</strong></p>
     <AdvancedSection :summary="t('perf.wind.refsSummary')" :active="referencesActive" :start-open="!weatherOnPage">
     <div class="fields">
       <div class="field">
@@ -261,7 +261,7 @@ const abs = (value: number) => localiseDecimal(Math.abs(value).toFixed(1))
         <p v-else-if="reference" class="hint">{{ t('perf.wind.sameRef', { reference: referenceLower(reference.reference) }) }}</p>
       </template>
       <p v-else-if="result.status === 'invalid'">{{ t('perf.wind.invalid') }}<template v-if="errors.runwayHeading && !referencesActive"> {{ t('perf.wind.enterHeadingUnder') }}</template></p>
-      <p v-else>{{ t(referencesUsed ? 'perf.wind.enterAll' : 'perf.wind.enterDirSpeed') }}</p>
+      <p v-else-if="!missingInWeather || referencesUsed">{{ t(referencesUsed ? 'perf.wind.enterAll' : 'perf.wind.enterDirSpeed') }}</p>
     </div>
     </div>
   </section>

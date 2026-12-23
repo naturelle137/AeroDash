@@ -95,17 +95,17 @@ Feature: Clear flight preparation guidance
       | 390   |
       | 1440  |
 
-  Scenario Outline: Manual wind components stay folded until a wind exists
+  Scenario Outline: Manual wind components show the used wind as text and keep references closed
     Given the cockpit viewport width is <width>
     And the fleet holds the synthetic Mass & Balance test aircraft
     And the pilot starts a new flight preparation
     When the pilot selects aircraft "D-ECSM"
-    Then the manual wind components fold is collapsed
+    Then the manual wind components show no wind and keep their references closed
     When the pilot enters temperature "15", wind from "330" at "20" kt and QNH "1013" in Weather
-    Then the manual wind components fold is open and labelled advisory only
+    Then the manual wind components show the wind as advisory text with references still closed
     When the pilot starts a new flight preparation
     And the pilot selects aircraft "D-ECSM"
-    Then the manual wind components fold is open and labelled advisory only
+    Then the manual wind components show the wind as advisory text with references still closed
     Examples:
       | width |
       | 390   |
