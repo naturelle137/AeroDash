@@ -13,6 +13,7 @@ async function saveRunway(page: Page, icao: string, designator: string, elevatio
   await runway.locator('#manual-runway-icao').fill(icao)
   await runway.locator('#manual-runway-designator').fill(designator)
   await runway.locator('#manual-runway-bearing').fill(heading)
+  await runway.locator('#manual-runway-bearing-reference').selectOption('true')
   await runway.locator('#manual-runway-tora').fill(tora)
   await runway.locator('#manual-runway-lda').fill(lda)
   await runway.locator('#manual-runway-elevation').fill(elevation)
@@ -66,6 +67,7 @@ async function prepare(page: Page, alternateLda: string | null) {
     await page.locator('#weather-alternate-temperature').fill('18')
     await page.locator('#weather-alternate-wind-direction').fill('90')
     await page.locator('#weather-alternate-wind-speed').fill('5')
+    await page.locator('#weather-alternate-wind-reference').selectOption('true')
   }
   await page.locator('select').filter({ hasText: 'Unknown or other configuration' }).selectOption('s9')
   const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })

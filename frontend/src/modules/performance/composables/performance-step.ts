@@ -164,8 +164,8 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     return `${wind.headwind >= 0 ? '' : 'tailwind '}${wind.headwind} kt${crosswind}${wind.bounded ? '' : ' (derived from wind and runway)'}${where}`
   }
   // A saved slope counts as entered, 0 % included; a typed value overrides it.
-  const declaredSlopeOf = (operation: Operation) => {
-    const slope = legRecord(operation)?.runway.slope
+  const declaredSlopeOf = (operation: Operation, record = legRecord(operation)) => {
+    const slope = record?.runway.slope
     return slope ? { text: `${slope.direction === 'down' && slope.percent > 0 ? '-' : ''}${slope.percent}`, label: slope.percent === 0 ? '0 % (level)' : `${slope.percent} % ${slope.direction}` } : null
   }
   const declaredSlopes = computed(() => ({ takeoff: declaredSlopeOf('takeoff'), landing: declaredSlopeOf('landing') }))

@@ -14,7 +14,7 @@ beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 function saveRunway(icao: string, designator: string, heading: string, lda: string, elevation: string, slope = '0.5', slopeDirection = 'up'): void {
   const runway = useManualRunwayStore()
   runway.load()
-  Object.assign(runway.draft, { icao, designator, heading, tora: lda, toraUnit: 'm', lda, ldaUnit: 'm', fieldElevationUnit: 'ft', fieldElevation: elevation, surfaceType: 'paved', surfaceCondition: 'dry', slope, slopeDirection })
+  Object.assign(runway.draft, { icao, designator, heading, tora: lda, toraUnit: 'm', lda, ldaUnit: 'm', fieldElevationUnit: 'ft', fieldElevation: elevation, surfaceType: 'paved', surfaceCondition: 'dry', slope, slopeDirection, headingReference: 'true' })
   expect(runway.save(new Date('2026-11-12T08:00:00.000Z'))).toBe(true)
 }
 
@@ -34,6 +34,7 @@ function setup(alternateLanding: MassSource | undefined = { status: 'ready', mas
   Object.assign(alternate.qnh, { qnh: '1003', qnhUnit: 'hPa' })
   alternate.temperature = '18'
   Object.assign(alternate.wind, { windDirection: '90', windSpeed: '10' })
+  alternate.windReference = 'true'
   Object.assign(useWeatherInputsStore().qnh, { qnh: '1013', qnhUnit: 'hPa' })
   const step = usePerformanceStep(() => ({
     ready: true, notReadyReason: '', profile: s9Profile(), category: 'Normal', revision: '',
@@ -99,6 +100,7 @@ it('reports a missing slope declaration at the alternate selection', () => {
     Object.assign(useAlternateWeatherStore().qnh, { qnh: '1003', qnhUnit: 'hPa' })
     useAlternateWeatherStore().temperature = '18'
     Object.assign(useAlternateWeatherStore().wind, { windDirection: '90', windSpeed: '10' })
+    useAlternateWeatherStore().windReference = 'true'
     const step = usePerformanceStep(() => ({
       ready: true, notReadyReason: '', profile: s9Profile(), category: 'Normal', revision: '',
       takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 880, origin: 'arrival' },
