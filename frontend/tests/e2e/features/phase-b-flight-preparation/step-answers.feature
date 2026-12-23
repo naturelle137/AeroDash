@@ -6,7 +6,7 @@ Feature: Each step ends with the answer its inputs change
     Given the fleet holds the synthetic Mass & Balance test aircraft
     And the pilot starts a new flight preparation
 
-  @e2e @REQ-UI-105
+  @e2e @REQ-UI-088
   Scenario Outline: Changing baggage and trip time updates the answer next to the input
     When the raw POH workflow viewport is <width> by <height>
     And the pilot selects aircraft "D-EBPN"
@@ -28,7 +28,7 @@ Feature: Each step ends with the answer its inputs change
       | 1440  | 900    |
       | 390   | 844    |
 
-  @e2e @REQ-UI-105
+  @e2e @REQ-UI-088
   Scenario Outline: Takeoff and landing ends with its runway pairs
     Given the raw POH workflow viewport is <width> by <height>
     When the pilot has saved the runway "TEST" "09" with source "Synthetic source"
