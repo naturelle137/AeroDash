@@ -1,4 +1,6 @@
 import { keyed } from '@/shared/i18n/notification-text'
+import { translate } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
 import { OPERATIONS } from '@/core/logic/performance.correction-sources'
@@ -40,15 +42,14 @@ export function unverifiedEntries(input: {
   for (const operation of OPERATIONS) {
     const c = input.corrections[operation]
     const title = OPERATION_LABELS[operation]
-    for (const [label, value, unit] of [
-      ['headwind component', c.headwind, 'kt'], ['runway slope', c.slope, '%'],
-      ['surface multiplier', c.surfaceFactor, ''], ['additive surface correction', c.surfaceAddend, 'm'],
-      ['slope multiplier', c.slopeFactor, ''], ['additive slope correction', c.slopeAddend, 'm'],
-      ['wind multiplier', c.windFactor, ''], ['additive wind correction', c.windAddend, 'm'],
-    ] as const) add('performance.corrections', `${title} ${label}`, value, unit,
-      label === 'headwind component' || label === 'runway slope' ? `${title} ${label}` : `${title} pilot-entered ${label}`)
+    for (const [label, value, unit, rowKey] of [
+      ['headwind component', c.headwind, 'kt', 'perf.in.headwind'], ['runway slope', c.slope, '%', 'perf.in.slope'],
+      ['surface multiplier', c.surfaceFactor, '', 'perf.in.surfaceFactor'], ['additive surface correction', c.surfaceAddend, 'm', 'perf.in.surfaceAddend'],
+      ['slope multiplier', c.slopeFactor, '', 'perf.in.slopeFactor'], ['additive slope correction', c.slopeAddend, 'm', 'perf.in.slopeAddend'],
+      ['wind multiplier', c.windFactor, '', 'perf.in.windFactor'], ['additive wind correction', c.windAddend, 'm', 'perf.in.windAddend'],
+    ] as const satisfies readonly (readonly [string, string | undefined, string, MessageKey])[]) add('performance.corrections', `${title} ${label}`, value, unit, translate(rowKey, { op: title }))
     const factor = input.safetyFactors[operation]
-    if (factor.preset === 'custom') add('performance.corrections', `${title} custom safety factor`, factor.custom, '', `${title} safety factor`)
+    if (factor.preset === 'custom') add('performance.corrections', `${title} custom safety factor`, factor.custom, '', translate('perf.in.safetyFactor', { op: title }))
   }
   const fuel = input.fuel
   if (fuel?.method === 'direct') add('fuel.plan', 'Direct trip fuel', fuel.directTripFuel, fuel.directTripFuelUnit)
@@ -60,10 +61,10 @@ export function unverifiedEntries(input: {
     add('fuel.plan', 'Ground speed', fuel.speed, fuel.speedUnit)
   }
   const pa = input.pressureAltitude
-  if (pa.method === 'direct') add('performance.entries', 'Pressure altitude', pa.direct, pa.directUnit, 'Entered pressure altitude')
-  if (pa.method === 'qnh-elevation' && !pa.elevationVerified) add('performance.entries', 'Field elevation', pa.elevation, pa.elevationUnit, 'Field elevation')
-  add('performance.entries', 'Obstacle height', input.obstacle.height, input.obstacle.heightUnit, 'Unverified obstacle constraint')
-  add('performance.entries', 'Obstacle distance', input.obstacle.distance, input.obstacle.distanceUnit, 'Unverified obstacle constraint')
+  if (pa.method === 'direct') add('performance.entries', 'Pressure altitude', pa.direct, pa.directUnit, translate('perf.in.enteredPa'))
+  if (pa.method === 'qnh-elevation' && !pa.elevationVerified) add('performance.entries', 'Field elevation', pa.elevation, pa.elevationUnit, translate('perf.in.elevation'))
+  add('performance.entries', 'Obstacle height', input.obstacle.height, input.obstacle.heightUnit, translate('perf.obstacle.rowConstraint'))
+  add('performance.entries', 'Obstacle distance', input.obstacle.distance, input.obstacle.distanceUnit, translate('perf.obstacle.rowConstraint'))
   for (const item of input.runwayObstacles ?? []) {
     add('performance.entries', `${item.description} height`, String(item.height.value), item.height.unit, item.row)
     add('performance.entries', `${item.description} distance`, String(item.distance.value), item.distance.unit, item.row)
