@@ -243,6 +243,15 @@ export function describeDecisionBlocks(blocks: readonly DecisionBlock[], units: 
 }
 
 /** Carry estimate markings from each calculated distance to the paired answer using it. */
+/** Load and fuel pairs computed from a fuel load that is only an estimate say so at the pair. */
+export function markEstimatedFuelRows(blocks: readonly DisplayBlock[]): DisplayBlock[] {
+  const mark = translate('mbp.estimate.mark')
+  return blocks.map((block) => block.id !== 'load' && block.id !== 'fuel' ? block : {
+    ...block,
+    rows: block.rows.map((row) => 'value' in row && row.value ? { ...row, value: `${row.value} ${mark}` } : row),
+  })
+}
+
 export function markEstimatedRunwayRows(
   blocks: DisplayBlock[], corrected: readonly CorrectedOperationPresentation[], alternate?: CorrectedOperationPresentation | null,
 ): DisplayBlock[] {

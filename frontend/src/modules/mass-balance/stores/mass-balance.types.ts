@@ -45,6 +45,8 @@ export interface StationInput {
   verified: boolean
   /** Set while the weight is the unchanged value of a received file (REQ-UI-015). */
   imported?: boolean
+  /** Set while a fuel load is the arrival estimate of the previous flight and the pilot has not confirmed or changed it. */
+  estimated?: boolean
   /** Whether this station is mandatory (must be touched for state progression). */
   mandatory: boolean
   /** Whether the pilot has interacted with this field or it was loaded with a non-zero default. */

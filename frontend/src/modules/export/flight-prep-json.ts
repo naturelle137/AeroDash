@@ -5,7 +5,7 @@ import { airacCyclesSinceSave, daysToDeclaredEffect, daysToDeclaredExpiry, runwa
 type Entries = Pick<FlightPrepDraft, 'fuel' | 'performance'>
 export type FlightPrepExport = {
   aircraft: { id: string; registration: string; manufacturer: string; model: string } | null
-  massBalance: { category: string | null; stations: { name: string; unit: string; weight: number | null; touched: boolean }[] }
+  massBalance: { category: string | null; stations: { name: string; unit: string; weight: number | null; touched: boolean; estimated?: boolean }[] }
   entries: Entries
   electric: { available: string; power: string; minutes: string; reserveMinutes: string } | null
   manualConfiguration: string

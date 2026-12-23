@@ -313,8 +313,29 @@ export const useMassBalanceStore = defineStore('massBalance', {
       station.weight = weight
       station.touched = true
       delete station.imported
+      delete station.estimated
       this._runCalculation()
       this.evaluateState()
+    },
+
+    /** Fuel loads taken from an arrival estimate; they stay marked until confirmed or changed. */
+    setEstimatedLoads(loads: readonly { index: number; quantity: number }[]): void {
+      for (const { index, quantity } of loads) {
+        const station = this.stations[index]
+        if (!station) continue
+        station.weight = quantity
+        station.touched = true
+        station.verified = false
+        station.estimated = true
+        delete station.imported
+      }
+      this._runCalculation()
+      this.evaluateState()
+    },
+
+    /** The pilot states that the estimated load is what is in the tank. */
+    confirmEstimatedLoad(stationIndex: number): void {
+      delete this.stations[stationIndex]?.estimated
     },
 
     /**
@@ -386,6 +407,8 @@ export const useMassBalanceStore = defineStore('massBalance', {
         station.verified = sp.verified
         if (sp.imported) station.imported = true
         else delete station.imported
+        if (sp.estimated) station.estimated = true
+        else delete station.estimated
       }
 
       this._runCalculation()
@@ -464,6 +487,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
         station.touched = true
         station.hasError = false
         delete station.imported
+        delete station.estimated
       }
       this._runCalculation()
       this.evaluateState()

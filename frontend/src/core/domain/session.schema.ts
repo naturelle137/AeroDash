@@ -42,6 +42,8 @@ export const StationPayloadSchema = z.object({
   verified: z.boolean(),
   /** The weight came from a received file and the pilot has not replaced it. */
   imported: z.boolean().optional(),
+  /** The fuel load is an arrival estimate the pilot has not confirmed or changed. */
+  estimated: z.boolean().optional(),
 })
 
 /**
