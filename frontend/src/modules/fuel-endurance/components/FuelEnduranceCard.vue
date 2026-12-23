@@ -4,6 +4,8 @@ import TripTimeHelper from './TripTimeHelper.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
+import { useI18n } from '@/shared/i18n/translate'
+import { fuelText, localNumbers as dec } from '../services/fuel-text'
 import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
@@ -13,6 +15,7 @@ import { FUEL_UNIT_LABELS, useFuelPlanning, type FuelPlanning } from '../service
 import { useTripTimeHelper } from '../services/use-trip-time-helper'
 import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
 import { storeToRefs } from 'pinia'
+const { t } = useI18n()
 const units = Object.entries(FUEL_UNIT_LABELS) as [keyof typeof FUEL_UNIT_LABELS, string][]
 const resultUnits = useLoadedUnitPreferences()
 const store = useMassBalanceStore()
@@ -33,18 +36,18 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
   <div class="fuel-planner">
 
     <p v-if="fuel.ok" data-testid="fuel-summary">
-      <span data-testid="usable-fuel">Usable fuel <InfoPopover term="usableFuel" /> {{ formatFuelConservativeNonZero(fuel.usableFuelKg) }} kg{{ volumeText(fuel.usableFuelKg, 'down') }} · unusable {{ formatMassConservativeNonZero(fuel.excludedUnusableKg) }} kg excluded</span>
-      <span v-if="method && density?.ok" data-testid="fuel-density-used"> · {{ density.densityKgPerL }} kg/L {{ density.fuelType }}</span>
+      <span data-testid="usable-fuel">{{ t('fuel.row.usableFuel') }} <InfoPopover term="usableFuel" /> {{ dec(formatFuelConservativeNonZero(fuel.usableFuelKg)) }} kg{{ dec(volumeText(fuel.usableFuelKg, 'down')) }} · {{ t('fuel.unusableExcluded', { value: dec(formatMassConservativeNonZero(fuel.excludedUnusableKg)) }) }}</span>
+      <span v-if="method && density?.ok" data-testid="fuel-density-used"> · {{ dec(String(density.densityKgPerL)) }} {{ "kg/L" }} {{ density.fuelType }}</span>
     </p>
-    <p v-else role="status">{{ fuel.reason }}</p>
-    <p v-if="fuel.ok" role="status" data-testid="trip-path">Burn path: {{ pathAssessment.replace(/\.$/, '') }}.</p>
+    <p v-else role="status">{{ fuelText(fuel.reason) }}</p>
+    <p v-if="fuel.ok" role="status" data-testid="trip-path">{{ t('fuel.burnPath', { path: fuelText(pathAssessment).replace(/\.$/, '') }) }}</p>
     <fieldset :disabled="!fuel.ok" aria-labelledby="fe-plan-legend">
-      <legend class="help-head"><span id="fe-plan-legend">Manual fuel plan</span>
+      <legend class="help-head"><span id="fe-plan-legend">{{ t('fuel.plan') }}</span>
         <InfoPopover term="fuelPlan" />
       </legend>
       <div class="plan-field">
         <div class="help-head">
-          <label for="fe-method">Planning method</label>
+          <label for="fe-method">{{ t('fuel.method') }}</label>
           <InputHelp :label="infoTerm('fuelPlanning').label">
             <ul>
               <li v-for="line in infoTerm(method === 'duration' ? 'fuelPlanning' : 'fuelPlanningDirect').explanation.split('\n')" :key="line">{{ line }}</li>
@@ -52,33 +55,33 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
           </InputHelp>
         </div>
         <select id="fe-method" v-model="method">
-          <option value="" disabled>Choose a planning method</option>
-          <option value="duration">Duration and consumption</option>
-          <option value="direct">Direct Trip Fuel</option>
+          <option value="" disabled>{{ t('fuel.method.choose') }}</option>
+          <option value="duration">{{ t('fuel.method.duration') }}</option>
+          <option value="direct">{{ t('fuel.method.direct') }}</option>
         </select>
       </div>
       <div v-if="sequences.length" class="plan-field">
-        <label for="fe-sequence">Arrival CG burn sequence</label> <InfoPopover term="burnSequence" />
+        <label for="fe-sequence">{{ t('fuel.sequence') }}</label> <InfoPopover term="burnSequence" />
         <select id="fe-sequence" v-model="sequence">
-          <option value="" disabled>Choose a named burn sequence</option>
+          <option value="" disabled>{{ t('fuel.sequence.choose') }}</option>
           <option v-for="name in sequences" :key="name" :value="name">{{ name }}</option>
         </select>
       </div>
       <div v-if="method === 'direct'" class="plan-field">
         <div class="help-head">
-          <label for="fe-direct-trip">Trip Fuel ({{ FUEL_UNIT_LABELS[directTripFuelUnit] }})</label>
+          <label for="fe-direct-trip">{{ t('fuel.tripFuelLabel', { unit: FUEL_UNIT_LABELS[directTripFuelUnit] }) }}</label>
           <InfoPopover term="tripFuel" />
         </div>
         <div class="with-unit">
           <input id="fe-direct-trip" v-model="directTripFuel" type="text" inputmode="decimal" />
-          <select v-model="directTripFuelUnit" aria-label="Trip Fuel unit" @change="alternateFuel = ''">
+          <select v-model="directTripFuelUnit" :aria-label="t('fuel.tripFuelUnit')" @change="alternateFuel = ''">
             <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="(unit === 'L' || unit === 'USG') && !density?.ok">{{ label }}</option>
           </select>
         </div>
       </div>
       <div v-if="method === 'direct' && flightPlan.alternate" class="plan-field">
         <div class="help-head">
-          <label for="fe-alternate-fuel">Alternate fuel ({{ FUEL_UNIT_LABELS[directTripFuelUnit] }})</label>
+          <label for="fe-alternate-fuel">{{ t('fuel.alternateFuel', { unit: FUEL_UNIT_LABELS[directTripFuelUnit] }) }}</label>
           <InfoPopover term="alternateFuel" />
         </div>
         <input id="fe-alternate-fuel" v-model="alternateFuel" type="text" inputmode="decimal" @input="flightPlan.alternateFuelUnit = directTripFuelUnit" />
@@ -86,90 +89,90 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
       <template v-if="method === 'duration'">
         <div class="plan-field">
           <div class="help-head">
-            <label for="fe-consumption">Planned average consumption ({{ FUEL_UNIT_LABELS[consumptionUnit] }}/h)</label>
+            <label for="fe-consumption">{{ t('fuel.consumptionLabel', { unit: `${FUEL_UNIT_LABELS[consumptionUnit]}/h` }) }}</label>
             <InfoPopover term="consumption" />
           </div>
           <div class="with-unit">
             <input id="fe-consumption" v-model="consumption" type="text" inputmode="decimal" />
-            <select v-model="consumptionUnit" aria-label="Planned average consumption unit">
-              <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="(unit === 'L' || unit === 'USG') && !density?.ok">{{ label }}/h</option>
+            <select v-model="consumptionUnit" :aria-label="t('fuel.consumptionUnit')">
+              <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="(unit === 'L' || unit === 'USG') && !density?.ok">{{ `${label}/h` }}</option>
             </select>
           </div>
         </div>
         <div class="plan-field">
           <div class="help-head">
-            <label for="fe-trip">Planned flight duration (min)</label>
+            <label for="fe-trip">{{ t('fuel.flightDuration') }}</label>
             <InfoPopover term="flightDuration" />
           </div>
           <input id="fe-trip" v-model="trip" type="text" inputmode="decimal" />
         </div>
-        <TripTimeHelper :helper="tripHelper" id-prefix="fe-helper" duration-label="planned flight duration" />
+        <TripTimeHelper :helper="tripHelper" id-prefix="fe-helper" :duration-label="t('fuel.flightDurationTarget')" />
         <div class="plan-field">
           <div class="help-head">
-            <label for="fe-reserve">Reserve duration (min)</label>
+            <label for="fe-reserve">{{ t('fuel.reserveDuration') }}</label>
             <InfoPopover term="reserveDuration" />
           </div>
           <input id="fe-reserve" v-model="reserve" type="text" inputmode="decimal" />
         </div>
         <div v-if="flightPlan.alternate" class="plan-field">
           <div class="help-head">
-            <label for="fe-alternate-time">Time to alternate (min)</label>
+            <label for="fe-alternate-time">{{ t('fuel.alternateTime') }}</label>
             <InfoPopover term="alternateTime" />
           </div>
           <input id="fe-alternate-time" v-model="alternateMinutes" type="text" inputmode="decimal" data-testid="fe-alternate-time" />
         </div>
-        <TripTimeHelper v-if="flightPlan.alternate" :helper="alternateHelper" id-prefix="fe-alternate-helper" duration-label="time to alternate" />
+        <TripTimeHelper v-if="flightPlan.alternate" :helper="alternateHelper" id-prefix="fe-alternate-helper" :duration-label="t('fuel.alternateTimeLabel')" />
       </template>
     </fieldset>
-    <p v-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ volumeUnavailableReason }}</p>
+    <p v-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ fuelText(volumeUnavailableReason) }}</p>
     <div
       v-if="fuel.ok && (plan || (method === 'direct' && arrival?.ok))"
       role="region"
-      aria-label="Fuel planning results"
+      :aria-label="t('fuel.results')"
       aria-live="polite"
     >
-      <p v-if="plan">Fuel budget <InfoPopover term="fuelBudget" /></p>
+      <p v-if="plan">{{ t('fuel.budget') }} <InfoPopover term="fuelBudget" /></p>
       <dl v-if="plan">
         <template v-for="row in presentation.rows.filter(r => ['Total endurance', 'Trip fuel', 'Required reserve fuel', 'Trip + reserve fuel', 'Fuel shortfall', 'Remaining after trip + reserve'].includes(r.label))" :key="row.label">
-          <dt>{{ row.label }} <InfoPopover v-if="row.label === 'Required reserve fuel'" term="reserveFuel" /></dt>
-          <dd :class="{ warned: row.warnings?.length }">{{ row.value }}{{ row.volume }}</dd>
+          <dt>{{ fuelText(row.label) }} <InfoPopover v-if="row.label === 'Required reserve fuel'" term="reserveFuel" /></dt>
+          <dd :class="{ warned: row.warnings?.length }">{{ dec(row.value) }}{{ dec(row.volume) }}</dd>
         </template>
       </dl>
-      <section v-if="arrival?.ok" aria-label="Estimated trip arrival" aria-live="polite">
-        <h3>Estimated trip arrival <InfoPopover term="arrivalEstimate" /></h3>
+      <section v-if="arrival?.ok" :aria-label="t('fuel.arrival')" aria-live="polite">
+        <h3>{{ t('fuel.arrival') }} <InfoPopover term="arrivalEstimate" /></h3>
         <dl>
-          <dt>Takeoff mass</dt>
-          <dd>{{ up(arrival.takeoffMassKg) }}</dd>
-          <dt>Trip fuel burned</dt>
-          <dd>{{ up(arrival.tripFuelKg) }}{{ volumeText(arrival.tripFuelKg, 'up') }}</dd>
-          <dt>Estimated arrival mass</dt>
-          <dd>{{ up(arrival.arrivalMassKg) }}</dd>
-          <dt>Usable fuel remaining on arrival</dt>
-          <dd>{{ down(arrival.remainingFuelKg) }}{{ volumeText(arrival.remainingFuelKg, 'down') }}</dd>
+          <dt>{{ t('fuel.row.takeoffMass') }}</dt>
+          <dd>{{ dec(up(arrival.takeoffMassKg)) }}</dd>
+          <dt>{{ t('fuel.row.tripFuelBurned') }}</dt>
+          <dd>{{ dec(up(arrival.tripFuelKg)) }}{{ dec(volumeText(arrival.tripFuelKg, 'up')) }}</dd>
+          <dt>{{ t('fuel.row.arrivalMass') }}</dt>
+          <dd>{{ dec(up(arrival.arrivalMassKg)) }}</dd>
+          <dt>{{ t('fuel.row.remainingOnArrival') }}</dt>
+          <dd>{{ dec(down(arrival.remainingFuelKg)) }}{{ dec(volumeText(arrival.remainingFuelKg, 'down')) }}</dd>
           <template v-if="arrivalCg?.ok">
-            <dt>Estimated arrival CG</dt>
-            <dd data-testid="arrival-cg">{{ arrivalCgDisplay(arrivalCg.arrivalCgM).value }} {{ arrivalCgDisplay(arrivalCg.arrivalCgM).unit }}</dd>
+            <dt>{{ t('fuel.row.arrivalCg') }}</dt>
+            <dd data-testid="arrival-cg">{{ dec(arrivalCgDisplay(arrivalCg.arrivalCgM).value) }} {{ arrivalCgDisplay(arrivalCg.arrivalCgM).unit }}</dd>
           </template>
         </dl>
         <p v-if="arrivalCg && !arrivalCg.ok" role="status">
-          Estimated arrival CG unavailable: {{ arrivalCg.reason }}
+          {{ t('fuel.arrivalCgUnavailable', { reason: fuelText(arrivalCg.reason) }) }}
         </p>
       </section>
-      <p v-else-if="arrival" role="status">Arrival estimate unavailable: {{ arrival.reason }}</p>
+      <p v-else-if="arrival" role="status">{{ t('fuel.arrivalUnavailable', { reason: fuelText(arrival.reason) }) }}</p>
       <template v-for="warning in presentation.warnings" :key="warning">
-        <DismissibleWarning v-if="warning.startsWith('WARN-FE-001')" :key="shortfallKey()" :message="warning" dismiss-label="Dismiss fuel shortfall warning" />
-        <p v-else role="alert">{{ warning }}</p>
+        <DismissibleWarning v-if="warning.startsWith('WARN-FE-001')" :key="shortfallKey()" :message="fuelText(warning)" :dismiss-label="t('fuel.dismissShortfall')" />
+        <p v-else role="alert">{{ fuelText(warning) }}</p>
       </template>
     </div>
-    <p v-else-if="fuel.ok && presentation.reason === ambiguousCommaMessage" role="status">{{ presentation.reason }}</p>
+    <p v-else-if="fuel.ok && presentation.reason === ambiguousCommaMessage" role="status">{{ fuelText(presentation.reason) }}</p>
     <p v-else-if="fuel.ok && arrival && !arrival.ok" role="status">
-      Arrival estimate unavailable: {{ arrival.reason }}
+      {{ t('fuel.arrivalUnavailable', { reason: fuelText(arrival.reason) }) }}
     </p>
     <p v-else-if="fuel.ok && !method" role="status">
-      Choose a planning method to configure the plan.
+      {{ t('fuel.chooseMethod') }}
     </p>
     <p v-else-if="fuel.ok" role="status">
-      {{ method === 'direct' ? 'Enter Trip Fuel.' : 'Enter consumption, flight duration and reserve.' }}
+      {{ t(method === 'direct' ? 'fuel.enterTripFuel' : 'fuel.enterDuration') }}
     </p>
   </div>
 </template>

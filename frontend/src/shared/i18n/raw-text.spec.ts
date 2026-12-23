@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest'
+
+import { findRawText } from './raw-text'
+import { ENFORCED_COMPONENTS } from './i18n-enforced'
+
+const sources = import.meta.glob('/src/**/*.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+
+describe('raw text detector', () => {
+  it('flags text nodes and literal text attributes', () => {
+    const found = findRawText(`<template><div><button aria-label="Close" title="Shut" :placeholder="x ? 'Enter value' : t('k')">Save now</button><span>{{ v }}</span><p>kg</p><p>QNH</p></div></template>`)
+    expect(found.map((f) => f.text)).toEqual(['aria-label="Close"', 'title="Shut"', ':placeholder Enter value', 'Save now'])
+  })
+  it('accepts catalogue lookups, units and abbreviations', () => {
+    expect(findRawText(`<template><label :for="id">{{ t('a.b') }} <abbr>TORA</abbr> kg</label><input :aria-label="t('x')" /></template>`)).toEqual([])
+  })
+})
+
+describe('migrated components carry no raw UI text', () => {
+  it('lists existing files', () => {
+    for (const file of ENFORCED_COMPONENTS) expect({ file, found: typeof sources[`/src/${file}`] }).toEqual({ file, found: 'string' })
+  })
+  it.each(ENFORCED_COMPONENTS.map((file) => [file]))('%s', (file) => {
+    expect(findRawText(sources[`/src/${file}`] ?? '')).toEqual([])
+  })
+})

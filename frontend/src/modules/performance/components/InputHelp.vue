@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import InfoIcon from '../../../shared/components/InfoIcon.vue'
+import { useI18n } from '@/shared/i18n/translate'
 
 defineProps<{ label: string }>()
+const { t } = useI18n()
 </script>
 
 <template>
   <details class="input-help">
-    <summary :aria-label="`${label} help`" :title="`Help: ${label}`"><InfoIcon /></summary>
+    <summary :aria-label="t('perf.help.aria', { label })" :title="t('perf.help.title', { label })"><InfoIcon /></summary>
     <p><slot /></p>
   </details>
 </template>

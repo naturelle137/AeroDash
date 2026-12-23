@@ -3,6 +3,10 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { RouterView, RouterLink, useRoute } from 'vue-router'
 import { useTheme } from '@/shared/composables/useTheme'
 import AppLogo from '@/shared/components/AppLogo.vue'
+import AppLanguageSwitch from '@/shared/components/AppLanguageSwitch.vue'
+import { bindDocumentLanguage } from '@/shared/i18n/locale'
+import { useI18n } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 import AppVersion from '@/shared/components/AppVersion.vue'
 import ConnectivityStatus from '@/shared/components/ConnectivityStatus.vue'
 import AppLockScreen from '@/shared/components/AppLockScreen.vue'
@@ -16,6 +20,7 @@ import { usePwaUpdateStore } from '@/stores/pwa-update.store'
 import { useAppVersionStore, attachConnectivityRefresh } from '@/stores/app-version.store'
 import { useDisclaimerAcknowledgementStore } from '@/stores/disclaimer-acknowledgement.store'
 
+const { t } = useI18n()
 const pwaStore = usePwaUpdateStore()
 const appVersionStore = useAppVersionStore()
 const disclaimerStore = useDisclaimerAcknowledgementStore()
@@ -27,7 +32,8 @@ onMounted(() => {
 })
 
 const erasingForLock = ref(false)
-const lockEraseError = ref<string | null>(null)
+// The key, not the text, is stored so the message follows a language switch.
+const lockEraseError = ref<MessageKey | null>(null)
 async function onLockErase(): Promise<void> {
   erasingForLock.value = true
   lockEraseError.value = null
@@ -38,11 +44,10 @@ async function onLockErase(): Promise<void> {
     } else {
       // Stay locked so the warning remains visible and Retry is possible, even
       // when the verifier itself was already removed (REQ-SYS-014).
-      lockEraseError.value =
-        'Deletion was incomplete; some data may remain on this device. Retry, then use the browser\u2019s \u201cClear site data\u201d for this site.'
+      lockEraseError.value = 'shell.lock.eraseIncomplete'
     }
   } catch {
-    lockEraseError.value = 'Deletion failed. Retry, then use the browser\u2019s \u201cClear site data\u201d for this site.'
+    lockEraseError.value = 'shell.lock.eraseFailed'
   } finally {
     erasingForLock.value = false
   }
@@ -90,6 +95,9 @@ onBeforeUnmount(() => {
   detachVersionConnectivity = null
 })
 
+bindDocumentLanguage()
+// The two version numbers are bold; the sentence order differs per language, so split around markers.
+const blockedVersionParts = computed(() => t('shell.blocked.version', { current: '@@current@@', min: '@@min@@' }).split(/(@@current@@|@@min@@)/))
 const { theme, toggleTheme } = useTheme()
 const route = useRoute()
 const auth = useAuthStore()
@@ -142,18 +150,18 @@ onBeforeUnmount(() => {
 
 interface NavItem {
   id: string
-  label: string
+  labelKey: MessageKey
   path: string
   icon: string
 }
 
 const navItems: NavItem[] = [
-  { id: 'home',        label: 'Home',        path: '/',            icon: 'home' },
-  { id: 'flight-prep', label: 'Flight Prep', path: '/mass-balance', icon: 'prep' },
-  { id: 'fleet',       label: 'Fleet',       path: '/fleet',       icon: 'fleet' },
-  { id: 'weather',     label: 'Weather',     path: '/weather',     icon: 'wx' },
-  { id: 'airport',     label: 'Airport',     path: '/airport',     icon: 'ap' },
-  { id: 'privacy',     label: 'Privacy',     path: '/privacy',     icon: 'privacy' },
+  { id: 'home',        labelKey: 'shell.nav.home', path: '/',            icon: 'home' },
+  { id: 'flight-prep', labelKey: 'shell.nav.flightPrep', path: '/mass-balance', icon: 'prep' },
+  { id: 'fleet',       labelKey: 'shell.nav.fleet', path: '/fleet',       icon: 'fleet' },
+  { id: 'weather',     labelKey: 'shell.nav.weather', path: '/weather',     icon: 'wx' },
+  { id: 'airport',     labelKey: 'shell.nav.airport', path: '/airport',     icon: 'ap' },
+  { id: 'privacy',     labelKey: 'shell.nav.privacy', path: '/privacy',     icon: 'privacy' },
 ]
 
 // Mobile bottom nav (phone-width < 768px, where the sidebar is hidden): the
@@ -171,7 +179,7 @@ function isActive(item: NavItem): boolean {
 }
 
 const themeLabel = computed(() =>
-  theme.value === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
+  theme.value === 'dark' ? t('shell.theme.toLight') : t('shell.theme.toDark'),
 )
 </script>
 
@@ -189,8 +197,8 @@ const themeLabel = computed(() =>
         <!-- Sidebar collapse toggle (desktop) -->
         <button
           class="nav-collapse-btn"
-          :aria-label="sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'"
-          :title="sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'"
+          :aria-label="sidebarCollapsed ? t('shell.nav.expand') : t('shell.nav.collapse')"
+          :title="sidebarCollapsed ? t('shell.nav.expand') : t('shell.nav.collapse')"
           aria-controls="app-sidebar"
           :aria-expanded="!sidebarCollapsed"
           @click="sidebarCollapsed = !sidebarCollapsed"
@@ -202,20 +210,21 @@ const themeLabel = computed(() =>
           </svg>
         </button>
 
-        <RouterLink to="/" class="header-logo-link" aria-label="AeroDash home">
+        <RouterLink to="/" class="header-logo-link" :aria-label="t('shell.nav.homeLink')">
           <AppLogo :icon-only="sidebarCollapsed" :size="28" />
         </RouterLink>
       </div>
 
       <div class="app-header__end">
-        <RouterLink v-if="auth.enabled" to="/settings" class="about-link settings-link" aria-label="Settings">
+        <RouterLink v-if="auth.enabled" to="/settings" class="about-link settings-link" :aria-label="t('shell.nav.settings')">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
-          <span class="settings-link__label">Settings</span>
+          <span class="settings-link__label">{{ t('shell.nav.settings') }}</span>
         </RouterLink>
-        <RouterLink to="/about" class="about-link">About</RouterLink>
+        <RouterLink to="/about" class="about-link">{{ t('shell.nav.about') }}</RouterLink>
+        <AppLanguageSwitch />
         <ConnectivityStatus />
         <!-- Theme toggle -->
         <button
@@ -242,7 +251,7 @@ const themeLabel = computed(() =>
     <nav
       id="app-sidebar"
       class="app-sidebar"
-      aria-label="Main navigation"
+      :aria-label="t('shell.nav.main')"
     >
       <ul class="sidebar-nav" role="list">
         <li v-for="item in navItems" :key="item.id" class="sidebar-nav__item">
@@ -252,7 +261,7 @@ const themeLabel = computed(() =>
             class="sidebar-nav__link"
             :class="{ 'sidebar-nav__link--active': isActive(item) }"
             :aria-current="isActive(item) ? 'page' : undefined"
-            :title="item.label"
+            :title="t(item.labelKey)"
           >
             <!-- Icon -->
             <span class="sidebar-nav__icon" aria-hidden="true">
@@ -296,7 +305,7 @@ const themeLabel = computed(() =>
               </svg>
             </span>
 
-            <span class="sidebar-nav__label">{{ item.label }}</span>
+            <span class="sidebar-nav__label">{{ t(item.labelKey) }}</span>
           </component>
         </li>
       </ul>
@@ -306,7 +315,7 @@ const themeLabel = computed(() =>
         <RouterLink
           to="/contribute"
           class="sidebar-contribute"
-          title="Help / contribute"
+          :title="t('shell.nav.help')"
           data-testid="sidebar-contribute-link"
         >
           <span class="sidebar-contribute__icon" aria-hidden="true">
@@ -319,7 +328,7 @@ const themeLabel = computed(() =>
               />
             </svg>
           </span>
-          <span class="sidebar-contribute__label">Help / contribute</span>
+          <span class="sidebar-contribute__label">{{ t('shell.nav.help') }}</span>
         </RouterLink>
         <button
           v-if="lockStore.enabled"
@@ -328,17 +337,17 @@ const themeLabel = computed(() =>
           data-testid="app-lock-now"
           @click="lockStore.lock()"
         >
-          <span class="sidebar-contribute__label">Lock AeroDash</span>
+          <span class="sidebar-contribute__label">{{ t('shell.lock.now') }}</span>
         </button>
-        <p class="sidebar-footer__text">Advisory only. Verify against POH/AFM.</p>
+        <p class="sidebar-footer__text">{{ t('shell.advisory') }}</p>
         <AppVersion />
       </div>
     </nav>
 
     <!-- ═══ PWA update banner (INFO-SYS-001) ════════════════════════════════ -->
     <div v-if="pwaStore.needsUpdate" class="pwa-update-banner" role="status" aria-live="polite">
-      <span>A new version of AeroDash is available.</span>
-      <button class="pwa-update-btn" @click="pwaStore.applyUpdate()">Reload to update</button>
+      <span>{{ t('notif.pwa.available') }}</span>
+      <button class="pwa-update-btn" @click="pwaStore.applyUpdate()">{{ t('notif.pwa.reload') }}</button>
     </div>
 
     <!-- ═══ Session-storage advisory ════════════════════════════════════════
@@ -353,17 +362,14 @@ const themeLabel = computed(() =>
       aria-live="polite"
       data-testid="session-storage-advisory"
     >
-      <span>
-        Session storage is unavailable in this browser tab. App updates will
-        require an explicit reload — silent cold-start updates are disabled.
-      </span>
+      <span>{{ t('shell.sessionStorage.advisory') }}</span>
       <button
         class="session-storage-advisory__btn"
         type="button"
-        aria-label="Dismiss session-storage advisory"
+        :aria-label="t('shell.sessionStorage.dismissAria')"
         @click="pwaStore.dismissSessionStorageAdvisory()"
       >
-        Dismiss
+        {{ t('notif.dismiss') }}
       </button>
     </div>
 
@@ -379,19 +385,21 @@ const themeLabel = computed(() =>
       >
         <div class="version-blocked-screen__card">
           <div class="version-blocked-screen__icon" aria-hidden="true">⛔</div>
-          <h1 class="version-blocked-screen__title">Application Update Required</h1>
+          <h1 class="version-blocked-screen__title">{{ t('shell.blocked.title') }}</h1>
           <p class="version-blocked-screen__body">
-            This version of AeroDash (<strong>{{ appVersionStore.currentVersion }}</strong>) is
-            below the minimum required version
-            (<strong>{{ appVersionStore.minSafeVersion }}</strong>).
+            <template v-for="(part, index) in blockedVersionParts" :key="index">
+              <strong v-if="part === '@@current@@'">{{ appVersionStore.currentVersion }}</strong>
+              <strong v-else-if="part === '@@min@@'">{{ appVersionStore.minSafeVersion }}</strong>
+              <template v-else>{{ part }}</template>
+            </template>
           </p>
           <p class="version-blocked-screen__body">
-            Safety-critical features (Mass &amp; Balance, Performance, Fuel &amp; Endurance) are
-            <strong>disabled</strong> until the application is updated.
+            {{ t('shell.blocked.featuresBefore') }}
+            <strong>{{ t('shell.blocked.featuresStrong') }}</strong>
+            {{ t('shell.blocked.featuresAfter') }}
           </p>
           <p class="version-blocked-screen__advisory">
-            Please refresh the page or update your PWA installation. If this error persists, clear
-            your browser cache and reload.
+            {{ t('shell.blocked.advisory') }}
           </p>
         </div>
       </div>
@@ -399,7 +407,7 @@ const themeLabel = computed(() =>
         <RouterView :key="bfcacheNonce" />
       </ErrorBoundary>
       <p v-else class="app-main__gate-placeholder">
-        Acknowledge the disclaimer to continue.
+        {{ t('shell.gate.placeholder') }}
       </p>
     </main>
 
@@ -418,7 +426,7 @@ const themeLabel = computed(() =>
     />
 
     <!-- ═══ Bottom navigation (mobile only) ════════════════════════════════ -->
-    <nav class="app-bottom-nav" aria-label="Main navigation (mobile)">
+    <nav class="app-bottom-nav" :aria-label="t('shell.nav.mobile')">
       <ul class="bottom-nav" role="list">
         <li v-for="item in bottomNavItems" :key="item.id" class="bottom-nav__item">
           <component
@@ -451,7 +459,7 @@ const themeLabel = computed(() =>
                 <path d="M7.5 10l2 2 3-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </span>
-            <span class="bottom-nav__label">{{ item.label }}</span>
+            <span class="bottom-nav__label">{{ t(item.labelKey) }}</span>
           </component>
         </li>
       </ul>
@@ -642,6 +650,15 @@ const themeLabel = computed(() =>
 
 /* Narrow phones: icon only, so the header end fits beside the logo. */
 @media (max-width: 480px) {
+  .app-header {
+    padding: 0 var(--space-2);
+  }
+  .app-header__end {
+    gap: 0;
+  }
+  .about-link {
+    padding: var(--space-2) var(--space-1);
+  }
   .settings-link__label {
     position: absolute;
     width: 1px;
@@ -649,6 +666,27 @@ const themeLabel = computed(() =>
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+/* 320 px phones: the header holds logo, About, language, status and theme; trim its padding to keep it inside the viewport. */
+@media (max-width: 360px) {
+  .app-header {
+    padding: 0 var(--space-1);
+  }
+  /* Keep slack for wider fallback fonts: header start/end must not fill the row exactly. */
+  .app-header__start {
+    flex-shrink: 0;
+    gap: 0;
+  }
+  .app-header__end {
+    min-width: 0;
+  }
+  .header-logo-link :deep(.app-logo__img) {
+    height: 22px !important;
+  }
+  .about-link {
+    padding: var(--space-2) 2px;
   }
 }
 

@@ -1,36 +1,31 @@
 import type { Notification } from '@/core/domain/notification.schema'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import type { SyncEvent } from './sync-engine'
+import { keyed } from '@/shared/i18n/notification-text'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 
 const REJECTED = 'SYNC_RECORD_REJECTED'
 const CONFLICT = 'SYNC_CONFLICT'
 
-const REASON: Record<string, string> = {
-  invalid_profile: 'it does not pass the aircraft schema',
-  invalid_merge: 'merging the two versions gives an invalid aircraft',
-  aircraft_in_use: 'flight plans still use it',
-  invalid_change: 'the change is not valid',
-  server_error: 'the server could not store it',
+const KNOWN_REASONS = ['invalid_profile', 'invalid_merge', 'aircraft_in_use', 'invalid_change', 'server_error'] as const
+
+function rejection(e: Extract<SyncEvent, { kind: 'rejected' }>) {
+  const known = (KNOWN_REASONS as readonly string[]).includes(e.reason)
+  const key = `notif.sync.rejected.${e.side === 'remote' ? 'remote' : e.side === 'merge' ? 'merge' : 'local'}.${known ? e.reason : 'other'}` as MessageKey
+  return keyed(key, known ? { label: e.label } : { label: e.label, reason: e.reason })
+}
+
+function conflict(e: Extract<SyncEvent, { kind: 'conflict' }>) {
+  if (e.rule === 'organization-wins') return keyed('notif.sync.conflict.organization', { label: e.label })
+  if (e.rule === 'delete-vs-edit-keeps-edit') return keyed('notif.sync.conflict.deleteVsEdit', { label: e.label })
+  return e.fields.length
+    ? keyed('notif.sync.conflict.twoDevicesFields', { label: e.label, fields: e.fields.join(', ') })
+    : keyed('notif.sync.conflict.twoDevices', { label: e.label })
 }
 
 function describe(e: SyncEvent): Notification {
-  if (e.kind === 'rejected') {
-    const reason = REASON[e.reason] ?? e.reason
-    const where =
-      e.side === 'remote'
-        ? `Received aircraft ${e.label} was rejected and ignored; your copy is unchanged`
-        : e.side === 'merge'
-          ? `Aircraft ${e.label} was not merged; your copy is unchanged`
-          : `Aircraft ${e.label} was refused by the server and stays on this device only`
-    return { id: `${REJECTED}:${e.id}`, severity: 'ERROR', message: `${where}: ${reason}.`, persistent: true, dismissible: true }
-  }
-  const message =
-    e.rule === 'organization-wins'
-      ? `Aircraft ${e.label} was changed in the organization. The organization version replaced your local change.`
-      : e.rule === 'delete-vs-edit-keeps-edit'
-        ? `Aircraft ${e.label} was deleted on another device but edited here. Your edit was kept.`
-        : `Aircraft ${e.label} was edited on two devices${e.fields.length ? ` (${e.fields.join(', ')})` : ''}. The server value was kept for conflicting fields.`
-  return { id: `${CONFLICT}:${e.id}`, severity: 'WARNING', message, persistent: false, dismissible: true }
+  if (e.kind === 'rejected') return { id: `${REJECTED}:${e.id}`, severity: 'ERROR', ...rejection(e), persistent: true, dismissible: true }
+  return { id: `${CONFLICT}:${e.id}`, severity: 'WARNING', ...conflict(e), persistent: false, dismissible: true }
 }
 
 /**
@@ -50,7 +45,7 @@ const WRITE = 'ORG_WRITE_FAILED'
 /** An organization edit that did not go through; stays until dismissed or the record is saved again. */
 export function publishOrgWriteFailure(id: string, label: string, reason: string): void {
   const store = useNotificationsStore()
-  const entry: Notification = { id: `${WRITE}:${id}`, severity: 'ERROR', message: `Aircraft ${label} was not saved to the organization: ${reason}`, persistent: true, dismissible: true }
+  const entry: Notification = { id: `${WRITE}:${id}`, severity: 'ERROR', ...keyed('notif.sync.writeFailed', { label, reason }), persistent: true, dismissible: true }
   store.replace('sync', [...store.forModules(['sync']).filter((n) => n.id !== entry.id), entry])
 }
 

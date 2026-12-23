@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from '@/shared/i18n/translate'
 import type { DisplayBlock } from '../services/decision-view-format'
 
 defineProps<{ blocks: readonly DisplayBlock[]; print?: boolean }>()
+
+const { t } = useI18n()
 
 /** Focuses the input a missing row names, or its section when the input has no id of its own. */
 function goTo(anchor: string): void {
@@ -16,7 +19,7 @@ function goTo(anchor: string): void {
 
 <template>
   <!-- Print: plain tables so the PDF writer and the printer carry the same rows; no links, no unverified note (the pack states it once). -->
-  <section v-if="print" class="decision-view-print" aria-label="Decision view" data-testid="decision-view-print">
+  <section v-if="print" class="decision-view-print" :aria-label="t('mbp.decision.title')" data-testid="decision-view-print">
     <section v-for="block in blocks" :key="block.id" :data-testid="`decision-block-${block.id}`">
       <h3>{{ block.title }}</h3>
       <p v-for="line in block.caption" :key="line">{{ line }}</p>
@@ -27,11 +30,11 @@ function goTo(anchor: string): void {
               <th>{{ row.label }}</th>
               <td>{{ row.value }}</td>
               <td>{{ row.limit }}</td>
-              <td>{{ row.state === 'failing' ? 'FAILS: ' : '' }}{{ row.difference }}</td>
+              <td>{{ row.state === 'failing' ? t('mbp.decision.fails') : '' }}{{ row.difference }}</td>
             </template>
             <template v-else-if="row.state === 'statement-ok' || row.state === 'statement-failing' || row.state === 'missing'">
               <th>{{ row.label }}</th>
-              <td colspan="3">{{ row.state === 'statement-failing' ? 'FAILS: ' : '' }}{{ row.text }}</td>
+              <td colspan="3">{{ row.state === 'statement-failing' ? t('mbp.decision.fails') : '' }}{{ row.text }}</td>
             </template>
           </tr>
         </tbody>
@@ -39,7 +42,7 @@ function goTo(anchor: string): void {
     </section>
   </section>
   <section v-else class="decision-view" aria-labelledby="decision-view-heading" data-testid="decision-view">
-    <h2 id="decision-view-heading" class="decision-view__title">Decision view</h2>
+    <h2 id="decision-view-heading" class="decision-view__title">{{ t('mbp.decision.title') }}</h2>
     <div class="decision-view__blocks">
       <section
         v-for="block in blocks"
@@ -81,7 +84,7 @@ function goTo(anchor: string): void {
       </section>
     </div>
     <p class="decision-view__note">
-      Unverified data: values come from pilot entries, the aircraft profile and the saved runway. Check them against authoritative sources.
+      {{ t('mbp.decision.note') }}
     </p>
   </section>
 </template>

@@ -499,14 +499,14 @@ describe('MassBalance Store', () => {
     const store = useMassBalanceStore()
     store.loadProfile(noReportProfile)
 
-    expect(store.notifications).toContainEqual({
+    expect(store.notifications).toContainEqual(expect.objectContaining({
       id: 'CRIT-SYS-001',
       severity: 'CRITICAL',
       message: 'No valid weighing report found',
       context: 'System',
       dismissible: true,
       persistent: false,
-    })
+    }))
     expect(store.lastResult).toBeNull()
   })
 
@@ -589,14 +589,14 @@ describe('MassBalance Store', () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)
 
-    expect(store.notifications).toContainEqual({
+    expect(store.notifications).toContainEqual(expect.objectContaining({
       id: 'CRIT-MB-002',
       severity: 'CRITICAL',
       message: 'MTOM Exceeded',
       context: 'MassBalance.TotalMass',
       dismissible: true,
       persistent: false,
-    })
+    }))
   })
 
   it('maps MZFM_EXCEEDED violation to CRIT-MB-004 notification', () => {
@@ -606,14 +606,14 @@ describe('MassBalance Store', () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)
 
-    expect(store.notifications).toContainEqual({
+    expect(store.notifications).toContainEqual(expect.objectContaining({
       id: 'CRIT-MB-004',
       severity: 'CRITICAL',
       message: 'MZFM Exceeded',
       context: 'MassBalance.ZFM',
       dismissible: true,
       persistent: false,
-    })
+    }))
   })
 
   it('maps CG_OUT_OF_ENVELOPE violation to CRIT-MB-001 notification', () => {
@@ -623,14 +623,14 @@ describe('MassBalance Store', () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)
 
-    expect(store.notifications).toContainEqual({
+    expect(store.notifications).toContainEqual(expect.objectContaining({
       id: 'CRIT-MB-001',
       severity: 'CRITICAL',
       message: 'CG Out of Envelope',
       context: 'MassBalance.CG',
       dismissible: true,
       persistent: false,
-    })
+    }))
   })
 
   it('maps CG_MIGRATION_EXCEEDED violation to CRIT-MB-003 notification', () => {
@@ -640,14 +640,14 @@ describe('MassBalance Store', () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)
 
-    expect(store.notifications).toContainEqual({
+    expect(store.notifications).toContainEqual(expect.objectContaining({
       id: 'CRIT-MB-003',
       severity: 'CRITICAL',
       message: 'CG Migration Limit Exceeded',
       context: 'MassBalance.CG',
       dismissible: true,
       persistent: false,
-    })
+    }))
   })
 
   it('maps STATION_LIMIT_EXCEEDED violation to WARN-MB-005 warning', () => {
@@ -657,14 +657,14 @@ describe('MassBalance Store', () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)
 
-    expect(store.notifications).toContainEqual({
+    expect(store.notifications).toContainEqual(expect.objectContaining({
       id: 'WARN-MB-005',
       severity: 'WARNING',
       message: 'Station 2 limit exceeded',
       context: 'MassBalance.Stations',
       dismissible: true,
       persistent: false,
-    })
+    }))
   })
 
   it('maps STATION_LIMIT_EXCEEDED without stationIndex gracefully', () => {
@@ -674,14 +674,14 @@ describe('MassBalance Store', () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)
 
-    expect(store.notifications).toContainEqual({
+    expect(store.notifications).toContainEqual(expect.objectContaining({
       id: 'WARN-MB-005',
       severity: 'WARNING',
       message: 'Station  limit exceeded',
       context: 'MassBalance.Stations',
       dismissible: true,
       persistent: false,
-    })
+    }))
   })
 
   it('maps INVALID_INPUT violation to ERR-SYS-001 error notification', () => {
@@ -691,14 +691,14 @@ describe('MassBalance Store', () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)
 
-    expect(store.notifications).toContainEqual({
+    expect(store.notifications).toContainEqual(expect.objectContaining({
       id: 'ERR-SYS-001',
       severity: 'ERROR',
       message: 'Invalid input: STATIONS[0].ARM (REQUIRED)',
       context: 'MassBalance.Validation',
       dismissible: true,
       persistent: false,
-    })
+    }))
   })
 
   // ─── evaluateState (State Machine) ────────────────────────────────────

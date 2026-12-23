@@ -243,6 +243,8 @@ describe('violation builders', () => {
       code: 'REQUIRED',
       context: 'Performance.Validation',
       message: 'Invalid input: base – takeoff roll (REQUIRED)',
+      messageKey: 'perf.err.invalidInput',
+      params: { label: 'base – takeoff roll', code: 'REQUIRED' },
     })
   })
 })

@@ -1,3 +1,4 @@
+import { keyed } from '@/shared/i18n/notification-text'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
 import { OPERATIONS } from '@/core/logic/performance.correction-sources'
@@ -96,8 +97,8 @@ export function exportUnverifiedGate(profile: AircraftProfile | null, now: Date,
   if (!parameters.length) return null
   const status = profileFresh ? 'entered values without pilot verification'
     : profile ? `${profile.status}; ${freshness?.state}` : 'no aircraft profile'
-  const notification: Notification = { id: 'CRIT-UI-001', severity: 'CRITICAL', message: 'Unverified Data Present',
+  const notification: Notification = { id: 'CRIT-UI-001', severity: 'CRITICAL', ...keyed('notif.export.unverified'),
     context: 'UI.Validation', persistent: true, dismissible: false,
-    action: { label: 'Review', event: 'ui.review_unverified', payload: { parameters, canForceSave: true } } }
+    action: { label: 'Review', labelKey: 'notif.export.review', event: 'ui.review_unverified', payload: { parameters, canForceSave: true } } }
   return { notification, parameters, status }
 }

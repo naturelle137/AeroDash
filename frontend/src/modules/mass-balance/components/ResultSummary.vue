@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import UnitChoice from '@/shared/components/UnitChoice.vue'
+import { localizeNumberText as loc } from '@/shared/i18n/number-text'
+import { useI18n } from '@/shared/i18n/translate'
 import type { MathCoreResult } from '@/modules/mass-balance/stores/mass-balance.types'
 import {
   formatMassConservative,
@@ -40,16 +42,18 @@ const props = withDefaults(defineProps<{
   armUnit?: ArmUnit
 }>(), {
   showLimitDifference: true,
-  stationName: (index: number) => `Station ${index + 1}`,
   massUnit: 'kg',
   armUnit: 'm',
 })
 
+const { t } = useI18n()
+const nameOf = (index: number) => (props.stationName ? props.stationName(index) : t('mbp.result.stationN', { n: index + 1 }))
+
 const momentUnit = computed(() => momentUnitLabel(props.massUnit, props.armUnit))
-const mass = (kg: number) => formatMassConservative(massToDisplay(kg, props.massUnit), 1)
-const massLimit = (kg: number) => formatMassLimitConservative(massToDisplay(kg, props.massUnit), 1)
-const arm = (m: number) => formatArm(armToDisplay(m, props.armUnit), ARM_DISPLAY_DECIMALS[props.armUnit])
-const moment = (kgm: number) => formatArm(momentToDisplay(kgm, props.massUnit, props.armUnit), 1)
+const mass = (kg: number) => loc(formatMassConservative(massToDisplay(kg, props.massUnit), 1))
+const massLimit = (kg: number) => loc(formatMassLimitConservative(massToDisplay(kg, props.massUnit), 1))
+const arm = (m: number) => loc(formatArm(armToDisplay(m, props.armUnit), ARM_DISPLAY_DECIMALS[props.armUnit]))
+const moment = (kgm: number) => loc(formatArm(momentToDisplay(kgm, props.massUnit, props.armUnit), 1))
 
 const emit = defineEmits<{
   (e: 'export'): void
@@ -108,29 +112,30 @@ const exactLimitNames = computed(() =>
 </script>
 
 <template>
-  <section v-if="result" class="result-summary" aria-label="Calculation results">
-    <h3 class="result-summary__title">Results</h3>
+  <section v-if="result" class="result-summary" 
+    :aria-label="t('mbp.result.aria')">
+    <h3 class="result-summary__title">{{ t('mbp.result.title') }}</h3>
 
     <div v-if="!result.success" class="result-summary__error" role="alert">
-      <p>Input validation failed — correct the highlighted fields to compute results.</p>
+      <p>{{ t('mbp.result.error') }}</p>
     </div>
 
     <template v-else>
       <div class="result-summary__units">
         <div class="result-summary__unit-field">
-          <span>Result mass unit</span>
-          <UnitChoice label="Result mass unit" data-testid="result-mass-unit" :options="MASS_UNITS" :model-value="massUnit" @update:model-value="choose($event, 'mass')" />
-          <InfoPopover term="resultUnits" context="Result mass unit" />
+          <span>{{ t('mbp.result.massUnit') }}</span>
+          <UnitChoice :label="t('mbp.result.massUnit')" data-testid="result-mass-unit" :options="MASS_UNITS" :model-value="massUnit" @update:model-value="choose($event, 'mass')" />
+          <InfoPopover term="resultUnits" :context="t('mbp.result.massUnit')" />
         </div>
         <div class="result-summary__unit-field">
-          <span>Result arm unit</span>
-          <UnitChoice label="Result arm unit" data-testid="result-arm-unit" :options="ARM_UNITS" :model-value="armUnit" @update:model-value="choose($event, 'arm')" />
-          <InfoPopover term="resultUnits" context="Result arm unit" />
+          <span>{{ t('mbp.result.armUnit') }}</span>
+          <UnitChoice :label="t('mbp.result.armUnit')" data-testid="result-arm-unit" :options="ARM_UNITS" :model-value="armUnit" @update:model-value="choose($event, 'arm')" />
+          <InfoPopover term="resultUnits" :context="t('mbp.result.armUnit')" />
         </div>
       </div>
       <dl class="result-summary__grid">
         <div class="result-summary__item">
-          <dt>Takeoff Mass <InfoPopover term="takeoffMass" /></dt>
+          <dt>{{ t('mbp.result.takeoffMass') }} <InfoPopover term="takeoffMass" /></dt>
           <dd>
             <span
               class="result-summary__value"
@@ -142,7 +147,7 @@ const exactLimitNames = computed(() =>
             <span v-if="limits" class="result-summary__limit">
               / MTOM {{ massLimit(limits.maxTakeoffMass) }} {{ massUnit }}
             </span>
-            <span v-if="takeoffMassAbove" class="result-summary__sr-only">above limit</span>
+            <span v-if="takeoffMassAbove" class="result-summary__sr-only">{{ t('mbp.result.aboveLimit') }}</span>
             <p
               v-if="takeoffDifference"
               class="result-summary__difference"
@@ -155,7 +160,7 @@ const exactLimitNames = computed(() =>
         </div>
 
         <div class="result-summary__item">
-          <dt>Zero Fuel Mass <InfoPopover term="zeroFuelMass" /></dt>
+          <dt>{{ t('mbp.result.zeroFuelMass') }} <InfoPopover term="zeroFuelMass" /></dt>
           <dd>
             <span
               class="result-summary__value"
@@ -167,7 +172,7 @@ const exactLimitNames = computed(() =>
             <span v-if="limits?.maxZeroFuelMass != null" class="result-summary__limit">
               / MZFM {{ massLimit(limits.maxZeroFuelMass) }} {{ massUnit }}
             </span>
-            <span v-if="zeroFuelMassAbove" class="result-summary__sr-only">above limit</span>
+            <span v-if="zeroFuelMassAbove" class="result-summary__sr-only">{{ t('mbp.result.aboveLimit') }}</span>
             <p
               v-if="zeroFuelDifference"
               class="result-summary__difference"
@@ -180,7 +185,7 @@ const exactLimitNames = computed(() =>
         </div>
 
         <div class="result-summary__item">
-          <dt>CG (Takeoff) <InfoPopover term="centerOfGravity" /></dt>
+          <dt>{{ t('mbp.result.cgTakeoff') }} <InfoPopover term="centerOfGravity" /></dt>
           <dd>
             <span class="result-summary__value">
               {{ arm(result.takeoffCenterOfGravityPoint.arm) }}
@@ -190,7 +195,7 @@ const exactLimitNames = computed(() =>
         </div>
 
         <div class="result-summary__item">
-          <dt>CG (tanks empty) <InfoPopover term="landingCg" /></dt>
+          <dt>{{ t('mbp.result.cgEmpty') }} <InfoPopover term="landingCg" /></dt>
           <dd>
             <span class="result-summary__value">
               {{ arm(result.landingCenterOfGravityPoint.arm) }}
@@ -204,39 +209,35 @@ const exactLimitNames = computed(() =>
         class="result-summary__exact"
         data-testid="exact-limit-cross-check"
       >
-        Exactly at {{ exactLimitNames.join(' and ') }}: no arithmetic mass difference remains.
-        Re-check the loading and the entered category/profile
-        {{ exactLimitNames.length > 1 ? 'limits' : 'limit' }} against the POH/AFM.
+        {{ t(exactLimitNames.length > 1 ? 'mbp.result.exactMany' : 'mbp.result.exactOne', { names: exactLimitNames.join(` ${t('mbp.result.and')} `) }) }}
       </p>
       <p v-if="takeoffDifference || zeroFuelDifference" class="result-summary__scope">
-        Arithmetic comparison with the mass limits entered in the aircraft profile; not
-        additional permissible payload and not a flight-suitability or Go/No-Go
-        determination. Cross-check against the POH/AFM.
+        {{ t('mbp.result.scope') }}
       </p>
 
       <div v-if="result.loadStations?.length" class="result-summary__stations">
         <!-- Outside the table: its header row is hidden on narrow screens. -->
         <div class="result-summary__column-help" data-testid="load-station-column-help">
-          <span>Mass <InfoPopover term="resultMass" /></span>
-          <span>Arm <InfoPopover term="resultArm" /></span>
-          <span>Moment <InfoPopover term="resultMoment" /></span>
+          <span>{{ t('mbp.col.mass') }} <InfoPopover term="resultMass" /></span>
+          <span>{{ t('mbp.col.arm') }} <InfoPopover term="resultArm" /></span>
+          <span>{{ t('mbp.col.moment') }} <InfoPopover term="resultMoment" /></span>
         </div>
         <table data-testid="load-station-table">
-          <caption>Load station coordinates (fuel: usable fuel only)</caption>
+          <caption>{{ t('mbp.result.tableCaption') }}</caption>
           <thead>
             <tr>
-              <th scope="col">Station</th>
-              <th scope="col">Mass ({{ massUnit }})</th>
-              <th scope="col">Arm ({{ armUnit }})</th>
-              <th scope="col">Moment ({{ momentUnit }})</th>
+              <th scope="col">{{ t('mbp.result.station') }}</th>
+              <th scope="col">{{ t('mbp.col.massUnit', { unit: massUnit }) }}</th>
+              <th scope="col">{{ t('mbp.col.armUnit', { unit: armUnit }) }}</th>
+              <th scope="col">{{ t('mbp.col.momentUnit', { unit: momentUnit }) }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="l in result.loadStations" :key="`${l.kind}-${l.index}`">
-              <th scope="row">{{ stationName(l.index) }}</th>
-              <td :data-label="`Mass (${massUnit})`">{{ mass(l.mass) }}</td>
-              <td :data-label="`Arm (${armUnit})`">{{ arm(l.arm) }}</td>
-              <td :data-label="`Moment (${momentUnit})`">{{ moment(l.moment) }}</td>
+              <th scope="row">{{ nameOf(l.index) }}</th>
+              <td :data-label="t('mbp.col.massUnit', { unit: massUnit })">{{ mass(l.mass) }}</td>
+              <td :data-label="t('mbp.col.armUnit', { unit: armUnit })">{{ arm(l.arm) }}</td>
+              <td :data-label="t('mbp.col.momentUnit', { unit: momentUnit })">{{ moment(l.moment) }}</td>
             </tr>
           </tbody>
         </table>

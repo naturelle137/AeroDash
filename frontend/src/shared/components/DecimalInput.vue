@@ -31,7 +31,8 @@ export interface DecimalRejection {
 
 <script setup lang="ts">
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
-import { ambiguousCommaMessage } from '@/core/logic/decimal-text'
+import { parseDecimalText } from '@/core/logic/decimal-text'
+import { useI18n } from '@/shared/i18n/translate'
 import { useDecimalValidity } from '@/shared/composables/useDecimalValidity'
 
 defineOptions({ inheritAttrs: false })
@@ -66,7 +67,6 @@ const props = withDefaults(
     allowNull: false,
     required: false,
     thousandsAmbiguous: false,
-    ambiguityLabel: 'this field',
     disabled: false,
   },
 )
@@ -80,6 +80,8 @@ const emit = defineEmits<{
 // field is strict: text that is not a complete in-range number stays visible,
 // is flagged, and is never committed — not as 0, a clamped bound, or the
 // previous value. The form blocks save/continue while any field is flagged.
+const { t, n } = useI18n()
+const shown = (value: number) => n(value, { maximumFractionDigits: 10 })
 const registry = useDecimalValidity()
 const validityKey = Symbol('decimal-input')
 const errorMessage = ref<string | null>(null)
@@ -93,21 +95,28 @@ function setError(message: string | null): void {
 
 onBeforeUnmount(() => registry?.remove(validityKey))
 
-const REQUIRED_MESSAGE = 'Enter a value.'
 const isEmptyModel = (v: number | null | undefined): boolean => v === null || v === undefined || !Number.isFinite(v)
 function flagMissing(): void {
-  if (strict.value && props.required) setError(REQUIRED_MESSAGE)
+  if (strict.value && props.required) setError(t('ui.decimal.required'))
 }
 
 function ambiguity(raw: string): string | null {
-  return props.thousandsAmbiguous ? ambiguousCommaMessage(raw, props.ambiguityLabel) : null
+  if (!props.thousandsAmbiguous) return null
+  const parsed = parseDecimalText(raw, true)
+  if (parsed.status !== 'ambiguous') return null
+  return t('ui.decimal.ambiguous', {
+    text: raw.trim(),
+    label: props.ambiguityLabel ?? t('ui.decimal.thisField'),
+    decimal: `${parsed.whole}.${parsed.fraction}`,
+    whole: `${parsed.whole}${parsed.fraction}`,
+  })
 }
 
 function commitFlagged(raw: string): void {
   rawString.value = raw
   if (raw.trim() === '') {
     if (props.required) {
-      setError(REQUIRED_MESSAGE)
+      setError(t('ui.decimal.required'))
       emit('update:modelValue', null)
       return
     }
@@ -122,19 +131,19 @@ function commitFlagged(raw: string): void {
     return
   }
   if (!/^-?\d+(?:[.,]\d+)?$/.test(raw.trim())) {
-    setError('Enter a complete number, e.g. 12.5 or 12,5.')
+    setError(t('ui.decimal.incomplete'))
     emit('reject', { reason: 'invalid' })
     return
   }
   const parsed = Number(raw.trim().replace(',', '.'))
   if (!Number.isFinite(parsed)) {
-    setError('Enter a complete number, e.g. 12.5 or 12,5.')
+    setError(t('ui.decimal.incomplete'))
     emit('reject', { reason: 'invalid' })
   } else if (props.min !== undefined && parsed < props.min) {
-    setError(`Minimum is ${props.min}.`)
+    setError(t('ui.decimal.min', { min: shown(props.min) }))
     emit('reject', { reason: 'min' })
   } else if (props.max !== undefined && parsed > props.max) {
-    setError(`Maximum is ${props.max}.`)
+    setError(t('ui.decimal.max', { max: shown(props.max) }))
     emit('reject', { reason: 'max' })
   } else {
     setError(null)

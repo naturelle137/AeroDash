@@ -23,12 +23,12 @@
           class="undo-toast__action"
           @click="onUndo"
         >
-          {{ actionLabel }}
+          {{ actionLabel ?? t('ui.undo.action') }}
         </button>
         <button
           type="button"
           class="undo-toast__dismiss"
-          :aria-label="dismissLabel"
+          :aria-label="dismissLabel ?? t('ui.undo.dismiss')"
           @click="onDismiss"
         >
           &times;
@@ -40,6 +40,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, watch } from 'vue'
+import { useI18n } from '../i18n/translate'
 
 const props = withDefaults(
   defineProps<{
@@ -51,8 +52,6 @@ const props = withDefaults(
     duration?: number
   }>(),
   {
-    actionLabel: 'Undo',
-    dismissLabel: 'Dismiss',
     duration: 7000,
   },
 )
@@ -63,6 +62,8 @@ const emit = defineEmits<{
   /** Window elapsed or pilot dismissed — the action is now permanent. */
   dismiss: []
 }>()
+
+const { t } = useI18n()
 
 let timer: ReturnType<typeof setTimeout> | null = null
 

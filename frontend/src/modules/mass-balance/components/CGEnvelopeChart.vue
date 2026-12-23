@@ -13,6 +13,8 @@ import type {
   EnvelopePoint,
 } from '@/modules/mass-balance/stores/mass-balance.types'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import { localizeNumberText as loc } from '@/shared/i18n/number-text'
+import { useI18n } from '@/shared/i18n/translate'
 
 const props = defineProps<{
   print?: boolean
@@ -25,6 +27,8 @@ const props = defineProps<{
   graphType: 'arm' | 'moment'
   severity: 'success' | 'warning' | 'critical' | null
 }>()
+
+const { t } = useI18n()
 
 const massUnitOf = computed(() => props.massUnit ?? 'kg')
 const armUnitOf = computed(() => props.armUnit ?? 'm')
@@ -131,10 +135,10 @@ function niceTicks(min: number, max: number, target = 6): number[] {
 
 function fmtTick(v: number, step: number): string {
   const s = Math.abs(step)
-  if (s >= 0.995) return v.toFixed(0)
-  if (s >= 0.0995) return v.toFixed(1)
-  if (s >= 0.00995) return v.toFixed(2)
-  return v.toFixed(3)
+  if (s >= 0.995) return loc(v.toFixed(0))
+  if (s >= 0.0995) return loc(v.toFixed(1))
+  if (s >= 0.00995) return loc(v.toFixed(2))
+  return loc(v.toFixed(3))
 }
 
 // Display units per SI unit; ticks are nice numbers in display units and are
@@ -328,25 +332,25 @@ function trianglePoints(cx: number, cy: number): string {
 // Inputs are SI: the store normalizes the envelope and results before charting.
 const xAxisLabel = computed(() =>
   props.graphType === 'moment'
-    ? `CG Moment (${momentUnitLabel(massUnitOf.value, armUnitOf.value)})`
-    : `CG Arm (${armUnitOf.value})`,
+    ? t('mbp.chart.xMoment', { unit: momentUnitLabel(massUnitOf.value, armUnitOf.value) })
+    : t('mbp.chart.xArm', { unit: armUnitOf.value }),
 )
 
 // ─── Accessibility ─────────────────────────────────────────────────────────
 
 const ariaLabel = computed(() => {
-  if (props.envelope.length === 0) return 'CG Envelope Chart — No aircraft selected'
-  if (!props.result) return 'CG Envelope Chart — Awaiting data'
-  const tag =
-    props.severity === 'critical' ? 'CRITICAL'
-    : props.severity === 'warning' ? 'WARNING'
-    : props.severity === 'success' ? 'inside entered envelope (calculated state only)'
-    : 'pending'
-  const region = multiSequence.value
-    ? `. Burn sequences ${sequenceNames.value.join(', ')}; the shaded burn-down region is a convex drawing aid that may cover positions no sequence reaches and does not decide any violation`
-    : ''
-  const arrival = props.tripArrival ? '. Estimated trip arrival marker shown' : ''
-  return `CG Envelope Chart — ${tag}${arrival}, TOM ${formatMassConservative(massToDisplay(props.result.takeoffCenterOfGravityPoint.mass, massUnitOf.value), 1)} ${massUnitOf.value}${region}`
+  if (props.envelope.length === 0) return t('mbp.chart.none')
+  if (!props.result) return t('mbp.chart.awaiting')
+  const tag = t(
+    props.severity === 'critical' ? 'mbp.chart.tag.critical'
+    : props.severity === 'warning' ? 'mbp.chart.tag.warning'
+    : props.severity === 'success' ? 'mbp.chart.tag.success'
+    : 'mbp.chart.tag.pending',
+  )
+  const region = multiSequence.value ? t('mbp.chart.region', { names: sequenceNames.value.join(', ') }) : ''
+  const arrival = props.tripArrival ? t('mbp.chart.arrival') : ''
+  const mass = loc(formatMassConservative(massToDisplay(props.result.takeoffCenterOfGravityPoint.mass, massUnitOf.value), 1))
+  return t('mbp.chart.main', { tag, arrival, mass, unit: massUnitOf.value, region })
 })
 </script>
 
@@ -356,9 +360,9 @@ const ariaLabel = computed(() => {
     v-if="envelope.length === 0"
     class="chart-placeholder"
     role="img"
-    aria-label="CG Envelope Chart — No aircraft selected"
+    :aria-label="t('mbp.chart.none')"
   >
-    <p>No aircraft selected</p>
+    <p>{{ t('mbp.chart.noAircraft') }}</p>
   </div>
 
   <!-- Chart -->
@@ -483,7 +487,7 @@ const ariaLabel = computed(() => {
         class="axis-label"
         :transform="`rotate(-90,14,${PAD.top + PLOT_H / 2})`"
       >
-        Mass ({{ massUnitOf }})
+        {{ t('mbp.chart.yMass', { unit: massUnitOf }) }}
       </text>
 
       <!-- ─── Envelope polygon ─────────────────────────────────────────── -->
@@ -546,7 +550,7 @@ const ariaLabel = computed(() => {
 
       <g v-if="result && tripArrival" data-testid="cg-trip-arrival-marker">
         <rect :x="sx(xValOf(tripArrival)) - 5" :y="sy(tripArrival.mass) - 5" width="10" height="10" :fill="palette.pt" />
-        <text :x="sx(xValOf(tripArrival)) - 9" :y="sy(tripArrival.mass) - 12" text-anchor="end" class="point-label" :fill="palette.pt">Estimated trip arrival</text>
+        <text :x="sx(xValOf(tripArrival)) - 9" :y="sy(tripArrival.mass) - 12" text-anchor="end" class="point-label" :fill="palette.pt">{{ t('mbp.chart.tripArrival') }}</text>
       </g>
 
       <!-- ─── CG point markers ────────────────────────────────────────── -->
@@ -611,7 +615,7 @@ const ariaLabel = computed(() => {
     </svg>
     <!-- On-screen help only: never part of the Briefing Pack, its PDF or a browser print. -->
     <div v-if="!print" class="chart-help">
-      <span v-if="regionPts" class="chart-help__item"><span>Hatched burn-down region</span><InfoPopover term="burnDownRegion" /></span>
+      <span v-if="regionPts" class="chart-help__item"><span>{{ t('mbp.chart.burnRegion') }}</span><InfoPopover term="burnDownRegion" /></span>
       <!-- Icon only: the card has a visible word budget, and the pop-over names its subject. -->
       <span class="chart-help__item chart-help__item--chart"><InfoPopover term="envelopeChart" /></span>
     </div>

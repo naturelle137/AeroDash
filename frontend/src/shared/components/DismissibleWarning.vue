@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from '../i18n/translate'
 
 defineProps<{ message: string; dismissLabel: string }>()
 // Dismissal lives only in this instance. Callers render it while the warning is active and key it
 // by the warning's content, so a changed or recurring warning mounts a fresh, visible alert.
 const dismissed = ref(false)
+const { t } = useI18n()
 </script>
 
 <template>
   <div v-if="!dismissed" class="dismissible-warning" role="alert">
-    <strong class="dismissible-warning__label">WARNING</strong>
+    <strong class="dismissible-warning__label">{{ t('ui.warning.label') }}</strong>
     <span>{{ message }}</span>
     <button type="button" class="dismissible-warning__dismiss" @click="dismissed = true">{{ dismissLabel }}</button>
   </div>

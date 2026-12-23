@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from '@/shared/i18n/translate'
 import GuideText from '@/shared/components/GuideText.vue'
 import { parseMarkdown, type Block } from '@/shared/utils/markdown'
 
 const route = useRoute()
-const german = computed(() => route.query.lang === 'de')
+const { t, locale } = useI18n()
+// An explicit ?lang= wins (the in-guide language links); otherwise the app language decides.
+const german = computed(() => {
+  const requested = route.query.lang
+  return requested === 'de' || requested === 'en' ? requested === 'de' : locale.value === 'de'
+})
 const file = computed(() => (german.value ? '/user-guide-DE.md' : '/user-guide.md'))
 const blocks = ref<Block[]>([])
 const failed = ref(false)
@@ -40,7 +46,7 @@ watch(() => route.hash, scrollToSection)
 <template>
   <article class="help" :lang="german ? 'de' : 'en'">
     <p v-if="failed" role="alert">
-      {{ german ? 'Das Handbuch konnte nicht geladen werden. Bitte neu laden.' : 'The user guide could not be loaded. Reload the app and try again.' }}
+      {{ t(german ? 'home.help.failedDe' : 'home.help.failedEn') }}
     </p>
     <template v-for="(block, index) in blocks" :key="index">
       <component :is="`h${block.level}`" v-if="block.kind === 'heading'" :id="block.id">

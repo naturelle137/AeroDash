@@ -1,5 +1,6 @@
 import type { CorrectionWind } from '@/core/logic/wind-components'
 import { parseLookupNumber } from './poh-inspection'
+import { formatNumber, translate } from '@/shared/i18n/translate'
 
 export interface AssumedConditionsInput {
   /** The headwind component the calculation used, in knots as text (negative = tailwind); blank when none. */
@@ -19,22 +20,21 @@ export function describeAssumedConditions(input: AssumedConditionsInput): string
   const parts: string[] = []
   const headwind = parseLookupNumber(input.headwind)
   if (headwind !== null) {
-    const kind = headwind < 0 ? 'tailwind' : 'headwind'
     const notes = [
-      ...(input.uncredited.includes('headwind not credited') ? ['not credited'] : []),
-      ...(input.override ? ['pilot-entered'] : []),
+      ...(input.uncredited.includes('headwind not credited') ? [translate('perf.assumed.notCredited')] : []),
+      ...(input.override ? [translate('perf.assumed.pilotEntered')] : []),
     ]
     const wind = input.override ? null : input.wind
     if (wind?.status === 'valid' && wind.converted) {
       const { from, to, variation, direction } = wind.converted
-      notes.push(`wind ${from} converted to ${to} with variation ${variation}° ${direction}`)
-    } else if (wind?.status === 'valid' && wind.bounded) notes.push(`unstated reference bounded by variation ±${wind.bound}°`)
-    parts.push(`${kind} ${Math.abs(headwind)} kt${notes.length ? ` (${notes.join(', ')})` : ''}`)
+      notes.push(translate('perf.assumed.converted', { from, to, variation: formatNumber(variation, { maximumFractionDigits: 20 }), direction }))
+    } else if (wind?.status === 'valid' && wind.bounded) notes.push(translate('perf.assumed.bounded', { bound: formatNumber(wind.bound, { maximumFractionDigits: 20 }) }))
+    parts.push(`${translate(headwind < 0 ? 'perf.assumed.tailwind' : 'perf.assumed.headwind', { value: formatNumber(Math.abs(headwind), { maximumFractionDigits: 20 }) })}${notes.length ? ` (${notes.join(', ')})` : ''}`)
   }
   const slope = parseLookupNumber(input.slope)
   if (slope !== null) {
-    const text = slope === 0 ? 'level' : `slope ${Math.abs(slope)} % ${slope > 0 ? 'up' : 'down'}`
-    parts.push(slope !== 0 && input.uncredited.includes('favourable slope not credited') ? `${text} (not credited)` : text)
+    const text = slope === 0 ? translate('perf.assumed.level') : translate(slope > 0 ? 'perf.assumed.slopeUp' : 'perf.assumed.slopeDown', { value: formatNumber(Math.abs(slope), { maximumFractionDigits: 20 }) })
+    parts.push(slope !== 0 && input.uncredited.includes('favourable slope not credited') ? `${text} (${translate('perf.assumed.notCredited')})` : text)
   }
   return parts.length ? parts.join(' · ') : null
 }

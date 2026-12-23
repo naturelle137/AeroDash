@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { nextTick, ref, useId } from 'vue'
+import { useI18n } from '@/shared/i18n/translate'
 
 // The unit comes from the unit preferences. It is shown as text next to its value and
 // the picker opens in one tap; choosing never converts the entered number.
 const props = defineProps<{ modelValue: string; options: readonly string[]; label: string; id?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+const { t } = useI18n()
 const open = ref(false)
 const generated = useId()
 const selectId = props.id ?? generated
@@ -24,7 +26,7 @@ async function show(): Promise<void> {
         <option v-for="unit in options" :key="unit" :value="unit">{{ unit }}</option>
       </select>
     </template>
-    <button v-else type="button" class="unit-choice__button" :aria-label="`${label}: ${modelValue}. Change`" @click="show">{{ modelValue }}<span aria-hidden="true"> ▾</span></button>
+    <button v-else type="button" class="unit-choice__button" :aria-label="t('shell.unit.change', { label, unit: modelValue })" @click="show">{{ modelValue }}<span aria-hidden="true"> ▾</span></button>
   </span>
 </template>
 

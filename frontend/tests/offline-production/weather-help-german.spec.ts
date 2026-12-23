@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { helpToggle, msg } from '../fixtures/catalogue'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 
 test.use({ locale: 'de-DE' })
@@ -8,12 +9,12 @@ test('weather help is German, keyboard operable and fits the viewport', async ({
   await page.route('https://wxdecoder.com/api/airports/kdfw/weather/forecast', route => route.fulfill({ json: { airportIdent: 'KDFW', freshness: { forecastFetchedAt: new Date().toISOString(), stale: false }, hourly: [{ time: '2099-06-01T12:00:00Z', tempF: 68, windDir: 'N', windSpeedKt: 10 }] } }))
   await page.goto('/mass-balance')
   await page.getByTestId('disclaimer-gate-accept').click()
-  const forecast = page.getByRole('region', { name: 'Time-specific forecast' })
-  await forecast.getByLabel('Location', { exact: true }).fill('KDFW')
-  await forecast.getByLabel('Flight date and time in UTC').fill('2099-06-01T12:00')
-  await forecast.getByRole('button', { name: 'Use UTC flight time' }).click()
-  await forecast.getByRole('button', { name: 'Retrieve US forecast' }).click()
-  await expect(page.getByLabel('Quellen der US-Vorhersage help', { exact: true })).toBeVisible()
+  const forecast = page.getByRole('region', { name: msg('de', 'wx.fc.aria') })
+  await forecast.getByLabel(msg('de', 'wx.fc.location'), { exact: true }).fill('KDFW')
+  await forecast.getByLabel(msg('de', 'wx.fc.utcLabel')).fill('2099-06-01T12:00')
+  await forecast.getByRole('button', { name: msg('de', 'wx.fc.utcUse') }).click()
+  await forecast.getByRole('button', { name: msg('de', 'wx.fc.retrieveUs') }).click()
+  await expect(helpToggle(page, 'de', 'Quellen der US-Vorhersage')).toBeVisible()
 
   // Going offline drops a retrieved forecast, so its source help is checked first.
   for (const [name, content, shot] of [
@@ -23,7 +24,7 @@ test('weather help is German, keyboard operable and fits the viewport', async ({
     ['Zeitbezogene Vorhersage', 'keine amtliche Vorhersage', 'forecast'],
     ['Selbst eingegebene Vorhersagewerte', 'nicht durch den Modell-Luftdruck', 'pilot-values'],
   ]) {
-    const summary = page.getByLabel(`${name} help`, { exact: true })
+    const summary = helpToggle(page, 'de', name)
     const details = summary.locator('..')
     await summary.scrollIntoViewIfNeeded()
     const box = (await summary.boundingBox())!

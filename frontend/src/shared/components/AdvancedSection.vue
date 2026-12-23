@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useI18n } from '../i18n/translate'
 
 // Collapsed by default; opens and stays open while it holds an active entry so
 // no value that changes a result is ever hidden.
 const props = defineProps<{ summary: string; active?: boolean; startOpen?: boolean; stack?: boolean; hint?: string; flat?: boolean }>()
+const { t } = useI18n()
 const open = ref(!!props.active || !!props.startOpen)
 watch(() => props.active, (active) => { if (active) open.value = true })
 function onToggle(event: Event) {
@@ -16,7 +18,7 @@ function onToggle(event: Event) {
 <template>
   <div v-if="flat" class="advanced-section__body advanced-section__flat"><slot /></div>
   <details v-else class="advanced-section" :open="open" @toggle="onToggle">
-    <summary>{{ summary }}<span v-if="active" class="advanced-section__active"> · active</span><small v-if="hint" class="advanced-section__hint">{{ hint }}</small></summary>
+    <summary>{{ summary }}<span v-if="active" class="advanced-section__active"> · {{ t('ui.advanced.active') }}</span><small v-if="hint" class="advanced-section__hint">{{ hint }}</small></summary>
     <div class="advanced-section__body" :class="{ 'advanced-section__body--stack': stack }"><slot /></div>
   </details>
 </template>

@@ -5,7 +5,9 @@ import DecimalInput, { type DecimalRejection } from '@/shared/components/Decimal
 import type { StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
 import type { AircraftProfilePassengerProfile } from '@/core/adapters/aircraft.schema'
 import { massKgToUnit, normalizeMassToKg } from '@/core/logic/unit-normalization'
+import { useI18n } from '@/shared/i18n/translate'
 
+const { t, n } = useI18n()
 /** How long the transient inline rejection hint stays visible (ms). */
 const REJECTION_HINT_MS = 2500
 
@@ -47,6 +49,11 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:weight': [weight: number]
 }>()
+
+const num = (value: number) => n(value, { maximumFractionDigits: 10 })
+const withUnit = (value: number) => `${num(value)}${props.unit ? ` ${props.unit}` : ''}`
+/** The aria text keeps the trailing space the unit-less form always had. */
+const unusableText = (aria: boolean) => (aria ? `${num(props.unusableFuel ?? 0)} ${props.unit ?? ''}` : withUnit(props.unusableFuel ?? 0))
 
 /** False after a rejected/incomplete entry (NaN): steppers must not invent a value. */
 const hasFiniteWeight = computed(() => Number.isFinite(props.station.weight))
@@ -109,14 +116,14 @@ function onFieldInput(value: number | null): void {
 
 function onReject(detail: DecimalRejection): void {
   if (detail.reason === 'ambiguous') {
-    rejectionHint.value = detail.message ?? 'Ambiguous comma. Enter a decimal point or no separator.'
+    rejectionHint.value = detail.message ?? t('mbp.station.rejectAmbiguous')
   } else if (detail.reason === 'min') {
-    rejectionHint.value = `Minimum is ${minWeight.value}${unitSuffix.value}.`
+    rejectionHint.value = t('ui.decimal.min', { min: `${num(minWeight.value)}${unitSuffix.value}` })
   } else if (detail.reason === 'max') {
     rejectionHint.value =
-      fieldMax.value != null ? `Maximum is ${fieldMax.value}${unitSuffix.value}.` : 'Value too high.'
+      fieldMax.value != null ? t('ui.decimal.max', { max: `${num(fieldMax.value)}${unitSuffix.value}` }) : t('mbp.station.rejectTooHigh')
   } else {
-    rejectionHint.value = 'Enter digits only — letters and symbols (e, +) are not allowed.'
+    rejectionHint.value = t('mbp.station.rejectInvalid')
   }
   clearRejectionTimer()
   rejectionTimer = setTimeout(() => {
@@ -190,26 +197,26 @@ function applyPassengerProfile(event: Event): void {
         {{ station.name }}
       </label>
       <InfoPopover term="loadingStation" :context="`${station.name} ${station.index + 1}`" />
-      <span v-if="unit" class="mass-station-input__unit" aria-label="unit">{{ unit }}</span>
+      <span v-if="unit" class="mass-station-input__unit" :aria-label="t('mbp.station.unit')">{{ unit }}</span>
     </div>
 
     <p v-if="occupantStation" class="mass-station-input__unusable">
-      Total mass of all occupants at this station
+      {{ t('mbp.station.occupantTotal') }}
     </p>
 
-    <p v-if="optionalOccupant" class="mass-station-input__unusable">Optional passenger — enter 0 when empty</p>
+    <p v-if="optionalOccupant" class="mass-station-input__unusable">{{ t('mbp.station.optionalOccupant') }}</p>
 
-    <label v-if="passengerProfiles?.length" :for="`passenger-profile-${station.index}`">Passenger profile</label>
+    <label v-if="passengerProfiles?.length" :for="`passenger-profile-${station.index}`">{{ t('mbp.station.profile') }}</label>
     <select
       v-if="passengerProfiles?.length"
       :id="`passenger-profile-${station.index}`"
       :disabled="disabled"
-      :aria-label="`Passenger profile for ${station.name}`"
+      :aria-label="t('mbp.station.profileFor', { name: station.name })"
       @change="applyPassengerProfile"
     >
-      <option value="">Select a passenger profile</option>
+      <option value="">{{ t('mbp.station.profileSelect') }}</option>
       <option v-for="(profile, index) in passengerProfiles" :key="index" :value="index">
-        {{ profile.name }} ({{ profile.standardWeight }} {{ profile.unit }})
+        {{ profile.name }} ({{ num(profile.standardWeight) }} {{ profile.unit }})
       </option>
     </select>
 
@@ -221,17 +228,17 @@ function applyPassengerProfile(event: Event): void {
           type="button"
           class="mass-station-input__stepper mass-station-input__stepper--coarse"
           :disabled="disabled || !hasFiniteWeight || station.weight <= minWeight"
-          :aria-label="`Decrease by ${coarseStepValue}`"
+          :aria-label="t('mbp.station.decreaseBy', { step: num(coarseStepValue) })"
           @click="decrementCoarse"
         >
-          −{{ coarseStepValue }}
+          −{{ num(coarseStepValue) }}
         </button>
 
         <button
           type="button"
           class="mass-station-input__stepper"
           :disabled="disabled || !hasFiniteWeight || station.weight <= minWeight"
-          aria-label="Decrease"
+          :aria-label="t('mbp.station.decrease')"
           @click="decrement"
         >
           −
@@ -257,7 +264,7 @@ function applyPassengerProfile(event: Event): void {
           type="button"
           class="mass-station-input__stepper"
           :disabled="disabled || !hasFiniteWeight"
-          aria-label="Increase"
+          :aria-label="t('mbp.station.increase')"
           @click="increment"
         >
           +
@@ -267,10 +274,10 @@ function applyPassengerProfile(event: Event): void {
           type="button"
           class="mass-station-input__stepper mass-station-input__stepper--coarse"
           :disabled="disabled || !hasFiniteWeight"
-          :aria-label="`Increase by ${coarseStepValue}`"
+          :aria-label="t('mbp.station.increaseBy', { step: num(coarseStepValue) })"
           @click="incrementCoarse"
         >
-          +{{ coarseStepValue }}
+          +{{ num(coarseStepValue) }}
         </button>
       </div>
     </div>
@@ -291,7 +298,7 @@ function applyPassengerProfile(event: Event): void {
       v-if="presetList.length > 0"
       class="mass-station-input__presets"
       role="group"
-      :aria-label="`${station.name} quick presets`"
+      :aria-label="t('mbp.station.presets', { name: station.name })"
     >
       <button
         v-for="preset in presetList"
@@ -299,27 +306,27 @@ function applyPassengerProfile(event: Event): void {
         type="button"
         class="mass-station-input__preset-chip"
         :disabled="disabled"
-        :aria-label="`Set ${station.name} to ${preset}${unit ? ` ${unit}` : ''}`"
+        :aria-label="t('mbp.station.setTo', { name: station.name, value: withUnit(preset) })"
         @click="applyPreset(preset)"
       >
-        {{ preset }}{{ unit ? ` ${unit}` : '' }}
+        {{ withUnit(preset) }}
       </button>
     </div>
 
     <p
       v-if="hasUnusable"
       class="mass-station-input__unusable"
-      :aria-label="`Unusable fuel: ${unusableFuel} ${unit ?? ''}`"
+      :aria-label="t('mbp.station.unusableAria', { value: unusableText(true) })"
     >
-      {{ unusableFuel }}{{ unit ? ` ${unit}` : '' }} unusable — minimum load
+      {{ t('mbp.station.unusable', { value: unusableText(false) }) }}
     </p>
 
     <div v-if="showSlider" class="mass-station-input__slider-row">
-      <span class="mass-station-input__slider-bound">{{ minWeight }}{{ unitSuffix }}</span>
+      <span class="mass-station-input__slider-bound">{{ num(minWeight) }}{{ unitSuffix }}</span>
       <input
         type="range"
         class="mass-station-input__slider"
-        :aria-label="`${station.name} fuel load slider`"
+        :aria-label="t('mbp.station.slider', { name: station.name })"
         :value="station.weight"
         :min="0"
         :max="maxCapacity ?? undefined"
@@ -327,7 +334,7 @@ function applyPassengerProfile(event: Event): void {
         step="1"
         @input="onSliderInput"
       />
-      <span class="mass-station-input__slider-bound">{{ maxCapacity }}{{ unitSuffix }}</span>
+      <span class="mass-station-input__slider-bound">{{ maxCapacity == null ? '' : num(maxCapacity) }}{{ unitSuffix }}</span>
     </div>
   </div>
 </template>
