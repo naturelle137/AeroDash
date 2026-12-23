@@ -1,5 +1,6 @@
 import type { EnvelopePoint } from '@/core/domain/aircraft.types'
 import type { MathCoreResult } from '@/core/domain/mass-balance.math-types'
+import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
 import type { Answer, DecisionViewInput, FuelInput, MissingInput, RunwayInput } from '@/core/logic/decision-view'
 import { envelopeLimitsAtMass } from '@/core/logic/mb.envelope'
 import { obstacleClimbInputs, type ObstacleClimbContext, type TakeoffClimbConditions } from '@/modules/performance/services/obstacle-climb'
@@ -15,6 +16,10 @@ const PERFORMANCE = 'prep-card-performance'
 const AIRCRAFT = 'prep-card-aircraft'
 
 const input = (label: string, anchor: string): MissingInput => ({ label, anchor })
+/** The aircraft editor's POH corrections, where a correction the profile lacks is entered. */
+const pohCorrectionsLink = (label: string, profileId: string | null | undefined): MissingInput => profileId
+  ? { label: `${label} (aircraft profile)`, anchor: 'fleet', to: `/fleet/${profileId}/edit?section=poh-corrections` }
+  : input(`${label} (aircraft profile)`, AIRCRAFT)
 const gone = (label: string, anchor: string) => ({ status: 'missing' as const, input: input(label, anchor) })
 
 export interface FuelContext {
@@ -60,6 +65,11 @@ export interface RunwayContext {
     readonly headwind: Record<Operation, string>
     readonly slope: Record<Operation, string>
   }
+  /** The aerodrome whose stored magnetic variation a wind component needs; null when none is missing. */
+  readonly missingVariation?: Record<Operation, { readonly aerodrome: string; readonly runway?: ManualRunwayRecord } | null>
+  /** Pressure altitude, temperature and surface of the departure and of the landing, when they differ. */
+  readonly takeoffConditions?: string
+  readonly landingConditions?: string
   readonly masses: Record<Operation, MassSource>
   /** The saved runway's obstacles and what their climb estimate needs; absent when the runway has none. */
   readonly climb?: {
@@ -83,10 +93,14 @@ export interface AlternateContext {
   readonly massMissing: boolean
   readonly corrected: CorrectedOperationPresentation | null
   readonly caption: readonly string[]
+  /** Pressure altitude, temperature and surface of the alternate. */
+  readonly conditions?: string
 }
 
 export interface DecisionContext {
   readonly hasAircraft: boolean
+  /** The active aircraft profile, whose editor holds the POH corrections. */
+  readonly profileId?: string | null
   readonly electric: boolean
   readonly result: MathCoreResult | null
   readonly takeoffSource: MassSource
@@ -179,6 +193,8 @@ function operationMissing(run: RunwayContext, operation: Operation): MissingInpu
   if (mass.status !== 'ready') return input(operation === 'takeoff' ? 'loading' : 'trip fuel', operation === 'takeoff' ? MB : FUEL)
   if (!run.entries.pressureAltitudeReady) return input('pressure altitude', PERFORMANCE)
   if (!run.entries.temperature.trim()) return input('temperature', PERFORMANCE)
+  const variation = run.missingVariation?.[operation]
+  if (variation && !run.entries.headwind[operation].trim()) return { label: `magnetic variation of ${variation.aerodrome}`, anchor: 'manual-runway-variation', ...(variation.runway ? { runway: variation.runway } : {}) }
   if (!run.entries.headwind[operation].trim()) return input(`${name} wind component`, `performance-${operation}-headwind`)
   if (!run.entries.slope[operation].trim()) return input(`${name} runway slope`, `performance-${operation}-slope`)
   return input('aircraft performance data', PERFORMANCE)
@@ -186,7 +202,7 @@ function operationMissing(run: RunwayContext, operation: Operation): MissingInpu
 
 type Distance = Answer<{ distanceM: number }>
 
-function distances(run: RunwayContext, operation: Operation): { roll: Distance; over50: Distance } {
+function distances(run: RunwayContext, operation: Operation, profileId: string | null | undefined): { roll: Distance; over50: Distance } {
   const item = run.corrected.find((c) => c.operation === operation)
   if (item?.status !== 'applied') {
     const missing = { status: 'missing' as const, input: operationMissing(run, operation) }
@@ -195,11 +211,12 @@ function distances(run: RunwayContext, operation: Operation): { roll: Distance; 
   const roll: Distance = { status: 'ok', distanceM: item.finalM.groundRoll }
   const over50: Distance = { status: 'ok', distanceM: item.finalM.distanceOver50ft }
   const held = item.withheld
-  if (held?.rollOnly) return { roll: gone(held.label, AIRCRAFT), over50 }
+  if (held?.rollOnly) return { roll: { status: 'missing', input: pohCorrectionsLink(held.label.replace(/ \(aircraft profile\)$/, ''), profileId) }, over50 }
   // An insufficient pair stays visible: the omitted correction cannot make the shortfall disappear.
   if (!held || item.comparison.status === 'insufficient') return { roll, over50 }
-  const anchor = held.correction === 'wind' ? `performance-${operation}-headwind` : held.correction === 'slope' ? `performance-${operation}-slope` : PERFORMANCE
-  const missing = gone(held.label, anchor)
+  // The aircraft's POH corrections supply a correction; the pilot override fields are the only source without a profile.
+  const missing = { status: 'missing' as const, input: profileId ? pohCorrectionsLink(held.label, profileId)
+    : input(held.label, held.correction === 'wind' ? `performance-${operation}-headwind` : held.correction === 'slope' ? `performance-${operation}-slope` : PERFORMANCE) }
   return { roll: missing, over50: missing }
 }
 
@@ -213,9 +230,9 @@ function runwayNotes(run: RunwayContext): string[] {
   ]
 }
 
-function runwayInput(run: RunwayContext): RunwayInput {
-  const takeoff = distances(run, 'takeoff')
-  const landing = distances(run, 'landing')
+function runwayInput(run: RunwayContext, profileId: string | null | undefined): RunwayInput {
+  const takeoff = distances(run, 'takeoff', profileId)
+  const landing = distances(run, 'landing', profileId)
   const available = (key: 'tora' | 'lda'): Answer<{ distanceM: number }> =>
     run.availableM ? { status: 'ok', distanceM: run.availableM[key] } : { status: 'missing', input: run.saved ? input(key === 'tora' ? 'TORA of the saved runway' : 'LDA of the saved runway', PERFORMANCE) : runwayEntry(run) }
   const lda = (): Answer<{ distanceM: number }> => !run.destination ? available('lda')
@@ -228,6 +245,8 @@ function runwayInput(run: RunwayContext): RunwayInput {
     id: run.id,
     title: run.title,
     caption: [...run.caption, ...runwayNotes(run)],
+    ...(run.takeoffConditions ? { takeoffConditions: run.takeoffConditions } : {}),
+    ...(run.landingConditions ? { landingConditions: run.landingConditions } : {}),
     obstacles: climb?.obstacles.length ? obstacleClimbInputs({
       obstacles: climb.obstacles, fieldElevation: climb.fieldElevation, basis: run.availableM?.toda === undefined ? 'TORA' : 'TODA',
       basisLengthM: basisLength(), takeoffDistance: takeoff.over50, profile: climb.profile,
@@ -259,9 +278,9 @@ function alternateInput(alt: AlternateContext, ctx: DecisionContext, takeoff: An
     if (item?.status !== 'applied') return both(input('aircraft performance data at the alternate', 'prep-card-performance'))
     const held = item.withheld
     // A withheld correction leaves both values unknown; an insufficient pair stays visible.
-    if (held && !held.rollOnly && item.comparison.status !== 'insufficient') return both(input(held.label, 'flight-alternate'))
+    if (held && !held.rollOnly && item.comparison.status !== 'insufficient') return both(pohCorrectionsLink(held.label, ctx.profileId))
     return {
-      roll: held?.rollOnly ? gone(held.label, AIRCRAFT) : { status: 'ok', distanceM: item.finalM.groundRoll },
+      roll: held?.rollOnly ? { status: 'missing', input: pohCorrectionsLink(held.label.replace(/ \(aircraft profile\)$/, ''), ctx.profileId) } : { status: 'ok', distanceM: item.finalM.groundRoll },
       over50: { status: 'ok', distanceM: item.finalM.distanceOver50ft },
     }
   }
@@ -271,6 +290,7 @@ function alternateInput(alt: AlternateContext, ctx: DecisionContext, takeoff: An
     id: 'alternate-landing',
     title: `Alternate · landing: ${alt.place}`,
     caption: alt.caption,
+    ...(alt.conditions ? { landingConditions: alt.conditions } : {}),
     landingOnly: true,
     takeoffRoll: unavailable, takeoffDistance: unavailable, tora: unavailable, toda: null,
     landingDistance: over50, landingRoll: roll, lda,
@@ -296,6 +316,6 @@ export function buildDecisionViewInput(ctx: DecisionContext): DecisionViewInput 
       required: requiredFuelAnswer(ctx.fuel),
       alternate: alternateFuelAnswer(ctx.fuel),
     },
-    runways: [...ctx.runways.map(runwayInput), ...(ctx.alternate ? [alternateInput(ctx.alternate, ctx, takeoff)] : [])],
+    runways: [...ctx.runways.map((run) => runwayInput(run, ctx.profileId)), ...(ctx.alternate ? [alternateInput(ctx.alternate, ctx, takeoff)] : [])],
   }
 }
