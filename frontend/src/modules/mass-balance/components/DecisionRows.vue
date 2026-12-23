@@ -161,15 +161,16 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
   }
 }
 
+/* Neighbouring links to inputs keep the spacing between touch targets. */
+.decision-row--missing + .decision-row--missing {
+  margin-top: var(--space-2);
+}
+
 /* Answer lines: label, value, limit and difference share a line where they fit. */
 .decision-rows--compact {
   gap: 2px;
 }
 
-/* A row that links to an input keeps the spacing between touch targets. */
-.decision-rows--compact .decision-row--missing + .decision-row--missing {
-  margin-top: var(--space-2);
-}
 
 .decision-rows--compact .decision-row {
   display: flex;
