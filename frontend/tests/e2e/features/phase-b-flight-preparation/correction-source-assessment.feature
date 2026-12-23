@@ -37,7 +37,7 @@ Feature: Correction source assessment
     Then the correction source assessment has been cleared
     When the pilot selects the Test profile and assesses correction sources
     And the pilot deletes all local data from Privacy
-    And the pilot returns to Performance without reloading
+    And the pilot returns to the Performance page without reloading
     Then the correction source assessment has been cleared
     And no aircraft profile can be assessed
 

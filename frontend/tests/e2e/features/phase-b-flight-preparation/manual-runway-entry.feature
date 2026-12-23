@@ -9,9 +9,8 @@ Feature: Offline manual runway entry
     Then the saved runway shows TORA "2000 ft (609.6 m)", LDA "550 m (550.0 m)" and elevation "-12 ft (-3.7 m)"
     And the runway is labelled as a user-entered declaration
     When the pilot changes the LDA to "1800" "ft"
-    Then the saved runway is no longer shown as current
-    When the pilot saves the runway inputs
-    And the pilot reloads the app
+    Then the saved runway shows TORA "2000 ft (609.6 m)", LDA "1800 ft (548.6 m)" and elevation "-12 ft (-3.7 m)"
+    When the pilot reloads the app
     Then the runway form still holds LDA "1800" in "ft" and TORA "2000" in "ft"
     And the saved runway shows TORA "2000 ft (609.6 m)", LDA "1800 ft (548.6 m)" and elevation "-12 ft (-3.7 m)"
     And the field elevation is not used as pressure altitude
@@ -101,7 +100,7 @@ Feature: Offline manual runway entry
     And the takeoff uses runway slope "-1.5 %"
     And the manual runway evidence is captured as "declared-<width>"
     When the pilot changes the LDA to "800" "m"
-    Then the takeoff uses runway slope "Not entered"
+    Then the takeoff uses runway slope "-1.5 %"
 
     Examples:
       | width | height |

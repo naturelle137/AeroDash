@@ -47,6 +47,8 @@ export interface RunwayContext {
   readonly title: string
   readonly caption: readonly string[]
   readonly saved: boolean
+  /** The runway value Flight Prep still needs while no runway is stored; the first one in form order. */
+  readonly draftMissing?: MissingInput | null
   readonly availableM: { readonly tora: number; readonly lda: number; readonly toda?: number } | null
   /** Set when the flight lands at a destination: its LDA replaces the departure LDA; unset = not chosen yet. */
   readonly destination?: { readonly ldaM: number | null; readonly unset?: boolean }
@@ -149,9 +151,29 @@ function alternateFuelAnswer(fuel: FuelContext): FuelInput['alternate'] {
   return fuel.method === 'direct' ? gone('alternate fuel', 'fe-alternate-fuel') : gone('time to alternate', 'fe-alternate-time')
 }
 
+/** Runway form fields that block storing a runway, in form order, with the word the pilot sees and the field's id. */
+const RUNWAY_FIELDS: ReadonlyArray<readonly [field: string, label: string, anchor: string]> = [
+  ['icao', 'ICAO indicator', 'manual-runway-icao'], ['airportName', 'airport name', 'manual-runway-airport-name'],
+  ['designator', 'runway designator', 'manual-runway-designator'], ['heading', 'runway heading', 'manual-runway-bearing'],
+  ['tora', 'TORA', 'manual-runway-tora'], ['toraUnit', 'TORA unit', 'manual-runway-tora-unit'],
+  ['lda', 'LDA', 'manual-runway-lda'], ['ldaUnit', 'LDA unit', 'manual-runway-lda-unit'],
+  ['toda', 'TODA', 'manual-runway-toda'], ['asda', 'ASDA', 'manual-runway-asda'], ['slope', 'runway slope', 'manual-runway-slope'],
+  ['fieldElevation', 'field elevation', 'manual-runway-elevation'], ['fieldElevationUnit', 'field elevation unit', 'manual-runway-elevation-unit'],
+  ['surfaceType', 'surface type', 'manual-runway-surface-type'], ['surfaceCondition', 'surface condition', 'manual-runway-surface-condition'],
+]
+
+/** The first runway value that keeps the typed runway from being stored, as the decision view names it; null when none is known. */
+export function runwayDraftMissing(errors: Readonly<Record<string, string | undefined>>): MissingInput | null {
+  const hit = RUNWAY_FIELDS.find(([field]) => errors[field])
+  return hit ? input(hit[1], hit[2]) : null
+}
+
+/** Where a runway that is not stored is entered: its missing value if known, else the first field. */
+const runwayEntry = (run: RunwayContext): MissingInput => run.draftMissing ?? input('runway', 'manual-runway-icao')
+
 function operationMissing(run: RunwayContext, operation: Operation): MissingInput {
   const name = operation === 'takeoff' ? 'takeoff' : 'landing'
-  if (!run.saved) return input('saved runway', PERFORMANCE)
+  if (!run.saved) return runwayEntry(run)
   if (operation === 'landing' && run.destination?.unset) return input('destination aerodrome', 'flight-destination')
   const mass = run.masses[operation]
   if (mass.status !== 'ready') return input(operation === 'takeoff' ? 'loading' : 'trip fuel', operation === 'takeoff' ? MB : FUEL)
@@ -195,10 +217,10 @@ function runwayInput(run: RunwayContext): RunwayInput {
   const takeoff = distances(run, 'takeoff')
   const landing = distances(run, 'landing')
   const available = (key: 'tora' | 'lda'): Answer<{ distanceM: number }> =>
-    run.availableM ? { status: 'ok', distanceM: run.availableM[key] } : gone(key === 'tora' ? 'TORA of the saved runway' : 'LDA of the saved runway', PERFORMANCE)
+    run.availableM ? { status: 'ok', distanceM: run.availableM[key] } : { status: 'missing', input: run.saved ? input(key === 'tora' ? 'TORA of the saved runway' : 'LDA of the saved runway', PERFORMANCE) : runwayEntry(run) }
   const lda = (): Answer<{ distanceM: number }> => !run.destination ? available('lda')
     : run.destination.unset ? gone('destination aerodrome', 'flight-destination')
-    : run.destination.ldaM === null ? gone('LDA of the destination runway', PERFORMANCE) : { status: 'ok', distanceM: run.destination.ldaM }
+    : run.destination.ldaM === null ? gone('LDA of the destination runway', 'flight-destination') : { status: 'ok', distanceM: run.destination.ldaM }
   const climb = run.climb
   const basisLength = (): Answer<{ distanceM: number }> => available('tora').status === 'ok'
     ? { status: 'ok', distanceM: run.availableM!.toda ?? run.availableM!.tora } : available('tora')
