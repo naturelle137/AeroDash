@@ -33,7 +33,7 @@ describe('Flight Prep extras in German', () => {
       expect(text).toContain('Ziel')
       expect(text).toContain('Ausweichplatz (optional)')
       expect(text).toContain('Geplantes Datum und Uhrzeit (Ortszeit)')
-      expect(text).toContain('Noch keine Piste gespeichert.')
+      expect(text).toContain('Noch keine Piste. Eine unten unter Manuelle Piste eingeben')
       expect(text).not.toMatch(/Departure|Destination|Alternate|Planned date/)
     })
   })

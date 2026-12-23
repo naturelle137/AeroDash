@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -23,7 +24,7 @@ test('preserves unreadable recent declarations when saving offline', async ({ pa
   await runway.locator('#manual-runway-elevation').fill('100')
   await runway.locator('#manual-runway-surface-type').selectOption('paved')
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   await expect(runway).toContainText('Manual runway inputs saved, but recent airports could not be saved.')
   expect(await page.evaluate(() => localStorage.getItem('aerodash.performance.recent-airports.v1'))).toBe('[null]')
   await runway.getByText('Manual runway inputs saved, but recent airports could not be saved.').scrollIntoViewIfNeeded()

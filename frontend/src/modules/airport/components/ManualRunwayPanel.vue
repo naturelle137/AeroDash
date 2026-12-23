@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
@@ -44,6 +44,7 @@ const show = (value: number | string | undefined): string => value === undefined
 const dEffect = (target: Parameters<typeof daysToDeclaredEffect>[0], date: string) => daysToDeclaredEffect(target, date) ?? t('apt.unknown')
 const dExpiry = (target: Parameters<typeof daysToDeclaredExpiry>[0], date: string) => daysToDeclaredExpiry(target, date) ?? t('apt.unknown')
 const dateText = (date: string) => date || t('apt.invalidDate')
+const emit = defineEmits<{ entered: [leg: 'destination' | 'alternate', record: NonNullable<ReturnType<typeof runway.saveEntry>>] }>()
 const recentStatus = ref('all')
 const recentDate = ref('selected')
 const recentSearch = ref('')
@@ -150,6 +151,39 @@ function describedBy(field: ManualRunwayField): string | undefined {
   return error(field) ? `manual-runway-${field}-error` : undefined
 }
 
+// Flight Prep has no save step: a complete, valid declaration is stored after a short pause in typing, which also puts it into the library.
+// An incomplete one reports its missing values at the fields once the pilot has started typing.
+const AUTO_SAVE_DELAY_MS = 600
+let autoSaveTimer: ReturnType<typeof setTimeout> | undefined
+let pendingSave: (() => void) | null = null
+function flushAutoSave(): void {
+  clearTimeout(autoSaveTimer)
+  const run = pendingSave
+  pendingSave = null
+  run?.()
+}
+if (props.compact) {
+  watch(() => JSON.stringify(runway.draft), () => {
+    clearTimeout(autoSaveTimer)
+    pendingSave = null
+    if (!hasManualRunwayDraftContent(runway.draft)) { runway.showErrors = false; return }
+    runway.showErrors = true
+    if (runway.editingLibrary || runway.validation.status !== 'valid') return
+    if (runway.enteringLeg) {
+      pendingSave = () => {
+        const leg = runway.enteringLeg
+        const record = leg ? runway.saveEntry() : null
+        if (leg && record) emit('entered', leg, record)
+      }
+    } else if (!runway.current) {
+      pendingSave = () => { if (!runway.current && runway.validation.status === 'valid') runway.save() }
+    } else return
+    autoSaveTimer = setTimeout(flushAutoSave, AUTO_SAVE_DELAY_MS)
+  }, { flush: 'sync' })
+  // Leaving Flight Prep right after typing must not lose the entry.
+  onScopeDispose(flushAutoSave)
+}
+
 // Synchronous local storage: restore before first render so no empty form flashes.
 if (!runway.loaded) runway.load()
 </script>
@@ -158,6 +192,7 @@ if (!runway.loaded) runway.load()
   <form class="panel manual-runway" novalidate aria-labelledby="manual-runway-heading" @submit.prevent="runway.save()">
     <h2 id="manual-runway-heading">{{ t('apt.title') }}</h2>
     <p v-if="runway.editingLibrary" role="status">{{ t('apt.editing', { aerodrome: runway.editingLibrary.runway.aerodrome, designator: runway.editingLibrary.runway.designator }) }} <button type="button" @click="runway.cancelLibraryEdit()">{{ t('apt.cancelEdit') }}</button></p>
+    <p v-if="runway.enteringLeg" role="status">{{ t(runway.enteringLeg === 'alternate' ? 'apt.enteringAlternate' : 'apt.enteringDestination') }} <button type="button" @click="runway.cancelEntry()">{{ t('apt.cancelEntry') }}</button></p>
     <p class="provenance"><strong>{{ t('apt.provenance') }}</strong></p>
     <InputHelp :label="info('runwaySource').label">{{ info('runwaySource').explanation }}</InputHelp>
     <p v-if="runway.storageError" role="alert" class="storage-error">{{ loc(runway.storageError) }}</p>
@@ -511,7 +546,7 @@ if (!runway.loaded) runway.load()
     </fieldset>
     </AdvancedSection>
 
-    <p v-if="runway.showErrors && errorCount" role="alert">{{ t(errorCount === 1 ? 'apt.save.errorsOne' : 'apt.save.errorsMany', { count: errorCount }) }}</p>
+    <p v-if="runway.showErrors && errorCount" role="alert">{{ t(props.compact ? (errorCount === 1 ? 'apt.save.incompleteOne' : 'apt.save.incompleteMany') : (errorCount === 1 ? 'apt.save.errorsOne' : 'apt.save.errorsMany'), { count: errorCount }) }}</p>
     <div v-if="draftCheck || draftDateError" :aria-label="t('apt.preSave.label')">
       <p v-if="draftDateError">{{ t('apt.preSave.unavailable', { error: draftDateError }) }}</p>
       <template v-else-if="draftCheck">
@@ -521,7 +556,7 @@ if (!runway.loaded) runway.load()
       </template>
     </div>
     <div class="actions">
-      <button type="submit">{{ t('apt.save') }}</button>
+      <button v-if="!props.compact || runway.editingLibrary" type="submit">{{ t('apt.save') }}</button>
       <button v-if="runway.hasUnsavedChanges" type="button" @click="runway.revert()">{{ t('apt.discard') }}</button>
       <button v-if="!runway.editingLibrary" type="button" class="secondary" @click="runway.clear()">{{ t('apt.clear') }}</button>
     </div>

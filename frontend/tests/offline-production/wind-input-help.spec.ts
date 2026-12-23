@@ -37,8 +37,12 @@ for (const theme of ['light', 'dark'] as const) {
     await page.reload()
     const panel = page.locator('section[aria-labelledby="manual-wind-heading"]')
     await panel.getByLabel('Wind direction reference', { exact: true }).selectOption('true')
-    for (const [label, button, text] of HELP) {
-      const container = ['Bearing reference', 'Magnetic variation of this aerodrome (optional, °)', 'Variation direction'].includes(label) ? page.getByRole('form', { name: 'Manual runway' }) : panel
+    // The runway form lives in Flight Prep, the wind panel in Performance: the runway items come last, after a visit there.
+    const onRunwayForm = (label: string) => ['Bearing reference', 'Magnetic variation of this aerodrome (optional, °)', 'Variation direction'].includes(label)
+    let atRunway = false
+    for (const [label, button, text] of [...HELP.filter(([label]) => !onRunwayForm(label)), ...HELP.filter(([label]) => onRunwayForm(label))]) {
+      if (onRunwayForm(label) && !atRunway) { await page.goto('/mass-balance'); atRunway = true }
+      const container = onRunwayForm(label) ? page.getByRole('form', { name: 'Manual runway' }) : panel
       await expect(container.getByLabel(label, { exact: true })).toBeVisible()
       const toggle = container.locator(`.help-head:has(label:text-is("${label}"))`).getByRole('button', { name: button, exact: true })
       await toggle.scrollIntoViewIfNeeded()

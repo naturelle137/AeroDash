@@ -53,7 +53,7 @@ import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
 import { decisionView } from '@/core/logic/decision-view'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { formatNumberUp } from '@/modules/performance/services/performance-presentation'
-import { buildDecisionViewInput, type AlternateContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
+import { buildDecisionViewInput, runwayDraftMissing, type AlternateContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
 import { describeDecisionBlocks } from '../services/decision-view-format'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import CorrectionSourcePanel from '@/modules/performance/components/CorrectionSourcePanel.vue'
@@ -832,6 +832,7 @@ const decisionBlocks = computed(() => {
     title: `${runwayLabel ? t('mb.decision.runwayNamed', { label: runwayLabel }) : t('mb.decision.runway')}${destination ? t('mb.decision.landingAt', { place: destination.place }) : ''}`,
     caption: runwayLabel ? [caption.join(' · '), ...assumed].filter(Boolean) : [],
     saved: !!declared && !runwayStore.storageError,
+    draftMissing: declared ? null : runwayDraftMissing(runwayStore.errors),
     availableM: step.availableM.value,
     ...(destination ? { destination: { ldaM: step.landingAvailableM.value?.lda ?? null } } : step.destinationUnset.value ? { destination: { ldaM: null, unset: true } } : {}),
     corrected: presentation.corrected,

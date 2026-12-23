@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { flushFleetSeed, stageFleetSeed } from '../e2e/fixtures/fleet-seed'
+import { saveRunwayInputs } from '../runway-save'
 
 const OUT = process.env.THEME_AUDIT_DIR ?? 'test-results-theme/theme-audit'
 const STORAGE_KEY = 'aerodash.disclaimer.ack.v1'
@@ -195,7 +196,7 @@ for (const theme of ['light', 'dark'] as const) {
       await runway.getByLabel('Field elevation', { exact: true }).fill('1000')
       await runway.getByLabel('Surface type', { exact: true }).selectOption('paved')
       await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-      await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+      await saveRunwayInputs(runway)
       await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
       await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
       await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')

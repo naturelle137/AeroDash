@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -59,7 +60,7 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await dialog.getByLabel('POH revision').fill('Synthetic wiring only - no real POH')
   await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
   await expect(dialog).toBeHidden()
-  await page.goto('/performance')
+  await page.goto('/mass-balance')
   const runway = page.locator('form[aria-labelledby="manual-runway-heading"]')
   await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
   await runway.getByLabel('Runway designator', { exact: true }).fill('09')
@@ -73,7 +74,7 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await runway.getByLabel('Surface condition', { exact: true }).selectOption({ label: 'Dry' })
   await runway.getByLabel('Effective date', { exact: true }).fill('2026-01-01')
   await runway.getByLabel('Expiry date', { exact: true }).fill('2026-12-31')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   await expect(page.getByRole('region', { name: 'Saved manual runway', exact: true })).toContainText('EDXX')
 
   // Exercise recovery of an older declaration carrying its source reference.
@@ -120,6 +121,8 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await expect(saved).toContainText('AIRAC cycle starting 2026-11-26')
   await expect(saved).toContainText('source currency remains unverified')
   await capture(page, info, 'offline-airac-supported')
+  // The runway form is in Flight Prep, the lookup in Performance.
+  await page.goto('/performance')
   await selectProfile(page)
   await rawLookup(page)
   await page.getByRole('button', { name: 'Assess correction sources', exact: true }).click()
@@ -130,9 +133,11 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await capture(page, info, 'offline-raw-distances')
   await page.getByLabel('Mass (kg)', { exact: true }).fill('901')
   await expect(distances(page).locator('dd')).toHaveText(['221.0 m', '321.0 m', '421.0 m', '521.0 m'])
-  await runway.getByLabel('LDA — landing distance available', { exact: true }).fill('850')
+  await page.goto('/mass-balance')
+  // An incomplete edit stays an unsaved draft; a complete one would be stored by itself.
+  await runway.getByLabel('LDA — landing distance available', { exact: true }).fill('')
   await expect(saved).toHaveCount(0)
-  await expect(runway).toContainText('Manual runway declaration')
+  await expect(runway).toContainText('Unsaved changes')
   await page.reload()
   await expect(saved).toContainText('900')
   await saved.scrollIntoViewIfNeeded()
@@ -140,7 +145,7 @@ test('cached preparation reopens offline with persisted synthetic data and live 
 
   await runway.getByLabel('Runway designator', { exact: true }).fill('27')
   await runway.getByLabel('Expiry date', { exact: true }).fill('2026-06-30')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   await page.reload()
   await dateCheck.getByLabel('Check date').fill('2026-11-26')
   const recent = page.getByRole('region', { name: 'Recently used airports', exact: true })

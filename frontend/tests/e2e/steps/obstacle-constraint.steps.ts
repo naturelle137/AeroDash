@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
-import { declareObstacle, deleteAllObstacles, enterRunwayObstacle, saveRunway } from './obstacle-helpers'
+import { declareObstacle, deleteAllObstacles, enterRunwayObstacle, trySaveRunway } from './obstacle-helpers'
 
 const { When, Then } = createBdd()
 
@@ -14,7 +14,7 @@ When('the pilot declares an obstacle height {string} {string} at distance {strin
 When('the pilot tries to save an obstacle height {string} {string} at distance {string} {string}',
   async ({ page }, height: string, heightUnit: string, distance: string, distanceUnit: string) => {
     await enterRunwayObstacle(page, entryOf(height, heightUnit, distance, distanceUnit))
-    await saveRunway(page)
+    await trySaveRunway(page)
   })
 
 When('the pilot declares two obstacles with the runway', async ({ page }) => {

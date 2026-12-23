@@ -52,12 +52,9 @@ Feature: Reachable flight preparation controls
     Then the unsupported source details remain reachable
     And the workflow targets are measured as "unsupported-sources"
     When the pilot changes the LDA to "1800" "ft"
-    Then the saved runway is no longer shown as current
-    And the copied field elevation has been removed
-    And the correction source assessment has been cleared
+    Then the saved runway shows TORA "1000 m (1000.0 m)", LDA "1800 ft (548.6 m)" and elevation "457.2 m (1500.0 ft)"
     And the workflow targets are measured as "edited-runway"
-    When the pilot saves the runway inputs
-    And the pilot reloads the app
+    When the pilot reloads the app
     Then the runway form still holds LDA "1800" in "ft" and TORA "1000" in "m"
     And the workflow targets are measured as "reloaded-runway"
     And runway actions accept touch or keyboard activation

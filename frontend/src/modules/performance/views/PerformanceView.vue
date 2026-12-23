@@ -5,7 +5,6 @@ import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
-import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
 import CorrectionSourcePanel from '../components/CorrectionSourcePanel.vue'
 import ManualWindComponentPanel from '../components/ManualWindComponentPanel.vue'
 import type { WindComponentInput } from '@/core/logic/wind-components'
@@ -100,7 +99,6 @@ onMounted(() => fleet.loadAll())
       <AnnotationPanel v-if="profile && fleet.fleetLoadState === 'READY'" :key="profile.id" :aircraft-id="profile.id" :warnings="step.annotationWarnings.value" performance />
     </section>
     <UnitPreferencesFieldset />
-    <ManualRunwayPanel />
     <ManualWindComponentPanel v-model="windInput" />
     <CorrectionSourcePanel v-model:configuration="step.manualConfiguration.value" :profile="profile ?? undefined" :tables-complete="step.tables.value?.status === 'ready'"
       :ready="fleet.fleetLoadState === 'READY'" :inputs-revision="step.inputKey.value" />

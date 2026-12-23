@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -230,8 +231,9 @@ test('complete current briefing pack with chart, persistent action and native st
     await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
     await runway.getByLabel('Effective date', { exact: true }).fill('2026-01-01')
     await runway.getByLabel('Expiry date', { exact: true }).fill('2026-12-31')
-    await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
-    await runway.getByLabel('Runway designator', { exact: true }).fill('27')
+    await saveRunwayInputs(runway)
+    // A complete edit would be stored by itself; an invalid TODA keeps it an unsaved draft.
+    await runway.locator('#manual-runway-toda').fill('x')
     await runway.getByLabel('Check date', { exact: true }).fill('2027-01-01')
     await expect(runway.getByRole('region', { name: 'Recently used airports' })).toContainText('Expired according to the declared date')
     await runway.screenshot({ path: info.outputPath(`recent-date-${offline ? 'offline' : 'online'}.png`) })

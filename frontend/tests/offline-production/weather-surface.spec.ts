@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -35,7 +36,7 @@ test('fresh METAR suggests a surface and the pilot override survives refresh and
   await runway.locator('#manual-runway-lda-unit').selectOption('m')
   await runway.locator('#manual-runway-elevation').fill('0')
   await runway.locator('#manual-runway-elevation-unit').selectOption('m')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   await expect(page.getByRole('region', { name: 'Saved manual runway' })).toContainText('METAR via wxdecoder.com EDDF')
   await page.reload()
   await expect(page.getByRole('region', { name: 'Saved manual runway' })).toContainText('METAR via wxdecoder.com EDDF')
@@ -105,7 +106,9 @@ test('TAF applicability, unsupported groups, saved provenance and pilot override
   await runway.locator('#manual-runway-lda-unit').selectOption('m')
   await runway.locator('#manual-runway-elevation').fill('0')
   await runway.locator('#manual-runway-elevation-unit').selectOption('m')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  // The page clock is paused here; let the Flight Prep entry settle before it is stored.
+  await page.clock.runFor(1000)
+  await saveRunwayInputs(runway)
   await page.reload()
   const saved = page.getByRole('region', { name: 'Saved manual runway' })
   await expect(saved).toContainText('TAF via wxdecoder.com EDDF')
