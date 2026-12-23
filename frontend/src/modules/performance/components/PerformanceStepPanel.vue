@@ -67,7 +67,8 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
   <form class="performance-step" novalidate :aria-label="t('perf.step.formLabel')" @submit.prevent>
     <slot name="masses" />
     <p v-for="note in validationNotifications" :key="note.id" role="alert" :data-notification="note.id"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ notificationText(note) }}</p>
-    <div class="used-value">
+    <component :is="weatherOnPage ? AdvancedSection : 'div'" v-bind="weatherOnPage ? { summary: t('perf.overrides.summary'), stack: true } : {}" class="step-inputs" :class="weatherOnPage ? 'step-inputs--folded' : 'step-inputs--plain'">
+    <div v-if="!weatherOnPage || missingInWeather" class="used-value">
       <div class="help-head">
         <p id="performance-temperature-used">{{ t('perf.step.temperatureUsed') }} <strong>{{ temperatureResolved.value.trim() ? `${temperatureResolved.value.trim()} ${temperatureResolved.unit}` : t('perf.common.notEntered') }}</strong><template v-if="missingInWeather"> · <WeatherLink target="weather-temperature">{{ t('perf.step.editTemperature') }}</WeatherLink></template></p>
         <InfoPopover term="temperature" />
@@ -84,12 +85,12 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
       <label>{{ t('perf.step.temperature', { unit: temperatureUnit }) }}<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperaturePlaceholder" aria-describedby="performance-temperature-source" /></label>
       <label>{{ t('perf.step.temperatureUnit') }}<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
     </AdvancedSection>
-    <PressureAltitudeFieldset :pa="step.pa" :alert-shown="paAlertShown" />
-    <fieldset class="fields correction-inputs" aria-labelledby="performance-wind-legend">
-      <legend class="help-head"><span id="performance-wind-legend">{{ t('perf.step.windAndSlope') }}</span>
+    <PressureAltitudeFieldset :pa="step.pa" :alert-shown="paAlertShown" :hide-derived="weatherOnPage" />
+    <fieldset class="fields correction-inputs" :class="{ quiet: weatherOnPage }" aria-labelledby="performance-wind-legend">
+      <legend class="help-head" :class="{ 'sr-only': weatherOnPage }"><span id="performance-wind-legend">{{ t('perf.step.windAndSlope') }}</span>
         <InfoPopover term="performanceCorrections" />
       </legend>
-      <p v-for="line in usedLines" :key="line.operations" class="used-headwind">
+      <p v-for="line in weatherOnPage ? [] : usedLines" :key="line.operations" class="used-headwind">
         <strong>{{ line.label }}</strong> <span :data-headwind-used="line.operations">{{ t('perf.step.headwindUsed') }} <strong>{{ line.headwind }}</strong></span>;
         {{ t('perf.step.slopeLower') }} <strong>{{ line.slope }}</strong>
       </p>
@@ -155,8 +156,26 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
       </div>
     </fieldset>
     </AdvancedSection>
+    <slot name="overrides" />
+    </component>
 
-    <section class="results" :aria-label="presentation.status === 'assessed' ? t('perf.step.baseDistances') : t('perf.step.results')" :data-status="presentation.status" aria-live="polite">
+    <!-- Flight Prep: the runway pairs of the Summary; the derivation is in the Briefing appendix. -->
+    <section v-if="weatherOnPage" class="results results--pairs" :aria-label="t('perf.step.results')" :data-status="presentation.status" aria-live="polite">
+      <section v-if="listedNotifications.length" :aria-label="t('perf.step.notifications')">
+        <p v-for="note in listedNotifications" :key="note.id" role="alert" :data-notification="note.id" :class="{ 'banner--critical banner--flashing': note.severity === 'CRITICAL' }"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ notificationText(note) }}</p>
+      </section>
+      <section v-if="presentation.extrapolation" class="extrapolation" :aria-label="t('perf.step.extrapolatedData')" data-extrapolation>
+        <p role="alert"><strong>{{ t('perf.step.extrapolatedHeading') }}</strong>: {{ presentation.extrapolation.warning }}</p>
+        <label class="acknowledge"><input id="performance-extrapolation-ack" v-model="extrapolationAcknowledged" type="checkbox" />
+          {{ t('perf.step.acknowledge') }}</label>
+      </section>
+      <slot name="pairs" />
+      <template v-for="item in shownCorrected" :key="item.operation">
+        <DismissibleWarning v-if="item.status === 'applied' && item.safetyFactorWarning" :key="`${aircraftId} ${item.safetyFactorWarning}`" data-warning="WARN-PF-002"
+          :message="`${item.title}: ${item.safetyFactorWarning}`" :dismiss-label="t('perf.step.dismissSafety', { op: operationLower(item.operation) })" />
+      </template>
+    </section>
+    <section v-else class="results" :aria-label="presentation.status === 'assessed' ? t('perf.step.baseDistances') : t('perf.step.results')" :data-status="presentation.status" aria-live="polite">
       <section v-if="listedNotifications.length" :aria-label="t('perf.step.notifications')">
         <p v-for="note in listedNotifications" :key="note.id" role="alert" :data-notification="note.id" :class="{ 'banner--critical banner--flashing': note.severity === 'CRITICAL' }"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ notificationText(note) }}</p>
       </section>
@@ -234,6 +253,11 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
 </template>
 
 <style scoped>
+.results--pairs { order: -1; }
+.step-inputs--plain { display: contents; }
+.step-inputs--folded { order: 1; }
+.quiet { border: 0; padding: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .leg-note { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .performance-step { display: grid; gap: .75rem; min-width: 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }

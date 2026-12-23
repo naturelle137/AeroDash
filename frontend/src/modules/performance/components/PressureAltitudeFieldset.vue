@@ -13,7 +13,7 @@ import { infoTerm } from '@/shared/i18n/info-terms'
 import { useI18n } from '@/shared/i18n/translate'
 import { localizeCoreText } from '../services/core-text'
 
-const props = defineProps<{ pa: ReturnType<typeof usePressureAltitudeInput>; alertShown?: boolean }>()
+const props = defineProps<{ pa: ReturnType<typeof usePressureAltitudeInput>; alertShown?: boolean; hideDerived?: boolean }>()
 const { t, n } = useI18n()
 const feet = (value: number) => n(value)
 // Destructured refs so the template unwraps them; the composable instance itself is not reactive.
@@ -41,16 +41,16 @@ function paError(field: PressureAltitudeField): string | undefined {
 </script>
 
 <template>
-  <fieldset class="pa-method">
-    <legend class="help-head">{{ t('perf.pa.source') }}
+  <fieldset class="pa-method" :class="{ quiet: hideDerived && folded }">
+    <legend class="help-head" :class="{ 'sr-only': hideDerived && folded }">{{ t('perf.pa.source') }}
       <InputHelp :label="infoTerm('pressureAltitude').label">{{ infoTerm('pressureAltitudeEntry').explanation }} {{ infoTerm('pressureAltitude').explanation }}</InputHelp>
     </legend>
     <section v-if="automatic" :aria-label="t('perf.pa.fromDepartureAria')" class="derived" data-testid="pa-automatic">
-      <p v-if="derivation.status === 'valid'">{{ t('perf.pa.departurePre', { label: departureElevation?.label ?? '' }) }}<strong>{{ feet(derivation.displayPressureAltitudeFt) }} ft</strong>{{ t('perf.pa.departurePost', { qnh: effectiveDraft.qnh.trim(), qnhUnit: effectiveDraft.qnhUnit, elevation: effectiveDraft.elevation.trim(), elevationUnit: effectiveDraft.elevationUnit, source: qnhProvenance }) }}</p>
+      <p v-if="derivation.status === 'valid'" v-show="!hideDerived">{{ t('perf.pa.departurePre', { label: departureElevation?.label ?? '' }) }}<strong>{{ feet(derivation.displayPressureAltitudeFt) }} ft</strong>{{ t('perf.pa.departurePost', { qnh: effectiveDraft.qnh.trim(), qnhUnit: effectiveDraft.qnhUnit, elevation: effectiveDraft.elevation.trim(), elevationUnit: effectiveDraft.elevationUnit, source: qnhProvenance }) }}</p>
       <p v-else-if="qnhEmpty">{{ t('perf.pa.departureEnterQnh', { label: departureElevation?.label ?? '' }) }}</p>
       <p v-else>{{ t('perf.pa.qnhNotUsable') }}</p>
       <p v-for="warning in warnings" :key="warning" role="alert" class="range-warning">{{ localizeCoreText(warning) }}</p>
-      <p class="source-note">{{ t('perf.pa.override') }}</p>
+      <p v-show="!hideDerived || derivation.status !== 'valid'" class="source-note">{{ t('perf.pa.override') }}</p>
     </section>
     <component :is="folded ? AdvancedSection : 'div'" v-bind="folded ? { summary: t('perf.pa.overrideSummary'), active: !!method, stack: true } : {}" class="pa-choices">
       <label class="choice"><input v-model="method" type="radio" name="pa-method" value="direct" />
@@ -116,6 +116,7 @@ function paError(field: PressureAltitudeField): string | undefined {
 </template>
 
 <style scoped>
+.quiet { border: 0; padding: 0; margin: 0; }
 .pa-choices { display: grid; gap: .5rem; }
 .pa-method { border: 1px solid var(--color-border); border-radius: 8px; padding: 1rem; margin: 1rem 0; display: grid; gap: .5rem; min-width: 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }

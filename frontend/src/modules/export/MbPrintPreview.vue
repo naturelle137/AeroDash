@@ -391,6 +391,7 @@ onBeforeUnmount(() => {
             <p v-for="(note, index) in page.wind.notifications.filter(n => n.provenance === 'manual wind' && n.component === 'MaxCrosswind')" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
             <p>Headwind rounds down and tailwind and crosswind round up to 0.1. Check all limits yourself; missing or invalid gusts are not assessed and no suitability verdict is given. Pilot in command remains responsible.</p>
           </section>
+          </template>
           <section aria-label="Current Performance">
             <h2>Current Performance</h2>
             <template v-if="page.performance">
@@ -438,6 +439,7 @@ onBeforeUnmount(() => {
             </template>
             <p v-else>Current Performance inputs and results are unavailable.</p>
           </section>
+          <template v-if="!page.appendix">
           <section aria-label="Current manual runway">
             <h2>Manual runway declarations</h2>
             <template v-if="page.performance?.runway.status === 'declared'">

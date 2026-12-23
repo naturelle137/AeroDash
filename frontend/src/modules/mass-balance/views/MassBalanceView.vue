@@ -918,6 +918,21 @@ const decisionBlocks = computed(() => {
     fuel: density?.ok && (enteredUnit === 'L' || enteredUnit === 'USG') ? { unit: enteredUnit, densityKgPerL: density.densityKgPerL } : { unit: enteredUnit === 'lb' ? 'lb' : 'kg' },
   }), presentation.corrected, step.alternateLanding.value?.corrected)
 })
+// The runway blocks of the Summary, shown again in Takeoff & landing without the lines that restate the entered conditions.
+const runwayPairBlocks = computed(() => {
+  const entered = (['takeoff', 'landing'] as const).flatMap(op => performanceStep.assumedConditions.value[op] ?? [])
+  return decisionBlocks.value
+    .filter(block => block.id !== 'load' && block.id !== 'fuel')
+    .map((block) => {
+      const lines = block.caption.filter(line => !entered.some(text => line.includes(text)))
+      // The first line of a departure block also states the masses, which the Briefing appendix carries; the step keeps the safety factor choice.
+      const factors = (['takeoff', 'landing'] as const).map(op => performanceStep.presentation.value.corrected.find(item => item.operation === op))
+        .map(item => (item?.status === 'applied' ? item.safetyFactor.split(' ')[0] ?? null : null))
+      const safety = factors[0] || factors[1] ? t('mb.decision.safetyFactor', { takeoff: factors[0] ?? '–', landing: factors[1] ?? '–' }).replace(/^./, c => c.toUpperCase()) : null
+      const first = block.id === 'alternate-landing' ? lines : lines.slice(1)
+      return { ...block, caption: block.id === 'alternate-landing' || !lines.length ? lines : [...(safety ? [safety] : []), ...first] }
+    })
+})
 const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
 
 
@@ -2088,7 +2103,11 @@ function onStartDemo(): void {
         <h2 id="prep-performance-title" class="prep-card__title">{{ t('mb.card.performance') }}</h2>
       </div>
       <p v-if="unavailableAssessments.includes('Wind limits')" data-testid="wind-limits-unavailable">{{ t('mb.performance.windLimitsUnavailable') }}</p>
-      <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event" />
+      <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event">
+        <template #pairs>
+          <DecisionView v-if="store.aircraft && runwayPairBlocks.length" step :blocks="runwayPairBlocks" />
+        </template>
+      </FlightPrepPerformance>
     </section>
 
     <section v-if="store.aircraft" id="prep-card-summary" class="prep-card" aria-labelledby="prep-summary-title">

@@ -5,7 +5,9 @@ import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.sto
 import { useI18n } from '@/shared/i18n/translate'
 import type { DisplayBlock } from '../services/decision-view-format'
 
-defineProps<{ blocks: readonly DisplayBlock[]; print?: boolean }>()
+const props = defineProps<{ blocks: readonly DisplayBlock[]; print?: boolean; step?: boolean }>()
+// The Takeoff & landing step shows the runway pairs of the Summary; its test ids and element ids stay apart from the Summary's.
+const tid = (id: string) => `${props.step ? 'step-' : ''}${id}`
 
 const { t } = useI18n()
 
@@ -52,25 +54,25 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
       </table>
     </section>
   </section>
-  <section v-else class="decision-view" aria-labelledby="decision-view-heading" data-testid="decision-view">
-    <h2 id="decision-view-heading" class="decision-view__title">{{ t('mbp.decision.title') }}</h2>
+  <section v-else class="decision-view" :class="{ 'decision-view--step': step }" :aria-labelledby="step ? undefined : 'decision-view-heading'" :aria-label="step ? t('perf.pairs.label') : undefined" :data-testid="tid('decision-view')">
+    <h2 v-if="!step" id="decision-view-heading" class="decision-view__title">{{ t('mbp.decision.title') }}</h2>
     <div class="decision-view__blocks">
       <section
         v-for="block in blocks"
         :key="block.id"
         class="decision-block"
-        :aria-labelledby="`decision-block-${block.id}`"
-        :data-testid="`decision-block-${block.id}`"
+        :aria-labelledby="tid(`decision-block-${block.id}`)"
+        :data-testid="tid(`decision-block-${block.id}`)"
       >
-        <h3 :id="`decision-block-${block.id}`" class="decision-block__title">{{ block.title }}</h3>
+        <h3 :id="tid(`decision-block-${block.id}`)" class="decision-block__title">{{ block.title }}</h3>
         <p v-for="line in block.caption" :key="line" class="decision-block__caption">{{ line }}</p>
         <ul class="decision-rows">
           <template v-for="row in block.rows" :key="row.id">
-          <li v-if="block.groupNotes?.[row.id]" class="decision-group-note" :data-testid="`decision-conditions-${block.id}-${row.id}`">{{ block.groupNotes[row.id] }}</li>
+          <li v-if="block.groupNotes?.[row.id] && !step" class="decision-group-note" :data-testid="tid(`decision-conditions-${block.id}-${row.id}`)">{{ block.groupNotes[row.id] }}</li>
           <li
             class="decision-row"
             :class="`decision-row--${row.state}`"
-            :data-testid="`decision-row-${block.id}-${row.id}`"
+            :data-testid="tid(`decision-row-${block.id}-${row.id}`)"
             :data-state="row.state"
           >
             <span class="decision-row__label">{{ row.label }}</span>
@@ -95,7 +97,7 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
         </ul>
       </section>
     </div>
-    <p class="decision-view__note">
+    <p v-if="!step" class="decision-view__note">
       {{ t('mbp.decision.note') }}
     </p>
   </section>
@@ -108,6 +110,13 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
   padding: var(--space-5) var(--space-6);
+}
+
+.decision-view--step {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
 }
 
 .decision-view__title {
@@ -208,6 +217,18 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
   margin: var(--space-3) 0 0;
   color: var(--color-text-secondary);
   font-size: var(--text-sm);
+}
+
+/* In the step the three numbers of a pair share one line under their label. */
+.decision-view--step .decision-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+}
+
+.decision-view--step .decision-row__label {
+  flex-basis: 100%;
 }
 
 @media (min-width: 640px) {
