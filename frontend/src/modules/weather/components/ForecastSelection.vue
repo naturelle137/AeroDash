@@ -9,17 +9,20 @@ import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-pref
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
+import { useI18n } from '@/shared/i18n/translate'
+import { localDecimal as dec, modelWeatherText, msg, msgText, type Msg } from '../weather-text'
 import type { MetarValues } from '../metar-values'
 import type { WeatherField } from '../stores/weather-inputs.store'
 import { looksLikeThousands, normalizeDecimal, parseForecast, parseGlobalForecast } from '../forecast'
 
+const { t } = useI18n()
 defineProps<{ currentQnh?: string; currentQnhUnit?: string; station?: string }>()
 const emit = defineEmits<{ apply: [field: WeatherField, values: MetarValues, source: string]; selection: [value: { location: string; time: number; forecast: MetarValues } | null]; active: [value: boolean] }>()
 const phase = ref('departure')
 const location = ref('')
 const time = ref('')
 const flightUtcTime = ref('')
-const flightUtcMessage = ref('')
+const flightUtcMessage = ref<Msg | null>(null)
 const temperature = ref('')
 const temperatureUnit = ref<TemperatureUnit>('°C')
 function setTemperatureUnit(unit: TemperatureUnit): void {
@@ -34,7 +37,7 @@ const windUnitId = useId()
 const confirmQnhTimes = ref(false)
 const confirmFlightTime = ref(false)
 const qnhUtcTime = ref('')
-const qnhUtcMessage = ref('')
+const qnhUtcMessage = ref<Msg | null>(null)
 const emptyQnhDraft = () => ({ value: '', source: '', sourceTime: '', timeKind: '', validFrom: '', validTo: '' })
 const qnhDrafts = reactive({ hPa: emptyQnhDraft(), inHg: emptyQnhDraft(), mmHg: emptyQnhDraft() })
 const draft = computed(() => qnhDrafts[qnhUnit.value])
@@ -53,18 +56,18 @@ watch(() => units.preferences.windSpeed, (preferred) => {
 }, { flush: 'sync' })
 const online = ref(navigator.onLine)
 const forecast = ref<ReturnType<typeof parseForecast>>(null)
-const forecastMessage = ref('Select a US ICAO station and an exact hour to retrieve a forecast.')
+const forecastMessage = ref<Msg>(msg('wx.fc.initialUs'))
 const retrieved = ref('')
 const latitude = ref('')
 const longitude = ref('')
 const globalForecast = ref<ReturnType<typeof parseGlobalForecast>>(null)
 const globalRetrieved = ref('')
 const globalSource = ref<'global' | 'dwd'>('global')
-const globalMessage = ref('Enter coordinates and a future exact UTC forecast hour.')
+const globalMessage = ref<Msg>(msg('wx.fc.initialGlobal'))
 const now = ref(Date.now())
 let forecastRequest = 0
 let globalRequest = 0
-const refresh = () => { now.value = Date.now(); online.value = navigator.onLine; if (!online.value) { forecastRequest++; globalRequest++; forecast.value = null; globalForecast.value = null; forecastMessage.value = 'Connection lost; retrieve the forecast again.'; globalMessage.value = 'Connection lost; retrieve the forecast again.' } }
+const refresh = () => { now.value = Date.now(); online.value = navigator.onLine; if (!online.value) { forecastRequest++; globalRequest++; forecast.value = null; globalForecast.value = null; forecastMessage.value = msg('wx.fc.connectionLost'); globalMessage.value = msg('wx.fc.connectionLost') } }
 let timer: ReturnType<typeof setInterval>
 onMounted(() => {
   timer = setInterval(refresh, 1000)
@@ -80,13 +83,13 @@ onBeforeUnmount(() => {
   window.removeEventListener('pageshow', refresh)
 })
 watch([phase, location, time], () => {
-  flightUtcMessage.value = ''
-  temperature.value = ''; clearQnh(); qnhUtcTime.value = ''; qnhUtcMessage.value = ''; direction.value = ''; speed.value = ''
-  forecastRequest++; globalRequest++; forecast.value = null; forecastMessage.value = 'Selection changed; retrieve the forecast again.'
-  globalForecast.value = null; globalMessage.value = 'Selection changed; retrieve the forecast again.'
+  flightUtcMessage.value = null
+  temperature.value = ''; clearQnh(); qnhUtcTime.value = ''; qnhUtcMessage.value = null; direction.value = ''; speed.value = ''
+  forecastRequest++; globalRequest++; forecast.value = null; forecastMessage.value = msg('wx.fc.selectionChanged')
+  globalForecast.value = null; globalMessage.value = msg('wx.fc.selectionChanged')
 }, { flush: 'sync' })
-watch(flightUtcTime, () => { flightUtcMessage.value = '' })
-watch([latitude, longitude], () => { globalRequest++; globalForecast.value = null; globalMessage.value = 'Coordinates changed; retrieve the forecast again.' }, { flush: 'sync' })
+watch(flightUtcTime, () => { flightUtcMessage.value = null })
+watch([latitude, longitude], () => { globalRequest++; globalForecast.value = null; globalMessage.value = msg('wx.fc.coordinatesChanged') }, { flush: 'sync' })
 const latitudeValue = computed(() => normalizeDecimal(latitude.value))
 const longitudeValue = computed(() => normalizeDecimal(longitude.value))
 const temperatureValue = computed(() => normalizeDecimal(temperature.value))
@@ -113,28 +116,28 @@ const ambiguousQnhTimes = computed(() => [qnhSourceTime.value, qnhValidFrom.valu
 watch(time, () => { confirmFlightTime.value = false }, { flush: 'sync' })
 watch([time, qnhUnit, qnhSourceTime, qnhValidFrom, qnhValidTo], () => { confirmQnhTimes.value = false }, { flush: 'sync' })
 const selectionValid = computed(() => location.value.trim() !== '' && validLocalTime(time.value) && (!ambiguousFlightTime.value || confirmFlightTime.value) && Date.parse(time.value) > now.value)
-function selectionProblem(): string {
-  if (location.value.trim() === '') return 'Enter a location.'
-  if (!validLocalTime(time.value)) return 'Enter a valid flight time that exists in the device time zone.'
-  if (ambiguousFlightTime.value && !confirmFlightTime.value) return 'Confirm the UTC interpretation of the repeated local time.'
-  return Date.parse(time.value) > now.value ? '' : 'The selected flight time has passed; choose a future time.'
+function selectionProblem(): Msg | null {
+  if (location.value.trim() === '') return msg('wx.fc.enterLocation')
+  if (!validLocalTime(time.value)) return msg('wx.fc.invalidFlightTime')
+  if (ambiguousFlightTime.value && !confirmFlightTime.value) return msg('wx.fc.confirmRepeated')
+  return Date.parse(time.value) > now.value ? null : msg('wx.fc.timePassed')
 }
 const stale = computed(() => !!forecast.value && (forecast.value.stale || Date.parse(forecast.value.valid) <= now.value || now.value - Date.parse(forecast.value.fetched) > 4 * 60 * 60 * 1000))
 const qnhSourceAge = computed(() => {
   const minutes = Math.floor((now.value - Date.parse(qnhSourceTime.value)) / 60000)
-  return minutes >= 1440 ? `${Math.floor(minutes / 1440)} days` : `${minutes} minutes`
+  return minutes >= 1440 ? t('wx.fc.ageDays', { count: Math.floor(minutes / 1440) }) : t('wx.fc.ageMinutes', { count: minutes })
 })
 const qnhSourceTimeValid = computed(() => !qnhSourceTime.value || (validLocalTime(qnhSourceTime.value) && Date.parse(qnhSourceTime.value) <= now.value))
-const qnhValidityError = computed(() => {
-  if (!qnhValidFrom.value && !qnhValidTo.value) return ''
-  if (!qnhValidFrom.value || !qnhValidTo.value) return 'Enter both QNH validity times.'
-  if (!validLocalTime(qnhValidFrom.value) || !validLocalTime(qnhValidTo.value)) return 'A QNH validity time does not exist in the device time zone; check the clock change.'
+const qnhValidityError = computed((): Msg | null => {
+  if (!qnhValidFrom.value && !qnhValidTo.value) return null
+  if (!qnhValidFrom.value || !qnhValidTo.value) return msg('wx.fc.qnhBoth')
+  if (!validLocalTime(qnhValidFrom.value) || !validLocalTime(qnhValidTo.value)) return msg('wx.fc.qnhNotExist')
   const start = Date.parse(qnhValidFrom.value), end = Date.parse(qnhValidTo.value), selected = Date.parse(time.value)
-  if (start >= end) return 'QNH validity must end after it starts.'
-  if (!validLocalTime(time.value)) return 'Choose a valid flight time to check QNH validity.'
-  if (selected < start) return 'The selected flight time is before QNH validity starts.'
-  if (selected >= end) return 'The selected flight time is at or after the QNH validity end, which is excluded.'
-  return ''
+  if (start >= end) return msg('wx.fc.qnhEndAfterStart')
+  if (!validLocalTime(time.value)) return msg('wx.fc.qnhChooseTime')
+  if (selected < start) return msg('wx.fc.qnhBefore')
+  if (selected >= end) return msg('wx.fc.qnhAfter')
+  return null
 })
 const qnhValidityValid = computed(() => !qnhValidityError.value)
 const values = computed<MetarValues>(() => {
@@ -150,31 +153,31 @@ const values = computed<MetarValues>(() => {
 async function retrieve(): Promise<void> {
   const station = location.value.trim().toUpperCase()
   const selected = Date.parse(time.value)
-  const problem = !online.value ? 'You are offline; retrieval needs a connection.' : !/^[A-Z]{4}$/.test(station) ? 'Enter a four-letter ICAO station.' : selectionProblem() || (selected % 3600000 !== 0 ? 'The US forecast covers exact UTC hours only; check the selected UTC time.' : '')
+  const problem: Msg | null = !online.value ? msg('wx.fc.offlineNeeds') : !/^[A-Z]{4}$/.test(station) ? msg('wx.fc.icaoStation') : selectionProblem() ?? (selected % 3600000 !== 0 ? msg('wx.fc.usHoursOnly') : null)
   if (problem) { forecastMessage.value = problem; return }
   const current = ++forecastRequest
   forecast.value = null
-  forecastMessage.value = 'Retrieving forecast…'
+  forecastMessage.value = msg('wx.fc.retrieving')
   try {
     const data = await fetchWeatherJson(`https://wxdecoder.com/api/airports/${station.toLowerCase()}/weather/forecast`, { credentials: 'omit' })
     if (current !== forecastRequest) return
     const now = Date.now()
     forecast.value = parseForecast(data, station, selected, now)
     retrieved.value = new Date(now).toISOString()
-    forecastMessage.value = forecast.value ? (forecast.value.stale ? 'Outdated forecast; obtain current weather.' : 'Forecast retrieved; verify with an authorised source.') : 'No forecast available for this station and hour; coverage is limited to US airports.'
+    forecastMessage.value = msg(forecast.value ? (forecast.value.stale ? 'wx.fc.outdated' : 'wx.fc.retrieved') : 'wx.fc.noneUs')
   } catch (error) {
     if (current !== forecastRequest) return
-    forecastMessage.value = error instanceof SyntaxError || (error instanceof Error && error.message === 'malformed') ? 'Malformed forecast response.' : 'Forecast retrieval failed or is unavailable.'
+    forecastMessage.value = msg(error instanceof SyntaxError || (error instanceof Error && error.message === 'malformed') ? 'wx.fc.malformed' : 'wx.fc.failed')
   }
 }
 async function retrieveGlobal(source: 'global' | 'dwd'): Promise<void> {
   const selected = Date.parse(time.value)
-  const problem = !online.value ? 'You are offline; retrieval needs a connection.' : selectionProblem() || (selected % 3600000 !== 0 ? 'The model forecast covers exact UTC hours only; the selected time is not on a UTC hour (some time zones use :30 or :45 offsets).' : !numberIn(latitudeValue.value, -90, 90) ? 'Enter a latitude from -90 to 90.' : !numberIn(longitudeValue.value, -180, 180) ? 'Enter a longitude from -180 to 180.' : '')
+  const problem: Msg | null = !online.value ? msg('wx.fc.offlineNeeds') : selectionProblem() ?? (selected % 3600000 !== 0 ? msg('wx.fc.modelHoursOnly') : !numberIn(latitudeValue.value, -90, 90) ? msg('wx.fc.latitude') : !numberIn(longitudeValue.value, -180, 180) ? msg('wx.fc.longitude') : null)
   if (problem) { globalMessage.value = problem; return }
   const current = ++globalRequest
   globalForecast.value = null
   globalSource.value = source
-  globalMessage.value = 'Retrieving forecast…'
+  globalMessage.value = msg('wx.fc.retrieving')
   const params = new URLSearchParams({ latitude: latitudeValue.value, longitude: longitudeValue.value, hourly: source === 'dwd' ? 'temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,precipitation_probability,cloud_cover,visibility,surface_pressure' : 'temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,precipitation_probability,cloud_cover,visibility,freezing_level_height,cape,boundary_layer_height,cloud_cover_low,cloud_cover_mid,cloud_cover_high,relative_humidity_2m,lifted_index,convective_inhibition,wind_speed_80m,wind_direction_80m,wind_speed_850hPa,wind_direction_850hPa,temperature_850hPa,geopotential_height_850hPa,wind_speed_700hPa,wind_direction_700hPa,geopotential_height_700hPa,wind_speed_500hPa,wind_direction_500hPa,geopotential_height_500hPa,wind_speed_600hPa,wind_direction_600hPa,geopotential_height_600hPa,wind_speed_925hPa,wind_direction_925hPa,geopotential_height_925hPa,wind_speed_800hPa,wind_direction_800hPa,geopotential_height_800hPa,snowfall,snow_depth,pressure_msl,weather_code,is_day', wind_speed_unit: 'kn', timezone: 'GMT', forecast_days: source === 'dwd' ? '7' : '16' })
   if (source === 'dwd') params.set('elevation', 'nan')
   try {
@@ -182,10 +185,10 @@ async function retrieveGlobal(source: 'global' | 'dwd'): Promise<void> {
     if (current !== globalRequest) return
     globalForecast.value = parseGlobalForecast(data, selected, source === 'dwd')
     globalRetrieved.value = new Date().toISOString()
-    globalMessage.value = globalForecast.value ? 'Forecast retrieved; model issue time is unavailable. Verify with an authorised source.' : 'No forecast available for the selected hour.'
+    globalMessage.value = msg(globalForecast.value ? 'wx.fc.retrievedModel' : 'wx.fc.noneModel')
   } catch (error) {
     if (current !== globalRequest) return
-    globalMessage.value = error instanceof SyntaxError || (error instanceof Error && error.message === 'malformed') ? 'Malformed forecast response.' : 'Forecast retrieval failed or is unavailable.'
+    globalMessage.value = msg(error instanceof SyntaxError || (error instanceof Error && error.message === 'malformed') ? 'wx.fc.malformed' : 'wx.fc.failed')
   }
 }
 const globalStale = computed(() => !!globalForecast.value && (Date.parse(time.value) <= now.value || now.value - Date.parse(globalRetrieved.value) > 4 * 60 * 60 * 1000))
@@ -208,23 +211,23 @@ function applyRetrieved(field: 'temperature' | 'wind'): void {
 
 function useFlightUtcTime(): void {
   const instant = Date.parse(`${flightUtcTime.value}Z`)
-  if (!flightUtcTime.value || !Number.isFinite(instant)) { flightUtcMessage.value = 'Enter a valid UTC date and time.'; return }
+  if (!flightUtcTime.value || !Number.isFinite(instant)) { flightUtcMessage.value = msg('wx.fc.utcInvalid'); return }
   const local = new Date(instant)
   const value = new Date(instant - local.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-  if (Date.parse(value) !== instant) { flightUtcMessage.value = 'This UTC time is the second occurrence of a repeated local time and cannot be represented here.'; return }
+  if (Date.parse(value) !== instant) { flightUtcMessage.value = msg('wx.fc.utcRepeated'); return }
   time.value = value
-  flightUtcMessage.value = `Selected ${flightUtcTime.value.replace('T', ' ')} UTC as ${value.replace('T', ' ')} device local time.`
+  flightUtcMessage.value = msg('wx.fc.utcSelected', { utc: flightUtcTime.value.replace('T', ' '), local: value.replace('T', ' ') })
 }
 
 function useQnhUtcTime(field: 'sourceTime' | 'validFrom' | 'validTo'): void {
   const instant = Date.parse(`${qnhUtcTime.value}Z`)
-  if (!qnhUtcTime.value || !Number.isFinite(instant)) { qnhUtcMessage.value = 'Enter a valid UTC date and time.'; return }
+  if (!qnhUtcTime.value || !Number.isFinite(instant)) { qnhUtcMessage.value = msg('wx.fc.utcInvalid'); return }
   const local = new Date(instant)
   const value = new Date(instant - local.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-  if (Date.parse(value) !== instant) { qnhUtcMessage.value = 'This UTC time is the second occurrence of a repeated local time and cannot be represented here.'; return }
+  if (Date.parse(value) !== instant) { qnhUtcMessage.value = msg('wx.fc.utcRepeated'); return }
   draft.value[field] = value
-  const destination = { sourceTime: 'source time', validFrom: 'valid from', validTo: 'valid until' }[field]
-  qnhUtcMessage.value = `Copied ${qnhUtcTime.value.replace('T', ' ')} UTC to QNH ${destination} as ${value.replace('T', ' ')} device local time.`
+  const destination = t(`wx.fc.dest.${field}`)
+  qnhUtcMessage.value = msg('wx.fc.utcCopied', { utc: qnhUtcTime.value.replace('T', ' '), destination, local: value.replace('T', ' ') })
 }
 
 function clearQnh(): void {
@@ -233,6 +236,16 @@ function clearQnh(): void {
   Object.assign(qnhDrafts.mmHg, emptyQnhDraft())
 }
 
+const na = () => t('wx.fc.unavailable')
+const withUnit = (value: number | null, unit: string) => (value === null ? na() : `${dec(value)}${unit}`)
+type Aloft = { speed: number; direction: number | null; height?: number | null; temperature?: number | null } | null
+const windText = (wind: Aloft) => wind === null ? na() : wind.speed === 0 ? t('wx.calm') : wind.direction === null ? t('wx.fc.speedNoDirection', { speed: dec(wind.speed) }) : t('wx.fc.windTrueAt', { direction: String(wind.direction).padStart(3, '0'), speed: dec(wind.speed) })
+const ALOFT_LEVELS = [850, 700, 500, 600, 925, 800] as const
+function aloftText(level: (typeof ALOFT_LEVELS)[number]): string {
+  const wind = (globalForecast.value as unknown as Record<string, Aloft> | null)?.[`wind${level}`] ?? null
+  return t('wx.fc.aloft', { level, height: wind?.height == null ? '' : t('wx.fc.aloftHeight', { height: dec(wind.height) }), wind: windText(wind), temp: wind?.temperature == null ? '' : `, ${dec(wind.temperature)} °C` })
+}
+const fcWind = (wind: { direction: string; speed: string } | undefined) => wind ? t(wind.direction ? 'wx.fc.windTrue' : 'wx.fc.windTrueCalm', { direction: wind.direction, speed: dec(wind.speed) }) : na()
 const pilotEntryActive = computed(() => [temperature.value, direction.value, speed.value].some(Boolean) || Object.values(qnhDrafts).some(draft => Object.values(draft).some(Boolean)))
 const qnhRecordActive = computed(() => !!qnhUtcTime.value || Object.values(qnhDrafts).some(d => [d.source, d.sourceTime, d.timeKind, d.validFrom, d.validTo].some(Boolean)))
 // Open whenever any inner fold holds an entry, so closing it cannot hide one.
@@ -257,162 +270,157 @@ function apply(field: WeatherField): void {
 </script>
 
 <template>
-  <section class="forecast" aria-label="Time-specific forecast">
-    <AdvancedSection flat summary="Forecast for flight time (optional)">
+  <section class="forecast" :aria-label="t('wx.fc.aria')">
+    <AdvancedSection flat :summary="t('wx.fc.summary')" :active="forecastActive">
     <InputHelp :label="infoTerm('timeSpecificForecast').label">{{ infoTerm('timeSpecificForecast').explanation }}</InputHelp>
     <div class="fields">
-      <label>Flight phase
-        <select v-model="phase"><option value="departure">Departure</option><option value="arrival">Arrival</option></select>
+      <label>{{ t('wx.fc.phase') }}
+        <select v-model="phase"><option value="departure">{{ t('wx.fc.departure') }}</option><option value="arrival">{{ t('wx.fc.arrival') }}</option></select>
       </label>
       <div>
-        <label>Location
-          <input v-model="location" type="text" autocomplete="off" placeholder="Airport or location" />
+        <label>{{ t('wx.fc.location') }}
+          <input v-model="location" type="text" autocomplete="off" :placeholder="t('wx.fc.locationPlaceholder')" />
         </label>
-        <button v-if="station && /^[A-Z]{4}$/.test(station)" type="button" @click="location = station">Use {{ station }}</button>
+        <button v-if="station && /^[A-Z]{4}$/.test(station)" type="button" @click="location = station">{{ t('wx.fc.useStation', { station }) }}</button>
         <InputHelp :label="infoTerm('forecastLocation').label">{{ infoTerm('forecastLocation').explanation }}</InputHelp>
       </div>
       <div>
-        <label>Local date and time
+        <label>{{ t('wx.fc.localTime') }}
           <input v-model="time" type="datetime-local" />
         </label>
         <InputHelp :label="infoTerm('forecastTime').label">{{ infoTerm('forecastTime').explanation }}</InputHelp>
       </div>
     </div>
-    <AdvancedSection summary="Flight time in UTC (optional)" :active="!!flightUtcTime">
+    <AdvancedSection :summary="t('wx.fc.utcSummary')" :active="!!flightUtcTime">
       <div class="stack">
-        <label>Flight date and time in UTC<input v-model="flightUtcTime" type="datetime-local" /></label>
-        <button type="button" @click="useFlightUtcTime">Use UTC flight time</button>
-        <p aria-live="polite">{{ flightUtcMessage }}</p>
+        <label>{{ t('wx.fc.utcLabel') }}<input v-model="flightUtcTime" type="datetime-local" /></label>
+        <button type="button" @click="useFlightUtcTime">{{ t('wx.fc.utcUse') }}</button>
+        <p aria-live="polite">{{ msgText(flightUtcMessage) }}</p>
       </div>
     </AdvancedSection>
-    <label v-if="ambiguousFlightTime"><input v-model="confirmFlightTime" type="checkbox" /> This flight time occurs twice during a clock change. The browser uses {{ new Date(time).toISOString() }}; I checked this UTC time.</label>
-    <p v-if="time && !validLocalTime(time)" role="alert">Selected local time does not exist in the device time zone; check the clock change.</p>
-    <p v-if="time && Number.isFinite(Date.parse(time)) && Date.parse(time) <= now">Selected time has passed; pilot-entered forecast values are outdated.</p>
-    <AdvancedSection summary="US airport forecast (optional)" :active="!!forecast" stack>
-    <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieve">Retrieve US forecast</button>
-    <p role="status" aria-live="polite">{{ online ? forecastMessage : 'Browser offline: forecast retrieval is unavailable.' }}</p>
+    <label v-if="ambiguousFlightTime"><input v-model="confirmFlightTime" type="checkbox" /> {{ t('wx.fc.repeatedFlight', { utc: new Date(time).toISOString() }) }}</label>
+    <p v-if="time && !validLocalTime(time)" role="alert">{{ t('wx.fc.localNotExist') }}</p>
+    <p v-if="time && Number.isFinite(Date.parse(time)) && Date.parse(time) <= now">{{ t('wx.fc.selectedPassed') }}</p>
+    <AdvancedSection :summary="t('wx.fc.usSummary')" :active="!!forecast" stack>
+    <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieve">{{ t('wx.fc.retrieveUs') }}</button>
+    <p role="status" aria-live="polite">{{ online ? msgText(forecastMessage) : t('wx.fc.browserOffline') }}</p>
     <div v-if="forecast" class="stack">
-      <p>NWS via <a href="https://wxdecoder.com">wxdecoder.com</a> (US airports) · forecast, not an observation · Forecast hour: {{ forecast.valid }} · Source fetched: {{ forecast.fetched }} · Retrieved: {{ retrieved }}{{ stale ? ' · OUTDATED' : '' }}</p>
-      <p>Temperature: {{ forecast.values.temperature ?? 'unavailable' }} °C · Wind: {{ forecast.values.wind ? `${forecast.values.wind.direction || 'calm'}° true / ${forecast.values.wind.speed} kt` : 'unavailable' }} · Forecast QNH: unavailable.</p>
-      <button type="button" :disabled="!selectionValid || stale || !forecast.values.temperature" @click="applyRetrieved('temperature')">Replace temperature: US forecast</button>
-      <button type="button" :disabled="!selectionValid || stale || !forecast.values.wind" @click="applyRetrieved('wind')">Replace wind: US forecast</button>
+      <p>{{ t('wx.fc.nwsPrefix') }} <a href="https://wxdecoder.com">{{ 'wxdecoder.com' }}</a> {{ t('wx.fc.nwsLine', { valid: forecast.valid, fetched: forecast.fetched, retrieved }) }}{{ stale ? ' · ' + t('wx.outdated') : '' }}</p>
+      <p>{{ t('wx.fc.usValues', { temperature: forecast.values.temperature ? dec(forecast.values.temperature) : na(), wind: fcWind(forecast.values.wind) }) }}</p>
+      <button type="button" :disabled="!selectionValid || stale || !forecast.values.temperature" @click="applyRetrieved('temperature')">{{ t('wx.fc.replaceTempUs') }}</button>
+      <button type="button" :disabled="!selectionValid || stale || !forecast.values.wind" @click="applyRetrieved('wind')">{{ t('wx.fc.replaceWindUs') }}</button>
       <InputHelp :label="infoTerm('usForecastSources').label">{{ infoTerm('usForecastSources').explanation }}</InputHelp>
     </div>
     </AdvancedSection>
-    <AdvancedSection summary="Model forecasts by coordinates (optional)" :active="!!latitude || !!longitude || !!globalForecast">
+    <AdvancedSection :summary="t('wx.fc.modelSummary')" :active="!!latitude || !!longitude || !!globalForecast">
       <div class="stack">
         <div class="fields">
-          <div><label>Latitude (°)<input v-model="latitude" type="text" inputmode="decimal" min="-90" max="90" step="any" /></label>
+          <div><label>{{ t('wx.fc.latitudeLabel') }}<input v-model="latitude" type="text" inputmode="decimal" min="-90" max="90" step="any" /></label>
           <InputHelp :label="infoTerm('forecastLatitude').label">{{ infoTerm('forecastLatitude').explanation }}</InputHelp></div>
-          <div><label>Longitude (°)<input v-model="longitude" type="text" inputmode="decimal" min="-180" max="180" step="any" /></label>
+          <div><label>{{ t('wx.fc.longitudeLabel') }}<input v-model="longitude" type="text" inputmode="decimal" min="-180" max="180" step="any" /></label>
           <InputHelp :label="infoTerm('forecastLongitude').label">{{ infoTerm('forecastLongitude').explanation }}</InputHelp></div>
         </div>
-        <p>Coordinates are sent to Open-Meteo on request; its free API is for non-commercial use.</p>
-        <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieveGlobal('dwd')">Retrieve DWD ICON forecast</button>
-        <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieveGlobal('global')">Retrieve global model forecast</button>
-        <p aria-live="polite">{{ online ? globalMessage : 'Browser offline: forecast retrieval is unavailable.' }}</p>
+        <p>{{ t('wx.fc.coordsSent') }}</p>
+        <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieveGlobal('dwd')">{{ t('wx.fc.retrieveDwd') }}</button>
+        <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieveGlobal('global')">{{ t('wx.fc.retrieveGlobal') }}</button>
+        <p aria-live="polite">{{ online ? msgText(globalMessage) : t('wx.fc.browserOffline') }}</p>
         <div v-if="globalForecast" class="stack">
-          <p>Weather data by <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · {{ globalSource === 'dwd' ? 'DWD ICON' : 'Global model' }} forecast hour: {{ new Date(time).toISOString() }} · Retrieved: {{ globalRetrieved }} · Model issue time: unavailable · forecast, not an observation{{ globalStale ? ' · OUTDATED' : '' }}</p>
-          <p>Temperature: {{ globalForecast.values.temperature ?? 'unavailable' }} °C · Wind: {{ globalForecast.values.wind ? `${globalForecast.values.wind.direction || 'calm'}° true / ${globalForecast.values.wind.speed} kt` : 'unavailable' }}.</p>
-          <p v-if="globalSource === 'dwd'">ISA-derived model altimeter-setting estimate: {{ globalForecast.modelQnh === null ? 'unavailable' : `${globalForecast.modelQnh} hPa` }} (model surface elevation: {{ globalForecast.modelElevation ?? 'unavailable' }} m). This is an estimate from model data, not official aviation QNH; verify with an authorised source.</p>
-          <p>Model gust maximum during the preceding hour: {{ globalForecast.gust === null ? 'unavailable' : `${globalForecast.gust} kt` }}. Gusts are not applied to calculations.</p>
-          <p v-if="globalSource === 'dwd'">Current Flight Prep QNH: {{ currentQnh ? `${currentQnh} ${currentQnhUnit}` : 'empty' }}.</p>
+          <p>{{ t('wx.fc.dataBy') }} <a href="https://open-meteo.com/">{{ 'Open-Meteo' }}</a> · <a href="https://creativecommons.org/licenses/by/4.0/">{{ 'CC BY 4.0' }}</a> · {{ t(globalSource === 'dwd' ? 'wx.fc.modelHourDwd' : 'wx.fc.modelHourGlobal', { time: new Date(time).toISOString(), retrieved: globalRetrieved }) }}{{ globalStale ? ' · ' + t('wx.outdated') : '' }}</p>
+          <p>{{ t('wx.fc.globalValues', { temperature: globalForecast.values.temperature ? dec(globalForecast.values.temperature) : na(), wind: fcWind(globalForecast.values.wind) }) }}</p>
+          <p v-if="globalSource === 'dwd'">{{ t('wx.fc.modelQnh', { qnh: withUnit(globalForecast.modelQnh, ' hPa'), elevation: globalForecast.modelElevation === null ? na() : dec(globalForecast.modelElevation) }) }}</p>
+          <p>{{ t('wx.fc.gust', { value: withUnit(globalForecast.gust, ' kt') }) }}</p>
+          <p v-if="globalSource === 'dwd'">{{ t('wx.fc.currentQnh', { value: currentQnh ? `${currentQnh} ${currentQnhUnit}` : t('wx.fc.empty') }) }}</p>
           <InputHelp v-if="globalSource === 'dwd'" :label="infoTerm('modelQnh').label">{{ infoTerm('modelQnh').explanation }}</InputHelp>
-          <button v-if="globalSource === 'dwd'" type="button" :disabled="!selectionValid || globalStale || globalForecast.modelQnh === null" @click="applyGlobal('qnh')">Replace QNH: derived model estimate</button>
-          <button type="button" :disabled="!selectionValid || globalStale || !globalForecast.values.temperature" @click="applyGlobal('temperature')">Replace temperature: {{ globalSource === 'dwd' ? 'DWD ICON' : 'global' }} forecast</button>
-          <button type="button" :disabled="!selectionValid || globalStale || !globalForecast.values.wind" @click="applyGlobal('wind')">Replace wind: {{ globalSource === 'dwd' ? 'DWD ICON' : 'global' }} forecast</button>
-          <AdvancedSection summary="Model grid and other values (not applied)">
+          <button v-if="globalSource === 'dwd'" type="button" :disabled="!selectionValid || globalStale || globalForecast.modelQnh === null" @click="applyGlobal('qnh')">{{ t('wx.fc.replaceQnhModel') }}</button>
+          <button type="button" :disabled="!selectionValid || globalStale || !globalForecast.values.temperature" @click="applyGlobal('temperature')">{{ t(globalSource === 'dwd' ? 'wx.fc.replaceTempDwd' : 'wx.fc.replaceTempGlobal') }}</button>
+          <button type="button" :disabled="!selectionValid || globalStale || !globalForecast.values.wind" @click="applyGlobal('wind')">{{ t(globalSource === 'dwd' ? 'wx.fc.replaceWindDwd' : 'wx.fc.replaceWindGlobal') }}</button>
+          <AdvancedSection :summary="t('wx.fc.gridSummary')">
             <div class="stack">
-              <p>Requested coordinates: {{ latitudeValue }}, {{ longitudeValue }} · Model grid coordinates: {{ globalForecast.latitude }}, {{ globalForecast.longitude }}. Grid location may differ from the selected location.</p>
-              <p>Model total precipitation in the preceding hour: {{ globalForecast.precipitation === null ? 'unavailable' : `${globalForecast.precipitation} mm` }} (rain, showers and snow water equivalent). This is not a runway condition and is not applied to calculations.</p>
-              <p>Model freezing level: {{ globalForecast.freezingLevel === null ? 'unavailable' : `${globalForecast.freezingLevel} m above mean sea level` }}. This is not an icing forecast or an observation and is not applied to calculations.</p>
-              <p>Model convective available potential energy (CAPE): {{ globalForecast.cape === null ? 'unavailable' : `${globalForecast.cape} J/kg` }}. It is an instantaneous model value, not a thunderstorm forecast or observation, and is not applied to calculations.</p>
-              <p>Model boundary layer height: {{ globalForecast.boundaryLayer === null ? 'unavailable' : `${globalForecast.boundaryLayer} m` }}. It is an instantaneous model value, not a turbulence or thermal forecast or observation, and is not applied to calculations.</p>
-              <p>Model relative humidity at 2 m: {{ globalForecast.humidity === null ? 'unavailable' : `${globalForecast.humidity}%` }}. It is an instantaneous model value, not an observation, and is not applied to calculations.</p>
-              <p>Model lifted index: {{ globalForecast.liftedIndex === null ? 'unavailable' : globalForecast.liftedIndex }}. It is an instantaneous model stability value, not a thunderstorm or turbulence forecast or observation, and is not applied to calculations.</p>
-              <p>Model convective inhibition (CIN): {{ globalForecast.inhibition === null ? 'unavailable' : `${globalForecast.inhibition} J/kg` }}. It is an instantaneous model value, not a thunderstorm forecast or observation, and is not applied to calculations.</p>
-              <p>Model wind at 80 m above ground: {{ globalForecast.wind80 === null ? 'unavailable' : globalForecast.wind80.speed === 0 ? 'calm' : globalForecast.wind80.direction === null ? `${globalForecast.wind80.speed} kt, direction unavailable` : `${String(globalForecast.wind80.direction).padStart(3, '0')}° true at ${globalForecast.wind80.speed} kt` }}. It is an instantaneous model value, not a wind-shear forecast or observation, and is not applied to calculations.</p>
-              <p>Model wind aloft at 850 hPa{{ globalForecast.wind850?.height == null ? '' : ` (model height ${globalForecast.wind850.height} m)` }}: {{ globalForecast.wind850 === null ? 'unavailable' : globalForecast.wind850.speed === 0 ? 'calm' : globalForecast.wind850.direction === null ? `${globalForecast.wind850.speed} kt, direction unavailable` : `${String(globalForecast.wind850.direction).padStart(3, '0')}° true at ${globalForecast.wind850.speed} kt` }}{{ globalForecast.wind850?.temperature == null ? '' : `, ${globalForecast.wind850.temperature} °C` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
-              <p>Model wind aloft at 700 hPa{{ globalForecast.wind700?.height == null ? '' : ` (model height ${globalForecast.wind700.height} m)` }}: {{ globalForecast.wind700 === null ? 'unavailable' : globalForecast.wind700.speed === 0 ? 'calm' : globalForecast.wind700.direction === null ? `${globalForecast.wind700.speed} kt, direction unavailable` : `${String(globalForecast.wind700.direction).padStart(3, '0')}° true at ${globalForecast.wind700.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
-              <p>Model wind aloft at 500 hPa{{ globalForecast.wind500?.height == null ? '' : ` (model height ${globalForecast.wind500.height} m)` }}: {{ globalForecast.wind500 === null ? 'unavailable' : globalForecast.wind500.speed === 0 ? 'calm' : globalForecast.wind500.direction === null ? `${globalForecast.wind500.speed} kt, direction unavailable` : `${String(globalForecast.wind500.direction).padStart(3, '0')}° true at ${globalForecast.wind500.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
-              <p>Model wind aloft at 600 hPa{{ globalForecast.wind600?.height == null ? '' : ` (model height ${globalForecast.wind600.height} m)` }}: {{ globalForecast.wind600 === null ? 'unavailable' : globalForecast.wind600.speed === 0 ? 'calm' : globalForecast.wind600.direction === null ? `${globalForecast.wind600.speed} kt, direction unavailable` : `${String(globalForecast.wind600.direction).padStart(3, '0')}° true at ${globalForecast.wind600.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
-              <p>Model wind aloft at 925 hPa{{ globalForecast.wind925?.height == null ? '' : ` (model height ${globalForecast.wind925.height} m)` }}: {{ globalForecast.wind925 === null ? 'unavailable' : globalForecast.wind925.speed === 0 ? 'calm' : globalForecast.wind925.direction === null ? `${globalForecast.wind925.speed} kt, direction unavailable` : `${String(globalForecast.wind925.direction).padStart(3, '0')}° true at ${globalForecast.wind925.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
-              <p>Model wind aloft at 800 hPa{{ globalForecast.wind800?.height == null ? '' : ` (model height ${globalForecast.wind800.height} m)` }}: {{ globalForecast.wind800 === null ? 'unavailable' : globalForecast.wind800.speed === 0 ? 'calm' : globalForecast.wind800.direction === null ? `${globalForecast.wind800.speed} kt, direction unavailable` : `${String(globalForecast.wind800.direction).padStart(3, '0')}° true at ${globalForecast.wind800.speed} kt` }}. It is an instantaneous model value on a pressure level, not an altitude-based winds-aloft forecast or observation, and is not applied to calculations.</p>
-              <p>Model cloud cover by layer: low {{ globalForecast.cloudLayers.low === null ? 'unavailable' : `${globalForecast.cloudLayers.low}%` }} · mid {{ globalForecast.cloudLayers.mid === null ? 'unavailable' : `${globalForecast.cloudLayers.mid}%` }} · high {{ globalForecast.cloudLayers.high === null ? 'unavailable' : `${globalForecast.cloudLayers.high}%` }}. These are not cloud base, ceiling, METAR or TAF values and are not applied to calculations.</p>
-              <p>Model snowfall in the preceding hour: {{ globalForecast.snowfall === null ? 'unavailable' : `${globalForecast.snowfall} cm` }}. It is a model value, not a runway condition or observation, and is not applied to calculations.</p>
-              <p>Model snow depth: {{ globalForecast.snowDepth === null ? 'unavailable' : `${globalForecast.snowDepth} m` }}. It is a model value for the grid cell, not a runway condition or observation, and is not applied to calculations.</p>
-              <p>Model daylight flag: {{ globalForecast.daylight === null ? 'unavailable' : globalForecast.daylight ? 'day' : 'night' }} at the selected hour. It is a model sun-position flag, not sunrise, sunset or legal night, and is not applied to calculations.</p>
-              <p>Model weather: {{ globalForecast.weather ?? 'unavailable' }}. This is a model classification (WMO code) for the selected hour, not an observation or forecast product, and is not applied to calculations.</p>
-              <p>Model mean sea-level pressure: {{ globalForecast.seaLevelPressure === null ? 'unavailable' : `${globalForecast.seaLevelPressure} hPa` }}. This is not aviation QNH, is not applied to calculations and is never substituted for QNH.</p>
-              <p>Model dew point at 2 m: {{ globalForecast.dewPoint === null ? 'unavailable' : `${globalForecast.dewPoint} °C` }}, temperature–dew point spread: {{ globalForecast.dewPointSpread === null ? 'unavailable' : `${globalForecast.dewPointSpread} °C` }}. This is not an observation and is not applied to calculations.</p>
-              <p>Model probability of more than 0.1 mm precipitation during the preceding hour: {{ globalForecast.precipitationProbability === null ? 'unavailable' : `${globalForecast.precipitationProbability}%` }}. This does not establish runway conditions.</p>
-              <p>Model total cloud cover: {{ globalForecast.cloudCover === null ? 'unavailable' : `${globalForecast.cloudCover}%` }} · Model visibility: {{ globalForecast.visibility === null ? 'unavailable' : `${globalForecast.visibility} m` }}. These are not ceiling, METAR or TAF values and are not applied to calculations.</p>
+              <p>{{ t('wx.fc.grid', { lat: latitudeValue, lon: longitudeValue, glat: dec(globalForecast.latitude), glon: dec(globalForecast.longitude) }) }}</p>
+              <p>{{ t('wx.fc.precip', { value: withUnit(globalForecast.precipitation, ' mm') }) }}</p>
+              <p>{{ t('wx.fc.freezing', { value: globalForecast.freezingLevel === null ? na() : t('wx.fc.aboveMsl', { value: dec(globalForecast.freezingLevel) }) }) }}</p>
+              <p>{{ t('wx.fc.cape', { value: withUnit(globalForecast.cape, ' J/kg') }) }}</p>
+              <p>{{ t('wx.fc.boundary', { value: withUnit(globalForecast.boundaryLayer, ' m') }) }}</p>
+              <p>{{ t('wx.fc.humidity', { value: withUnit(globalForecast.humidity, '%') }) }}</p>
+              <p>{{ t('wx.fc.lifted', { value: globalForecast.liftedIndex === null ? na() : dec(globalForecast.liftedIndex) }) }}</p>
+              <p>{{ t('wx.fc.cin', { value: withUnit(globalForecast.inhibition, ' J/kg') }) }}</p>
+              <p>{{ t('wx.fc.wind80', { wind: windText(globalForecast.wind80) }) }}</p>
+              <p v-for="level in ALOFT_LEVELS" :key="level">{{ aloftText(level) }}</p>
+              <p>{{ t('wx.fc.layers', { low: withUnit(globalForecast.cloudLayers.low, '%'), mid: withUnit(globalForecast.cloudLayers.mid, '%'), high: withUnit(globalForecast.cloudLayers.high, '%') }) }}</p>
+              <p>{{ t('wx.fc.snowfall', { value: withUnit(globalForecast.snowfall, ' cm') }) }}</p>
+              <p>{{ t('wx.fc.snowDepth', { value: withUnit(globalForecast.snowDepth, ' m') }) }}</p>
+              <p>{{ t('wx.fc.daylight', { value: globalForecast.daylight === null ? na() : t(globalForecast.daylight ? 'wx.fc.day' : 'wx.fc.night') }) }}</p>
+              <p>{{ t('wx.fc.weather', { value: globalForecast.weather ? modelWeatherText(globalForecast.weather) : na() }) }}</p>
+              <p>{{ t('wx.fc.msl', { value: withUnit(globalForecast.seaLevelPressure, ' hPa') }) }}</p>
+              <p>{{ t('wx.fc.dewPoint', { value: withUnit(globalForecast.dewPoint, ' °C'), spread: withUnit(globalForecast.dewPointSpread, ' °C') }) }}</p>
+              <p>{{ t('wx.fc.probability', { value: withUnit(globalForecast.precipitationProbability, '%') }) }}</p>
+              <p>{{ t('wx.fc.cloudVisibility', { cover: withUnit(globalForecast.cloudCover, '%'), visibility: withUnit(globalForecast.visibility, ' m') }) }}</p>
             </div>
           </AdvancedSection>
         </div>
       </div>
     </AdvancedSection>
-    <AdvancedSection summary="Pilot-entered forecast values (optional)" :active="pilotEntryActive">
-      <p>Official forecast QNH is unavailable from these services.</p>
-      <button type="button" @click="focusQnh">Enter aviation QNH manually</button>
+    <AdvancedSection :summary="t('wx.fc.pilotSummary')" :active="pilotEntryActive">
+      <p>{{ t('wx.fc.officialQnh') }}</p>
+      <button type="button" @click="focusQnh">{{ t('wx.fc.enterQnh') }}</button>
       <div class="stack">
         <InputHelp :label="infoTerm('pilotForecastValues').label">{{ infoTerm('pilotForecastValues').explanation }}</InputHelp>
         <div class="fields">
-          <label>Forecast temperature ({{ temperatureUnit }})<input v-model="temperature" type="text" inputmode="decimal" min="-100" max="100" step="any" /></label>
-          <label>Forecast temperature unit<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
+          <label>{{ t('wx.fc.fcTemperature', { unit: temperatureUnit }) }}<input v-model="temperature" type="text" inputmode="decimal" min="-100" max="100" step="any" /></label>
+          <label>{{ t('wx.fc.fcTemperatureUnit') }}<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
           <div class="value-unit">
-            <label>Forecast QNH ({{ qnhUnit }})<input ref="qnhInput" v-model="qnh" type="text" inputmode="decimal" /></label>
-            <div class="unit-field"><label class="sr-only" :for="qnhUnitId">QNH unit</label><select :id="qnhUnitId" v-model="qnhUnit"><option v-for="item in QNH_UNITS" :key="item" :value="item">{{ item }}</option></select></div>
+            <label>{{ t('wx.fc.fcQnh', { unit: qnhUnit }) }}<input ref="qnhInput" v-model="qnh" type="text" inputmode="decimal" /></label>
+            <div class="unit-field"><label class="sr-only" :for="qnhUnitId">{{ t('wx.panel.qnhUnit') }}</label><select :id="qnhUnitId" v-model="qnhUnit"><option v-for="item in QNH_UNITS" :key="item" :value="item">{{ item }}</option></select></div>
           </div>
-          <label>Forecast wind direction (° true)<input v-model="direction" type="text" inputmode="decimal" min="1" max="360" step="any" /></label>
+          <label>{{ t('wx.fc.fcDirection') }}<input v-model="direction" type="text" inputmode="decimal" min="1" max="360" step="any" /></label>
           <div class="value-unit">
-            <label>Forecast wind speed<input v-model="speed" type="text" inputmode="decimal" min="0" max="200" step="any" /></label>
-            <div class="unit-field"><label class="sr-only" :for="windUnitId">Forecast wind unit</label><select :id="windUnitId" v-model="unit"><option v-for="item in WIND_SPEED_UNITS" :key="item" :value="item">{{ item }}</option></select></div>
+            <label>{{ t('wx.fc.fcSpeed') }}<input v-model="speed" type="text" inputmode="decimal" min="0" max="200" step="any" /></label>
+            <div class="unit-field"><label class="sr-only" :for="windUnitId">{{ t('wx.fc.fcWindUnit') }}</label><select :id="windUnitId" v-model="unit"><option v-for="item in WIND_SPEED_UNITS" :key="item" :value="item">{{ item }}</option></select></div>
           </div>
         </div>
-        <AdvancedSection summary="QNH source and validity record (optional)" :active="qnhRecordActive">
+        <AdvancedSection :summary="t('wx.fc.recordSummary')" :active="qnhRecordActive">
           <div class="stack">
             <div class="fields">
-              <label>QNH source (optional)<input v-model="qnhSource" type="text" autocomplete="off" /></label>
-              <label>QNH time type (optional)<select v-model="qnhTimeKind"><option value="">Not specified</option><option value="issue">Issue time</option><option value="retrieval">Retrieval time</option></select></label>
-              <label>QNH source time (optional, local)<input v-model="qnhSourceTime" type="datetime-local" /></label>
-              <label>QNH valid from (optional, local)<input v-model="qnhValidFrom" type="datetime-local" /></label>
-              <label>QNH valid until (optional, local)<input v-model="qnhValidTo" type="datetime-local" /></label>
+              <label>{{ t('wx.fc.qnhSource') }}<input v-model="qnhSource" type="text" autocomplete="off" /></label>
+              <label>{{ t('wx.fc.qnhTimeType') }}<select v-model="qnhTimeKind"><option value="">{{ t('wx.fc.notSpecified') }}</option><option value="issue">{{ t('wx.fc.issueTime') }}</option><option value="retrieval">{{ t('wx.fc.retrievalTime') }}</option></select></label>
+              <label>{{ t('wx.fc.qnhSourceTime') }}<input v-model="qnhSourceTime" type="datetime-local" /></label>
+              <label>{{ t('wx.fc.qnhValidFrom') }}<input v-model="qnhValidFrom" type="datetime-local" /></label>
+              <label>{{ t('wx.fc.qnhValidUntil') }}<input v-model="qnhValidTo" type="datetime-local" /></label>
               <InputHelp :label="infoTerm('qnhSource').label">{{ infoTerm('qnhSource').explanation }}</InputHelp>
             </div>
-            <label>QNH source or validity time in UTC<input v-model="qnhUtcTime" type="datetime-local" /></label>
+            <label>{{ t('wx.fc.qnhUtcLabel') }}<input v-model="qnhUtcTime" type="datetime-local" /></label>
             <div class="fields">
-              <button type="button" @click="useQnhUtcTime('sourceTime')">Copy UTC to QNH source time</button>
-              <button type="button" @click="useQnhUtcTime('validFrom')">Copy UTC to QNH valid from</button>
-              <button type="button" @click="useQnhUtcTime('validTo')">Copy UTC to QNH valid until</button>
+              <button type="button" @click="useQnhUtcTime('sourceTime')">{{ t('wx.fc.copySource') }}</button>
+              <button type="button" @click="useQnhUtcTime('validFrom')">{{ t('wx.fc.copyFrom') }}</button>
+              <button type="button" @click="useQnhUtcTime('validTo')">{{ t('wx.fc.copyUntil') }}</button>
             </div>
-            <p aria-live="polite">{{ qnhUtcMessage }}</p>
-            <p>QNH drafts: hPa {{ Object.values(qnhDrafts.hPa).some(Boolean) ? 'present' : 'empty' }} · inHg {{ Object.values(qnhDrafts.inHg).some(Boolean) ? 'present' : 'empty' }} · mmHg {{ Object.values(qnhDrafts.mmHg).some(Boolean) ? 'present' : 'empty' }}.</p>
-            <button type="button" :disabled="!Object.values(draft).some(Boolean)" @click="Object.assign(draft, emptyQnhDraft())">Clear current {{ qnhUnit }} QNH draft</button>
+            <p aria-live="polite">{{ msgText(qnhUtcMessage) }}</p>
+            <p>{{ t('wx.fc.drafts', { hpa: t(Object.values(qnhDrafts.hPa).some(Boolean) ? 'wx.fc.present' : 'wx.fc.empty'), inhg: t(Object.values(qnhDrafts.inHg).some(Boolean) ? 'wx.fc.present' : 'wx.fc.empty'), mmhg: t(Object.values(qnhDrafts.mmHg).some(Boolean) ? 'wx.fc.present' : 'wx.fc.empty') }) }}</p>
+            <button type="button" :disabled="!Object.values(draft).some(Boolean)" @click="Object.assign(draft, emptyQnhDraft())">{{ t('wx.fc.clearDraft', { unit: qnhUnit }) }}</button>
           </div>
         </AdvancedSection>
-        <p v-if="qnh.trim() && values.qnh">QNH to apply: {{ values.qnh }} hPa. Applying replaces the current Flight Prep QNH.</p>
-        <p v-else-if="qnhUnit === 'hPa' && looksLikeThousands(qnh)" role="alert">QNH in hPa has no thousands separator; a comma is a decimal comma. Enter 1013, not 1,013.</p>
-        <p v-else-if="qnh.trim()" role="alert">QNH is outside the supported range or is not a valid number; check the value and unit.</p>
-        <p v-if="qnh.trim()">Current Flight Prep QNH: {{ currentQnh?.trim() ? `${currentQnh} ${currentQnhUnit}` : 'not entered' }}.</p>
-        <p v-if="qnh.trim() && selectionValid">QNH selection: {{ phase }} · {{ location.trim() }} · {{ time.replace('T', ' ') }} device local time ({{ new Date(time).toISOString() }}). Verify that the source applies to this location and time; check the UTC time when clocks change.</p>
-        <button type="button" :disabled="!Object.values(qnhDrafts).some(draft => Object.values(draft).some(Boolean))" @click="clearQnh">Clear QNH entry and source</button>
-        <p v-if="qnhSourceTime && qnhSourceTimeValid">QNH source time in UTC: {{ new Date(qnhSourceTime).toISOString() }}.</p>
-        <p v-if="qnhValidFrom && qnhValidTo && qnhValidityValid">QNH validity in UTC: {{ new Date(qnhValidFrom).toISOString() }} to {{ new Date(qnhValidTo).toISOString() }} (end excluded).</p>
-        <label v-if="ambiguousQnhTimes"><input v-model="confirmQnhTimes" type="checkbox" /> Some QNH times occur twice during a clock change. I checked the displayed UTC interpretations against the source.</label>
-        <p v-if="qnhValidityError" role="alert">{{ qnhValidityError }}</p>
-        <p v-if="qnh.trim() && !qnhSource.trim()">QNH source not recorded; verify its origin.</p>
-        <p v-if="qnh.trim() && !qnhSourceTime">QNH source time not recorded; its age is unknown.</p>
-        <p v-else-if="qnh.trim() && qnhSourceTimeValid">Pilot-declared QNH source time was {{ qnhSourceAge }} ago; this does not establish freshness.</p>
-        <p v-if="qnh.trim() && qnhSourceTime && !qnhTimeKind">QNH source time type not recorded; issue and retrieval times are different.</p>
-        <p v-if="qnh.trim() && !qnhValidFrom && !qnhValidTo">QNH validity not recorded; verify it covers the selected flight time.</p>
-        <p v-if="!qnhSourceTimeValid" role="alert">QNH source time must exist in the device time zone and must not be in the future.</p>
-        <p v-if="!selectionValid && !(time && Date.parse(time) <= now)">Choose a location and future local time to apply values.</p>
-        <p>Available pilot entries: temperature {{ values.temperature ? 'entered' : 'missing or invalid' }}, QNH {{ values.qnh ? 'entered' : 'missing or invalid' }}, wind {{ values.wind ? 'entered' : 'missing or invalid' }}.</p>
+        <p v-if="qnh.trim() && values.qnh">{{ t('wx.fc.qnhToApply', { value: values.qnh }) }}</p>
+        <p v-else-if="qnhUnit === 'hPa' && looksLikeThousands(qnh)" role="alert">{{ t('wx.fc.qnhThousands') }}</p>
+        <p v-else-if="qnh.trim()" role="alert">{{ t('wx.fc.qnhRange') }}</p>
+        <p v-if="qnh.trim()">{{ t('wx.fc.currentQnh', { value: currentQnh?.trim() ? `${currentQnh} ${currentQnhUnit}` : t('wx.fc.notEntered') }) }}</p>
+        <p v-if="qnh.trim() && selectionValid">{{ t('wx.fc.qnhSelection', { phase, location: location.trim(), local: time.replace('T', ' '), utc: new Date(time).toISOString() }) }}</p>
+        <button type="button" :disabled="!Object.values(qnhDrafts).some(draft => Object.values(draft).some(Boolean))" @click="clearQnh">{{ t('wx.fc.clearQnh') }}</button>
+        <p v-if="qnhSourceTime && qnhSourceTimeValid">{{ t('wx.fc.sourceUtc', { utc: new Date(qnhSourceTime).toISOString() }) }}</p>
+        <p v-if="qnhValidFrom && qnhValidTo && qnhValidityValid">{{ t('wx.fc.validityUtc', { from: new Date(qnhValidFrom).toISOString(), to: new Date(qnhValidTo).toISOString() }) }}</p>
+        <label v-if="ambiguousQnhTimes"><input v-model="confirmQnhTimes" type="checkbox" /> {{ t('wx.fc.repeatedQnh') }}</label>
+        <p v-if="qnhValidityError" role="alert">{{ msgText(qnhValidityError) }}</p>
+        <p v-if="qnh.trim() && !qnhSource.trim()">{{ t('wx.fc.noSource') }}</p>
+        <p v-if="qnh.trim() && !qnhSourceTime">{{ t('wx.fc.noSourceTime') }}</p>
+        <p v-else-if="qnh.trim() && qnhSourceTimeValid">{{ t('wx.fc.sourceAge', { age: qnhSourceAge }) }}</p>
+        <p v-if="qnh.trim() && qnhSourceTime && !qnhTimeKind">{{ t('wx.fc.noTimeType') }}</p>
+        <p v-if="qnh.trim() && !qnhValidFrom && !qnhValidTo">{{ t('wx.fc.noValidity') }}</p>
+        <p v-if="!qnhSourceTimeValid" role="alert">{{ t('wx.fc.sourceTimeInvalid') }}</p>
+        <p v-if="!selectionValid && !(time && Date.parse(time) <= now)">{{ t('wx.fc.chooseToApply') }}</p>
+        <p>{{ t('wx.fc.available', { temperature: t(values.temperature ? 'wx.fc.entered' : 'wx.fc.missing'), qnh: t(values.qnh ? 'wx.fc.entered' : 'wx.fc.missing'), wind: t(values.wind ? 'wx.fc.entered' : 'wx.fc.missing') }) }}</p>
         <div class="fields">
-          <button type="button" :disabled="!selectionValid || !values.temperature" @click="apply('temperature')">Apply forecast temperature</button>
-          <button type="button" :disabled="!selectionValid || !values.qnh || !qnhSourceTimeValid || !qnhValidityValid || (ambiguousQnhTimes && !confirmQnhTimes)" @click="apply('qnh')">Apply forecast QNH</button>
-          <button type="button" :disabled="!selectionValid || !values.wind" @click="apply('wind')">Apply forecast wind</button>
+          <button type="button" :disabled="!selectionValid || !values.temperature" @click="apply('temperature')">{{ t('wx.fc.applyTemperature') }}</button>
+          <button type="button" :disabled="!selectionValid || !values.qnh || !qnhSourceTimeValid || !qnhValidityValid || (ambiguousQnhTimes && !confirmQnhTimes)" @click="apply('qnh')">{{ t('wx.fc.applyQnh') }}</button>
+          <button type="button" :disabled="!selectionValid || !values.wind" @click="apply('wind')">{{ t('wx.fc.applyWind') }}</button>
         </div>
       </div>
     </AdvancedSection>

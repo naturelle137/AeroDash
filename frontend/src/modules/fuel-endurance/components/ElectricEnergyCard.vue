@@ -5,6 +5,9 @@ import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import TripTimeHelper from './TripTimeHelper.vue'
 import type { ElectricPlanning } from '../services/use-electric-planning'
+import { fuelText, localNumbers } from '../services/fuel-text'
+import { useI18n } from '@/shared/i18n/translate'
+const { t } = useI18n()
 const props = defineProps<{ planning: ElectricPlanning }>()
 const { available, power, minutes, tripHelper, reserveMinutes, presentation } = props.planning
 const store = useMassBalanceStore()
@@ -14,27 +17,27 @@ const warningKey = (label: string) => `${label} ${store.aircraft?.id} ${presenta
 
 <template>
   <div>
-    <p>Estimate — verify against POH/AFM.</p>
-    <AdvancedSection summary="Battery assumptions" stack>
-      <p>Manual estimate assumes constant pilot-entered consumption; it does not determine flight suitability. The pilot-added reserve is separate from the aircraft profile reserve floor; no regulatory reserve is assumed. Battery use does not change aircraft mass. Inputs are saved locally per aircraft and restored when it is loaded.</p>
+    <p>{{ t('fuel.el.estimate') }}</p>
+    <AdvancedSection :summary="t('fuel.el.assumptions')" stack>
+      <p>{{ t('fuel.el.assumptionsText') }}</p>
     </AdvancedSection>
     <fieldset>
-      <legend>Manual energy budget</legend>
+      <legend>{{ t('fuel.el.budget') }}</legend>
       <InfoPopover term="energyBudget" />
-      <p><label for="energy-available">Current available energy (kWh)</label> <InfoPopover term="availableEnergy" /> <input id="energy-available" v-model="available" type="text" inputmode="decimal" /></p>
-      <p><label for="energy-power">Average consumption (kW)</label> <InfoPopover term="averagePower" /> <input id="energy-power" v-model="power" type="text" inputmode="decimal" /></p>
-      <p><label for="energy-trip">Planned trip duration (min)</label> <InfoPopover term="flightDuration" /> <input id="energy-trip" v-model="minutes" type="text" inputmode="decimal" /></p>
-      <TripTimeHelper :helper="tripHelper" id-prefix="energy-helper" duration-label="planned trip duration" />
-      <p><label for="energy-reserve">Pilot-added reserve duration (min)</label> <InfoPopover term="reserveDuration" /> <input id="energy-reserve" v-model="reserveMinutes" type="text" inputmode="decimal" /></p>
+      <p><label for="energy-available">{{ t('fuel.el.available') }}</label> <InfoPopover term="availableEnergy" /> <input id="energy-available" v-model="available" type="text" inputmode="decimal" /></p>
+      <p><label for="energy-power">{{ t('fuel.el.power') }}</label> <InfoPopover term="averagePower" /> <input id="energy-power" v-model="power" type="text" inputmode="decimal" /></p>
+      <p><label for="energy-trip">{{ t('fuel.el.trip') }}</label> <InfoPopover term="flightDuration" /> <input id="energy-trip" v-model="minutes" type="text" inputmode="decimal" /></p>
+      <TripTimeHelper :helper="tripHelper" id-prefix="energy-helper" :duration-label="t('fuel.el.tripTarget')" />
+      <p><label for="energy-reserve">{{ t('fuel.el.reserve') }}</label> <InfoPopover term="reserveDuration" /> <input id="energy-reserve" v-model="reserveMinutes" type="text" inputmode="decimal" /></p>
     </fieldset>
-    <p v-if="presentation.enduranceReason" role="status">Endurance estimate unavailable: {{ presentation.enduranceReason }}</p>
-    <p v-if="presentation.reason" role="status">Energy budget unavailable: {{ presentation.reason }}</p>
-    <p v-if="presentation.reserveReason" role="status">Added reserve budget unavailable: {{ presentation.reserveReason }}</p>
-    <div v-if="presentation.rows.length" aria-label="Estimated energy budget" aria-live="polite">
-      <p>Energy results <InfoPopover term="energyResults" /></p>
-      <dl><template v-for="row in presentation.rows" :key="row.label"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></template></dl>
-      <DismissibleWarning v-if="presentation.reserveWarning" :key="warningKey('Difference to reserve floor after trip and added reserve')" :message="presentation.reserveWarning" dismiss-label="Dismiss added reserve warning" />
-      <DismissibleWarning v-if="presentation.warning" :key="warningKey('Difference to reserve floor')" :message="presentation.warning" dismiss-label="Dismiss energy reserve warning" />
+    <p v-if="presentation.enduranceReason" role="status">{{ t('fuel.el.enduranceUnavailable', { reason: fuelText(presentation.enduranceReason) }) }}</p>
+    <p v-if="presentation.reason" role="status">{{ t('fuel.el.budgetUnavailable', { reason: fuelText(presentation.reason) }) }}</p>
+    <p v-if="presentation.reserveReason" role="status">{{ t('fuel.el.reserveUnavailable', { reason: fuelText(presentation.reserveReason) }) }}</p>
+    <div v-if="presentation.rows.length" :aria-label="t('fuel.el.results')" aria-live="polite">
+      <p>{{ t('fuel.el.resultsHeading') }} <InfoPopover term="energyResults" /></p>
+      <dl><template v-for="row in presentation.rows" :key="row.label"><dt>{{ fuelText(row.label) }}</dt><dd>{{ localNumbers(row.value) }}</dd></template></dl>
+      <DismissibleWarning v-if="presentation.reserveWarning" :key="warningKey('Difference to reserve floor after trip and added reserve')" :message="fuelText(presentation.reserveWarning)" :dismiss-label="t('fuel.el.dismissAdded')" />
+      <DismissibleWarning v-if="presentation.warning" :key="warningKey('Difference to reserve floor')" :message="fuelText(presentation.warning)" :dismiss-label="t('fuel.el.dismissReserve')" />
     </div>
   </div>
 </template>

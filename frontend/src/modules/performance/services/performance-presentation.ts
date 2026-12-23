@@ -7,9 +7,13 @@ import { formatFuelConservative, formatMassConservative } from '@/core/logic/dis
 import type { SourceAssessment } from '@/core/logic/performance.correction-sources'
 import type { Notification } from '@/core/domain/notification.schema'
 import { BLOCKER_MESSAGES, CORRECTION_LABELS, INPUT_GAP_MESSAGES, OPERATION_LABELS, SUMMARY_MESSAGES, reasonMessage } from './correction-source-messages'
+import { translate } from '@/shared/i18n/translate'
+import { useLocale } from '@/shared/i18n/locale'
+import { keyed, notificationText } from '@/shared/i18n/notification-text'
+import { coreTextKey, localiseDecimal } from './core-text'
 import type { CorrectedOperationPresentation } from './corrected-distances'
 import { OBSTACLE_METHOD } from './obstacle-constraint'
-import type { GroupAssessment, MassSource, PerformanceAssessment, PerformanceGroupId } from './poh-inspection'
+import { phaseLabel, type GroupAssessment, type MassSource, type PerformanceAssessment, type PerformanceGroupId } from './poh-inspection'
 
 /**
  * Current Performance presentation shared by the Flight Prep step, the standalone
@@ -51,11 +55,11 @@ export interface ExtrapolationPresentation {
   readonly warning: string
 }
 
-export const EXTRAPOLATION_WARNING = 'Performance data is extrapolated beyond the table limits: the boundary distance carries a fixed +20 % penalty. Treat the figures as estimates, not as POH/AFM values.'
+export const extrapolationWarning = (): string => translate('perf.notif.extrapolation')
 export const LOWER_AXIS_ESTIMATE = 'ESTIMATED (lower-axis table boundary)'
 /** Notifications whose text already stands beside the affected entry or result, so value views do not list them again. */
 export const SHOWN_WITH_VALUE_IDS: readonly string[] = ['WARN-UI-001', 'WARN-PF-004']
-const AXIS_LABELS = { mass: ['mass', 'kg'], pressureAltitude: ['pressure altitude', 'ft'], temperature: ['temperature', '°C'] } as const
+const AXIS_LABELS = { mass: ['perf.axis.mass', 'kg'], pressureAltitude: ['perf.axis.pressureAltitude', 'ft'], temperature: ['perf.axis.temperature', '°C'] } as const
 
 export interface OperationalPresentation {
   readonly status: 'unavailable'
@@ -69,10 +73,10 @@ export function presentOperationalAssessment(sources: SourceAssessment | null, u
   return {
     status: 'unavailable',
     reason: !sources ? unavailableReason : sources.status === 'blocked' ? BLOCKER_MESSAGES[sources.reason]
-      : 'Corrected distances and runway comparisons appear only where an accepted aircraft-manual source covers wind, surface and slope.',
+      : translate('perf.pres.operationalReason'),
     sources,
     rows: sources?.status === 'assessed' ? sources.corrections.map((row) => ({
-      label: `${OPERATION_LABELS[row.operation]} — ${CORRECTION_LABELS[row.correction]}`,
+      label: translate('perf.pres.operationalLabel', { operation: OPERATION_LABELS[row.operation], correction: CORRECTION_LABELS[row.correction] }),
       value: SUMMARY_MESSAGES[row.summary],
       reasons: [
         ...(row.inputGap ? [INPUT_GAP_MESSAGES[row.inputGap]] : []),
@@ -102,20 +106,17 @@ export type RunwayPresentation =
   | { readonly status: 'declared'; readonly label: string; readonly verifiedAt?: string; readonly rows: readonly { readonly label: string; readonly value: string; readonly verified?: boolean }[]; readonly note: string }
   | { readonly status: 'unavailable'; readonly reason: string }
 
-const TITLES: Record<PerformanceGroupId, string> = { takeoff: 'Takeoff', landing: 'Landing' }
+const titleOf = (id: PerformanceGroupId): string => OPERATION_LABELS[id]
 
-export const PERFORMANCE_SCOPE = [
-  'Base distances from POH/AFM tables or marked estimates are uncorrected: no wind, surface, slope or density-altitude correction is applied to them. Corrected distances are shown separately with their source and any missing or unverified corrections.',
-  'Runway comparisons use declared distances and do not constitute a Go/No-Go decision or operational approval.',
-] as const
+export const performanceScope = (): readonly string[] => [translate('perf.scope.base'), translate('perf.scope.runway')]
 
 /** Displays a safety factor rounded down to two decimals, never up; the tolerance keeps exact values like 1.15 exact despite floating point. */
 export function formatFactorDown(value: number): string {
-  return (Math.floor(value * 100 + 1e-9) / 100).toFixed(2)
+  return localiseDecimal((Math.floor(value * 100 + 1e-9) / 100).toFixed(2))
 }
 
 export function formatNumber(value: number, digits = 1): string {
-  return value.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  return value.toLocaleString(useLocale().locale.value === 'de' ? 'de-DE' : 'en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
 /** Masses and raw distances: rounded up (REQ-UQ-004, REQ-UQ-007), grouped like {@link formatNumber}. */
@@ -162,24 +163,24 @@ function altitudeText(altitudeFt: number, unit: LengthUnit = 'ft', round = Math.
 }
 
 function extrapolationDetails(group: Extract<GroupAssessment, { status: 'success' }>, title: string): string[] {
-  return group.distances.flatMap((row) => row.extrapolation ? [`${title} ${row.label}: ${row.extrapolation.axes.map(({ axis, value, max, fraction }) => `${AXIS_LABELS[axis][0]} ${formatNumber(value)} ${AXIS_LABELS[axis][1]} is ${formatNumber(fraction * 100)} % above the table maximum ${formatNumber(max)} ${AXIS_LABELS[axis][1]}`).join(', ')}`] : [])
+  return group.distances.flatMap((row) => row.extrapolation ? [`${title} ${phaseLabel(row.phase)}: ${row.extrapolation.axes.map(({ axis, value, max, fraction }) => translate('perf.pres.axisAbove', { axis: translate(AXIS_LABELS[axis][0]), value: formatNumber(value), unit: AXIS_LABELS[axis][1], percent: formatNumber(fraction * 100), max: formatNumber(max) })).join(', ')}`] : [])
 }
 
 function groupPresentation(id: PerformanceGroupId, source: MassSource, group: GroupAssessment | null, acknowledged = true, units: PresentationInput['units'] = {}, place?: string): PerformanceGroupPresentation {
-  const base = { id, title: place ? `${TITLES[id]} ${place}` : TITLES[id], mass: massLabel(source, units.resultMass) }
+  const base = { id, title: place ? `${titleOf(id)} ${place}` : titleOf(id), mass: massLabel(source, units.resultMass) }
   if (!group) {
     return { ...base, status: source.status === 'ready' ? 'not-computed' : 'blocked', reason: source.status === 'ready' ? null : source.reason, ...(source.status === 'ready' ? {} : { massUnavailable: true }), rows: [] }
   }
   if (group.status === 'blocked') return { ...base, status: 'blocked', reason: group.message, rows: [] }
   if (group.extrapolated && !acknowledged) {
-    return { ...base, status: 'blocked', reason: 'Extrapolated result withheld until the pilot in command acknowledges the extrapolated data below.', rows: [] }
+    return { ...base, status: 'blocked', reason: translate('perf.pres.withheld'), rows: [] }
   }
   return {
     ...base,
     status: 'success',
     reason: null,
     rows: group.distances.map((row) => ({
-      label: row.label,
+      label: phaseLabel(row.phase),
       value: `${formatNumberUp(row.distance)} m${formatFeetSuffix(row.distance, 'up', units.runwayDistance)}`,
       note: [row.lowerAxisCaps.length ? LOWER_AXIS_ESTIMATE : '', row.extrapolation ? 'ESTIMATED — EXTRAPOLATED (+20 % penalty)' : '', row.provenance === 'estimated' ? 'ESTIMATED (CAA SSL 07)' : ''].filter(Boolean).join(' · ') || null,
     })),
@@ -205,7 +206,7 @@ export type PresentationInput = {
   places?: Partial<Record<PerformanceGroupId, string>>
   /** Conditions of a landing at another aerodrome than the departure. */
   landingBasis?: { place: string; conditions: { pressureAltitudeFt: number; temperatureC: number }; pressureAltitude: string; temperature: string }
-  /** Extra notifications; an active obstacle also adds the climb-estimate method and its limits. */
+  /** Extra notifications, such as the unverified-obstacle warning; an active obstacle also adds its scope limit. */
   notifications?: readonly Notification[]
   obstacleActive?: boolean
   /** Pilot acknowledgment of exactly `inputKey`'s extrapolated data. */
@@ -217,26 +218,36 @@ export type PresentationInput = {
   units?: Partial<Pick<UnitPreferences, 'runwayDistance' | 'resultMass' | 'temperature' | 'pressureAltitude'>>
 }
 
+/** Key and values for a core-worded warning, so the shared list can render it in the chosen language. */
+function coreKeyed(text: string): { messageKey?: string; params?: Record<string, string | number> } {
+  const hit = coreTextKey(text)
+  return hit ? { messageKey: hit.key, params: hit.params as Record<string, string | number> } : {}
+}
+
 export function presentPerformance(input: PresentationInput): PerformancePresentation {
   const { assessment } = input
   const corrected = input.corrected ?? []
   const perOperation: Notification[] = corrected.flatMap((item) => {
     if (item.status !== 'applied') return []
     return [
-      ...(item.comparison.status === 'insufficient' ? [{ id: 'CRIT-PF-002', severity: 'CRITICAL' as const, message: `${item.title}: ${item.comparison.summary}`, context: 'Performance.RunwayLength', persistent: true, dismissible: false }] : []),
-      ...(item.safetyFactorWarning ? [{ id: 'WARN-PF-002', severity: 'WARNING' as const, message: `${item.title}: ${item.safetyFactorWarning}`, context: 'Performance.SafetyFactor', persistent: true, dismissible: true }] : []),
+      ...(item.comparison.status === 'insufficient' ? [{ id: 'CRIT-PF-002', severity: 'CRITICAL' as const, ...keyed('perf.notif.titled', { title: item.title, text: item.comparison.summary }), context: 'Performance.RunwayLength', persistent: true, dismissible: false }] : []),
+      ...(item.safetyFactorWarning ? [{ id: 'WARN-PF-002', severity: 'WARNING' as const, ...keyed('perf.notif.titled', { title: item.title, text: item.safetyFactorWarning }), context: 'Performance.SafetyFactor', persistent: true, dismissible: true }] : []),
     ]
   })
   const outOfRange: Notification[] = (input.warnings ?? []).map(warning => ({
-    id: 'WARN-UI-001', severity: 'WARNING', message: warning.replace(/^WARNING WARN-UI-001: /, ''), context: 'UI.Input', persistent: true, dismissible: false,
+    id: 'WARN-UI-001', severity: 'WARNING', message: warning.replace(/^(?:WARNING|WARNUNG) WARN-UI-001: /, ''), ...coreKeyed(warning), context: 'UI.Input', persistent: true, dismissible: false,
   }))
   const notifications = [...(input.notifications ?? []), ...outOfRange, ...perOperation].reduce<Notification[]>((all, item) => {
     const existing = all.find(n => n.id === item.id)
-    if (existing) existing.message += ` ${item.message}`
+    if (existing) {
+      // Two texts under one id: the joined entry renders each part in the chosen language.
+      const [a, b] = [notificationText(existing), notificationText(item)]
+      Object.assign(existing, { message: `${existing.message} ${item.message}`, messageKey: 'perf.notif.join', params: { a, b } })
+    }
     else all.push({ ...item })
     return all
   }, [])
-  const common = { inputKey: input.inputKey, inputs: input.inputs, aircraft: input.aircraft, runway: input.runway, operational: input.operational, corrected, notifications, scope: input.obstacleActive ? [...PERFORMANCE_SCOPE, OBSTACLE_METHOD] : PERFORMANCE_SCOPE }
+  const common = { inputKey: input.inputKey, inputs: input.inputs, aircraft: input.aircraft, runway: input.runway, operational: input.operational, corrected, notifications, scope: input.obstacleActive ? [...performanceScope(), OBSTACLE_METHOD] : performanceScope() }
   const acknowledged = input.extrapolationAcknowledged ?? false
   if (!assessment || assessment.status === 'blocked') {
     return {
@@ -255,30 +266,30 @@ export function presentPerformance(input: PresentationInput): PerformancePresent
   ]
   const details = (['takeoff', 'landing'] as const).flatMap((id) => {
     const group = assessment[id]
-    return group.status === 'success' ? extrapolationDetails(group, TITLES[id]) : []
+    return group.status === 'success' ? extrapolationDetails(group, titleOf(id)) : []
   })
   const densityAlt = densityAltitudeFt(assessment.conditions.pressureAltitudeFt, assessment.conditions.temperatureC)
   const altitudeUnit = input.units?.pressureAltitude
   const densityAltitude = altitudeText(densityAlt, altitudeUnit)
   const highDa: Notification[] = isHighDensityAltitude(densityAlt) ? [{
     id: 'WARN-PF-003', severity: 'WARNING', context: 'Performance.DensityAltitude', persistent: true, dismissible: false,
-    message: `High density altitude: about ${densityAltitude} (advisory from ${altitudeText(HIGH_DENSITY_ALTITUDE_FT, altitudeUnit, Math.floor)}). Aircraft performance, climb and engine power are reduced; check the POH/AFM for hot-and-high conditions.`,
+    ...keyed('perf.notif.highDa', { altitude: densityAltitude, threshold: altitudeText(HIGH_DENSITY_ALTITUDE_FT, altitudeUnit, Math.floor) }),
   }] : []
   const anySuccess = groups.some((group) => group.status === 'success')
   return {
     ...common,
     notifications: [...common.notifications, ...highDa, ...(details.length
-      ? [{ id: 'WARN-PF-004', severity: 'WARNING' as const, message: EXTRAPOLATION_WARNING, context: 'Performance.Extrapolation', persistent: true, dismissible: false }] : [])],
+      ? [{ id: 'WARN-PF-004', severity: 'WARNING' as const, ...keyed('perf.notif.extrapolation'), context: 'Performance.Extrapolation', persistent: true, dismissible: false }] : [])],
     status: anySuccess ? 'assessed' : 'blocked',
-    reason: anySuccess ? null : 'No takeoff or landing distance is available; see each reason.',
-    extrapolation: details.length ? { acknowledged, details, warning: EXTRAPOLATION_WARNING } : null,
+    reason: anySuccess ? null : translate('perf.pres.noDistance'),
+    extrapolation: details.length ? { acknowledged, details, warning: extrapolationWarning() } : null,
     conditions: {
       pressureAltitude: input.pressureAltitudeBasis,
       temperature: temperatureText(assessment.conditions.temperatureC, input.units?.temperature),
-      densityAltitude: `${densityAltitude} (approximation, not a POH value)`,
+      densityAltitude: translate('perf.pres.approximation', { value: densityAltitude }),
       ...(input.landingBasis ? { landing: (() => {
         const landingDa = altitudeText(densityAltitudeFt(input.landingBasis.conditions.pressureAltitudeFt, input.landingBasis.conditions.temperatureC), altitudeUnit)
-        return { place: input.landingBasis.place, pressureAltitude: input.landingBasis.pressureAltitude, temperature: temperatureText(input.landingBasis.conditions.temperatureC, input.units?.temperature), densityAltitude: `${landingDa} (approximation, not a POH value)` }
+        return { place: input.landingBasis.place, pressureAltitude: input.landingBasis.pressureAltitude, temperature: temperatureText(input.landingBasis.conditions.temperatureC, input.units?.temperature), densityAltitude: translate('perf.pres.approximation', { value: landingDa }) }
       })() } : {}),
     },
     groups: groups.map(group => ({ ...group, rows: group.rows.map(row => ({ ...row, warnings: [...(input.warnings ?? [])] })) })),

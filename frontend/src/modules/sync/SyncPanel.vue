@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useNotificationsStore } from '@/stores/notifications.store'
+import { useI18n } from '@/shared/i18n/translate'
+import { notificationText } from '@/shared/i18n/notification-text'
 import { useAuthStore } from './auth.store'
 import { useSyncPrivacyStore } from './sync-privacy.store'
 import { useSyncStore } from './sync.store'
 
+const { t } = useI18n()
 const auth = useAuthStore()
 const sync = useSyncStore()
 const privacy = useSyncPrivacyStore()
@@ -45,8 +48,8 @@ function dismiss(id: string): void {
         :class="`sync-panel__notice--${note.severity.toLowerCase()}`"
         :role="note.severity === 'ERROR' ? 'alert' : 'status'"
       >
-        <span><strong>{{ note.severity === 'ERROR' ? 'Error' : 'Conflict' }}:</strong> {{ note.message }}</span>
-        <button type="button" class="sync-panel__button" @click="dismiss(note.id)">Dismiss</button>
+        <span><strong>{{ note.severity === 'ERROR' ? t('notif.severity.error') : t('notif.severity.conflict') }}:</strong> {{ notificationText(note) }}</span>
+        <button type="button" class="sync-panel__button" @click="dismiss(note.id)">{{ t('notif.dismiss') }}</button>
       </div>
     </div>
 

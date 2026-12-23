@@ -7,6 +7,7 @@ import {
   recoverUnitPreferences,
   type UnitPreferences,
 } from '@/core/logic/unit-preferences'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 
 /** Erased by "Delete all local data" through the shared `aerodash` prefix. */
 export const UNIT_PREFERENCES_STORAGE_KEY = 'aerodash.preferences.units.v1'
@@ -29,10 +30,11 @@ export const useUnitPreferencesStore = defineStore('unitPreferences', () => {
   const origin = ref<'default' | 'saved'>('default')
   /** Fuel volume display and entry follow the preference only once the pilot has chosen it; a missing value reads as L but changes nothing. */
   const fuelVolumeChosen = ref(false)
-  const notice = ref<string | null>(null)
+  /** Catalogue key of the notice; the component renders it so it follows the language. */
+  const notice = ref<MessageKey | null>(null)
   const loaded = ref(false)
   const massBalance = useMassBalanceStore()
-  let original: { preferences: UnitPreferences; origin: 'default' | 'saved'; fuelVolumeChosen: boolean; notice: string | null } | null = null
+  let original: { preferences: UnitPreferences; origin: 'default' | 'saved'; fuelVolumeChosen: boolean; notice: MessageKey | null } | null = null
 
   watch(() => massBalance.isDemoActive, (active) => {
     if (active) {
@@ -56,7 +58,7 @@ export const useUnitPreferencesStore = defineStore('unitPreferences', () => {
       if (!store) throw new Error('unavailable')
       raw = store.getItem(UNIT_PREFERENCES_STORAGE_KEY)
     } catch {
-      notice.value = 'Browser storage is unavailable. Unit preferences use hPa / °C / ft / m and are not saved.'
+      notice.value = 'perf.units.notice.unavailable'
     }
     const recovered = recoverUnitPreferences(raw)
     if (recovered.status === 'loaded') {
@@ -69,7 +71,7 @@ export const useUnitPreferencesStore = defineStore('unitPreferences', () => {
     origin.value = 'default'
     fuelVolumeChosen.value = false
     if (recovered.status === 'invalid') {
-      notice.value = 'Saved unit preferences were invalid or unsupported and were not used. Defaults hPa / °C / ft / m apply until you choose again.'
+      notice.value = 'perf.units.notice.invalid'
     }
   }
 
@@ -89,7 +91,7 @@ export const useUnitPreferencesStore = defineStore('unitPreferences', () => {
       store.setItem(UNIT_PREFERENCES_STORAGE_KEY, JSON.stringify(fuelVolumeChosen.value ? { ...withoutFuel, fuelVolume } : withoutFuel))
       notice.value = null
     } catch {
-      notice.value = 'Could not save unit preferences to browser storage. They apply to this page only.'
+      notice.value = 'perf.units.notice.saveFailed'
     }
   }
 

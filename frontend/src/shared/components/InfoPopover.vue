@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, useId, watch } from 'vue'
-import { infoTerm, type InfoTermId } from '../i18n/info-terms'
+import { currentLocale, infoTerm, type InfoTermId } from '../i18n/info-terms'
+import { translate } from '../i18n/translate'
 import InfoIcon from './InfoIcon.vue'
 
 const props = defineProps<{ term: InfoTermId; context?: string }>()
@@ -9,7 +10,12 @@ const root = ref<HTMLElement | null>(null)
 const button = ref<HTMLButtonElement | null>(null)
 const id = `info-${useId()}`
 
-const text = () => infoTerm(props.term)
+const text = () => infoTerm(props.term, currentLocale())
+
+function buttonLabel(): string {
+  const label = translate('ui.info.button', { label: text().label }, currentLocale())
+  return props.context ? `${props.context}: ${label}` : label
+}
 
 function close(restoreFocus: boolean) {
   open.value = false
@@ -41,7 +47,7 @@ onBeforeUnmount(unlisten)
 <template>
   <span ref="root" class="info-popover">
     <button ref="button" type="button" class="info-popover__button" :aria-expanded="open" :aria-controls="id"
-      :aria-label="`${props.context ? `${props.context}: ` : ''}${text().label} info`" @click="open = !open">
+      :aria-label="buttonLabel()" @click="open = !open">
       <InfoIcon />
     </button>
     <span v-show="open" :id="id" class="info-popover__body" role="note">
