@@ -290,3 +290,18 @@ describe('decisionView obstacle rows', () => {
     expect(decisionView(input({ runways: [runway()] })).blocks[2]!.rows).toHaveLength(4)
   })
 })
+
+describe('landing-only runway group', () => {
+  it('omits the takeoff rows and keeps the landing pair against LDA', () => {
+    const answer = (distanceM: number) => ({ status: 'ok' as const, distanceM })
+    const view = decisionView({
+      load: { takeoff: { status: 'ok', point: { massKg: 900, armM: 1, momentKgM: 900 } }, landing: { status: 'ok', point: { massKg: 880, armM: 1, momentKgM: 880 } }, mtomKg: 1000, mlmKg: 900, envelope: [], graphType: 'arm', burnPathInside: null },
+      fuel: null,
+      runways: [{ id: 'alt', title: 'Alternate · landing: ALTN 09', caption: [], landingOnly: true, takeoffRoll: answer(1), takeoffDistance: answer(1), landingDistance: answer(500), landingRoll: answer(300), tora: answer(1), toda: null, lda: answer(400) }],
+    })
+    const block = view.blocks.find((b) => b.id === 'alt')!
+    expect(block.rows.map((r) => r.id)).toEqual(['ld', 'lr'])
+    expect(block.rows[0]).toMatchObject({ kind: 'pair', failing: true, margin: -100 })
+    expect(block.rows[1]).toMatchObject({ kind: 'pair', failing: false, margin: 100 })
+  })
+})
