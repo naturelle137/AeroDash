@@ -33,6 +33,28 @@ const context = (over: Partial<DecisionContext> = {}): DecisionContext => ({
   limits: { mtomKg: 1000, mlmKg: null }, envelope: ENVELOPE, graphType: 'arm', fuel: fuel(), runways: [runway()], stationAnchor: 'station-0', ...over,
 })
 
+describe('buildDecisionViewInput alternate fuel', () => {
+  it('does not omit an alternate whose saved runway disappeared', () => {
+    expect(alt({ alternate: { kg: 12, minutes: 36, entry: '36', missingRunway: true } }).alternate).toMatchObject({ status: 'missing', input: { label: 'alternate runway', anchor: 'flight-alternate' } })
+  })
+  const alt = (over: Partial<FuelContext>) => buildDecisionViewInput(context({ fuel: fuel({ tripKg: 40, reserveKg: 20, ...over }) })).fuel!
+  it('has no alternate answer without a planned alternate', () => {
+    expect(alt({ alternate: null }).alternate).toBeNull()
+    expect(alt({}).alternate ?? null).toBeNull()
+  })
+  it('passes the alternate fuel and time and the addends of the requirement', () => {
+    const fuelInput = alt({ alternate: { kg: 12, minutes: 36, entry: '36' } })
+    expect(fuelInput.alternate).toMatchObject({ status: 'ok', alternateKg: 12, minutes: 36 })
+    expect(fuelInput.required).toMatchObject({ tripKg: 40, reserveKg: 20 })
+  })
+  it('names the time to alternate when it is empty or rejected', () => {
+    expect(alt({ alternate: { kg: null, minutes: null, entry: '' } }).alternate).toMatchObject({ status: 'missing', input: { label: 'time to alternate', anchor: 'fe-alternate-time' } })
+  })
+  it('names the alternate fuel for a direct trip-fuel entry', () => {
+    expect(alt({ method: 'direct', alternate: { kg: null, minutes: null, entry: '' } }).alternate).toMatchObject({ status: 'missing', input: { label: 'alternate fuel', anchor: 'fe-alternate-fuel' } })
+  })
+})
+
 describe('buildDecisionViewInput', () => {
   it('uses the trip arrival as the landing point, never the tanks-empty point', () => {
     const { load } = buildDecisionViewInput(context())
@@ -121,6 +143,11 @@ describe('buildDecisionViewInput', () => {
     const block = blocks(applied('takeoff', true, { comparison: comparison('unavailable'), withheld: { rollOnly: true, correction: null, label: 'ground roll correction' } }))
     expect(block.takeoffRoll.status).toBe('missing')
     expect(block.takeoffDistance).toMatchObject({ status: 'ok', distanceM: 480 })
+  })
+  it('withholds a roll left uncorrected by a penalty even beside an insufficient result, naming the aircraft profile', () => {
+    const block = blocks(applied('landing', true, { comparison: comparison('insufficient'), withheld: { rollOnly: true, correction: null, label: 'tailwind correction for the ground roll (aircraft profile)' } }))
+    expect(block.landingRoll).toMatchObject({ status: 'missing', input: { label: 'tailwind correction for the ground roll (aircraft profile)', anchor: 'prep-card-aircraft' } })
+    expect(block.landingDistance.status).toBe('ok')
   })
   it('keeps an insufficient pair visible although the result is partial', () => {
     const block = blocks(applied('takeoff', true, { comparison: comparison('insufficient'), withheld: { rollOnly: false, correction: 'slope', label: 'slope correction' } }))

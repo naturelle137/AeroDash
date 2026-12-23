@@ -18,7 +18,7 @@ test('temperature entry converts and retains units offline', async ({ page, cont
   const weatherShot = info.outputPath('temperature-weather.png')
   await page.screenshot({ path: weatherShot, animations: 'disabled' })
   await info.attach('Weather temperature', { path: weatherShot, contentType: 'image/png' })
-  const performance = page.getByRole('region', { name: 'Performance', exact: true })
+  const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   await performance.getByLabel('Performance temperature unit').selectOption('°F')
   await performance.locator('#performance-temperature').fill('122.1')
   await expect(performance).toContainText('Temperature 122.1 °F')

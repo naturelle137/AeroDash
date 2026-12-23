@@ -6,7 +6,7 @@ test.beforeEach(({ page }) => openAdvancedSections(page))
 
 // Synthetic aerodromes and tables; not published declarations or POH values.
 async function saveRunway(page: Page, icao: string, designator: string, elevation: string, heading: string, tora: string, lda: string) {
-  const runway = page.locator('#prep-card-performance').getByRole('form', { name: 'Manual runway' })
+  const runway = page.getByRole('form', { name: 'Manual runway' })
   const fold = page.locator('details.runway-fold')
   if (!(await fold.evaluate((details: HTMLDetailsElement) => details.open))) await fold.locator('> summary').click()
   await runway.locator('details').evaluateAll((all) => all.forEach((details) => { (details as HTMLDetailsElement).open = true }))
@@ -61,7 +61,7 @@ test('landing is assessed at the destination with arrival mass and its own runwa
   await page.locator('#weather-destination-qnh').fill('1003')
   await page.locator('#weather-destination-temperature').fill('18')
 
-  const performance = page.getByRole('region', { name: 'Performance', exact: true })
+  const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   await page.locator('select').filter({ hasText: 'Unknown or other configuration' }).selectOption('s9')
   for (const operation of ['takeoff', 'landing']) {
     await performance.locator(`#performance-${operation}-headwind`).fill('0')

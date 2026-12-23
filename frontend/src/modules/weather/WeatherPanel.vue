@@ -218,11 +218,13 @@ async function check(): Promise<void> {
           <div class="unit-field"><label class="sr-only" :for="`${idp}-wind-unit`">{{ t('wx.panel.windSpeedUnit') }}</label><select :id="`${idp}-wind-unit`" :value="inputs.wind.unit" @change="inputs.setWindUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
           <div :id="`${idp}-wind-speed-check`" class="entry-check" aria-live="polite"><p v-if="errors.windSpeed" class="field-error">{{ errors.windSpeed }}</p></div><WeatherVerify field="windSpeed" :label="t('wx.vfield.windSpeed')" /><InputHelp :label="infoTerm('windSpeed').label">{{ infoTerm('windSpeed').explanation }}</InputHelp>
         </div>
+        <AdvancedSection :summary="t('wx.panel.gustOptional')" :active="!!inputs.wind.gustSpeed || !!errors.gustSpeed">
         <div class="value-unit">
           <label>{{ t('wx.panel.gustSpeed') }}<input :id="`${idp}-wind-gust`" v-bind="checked(`${idp}-wind-gust`, errors.gustSpeed)" v-model="inputs.wind.gustSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
           <span class="unit-note" data-testid="weather-gust-unit">{{ inputs.wind.unit }}</span>
           <div :id="`${idp}-wind-gust-check`" class="entry-check" aria-live="polite"><p v-if="errors.gustSpeed" class="field-error">{{ errors.gustSpeed }}</p></div><WeatherVerify field="gustSpeed" :label="t('wx.vfield.gustSpeed')" />
         </div>
+        </AdvancedSection>
         <div class="value-unit">
           <label>QNH<input :id="`${idp}-qnh`" v-bind="checked(`${idp}-qnh`, errors.qnh, warnings.qnh)" v-model="inputs.qnh.qnh" type="text" inputmode="decimal" autocomplete="off" /></label>
           <div class="unit-field"><label class="sr-only" :for="`${idp}-qnh-unit`">{{ t('wx.panel.qnhUnit') }}</label><select :id="`${idp}-qnh-unit`" :value="inputs.qnh.qnhUnit" @change="inputs.setQnhUnit(($event.target as HTMLSelectElement).value)"><option v-for="unit in QNH_UNITS" :key="unit" :value="unit">{{ unit }}</option></select></div>
@@ -234,17 +236,19 @@ async function check(): Promise<void> {
       </p>
       <button v-if="clearable" type="button" @click="clearInputs">{{ t('wx.panel.clear') }}</button>
     </fieldset>
-    <form @submit.prevent="check">
-      <div class="help-head">
-        <label :for="`${idp}-icao`">{{ t('wx.icao') }}</label>
-  <InputHelp :label="infoTerm('metar').label">{{ infoTerm('metar').explanation }}</InputHelp>
-      </div>
-      <div class="entry station-row">
-        <input :id="`${idp}-icao`" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading || tafView?.loading" @input="clearReport(); emit('station', icao.trim().toUpperCase())" />
-        <button type="submit" :disabled="loading || !online">{{ t('wx.panel.checkMetar') }}</button>
-        <button type="button" :disabled="tafView?.loading || !online" @click="tafView?.check()">{{ t('wx.checkTaf') }}</button>
-      </div>
-    </form>
+    <AdvancedSection :summary="t('wx.panel.retrieve')" :active="!!icao || !!report || loading">
+      <form @submit.prevent="check">
+        <div class="help-head">
+          <label :for="`${idp}-icao`">{{ t('wx.icao') }}</label>
+          <InputHelp :label="infoTerm('metar').label">{{ infoTerm('metar').explanation }}</InputHelp>
+        </div>
+        <div class="entry station-row">
+          <input :id="`${idp}-icao`" v-model="icao" type="text" maxlength="4" autocomplete="off" :disabled="loading || tafView?.loading" @input="clearReport(); emit('station', icao.trim().toUpperCase())" />
+          <button type="submit" :disabled="loading || !online">{{ t('wx.panel.checkMetar') }}</button>
+          <button type="button" :disabled="tafView?.loading || !online" @click="tafView?.check()">{{ t('wx.checkTaf') }}</button>
+        </div>
+      </form>
+    </AdvancedSection>
     <p role="status">{{ online ? msgText(message) : t('wx.panel.offline') }}</p>
     <div v-if="report">
       <p>{{ t('wx.panel.metarLine', { station: report.station, time: report.time, age: age(report.time) }) }}{{ report.stale ? ' · ' + t('wx.outdated') : '' }}</p>
@@ -291,7 +295,7 @@ form { display: grid; gap: .4rem; }
 .station-row { flex-wrap: wrap; margin-top: .25rem; }
 /* The empty live region stays mounted for announcements without taking a grid gap. */
 p[role="status"]:empty { position: absolute; }
-.station-row input { margin: 0; flex: 0 1 5.5rem; min-width: 4.5rem; }
+.station-row input { margin: 0; flex: 1 1 4.5rem; min-width: 4.5rem; max-width: 8rem; }
 .station-row button { margin: 0; flex: 0 0 auto; padding-inline: .6rem; white-space: nowrap; }
 .taf-applicable { display: grid; gap: .5rem; justify-items: start; }
 .taf-applicable > .advanced-section { justify-self: stretch; }

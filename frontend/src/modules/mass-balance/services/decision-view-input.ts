@@ -1,6 +1,6 @@
 import type { EnvelopePoint } from '@/core/domain/aircraft.types'
 import type { MathCoreResult } from '@/core/domain/mass-balance.math-types'
-import type { Answer, DecisionViewInput, MissingInput, RunwayInput } from '@/core/logic/decision-view'
+import type { Answer, DecisionViewInput, FuelInput, MissingInput, RunwayInput } from '@/core/logic/decision-view'
 import { envelopeLimitsAtMass } from '@/core/logic/mb.envelope'
 import { obstacleClimbInputs, type ObstacleClimbContext, type TakeoffClimbConditions } from '@/modules/performance/services/obstacle-climb'
 import type { CorrectedOperationPresentation } from '@/modules/performance/services/corrected-distances'
@@ -12,6 +12,7 @@ type Point = { readonly massKg: number; readonly armM: number; readonly momentKg
 const MB = 'prep-card-mb'
 const FUEL = 'prep-card-fuel'
 const PERFORMANCE = 'prep-card-performance'
+const AIRCRAFT = 'prep-card-aircraft'
 
 const input = (label: string, anchor: string): MissingInput => ({ label, anchor })
 const gone = (label: string, anchor: string) => ({ status: 'missing' as const, input: input(label, anchor) })
@@ -21,7 +22,19 @@ export interface FuelContext {
   readonly usableKg: number | null
   readonly method: '' | 'direct' | 'duration' | string
   readonly requiredKg: number | null
+  /** Addends of `requiredKg`; the reserve is null without one (direct trip fuel). */
+  readonly tripKg?: number | null
+  readonly reserveKg?: number | null
   readonly reserveMinutes: number | null
+  /** Null without a planned alternate. */
+  readonly alternate?: {
+    readonly missingRunway?: boolean
+    /** Fuel to the alternate; null while it cannot be computed. */
+    readonly kg: number | null
+    readonly minutes: number | null
+    /** Raw entry of the one input that supplies it: time (duration method) or fuel (direct method). */
+    readonly entry: string
+  } | null
   /** Raw entries, to name the one that is still empty. */
   readonly entries: { readonly directTrip: string; readonly consumption: string; readonly trip: string; readonly reserve: string }
   /** The trip-fuel step reported a reason, such as a trip beyond the usable fuel. */
@@ -100,8 +113,8 @@ function burnPathAnswer(ctx: DecisionContext, takeoff: Answer<{ point: Point }>)
 }
 
 /** The single entry that still blocks the fuel comparison, in entry order. */
-function requiredFuelAnswer(fuel: FuelContext): Answer<{ requiredKg: number; reserveMinutes: number | null }> {
-  if (fuel.requiredKg !== null) return { status: 'ok', requiredKg: fuel.requiredKg, reserveMinutes: fuel.reserveMinutes }
+function requiredFuelAnswer(fuel: FuelContext): FuelInput['required'] {
+  if (fuel.requiredKg !== null) return { status: 'ok', requiredKg: fuel.requiredKg, reserveMinutes: fuel.reserveMinutes, tripKg: fuel.tripKg ?? fuel.requiredKg, reserveKg: fuel.reserveKg ?? null }
   if (!fuel.method) return gone('fuel planning method', 'fe-method')
   const empty = fuel.method === 'direct'
     ? [[fuel.entries.directTrip, 'trip fuel', 'fe-direct-trip']]
@@ -110,6 +123,15 @@ function requiredFuelAnswer(fuel: FuelContext): Answer<{ requiredKg: number; res
   if (first) return gone(first[1]!, first[2]!)
   // Entered but rejected, for example a trip beyond the usable fuel.
   return gone(fuel.method === 'direct' ? 'trip fuel' : 'trip duration', fuel.method === 'direct' ? 'fe-direct-trip' : 'fe-trip')
+}
+
+/** The alternate's fuel; its one input is named at the input when it is empty or rejected. */
+function alternateFuelAnswer(fuel: FuelContext): FuelInput['alternate'] {
+  const alternate = fuel.alternate
+  if (!alternate) return null
+  if (alternate.missingRunway) return gone('alternate runway', 'flight-alternate')
+  if (alternate.kg !== null) return { status: 'ok', alternateKg: alternate.kg, minutes: alternate.minutes }
+  return fuel.method === 'direct' ? gone('alternate fuel', 'fe-alternate-fuel') : gone('time to alternate', 'fe-alternate-time')
 }
 
 function operationMissing(run: RunwayContext, operation: Operation): MissingInput {
@@ -136,9 +158,9 @@ function distances(run: RunwayContext, operation: Operation): { roll: Distance; 
   const roll: Distance = { status: 'ok', distanceM: item.finalM.groundRoll }
   const over50: Distance = { status: 'ok', distanceM: item.finalM.distanceOver50ft }
   const held = item.withheld
+  if (held?.rollOnly) return { roll: gone(held.label, AIRCRAFT), over50 }
   // An insufficient pair stays visible: the omitted correction cannot make the shortfall disappear.
   if (!held || item.comparison.status === 'insufficient') return { roll, over50 }
-  if (held.rollOnly) return { roll: gone(held.label, PERFORMANCE), over50 }
   const anchor = held.correction === 'wind' ? `performance-${operation}-headwind` : held.correction === 'slope' ? `performance-${operation}-slope` : PERFORMANCE
   const missing = gone(held.label, anchor)
   return { roll: missing, over50: missing }
@@ -201,6 +223,7 @@ export function buildDecisionViewInput(ctx: DecisionContext): DecisionViewInput 
     fuel: ctx.electric ? null : {
       usable: ctx.fuel.usableKg === null ? gone('fuel on board', ctx.stationAnchor) : { status: 'ok', usableKg: ctx.fuel.usableKg },
       required: requiredFuelAnswer(ctx.fuel),
+      alternate: alternateFuelAnswer(ctx.fuel),
     },
     runways: ctx.runways.map(runwayInput),
   }

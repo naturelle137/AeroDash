@@ -266,13 +266,14 @@ describe('MassBalanceView integration', () => {
     wrapper.unmount()
   })
 
-  it('places the decision view above More tools', async () => {
+  it('ends the main flow with the Summary section holding the decision view, above More tools', async () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)
     const wrapper = mountView()
     await wrapper.vm.$nextTick()
     const html = wrapper.html()
-    expect(html.indexOf('data-testid="decision-view"')).toBeGreaterThan(-1)
+    expect(html.indexOf('data-testid="decision-view"')).toBeGreaterThan(html.indexOf('id="prep-card-performance"'))
+    expect(wrapper.get('#prep-card-summary').find('[data-testid="decision-view"]').exists()).toBe(true)
     expect(html.indexOf('data-testid="decision-view"')).toBeLessThan(html.indexOf('More tools'))
     wrapper.unmount()
   })

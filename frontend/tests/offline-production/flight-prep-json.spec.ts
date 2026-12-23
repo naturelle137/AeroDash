@@ -22,11 +22,11 @@ test('exports current inputs locally online and cached offline', async ({ page, 
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
   const ack = page.getByRole('button', { name: /continue/i })
   if (await ack.isVisible()) await ack.click()
-  const performance = page.getByRole('region', { name: 'Performance', exact: true })
+  const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await performance.getByLabel('Pressure altitude', { exact: true }).fill('1234')
   await performance.getByLabel('Temperature (°C)', { exact: true }).fill('12')
-  const runwayIn = (locale: 'en' | 'de') => performance.getByRole('form', { name: msg(locale, 'apt.title'), exact: true })
+  const runwayIn = (locale: 'en' | 'de') => page.getByRole('form', { name: msg(locale, 'apt.title'), exact: true })
   let runway = runwayIn('en')
   let lang: 'en' | 'de' = 'en'
   await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')

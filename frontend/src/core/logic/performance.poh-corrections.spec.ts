@@ -9,7 +9,7 @@ import { assessCorrectionSources, pohProfileCandidates, profileFacts, type Profi
 import { testPohAircraft } from '../../../tests/fixtures/poh-aircraft'
 
 // Synthetic wiring values; not POH data.
-const rule = (percent: number, reference: string, appliesTo: 'ground-roll' | 'total' = 'ground-roll', perUnits = 1) => ({ percent, perUnits, appliesTo, reference })
+const rule = (percent: number, reference: string, appliesTo: 'ground-roll' | 'total' | 'all' = 'ground-roll', perUnits = 1) => ({ percent, perUnits, appliesTo, reference })
 const phase: PohPhaseCorrections = {
   headwind: rule(-10, 'SYN p.1', 'total', 10),
   tailwind: rule(20, 'SYN p.2', 'total', 5),
@@ -34,7 +34,39 @@ describe('evaluatePohCorrections', () => {
     const r = applied(evaluatePohCorrections('takeoff', phase, ['wind'], cond({ headwindKt: 20 }), base))
     expect(r.distanceOver50ft).toBeCloseTo(700 * 0.8, 9)
     expect(r.groundRoll).toBe(400)
-    expect(r.rollNotCorrectedBy).toEqual(['SYN p.1'])
+    expect(r.rollBenefitIgnored.map((row) => row.reference)).toEqual(['SYN p.1'])
+    expect(r.rollWithheldBy).toEqual([])
+  })
+  it('withholds the roll for a total-distance penalty instead of leaving it uncorrected', () => {
+    const r = applied(evaluatePohCorrections('landing', phase, ['wind'], cond({ headwindKt: -10 }), base))
+    expect(r.rollWithheldBy.map((row) => [row.name, row.reference])).toEqual([['tailwind', 'SYN p.2']])
+    expect(r.rollBenefitIgnored).toEqual([])
+  })
+  it('scales roll and airborne part alike for an all-distances rule', () => {
+    const all = { tailwind: rule(20, 'SYN all', 'all', 5), headwind: rule(-10, 'SYN hw', 'all', 10) }
+    const tail = applied(evaluatePohCorrections('landing', all, ['wind'], cond({ headwindKt: -10 }), base))
+    expect(tail.groundRoll).toBeCloseTo(400 * 1.4, 9)
+    expect(tail.distanceOver50ft).toBeCloseTo(700 * 1.4, 9)
+    expect(tail.rollWithheldBy).toEqual([])
+    const head = applied(evaluatePohCorrections('takeoff', all, ['wind'], cond({ headwindKt: 20 }), base))
+    expect(head.groundRoll).toBeCloseTo(400 * 0.8, 9)
+    expect(head.distanceOver50ft).toBeCloseTo(700 * 0.8, 9)
+    expect(head.rollBenefitIgnored).toEqual([])
+  })
+  it('combines all-distances, ground-roll and total rules without counting any twice', () => {
+    const mixed = { ...phase, tailwind: rule(10, 'SYN all', 'all', 1), uphill: rule(20, 'SYN roll', 'ground-roll', 1) }
+    const r = applied(evaluatePohCorrections('takeoff', mixed, ['wind', 'slope'], cond({ headwindKt: -1, slopePercent: 1 }), base))
+    expect(r.groundRoll).toBeCloseTo(400 * 1.2 * 1.1, 9)
+    expect(r.distanceOver50ft).toBeCloseTo((400 * 1.2 * 1.1) + 300 * 1.1, 9)
+  })
+  it('ignores a favourable slope total-distance rule for the roll and withholds an adverse one', () => {
+    const total = { uphill: rule(10, 'SYN up', 'total', 1), downhill: rule(-5, 'SYN down', 'total', 1) }
+    const take = applied(evaluatePohCorrections('takeoff', total, ['slope'], cond({ slopePercent: -1 }), base))
+    expect(take.rollBenefitIgnored.map((row) => row.name)).toEqual(['downhill slope'])
+    const adverse = applied(evaluatePohCorrections('takeoff', total, ['slope'], cond({ slopePercent: 1 }), base))
+    expect(adverse.rollWithheldBy.map((row) => row.name)).toEqual(['uphill slope'])
+    const landing = applied(evaluatePohCorrections('landing', total, ['slope'], cond({ slopePercent: 1 }), base))
+    expect(landing.rollWithheldBy.map((row) => row.name)).toEqual(['uphill slope'])
   })
   it('applies tailwind percent per 5 kt', () => {
     const r = applied(evaluatePohCorrections('landing', phase, ['wind'], cond({ headwindKt: -10 }), base))
@@ -161,6 +193,12 @@ describe('schema', () => {
     ['surface per not 1', { takeoff: { surfaces: [{ ...rule(1, 'x', 'ground-roll', 2), condition: 'dry' }] } }],
     ['unknown phase', { cruise: {} }],
   ])('rejects %s', (_, value) => { expect(PerformanceCorrectionsSchema.safeParse(value).success).toBe(false) })
+  it('accepts the all-distances target and round-trips it through the profile schema', () => {
+    const all = { takeoff: { tailwind: rule(10, 'x', 'all', 2) }, landing: { surfaces: [{ ...rule(5, 'y', 'all'), condition: 'dry' as const }] } }
+    expect(PerformanceCorrectionsSchema.safeParse(all).success).toBe(true)
+    const profileWithAll = AircraftProfileSchema.parse({ ...testPohAircraft(), schemaVersion: 4, performanceCorrections: all })
+    expect(AircraftProfileSchema.parse(JSON.parse(JSON.stringify(profileWithAll))).performanceCorrections).toEqual(all)
+  })
   it('round-trips through the profile schema and a v3 profile without corrections stays valid', () => {
     const withC = AircraftProfileSchema.parse({ ...testPohAircraft(), schemaVersion: 4, performanceCorrections: ok })
     expect(AircraftProfileSchema.parse(JSON.parse(JSON.stringify(withC))).performanceCorrections).toEqual(ok)

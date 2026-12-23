@@ -99,9 +99,9 @@ describe('Performance in German', () => {
 
   it('words mass sources in the chosen language', () => {
     const input = { hasAircraft: false, uiState: 'UNCONFIGURED', lastResult: null, hasErrorNotification: false, electric: false, arrival: null, fuelReason: null } as never
-    expect(flightPrepMassSources(input).takeoff).toEqual({ status: 'unavailable', reason: 'Select an aircraft in section 01.' })
+    expect(flightPrepMassSources(input).takeoff).toEqual({ status: 'unavailable', reason: 'Select an aircraft in the Aircraft section.' })
     setLocale('de')
-    expect(flightPrepMassSources(input).takeoff).toEqual({ status: 'unavailable', reason: 'Im Abschnitt 01 ein Flugzeug wählen.' })
+    expect(flightPrepMassSources(input).takeoff).toEqual({ status: 'unavailable', reason: 'Im Abschnitt Flugzeug ein Flugzeug wählen.' })
     expect(massSourceFromText('', 'x')).toEqual({ status: 'unavailable', reason: 'Eine Masse in kg eingeben.' })
   })
 })

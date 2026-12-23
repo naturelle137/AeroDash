@@ -310,20 +310,25 @@ function shortCardTitle(id: string): string {
     case 'mb': return t('mb.card.short.mb')
     case 'fuel': return isElectric.value ? t('mb.card.short.energy') : t('mb.card.short.fuel')
     case 'weather': return t('mb.card.short.weather')
+    case 'summary': return t('mb.card.short.summary')
     default: return t('mb.card.short.performance')
   }
 }
 
 const CARD_ORDER = computed<readonly CardMeta[]>(() => [
-  { id: 'flight', badge: '00', title: t('mb.card.flight') },
-  { id: 'aircraft', badge: '01', title: t('mb.card.aircraft') },
-  { id: 'mb', badge: '02', title: t('mb.card.mb') },
-  { id: 'fuel', badge: '03', title: energySectionTitle.value },
-  { id: 'weather', badge: '04', title: t('mb.card.weather') },
-  { id: 'performance', badge: '05', title: t('mb.card.performance') },
+  { id: 'flight', badge: '01', title: t('mb.card.flight') },
+  { id: 'aircraft', badge: '02', title: t('mb.card.aircraft') },
+  { id: 'mb', badge: '03', title: t('mb.card.mb') },
+  { id: 'fuel', badge: '04', title: energySectionTitle.value },
+  { id: 'weather', badge: '05', title: t('mb.card.weather') },
+  { id: 'performance', badge: '06', title: t('mb.card.performance') },
+  { id: 'summary', badge: '07', title: t('mb.card.summary') },
   // `title` follows the electric/combustion discriminator so the sticky
   // strip chip reads "Energy & Endurance" on a Velis Electro profile.
 ])
+
+/** Section links in the pilot's order; the sticky strip and the link row share it. */
+const sectionLinks = computed(() => CARD_ORDER.value.filter(card => card.id !== 'summary' || store.aircraft).map(card => ({ id: `prep-card-${card.id}`, label: card.title })))
 
 /** Strip height in px — kept in sync with --prep-sticky-h (2.75rem @16px). */
 const STRIP_HEIGHT_PX = 44
@@ -774,6 +779,7 @@ const decisionBlocks = computed(() => {
   const fuelOk = fuelPlanning.fuel.value
   const direct = fuelPlanning.directTripFuelKg.value
   const reserveMinutes = Number.parseFloat(fuelPlanning.reserve.value.replace(',', '.'))
+  const alternateFuel = fuelPlanning.alternateFuel({ minutes: flightPlan.alternateMinutes, fuel: flightPlan.alternateFuel, unit: flightPlan.alternateFuelUnit })
   const declared = runwayStore.current?.record.runway
   const runwayLabel = presentation.runway.status === 'declared' ? presentation.runway.label : null
   const destination = step.destinationLeg.value
@@ -838,7 +844,12 @@ const decisionBlocks = computed(() => {
       usableKg: fuelOk.ok ? fuelOk.usableFuelKg : null,
       method: fuelPlanning.method.value ?? '',
       requiredKg: plan ? plan.requiredFuelKg : direct,
+      tripKg: plan ? plan.tripFuelKg : direct,
+      reserveKg: plan ? plan.reserveFuelKg : null,
       reserveMinutes: plan && Number.isFinite(reserveMinutes) ? reserveMinutes : null,
+      alternate: flightPlan.alternateRef
+        ? { ...(alternateFuel ? { kg: alternateFuel.kg, minutes: alternateFuel.minutes } : { kg: null, minutes: null }), missingRunway: flightPlan.alternateMissing, entry: fuelPlanning.method.value === 'direct' ? flightPlan.alternateFuel : flightPlan.alternateMinutes }
+        : null,
       entries,
       arrivalOk: !!arrival?.ok,
       arrivalCgReason: fuelPlanning.arrivalCg.value && !fuelPlanning.arrivalCg.value.ok ? fuelPlanning.arrivalCg.value.reason : null,
@@ -1542,8 +1553,6 @@ function onStartDemo(): void {
       </span>
     </div>
 
-    <DecisionView v-if="store.aircraft" :blocks="decisionBlocks" />
-
     <FlightPlansPanel
       v-if="plansAvailable && workspaces.active && !store.isDemoActive"
       :workspace-id="workspaces.active.id"
@@ -1581,9 +1590,13 @@ function onStartDemo(): void {
       </button>
     </div>
 
+    <nav class="prep-nav" :aria-label="t('mb.nav.label')">
+      <a v-for="link in sectionLinks" :key="link.id" :href="`#${link.id}`">{{ link.label }}</a>
+    </nav>
+
     <section id="prep-card-flight" class="prep-card" aria-labelledby="prep-flight-title">
       <div class="prep-card__header">
-        <span class="prep-card__badge">00</span>
+        <span class="prep-card__badge">01</span>
         <h2 id="prep-flight-title" class="prep-card__title">{{ t('mb.card.flight') }}</h2>
       </div>
       <FlightSection />
@@ -1596,7 +1609,7 @@ function onStartDemo(): void {
       :aria-label="t('mb.aircraft.label')"
     >
       <div class="prep-card__header">
-        <span class="prep-card__badge">01</span>
+        <span class="prep-card__badge">02</span>
         <h2 class="prep-card__title">{{ t('mb.card.aircraft') }}</h2>
         <span v-if="aircraftLabel" class="aircraft-label">{{ aircraftLabel }}</span>
       </div>
@@ -1769,7 +1782,7 @@ function onStartDemo(): void {
       :aria-label="t('mb.card.mbRegion')"
     >
       <div class="prep-card__header">
-        <span class="prep-card__badge">02</span>
+        <span class="prep-card__badge">03</span>
         <h2 class="prep-card__title">{{ t('mb.card.mb') }}</h2>
         <span v-if="viewModel.mbLocked" class="locked-badge" :aria-label="t('mb.locked.label')">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -1927,7 +1940,7 @@ function onStartDemo(): void {
       :aria-label="energySectionTitle"
     >
       <div class="prep-card__header">
-        <span class="prep-card__badge">03</span>
+        <span class="prep-card__badge">04</span>
         <h2 class="prep-card__title">{{ energySectionTitle }}</h2>
       </div>
       <ElectricEnergyCard v-if="isElectric" :planning="electricPlanning" />
@@ -1936,7 +1949,7 @@ function onStartDemo(): void {
 
     <section id="prep-card-weather" class="prep-card" aria-labelledby="prep-weather-title">
       <div class="prep-card__header">
-        <span class="prep-card__badge">04</span>
+        <span class="prep-card__badge">05</span>
         <h2 id="prep-weather-title" class="prep-card__title">{{ t('mb.card.weather') }}</h2>
       </div>
       <section v-if="flightPlan.departure && (!flightPlan.local || flightPlan.alternate)" class="leg-heading" data-testid="conditions-departure">
@@ -1956,11 +1969,19 @@ function onStartDemo(): void {
     <!-- ═══ Performance ═══════════════════════════════════════════════════ -->
     <section id="prep-card-performance" class="prep-card" aria-labelledby="prep-performance-title">
       <div class="prep-card__header">
-        <span class="prep-card__badge">05</span>
+        <span class="prep-card__badge">06</span>
         <h2 id="prep-performance-title" class="prep-card__title">{{ t('mb.card.performance') }}</h2>
       </div>
       <p v-if="unavailableAssessments.includes('Wind limits')" data-testid="wind-limits-unavailable">{{ t('mb.performance.windLimitsUnavailable') }}</p>
       <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event" />
+    </section>
+
+    <section v-if="store.aircraft" id="prep-card-summary" class="prep-card" aria-labelledby="prep-summary-title">
+      <div class="prep-card__header">
+        <span class="prep-card__badge">07</span>
+        <h2 id="prep-summary-title" class="prep-card__title">{{ t('mb.card.summary') }}</h2>
+      </div>
+      <DecisionView :blocks="decisionBlocks" />
     </section>
 
     <!-- One closed area for trainer and rarely used tools; opens itself while a tool holds an entry or a notice. -->
@@ -2315,6 +2336,8 @@ function onStartDemo(): void {
   flex-wrap: wrap;
 }
 
+.prep-nav { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 0 var(--space-4); }
+.prep-nav a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--color-primary); text-decoration: underline; }
 .leg-heading h3, .leg-conditions h3 { margin: 0 0 .5rem; }
 .leg-conditions { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--color-border); display: grid; gap: .75rem; }
 .prep-card__badge {

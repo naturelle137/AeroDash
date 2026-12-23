@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
+import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
+import { hasManualRunwayDraftContent } from '@/core/logic/manual-runway'
 import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { surfaceTypeLabel, conditionLabel } from '@/modules/performance/services/correction-source-messages'
@@ -11,6 +14,8 @@ const { t, n } = useI18n()
 const plan = useFlightPlanStore()
 const runways = useManualRunwayStore()
 if (!runways.loaded) runways.load()
+// Open while the form holds an entry that is not saved yet or an error; saved runways are read from the selectors above and stay out of the way.
+const runwayActive = computed(() => !!runways.storageError || runways.recentError || (hasManualRunwayDraftContent(runways.draft) && !runways.current))
 
 const optionLabel = (record: ManualRunwayRecord) => `${aerodromeLabel(record)}${record.runway.airportName && record.runway.airportName !== record.runway.aerodrome ? ` (${record.runway.airportName})` : ''}`
 const keyOf = (record: ManualRunwayRecord | null) => record ? libraryKey(record.runway) : ''
@@ -57,7 +62,7 @@ const declared = (record: ManualRunwayRecord) => {
     </label>
     <label class="check"><input id="flight-local" v-model="plan.local" type="checkbox" /> {{ t('fpx.flight.local') }}</label>
     <p v-if="!plan.library.length" class="hint" data-testid="flight-library-empty">
-      {{ t('fpx.flight.libraryEmptyBefore') }} <a href="#prep-card-performance">{{ t('perf.manualRunway') }}</a> {{ t('fpx.flight.libraryEmptyAfter') }}
+      {{ t('fpx.flight.libraryEmpty') }}
     </p>
     <div class="legs">
       <section v-for="item in legs" :key="item.leg" class="leg" :aria-label="item.title" :data-testid="`flight-leg-${item.leg}`">
@@ -78,6 +83,9 @@ const declared = (record: ManualRunwayRecord) => {
         </template>
       </section>
     </div>
+    <AdvancedSection v-if="runways.loaded" class="runway-fold" :summary="t('perf.manualRunway')" stack :active="runwayActive" :start-open="!plan.library.length">
+      <ManualRunwayPanel compact />
+    </AdvancedSection>
     <p class="hint">{{ t('fpx.flight.hint') }}</p>
   </div>
 </template>
@@ -97,6 +105,7 @@ dt { font-weight: 600; }
 dd { margin: 0; overflow-wrap: anywhere; }
 .missing { padding-left: .5rem; border-left: 4px solid var(--color-warning, #ba7b24); }
 .declared, .hint { color: var(--color-text-secondary, inherit); }
-a { color: var(--color-primary); text-decoration: underline; display: inline-flex; align-items: center; min-height: 44px; }
+/* The fold already frames the form; a second border and padding would squeeze it on narrow screens. */
+.runway-fold :deep(.manual-runway) { padding: 0; border: 0; }
 [role="alert"] { padding: .75rem; border-left: 4px solid var(--color-warning, #ba7b24); }
 </style>

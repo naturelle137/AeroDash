@@ -82,7 +82,7 @@ test('wind verification survives gust edits and calm is marked in briefing outpu
   await gate.getByRole('button', { name: 'Cancel' }).click()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Clear weather inputs' }).click()
-  const runway = page.getByRole('region', { name: 'Performance', exact: true }).getByRole('form', { name: 'Manual runway', exact: true })
+  const runway = page.getByRole('form', { name: 'Manual runway', exact: true })
   await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDDF')
   await runway.getByLabel('Runway designator', { exact: true }).fill('18')
   await runway.getByLabel('TORA — takeoff run available', { exact: true }).fill('1000')

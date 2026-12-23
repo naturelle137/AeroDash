@@ -11,8 +11,8 @@ import { evaluateVerificationFreshness } from './profile-verification'
  * AeroDash supplies no values: a rule exists only where the pilot entered it, and an
  * absent rule is never read as "no correction".
  *
- * Each rule is a percentage of the ground roll or of the total distance per unit of its
- * condition. Rules acting on the same distance combine multiplicatively; the POH order is
+ * Each rule is a percentage of the ground roll, of the total distance or of all distances per
+ * unit of its condition. Rules acting on the same distance combine multiplicatively; the POH order is
  * not modelled and the result says so.
  *
  * @see docs/architecture/performance-correction-sources.md
@@ -76,6 +76,8 @@ export type PohConditions = {
 export type PohApplied = {
   readonly kind: PohCorrectionKind
   readonly label: string
+  /** The rule's plain name without the entered value, for messages about it. */
+  readonly name: string
   readonly factor: number
   readonly appliesTo: AircraftProfileCorrectionRule['appliesTo']
   readonly reference: string
@@ -93,17 +95,20 @@ export type PohEvaluation =
     readonly missing: readonly PohMissing[]
     /** Favourable conditions without a rule; deliberately not credited. */
     readonly notCredited: readonly ('headwind' | 'favourable-slope')[]
-    /** A total-distance rule gives no ground-roll value; the roll is not corrected by these references. */
-    readonly rollNotCorrectedBy: readonly string[]
+    /** Total-distance penalties: they give no ground-roll value, so the roll is withheld, never shown uncorrected. */
+    readonly rollWithheldBy: readonly PohApplied[]
+    /** Total-distance benefits: the roll stays uncorrected, which is conservative, and is not withheld. */
+    readonly rollBenefitIgnored: readonly PohApplied[]
   }
   | { readonly status: 'invalid'; readonly reason: string }
 
 const factorOf = (rule: AircraftProfileCorrectionRule, units: number) => 1 + (rule.percent / 100) * (units / rule.perUnits)
 
 /**
- * Apply the entered rules of the kinds in `kinds` to the raw distances. Surface and slope rules
- * stated on the ground roll change only the roll; the airborne part stays as tabulated.
- * A rule on the total distance scales the total only.
+ * Apply the entered rules of the kinds in `kinds` to the raw distances. Rules stated on the
+ * ground roll change only the roll; the airborne part stays as tabulated. A rule on all distances
+ * scales roll and airborne part alike. A rule on the total distance scales the total only; it says
+ * nothing about the roll, so a penalty of that kind withholds the roll and a benefit leaves it as is.
  */
 export function evaluatePohCorrections(
   operation: PohOperation,
@@ -115,22 +120,22 @@ export function evaluatePohCorrections(
   const applied: PohApplied[] = []
   const missing: PohMissing[] = []
   const notCredited: ('headwind' | 'favourable-slope')[] = []
-  const take = (kind: PohCorrectionKind, label: string, rule: AircraftProfileCorrectionRule, units: number) => {
-    applied.push({ kind, label, factor: factorOf(rule, units), appliesTo: rule.appliesTo, reference: rule.reference.trim() })
+  const take = (kind: PohCorrectionKind, label: string, name: string, rule: AircraftProfileCorrectionRule, units: number) => {
+    applied.push({ kind, label, name, factor: factorOf(rule, units), appliesTo: rule.appliesTo, reference: rule.reference.trim() })
   }
 
   if (kinds.includes('wind') && conditions.headwindKt !== 0) {
     const headwind = conditions.headwindKt > 0
     const rule = headwind ? phase.headwind : phase.tailwind
     const magnitude = Math.abs(conditions.headwindKt)
-    if (rule) take('wind', `${headwind ? 'Headwind' : 'Tailwind'} ${magnitude} kt`, rule, magnitude)
+    if (rule) take('wind', `${headwind ? 'Headwind' : 'Tailwind'} ${magnitude} kt`, headwind ? 'headwind' : 'tailwind', rule, magnitude)
     else if (headwind) notCredited.push('headwind')
     else missing.push({ kind: 'wind', reason: 'The POH corrections state no tailwind rule.' })
   }
 
   if (kinds.includes('surface')) {
     const rule = phase.surfaces?.find((row) => row.condition === conditions.surfaceCondition)
-    if (rule) take('surface', `Surface ${conditions.surfaceCondition}`, rule, 1)
+    if (rule) take('surface', `Surface ${conditions.surfaceCondition}`, `surface (${conditions.surfaceCondition})`, rule, 1)
     // Dry paved is the plain baseline: no rule is a conservative absence, not a gap.
     else if (!(conditions.surfaceType === 'paved' && conditions.surfaceCondition === 'dry')) {
       missing.push({ kind: 'surface', reason: `The POH corrections state no rule for the runway condition ${conditions.surfaceCondition}.` })
@@ -143,25 +148,27 @@ export function evaluatePohCorrections(
     const magnitude = Math.abs(conditions.slopePercent)
     // Uphill shortens a landing and downhill shortens a take-off; the other direction is adverse.
     const favourable = operation === 'takeoff' ? !uphill : uphill
-    if (rule) take('slope', `${uphill ? 'Uphill' : 'Downhill'} slope ${magnitude} %`, rule, magnitude)
+    if (rule) take('slope', `${uphill ? 'Uphill' : 'Downhill'} slope ${magnitude} %`, `${uphill ? 'uphill' : 'downhill'} slope`, rule, magnitude)
     else if (favourable) notCredited.push('favourable-slope')
     else missing.push({ kind: 'slope', reason: `The POH corrections state no ${uphill ? 'uphill' : 'downhill'} slope rule.` })
   }
 
   const product = (rows: readonly PohApplied[]) => rows.reduce((acc, row) => acc * row.factor, 1)
-  const rollFactor = product(applied.filter((row) => row.appliesTo === 'ground-roll'))
+  const rollOnlyFactor = product(applied.filter((row) => row.appliesTo === 'ground-roll'))
+  const allFactor = product(applied.filter((row) => row.appliesTo === 'all'))
   const totalRules = applied.filter((row) => row.appliesTo === 'total')
   const totalFactor = product(totalRules)
   if (applied.some((row) => !(row.factor > 0) || !Number.isFinite(row.factor))) {
     return { status: 'invalid', reason: 'A POH correction reduces the distance to zero or below for the entered condition.' }
   }
-  const groundRoll = base.groundRoll * rollFactor
-  const distanceOver50ft = (base.distanceOver50ft - base.groundRoll + groundRoll) * totalFactor
+  const groundRoll = base.groundRoll * rollOnlyFactor * allFactor
+  const distanceOver50ft = (groundRoll + (base.distanceOver50ft - base.groundRoll) * allFactor) * totalFactor
   if (!Number.isFinite(groundRoll) || !Number.isFinite(distanceOver50ft) || groundRoll <= 0 || distanceOver50ft <= 0) {
     return { status: 'invalid', reason: 'The POH corrections produce an invalid distance.' }
   }
   return {
     status: 'applied', groundRoll, distanceOver50ft, applied, missing, notCredited,
-    rollNotCorrectedBy: [...new Set(totalRules.map((row) => row.reference))],
+    rollWithheldBy: totalRules.filter((row) => row.factor > 1),
+    rollBenefitIgnored: totalRules.filter((row) => row.factor < 1),
   }
 }

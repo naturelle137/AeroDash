@@ -519,3 +519,9 @@ Where a certification category states a maximum landing mass, the system shall c
 The Flight Preparation view shall hold the JSON preparation export, handover file export and import, instructor counter-sign, instructor notes, forecast retrieval, the QNH source and validity record and the per-flight manual correction source fields in one closed More tools area after the main sections.
 
 **Status:** Implemented. The area opens itself while a tool holds an entry or a handover notice, so a value that feeds a result is never hidden. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/more-tools.feature`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
+
+### REQ-UI-087: Pilot order of Flight Prep
+
+The Flight Preparation view shall order its sections Flight, Aircraft, Load, Fuel, Conditions, Takeoff & landing, Summary, with a link to each, and shall show at most 25 inputs in the main flow of a cross-country flight with a saved aircraft and saved aerodromes while More tools is closed.
+
+**Status:** Implemented. Tests: `frontend/tests/offline-production/flight-prep-order.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts`.
