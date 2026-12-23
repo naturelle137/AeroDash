@@ -1,64 +1,61 @@
 <template>
   <div class="perf-section">
     <p class="section-intro">
-      Enter the performance tables of your aircraft's POH/AFM. AeroDash supplies no values: copy
-      each table exactly as printed, declare its units, and compare the rendered table with the manual.
-      This step is optional; without tables, Flight Prep cannot calculate distances, and without the climb table it cannot estimate the height at obstacles.
-      Editing a verified profile returns it to Draft; verify it again with your initials and POH revision.
+      {{ t('tbl.perf.intro') }}
     </p>
 
     <details v-for="p in PERFORMANCE_PHASES" :key="p.phase" class="perf-table" :open="openPhases[p.phase]" @toggle="openPhases[p.phase] = ($event.target as HTMLDetailsElement).open">
       <summary :data-testid="`perf-${p.short}-summary`">
-        <span class="perf-title">{{ p.label }}</span>
+        <span class="perf-title">{{ t(PHASE_KEYS[p.phase]) }}</span>
         <span class="perf-status" :class="`perf-status--${evaluation.byPhase[p.phase].status}`">{{ statusText(p.phase) }}</span>
       </summary>
 
       <div class="unit-grid">
         <label v-for="u in UNIT_FIELDS" :key="u.key" class="field">
-          <span>{{ u.label }} unit</span>
-          <select :aria-label="`${p.short} ${u.label.toLowerCase()} unit`" :value="modelValue[p.phase].units[u.key]"
+          <span>{{ t(u.label) }}</span>
+          <select :aria-label="t('tbl.perf.unitAria', { short: p.short, name: t(u.name) })" :value="modelValue[p.phase].units[u.key]"
             @change="setUnit(p.phase, u.key, ($event.target as HTMLSelectElement).value)">
             <option v-for="o in u.options" :key="o" :value="o">{{ o }}</option>
           </select>
         </label>
       </div>
       <label class="field">
-        <span>Source reference (POH revision, section/page, conditions)</span>
-        <input type="text" maxlength="500" :aria-label="`${p.short} source reference`" :value="modelValue[p.phase].sourceReference"
+        <span>{{ t('tbl.sourceReference') }}</span>
+        <input type="text" maxlength="500" :aria-label="t('tbl.perf.sourceAria', { short: p.short })" :value="modelValue[p.phase].sourceReference"
           @input="patch(p.phase, { sourceReference: ($event.target as HTMLInputElement).value })" />
       </label>
       <label class="check">
-        <input type="checkbox" :aria-label="`${p.short} extrapolation prohibited`" :checked="modelValue[p.phase].extrapolationProhibited"
+        <input type="checkbox" :aria-label="t('tbl.perf.extrapolationAria', { short: p.short })" :checked="modelValue[p.phase].extrapolationProhibited"
           @change="patch(p.phase, { extrapolationProhibited: ($event.target as HTMLInputElement).checked })" />
-        <span>The POH prohibits extrapolating beyond this table</span>
+        <span>{{ t('tbl.perf.extrapolation') }}</span>
       </label>
 
       <fieldset v-for="axis in AXES" :key="axis.key" class="axis">
-        <legend>{{ axis.label }} ({{ unitOf(p.phase, axis.unit) }})</legend>
+        <legend>{{ t(axis.label) }} ({{ unitOf(p.phase, axis.unit) }})</legend>
         <div class="axis-values">
           <span v-for="(value, i) in modelValue[p.phase][axis.key]" :key="i" class="axis-item">
-            <input type="text" inputmode="decimal" autocomplete="off" :aria-label="`${p.short} ${axis.name} ${i + 1}`" :value="value"
+            <input type="text" inputmode="decimal" autocomplete="off" :aria-label="t('tbl.perf.axisAria', { short: p.short, name: t(axis.name), n: i + 1 })" :value="value"
               @input="setAxis(p.phase, axis.key, i, ($event.target as HTMLInputElement).value)" />
-            <button type="button" class="btn-small" :aria-label="`Remove ${p.short} ${axis.name} ${i + 1}`" @click="removeAxis(p.phase, axis.key, i)">✕</button>
+            <button type="button" class="btn-small" :aria-label="t('tbl.perf.removeAxis', { short: p.short, name: t(axis.name), n: i + 1 })" @click="removeAxis(p.phase, axis.key, i)">✕</button>
           </span>
-          <button type="button" class="btn-small btn-add" @click="addAxis(p.phase, axis.key)">+ Add {{ axis.name }}</button>
+          <button type="button" class="btn-small btn-add" @click="addAxis(p.phase, axis.key)">{{ t('tbl.axis.add', { name: t(axis.name) }) }}</button>
         </div>
       </fieldset>
 
       <section v-for="(mass, mi) in modelValue[p.phase].masses" :key="mi" class="mass-block"
-        :aria-label="`${p.short} distances for mass ${mi + 1}`">
-        <h4>Distances ({{ unitOf(p.phase, 'distance') }}) at mass {{ mass || '…' }} {{ unitOf(p.phase, 'mass') }}</h4>
-        <div class="grid-scroll" tabindex="0" :aria-label="`${p.short} mass ${mi + 1} grid`">
+        :aria-label="t('tbl.perf.massBlockAria', { short: p.short, n: mi + 1 })">
+        <h4>{{ t('tbl.perf.massHeading', { distance: unitOf(p.phase, 'distance'), mass: mass || '…', unit: unitOf(p.phase, 'mass') }) }}</h4>
+        <div class="grid-scroll" tabindex="0" :aria-label="t('tbl.perf.gridAria', { short: p.short, n: mi + 1 })">
           <table>
             <thead><tr>
-              <th scope="col">PA {{ unitOf(p.phase, 'pressureAltitude') }} \ Temp {{ unitOf(p.phase, 'temperature') }}</th>
+              <th scope="col">{{ t('tbl.grid.corner', { pa: unitOf(p.phase, 'pressureAltitude'), temp: unitOf(p.phase, 'temperature') }) }}</th>
               <th v-for="(t, ti) in modelValue[p.phase].temperatures" :key="ti" scope="col">{{ t || '…' }}</th>
             </tr></thead>
             <tbody><tr v-for="(a, ai) in modelValue[p.phase].altitudes" :key="ai">
               <th scope="row">{{ a || '…' }}</th>
               <td v-for="(_t, ti) in modelValue[p.phase].temperatures" :key="ti">
                 <input type="text" inputmode="decimal" autocomplete="off"
-                  :aria-label="`${p.short} mass ${mi + 1} distance, altitude ${ai + 1}, temperature ${ti + 1}`"
+                  :aria-label="t('tbl.perf.cellAria', { short: p.short, n: mi + 1, a: ai + 1, t: ti + 1 })"
                   :value="modelValue[p.phase].cells[mi]?.[ai]?.[ti] ?? ''"
                   @input="setCell(p.phase, mi, ai, ti, ($event.target as HTMLInputElement).value)" />
               </td>
@@ -66,35 +63,35 @@
           </table>
         </div>
         <details class="paste">
-          <summary>Paste mass {{ mi + 1 }} grid from a spreadsheet</summary>
-          <p class="hint">First row: temperatures. First column: pressure altitudes. Tab, semicolon or comma separated.</p>
-          <textarea rows="5" :aria-label="`${p.short} mass ${mi + 1} paste`" v-model="pasteText[`${p.phase}:${mi}`]" />
-          <button type="button" class="btn-small" @click="applyPaste(p.phase, mi)">Apply pasted grid</button>
+          <summary>{{ t('tbl.paste.summaryMass', { n: mi + 1 }) }}</summary>
+          <p class="hint">{{ t('tbl.paste.hint') }}</p>
+          <textarea rows="5" :aria-label="t('tbl.perf.pasteAria', { short: p.short, n: mi + 1 })" v-model="pasteText[`${p.phase}:${mi}`]" />
+          <button type="button" class="btn-small" @click="applyPaste(p.phase, mi)">{{ t('tbl.paste.apply') }}</button>
           <p v-if="pasteError[`${p.phase}:${mi}`]" class="field-error" role="alert">{{ pasteError[`${p.phase}:${mi}`] }}</p>
         </details>
       </section>
 
       <div v-if="evaluation.byPhase[p.phase].status === 'invalid'" class="field-error" role="alert">
-        <p>This table is incomplete and cannot be saved:</p>
+        <p>{{ t('tbl.perf.incomplete') }}</p>
         <ul><li v-for="e in invalidErrors(p.phase)" :key="e">{{ e }}</li></ul>
       </div>
       <div v-if="warnings(p.phase).length" class="perf-warning" role="status">
-        <p>Check against the POH (does not block saving):</p>
+        <p>{{ t('tbl.checkPoh') }}</p>
         <ul><li v-for="w in warnings(p.phase)" :key="w">{{ w }}</li></ul>
       </div>
 
       <div v-if="okTable(p.phase)" class="readback" :data-testid="`perf-${p.short}-readback`">
-        <h4>Table as it will be saved — compare with the POH</h4>
-        <div v-for="m in readback(p.phase)" :key="m.mass" class="grid-scroll" tabindex="0" :aria-label="`${p.short} readback mass ${m.mass}`">
+        <h4>{{ t('tbl.readback.title') }}</h4>
+        <div v-for="m in readback(p.phase)" :key="m.mass" class="grid-scroll" tabindex="0" :aria-label="t('tbl.perf.readbackAria', { short: p.short, mass: num(m.mass) })">
           <table>
-            <caption>Mass {{ m.mass }} {{ unitOf(p.phase, 'mass') }} — distance in {{ unitOf(p.phase, 'distance') }}</caption>
-            <thead><tr><th scope="col">PA {{ unitOf(p.phase, 'pressureAltitude') }}</th><th v-for="t in m.temperatures" :key="t" scope="col">{{ t }} {{ unitOf(p.phase, 'temperature') }}</th></tr></thead>
-            <tbody><tr v-for="row in m.rows" :key="row.altitude"><th scope="row">{{ row.altitude }}</th><td v-for="(d, i) in row.distances" :key="i">{{ d }}</td></tr></tbody>
+            <caption>{{ t('tbl.perf.caption', { mass: num(m.mass), unit: unitOf(p.phase, 'mass'), distance: unitOf(p.phase, 'distance') }) }}</caption>
+            <thead><tr><th scope="col">{{ t('tbl.grid.cornerReadback', { pa: unitOf(p.phase, 'pressureAltitude') }) }}</th><th v-for="temp in m.temperatures" :key="temp" scope="col">{{ num(temp) }} {{ unitOf(p.phase, 'temperature') }}</th></tr></thead>
+            <tbody><tr v-for="row in m.rows" :key="row.altitude"><th scope="row">{{ num(row.altitude) }}</th><td v-for="(d, i) in row.distances" :key="i">{{ num(d) }}</td></tr></tbody>
           </table>
         </div>
       </div>
 
-      <button v-if="!isGridDraftEmpty(modelValue[p.phase])" type="button" class="btn-small" @click="clearTable(p.phase)">Clear {{ p.short }} table</button>
+      <button v-if="!isGridDraftEmpty(modelValue[p.phase])" type="button" class="btn-small" @click="clearTable(p.phase)">{{ t('tbl.perf.clear', { short: p.short }) }}</button>
     </details>
 
     <ClimbTableSection :model-value="climb" :start-open="climbStartOpen" @update:model-value="emit('update:climb', $event)" />
@@ -104,6 +101,8 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
 import ClimbTableSection from './ClimbTableSection.vue'
+import { useI18n } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 import type { ClimbDraft } from '../services/climb-table-entry'
 import {
   PERFORMANCE_PHASES, applyPastedGrid, emptyGridDraft, evaluateDrafts, isGridDraftEmpty, parsePastedGrid, resizeGrid,
@@ -114,16 +113,25 @@ const props = defineProps<{ modelValue: PerformanceDrafts; climb: ClimbDraft; cl
 const emit = defineEmits<{ (e: 'update:modelValue', value: PerformanceDrafts): void; (e: 'update:climb', value: ClimbDraft): void }>()
 
 type AxisKey = 'masses' | 'altitudes' | 'temperatures'
-const UNIT_FIELDS: readonly { key: keyof PerformanceUnits; label: string; options: readonly string[] }[] = [
-  { key: 'mass', label: 'Mass', options: ['kg', 'lb'] },
-  { key: 'pressureAltitude', label: 'Pressure altitude', options: ['ft', 'm'] },
-  { key: 'temperature', label: 'Temperature', options: ['°C', '°F'] },
-  { key: 'distance', label: 'Distance', options: ['m', 'ft'] },
+const { t, n } = useI18n()
+// Whole numbers stay whole; fractions keep their digits, with the decimal comma in German.
+const num = (value: number | string): string => (typeof value === 'number' ? n(value, { maximumFractionDigits: 8 }) : value)
+const PHASE_KEYS: Record<PerformancePhase, MessageKey> = {
+  TakeoffRoll: 'tbl.phase.TakeoffRoll',
+  TakeoffDistance50ft: 'tbl.phase.TakeoffDistance50ft',
+  LandingRoll: 'tbl.phase.LandingRoll',
+  LandingDistance50ft: 'tbl.phase.LandingDistance50ft',
+}
+const UNIT_FIELDS: readonly { key: keyof PerformanceUnits; label: MessageKey; name: MessageKey; options: readonly string[] }[] = [
+  { key: 'mass', label: 'tbl.unit.mass', name: 'tbl.axisName.mass', options: ['kg', 'lb'] },
+  { key: 'pressureAltitude', label: 'tbl.unit.pressureAltitude', name: 'tbl.axisName.pressureAltitude', options: ['ft', 'm'] },
+  { key: 'temperature', label: 'tbl.unit.temperature', name: 'tbl.axisName.temperature', options: ['°C', '°F'] },
+  { key: 'distance', label: 'tbl.unit.distance', name: 'tbl.axisName.distance', options: ['m', 'ft'] },
 ]
-const AXES: readonly { key: AxisKey; label: string; name: string; unit: keyof PerformanceUnits }[] = [
-  { key: 'masses', label: 'Masses', name: 'mass', unit: 'mass' },
-  { key: 'altitudes', label: 'Pressure altitudes', name: 'pressure altitude', unit: 'pressureAltitude' },
-  { key: 'temperatures', label: 'Temperatures', name: 'temperature', unit: 'temperature' },
+const AXES: readonly { key: AxisKey; label: MessageKey; name: MessageKey; unit: keyof PerformanceUnits }[] = [
+  { key: 'masses', label: 'tbl.axis.masses', name: 'tbl.axisName.mass', unit: 'mass' },
+  { key: 'altitudes', label: 'tbl.axis.pressureAltitudes', name: 'tbl.axisName.pressureAltitude', unit: 'pressureAltitude' },
+  { key: 'temperatures', label: 'tbl.axis.temperatures', name: 'tbl.axisName.temperature', unit: 'temperature' },
 ]
 
 const evaluation = computed(() => evaluateDrafts(props.modelValue))
@@ -136,9 +144,9 @@ const openPhases = reactive<Record<string, boolean>>(Object.fromEntries(PERFORMA
 
 function statusText(phase: PerformancePhase): string {
   const r = evaluation.value.byPhase[phase]
-  if (r.status === 'empty') return 'Not entered'
-  if (r.status === 'invalid') return 'Incomplete'
-  return `${r.table.dataPoints.length} points`
+  if (r.status === 'empty') return t('tbl.status.notEntered')
+  if (r.status === 'invalid') return t('tbl.status.incomplete')
+  return t('tbl.status.points', { count: r.table.dataPoints.length })
 }
 function invalidErrors(phase: PerformancePhase): string[] {
   const r = evaluation.value.byPhase[phase]

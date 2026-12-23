@@ -1,7 +1,7 @@
 <template>
   <div class="envelope-section">
     <p v-if="modelValue.length === 0" class="field-error" role="alert">
-      At least one certification category is required.
+      {{ t('wiz.env.required') }}
     </p>
 
     <div
@@ -10,29 +10,29 @@
       class="category-card"
     >
       <div class="category-header">
-        <h4 class="category-title">Category {{ catIdx + 1 }}</h4>
+        <h4 class="category-title">{{ t('wiz.env.categoryN', { n: catIdx + 1 }) }}</h4>
         <button
           type="button"
           class="btn-remove-cat"
           :disabled="modelValue.length <= 1"
-          :title="modelValue.length <= 1 ? 'At least one category is required' : 'Remove category'"
+          :title="modelValue.length <= 1 ? t('wiz.env.removeCategoryDisabled') : t('wiz.env.removeCategory')"
           @click="removeCategory(catIdx)"
         >
-          Remove Category
+          {{ t('wiz.env.removeCategory') }}
         </button>
       </div>
 
       <!-- Category select -->
       <div class="field-group">
-        <label :for="`${sectionId}-cat-${catIdx}`">Category</label>
+        <label :for="`${sectionId}-cat-${catIdx}`">{{ t('wiz.env.category') }}</label>
         <select
           :id="`${sectionId}-cat-${catIdx}`"
           :value="cat.category"
           @change="patchCategory(catIdx, { category: ($event.target as HTMLSelectElement).value as 'Normal' | 'Utility' | 'Aerobatic' })"
         >
-          <option value="Normal">Normal</option>
-          <option value="Utility">Utility</option>
-          <option value="Aerobatic">Aerobatic</option>
+          <option value="Normal">{{ t('wiz.category.Normal') }}</option>
+          <option value="Utility">{{ t('wiz.category.Utility') }}</option>
+          <option value="Aerobatic">{{ t('wiz.category.Aerobatic') }}</option>
         </select>
       </div>
 
@@ -40,9 +40,9 @@
       <div class="field-group">
         <span class="label-row">
           <label :for="`${sectionId}-mtom-${catIdx}`">
-            MTOM (Maximum Take-Off Mass){{ unitSuffix(units?.mass) }} <span class="required-tag">*</span>
+            {{ t('wiz.env.mtom') }}{{ unitSuffix(units?.mass) }} <span class="required-tag">*</span>
           </label>
-          <InfoPopover term="maxTakeoffMass" :context="`Category ${catIdx + 1}`" />
+          <InfoPopover term="maxTakeoffMass" :context="t('wiz.env.categoryN', { n: catIdx + 1 })" />
         </span>
         <DecimalInput
           :id="`${sectionId}-mtom-${catIdx}`"
@@ -50,19 +50,19 @@
           :min="0.001"
           required
           thousands-ambiguous
-          ambiguity-label="MTOM"
-          placeholder="e.g. 650"
+          :ambiguity-label="t('wiz.env.ambMtom')"
+          :placeholder="t('wiz.env.mtomPlaceholder')"
           @update:model-value="(v) => patchCategory(catIdx, { mtom: v ?? Number.NaN })"
         />
         <span v-if="cat.mtom <= 0" class="field-error" role="alert">
-          MTOM must be greater than 0.
+          {{ t('wiz.env.mtomError') }}
         </span>
       </div>
 
       <!-- MZFM -->
       <div class="field-group">
         <label :for="`${sectionId}-mzfm-${catIdx}`">
-          MZFM (Maximum Zero Fuel Mass){{ unitSuffix(units?.mass) }} <span class="optional-tag">(optional)</span>
+          {{ t('wiz.env.mzfm') }}{{ unitSuffix(units?.mass) }} <span class="optional-tag">{{ t('wiz.env.optional') }}</span>
         </label>
         <DecimalInput
           :id="`${sectionId}-mzfm-${catIdx}`"
@@ -70,8 +70,8 @@
           :allow-null="true"
           :min="0.001"
           thousands-ambiguous
-          ambiguity-label="MZFM"
-          placeholder="optional"
+          :ambiguity-label="t('wiz.env.ambMzfm')"
+          :placeholder="t('wiz.env.optionalPlaceholder')"
           @update:model-value="(v) => patchCategory(catIdx, { maxZeroFuelMass: v })"
         />
       </div>
@@ -79,7 +79,7 @@
       <!-- MLM -->
       <div class="field-group">
         <label :for="`${sectionId}-mlm-${catIdx}`">
-          MLM (Maximum Landing Mass){{ unitSuffix(units?.mass) }} <span class="optional-tag">(optional)</span>
+          {{ t('wiz.env.mlm') }}{{ unitSuffix(units?.mass) }} <span class="optional-tag">{{ t('wiz.env.optional') }}</span>
         </label>
         <DecimalInput
           :id="`${sectionId}-mlm-${catIdx}`"
@@ -87,8 +87,8 @@
           :allow-null="true"
           :min="0.001"
           thousands-ambiguous
-          ambiguity-label="MLM"
-          placeholder="optional"
+          :ambiguity-label="t('wiz.env.ambMlm')"
+          :placeholder="t('wiz.env.optionalPlaceholder')"
           @update:model-value="(v) => patchCategory(catIdx, { maxLandingMass: v })"
         />
       </div>
@@ -96,8 +96,8 @@
       <!-- Graph type -->
       <div class="field-group">
         <span class="label-row">
-          <span class="field-label">Envelope Graph Type</span>
-          <InfoPopover term="envelopeBasis" :context="`Category ${catIdx + 1}`" />
+          <span class="field-label">{{ t('wiz.env.graphType') }}</span>
+          <InfoPopover term="envelopeBasis" :context="t('wiz.env.categoryN', { n: catIdx + 1 })" />
         </span>
         <div class="radio-group">
           <label class="radio-label">
@@ -108,7 +108,7 @@
               :checked="cat.graphType === 'arm'"
               @change="patchCategory(catIdx, { graphType: 'arm' })"
             />
-            <span>Arm (CG position)</span>
+            <span>{{ t('wiz.env.armCg') }}</span>
           </label>
           <label class="radio-label">
             <input
@@ -118,7 +118,7 @@
               :checked="cat.graphType === 'moment'"
               @change="patchCategory(catIdx, { graphType: 'moment' })"
             />
-            <span>Moment</span>
+            <span>{{ t('wiz.env.moment') }}</span>
           </label>
         </div>
       </div>
@@ -128,8 +128,8 @@
         <table class="envelope-table">
           <thead>
             <tr>
-              <th>{{ cat.graphType === 'arm' ? 'Arm' : 'Moment' }}{{ unitSuffix(armOrMomentUnit(cat)) }}</th>
-              <th>Mass{{ unitSuffix(units?.mass) }}</th>
+              <th>{{ cat.graphType === 'arm' ? t('wiz.env.arm') : t('wiz.env.moment') }}{{ unitSuffix(armOrMomentUnit(cat)) }}</th>
+              <th>{{ t('wiz.env.mass') }}{{ unitSuffix(units?.mass) }}</th>
               <th></th>
             </tr>
           </thead>
@@ -142,10 +142,10 @@
                 <DecimalInput
                   :id="`${sectionId}-env-arm-${catIdx}-${ptIdx}`"
                   :model-value="pt.armOrMoment"
-                  :aria-label="(cat.graphType === 'arm' ? 'Arm' : 'Moment') + ' for point ' + (ptIdx + 1) + unitSuffix(armOrMomentUnit(cat))"
+                  :aria-label="armOrMomentLabel(cat, ptIdx)"
                   required
                   :thousands-ambiguous="cat.graphType !== 'arm'"
-                  ambiguity-label="Envelope moment"
+                  :ambiguity-label="t('wiz.env.ambMoment')"
                   placeholder="0.000"
                   @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { armOrMoment: v ?? Number.NaN })"
                 />
@@ -154,10 +154,10 @@
                 <DecimalInput
                   :id="`${sectionId}-env-mass-${catIdx}-${ptIdx}`"
                   :model-value="pt.mass"
-                  :aria-label="'Mass for point ' + (ptIdx + 1) + unitSuffix(units?.mass)"
+                  :aria-label="t('wiz.env.massForPoint', { n: ptIdx + 1, unit: unitSuffix(units?.mass) })"
                   required
                   thousands-ambiguous
-                  ambiguity-label="Envelope mass"
+                  :ambiguity-label="t('wiz.env.ambMass')"
                   placeholder="0"
                   @update:model-value="(v) => patchEnvelopePoint(catIdx, ptIdx, { mass: v ?? Number.NaN })"
                 />
@@ -167,7 +167,7 @@
                   type="button"
                   class="btn-remove-row"
                   :disabled="cat.envelope.length <= 4"
-                  :title="cat.envelope.length <= 4 ? 'Minimum 4 points required' : 'Remove point'"
+                  :title="cat.envelope.length <= 4 ? t('wiz.env.minPoints') : t('wiz.env.removePoint')"
                   @click="removeEnvelopePoint(catIdx, ptIdx)"
                 >
                   ✕
@@ -183,25 +183,24 @@
           :disabled="cat.envelope.length >= 20"
           @click="addEnvelopePoint(catIdx)"
         >
-          + Add Point
+          {{ t('wiz.env.addPoint') }}
         </button>
 
         <p v-if="cat.envelope.length < 4" class="field-error" role="alert">
-          At least 4 points required. Currently: {{ cat.envelope.length }}.
+          {{ t('wiz.env.pointsError', { count: cat.envelope.length }) }}
         </p>
         <p v-if="cat.envelope.length >= 20" class="field-hint">
-          Maximum 20 envelope points reached.
+          {{ t('wiz.env.maxPoints') }}
         </p>
 
         <p class="field-hint envelope-hint">
-          Enter the CG envelope polygon from the POH. Points should be listed in order around the
-          boundary.
+          {{ t('wiz.env.polygonHint') }}
         </p>
       </div>
     </div>
 
     <button type="button" class="btn-add-category" @click="addCategory">
-      + Add Certification Category
+      {{ t('wiz.env.addCategory') }}
     </button>
   </div>
 </template>
@@ -211,7 +210,8 @@ import InfoPopover from '@/shared/components/InfoPopover.vue'
 import type { AircraftProfileCertificationCategory } from '@/core/adapters/aircraft.schema'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
 import { computed } from 'vue'
-import { sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
+import { useI18n } from '@/shared/i18n/translate'
+import { sourceUnitLabels } from '../services/source-unit-labels'
 
 const props = defineProps<{
   modelValue: AircraftProfileCertificationCategory[]
@@ -220,10 +220,22 @@ const props = defineProps<{
   sourceUnit?: string
 }>()
 
+const { t } = useI18n()
+
 const units = computed(() => sourceUnitLabels(props.sourceUnit))
+
+/** "(lb·in)" or "(unit missing)". */
+function unitSuffix(unit: string | undefined): string {
+  return ` (${unit ?? t('wiz.unitMissing')})`
+}
 
 function armOrMomentUnit(cat: AircraftProfileCertificationCategory): string | undefined {
   return cat.graphType === 'arm' ? units.value?.arm : units.value?.moment
+}
+
+function armOrMomentLabel(cat: AircraftProfileCertificationCategory, ptIdx: number): string {
+  const params = { n: ptIdx + 1, unit: unitSuffix(armOrMomentUnit(cat)) }
+  return cat.graphType === 'arm' ? t('wiz.env.armForPoint', params) : t('wiz.env.momentForPoint', params)
 }
 
 const emit = defineEmits<{

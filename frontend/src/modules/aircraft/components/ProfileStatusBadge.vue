@@ -12,6 +12,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from '@/shared/i18n/translate'
 import type { AircraftProfileStatus } from '@/core/adapters/aircraft.schema'
 
 interface Props {
@@ -26,12 +27,13 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const isExpired = computed(() => props.status === 'verified' && props.expired === true)
 
 const statusLabel = computed(() => {
-  if (isExpired.value) return 'Expired'
-  return props.status === 'verified' ? 'Verified' : 'Draft'
+  if (isExpired.value) return t('fleet.badge.expired')
+  return props.status === 'verified' ? t('fleet.badge.verified') : t('fleet.badge.draft')
 })
 
 const statusClass = computed(() => ({
@@ -42,15 +44,15 @@ const statusClass = computed(() => ({
 
 const statusTitle = computed(() => {
   if (isExpired.value) {
-    return 'Verification has expired — re-verify against the current POH before safety-critical use.'
+    return t('fleet.badge.titleExpired')
   }
   if (props.status === 'verified') {
-    return 'Profile has been verified and is safe for calculations.'
+    return t('fleet.badge.titleVerified')
   }
-  return 'Profile is in draft status. Verify all data before use in safety-critical calculations.'
+  return t('fleet.badge.titleDraft')
 })
 
-const ariaLabel = computed(() => `Profile status: ${statusLabel.value}`)
+const ariaLabel = computed(() => t('fleet.badge.aria', { status: statusLabel.value }))
 </script>
 
 <style scoped>

@@ -1,12 +1,12 @@
 <template>
   <div class="wizard-view">
     <header class="wizard-header">
-      <button type="button" class="btn-back" @click="onNavigateBack">← Back to Fleet</button>
-      <h1>Add New Aircraft</h1>
+      <button type="button" class="btn-back" @click="onNavigateBack">{{ t('wiz.back') }}</button>
+      <h1>{{ t('wiz.title') }}</h1>
     </header>
 
     <!-- Step indicator -->
-    <nav ref="stepIndicator" class="step-indicator" aria-label="Wizard steps">
+    <nav ref="stepIndicator" class="step-indicator" :aria-label="t('wiz.stepsAria')">
       <button
         v-for="(step, idx) in STEPS"
         :key="step.id"
@@ -22,7 +22,7 @@
         @click="idx < currentStep ? (currentStep = idx) : undefined"
       >
         <span class="step-number">{{ idx + 1 }}</span>
-        <span class="step-label">{{ step.label }}</span>
+        <span class="step-label">{{ t(step.label) }}</span>
       </button>
     </nav>
 
@@ -30,8 +30,8 @@
     <div class="wizard-body">
       <!-- Step: Identity -->
       <section v-if="stepId === 'identity'" class="wizard-step">
-        <h2>Step {{ stepNumber }}: Aircraft Identity</h2>
-        <p class="step-intro">Enter the basic details that identify this aircraft.</p>
+        <h2>{{ t('wiz.h.identity', { n: stepNumber }) }}</h2>
+        <p class="step-intro">{{ t('wiz.intro.identity') }}</p>
         <IdentitySection
           v-model="identityFields"
           :registration-error="registrationError"
@@ -42,11 +42,8 @@
 
       <!-- Step: Certification & Envelope -->
       <section v-else-if="stepId === 'envelope'" class="wizard-step">
-        <h2>Step {{ stepNumber }}: Certification &amp; Envelope</h2>
-        <p class="step-intro">
-          Enter the certification categories and CG envelope from your POH/AFM. This data is
-          required for correct Mass &amp; Balance calculations.
-        </p>
+        <h2>{{ t('wiz.h.envelope', { n: stepNumber }) }}</h2>
+        <p class="step-intro">{{ t('wiz.intro.envelope') }}</p>
         <EnvelopeSection
           v-model="certificationCategories"
           section-id="wizard-envelope"
@@ -56,11 +53,8 @@
 
       <!-- Step: Weighing Reports -->
       <section v-else-if="stepId === 'weighing'" class="wizard-step">
-        <h2>Step {{ stepNumber }}: Weighing Reports</h2>
-        <p class="step-intro">
-          Enter the aircraft's Basic Empty Mass (BEM) and Empty CG from the latest weighing report
-          in your POH/AFM.
-        </p>
+        <h2>{{ t('wiz.h.weighing', { n: stepNumber }) }}</h2>
+        <p class="step-intro">{{ t('wiz.intro.weighing') }}</p>
         <WeighingReportsSection
           v-model="weighingReports"
           section-id="wizard-weighing"
@@ -71,17 +65,12 @@
 
       <!-- Step: Load Stations -->
       <section v-else-if="stepId === 'load-stations'" class="wizard-step">
-        <h2>Step {{ stepNumber }}: Load Stations</h2>
+        <h2>{{ t('wiz.h.loadStations', { n: stepNumber }) }}</h2>
         <p class="step-intro">
-          {{
-            isElectric
-              ? 'Define the seats and baggage areas for this aircraft. Fuel tanks are not applicable — battery pack capacity is entered on the next step.'
-              : 'Define the seats, baggage areas, and fuel tanks for this aircraft.'
-          }}
+          {{ isElectric ? t('wiz.intro.loadElectric') : t('wiz.intro.load') }}
         </p>
         <div v-if="loadPoints.length === 0" class="step-warning" role="note">
-          No load stations defined. You can add seats and baggage areas later in the Fleet
-          editor, but Mass &amp; Balance will have no stations to load until you do.
+          {{ t('wiz.loadEmptyWarning') }}
         </div>
         <LoadPointsSection
           v-model="loadPoints"
@@ -90,128 +79,120 @@
           section-id="wizard-loadpoints"
           :source-unit="identityFields.sourceUnit"
         />
-        <h3>Passenger Profiles</h3>
+        <h3>{{ t('wiz.passengerProfiles') }}</h3>
         <p v-if="workspaces.orgActive" class="step-intro" data-testid="org-passenger-note">
-          Organization aircraft do not store passenger names; entries here are not shared with the organization.
+          {{ t('wiz.orgPassengerNote') }}
         </p>
         <PassengerProfilesSection v-model="passengerProfiles" section-id="wizard-passengers" />
       </section>
 
       <!-- Step: Battery Pack (electric only) -->
       <section v-else-if="stepId === 'battery-pack'" class="wizard-step">
-        <h2>Step {{ stepNumber }}: Battery Pack</h2>
-        <p class="step-intro">
-          Enter the battery pack description for this electric airframe.
-        </p>
+        <h2>{{ t('wiz.h.batteryPack', { n: stepNumber }) }}</h2>
+        <p class="step-intro">{{ t('wiz.intro.battery') }}</p>
         <BatteryPackSection v-model="batteryPack" section-id="wizard-battery" />
       </section>
 
       <!-- Step: Wind Limits -->
       <section v-else-if="stepId === 'wind-limits'" class="wizard-step">
-        <h2>Step {{ stepNumber }}: Wind Limits</h2>
-        <p class="step-intro">
-          Enter the wind limits from your POH/AFM for manual crosswind checking during flight
-          preparation. This step is optional — you can add or edit limits later.
-        </p>
+        <h2>{{ t('wiz.h.windLimits', { n: stepNumber }) }}</h2>
+        <p class="step-intro">{{ t('wiz.intro.wind') }}</p>
         <WindLimitsSection v-model="windLimits" section-id="wizard-windlimits" />
       </section>
 
       <!-- Step: Performance tables -->
       <section v-else-if="stepId === 'performance'" class="wizard-step">
-        <h2>Step {{ stepNumber }}: Performance Tables</h2>
-        <p class="step-intro">
-          Enter or paste the takeoff and landing tables from your POH/AFM.
-        </p>
+        <h2>{{ t('wiz.h.performance', { n: stepNumber }) }}</h2>
+        <p class="step-intro">{{ t('wiz.intro.performance') }}</p>
         <PerformanceTablesSection v-model="performanceDrafts" v-model:climb="climbDraft" />
       </section>
 
       <!-- Step: Review & Save -->
       <section v-else-if="stepId === 'review'" class="wizard-step">
-        <h2>Step {{ stepNumber }}: Review &amp; Save</h2>
-        <p class="step-intro">Review what you've entered before saving.</p>
+        <h2>{{ t('wiz.h.review', { n: stepNumber }) }}</h2>
+        <p class="step-intro">{{ t('wiz.intro.review') }}</p>
 
         <div class="review-panel">
           <div class="review-section">
-            <h3>Identity</h3>
+            <h3>{{ t('wiz.review.identity') }}</h3>
             <dl class="review-dl">
-              <dt>Registration</dt>
+              <dt>{{ t('wiz.review.registration') }}</dt>
               <dd>{{ identityFields.registration || '—' }}</dd>
-              <dt>Manufacturer / Model</dt>
+              <dt>{{ t('wiz.review.manufacturerModel') }}</dt>
               <dd>{{ identityFields.manufacturer }} {{ identityFields.model }}</dd>
-              <dt>ICAO Type</dt>
+              <dt>{{ t('wiz.review.icaoType') }}</dt>
               <dd>{{ identityFields.icaoTypeDesignator || '—' }}</dd>
-              <dt>POH Mass Unit</dt>
+              <dt>{{ t('wiz.review.massUnit') }}</dt>
               <dd>{{ summaryUnits?.mass }}</dd>
-              <dt>POH Arm Unit</dt>
+              <dt>{{ t('wiz.review.armUnit') }}</dt>
               <dd>{{ summaryUnits?.arm }}</dd>
-              <dt>Powertrain</dt>
-              <dd>{{ isElectric ? 'Electric' : 'Combustion' }}</dd>
+              <dt>{{ t('wiz.review.powertrain') }}</dt>
+              <dd>{{ isElectric ? t('wiz.electric') : t('wiz.combustion') }}</dd>
             </dl>
           </div>
 
           <div class="review-section">
-            <h3>Certification &amp; Envelope</h3>
+            <h3>{{ t('wiz.review.envelope') }}</h3>
             <div v-for="(cat, i) in certificationCategories" :key="i" class="review-cat">
-              <strong>{{ cat.category }}</strong>: MTOM {{ cat.mtom }}, {{ cat.envelope.length }}
-              envelope points
+              <strong>{{ categoryLabel(cat.category) }}</strong>: {{ t('wiz.review.envelopeLine', { mtom: fmt(cat.mtom), count: cat.envelope.length }) }}
             </div>
           </div>
 
           <div class="review-section">
-            <h3>Weighing Reports</h3>
+            <h3>{{ t('wiz.review.weighing') }}</h3>
             <div v-for="(rep, i) in weighingReports" :key="i" class="review-item">
-              BEM {{ rep.bem }}{{ unitSuffix(summaryUnits?.mass) }}, Empty CG {{ reviewEmptyCg(rep.emptyCg, i) }}{{ unitSuffix(summaryUnits?.arm) }}, valid from {{ rep.validFrom }}
+              {{ t('wiz.review.weighingLine', { bem: fmt(rep.bem), massUnit: unitSuffix(summaryUnits?.mass), cg: reviewEmptyCg(rep.emptyCg, i), armUnit: unitSuffix(summaryUnits?.arm), date: rep.validFrom }) }}
             </div>
           </div>
 
           <div class="review-section">
-            <h3>Load Stations</h3>
-            <div v-if="loadPoints.length === 0" class="review-empty">No stations defined yet.</div>
+            <h3>{{ t('wiz.review.loadStations') }}</h3>
+            <div v-if="loadPoints.length === 0" class="review-empty">{{ t('wiz.review.noStations') }}</div>
             <div v-for="(lp, i) in loadPoints" :key="i" class="review-item">
-              {{ lp.name }} — arm {{ lp.arm ?? 'table' }}, unit {{ lp.unit }}
-              <span v-if="lp.fuelTank"> (fuel tank)</span>
+              {{ t('wiz.review.stationLine', { name: lp.name, arm: lp.arm ?? t('wiz.review.armTable'), unit: lp.unit }) }}
+              <span v-if="lp.fuelTank"> {{ t('wiz.review.fuelTank') }}</span>
             </div>
           </div>
 
           <div class="review-section">
-            <h3>Passenger Profiles</h3>
+            <h3>{{ t('wiz.passengerProfiles') }}</h3>
             <div v-for="(profile, i) in passengerProfiles" :key="i" class="review-item">{{ profile.name }} — {{ profile.standardWeight }} {{ profile.unit }}</div>
           </div>
           <div class="review-section">
-            <h3>Wind Limits</h3>
-            <div v-if="windLimits.length === 0" class="review-empty">None entered.</div>
+            <h3>{{ t('wiz.review.windLimits') }}</h3>
+            <div v-if="windLimits.length === 0" class="review-empty">{{ t('wiz.review.none') }}</div>
             <div v-for="(wl, i) in windLimits" :key="i" class="review-item">
               {{ wl.component }} — {{ wl.value }} {{ wl.unit ?? 'kt' }} ({{ wl.classification }})
             </div>
           </div>
 
           <div class="review-section">
-            <h3>Performance Tables</h3>
-            <div v-if="!performanceEvaluation.profiles && !climbEvaluation.climbPerformance" class="review-empty">None entered.</div>
-            <div v-for="t in performanceEvaluation.profiles ?? []" :key="t.flightPhase" class="review-item">
-              {{ t.flightPhase }} — {{ t.dataPoints.length }} points
+            <h3>{{ t('wiz.review.performance') }}</h3>
+            <div v-if="!performanceEvaluation.profiles && !climbEvaluation.climbPerformance" class="review-empty">{{ t('wiz.review.none') }}</div>
+            <div v-for="table in performanceEvaluation.profiles ?? []" :key="table.flightPhase" class="review-item">
+              {{ t('wiz.review.points', { phase: table.flightPhase, count: table.dataPoints.length }) }}
             </div>
             <div v-if="climbEvaluation.climbPerformance" class="review-item">
-              Climb — {{ climbEvaluation.climbPerformance.dataPoints.length }} points
+              {{ t('wiz.review.climb', { count: climbEvaluation.climbPerformance.dataPoints.length }) }}
             </div>
             <div v-if="climbEvaluation.climbSpeed" class="review-item">
-              Climb speed — {{ climbEvaluation.climbSpeed.value }} {{ climbEvaluation.climbSpeed.unit }} {{ climbEvaluation.climbSpeed.basis }}
+              {{ t('wiz.review.climbSpeed', { value: climbEvaluation.climbSpeed.value, unit: climbEvaluation.climbSpeed.unit, basis: climbEvaluation.climbSpeed.basis }) }}
             </div>
           </div>
 
           <div v-if="isElectric" class="review-section">
-            <h3>Battery Pack</h3>
+            <h3>{{ t('wiz.review.battery') }}</h3>
             <dl class="review-dl">
-              <dt>Usable Energy</dt>
+              <dt>{{ t('wiz.review.usableEnergy') }}</dt>
               <dd>{{ batteryPack.usableEnergyKwh }} kWh</dd>
-              <dt>Reserve Floor</dt>
+              <dt>{{ t('wiz.review.reserveFloor') }}</dt>
               <dd>{{ batteryPack.reserveFloorKwh }} kWh</dd>
               <template v-if="batteryPack.nominalVoltage">
-                <dt>Nominal Voltage</dt>
+                <dt>{{ t('wiz.review.nominalVoltage') }}</dt>
                 <dd>{{ batteryPack.nominalVoltage }} V</dd>
               </template>
               <template v-if="batteryPack.chemistry">
-                <dt>Chemistry</dt>
+                <dt>{{ t('wiz.review.chemistry') }}</dt>
                 <dd>{{ batteryPack.chemistry }}</dd>
               </template>
             </dl>
@@ -234,7 +215,7 @@
           class="btn btn-secondary"
           @click="goBack"
         >
-          ← Back
+          {{ t('wiz.footer.back') }}
         </button>
       </div>
       <div class="footer-right">
@@ -246,7 +227,7 @@
           :aria-describedby="!canContinue ? 'continue-hint' : undefined"
           @click="goNext"
         >
-          Continue →
+          {{ t('wiz.footer.continue') }}
         </button>
         <button
           v-else
@@ -255,7 +236,7 @@
           :disabled="!canSave || isSaving"
           @click="onSave"
         >
-          {{ isSaving ? 'Saving…' : 'Save as Draft' }}
+          {{ isSaving ? t('wiz.footer.saving') : t('wiz.footer.save') }}
         </button>
       </div>
     </footer>
@@ -263,8 +244,8 @@
     <!-- in-app exit modal — replaces the iOS-dismissable native confirm() -->
     <ActionChoiceDialog
       :open="showExitDialog"
-      title="Leave the aircraft wizard?"
-      message="You have unsaved changes. Save this aircraft as a draft, discard it, or keep editing."
+      :title="t('wiz.exit.title')"
+      :message="t('wiz.exit.message')"
       :actions="exitActions"
       @choose="onExitChoice"
       @dismiss="onExitDismiss"
@@ -273,10 +254,10 @@
     <!-- post-save action chooser — skip the detour back through the fleet list -->
     <ActionChoiceDialog
       :open="savedProfile !== null"
-      title="Aircraft saved as draft"
+      :title="t('wiz.saved.title')"
       :message="
         savedProfile
-          ? `‘${savedProfile.registration}’ is saved. Start flight prep with it now, verify it first, or return to your fleet.`
+          ? t('wiz.saved.message', { registration: savedProfile.registration })
           : ''
       "
       :actions="postSaveActions"
@@ -288,6 +269,8 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
+import { useI18n } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 import type { MomentUnit } from '@/core/domain/units'
 import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import type {
@@ -320,10 +303,11 @@ import { draftsFromProfiles, evaluateDrafts } from '../services/performance-tabl
 import { emptyClimbDraft, evaluateClimbDraft, isClimbDirty } from '../services/climb-table-entry'
 import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
 import { validPassengerProfile } from '../services/passenger-profile.validator'
-import { hasSourceUnitValues, sourceUnitLabels, unitSuffix } from '../services/source-unit-labels'
+import { hasSourceUnitValues, sourceUnitLabels } from '../services/source-unit-labels'
 import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
 
+const { t, n } = useI18n()
 const router = useRouter()
 const fleetStore = useFleetStore()
 const workspaces = useWorkspaceStore()
@@ -338,18 +322,19 @@ const activeStore = useActiveAircraftStore()
 // electric halfway through.
 
 const BASE_STEPS = [
-  { id: 'identity', label: 'Identity' },
-  { id: 'envelope', label: 'Envelope' },
-  { id: 'weighing', label: 'Weighing' },
-  { id: 'load-stations', label: 'Load Stations' },
-  { id: 'wind-limits', label: 'Wind Limits' },
-  { id: 'performance', label: 'Performance' },
-  { id: 'review', label: 'Review' },
+  { id: 'identity', label: 'wiz.step.identity' },
+  { id: 'envelope', label: 'wiz.step.envelope' },
+  { id: 'weighing', label: 'wiz.step.weighing' },
+  { id: 'load-stations', label: 'wiz.step.load-stations' },
+  { id: 'wind-limits', label: 'wiz.step.wind-limits' },
+  { id: 'performance', label: 'wiz.step.performance' },
+  { id: 'review', label: 'wiz.step.review' },
 ] as const
 
-const BATTERY_STEP = { id: 'battery-pack', label: 'Battery Pack' } as const
+const BATTERY_STEP = { id: 'battery-pack', label: 'wiz.step.battery-pack' } as const
 type StepId = (typeof BASE_STEPS)[number]['id'] | typeof BATTERY_STEP.id
-type WizardStep = { id: StepId; label: string }
+/** `label` is a catalogue key, resolved at render time. */
+type WizardStep = { id: StepId; label: MessageKey }
 
 const currentStep = ref(0)
 const isSaving = ref(false)
@@ -438,13 +423,27 @@ watch(() => identityFields.value.sourceUnit, () => {
   })
 })
 
+/** Display-only number formatting that keeps the entered precision. */
+function fmt(value: number): string {
+  return n(value, { maximumFractionDigits: 20 })
+}
+
+function categoryLabel(category: AircraftProfileCertificationCategory['category']): string {
+  return t(`wiz.category.${category}`)
+}
+
+/** "(lb)" or "(unit missing)". */
+function unitSuffix(unit: string | undefined): string {
+  return ` (${unit ?? t('wiz.unitMissing')})`
+}
+
 const summaryUnits = computed(() => sourceUnitLabels(identityFields.value.sourceUnit))
 /** A CG derived from a moment is rounded for display; a typed CG keeps the entered precision. */
 function reviewEmptyCg(value: number, index: number): string {
   const units = summaryUnits.value
   return weighingEntries.value[index]?.mode === 'moment' && units && Number.isFinite(value)
     ? formatArmInUnit(value, units.arm)
-    : String(value)
+    : fmt(value)
 }
 const passengerProfiles = ref<AircraftProfilePassengerProfile[]>([])
 
@@ -477,7 +476,7 @@ const registrationError = computed<string>(() => {
   const reg = identityFields.value.registration
   if (!reg) return ''
   if (!validateIcaoRegistration(reg)) {
-    return 'Invalid registration format. Use 2–7 alphanumeric characters (e.g. D-EBPN).'
+    return t('wiz.registrationInvalid')
   }
   return ''
 })
@@ -558,28 +557,28 @@ const { hasInvalid: hasInvalidNumber } = provideDecimalValidity()
 const canContinue = computed(() => !hasInvalidNumber.value && isStepValid(stepId.value))
 
 const continueHint = computed(() => {
-  if (hasInvalidNumber.value) return 'Correct the highlighted number fields to continue.'
+  if (hasInvalidNumber.value) return t('wiz.hint.invalidNumber')
   switch (stepId.value) {
     case 'identity': {
       const f = identityFields.value
       const missing = [
-        !f.manufacturer.trim() && 'manufacturer',
-        !f.model.trim() && 'model',
-        !f.icaoTypeDesignator.trim() && 'ICAO designator',
-        !f.registration.trim() && 'registration',
+        !f.manufacturer.trim() && t('wiz.hint.manufacturer'),
+        !f.model.trim() && t('wiz.hint.model'),
+        !f.icaoTypeDesignator.trim() && t('wiz.hint.icao'),
+        !f.registration.trim() && t('wiz.hint.registration'),
       ].filter(Boolean)
-      return registrationError.value || `To continue, complete: ${missing.join(', ')}.`
+      return registrationError.value || t('wiz.hint.identity', { missing: missing.join(', ') })
     }
     case 'envelope':
-      return 'To continue, enter a positive maximum takeoff mass and 4–20 envelope points for each category.'
+      return t('wiz.hint.envelope')
     case 'weighing':
-      return 'To continue, add a weighing report with positive empty mass, weighing date and valid-from date.'
+      return t('wiz.hint.weighing')
     case 'performance':
-      return 'To continue, complete or clear each incomplete performance table; missing cells are listed under it.'
+      return t('wiz.hint.performance')
     case 'battery-pack':
-      return 'To continue, enter positive usable energy and a reserve of zero or more, below usable energy.'
+      return t('wiz.hint.battery')
     default:
-      return 'Complete the required fields to continue.'
+      return t('wiz.hint.default')
   }
 })
 
@@ -641,12 +640,12 @@ const exitActions = computed<DialogAction[]>(() => {
   // persist — otherwise the schema would reject it. Hide it rather than offer a
   // dead button.
   if (canSave.value) {
-    actions.push({ id: 'save', label: 'Save draft', variant: 'primary' })
+    actions.push({ id: 'save', label: t('wiz.exit.save'), variant: 'primary' })
   }
-  actions.push({ id: 'discard', label: 'Discard changes', variant: 'danger' })
+  actions.push({ id: 'discard', label: t('wiz.exit.discard'), variant: 'danger' })
   // Keep editing is the safe default — focus lands here so a stray tap under
   // turbulence cannot discard the build.
-  actions.push({ id: 'keep', label: 'Keep editing', variant: 'secondary', default: true })
+  actions.push({ id: 'keep', label: t('wiz.exit.keep'), variant: 'secondary', default: true })
   return actions
 })
 
@@ -711,10 +710,10 @@ function onExitDismiss(): void {
 const savedProfile = ref<AircraftProfile | null>(null)
 
 const postSaveActions = computed<readonly DialogAction[]>(() => [
-  { id: 'fly', label: 'Start flight prep', variant: 'primary', default: true },
+  { id: 'fly', label: t('wiz.saved.fly'), variant: 'primary', default: true },
   // Verification is a local sign-off; organization aircraft have none.
-  ...(workspaces.orgActive ? [] : [{ id: 'verify', label: 'Verify now', variant: 'secondary' as const }]),
-  { id: 'fleet', label: 'Back to Fleet', variant: 'secondary' },
+  ...(workspaces.orgActive ? [] : [{ id: 'verify', label: t('wiz.saved.verify'), variant: 'secondary' as const }]),
+  { id: 'fleet', label: t('wiz.saved.fleet'), variant: 'secondary' },
 ])
 
 function onPostSaveChoice(id: string): void {
@@ -812,7 +811,7 @@ async function persistProfile(): Promise<AircraftProfile | null> {
 
     return created
   } catch (err) {
-    saveError.value = err instanceof Error ? err.message : 'Failed to save aircraft profile.'
+    saveError.value = err instanceof Error ? err.message : t('wiz.saveFailed')
     return null
   } finally {
     isSaving.value = false

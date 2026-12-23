@@ -12,8 +12,11 @@ import {
   type OrgMember,
   type OrgRole,
 } from './org-admin.service'
-import { ROLE_LABEL, useWorkspaceStore } from './workspace.store'
+import { useI18n } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
+import { useWorkspaceStore } from './workspace.store'
 
+const { t } = useI18n()
 const auth = useAuthStore()
 const workspaces = useWorkspaceStore()
 
@@ -28,14 +31,16 @@ const memberEmail = ref('')
 const memberRole = ref<OrgRole>('member')
 const confirmRemove = ref<string | null>(null)
 const busy = ref(false)
-const message = ref<{ kind: 'error' | 'success'; text: string } | null>(null)
+/** Held as a catalogue key plus values, so a language switch re-words the shown message. */
+const message = ref<{ kind: 'error' | 'success'; key: MessageKey; params?: Record<string, string> } | null>(null)
+const roleLabel = (r: OrgRole): string => t(`sync.role.${r}`)
 /** Answers of an earlier organization selection or request are dropped. */
 let generation = 0
 
 const selected = computed(() => adminOrgs.value.find((w) => w.id === selectedId.value) ?? null)
 
 function report(err: unknown): void {
-  message.value = { kind: 'error', text: err instanceof OrgAdminError ? err.message : 'The request failed. Nothing was changed.' }
+  message.value = { kind: 'error', key: err instanceof OrgAdminError ? (`sync.org.err.${err.code}` as MessageKey) : 'sync.org.msg.failed' }
 }
 
 async function loadMembers(): Promise<void> {
@@ -76,7 +81,7 @@ watch(
 )
 
 /** Runs one change; on failure the list stays as it was and the reason is shown. */
-async function run(action: () => Promise<void>, success: string, refreshAccess = false): Promise<boolean> {
+async function run(action: () => Promise<void>, success: { key: MessageKey; params?: Record<string, string> }, refreshAccess = false): Promise<boolean> {
   if (busy.value) return false
   busy.value = true
   message.value = null
@@ -87,7 +92,7 @@ async function run(action: () => Promise<void>, success: string, refreshAccess =
     busy.value = false
     return false
   }
-  message.value = { kind: 'success', text: success }
+  message.value = { kind: 'success', ...success }
   busy.value = false
   if (refreshAccess) await workspaces.refresh()
   await loadMembers()
@@ -104,7 +109,7 @@ async function create(): Promise<void> {
     newOrgName.value = ''
     await workspaces.refresh()
     selectedId.value = ws.id
-    message.value = { kind: 'success', text: `Organization ${ws.name} created. You are its Admin.` }
+    message.value = { kind: 'success', key: 'sync.org.msg.created', params: { name: ws.name } }
   } catch (err) {
     report(err)
   } finally {
@@ -115,7 +120,7 @@ async function create(): Promise<void> {
 async function add(): Promise<void> {
   const email = memberEmail.value.trim()
   if (!selected.value || !email) return
-  const ok = await run(() => addMember(selected.value!.id, email, memberRole.value), `${email} was added as ${ROLE_LABEL[memberRole.value]}.`)
+  const ok = await run(() => addMember(selected.value!.id, email, memberRole.value), { key: 'sync.org.msg.added', params: { email, role: roleLabel(memberRole.value) } })
   if (ok) memberEmail.value = ''
 }
 
@@ -124,7 +129,7 @@ async function setRole(member: OrgMember, event: Event): Promise<void> {
   const role = target.value as OrgRole
   if (!selected.value || role === member.role) return
   const own = member.userId === auth.account?.user.id
-  const ok = await run(() => changeMemberRole(selected.value!.id, member.userId, role), `${label(member)} is now ${ROLE_LABEL[role]}.`, own)
+  const ok = await run(() => changeMemberRole(selected.value!.id, member.userId, role), { key: 'sync.org.msg.roleChanged', params: { name: label(member), role: roleLabel(role) } }, own)
   // A refused change must not leave the control showing a role the server did not accept.
   if (!ok) target.value = member.role
 }
@@ -133,7 +138,7 @@ async function remove(member: OrgMember): Promise<void> {
   if (!selected.value) return
   confirmRemove.value = null
   const own = member.userId === auth.account?.user.id
-  await run(() => removeMember(selected.value!.id, member.userId), `${label(member)} was removed.`, own)
+  await run(() => removeMember(selected.value!.id, member.userId), { key: 'sync.org.msg.removed', params: { name: label(member) } }, own)
 }
 
 const label = (m: OrgMember): string => m.displayName ?? m.email ?? m.userId
@@ -141,7 +146,7 @@ const label = (m: OrgMember): string => m.displayName ?? m.email ?? m.userId
 
 <template>
   <section v-if="visible" class="org-panel" aria-labelledby="org-heading" data-testid="org-panel">
-    <h2 id="org-heading">Organizations</h2>
+    <h2 id="org-heading">{{ t('sync.org.title') }}</h2>
 
     <div
       v-if="message"
@@ -150,30 +155,30 @@ const label = (m: OrgMember): string => m.displayName ?? m.email ?? m.userId
       :role="message.kind === 'error' ? 'alert' : 'status'"
       data-testid="org-message"
     >
-      <span><strong>{{ message.kind === 'error' ? 'Error' : 'Done' }}:</strong> {{ message.text }}</span>
-      <button type="button" class="org-panel__button" @click="message = null">Dismiss</button>
+      <span><strong>{{ message.kind === 'error' ? t('sync.org.error') : t('sync.org.done') }}:</strong> {{ t(message.key, message.params) }}</span>
+      <button type="button" class="org-panel__button" @click="message = null">{{ t('sync.org.dismiss') }}</button>
     </div>
 
     <form class="org-panel__row" data-testid="org-create" @submit.prevent="create">
-      <label for="org-name">New organization name</label>
+      <label for="org-name">{{ t('sync.org.newName') }}</label>
       <div class="org-panel__field">
         <input id="org-name" v-model="newOrgName" type="text" maxlength="120" autocomplete="off" data-testid="org-name" />
         <button type="submit" class="org-panel__button" :disabled="busy || newOrgName.trim() === ''" data-testid="org-create-submit">
-          Create organization
+          {{ t('sync.org.create') }}
         </button>
       </div>
-      <p class="org-panel__note">You become its Admin. Organizations hold shared aircraft that members see read-only.</p>
+      <p class="org-panel__note">{{ t('sync.org.createNote') }}</p>
     </form>
 
     <div v-if="adminOrgs.length > 0" class="org-panel__members" data-testid="org-members">
       <div class="org-panel__row">
-        <label for="org-select">Manage members of</label>
+        <label for="org-select">{{ t('sync.org.manage') }}</label>
         <select id="org-select" v-model="selectedId" class="org-panel__select" data-testid="org-select" @change="message = null">
           <option v-for="ws in adminOrgs" :key="ws.id" :value="ws.id">{{ ws.name }}</option>
         </select>
       </div>
 
-      <p v-if="members === null" role="status">Loading members…</p>
+      <p v-if="members === null" role="status">{{ t('sync.org.loading') }}</p>
       <ul v-else class="org-panel__list" data-testid="org-member-list">
         <li v-for="m in members" :key="m.userId" class="org-panel__member" data-testid="org-member">
           <span class="org-panel__who">
@@ -181,36 +186,36 @@ const label = (m: OrgMember): string => m.displayName ?? m.email ?? m.userId
             <span v-if="m.displayName && m.email" class="org-panel__email">{{ m.email }}</span>
           </span>
           <label class="org-panel__role">
-            <span class="org-panel__sr">Role of {{ label(m) }}</span>
+            <span class="org-panel__sr">{{ t('sync.org.roleOf', { name: label(m) }) }}</span>
             <select :value="m.role" :disabled="busy" data-testid="org-role" @change="setRole(m, $event)">
-              <option v-for="r in ORG_ROLES" :key="r" :value="r">{{ ROLE_LABEL[r] }}</option>
+              <option v-for="r in ORG_ROLES" :key="r" :value="r">{{ roleLabel(r) }}</option>
             </select>
           </label>
           <span v-if="confirmRemove === m.userId" class="org-panel__confirm">
             <button type="button" class="org-panel__button" :disabled="busy" data-testid="org-remove-confirm" @click="remove(m)">
-              Confirm remove {{ label(m) }}
+              {{ t('sync.org.confirmRemove', { name: label(m) }) }}
             </button>
-            <button type="button" class="org-panel__button" @click="confirmRemove = null">Cancel</button>
+            <button type="button" class="org-panel__button" @click="confirmRemove = null">{{ t('sync.org.cancel') }}</button>
           </span>
           <button v-else type="button" class="org-panel__button" :disabled="busy" data-testid="org-remove" @click="confirmRemove = m.userId">
-            Remove<span class="org-panel__sr"> {{ label(m) }}</span>
+            {{ t('sync.org.remove') }}<span class="org-panel__sr"> {{ label(m) }}</span>
           </button>
         </li>
       </ul>
 
       <form class="org-panel__row" data-testid="org-add" @submit.prevent="add">
-        <label for="org-member-email">Add member by email address</label>
+        <label for="org-member-email">{{ t('sync.org.addByEmail') }}</label>
         <div class="org-panel__field">
           <input id="org-member-email" v-model="memberEmail" type="email" autocomplete="off" data-testid="org-member-email" />
           <label class="org-panel__role">
-            <span class="org-panel__sr">Role of the new member</span>
+            <span class="org-panel__sr">{{ t('sync.org.roleOfNew') }}</span>
             <select v-model="memberRole" data-testid="org-member-role">
-              <option v-for="r in ORG_ROLES" :key="r" :value="r">{{ ROLE_LABEL[r] }}</option>
+              <option v-for="r in ORG_ROLES" :key="r" :value="r">{{ roleLabel(r) }}</option>
             </select>
           </label>
-          <button type="submit" class="org-panel__button" :disabled="busy || memberEmail.trim() === ''" data-testid="org-add-submit">Add member</button>
+          <button type="submit" class="org-panel__button" :disabled="busy || memberEmail.trim() === ''" data-testid="org-add-submit">{{ t('sync.org.addMember') }}</button>
         </div>
-        <p class="org-panel__note">The person must have signed in to AeroDash once. The email address must match their account.</p>
+        <p class="org-panel__note">{{ t('sync.org.addNote') }}</p>
       </form>
     </div>
   </section>

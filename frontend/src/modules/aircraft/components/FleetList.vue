@@ -1,6 +1,6 @@
 <template>
   <div class="fleet-list">
-    <div v-if="fleetStore.fleetLoadState === 'LOADING'" class="loading-state">Loading fleet...</div>
+    <div v-if="fleetStore.fleetLoadState === 'LOADING'" class="loading-state">{{ t('fleet.list.loading') }}</div>
 
     <div
       v-else-if="fleetStore.fleetLoadState === 'ERROR'"
@@ -8,18 +8,18 @@
       role="alert"
       aria-live="assertive"
     >
-      <p>Could not load your fleet from device storage.</p>
+      <p>{{ t('fleet.list.loadError') }}</p>
       <p v-if="fleetStore.fleetLoadError" class="error-state__detail">{{ fleetStore.fleetLoadError }}</p>
-      <button type="button" class="btn btn-retry" @click="fleetStore.loadAll()">Retry</button>
+      <button type="button" class="btn btn-retry" @click="fleetStore.loadAll()">{{ t('fleet.list.retry') }}</button>
     </div>
 
     <div v-else-if="fleetStore.profiles.length === 0" class="empty-state">
-      No aircraft profiles yet. Add your first aircraft above.
+      {{ t('fleet.list.empty') }}
     </div>
 
     <div v-else>
     <p v-if="signError" class="field-error" role="alert">{{ signError }}</p>
-    <div class="fleet-status-help">Profile status <InfoPopover term="fleetProfileStatus" /></div>
+    <div class="fleet-status-help">{{ t('fleet.list.profileStatus') }} <InfoPopover term="fleetProfileStatus" /></div>
     <ul class="profiles-list" role="list">
       <li
         v-for="profile in fleetStore.profiles"
@@ -58,14 +58,14 @@
             :disabled="activeStore.activeProfile?.id === profile.id"
             :aria-label="
               activeStore.activeProfile?.id === profile.id
-                ? `${profile.registration} is the active aircraft`
-                : `Select ${profile.registration} as active aircraft`
+                ? t('fleet.list.activeAria', { reg: profile.registration })
+                : t('fleet.list.selectAria', { reg: profile.registration })
             "
             :aria-pressed="activeStore.activeProfile?.id === profile.id ? 'true' : 'false'"
             :title="
               activeStore.activeProfile?.id === profile.id
-                ? `Active: ${profile.registration}`
-                : `Select ${profile.registration}`
+                ? t('fleet.list.activeTitle', { reg: profile.registration })
+                : t('fleet.list.selectTitle', { reg: profile.registration })
             "
             @click="onSelectActive(profile)"
           >
@@ -98,7 +98,7 @@
               <path d="m8 12 3 3 5-6" />
             </svg>
             <span class="sr-only">
-              {{ activeStore.activeProfile?.id === profile.id ? 'Active' : 'Select' }}
+              {{ activeStore.activeProfile?.id === profile.id ? t('fleet.list.active') : t('fleet.list.select') }}
             </span>
           </button>
 
@@ -107,8 +107,8 @@
             v-if="needsVerification(profile)"
             type="button"
             class="icon-btn icon-btn--verify btn-success btn-verify"
-            :aria-label="`${profile.status === 'verified' ? 'Re-verify' : 'Verify'} ${profile.registration}`"
-            :title="`${profile.status === 'verified' ? 'Re-verify' : 'Verify'} ${profile.registration}`"
+            :aria-label="verifyLabel(profile)"
+            :title="verifyLabel(profile)"
             @click="onVerify(profile)"
           >
             <svg
@@ -125,15 +125,15 @@
               <path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Z" />
               <path d="m9 12 2 2 4-4" />
             </svg>
-            <span class="sr-only">Verify</span>
+            <span class="sr-only">{{ t('fleet.list.verify') }}</span>
           </button>
 
           <!-- Download profile as exchange file (.aerodash.json) -->
           <button
             type="button"
             class="icon-btn icon-btn--download btn-download"
-            :aria-label="`Download ${profile.registration} exchange file`"
-            :title="`Download ${profile.registration}`"
+            :aria-label="t('fleet.list.downloadAria', { reg: profile.registration })"
+            :title="t('fleet.list.downloadTitle', { reg: profile.registration })"
             @click="onDownload(profile)"
           >
             <svg
@@ -158,8 +158,8 @@
             type="button"
             v-if="signing.canSign"
             class="icon-btn icon-btn--download btn-download-signed"
-            :aria-label="`Download ${profile.registration} signed exchange file`"
-            :title="`Download ${profile.registration} signed`"
+            :aria-label="t('fleet.list.signedAria', { reg: profile.registration })"
+            :title="t('fleet.list.signedTitle', { reg: profile.registration })"
             @click="onDownloadSigned(profile)"
           >
             <svg
@@ -183,8 +183,8 @@
           <button
             type="button"
             class="icon-btn icon-btn--edit btn-secondary"
-            :aria-label="`Edit ${profile.registration}`"
-            :title="`Edit ${profile.registration}`"
+            :aria-label="t('fleet.list.editAria', { reg: profile.registration })"
+            :title="t('fleet.list.editAria', { reg: profile.registration })"
             @click="onEdit(profile.id)"
           >
             <svg
@@ -212,13 +212,13 @@
             :disabled="activeStore.activeProfile?.id === profile.id"
             :aria-label="
               activeStore.activeProfile?.id === profile.id
-                ? `Cannot delete ${profile.registration} — it is the active aircraft`
-                : `Delete ${profile.registration}`
+                ? t('fleet.list.deleteBlockedAria', { reg: profile.registration })
+                : t('fleet.list.deleteAria', { reg: profile.registration })
             "
             :title="
               activeStore.activeProfile?.id === profile.id
-                ? `Active aircraft cannot be deleted`
-                : `Delete ${profile.registration}`
+                ? t('fleet.list.deleteBlockedTitle')
+                : t('fleet.list.deleteAria', { reg: profile.registration })
             "
             @click="onDelete(profile)"
           >
@@ -248,14 +248,14 @@
     <!-- in-app delete confirmation (replaces native confirm) -->
     <ConfirmDialog
       :open="pendingDelete !== null"
-      title="Delete aircraft profile?"
+      :title="t('fleet.list.deleteDialogTitle')"
       :message="
         pendingDelete
-          ? `Delete ‘${pendingDelete.registration}’ (${pendingDelete.manufacturer} ${pendingDelete.model})? This removes its envelope, weighing reports and burn sequences. You can undo for a few seconds.`
+          ? t('fleet.list.deleteDialogMessage', { reg: pendingDelete.registration, type: `${pendingDelete.manufacturer} ${pendingDelete.model}` })
           : ''
       "
-      confirm-label="Delete"
-      cancel-label="Keep"
+      :confirm-label="t('fleet.list.delete')"
+      :cancel-label="t('fleet.list.keep')"
       variant="danger"
       @confirm="onConfirmDelete"
       @cancel="onCancelDelete"
@@ -265,9 +265,9 @@
     <UndoToast
       :open="recentlyDeleted !== null"
       :message="
-        recentlyDeleted ? `Deleted ‘${recentlyDeleted.registration}’` : ''
+        recentlyDeleted ? t('fleet.list.deleted', { reg: recentlyDeleted.registration }) : ''
       "
-      action-label="Undo"
+      :action-label="t('fleet.list.undo')"
       :duration="8000"
       @undo="onUndoDelete"
       @dismiss="onDismissUndo"
@@ -299,9 +299,11 @@ import {
   type VerificationSignoff,
 } from '../stores/fleet.store'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
+import { fleetErrorText } from '../services/fleet-error-text'
 import { fleetRepository } from '../services/fleet.repository'
 import { downloadProfileAsJson, exportSignedProfileToJson, buildExchangeFilename } from '../services/profile.import'
 import { useSigningStore } from '@/modules/sync/signing.store'
+import { useI18n } from '@/shared/i18n/translate'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import ProfileStatusBadge from './ProfileStatusBadge.vue'
 import PerformanceTablesReview from './PerformanceTablesReview.vue'
@@ -311,6 +313,7 @@ import UndoToast from '@/shared/components/UndoToast.vue'
 import { useUtcClock } from '@/shared/composables/useUtcClock'
 
 
+const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const fleetStore = useFleetStore()
@@ -330,18 +333,22 @@ function freshnessFor(profile: AircraftProfile): VerificationFreshness {
 function provenanceLine(profile: AircraftProfile): string | null {
   const f = freshnessFor(profile)
   if (f.state === 'expired-source-changed') {
-    return 'Verification expired — the source weighing report changed. Re-verify before use.'
+    return t('fleet.list.prov.sourceChanged')
   }
   if (f.state === 'expired-aged' && f.provenance) {
-    return `Verification expired (signed off ${f.provenance.verifiedOn} by ${f.provenance.verifiedBy}). Re-verify before use.`
+    return t('fleet.list.prov.aged', { date: f.provenance.verifiedOn, by: f.provenance.verifiedBy })
   }
   if (f.state === 'fresh' && f.provenance) {
-    return `Verified by ${f.provenance.verifiedBy} on ${f.provenance.verifiedOn} against POH ${f.provenance.pohRevision}.`
+    return t('fleet.list.prov.fresh', { by: f.provenance.verifiedBy, date: f.provenance.verifiedOn, rev: f.provenance.pohRevision })
   }
   if (f.state === 'verified-unattributed') {
-    return 'Verified (no recorded sign-off — re-verify to add provenance).'
+    return t('fleet.list.prov.unattributed')
   }
   return null
+}
+
+function verifyLabel(profile: AircraftProfile): string {
+  return t(profile.status === 'verified' ? 'fleet.list.reverifyAria' : 'fleet.list.verifyAria', { reg: profile.registration })
 }
 
 /** A draft, or a verified profile whose sign-off has expired, needs (re-)verification. */
@@ -390,8 +397,8 @@ async function onConfirmVerify(signoff: VerificationSignoff): Promise<void> {
   } catch (error) {
     verifyError.value =
       error instanceof NoActiveWeighingReportError
-        ? `Verification refused. ${error.message}`
-        : 'Verification could not be saved. Please try again.'
+        ? t('fleet.list.verifyRefused', { detail: fleetErrorText(error) })
+        : t('fleet.list.verifyFailed')
   } finally {
     verifyBusy.value = false
   }
@@ -442,7 +449,7 @@ async function onDownloadSigned(profile: AircraftProfile): Promise<void> {
     document.body.removeChild(anchor)
     URL.revokeObjectURL(url)
   } catch (err) {
-    signError.value = err instanceof Error ? `Signing failed: ${err.message}` : 'Signing failed.'
+    signError.value = err instanceof Error ? t('fleet.list.signFailedDetail', { detail: err.message }) : t('fleet.list.signFailed')
   }
 }
 

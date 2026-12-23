@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from '../i18n/translate'
+import type { MessageKey } from '../i18n/catalogue'
 import InfoPopover from './InfoPopover.vue'
 import type { InfoTermId } from '../i18n/info-terms'
 
@@ -6,8 +8,8 @@ type Category = 'defect' | 'feature' | 'security'
 
 interface CategoryDef {
   id: Category
-  label: string
-  summary: string
+  label: MessageKey
+  summary: MessageKey
   term: InfoTermId
 }
 
@@ -15,30 +17,31 @@ const categories: CategoryDef[] = [
   {
     id: 'defect',
     term: 'contributeDefect',
-    label: 'Report a defect',
-    summary: "Something doesn't work the way it should.",
+    label: 'pg.contrib.grid.defect.label',
+    summary: 'pg.contrib.grid.defect.summary',
   },
   {
     id: 'feature',
     term: 'contributeFeature',
-    label: 'Request a feature',
-    summary: 'Suggest something new or an improvement.',
+    label: 'pg.contrib.grid.feature.label',
+    summary: 'pg.contrib.grid.feature.summary',
   },
   {
     id: 'security',
     term: 'contributeSecurity',
-    label: 'Report a security vulnerability',
-    summary: "You've found a way the app could be abused.",
+    label: 'pg.contrib.grid.security.label',
+    summary: 'pg.contrib.grid.security.summary',
   },
 ]
 
+const { t } = useI18n()
 const emit = defineEmits<{
   pick: [category: Category]
 }>()
 </script>
 
 <template>
-  <ul class="category-grid" role="list" aria-label="Pick a contribution category">
+  <ul class="category-grid" role="list" :aria-label="t('pg.contrib.grid.aria')">
     <li v-for="cat in categories" :key="cat.id" class="category-grid__item">
       <button
         type="button"
@@ -47,8 +50,8 @@ const emit = defineEmits<{
         :data-testid="`category-${cat.id}`"
         @click="emit('pick', cat.id)"
       >
-        <span class="category-card__label">{{ cat.label }}</span>
-        <span class="category-card__summary">{{ cat.summary }}</span>
+        <span class="category-card__label">{{ t(cat.label) }}</span>
+        <span class="category-card__summary">{{ t(cat.summary) }}</span>
       </button>
       <InfoPopover :term="cat.term" class="category-grid__info" />
     </li>
