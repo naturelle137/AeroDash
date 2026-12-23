@@ -1,9 +1,9 @@
 import { convertTemperatureText } from '@/core/logic/temperature'
 import type { TemperatureUnit } from '@/core/domain/units'
 import { defineStore } from 'pinia'
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { convertQnhText } from '@/core/logic/pressure-altitude'
-import { convertWindSpeedText } from '@/core/logic/wind-components'
+import { convertWindSpeedText, type WindReference } from '@/core/logic/wind-components'
 import type { MetarValues } from '../metar-values'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 
@@ -28,6 +28,8 @@ function defineWeatherInputsStore(id: string) {
     }
     const units = useLoadedUnitPreferences()
     const wind = reactive<{ windDirection: string; windSpeed: string; unit: string; gustSpeed: string }>({ windDirection: '', windSpeed: '', unit: units.preferences.windSpeed, gustSpeed: '' })
+    /** What the pilot declared the typed wind direction is relative to; retrieved wind is always true (see `effectiveWindReference`). */
+    const windReference = ref<WindReference>('not-stated')
     // The saved preference sets only the unit of an empty wind entry; typed text converts through the selector.
     watch(() => units.preferences.windSpeed, (unit) => {
       if (!wind.windSpeed.trim() && !wind.gustSpeed.trim()) wind.unit = unit
@@ -94,6 +96,7 @@ function defineWeatherInputsStore(id: string) {
       temperature.value = ''
       temperatureUnit.value = '°C'
       Object.assign(wind, { windDirection: '', windSpeed: '', unit: units.preferences.windSpeed, gustSpeed: '' })
+      windReference.value = 'not-stated'
       Object.assign(qnh, { qnh: '', qnhUnit: 'hPa' })
       sources.value = {}
       verified.value = {}
@@ -115,7 +118,10 @@ function defineWeatherInputsStore(id: string) {
       return note && note.value === fieldValue(field) ? note.source : null
     }
 
-    return { temperature, temperatureUnit, setTemperatureUnit, wind, qnh, sources, verified, currentMetar, currentMetarWind, metarReport, tafReport, copyRetrieved, clear, sourceOf, windFieldSource, setWindUnit, setQnhUnit }
+    /** METAR, TAF and model wind directions are true; a typed one has the reference the pilot chose. */
+    const effectiveWindReference = computed<WindReference>(() => windFieldSource('windDirection') !== null ? 'true' : windReference.value)
+
+    return { temperature, temperatureUnit, setTemperatureUnit, wind, windReference, effectiveWindReference, qnh, sources, verified, currentMetar, currentMetarWind, metarReport, tafReport, copyRetrieved, clear, sourceOf, windFieldSource, setWindUnit, setQnhUnit }
   })
 }
 

@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
+import { saveSyntheticRunway } from './manual-wind-components.steps'
 
 const { When, Then } = createBdd()
 
@@ -12,6 +13,7 @@ When('the pilot enters temperature {string}, wind from {string} at {string} kt a
   })
 
 When('the pilot enters runway heading {string} in Performance', async ({ page }, heading: string) => {
+  await saveSyntheticRunway(page, '27', heading)
   const references = page.locator('details.advanced-section', { has: page.locator(':scope > summary', { hasText: 'Runway heading and references' }) })
   if (!(await references.evaluate((details: HTMLDetailsElement) => details.open))) await references.locator('summary').click()
   await page.locator('#wind-runway-heading').fill(heading)

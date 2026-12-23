@@ -5,20 +5,31 @@ const { When, Then } = createBdd()
 const panel = (page: Page) => page.getByRole('region', { name: 'Manual wind components', exact: true })
 const result = (page: Page) => panel(page).getByRole('status', { name: 'Wind components', exact: true })
 
-When('the pilot enters runway heading {string}, wind from {string} and speed {string} {string}',
-  async ({ page }, heading: string, direction: string, speed: string, unit: string) => {
+async function enterWind(page: Page, heading: string, direction: string, speed: string, unit: string) {
     await panel(page).getByLabel('Runway heading (°, 1–360)', { exact: true }).fill(heading)
     await panel(page).getByLabel('Wind from (°, 1–360)', { exact: true }).fill(direction)
     // Unit first: changing the unit converts any speed already entered.
     await panel(page).getByLabel('Wind speed unit', { exact: true }).selectOption(unit)
     await panel(page).getByLabel('Wind speed', { exact: true }).fill(speed)
+}
+When('the pilot enters runway heading {string}, wind from {string} and speed {string} {string}',
+  async ({ page }, heading: string, direction: string, speed: string, unit: string) => {
+    if (!await page.evaluate(() => localStorage.getItem('aerodash.performance.manual-runway.v1'))) await saveSyntheticRunway(page, '27', '270')
+    await enterWind(page, heading, direction, speed, unit)
   })
+When('the pilot enters unreferenced heading {string}, wind from {string} and speed {string} {string}',
+  async ({ page }, heading: string, direction: string, speed: string, unit: string) => enterWind(page, heading, direction, speed, unit))
 
-When('the pilot saves runway {string} with bearing {string}', async ({ page }, designator: string, bearing: string) => {
+export async function saveSyntheticRunway(page: Page, designator: string, bearing: string) {
   const form = page.locator('form[aria-labelledby="manual-runway-heading"]')
+  await form.evaluate(element => { for (let parent = element.closest('details'); parent; parent = parent.parentElement?.closest('details') ?? null) parent.open = true })
+  await form.locator('details').evaluateAll(all => all.forEach(element => { (element as HTMLDetailsElement).open = true }))
   await form.getByLabel('ICAO location indicator', { exact: true }).fill('TEST')
   await form.getByLabel('Runway designator', { exact: true }).fill(designator)
   await form.getByLabel('Bearing of this runway (optional, °, 1–360)', { exact: true }).fill(bearing)
+  await form.locator('#manual-runway-bearing-reference').selectOption('true')
+  await form.locator('#manual-runway-variation').fill('0')
+  await form.locator('#manual-runway-variation-direction').selectOption('E')
   await form.getByLabel('TORA unit', { exact: true }).selectOption('m')
   await form.getByLabel('TORA — takeoff run available', { exact: true }).fill('800')
   await form.getByLabel('LDA unit', { exact: true }).selectOption('m')
@@ -29,7 +40,8 @@ When('the pilot saves runway {string} with bearing {string}', async ({ page }, d
   await form.getByLabel('Surface condition', { exact: true }).selectOption({ label: 'Dry' })
   await form.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
   await expect(form.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
-})
+}
+When('the pilot saves runway {string} with bearing {string}', async ({ page }, designator: string, bearing: string) => saveSyntheticRunway(page, designator, bearing))
 
 When('the pilot enters wind from {string} and speed {string} {string} without a runway heading',
   async ({ page }, direction: string, speed: string, unit: string) => {
@@ -164,15 +176,19 @@ Then('the gust is cleared', async ({ page }) => {
   await expect(panel(page)).not.toContainText('(manual gust)')
 })
 
-Then('the wind components are marked as calculated with unreconciled references', async ({ page }) => {
-  await expect(result(page)).toContainText('Calculated with unreconciled references')
+Then('the wind components name the missing variation', async ({ page }) => {
+  await expect(result(page)).toContainText('missing: magnetic variation')
 })
 
 When('the pilot declares a magnetic runway heading and a true wind with variation {string} {string}', async ({ page }, variation: string, direction: string) => {
-  await panel(page).getByLabel('Runway heading reference', { exact: true }).selectOption('magnetic')
+  await saveSyntheticRunway(page, '27', '270')
+  const form = page.locator('form[aria-labelledby="manual-runway-heading"]')
+  await form.locator('#manual-runway-bearing-reference').selectOption('magnetic')
+  await form.locator('#manual-runway-variation').fill(variation)
+  await form.locator('#manual-runway-variation-direction').selectOption(direction)
+  await form.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await panel(page).getByLabel('Runway heading (°, 1–360)', { exact: true }).fill('')
   await panel(page).getByLabel('Wind direction reference', { exact: true }).selectOption('true')
-  await panel(page).getByLabel('Magnetic variation (°, pilot-entered, unverified)', { exact: true }).fill(variation)
-  await panel(page).getByLabel('Variation direction', { exact: true }).selectOption(direction)
 })
 
 When('the pilot declares the wind reference {string}', async ({ page }, label: string) => {
