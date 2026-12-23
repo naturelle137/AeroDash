@@ -76,7 +76,7 @@ it('lands with the destination runway, conditions and arrival mass while takeoff
     expect(presentation.groups[0]!.mass).toContain('900')
     // The destination wind (090, 10 kt, true like the runway bearing) is used as entered, never the departure wind.
     step.corrections.landing.headwind = ''
-    expect(step.windDescription('landing')).toMatch(/^10 kt; crosswind 0 kt .*\(destination SHRT 09\)$/)
+    expect(step.windDescription('landing')).toMatch(/^headwind 10 kt; crosswind 0 kt .*\(destination SHRT 09\)$/)
     expect(step.windDescription('takeoff')).toContain('0 kt (pilot-entered override)')
     expect(step.windDescription('takeoff')).not.toContain('destination')
     step.corrections.landing.headwind = '0'
@@ -127,7 +127,7 @@ it('counts a tailwind at the destination as a tailwind and names a missing varia
     plan.selectDestination(record('SHRT'))
     step.corrections.landing.headwind = ''
     destination.wind.windDirection = '270'
-    expect(step.windDescription('landing')).toMatch(/^tailwind -10 kt; crosswind 0 kt .*\(destination SHRT 09\)$/)
+    expect(step.windDescription('landing')).toMatch(/^tailwind 10 kt; crosswind 0 kt .*\(destination SHRT 09\)$/)
     destination.windReference = 'not-stated'
     expect(step.windDescription('landing')).toBe('missing: magnetic variation of SHRT (destination SHRT 09)')
     expect(step.missingVariationOf('landing')).toBe('SHRT')

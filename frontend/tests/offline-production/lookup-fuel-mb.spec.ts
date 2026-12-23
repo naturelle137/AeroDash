@@ -244,9 +244,9 @@ test('lookup fuel M&B uses total-moment differences on screen, chart, print and 
   await expect(card.getByTestId('arrival-cg')).toHaveText('2.009 m')
   await action.click()
   const section = preview.getByRole('region', {
-    name: 'Current fuel plan and estimated trip arrival',
+    name: 'Fuel appendix',
   })
-  await expect(section).toContainText('Usable fuel remaining on arrival')
+  await expect(section).toContainText('Arrival')
   await expect(preview.getByTestId('decision-view-print')).toContainText('2.009 m')
   await expect(preview).toContainText('2.017 m')
   await shot('lookup-print-fuel-section')

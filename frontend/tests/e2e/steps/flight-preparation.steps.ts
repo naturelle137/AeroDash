@@ -350,7 +350,7 @@ Then('page one of the downloaded PDF does not state {string}', async ({ page: _p
 Then('the appendix of the downloaded PDF follows the decision view', async ({ page: _page }) => {
   const text = [1, 2, 3].map(pdfPageText).join(' ')
   expect(text.indexOf('Appendix')).toBeGreaterThan(text.indexOf('Runway'))
-  expect(text.indexOf('Current loading')).toBeGreaterThan(text.indexOf('Appendix'))
+  expect(text.indexOf('Loading', text.indexOf('Appendix'))).toBeGreaterThan(text.indexOf('Appendix'))
 })
 
 Then('the downloaded PDF does not state {string}', async ({ page: _page }, text: string) => {
@@ -440,8 +440,9 @@ When('the pilot opens the briefing pack again', async ({ page }) => {
 
 Then('the saved runway is printed as verified and the aircraft profile stays unverified', async ({ page }) => {
   const sheet = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-  await expect(sheet.getByRole('region', { name: 'Current manual runway' })).toContainText('Verified against the entered source')
-  await expect(sheet.getByRole('region', { name: 'Current manual runway' })).not.toContainText('[UNVERIFIED]')
+  const runway = sheet.locator('section[aria-label^="Departure:"]')
+  await expect(runway).toContainText('verified')
+  await expect(runway).not.toContainText(' · unverified')
   await expect(sheet).toContainText('Calculation based on unverified external data')
 })
 

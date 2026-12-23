@@ -83,7 +83,7 @@ Feature: The decision view answers load, fuel and runway at the top of Flight Pr
     And page one of the downloaded PDF states "Pilot in Command assumes full responsibility."
     And page one of the downloaded PDF does not state "Advisory preparation status"
     And the appendix of the downloaded PDF follows the decision view
-    And the downloaded PDF does not state "Not entered"
+    And the downloaded PDF does not state "poh-afm"
     And the downloaded PDF does not state "[UNVERIFIED]"
 
     Examples:

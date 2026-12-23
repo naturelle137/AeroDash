@@ -92,6 +92,10 @@ describe('decision view display text', () => {
     expect(text).toMatchObject({ state: 'failing' })
     expect((text as { difference: string }).difference).toMatch(/^short by [\d.]+ US gal$/)
   })
+  it('shows fuel entered in pounds', () => {
+    const pounds: DecisionUnits = { ...units, fuel: { unit: 'lb' } }
+    expect(row(describe_(build({ usableKg: 45.359237, requiredKg: 22.6796185 }), pounds), 'fuel', 'fuel')).toMatchObject({ value: '100.0 lb', limit: 'trip + reserve 50.0 lb', difference: '50.0 lb to spare' })
+  })
   it('falls back to kilograms without a volume entry', () => {
     expect(row(describe_(build({ usableKg: 54, requiredKg: 60 })), 'fuel', 'fuel')).toMatchObject({ value: '54.0 kg', difference: 'short by 6.0 kg' })
   })
@@ -138,5 +142,18 @@ describe('obstacle rows', () => {
   it('adds feet to the heights and the distance when the pilot works in feet', () => {
     const r = run(est(41.9, 26.7, true), { ...units, runwayDistance: 'ft' })
     expect(r).toMatchObject({ label: 'Trees 15 m (47 ft) at 300 m (987 ft) past TODA end', text: 'aircraft ≈ 41 m (137 ft) (ESTIMATED) · obstacle 15 m (47 ft) · +26 m (87 ft)' })
+  })
+})
+
+describe('estimated runway answers', () => {
+  it('marks each affected answer without marking an unrelated distance', async () => {
+    const { markEstimatedRunwayRows } = await import('./decision-view-format')
+    const corrected = [{ operation: 'landing', status: 'applied', rows: [
+      { factored: '100 m ESTIMATED (lower-axis table boundary)' },
+      { factored: '200 m' },
+    ] }] as unknown as Parameters<typeof markEstimatedRunwayRows>[1]
+    const blocks = markEstimatedRunwayRows(describe_(build()), corrected)
+    expect(row(blocks, 'runway', 'lr')).toMatchObject({ value: '250 m ESTIMATED (lower-axis table boundary)' })
+    expect(row(blocks, 'runway', 'ld')).toMatchObject({ value: '450 m' })
   })
 })

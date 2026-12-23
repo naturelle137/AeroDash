@@ -231,6 +231,76 @@ onBeforeUnmount(() => {
           <DecisionView :blocks="page.decision" print />
           </div>
           <h2 class="briefing-appendix">Appendix</h2>
+          <template v-if="page.appendix">
+            <h2>Loading</h2>
+            <table><tbody><tr v-for="(row, index) in page.loading" :key="index"><th>{{ row.name }}</th><td>{{ row.quantity }}<span v-for="(note, n) in row.warnings" :key="n"> · {{ note.severity }}: {{ warningText(note.message) }}</span></td></tr></tbody></table>
+          <h2>M&amp;B results</h2>
+          <table><thead><tr><th>Endpoint</th><th>Mass</th><th>CG arm</th><th>Applicable limit</th></tr></thead><tbody>
+            <tr v-for="row in page.points" :key="row.label"><td>{{ row.label }}</td><td :class="{ 'briefing-warning': row.massWarnings.length, 'briefing-critical': row.massWarnings.some(n => n.severity === 'CRITICAL') }">{{ row.mass }}<p v-for="(note, n) in row.massWarnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td><td :class="{ 'briefing-warning': row.cgWarnings.length, 'briefing-critical': row.cgWarnings.some(n => n.severity === 'CRITICAL') }">{{ row.cg }}<p v-for="(note, n) in row.cgWarnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td><td>{{ row.limit }}</td></tr>
+          </tbody></table>
+          <section v-if="page.cgTrajectoryWarnings.length" aria-label="CG trajectory warnings">
+            <h3>CG trajectory warnings</h3>
+            <p v-for="(note, index) in page.cgTrajectoryWarnings" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
+          </section>
+          <figure class="briefing-chart">
+            <h2>Loading envelope chart</h2>
+            <CGEnvelopeChart :result="page.chart.result" :trip-arrival="page.chart.tripArrival" :envelope="page.chart.envelope" :graph-type="page.graphType" :severity="page.chart.severity" print />
+            <figcaption>TOM: takeoff · ZFM: zero fuel · TE: tanks empty (all usable fuel burned). Mass in kg; {{ page.graphType === 'arm' ? 'CG arm in m' : 'moment in kg·m' }}{{ page.resultMarker }}. The line joins calculated burn points.</figcaption>
+          </figure>
+            <p>Aircraft source: {{ page.appendix.aircraftSource }} · {{ page.status }}<template v-if="page.provenance?.revision"> · POH revision {{ page.provenance.revision }}</template></p>
+            <p>Mass and CG use the entered loading and aircraft envelope. Verify the values against the aircraft records.</p>
+            <section v-if="page.energy" aria-label="Estimated energy budget">
+              <h2>Energy</h2>
+              <p>For electric aircraft, electric energy use does not reduce mass. The manual budget assumes constant consumption and a pilot-chosen reserve; no regulatory reserve is assumed.</p>
+              <table><tbody><tr v-for="row in page.energy.rows" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
+              <p v-if="page.energy.reason">Energy budget unavailable: {{ page.energy.reason }}</p>
+              <p v-if="page.energy.enduranceReason">{{ page.energy.enduranceReason }}</p>
+              <p v-if="page.energy.reserveReason">{{ page.energy.reserveReason }}</p>
+              <p v-if="page.energy.reserveWarning" class="briefing-warning">{{ warningText(page.energy.reserveWarning) }}</p>
+              <p v-if="page.energy.warning" class="briefing-warning">{{ warningText(page.energy.warning) }}</p>
+            </section>
+            <section v-else aria-label="Fuel appendix">
+              <h2>Fuel</h2>
+              <table><tbody><tr v-for="row in page.appendix.fuel" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
+
+              <p>{{ page.appendix.fuelMethod }}</p>
+              <p v-if="page.fuelReason">{{ page.fuelReason }}</p>
+              <p v-for="warning in [...new Set([...(page.fuel?.warnings ?? []), ...(page.fuel?.rows.flatMap(row => row.warnings ?? []) ?? [])])]" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
+              <p v-if="page.fuel?.sequence">Selected arrival CG burn sequence: {{ page.fuel.sequence }}</p>
+              <p v-if="page.fuel?.cgReason">Estimated arrival CG unavailable: {{ page.fuel.cgReason }}</p>
+            </section>
+            <p v-if="page.appendix.fuelNote">{{ page.appendix.fuelNote }}</p>
+            <section v-for="aerodrome in page.appendix.aerodromes" :key="aerodrome.title" :aria-label="aerodrome.title">
+              <h2>{{ aerodrome.title }}</h2>
+              <table><tbody><tr v-for="row in aerodrome.rows" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
+              <p>Source: {{ aerodrome.source }}</p>
+            </section>
+            <p v-if="page.appendix.pressureBasis">{{ page.appendix.pressureBasis }}</p>
+            <p v-if="page.appendix.obstacleMethod">{{ page.appendix.obstacleMethod }}</p>
+            <p v-for="warning in [...new Set(page.performance?.inputs.flatMap(row => row.warnings ?? []) ?? [])]" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
+            <p v-if="page.windLimitsNotChecked" class="briefing-warning">Wind limits: not checked — {{ page.windLimitsNotChecked }}. {{ WIND_LIMITS_NOT_CHECKED_NOTE }}</p>
+            <p v-if="page.wind?.result.reference.status === 'converted'">Manual wind direction converted from {{ page.wind.result.reference.from }} to {{ page.wind.result.reference.to }} with pilot-entered variation {{ page.wind.result.reference.variation }}° {{ page.wind.result.reference.direction }}.</p>
+            <p v-else-if="page.wind?.result.reference.status === 'unreconciled'" class="briefing-warning">Calculated with unreconciled references: the manual wind components may be wrong by the magnetic variation.</p>
+            <section v-if="page.wind && !page.appendix.aerodromes.some(a => a.rows.some(row => row.label.endsWith(' component') && !row.value.startsWith('Not entered')))" aria-label="Manual wind components">
+              <p>Advisory limit comparison. See Performance for the wind used in corrections.</p>
+              <p>{{ page.wind.result.headwind >= 0 ? 'Headwind' : 'Tailwind' }}: {{ Math.abs(page.wind.result.headwind).toFixed(1) }} {{ page.wind.result.unit }}{{ page.wind.also.headwind }}.</p>
+              <p>Crosswind: {{ Math.abs(page.wind.result.crosswind).toFixed(1) }} {{ page.wind.result.unit }}{{ page.wind.also.crosswind }}<template v-if="page.wind.result.crosswind"> from the {{ page.wind.result.crosswind > 0 ? 'right' : 'left' }}</template>.</p>
+            </section>
+            <section v-if="page.wind?.notifications.length" aria-label="Manual wind advisories">
+              <p v-for="(note, index) in page.wind.notifications" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
+            </section>
+            <p v-for="note in page.appendix.correctionNotes" :key="note">{{ note }}</p>
+            <section v-if="page.performance?.notifications.length" aria-label="Performance notifications">
+              <p v-for="note in page.performance.notifications" :key="note.id" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ note.severity }}: {{ warningText(note.message) }}</p>
+            </section>
+            <p v-if="page.performance?.extrapolation" class="briefing-warning">{{ warningText(page.performance.extrapolation.warning) }}</p>
+            <p v-for="(note, index) in page.notifications" :key="index" class="briefing-warning">{{ warningText(note.message) }}</p>
+            <section v-if="annotations?.length" aria-label="Instructor notes">
+              <h2>Instructor notes</h2>
+              <p v-for="n in annotations" :key="n.id">{{ anchorLabel(n.anchor) }} · {{ n.author }}: {{ n.text }}</p>
+            </section>
+          </template>
+          <template v-else>
           <h2>Current loading</h2>
           <table><thead><tr><th>Station</th><th>Quantity</th></tr></thead><tbody>
             <tr v-for="(row, index) in page.loading" :key="index"><td>{{ row.name }}</td><td :class="{ 'briefing-warning': row.warnings.length }">{{ row.quantity }}<p v-for="(note, n) in row.warnings" :key="n">{{ note.severity }}: {{ warningText(note.message) }}</p></td></tr>
@@ -377,6 +447,7 @@ onBeforeUnmount(() => {
             </template>
             <p v-else>{{ page.performance?.runway.reason ?? 'No current manual runway declaration is available.' }}</p>
           </section>
+          </template>
           <section aria-label="Disclaimer" data-pdf-small>
             <h2>Disclaimer</h2>
             <template v-for="(block, index) in disclaimerContent" :key="index">

@@ -1,4 +1,6 @@
+import { LB_TO_KG } from '@/core/logic/unit-conversion-constants'
 import type { ArmUnit, MassUnit } from '@/core/domain/units'
+import type { CorrectedOperationPresentation } from '@/modules/performance/services/corrected-distances'
 import type { DecisionBlock, DecisionRow, MissingInput } from '@/core/logic/decision-view'
 import { formatFuelConservative, formatMassConservative } from '@/core/logic/display-rounding'
 import { ARM_DISPLAY_DECIMALS, armToDisplay, massToDisplay } from '@/core/logic/mb-display-units'
@@ -6,7 +8,7 @@ import { formatFuelVolume, type FuelVolumeUnit, type LengthUnit } from '@/core/l
 import { formatFeetSuffix, formatNumber } from '@/modules/performance/services/performance-presentation'
 
 /** Unit of the fuel row: the one the pilot entered. Kilograms when no volume density applies. */
-export type FuelDisplay = { readonly unit: 'kg' } | { readonly unit: FuelVolumeUnit; readonly densityKgPerL: number }
+export type FuelDisplay = { readonly unit: 'kg' } | { readonly unit: 'lb' } | { readonly unit: FuelVolumeUnit; readonly densityKgPerL: number }
 
 export interface DecisionUnits {
   readonly mass: MassUnit
@@ -50,7 +52,7 @@ function distanceText(m: number, unit: LengthUnit, direction: Direction): string
 }
 
 function fuelText(kg: number, display: FuelDisplay, direction: Direction): string {
-  if (display.unit === 'kg') return `${grouped(round(kg, 1, direction))} kg`
+  if (display.unit === 'kg' || display.unit === 'lb') return `${grouped(round(display.unit === 'lb' ? kg / LB_TO_KG : kg, 1, direction))} ${display.unit}`
   return formatFuelVolume(kg, display.densityKgPerL, display.unit, direction)
 }
 
@@ -137,4 +139,21 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
 /** Display-ready blocks; the visible text and the accessible text come from this one result. */
 export function describeDecisionBlocks(blocks: readonly DecisionBlock[], units: DecisionUnits): DisplayBlock[] {
   return blocks.map((block) => ({ id: block.id, title: block.title, caption: block.caption, rows: block.rows.map((row) => describeRow(row, units)) }))
+}
+
+/** Carry estimate markings from each calculated distance to the paired answer using it. */
+export function markEstimatedRunwayRows(blocks: DisplayBlock[], corrected: readonly CorrectedOperationPresentation[]): DisplayBlock[] {
+  const markers = new Map<string, string>()
+  for (const operation of corrected) {
+    if (operation.status !== 'applied') continue
+    for (const [index, row] of operation.rows.entries()) {
+      const id = operation.operation === 'takeoff' ? (index === 0 ? 'tor' : 'tod') : (index === 0 ? 'lr' : 'ld')
+      const estimates = row.factored.match(/ESTIMATED(?: \([^)]*\)| — EXTRAPOLATED \([^)]*\))?/g)
+      if (estimates?.length) markers.set(id, [...new Set(estimates)].join(' · '))
+    }
+  }
+  return blocks.map(block => ({ ...block, rows: block.rows.map(row => {
+    const marker = block.id === 'runway' ? markers.get(row.id) : undefined
+    return marker && (row.state === 'ok' || row.state === 'failing') ? { ...row, value: `${row.value} ${marker}` } : row
+  }) }))
 }

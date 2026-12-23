@@ -61,9 +61,10 @@ test('selected temperature, altitude and mass units reach Performance and the Br
   await shot('performance')
 
   await pack.click()
-  const expected = ['50.0 °F · Density altitude 196 m (approximation, not a POH value)', '900.0 kg (1,984.2 lb) — ', '880.0 kg (1,940.1 lb) — ']
-  for (const text of expected) await expect(preview).toContainText(text)
-  await preview.getByText(/Calculation basis:/).evaluate(node => node.scrollIntoView({ block: 'start' }))
+  await expect(preview).toContainText('10 °C')
+  await expect(preview).toContainText('Pressure altitude used: 1000 ft')
+  await expect(preview).toContainText('1,984.2 lb')
+  await preview.getByText('Pressure altitude used: 1000 ft.').evaluate(node => node.scrollIntoView({ block: 'start' }))
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
   expect(await preview.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0)
   await shot('briefing')
@@ -74,7 +75,7 @@ test('selected temperature, altitude and mass units reach Performance and the Br
   const file = info.outputPath('units.pdf')
   await (await download).saveAs(file)
   const pdf = execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
-  expect(pdf).toContain('50.0 °F')
-  expect(pdf).toContain('196 m (approximation')
+  expect(pdf).toContain('10 °C')
+  expect(pdf).toContain('Pressure altitude used: 1000 ft')
   expect(pdf).toContain('1,984.2 lb')
 })

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveBriefingRunway } from '../fixtures/briefing-runway'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -23,6 +24,7 @@ test('estimated distances appear in the briefing online and offline', async ({ p
   await page.goto('/mass-balance')
   const picker = page.getByLabel('Select aircraft', { exact: true })
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
+  await saveBriefingRunway(page)
   const perf = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   async function calculate() {
     await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
@@ -39,8 +41,9 @@ test('estimated distances appear in the briefing online and offline', async ({ p
     await calculate()
     await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
     const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-    await expect(preview).toContainText('418.0 m')
-    await expect(preview).toContainText('ESTIMATED (CAA SSL 07)')
+    const distance = preview.getByTestId('decision-block-runway').getByRole('row').filter({ hasText: 'Takeoff distance to 50 ft' })
+    await expect(distance).toContainText('523 m')
+    await expect(distance).toContainText('ESTIMATED (CAA SSL 07)')
     const path = info.outputPath(`estimated-${offline ? 'offline' : 'online'}-${info.project.name}.png`)
     await page.screenshot({ path, animations: 'disabled', fullPage: true })
     await info.attach(`estimated-${offline ? 'offline' : 'online'}`, { path, contentType: 'image/png' })
@@ -66,6 +69,7 @@ test('landing estimate and its source appear in the briefing', async ({ page }, 
   await page.goto('/mass-balance')
   const picker = page.getByLabel('Select aircraft', { exact: true })
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
+  await saveBriefingRunway(page)
   await page.getByRole('textbox', { name: 'Synthetic tank', exact: true }).fill('50')
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   await fuel.getByLabel('Planning method').selectOption('direct')
@@ -82,8 +86,9 @@ test('landing estimate and its source appear in the briefing', async ({ page }, 
   await info.attach('landing-estimate', { path, contentType: 'image/png' })
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-  await expect(preview).toContainText('701.4 m')
-  await expect(preview).toContainText('ESTIMATED (CAA SSL 07)')
+  const distance = preview.getByTestId('decision-block-runway').getByRole('row').filter({ hasText: 'Landing distance from 50 ft' })
+  await expect(distance).toContainText('1,004 m')
+  await expect(distance).toContainText('ESTIMATED (CAA SSL 07)')
   const briefingPath = info.outputPath(`landing-briefing-${info.project.name}.png`)
   await page.screenshot({ path: briefingPath, animations: 'disabled' })
   await info.attach('landing-briefing', { path: briefingPath, contentType: 'image/png' })

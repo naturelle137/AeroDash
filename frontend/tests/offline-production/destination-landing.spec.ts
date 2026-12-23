@@ -89,7 +89,7 @@ test('landing is assessed at the destination with arrival mass and its own runwa
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
   await expect(preview).toContainText('Landing SHRT 09')
   await expect(preview).toContainText('Takeoff LONG 27')
-  await expect(preview).toContainText('Landing calculation basis, SHRT 09')
+  await expect(preview.getByRole('region', { name: 'Destination: SHRT runway 09' })).toContainText('18 °C / 1003 hPa')
   await page.keyboard.press('Escape')
 
   // The same flight with the long runway as destination fits.

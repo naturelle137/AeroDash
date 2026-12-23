@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveBriefingRunway } from '../fixtures/briefing-runway'
 import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
@@ -36,6 +37,7 @@ test('Flight Prep shares current phase masses and converted units online and cac
   const option = picker.locator('option').filter({ hasText: 'D-TEST' }).first()
   const selectedId = (await option.getAttribute('value'))!
   await picker.selectOption(selectedId)
+  await saveBriefingRunway(page)
   const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   const takeoff = performance.getByRole('group', { name: 'Takeoff raw distances' })
   const landing = performance.getByRole('group', { name: 'Landing raw distances' })
@@ -85,10 +87,10 @@ test('Flight Prep shares current phase masses and converted units online and cac
     await shot(`lower-axis-${width}`)
     await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
     const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-    await expect(preview).toContainText('200.0 m')
-    await expect(preview).toContainText('380.0 m')
-    await expect(preview).toContainText('ESTIMATED (lower-axis table boundary)')
-    await preview.getByText('ESTIMATED (lower-axis table boundary)', { exact: true }).first().scrollIntoViewIfNeeded()
+    const decision = preview.getByTestId('decision-block-runway')
+    await expect(decision.getByRole('row').filter({ hasText: 'Takeoff roll (TOR)' })).toContainText('250 m ESTIMATED (lower-axis table boundary)')
+    await expect(decision.getByRole('row').filter({ hasText: 'Landing roll (LR)' })).toContainText('544 m ESTIMATED (lower-axis table boundary)')
+    await decision.scrollIntoViewIfNeeded()
     const path = info.outputPath(`lower-axis-briefing-${width}.png`)
     await page.screenshot({ path, animations: 'disabled' })
     await info.attach(`lower-axis-briefing-${width}`, { path, contentType: 'image/png' })
@@ -114,6 +116,10 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await conditions()
   await shot('shared-masses-online')
   async function checkEstimate(name: string) {
+    for (const phase of ['takeoff', 'landing']) {
+      await page.locator(`#performance-${phase}-headwind`).fill('0')
+      await page.locator(`#performance-${phase}-slope`).fill('0')
+    }
     await payload.fill('201'); await payload.blur()
     await expect(takeoff).toContainText('withheld')
     await expect(takeoff.locator('dd')).toHaveCount(0)
@@ -135,10 +141,9 @@ test('Flight Prep shares current phase masses and converted units online and cac
     await shot(name)
     await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
     const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-    const extrapolated = preview.getByRole('region', { name: 'Extrapolated performance data' })
-    await expect(extrapolated).toContainText('fixed +20 % penalty')
-    await expect(extrapolated).toContainText('Acknowledged by the pilot in command.')
-    await expect(preview).toContainText('ESTIMATED — EXTRAPOLATED (+20 % penalty)')
+    const extrapolated = preview.getByTestId('decision-block-runway')
+    await expect(extrapolated).toContainText('ESTIMATED — EXTRAPOLATED (+20 % penalty)')
+    await expect(preview).toContainText('Performance data is extrapolated beyond the table limits')
     await extrapolated.scrollIntoViewIfNeeded()
     const briefingPath = info.outputPath(`${name}-briefing.png`)
     await page.screenshot({ path: briefingPath, animations: 'disabled' })

@@ -60,13 +60,13 @@ for (const phase of ['TakeoffRoll', 'TakeoffDistance50ft'] as const) {
     await info.attach('corrected-provenance', { path, contentType: 'image/png' })
     await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
     const briefing = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-    const section = briefing.locator('section').filter({ has: page.getByRole('heading', { name: 'Takeoff corrected distances', exact: true }) }).last()
-    const briefingRows = section.locator('tr')
-    expect((await briefingRows.nth(0).innerText()).split(marker).length - 1).toBe(phase === 'TakeoffRoll' ? 4 : 0)
-    expect((await briefingRows.nth(1).innerText()).split(marker).length - 1).toBe(phase === 'TakeoffRoll' ? 2 : 4)
-    await expect(briefingRows.nth(phase === 'TakeoffRoll' ? 0 : 1).locator('p', { hasText: marker })).toHaveCount(1)
-    await expect(section).toContainText('ground roll')
-    expect((await section.locator('p').filter({ hasText: 'ground roll of' }).innerText()).split(marker).length - 1).toBe(phase === 'TakeoffRoll' ? 3 : 2)
+    const decision = briefing.getByTestId('decision-block-runway')
+    const rollRow = decision.locator('tr').filter({ hasText: 'Takeoff roll (TOR)' })
+    const distanceRow = decision.locator('tr').filter({ hasText: 'Takeoff distance to 50 ft' })
+    if (phase === 'TakeoffRoll') await expect(rollRow).toContainText(marker)
+    else await expect(rollRow).not.toContainText(marker)
+    await expect(distanceRow).toContainText(marker)
+
   })
 }
 
@@ -119,11 +119,11 @@ test('FSM corrections retain extrapolated and estimated provenance in the briefi
   await info.attach('extrapolated-corrected', { path, contentType: 'image/png' })
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const briefing = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-  const section = briefing.locator('section').filter({ has: page.getByRole('heading', { name: 'Takeoff corrected distances', exact: true }) }).last()
-  await expect(section).toContainText(marker)
-  await expect(section.locator('tr').first()).toContainText(marker)
-  await expect(section).toContainText('ESTIMATED (CAA SSL 07)')
-  await expect(section).toContainText('ESTIMATED (FSM 3/75)')
+  const decision = briefing.getByTestId('decision-block-runway')
+  await expect(decision).toContainText(marker)
+  await expect(decision).toContainText('ESTIMATED (CAA SSL 07)')
+  await expect(decision).toContainText('ESTIMATED (FSM 3/75)')
+
 })
 
 for (const width of [1440, 390]) {

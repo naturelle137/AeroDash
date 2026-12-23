@@ -60,7 +60,7 @@ Then('only results for the current preparation are visible', async ({ page, $tes
 
 When('an input changes with the briefing open', async ({ page }) => {
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
-  await expect(preview(page)).toContainText('220.0 m')
+  await expect(preview(page).getByRole('region', { name: 'Departure: runway unavailable' })).toContainText('10 °C')
   const guarded = await performance(page).getByLabel('Temperature (°C)', { exact: true }).evaluate((input: HTMLInputElement) => {
     input.value = '11'
     input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -71,12 +71,12 @@ When('an input changes with the briefing open', async ({ page }) => {
 })
 
 Then('the stale briefing cannot be printed or downloaded', async ({ page }) => {
-  await expect(preview(page)).not.toContainText('220.0 m')
+  await expect(preview(page)).not.toContainText('10 °C')
   await expect(preview(page).getByRole('button', { name: 'Print Briefing Pack' })).toBeDisabled()
   await expect(preview(page).getByRole('button', { name: 'Download PDF' })).toBeDisabled()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
-  await expect(preview(page)).toContainText('221.0 m')
+  await expect(preview(page).getByRole('region', { name: 'Departure: runway unavailable' })).toContainText('11 °C')
 })
 
 When('the pilot reloads during preparation', async ({ page }) => {

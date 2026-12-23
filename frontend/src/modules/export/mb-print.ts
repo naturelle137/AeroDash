@@ -12,11 +12,13 @@ import { evaluateVerificationFreshness } from '@/core/logic/profile-verification
 import { massToDisplay, armToDisplay, momentToDisplay, momentUnitLabel, ARM_DISPLAY_DECIMALS } from '@/core/logic/mb-display-units'
 import type { ArmUnit, MassUnit } from '@/core/domain/units'
 import { formatArm, formatFuelConservativeNonZero, formatMassConservative, formatMassLimitConservative, getDecimalPrecision } from '@/core/logic/display-rounding'
+import type { BriefingAppendix } from './briefing-appendix'
 import type { DisplayBlock } from '@/modules/mass-balance/services/decision-view-format'
 import type { AircraftContext, CategoryDefinition, EnvelopePoint, MathCoreResult, MassBalanceState, Notification, StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
 
 export interface MbPrintSource {
   /** The Flight Prep decision view; page one of the pack. The pack states no overall flight status. */
+  appendix?: BriefingAppendix
   decision?: readonly DisplayBlock[]
   performance?: PerformancePresentation
   weather?: { label: string; value: string; source: string }[]
@@ -74,8 +76,8 @@ export function unverifiedGate(snapshot: MbPrintSnapshot) {
   const parameters = [...new Set([...(snapshot.unverified ? ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope'] : []),
     ...(items.some(item => item.section === 'M&B results') ? ['massBalance.results'] : []),
     ...(items.some(item => item.section === 'Loading') ? ['massBalance.loading'] : []),
-    ...(snapshot.runwayUnverified ? ['airport.runway'] : []),
-    ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) ? ['weather.inputs'] : []),
+    ...(snapshot.runwayUnverified || snapshot.appendix?.aerodromes.some(leg => leg.unverified) ? ['airport.runway'] : []),
+    ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) || snapshot.appendix?.aerodromes.some(leg => leg.unverifiedWeather?.length) ? ['weather.inputs'] : []),
     ...(snapshot.reports.length ? ['weather.reports'] : []),
     ...(snapshot.unverified && snapshot.fuel?.rows.length ? ['fuel.plan'] : []),
     ...(snapshot.energy?.rows.length ? ['energy.plan'] : []),
@@ -117,6 +119,13 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
   if (snapshot.runwayUnverified && snapshot.performance?.runway.status === 'declared') {
     const source = snapshot.performance.runway.rows.find(row => row.label === 'Source reference')?.value ?? 'Unknown'
     for (const row of snapshot.performance.runway.rows) add('Airport runway', row.label, row.value, source)
+  }
+  for (const aerodrome of snapshot.appendix?.aerodromes ?? []) {
+    for (const row of aerodrome.rows) {
+      if ((aerodrome.unverified && ['TORA / TODA / LDA', 'Elevation / heading', 'Surface and condition', 'Declared slope', 'Obstacles'].includes(row.label)) || aerodrome.unverifiedWeather?.includes(row.label)) {
+        items.push({ section: aerodrome.title, label: row.label, value: row.value, unit: '', source: aerodrome.source })
+      }
+    }
   }
   for (const row of snapshot.weather) add('Weather', row.label, row.value, row.source)
   // Raw text is listed whole; its leading digits are not a value with a unit.
@@ -281,6 +290,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   const windUnit = source.windSpeedUnit === 'kt' ? undefined : source.windSpeedUnit
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
   return {
+    appendix: source.appendix ? JSON.parse(JSON.stringify(source.appendix)) as BriefingAppendix : null,
     decision: JSON.parse(JSON.stringify(source.decision ?? [])) as DisplayBlock[],
     // Unused inputs and unavailable values carry no information; the decision view names what is missing.
     weather: source.weather?.filter(row => !UNUSED_VALUE.test(row.value)).map(row => ({ ...row })) ?? [],
