@@ -111,6 +111,12 @@ const MISSING_INPUTS: Readonly<Record<string, MessageKey>> = {
   'LDA of the destination runway': 'mbp.decision.in.destinationLda', 'fuel on board': 'mbp.decision.in.fuelOnBoard',
   'burn sequence': 'mbp.decision.in.burnSequence', 'alternate runway': 'mbp.decision.in.alternateRunway',
   'alternate fuel': 'mbp.decision.in.alternateFuel', 'time to alternate': 'mbp.decision.in.alternateTime',
+  runway: 'mbp.decision.in.rwy.runway', 'ICAO indicator': 'mbp.decision.in.rwy.icao', 'airport name': 'mbp.decision.in.rwy.airportName',
+  'runway designator': 'mbp.decision.in.rwy.designator', 'runway heading': 'mbp.decision.in.rwy.heading', TORA: 'mbp.decision.in.rwy.tora',
+  'TORA unit': 'mbp.decision.in.rwy.toraUnit', LDA: 'mbp.decision.in.rwy.lda', 'LDA unit': 'mbp.decision.in.rwy.ldaUnit',
+  TODA: 'mbp.decision.in.rwy.toda', ASDA: 'mbp.decision.in.rwy.asda', 'runway slope': 'mbp.decision.in.rwy.slope',
+  'field elevation': 'mbp.decision.in.rwy.elevation', 'field elevation unit': 'mbp.decision.in.rwy.elevationUnit',
+  'surface type': 'mbp.decision.in.rwy.surfaceType', 'surface condition': 'mbp.decision.in.rwy.surfaceCondition',
   'tailwind correction': 'mbp.decision.in.tailwindCorrection', 'wind correction': 'mbp.decision.in.windCorrection',
   'slope correction': 'mbp.decision.in.slopeCorrection', 'surface correction': 'mbp.decision.in.surfaceCorrection',
 }

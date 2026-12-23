@@ -26,3 +26,24 @@ Feature: Language switch in the app shell
     Then the Flight Prep is shown in Deutsch
     When the pilot switches the language to "English"
     Then the Flight Prep is shown in English
+
+  @briefing-pack
+  Scenario Outline: The Briefing Pack and its CG chart are in the chosen language
+    Given the Flight Prep language viewport is <width> by <height>
+    And the fleet holds the synthetic Mass & Balance test aircraft
+    And the pilot starts a new flight preparation
+    When the pilot selects aircraft "D-EBPN"
+    And loads two passengers and light baggage
+    And adds sufficient fuel for the trip
+    And the pilot chooses the language "<language>"
+    And the pilot opens the Briefing Pack
+    Then the Briefing Pack is shown in <language>
+    And the Briefing Pack chart is labelled in <language>
+    And the Briefing Pack evidence is captured for page one and the appendix
+
+    Examples:
+      | width | height | language |
+      | 1440  | 900    | Deutsch  |
+      | 1440  | 900    | English  |
+      | 390   | 844    | Deutsch  |
+      | 390   | 844    | English  |
