@@ -39,8 +39,17 @@ export function useReturnFlight(deps: ReturnFlightDeps) {
     const arrival = deps.fuelPlanning.arrival.value
     return arrival?.ok ? returnTankLoads(mb.aircraft, mb.activeCategory, mb.stations, arrival.tripFuelKg, deps.fuelPlanning.sequence.value) : null
   })
+  /** The route on screen already is the stored outbound flight reversed: planning again would replace the outbound. */
+  function flyingBack(): boolean {
+    const stored = slot.value
+    if (stored?.holds !== 'outbound' || stored.session.aircraftId !== mb.aircraft?.id) return false
+    const { departure, destination } = flightPlan
+    return !!departure && !!destination && !!stored.plan.destination
+      && libraryKey(departure.runway) === libraryKey(stored.plan.destination) && libraryKey(destination.runway) === libraryKey(stored.departure)
+  }
   const offered = computed(() => !!mb.aircraft && mb.aircraft.powertrain !== 'electric' && !mb.isDemoActive
-    && !flightPlan.local && !!flightPlan.departure && !!flightPlan.destination && !!deps.fuelPlanning.arrival.value?.ok)
+    && !flightPlan.local && !!flightPlan.departure && !!flightPlan.destination && !!deps.fuelPlanning.arrival.value?.ok
+    && !flyingBack())
   const blocker = computed(() => {
     if (runways.editingLibrary || runways.enteringLeg || runways.hasUnsavedChanges) return 'mbp.return.runwayEdit' as const
     return loads.value && !loads.value.ok && loads.value.reason === 'sequence' ? 'mbp.return.sequence' as const : null
