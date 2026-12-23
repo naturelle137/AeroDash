@@ -1,3 +1,5 @@
+import { createManualRunwayRecord } from '@/core/logic/manual-runway'
+import { groupRunwayRecords, serializeAerodromes } from '@/core/logic/aerodrome-library'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flightPrepUnits } from '@/modules/export/flight-prep-json'
 import { exportPersonalData } from './personal-data-export'
@@ -66,6 +68,13 @@ describe('personal data copy', () => {
     const migrated = (value: typeof first) => ({ ...value, schemaVersion: 8, verifiedFields: {}, runway: { ...value.runway, icao: 'EDXX' } })
     expect(result.manualRunway).toEqual(migrated(first))
     expect(result.recentRunways).toEqual([first, second].map(migrated))
+    expect(result.complete).toBe(true)
+  })
+  it('exports the grouped aerodrome library per runway direction', async () => {
+    const record = (designator: string) => createManualRunwayRecord({ aerodrome: 'EDXX', icao: 'EDXX', designator, tora: { value: 900, unit: 'm' }, lda: { value: 800, unit: 'm' }, fieldElevation: { value: 100, unit: 'ft' }, surface: { type: 'paved', condition: 'dry' } }, new Date('2026-01-01T00:00:00Z'))
+    localStorage.setItem('aerodash.performance.recent-airports.v1', serializeAerodromes(groupRunwayRecords([record('09'), record('27')])))
+    const result = await exportPersonalData()
+    expect(result.recentRunways).toEqual([record('09'), record('27')])
     expect(result.complete).toBe(true)
   })
   it('keeps airport name, ASDA and slope in the personal data copy and loads a version 3 record without them', async () => {

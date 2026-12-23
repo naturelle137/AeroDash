@@ -527,3 +527,29 @@ If such an input holds more than one separator, or both a comma and a point, the
 If a TORA, LDA, TODA or field elevation input holds a comma followed by exactly three digits, then the system shall reject it with an error naming both readings and shall not store it.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-runway-entry.feature`.
+
+### REQ-AP-159: Aerodrome runway directions
+
+The system shall store saved runways as aerodromes with one or more runway directions, holding identifier, field elevation and magnetic variation once per aerodrome.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/aerodrome-library.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/aerodrome-directions.feature`.
+
+### REQ-AP-160: Opposite runway direction
+
+When the pilot adds the opposite direction of a saved runway, the system shall pre-fill the shared values, reciprocal designator and reciprocal bearing as editable inputs and leave declared distances, slope direction and obstacles empty.
+
+**Status:** Implemented. Tests: `frontend/src/modules/airport/stores/manual-runway.opposite.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/aerodrome-directions.feature`.
+
+### REQ-AP-161: Library migration
+
+When the system reads separately saved runway directions, it shall group them into one aerodrome only if ICAO indicator, field elevation and magnetic variation are identical, without changing a stored value.
+
+**Status:** Implemented. Test: `frontend/src/core/logic/aerodrome-library.spec.ts`.
+
+### REQ-AP-162: Changed shared values
+
+When a saved direction changes name, field elevation or magnetic variation, the system shall apply the change to the other directions of the aerodrome, and a surface or source change to the opposite direction.
+
+If such a change reaches the departure runway, then the system shall withdraw the verification of the changed values.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/aerodrome-library.spec.ts`, `frontend/src/modules/airport/stores/manual-runway.opposite.spec.ts`.
