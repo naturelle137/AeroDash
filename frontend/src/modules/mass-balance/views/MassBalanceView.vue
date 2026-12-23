@@ -338,6 +338,35 @@ const CARD_ORDER = computed<readonly CardMeta[]>(() => [
 /** Section links in the pilot's order; the sticky strip and the link row share it. */
 const sectionLinks = computed(() => CARD_ORDER.value.filter(card => card.id !== 'summary' || store.aircraft).map(card => ({ id: `prep-card-${card.id}`, label: card.title })))
 
+/** Scrolls so a card sits just under the pinned strip; instant, so a reload lands on it. */
+function jumpToCard(id: string, target = `prep-card-${id}`): void {
+  const el = document.getElementById(target)
+  if (!el) return
+  window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - getNavHeaderHeightPx() - STRIP_HEIGHT_PX)
+}
+
+function editFlight(): void {
+  jumpToCard('flight')
+}
+
+// A complete flight opens on the answers; an incomplete one stays on the Flight step. Only the
+// opening counts: once the pilot touches the page, later completion never moves it.
+let answerOpeningArmed = false
+let answerOpeningTimer: ReturnType<typeof setTimeout> | null = null
+const OPENING_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
+function disarmAnswerOpening(): void {
+  answerOpeningArmed = false
+  if (answerOpeningTimer !== null) clearTimeout(answerOpeningTimer)
+  answerOpeningTimer = null
+  for (const name of OPENING_EVENTS) window.removeEventListener(name, disarmAnswerOpening)
+}
+function armAnswerOpening(): void {
+  if (typeof window === 'undefined') return
+  answerOpeningArmed = true
+  for (const name of OPENING_EVENTS) window.addEventListener(name, disarmAnswerOpening, { passive: true })
+  answerOpeningTimer = setTimeout(disarmAnswerOpening, 5000)
+}
+
 /** Strip height in px — kept in sync with --prep-sticky-h (2.75rem @16px). */
 const STRIP_HEIGHT_PX = 44
 
@@ -507,6 +536,7 @@ async function runFleetLoad(): Promise<void> {
 }
 
 onMounted(async () => {
+  armAnswerOpening()
   // Only auto-load on the first mount (initial LOADING state). If a previous
   // attempt errored, let the pilot retry explicitly via the Retry button.
   if (fleetStore.fleetLoadState === 'LOADING' && fleetProfiles.value.length === 0) {
@@ -590,6 +620,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
   stickyCleanup?.()
   stickyCleanup = null
+  disarmAnswerOpening()
   clearLoadWatchdog()
 })
 
@@ -925,6 +956,17 @@ const decisionBlocks = computed(() => {
 })
 const hasEstimatedLoad = computed(() => store.stations.some(s => s.estimated))
 const estimatedStationIndex = computed(() => store.stations.find(s => s.estimated)?.index)
+
+/** Complete = every answer is computed or names its missing input, and none is a missing row. */
+const flightComplete = computed(() => !!store.aircraft && decisionBlocks.value.length > 0
+  && decisionBlocks.value.every(block => block.rows.every(row => row.state !== 'missing')))
+watch(flightComplete, async (complete) => {
+  if (!complete || !answerOpeningArmed) return
+  disarmAnswerOpening()
+  await nextTick()
+  jumpToCard('summary', 'decision-view-blocks')
+}, { flush: 'post' })
+
 const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
 
 
@@ -2124,10 +2166,11 @@ function onStartDemo(): void {
       <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event" />
     </section>
 
-    <section v-if="store.aircraft" id="prep-card-summary" class="prep-card" aria-labelledby="prep-summary-title">
+    <section v-if="store.aircraft" id="prep-card-summary" class="prep-card prep-card--summary" aria-labelledby="prep-summary-title">
       <div class="prep-card__header">
         <span class="prep-card__badge">07</span>
         <h2 id="prep-summary-title" class="prep-card__title">{{ t('mb.card.summary') }}</h2>
+        <button type="button" class="prep-card__action" data-testid="edit-flight" @click="editFlight">{{ t('mb.summary.editFlight') }}</button>
       </div>
       <p v-if="hasEstimatedLoad" class="estimate-note" data-testid="estimated-fuel-note">{{ t('mbp.return.estimateNote') }} <a :href="`#station-${estimatedStationIndex}`">{{ t('mbp.return.fuelLink') }}</a></p>
       <DecisionView :blocks="decisionBlocks" />
@@ -2468,6 +2511,11 @@ function onStartDemo(): void {
   transition: border-color var(--transition-normal);
 }
 
+.prep-card--summary { padding-inline: var(--space-3); }
+@media (min-width: 640px) {
+  .prep-card--summary { padding-inline: var(--space-6); }
+}
+
 .prep-card--aircraft {
   border-left: 3px solid var(--color-primary);
 }
@@ -2493,6 +2541,7 @@ function onStartDemo(): void {
   flex-wrap: wrap;
 }
 
+.prep-card__action { margin-left: auto; min-height: 44px; min-width: 44px; padding: 0 var(--space-3); background: none; border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-primary); cursor: pointer; }
 .prep-nav { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 0 var(--space-4); }
 .prep-nav a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--color-primary); text-decoration: underline; }
 .leg-heading h3, .leg-conditions h3 { margin: 0 0 .5rem; }

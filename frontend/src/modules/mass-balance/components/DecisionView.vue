@@ -54,7 +54,7 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
   </section>
   <section v-else class="decision-view" aria-labelledby="decision-view-heading" data-testid="decision-view">
     <h2 id="decision-view-heading" class="decision-view__title">{{ t('mbp.decision.title') }}</h2>
-    <div class="decision-view__blocks">
+    <div id="decision-view-blocks" class="decision-view__blocks">
       <section
         v-for="block in blocks"
         :key="block.id"
@@ -158,7 +158,7 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
 
 .decision-row {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 0 var(--space-3);
   padding: var(--space-2);
   border-left: 4px solid transparent;
@@ -210,13 +210,71 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
   font-size: var(--text-sm);
 }
 
-@media (min-width: 640px) {
-  .decision-row {
-    grid-template-columns: 1fr 1fr;
+.decision-row__label,
+.decision-row__text,
+.decision-row__difference {
+  grid-column: 1 / -1;
+}
+
+/* Narrow screens: tight rows, the difference beside its label where it fits, and the caption below
+   the pairs, so the tightest pair of every question fits the first screen. */
+@media (max-width: 639px) {
+  .decision-view {
+    padding: var(--space-2);
   }
 
-  .decision-row__label {
-    grid-column: 1 / -1;
+  .decision-view__title {
+    margin-bottom: var(--space-2);
+  }
+
+  .decision-view__blocks {
+    gap: var(--space-2);
+  }
+
+  .decision-block {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .decision-block__title {
+    margin-bottom: 0;
+  }
+
+  .decision-block__caption {
+    order: 1;
+    margin: var(--space-1) 0 0;
+  }
+
+  .decision-rows {
+    gap: 0;
+  }
+
+  .decision-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--space-2);
+    padding: 2px var(--space-1);
+    line-height: 1.3;
+  }
+
+  .decision-row__difference {
+    order: 1;
+    margin-left: auto;
+  }
+
+  /* Value and limit always start their own line. */
+  .decision-row--ok::before,
+  .decision-row--failing::before {
+    content: '';
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  .decision-row__value,
+  .decision-row__limit {
+    order: 3;
   }
 }
 </style>
