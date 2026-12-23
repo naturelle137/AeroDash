@@ -147,6 +147,11 @@ Then('no further return flight is offered', async ({ page }) => {
   await expect(page.getByTestId('plan-return')).toHaveCount(0)
 })
 
+Then('the departure still says its conditions were entered for {string}', async ({ page }, when: string) => {
+  await expect(page.locator('#weather-temperature')).toHaveValue('14')
+  await expect(page.getByTestId('carried-departure')).toContainText(when)
+})
+
 Then('the return flight evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
   const directory = process.env.RETURN_EVIDENCE_DIR

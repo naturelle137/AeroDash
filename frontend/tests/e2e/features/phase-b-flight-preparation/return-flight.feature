@@ -23,6 +23,7 @@ Feature: Plan the return flight in one step
     When the pilot reloads the page
     Then the load is kept and the tank holds the estimated "62.2" litres
     And no further return flight is offered
+    And the departure still says its conditions were entered for "2026-12-24 09:30"
     When the pilot opens the outbound flight
     Then the flight runs from "TEST" to "DEST" with alternate "ALTN"
     And the tank holds "90" litres without an estimate mark

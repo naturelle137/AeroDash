@@ -175,7 +175,8 @@ describe('return flight', () => {
     expect(plan.carriedFor('alternate')).toBe('2026-12-24T09:30')
     await nextTick()
     setActivePinia(createPinia())
-    expect(useFlightPlanStore().carriedFor('departure')).toBe('2026-12-24T09:30')
+    // The flight plan holds the alternate's conditions itself; the departure's come back with the draft.
+    expect(useFlightPlanStore().carriedFor('alternate')).toBe('2026-12-24T09:30')
   })
 
   it('drops the carried note once every carried value is replaced, and on a new preparation', () => {
