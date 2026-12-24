@@ -195,6 +195,9 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
         : quantity === 'mass' ? (n, d) => massText(n, units.mass, d) : (n, d) => distanceText(n, units.runwayDistance, d)
       const text = pairTexts(row.value, row.limit, snap(row.margin), row.direction, measure)
       const nothingToSpare = !row.failing && row.margin === 0
+      // A real mass margin below one display step must not read as none.
+      const margin = quantity === 'mass' ? massToDisplay(snap(row.margin), units.mass) : null
+      if (margin !== null && margin > 0 && margin < 0.1) text.difference = translate('mbp.decision.spare', { size: `${localizeNumberText('<0.1')} ${units.mass}` })
       // Every addend rounds up like the total, so a rounded sum never reads lighter than the exact one.
       const parts = row.parts?.map((part) => ({ label: part.label, text: measure(part.value, 'up') }))
       // Independently rounded addends do not always add up to the rounded total.

@@ -1484,6 +1484,7 @@ const printSource = computed(() => {
     consumption: fuelPlanning.method.value === 'duration' ? fuelPlanning.consumption.value : '',
     trip: plan?.tripFuelKg ?? fuelPlanning.directTripFuelKg.value, reserve: plan?.reserveFuelKg ?? null,
     alternate, arrival: arrival?.ok ? arrival.remainingFuelKg : null,
+    unusable: available.ok ? available.excludedUnusableKg : null, endurance: plan?.enduranceMinutes ?? null,
   })
   const correctionNotes = step.presentation.value.corrected.flatMap(item => item.status === 'applied' ? [
     `${item.title}: ${item.notes.filter(note => /not applied|not credited|withheld|ESTIMATED|extrapolat|not validated by it|not conservative|pilot-entered|nicht angewendet|nicht angerechnet|zurückgehalten|GESCHÄTZT|extrapolier|nicht durch dieses bestätigt|nicht konservativ|vom Piloten eingegeben/i.test(note)).join(' ')} ${t('bp.safetyFactorLabel')} ${item.safetyFactor.split(' ')[0]}.`,
@@ -2199,7 +2200,6 @@ function onStartDemo(): void {
               :result="lastResult"
               :limits="categoryLimits"
               :can-export="viewModel.canExport"
-              :station-name="(i: number) => store.aircraft?.loadPoints[i]?.name ?? t('mb.station.default', { n: n(i + 1) })"
               :mass-unit="resultUnits.preferences.resultMass"
               :arm-unit="resultUnits.preferences.resultArm"
               @update:mass-unit="resultUnits.set('resultMass', $event)"

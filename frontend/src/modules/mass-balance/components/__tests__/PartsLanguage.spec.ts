@@ -63,9 +63,8 @@ describe('Flight Prep parts in English', () => {
   })
   it('keeps the result and station text', () => {
     const wrapper = mount(ResultSummary, { props: { result, limits: { maxTakeoffMass: 630, maxZeroFuelMass: 600 }, canExport: false } })
-    expect(wrapper.text()).toContain('Takeoff Mass')
-    expect(wrapper.text()).toContain('Below MTOM by 99.5 kg')
-    expect(wrapper.get('tbody th').text()).toBe('Station 1')
+    expect(wrapper.text()).toContain('Zero Fuel Mass')
+    expect(wrapper.text()).toContain('Below MZFM by 100.0 kg')
   })
 })
 
@@ -92,11 +91,9 @@ describe('Flight Prep parts in German', () => {
     useLocale().setLocale('de')
     const wrapper = mount(ResultSummary, { props: { result, limits: { maxTakeoffMass: 630, maxZeroFuelMass: 600 }, canExport: false } })
     expect(wrapper.attributes('aria-label')).toBe('Berechnungsergebnisse')
-    expect(wrapper.text()).toContain('Startmasse')
-    expect(wrapper.text()).toContain('530,5')
-    expect(wrapper.text()).toContain('Unter MTOM um 99,5 kg')
-    expect(wrapper.get('tbody th').text()).toBe('Station 1')
-    expect(wrapper.findAll('th[scope=col]').map((h) => h.text())).toEqual(['Station', 'Masse (kg)', 'Hebelarm (m)', 'Moment (kg·m)'])
+    expect(wrapper.text()).toContain('Masse ohne Kraftstoff')
+    expect(wrapper.text()).toContain('500,0')
+    expect(wrapper.text()).toContain('Unter MZFM um 100,0 kg')
     expect(wrapper.text()).not.toMatch(/Takeoff|Results|Zero Fuel/)
   })
   it('words the limit difference in German', () => {

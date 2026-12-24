@@ -171,10 +171,10 @@ describe('Flight Preparation units', () => {
     await view.get('#fe-consumption').setValue('20')
     await view.get('#fe-trip').setValue('60')
     await view.get('#fe-reserve').setValue('30')
-    const loading = [...view.element.querySelectorAll('.result-summary dd')]
+    const loading = [...view.element.querySelectorAll('[data-testid="answer-load"] :is(.decision-row__value, .decision-row__limit)')]
     expect(loading.length).toBeGreaterThan(0)
     for (const dd of loading) expect(textOf(dd)).toMatch(/(?:kg|m)(?:\s|$)/)
-    const fuel = [...view.element.querySelectorAll('[aria-label="Fuel planning results"] dd')]
+    const fuel = [...view.element.querySelectorAll('[data-testid="arrival-fuel"] > strong, [data-testid="answer-fuel"] :is(.decision-row__value, .decision-row__limit)')]
     expect(fuel.length).toBeGreaterThan(0)
     for (const dd of fuel) expect(textOf(dd)).toMatch(/ (?:kg|min|m|h)(?:\s|$)/)
     view.unmount()

@@ -185,18 +185,6 @@ export const INFO_TERMS = {
     en: { label: 'Certification category', explanation: 'The category selects the POH envelope and the mass and CG limits of that certification category, for example Normal or Utility. Choose the category the flight is operated in, according to the POH.' },
     de: { label: 'Zulassungskategorie', explanation: 'Die Kategorie wählt die Envelope und die Masse- und Schwerpunktgrenzen dieser Zulassungskategorie aus dem POH, zum Beispiel Normal oder Utility. Die Kategorie wählen, in der der Flug laut POH durchgeführt wird.' },
   },
-  resultMass: {
-    en: { label: 'Mass column', explanation: 'The mass of each load station as used in the calculation, shown in the selected result mass unit. Fuel counts usable fuel only.' },
-    de: { label: 'Spalte Masse', explanation: 'Die Masse jeder Beladestation, wie sie in der Berechnung verwendet wird, in der gewählten Ergebnis-Masseeinheit. Beim Kraftstoff zählt nur die ausfliegbare Menge.' },
-  },
-  resultArm: {
-    en: { label: 'Arm column', explanation: 'The distance of each load station from the reference datum, shown in the selected result arm unit.' },
-    de: { label: 'Spalte Hebelarm', explanation: 'Der Abstand jeder Beladestation von der Bezugsebene, in der gewählten Ergebnis-Hebelarmeinheit.' },
-  },
-  resultMoment: {
-    en: { label: 'Moment column', explanation: 'The moment of each load station is its mass multiplied by its arm, in the displayed units. The centre of gravity is the total moment divided by the total mass.' },
-    de: { label: 'Spalte Moment', explanation: 'Das Moment jeder Beladestation ist ihre Masse multipliziert mit ihrem Hebelarm, in den angezeigten Einheiten. Der Schwerpunkt ist das Gesamtmoment geteilt durch die Gesamtmasse.' },
-  },
   resultUnits: {
     en: { label: 'Result units', explanation: 'Changes only how the results are displayed. The calculation itself is not affected and your entries and the aircraft profile keep their own units.' },
     de: { label: 'Ergebniseinheiten', explanation: 'Ändert nur die Darstellung der Ergebnisse. Die Berechnung selbst bleibt unberührt, Ihre Eingaben und das Flugzeugprofil behalten ihre eigenen Einheiten.' },
@@ -221,25 +209,9 @@ export const INFO_TERMS = {
     en: { label: 'Unverified', explanation: 'The value or its source has not been checked and confirmed by the pilot. It is shown as entered and is not validated data.' },
     de: { label: 'Ungeprüft', explanation: 'Der Wert oder seine Quelle wurde vom Piloten nicht geprüft und bestätigt. Er wird wie eingegeben angezeigt und ist kein validierter Datensatz.' },
   },
-  usableFuel: {
-    en: { label: 'Usable and unusable fuel', explanation: 'Usable fuel is the fuel available for the engine under specified conditions. Unusable fuel is the quantity that cannot be used reliably and is excluded from the usable amount. Tank capacity and unusable quantity come from the aircraft profile and the POH/AFM.' },
-    de: { label: 'Ausfliegbarer und nicht ausfliegbarer Kraftstoff', explanation: 'Ausfliegbarer Kraftstoff steht dem Triebwerk unter festgelegten Bedingungen zur Verfügung. Nicht ausfliegbarer Kraftstoff kann nicht zuverlässig genutzt werden und ist nicht in der ausfliegbaren Menge enthalten. Tankinhalt und nicht ausfliegbare Menge stehen im Flugzeugprofil und im Flughandbuch (POH/AFM).' },
-  },
-  reserveFuel: {
-    en: { label: 'Reserve fuel', explanation: 'Reserve fuel is fuel planned to remain available beyond the trip fuel. The pilot must choose an appropriate reserve; enter it as reserve duration in the fuel plan.' },
-    de: { label: 'Reservekraftstoff', explanation: 'Reservekraftstoff ist Kraftstoff, der über den Streckenverbrauch hinaus verfügbar bleiben soll. Die Pilotin oder der Pilot muss eine geeignete Reserve wählen und sie als Reservedauer im Kraftstoffplan eingeben.' },
-  },
-  takeoffMass: {
-    en: { label: 'Takeoff Mass', explanation: 'Takeoff mass is the aircraft mass at takeoff. Ramp mass is the mass before taxi and other ground fuel use.' },
-    de: { label: 'Startmasse', explanation: 'Die Startmasse ist die Masse beim Start. Die Rollmasse ist die Masse vor dem Rollen und sonstigem Kraftstoffverbrauch am Boden.' },
-  },
   zeroFuelMass: {
     en: { label: 'Zero Fuel Mass', explanation: 'Zero fuel mass (ZFM) is the aircraft mass excluding usable fuel; unusable fuel remains included. It is calculated from the loading entered above; the aircraft profile supplies the maximum.' },
     de: { label: 'Nullkraftstoffmasse', explanation: 'Die Nullkraftstoffmasse (ZFM) ist die Flugzeugmasse ohne ausfliegbaren Kraftstoff; nicht ausfliegbarer Kraftstoff bleibt enthalten. Sie ergibt sich aus der oben eingegebenen Beladung; das Flugzeugprofil liefert den Höchstwert.' },
-  },
-  centerOfGravity: {
-    en: { label: 'Center of gravity', explanation: 'The center of gravity (CG) is the balance point. Its arm is the distance from the reference datum; moment is mass multiplied by arm. Mean aerodynamic chord (MAC) is a reference wing chord sometimes used to express CG as a percentage. Station arms and the datum are in the aircraft profile and the POH/AFM weight and balance section.' },
-    de: { label: 'Schwerpunkt', explanation: 'Der Schwerpunkt (CG) ist der Gleichgewichtspunkt. Sein Hebelarm ist der Abstand von der Bezugsebene (Datum); das Moment ist Masse mal Hebelarm. Die mittlere aerodynamische Flügeltiefe (MAC) ist eine Bezugsflügeltiefe, auf die sich eine Schwerpunktangabe in Prozent beziehen kann. Hebelarme der Stationen und das Datum stehen im Flugzeugprofil und im Abschnitt Masse und Schwerpunkt des Flughandbuchs (POH/AFM).' },
   },
   fuelPlan: {
     en: { label: 'Fuel planning', explanation: 'Choose a direct trip fuel mass or calculate it from the entered average consumption and flight time. The reserve is chosen separately.' },
@@ -248,10 +220,6 @@ export const INFO_TERMS = {
   burnSequence: {
     en: { label: 'Burn sequence', explanation: 'The selected sequence specifies the order in which tanks are depleted for the arrival center-of-gravity estimate. Choose one of the sequences defined in the aircraft profile.' },
     de: { label: 'Verbrauchsreihenfolge', explanation: 'Die gewählte Reihenfolge bestimmt für die Schwerpunktabschätzung bei Ankunft, in welcher Folge Tanks geleert werden. Eine der im Flugzeugprofil definierten Reihenfolgen wählen.' },
-  },
-  fuelBudget: {
-    en: { label: 'Fuel budget', explanation: 'Endurance is usable fuel divided by the entered consumption. Trip and reserve fuel use their entered durations; the margin subtracts both from usable fuel. A negative margin is shown as a shortfall.' },
-    de: { label: 'Kraftstoffbilanz', explanation: 'Die Flugdauer ergibt sich aus ausfliegbarem Kraftstoff geteilt durch den eingegebenen Verbrauch. Strecken- und Reservekraftstoff verwenden die eingegebenen Zeiten; der Rest zieht beide vom ausfliegbaren Kraftstoff ab. Ein negativer Rest erscheint als Fehlmenge.' },
   },
   arrivalEstimate: {
     en: { label: 'Arrival estimate', explanation: 'Arrival mass and fuel subtract trip fuel from the takeoff state. Arrival CG also depends on tank geometry and the selected burn sequence.' },
@@ -268,10 +236,6 @@ export const INFO_TERMS = {
   loadingStation: {
     en: { label: 'Loading station', explanation: 'Enter the load at this station in the displayed unit, including any unusable fuel for a fuel tank. The aircraft profile supplies its position (arm) and limits; the moment is mass times that arm.' },
     de: { label: 'Beladungsstation', explanation: 'Die Beladung dieser Station in der angezeigten Einheit eingeben; bei Tanks einschließlich nicht ausfliegbarem Kraftstoff. Das Flugzeugprofil liefert Position (Hebelarm) und Grenzen; das Moment ist Masse mal dieser Hebelarm.' },
-  },
-  landingCg: {
-    en: { label: 'Center of gravity with tanks empty', explanation: 'This mass-and-balance point assumes all usable fuel is burned. It is not the landing and is distinct from the estimated trip arrival CG.' },
-    de: { label: 'Schwerpunkt bei leeren Tanks', explanation: 'Dieser Punkt der Massen- und Schwerpunktberechnung setzt voraus, dass der gesamte ausfliegbare Kraftstoff verbraucht wird. Er ist nicht die Landung und unterscheidet sich vom geschätzten Schwerpunkt bei Ankunft.' },
   },
   windComponents: {
     en: { label: 'Wind components', explanation: 'Headwind and tailwind act along the runway; crosswind acts across it. Wind direction and runway heading each need a declared reference (true or magnetic); differing references are converted only with the variation you enter.' },

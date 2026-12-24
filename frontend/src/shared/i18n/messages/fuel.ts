@@ -49,7 +49,6 @@ export const fuel = defineMessages({
     'fuel.el.row.remainingAdded': 'Estimated remaining energy after trip and added reserve',
     'fuel.el.row.differenceAdded': 'Difference to reserve floor after trip and added reserve',
 
-    'fuel.unusableExcluded': 'unusable {value} kg excluded',
     'fuel.burnPath': 'Burn path: {path}.',
     'fuel.plan': 'Manual fuel plan',
     'fuel.method': 'Planning method',
@@ -69,8 +68,6 @@ export const fuel = defineMessages({
     'fuel.flightDurationTarget': 'planned flight duration',
     'fuel.reserveDuration': 'Reserve duration (min)',
     'fuel.results': 'Fuel planning results',
-    'fuel.budget': 'Fuel budget',
-    'fuel.arrival': 'Estimated trip arrival',
     'fuel.arrivalCgUnavailable': 'Estimated arrival CG unavailable: {reason}',
     'fuel.arrivalUnavailable': 'Arrival estimate unavailable: {reason}',
     'fuel.dismissShortfall': 'Dismiss fuel shortfall warning',
@@ -197,7 +194,6 @@ export const fuel = defineMessages({
     'fuel.el.row.remainingAdded': 'Geschätzte Restenergie nach Flug und zusätzlicher Reserve',
     'fuel.el.row.differenceAdded': 'Differenz zum Mindestenergievorrat nach Flug und zusätzlicher Reserve',
 
-    'fuel.unusableExcluded': 'nicht ausfliegbar {value} kg ausgeschlossen',
     'fuel.burnPath': 'Verbrauchspfad: {path}.',
     'fuel.plan': 'Manuelle Kraftstoffplanung',
     'fuel.method': 'Planungsmethode',
@@ -217,8 +213,6 @@ export const fuel = defineMessages({
     'fuel.flightDurationTarget': 'die geplante Flugdauer',
     'fuel.reserveDuration': 'Reservedauer (min)',
     'fuel.results': 'Ergebnisse der Kraftstoffplanung',
-    'fuel.budget': 'Kraftstoffbilanz',
-    'fuel.arrival': 'Geschätzte Ankunft',
     'fuel.arrivalCgUnavailable': 'Geschätzter Ankunftsschwerpunkt nicht verfügbar: {reason}',
     'fuel.arrivalUnavailable': 'Ankunftsschätzung nicht verfügbar: {reason}',
     'fuel.dismissShortfall': 'Warnung zur Kraftstofffehlmenge ausblenden',
