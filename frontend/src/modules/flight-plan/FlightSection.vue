@@ -41,6 +41,10 @@ function onSelect(leg: Leg, event: Event): void {
   else plan.selectAlternate(record)
 }
 
+function onInUse(leg: Leg, event: Event): void {
+  if (leg !== 'departure') plan.setRunwayInUse(leg, recordFor((event.target as HTMLSelectElement).value))
+}
+
 function onEntered(leg: 'destination' | 'alternate', record: ManualRunwayRecord): void {
   if (leg === 'destination') plan.selectDestination(record)
   else plan.selectAlternate(record)
@@ -57,9 +61,14 @@ const legs = computed(() => ([
   { leg: 'alternate' as const, title: t('fpx.flight.alternate'), record: plan.alternate, required: false },
 ]).map(item => {
   const weather = plan.weatherOf(item.leg)
+  const fixed = item.leg === 'destination' ? plan.destinationFixed : item.leg === 'alternate' && plan.alternateFixed
+  const directions = item.leg !== 'departure' && item.record ? plan.directionsOf(item.record) : []
+  const shown = item.record ? (fixed || !directions.length ? [item.record] : directions) : []
   return {
     ...item,
-    summary: item.record ? summarizeAerodrome(item.record, weather, { windReference: weather.effectiveWindReference }) : null,
+    directions,
+    inUse: fixed ? keyOf(item.record) : '',
+    shown: shown.map(record => ({ record, summary: summarizeAerodrome(record, weather, { windReference: weather.effectiveWindReference }) })),
     missing: item.leg === 'destination' ? plan.destinationMissing : item.leg === 'alternate' ? plan.alternateMissing : false,
   }
 }))
@@ -100,11 +109,17 @@ const declared = (record: ManualRunwayRecord) => {
         </label>
         <button v-if="item.leg !== 'departure'" type="button" class="secondary" :data-testid="`flight-new-${item.leg}`" @click="newRunway(item.leg)">{{ t('fpx.flight.newRunway') }}</button>
         <p v-if="item.missing" role="alert">{{ t('fpx.flight.missing') }}</p>
-        <template v-if="item.record && item.summary">
-          <p class="declared">{{ declared(item.record) }}</p>
-          <dl class="derived" :aria-label="t('fpx.flight.conditionsAt', { label: item.summary.label })">
-            <div><dt>{{ t('fpx.flight.paAt', { label: item.summary.label }) }}</dt><dd :class="{ missing: item.summary.pressureAltitude.status === 'missing' }">{{ item.summary.pressureAltitude.text }}</dd></div>
-            <div><dt>{{ t('fpx.flight.windAt', { label: item.summary.label }) }}</dt><dd :class="{ missing: item.summary.wind.status === 'missing' }"><WeatherLink v-if="item.summary.wind.status === 'missing' && item.summary.wind.field === 'magnetic-variation'" target="manual-runway-variation" :runway="item.record">{{ item.summary.wind.text }}</WeatherLink><template v-else>{{ item.summary.wind.text }}</template></dd></div>
+        <label v-if="item.directions.length > 1" class="field">{{ t('fpx.flight.runwayInUse') }}
+          <select :id="`flight-${item.leg}-in-use`" :value="item.inUse" @change="onInUse(item.leg, $event)">
+            <option value="">{{ t('fpx.flight.allDirections') }}</option>
+            <option v-for="record in item.directions" :key="keyOf(record)" :value="keyOf(record)">{{ t('fpx.flight.fixedDirection', { designator: record.runway.designator }) }}</option>
+          </select>
+        </label>
+        <template v-for="direction in item.shown" :key="keyOf(direction.record)">
+          <p class="declared">{{ declared(direction.record) }}</p>
+          <dl class="derived" :aria-label="t('fpx.flight.conditionsAt', { label: direction.summary.label })">
+            <div><dt>{{ t('fpx.flight.paAt', { label: direction.summary.label }) }}</dt><dd :class="{ missing: direction.summary.pressureAltitude.status === 'missing' }">{{ direction.summary.pressureAltitude.text }}</dd></div>
+            <div><dt>{{ t('fpx.flight.windAt', { label: direction.summary.label }) }}</dt><dd :class="{ missing: direction.summary.wind.status === 'missing' }"><WeatherLink v-if="direction.summary.wind.status === 'missing' && direction.summary.wind.field === 'magnetic-variation'" target="manual-runway-variation" :runway="direction.record">{{ direction.summary.wind.text }}</WeatherLink><template v-else>{{ direction.summary.wind.text }}</template></dd></div>
           </dl>
         </template>
       </section>
