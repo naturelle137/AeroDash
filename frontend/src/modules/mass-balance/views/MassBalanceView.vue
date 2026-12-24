@@ -355,6 +355,8 @@ function disarmAnswerOpening(): void {
   answerOpeningArmed = false
   if (answerOpeningTimer !== null) clearTimeout(answerOpeningTimer)
   answerOpeningTimer = null
+  // The timer can outlive the document when a view is torn down without unmounting.
+  if (typeof window === 'undefined') return
   for (const name of OPENING_EVENTS) window.removeEventListener(name, disarmAnswerOpening)
 }
 function armAnswerOpening(): void {
