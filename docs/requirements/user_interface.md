@@ -26,11 +26,11 @@ When a valid ICAO type designator is entered, the system shall display a selecti
 
 **Status:** Implemented. Test: `frontend/src/modules/aircraft/__tests__/AircraftModelSelector.spec.ts`.
 
-### REQ-UI-005: Recent Airports Display
+### REQ-UI-005: Aerodrome selection order
 
-The system shall display the 5 most recently used airports at the top of the airport selection interface.
+The system shall list the aerodromes in the Flight section selects with the departure aerodrome first and the others in the order they were last saved or selected.
 
-**Status:** Implemented. Tests: `frontend/src/modules/airport/services/recent-airports.repository.spec.ts`, `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `manual-runway-entry.feature`.
+**Status:** Implemented. Tests: `frontend/src/modules/airport/services/recent-airports.repository.spec.ts`, `frontend/tests/offline-production/aerodrome-library.spec.ts`.
 
 ### REQ-UI-006: Passenger Profile Selection
 

@@ -36,9 +36,10 @@ const recordFor = (key: string) => plan.library.find(record => libraryKey(record
 
 function onSelect(leg: Leg, event: Event): void {
   const record = recordFor((event.target as HTMLSelectElement).value)
-  if (leg === 'departure') { if (record) plan.selectDeparture(record) }
-  else if (leg === 'destination') plan.selectDestination(record)
+  if (leg === 'departure') { if (record) plan.selectDeparture(record); return }
+  if (leg === 'destination') plan.selectDestination(record)
   else plan.selectAlternate(record)
+  if (record) runways.markUsed(record)
 }
 
 function onInUse(leg: Leg, event: Event): void {
