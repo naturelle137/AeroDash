@@ -76,6 +76,7 @@ import { TrainingPlanSchema, type TrainingPlan } from '@/core/domain/training-re
 import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
 import { useAnnotationStore } from '@/modules/annotations/annotation.store'
 import ResultSummary from '@/modules/mass-balance/components/ResultSummary.vue'
+import { useConnectivityStore } from '@/modules/connectivity/connectivity.store'
 import WindLimitsSummary from '@/modules/aircraft/components/WindLimitsSummary.vue'
 import ForecastSelection from '@/modules/weather/components/ForecastSelection.vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
@@ -339,7 +340,8 @@ const sectionLinks = computed(() => CARD_ORDER.value.filter(card => card.id !== 
 function jumpToCard(id: string, target = `prep-card-${id}`): void {
   const el = document.getElementById(target)
   if (!el) return
-  window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - getNavHeaderHeightPx() - STRIP_HEIGHT_PX)
+  const covered = isPhone() ? PHONE_JUMP_GAP_PX : getNavHeaderHeightPx() + STRIP_HEIGHT_PX
+  window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - covered)
 }
 
 function editFlight(): void {
@@ -366,6 +368,18 @@ function armAnswerOpening(): void {
 
 /** Strip height in px — kept in sync with --prep-sticky-h (2.75rem @16px). */
 const STRIP_HEIGHT_PX = 44
+
+// On phones the header, and its connectivity status, scroll away; the bar then says when the browser is offline.
+const { online } = useConnectivityStore()
+
+/** Phones have no fixed top chrome: steps, Summary and Briefing Pack share one bar above the navigation. */
+const PHONE_QUERY = '(max-width: 767.98px)'
+/** Breathing room above a card that a phone jump lands on. */
+const PHONE_JUMP_GAP_PX = 8
+
+function isPhone(): boolean {
+  return window.matchMedia?.(PHONE_QUERY).matches ?? false
+}
 
 /** Per-card sticky flag, keyed by `CardMeta.id`. */
 const stuckMap = ref<Record<string, boolean>>({})
@@ -474,6 +488,11 @@ function onStripTap(meta: CardMeta): void {
   const el = document.getElementById(`prep-card-${meta.id}`)
   if (!el) return
 
+  if (isPhone()) {
+    jumpOnPhone(el)
+    return
+  }
+
   // Cards above the tapped one keep the single strip row pinned.
   const idxInStack = stuckCards.value.findIndex((c) => c.id === meta.id)
   const navHeader = getNavHeaderHeightPx()
@@ -482,6 +501,22 @@ function onStripTap(meta: CardMeta): void {
   const absTop = el.getBoundingClientRect().top + window.scrollY
   smoothScrollTo(absTop - offsetFromTop)
 }
+
+function jumpOnPhone(el: HTMLElement): void {
+  smoothScrollTo(el.getBoundingClientRect().top + window.scrollY - PHONE_JUMP_GAP_PX)
+}
+
+function onSummaryTap(): void {
+  const el = document.getElementById('prep-card-summary')
+  if (el) jumpOnPhone(el)
+}
+
+// The newest step chip stays in view; earlier ones are a sideways swipe away.
+const stepChips = ref<HTMLElement | null>(null)
+watch(stuckMap, async () => {
+  await nextTick()
+  if (stepChips.value) stepChips.value.scrollLeft = stepChips.value.scrollWidth
+})
 
 /**
  * Map + validate a fleet profile into an AircraftContext and load it into the
@@ -1606,60 +1641,79 @@ function onStartDemo(): void {
     <!-- the in-flow card header — same badge, title, accent border, AND   -->
     <!-- the right-aligned trailing content (aircraft label / state badge  -->
     <!-- / locked badge). Tap a strip to return.                 -->
-    <div
-      v-if="stuckCards.length > 0"
-      class="prep-sticky-stack"
-      role="navigation"
-      :aria-label="t('mb.sticky.label')"
-    >
-      <button
-        v-for="(card, index) in stuckCards"
-        :key="card.id"
-        type="button"
-        class="prep-sticky-strip"
-        :class="{
-          'prep-sticky-strip--accent': stripIsAccented(card),
-          'prep-sticky-strip--compact': index < stuckCards.length - 1,
-        }"
-        @click="onStripTap(card)"
-      >
-        <span
-          class="prep-sticky-strip__badge"
+    <!-- Wide screens: the wrapper has no box and both parts keep their own place. Phones: one bar. -->
+    <div class="prep-bar">
+      <div class="prep-bar__steps">
+        <div
+          v-if="stuckCards.length > 0"
+          ref="stepChips"
+          class="prep-sticky-stack"
+          role="navigation"
+          :aria-label="t('mb.sticky.label')"
         >
-          {{ card.badge }}
-        </span>
-        <span
-          class="prep-sticky-strip__title"
-        >{{ card.title }}</span>
-        <span class="prep-sticky-strip__short-title" aria-hidden="true">{{ shortCardTitle(card.id) }}</span>
+          <button
+            v-for="(card, index) in stuckCards"
+            :key="card.id"
+            type="button"
+            class="prep-sticky-strip"
+            :data-card="card.id"
+            :aria-current="index === stuckCards.length - 1 ? 'step' : undefined"
+            :class="{
+              'prep-sticky-strip--accent': stripIsAccented(card),
+              'prep-sticky-strip--compact': index < stuckCards.length - 1,
+            }"
+            @click="onStripTap(card)"
+          >
+            <span
+              class="prep-sticky-strip__badge"
+            >
+              {{ card.badge }}
+            </span>
+            <span
+              class="prep-sticky-strip__title"
+            >{{ card.title }}</span>
+            <span class="prep-sticky-strip__short-title" aria-hidden="true">{{ shortCardTitle(card.id) }}</span>
 
-        <!-- Trailing content — same as the in-flow card header so the
-             pinned strip carries the card's identity (registration,
-             or verification state). -->
-        <template v-if="card.id === 'aircraft'">
-          <span v-if="aircraftLabel" class="prep-sticky-strip__aircraft-label">{{ aircraftLabel }}</span>
-        </template>
-        <template v-else-if="card.id === 'mb'">
-          <span
-            v-if="viewModel.mbLocked"
-            class="prep-sticky-strip__locked"
-          >
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-              <rect x="2" y="6" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.2" />
-              <path d="M4 6V4a3 3 0 016 0v2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
-            </svg>
-            <span class="prep-sticky-strip__locked-text">{{ t('mb.locked.badge') }}</span>
-          </span>
-          <span
-            v-else-if="viewModel.bannerSeverity"
-            class="prep-sticky-strip__state-badge"
-            :class="`prep-sticky-strip__state-badge--${viewModel.bannerSeverity}`"
-          >
-            {{ viewModel.isSafe ? t('mb.state.withinLimits') : viewModel.isWarning ? t('mb.state.warning') : t('mb.state.critical') }}
-          </span>
-        </template>
-        <span class="sr-only">{{ t('mb.sticky.scrollTo') }}</span>
-      </button>
+            <!-- Trailing content — same as the in-flow card header so the
+                 pinned strip carries the card's identity (registration,
+                 or verification state). -->
+            <template v-if="card.id === 'aircraft'">
+              <span v-if="aircraftLabel" class="prep-sticky-strip__aircraft-label">{{ aircraftLabel }}</span>
+            </template>
+            <template v-else-if="card.id === 'mb'">
+              <span
+                v-if="viewModel.mbLocked"
+                class="prep-sticky-strip__locked"
+              >
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <rect x="2" y="6" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.2" />
+                  <path d="M4 6V4a3 3 0 016 0v2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
+                </svg>
+                <span class="prep-sticky-strip__locked-text">{{ t('mb.locked.badge') }}</span>
+              </span>
+              <span
+                v-else-if="viewModel.bannerSeverity"
+                class="prep-sticky-strip__state-badge"
+                :class="`prep-sticky-strip__state-badge--${viewModel.bannerSeverity}`"
+              >
+                {{ viewModel.isSafe ? t('mb.state.withinLimits') : viewModel.isWarning ? t('mb.state.warning') : t('mb.state.critical') }}
+              </span>
+            </template>
+            <span class="sr-only">{{ t('mb.sticky.scrollTo') }}</span>
+          </button>
+        </div>
+      </div>
+      <span v-if="!online" class="prep-bar__offline" data-testid="prep-bar-offline"><span aria-hidden="true">○</span>{{ t('mb.bar.offline') }}</span>
+      <button
+        v-if="store.aircraft"
+        type="button"
+        class="prep-bar__summary"
+        :aria-current="stuckMap.summary ? 'step' : undefined"
+        data-testid="prep-bar-summary"
+        @click="onSummaryTap"
+      >{{ t('mb.bar.summary') }}</button>
+      <!-- Hidden during a demo so a what-if copy is never printed as the real plan. -->
+      <MbPrintPreview v-if="!store.isDemoActive" :key="preparationRevision" :source="printSource" :read-source="() => printSource" :annotations="annotationStore.forAircraft(store.aircraft?.id)" :can-mark-verified="runwayStore.canVerify" :mark-verified="markRunwayVerified" :review="showReviewState ? { label: review.label.value, approved: review.status.value === 'approved' } : null" />
     </div>
 
     <!-- ═══ Page header ════════════════════════════════════════════════════ -->
@@ -1668,8 +1722,6 @@ function onStartDemo(): void {
       <p class="fp-page-sub">{{ t('mb.page.sub', { energy: isElectric ? t('mb.page.subEnergy') : t('mb.page.subFuel') }) }}</p>
     </div>
 
-    <!-- Hidden during a demo so a what-if copy is never printed as the real plan. -->
-    <MbPrintPreview v-if="!store.isDemoActive" :key="preparationRevision" :source="printSource" :read-source="() => printSource" :annotations="annotationStore.forAircraft(store.aircraft?.id)" :can-mark-verified="runwayStore.canVerify" :mark-verified="markRunwayVerified" :review="showReviewState ? { label: review.label.value, approved: review.status.value === 'approved' } : null" />
 
     <ReviewBadge v-if="showReviewState" :status="review.status.value" :label="review.label.value" />
 
@@ -2389,8 +2441,13 @@ function onStartDemo(): void {
 
 @media (max-width: 767.98px) {
   :global(html:has(.fp-view)) {
-    scroll-padding-top: calc(var(--nav-header-height) + 5 * 2.75rem);
+    scroll-padding-top: 0.5rem;
     scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* The header scrolls away with the page; the bottom navigation stays. */
+  :global(html:has(.fp-view) .app-header) {
+    position: static;
   }
 
   .prep-sticky-strip {
@@ -2589,7 +2646,7 @@ function onStartDemo(): void {
 
 @media (max-width: 767.98px) {
   .demo-banner {
-    bottom: calc(var(--nav-bottom-height) + var(--space-3) + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--nav-bottom-height) + 4rem + var(--space-3) + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -3137,6 +3194,139 @@ function onStartDemo(): void {
     min-width: 0;
   }
 }
+/* ─── Phone: one bar with step chips, Summary and Briefing Pack ─────────── */
+
+.prep-bar,
+.prep-bar__steps { display: contents; }
+.prep-bar__summary,
+.prep-bar__offline { display: none; }
+
+@media (max-width: 767.98px) {
+  .prep-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--nav-bottom-height) + env(safe-area-inset-bottom, 0px));
+    z-index: 210;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    background: var(--color-surface-card);
+    border-top: 1px solid var(--color-divider);
+  }
+
+  .prep-bar__steps {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    container-type: inline-size;
+  }
+
+  /* Whole chips only: the column count follows the room left by the two actions. */
+  .prep-bar .prep-sticky-stack {
+    position: static;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 100%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    border: 0;
+    pointer-events: auto;
+  }
+
+  @container (min-width: 96px) {
+    .prep-bar .prep-sticky-stack { grid-auto-columns: calc((100% - var(--space-2)) / 2); }
+  }
+
+  @container (min-width: 148px) {
+    .prep-bar .prep-sticky-stack { grid-auto-columns: calc((100% - 2 * var(--space-2)) / 3); }
+  }
+
+  @container (min-width: 200px) {
+    .prep-bar .prep-sticky-stack { grid-auto-columns: calc((100% - 3 * var(--space-2)) / 4); }
+  }
+
+  .prep-bar .prep-sticky-strip {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    text-align: center;
+    box-shadow: none;
+    scroll-snap-align: start;
+  }
+
+  .prep-bar .prep-sticky-strip[aria-current] { background: var(--color-primary-bg); }
+
+  /* The Summary button stands for this chip. */
+  .prep-bar .prep-sticky-strip[data-card='summary'] { display: none; }
+
+  .prep-bar .prep-sticky-strip > :not(.prep-sticky-strip__badge) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .prep-bar .prep-sticky-strip > .prep-sticky-strip__badge {
+    position: static;
+    width: 22px;
+    height: 22px;
+    clip: auto;
+  }
+
+  .prep-bar .prep-sticky-strip > .prep-sticky-strip__short-title {
+    position: static;
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    clip: auto;
+    font-size: 0.625rem;
+    line-height: 1.2;
+  }
+
+  .prep-bar__offline {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    font-size: 0.625rem;
+    color: var(--color-text-secondary);
+  }
+
+  .prep-bar__summary {
+    display: block;
+    flex: none;
+    margin: 0;
+    min-height: 48px;
+    min-width: 44px;
+    padding: 0 var(--space-2);
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    color: var(--color-primary);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .prep-bar__summary[aria-current] { background: var(--color-primary-bg); }
+}
+
 /* Reserve space after the final preparation content for the persistent action. */
 .fp-view { padding-bottom: calc(12rem + env(safe-area-inset-bottom, 0px)); }
 </style>

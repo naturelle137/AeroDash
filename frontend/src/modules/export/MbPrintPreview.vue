@@ -497,7 +497,8 @@ onBeforeUnmount(() => {
 .decision-view-print h3 { margin: .75rem 0 .25rem; }
 .briefing-chart figcaption { font-size: .85em; }
 @media (max-width: 767.98px) {
-  .briefing-action { bottom: calc(var(--nav-bottom-height, 56px) + env(safe-area-inset-bottom, 0px)); right: 0; left: 0; max-width: none; border-radius: 0; padding: .5rem 1rem; }
+  .briefing-action { position: static; display: flex; flex: none; align-items: center; max-width: none; padding: 0; border: 0; background: none; box-shadow: none; }
+  .briefing-action .cta-btn { max-width: 6rem; min-height: 48px; padding: .25rem .5rem; font-size: var(--text-sm); line-height: 1.2; white-space: normal; }
 }
 .mb-print-controls button, .mb-print-controls input { padding: .75rem; margin: .5rem 0; font: inherit; min-height: 44px; box-sizing: border-box; }
 .mb-print-root { display: none; }

@@ -91,7 +91,7 @@ Then('the Flight Prep wind controls are reachable by keyboard at {string}', asyn
     await expect(control).toBeFocused()
     const box = await control.boundingBox()
     const nav = await page.locator('.app-bottom-nav').boundingBox()
-    const action = await page.locator('.briefing-action').boundingBox()
+    const action = await page.locator(width === '1440' ? '.briefing-action' : '.prep-bar').boundingBox()
     expect(box).not.toBeNull()
     const overlapsAction = action && box!.x < action.x + action.width && box!.x + box!.width > action.x
     const bottom = Math.min(nav?.y ?? Infinity, overlapsAction ? action.y : Infinity, page.viewportSize()!.height)
@@ -227,8 +227,10 @@ Then('every Flight Prep input stays clear of the fixed strips when focused by ke
         const header = document.querySelector('header')?.getBoundingClientRect()
         const nav = document.querySelector('.app-bottom-nav')?.getBoundingClientRect()
         const action = document.querySelector('.briefing-action')?.getBoundingClientRect()
-        const top = Math.max(stack?.height ? stack.bottom : 0, header?.bottom ?? 0)
-        const bottom = Math.min(nav?.top ?? innerHeight, action?.top ?? innerHeight, innerHeight)
+        // On phones the strip and the action sit in one bar at the bottom.
+        const bar = document.querySelector('.prep-bar')?.getBoundingClientRect()
+        const top = Math.max(!bar?.height && stack?.height ? stack.bottom : 0, header?.bottom ?? 0)
+        const bottom = Math.min(nav?.top ?? innerHeight, bar?.height ? bar.top : action?.top ?? innerHeight, innerHeight)
         return rect.top >= top && rect.bottom <= bottom ? 'clear' : `${el.id || el.tagName} ${rect.top}-${rect.bottom} outside ${top}-${bottom}`
       })).toBe('clear')
       seen.push(`${section} ${names[i] ?? i}`)
