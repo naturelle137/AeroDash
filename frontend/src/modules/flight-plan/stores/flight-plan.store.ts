@@ -25,7 +25,7 @@ function writeConditions(store: WeatherInputsStore, conditions: LegConditions): 
 
 /**
  * The flight's aerodromes. The departure is the active saved runway, so a preparation made before this
- * store existed keeps working as a local flight. Destination and alternate are references into the saved
+ * store existed keeps its departure. Destination and alternate are references into the saved
  * runways (the aerodrome library); conditions of every aerodrome are entered once, in its own weather inputs.
  */
 export const useFlightPlanStore = defineStore('flightPlan', () => {
@@ -36,7 +36,7 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
   const alternateWeather = useAlternateWeatherStore()
 
   const dateTime = ref('')
-  const local = ref(true)
+  const local = ref(false)
   const destinationRef = ref<AerodromeRefValue | null>(null)
   const alternateRef = ref<AerodromeRefValue | null>(null)
   const alternateMinutes = ref('')
@@ -109,10 +109,10 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
     if (ok) repositoryNotice.value = null
   }, { flush: 'post' })
 
-  /** A new preparation starts local, without destination, alternate or their conditions. */
+  /** A new preparation starts as a cross-country flight, without destination, alternate or their conditions. */
   function clear(): void {
     dateTime.value = ''
-    local.value = true
+    local.value = false
     destinationRef.value = null
     alternateRef.value = null
     alternateMinutes.value = ''

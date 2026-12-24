@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 const shot = (name: string, width: number) => `../docs/pr-artifacts/issue-1647/${name}-${width}.png`
 

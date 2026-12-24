@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { saveRunwayInputs } from '../runway-save'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 

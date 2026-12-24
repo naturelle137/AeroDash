@@ -1,4 +1,4 @@
-@flight-prep @decision-view @advanced-open
+@flight-prep @decision-view @advanced-open @local-flight
 Feature: The decision view answers load, fuel and runway at the top of Flight Prep
   Synthetic data verifies software wiring only, not operational performance.
 

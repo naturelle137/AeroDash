@@ -38,6 +38,7 @@ import App from './App.vue'
 import router from './router'
 import { createLogger } from './shared/utils/logger'
 
+import { settleStoredFlightPlan } from './modules/flight-plan/services/flight-plan.repository'
 import { registerSW } from 'virtual:pwa-register'
 import { usePwaUpdateStore } from './stores/pwa-update.store'
 
@@ -129,6 +130,9 @@ export function createUpdateHandler(
 // App bootstrap
 // ---------------------------------------------------------------------------
 const { wasActiveSession, sessionStorageAvailable } = captureAndMarkSession()
+
+// Before any view can save a runway.
+settleStoredFlightPlan()
 
 const app = createApp(App)
 

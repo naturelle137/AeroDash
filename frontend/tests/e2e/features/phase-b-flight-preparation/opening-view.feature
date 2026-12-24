@@ -1,4 +1,4 @@
-@flight-prep @decision-view @advanced-open
+@flight-prep @decision-view @advanced-open @local-flight
 Feature: Flight Prep opens on the answers once the flight is complete
   Synthetic aircraft verify software wiring only, not operational performance.
 
