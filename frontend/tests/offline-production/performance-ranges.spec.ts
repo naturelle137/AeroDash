@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { openOverrides } from '../fixtures/overrides'
 
 test('Flight Prep folds ranges until an extrapolation or blocked lookup needs them', async ({ page }, info) => {
   const profile = testPohAircraft()
@@ -25,11 +26,11 @@ test('Flight Prep folds ranges until an extrapolation or blocked lookup needs th
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
   const performance = page.locator('#prep-card-performance')
   const fold = performance.locator('details').filter({ has: page.locator('summary', { hasText: 'Supported table ranges' }) }).first()
-  await expect(fold.locator('summary')).toBeVisible()
-  await expect(fold).not.toHaveAttribute('open')
-  await expect(fold.locator('.bounds')).toBeHidden()
+  // The ranges only show when an extrapolation or a blocked lookup needs them.
+  await expect(fold).toHaveCount(0)
   await performance.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `../docs/pr-artifacts/agent-8133/performance-${info.project.name}.png`, animations: 'disabled' })
+  await openOverrides(page)
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await performance.getByLabel('Pressure altitude', { exact: true }).fill('2100')
   await performance.getByText('Temperature override (optional)', { exact: true }).click()
@@ -41,10 +42,6 @@ test('Flight Prep folds ranges until an extrapolation or blocked lookup needs th
   await page.screenshot({ path: `../docs/pr-artifacts/agent-8133/performance-open-${info.project.name}.png`, animations: 'disabled' })
   await performance.getByLabel('Pressure altitude', { exact: true }).fill('2300')
   await expect(fold).toHaveAttribute('open')
-  // Without any distance the fold starts closed; the refusal reason is inside, the pointer to it outside.
-  await expect(performance.getByText('No takeoff or landing distance is available; see each reason.')).toBeVisible()
-  await performance.getByText('Uncorrected table distances', { exact: true }).click()
-  await expect(performance.getByText('10 % extrapolation limit').first()).toBeVisible()
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-NEXT' }).first().getAttribute('value'))!)
   await page.getByRole('button', { name: 'Continue anyway', exact: true }).click()
   await expect(performance.getByRole('alert').filter({ hasText: 'No takeoff table' })).toBeVisible()

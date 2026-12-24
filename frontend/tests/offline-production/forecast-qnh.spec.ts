@@ -174,7 +174,7 @@ test.describe('clock changes', () => {
     await expect(apply).toBeDisabled()
     await confirm.check()
     await apply.click()
-    await expect(page.locator('#performance-temperature-source')).toContainText('model grid 50.1, 8.1')
+    await expect(page.locator('#prep-card-weather')).toContainText('model grid 50.1, 8.1')
     await forecast.getByLabel('Local date and time').fill('2099-10-25T02:30')
     await expect(confirm).not.toBeChecked()
   })

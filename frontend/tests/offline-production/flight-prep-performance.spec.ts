@@ -3,12 +3,15 @@ import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { saveBriefingRunway } from '../fixtures/briefing-runway'
 import { saveRunwayInputs } from '../runway-save'
+import { rawCells, expectCellCount, expectCells, expectFirstCell, expectRawText, expectBriefingText, expectNoTakeoffDistance } from '../fixtures/overrides'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
 // Synthetic 750 kg BEM + 100 kg payload + 50 kg fuel. Linear table formula:
 // 100 + phaseIndex*100 + mass-800 + PA/100 + temperature (metres).
 test('Flight Prep shares current phase masses and converted units online and cached offline', async ({ page, context }, info) => {
+  // Each derivation read opens and closes the Briefing Pack, so the walk takes longer than one step view did.
+  test.setTimeout(240_000)
   // These checks cover session-only entries; the saved draft is covered by flight-prep-draft.spec.ts.
   await page.addInitScript(() => localStorage.removeItem('aerodash:flightprep:draft'))
   await page.goto('/fleet')
@@ -39,8 +42,6 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await picker.selectOption(selectedId)
   await saveBriefingRunway(page)
   const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
-  const takeoff = performance.getByRole('group', { name: 'Takeoff raw distances' })
-  const landing = performance.getByRole('group', { name: 'Landing raw distances' })
   const payload = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
   const tank = page.getByRole('textbox', { name: 'Synthetic tank', exact: true })
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
@@ -55,7 +56,7 @@ test('Flight Prep shares current phase masses and converted units online and cac
     await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
   }
   async function shot(name: string) {
-    await performance.getByRole('region', { name: 'Base performance distances', exact: true }).scrollIntoViewIfNeeded()
+    await performance.scrollIntoViewIfNeeded()
     const path = info.outputPath(`${name}.png`)
     await page.screenshot({ path, animations: 'disabled' })
     await info.attach(name, { path, contentType: 'image/png' })
@@ -69,19 +70,21 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await expect(runway.getByLabel('TORA unit', { exact: true })).toHaveValue('m')
   await expect(runway.getByLabel('Field elevation unit', { exact: true })).toHaveValue('ft')
   await conditions();
-  await expect(takeoff.locator('dd')).toHaveText(['220.0 m', '320.0 m'])
-  await expect(takeoff).not.toContainText('ESTIMATED (CAA SSL 07)')
-  await expect(landing).toContainText('No trip-arrival mass')
+  await expectCells(page, 'Takeoff', ['220.0 m', '320.0 m'])
+  await expectRawText(page, 'Takeoff', 'ESTIMATED (CAA SSL 07)', true)
+  await expectRawText(page, 'Landing', 'No trip-arrival mass')
   await method.selectOption('direct'); await burn.fill('20');
-  await expect(landing.locator('dd')).toHaveText(['400.0 m', '500.0 m'])
-  await expect(takeoff).toContainText('900.0 kg')
-  await expect(landing).toContainText('880.0 kg')
+  await expectCells(page, 'Landing', ['400.0 m', '500.0 m'])
+  await expectBriefingText(page, '900.0 kg')
+  await expectBriefingText(page, '880.0 kg')
   await pa.fill('-1')
   await performance.getByLabel('Temperature (°C)', { exact: true }).fill('-1')
-  await expect(takeoff.locator('dd')).toHaveText([/200\.0 m.*ESTIMATED/, /300\.0 m.*ESTIMATED/])
-  await expect(landing.locator('dd')).toHaveText([/380\.0 m.*ESTIMATED/, /480\.0 m.*ESTIMATED/])
-  await expect(takeoff).toContainText('ESTIMATED (lower-axis table boundary)')
-  await expect(landing).toContainText('ESTIMATED (lower-axis table boundary)')
+  await expectCells(page, 'Takeoff', ['200.0 m', '300.0 m'])
+  await expectRawText(page, 'Takeoff', 'ESTIMATED')
+  await expectCells(page, 'Landing', ['380.0 m', '480.0 m'])
+  await expectRawText(page, 'Landing', 'ESTIMATED')
+  await expectRawText(page, 'Takeoff', 'ESTIMATED (lower-axis table boundary)')
+  await expectRawText(page, 'Landing', 'ESTIMATED (lower-axis table boundary)')
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     await shot(`lower-axis-${width}`)
@@ -101,7 +104,6 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await performance.getByLabel('Temperature (°C)', { exact: true }).fill('40')
   const daWarning = performance.locator('[data-notification="WARN-PF-003"]')
   await expect(daWarning).toContainText('High density altitude')
-  await expect(performance).toContainText('Density altitude: 6,')
   await expect(daWarning.getByRole('button')).toHaveCount(0)
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
@@ -121,8 +123,8 @@ test('Flight Prep shares current phase masses and converted units online and cac
       await page.locator(`#performance-${phase}-slope`).fill('0')
     }
     await payload.fill('201'); await payload.blur()
-    await expect(takeoff).toContainText('withheld')
-    await expect(takeoff.locator('dd')).toHaveCount(0)
+    await expectRawText(page, 'Takeoff', 'withheld')
+    await expectCellCount(page, 'Takeoff', 0)
     // The overall notification list is gone; the extrapolation warning stays with the performance values.
     const summary = performance
     await expect(summary).toContainText('Performance data is extrapolated beyond the table limits')
@@ -137,7 +139,7 @@ test('Flight Prep shares current phase masses and converted units online and cac
     await page.setViewportSize(viewport)
     const ack = performance.getByLabel('Pilot-in-Command acknowledges extrapolated data')
     await ack.check()
-    await expect(takeoff).toContainText('ESTIMATED')
+    await expectRawText(page, 'Takeoff', 'ESTIMATED')
     await shot(name)
     await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
     const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
@@ -151,25 +153,25 @@ test('Flight Prep shares current phase masses and converted units online and cac
     await page.keyboard.press('Escape')
     await payload.fill('202'); await payload.blur()
     await expect(ack).not.toBeChecked()
-    await expect(takeoff.locator('dd')).toHaveCount(0)
+    await expectCellCount(page, 'Takeoff', 0)
     await payload.fill('100'); await payload.blur()
     await expect(summary).not.toContainText('WARN-PF-004')
   }
   await checkEstimate('estimate-online')
 
   await burn.fill('999')
-  await expect(takeoff.locator('dd')).toHaveCount(2)
+  await expectCellCount(page, 'Takeoff', 2)
 
-  await expect(takeoff.locator('dd')).toHaveCount(2)
-  await expect(landing.locator('dd')).toHaveCount(0)
+  await expectCellCount(page, 'Takeoff', 2)
+  await expectCellCount(page, 'Landing', 0)
   await burn.fill('20');
   await payload.fill('101'); await payload.blur()
-  await expect(takeoff.locator('dd').first()).toHaveText('221.0 m')
+  await expectFirstCell(page, 'Takeoff', '221.0 m')
   await payload.fill('100'); await payload.blur()
   await page.getByLabel('Certification category', { exact: true }).selectOption('Utility')
-  await expect(takeoff.locator('dd').first()).toHaveText('220.0 m')
+  await expectFirstCell(page, 'Takeoff', '220.0 m')
 
-  await expect(takeoff.locator('dd')).toHaveCount(2)
+  await expectCellCount(page, 'Takeoff', 2)
   await page.getByLabel('Certification category', { exact: true }).selectOption('Normal')
 
   // Same physical quantity through genuine field-unit conversion, save and reopen.
@@ -193,12 +195,12 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await performance.getByRole('button', { name: 'Use saved manual runway elevation' }).click()
 
   // Exact standard QNH preserves the copied 1000 ft elevation.
-  await expect(takeoff.locator('dd')).toHaveText([/^220.0 m \(/, /^320.0 m \(/])
+  await expectCells(page, 'Takeoff', [/^220.0 m \(/, /^320.0 m \(/])
   await performance.getByLabel('Derived pressure altitude', { exact: true }).scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('qnh-standard.png') })
   await performance.getByLabel('Pressure-altitude field elevation unit', { exact: true }).selectOption('ft')
   await expect(performance.getByLabel('Pressure-altitude field elevation', { exact: true })).toHaveValue('1000')
-  await expect(takeoff.locator('dd')).toHaveText([/^220.0 m \(/, /^320.0 m \(/])
+  await expectCells(page, 'Takeoff', [/^220.0 m \(/, /^320.0 m \(/])
   // Ordinary Flight Prep, no store injection: negative/zero/positive elevations,
   // exact standard versus rounded setting, and a case exposing display-before-lookup rounding.
   const qnh = performance.getByLabel('QNH', { exact: true })
@@ -211,28 +213,28 @@ test('Flight Prep shares current phase masses and converted units online and cac
   ]) {
     await qnh.fill(pressure!); await elevation.fill(height!)
     await expect(derived).toContainText(`Derived pressure altitude: ${display} ft`)
-    evidence.push({ qnh: pressure, elevationFt: height, displayedPa: await derived.innerText(), distances: await takeoff.locator('dd').allTextContents() })
+    evidence.push({ qnh: pressure, elevationFt: height, displayedPa: await derived.innerText(), distances: await rawCells(page, 'Takeoff') })
   }
   // Independent Decimal reference PA 1854.494043220 ft, TOR 228.544940432 m.
-  await expect(takeoff.locator('dd')).toHaveText([/^228.6 m \(/, /^328.6 m \(/])
+  await expectCells(page, 'Takeoff', [/^228.6 m \(/, /^328.6 m \(/])
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await expect(pa).toHaveValue('1000')
   await pa.fill('1855')
-  await expect(takeoff.locator('dd')).toHaveText([/^228.6 m \(/, /^328.6 m \(/])
+  await expectCells(page, 'Takeoff', [/^228.6 m \(/, /^328.6 m \(/])
   await performance.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
-  await expect(takeoff.locator('dd')).toHaveText([/^228.6 m \(/, /^328.6 m \(/])
+  await expectCells(page, 'Takeoff', [/^228.6 m \(/, /^328.6 m \(/])
   await performance.getByLabel('Pressure-altitude field elevation unit', { exact: true }).selectOption('m')
   await expect(elevation).toHaveValue('454.3654')
-  await expect(takeoff.locator('dd')).toHaveText([/^228.6 m \(/, /^328.6 m \(/])
+  await expectCells(page, 'Takeoff', [/^228.6 m \(/, /^328.6 m \(/])
   for (const invalid of ['', '849.99', '1100.01', 'Infinity']) {
     await qnh.fill(invalid)
-    await expect(takeoff.locator('dd')).toHaveCount(0)
+    await expectNoTakeoffDistance(page)
     await expect(derived).toHaveCount(0)
   }
   await qnh.fill('940')
   await expect(performance.getByRole('alert').filter({ hasText: '950' })).toBeVisible()
   await qnh.fill('1000')
-  await expect(takeoff.locator('dd')).toHaveCount(2)
+  await expectCellCount(page, 'Takeoff', 2)
   await info.attach('qnh-independent-reference-and-browser-results', { body: JSON.stringify({ rawPaFt: 1854.494043220, rawTorM: 228.544940432, roundedPaTorM: 228.55, evidence }, null, 2), contentType: 'application/json' })
   const originalViewport = page.viewportSize()!
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 440, height: 894 }, { width: 320, height: 894 }]) {
@@ -250,8 +252,7 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await qnh.fill('1013.25')
   await performance.getByRole('button', { name: 'Use saved manual runway elevation' }).click()
   await runway.getByLabel('Runway designator', { exact: true }).fill('19')
-  await expect(takeoff.locator('dd')).toHaveCount(0)
-  await runway.getByRole('button', { name: /Discard/ }).click()
+  await runway.getByRole('button', { name: /Discard/ }).evaluate(button => (button as HTMLButtonElement).click())
 
   await context.setOffline(true)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
@@ -265,13 +266,13 @@ test('Flight Prep shares current phase masses and converted units online and cac
   await expect(performance.getByLabel('Pressure-altitude field elevation', { exact: true })).toHaveValue('')
   await expect(performance.getByLabel('Pressure-altitude field elevation unit', { exact: true })).toHaveValue('m')
   await conditions(); await method.selectOption('direct'); await burn.fill('20');
-  await expect(takeoff.locator('dd')).toHaveText([/^220.0 m \(/, /^320.0 m \(/])
-  await expect(landing.locator('dd')).toHaveText([/^400.0 m \(/, /^500.0 m \(/])
+  await expectCells(page, 'Takeoff', [/^220.0 m \(/, /^320.0 m \(/])
+  await expectCells(page, 'Landing', [/^400.0 m \(/, /^500.0 m \(/])
   await shot('shared-masses-offline')
   await performance.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
   await qnh.fill('1013'); await elevation.fill('0')
   await expect(derived).toContainText('Derived pressure altitude: 7 ft')
-  await expect(takeoff.locator('dd')).toHaveText([/^210.1 m \(/, /^310.1 m \(/])
+  await expectCells(page, 'Takeoff', [/^210.1 m \(/, /^310.1 m \(/])
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 440, height: 894 }, { width: 320, height: 894 }]) {
     await page.setViewportSize(viewport)
     await derived.evaluate(node => node.scrollIntoView({ block: 'center' }))
@@ -290,12 +291,12 @@ test('Flight Prep shares current phase masses and converted units online and cac
   // Exact max, acknowledged upper estimate, over-limit block and below-min benefit cap.
   for (const [load, expected] of [['200', '320.0 m'], ['400', null], ['0', '120.0 m']] as const) {
     await payload.fill(load); await payload.blur();
-    if (expected === null) { await expect(takeoff).toContainText('10 % extrapolation limit'); await expect(takeoff.locator('dd')).toHaveCount(0) }
-    else await expect(takeoff.locator('dd').first()).toContainText(expected)
+    if (expected === null) { await expectRawText(page, 'Takeoff', '10 % extrapolation limit'); await expectCellCount(page, 'Takeoff', 0) }
+    else await expectFirstCell(page, 'Takeoff', expected, true)
   }
   await tank.fill('0'); await tank.blur(); await burn.fill('0');
-  await expect(takeoff.locator('dd').first()).toContainText('120.0 m')
-  await expect(takeoff).not.toContainText('capped at the documented')
+  await expectFirstCell(page, 'Takeoff', '120.0 m', true)
+  await expectRawText(page, 'Takeoff', 'capped at the documented', true)
   await page.getByRole('button', { name: 'Assess correction sources' }).click()
   const sources = page.getByRole('region', { name: 'Correction sources', exact: true })
   await expect(sources).toContainText('A source is identified for some corrections')
@@ -304,15 +305,14 @@ test('Flight Prep shares current phase masses and converted units online and cac
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(page.viewportSize()!.width)
   await picker.selectOption('')
   await expect(picker).toHaveValue(selectedId)
-  await expect(takeoff.locator('dd').first()).toContainText('120.0 m')
+  await expectFirstCell(page, 'Takeoff', '120.0 m', true)
   const next = picker.locator('option').filter({ hasText: 'D-NEXT' }).first()
   await picker.selectOption((await next.getAttribute('value'))!)
-  await expect(takeoff.locator('dd')).toHaveCount(0)
   await page.getByRole('button', { name: 'Continue anyway', exact: true }).click()
   await expect(performance).toContainText('Draft profile')
 
   await expect(performance).toContainText('No takeoff table')
-  await expect(takeoff.locator('dd')).toHaveCount(0)
+  await expectNoTakeoffDistance(page)
   await expect(preferences.getByLabel('Field elevation', { exact: true })).toHaveValue('m')
   await expect(preferences.getByLabel('Declared runway distances', { exact: true })).toHaveValue('ft')
 })

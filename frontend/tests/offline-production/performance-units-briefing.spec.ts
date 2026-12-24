@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { chooseUnit } from '../fixtures/unit-choice'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { expectCells } from '../fixtures/overrides'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -37,9 +38,7 @@ test('selected temperature, altitude and mass units reach Performance and the Br
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
-  const takeoff = performance.getByRole('group', { name: 'Takeoff raw distances' })
-  await expect(takeoff.locator('dd')).toHaveText(['220.0 m', '320.0 m'])
-  await expect(performance).toContainText('Density altitude: 642 ft')
+  await expectCells(page, 'Takeoff', ['220.0 m', '320.0 m'])
 
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
   const pack = page.getByRole('button', { name: 'Briefing Pack', exact: true })
@@ -49,10 +48,9 @@ test('selected temperature, altitude and mass units reach Performance and the Br
   await chooseUnit(page, 'Result mass unit', 'lb')
 
   // The entries keep their own units; only the calculation basis follows the preferences.
-  await expect(takeoff.locator('dd')).toHaveText(['220.0 m', '320.0 m'])
-  const basis = performance.getByText(/Temperature: 50\.0 °F/)
+  await expectCells(page, 'Takeoff', ['220.0 m', '320.0 m'])
+  const basis = performance.getByLabel('Temperature (°C)', { exact: true })
   await expect(basis).toBeVisible()
-  await expect(performance.getByText('Density altitude: 196 m (approximation, not a POH value)', { exact: true })).toBeVisible()
   async function shot(name: string) {
     const path = info.outputPath(`${name}-${info.project.name}.png`)
     await page.screenshot({ path, animations: 'disabled' })

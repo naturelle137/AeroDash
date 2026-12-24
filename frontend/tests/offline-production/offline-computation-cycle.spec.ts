@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { expectCells, expectRawText } from '../fixtures/overrides'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -58,18 +59,16 @@ test('cached app completes aircraft selection, Mass & Balance and Performance of
   await capture(page, info, 'offline-cycle-mb-within')
 
   const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
-  const takeoff = performance.getByRole('group', { name: 'Takeoff raw distances' })
-  const landing = performance.getByRole('group', { name: 'Landing raw distances' })
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   await fuel.getByLabel('Planning method').selectOption('direct')
   await fuel.getByLabel('Trip Fuel (kg)').fill('20')
-  await expect(takeoff).toContainText('900.0 kg')
-  await expect(takeoff.locator('dd')).toHaveText(['220.0 m', '320.0 m'])
-  await expect(landing).toContainText('880.0 kg')
-  await expect(landing.locator('dd')).toHaveText(['400.0 m', '500.0 m'])
+  await expectRawText(page, 'Takeoff', '900.0 kg')
+  await expectCells(page, 'Takeoff', ['220.0 m', '320.0 m'])
+  await expectRawText(page, 'Landing', '880.0 kg')
+  await expectCells(page, 'Landing', ['400.0 m', '500.0 m'])
 
   const runway = page.getByRole('form', { name: 'Manual runway', exact: true })
   await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
@@ -77,7 +76,7 @@ test('cached app completes aircraft selection, Mass & Balance and Performance of
   await runway.getByLabel('TORA — takeoff run available', { exact: true }).fill('1000')
   await runway.getByLabel('LDA — landing distance available', { exact: true }).fill('900')
   await runway.getByLabel('Field elevation', { exact: true }).fill('100')
-  await takeoff.scrollIntoViewIfNeeded()
+  await performance.scrollIntoViewIfNeeded()
   await capture(page, info, 'offline-cycle-performance')
 
   // Over the synthetic 1200 kg limit the result must flip to the outside-envelope state.
