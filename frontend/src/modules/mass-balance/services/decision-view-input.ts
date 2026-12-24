@@ -114,14 +114,23 @@ export interface DecisionContext {
   readonly runways: readonly RunwayContext[]
   /** Null without a planned alternate. */
   readonly alternate?: AlternateContext | null
+  /** True when the loading is complete and valid input, and only safety limits reject it. */
+  readonly loadRejected?: boolean
   /** Anchor of the first incomplete station, for a loading that is not complete. */
   readonly stationAnchor: string
 }
 
+/** Violations a Load row shows as failing. MZFM and station limits have no row, so alone they keep the loading withheld. */
+const LOAD_ROW_VIOLATIONS: ReadonlySet<string> = new Set(['MTOM_EXCEEDED', 'CG_OUT_OF_ENVELOPE', 'CG_MIGRATION_EXCEEDED'])
+
+/** A loading beyond a limit is unfit for performance, but its failing values must still be shown. */
+const failsLoadRow = (ctx: DecisionContext): boolean =>
+  !!ctx.loadRejected && !!ctx.result?.violations.some((v) => LOAD_ROW_VIOLATIONS.has(v.type))
+
 function takeoffAnswer(ctx: DecisionContext): Answer<{ point: Point }> {
   if (!ctx.hasAircraft) return gone('aircraft', 'prep-card-aircraft')
   if (!ctx.limits) return gone('certification category', 'category-select')
-  if (ctx.takeoffSource.status !== 'ready' || !ctx.result) return gone('loading', ctx.stationAnchor)
+  if ((ctx.takeoffSource.status !== 'ready' && !failsLoadRow(ctx)) || !ctx.result) return gone('loading', ctx.stationAnchor)
   const point = ctx.result.takeoffCenterOfGravityPoint
   return { status: 'ok', point: { massKg: point.mass, armM: point.arm, momentKgM: point.moment } }
 }
@@ -130,6 +139,8 @@ function landingAnswer(ctx: DecisionContext, takeoff: Answer<{ point: Point }>):
   if (takeoff.status !== 'ok') return takeoff
   // Battery use does not change the mass or the CG.
   if (ctx.electric) return takeoff
+  // A station limit withholds the trip arrival, so the trip entries are not what is missing.
+  if (!ctx.tripArrival && ctx.result?.violations.some((v) => v.type === 'STATION_LIMIT_EXCEEDED')) return gone('loading', ctx.stationAnchor)
   return ctx.tripArrival ? { status: 'ok', point: ctx.tripArrival } : { status: 'missing', input: ctx.arrivalMissing }
 }
 
@@ -270,6 +281,7 @@ function alternateInput(alt: AlternateContext, ctx: DecisionContext, takeoff: An
     if (alt.missing) return both(alt.missing)
     if (alt.massMissing) {
       if (takeoff.status !== 'ok') return both(takeoff.input)
+      if (ctx.takeoffSource.status !== 'ready') return both(input('loading', ctx.stationAnchor))
       if (!ctx.electric && ctx.landingSource.status !== 'ready') return both(ctx.arrivalMissing)
       const fuel = alternateFuelAnswer(ctx.fuel)
       return both(fuel && fuel.status !== 'ok' ? fuel.input : input('alternate fuel', 'flight-alternate'))
