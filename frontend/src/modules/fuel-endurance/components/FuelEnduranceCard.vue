@@ -30,6 +30,7 @@ const props = defineProps<{ planning?: FuelPlanning }>()
 const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, volumeText, presentation } = props.planning ?? useFuelPlanning()
 // A different aircraft or shortfall is a changed warning, so it reappears after dismissal.
 const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find(row => row.label === 'Fuel shortfall')?.value}`
+const hasResults = computed(() => fuel.value.ok && (!!plan.value || (method.value === 'direct' && !!arrival.value?.ok)))
 // The zero-margin note compares trip + reserve only; with an alternate the answer above states the margin.
 const warnings = computed(() => presentation.value.warnings.filter(w => !(flightPlan.alternate && w.startsWith('Zero margin'))))
 </script>
@@ -121,15 +122,15 @@ const warnings = computed(() => presentation.value.warnings.filter(w => !(flight
       <!-- The answer follows the required inputs; the optional distance helpers come after it. -->
       <div v-if="$slots.answer" class="plan-answer"><slot name="answer" /></div>
       <div
-        v-if="fuel.ok && (plan || (method === 'direct' && arrival?.ok))"
+        v-if="hasResults"
         class="plan-answer"
         role="region"
         :aria-label="t('fuel.results')"
         aria-live="polite"
       >
-        <p v-if="arrival?.ok" data-testid="arrival-fuel">
-          {{ t('fuel.row.remainingOnArrival') }} <InfoPopover term="arrivalEstimate" />
-          <strong>{{ dec(down(arrival.remainingFuelKg)) }}{{ dec(volumeText(arrival.remainingFuelKg, 'down')) }}</strong>
+        <p v-if="arrival?.ok" class="help-head" data-testid="arrival-fuel">
+          <span>{{ t('fuel.row.remainingOnArrival') }} <strong>{{ dec(down(arrival.remainingFuelKg)) }}{{ dec(volumeText(arrival.remainingFuelKg, 'down')) }}</strong></span>
+          <InfoPopover term="arrivalEstimate" />
         </p>
         <p v-else-if="arrival" role="status">{{ t('fuel.arrivalUnavailable', { reason: fuelText(arrival.reason) }) }}</p>
         <p v-if="arrivalCg && !arrivalCg.ok" role="status">
@@ -147,6 +148,7 @@ const warnings = computed(() => presentation.value.warnings.filter(w => !(flight
       </template>
     </fieldset>
     <p v-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ fuelText(volumeUnavailableReason) }}</p>
+    <template v-if="!hasResults">
     <p v-if="fuel.ok && presentation.reason === ambiguousCommaMessage" role="status">{{ fuelText(presentation.reason) }}</p>
     <p v-else-if="fuel.ok && arrival && !arrival.ok" role="status">
       {{ t('fuel.arrivalUnavailable', { reason: fuelText(arrival.reason) }) }}
@@ -157,6 +159,7 @@ const warnings = computed(() => presentation.value.warnings.filter(w => !(flight
     <p v-else-if="fuel.ok" role="status">
       {{ t(method === 'direct' ? 'fuel.enterTripFuel' : 'fuel.enterDuration') }}
     </p>
+    </template>
   </div>
 </template>
 
@@ -212,5 +215,14 @@ p[role='alert'] {
   fieldset {
     grid-template-columns: repeat(3, 1fr);
   }
+}
+
+@media (max-width: 600px) {
+  .fuel-planner { padding: var(--space-2) 0; }
+  fieldset { gap: var(--space-2); }
+  .plan-field { gap: var(--space-1); }
+  [data-testid='arrival-fuel'] { margin: 0; }
+  .help-head :deep(button) { margin-block: 0; }
+  fieldset :deep(.advanced-section) { padding-block: 0; }
 }
 </style>

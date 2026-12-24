@@ -101,12 +101,12 @@ const exactLimitNames = computed(() =>
     <template v-else>
       <div class="result-summary__units">
         <div class="result-summary__unit-field">
-          <span>{{ t('mbp.result.massUnit') }}</span>
+          <span>{{ t('mbp.result.massShort') }}</span>
           <UnitChoice :label="t('mbp.result.massUnit')" data-testid="result-mass-unit" :options="MASS_UNITS" :model-value="massUnit" @update:model-value="choose($event, 'mass')" />
           <InfoPopover term="resultUnits" :context="t('mbp.result.massUnit')" />
         </div>
         <div class="result-summary__unit-field">
-          <span>{{ t('mbp.result.armUnit') }}</span>
+          <span>{{ t('mbp.result.armShort') }}</span>
           <UnitChoice :label="t('mbp.result.armUnit')" data-testid="result-arm-unit" :options="ARM_UNITS" :model-value="armUnit" @update:model-value="choose($event, 'arm')" />
           <InfoPopover term="resultUnits" :context="t('mbp.result.armUnit')" />
         </div>
@@ -169,7 +169,7 @@ const exactLimitNames = computed(() =>
 
 .result-summary__unit-field {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 0.25rem;
   min-width: 0;
 }
@@ -291,5 +291,13 @@ const exactLimitNames = computed(() =>
 
 .result-summary__error p {
   margin: 0;
+}
+
+@media (max-width: 600px) {
+  .result-summary { border: 0; padding: 0; }
+  .result-summary__units { gap: 0 0.5rem; margin-bottom: 0.25rem; }
+  .result-summary__units :deep(button) { margin: 0; }
+  .result-summary__unit-field { align-items: center; }
+  .result-summary__scope { margin-top: 0.25rem; }
 }
 </style>

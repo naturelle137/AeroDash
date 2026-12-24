@@ -95,8 +95,9 @@ Then('the tank holds {string} litres without an estimate mark', async ({ page },
 })
 
 Then('the fuel on board equals the arrival estimate {string} marked as estimated', async ({ page }, mass: string) => {
-  await expect(page.getByTestId('usable-fuel')).toContainText(mass)
-  await expect(page.getByTestId('usable-fuel-estimated')).toBeVisible()
+  const onBoard = page.getByTestId('answer-row-fuel-fuel').locator('.decision-row__value')
+  await expect(onBoard).toContainText(mass)
+  await expect(onBoard).toContainText('ESTIMATED')
   await expect(page.getByTestId('estimated-fuel-note')).toBeVisible()
 })
 

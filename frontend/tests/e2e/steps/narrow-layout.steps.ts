@@ -101,22 +101,8 @@ Then('the {string} layout is fully visible', async ({ page, $testInfo }, screen:
       expect(escaped).toEqual([])
     }
   }
-  if (screen === 'fuel' && page.viewportSize()!.width <= 480) {
-    const rows = page.getByTestId('load-station-table').locator('tbody tr')
-    expect(await rows.count()).toBeGreaterThan(0)
-    for (const row of await rows.all()) {
-      const boxes = await row.locator('th, td').evaluateAll((cells) => cells.map((cell) => {
-        const rect = cell.getBoundingClientRect()
-        return { top: rect.top, bottom: rect.bottom }
-      }))
-      for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.top).toBeGreaterThanOrEqual(boxes[i - 1]!.bottom)
-    }
-  }
   await root.scrollIntoViewIfNeeded()
   await $testInfo.attach(`${screen}-${page.viewportSize()!.width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-  if (screen === 'fuel') {
-    await $testInfo.attach(`station-table-${page.viewportSize()!.width}`, { body: await page.getByTestId('load-station-table').screenshot(), contentType: 'image/png' })
-  }
 })
 
 Then('visible text is not clipped', async ({ page }) => {

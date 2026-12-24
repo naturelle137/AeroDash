@@ -3429,4 +3429,18 @@ function onStartDemo(): void {
 
 /* Reserve space after the final preparation content for the persistent action. */
 .fp-view { padding-bottom: calc(12rem + env(safe-area-inset-bottom, 0px)); }
+
+@media (max-width: 600px) {
+  /* The dismiss button stands beside the warning instead of on a row of its own. */
+  .state-banner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-3); padding-block: var(--space-2); margin-bottom: var(--space-2); }
+  .state-banner > .notification { grid-column: 1; }
+  .state-banner__dismiss { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; padding-inline: var(--space-2); font-size: var(--text-sm); }
+  .mb-layout { gap: var(--space-2); }
+  .input-actions { padding-top: var(--space-1); }
+  .mb-layout__column :deep(.answer-line) { margin-top: var(--space-1); }
+  .mb-layout__results { gap: var(--space-2); }
+  .mb-layout__results :deep(.advanced-section) { padding-block: 0; }
+  #prep-card-mb, #prep-card-fuel { padding-block: var(--space-3); }
+  :is(#prep-card-mb, #prep-card-fuel) .prep-card__header { margin-bottom: var(--space-2); }
+}
 </style>

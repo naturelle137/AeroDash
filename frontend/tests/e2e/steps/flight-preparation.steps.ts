@@ -1,3 +1,4 @@
+import { briefingText } from '../../fixtures/answers'
 import { execFileSync } from 'node:child_process'
 import { expect } from '@playwright/test'
 import { chooseUnit } from '../../fixtures/unit-choice'
@@ -101,7 +102,7 @@ Then('the loading chart shades a burn-down region that does not decide limits', 
 })
 
 Then('the aircraft masses are within limits', async ({ page }) => {
-  await expect(page.getByRole('region', { name: 'Calculation results' })).toBeVisible()
+  await expect(page.getByTestId('answer-row-load-tom')).toHaveAttribute('data-state', 'ok')
 })
 
 Then('the center of gravity remains within the envelope during the flight', async ({ page }) => {
@@ -158,7 +159,6 @@ When('the pilot loads the solo configuration', async ({ page }) => {
 Then('only the draft notice remains for solo loading', async ({ page, $testInfo }) => {
   await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')).toHaveCount(1)
   await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')).toHaveText('Draft Profile Active')
-  await expect(page.getByRole('region', { name: 'Calculation results' })).toBeVisible()
   // The Load answer may still name what a later step supplies (trip fuel); the loading itself asks for nothing.
   const loading = page.getByRole('region', { name: 'Mass and Balance', exact: true }).locator('.state-banner, .status-hint, .mb-layout__inputs, .mb-layout__results')
   await expect(loading.getByText(/missing.*mass|complete.*mandatory/i)).toHaveCount(0)
@@ -392,15 +392,12 @@ Then('{string} still shows {string} with its error', async ({ page }, label: str
 })
 
 Then(
-  'the load station table lists {string} and {string} but not {string}',
+  'the Briefing Pack lists mass, arm and moment for {string} and {string} but none for {string}',
   async ({ page }, listed: string, alsoListed: string, absent: string) => {
-    const table = page.getByTestId('load-station-table')
-    await expect(table.getByRole('columnheader')).toHaveText([
-      'Station', 'Mass (kg)', 'Arm (m)', 'Moment (kg·m)',
-    ])
-    await expect(table.getByRole('rowheader', { name: listed, exact: true })).toBeVisible()
-    await expect(table.getByRole('rowheader', { name: alsoListed, exact: true })).toBeVisible()
-    await expect(table.getByRole('rowheader', { name: absent, exact: true })).toHaveCount(0)
+    const text = await briefingText(page)
+    expect(text).toContain('Station Quantity Mass CG arm Moment')
+    for (const name of [listed, alsoListed]) expect(text).toMatch(new RegExp(`${name} [\\d.]+ kg [\\d.]+ kg [\\d.]+ m [\\d.]+ kg·m`))
+    expect(text).toMatch(new RegExp(`${absent} 0\\.0 kg — — —`))
   },
 )
 
@@ -409,10 +406,8 @@ When('the pilot shows the results in pounds and inches', async ({ page }) => {
   await chooseUnit(page, 'Result arm unit', 'in')
 })
 
-Then('the load station table is headed in pounds, inches and inch-pounds', async ({ page }) => {
-  await expect(page.getByTestId('load-station-table').getByRole('columnheader')).toHaveText([
-    'Station', 'Mass (lb)', 'Arm (in)', 'Moment (in-lb)',
-  ])
+Then('the Briefing Pack lists the station coordinates also in pounds, inches and inch-pounds', async ({ page }) => {
+  expect(await briefingText(page)).toMatch(/kg \([\d.]+ lb\) [\d.]+ m \([\d.]+ in\) [\d.]+ kg·m \([\d.]+ in-lb\)/)
 })
 
 Given('the pilot has saved the runway {string} {string} with source {string}', async ({ page }, aerodrome: string, designator: string, source: string) => {

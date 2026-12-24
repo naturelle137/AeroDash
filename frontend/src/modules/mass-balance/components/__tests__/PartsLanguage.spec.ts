@@ -75,7 +75,7 @@ describe('Flight Prep parts in German', () => {
     expect(load!.title).toBe('Beladung')
     expect(load!.rows[0]).toMatchObject({ label: 'Startmasse (TOM)', value: '1.058,0 kg', limit: 'MTOM 1.000,0 kg', difference: 'überschritten um 58,0 kg' })
     expect(load!.rows[1]).toMatchObject({ text: 'fehlt: Kraftstoffplanungsmethode' })
-    expect(load!.rows[2]).toMatchObject({ label: 'Schwerpunkt beim Start, 1.058,0 kg', limit: 'vorn 0,979 m – hinten 1,200 m' })
+    expect(load!.rows[2]).toMatchObject({ label: 'Schwerpunkt beim Start', limit: 'vorn 0,979 m – hinten 1,200 m' })
     expect(fuel!.title).toBe('Kraftstoff')
     expect(fuel!.rows[0]).toMatchObject({ limit: 'Trip + Reserve 60,0 kg', difference: '20,0 kg Reserve' })
     expect(runway!.title).toBe('Bahn: EDDF 07L · Landung: EDDM')

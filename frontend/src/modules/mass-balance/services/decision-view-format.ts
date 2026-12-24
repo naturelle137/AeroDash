@@ -187,7 +187,8 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
         ? row.armM < row.forwardLimitM ? translate('mbp.decision.cgForward', { size: armText(-row.margin, arm, 'up') })
           : row.armM > row.aftLimitM ? translate('mbp.decision.cgAft', { size: armText(-row.margin, arm, 'up') }) : translate('mbp.decision.cgOutside')
         : translate('mbp.decision.cgNearer', { size: armText(row.margin, arm, 'down') })
-      return { id: row.id, label: `${label}, ${massText(row.massKg, units.mass, 'up')}`, state: row.failing ? 'failing' : 'ok', ...text, difference: margin }
+      // The CG limits apply at the mass stated in the mass row above, which is not repeated here.
+      return { id: row.id, label, state: row.failing ? 'failing' : 'ok', ...text, difference: margin }
     }
     case 'pair': {
       const quantity = row.id === 'fuel' ? 'fuel' : row.id === 'tom' || row.id === 'landing-mass' ? 'mass' : 'distance'
