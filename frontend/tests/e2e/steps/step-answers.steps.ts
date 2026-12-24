@@ -32,8 +32,8 @@ const uncovered = (target: Locator) => target.evaluate((el) => {
   return [box.top + 2, box.bottom - 2].every((y) => el.contains(document.elementFromPoint(box.left + box.width / 2, y)))
 })
 
-/** The rows each change moves; on a phone the fuel station sits between the baggage field and the CG rows below these. */
-const CHANGED_ROWS: Record<string, readonly string[]> = { load: ['tom', 'landing-mass', 'cg-takeoff'], fuel: ['fuel'] }
+/** The rows that must be beside the input; on a phone the fuel station sits between the baggage field and the CG rows. */
+const CHANGED_ROWS: Record<string, readonly string[]> = { load: ['tom', 'landing-mass'], fuel: ['fuel'] }
 
 Then('the {string} answer changed and shares the screen with the {string} input', async ({ page }, block: string, label: string) => {
   expect(await lines(answer(page, block))).not.toEqual(before.get(page)![block])

@@ -142,21 +142,21 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
     line-height: 1.3;
   }
 
-  .decision-row__difference {
+  .decision-rows:not(.decision-rows--compact) .decision-row__difference {
     order: 1;
     margin-left: auto;
   }
 
   /* Value and limit always start their own line. */
-  .decision-row--ok::before,
-  .decision-row--failing::before {
+  .decision-rows:not(.decision-rows--compact) .decision-row--ok::before,
+  .decision-rows:not(.decision-rows--compact) .decision-row--failing::before {
     content: '';
     order: 2;
     flex-basis: 100%;
   }
 
-  .decision-row__value,
-  .decision-row__limit {
+  .decision-rows:not(.decision-rows--compact) .decision-row__value,
+  .decision-rows:not(.decision-rows--compact) .decision-row__limit {
     order: 3;
   }
 }
@@ -171,10 +171,11 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
   gap: 2px;
 }
 
-
 .decision-rows--compact .decision-row {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0 var(--space-3);
   align-items: baseline;
   padding: 2px var(--space-2);
   line-height: 1.35;
