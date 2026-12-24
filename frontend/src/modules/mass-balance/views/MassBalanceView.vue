@@ -57,7 +57,7 @@ import { obstacleMethod } from '@/modules/performance/services/obstacle-constrai
 import { decisionView } from '@/core/logic/decision-view'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { formatNumberUp } from '@/modules/performance/services/performance-presentation'
-import { buildDecisionViewInput, runwayDraftMissing, type AlternateContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
+import { buildDecisionViewInput, runwayDraftMissing, windTitle, type LandingContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
 import { describeDecisionBlocks, markEstimatedFuelRows, markEstimatedRunwayRows } from '../services/decision-view-format'
 import { useReturnFlight } from '../composables/use-return-flight'
 import ReturnFlightPanel from '../components/ReturnFlightPanel.vue'
@@ -891,23 +891,24 @@ const decisionBlocks = computed(() => {
     const text = step.assumedConditions.value[op]
     return text ? [t('mb.decision.assumes', { op: `${t(op === 'takeoff' ? 'mb.decision.opTakeoff' : 'mb.decision.opLanding')}${op === 'landing' && destination ? ` ${destination.place}` : ''}`, text })] : []
   })
-  const alternateContext = (): AlternateContext => {
-    const landing = step.alternateLanding.value
+  type Landing = NonNullable<typeof step.alternateLanding.value>
+  /** One landing group of a destination or alternate direction, with the conditions and facts it was calculated for. */
+  const landingContext = (id: string, role: 'destination' | 'alternate', landing: Landing | null, leg: typeof step.alternateLeg.value): LandingContext => {
     const ref = flightPlan.alternateRef
     const place = landing?.place ?? (ref ? `${ref.aerodrome} ${ref.designator}` : '')
-    const alt = performanceContext.value.alternateLanding
+    const mass = role === 'destination' ? performanceContext.value.landing : performanceContext.value.alternateLanding
     const massText = (kg: number) => `${formatNumberUp(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
     const corrected = landing?.corrected
-    const alternateLeg = step.alternateLeg.value
-    const conditionLine = alternateLeg && alternateLeg.pressureAltitude.status !== 'missing' && alternateLeg.temperature.status !== 'missing'
-      ? `${alternateLeg.place}: ${conditionsLine(alternateLeg.pressureAltitude.basis, alternateLeg.temperature.text, surfaceOf(alternateLeg.record.runway)).join(' · ')}` : null
+    const conditionLine = leg && leg.pressureAltitude.status !== 'missing' && leg.temperature.status !== 'missing'
+      ? `${leg.place}: ${conditionsLine(leg.pressureAltitude.basis, leg.temperature.text, surfaceOf(leg.record.runway)).join(' · ')}` : null
     const lines = [
-      ...(landing?.conditions ? [t('mb.decision.alternateAssumes', { text: landing.conditions })] : []),
-      ...(alt?.status === 'ready' ? [t('mb.decision.alternateMass', { mass: massText(alt.massKg) })] : []),
+      ...(landing?.conditions ? [role === 'destination' ? t('mb.decision.assumes', { op: `${t('mb.decision.opLanding')} ${place}`, text: landing.conditions }) : t('mb.decision.alternateAssumes', { text: landing.conditions })] : []),
+      ...(mass?.status === 'ready' ? [t(role === 'destination' ? 'mb.decision.landingMass' : 'mb.decision.alternateMass', role === 'destination' ? { value: massText(mass.massKg) } : { mass: massText(mass.massKg) })] : []),
       ...(corrected?.status === 'applied' ? [t('mb.decision.alternateFactor', { value: corrected.safetyFactor.split(' ')[0] ?? '' })] : []),
     ]
     return {
-      place,
+      id, role, place,
+      headwindKt: landing?.headwindKt ?? null,
       ldaM: landing?.ldaM ?? null,
       missing: landing ? landing.missing : { label: 'alternate runway', anchor: 'flight-alternate' },
       massMissing: landing?.massMissing ?? false,
@@ -916,9 +917,14 @@ const decisionBlocks = computed(() => {
       caption: lines.length ? [lines.join(' · ')] : [],
     }
   }
+  const landings: LandingContext[] = [
+    ...step.otherDestinationLandings.value.map((landing, i) => landingContext(`destination-landing-${i + 2}`, 'destination', landing, step.otherDestinationLegs.value[i] ?? null)),
+    ...(flightPlan.alternateRef ? [landingContext('alternate-landing', 'alternate', step.alternateLanding.value, step.alternateLeg.value)] : []),
+    ...step.otherAlternateLandings.value.map((landing, i) => landingContext(`alternate-landing-${i + 2}`, 'alternate', landing, step.otherAlternateLegs.value[i] ?? null)),
+  ]
   const runways: RunwayContext[] = [{
     id: 'runway',
-    title: `${runwayLabel ? t('mb.decision.runwayNamed', { label: runwayLabel }) : t('mb.decision.runway')}${destination ? t('mb.decision.landingAt', { place: destination.place }) : ''}`,
+    title: `${runwayLabel ? t('mb.decision.runwayNamed', { label: runwayLabel }) : t('mb.decision.runway')}${destination ? `${t('mb.decision.landingAt', { place: destination.place })}${windTitle(step.landingHeadwindKt.value)}` : ''}`,
     caption: runwayLabel ? [caption.join(' · '), ...assumed].filter(Boolean) : [],
     saved: !!declared && !runwayStore.storageError,
     draftMissing: declared ? null : runwayDraftMissing(runwayStore.errors),
@@ -982,7 +988,7 @@ const decisionBlocks = computed(() => {
       arrivalCgReason: fuelPlanning.arrivalCg.value && !fuelPlanning.arrivalCg.value.ok ? fuelPlanning.arrivalCg.value.reason : null,
     },
     runways,
-    alternate: flightPlan.alternateRef ? alternateContext() : null,
+    landings,
     stationAnchor: firstIncompleteStation.value ? `station-${firstIncompleteStation.value.index}` : 'prep-card-mb',
   }
   const density = fuelPlanning.density.value
@@ -992,7 +998,7 @@ const decisionBlocks = computed(() => {
     arm: resultUnits.preferences.resultArm,
     runwayDistance: resultUnits.preferences.runwayDistance,
     fuel: density?.ok && (enteredUnit === 'L' || enteredUnit === 'USG') ? { unit: enteredUnit, densityKgPerL: density.densityKgPerL } : { unit: enteredUnit === 'lb' ? 'lb' : 'kg' },
-  }), presentation.corrected, step.alternateLanding.value?.corrected)
+  }), presentation.corrected, Object.fromEntries(landings.map(leg => [leg.id, leg.corrected])))
   return hasEstimatedLoad.value ? markEstimatedFuelRows(blocks) : blocks
 })
 const hasEstimatedLoad = computed(() => store.stations.some(s => s.estimated))
@@ -1427,9 +1433,8 @@ const printSource = computed(() => {
     label: t(name === 'takeoff' ? 'perf.op.takeoff' : 'perf.op.landing'),
     wind: step.windDescription(name) === t('perf.common.notEntered') ? t('bp.notEnteredForDecision') : step.windDescription(name), slope: step.corrections[name].slope,
   })
-  // The alternate landing uses the derived component and the declared slope of its saved runway.
-  const alternateOperation = () => {
-    const leg = step.alternateLeg.value
+  // Every direction but the planned one uses the derived component and the declared slope of its saved runway.
+  const legOperation = (leg: typeof step.alternateLeg.value) => {
     const wind = leg?.wind
     const slope = leg?.record.runway.slope
     return {
@@ -1451,11 +1456,14 @@ const printSource = computed(() => {
       wind: destinationWeather.wind, windReference: destinationWeather.windFieldSource('windDirection') ? 'true' : 'not-stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? t('bp.src.pilotWeather')))].join('; '),
     }, [operation('landing')], runwayDates))
   }
+  const legAppendix = (role: 'Destination' | 'Alternate', weatherInput: typeof destinationWeather, record: NonNullable<typeof flightPlan.alternate>, leg: typeof step.alternateLeg.value) => aerodromeAppendix(role, record, {
+    temperature: weatherInput.temperature, temperatureUnit: weatherInput.temperatureUnit, qnh: weatherInput.qnh, verified: weatherInput.verified,
+    wind: weatherInput.wind, windReference: weatherInput.windFieldSource('windDirection') ? 'true' : 'not-stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => weatherInput.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? t('bp.src.pilotWeather')))].join('; '),
+  }, [legOperation(leg)], runwayDates)
+  if (!flightPlan.local) aerodromes.push(...step.otherDestinationLegs.value.map(leg => legAppendix('Destination', destinationWeather, leg.record, leg)))
   if (flightPlan.alternate) {
-    aerodromes.push(aerodromeAppendix('Alternate', flightPlan.alternate, {
-      temperature: alternateWeather.temperature, temperatureUnit: alternateWeather.temperatureUnit, qnh: alternateWeather.qnh, verified: alternateWeather.verified,
-      wind: alternateWeather.wind, windReference: alternateWeather.windFieldSource('windDirection') ? 'true' : 'not-stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => alternateWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? t('bp.src.pilotWeather')))].join('; '),
-    }, [alternateOperation()], runwayDates))
+    aerodromes.push(legAppendix('Alternate', alternateWeather, flightPlan.alternate, step.alternateLeg.value))
+    aerodromes.push(...step.otherAlternateLegs.value.map(leg => legAppendix('Alternate', alternateWeather, leg.record, leg)))
   }
   if (!flightPlan.departure || runwayStore.storageError) aerodromes.push({ title: t('bp.ap.runwayUnavailable', { role: t('bp.role.departure') }), rows: [
     { id: 'temperature', label: t('wx.field.Temperature'), value: temperature ? `${temperature} ${step.temperatureResolved.value.unit}` : t('bp.notEntered') },
