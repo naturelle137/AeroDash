@@ -119,7 +119,7 @@ describe('Briefing Pack PDF download', () => {
     const input = source()
     input.reports = { metar: { raw: 'METAR EDDF 211620Z 17004KT 12/08 Q1013', station: 'EDDF', time: '2026-01-01T12:00:00.000Z' }, taf: null }
     const { text } = await pdfFor(input)
-    expect(strip(text)).toContain(strip('METAR EDDF · Observed 2026-01-01T12:00:00.000Z (UTC) · STALE'))
+    expect(strip(text)).toContain(strip('METAR EDDF · Observed 2026-01-01 12:00 UTC · STALE'))
     expect(strip(text)).toContain(strip('METAR EDDF 211620Z 17004KT 12/08 Q1013'))
     expect(strip(text)).toContain(strip('No TAF retrieved'))
   })
