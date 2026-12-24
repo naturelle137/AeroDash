@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
 import { saveRunwayInputs } from '../../runway-save'
@@ -122,16 +122,29 @@ Then('the landing pair on {string} reads {string} with a link to the aircraft pr
   }
 })
 
-Then('the landing directions are captured as {string}', async ({ page, $testInfo }, name: string) => {
+async function capture(target: Locator, testInfo: TestInfo, name: string): Promise<void> {
   const directory = process.env.LANDING_EVIDENCE_DIR
-  const path = directory ? `${directory}/${name}.png` : $testInfo.outputPath(`${name}.png`)
+  const path = directory ? `${directory}/${name}.png` : testInfo.outputPath(`${name}.png`)
   // Fixed and sticky chrome would be drawn over the middle of a tall picture.
-  await page.evaluate(() => document.querySelectorAll<HTMLElement>('body *').forEach((element) => {
+  await target.page().evaluate(() => document.querySelectorAll<HTMLElement>('body *').forEach((element) => {
     const { position } = getComputedStyle(element)
-    if (position === 'fixed' || position === 'sticky') element.style.position = 'static'
+    if (position === 'sticky') element.style.position = 'static'
   }))
-  await view(page).screenshot({ path, animations: 'disabled' })
-  await $testInfo.attach(name, { path, contentType: 'image/png' })
+  await target.screenshot({ path, animations: 'disabled' })
+  await testInfo.attach(name, { path, contentType: 'image/png' })
+}
+
+Then('the landing directions are captured as {string}', async ({ page, $testInfo }, name: string) => {
+  await page.evaluate(() => document.querySelectorAll<HTMLElement>('body *').forEach((element) => {
+    if (getComputedStyle(element).position === 'fixed') element.style.position = 'static'
+  }))
+  await capture(view(page), $testInfo, name)
+})
+
+Then('the briefing pack landing directions are captured as {string}', async ({ page, $testInfo }, name: string) => {
+  // The preview scrolls inside itself; a tall viewport shows the whole first page at once.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 3000 })
+  await capture(page.getByTestId('decision-view-print'), $testInfo, name)
 })
 
 Then('the briefing pack states the appendix for {string}', async ({ page }, title: string) => {

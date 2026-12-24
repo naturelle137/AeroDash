@@ -26,7 +26,7 @@ Feature: A landing pair for each runway direction of the destination and alterna
     When the pilot opens the briefing pack
     Then the briefing pack answers landing on "EDXB 05" with "headwind 7 kt"
     And the briefing pack answers landing on "EDXB 23" with "tailwind 7 kt"
-    And the briefing pack evidence is captured as "directions-briefing-<width>"
+    And the briefing pack landing directions are captured as "briefing-<width>"
 
     Examples:
       | width |
