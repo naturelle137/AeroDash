@@ -246,7 +246,7 @@ if (!runway.loaded) runway.load()
         <li v-for="(record, index) in storedSources.records" :key="index">
           <template v-if="record.status === 'restored'">
             <strong>{{ record.source.aerodrome }} — {{ record.source.runway }}</strong>:
-            {{ t('apt.sources.record', { status: sourceStatusLabels[record.temporalStatus], provider: record.source.provider, dataset: record.source.dataset, version: record.source.version, retrievedAt: record.retrievedAt }) }}
+            {{ t('apt.sources.record', { status: sourceStatusLabels[record.temporalStatus], provider: record.source.provider, dataset: record.source.dataset, version: record.source.version, retrievedAt: formatWhen(record.retrievedAt) }) }}
           </template>
         </li>
       </ul>

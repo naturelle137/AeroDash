@@ -82,7 +82,7 @@ async function prepare(page: Page) {
 }
 
 // English condition, wind, surface and fuel words the German answers must not contain, and machine dates.
-const ENGLISH = /\b(dry|wet|head ?wind|tail ?wind|cross ?wind|surface|paved|grass|uphill|downhill|slope|trip|to spare|aircraft profile|verified by)\b/i
+const ENGLISH = /\b(dry|wet|head ?wind|tail ?wind|cross ?wind|surface|paved|grass|uphill|downhill|slope|trip|to spare|observed|aircraft profile|verified by)\b/i
 // A stored timestamp as written by the machine; German shows no year-first date at all.
 const MACHINE = { de: /\d{4}-\d\d-\d\d/, en: /\d{4}-\d\d-\d\dT\d/ }
 // "Reserve" is the fuel reserve only: it never follows a quantity as the name of a surplus.
@@ -138,5 +138,36 @@ for (const language of ['de', 'en'] as const) {
       expect(worded.match(SURPLUS_AS_RESERVE)?.[0] ?? null).toBeNull()
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false)
+  })
+}
+
+for (const language of ['de', 'en'] as const) {
+  test(`a retrieved METAR wind reads in ${language} before and after replacing the wind`, async ({ page }, info) => {
+    test.setTimeout(180_000)
+    // Synthetic report, observed ten minutes ago so it counts as current.
+    const observed = new Date(Date.now() - 10 * 60_000)
+    observed.setUTCSeconds(0, 0)
+    const iso = observed.toISOString()
+    const group = `${iso.slice(8, 10)}${iso.slice(11, 13)}${iso.slice(14, 16)}Z`
+    await page.route('https://wxdecoder.com/api/wx/LONG', (route) => route.fulfill({ json: {
+      metar: { raw: `LONG ${group} 27008KT 9999 FEW030 15/08 Q1013`, station: 'LONG', reportTime: iso, reportTimeKnown: true },
+    } }))
+    await reopen(page, language)
+    const day = language === 'de' ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)},` : iso.slice(0, 10)
+    const when = `${day} ${iso.slice(11, 16)} UTC`
+    await page.locator('#weather-icao').fill('LONG')
+    await page.locator('form').filter({ has: page.locator('#weather-icao') }).getByRole('button', { name: msg(language, 'wx.panel.checkMetar'), exact: true }).click()
+    const used = page.locator('.used-wind').filter({ has: page.locator('#wind-used') })
+    const check = async (name: string) => {
+      await expect(used.locator('.source-note')).toContainText(when)
+      const screen = await page.locator('main').innerText()
+      expect(screen).not.toMatch(MACHINE[language])
+      if (language === 'de') expect((await used.innerText()).match(ENGLISH)?.[0] ?? null).toBeNull()
+      await used.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await shot(page, info, `${language}-${name}`)
+    }
+    await check('metar-wind')
+    await page.getByRole('button', { name: msg(language, 'wx.panel.replaceWindMetar').replace('{direction}', '270').replace('{speed}', '8').replace('{unit}', 'kt'), exact: true }).click()
+    await check('replaced-wind')
   })
 }
