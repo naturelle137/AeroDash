@@ -4,6 +4,8 @@ import { canonicalJson, reviewedProfile } from '@/core/logic/training-review'
 import { handoverMismatch } from '@/core/logic/handover'
 import { sha256Hex } from '@/modules/training/signing'
 import { useAuthStore } from './auth.store'
+import { LocalizedError, coreMessageText, textOf } from '@/shared/i18n/localized'
+import type { MessageKey, MessageParams } from '@/shared/i18n/catalogue'
 
 export type { FlightPlanData }
 
@@ -17,23 +19,24 @@ export interface FlightPlanRecord {
   data: unknown
 }
 
-export class FlightPlanError extends Error {
+export class FlightPlanError extends LocalizedError {
   constructor(
     public readonly code: string,
-    message: string,
+    key: MessageKey,
+    params?: MessageParams,
   ) {
-    super(message)
+    super(key, params)
     this.name = 'FlightPlanError'
   }
 }
 
-const MESSAGES: Record<string, string> = {
-  invalid_request: 'The plan was not accepted by the server. Nothing was saved.',
-  unknown_aircraft: 'That aircraft is no longer in the organization fleet. Nothing was saved.',
-  not_found: 'That plan no longer exists.',
-  forbidden: 'You are not allowed to do that in this workspace.',
-  offline: 'You are offline. The plan was not saved; save it again when the connection returns. Your entries stay on this device.',
-  unavailable: 'The plan service is not reachable. Nothing was changed.',
+const MESSAGES: Record<string, MessageKey> = {
+  invalid_request: 'svc.plan.notAccepted',
+  unknown_aircraft: 'svc.plan.aircraftGone',
+  not_found: 'svc.plan.gone',
+  forbidden: 'svc.plan.forbidden',
+  offline: 'svc.plan.offline',
+  unavailable: 'svc.plan.unreachable',
 }
 
 function failure(status: number, data: unknown): FlightPlanError {
@@ -67,7 +70,7 @@ export type PlanContent = Pick<ValidPlanData, 'aircraft' | 'massBalance' | 'entr
 export async function buildPlanData(content: PlanContent, profile: object): Promise<ValidPlanData> {
   const data: ValidPlanData = { version: FLIGHT_PLAN_DATA_VERSION, profileDigest: await profileDigest(profile), ...content }
   const parsed = parsePlanData(data)
-  if (!parsed.ok) throw new FlightPlanError('invalid_request', 'The current entries are not valid for saving. Correct them first.')
+  if (!parsed.ok) throw new FlightPlanError('invalid_request', 'svc.plan.invalidEntries')
   return parsed.data
 }
 
@@ -95,7 +98,7 @@ export async function getPlan(workspaceId: string, id: string): Promise<FlightPl
 
 function checkedBody(aircraftId: string, name: string, data: FlightPlanData) {
   const trimmed = FlightPlanNameSchema.safeParse(name)
-  if (!trimmed.success) throw new FlightPlanError('invalid_name', 'Give the plan a name of 1 to 200 characters.')
+  if (!trimmed.success) throw new FlightPlanError('invalid_name', 'svc.plan.name')
   return { aircraftId, name: trimmed.data, data }
 }
 
@@ -119,7 +122,7 @@ export async function deletePlan(workspaceId: string, id: string): Promise<void>
 export type ReopenCheck =
   | { kind: 'ok'; data: ValidPlanData }
   | { kind: 'changed'; data: ValidPlanData }
-  | { kind: 'blocked'; reason: 'invalid' | 'aircraft-missing' | 'layout'; message: string }
+  | { kind: 'blocked'; reason: 'invalid' | 'aircraft-missing' | 'layout'; message: () => string }
 
 /**
  * Decides whether a stored plan may be applied to the aircraft profile the device holds now.
@@ -131,12 +134,12 @@ export async function checkReopen(
   aircraft: { registration: string; stations: readonly { name: string; unit: string }[]; categories: readonly string[]; profile: object } | null,
 ): Promise<ReopenCheck> {
   const parsed = parsePlanData(record.data)
-  if (!parsed.ok) return { kind: 'blocked', reason: 'invalid', message: 'The stored plan failed validation and was not opened.' }
+  if (!parsed.ok) return { kind: 'blocked', reason: 'invalid', message: () => textOf({ key: 'svc.plan.invalidStored' }) }
   if (!aircraft) {
-    return { kind: 'blocked', reason: 'aircraft-missing', message: `Aircraft ${parsed.data.aircraft.registration} is not in the selected organization fleet on this device. The plan was not opened and no other aircraft was substituted.` }
+    return { kind: 'blocked', reason: 'aircraft-missing', message: () => textOf({ key: 'svc.plan.aircraftMissing', params: { registration: parsed.data.aircraft.registration } }) }
   }
   const mismatch = handoverMismatch(parsed.data, aircraft)
-  if (mismatch) return { kind: 'blocked', reason: 'layout', message: `${mismatch} The plan was not opened.` }
+  if (mismatch) return { kind: 'blocked', reason: 'layout', message: () => textOf({ key: 'svc.plan.notOpened', params: { reason: coreMessageText(mismatch) } }) }
   const same = (await profileDigest(aircraft.profile)) === parsed.data.profileDigest
   return same ? { kind: 'ok', data: parsed.data } : { kind: 'changed', data: parsed.data }
 }

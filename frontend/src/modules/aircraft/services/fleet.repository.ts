@@ -25,6 +25,8 @@ import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { AircraftProfileSchema, StoredAircraftProfileSchema } from '@/core/adapters/aircraft.schema'
 import { inspect, seal } from '@/shared/storage/at-rest-integrity'
 import { assertNoRegistrationConflicts, MAX_FLEET_IMPORT_PROFILES } from './fleet.import'
+import { LocalizedError } from '@/shared/i18n/localized'
+import { textOf, type Localized } from '@/shared/i18n/localized'
 
 
 /** Canonical IndexedDB database name — the single source of truth for the fleet store. */
@@ -115,9 +117,7 @@ function openDBOnce(): Promise<IDBDatabase> {
 
     request.onerror = (event) => {
       reject(
-        new Error(
-          `Failed to open IndexedDB: ${(event.target as IDBOpenDBRequest).error?.message ?? 'unknown'}`,
-        ),
+        new LocalizedError('svc.fleet.openFailed', { detail: (event.target as IDBOpenDBRequest).error?.message ?? 'unknown' }),
       )
     }
   })
@@ -157,17 +157,13 @@ function withStore<T>(
 
         request.onerror = (event) => {
           reject(
-            new Error(
-              `IndexedDB operation failed: ${(event.target as IDBRequest<T>).error?.message ?? 'unknown'}`,
-            ),
+            new LocalizedError('svc.fleet.operationFailed', { detail: (event.target as IDBRequest<T>).error?.message ?? 'unknown' }),
           )
         }
 
         tx.onerror = (event) => {
           reject(
-            new Error(
-              `IndexedDB transaction failed: ${(event.target as IDBTransaction).error?.message ?? 'unknown'}`,
-            ),
+            new LocalizedError('svc.fleet.transactionFailed', { detail: (event.target as IDBTransaction).error?.message ?? 'unknown' }),
           )
         }
       }),
@@ -192,27 +188,17 @@ export interface MigrationDiagnostic {
   readonly storedVersion: number
   /** Human-readable detail for logging / UI tooltips. */
   readonly detail: string
+  /** The same detail as catalogue key and values, for the notice in the pilot's language. */
+  readonly text?: Localized
 }
 
 function toDiagnostic(rawId: unknown, outcome: ProfileMigrationOutcome): MigrationDiagnostic | null {
   if (outcome.kind === 'migrated') return null
   const id = typeof rawId === 'string' ? rawId : undefined
-  if (outcome.kind === 'unsupported-future-version') {
-    return {
-      id,
-      reason: 'unsupported-future-version',
-      storedVersion: outcome.storedVersion,
-      detail:
-        `Aircraft profile dropped: stored schemaVersion ${outcome.storedVersion} ` +
-        `is newer than this build can read. Update the app to restore the profile.`,
-    }
-  }
-  return {
-    id,
-    reason: 'corrupt',
-    storedVersion: outcome.storedVersion,
-    detail: `Aircraft profile dropped: corrupt at storage layer — ${outcome.reason}`,
-  }
+  const text: Localized = outcome.kind === 'unsupported-future-version'
+    ? { key: 'svc.fleet.droppedFuture', params: { version: outcome.storedVersion, suffix: '' } }
+    : { key: 'svc.fleet.droppedCorrupt', params: { detail: outcome.reason, suffix: '' } }
+  return { id, reason: outcome.kind, storedVersion: outcome.storedVersion, detail: textOf(text, 'en'), text }
 }
 
 /**
@@ -266,12 +252,12 @@ export async function create(profile: AircraftProfile): Promise<void> {
 /** Resolve only after commit; conflicts and any failed add abort the whole batch. */
 export async function restoreBatch(profiles: readonly AircraftProfile[]): Promise<void> {
   if (profiles.length < 1 || profiles.length > MAX_FLEET_IMPORT_PROFILES) {
-    throw new Error('Restore requires 1–100 profiles.')
+    throw new LocalizedError('svc.fleet.restoreCount')
   }
   // Backups keep records with an unsupported unit; they load flagged, never as kg/m.
   const parsed = profiles.map((p) => StoredAircraftProfileSchema.parse(p))
   if (parsed.some((p) => p.status !== 'draft' || p.verification !== undefined)) {
-    throw new Error('Restored profiles must be unverified drafts.')
+    throw new LocalizedError('svc.fleet.restoreDrafts')
   }
   assertNoRegistrationConflicts(parsed, [])
   const sealed = await Promise.all(parsed.map((p) => seal(p)))
@@ -281,9 +267,7 @@ export async function restoreBatch(profiles: readonly AircraftProfile[]): Promis
     const store = tx.objectStore(STORE_NAME)
     let failure: unknown
     tx.oncomplete = () => resolve()
-    tx.onabort = () => reject(failure ?? new Error(
-      `Restore transaction aborted (${tx.error?.name ?? 'AbortError'}). No aircraft were imported.`,
-    ))
+    tx.onabort = () => reject(failure ?? new LocalizedError('svc.fleet.restoreAborted', { name: tx.error?.name ?? 'AbortError' }))
     const request = store.getAll()
     request.onsuccess = () => {
       try {

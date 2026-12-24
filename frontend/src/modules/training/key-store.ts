@@ -3,6 +3,7 @@
  * itself, so the private key never exists as readable or exportable data.
  */
 import { createSigningKey, type SigningKey } from './signing'
+import { LocalizedError } from '@/shared/i18n/localized'
 
 const DB_NAME = 'aerodash-training-keys'
 const STORE = 'keys'
@@ -13,14 +14,14 @@ async function request<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore)
     const open = indexedDB.open(DB_NAME, 1)
     open.onupgradeneeded = () => { open.result.createObjectStore(STORE) }
     open.onsuccess = () => resolve(open.result)
-    open.onerror = () => reject(new Error('Could not open the signing key store.'))
+    open.onerror = () => reject(new LocalizedError('svc.training.keyStoreOpen'))
   })
   try {
     return await new Promise<T>((resolve, reject) => {
       const transaction = db.transaction(STORE, mode)
       const result = run(transaction.objectStore(STORE))
       transaction.oncomplete = () => resolve(result.result)
-      transaction.onerror = transaction.onabort = () => reject(new Error('Could not access the signing key on this device.'))
+      transaction.onerror = transaction.onabort = () => reject(new LocalizedError('svc.training.keyStoreAccess'))
     })
   } finally {
     db.close()

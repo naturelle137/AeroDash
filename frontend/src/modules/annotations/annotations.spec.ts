@@ -11,9 +11,9 @@ const openForm = (wrapper: VueWrapper) => wrapper.findAll('button').find(b => b.
 
 describe('annotation validation and storage', () => {
   it('requires author and text within limits', () => {
-    expect(validateDraft('', 'x')).toMatch(/author/i)
-    expect(validateDraft('A', '  ')).toMatch(/note/i)
-    expect(validateDraft('A', 'x'.repeat(501))).toMatch(/limited/)
+    expect(validateDraft('', 'x')).toEqual({ key: 'svc.note.authorRequired' })
+    expect(validateDraft('A', '  ')).toEqual({ key: 'svc.note.textRequired' })
+    expect(validateDraft('A', 'x'.repeat(501))).toEqual({ key: 'svc.note.textTooLong', params: { max: 500 } })
     expect(validateDraft('A', 'ok')).toBeNull()
   })
   it('drops malformed stored entries and survives corrupt JSON', () => {

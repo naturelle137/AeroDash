@@ -5,6 +5,7 @@ import { notificationText } from '@/shared/i18n/notification-text'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { useModalFocus } from '@/shared/composables/useModalFocus'
 import type { exportUnverifiedGate } from './export-gate'
+import { coreMessageText } from '@/shared/i18n/localized'
 
 const { t } = useI18n()
 defineProps<{ gate: NonNullable<ReturnType<typeof exportUnverifiedGate>>; action: string }>()
@@ -23,7 +24,7 @@ useModalFocus(gateEl, { initialFocus: () => cancelBtn.value, onEscape: () => {
 <template>
   <section ref="gateEl" role="alertdialog" aria-modal="true" aria-labelledby="export-gate-title" class="export-gate" data-testid="export-gate">
     <h2 id="export-gate-title">{{ t('notif.export.gateCritical') }} {{ gate.notification.id }} · {{ notificationText(gate.notification) }}</h2>
-    <p>{{ t('notif.export.gateSummary', { status: gate.status, action }) }}</p>
+    <p>{{ t('notif.export.gateSummary', { status: coreMessageText(gate.status), action }) }}</p>
     <ul :aria-label="t('notif.export.gateFields')"><li v-for="field in gate.parameters" :key="field"><code>{{ field }}</code></li></ul>
     <button type="button" @click="$emit('acknowledge')">{{ t('notif.export.gateAcknowledge') }}</button>
     <button ref="cancelBtn" type="button" @click="$emit('cancel')">{{ t('notif.export.gateCancel') }}</button>

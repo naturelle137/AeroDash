@@ -311,6 +311,7 @@ import VerifyProfileDialog from './VerifyProfileDialog.vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import UndoToast from '@/shared/components/UndoToast.vue'
 import { useUtcClock } from '@/shared/composables/useUtcClock'
+import { useWorded } from '@/shared/i18n/worded'
 
 
 const { t } = useI18n()
@@ -320,7 +321,7 @@ const fleetStore = useFleetStore()
 const activeStore = useActiveAircraftStore()
 const now = useUtcClock()
 const signing = useSigningStore()
-const signError = ref('')
+const [signError, saySignError] = useWorded()
 
 // ─── REQ-AC-007: verification provenance + expiry display ──────────────────
 
@@ -358,11 +359,11 @@ function needsVerification(profile: AircraftProfile): boolean {
 
 const pendingVerify = ref<AircraftProfile | null>(null)
 const verifyBusy = ref(false)
-const verifyError = ref<string | null>(null)
+const [verifyError, sayVerifyError] = useWorded()
 
 function onVerify(profile: AircraftProfile): void {
   if (verifyBusy.value) return
-  verifyError.value = null
+  sayVerifyError(null)
   pendingVerify.value = profile
 }
 
@@ -385,7 +386,7 @@ async function onConfirmVerify(signoff: VerificationSignoff): Promise<void> {
   const profile = pendingVerify.value
   if (!profile || verifyBusy.value) return
   verifyBusy.value = true
-  verifyError.value = null
+  sayVerifyError(null)
   try {
     // Keep the dialog open through persistence and store publication.
     if (profile.status === 'verified') {
@@ -395,10 +396,10 @@ async function onConfirmVerify(signoff: VerificationSignoff): Promise<void> {
     }
     pendingVerify.value = null
   } catch (error) {
-    verifyError.value =
+    sayVerifyError(() =>
       error instanceof NoActiveWeighingReportError
         ? t('fleet.list.verifyRefused', { detail: fleetErrorText(error) })
-        : t('fleet.list.verifyFailed')
+        : t('fleet.list.verifyFailed'))
   } finally {
     verifyBusy.value = false
   }
@@ -407,7 +408,7 @@ async function onConfirmVerify(signoff: VerificationSignoff): Promise<void> {
 function onCancelVerify(): void {
   if (verifyBusy.value) return
   pendingVerify.value = null
-  verifyError.value = null
+  sayVerifyError(null)
 }
 
 // ─── confirm-then-undo destructive delete ─────────────────────────────────
@@ -435,7 +436,7 @@ function onDownload(profile: AircraftProfile): void {
 }
 
 async function onDownloadSigned(profile: AircraftProfile): Promise<void> {
-  signError.value = ''
+  saySignError(null)
   try {
     const signer = await signing.ensureSigner()
     const json = await exportSignedProfileToJson(profile, signer.privateKey, signer.publicKey)
@@ -449,7 +450,7 @@ async function onDownloadSigned(profile: AircraftProfile): Promise<void> {
     document.body.removeChild(anchor)
     URL.revokeObjectURL(url)
   } catch (err) {
-    signError.value = err instanceof Error ? t('fleet.list.signFailedDetail', { detail: err.message }) : t('fleet.list.signFailed')
+    saySignError(() => err instanceof Error ? t('fleet.list.signFailedDetail', { detail: fleetErrorText(err) }) : t('fleet.list.signFailed'))
   }
 }
 

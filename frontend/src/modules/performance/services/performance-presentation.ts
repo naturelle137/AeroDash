@@ -12,7 +12,7 @@ import { useLocale } from '@/shared/i18n/locale'
 import { keyed, notificationText } from '@/shared/i18n/notification-text'
 import { coreTextKey, localiseDecimal } from './core-text'
 import type { CorrectedOperationPresentation } from './corrected-distances'
-import { OBSTACLE_METHOD } from './obstacle-constraint'
+import { obstacleMethod } from './obstacle-constraint'
 import { phaseLabel, type GroupAssessment, type MassSource, type PerformanceAssessment, type PerformanceGroupId } from './poh-inspection'
 
 /**
@@ -247,7 +247,7 @@ export function presentPerformance(input: PresentationInput): PerformancePresent
     else all.push({ ...item })
     return all
   }, [])
-  const common = { inputKey: input.inputKey, inputs: input.inputs, aircraft: input.aircraft, runway: input.runway, operational: input.operational, corrected, notifications, scope: input.obstacleActive ? [...performanceScope(), OBSTACLE_METHOD] : performanceScope() }
+  const common = { inputKey: input.inputKey, inputs: input.inputs, aircraft: input.aircraft, runway: input.runway, operational: input.operational, corrected, notifications, scope: input.obstacleActive ? [...performanceScope(), obstacleMethod()] : performanceScope() }
   const acknowledged = input.extrapolationAcknowledged ?? false
   if (!assessment || assessment.status === 'blocked') {
     return {

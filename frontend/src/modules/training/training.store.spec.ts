@@ -7,6 +7,7 @@ import type { TrainingPlan } from '@/core/domain/training-review.schema'
 import { parseDecisionFile, parseSubmissionFile } from '@/core/logic/training-review'
 import { keyFingerprint, verifyDecision } from './signing'
 import { TRAINING_STORAGE_KEY, useTrainingStore } from './training.store'
+import { useLocale } from '@/shared/i18n/locale'
 
 const plan: TrainingPlan = {
   aircraft: { registration: 'D-TEST' },
@@ -50,6 +51,7 @@ function use(device: keyof typeof devices) {
 }
 
 beforeEach(() => {
+  useLocale().setLocale('en')
   storage.clear()
   devices.student.clear()
   devices.instructor.clear()
@@ -156,7 +158,7 @@ describe('training review handover', () => {
   it('keeps an unreadable record untouched and refuses to write over it', () => {
     devices.student.set(TRAINING_STORAGE_KEY, '{broken')
     const store = use('student')
-    expect(store.error).toContain('cannot be read')
+    expect(store.error?.message).toContain('cannot be read')
     expect(() => store.setProfile('student', 'Sam')).toThrow('cannot be read')
     expect(devices.student.get(TRAINING_STORAGE_KEY)).toBe('{broken')
   })

@@ -14,7 +14,7 @@ import { hasManualRunwayDraftContent, MANUAL_RUNWAY_RECORD_VERSION, type ManualR
 import type { MetarValues } from '@/modules/weather/metar-values'
 import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind'
 import { normalizeMassToKg, parseSourceUnit } from '@/core/logic/unit-normalization'
-import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatNumber, translate, useI18n } from '@/shared/i18n/translate'
 import { notificationText } from '@/shared/i18n/notification-text'
@@ -53,7 +53,7 @@ import MassStationInput from '@/modules/mass-balance/components/MassStationInput
 import CGEnvelopeChart from '@/modules/mass-balance/components/CGEnvelopeChart.vue'
 import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
 import { aerodromeAppendix, fuelAppendix } from '@/modules/export/briefing-appendix'
-import { OBSTACLE_METHOD } from '@/modules/performance/services/obstacle-constraint'
+import { obstacleMethod } from '@/modules/performance/services/obstacle-constraint'
 import { decisionView } from '@/core/logic/decision-view'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { formatNumberUp } from '@/modules/performance/services/performance-presentation'
@@ -90,6 +90,7 @@ import { computeWindComponents, correctionWindComponents, runwayWindReferences, 
 import FlightPrepPerformance from '@/modules/performance/components/FlightPrepPerformance.vue'
 import { usePerformanceStep, type PerformanceStepContext } from '@/modules/performance/composables/performance-step'
 import { flightPrepMassSources } from '@/modules/performance/services/flight-prep-masses'
+import { coreMessageText, errorText } from '@/shared/i18n/localized'
 
 
 const { t, n } = useI18n()
@@ -1022,7 +1023,9 @@ watch(flightComplete, async (complete) => {
   jumpToCard('summary', 'decision-view-blocks')
 }, { flush: 'post' })
 
-const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
+/** The text is worded when shown, so a language switch re-words a visible notice. */
+const handoverState = shallowRef<{ kind: 'error' | 'imported'; text: () => string } | null>(null)
+const handoverNotice = computed(() => handoverState.value && { kind: handoverState.value.kind, text: handoverState.value.text() })
 
 
 const weatherInputs = useWeatherInputsStore()
@@ -1093,7 +1096,7 @@ function acknowledgeExport(): void {
 function onExportHandover(): void {
   const aircraft = store.aircraft
   if (!aircraft || !store.activeCategory) {
-    handoverNotice.value = { kind: 'error', text: t('mb.error.loadAircraft') }
+    handoverState.value = { kind: 'error', text: () => t('mb.error.loadAircraft') }
     return
   }
   downloadHandoverFile(buildHandoverFile({
@@ -1104,19 +1107,19 @@ function onExportHandover(): void {
     },
     entries: flightPrepDraft.snapshotEntries(),
   }, new Date()), aircraft.registration)
-  handoverNotice.value = null
+  handoverState.value = null
 }
 
 /** Applies a received file to the loaded aircraft only; every value stays unverified. */
 function onImportHandover(text: string): void {
   const aircraft = store.aircraft
   if (!aircraft || store.isDemoActive) {
-    handoverNotice.value = { kind: 'error', text: t('mb.error.loadFileAircraft') }
+    handoverState.value = { kind: 'error', text: () => t('mb.error.loadFileAircraft') }
     return
   }
   const parsed = parseHandoverFile(text)
   if (!parsed.ok) {
-    handoverNotice.value = { kind: 'error', text: t('mb.handover.nothingImported', { error: parsed.error }) }
+    handoverState.value = { kind: 'error', text: () => t('mb.handover.nothingImported', { error: coreMessageText(parsed.error) }) }
     return
   }
   const mismatch = handoverMismatch(parsed.file, {
@@ -1125,7 +1128,7 @@ function onImportHandover(text: string): void {
     categories: aircraft.certificationCategories.map((c) => c.category),
   })
   if (mismatch) {
-    handoverNotice.value = { kind: 'error', text: mismatch }
+    handoverState.value = { kind: 'error', text: () => coreMessageText(mismatch) }
     return
   }
   store.applyRestoredSession({
@@ -1137,9 +1140,9 @@ function onImportHandover(text: string): void {
   })
   flightPrepDraft.applyEntries(parsed.file.entries)
   newPreparation.value?.dismiss()
-  handoverNotice.value = {
+  handoverState.value = {
     kind: 'imported',
-    text: t('mb.handover.imported', { when: parsed.file.exportedAt }),
+    text: () => t('mb.handover.imported', { when: parsed.file.exportedAt }),
   }
 }
 // ─── Own flight plans in the organization workspace ────────────────────────
@@ -1163,7 +1166,7 @@ function loadedLayout() {
 async function buildFlightPlan() {
   const aircraft = store.aircraft
   const profile = mbSource.value.profile
-  if (!aircraft || !store.activeCategory || !profile) return { error: t('mb.error.loadOrgAircraft') }
+  if (!aircraft || !store.activeCategory || !profile) return { error: () => t('mb.error.loadOrgAircraft') }
   try {
     const data = await buildPlanData({
       aircraft: { registration: aircraft.registration },
@@ -1175,27 +1178,27 @@ async function buildFlightPlan() {
     }, profile)
     return { aircraftId: aircraft.id, data }
   } catch (err) {
-    return { error: err instanceof Error ? err.message : t('mb.error.entriesNotSaved') }
+    return { error: () => errorText(err, 'mb.error.entriesNotSaved') }
   }
 }
 
 /** Opens a stored plan: entries only, then everything is calculated again from the aircraft data held now. */
 async function openFlightPlan(record: FlightPlanRecord): Promise<OpenOutcome> {
-  const blocked = (message: string): OpenOutcome => ({ kind: 'blocked', message })
-  if (store.isDemoActive) return blocked(t('mb.plan.leaveDemo'))
+  const blocked = (message: () => string): OpenOutcome => ({ kind: 'blocked', message })
+  if (store.isDemoActive) return blocked(() => t('mb.plan.leaveDemo'))
   const profile = fleetProfiles.value.find((p) => p.id === record.aircraftId) ?? null
   if (!profile) {
     const missing = await checkReopen(record, null)
-    return blocked(missing.kind === 'blocked' ? missing.message : t('mb.plan.notInFleet'))
+    return blocked(missing.kind === 'blocked' ? missing.message : () => t('mb.plan.notInFleet'))
   }
   if (store.aircraft?.id !== profile.id) {
     // A draft or expired profile needs the pilot's own acknowledgement, which a plan must not bypass.
-    if (guardReasonFor(profile)) return blocked(t('mb.plan.acknowledgeFirst', { reg: profile.registration }))
+    if (guardReasonFor(profile)) return blocked(() => t('mb.plan.acknowledgeFirst', { reg: profile.registration }))
     loadSelectedProfile(profile)
     await nextTick()
     await nextTick()
   }
-  if (!store.aircraft || store.aircraft.id !== profile.id || !store.activeCategory) return blocked(t('mb.plan.notLoaded', { reg: profile.registration }))
+  if (!store.aircraft || store.aircraft.id !== profile.id || !store.activeCategory) return blocked(() => t('mb.plan.notLoaded', { reg: profile.registration }))
   const check = await checkReopen(record, { ...loadedLayout(), profile })
   if (check.kind === 'blocked') return blocked(check.message)
   const { data } = check
@@ -1208,10 +1211,10 @@ async function openFlightPlan(record: FlightPlanRecord): Promise<OpenOutcome> {
   })
   flightPrepDraft.applyEntries(data.entries)
   newPreparation.value?.dismiss()
-  const common = t('mb.plan.common')
+  const common = () => t('mb.plan.common')
   return check.kind === 'changed'
-    ? { kind: 'changed', message: t('mb.plan.changed', { reg: profile.registration, common }) }
-    : { kind: 'opened', message: t('mb.plan.opened', { reg: profile.registration, common }) }
+    ? { kind: 'changed', message: () => t('mb.plan.changed', { reg: profile.registration, common: common() }) }
+    : { kind: 'opened', message: () => t('mb.plan.opened', { reg: profile.registration, common: common() }) }
 }
 
 // ─── Instructor counter-sign ───────────────────────────────────────────────
@@ -1254,19 +1257,19 @@ const review = useReviewStatus(() => trainingPlan.value, () => store.aircraft?.r
 const showReviewState = computed(() => !!store.aircraft && !store.isDemoActive && (trainingStore.data.role !== 'none' || review.record.value !== null))
 const reviewWarnings = computed(() => notifications.value.filter((n) => n.severity !== 'INFO').map((n) => `${n.id} · ${notificationText(n)}`))
 
-async function applyTrainingPlan(plan: TrainingPlan): Promise<string | null> {
+async function applyTrainingPlan(plan: TrainingPlan): Promise<(() => string) | null> {
   const aircraft = store.aircraft
   const profile = mbSource.value.profile
-  if (!aircraft || !profile || store.isDemoActive) return t('mb.error.loadFileAircraft')
+  if (!aircraft || !profile || store.isDemoActive) return () => t('mb.error.loadFileAircraft')
   const mismatch = handoverMismatch(plan, {
     registration: aircraft.registration,
     stations: store.stations.map((s) => ({ name: s.name, unit: aircraft.loadPoints[s.index]?.unit || aircraft.sourceUnit })),
     categories: aircraft.certificationCategories.map((c) => c.category),
   })
-  if (mismatch) return mismatch
+  if (mismatch) return () => coreMessageText(mismatch)
   // A decision about different aircraft data would be meaningless for the student.
   if (canonicalJson(reviewedProfile(profile)) !== canonicalJson(plan.profile)) {
-    return t('mb.review.profileDiffers', { reg: aircraft.registration })
+    return () => t('mb.review.profileDiffers', { reg: aircraft.registration })
   }
   store.applyRestoredSession({
     version: 1,
@@ -1312,7 +1315,7 @@ function resetTransientEntries(): void {
   resetSnapshot.value = null
   newPreparation.value?.dismiss()
   pendingExport.value = null
-  handoverNotice.value = null
+  handoverState.value = null
   dismissedWarningKey.value = null
   massBalanceRestored.value = false
   draftStore.restored = null
@@ -1478,7 +1481,7 @@ const printSource = computed(() => {
     `${item.title}: ${item.notes.filter(note => /not applied|not credited|withheld|ESTIMATED|extrapolat|not validated by it|not conservative|pilot-entered|nicht angewendet|nicht angerechnet|zurückgehalten|GESCHÄTZT|extrapolier|nicht durch dieses bestätigt|nicht konservativ|vom Piloten eingegeben/i.test(note)).join(' ')} ${t('bp.safetyFactorLabel')} ${item.safetyFactor.split(' ')[0]}.`,
   ] : [])
   const appendix = { aerodromes, fuel: fuelDetail.rows, fuelNote: fuelDetail.note, correctionNotes,
-    obstacleMethod: [flightPlan.departure, flightPlan.destination, flightPlan.alternate].some(record => record?.runway.obstacles?.length) ? OBSTACLE_METHOD : '',
+    obstacleMethod: [flightPlan.departure, flightPlan.destination, flightPlan.alternate].some(record => record?.runway.obstacles?.length) ? obstacleMethod() : '',
     pressureBasis: step.pa.effectiveMethod.value === 'direct' ? t('bp.pressureUsed', { value: step.pa.direct.value || t('bp.notEntered'), unit: step.pa.directUnit.value }) : '',
     fuelMethod: fuelPlanning.method.value === 'duration' ? t('bp.fuel.methodDuration') : fuelPlanning.method.value === 'direct' ? t('bp.fuel.methodDirect') : t('bp.fuel.methodNone'),
     aircraftSource: [store.aircraft?.registration ?? t('bp.aircraftProfile'), ...new Set(step.presentation.value.corrected.filter(item => item.status === 'applied').map(item => item.source))].join(' · ') }
@@ -2282,7 +2285,7 @@ function onStartDemo(): void {
       :notice="handoverNotice"
       @export="gateExport(onExportHandover, t('mb.export.actionHandover'))"
       @import="onImportHandover"
-      @dismiss="handoverNotice = null"
+      @dismiss="handoverState = null"
     />
     <TrainingReview
       v-if="store.aircraft && !store.isDemoActive"

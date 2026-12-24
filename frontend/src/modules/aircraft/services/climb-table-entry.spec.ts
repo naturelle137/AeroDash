@@ -21,7 +21,7 @@ function filled() {
   if (!pasted.ok) throw new Error('paste')
   const draft = { ...emptyClimbDraft(), sourceReference: 'synthetic 5-9' }
   const applied = applyClimbPaste(draft, 0, pasted)
-  if (!applied.ok) throw new Error(applied.error)
+  if (!applied.ok) throw new Error(applied.error.key)
   return applied.draft
 }
 

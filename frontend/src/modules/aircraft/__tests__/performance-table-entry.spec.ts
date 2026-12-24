@@ -12,9 +12,9 @@ const PASTE = 'PA\\T\t0\t20\n0\t100\t120\n2000\t130\t150'
 function filled(): PerformanceGridDraft {
   const base = resizeGrid(emptyGridDraft(), ['900'], [], [])
   const parsed = parsePastedGrid(PASTE)
-  if (!parsed.ok) throw new Error(parsed.error)
+  if (!parsed.ok) throw new Error(parsed.error.key)
   const applied = applyPastedGrid(base, 0, parsed)
-  if (!applied.ok) throw new Error(applied.error)
+  if (!applied.ok) throw new Error(applied.error.key)
   return applied.draft
 }
 
@@ -33,7 +33,7 @@ describe('parsePastedGrid', () => {
   })
   it('rejects values beyond the header, text, thousands grouping and a bare header', () => {
     expect(parsePastedGrid('x\t0\n0\t1\t2')).toMatchObject({ ok: false })
-    expect(parsePastedGrid('x\t0\n0\tabc')).toMatchObject({ ok: false, error: expect.stringContaining('"abc"') })
+    expect(parsePastedGrid('x\t0\n0\tabc')).toEqual({ ok: false, error: { key: 'svc.table.paste.notPlain', params: { value: 'abc', whatKey: 'tbl.axisName.distance' } } })
     expect(parsePastedGrid('x\t0\n0\t1,200')).toMatchObject({ ok: false })
     expect(parsePastedGrid('x\t0')).toMatchObject({ ok: false })
     expect(parsePastedGrid('x\t\t5\n0\t1\t2')).toMatchObject({ ok: false })

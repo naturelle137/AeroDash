@@ -14,6 +14,7 @@ import { useI18n } from '@/shared/i18n/translate'
 import { useLocale } from '@/shared/i18n/locale'
 import type { DisplayBlock } from '@/modules/mass-balance/services/decision-view-format'
 import { localizeDecision, markerText, noteText, packFuel, packNumber, packText } from './pack-text'
+import { coreMessageText } from '@/shared/i18n/localized'
 
 const { t } = useI18n()
 const { locale } = useLocale()
@@ -214,7 +215,7 @@ onBeforeUnmount(() => {
         </fieldset>
         <section v-if="gating && gate && !acknowledged" role="alertdialog" aria-modal="true" aria-labelledby="crit-ui-001-title" class="briefing-gate">
           <h2 id="crit-ui-001-title">{{ gate.notification.id }} · {{ noteText(gate.notification) }}</h2>
-          <p>{{ t('bp.gate.body', { status: gate.status, action: t(pendingAction === 'pdf' ? 'bp.gate.actionPdf' : 'bp.gate.actionPrint') }) }} <InfoPopover term="briefingUnverified" /></p>
+          <p>{{ t('bp.gate.body', { status: coreMessageText(gate.status), action: t(pendingAction === 'pdf' ? 'bp.gate.actionPdf' : 'bp.gate.actionPrint') }) }} <InfoPopover term="briefingUnverified" /></p>
           <ul :aria-label="t('bp.gate.fields')"><li v-for="field in gate.parameters" :key="field"><code>{{ field }}</code></li></ul>
           <button type="button" :aria-expanded="reviewing" aria-controls="unverified-review" @click="reviewing = !reviewing">{{ reviewing ? t('bp.gate.hide') : t('bp.gate.review') }}</button>
           <section v-if="reviewing" id="unverified-review" :aria-label="t('bp.gate.reviewLabel')">

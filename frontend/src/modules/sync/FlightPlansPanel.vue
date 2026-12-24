@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, shallowRef } from 'vue'
 import type { FlightPlanData, FlightPlanRecord } from './flight-plan.service'
 import { useI18n } from '@/shared/i18n/translate'
 import { createPlan, deletePlan, FlightPlanError, listPlans, updatePlan } from './flight-plan.service'
+import { errorText } from '@/shared/i18n/localized'
+import { useWorded } from '@/shared/i18n/worded'
 
-export type OpenOutcome = { kind: 'opened' | 'changed' | 'blocked'; message: string }
+export type OpenOutcome = { kind: 'opened' | 'changed' | 'blocked'; message: () => string }
 
 const { t } = useI18n()
 const props = defineProps<{
@@ -15,17 +17,18 @@ const props = defineProps<{
   /** Runs the save only after the pilot has acknowledged unverified entries. */
   gate: (run: () => void, label: string) => void
   /** Current entries as a validated payload, or the reason there is nothing to save. */
-  build: () => Promise<{ aircraftId: string; data: FlightPlanData } | { error: string }>
+  build: () => Promise<{ aircraftId: string; data: FlightPlanData } | { error: () => string }>
   open: (record: FlightPlanRecord) => Promise<OpenOutcome>
 }>()
 
 const plans = ref<FlightPlanRecord[] | null>(null)
-const listError = ref<string | null>(null)
+const [listError, sayListError] = useWorded()
 const name = ref('')
 const busy = ref(false)
 /** The plan whose entries are on screen; saving can update it. */
 const opened = ref<{ id: string; name: string } | null>(null)
-const notice = ref<{ kind: 'info' | 'warning' | 'error'; text: string } | null>(null)
+/** The text is worded when shown, so a language switch re-words a visible notice. */
+const notice = shallowRef<{ kind: 'info' | 'warning' | 'error'; text: () => string } | null>(null)
 const confirmDelete = ref<string | null>(null)
 /** Answers of an earlier workspace must not fill the list of the current one. */
 let generation = 0
@@ -34,18 +37,18 @@ const utc = (iso: string): string => (Number.isNaN(Date.parse(iso)) ? t('fpx.pla
 const sorted = computed(() => [...(plans.value ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
 
 function describe(err: unknown): string {
-  return err instanceof FlightPlanError ? err.message : t('fpx.plans.unreachable')
+  return err instanceof FlightPlanError ? errorText(err, 'fpx.plans.unreachable') : t('fpx.plans.unreachable')
 }
 
 async function refresh(): Promise<void> {
   const gen = ++generation
-  listError.value = null
+  sayListError(null)
   try {
     const list = await listPlans(props.workspaceId)
     if (gen === generation) plans.value = list
   } catch (err) {
     if (gen !== generation) return
-    listError.value = describe(err)
+    sayListError(() => describe(err))
   }
 }
 
@@ -65,7 +68,7 @@ async function save(mode: 'new' | 'update'): Promise<void> {
   const target = opened.value
   const label = (mode === 'update' && target ? target.name : name.value).trim()
   if (!label) {
-    notice.value = { kind: 'error', text: t('fpx.plans.needName') }
+    notice.value = { kind: 'error', text: () => t('fpx.plans.needName') }
     return
   }
   props.gate(() => void run(mode, label), t('fpx.plans.gateLabel'))
@@ -87,10 +90,10 @@ async function run(mode: 'new' | 'update', label: string): Promise<void> {
         : await createPlan(props.workspaceId, built.aircraftId, label, built.data)
     opened.value = { id: saved.id, name: saved.name }
     name.value = ''
-    notice.value = { kind: 'info', text: t('fpx.plans.saved', { name: saved.name, workspace: props.workspaceName }) }
+    notice.value = { kind: 'info', text: () => t('fpx.plans.saved', { name: saved.name, workspace: props.workspaceName }) }
     await refresh()
   } catch (err) {
-    notice.value = { kind: 'error', text: describe(err) }
+    notice.value = { kind: 'error', text: () => describe(err) }
   } finally {
     busy.value = false
   }
@@ -115,10 +118,10 @@ async function remove(record: FlightPlanRecord): Promise<void> {
   try {
     await deletePlan(props.workspaceId, record.id)
     if (opened.value?.id === record.id) opened.value = null
-    notice.value = { kind: 'info', text: t('fpx.plans.deleted', { name: record.name }) }
+    notice.value = { kind: 'info', text: () => t('fpx.plans.deleted', { name: record.name }) }
     await refresh()
   } catch (err) {
-    notice.value = { kind: 'error', text: describe(err) }
+    notice.value = { kind: 'error', text: () => describe(err) }
   } finally {
     busy.value = false
   }
@@ -133,7 +136,7 @@ async function remove(record: FlightPlanRecord): Promise<void> {
     </p>
 
     <div v-if="notice" class="flight-plans__notice" :class="`flight-plans__notice--${notice.kind}`" :role="notice.kind === 'error' ? 'alert' : 'status'" data-testid="plan-notice">
-      {{ notice.text }}
+      {{ notice.text() }}
     </div>
 
     <div class="flight-plans__save">

@@ -6,6 +6,7 @@ import type { StationInput } from '@/modules/mass-balance/stores/mass-balance.ty
 import type { AircraftProfilePassengerProfile } from '@/core/adapters/aircraft.schema'
 import { massKgToUnit, normalizeMassToKg } from '@/core/logic/unit-normalization'
 import { useI18n } from '@/shared/i18n/translate'
+import { localizeCoreText } from '@/modules/performance/services/core-text'
 
 const { t, n } = useI18n()
 /** How long the transient inline rejection hint stays visible (ms). */
@@ -117,7 +118,7 @@ function onFieldInput(value: number | null): void {
 
 function onReject(detail: DecimalRejection): void {
   if (detail.reason === 'ambiguous') {
-    rejectionHint.value = detail.message ?? t('mbp.station.rejectAmbiguous')
+    rejectionHint.value = localizeCoreText(detail.message ?? null) ?? t('mbp.station.rejectAmbiguous')
   } else if (detail.reason === 'min') {
     rejectionHint.value = t('ui.decimal.min', { min: `${num(minWeight.value)}${unitSuffix.value}` })
   } else if (detail.reason === 'max') {
