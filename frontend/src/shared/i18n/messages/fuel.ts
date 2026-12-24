@@ -94,6 +94,7 @@ export const fuel = defineMessages({
     'fuel.row.takeoffMass': 'Takeoff mass',
     'fuel.row.tripFuelBurned': 'Trip fuel burned',
     'fuel.row.arrivalMass': 'Estimated arrival mass',
+    'fuel.densityUsed': 'Fuel density',
     'fuel.row.remainingOnArrival': 'Usable fuel remaining on arrival',
     'fuel.row.arrivalCg': 'Estimated arrival CG',
 
@@ -239,6 +240,7 @@ export const fuel = defineMessages({
     'fuel.row.takeoffMass': 'Startmasse',
     'fuel.row.tripFuelBurned': 'Verbrauchter Streckenkraftstoff',
     'fuel.row.arrivalMass': 'Geschätzte Ankunftsmasse',
+    'fuel.densityUsed': 'Kraftstoffdichte',
     'fuel.row.remainingOnArrival': 'Ausfliegbarer Kraftstoff bei Ankunft',
     'fuel.row.arrivalCg': 'Geschätzter Ankunftsschwerpunkt',
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { answerValue } from '../fixtures/answers'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { saveRunwayInputs } from '../runway-save'
@@ -207,12 +208,12 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await picker.selectOption((await option.getAttribute('value'))!)
   const pilot = page.getByRole('textbox', { name: 'Synthetic pilot', exact: true })
   await pilot.fill('85')
-  await expect(page.getByRole('region', { name: 'Calculation results', exact: true })).toContainText('585.0')
+  await expect(answerValue(page, 'load', 'tom')).toHaveText('585.0 kg')
   // Session persistence is debounced; wait for the actual stored payload before reload.
   await expect.poll(() => page.evaluate(() => localStorage.getItem('aerodash:session:payload')?.includes('85') ?? false)).toBe(true)
   await page.reload()
   await expect(pilot).toHaveValue('85')
-  await expect(page.getByRole('region', { name: 'Calculation results', exact: true })).toContainText('585.0')
+  await expect(answerValue(page, 'load', 'tom')).toHaveText('585.0 kg')
   await page.getByRole('region', { name: 'Calculation results', exact: true }).scrollIntoViewIfNeeded()
   await capture(page, info, 'offline-mass-balance')
   await pilot.fill('')

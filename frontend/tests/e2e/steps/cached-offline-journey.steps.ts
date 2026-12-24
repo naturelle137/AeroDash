@@ -53,7 +53,7 @@ When('the pilot prepares mass, fuel and manual runway performance offline', asyn
   await fuel.getByLabel('Planning method').selectOption('direct')
   await fuel.getByLabel('Trip Fuel (kg)').fill('20')
   await expect(answerValue(page, 'load', 'landing-mass')).toContainText('880.0')
-  await expect(fuel.getByTestId('arrival-fuel').locator('span > strong')).toHaveText('30.0 kg')
+  await expect(fuel.getByTestId('arrival-fuel').locator(':scope > span:first-child > strong')).toHaveText('30.0 kg')
   const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   const runway = page.getByRole('form', { name: 'Manual runway', exact: true })
   await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')

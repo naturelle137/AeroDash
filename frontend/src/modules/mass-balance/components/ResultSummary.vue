@@ -6,11 +6,12 @@ import { localizeNumberText as loc } from '@/shared/i18n/number-text'
 import { useI18n } from '@/shared/i18n/translate'
 import type { MathCoreResult } from '@/modules/mass-balance/stores/mass-balance.types'
 import {
+  formatArm,
   formatMassConservative,
   formatMassLimitConservative,
 } from '@/core/logic/display-rounding'
 import { ARM_UNITS, MASS_UNITS, type ArmUnit, type MassUnit } from '@/core/domain/units'
-import { massToDisplay } from '@/core/logic/mb-display-units'
+import { ARM_DISPLAY_DECIMALS, armToDisplay, massToDisplay } from '@/core/logic/mb-display-units'
 import {
   massLimitDifference,
   massLimitDifferenceText,
@@ -31,6 +32,9 @@ const props = withDefaults(defineProps<{
   /** Display units only; the calculation stays in kg and m. */
   massUnit?: MassUnit
   armUnit?: ArmUnit
+  /** True when the Load answer has no rows although there is a result (only MZFM or a station limit is exceeded). */
+  answerWithheld?: boolean
+  arrival?: { mass: number; arm: number } | null
 }>(), {
   showLimitDifference: true,
   massUnit: 'kg',
@@ -38,6 +42,7 @@ const props = withDefaults(defineProps<{
 })
 
 const { t } = useI18n()
+const arm = (m: number) => loc(formatArm(armToDisplay(m, props.armUnit), ARM_DISPLAY_DECIMALS[props.armUnit]))
 const mass = (kg: number) => loc(formatMassConservative(massToDisplay(kg, props.massUnit), 1))
 const massLimit = (kg: number) => loc(formatMassLimitConservative(massToDisplay(kg, props.massUnit), 1))
 const emit = defineEmits<{
@@ -61,6 +66,12 @@ function choose(value: string, kind: 'mass' | 'arm'): void {
 function isAboveLimit(value: number, limit: number | null | undefined): boolean {
   return massLimitDifference(value, limit)?.relation === 'above'
 }
+
+const takeoffMassAbove = computed(() =>
+  props.result?.success
+    ? isAboveLimit(props.result.takeoffCenterOfGravityPoint.mass, props.limits?.maxTakeoffMass)
+    : false,
+)
 
 const zeroFuelMassAbove = computed(() =>
   props.result?.success
@@ -111,9 +122,48 @@ const exactLimitNames = computed(() =>
           <InfoPopover term="resultUnits" :context="t('mbp.result.armUnit')" />
         </div>
       </div>
-      <!-- Takeoff mass and CG are in the Load answer. Zero-fuel mass has no answer row, so it is stated here. -->
-      <dl v-if="limits?.maxZeroFuelMass != null" class="result-summary__grid">
-        <div class="result-summary__item">
+      <!-- Takeoff mass and CG are in the Load answer and stated here only while it shows no rows. Zero-fuel mass has no answer row. -->
+      <dl v-if="answerWithheld || limits?.maxZeroFuelMass != null" class="result-summary__grid">
+        <template v-if="answerWithheld">
+          <div class="result-summary__item" data-testid="withheld-takeoff-mass">
+            <dt>{{ t('mbp.result.takeoffMass') }}</dt>
+            <dd>
+              <span class="result-summary__value" :class="{ 'result-summary__value--over': takeoffMassAbove }">
+                {{ mass(result.takeoffCenterOfGravityPoint.mass) }}
+              </span>
+              <span class="result-summary__unit">{{ massUnit }}</span>
+              <span v-if="limits" class="result-summary__limit">
+                / MTOM {{ massLimit(limits.maxTakeoffMass) }} {{ massUnit }}
+              </span>
+              <span v-if="takeoffMassAbove" class="result-summary__sr-only">{{ t('mbp.result.aboveLimit') }}</span>
+              <p
+                v-if="takeoffDifference"
+                class="result-summary__difference"
+                :class="`result-summary__difference--${takeoffDifference.relation}`"
+                data-testid="takeoff-limit-difference"
+              >
+                {{ massLimitDifferenceText(takeoffDifference, 'MTOM', massUnit) }}
+              </p>
+            </dd>
+          </div>
+          <div class="result-summary__item" data-testid="withheld-takeoff-cg">
+            <dt>{{ t('mbp.result.cgTakeoff') }}</dt>
+            <dd>
+              <span class="result-summary__value">{{ arm(result.takeoffCenterOfGravityPoint.arm) }}</span>
+              <span class="result-summary__unit">{{ armUnit }}</span>
+            </dd>
+          </div>
+          <div v-if="arrival" class="result-summary__item" data-testid="withheld-arrival">
+            <dt>{{ t('mbp.result.arrival') }}</dt>
+            <dd>
+              <span class="result-summary__value">{{ mass(arrival.mass) }}</span>
+              <span class="result-summary__unit">{{ massUnit }}</span>
+              <span class="result-summary__value"> {{ arm(arrival.arm) }}</span>
+              <span class="result-summary__unit">{{ armUnit }}</span>
+            </dd>
+          </div>
+        </template>
+        <div v-if="limits?.maxZeroFuelMass != null" class="result-summary__item">
           <dt>{{ t('mbp.result.zeroFuelMass') }} <InfoPopover term="zeroFuelMass" /></dt>
           <dd>
             <span

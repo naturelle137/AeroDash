@@ -58,6 +58,8 @@ const warnings = computed(() => presentation.value.warnings.filter(w => !(flight
           <option value="direct">{{ t('fuel.method.direct') }}</option>
         </select>
       </div>
+      <!-- The conversion behind every mass-to-volume figure on this step, stated beside the inputs it applies to. -->
+      <p v-if="fuel.ok && method && density?.ok" class="density-used" data-testid="fuel-density-used">{{ t('fuel.densityUsed') }} {{ dec(String(density.densityKgPerL)) }} {{ "kg/L" }} {{ density.fuelType }}</p>
       <div v-if="sequences.length" class="plan-field">
         <label for="fe-sequence">{{ t('fuel.sequence') }}</label> <InfoPopover term="burnSequence" />
         <select id="fe-sequence" v-model="sequence">
@@ -178,6 +180,7 @@ fieldset {
 .with-unit { display: grid; grid-template-columns: 1fr 7rem; gap: var(--space-2); }
 /* The heading text wraps beside its toggle instead of pushing it to the next row. */
 .help-head > :is(label, span:first-child) { max-width: calc(100% - 44px - .5rem); }
+.density-used { grid-column: 1 / -1; margin: 0; font-size: .875rem; color: var(--color-text-secondary, #666); }
 .plan-answer { grid-column: 1 / -1; min-width: 0; }
 .plan-field {
   display: flex;

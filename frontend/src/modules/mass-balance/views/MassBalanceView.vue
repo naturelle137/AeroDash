@@ -1003,12 +1003,16 @@ const decisionBlocks = computed(() => {
 })
 const hasEstimatedLoad = computed(() => store.stations.some(s => s.estimated))
 const estimatedStationIndex = computed(() => store.stations.find(s => s.estimated)?.index)
+/** Only MZFM or a station limit is exceeded: the Load answer has no rows, so the results panel states the loading. */
+const loadAnswerWithheld = computed(() => !!store.lastResult?.success && store.lastResult.violations.length > 0
+  && decisionBlocks.value.find((block) => block.id === 'load')?.rows.find((row) => row.id === 'tom')?.state === 'missing')
 /**
  * Each step's answer is the Summary's own block; like the Summary it needs an aircraft. An
  * untouched step shows none: it would only repeat that every input is still missing.
  */
 const answerBlocks = computed(() => {
-  const blocks = store.aircraft ? decisionBlocks.value : []
+  // While another profile waits for confirmation, the previous aircraft's figures are not shown as an answer.
+  const blocks = store.aircraft && !pendingSelection.value ? decisionBlocks.value : []
   const answered = (block: (typeof blocks)[number]) => block.rows.some((row) => row.state !== 'missing')
   const started = (entered: boolean, list: typeof blocks) => (entered || list.some(answered) ? list : [])
   const { directTripFuel, consumption, trip, reserve } = fuelPlanning
@@ -2205,6 +2209,8 @@ function onStartDemo(): void {
               @update:mass-unit="resultUnits.set('resultMass', $event)"
               @update:arm-unit="resultUnits.set('resultArm', $event)"
               :show-limit-difference="!pendingSelection && !viewModel.isLoading"
+              :answer-withheld="loadAnswerWithheld"
+              :arrival="fuelPlanning.tripArrivalPoint.value"
               :export-requires-confirmation="viewModel.exportRequiresConfirmation"
             />
             <AnnotationPanel v-if="store.aircraft && !store.isDemoActive" :aircraft-id="store.aircraft.id" fold :warnings="notifications.filter(n => n.severity !== 'INFO').map(n => `${n.id} · ${notificationText(n)}`)" />
@@ -3218,10 +3224,9 @@ function onStartDemo(): void {
     max-height: calc(100vh - 16rem);
   }
 
+  /* Not sticky: a sticky column this short is pushed up when a help note opens in it, so the next tap misses. */
   .mb-layout__results {
     flex: 1;
-    position: sticky;
-    top: calc(var(--nav-header-height) + var(--space-4));
     display: flex;
     flex-direction: column;
     gap: var(--space-3);

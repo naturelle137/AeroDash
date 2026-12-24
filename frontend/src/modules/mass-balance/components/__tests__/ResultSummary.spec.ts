@@ -59,6 +59,16 @@ describe('ResultSummary', () => {
     expect(wrapper.find('table').exists()).toBe(false)
   })
 
+  it('states takeoff and arrival values only while the Load answer has no rows', async () => {
+    const wrapper = mountWith(530, 500, { maxTakeoffMass: 630, maxZeroFuelMass: 490 })
+    expect(wrapper.find('[data-testid="withheld-takeoff-mass"]').exists()).toBe(false)
+    await wrapper.setProps({ answerWithheld: true, arrival: { mass: 515, arm: 1.905 } })
+    expect(wrapper.get('[data-testid="withheld-takeoff-mass"]').text()).toMatch(/530\.0\s*kg/)
+    expect(wrapper.get('[data-testid="takeoff-limit-difference"]').text()).toBe('Below MTOM by 100.0 kg')
+    expect(wrapper.get('[data-testid="withheld-takeoff-cg"]').text()).toMatch(/1\.910\s*m/)
+    expect(wrapper.get('[data-testid="withheld-arrival"]').text()).toMatch(/515\.0\s*kg\s*1\.905\s*m/)
+  })
+
   it('shows only the unit choices without an MZFM', () => {
     const wrapper = mountWith(530, 500, { maxTakeoffMass: 630, maxZeroFuelMass: null })
     expect(wrapper.find('dl').exists()).toBe(false)

@@ -14,7 +14,7 @@ const firstResults = new WeakMap<Page, string[]>()
 /** Fuel on board, trip + reserve and margin from the answer, and the fuel left at arrival. */
 const readFuel = async (page: Page) => [
   ...await page.getByTestId('answer-row-fuel-fuel').locator('.decision-row__value, .decision-row__limit, .decision-row__difference').allInnerTexts(),
-  (await fuel(page).getByTestId('arrival-fuel').locator('span > strong').innerText()).replace(/\s*\(.*?\)\s*/, '').trim(),
+  (await fuel(page).getByTestId('arrival-fuel').locator(':scope > span:first-child > strong').innerText()).replace(/\s*\(.*?\)\s*/, '').trim(),
 ]
 
 When('the pilot plans {int} minutes with {int} minutes reserve and a consumption of {string} per hour', async ({ page }, trip: number, reserve: number, entry: string) => {

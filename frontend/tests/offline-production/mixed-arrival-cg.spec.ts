@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { answerValue } from '../fixtures/answers'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
 // Synthetic arithmetic only, not POH/AFM data and no aircraft validation. BEM 560 kg at 2 m
@@ -111,7 +112,7 @@ for (const { unusable, registration, cg: expected } of cases) {
     await page.getByRole('button', { name: 'Continue anyway', exact: true }).click()
 
     const card = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
-    const cg = card.getByTestId('arrival-cg')
+    const cg = answerValue(page, 'load', 'cg-landing')
     const marker = page.getByTestId('cg-trip-arrival-marker')
     const sequence = card.getByLabel('Arrival CG burn sequence')
     const lookupTank = page.locator('#station-0')

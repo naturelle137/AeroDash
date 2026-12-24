@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { answerValue } from '../fixtures/answers'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
 // Synthetic software vectors only. BEM includes 10 kg unusable; fixed arm 3 m.
@@ -56,8 +57,8 @@ test('fixed-arm lower boundary retains input, invalidates open print and recover
   }
   const tank = page.locator('#station-0')
   const summary = page.getByRole('region', { name: 'Calculation results' })
-  const mass = summary.locator('.result-summary__item', { hasText: 'Takeoff Mass' })
-  const cg = summary.locator('.result-summary__item', { hasText: 'CG (Takeoff)' })
+  const mass = answerValue(page, 'load', 'tom')
+  const cg = answerValue(page, 'load', 'cg-takeoff')
   const action = page.getByRole('button', { name: 'Briefing Pack', exact: true })
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview', exact: true })
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
@@ -69,15 +70,15 @@ test('fixed-arm lower boundary retains input, invalidates open print and recover
     await expect(tank).toHaveAttribute('aria-invalid', 'true')
     await expect(summary).toHaveCount(0)
     for (const key of ['tom', 'lm', 'zfm']) await expect(page.getByTestId(`cg-point-label-${key}`)).toHaveCount(0)
-    await expect(fuel.getByTestId('arrival-cg')).toHaveCount(0)
-    await expect(fuel.getByRole('region', { name: 'Estimated trip arrival', exact: true })).toHaveCount(0)
+    await expect(answerValue(page, 'load', 'cg-landing')).toHaveCount(0)
+    await expect(fuel.getByTestId('arrival-fuel')).toHaveCount(0)
   }
   await select('D-FIXED')
   await expect(mass).toContainText('580.0')
   await expect(cg).toContainText('2.034')
   await fuel.getByLabel('Planning method').selectOption('direct')
   await fuel.getByLabel('Trip Fuel (kg)', { exact: true }).fill('10')
-  await expect(fuel.getByRole('region', { name: 'Estimated trip arrival', exact: true })).toContainText('570.0 kg')
+  await expect(answerValue(page, 'load', 'landing-mass')).toHaveText('570.0 kg')
   await action.click()
   await expect(preview).toContainText('580.0 kg')
   await expect(preview).toContainText('2.034 m')
@@ -106,12 +107,12 @@ test('fixed-arm lower boundary retains input, invalidates open print and recover
   await load('10')
   await expect(mass).toContainText('560.0')
   await expect(cg).toContainText('2.000')
-  await expect(fuel.getByRole('region', { name: 'Estimated trip arrival', exact: true })).toHaveCount(0)
+  await expect(fuel.getByTestId('arrival-fuel')).toHaveCount(0)
   await load('30')
   await expect(mass).toContainText('580.0')
   await expect(cg).toContainText('2.034')
-  await expect(fuel.getByRole('region', { name: 'Estimated trip arrival', exact: true })).toContainText('570.0 kg')
-  await expect(fuel.getByTestId('arrival-cg')).toContainText('2.018')
+  await expect(answerValue(page, 'load', 'landing-mass')).toHaveText('570.0 kg')
+  await expect(answerValue(page, 'load', 'cg-landing')).toContainText('2.018')
   await load('9')
   await blocked()
   // Keep an invalid current load across a cached offline reload.
