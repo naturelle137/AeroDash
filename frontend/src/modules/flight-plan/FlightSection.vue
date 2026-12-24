@@ -19,6 +19,18 @@ if (!runways.loaded) runways.load()
 const runwayActive = computed(() => !!runways.storageError || runways.recentError || (hasManualRunwayDraftContent(runways.draft) && !runways.current && !runways.enteringLeg))
 
 const optionLabel = (record: ManualRunwayRecord) => `${aerodromeLabel(record)}${record.runway.airportName && record.runway.airportName !== record.runway.aerodrome ? ` (${record.runway.airportName})` : ''}`
+/** Directions of one aerodrome (same identifier, elevation and variation) are offered together. */
+const aerodromeOptions = computed(() => {
+  const groups = new Map<string, { label: string; records: ManualRunwayRecord[] }>()
+  for (const record of plan.library) {
+    const { runway } = record
+    const key = JSON.stringify([runway.aerodrome.toLowerCase(), runway.fieldElevation, runway.magneticVariation ?? null])
+    const group = groups.get(key)
+    if (group) group.records.push(record)
+    else groups.set(key, { label: `${runway.aerodrome} · ${n(runway.fieldElevation.value)} ${runway.fieldElevation.unit}`, records: [record] })
+  }
+  return [...groups.values()]
+})
 const keyOf = (record: ManualRunwayRecord | null) => record ? libraryKey(record.runway) : ''
 const recordFor = (key: string) => plan.library.find(record => libraryKey(record.runway) === key) ?? null
 
@@ -81,7 +93,9 @@ const declared = (record: ManualRunwayRecord) => {
         <label class="field">{{ t('fpx.flight.aerodromeRunway') }}
           <select :id="`flight-${item.leg}`" :value="keyOf(item.record)" :disabled="!plan.library.length" @change="onSelect(item.leg, $event)">
             <option value="">{{ item.required ? t('fpx.flight.selectSaved') : t('fpx.flight.noAlternate') }}</option>
-            <option v-for="record in plan.library" :key="keyOf(record)" :value="keyOf(record)">{{ optionLabel(record) }}</option>
+            <optgroup v-for="group in aerodromeOptions" :key="keyOf(group.records[0]!)" :label="group.label">
+              <option v-for="record in group.records" :key="keyOf(record)" :value="keyOf(record)">{{ optionLabel(record) }}</option>
+            </optgroup>
           </select>
         </label>
         <button v-if="item.leg !== 'departure'" type="button" class="secondary" :data-testid="`flight-new-${item.leg}`" @click="newRunway(item.leg)">{{ t('fpx.flight.newRunway') }}</button>
@@ -95,7 +109,7 @@ const declared = (record: ManualRunwayRecord) => {
         </template>
       </section>
     </div>
-    <AdvancedSection v-if="runways.loaded" class="runway-fold" :summary="t('perf.manualRunway')" stack :active="runwayActive || !!runways.enteringLeg" :start-open="!plan.library.length">
+    <AdvancedSection v-if="runways.loaded" class="runway-fold" :summary="t('perf.manualRunway')" stack :active="runwayActive || !!runways.enteringLeg || !!runways.oppositeOf" :start-open="!plan.library.length">
       <ManualRunwayPanel compact @entered="onEntered" />
     </AdvancedSection>
     <p class="hint">{{ t('fpx.flight.hint') }}</p>
