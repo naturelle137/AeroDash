@@ -46,6 +46,7 @@ export const massBalanceParts = defineMessages({
 
     // Decision view
     'mbp.decision.title': 'Decision view',
+    'mbp.answer.label': 'Answer: {block}',
     'mbp.decision.fails': 'FAILS: ',
     'mbp.decision.obstacle.label': '{description} {height} at {past} past {basis} end',
     'mbp.decision.obstacle.withinTod': 'inside the takeoff distance to 50 ft: no height estimate',
@@ -256,6 +257,7 @@ export const massBalanceParts = defineMessages({
     'mbp.return.carriedNoTime': 'Bedingungen vom Hinflug übernommen; dort waren kein Datum und keine Uhrzeit eingegeben. Prüfen.',
 
     'mbp.decision.title': 'Entscheidungsansicht',
+    'mbp.answer.label': 'Antwort: {block}',
     'mbp.decision.fails': 'NICHT ERFÜLLT: ',
     'mbp.decision.obstacle.label': '{description} {height} in {past} hinter dem {basis}-Ende',
     'mbp.decision.obstacle.withinTod': 'innerhalb der Startstrecke bis 15 m (50 ft): keine Höhenschätzung',
