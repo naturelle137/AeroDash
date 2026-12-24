@@ -159,7 +159,10 @@ Then('only the draft notice remains for solo loading', async ({ page, $testInfo 
   await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')).toHaveCount(1)
   await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')).toHaveText('Draft Profile Active')
   await expect(page.getByRole('region', { name: 'Calculation results' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Mass and Balance', exact: true }).getByText(/missing.*mass|complete.*mandatory/i)).toHaveCount(0)
+  // The Load answer may still name what a later step supplies (trip fuel); the loading itself asks for nothing.
+  const loading = page.getByRole('region', { name: 'Mass and Balance', exact: true }).locator('.state-banner, .status-hint, .mb-layout__inputs, .mb-layout__results')
+  await expect(loading.getByText(/missing.*mass|complete.*mandatory/i)).toHaveCount(0)
+  for (const id of ['tom', 'cg-takeoff']) await expect(page.getByTestId(`answer-row-load-${id}`)).toHaveAttribute('data-state', 'ok')
   await $testInfo.attach('solo-loading', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 

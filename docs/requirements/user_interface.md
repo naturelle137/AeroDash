@@ -525,3 +525,15 @@ The Flight Preparation view shall hold the JSON preparation export, handover fil
 The Flight Preparation view shall order its sections Flight, Aircraft, Load, Fuel, Conditions, Takeoff & landing, Summary, with a link to each, and shall show at most 25 inputs in the main flow of a cross-country flight with a saved aircraft and saved aerodromes while More tools is closed.
 
 **Status:** Implemented. Tests: `frontend/tests/offline-production/flight-prep-order.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts`.
+
+### REQ-UI-088: Answer line at each step
+
+The Flight Preparation view shall show the decision view's Load, Fuel and runway blocks, with the same values and wording, at the Load, Fuel and Takeoff & landing inputs that change them.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/step-answers.feature`.
+
+### REQ-UI-089: Failing values of an over-limit loading
+
+If a complete and valid loading exceeds MTOM or a CG limit, then the decision view and the Load answer line shall show the computed values instead of a missing input.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/step-answers.feature`.
