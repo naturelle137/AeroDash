@@ -58,7 +58,10 @@ import { decisionView } from '@/core/logic/decision-view'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { formatNumberUp } from '@/modules/performance/services/performance-presentation'
 import { buildDecisionViewInput, runwayDraftMissing, type AlternateContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
-import { describeDecisionBlocks, markEstimatedRunwayRows } from '../services/decision-view-format'
+import { describeDecisionBlocks, markEstimatedFuelRows, markEstimatedRunwayRows } from '../services/decision-view-format'
+import { useReturnFlight } from '../composables/use-return-flight'
+import ReturnFlightPanel from '../components/ReturnFlightPanel.vue'
+import CarriedConditionsNote from '../components/CarriedConditionsNote.vue'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import CorrectionSourcePanel from '@/modules/performance/components/CorrectionSourcePanel.vue'
 import { buildFlightPrepJson, downloadFlightPrepJson } from '@/modules/export/flight-prep-json'
@@ -358,6 +361,8 @@ function disarmAnswerOpening(): void {
   answerOpeningArmed = false
   if (answerOpeningTimer !== null) clearTimeout(answerOpeningTimer)
   answerOpeningTimer = null
+  // The timer can outlive the document when a view is torn down without unmounting.
+  if (typeof window === 'undefined') return
   for (const name of OPENING_EVENTS) window.removeEventListener(name, disarmAnswerOpening)
 }
 function armAnswerOpening(): void {
@@ -829,6 +834,7 @@ const showClearDraftConfirm = ref(false)
 async function onConfirmClearDraft(): Promise<void> {
   showClearDraftConfirm.value = false
   flightPrepDraft.clearDraft()
+  returnFlight.discard()
   sessionPersistenceStore.clearStash()
   store.resetPayload()
   massBalanceRestored.value = false
@@ -980,13 +986,16 @@ const decisionBlocks = computed(() => {
   }
   const density = fuelPlanning.density.value
   const enteredUnit = fuelPlanning.method.value === 'direct' ? fuelPlanning.directTripFuelUnit.value : fuelPlanning.consumptionUnit.value
-  return markEstimatedRunwayRows(describeDecisionBlocks(decisionView(buildDecisionViewInput(ctx)).blocks, {
+  const blocks = markEstimatedRunwayRows(describeDecisionBlocks(decisionView(buildDecisionViewInput(ctx)).blocks, {
     mass: resultUnits.preferences.resultMass,
     arm: resultUnits.preferences.resultArm,
     runwayDistance: resultUnits.preferences.runwayDistance,
     fuel: density?.ok && (enteredUnit === 'L' || enteredUnit === 'USG') ? { unit: enteredUnit, densityKgPerL: density.densityKgPerL } : { unit: enteredUnit === 'lb' ? 'lb' : 'kg' },
   }), presentation.corrected, step.alternateLanding.value?.corrected)
+  return hasEstimatedLoad.value ? markEstimatedFuelRows(blocks) : blocks
 })
+const hasEstimatedLoad = computed(() => store.stations.some(s => s.estimated))
+const estimatedStationIndex = computed(() => store.stations.find(s => s.estimated)?.index)
 /**
  * Each step's answer is the Summary's own block; like the Summary it needs an aircraft. An
  * untouched step shows none: it would only repeat that every input is still missing.
@@ -1062,7 +1071,7 @@ const pilotEntries = computed(() => unverifiedEntries({
 }))
 function currentExportGate() {
   return exportUnverifiedGate(mbSource.value.profile, new Date(), {
-    loading: store.stations.some(s => s.imported),
+    loading: store.stations.some(s => s.imported || s.estimated),
     runway: hasManualRunwayDraftContent(runwayStore.draft) && runwayStore.verification.state !== 'verified',
     // Same markers as the Briefing Pack, so the two gates agree on weather.
     weather: printSource.value.weather.some(row => row.value.includes('[UNVERIFIED]')),
@@ -1210,6 +1219,7 @@ const trainingStore = useTrainingStore()
 const planBlocker = computed(() => {
   if (!store.aircraft || !store.activeCategory || !mbSource.value.profile) return t('mb.error.loadAircraft')
   if (store.isDemoActive) return t('mb.error.leaveDemo')
+  if (hasEstimatedLoad.value) return t('mbp.return.estimateNote')
   if (hasManualRunwayDraftContent(runwayStore.draft) && !runwayStore.current) return t('mb.error.saveRunway')
   // A value taken straight from a retrieved METAR is not part of the entries, so no decision could cover it.
   const fromMetar = [
@@ -1295,37 +1305,64 @@ const forecastSelection = ref<{ location: string; time: number; forecast: MetarV
 const preparationRevision = ref(0)
 const newPreparation = ref<InstanceType<typeof NewPreparationAction> | null>(null)
 
-/** Clears the loaded aircraft's entries and returns the function that puts them back. */
-function startNewPreparation(): () => Promise<void> {
-  const aircraftId = store.aircraft!.id
-  const stations = store.stations.map((s) => ({ index: s.index, weight: s.weight, touched: s.touched, verified: s.verified, ...(s.imported ? { imported: true } : {}) }))
-  const restoreEntries = flightPrepDraft.capture()
-  const restoreFlightPlan = flightPlan.snapshot()
-  const wind = { ...windInput.value }
+const emptyWind = (): WindComponentInput => ({ ...JSON.parse(emptyWindPanel) as WindComponentInput, unit: resultUnits.preferences.windSpeed })
 
+/** Drops notices, acknowledgements and retrieved reports that belong to the entries being replaced. */
+function resetTransientEntries(): void {
   resetSnapshot.value = null
+  newPreparation.value?.dismiss()
   pendingExport.value = null
   handoverNotice.value = null
   dismissedWarningKey.value = null
   massBalanceRestored.value = false
-  store.resetPayload()
-  flightPrepDraft.clearDraft()
-  flightPlan.clear()
+  draftStore.restored = null
   performanceStep.manualConfiguration.value = ''
   performanceStep.extrapolationAcknowledged.value = false
   performanceStep.temperatureConfirmation.clear()
   performanceStep.pa.qnhConfirmation.clear()
   performanceStep.pa.notice.value = null
-  windInput.value = { ...JSON.parse(emptyWindPanel) as WindComponentInput, unit: resultUnits.preferences.windSpeed }
   // The saved runway declaration stays; only what retrieved weather suggested for it goes.
   runwayStore.updateForecast(null)
   runwayStore.updateWeather(null)
   weatherStation.value = ''
   forecastSelection.value = null
   preparationRevision.value++
+}
+
+const returnFlight = useReturnFlight({
+  fuelPlanning,
+  collectEntries: flightPrepDraft.collectEntries,
+  applyEntries: flightPrepDraft.applyEntries,
+  windInput,
+  emptyWind,
+  resetTransient: resetTransientEntries,
+})
+
+const replacedRoute = computed(() => {
+  const stored = returnFlight.replacing.value
+  if (!stored) return null
+  return [stored.departure, stored.plan.destination].flatMap((leg) => leg ? [`${leg.aerodrome} ${leg.designator}`] : []).join(' → ')
+})
+
+/** Clears the loaded aircraft's entries and returns the function that puts them back. */
+function startNewPreparation(): () => Promise<void> {
+  const aircraftId = store.aircraft!.id
+  const stations = store.stations.map((s) => ({ index: s.index, weight: s.weight, touched: s.touched, verified: s.verified, ...(s.imported ? { imported: true } : {}), ...(s.estimated ? { estimated: true } : {}) }))
+  const restoreEntries = flightPrepDraft.capture()
+  const restoreFlightPlan = flightPlan.snapshot()
+  const wind = { ...windInput.value }
+
+  massBalanceRestored.value = false
+  store.resetPayload()
+  flightPrepDraft.clearDraft()
+  flightPlan.clear()
+  const restoreOtherDirection = returnFlight.discard()
+  resetTransientEntries()
+  windInput.value = emptyWind()
 
   return async () => {
     if (store.aircraft?.id !== aircraftId || !store.activeCategory) return
+    restoreOtherDirection()
     flightPlan.restore(restoreFlightPlan)
     store.applyRestoredSession({ version: 1, aircraftId, activeCategory: store.activeCategory, stations, savedAt: new Date().toISOString() })
     await restoreEntries()
@@ -1350,7 +1387,7 @@ function exportFlightPreparation(): void {
     aircraft: aircraft ? { id: aircraft.id, registration: aircraft.registration, manufacturer: profile?.manufacturer ?? '', model: profile?.model ?? '' } : null,
     massBalance: {
       category: store.activeCategory,
-      stations: store.stations.map(s => ({ name: s.name, unit: aircraft?.loadPoints[s.index]?.unit || (parseSourceUnit(aircraft?.sourceUnit ?? '')?.massUnit ?? ''), weight: s.weight, touched: s.touched })),
+      stations: store.stations.map(s => ({ name: s.name, unit: aircraft?.loadPoints[s.index]?.unit || (parseSourceUnit(aircraft?.sourceUnit ?? '')?.massUnit ?? ''), weight: s.weight, touched: s.touched, ...(s.estimated ? { estimated: true } : {}) })),
     },
     entries: flightPrepDraft.snapshotEntries(),
     electric: isElectric.value ? { available: electricPlanning.available.value, power: electricPlanning.power.value, minutes: electricPlanning.minutes.value, reserveMinutes: electricPlanning.reserveMinutes.value } : null,
@@ -1528,7 +1565,7 @@ function onCategoryChange(category: string): void {
 // captured pre-reset weights via the public updateStationWeight action.
 
 const showResetConfirm = ref(false)
-const resetSnapshot = ref<{ index: number; weight: number; imported?: boolean }[] | null>(null)
+const resetSnapshot = ref<{ index: number; weight: number; imported?: boolean; estimated?: boolean }[] | null>(null)
 
 /** Stations the pilot has actually entered a non-default weight for. */
 const resetCandidateCount = computed(
@@ -1553,7 +1590,7 @@ function onConfirmReset(): void {
   showResetConfirm.value = false
   newPreparation.value?.dismiss()
   // Snapshot before wiping so undo can restore the exact prior load.
-  resetSnapshot.value = store.stations.map((s) => ({ index: s.index, weight: s.weight, imported: s.imported }))
+  resetSnapshot.value = store.stations.map((s) => ({ index: s.index, weight: s.weight, imported: s.imported, estimated: s.estimated }))
   store.resetPayload()
 }
 
@@ -1564,6 +1601,7 @@ function onUndoReset(): void {
   for (const s of snapshot) {
     store.updateStationWeight(s.index, s.weight)
     if (s.imported) store.stations[s.index]!.imported = true
+    if (s.estimated) store.stations[s.index]!.estimated = true
   }
 }
 
@@ -2103,6 +2141,7 @@ function onStartDemo(): void {
                 :occupant-station="isOccupantStation(station.index)"
                 :disabled="viewModel.inputsDisabled"
                 @update:weight="onStationWeightChange(station.index, $event)"
+                @confirm-estimate="store.confirmEstimatedLoad(station.index)"
               />
             </InputGroupCard>
           </section>
@@ -2187,6 +2226,7 @@ function onStartDemo(): void {
       <section v-if="flightPlan.departure && (!flightPlan.local || flightPlan.alternate)" class="leg-heading" data-testid="conditions-departure">
         <h3>{{ t('mb.weather.departure', { where: t('mb.weather.runwayOf', { aerodrome: flightPlan.departure.runway.aerodrome, designator: flightPlan.departure.runway.designator }) }) }}</h3>
       </section>
+      <CarriedConditionsNote :entered-for="flightPlan.carriedFor('departure')" data-testid="carried-departure" />
       <WeatherPanel :key="preparationRevision" :selection="forecastSelection" @station="weatherStation = $event" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
       <section v-if="!flightPlan.local" class="leg-conditions" data-testid="conditions-destination">
         <h3>{{ t('mb.weather.destination', { where: flightPlan.destination ? t('mb.weather.runwayOf', { aerodrome: flightPlan.destination.runway.aerodrome, designator: flightPlan.destination.runway.designator }) : t('mb.weather.selectDestination') }) }}</h3>
@@ -2194,6 +2234,7 @@ function onStartDemo(): void {
       </section>
       <section v-if="flightPlan.alternate" id="conditions-alternate" class="leg-conditions" data-testid="conditions-alternate">
         <h3>{{ t('mb.weather.alternate', { where: t('mb.weather.runwayOf', { aerodrome: flightPlan.alternate.runway.aerodrome, designator: flightPlan.alternate.runway.designator }) }) }}</h3>
+        <CarriedConditionsNote :entered-for="flightPlan.carriedFor('alternate')" data-testid="carried-alternate" />
         <WeatherPanel :key="`alternate-${preparationRevision}`" :store="alternateWeather" id-prefix="weather-alternate" :title="t('mb.weather.alternateInputs')" @apply="alternateWeather.copyRetrieved" />
       </section>
     </section>
@@ -2215,7 +2256,19 @@ function onStartDemo(): void {
         <h2 id="prep-summary-title" class="prep-card__title">{{ t('mb.card.summary') }}</h2>
         <button type="button" class="prep-card__action" data-testid="edit-flight" @click="editFlight">{{ t('mb.summary.editFlight') }}</button>
       </div>
+      <p v-if="hasEstimatedLoad" class="estimate-note" data-testid="estimated-fuel-note">{{ t('mbp.return.estimateNote') }} <a :href="`#station-${estimatedStationIndex}`">{{ t('mbp.return.fuelLink') }}</a></p>
       <DecisionView :blocks="decisionBlocks" />
+      <ReturnFlightPanel
+        :offered="returnFlight.offered.value"
+        :blocker="returnFlight.blocker.value"
+        :holds="returnFlight.other.value?.holds ?? null"
+        :status="returnFlight.status.value"
+        :replaces="replacedRoute"
+        @plan="returnFlight.planReturn()"
+        @replace="returnFlight.planReturn(true)"
+        @keep="returnFlight.keep()"
+        @switch="returnFlight.switchDirection()"
+      />
     </section>
 
     <!-- One closed area for trainer and rarely used tools; opens itself while a tool holds an entry or a notice. -->

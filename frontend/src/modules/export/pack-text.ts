@@ -18,6 +18,7 @@ const MARKERS: readonly (readonly [string, MessageKey])[] = [
   ['ESTIMATED — EXTRAPOLATED (+20 % penalty)', 'bp.mark.extrapolated'],
   ['ESTIMATED (lower-axis table boundary)', 'bp.mark.lowerAxis'],
   ['ESTIMATED (CAA SSL 07)', 'bp.mark.caaSsl'],
+  ['[ESTIMATED]', 'bp.mark.estimatedLoad'],
   ['[UNVERIFIED PILOT-ENTERED WIND FACTOR]', 'bp.mark.windFactor'],
   ['[UNVERIFIED PILOT-ENTERED WIND ADDEND]', 'bp.mark.windAddend'],
   ['[UNVERIFIED PILOT-ENTERED SURFACE FACTOR]', 'bp.mark.surfaceFactor'],
