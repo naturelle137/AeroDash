@@ -139,3 +139,61 @@ describe('flight plan store', () => {
     expect(useDestinationWeatherStore().temperature).toBe('')
   })
 })
+
+describe('return flight', () => {
+  function outbound() {
+    saveRunway('ALTN', '09', '100')
+    saveRunway('DEST', '09', '200')
+    saveRunway('TEST', '27', '1000')
+    const plan = useFlightPlanStore()
+    const find = (icao: string) => plan.library.find((record) => record.runway.aerodrome === icao)!
+    plan.local = false
+    plan.selectDestination(find('DEST'))
+    plan.selectAlternate(find('ALTN'))
+    plan.dateTime = '2026-12-24T09:30'
+    plan.alternateMinutes = '15'
+    useWeatherInputsStore().temperature = '10'
+    useDestinationWeatherStore().temperature = '14'
+    Object.assign(useDestinationWeatherStore().qnh, { qnh: '1009' })
+    useAlternateWeatherStore().temperature = '8'
+    return plan
+  }
+
+  it('swaps the aerodromes, carries the arrival conditions with their time and keeps the alternate', async () => {
+    const plan = outbound()
+    expect(plan.planReturn()).toBe(true)
+    expect(plan.departure?.runway.aerodrome).toBe('DEST')
+    expect(plan.destination?.runway.aerodrome).toBe('TEST')
+    expect(plan.alternate?.runway.aerodrome).toBe('ALTN')
+    expect(plan.alternateMinutes).toBe('15')
+    expect(plan.dateTime).toBe('')
+    expect(useWeatherInputsStore().temperature).toBe('14')
+    expect(useWeatherInputsStore().qnh.qnh).toBe('1009')
+    expect(useDestinationWeatherStore().temperature).toBe('')
+    expect(useAlternateWeatherStore().temperature).toBe('8')
+    expect(plan.carriedFor('departure')).toBe('2026-12-24T09:30')
+    expect(plan.carriedFor('alternate')).toBe('2026-12-24T09:30')
+    await nextTick()
+    setActivePinia(createPinia())
+    // The flight plan holds the alternate's conditions itself; the departure's come back with the draft.
+    expect(useFlightPlanStore().carriedFor('alternate')).toBe('2026-12-24T09:30')
+  })
+
+  it('drops the carried note once every carried value is replaced, and on a new preparation', () => {
+    const plan = outbound()
+    plan.planReturn()
+    useWeatherInputsStore().temperature = '3'
+    expect(plan.carriedFor('departure')).not.toBeNull()
+    useWeatherInputsStore().qnh.qnh = '1020'
+    expect(plan.carriedFor('departure')).toBeNull()
+    plan.clear()
+    expect(plan.snapshot().carried).toBeUndefined()
+  })
+
+  it('does nothing for a local flight', () => {
+    saveRunway('TEST', '27', '1000')
+    const plan = useFlightPlanStore()
+    expect(plan.planReturn()).toBe(false)
+    expect(plan.local).toBe(true)
+  })
+})

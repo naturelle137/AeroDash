@@ -284,7 +284,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   const unverified = freshness.state !== 'fresh'
   const marker = unverified ? ' [UNVERIFIED]' : ''
   // Results computed from imported loading are unverified even with a verified profile.
-  const importedLoading = source.stations.some(s => s.imported)
+  const importedLoading = source.stations.some(s => s.imported || s.estimated)
   const resultMarker = unverified || importedLoading ? ' [UNVERIFIED]' : ''
   const importedOnly = unverified ? '' : resultMarker
   const shown = source.resultUnits ?? { mass: 'kg' as const, arm: 'm' as const }
@@ -369,7 +369,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
       warnings: valueWarnings(source, []).concat(source.notifications.filter(n =>
         (n.id === 'WARN-MB-005' && n.message === `Station ${s.index} limit exceeded`) ||
         (n.id === 'WARN-UQ-001' && s.weight === 0 && !!aircraft.loadPoints[s.index] && requiresOccupancy(aircraft.loadPoints[s.index]!)))),
-      name: s.name, quantity: `${loadingQuantity(s.weight, aircraft.loadPoints[s.index])} ${aircraft.loadPoints[s.index]?.unit ?? ''}${s.imported ? ' [UNVERIFIED]' : marker}`,
+      name: s.name, quantity: `${loadingQuantity(s.weight, aircraft.loadPoints[s.index])} ${aircraft.loadPoints[s.index]?.unit ?? ''}${s.estimated ? ' [ESTIMATED]' : s.imported ? ' [UNVERIFIED]' : marker}`,
     })),
     cgTrajectoryWarnings: source.notifications.filter(n => n.severity !== 'INFO' && n.context === 'MassBalance.CG' &&
       !(n.id === 'CRIT-MB-001' && result.violations.some(v => v.type === 'CG_OUT_OF_ENVELOPE'))),

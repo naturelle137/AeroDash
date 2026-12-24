@@ -41,6 +41,7 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
   const alternateMinutes = ref('')
   const alternateFuel = ref('')
   const alternateFuelUnit = ref<StoredFlightPlan['alternateFuelUnit']>(null)
+  const carried = ref<StoredFlightPlan['carried']>(undefined)
   const repositoryNotice = ref<string | null>(null)
   const saveFailed = ref(false)
   /** The repository's message, or the localised save failure; re-read when the language changes. */
@@ -85,7 +86,7 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
 
 
   function snapshot(): StoredFlightPlan {
-    return { version: 1, dateTime: dateTime.value, local: local.value, destination: destinationRef.value, alternate: alternateRef.value, alternateMinutes: alternateMinutes.value, alternateFuel: alternateFuel.value, alternateFuelUnit: alternateFuelUnit.value, destinationConditions: readConditions(destinationWeather), alternateConditions: readConditions(alternateWeather) }
+    return { version: 1, dateTime: dateTime.value, local: local.value, destination: destinationRef.value, alternate: alternateRef.value, alternateMinutes: alternateMinutes.value, alternateFuel: alternateFuel.value, alternateFuelUnit: alternateFuelUnit.value, destinationConditions: readConditions(destinationWeather), alternateConditions: readConditions(alternateWeather), ...(carried.value ? { carried: carried.value } : {}) }
   }
   function restore(plan: StoredFlightPlan): void {
     dateTime.value = plan.dateTime
@@ -95,6 +96,7 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
     alternateMinutes.value = plan.alternateMinutes
     alternateFuel.value = plan.alternateFuel
     alternateFuelUnit.value = plan.alternateFuelUnit
+    carried.value = plan.carried
     writeConditions(destinationWeather, plan.destinationConditions)
     writeConditions(alternateWeather, plan.alternateConditions)
   }
@@ -115,9 +117,42 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
     alternateMinutes.value = ''
     alternateFuel.value = ''
     alternateFuelUnit.value = null
+    carried.value = undefined
     destinationWeather.clear()
     alternateWeather.clear()
   }
 
-  return { dateTime, local, destinationRef, alternateRef, alternateMinutes, alternateFuel, alternateFuelUnit, storageNotice, library, departure, destination, alternate, destinationMissing, alternateMissing, weatherOf, selectDeparture, selectDestination, selectAlternate, clear, load, snapshot, restore }
+  /**
+   * Swaps the aerodromes: the destination becomes the departure with its conditions, the previous
+   * departure the destination with none. The alternate and its fuel entry stay. False, with nothing
+   * changed, when the runway selection refuses the new departure.
+   */
+  function planReturn(): boolean {
+    const from = departure.value
+    const to = destination.value
+    if (local.value || !from || !to) return false
+    const arrivalConditions = readConditions(destinationWeather)
+    const alternateConditions = alternate.value ? readConditions(alternateWeather) : null
+    const enteredFor = dateTime.value
+    runways.selectRecent(to)
+    if (!departure.value || libraryKey(departure.value.runway) !== libraryKey(to.runway)) return false
+    selectDestination(from)
+    destinationWeather.clear()
+    writeConditions(departureWeather, arrivalConditions)
+    carried.value = { enteredFor, departure: arrivalConditions, alternate: alternateConditions }
+    dateTime.value = ''
+    return true
+  }
+
+  /** The time carried conditions were entered for, while the leg still shows one of the carried values; null otherwise. */
+  function carriedFor(leg: 'departure' | 'alternate'): string | null {
+    const from = carried.value?.[leg]
+    if (!from) return null
+    const now = readConditions(weatherOf(leg))
+    const values = (c: LegConditions) => [c.temperature, c.wind.windDirection, c.wind.windSpeed, c.qnh.qnh]
+    const current = values(now)
+    return values(from).some((value, i) => value !== '' && value === current[i]) ? carried.value!.enteredFor : null
+  }
+
+  return { planReturn, carriedFor, dateTime, local, destinationRef, alternateRef, alternateMinutes, alternateFuel, alternateFuelUnit, storageNotice, library, departure, destination, alternate, destinationMissing, alternateMissing, weatherOf, selectDeparture, selectDestination, selectAlternate, clear, load, snapshot, restore }
 })

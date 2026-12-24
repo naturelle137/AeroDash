@@ -256,7 +256,7 @@ onBeforeUnmount(() => {
           <h2 class="briefing-appendix">{{ t('bp.appendix') }}</h2>
           <template v-if="page.appendix">
             <h2>{{ t('bp.loading') }}</h2>
-            <table><tbody><tr v-for="(row, index) in page.loading" :key="index"><th>{{ row.name }}</th><td>{{ row.quantity }}<span v-for="(note, i) in row.warnings" :key="i"> · {{ severityText(note.severity) }}: {{ noteText(note) }}</span></td></tr></tbody></table>
+            <table><tbody><tr v-for="(row, index) in page.loading" :key="index"><th>{{ row.name }}</th><td>{{ markerText(row.quantity) }}<span v-for="(note, i) in row.warnings" :key="i"> · {{ severityText(note.severity) }}: {{ noteText(note) }}</span></td></tr></tbody></table>
           <h2>{{ t('bp.results') }}</h2>
           <table><thead><tr><th>{{ t('bp.col.endpoint') }}</th><th>{{ t('bp.col.mass') }}</th><th>{{ t('bp.col.cg') }}</th><th>{{ t('bp.col.limit') }}</th></tr></thead><tbody>
             <tr v-for="row in page.points" :key="row.id"><td>{{ row.label }}</td><td :class="{ 'briefing-warning': row.massWarnings.length, 'briefing-critical': row.massWarnings.some(w => w.severity === 'CRITICAL') }">{{ row.mass }}<p v-for="(note, i) in row.massWarnings" :key="i">{{ severityText(note.severity) }}: {{ noteText(note) }}</p></td><td :class="{ 'briefing-warning': row.cgWarnings.length, 'briefing-critical': row.cgWarnings.some(w => w.severity === 'CRITICAL') }">{{ row.cg }}<p v-for="(note, i) in row.cgWarnings" :key="i">{{ severityText(note.severity) }}: {{ noteText(note) }}</p></td><td>{{ row.limit }}</td></tr>
@@ -326,7 +326,7 @@ onBeforeUnmount(() => {
           <template v-else>
           <h2>{{ t('bp.current.loading') }}</h2>
           <table><thead><tr><th>{{ t('bp.col.station') }}</th><th>{{ t('bp.col.quantity') }}</th></tr></thead><tbody>
-            <tr v-for="(row, index) in page.loading" :key="index"><td>{{ row.name }}</td><td :class="{ 'briefing-warning': row.warnings.length }">{{ row.quantity }}<p v-for="(note, i) in row.warnings" :key="i">{{ severityText(note.severity) }}: {{ noteText(note) }}</p></td></tr>
+            <tr v-for="(row, index) in page.loading" :key="index"><td>{{ row.name }}</td><td :class="{ 'briefing-warning': row.warnings.length }">{{ markerText(row.quantity) }}<p v-for="(note, i) in row.warnings" :key="i">{{ severityText(note.severity) }}: {{ noteText(note) }}</p></td></tr>
           </tbody></table>
           <h2>{{ t('bp.results') }}</h2>
           <table><thead><tr><th>{{ t('bp.col.endpoint') }}</th><th>{{ t('bp.col.mass') }}</th><th>{{ t('bp.col.cg') }}</th><th>{{ t('bp.col.limit') }}</th></tr></thead><tbody>
