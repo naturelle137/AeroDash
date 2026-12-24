@@ -128,6 +128,8 @@ Then('visible text is not clipped', async ({ page }) => {
       const style = getComputedStyle(element)
       const rect = element.getBoundingClientRect()
       if (!rect.width || !rect.height || style.visibility !== 'visible' || style.clip !== 'auto' || element.closest('.sr-only, [aria-hidden="true"]')) return false
+      // The phone bar's step chips are a sideways swipe list; phone-bar.feature checks that no chip is cut.
+      if (element.matches('.prep-bar .prep-sticky-stack')) return false
       return (style.overflowX !== 'visible' && element.scrollWidth > element.clientWidth + 1) ||
         (['hidden', 'clip'].includes(style.overflowY) && element.scrollHeight > element.clientHeight + 1)
     }).map((element) => `${element.tagName}.${element.className}: ${element.textContent?.trim().slice(0, 120)}`)))

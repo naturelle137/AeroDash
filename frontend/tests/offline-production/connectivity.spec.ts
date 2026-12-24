@@ -14,7 +14,8 @@ test('browser connectivity gates retrieval and preserves manual inputs', async (
   for (const button of buttons) await expect(button).toBeEnabled()
   await context.setOffline(true)
   await expect(status).toHaveText('Browser offline')
-  await expect(status).toBeInViewport()
+  // Phones scroll the header away; the Flight Prep bar carries the offline state there.
+  await expect(page.viewportSize()!.width < 768 ? page.getByTestId('prep-bar-offline') : status).toBeInViewport()
   for (const button of buttons) await expect(button).toBeDisabled()
   await expect(page.locator('#weather-temperature')).toHaveValue('15')
   await page.locator('#weather-temperature').fill('16')

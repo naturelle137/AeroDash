@@ -4,6 +4,7 @@ import { testPohAircraft } from '../fixtures/poh-aircraft'
 // Synthetic aircraft only exercises navigation; no operational performance validation.
 test('sticky navigation tracks tall cards, scroll jumps and strip activation', async ({ page }, info) => {
   const width = page.viewportSize()!.width
+  const phone = width < 768
   await page.setViewportSize({ width, height: width === 390 ? 540 : 900 })
   await page.goto('/fleet')
   await page.getByTestId('disclaimer-gate-accept').click()
@@ -46,8 +47,11 @@ test('sticky navigation tracks tall cards, scroll jumps and strip activation', a
     for (const [index, target] of boxes.entries()) {
       expect(target.width).toBeGreaterThanOrEqual(44)
       expect(target.height).toBeGreaterThanOrEqual(44)
-      expect(target.left).toBeGreaterThanOrEqual(0)
-      expect(target.right).toBeLessThanOrEqual(width)
+      // Phones swipe the chips sideways inside the bar; the Summary chip is the bar's own button there.
+      if (!phone) {
+        expect(target.left).toBeGreaterThanOrEqual(0)
+        expect(target.right).toBeLessThanOrEqual(width)
+      }
       if (index) expect(target.left - boxes[index - 1]!.right).toBeGreaterThanOrEqual(8)
     }
     const box = (await performance.boundingBox())!
@@ -67,11 +71,11 @@ test('sticky navigation tracks tall cards, scroll jumps and strip activation', a
   await expect(performance).toBeVisible()
   await performance.focus()
   await page.keyboard.press('Enter')
-  await expect.poll(() => page.locator('#prep-card-performance').evaluate(el => Math.round(el.getBoundingClientRect().top))).toBe(100)
+  await expect.poll(() => page.locator('#prep-card-performance').evaluate(el => Math.round(el.getBoundingClientRect().top))).toBe(phone ? 8 : 100)
   await screenshot('after-performance-activation')
   // The first card docks directly under the header; later cards sit below the strip row.
   await strips.getByRole('button', { name: /Flight.*scroll to section/ }).click()
-  await expect.poll(() => page.locator('#prep-card-flight').evaluate(el => Math.round(el.getBoundingClientRect().top)), { intervals: [600] }).toBe(56)
+  await expect.poll(() => page.locator('#prep-card-flight').evaluate(el => Math.round(el.getBoundingClientRect().top)), { intervals: [600] }).toBe(phone ? 8 : 56)
   await page.evaluate(() => window.scrollTo(0, 0))
   await expect(strips).toBeHidden()
   await screenshot('returned-top')
