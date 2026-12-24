@@ -567,3 +567,15 @@ When a return flight is planned, the Flight Preparation view shall keep the outb
 If planning a return flight would replace a stored preparation, then the Flight Preparation view shall ask the pilot to confirm before it changes either preparation.
 
 **Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/return-flight.feature`, `frontend/src/modules/mass-balance/composables/use-return-flight.spec.ts`.
+
+### REQ-UI-094: Dates and times in the chosen language
+
+The system shall display dates and times in Flight Preparation and the Briefing Pack in the format of the chosen language and name the time zone of each time it knows.
+
+**Status:** Implemented. Tests: `frontend/src/shared/i18n/date-text.spec.ts`, `frontend/tests/offline-production/german-wording.spec.ts`.
+
+### REQ-UI-095: German surplus wording
+
+Where the chosen language is German, the system shall name a surplus of mass, fuel or distance differently from the fuel reserve.
+
+**Status:** Implemented. Tests: `frontend/tests/offline-production/german-wording.spec.ts`.

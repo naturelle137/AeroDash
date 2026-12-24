@@ -175,7 +175,7 @@ test('complete current briefing pack with chart, persistent action and native st
   await expect(weather).toContainText('12 °C')
   await expect(weather).toContainText('170°')
   await expect(weather).not.toContainText('[UNVERIFIED]')
-  await expect(weather).toContainText(`METAR EDDF via wxdecoder.com, observed ${observed.toISOString()}`)
+  await expect(weather).toContainText(`METAR EDDF via wxdecoder.com, observed ${observed.toISOString().slice(0, 16).replace('T', ' ')} UTC`)
   await expect(weather).toContainText('Not entered')
   // Reports are never stored, so a reload leaves none.
   await expect(preview).not.toContainText(taf.raw)

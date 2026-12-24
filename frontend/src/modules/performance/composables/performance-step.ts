@@ -1,4 +1,6 @@
 import { temperatureC, convertTemperatureText } from '@/core/logic/temperature'
+import { formatWhen } from '@/shared/i18n/date-text'
+import { localizeWeatherSource } from '@/modules/weather/source-text'
 import type { TemperatureUnit } from '@/core/domain/units'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
@@ -103,9 +105,9 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   const temperatureProvenance = computed(() => {
     const { source } = temperatureResolved.value
     if (source === 'manual') return translate('perf.prov.manual')
-    if (source === 'metar' && temperatureResolved.value.source === 'metar') return translate('perf.prov.metar', { station: temperatureResolved.value.station, time: temperatureResolved.value.time })
+    if (source === 'metar' && temperatureResolved.value.source === 'metar') return translate('perf.prov.metar', { station: temperatureResolved.value.station, time: formatWhen(temperatureResolved.value.time) })
     if (source === 'none') return translate('perf.prov.noneTemperature')
-    return translate('perf.prov.weather', { source: weather.sourceOf('temperature') ?? translate('perf.prov.manualEntry'), state: weather.sourceOf('temperature') ? translate(weather.verified.temperature ? 'perf.prov.verified' : 'perf.prov.unverified') : '' })
+    return translate('perf.prov.weather', { source: localizeWeatherSource(weather.sourceOf('temperature')) ?? translate('perf.prov.manualEntry'), state: weather.sourceOf('temperature') ? translate(weather.verified.temperature ? 'perf.prov.verified' : 'perf.prov.unverified') : '' })
   })
   // Only a valid, explicitly entered value is judged; blank or invalid text keeps the existing input validation.
   const temperatureWarnings = computed(() => {
@@ -337,8 +339,8 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
       const validation = validateManualRunway(runway.draft)
       const dateError = validation.status === 'invalid' ? validation.errors.effectiveDate || validation.errors.expiryDate : undefined
       return { status: 'unavailable', reason: `${reason} ${translate('perf.rwy.unsavedDetail', {
-        source: source.trim() || unknown(), effective: effectiveDate || unknown(), expiry: expiryDate || unknown(),
-        date: runway.assessmentDate || translate('perf.rwy.invalidDate'), selected: freshness(selected), today: runway.today, device: freshness(device),
+        source: source.trim() || unknown(), effective: effectiveDate ? formatWhen(effectiveDate) : unknown(), expiry: expiryDate ? formatWhen(expiryDate) : unknown(),
+        date: formatWhen(runway.assessmentDate) || translate('perf.rwy.invalidDate'), selected: freshness(selected), today: formatWhen(runway.today), device: freshness(device),
       })}${dateError ? ` ${translate('perf.rwy.dateUnavailable', { error: dateError })}` : ''}${!runway.automaticDate && selected !== device ? ` ${translate('perf.rwy.datesDiffer')}` : ''} ${translate('perf.rwy.pilotDeclared')}` }
     }
     const { aerodrome, airportName, designator, heading, tora, lda, toda, asda, slope, fieldElevation, surface, source, effectiveDate, expiryDate } = declared.record.runway
@@ -360,11 +362,11 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
         ...(slope ? [{ label: L('perf.rwy.slope'), verified: runway.isFieldVerified('slope'), value: translate('perf.rwy.slopeValue', { percent: plain(slope.percent), direction: slope.direction }) }] : []),
         { label: L('perf.rwy.elevation'), verified: runway.isFieldVerified('fieldElevation'), value: `${plain(fieldElevation.value)} ${fieldElevation.unit} (${elevationOther})` },
         { label: L('perf.rwy.sourceRef'), value: translate('perf.rwy.sourceValue', { source: source ?? unknown() }) },
-        { label: L('perf.rwy.verification'), value: runway.verification.state === 'verified' ? translate('perf.rwy.verifiedOn', { at: runway.verification.verifiedAt }) : runway.verification.state === 'expired' ? translate('perf.rwy.expiredVerif', { at: runway.verification.verifiedAt }) : L('perf.rwy.notVerified') },
-        { label: L('perf.rwy.effective'), value: effectiveDate ?? unknown() },
-        { label: L('perf.rwy.expiry'), value: expiryDate ?? unknown() },
-        { label: L('perf.rwy.dateCheck'), value: translate('perf.rwy.dateCheckValue', { date: runway.assessmentDate || translate('perf.rwy.invalidDate'), state: freshness(runwayFreshness(declared.record.runway, runway.assessmentDate)) }) },
-        ...(!runway.automaticDate ? [{ label: L('perf.rwy.deviceCheck'), value: translate('perf.rwy.deviceCheckValue', { date: runway.today, state: freshness(runwayFreshness(declared.record.runway, runway.today)) }) }] : []),
+        { label: L('perf.rwy.verification'), value: runway.verification.state === 'verified' ? translate('perf.rwy.verifiedOn', { at: formatWhen(runway.verification.verifiedAt) }) : runway.verification.state === 'expired' ? translate('perf.rwy.expiredVerif', { at: formatWhen(runway.verification.verifiedAt) }) : L('perf.rwy.notVerified') },
+        { label: L('perf.rwy.effective'), value: effectiveDate ? formatWhen(effectiveDate) : unknown() },
+        { label: L('perf.rwy.expiry'), value: expiryDate ? formatWhen(expiryDate) : unknown() },
+        { label: L('perf.rwy.dateCheck'), value: translate('perf.rwy.dateCheckValue', { date: formatWhen(runway.assessmentDate) || translate('perf.rwy.invalidDate'), state: freshness(runwayFreshness(declared.record.runway, runway.assessmentDate)) }) },
+        ...(!runway.automaticDate ? [{ label: L('perf.rwy.deviceCheck'), value: translate('perf.rwy.deviceCheckValue', { date: formatWhen(runway.today), state: freshness(runwayFreshness(declared.record.runway, runway.today)) }) }] : []),
         { label: L('perf.rwy.airac'), value: localizeCoreText(describeAiracAge(airacCyclesSinceSave(declared.record.savedAt, runway.assessmentDate))) },
         { label: L('perf.rwy.daysEffect'), value: days(daysToDeclaredEffect(declared.record.runway, runway.assessmentDate)) },
         { label: L('perf.rwy.daysExpiry'), value: days(daysToDeclaredExpiry(declared.record.runway, runway.assessmentDate)) },

@@ -318,7 +318,7 @@ export const massBalance = defineMessages({
     'mb.decision.alternateMass': 'Masse am Ausweichplatz {mass} (Startmasse minus Reisekraftstoff minus Ausweichkraftstoff)',
     'mb.decision.alternateFactor': 'Sicherheitsfaktor {value}',
     'mb.decision.missingMethod': 'Kraftstoffplanungsmethode',
-    'mb.decision.missingTripFuel': 'Trip Fuel',
+    'mb.decision.missingTripFuel': 'Streckenkraftstoff',
     'mb.decision.missingTripDuration': 'Flugzeit',
     'mb.decision.missingSequence': 'Verbrauchsreihenfolge',
   },
