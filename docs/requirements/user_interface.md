@@ -572,7 +572,7 @@ If planning a return flight would replace a stored preparation, then the Flight 
 
 While no runway in use is named for the destination or the alternate, the decision view and Briefing Pack shall answer landing distance and landing roll for each saved runway direction of that aerodrome, each with that direction's wind component.
 
-The Flight section shall let the pilot name one saved direction of the destination and of the alternate as the runway in use, and shall offer all directions by default.
+Where the destination or the alternate has more than one saved runway direction, the Flight section shall let the pilot name one of them as the runway in use, and shall offer all directions by default.
 
 If a landing correction is withheld for a runway direction, then the decision view shall show a distance of that direction only where it already exceeds LDA, and shall otherwise name the missing correction.
 

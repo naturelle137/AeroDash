@@ -109,7 +109,7 @@ const declared = (record: ManualRunwayRecord) => {
         </label>
         <button v-if="item.leg !== 'departure'" type="button" class="secondary" :data-testid="`flight-new-${item.leg}`" @click="newRunway(item.leg)">{{ t('fpx.flight.newRunway') }}</button>
         <p v-if="item.missing" role="alert">{{ t('fpx.flight.missing') }}</p>
-        <label v-if="item.leg !== 'departure' && item.record" class="field">{{ t('fpx.flight.runwayInUse') }}
+        <label v-if="item.directions.length > 1" class="field">{{ t('fpx.flight.runwayInUse') }}
           <select :id="`flight-${item.leg}-in-use`" :value="item.inUse" @change="onInUse(item.leg, $event)">
             <option value="">{{ t('fpx.flight.allDirections') }}</option>
             <option v-for="record in item.directions" :key="keyOf(record)" :value="keyOf(record)">{{ t('fpx.flight.fixedDirection', { designator: record.runway.designator }) }}</option>
