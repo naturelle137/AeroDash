@@ -18,11 +18,11 @@ Feature: Takeoff and landing shows the runway pairs and keeps the derivation in 
     And Takeoff and landing shows the same runway pairs as the Summary
     And Takeoff and landing shows no derivation
     And Takeoff and landing evidence is captured as "pairs-<width>"
-    When the pilot switches the language to "Deutsch"
-    Then Takeoff and landing evidence is captured as "pairs-de-<width>"
-    When the pilot switches the language to "English"
-    And the pilot opens the briefing pack
+    When the pilot opens the briefing pack
     Then the briefing pack states "Density altitude"
+    When the pilot returns from the briefing pack to preparation
+    And the pilot switches the language to "Deutsch"
+    Then Takeoff and landing evidence is captured as "pairs-de-<width>"
 
     Examples:
       | width | height | screen |

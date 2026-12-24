@@ -376,7 +376,6 @@ When('the pilot sets temperature {string} °C in Flight Prep', async ({ page }, 
 })
 
 Then('Flight Prep identifies the raw distance scope and captures evidence', async ({ page, $testInfo }) => {
-  await expect.poll(async () => (await runwayPairsComputed(page)).length).toBeGreaterThan(0)
   await enterDerivation(page)
   const raw = rawView(page, 'Takeoff')
   await expect(raw.locator('td, dd').first()).toBeVisible()

@@ -975,6 +975,21 @@ const answerBlocks = computed(() => {
   }
 })
 
+/**
+ * Takeoff & landing ends with the runway rows of the Summary. Its caption lines that restate the entered conditions or the masses
+ * and the group notes naming the conditions per row group are left to the Briefing appendix; the step keeps the safety factor choice.
+ */
+const stepRunwayBlocks = computed(() => {
+  const entered = (['takeoff', 'landing'] as const).flatMap(op => performanceStep.assumedConditions.value[op] ?? [])
+  return answerBlocks.value.runways.map((block) => {
+    const lines = block.caption.filter(line => !entered.some(text => line.includes(text)))
+    const factors = (['takeoff', 'landing'] as const).map(op => performanceStep.presentation.value.corrected.find(item => item.operation === op))
+      .map(item => (item?.status === 'applied' ? item.safetyFactor.split(' ')[0] ?? null : null))
+    const safety = factors[0] || factors[1] ? t('mb.decision.safetyFactor', { takeoff: factors[0] ?? '–', landing: factors[1] ?? '–' }).replace(/^./, c => c.toUpperCase()) : null
+    return { ...block, groupNotes: undefined, caption: block.id === 'alternate-landing' || !lines.length ? lines : [...(safety ? [safety] : []), ...lines.slice(1)] }
+  })
+})
+
 /** Complete = every answer is computed or names its missing input, and none is a missing row. */
 const flightComplete = computed(() => !!store.aircraft && decisionBlocks.value.length > 0
   && decisionBlocks.value.every(block => block.rows.every(row => row.state !== 'missing')))
@@ -2193,7 +2208,7 @@ function onStartDemo(): void {
       </div>
       <p v-if="unavailableAssessments.includes('Wind limits')" data-testid="wind-limits-unavailable">{{ t('mb.performance.windLimitsUnavailable') }}</p>
       <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event" />
-      <AnswerLine :blocks="answerBlocks.runways" />
+      <AnswerLine :blocks="stepRunwayBlocks" />
     </section>
 
     <section v-if="store.aircraft" id="prep-card-summary" class="prep-card prep-card--summary" aria-labelledby="prep-summary-title">

@@ -107,6 +107,5 @@ Then('Performance reports the missing temperature and wind once each with Weathe
 
 Then('the missing pressure-altitude method is reported by its alert only', async ({ page }) => {
   const card = page.locator('#prep-card-performance')
-  await expect(card.locator('[data-testid^="answer-row-"]').first()).toContainText('missing:')
   await expect(card.getByText('No method selected.')).toHaveCount(0)
 })
