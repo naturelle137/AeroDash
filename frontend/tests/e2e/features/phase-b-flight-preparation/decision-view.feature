@@ -58,6 +58,20 @@ Feature: The decision view answers load, fuel and runway at the top of Flight Pr
       | 1440  | 1000   |
       | 390   | 844    |
 
+  @e2e @REQ-UQ-001
+  Scenario Outline: Missing-input links of neighbouring runway rows stay apart on touch widths
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
+    And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
+    Then the decision view keeps its missing-input links at least 8 px apart
+    And the decision view evidence is captured as "links-<width>"
+
+    Examples:
+      | width | height |
+      | 390   | 844    |
+      | 600   | 900    |
+      | 1440  | 1000   |
+
   @e2e @REQ-DOC-039 @REQ-DOC-040
   Scenario Outline: The downloaded briefing pack opens with the decision view and keeps the rest in a short appendix
     Given the raw POH workflow viewport is <width> by <height>
