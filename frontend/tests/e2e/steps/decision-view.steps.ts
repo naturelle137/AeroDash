@@ -13,6 +13,16 @@ Then('the decision view shows the Load, Fuel and Runway blocks above the export 
   expect(decision.y + decision.height).toBeLessThanOrEqual(tools.y)
 })
 
+Then('the decision view keeps its missing-input links at least {int} px apart', async ({ page }, minimum: number) => {
+  const links = view(page).locator('[data-state="missing"] a')
+  await expect(links.nth(1)).toBeVisible()
+  const gaps = await links.evaluateAll((elements) => {
+    const boxes = elements.map((element) => element.getBoundingClientRect())
+    return boxes.flatMap((a, i) => boxes.slice(i + 1).map((b) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom)))
+  })
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(minimum)
+})
+
 Then('the decision view marks the fuel as {string}', async ({ page }, text: string) => {
   const fuel = row(page, 'fuel', 'fuel')
   await expect(fuel).toHaveAttribute('data-state', 'failing')
