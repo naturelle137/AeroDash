@@ -259,11 +259,6 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
     line-height: 1.3;
   }
 
-  /* Stacked missing-input links keep the 8 px touch spacing. */
-  .decision-row--missing + .decision-row--missing {
-    margin-top: var(--space-1);
-  }
-
   .decision-row__difference {
     order: 1;
     margin-left: auto;
