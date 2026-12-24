@@ -27,12 +27,19 @@ describe('wind references section', () => {
     expect(view.get('details.advanced-section summary').text()).toContain('· active')
   })
 
-  it('opens when a reference is declared', async () => {
+  it('stays closed when the wind reference is stated in Conditions, which overrides nothing', async () => {
     const view = panel()
-    ;(view.get('details.advanced-section').element as HTMLDetailsElement).open = true
     useWeatherInputsStore().windReference = 'magnetic'
     await view.vm.$nextTick()
-    expect(view.get('details.advanced-section summary').text()).toContain('· active')
+    expect(isOpen(view, NAME)).toBe(false)
+    expect(view.get('details.advanced-section summary').text()).not.toContain('active')
+  })
+
+  it('marks a declared reference active on the standalone page, where it is entered', async () => {
+    const view = mount(ManualWindComponentPanel)
+    useWeatherInputsStore().windReference = 'magnetic'
+    await view.vm.$nextTick()
+    expect(view.findAll('details.advanced-section summary').map(s => s.text()).join('|')).toContain('· active')
   })
 })
 

@@ -61,7 +61,8 @@ const variationMissing = computed(() => needsVariation.value && !saved.value?.ma
 // Heading or references that shape the components, wherever they come from; worded in the prompts below.
 const referencesUsed = computed(() => !!(input.value.runwayHeading.trim() || runwayHeading.value || weather.windReference !== 'not-stated'))
 // Only a heading typed here or a reference the pilot chose is an override; a saved runway heading is shown as text.
-const referencesActive = computed(() => !!(input.value.runwayHeading.trim() || weather.windReference !== 'not-stated'))
+// In Flight Prep the wind reference is an ordinary entry of the Conditions step, not an override made here.
+const referencesActive = computed(() => !!input.value.runwayHeading.trim() || (!props.weatherOnPage && weather.windReference !== 'not-stated'))
 // Flight Prep shows the derived wind as text and keeps every input closed until the pilot types one; the standalone page keeps them open.
 const folded = computed(() => !!props.weatherOnPage)
 const reference = computed(() => result.value.status === 'valid' ? result.value.reference : null)

@@ -25,6 +25,18 @@ Then('Takeoff and landing shows the same runway pairs as the Summary', async ({ 
   expect(await rows(step)).toEqual(await rows(summary))
 })
 
+Then('each further landing direction in Takeoff and landing names its own safety factor', async ({ page }) => {
+  const blocks = page.locator('#prep-card-performance').locator('section[data-testid^="answer-destination-landing"], section[data-testid^="answer-alternate-landing"]')
+  expect(await blocks.count()).toBeGreaterThan(0)
+  for (const block of await blocks.all()) await expect(block.locator('.answer-line__caption')).toHaveText(/^Safety factor \d[\d.]*( · .+ not credited.*)?$/)
+})
+
+Then('the wind override stays closed in Takeoff and landing', async ({ page }) => {
+  const card = page.locator('#prep-card-performance')
+  await expect(card.locator('#wind-direction')).toBeHidden()
+  await expect(card).not.toContainText('· active')
+})
+
 Then('Takeoff and landing shows no derivation', async ({ page }) => {
   const text = await page.locator('#prep-card-performance').innerText()
   for (const forbidden of [/\[POH/, /Raw .* corrected/, /density altitude/i, /Distance basis/i, /Uncorrected/i]) expect(text).not.toMatch(forbidden)

@@ -559,3 +559,15 @@ When a saved direction changes name, field elevation or magnetic variation, the 
 If such a change reaches the departure runway, then the system shall withdraw the verification of the changed values.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/aerodrome-library.spec.ts`, `frontend/src/modules/airport/stores/manual-runway.opposite.spec.ts`.
+
+### REQ-AP-164: Aerodrome library retention
+
+The system shall keep every saved aerodrome in the library until the pilot removes it.
+
+**Status:** Implemented. Tests: `frontend/src/modules/airport/services/recent-airports.repository.spec.ts`, `frontend/tests/offline-production/aerodrome-library.spec.ts`.
+
+### REQ-AP-165: Aerodrome library write failure
+
+If the browser cannot store a change to the aerodrome library, then the system shall tell the pilot and leave the stored library unchanged.
+
+**Status:** Implemented. Tests: `frontend/src/modules/airport/services/recent-airports.repository.spec.ts`, `frontend/tests/offline-production/aerodrome-library.spec.ts`.

@@ -241,7 +241,7 @@ test('complete current briefing pack with chart, persistent action and native st
     // A complete edit would be stored by itself; an invalid TODA keeps it an unsaved draft.
     await runway.locator('#manual-runway-toda').fill('x')
     await runway.getByLabel('Check date', { exact: true }).fill('2027-01-01')
-    await expect(runway.getByRole('region', { name: 'Recently used airports' })).toContainText('Expired according to the declared date')
+    await expect(runway.getByRole('region', { name: 'Aerodrome library' })).toContainText('Expired according to the declared date')
     await runway.screenshot({ path: info.outputPath(`recent-date-${offline ? 'offline' : 'online'}.png`) })
     await action.click()
     const draftRunway = preview.getByRole('region', { name: 'Departure: runway unavailable' })

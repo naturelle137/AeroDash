@@ -26,11 +26,11 @@ When a valid ICAO type designator is entered, the system shall display a selecti
 
 **Status:** Implemented. Test: `frontend/src/modules/aircraft/__tests__/AircraftModelSelector.spec.ts`.
 
-### REQ-UI-005: Recent Airports Display
+### REQ-UI-005: Aerodrome selection order
 
-The system shall display the 5 most recently used airports at the top of the airport selection interface.
+The system shall list the aerodromes in the Flight section selects with the departure aerodrome first and the others in the order they were last saved or selected.
 
-**Status:** Implemented. Tests: `frontend/src/modules/airport/services/recent-airports.repository.spec.ts`, `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`, `manual-runway-entry.feature`.
+**Status:** Implemented. Tests: `frontend/src/modules/airport/services/recent-airports.repository.spec.ts`, `frontend/tests/offline-production/aerodrome-library.spec.ts`.
 
 ### REQ-UI-006: Passenger Profile Selection
 
@@ -568,8 +568,18 @@ If planning a return flight would replace a stored preparation, then the Flight 
 
 **Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/return-flight.feature`, `frontend/src/modules/mass-balance/composables/use-return-flight.spec.ts`.
 
-### REQ-UI-094: Takeoff & landing keeps one overrides section
+### REQ-UI-094: Takeoff & landing keeps overrides closed
 
-The Takeoff & landing section shall hold every override and unit input in one collapsed "Overrides and units" section, shall state the runway answer only through the answer line (REQ-UI-088), and shall show the derivation (table values, corrections, density altitude, method text) only in the Briefing Pack appendix.
+The Takeoff & landing section shall keep override and unit inputs in collapsed sections that open only while an override is typed, shall state the runway answer only through the answer line (REQ-UI-088), and shall show the derivation (table values, corrections, density altitude, method text) only in the Briefing Pack appendix.
 
 **Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/takeoff-landing-pairs.feature`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
+
+### REQ-UI-095: Landing pair per runway direction
+
+While no runway in use is named for the destination or the alternate, the decision view and Briefing Pack shall answer landing distance and landing roll for each saved runway direction of that aerodrome, each with that direction's wind component.
+
+Where the destination or the alternate has more than one saved runway direction, the Flight section shall let the pilot name one of them as the runway in use, and shall offer all directions by default.
+
+If a landing correction is withheld for a runway direction, then the decision view shall show a distance of that direction only where it already exceeds LDA, and shall otherwise name the missing correction.
+
+**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/landing-directions.feature`, `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`, `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`.

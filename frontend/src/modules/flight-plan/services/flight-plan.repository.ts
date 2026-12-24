@@ -22,6 +22,9 @@ export const FlightPlanSchema = z.object({
   local: z.boolean(),
   destination: AerodromeRef.nullable(),
   alternate: AerodromeRef.nullable(),
+  /** Set when the pilot names the direction as the runway in use; absent: every direction of the aerodrome. */
+  destinationFixed: z.boolean().optional(),
+  alternateFixed: z.boolean().optional(),
   /** Fuel entries for the alternate; kept as typed, blank is unconfigured. */
   alternateMinutes: text.default(''),
   alternateFuel: text.default(''),

@@ -44,6 +44,8 @@ Feature: Takeoff and landing shows the runway pairs and keeps the derivation in 
     And the pilot loads "80" kg payload and "60" kg fuel
     And the pilot plans a duration fuel plan of 60 minutes trip and 30 minutes reserve at 20 kg/h and 30 minutes to the alternate
     And the pilot enters temperature "10", wind from "270" at "5" kt and QNH "1013" in Weather
+    And the pilot states the departure wind as true
+    Then the wind override stays closed in Takeoff and landing
     Then Takeoff and landing fits "<screen>" px and at most 150 words
     And Takeoff and landing shows the same runway pairs as the Summary
     And Takeoff and landing shows no derivation

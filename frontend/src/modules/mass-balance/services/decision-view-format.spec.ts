@@ -162,8 +162,8 @@ describe('estimated runway answers', () => {
       { id: 'ld', label: 'LD', state: 'ok', value: '300 m', limit: '', difference: '' },
       { id: 'lr', label: 'LR', state: 'ok', value: '150 m', limit: '', difference: '' },
     ] }] as unknown as Parameters<typeof markEstimatedRunwayRows>[0]
-    const alternate = { operation: 'landing', status: 'applied', rows: [{ factored: '150 m' }, { factored: '300 m ESTIMATED (CAA SSL 07)' }] } as unknown as Parameters<typeof markEstimatedRunwayRows>[2]
-    const marked = markEstimatedRunwayRows(blocks, [], alternate)
+    const alternate = { operation: 'landing', status: 'applied', rows: [{ factored: '150 m' }, { factored: '300 m ESTIMATED (CAA SSL 07)' }] } as unknown as Parameters<typeof markEstimatedRunwayRows>[1][number]
+    const marked = markEstimatedRunwayRows(blocks, [], { 'alternate-landing': alternate })
     expect(marked[0]!.rows.map((r) => (r as { value: string }).value)).toEqual(['300 m ESTIMATED (CAA SSL 07)', '150 m'])
   })
 })

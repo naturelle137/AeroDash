@@ -60,7 +60,7 @@ test('current phase notifications and runway comparisons survive cached offline 
   await saveRunwayInputs(runway)
   await runway.getByLabel('Check date').fill('2026-11-27')
   await expect(runway).toContainText('Expired according to the declared date')
-  const recent = runway.getByRole('region', { name: 'Recently used airports' })
+  const recent = runway.getByRole('region', { name: 'Aerodrome library' })
   await expect(recent).toContainText('2026-11-27')
   await expect(recent.getByRole('button', { name: /TEST.*Expired according to the declared date/ })).toBeVisible()
   await expect(recent).toContainText('NOTAM/SUP coverage is unknown')

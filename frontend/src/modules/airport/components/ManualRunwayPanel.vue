@@ -33,7 +33,7 @@ import { findAerodrome } from '@/core/logic/aerodrome-library'
 import { useManualRunwayStore } from '../stores/manual-runway.store'
 import { loadAirportSources, saveAirportSources } from '../services/airport-source.repository'
 
-// Compact mode (Flight Prep) hides only the stored airport source records; every REQ-AP recent-list string and control stays.
+// Compact mode (Flight Prep) hides only the stored airport source records; every REQ-AP library-list string and control stays.
 const props = defineProps<{ compact?: boolean }>()
 
 const runway = useManualRunwayStore()
@@ -63,6 +63,7 @@ function countRecent(date: string) {
 }
 const recentCounts = computed(() => countRecent(runway.assessmentDate))
 const deviceCounts = computed(() => countRecent(runway.today))
+const aerodromeCount = computed(() => new Set(runway.recent.map((record) => record.runway.aerodrome.toLowerCase())).size)
 const filterDate = computed(() => !runway.automaticDate && recentDate.value === 'device' ? runway.today : runway.assessmentDate)
 const visibleRecent = computed(() => runway.recent.filter((record) =>
   (recentStatus.value === 'all' || runwayFreshness(record.runway, filterDate.value) === recentStatus.value)
@@ -258,7 +259,7 @@ if (!runway.loaded) runway.load()
       <p v-else-if="sourceSaveStatus === 'unavailable'" role="alert">{{ t('apt.sources.unavailable') }}</p>
     </section>
     </AdvancedSection>
-    <AdvancedSection v-if="runway.recent.length && !runway.editingLibrary && !runway.oppositeOf" :summary="t('apt.recent.summary', { count: runway.recent.length })">
+    <AdvancedSection v-if="runway.recent.length && !runway.editingLibrary && !runway.oppositeOf" :summary="t('apt.recent.summary', { count: aerodromeCount })">
     <section :aria-label="t('apt.recent.title')">
       <h3>{{ t('apt.recent.title') }}</h3>
       <label for="recent-search">{{ t('apt.recent.search') }}</label>
