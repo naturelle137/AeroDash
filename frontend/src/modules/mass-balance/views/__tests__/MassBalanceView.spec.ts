@@ -279,6 +279,56 @@ describe('MassBalanceView integration', () => {
     wrapper.unmount()
   })
 
+  it('ends Load, Fuel and Takeoff & landing with the Summary blocks, value for value', async () => {
+    mockedCalculate.mockReturnValue(buildSuccessResult({ takeoffCenterOfGravityPoint: { arm: 1.91, mass: 700, moment: 1337 } }))
+    const store = useMassBalanceStore()
+    store.loadProfile(mockProfile)
+    const wrapper = mountView()
+    await wrapper.vm.$nextTick()
+
+    const block = (prefix: 'answer' | 'decision', id: string) => {
+      const root = prefix === 'answer' ? wrapper.get(`[data-testid="answer-${id}"]`) : wrapper.get(`[data-testid="decision-view"] [data-testid="decision-block-${id}"]`)
+      return {
+        texts: root.findAll('h3, p, li').map((el) => el.text()),
+        states: root.findAll('li[data-state]').map((el) => el.attributes('data-state')),
+      }
+    }
+    const expectEqual = () => {
+      for (const id of ['load', 'fuel', 'runway']) expect(block('answer', id)).toEqual(block('decision', id))
+    }
+    const card = (anchor: string, id: string) => wrapper.get(anchor).find(`[data-testid="answer-${id}"]`).exists()
+    // An untouched step would only list what is missing.
+    expect(card('#prep-card-fuel', 'fuel')).toBe(false)
+    expect(card('#prep-card-performance', 'runway')).toBe(false)
+
+    store.updateStationWeight(0, 90)
+    const runway = useManualRunwayStore()
+    Object.assign(runway.draft, { icao: 'TEST', designator: '27', heading: '270', headingReference: 'true', variation: '0', variationDirection: 'E', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
+    expect(runway.save()).toBe(true)
+    await wrapper.get('#fe-method').setValue('duration')
+    await wrapper.get('#fe-consumption').setValue('30')
+    await flushPromises()
+    // Entered but not yet computable: the line names the next input.
+    expect(card('#prep-card-fuel', 'fuel')).toBe(true)
+    expect(block('answer', 'fuel').states).toEqual(['missing'])
+    expect(card('#prep-card-mb', 'load')).toBe(true)
+    expect(card('#prep-card-performance', 'runway')).toBe(true)
+    expectEqual()
+
+    await wrapper.get('#fe-trip').setValue('60')
+    await wrapper.get('#fe-reserve').setValue('45')
+    await flushPromises()
+    expect(block('answer', 'fuel').states).not.toContain('missing')
+    expect(block('answer', 'load').states).toContain('failing')
+    expectEqual()
+    wrapper.unmount()
+  })
+
+  it('shows no answer line without an aircraft', () => {
+    const wrapper = mountView()
+    expect(wrapper.find('[data-testid^="answer-"]').exists()).toBe(false)
+  })
+
   it('keeps trainer and rare tools in one closed More tools area after the main sections', async () => {
     const store = useMassBalanceStore()
     store.loadProfile(mockProfile)
