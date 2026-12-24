@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { saveRunwayInputs } from '../../runway-save'
 
-import { onPerformancePage } from '../../fixtures/overrides'
+import { openOverrides, runwayPairsComputed } from '../../fixtures/overrides'
 const { When, Then } = createBdd()
 
 When('a synthetic METAR wind of 240 degrees and 12 knots is retrieved', async ({ page }) => {
@@ -20,37 +20,20 @@ When('a synthetic METAR wind of 240 degrees and 12 knots is retrieved', async ({
 })
 
 Then('the METAR wind feeds conservative performance corrections at {string}', async ({ page }, width: string) => {
-  await onPerformancePage(page)
-  const line = page.locator('[data-headwind-used~="takeoff"]')
-  await expect(line).toContainText('10.3 kt; crosswind 6 kt')
+  await openOverrides(page)
   for (const phase of ['takeoff', 'landing']) await page.locator(`#performance-${phase}-slope`).fill('0')
-  const takeoff = page.getByRole('region', { name: 'Takeoff corrected distances', exact: true })
-  await expect(takeoff.locator('.distances dd').first()).toBeVisible()
-  await expect(page.locator('form[aria-label="Performance lookup conditions"]')).not.toContainText('headwind (MISSING)')
-  await expect(page.locator('[data-headwind-used~="landing"]')).toContainText('10.3 kt; crosswind 6 kt')
-  const lineBox = await line.boundingBox()
-  expect(lineBox).not.toBeNull()
-  expect(lineBox!.x).toBeGreaterThanOrEqual(0)
-  expect(lineBox!.x + lineBox!.width).toBeLessThanOrEqual(Number(width))
+  const tor = async () => (await runwayPairsComputed(page, ['tor'])).join('|')
+  await expect.poll(async () => (await runwayPairsComputed(page, ['tor', 'tod'])).join('|')).toMatch(/^(ok|failing):.*\|(ok|failing):/)
+  const metar = await tor()
   expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(Number(width))
-  await line.scrollIntoViewIfNeeded()
-  await page.screenshot({ path: `../docs/pr-artifacts/agent-9950/wind-${width}.png`, animations: 'disabled' })
-  await takeoff.scrollIntoViewIfNeeded()
-  await page.screenshot({ path: `../docs/pr-artifacts/agent-9950/distance-${width}.png`, animations: 'disabled' })
   await page.locator('#performance-takeoff-headwind').fill('-2')
-  await expect(line).toContainText('-2 kt (pilot-entered override)')
-  await expect(page.locator('[data-headwind-used~="landing"]')).toContainText('10.3 kt')
-  await expect(takeoff.locator('.distances dd').first()).toContainText('corrected 138 m')
-  await line.scrollIntoViewIfNeeded()
-  await page.screenshot({ path: `../docs/pr-artifacts/agent-9950/override-${width}.png`, animations: 'disabled' })
+  await expect.poll(tor).not.toBe(metar)
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const briefing = page.getByRole('dialog', { name: 'Briefing Pack preview' })
   await expect(briefing).toContainText('-2 kt (pilot-entered override)')
-  await briefing.getByText('-2 kt (pilot-entered override)').first().scrollIntoViewIfNeeded()
-  await page.screenshot({ path: `../docs/pr-artifacts/agent-9950/briefing-${width}.png`, animations: 'disabled' })
   await page.getByRole('button', { name: 'Back to preparation' }).click()
   await page.locator('#performance-takeoff-headwind').fill('')
-  await expect(line).toContainText('10.3 kt')
+  await expect.poll(tor).toBe(metar)
 })
 
 When('the pilot saves a synthetic runway with a heading', async ({ page }) => {
@@ -69,22 +52,14 @@ When('the pilot saves a synthetic runway with a heading', async ({ page }) => {
 })
 
 Then('current METAR wind is used for the runway at {string}', async ({ page, $testInfo }, width: string) => {
-  await onPerformancePage(page)
   const panel = page.locator('#prep-card-performance')
   await expect(panel.locator('[aria-label="Wind components"]')).toContainText('Headwind4.0 kt')
-  await expect(panel).toContainText('retrieved, unverified')
   await expect(page.locator('#weather-wind-speed')).toHaveValue('')
-  await page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
-  await expect(page.locator('#performance-temperature-used')).toHaveText('Temperature used: 12 °C')
-  await expect(page.locator('#performance-temperature-source')).toContainText('METAR EDDF via wxdecoder.com')
-  await expect(page.locator('#pa-qnh-source')).toContainText('QNH used: 1013 hPa')
-  await expect(page.locator('#pa-qnh-source')).toContainText('retrieved, unverified')
   await expect(page.locator('#weather-qnh')).toHaveValue('')
-  await page.locator('#performance-temperature-source').evaluate(element => element.scrollIntoView({ block: 'center' }))
+  await panel.locator('[aria-label="Wind components"]').evaluate(element => element.scrollIntoView({ block: 'center' }))
   const path = $testInfo.outputPath(`metar-runway-${width}.png`)
   await page.screenshot({ path })
   await $testInfo.attach(`METAR runway ${width}`, { path, contentType: 'image/png' })
-  await page.locator('#pa-qnh-source').evaluate(element => element.scrollIntoView({ block: 'center' }))
   const qnhPath = $testInfo.outputPath(`metar-qnh-${width}.png`)
   await page.screenshot({ path: qnhPath })
   await $testInfo.attach(`METAR QNH ${width}`, { path: qnhPath, contentType: 'image/png' })

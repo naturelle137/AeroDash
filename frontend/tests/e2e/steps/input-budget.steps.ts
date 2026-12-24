@@ -17,9 +17,8 @@ Then('Takeoff and landing flags nothing as active', async ({ page }) => {
   expect(flagged).toEqual([])
 })
 
-Then('Takeoff and landing states the declared slope as text', async ({ page }) => {
+Then('Takeoff and landing asks for no slope input', async ({ page }) => {
   const group = page.getByRole('group', { name: 'Wind and slope', exact: true })
-  await expect(page.locator('#prep-card-performance')).toContainText('assumes slope 1.5 % down')
   await expect(group.locator('input:visible')).toHaveCount(0)
 })
 

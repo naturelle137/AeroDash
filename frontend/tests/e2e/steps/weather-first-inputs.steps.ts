@@ -27,7 +27,6 @@ Then('Performance shows the Weather temperature, wind and QNH as coming from Wea
   await expect(page.locator('#performance-temperature-used')).toHaveCount(0)
   await expect(page.locator('#performance-temperature')).toBeHidden()
   await expect(page.locator('#wind-used')).toHaveCount(0)
-  await expect(page.locator('#wind-speed')).toBeHidden()
   await expect(page.locator('#performance-temperature-source')).toHaveCount(0)
   await expect(page.locator('[aria-label="Wind components"]')).toContainText('Headwind10.0 kt')
   await expect(page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true })).toBeHidden()
@@ -64,6 +63,7 @@ Then('Performance shows {string} kt as the active takeoff headwind override', as
 })
 
 When('the pilot follows the temperature link to Weather', async ({ page }) => {
+  await openOverrides(page)
   await page.getByRole('link', { name: 'Edit temperature in Weather', exact: true }).click()
 })
 

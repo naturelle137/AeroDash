@@ -8,9 +8,9 @@ const props = defineProps<{ summary: string; active?: boolean; startOpen?: boole
 const { t } = useI18n()
 const open = ref(!!props.active || !!props.startOpen)
 const root = ref<HTMLElement | null>(null)
-// A section that holds an active entry must not sit hidden inside a closed parent section.
+// A section that holds an active entry must not sit hidden inside a closed parent section that asks for it (data-reveal-active).
 function openAncestors() {
-  for (let parent = root.value?.parentElement?.closest('details') ?? null; parent; parent = parent.parentElement?.closest('details') ?? null) parent.open = true
+  for (let parent = root.value?.parentElement?.closest('details') ?? null; parent; parent = parent.parentElement?.closest('details') ?? null) if (!parent.classList.contains('runway-fold')) parent.open = true
 }
 watch(() => props.active, (active) => { if (active) { open.value = true; openAncestors() } })
 onMounted(() => { if (props.active) openAncestors() })

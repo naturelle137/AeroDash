@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
 
-import { onPerformancePage } from '../../fixtures/overrides'
+import { rawView, onPerformancePage } from '../../fixtures/overrides'
 const { Given, When, Then } = createBdd()
 const result = (page: Page) => page.getByRole('region', { name: 'Base performance distances', exact: true })
 async function importFile(page: Page, profile: unknown) {
@@ -292,7 +292,7 @@ Then('the declared source reference vector computes after reload and export for 
     await page.locator('#performance-temperature').fill('12')
     await expect(result(page)).toHaveCount(0)
 
-    await expect(page.getByRole('group', { name: 'Takeoff raw distances', exact: true })).toContainText('10 % extrapolation limit')
+    await expect(rawView(page, 'Takeoff')).toContainText('10 % extrapolation limit')
     await page.reload()
     await expect(result(page)).toHaveCount(0)
   }

@@ -73,7 +73,6 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
         <InfoPopover term="temperature" />
       </div>
       <p v-if="!missingInWeather" id="performance-temperature-source" class="source-note">{{ temperatureProvenance }}</p>
-      <WeatherLink v-if="weatherOnPage && !missingInWeather" target="weather-temperature">{{ t('perf.step.editTemperature') }}</WeatherLink>
     </div>
     <div v-for="warning in temperatureWarnings" :key="warning" role="alert" data-warning="WARN-UI-001" class="range-warning">
       <p>{{ localizeCoreText(warning) }}</p>
@@ -83,15 +82,16 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
     <p v-for="operation in OPERATIONS.filter(op => weatherOnPage && missingVariationOf(op))" :key="`variation-${operation}`" class="used-headwind" role="alert">
       <WeatherLink target="manual-runway-variation" :runway="operation === 'landing' ? step.destinationLeg.value?.record : undefined">{{ t('perf.step.enterVariation', { aerodrome: missingVariationOf(operation) ?? '' }) }}</WeatherLink> {{ t('perf.step.toDeriveWind', { op: operationLower(operation) }) }}
     </p>
-    <component :is="weatherOnPage ? AdvancedSection : 'div'" v-bind="weatherOnPage ? { summary: t('perf.overrides.summary'), stack: true } : {}" class="step-inputs" :class="weatherOnPage ? 'step-inputs--folded' : 'step-inputs--plain'" :data-testid="weatherOnPage ? 'performance-overrides' : undefined">
+    <component :is="weatherOnPage ? AdvancedSection : 'div'" v-bind="weatherOnPage ? { summary: t('perf.overrides.summary'), stack: true } : {}" class="step-inputs" :class="weatherOnPage ? 'step-inputs--folded' : 'step-inputs--plain'" :data-testid="weatherOnPage ? 'performance-overrides' : undefined" :data-reveal-active="weatherOnPage ? '' : undefined">
     <AdvancedSection :summary="t('perf.step.temperatureOverride')" :active="temperatureResolved.source === 'manual'" :start-open="!weatherOnPage">
       <label>{{ t('perf.step.temperature', { unit: temperatureUnit }) }}<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperaturePlaceholder" aria-describedby="performance-temperature-source" /></label>
       <label>{{ t('perf.step.temperatureUnit') }}<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
     </AdvancedSection>
+    <WeatherLink v-if="weatherOnPage && !missingInWeather" target="weather-temperature">{{ t('perf.step.editTemperature') }}</WeatherLink>
     <PressureAltitudeFieldset :pa="step.pa" :alert-shown="paAlertShown" :hide-derived="weatherOnPage" />
     <fieldset class="fields correction-inputs" :class="{ quiet: weatherOnPage }" aria-labelledby="performance-wind-legend">
       <legend class="help-head" :class="{ 'sr-only': weatherOnPage }"><span id="performance-wind-legend">{{ t('perf.step.windAndSlope') }}</span>
-        <InfoPopover term="performanceCorrections" />
+        <InfoPopover v-if="!weatherOnPage" term="performanceCorrections" />
       </legend>
       <p v-for="line in weatherOnPage ? [] : usedLines" :key="line.operations" class="used-headwind">
         <strong>{{ line.label }}</strong> <span :data-headwind-used="line.operations">{{ t('perf.step.headwindUsed') }} <strong>{{ line.headwind }}</strong></span>;

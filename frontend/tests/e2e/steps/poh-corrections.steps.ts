@@ -2,9 +2,9 @@ import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
 
-import { onPerformancePage } from '../../fixtures/overrides'
+import { correctedView, onPerformancePage } from '../../fixtures/overrides'
 const { When, Then } = createBdd()
-const takeoff = (page: Page) => page.getByRole('region', { name: 'Takeoff corrected distances', exact: true })
+const takeoff = (page: Page) => correctedView(page, 'Takeoff')
 
 When('I import a synthetic POH profile for registration {string} without corrections', async ({ page }, registration: string) => {
   await page.goto('/fleet')
