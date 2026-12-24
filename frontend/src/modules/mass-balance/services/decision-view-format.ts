@@ -126,6 +126,12 @@ const MISSING_INPUTS: Readonly<Record<string, MessageKey>> = {
   'alternate conditions inside the POH table range': 'mbp.decision.in.alternateRange',
   'takeoff conditions': 'mbp.decision.in.takeoffConditions',
   'LDA of the alternate runway': 'mbp.decision.in.alternateLda',
+  'destination QNH': 'mbp.decision.in.destinationQnh',
+  'destination temperature': 'mbp.decision.in.destinationTemperature',
+  'destination wind and runway heading': 'mbp.decision.in.destinationWind',
+  'declared slope of the destination runway': 'mbp.decision.in.destinationSlope',
+  'destination conditions inside the POH table range': 'mbp.decision.in.destinationRange',
+  'aircraft performance data at the destination': 'mbp.decision.in.destinationData',
   'aircraft performance data at the alternate': 'mbp.decision.in.alternateData',
   'verified aircraft profile': 'mbp.decision.in.verifiedProfile',
   'POH climb table': 'mbp.decision.in.climbTable',
@@ -210,12 +216,15 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
 function blockTitle(block: DecisionBlock): string {
   if (block.id === 'load') return translate('mbp.decision.block.load')
   if (block.id === 'fuel') return translate('mbp.decision.block.fuel')
-  const alternate = /^Alternate · landing: (.+)$/s.exec(block.title)
-  if (alternate) return translate('mbp.decision.block.alternate', { place: alternate[1]! })
-  const match = /^Runway(?:: (.+?))?(?: · landing: (.+))?$/s.exec(block.title)
+  const wind = / · (headwind|tailwind) ([\d.]+) kt$/.exec(block.title)
+  const title = wind ? block.title.slice(0, wind.index) : block.title
+  const suffix = wind ? ` · ${translate(wind[1] === 'tailwind' ? 'mbp.decision.tailwind' : 'mbp.decision.headwind', { kt: localizeNumberText(wind[2]!) })}` : ''
+  const other = /^(Alternate|Destination) · landing: (.+)$/s.exec(title)
+  if (other) return `${translate(other[1] === 'Alternate' ? 'mbp.decision.block.alternate' : 'mbp.decision.block.destination', { place: other[2]! })}${suffix}`
+  const match = /^Runway(?:: (.+?))?(?: · landing: (.+))?$/s.exec(title)
   if (!match) return block.title
   const named = match[1] === undefined ? translate('mbp.decision.runway') : translate('mbp.decision.runwayNamed', { name: match[1] })
-  return match[2] === undefined ? named : `${named}${translate('mbp.decision.landingAt', { place: match[2] })}`
+  return match[2] === undefined ? named : `${named}${translate('mbp.decision.landingAt', { place: match[2] })}${suffix}`
 }
 
 const CAPTION_NOTES: Readonly<Record<string, MessageKey>> = {
@@ -280,7 +289,8 @@ export function markEstimatedFuelRows(blocks: readonly DisplayBlock[]): DisplayB
 }
 
 export function markEstimatedRunwayRows(
-  blocks: DisplayBlock[], corrected: readonly CorrectedOperationPresentation[], alternate?: CorrectedOperationPresentation | null,
+  blocks: DisplayBlock[], corrected: readonly CorrectedOperationPresentation[],
+  landings: Readonly<Record<string, CorrectedOperationPresentation | null>> = {},
 ): DisplayBlock[] {
   const collect = (operations: readonly CorrectedOperationPresentation[]) => {
     const markers = new Map<string, string>()
@@ -294,7 +304,7 @@ export function markEstimatedRunwayRows(
     }
     return markers
   }
-  const byBlock = new Map([['runway', collect(corrected)], ['alternate-landing', collect(alternate ? [alternate] : [])]])
+  const byBlock = new Map([['runway', collect(corrected)], ...Object.entries(landings).map(([id, item]) => [id, collect(item ? [item] : [])] as const)])
   return blocks.map(block => ({ ...block, rows: block.rows.map(row => {
     const marker = byBlock.get(block.id)?.get(row.id)
     return marker && (row.state === 'ok' || row.state === 'failing') ? { ...row, value: `${row.value} ${marker}` } : row
