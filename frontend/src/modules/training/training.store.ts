@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, toRaw } from 'vue'
+import { ref, shallowRef, toRaw } from 'vue'
 import {
   TrainingStoreSchema,
   type AuditEvent,
@@ -12,6 +12,7 @@ import {
 import { canonicalJson } from '@/core/logic/training-review'
 import { loadSigningKey, loadOrCreateSigningKey } from './key-store'
 import { keyFingerprint, sha256Hex, signDecision, verifyDecision } from './signing'
+import { LocalizedError } from '@/shared/i18n/localized'
 
 /** Erased by "Delete all local data" through the shared `aerodash` prefix. */
 export const TRAINING_STORAGE_KEY = 'aerodash.training.v1'
@@ -20,7 +21,7 @@ const empty = (): TrainingData => ({ version: 1, role: 'none', name: '', confirm
 
 export const useTrainingStore = defineStore('training', () => {
   const data = ref<TrainingData>(empty())
-  const error = ref<string | null>(null)
+  const error = shallowRef<LocalizedError | null>(null)
   /** An unreadable record is kept untouched until the user erases or replaces local data. */
   let readOnly = false
 
@@ -34,18 +35,18 @@ export const useTrainingStore = defineStore('training', () => {
     } catch {
       data.value = empty()
       readOnly = true
-      error.value = 'The saved training record cannot be read. It was not used; no plan counts as counter-signed.'
+      error.value = new LocalizedError('svc.training.unreadable')
     }
   }
   load()
 
   /** Throws when the record cannot be persisted, so no action reports success without a stored record. */
   function save(next: TrainingData): void {
-    if (readOnly) throw new Error(error.value ?? 'Training record is read-only.')
+    if (readOnly) throw error.value ?? new LocalizedError('svc.training.readOnly')
     try {
       localStorage.setItem(TRAINING_STORAGE_KEY, JSON.stringify(TrainingStoreSchema.parse(next)))
     } catch {
-      throw new Error('Could not save the training record on this device.')
+      throw new LocalizedError('svc.training.saveFailed')
     }
     data.value = next
   }
@@ -62,7 +63,7 @@ export const useTrainingStore = defineStore('training', () => {
   function actorName(): string {
     load()
     const name = data.value.name.trim()
-    if (!name) throw new Error('Enter your name first.')
+    if (!name) throw new LocalizedError('svc.training.noName')
     return name
   }
 
@@ -101,8 +102,8 @@ export const useTrainingStore = defineStore('training', () => {
   async function decide(registration: string, decision: DecisionBody['decision'], comment: string, warnings: string[]): Promise<DecisionFile> {
     const instructor = actorName()
     const record = data.value.reviews[registration]
-    if (!record || record.decision) throw new Error('There is no open submission for this aircraft.')
-    if (record.own) throw new Error('You submitted this plan from this device. Only a second device can counter-sign or return it.')
+    if (!record || record.decision) throw new LocalizedError('svc.training.noOpenSubmission')
+    if (record.own) throw new LocalizedError('svc.training.ownPlan')
     const signingKey = await loadOrCreateSigningKey()
     const file = await signDecision({
       submissionId: record.submissionId, planDigest: await sha256Hex(record.planText), registration,
@@ -124,11 +125,11 @@ export const useTrainingStore = defineStore('training', () => {
     const registration = file.body.registration
     const record = data.value.reviews[registration]
     if (!record || record.submissionId !== file.body.submissionId || await sha256Hex(record.planText) !== file.body.planDigest) {
-      throw new Error('This decision does not belong to the plan submitted from this device.')
+      throw new LocalizedError('svc.training.foreignDecision')
     }
-    if (!await verifyDecision(file)) throw new Error('The signature is not valid: the file was altered or damaged.')
+    if (!await verifyDecision(file)) throw new LocalizedError('svc.training.badSignature')
     if (record.decision && record.decision.body.decidedAt >= file.body.decidedAt) {
-      throw new Error('A newer or identical decision is already recorded.')
+      throw new LocalizedError('svc.training.alreadyRecorded')
     }
     const fingerprint = await keyFingerprint(file.publicKey)
     const next = snapshot()
@@ -141,7 +142,7 @@ export const useTrainingStore = defineStore('training', () => {
   async function trust(file: DecisionFile): Promise<void> {
     const fingerprint = await keyFingerprint(file.publicKey)
     for (const own of [data.value.ownKey, (await loadSigningKey())?.publicKey]) {
-      if (own && await keyFingerprint(own) === fingerprint) throw new Error('A key made on this device cannot approve your own plan.')
+      if (own && await keyFingerprint(own) === fingerprint) throw new LocalizedError('svc.training.ownKey')
     }
     const next = snapshot()
     next.confirmedKeys = [...next.confirmedKeys.filter((t) => t.fingerprint !== fingerprint), { name: file.body.instructor, fingerprint, addedAt: new Date().toISOString() }]

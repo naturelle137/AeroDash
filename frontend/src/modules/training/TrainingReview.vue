@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { MAX_TRAINING_FILE_BYTES, TrainingPlanSchema, type DecisionFile, type SubmissionFile, type TrainingPlan, type TrainingRole } from '@/core/domain/training-review.schema'
 import { canAct, parseDecisionFile, parseSubmissionFile } from '@/core/logic/training-review'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
@@ -7,6 +7,7 @@ import { useI18n } from '@/shared/i18n/translate'
 import { downloadTrainingFile } from './download'
 import { useTrainingStore } from './training.store'
 import type { Review } from './use-review-status'
+import { coreMessageText, errorText, textOf } from '@/shared/i18n/localized'
 
 const { t } = useI18n()
 const props = defineProps<{
@@ -16,7 +17,7 @@ const props = defineProps<{
   warnings: string[]
   review: Review
   /** Puts a received plan on screen; returns the reason when it must not be applied. */
-  applyPlan: (plan: TrainingPlan) => Promise<string | null>
+  applyPlan: (plan: TrainingPlan) => Promise<(() => string) | null>
   /** Runs a file save only after any unverified data has been acknowledged. */
   gateSave: (run: () => void) => void
 }>()
@@ -29,7 +30,13 @@ const role = computed(() => training.data.role)
 const own = computed(() => !!record.value?.own)
 const allowed = (action: 'submit' | 'approve' | 'return') => !!props.plan && canAct(role.value, action, status.value, !!decision.value, own.value)
 
-const notice = ref<{ kind: 'error' | 'info'; text: string } | null>(null)
+/** The text is worded when shown, so a language switch re-words a visible notice. */
+const notice = shallowRef<{ kind: 'error' | 'info'; text: () => string } | null>(null)
+const noticeText = computed(() => notice.value ? notice.value.text() : training.error ? textOf(training.error) : '')
+/** A refusal that is already worded for the current language. */
+class Refusal extends Error {
+  constructor(readonly text: () => string) { super(text()) }
+}
 const comment = ref('')
 const reviewed = ref(false)
 const compared = ref(false)
@@ -39,7 +46,7 @@ watch(decision, () => { compared.value = false })
 async function run(action: () => unknown): Promise<void> {
   notice.value = null
   try { await action() } catch (error) {
-    notice.value = { kind: 'error', text: error instanceof Error ? error.message : t('fpx.train.failed') }
+    notice.value = { kind: 'error', text: error instanceof Refusal ? error.text : () => errorText(error, 'fpx.train.failed') }
   }
 }
 
@@ -56,20 +63,20 @@ const fileName = (registration: string, kind: string) => `${registration.replace
 function submit(): void {
   void run(async () => {
     const parsed = TrainingPlanSchema.safeParse(JSON.parse(props.review.planText.value))
-    if (!parsed.success) throw new Error(t('fpx.train.cannotSubmit'))
+    if (!parsed.success) throw new Refusal(() => t('fpx.train.cannotSubmit'))
     const file = await training.submit(parsed.data)
     downloadTrainingFile(file, fileName(file.plan.aircraft.registration, 'submission'))
-    notice.value = { kind: 'info', text: t('fpx.train.submitted') }
+    notice.value = { kind: 'info', text: () => t('fpx.train.submitted') }
   })
 }
 
 function decide(kind: 'approved' | 'returned'): void {
   void run(async () => {
-    if (kind === 'returned' && !comment.value.trim()) throw new Error(t('fpx.train.needComment'))
+    if (kind === 'returned' && !comment.value.trim()) throw new Refusal(() => t('fpx.train.needComment'))
     const file = await training.decide(props.plan!.aircraft.registration, kind, comment.value, props.warnings)
     comment.value = ''
     saveDecision(file)
-    notice.value = { kind: 'info', text: t('fpx.train.decided') }
+    notice.value = { kind: 'info', text: () => t('fpx.train.decided') }
   })
 }
 function saveDecision(file: DecisionFile): void {
@@ -86,19 +93,19 @@ async function readFile(event: Event, open: (text: string) => unknown): Promise<
 
 async function openSubmission(text: string): Promise<void> {
   const parsed = parseSubmissionFile(text)
-  if (!parsed.ok) throw new Error(t('fpx.train.nothingOpened', { error: parsed.error }))
+  if (!parsed.ok) throw new Refusal(() => t('fpx.train.nothingOpened', { error: coreMessageText(parsed.error) }))
   const file: SubmissionFile = parsed.file
   const refusal = await props.applyPlan(file.plan)
-  if (refusal) throw new Error(refusal)
+  if (refusal) throw new Refusal(refusal)
   await training.receive(file)
-  notice.value = { kind: 'info', text: t('fpx.train.opened', { student: file.student }) }
+  notice.value = { kind: 'info', text: () => t('fpx.train.opened', { student: file.student }) }
 }
 
 async function openDecision(text: string): Promise<void> {
   const parsed = parseDecisionFile(text)
-  if (!parsed.ok) throw new Error(t('fpx.train.nothingRecorded', { error: parsed.error }))
+  if (!parsed.ok) throw new Refusal(() => t('fpx.train.nothingRecorded', { error: coreMessageText(parsed.error) }))
   await training.receiveDecision(parsed.file)
-  notice.value = { kind: 'info', text: t('fpx.train.recorded') }
+  notice.value = { kind: 'info', text: () => t('fpx.train.recorded') }
 }
 
 const audit = computed(() => training.data.audit
@@ -178,8 +185,8 @@ const eventLabel = (event: 'submitted' | 'received' | 'approved' | 'returned') =
       </template>
     </template>
 
-    <p v-if="notice ?? training.error" class="training__notice" :data-kind="notice?.kind ?? 'error'" role="status" data-testid="training-notice">
-      {{ notice?.text ?? training.error }}
+    <p v-if="noticeText" class="training__notice" :data-kind="notice?.kind ?? 'error'" role="status" data-testid="training-notice">
+      {{ noticeText }}
     </p>
 
     <details v-if="audit.length" data-testid="training-audit">

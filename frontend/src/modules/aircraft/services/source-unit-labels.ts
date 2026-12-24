@@ -7,15 +7,13 @@
 import { parseSourceUnit } from '@/core/logic/unit-normalization'
 import type { ArmUnit, MassUnit } from '@/core/domain/units'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
+import { translate } from '@/shared/i18n/translate'
 
 export interface SourceUnitLabels {
   mass: MassUnit
   arm: ArmUnit
   moment: string
 }
-
-/** Empty or absent source unit: state it as missing instead of guessing. */
-export const MISSING_UNIT = 'unit missing'
 
 export function sourceUnitLabels(sourceUnit: string | undefined): SourceUnitLabels | null {
   if (!sourceUnit || sourceUnit.trim() === '') return null
@@ -25,9 +23,9 @@ export function sourceUnitLabels(sourceUnit: string | undefined): SourceUnitLabe
   return { mass: massUnit, arm: armUnit, moment: `${massUnit}·${armUnit}` }
 }
 
-/** "(lb·in)" or "(unit missing)". */
+/** "(lb·in)" or "(unit missing)": an absent unit is stated, never guessed. */
 export function unitSuffix(unit: string | undefined): string {
-  return ` (${unit ?? MISSING_UNIT})`
+  return ` (${unit ?? translate('wiz.unitMissing')})`
 }
 
 /** Units a stored source unit declares; a bare mass unit means arm m. Unsupported text is null. */

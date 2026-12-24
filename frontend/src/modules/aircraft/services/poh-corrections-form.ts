@@ -1,13 +1,10 @@
 import { POH_SURFACE_CONDITIONS, type AircraftProfilePerformanceCorrections, type AircraftProfilePhaseCorrections } from '@/core/adapters/aircraft.schema'
-import { SURFACE_CONDITIONS } from '@/core/logic/manual-runway'
+import { translate } from '@/shared/i18n/translate'
 
 /** Form mapping for the "POH corrections" step; the evaluation itself lives in P1. */
 
 export type PohPhaseKey = 'takeoff' | 'landing'
-export const POH_PHASES: readonly { key: PohPhaseKey; label: string }[] = [
-  { key: 'takeoff', label: 'Take-off' },
-  { key: 'landing', label: 'Landing' },
-]
+export const POH_PHASES: readonly { key: PohPhaseKey }[] = [{ key: 'takeoff' }, { key: 'landing' }]
 
 export type PohRuleKey = 'headwind' | 'tailwind' | 'uphill' | 'downhill' | `surface:${(typeof POH_SURFACE_CONDITIONS)[number]}`
 export type PohRuleRow = {
@@ -15,28 +12,6 @@ export type PohRuleRow = {
   perUnits: number
   appliesTo: 'ground-roll' | 'total' | 'all'
   reference: string
-}
-
-const SURFACE_LABELS: Record<string, string> = {}
-for (const group of [SURFACE_CONDITIONS.paved, SURFACE_CONDITIONS.grass, SURFACE_CONDITIONS.unpaved]) {
-  for (const option of group) SURFACE_LABELS[option.value] ??= option.label
-}
-const PAVED_PREFIX: Record<string, string> = { dry: 'Paved', wet: 'Paved', 'standing-water': 'Paved', slush: 'Paved', snow: 'Paved', ice: 'Paved' }
-const UNPAVED_ONLY = new Set(['wet-unpaved', 'wet-soft-ground'])
-
-export function surfaceLabel(condition: string): string {
-  const base = SURFACE_LABELS[condition] ?? condition
-  if (PAVED_PREFIX[condition]) return `Paved: ${base}`
-  if (UNPAVED_ONLY.has(condition)) return `Unpaved: ${base}`
-  return `Grass: ${base}`
-}
-
-export function ruleLabel(key: PohRuleKey): string {
-  if (key === 'headwind') return 'Headwind'
-  if (key === 'tailwind') return 'Tailwind'
-  if (key === 'uphill') return 'Uphill slope'
-  if (key === 'downhill') return 'Downhill slope'
-  return surfaceLabel(key.slice('surface:'.length))
 }
 
 /** Unit the per-units field counts: knots of wind, percent of slope; a surface step has none. */
@@ -102,6 +77,6 @@ export function withPhase(
 
 export function pohCorrectionsSummary(corrections: AircraftProfilePerformanceCorrections | undefined): string {
   const count = POH_PHASES.reduce((sum, { key }) => sum + entered(corrections?.[key]).length, 0)
-  if (count === 0) return 'Not entered'
-  return count === 1 ? '1 correction' : `${count} corrections`
+  if (count === 0) return translate('tbl.status.notEntered')
+  return count === 1 ? translate('svc.poh.one') : translate('svc.poh.many', { count })
 }

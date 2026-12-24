@@ -4,6 +4,7 @@ import { getSyncApiUrl } from '@/shared/sync/sync-config'
 import { createLogger } from '@/shared/utils/logger'
 import { beginSignIn, completeSignIn, OidcError, refreshTokens, type TokenSet } from './oidc-client'
 import { getOidcConfig } from './oidc-config'
+import { LocalizedError } from '@/shared/i18n/localized'
 
 const logger = createLogger('Auth')
 
@@ -66,7 +67,7 @@ export const useAuthStore = defineStore('auth', () => {
       headers: { authorization: `Bearer ${tokens.accessToken}` },
     })
     if (res.status === 401) return clear('expired')
-    if (!res.ok) throw new Error(`account request failed: ${res.status}`)
+    if (!res.ok) throw new LocalizedError('svc.auth.accountFailed', { status: res.status })
     account.value = (await res.json()) as AuthAccount
   }
 
@@ -107,7 +108,7 @@ export const useAuthStore = defineStore('auth', () => {
    */
   async function apiCall(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; data: unknown }> {
     const api = getSyncApiUrl()
-    if (!api || !tokens) throw new Error('not signed in')
+    if (!api || !tokens) throw new LocalizedError('svc.auth.notSignedIn')
     const res = await fetch(`${api}${path}`, {
       method,
       credentials: 'omit',
@@ -119,7 +120,7 @@ export const useAuthStore = defineStore('auth', () => {
     })
     if (res.status === 401) {
       clear('expired')
-      throw new Error('sign-in expired')
+      throw new LocalizedError('svc.auth.expired')
     }
     const data: unknown = res.status === 204 ? null : await res.json().catch(() => null)
     return { status: res.status, data }
@@ -128,7 +129,7 @@ export const useAuthStore = defineStore('auth', () => {
   /** Authenticated read; any non-2xx answer rejects. */
   async function apiGet<T>(path: string): Promise<T> {
     const { status, data } = await apiCall('GET', path)
-    if (status < 200 || status >= 300) throw new Error(`request failed: ${status}`)
+    if (status < 200 || status >= 300) throw new LocalizedError('svc.auth.requestFailed', { status })
     return data as T
   }
 
@@ -140,7 +141,7 @@ export const useAuthStore = defineStore('auth', () => {
   /** Same session rules as {@link apiGet}; the body is sent as JSON and any non-2xx answer rejects. */
   async function apiPost<T>(path: string, body: unknown): Promise<T> {
     const { status, data } = await apiCall('POST', path, body)
-    if (status < 200 || status >= 300) throw new Error(`request failed: ${status}`)
+    if (status < 200 || status >= 300) throw new LocalizedError('svc.auth.requestFailed', { status })
     return data as T
   }
 

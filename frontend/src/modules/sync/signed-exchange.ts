@@ -6,6 +6,9 @@
  */
 
 import { canonicalJson } from '@/core/logic/training-review'
+import { LocalizedError } from '@/shared/i18n/localized'
+import { textOf } from '@/shared/i18n/localized'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 
 const ALG = 'Ed25519'
 
@@ -35,9 +38,11 @@ export interface TrustedSigningKey {
 
 export type SignatureCheck =
   | { readonly status: 'unsigned' }
-  | { readonly status: 'invalid'; readonly reason: string }
+  | { readonly status: 'invalid'; readonly reason: string; reasonKey: MessageKey }
   | { readonly status: 'untrusted'; readonly keyId: string }
   | { readonly status: 'trusted'; readonly signer: string; readonly organization: string; readonly keyId: string }
+
+const invalid = (reasonKey: MessageKey) => ({ status: 'invalid' as const, reason: textOf({ key: reasonKey }, 'en'), reasonKey })
 
 const encoder = new TextEncoder()
 
@@ -93,7 +98,7 @@ export async function signExchange<T extends { format: string; version: number; 
   now: Date = new Date(),
 ): Promise<T & { signature: ExchangeSignature }> {
   const keyId = await keyIdOf(publicKey)
-  if (!keyId) throw new Error('invalid signing key')
+  if (!keyId) throw new LocalizedError('svc.sign.invalidKey')
   const manifest: SignedManifest = {
     format: envelope.format,
     version: envelope.version,
@@ -127,29 +132,29 @@ export async function checkExchangeSignature(doc: unknown, trusted: readonly Tru
   if (!('signature' in envelope) || envelope.signature === undefined) return { status: 'unsigned' }
   const sig = envelope.signature as Record<string, unknown> | null
   if (sig === null || typeof sig !== 'object' || sig.alg !== ALG || typeof sig.value !== 'string' || !isManifest(sig.manifest)) {
-    return { status: 'invalid', reason: 'signature block is malformed' }
+    return invalid('svc.sig.malformed')
   }
   const manifest = sig.manifest
   if (manifest.format !== envelope.format || manifest.version !== envelope.version) {
-    return { status: 'invalid', reason: 'signature does not match the file format' }
+    return invalid('svc.sig.format')
   }
   const digest = await sha256Hex(encoder.encode(canonicalJson(envelope.profile)))
-  if (digest !== manifest.profileSha256) return { status: 'invalid', reason: 'profile was changed after signing' }
+  if (digest !== manifest.profileSha256) return invalid('svc.sig.changed')
   const key = trusted.find((k) => k.keyId === manifest.keyId)
   if (!key) return { status: 'untrusted', keyId: manifest.keyId }
   // Never trust the id the server or file asserts: it must be the hash of the key actually used.
   if ((await keyIdOf(key.publicKey)) !== key.keyId) return { status: 'untrusted', keyId: manifest.keyId }
   const signature = fromBase64Url(sig.value)
   const raw = fromBase64Url(key.publicKey)
-  if (!signature || !raw) return { status: 'invalid', reason: 'signature is not valid base64url' }
+  if (!signature || !raw) return invalid('svc.sig.encoding')
   let ok: boolean
   try {
     const publicKey = await crypto.subtle.importKey('raw', raw, ALG, false, ['verify'])
     ok = await crypto.subtle.verify(ALG, publicKey, signature, encoder.encode(canonicalJson(manifest)))
   } catch {
-    return { status: 'invalid', reason: 'this browser cannot verify Ed25519 signatures' }
+    return invalid('svc.sig.unsupported')
   }
   return ok
     ? { status: 'trusted', signer: key.signer, organization: key.organization, keyId: key.keyId }
-    : { status: 'invalid', reason: 'signature does not verify' }
+    : invalid('svc.sig.mismatch')
 }

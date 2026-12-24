@@ -306,6 +306,8 @@ import { validPassengerProfile } from '../services/passenger-profile.validator'
 import { hasSourceUnitValues, sourceUnitLabels } from '../services/source-unit-labels'
 import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
+import { useWorded } from '@/shared/i18n/worded'
+import { fleetErrorText } from '../services/fleet-error-text'
 
 const { t, n } = useI18n()
 const router = useRouter()
@@ -338,7 +340,7 @@ type WizardStep = { id: StepId; label: MessageKey }
 
 const currentStep = ref(0)
 const isSaving = ref(false)
-const saveError = ref<string | null>(null)
+const [saveError, saySaveError] = useWorded()
 
 // ─── Draft state ────────────────────────────────────────────────────────────
 
@@ -752,7 +754,7 @@ function onPostSaveDismiss(): void {
  */
 async function persistProfile(): Promise<AircraftProfile | null> {
   if (!canSave.value) return null
-  saveError.value = null
+  saySaveError(null)
   isSaving.value = true
 
   try {
@@ -811,7 +813,7 @@ async function persistProfile(): Promise<AircraftProfile | null> {
 
     return created
   } catch (err) {
-    saveError.value = err instanceof Error ? err.message : t('wiz.saveFailed')
+    saySaveError(() => err instanceof Error ? fleetErrorText(err) : t('wiz.saveFailed'))
     return null
   } finally {
     isSaving.value = false

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, shallowRef } from 'vue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { useI18n } from '@/shared/i18n/translate'
 import type { MessageKey } from '@/shared/i18n/catalogue'
@@ -18,6 +18,8 @@ import {
 } from '@/modules/sync/share.service'
 import { useFleetStore } from '../stores/fleet.store'
 import { importProfileFromJson } from '../services/profile.import'
+import { errorText } from '@/shared/i18n/localized'
+import { useWorded } from '@/shared/i18n/worded'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -30,16 +32,16 @@ const selectedId = ref('')
 const ttlDays = ref(SHARE_TTL_DEFAULT_DAYS)
 const preview = ref<AircraftProfile | null>(null)
 const published = ref<PublishedShare | null>(null)
-const publishError = ref('')
+const [publishError, sayPublishError] = useWorded()
 const busy = ref(false)
 const copied = ref(false)
 
 const codeInput = ref('')
-const importMessage = ref<{ kind: 'ok' | 'error'; text: string } | null>(null)
+const importMessage = shallowRef<{ kind: 'ok' | 'error'; text: () => string } | null>(null)
 const importing = ref(false)
 
 const shares = ref<ShareSummary[]>([])
-const sharesError = ref('')
+const [sharesError, saySharesError] = useWorded()
 
 const selected = computed(() => fleet.profiles.find((p) => p.id === selectedId.value) ?? null)
 const previewJson = computed(() => (preview.value ? JSON.stringify(preview.value, null, 2) : ''))
@@ -62,24 +64,24 @@ const message = (err: unknown): string => (err instanceof ShareError ? shareErro
 watch([selectedId, ttlDays], () => {
   preview.value = null
   published.value = null
-  publishError.value = ''
+  sayPublishError(null)
   copied.value = false
 })
 
 async function refreshShares(): Promise<void> {
-  sharesError.value = ''
+  saySharesError(null)
   try {
     shares.value = await listShares()
   } catch (err) {
     shares.value = []
-    sharesError.value = message(err)
+    saySharesError(() => message(err))
   }
 }
 
 watch(signedIn, (yes) => (yes ? void refreshShares() : (shares.value = [])), { immediate: true })
 
 function onPreview(): void {
-  publishError.value = ''
+  sayPublishError(null)
   if (selected.value) preview.value = previewSharePayload(selected.value)
 }
 
@@ -87,13 +89,13 @@ async function onPublish(): Promise<void> {
   // Only the previewed payload is published: the server applies the same minimisation.
   if (!selected.value || !preview.value || busy.value) return
   busy.value = true
-  publishError.value = ''
+  sayPublishError(null)
   try {
     published.value = await publishShare(selected.value, ttlDays.value)
     preview.value = null
     await refreshShares()
   } catch (err) {
-    publishError.value = message(err)
+    sayPublishError(() => message(err))
   } finally {
     busy.value = false
   }
@@ -110,12 +112,12 @@ async function onCopy(): Promise<void> {
 }
 
 async function onRevoke(share: ShareSummary): Promise<void> {
-  sharesError.value = ''
+  saySharesError(null)
   try {
     await revokeShare(share.id)
     await refreshShares()
   } catch (err) {
-    sharesError.value = message(err)
+    saySharesError(() => message(err))
   }
 }
 
@@ -130,12 +132,12 @@ async function onImport(): Promise<void> {
     codeInput.value = ''
     importMessage.value = {
       kind: 'ok',
-      text: t('fleet.share.imported', { reg: created.registration }),
+      text: () => t('fleet.share.imported', { reg: created.registration }),
     }
   } catch (err) {
     importMessage.value = {
       kind: 'error',
-      text: err instanceof ShareError ? shareErrorText(err) : t('fleet.share.importFailed') + (err instanceof Error ? ` ${err.message}` : ''),
+      text: () => err instanceof ShareError ? shareErrorText(err) : t('fleet.share.importFailed') + (err instanceof Error ? ` ${errorText(err, 'fleet.share.err.generic')}` : ''),
     }
   } finally {
     importing.value = false
@@ -224,7 +226,7 @@ async function onImport(): Promise<void> {
           :class="{ share__error: importMessage.kind === 'error' }"
           data-testid="share-import-result"
         >
-          {{ importMessage.text }}
+          {{ importMessage.text() }}
         </p>
       </div>
 

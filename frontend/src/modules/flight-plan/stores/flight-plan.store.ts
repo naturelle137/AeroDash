@@ -6,6 +6,7 @@ import { useAlternateWeatherStore, useDestinationWeatherStore, useWeatherInputsS
 import { loadFlightPlan, saveFlightPlan, type AerodromeRefValue, type LegConditions, type StoredFlightPlan } from '../services/flight-plan.repository'
 import { libraryKey } from '../services/aerodrome-summary'
 import { translate } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 
 export type Leg = 'departure' | 'destination' | 'alternate'
 
@@ -42,10 +43,10 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
   const alternateFuel = ref('')
   const alternateFuelUnit = ref<StoredFlightPlan['alternateFuelUnit']>(null)
   const carried = ref<StoredFlightPlan['carried']>(undefined)
-  const repositoryNotice = ref<string | null>(null)
+  const repositoryNotice = ref<MessageKey | null>(null)
   const saveFailed = ref(false)
   /** The repository's message, or the localised save failure; re-read when the language changes. */
-  const storageNotice = computed<string | null>(() => saveFailed.value ? translate('fpx.flight.saveFailed') : repositoryNotice.value)
+  const storageNotice = computed<string | null>(() => saveFailed.value ? translate('fpx.flight.saveFailed') : repositoryNotice.value ? translate(repositoryNotice.value) : null)
   const loaded = ref(false)
 
   function load(): void {

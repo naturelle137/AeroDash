@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { WIND_REFERENCES } from '@/core/logic/wind-components'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 
 export const FLIGHT_PLAN_KEY = 'aerodash.flight-plan.v1'
 
@@ -45,7 +46,7 @@ export function emptyFlightPlan(): StoredFlightPlan {
   return { version: 1, dateTime: '', local: true, destination: null, alternate: null, alternateMinutes: '', alternateFuel: '', alternateFuelUnit: null, destinationConditions: structuredClone(EMPTY_CONDITIONS), alternateConditions: structuredClone(EMPTY_CONDITIONS) }
 }
 
-export type FlightPlanLoad = { status: 'empty' | 'loaded'; plan: StoredFlightPlan } | { status: 'error'; plan: StoredFlightPlan; message: string }
+export type FlightPlanLoad = { status: 'empty' | 'loaded'; plan: StoredFlightPlan } | { status: 'error'; plan: StoredFlightPlan; message: MessageKey }
 
 export function loadFlightPlan(): FlightPlanLoad {
   try {
@@ -53,9 +54,9 @@ export function loadFlightPlan(): FlightPlanLoad {
     if (raw === null) return { status: 'empty', plan: emptyFlightPlan() }
     const parsed = FlightPlanSchema.safeParse(JSON.parse(raw))
     if (parsed.success) return { status: 'loaded', plan: parsed.data }
-    return { status: 'error', plan: emptyFlightPlan(), message: 'The stored flight plan was not readable and is ignored; the flight is treated as local.' }
+    return { status: 'error', plan: emptyFlightPlan(), message: 'svc.plan.unreadableFormat' }
   } catch {
-    return { status: 'error', plan: emptyFlightPlan(), message: 'The stored flight plan could not be read and is ignored; the flight is treated as local.' }
+    return { status: 'error', plan: emptyFlightPlan(), message: 'svc.plan.unreadable' }
   }
 }
 

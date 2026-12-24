@@ -81,7 +81,7 @@
         <p class="hint">{{ t('tbl.paste.hint') }}</p>
         <textarea rows="5" :aria-label="t('tbl.climb.pasteAria', { n: mi + 1 })" v-model="pasteText[mi]" />
         <button type="button" class="btn-small" @click="applyPaste(mi)">{{ t('tbl.paste.apply') }}</button>
-        <p v-if="pasteError[mi]" class="field-error" role="alert">{{ pasteError[mi] }}</p>
+        <p v-if="pasteError[mi]" class="field-error" role="alert">{{ textOf(pasteError[mi]!) }}</p>
       </details>
     </section>
 
@@ -149,6 +149,7 @@ import {
 import { parsePastedGrid, type PerformanceUnits } from '../services/performance-table-entry'
 import { useI18n } from '@/shared/i18n/translate'
 import type { MessageKey } from '@/shared/i18n/catalogue'
+import { textOf, type Localized } from '@/shared/i18n/localized'
 
 const props = defineProps<{ modelValue: ClimbDraft; startOpen?: boolean }>()
 const emit = defineEmits<{ (e: 'update:modelValue', value: ClimbDraft): void }>()
@@ -161,7 +162,7 @@ const evaluation = computed(() => evaluateClimbDraft(props.modelValue))
 // Opened once for stored data or when the decision view links here; afterwards the pilot controls it.
 const open = ref(props.startOpen === true || !isClimbDraftEmpty(props.modelValue) || props.modelValue.speed.value !== '')
 const pasteText = reactive<Record<number, string>>({})
-const pasteError = reactive<Record<number, string>>({})
+const pasteError = reactive<Record<number, Localized | undefined>>({})
 
 const axes = computed(() => {
   const u = props.modelValue.units
@@ -220,7 +221,7 @@ function applyPaste(mi: number): void {
   if (!parsed.ok) { pasteError[mi] = parsed.error; return }
   const applied = applyClimbPaste(props.modelValue, mi, parsed)
   if (!applied.ok) { pasteError[mi] = applied.error; return }
-  pasteError[mi] = ''
+  delete pasteError[mi]
   pasteText[mi] = ''
   commit(applied.draft)
 }

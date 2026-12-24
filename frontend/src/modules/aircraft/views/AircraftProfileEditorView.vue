@@ -239,6 +239,7 @@ import { hasSourceUnitValues } from '../services/source-unit-labels'
 import { useUtcClock } from '@/shared/composables/useUtcClock'
 import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
+import { useWorded } from '@/shared/i18n/worded'
 
 
 const { t, n } = useI18n()
@@ -251,7 +252,7 @@ const now = useUtcClock()
 const profileId = computed(() => String(route.params.id ?? ''))
 
 const loadError = ref<string | null>(null)
-const saveError = ref<string | null>(null)
+const [saveError, saySaveError] = useWorded()
 const registrationError = ref<string>('')
 const isSaving = ref(false)
 
@@ -633,7 +634,7 @@ function onCancel(): void {
 
 async function onSave(): Promise<void> {
   if (!source.value || !draft.value) return
-  saveError.value = null
+  saySaveError(null)
   isSaving.value = true
   try {
     const changes: Partial<AircraftProfile> = { ...draft.value }
@@ -686,7 +687,7 @@ async function onSave(): Promise<void> {
     allowLeave.value = true
     router.push({ name: 'fleet' })
   } catch (err) {
-    saveError.value = err instanceof Error ? fleetErrorText(err) : t('fleet.edit.saveFailed')
+    saySaveError(() => err instanceof Error ? fleetErrorText(err) : t('fleet.edit.saveFailed'))
   } finally {
     isSaving.value = false
   }
