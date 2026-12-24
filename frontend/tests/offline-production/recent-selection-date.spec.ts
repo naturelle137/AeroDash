@@ -36,7 +36,7 @@ test('checks dates before restoring a recent declaration offline', async ({ page
   const savePath = info.outputPath('save-date-check.png')
   await page.screenshot({ path: savePath, animations: 'disabled' })
   await info.attach('save-date-check', { path: savePath, contentType: 'image/png' })
-  await runway.getByRole('region', { name: 'Recently used airports' }).scrollIntoViewIfNeeded()
+  await runway.getByRole('region', { name: 'Aerodrome library' }).scrollIntoViewIfNeeded()
   const path = info.outputPath('recent-selection.png')
   await page.screenshot({ path, animations: 'disabled' })
   await info.attach('recent-selection', { path, contentType: 'image/png' })
