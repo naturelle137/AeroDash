@@ -93,7 +93,7 @@ for (const lang of ['en', 'de'] as const) {
 
     await measure(PREFIXES.slice(0, 2))
     const alternate = page.locator('#flight-alternate')
-    await alternate.selectOption((await alternate.locator('option').filter({ hasText: 'EDXC' }).getAttribute('value'))!)
+    await alternate.selectOption((await alternate.locator('option').filter({ hasText: /EDXC \S+ 12/ }).getAttribute('value'))!)
     await measure(PREFIXES)
     // Every heading keeps its help on the heading row.
     for (const legend of await page.locator('.weather-panel legend').all()) {
