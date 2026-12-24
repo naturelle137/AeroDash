@@ -36,7 +36,7 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
   <div class="fuel-planner">
 
     <p v-if="fuel.ok" data-testid="fuel-summary">
-      <span data-testid="usable-fuel">{{ t('fuel.row.usableFuel') }} <InfoPopover term="usableFuel" /> {{ dec(formatFuelConservativeNonZero(fuel.usableFuelKg)) }} kg{{ dec(volumeText(fuel.usableFuelKg, 'down')) }} · {{ t('fuel.unusableExcluded', { value: dec(formatMassConservativeNonZero(fuel.excludedUnusableKg)) }) }}</span>
+      <span data-testid="usable-fuel">{{ t('fuel.row.usableFuel') }} <InfoPopover term="usableFuel" /> {{ dec(formatFuelConservativeNonZero(fuel.usableFuelKg)) }} kg{{ dec(volumeText(fuel.usableFuelKg, 'down')) }} · {{ t('fuel.unusableExcluded', { value: dec(formatMassConservativeNonZero(fuel.excludedUnusableKg)) }) }}<template v-if="store.stations.some(s => s.estimated)"> · <strong data-testid="usable-fuel-estimated">{{ t('mbp.estimate.mark') }}</strong></template></span>
       <span v-if="method && density?.ok" data-testid="fuel-density-used"> · {{ dec(String(density.densityKgPerL)) }} {{ "kg/L" }} {{ density.fuelType }}</span>
     </p>
     <p v-else role="status">{{ fuelText(fuel.reason) }}</p>

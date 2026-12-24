@@ -4,7 +4,7 @@ import { WIND_REFERENCES } from '@/core/logic/wind-components'
 export const FLIGHT_PLAN_KEY = 'aerodash.flight-plan.v1'
 
 const text = z.string().max(64)
-const AerodromeRef = z.object({ aerodrome: text, designator: text }).strict()
+export const AerodromeRef = z.object({ aerodrome: text, designator: text }).strict()
 const Conditions = z.object({
   temperature: text,
   temperatureUnit: z.enum(['°C', '°F']),
@@ -14,7 +14,7 @@ const Conditions = z.object({
   qnh: z.object({ qnh: text, qnhUnit: text }).strict(),
 }).strict()
 
-const FlightPlanSchema = z.object({
+export const FlightPlanSchema = z.object({
   version: z.literal(1),
   dateTime: z.string().max(32),
   local: z.boolean(),
@@ -26,6 +26,8 @@ const FlightPlanSchema = z.object({
   alternateFuelUnit: z.enum(['kg', 'lb', 'L', 'USG']).nullable().default(null),
   destinationConditions: Conditions,
   alternateConditions: Conditions,
+  /** Conditions taken over from the outbound flight and the time that flight was planned for ('' when none was entered). */
+  carried: z.object({ enteredFor: z.string().max(32), departure: Conditions, alternate: Conditions.nullable() }).strict().optional(),
 }).strict()
 
 export type AerodromeRefValue = z.infer<typeof AerodromeRef>

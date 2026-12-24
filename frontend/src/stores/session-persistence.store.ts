@@ -123,6 +123,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
         touched: s.touched,
         verified: s.verified,
         ...(s.imported ? { imported: true } : {}),
+        ...(s.estimated ? { estimated: true } : {}),
       })),
       savedAt: new Date().toISOString(),
     }
@@ -419,7 +420,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
     // Re-profile if the station count grows (>20) or fields are added to the payload.
     watch(
       () => ({
-        stations: mbStore.stations.map((s) => ({ index: s.index, weight: s.weight, touched: s.touched, verified: s.verified, imported: s.imported })),
+        stations: mbStore.stations.map((s) => ({ index: s.index, weight: s.weight, touched: s.touched, verified: s.verified, imported: s.imported, estimated: s.estimated })),
         activeCategory: mbStore.activeCategory,
       }),
       () => {
