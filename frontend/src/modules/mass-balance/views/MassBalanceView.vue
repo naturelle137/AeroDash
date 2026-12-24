@@ -3241,11 +3241,20 @@ function onStartDemo(): void {
   }
 
   @container (min-width: 148px) {
-    .prep-bar .prep-sticky-stack { grid-auto-columns: calc((100% - 2 * var(--space-2)) / 3); }
+    .prep-bar .prep-sticky-stack:not(:lang(de)) { grid-auto-columns: calc((100% - 2 * var(--space-2)) / 3); }
   }
 
   @container (min-width: 200px) {
-    .prep-bar .prep-sticky-stack { grid-auto-columns: calc((100% - 3 * var(--space-2)) / 4); }
+    .prep-bar .prep-sticky-stack:not(:lang(de)) { grid-auto-columns: calc((100% - 3 * var(--space-2)) / 4); }
+  }
+
+  /* German step names ("Kraftstoff") need wider chips: at least 4rem each. */
+  @container (min-width: 208px) {
+    .prep-bar .prep-sticky-stack:lang(de) { grid-auto-columns: calc((100% - 2 * var(--space-2)) / 3); }
+  }
+
+  @container (min-width: 280px) {
+    .prep-bar .prep-sticky-stack:lang(de) { grid-auto-columns: calc((100% - 3 * var(--space-2)) / 4); }
   }
 
   .prep-bar .prep-sticky-strip {

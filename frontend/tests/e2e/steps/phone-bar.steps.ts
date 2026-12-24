@@ -60,6 +60,14 @@ Then('at every step the fixed chrome is at most {int} pixels high', async ({ pag
         .map(el => el.textContent?.trim())
     })
     expect(clipped, `clipped bar text at ${step}`).toEqual([])
+    // CI and phones render wider fonts than this machine may: a label that only just fits is clipped there.
+    const tight = await page.locator('.prep-bar .prep-sticky-strip__short-title').evaluateAll(titles => titles
+      .filter(el => {
+        const chip = el.closest('button')!.getBoundingClientRect().width
+        return chip > 0 && chip - el.scrollWidth < 12
+      })
+      .map(el => el.textContent?.trim()))
+    expect(tight, `step labels without spare width at ${step}`).toEqual([])
     const dir = process.env.PHONE_BAR_SHOTS
     if (dir && ['flight', 'fuel', 'summary'].includes(step)) await page.screenshot({ path: `${dir}/${language}-390-${step}.png` })
   })
@@ -72,7 +80,11 @@ Then('at every step one tap opens the Summary', async ({ page }) => {
     await expect.poll(() => page.locator('#prep-card-summary').evaluate(el => {
       const rect = el.getBoundingClientRect()
       const bar = document.querySelector('.prep-bar')!.getBoundingClientRect()
-      return rect.top >= 0 && rect.top < bar.top / 2
+      const from = window.scrollY
+      // The jump is animated: a later scroll of this test must not race its remaining frames.
+      return new Promise<boolean>(done => setTimeout(() => {
+        done(window.scrollY === from && rect.top >= 0 && rect.top < bar.top / 2)
+      }, 100))
     }), { message: `Summary from ${step}` }).toBe(true)
   })
 })
