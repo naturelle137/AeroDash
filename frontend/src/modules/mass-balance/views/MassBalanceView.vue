@@ -910,6 +910,8 @@ const decisionBlocks = computed(() => {
     profileId: step.aircraftId.value,
     electric: isElectric.value,
     result: store.lastResult,
+    // ERROR_CRITICAL is only reached with all mandatory fields filled; error notifications mean invalid input.
+    loadRejected: store.uiState === 'ERROR_CRITICAL' && !store.hasErrorNotification,
     takeoffSource: performanceContext.value.takeoff,
     landingSource: performanceContext.value.landing,
     tripArrival: fuelPlanning.tripArrivalPoint.value

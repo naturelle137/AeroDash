@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
+import { fillStation } from './flight-preparation.steps'
 
 const { When, Then } = createBdd()
 
@@ -50,8 +51,22 @@ Then('the {string} answer changed and shares the screen with the {string} input'
   expect(await page.locator('body').evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
 })
 
+When('the pilot loads {int} kg front, {int} kg rear, {int} kg and {int} kg baggage and {int} kg fuel',
+  async ({ page }, front: number, rear: number, first: number, second: number, fuel: number) => {
+    await fillStation(page, 'Front Seats', String(front))
+    await fillStation(page, 'Rear Seats', String(rear))
+    await fillStation(page, 'Baggage Area 1', String(first))
+    await fillStation(page, 'Baggage Area 2', String(second))
+    await fillStation(page, 'Fuel Tanks', String(fuel))
+  })
+
+Then('the {string} row {string} is {string} in the answer and the Summary', async ({ page }, block: string, id: string, state: string) => {
+  await expect(page.getByTestId(`answer-row-${block}-${id}`)).toHaveAttribute('data-state', state)
+  await expect(page.getByTestId('decision-view').getByTestId(`decision-row-${block}-${id}`)).toHaveAttribute('data-state', state)
+})
+
 Then('the step answers evidence is captured as {string} for {string}', async ({ page, $testInfo }, name: string, block: string) => {
-  if (block === 'runway') await answer(page, block).evaluate((el) => window.scrollBy({ top: el.getBoundingClientRect().top - 110, behavior: 'instant' }))
+  if (block !== 'fuel' && !name.startsWith('load-')) await answer(page, block).evaluate((el) => window.scrollBy({ top: el.getBoundingClientRect().top - 110, behavior: 'instant' }))
   const path = $testInfo.outputPath(`step-answer-${name}.png`)
   await page.screenshot({ path })
   await $testInfo.attach(`step-answer-${name}`, { path, contentType: 'image/png' })
