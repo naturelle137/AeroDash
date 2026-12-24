@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import { useI18n } from '@/shared/i18n/translate'
 import type { MessageKey } from '@/shared/i18n/catalogue'
 
@@ -9,8 +10,10 @@ defineProps<{
   /** Direction of the stored preparation that is not on screen. */
   holds: 'outbound' | 'return' | null
   status: MessageKey | null
+  /** Route of the stored preparation that planning would replace, while the pilot is asked. */
+  replaces: string | null
 }>()
-const emit = defineEmits<{ plan: []; switch: [] }>()
+const emit = defineEmits<{ plan: []; replace: []; keep: []; switch: [] }>()
 const { t } = useI18n()
 </script>
 
@@ -22,6 +25,14 @@ const { t } = useI18n()
       <button v-if="holds" type="button" data-testid="switch-direction" @click="emit('switch')">{{ t(holds === 'outbound' ? 'mbp.return.showOutbound' : 'mbp.return.showReturn') }}</button>
     </div>
     <p role="status" data-testid="return-status">{{ status ? t(status) : '' }}</p>
+    <ConfirmDialog
+      :open="replaces !== null"
+      :title="t('mbp.return.replaceTitle')"
+      :message="t('mbp.return.replaceMessage', { route: replaces ?? '' })"
+      :confirm-label="t('mbp.return.replaceConfirm')"
+      @confirm="emit('replace')"
+      @cancel="emit('keep')"
+    />
   </div>
 </template>
 

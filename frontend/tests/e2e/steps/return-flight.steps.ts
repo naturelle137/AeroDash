@@ -159,3 +159,19 @@ Then('the return flight evidence is captured as {string}', async ({ page, $testI
     await page.locator(selector).screenshot({ path: directory ? `${directory}/${name}-${suffix}.png` : $testInfo.outputPath(`${name}-${suffix}.png`) })
   }
 })
+
+When('the pilot asks to plan the return flight again', async ({ page }) => {
+  await page.getByTestId('plan-return').click()
+})
+
+Then('the pilot is asked before the stored preparation {string} is replaced', async ({ page }, route: string) => {
+  const dialog = page.getByRole('alertdialog', { name: msg('en', 'mbp.return.replaceTitle') })
+  await expect(dialog).toContainText(route)
+  const directory = process.env.RETURN_EVIDENCE_DIR
+  if (directory) await page.screenshot({ path: `${directory}/return-replace-${page.viewportSize()!.width}.png` })
+})
+
+When('the pilot keeps the stored preparation', async ({ page }) => {
+  await page.getByRole('button', { name: msg('en', 'ui.confirm.cancel'), exact: true }).click()
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+})

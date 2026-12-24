@@ -28,6 +28,9 @@ Feature: Plan the return flight in one step
     Then the flight runs from "TEST" to "DEST" with alternate "ALTN"
     And the tank holds "90" litres without an estimate mark
     When the pilot reloads the page
+    And the pilot asks to plan the return flight again
+    Then the pilot is asked before the stored preparation "DEST 05 → TEST 27" is replaced
+    When the pilot keeps the stored preparation
     And the pilot opens the return flight
     Then the load is kept and the tank holds the estimated "62.2" litres
 

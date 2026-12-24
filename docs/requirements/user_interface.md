@@ -543,3 +543,10 @@ When a return flight is planned, the Flight Preparation view shall set each tank
 When a return flight is planned, the Flight Preparation view shall keep the outbound preparation on the device and let the pilot switch between the two directions, also after a reload.
 
 **Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/return-flight.feature`, `frontend/src/modules/mass-balance/composables/use-return-flight.spec.ts`.
+
+### REQ-UI-091: Confirm replacing a stored preparation
+
+If planning a return flight would replace a stored preparation, then the Flight Preparation view shall ask the pilot to confirm before it changes either preparation.
+
+**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/return-flight.feature`, `frontend/src/modules/mass-balance/composables/use-return-flight.spec.ts`.
+

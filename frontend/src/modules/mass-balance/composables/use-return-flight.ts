@@ -7,7 +7,7 @@ import { loadReturnSlot, saveReturnSlot, type ReturnSlot } from '@/modules/fligh
 import { libraryKey } from '@/modules/flight-plan/services/aerodrome-summary'
 import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
-import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
+import { useDestinationWeatherStore, useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { emptyCorrectionInputs } from '@/modules/performance/services/corrected-distances'
 import { emptyObstacleInput } from '@/modules/performance/services/obstacle-constraint'
@@ -57,6 +57,9 @@ export function useReturnFlight(deps: ReturnFlightDeps) {
     if (runwayBusy()) return 'mbp.return.runwayEdit' as const
     return loads.value && !loads.value.ok && loads.value.reason === 'sequence' ? 'mbp.return.sequence' as const : null
   })
+  const asked = ref(false)
+  /** The stored preparation the pilot is being asked to give up for a new return flight, if any. */
+  const replacing = computed(() => asked.value && offered.value && !blocker.value ? slot.value : null)
   /** The stored direction of the loaded aircraft, if any. */
   const other = computed(() => !mb.isDemoActive && slot.value && slot.value.session.aircraftId === mb.aircraft?.id ? slot.value : null)
 
@@ -91,13 +94,23 @@ export function useReturnFlight(deps: ReturnFlightDeps) {
     deps.windInput.value.gustSpeed = wind.gustSpeed
   }
 
-  async function planReturn(): Promise<void> {
+  /** Planning stores the preparation on screen over the stored one, so that needs `replace`. */
+  async function planReturn(replace = false): Promise<void> {
     status.value = null
     const tankLoads = loads.value
     if (!offered.value || blocker.value || !tankLoads?.ok) return
+    asked.value = !!slot.value && !replace
+    if (asked.value) return
     const previous = slot.value
     const outbound = current('outbound')
     const entries = deps.collectEntries()
+    // Read before the swap empties the destination: retrieved values keep their source as departure values.
+    const arrivalWeather = useDestinationWeatherStore()
+    const temperatureSource = arrivalWeather.sourceOf('temperature')
+    const sources = {
+      ...(arrivalWeather.sourceOf('wind') ? { wind: { ...arrivalWeather.sources.wind! } } : {}),
+      ...(arrivalWeather.sourceOf('qnh') ? { qnh: { ...arrivalWeather.sources.qnh! } } : {}),
+    }
     // The outbound preparation is stored before anything is replaced.
     if (!store(outbound)) { status.value = 'mbp.return.failed'; return }
     if (!flightPlan.planReturn()) {
@@ -112,8 +125,8 @@ export function useReturnFlight(deps: ReturnFlightDeps) {
     // Temperature, pressure altitude, runway corrections and obstacle belong to the aerodrome left behind.
     deps.applyEntries({
       ...entries,
-      weather: { temperature: weather.temperature, temperatureUnit: weather.temperatureUnit },
-      weatherDetails: { wind: { ...weather.wind }, windReference: weather.windReference, qnh: { ...weather.qnh }, sources: {}, verified: {} },
+      weather: { temperature: weather.temperature, temperatureUnit: weather.temperatureUnit, ...(temperatureSource ? { source: temperatureSource } : {}) },
+      weatherDetails: { wind: { ...weather.wind }, windReference: weather.windReference, qnh: { ...weather.qnh }, sources, verified: {} },
       performance: {
         ...performance,
         temperature: '',
@@ -130,6 +143,7 @@ export function useReturnFlight(deps: ReturnFlightDeps) {
   /** Opens the stored direction and stores the one on screen in its place. */
   async function switchDirection(): Promise<void> {
     status.value = null
+    asked.value = false
     const target = other.value
     if (!target || runwayBusy()) { status.value = 'mbp.return.restoreFailed'; return }
     const runway = flightPlan.library.find((record) => libraryKey(record.runway) === libraryKey(target.departure))
@@ -156,8 +170,13 @@ export function useReturnFlight(deps: ReturnFlightDeps) {
     saveReturnSlot(null)
     slot.value = null
     status.value = null
+    asked.value = false
     return () => { if (previous) store(previous) }
   }
 
-  return { offered, blocker, other, status, planReturn, switchDirection, discard }
+  function keep(): void {
+    asked.value = false
+  }
+
+  return { offered, blocker, other, status, replacing, planReturn, keep, switchDirection, discard }
 }

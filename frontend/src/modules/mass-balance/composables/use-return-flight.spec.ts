@@ -6,6 +6,7 @@ import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.sto
 import { loadReturnSlot, RETURN_SLOT_KEY } from '@/modules/flight-plan/services/return-slot.repository'
 import { syntheticFuelContext } from '@/modules/fuel-endurance/services/synthetic-fuel.fixture'
 import type { FuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-planning'
+import { useDestinationWeatherStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { emptyCorrectionInputs, defaultSafetyFactors } from '@/modules/performance/services/corrected-distances'
 import { emptyObstacleInput } from '@/modules/performance/services/obstacle-constraint'
@@ -93,6 +94,50 @@ describe('return flight', () => {
     expect(flight.other.value).toBeNull()
     restore()
     expect(loadReturnSlot()?.holds).toBe('return')
+  })
+
+  it('asks before a second planning from the outbound replaces the stored return', async () => {
+    const { plan, mb, flight } = setup()
+    await flight.planReturn()
+    mb.updateStationWeight(0, 77)
+    await flight.switchDirection()
+    const stored = localStorage.getItem(RETURN_SLOT_KEY)
+    await flight.planReturn()
+    expect(flight.replacing.value).toMatchObject({ holds: 'return', session: { stations: [{ weight: 77 }] } })
+    expect(localStorage.getItem(RETURN_SLOT_KEY)).toBe(stored)
+    expect(plan.departure?.runway.aerodrome).toBe('TEST')
+    flight.keep()
+    expect(flight.replacing.value).toBeNull()
+    expect(localStorage.getItem(RETURN_SLOT_KEY)).toBe(stored)
+    await flight.planReturn()
+    await flight.planReturn(true)
+    expect(flight.replacing.value).toBeNull()
+    expect(plan.departure?.runway.aerodrome).toBe('DEST')
+    expect(loadReturnSlot()?.holds).toBe('outbound')
+  })
+
+  it('asks before planning from a changed return route replaces the stored outbound', async () => {
+    const { plan, flight } = setup()
+    await flight.planReturn()
+    plan.selectDestination(plan.library.find((record) => record.runway.aerodrome === 'DEST')!)
+    const stored = localStorage.getItem(RETURN_SLOT_KEY)
+    await flight.planReturn()
+    expect(flight.replacing.value).toMatchObject({ holds: 'outbound', departure: { aerodrome: 'TEST' } })
+    expect(localStorage.getItem(RETURN_SLOT_KEY)).toBe(stored)
+    expect(plan.departure?.runway.aerodrome).toBe('DEST')
+  })
+
+  it('keeps the source of retrieved destination weather as departure weather', async () => {
+    const { flight, applied } = setup()
+    const destination = useDestinationWeatherStore()
+    const values = { temperature: '14', qnh: '1009', wind: { direction: '240', speed: '8', unit: 'kt' as const } }
+    for (const field of ['temperature', 'qnh', 'wind'] as const) destination.copyRetrieved(field, values, 'METAR DEST (synthetic)')
+    await flight.planReturn()
+    const { weather, weatherDetails } = applied.mock.calls[0]![0]
+    expect(weather?.source).toBe('METAR DEST (synthetic)')
+    expect(weatherDetails?.sources.qnh?.source).toBe('METAR DEST (synthetic)')
+    expect(weatherDetails?.sources.wind?.source).toBe('METAR DEST (synthetic)')
+    expect(weatherDetails?.verified).toEqual({})
   })
 
   it('ignores an unreadable stored direction', () => {

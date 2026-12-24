@@ -1283,6 +1283,12 @@ const returnFlight = useReturnFlight({
   resetTransient: resetTransientEntries,
 })
 
+const replacedRoute = computed(() => {
+  const stored = returnFlight.replacing.value
+  if (!stored) return null
+  return [stored.departure, stored.plan.destination].flatMap((leg) => leg ? [`${leg.aerodrome} ${leg.designator}`] : []).join(' → ')
+})
+
 /** Clears the loaded aircraft's entries and returns the function that puts them back. */
 function startNewPreparation(): () => Promise<void> {
   const aircraftId = store.aircraft!.id
@@ -2179,7 +2185,10 @@ function onStartDemo(): void {
         :blocker="returnFlight.blocker.value"
         :holds="returnFlight.other.value?.holds ?? null"
         :status="returnFlight.status.value"
+        :replaces="replacedRoute"
         @plan="returnFlight.planReturn()"
+        @replace="returnFlight.planReturn(true)"
+        @keep="returnFlight.keep()"
         @switch="returnFlight.switchDirection()"
       />
     </section>
