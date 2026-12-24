@@ -6,6 +6,10 @@ import { saveRunwayInputs } from '../runway-save'
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
 const connectivity = (page: Page) => page.getByRole('banner').getByRole('status')
+// Flight Prep on phones scrolls the header away; its bar carries the offline state instead.
+const offlineInView = (page: Page) => page.viewportSize()!.width < 768 && new URL(page.url()).pathname === '/mass-balance'
+  ? page.getByTestId('prep-bar-offline')
+  : connectivity(page)
 const distances = (page: Page) => page.getByRole('region', { name: 'Base performance distances', exact: true })
 async function capture(page: Page, info: TestInfo, name: string) {
   const path = info.outputPath(`${name}.png`)
@@ -89,12 +93,12 @@ test('cached preparation reopens offline with persisted synthetic data and live 
 
   await context.setOffline(true)
   await expect(connectivity(page)).toHaveText('Browser offline')
-  await expect(connectivity(page)).toBeInViewport()
+  await expect(offlineInView(page)).toBeInViewport()
   const reopened = await page.reload()
   expect(reopened?.fromServiceWorker()).toBe(true)
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
   await expect(connectivity(page)).toHaveText('Browser offline')
-  await expect(connectivity(page)).toBeInViewport()
+  await expect(offlineInView(page)).toBeInViewport()
   const saved = page.getByRole('region', { name: 'Saved manual runway', exact: true })
   const dateCheck = page.getByRole('region', { name: 'Runway date check', exact: true })
   await expect(saved).toContainText('EDXX')
@@ -195,7 +199,7 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   expect((await page.goto('/fleet'))?.fromServiceWorker()).toBe(true)
   await expect(page.locator('.profile-item')).toContainText('D-TEST')
   await expect(connectivity(page)).toHaveText('Browser offline')
-  await expect(connectivity(page)).toBeInViewport()
+  await expect(offlineInView(page)).toBeInViewport()
   await capture(page, info, 'offline-fleet')
   expect((await page.goto('/mass-balance'))?.fromServiceWorker()).toBe(true)
   const picker = page.getByLabel('Select aircraft', { exact: true })
@@ -214,7 +218,7 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await pilot.fill('')
   await expect(page.getByText('WITHIN LIMITS', { exact: true })).toHaveCount(0)
   await expect(connectivity(page)).toHaveText('Browser offline')
-  await expect(connectivity(page)).toBeInViewport()
+  await expect(offlineInView(page)).toBeInViewport()
   await context.setOffline(false)
   await expect(connectivity(page)).toHaveText('Browser online')
   await capture(page, info, 'reconnected')

@@ -106,9 +106,8 @@ Then('the obstacle rows are accessible around mobile navigation', async ({ page,
     await target.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
     await expect.poll(async () => target.evaluate((el) => {
       const rect = el.getBoundingClientRect()
-      const stack = document.querySelector('.prep-sticky-stack')?.getBoundingClientRect()
-      const action = document.querySelector('.briefing-action')!.getBoundingClientRect()
-      return rect.top >= (stack?.bottom ?? 56) && rect.bottom <= action.top
+      const bar = document.querySelector('.prep-bar')!.getBoundingClientRect()
+      return rect.top >= 0 && rect.bottom <= bar.top
     })).toBe(true)
     await $testInfo.attach(`visible-${selector.replace(/\W/g, '-')}`, { body: await page.screenshot(), contentType: 'image/png' })
   }
