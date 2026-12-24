@@ -68,6 +68,33 @@ describe('opposite direction', () => {
     expect(store.recent[0]!.runway.tora.value).toBe(900)
   })
 
+  it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
+    ['ICAO indicator of another saved aerodrome', {}, { icao: 'TESU' }],
+    ['ICAO indicator of an unsaved aerodrome', {}, { icao: 'TESV' }],
+    ['airport name of a strip without ICAO', { noIcao: true, icao: '', airportName: 'Wiese' }, { airportName: 'Weide' }],
+    ['ICAO choice', { noIcao: true, icao: '', airportName: 'TEST' }, { noIcao: false, icao: 'TEST' }],
+  ])('refuses a changed %s and leaves the library as it was', (_name, own, changed) => {
+    const store = withDeparture()
+    Object.assign(store.draft, own)
+    expect(store.save()).toBe(true)
+    const origin = store.saved!.runway
+    expect(store.startEntry('destination')).toBe(true)
+    Object.assign(store.draft, {
+      icao: 'TESU', designator: '25', toraUnit: 'm', tora: '700', ldaUnit: 'm', lda: '600',
+      fieldElevation: '100', fieldElevationUnit: 'ft', surfaceType: 'paved', surfaceCondition: 'dry',
+    })
+    expect(store.saveEntry()).not.toBeNull()
+    const before = loadAerodromes()
+
+    expect(store.startOpposite(store.recent.find((record) => record.runway.aerodrome === origin.aerodrome && record.runway.designator === '07')!)).toBe(true)
+    Object.assign(store.draft, { tora: '850', lda: '750', ...changed })
+    expect(store.saveOpposite()).toBe(false)
+    expect(store.notice).toContain('same aerodrome')
+    expect(store.oppositeOf).not.toBeNull()
+    expect(loadAerodromes()).toEqual(before)
+    expect(store.saved?.runway).toEqual(origin)
+  })
+
   it('leaves everything unchanged when cancelled', () => {
     const store = withDeparture()
     store.startOpposite(store.recent[0]!)

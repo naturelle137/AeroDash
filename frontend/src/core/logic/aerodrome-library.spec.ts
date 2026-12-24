@@ -117,6 +117,16 @@ describe('saving a direction', () => {
     expect(saveDirection(saveDirection([], record(strip)), opposite(strip), record(strip).runway)).toHaveLength(1)
   })
 
+  it.each<[string, Partial<ManualRunway>, Partial<ManualRunway>]>([
+    ['ICAO indicator', {}, { aerodrome: 'EDXY', icao: 'EDXY' }],
+    ['airport name without ICAO', { aerodrome: 'Wiese', icao: undefined, airportName: 'Wiese' }, { aerodrome: 'Weide', icao: undefined, airportName: 'Weide' }],
+  ])('never renames the origin through an opposite direction with another %s', (_name, own, other) => {
+    const origin = record(own)
+    const library = saveDirection(saveDirection(saveDirection([], origin), record(other)), opposite(other), origin.runway)
+    expect(aerodromeRecords(library)).toContainEqual(origin)
+    expect(recoverAerodromes(serializeAerodromes(library))).not.toBeNull()
+  })
+
   it('carries changed aerodrome values to all directions and strip values to the opposite one', () => {
     const grass = record({ designator: '12', heading: 120, surface: { type: 'grass', condition: 'long-grass' }, source: 'Grass sheet' })
     let library = saveDirection(saveDirection(saveDirection([], record()), opposite(), base), grass)

@@ -540,6 +540,12 @@ When the pilot adds the opposite direction of a saved runway, the system shall p
 
 **Status:** Implemented. Tests: `frontend/src/modules/airport/stores/manual-runway.opposite.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/aerodrome-directions.feature`.
 
+### REQ-AP-163: Opposite direction identity
+
+If the ICAO indicator, or without one the airport name, of an opposite direction differs from its origin, then the system shall refuse to save it.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/aerodrome-library.spec.ts`, `frontend/src/modules/airport/stores/manual-runway.opposite.spec.ts`.
+
 ### REQ-AP-161: Library migration
 
 When the system reads separately saved runway directions, it shall group them into one aerodrome only if ICAO indicator, field elevation and magnetic variation are identical, without changing a stored value.

@@ -32,6 +32,11 @@ export function directionKey(runway: RunwayIdentity): string {
   return `${runway.aerodrome.toLowerCase()}|${runway.designator.toLowerCase()}`
 }
 
+/** ICAO indicator, or the airport name of a strip without one. */
+export function isSameAerodromeIdentity(a: Pick<ManualRunway, 'aerodrome' | 'icao'>, b: Pick<ManualRunway, 'aerodrome' | 'icao'>): boolean {
+  return a.aerodrome.toLowerCase() === b.aerodrome.toLowerCase() && a.icao === b.icao
+}
+
 /** `07L` to `25R`; null for a designator that does not name a direction in tens of degrees. */
 export function reciprocalDesignator(designator: string): string | null {
   const match = /^(0[1-9]|[12][0-9]|3[0-6])([LCR]?)$/i.exec(designator.trim())
@@ -162,9 +167,11 @@ export function applySharedChanges(target: ManualRunway, before: ManualRunway, a
 /**
  * Stores one direction. An existing direction is replaced; a new one joins the aerodrome of
  * `origin` (the direction it is the opposite of) or else one with identical ICAO, elevation
- * and variation. Changes against the replaced or origin values are carried to the siblings.
+ * and variation. An `origin` of another identity is ignored: joining it would rename its
+ * directions. Changes against the replaced or origin values are carried to the siblings.
  */
-export function saveDirection(aerodromes: readonly Aerodrome[], record: ManualRunwayRecord, origin?: ManualRunway): Aerodrome[] {
+export function saveDirection(aerodromes: readonly Aerodrome[], record: ManualRunwayRecord, from?: ManualRunway): Aerodrome[] {
+  const origin = from && isSameAerodromeIdentity(from, record.runway) ? from : undefined
   const existing = findDirection(aerodromes, record.runway)
   const key = aerodromeGroupKey(record.runway)
   const group = existing ? findAerodrome(aerodromes, record.runway)

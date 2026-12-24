@@ -51,6 +51,21 @@ When('the pilot saves the opposite direction with TORA {string}, LDA {string} an
   await expect(form.getByText('Opposite direction saved to the library')).toBeVisible()
 })
 
+When('the pilot tries to save it for aerodrome {string} with TORA {string}, LDA {string} and slope {string}', async ({ page }, icao: string, tora: string, lda: string, direction: string) => {
+  const form = page.getByRole('form', { name: 'Manual runway' })
+  await form.locator('#manual-runway-icao').fill(icao)
+  await form.locator('#manual-runway-tora').fill(tora)
+  await form.locator('#manual-runway-lda').fill(lda)
+  await form.locator('#manual-runway-slope-direction').selectOption(direction)
+  await form.getByRole('button', { name: 'Save opposite direction' }).click()
+})
+
+Then('the save is refused because the aerodrome differs', async ({ page }) => {
+  await expect(page.getByText('The opposite direction belongs to the same aerodrome.')).toBeInViewport()
+  await expect(page.getByTestId('opposite-entry')).toBeVisible()
+  await expect(page.locator('#flight-departure optgroup option')).toHaveCount(1)
+})
+
 Then('both runway directions of {string} can be selected for the departure', async ({ page }, icao: string) => {
   const options = page.locator(`#flight-departure optgroup[label^="${icao}"] option`)
   await expect(options).toHaveCount(2)
@@ -71,6 +86,6 @@ Then('the aerodrome evidence is captured as {string}', async ({ page }, name: st
     if (position === 'fixed' || position === 'sticky') element.style.position = 'static'
   }))
   // The opposite entry is shown from its heading to its distances; the result shows the selectors.
-  const target = name.startsWith('opposite-entry') ? page.getByRole('form', { name: 'Manual runway' }) : page.locator('#prep-card-flight .legs')
+  const target = name.startsWith('opposite-') ? page.getByRole('form', { name: 'Manual runway' }) : page.locator('#prep-card-flight .legs')
   await target.screenshot({ path: `${directory}/${name}.png`, animations: 'disabled' })
 })

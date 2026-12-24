@@ -30,6 +30,7 @@ import {
   findAerodrome,
   findDirection,
   isOppositeDirection,
+  isSameAerodromeIdentity,
   oppositeDraft,
   reciprocalDesignator,
   type Aerodrome,
@@ -409,6 +410,10 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     showErrors.value = true
     const result = validation.value
     if (result.status !== 'valid') return false
+    if (!isSameAerodromeIdentity(origin.runway, result.runway)) {
+      notice.value = 'The opposite direction belongs to the same aerodrome. Keep the ICAO indicator, or the airport name of a strip without one.'
+      return false
+    }
     if (findDirection(loadAerodromes() ?? [], result.runway)) {
       notice.value = 'This runway direction is already saved. Choose another designator.'
       return false

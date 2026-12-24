@@ -20,3 +20,16 @@ Feature: One aerodrome with both runway directions
       | width |
       | 1440  |
       | 390   |
+
+  Scenario Outline: Refuse an opposite direction for another aerodrome
+    Given the pilot works on a <width> pixel wide screen in Flight Preparation
+    And the pilot has saved runway "07" of aerodrome "TEST" with bearing "70", slope "1" "up" and elevation "500"
+    When the pilot adds the opposite direction
+    And the pilot tries to save it for aerodrome "TESU" with TORA "850", LDA "750" and slope "down"
+    Then the save is refused because the aerodrome differs
+    And the aerodrome evidence is captured as "opposite-refused-<width>"
+
+    Examples:
+      | width |
+      | 1440  |
+      | 390   |
