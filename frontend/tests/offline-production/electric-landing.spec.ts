@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { saveBriefingRunway } from '../fixtures/briefing-runway'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 

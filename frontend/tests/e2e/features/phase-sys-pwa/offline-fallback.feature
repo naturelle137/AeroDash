@@ -1,4 +1,4 @@
-@offline @sys @advanced-open
+@offline @sys @advanced-open @local-flight
 Feature: Departure preparation without connectivity
   Synthetic aircraft and runway values prove browser wiring, never aircraft or airport data.
 

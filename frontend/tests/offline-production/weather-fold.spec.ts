@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 test('forecast tools sit in the closed More tools area and temperature controls', async ({ page, context }, info) => {
   await page.goto('/mass-balance')

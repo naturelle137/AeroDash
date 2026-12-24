@@ -33,9 +33,7 @@ test('departure and destination: conditions are entered once per aerodrome', asy
 
   await flight.locator('#flight-departure').selectOption({ label: 'TEST runway 27' })
   await flight.locator('#flight-datetime').fill('2026-12-24T09:30')
-  // Without a destination the flight is local: the departure only.
-  await expect(flight.getByTestId('flight-leg-destination')).toHaveCount(0)
-  await flight.getByLabel('Local flight: destination is the departure aerodrome').uncheck()
+  await expect(flight.getByLabel('Local flight: destination is the departure aerodrome')).not.toBeChecked()
   await flight.locator('#flight-destination').selectOption({ label: 'ABCD runway 09' })
 
   await page.locator('#weather-qnh').fill('1013.25')
@@ -92,10 +90,30 @@ test('departure and destination: conditions are entered once per aerodrome', asy
   await expect(page.locator('#flight-departure')).toHaveValue('test|27')
 })
 
-test('without a destination the preparation is a local flight and keeps the saved runway', async ({ page }) => {
+test('a new preparation is a cross-country flight until local flight is chosen, and keeps that choice', async ({ page }) => {
   await page.goto('/mass-balance')
   await page.getByTestId('disclaimer-gate-accept').click()
   await expect(page.getByTestId('flight-library-empty')).toBeVisible()
+  await expect(page.locator('#flight-local')).not.toBeChecked()
+  await expect(page.locator('#flight-destination')).toBeVisible()
+
+  await saveRunway(page, 'TEST', '27', '100', '270')
+  await page.reload()
+  await expect(page.locator('#flight-local')).not.toBeChecked()
+
+  await page.locator('#flight-local').check()
+  await expect(page.getByTestId('flight-leg-destination')).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('#flight-local')).toBeChecked()
+})
+
+test('a runway saved before the default changed stays a local flight after the update', async ({ page }) => {
+  await page.goto('/mass-balance')
+  await page.getByTestId('disclaimer-gate-accept').click()
+  await saveRunway(page, 'TEST', '27', '100', '270')
+  // What an installation from before the update holds: a saved runway and no flight plan.
+  await page.evaluate(() => localStorage.removeItem('aerodash.flight-plan.v1'))
+  await page.reload()
   await expect(page.locator('#flight-local')).toBeChecked()
   await expect(page.getByTestId('flight-leg-destination')).toHaveCount(0)
 })

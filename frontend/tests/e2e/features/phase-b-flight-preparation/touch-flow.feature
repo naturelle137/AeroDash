@@ -1,4 +1,4 @@
-@performance @touch-flow
+@performance @touch-flow @local-flight
 Feature: Reachable flight preparation controls
   Synthetic aircraft and runway values prove software usability only.
   Target dimensions do not establish glove, turbulence, accessibility or aviation certification.

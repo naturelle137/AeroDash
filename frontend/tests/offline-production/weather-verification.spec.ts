@@ -3,6 +3,9 @@ import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { saveRunwayInputs } from '../runway-save'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 test('wind verification survives gust edits and calm is marked in briefing outputs', async ({ page }, info) => {
   await openAdvancedSections(page)
