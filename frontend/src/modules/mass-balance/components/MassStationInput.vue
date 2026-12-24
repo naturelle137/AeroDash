@@ -48,6 +48,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:weight': [weight: number]
+  'confirm-estimate': []
 }>()
 
 const num = (value: number) => n(value, { maximumFractionDigits: 10 })
@@ -204,6 +205,11 @@ function applyPassengerProfile(event: Event): void {
       {{ t('mbp.station.occupantTotal') }}
     </p>
 
+    <div v-if="station.estimated" class="mass-station-input__estimate" :data-testid="`station-${station.index}-estimate`">
+      <p :id="`station-${station.index}-estimate`">{{ t('mbp.station.estimated') }}</p>
+      <button type="button" :disabled="disabled" :aria-describedby="`station-${station.index}-estimate`" @click="emit('confirm-estimate')">{{ t('mbp.station.confirmEstimate') }}</button>
+    </div>
+
     <p v-if="optionalOccupant" class="mass-station-input__unusable">{{ t('mbp.station.optionalOccupant') }}</p>
 
     <label v-if="passengerProfiles?.length" :for="`passenger-profile-${station.index}`">{{ t('mbp.station.profile') }}</label>
@@ -340,6 +346,9 @@ function applyPassengerProfile(event: Event): void {
 </template>
 
 <style scoped>
+.mass-station-input__estimate { border-left: 4px solid var(--color-warning); padding-left: .5rem; }
+.mass-station-input__estimate p { margin: 0 0 .25rem; }
+.mass-station-input__estimate button { min-height: 44px; }
 .mass-station-input {
   display: flex;
   flex-direction: column;
