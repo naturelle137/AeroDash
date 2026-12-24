@@ -49,7 +49,7 @@ export function describeObstacle(assessment: ObstacleAssessment): string {
 }
 
 /** Stated once in the briefing appendix, beside the obstacle rows. */
-export const OBSTACLE_METHOD = 'Obstacle heights: the aircraft is 50 ft above the runway at the factored takeoff distance, then climbs at the aircraft profile\'s POH rate of climb (this flight\'s mass, pressure altitude and temperature) divided by the ground speed: true airspeed at the POH climb speed and the density altitude, a tailwind added in full, a headwind not credited. The result is an ESTIMATE from the aircraft\'s own POH data, not a clearance verdict: no turn, acceleration, engine failure or pilot margin is modelled. Verify obstacle data and climb data against the POH/AFM and official sources.'
+export const obstacleMethod = (): string => translate('svc.obstacle.method')
 
 /** The displayed obstacle rows; a runway obstacle gets a numbered row, the earlier per-flight entry keeps its original label. */
 export const obstacleRowLabel = (index: number): string => translate('perf.obstacle.rowNumbered', { n: index + 1 })

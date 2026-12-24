@@ -3,6 +3,7 @@ import { useNotificationsStore } from '@/stores/notifications.store'
 import type { SyncEvent } from './sync-engine'
 import { keyed } from '@/shared/i18n/notification-text'
 import type { MessageKey } from '@/shared/i18n/catalogue'
+import type { LocalizedError } from '@/shared/i18n/localized'
 
 const REJECTED = 'SYNC_RECORD_REJECTED'
 const CONFLICT = 'SYNC_CONFLICT'
@@ -43,9 +44,9 @@ export function publishSyncOutcome(events: readonly SyncEvent[], clearedIds: rea
 const WRITE = 'ORG_WRITE_FAILED'
 
 /** An organization edit that did not go through; stays until dismissed or the record is saved again. */
-export function publishOrgWriteFailure(id: string, label: string, reason: string): void {
+export function publishOrgWriteFailure(id: string, label: string, failure: LocalizedError): void {
   const store = useNotificationsStore()
-  const entry: Notification = { id: `${WRITE}:${id}`, severity: 'ERROR', ...keyed('notif.sync.writeFailed', { label, reason }), persistent: true, dismissible: true }
+  const entry: Notification = { id: `${WRITE}:${id}`, severity: 'ERROR', ...keyed('notif.sync.writeFailed', { ...failure.params, label, reasonKey: failure.key }), persistent: true, dismissible: true }
   store.replace('sync', [...store.forModules(['sync']).filter((n) => n.id !== entry.id), entry])
 }
 

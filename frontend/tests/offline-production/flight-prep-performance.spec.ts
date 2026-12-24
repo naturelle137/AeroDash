@@ -4,6 +4,9 @@ import { openAdvancedSections } from '../fixtures/advanced-open'
 import { saveBriefingRunway } from '../fixtures/briefing-runway'
 import { saveRunwayInputs } from '../runway-save'
 import { rawCells, expectCellCount, expectCells, expectFirstCell, expectRawText, expectBriefingText, expectNoTakeoffDistance } from '../fixtures/overrides'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 

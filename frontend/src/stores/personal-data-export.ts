@@ -2,7 +2,8 @@ import { flightPrepUnits } from '@/modules/export/flight-prep-json'
 import { exportAllProfiles } from '@/modules/aircraft/services/data-rights.service'
 import { FlightPrepDraftSchema, FlightPrepDraftStoreSchema } from '@/core/domain/flightprep-draft.schema'
 import { migrateSessionPayload } from '@/core/logic/session-migrations'
-import { recoverManualRunwayRecord } from '@/core/logic/manual-runway'
+import { recoverManualRunwayRecord, type ManualRunwayRecord } from '@/core/logic/manual-runway'
+import { aerodromeRecords, recoverAerodromes } from '@/core/logic/aerodrome-library'
 import { parseSourceUnit } from '@/core/logic/unit-normalization'
 import { MANUAL_RUNWAY_STORAGE_KEY } from '@/modules/airport/services/manual-runway.repository'
 import { RECENT_AIRPORTS_KEY } from '@/modules/airport/services/recent-airports.repository'
@@ -69,13 +70,17 @@ export async function exportPersonalData() {
     return null
   }
   const manualRunway = manual === undefined ? null : runway(manual, 'Manual runway')
-  const recentRunways = []
-  if (recent !== undefined) {
-    if (!Array.isArray(recent)) omissions.push('Recent runways: unreadable store')
-    else for (const item of recent) {
+  const recentRunways: ManualRunwayRecord[] = []
+  if (Array.isArray(recent)) {
+    // Former flat list: every readable entry is exported, each unreadable one is reported.
+    for (const item of recent) {
       const record = runway(item, 'Recent runway')
       if (record) recentRunways.push(record)
     }
+  } else if (recent !== undefined) {
+    const aerodromes = recoverAerodromes(JSON.stringify(recent))
+    if (aerodromes === null) omissions.push('Recent runways: unreadable store')
+    else recentRunways.push(...aerodromeRecords(aerodromes))
   }
   const storedNotes = read(STORAGE_KEY)
   let notes: ReturnType<typeof parseStored> = []

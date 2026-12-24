@@ -16,6 +16,8 @@ import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
 import { useModalFocus } from '@/shared/composables/useModalFocus'
 import { MIN_PASSCODE_LENGTH, useAppLockStore } from '@/stores/app-lock.store'
+import { useWorded } from '@/shared/i18n/worded'
+import { coreMessageText, errorText } from '@/shared/i18n/localized'
 
 type Dialog = 'none' | 'wipe'
 
@@ -82,11 +84,11 @@ async function onDisableLock(): Promise<void> {
 
 const dialog = ref<Dialog>('none')
 const busy = ref(false)
-const lastError = ref<string | null>(null)
+const [lastError, sayLastError] = useWorded()
 const lastWipe = ref<WipeReport | null>(null)
 const lastExportAt = ref<string | null>(null)
 const lastExportOmitted = ref(0)
-const exportDetails = ref<string[]>([])
+const exportDetails = ref<string[]>([]) // English as written to the file; worded on display
 
 const profileCount = computed(() => fleetStore.profiles.length)
 // A failed fleet load leaves `profiles` empty, which would otherwise read as
@@ -122,7 +124,7 @@ onMounted(() => {
 })
 
 function clearError(): void {
-  lastError.value = null
+  sayLastError(null)
 }
 
 async function refreshFleet(): Promise<void> {
@@ -145,7 +147,7 @@ async function onExportAll(): Promise<void> {
     exportDetails.value = copy.omissions
     lastExportOmitted.value = copy.omissions.length
   } catch (err) {
-    lastError.value = err instanceof Error ? err.message : t('pg.priv.exportFailedUnknown')
+    sayLastError(() => errorText(err, 'pg.priv.exportFailedUnknown'))
   } finally {
     busy.value = false
   }
@@ -158,10 +160,10 @@ async function onFleetBackup(): Promise<void> {
     const { envelope, omitted } = await exportAllProfiles()
     triggerJsonDownload(serializeBulkExport(envelope), envelope.exportedAt, 'fleet')
     lastExportAt.value = envelope.exportedAt
-    exportDetails.value = omitted.map(() => t('pg.priv.unreadableProfile'))
+    exportDetails.value = omitted.map(() => 'Unreadable aircraft profile')
     lastExportOmitted.value = omitted.length
   } catch (err) {
-    lastError.value = err instanceof Error ? err.message : t('pg.priv.exportFailed')
+    sayLastError(() => errorText(err, 'pg.priv.exportFailed'))
   } finally {
     busy.value = false
   }
@@ -216,10 +218,10 @@ async function onConfirmWipe(): Promise<void> {
       // REQ-SYS-014: report the failure; never signal a complete erasure while
       // any data remains. Show the CRITICAL banner, not the success notice.
       lastWipe.value = null
-      lastError.value = formatIncompleteWipe(report)
+      sayLastError(() => formatIncompleteWipe(report))
     }
   } catch (err) {
-    lastError.value = err instanceof Error ? err.message : t('pg.priv.wipeFailedUnknown')
+    sayLastError(() => errorText(err, 'pg.priv.wipeFailedUnknown'))
   } finally {
     // The live Pinia runway (saved record, draft, `loaded`) outlives the wipe in
     // this tab; re-read it from storage so Performance never shows an erased
@@ -305,7 +307,7 @@ function onCancelWipe(): void {
       role="alert"
       data-testid="privacy-export-omitted"
     >
-      {{ t('pg.priv.exportOmitted', { details: exportDetails.join('; ') }) }}
+      {{ t('pg.priv.exportOmitted', { details: exportDetails.map(coreMessageText).join('; ') }) }}
     </p>
 
     <!-- ─── Export-all card ─────────────────────────────────────────── -->

@@ -63,8 +63,13 @@ when both exist the record is flagged `needsReview`, keeps both texts, and is no
 enters an indicator or chooses "No ICAO indicator". Distances, surface and verification are never changed. No airport
 database or lookup is involved.
 
-The five most recently saved or selected aerodrome and runway combinations are stored locally as complete
-manual declarations. Selecting one replaces the form after confirmation and retains
+The aerodrome library keeps the five most recently saved or selected aerodromes, each as
+`{shared, runways}`: identifier, ICAO, field elevation and magnetic variation once, every other value per direction.
+The former flat list is migrated on read and written back on the next change; directions are grouped only on identical
+ICAO, elevation and variation, and no stored value changes. An opposite direction joins its origin only with the
+same ICAO indicator, or airport name without one; the form refuses to save any other. The departure keeps its own flat record. A save carries the
+values it changed to sibling directions (name, elevation, variation) or the opposite direction (surface, source and
+dates), and withdraws the departure's verification of those values. Selecting a direction Selecting one replaces the form after confirmation and retains
 the original save time, source and declared dates. Recency does not verify currency.
 Malformed history is ignored; local-data erasure removes it.
 Each recent direction displays its unverified source reference and declared date boundaries, including unknown values, without selecting it.

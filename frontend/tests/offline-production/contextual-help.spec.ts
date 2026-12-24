@@ -2,6 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { helpToggle, msg } from '../fixtures/catalogue'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 test('performance help opens and closes with the keyboard online and offline', async ({ page, context }, info) => {
   await openAdvancedSections(page)

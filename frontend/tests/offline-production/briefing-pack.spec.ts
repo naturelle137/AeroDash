@@ -3,6 +3,9 @@ import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { saveRunwayInputs } from '../runway-save'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -93,9 +96,14 @@ test('complete current briefing pack with chart, persistent action and native st
   const perf = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   await expect(action).toBeEnabled()
-  await expect.poll(() => action.evaluate(styleOf)).toEqual(ctaStyle)
+  // The phone bar holds a compact size of the same button; its look stays the shared one.
+  const phone = page.viewportSize()!.width < 768
+  const look = (style: Record<string, unknown>) => phone
+    ? Object.fromEntries(Object.entries(style).filter(([key]) => !['fontSize', 'lineHeight', 'padding', 'minHeight'].includes(key)))
+    : style
+  await expect.poll(async () => look(await action.evaluate(styleOf))).toEqual(look(ctaStyle))
   await action.hover()
-  await expect.poll(() => action.evaluate(styleOf)).toEqual(hoveredCtaStyle)
+  await expect.poll(async () => look(await action.evaluate(styleOf))).toEqual(look(hoveredCtaStyle))
   await page.mouse.move(0, 0)
   const enabledScreenshot = info.outputPath(`enabled-${info.project.name}.png`)
   await page.screenshot({ path: enabledScreenshot })

@@ -67,7 +67,7 @@
           <p class="hint">{{ t('tbl.paste.hint') }}</p>
           <textarea rows="5" :aria-label="t('tbl.perf.pasteAria', { short: p.short, n: mi + 1 })" v-model="pasteText[`${p.phase}:${mi}`]" />
           <button type="button" class="btn-small" @click="applyPaste(p.phase, mi)">{{ t('tbl.paste.apply') }}</button>
-          <p v-if="pasteError[`${p.phase}:${mi}`]" class="field-error" role="alert">{{ pasteError[`${p.phase}:${mi}`] }}</p>
+          <p v-if="pasteError[`${p.phase}:${mi}`]" class="field-error" role="alert">{{ textOf(pasteError[`${p.phase}:${mi}`]!) }}</p>
         </details>
       </section>
 
@@ -108,6 +108,7 @@ import {
   PERFORMANCE_PHASES, applyPastedGrid, emptyGridDraft, evaluateDrafts, isGridDraftEmpty, parsePastedGrid, resizeGrid,
   type PerformanceDrafts, type PerformanceGridDraft, type PerformancePhase, type PerformanceUnits,
 } from '../services/performance-table-entry'
+import { textOf, type Localized } from '@/shared/i18n/localized'
 
 const props = defineProps<{ modelValue: PerformanceDrafts; climb: ClimbDraft; climbStartOpen?: boolean }>()
 const emit = defineEmits<{ (e: 'update:modelValue', value: PerformanceDrafts): void; (e: 'update:climb', value: ClimbDraft): void }>()
@@ -136,7 +137,7 @@ const AXES: readonly { key: AxisKey; label: MessageKey; name: MessageKey; unit: 
 
 const evaluation = computed(() => evaluateDrafts(props.modelValue))
 const pasteText = reactive<Record<string, string>>({})
-const pasteError = reactive<Record<string, string>>({})
+const pasteError = reactive<Record<string, Localized | undefined>>({})
 
 const unitOf = (phase: PerformancePhase, key: keyof PerformanceUnits) => props.modelValue[phase].units[key]
 // Opened once for tables that already hold data; afterwards the pilot controls it.
@@ -212,7 +213,7 @@ function applyPaste(phase: PerformancePhase, massIndex: number): void {
   if (!parsed.ok) { pasteError[id] = parsed.error; return }
   const applied = applyPastedGrid(props.modelValue[phase], massIndex, parsed)
   if (!applied.ok) { pasteError[id] = applied.error; return }
-  pasteError[id] = ''
+  delete pasteError[id]
   pasteText[id] = ''
   commit(phase, applied.draft)
 }

@@ -9,6 +9,8 @@ import { useUtcClock } from '@/shared/composables/useUtcClock'
 import { useActiveAircraftStore } from '../stores/active-aircraft.store'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
 import ProfileStatusBadge from './ProfileStatusBadge.vue'
+import { useWorded } from '@/shared/i18n/worded'
+import { errorText } from '@/shared/i18n/localized'
 
 const { t } = useI18n()
 const workspaces = useWorkspaceStore()
@@ -34,7 +36,7 @@ const sourceText = computed(() =>
 )
 
 const pendingDelete = ref<AircraftProfile | null>(null)
-const deleteError = ref('')
+const [deleteError, sayDeleteError] = useWorded()
 const deleting = ref(false)
 const deleteActions = computed<DialogAction[]>(() => [
   { id: 'delete', label: t('fleet.org.deleteEveryone'), variant: 'danger' },
@@ -48,10 +50,10 @@ async function onDeleteChoice(id: string): Promise<void> {
   try {
     await workspaces.deleteOrgAircraft(target.id)
     pendingDelete.value = null
-    deleteError.value = ''
+    sayDeleteError(null)
   } catch (err) {
     pendingDelete.value = null
-    deleteError.value = err instanceof Error ? err.message : t('fleet.org.deleteFailed')
+    sayDeleteError(() => errorText(err, 'fleet.org.deleteFailed'))
   } finally {
     deleting.value = false
   }
@@ -123,7 +125,7 @@ function expired(profile: AircraftProfile): boolean {
             :disabled="!workspaces.canEditFleet"
             :aria-label="workspaces.canEditFleet ? t('fleet.org.deleteAria', { reg: profile.registration }) : t('fleet.org.deleteAriaNo', { reg: profile.registration })"
             data-testid="org-delete"
-            @click="deleteError = ''; pendingDelete = profile"
+            @click="sayDeleteError(null); pendingDelete = profile"
           >
             {{ t('fleet.org.delete') }}
           </button>

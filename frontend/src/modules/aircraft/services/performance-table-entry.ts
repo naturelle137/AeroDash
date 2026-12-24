@@ -1,15 +1,18 @@
 import { parseDecimalText } from '@/core/logic/decimal-text'
 import { LEGACY_PERFORMANCE_UNITS } from '@/core/adapters/performance-source-units'
 import type { AircraftProfilePerformanceProfile } from '@/core/adapters/aircraft.schema'
+import { translate } from '@/shared/i18n/translate'
+import { localizeNumberText } from '@/shared/i18n/number-text'
+import type { Localized } from '@/shared/i18n/localized'
 
 export type PerformancePhase = AircraftProfilePerformanceProfile['flightPhase']
 export type PerformanceUnits = NonNullable<AircraftProfilePerformanceProfile['sourceUnits']>
 
-export const PERFORMANCE_PHASES: readonly { phase: PerformancePhase; short: string; label: string }[] = [
-  { phase: 'TakeoffRoll', short: 'TOR', label: 'Takeoff ground roll (TOR)' },
-  { phase: 'TakeoffDistance50ft', short: 'TOD', label: 'Takeoff distance over 50 ft (TOD)' },
-  { phase: 'LandingRoll', short: 'LR', label: 'Landing ground roll (LR)' },
-  { phase: 'LandingDistance50ft', short: 'LD', label: 'Landing distance over 50 ft (LD)' },
+export const PERFORMANCE_PHASES: readonly { phase: PerformancePhase; short: string }[] = [
+  { phase: 'TakeoffRoll', short: 'TOR' },
+  { phase: 'TakeoffDistance50ft', short: 'TOD' },
+  { phase: 'LandingRoll', short: 'LR' },
+  { phase: 'LandingDistance50ft', short: 'LD' },
 ]
 
 /**
@@ -82,11 +85,14 @@ export type GridEvaluation =
   | { status: 'invalid'; errors: string[] }
   | { status: 'ok'; table: AircraftProfilePerformanceProfile; warnings: string[] }
 
+/** Echoed numbers follow the language's decimal mark. */
+const num = (value: number): string => localizeNumberText(String(value))
+
 const MAX_LISTED = 12
 const MAX_POINTS = 1000
 
 function listCapped(items: string[]): string[] {
-  return items.length <= MAX_LISTED ? items : [...items.slice(0, MAX_LISTED), `…and ${items.length - MAX_LISTED} more.`]
+  return items.length <= MAX_LISTED ? items : [...items.slice(0, MAX_LISTED), translate('svc.table.andMore', { count: items.length - MAX_LISTED })]
 }
 
 function parseAxis(values: string[], label: string, errors: string[]): number[] | null {
@@ -94,12 +100,12 @@ function parseAxis(values: string[], label: string, errors: string[]): number[] 
   values.forEach((raw, i) => {
     const parsed = parseDecimalText(raw, true)
     if (parsed.status !== 'ok') {
-      errors.push(raw.trim() === '' ? `${label} ${i + 1} is empty.` : `${label} "${raw.trim()}" is not a plain number (use a decimal point, no thousands separator).`)
+      errors.push(raw.trim() === '' ? translate('svc.table.empty', { label, index: i + 1 }) : translate('svc.table.notPlain', { label, value: raw.trim() }))
     } else out.push(parsed.value)
   })
   if (out.length !== values.length) return null
   if (new Set(out).size !== out.length) {
-    errors.push(`${label} values must be distinct; remove the duplicate.`)
+    errors.push(translate('svc.table.distinct', { label }))
     return null
   }
   return out
@@ -114,15 +120,15 @@ export function evaluateGridDraft(phase: PerformancePhase, draft: PerformanceGri
   if (!draft.dirty && draft.original) return { status: 'ok', table: draft.original, warnings: [] }
   if (isGridDraftEmpty(draft)) return { status: 'empty' }
   const errors: string[] = []
-  const masses = parseAxis(draft.masses, 'Mass', errors)
-  const altitudes = parseAxis(draft.altitudes, 'Pressure altitude', errors)
-  const temperatures = parseAxis(draft.temperatures, 'Temperature', errors)
-  if (draft.masses.length === 0) errors.push('Add at least one mass.')
-  if (draft.altitudes.length === 0) errors.push('Add at least one pressure altitude.')
-  if (draft.temperatures.length === 0) errors.push('Add at least one temperature.')
-  if (masses?.some((m) => m <= 0)) errors.push('Mass values must be positive.')
+  const masses = parseAxis(draft.masses, translate('svc.table.label.mass'), errors)
+  const altitudes = parseAxis(draft.altitudes, translate('svc.table.label.pressureAltitude'), errors)
+  const temperatures = parseAxis(draft.temperatures, translate('svc.table.label.temperature'), errors)
+  if (draft.masses.length === 0) errors.push(translate('svc.table.addMass'))
+  if (draft.altitudes.length === 0) errors.push(translate('svc.table.addPressureAltitude'))
+  if (draft.temperatures.length === 0) errors.push(translate('svc.table.addTemperature'))
+  if (masses?.some((m) => m <= 0)) errors.push(translate('svc.table.massPositive'))
   if (draft.masses.length * draft.altitudes.length * draft.temperatures.length > MAX_POINTS) {
-    errors.push(`A table holds at most ${MAX_POINTS} points.`)
+    errors.push(translate('svc.table.maxPoints', { max: MAX_POINTS }))
   }
   if (!masses || !altitudes || !temperatures || errors.length) return { status: 'invalid', errors: listCapped(errors) }
 
@@ -131,13 +137,13 @@ export function evaluateGridDraft(phase: PerformancePhase, draft: PerformanceGri
   const bad: string[] = []
   const dataPoints: AircraftProfilePerformanceProfile['dataPoints'] = []
   const where = (m: number, a: number, t: number) =>
-    `mass ${m} ${u.mass}, pressure altitude ${a} ${u.pressureAltitude}, temperature ${t} ${u.temperature}`
+    translate('svc.table.where.mpt', { mass: num(m), massUnit: u.mass, pa: num(a), paUnit: u.pressureAltitude, temp: num(t), tempUnit: u.temperature })
   masses.forEach((mass, mi) => altitudes.forEach((alt, ai) => temperatures.forEach((temp, ti) => {
     const raw = draft.cells[mi]?.[ai]?.[ti] ?? ''
-    if (raw.trim() === '') { missing.push(`Missing distance at ${where(mass, alt, temp)}.`); return }
+    if (raw.trim() === '') { missing.push(translate('svc.table.missingDistance', { where: where(mass, alt, temp) })); return }
     const parsed = parseDecimalText(raw, true)
     if (parsed.status !== 'ok' || parsed.value <= 0) {
-      bad.push(`Distance "${raw.trim()}" at ${where(mass, alt, temp)} must be a plain number above zero.`)
+      bad.push(translate('svc.table.badDistance', { value: raw.trim(), where: where(mass, alt, temp) }))
       return
     }
     dataPoints.push({ mass, pressureAltitude: alt, temperature: temp, distance: parsed.value })
@@ -163,17 +169,17 @@ function monotonicityWarnings(draft: PerformanceGridDraft, masses: number[], alt
   const st = [...temperatures].sort((x, y) => x - y)
   const u = draft.units
   const out: string[] = []
-  const check = (axis: string, unit: string, lo: number, hi: number, dLo: number, dHi: number, ctx: string) => {
-    if (dHi < dLo) out.push(`Distance falls from ${dLo} to ${dHi} ${u.distance} as ${axis} rises from ${lo} to ${hi} ${unit} (${ctx}). Check against the POH.`)
+  const check = (axis: 'mass' | 'pressureAltitude' | 'temperature', unit: string, lo: number, hi: number, dLo: number, dHi: number, context: string) => {
+    if (dHi < dLo) out.push(translate('svc.table.distanceFalls', { from: num(dLo), to: num(dHi), unit: u.distance, axis: translate(`tbl.axisName.${axis}`), lo: num(lo), hi: num(hi), axisUnit: unit, context }))
   }
   for (const m of sm) for (const a of sa) for (let i = 1; i < st.length; i++) {
-    check('temperature', u.temperature, st[i - 1]!, st[i]!, dist.get(`${m}|${a}|${st[i - 1]}`)!, dist.get(`${m}|${a}|${st[i]}`)!, `mass ${m} ${u.mass}, pressure altitude ${a} ${u.pressureAltitude}`)
+    check('temperature', u.temperature, st[i - 1]!, st[i]!, dist.get(`${m}|${a}|${st[i - 1]}`)!, dist.get(`${m}|${a}|${st[i]}`)!, translate('svc.table.where.mp', { mass: num(m), massUnit: u.mass, pa: num(a), paUnit: u.pressureAltitude }))
   }
   for (const m of sm) for (const t of st) for (let i = 1; i < sa.length; i++) {
-    check('pressure altitude', u.pressureAltitude, sa[i - 1]!, sa[i]!, dist.get(`${m}|${sa[i - 1]}|${t}`)!, dist.get(`${m}|${sa[i]}|${t}`)!, `mass ${m} ${u.mass}, temperature ${t} ${u.temperature}`)
+    check('pressureAltitude', u.pressureAltitude, sa[i - 1]!, sa[i]!, dist.get(`${m}|${sa[i - 1]}|${t}`)!, dist.get(`${m}|${sa[i]}|${t}`)!, translate('svc.table.where.mt', { mass: num(m), massUnit: u.mass, temp: num(t), tempUnit: u.temperature }))
   }
   for (const a of sa) for (const t of st) for (let i = 1; i < sm.length; i++) {
-    check('mass', u.mass, sm[i - 1]!, sm[i]!, dist.get(`${sm[i - 1]}|${a}|${t}`)!, dist.get(`${sm[i]}|${a}|${t}`)!, `pressure altitude ${a} ${u.pressureAltitude}, temperature ${t} ${u.temperature}`)
+    check('mass', u.mass, sm[i - 1]!, sm[i]!, dist.get(`${sm[i - 1]}|${a}|${t}`)!, dist.get(`${sm[i]}|${a}|${t}`)!, translate('svc.table.where.pt', { pa: num(a), paUnit: u.pressureAltitude, temp: num(t), tempUnit: u.temperature }))
   }
   return listCapped(out)
 }
@@ -200,7 +206,7 @@ export function evaluateDrafts(drafts: PerformanceDrafts): DraftsEvaluation {
 
 export type PasteResult =
   | { ok: true; temperatures: string[]; altitudes: string[]; rows: string[][] }
-  | { ok: false; error: string }
+  | { ok: false; error: Localized }
 
 /**
  * Parses a spreadsheet block for one mass: the first row holds the temperatures (first cell
@@ -209,7 +215,7 @@ export type PasteResult =
  */
 export function parsePastedGrid(text: string): PasteResult {
   const lines = text.replace(/\r\n?/g, '\n').split('\n').filter((l) => l.trim() !== '')
-  if (lines.length < 2) return { ok: false, error: 'Paste a header row of temperatures and at least one row of pressure altitude and distances.' }
+  if (lines.length < 2) return { ok: false, error: { key: 'svc.table.paste.header' } }
   const delimiter = text.includes('\t') ? '\t' : text.includes(';') ? ';' : ','
   const grid = lines.map((line) => {
     const cells = line.split(delimiter).map((c) => c.trim().replace(/^"(.*)"$/, '$1').trim())
@@ -217,19 +223,20 @@ export function parsePastedGrid(text: string): PasteResult {
     return cells
   })
   const header = grid[0]!.slice(1)
-  if (header.length === 0 || header.some((c) => c === '')) return { ok: false, error: 'The header row needs a temperature in every column after the first.' }
+  if (header.length === 0 || header.some((c) => c === '')) return { ok: false, error: { key: 'svc.table.paste.headerColumns' } }
   const rows = grid.slice(1)
   for (const [i, row] of rows.entries()) {
-    if (row.length > header.length + 1) return { ok: false, error: `Row ${i + 2} has more values than the ${header.length} temperature columns.` }
-    if (row[0] === '') return { ok: false, error: `Row ${i + 2} has no pressure altitude.` }
+    if (row.length > header.length + 1) return { ok: false, error: { key: 'svc.table.paste.rowTooLong', params: { row: i + 2, count: header.length } } }
+    if (row[0] === '') return { ok: false, error: { key: 'svc.table.paste.rowNoAltitude', params: { row: i + 2 } } }
   }
-  const checks: [string, string][] = [
-    ...header.map((c): [string, string] => [c, 'temperature']),
-    ...rows.map((r): [string, string] => [r[0]!, 'pressure altitude']),
-    ...rows.flatMap((r) => r.slice(1).filter((c) => c !== '').map((c): [string, string] => [c, 'distance'])),
+  type What = 'temperature' | 'pressureAltitude' | 'distance'
+  const checks: [string, What][] = [
+    ...header.map((c): [string, What] => [c, 'temperature']),
+    ...rows.map((r): [string, What] => [r[0]!, 'pressureAltitude']),
+    ...rows.flatMap((r) => r.slice(1).filter((c) => c !== '').map((c): [string, What] => [c, 'distance'])),
   ]
   for (const [cell, what] of checks) {
-    if (parseDecimalText(cell, true).status !== 'ok') return { ok: false, error: `"${cell}" is not a plain number (${what}). Use a decimal point and no thousands separator.` }
+    if (parseDecimalText(cell, true).status !== 'ok') return { ok: false, error: { key: 'svc.table.paste.notPlain', params: { value: cell, whatKey: `tbl.axisName.${what}` } } }
   }
   return {
     ok: true,
@@ -239,7 +246,7 @@ export function parsePastedGrid(text: string): PasteResult {
   }
 }
 
-export type ApplyResult = { ok: true; draft: PerformanceGridDraft } | { ok: false; error: string }
+export type ApplyResult = { ok: true; draft: PerformanceGridDraft } | { ok: false; error: Localized }
 
 const sameNumbers = (a: string[], b: string[]) =>
   a.length === b.length && a.every((v, i) => parseDecimalText(v).status === 'ok' && parseDecimalText(b[i]!).status === 'ok'
@@ -250,11 +257,11 @@ const sameNumbers = (a: string[], b: string[]) =>
  * temperature axis (the lookup needs a full grid), so a block with other axes is refused.
  */
 export function applyPastedGrid(draft: PerformanceGridDraft, massIndex: number, pasted: Extract<PasteResult, { ok: true }>): ApplyResult {
-  if (massIndex < 0 || massIndex >= draft.masses.length) return { ok: false, error: 'Add a mass before pasting a grid.' }
+  if (massIndex < 0 || massIndex >= draft.masses.length) return { ok: false, error: { key: 'svc.table.paste.addMass' } }
   const hasAxes = draft.altitudes.length > 0 || draft.temperatures.length > 0
   const otherFilled = draft.cells.some((m, i) => i !== massIndex && m.some((a) => a.some((c) => c.trim() !== '')))
   if (hasAxes && otherFilled && !(sameNumbers(draft.altitudes, pasted.altitudes) && sameNumbers(draft.temperatures, pasted.temperatures))) {
-    return { ok: false, error: 'The pasted pressure altitudes and temperatures differ from the axes of the masses already entered. Every mass uses the same axes.' }
+    return { ok: false, error: { key: 'svc.table.paste.axesDiffer' } }
   }
   const cells = draft.masses.map((_, mi) => {
     if (mi === massIndex) return pasted.rows.map((r) => [...r])

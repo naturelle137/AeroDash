@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
@@ -29,6 +29,7 @@ import {
   type ManualRunwayField,
   type ObstacleField,
 } from '@/core/logic/manual-runway'
+import { findAerodrome } from '@/core/logic/aerodrome-library'
 import { useManualRunwayStore } from '../stores/manual-runway.store'
 import { loadAirportSources, saveAirportSources } from '../services/airport-source.repository'
 
@@ -38,6 +39,8 @@ const props = defineProps<{ compact?: boolean }>()
 const runway = useManualRunwayStore()
 const { t, n, locale } = useI18n()
 const info = (id: InfoTermId) => infoTerm(id, locale.value)
+/** The stored source id stays; only its shown name follows the language. */
+const wxSourceName = (source: string | undefined): string => source === 'manual METAR' ? t('apt.wx.manualMetar') : (source ?? 'METAR')
 const loc = (text: string | null | undefined): string => text ? localizeAirportText(text, locale.value) : ''
 /** Entered or stored numbers keep their precision; only the decimal separator follows the language. */
 const show = (value: number | string | undefined): string => value === undefined ? '' : typeof value === 'number' ? n(value, { maximumFractionDigits: 10 }) : locale.value === 'de' ? value.replace('.', ',') : value
@@ -144,6 +147,19 @@ function selectRecent(record: (typeof runway.recent)[number]): void {
   if (window.confirm(t('apt.recent.confirm', { aerodrome: record.runway.aerodrome, designator: record.runway.designator, selected, device }))) runway.selectRecent(record)
 }
 
+/** Designators that share values with the direction in the form. */
+const sharedWith = computed(() => {
+  const target = runway.oppositeOf ?? runway.editingLibrary ?? (runway.enteringLeg ? null : runway.current?.record)
+  if (!target) return ''
+  const own = runway.oppositeOf ? null : target.runway.designator.toLowerCase()
+  return findAerodrome(runway.aerodromes, target.runway)?.runways.map((direction) => direction.runway.designator).filter((designator) => designator.toLowerCase() !== own).join(', ') ?? ''
+})
+
+function addOpposite(record: (typeof runway.recent)[number]): void {
+  if (!runway.startOpposite(record)) return
+  void nextTick(() => document.getElementById('manual-runway-tora')?.focus())
+}
+
 function error(field: ManualRunwayField): string | undefined {
   return runway.showErrors ? loc(runway.errors[field]) || undefined : undefined
 }
@@ -166,6 +182,8 @@ if (props.compact) {
   watch(() => JSON.stringify(runway.draft), () => {
     clearTimeout(autoSaveTimer)
     pendingSave = null
+    // The opposite direction is stored only by its own button, so optional distances are not cut off.
+    if (runway.oppositeOf) return
     if (!hasManualRunwayDraftContent(runway.draft)) { runway.showErrors = false; return }
     runway.showErrors = true
     if (runway.editingLibrary || runway.validation.status !== 'valid') return
@@ -189,10 +207,12 @@ if (!runway.loaded) runway.load()
 </script>
 
 <template>
-  <form class="panel manual-runway" novalidate aria-labelledby="manual-runway-heading" @submit.prevent="runway.save()">
+  <form class="panel manual-runway" novalidate aria-labelledby="manual-runway-heading" @submit.prevent="runway.oppositeOf ? runway.saveOpposite() : runway.save()">
     <h2 id="manual-runway-heading">{{ t('apt.title') }}</h2>
     <p v-if="runway.editingLibrary" role="status">{{ t('apt.editing', { aerodrome: runway.editingLibrary.runway.aerodrome, designator: runway.editingLibrary.runway.designator }) }} <button type="button" @click="runway.cancelLibraryEdit()">{{ t('apt.cancelEdit') }}</button></p>
     <p v-if="runway.enteringLeg" role="status">{{ t(runway.enteringLeg === 'alternate' ? 'apt.enteringAlternate' : 'apt.enteringDestination') }} <button type="button" @click="runway.cancelEntry()">{{ t('apt.cancelEntry') }}</button></p>
+    <p v-if="runway.oppositeOf" role="status" data-testid="opposite-entry">{{ t('apt.opposite.entering', { aerodrome: runway.oppositeOf.runway.aerodrome, designator: runway.oppositeOf.runway.designator }) }} <button type="button" @click="runway.cancelEntry()">{{ t('apt.opposite.cancel') }}</button></p>
+    <p v-if="sharedWith" class="hint" data-testid="shared-with">{{ t('apt.opposite.sharedWith', { designators: sharedWith }) }}</p>
     <p class="provenance"><strong>{{ t('apt.provenance') }}</strong></p>
     <InputHelp :label="info('runwaySource').label">{{ info('runwaySource').explanation }}</InputHelp>
     <p v-if="runway.storageError" role="alert" class="storage-error">{{ loc(runway.storageError) }}</p>
@@ -238,7 +258,7 @@ if (!runway.loaded) runway.load()
       <p v-else-if="sourceSaveStatus === 'unavailable'" role="alert">{{ t('apt.sources.unavailable') }}</p>
     </section>
     </AdvancedSection>
-    <AdvancedSection v-if="runway.recent.length && !runway.editingLibrary" :summary="t('apt.recent.summary', { count: runway.recent.length })">
+    <AdvancedSection v-if="runway.recent.length && !runway.editingLibrary && !runway.oppositeOf" :summary="t('apt.recent.summary', { count: runway.recent.length })">
     <section :aria-label="t('apt.recent.title')">
       <h3>{{ t('apt.recent.title') }}</h3>
       <label for="recent-search">{{ t('apt.recent.search') }}</label>
@@ -286,6 +306,7 @@ if (!runway.loaded) runway.load()
       <p v-if="recentStatus !== 'all'">{{ t('apt.recent.filterUses', { date: dateText(filterDate) }) }}</p>
       <ul class="recent-runways"><li v-for="record in visibleRecent" :key="JSON.stringify([record.runway.aerodrome, record.runway.designator])">
         <button type="button" class="select-recent" @click="selectRecent(record)">{{ t('apt.recent.select', { aerodrome: record.runway.aerodrome, designator: record.runway.designator, status: freshnessLabels[runwayFreshness(record.runway, runway.assessmentDate)] }) }}</button>
+        <button v-if="runway.canAddOpposite(record)" type="button" :aria-label="t('apt.opposite.addFor', { aerodrome: record.runway.aerodrome, designator: record.runway.designator })" @click="addOpposite(record)">{{ t('apt.opposite.add') }}</button>
         <button type="button" :aria-label="t('apt.recent.removeLabel', { aerodrome: record.runway.aerodrome, designator: record.runway.designator })" @click="runway.removeRecent(record)">{{ t('apt.recent.remove') }}</button>
         <p v-if="!runway.automaticDate">{{ t('apt.recent.deviceStatus', { today: runway.today, status: freshnessLabels[runwayFreshness(record.runway, runway.today)] }) }}</p>
         <p v-if="!runway.automaticDate && runwayFreshness(record.runway, runway.assessmentDate) !== runwayFreshness(record.runway, runway.today)"><strong>{{ t('apt.recent.differBold') }}</strong> {{ t('apt.recent.differTail') }}</p>
@@ -500,7 +521,7 @@ if (!runway.loaded) runway.load()
           <p class="hint">{{ t('apt.depthHint', { limit: depthLimit }) }}</p>
         </div>
       </div>
-      <p v-if="runway.weatherSurface" role="status">{{ t(wxSuggestionKey, { source: runway.weatherSurface.source ?? 'METAR', station: runway.weatherSurface.station, time: runway.weatherSurface.time }) }}<span v-if="runway.weatherSurface.source === 'TAF'"> · {{ t('apt.wx.valid', { from: runway.weatherSurface.validFrom ?? '', to: runway.weatherSurface.validTo ?? '' }) }}</span>{{ t('apt.wx.tail') }}</p>
+      <p v-if="runway.weatherSurface" role="status">{{ t(wxSuggestionKey, { source: wxSourceName(runway.weatherSurface.source), station: runway.weatherSurface.station, time: runway.weatherSurface.time }) }}<span v-if="runway.weatherSurface.source === 'TAF'"> · {{ t('apt.wx.valid', { from: runway.weatherSurface.validFrom ?? '', to: runway.weatherSurface.validTo ?? '' }) }}</span>{{ t('apt.wx.tail') }}</p>
       <p v-if="error('surfaceType')" :id="describedBy('surfaceType')" class="field-error">{{ error('surfaceType') }}</p>
       <p v-if="error('surfaceCondition')" :id="describedBy('surfaceCondition')" class="field-error">{{ error('surfaceCondition') }}</p>
       <p v-if="error('snowType')" :id="describedBy('snowType')" class="field-error">{{ error('snowType') }}</p>
@@ -556,14 +577,16 @@ if (!runway.loaded) runway.load()
       </template>
     </div>
     <div class="actions">
-      <button v-if="!props.compact || runway.editingLibrary" type="submit">{{ t('apt.save') }}</button>
+      <button v-if="runway.oppositeOf" type="submit">{{ t('apt.opposite.save') }}</button>
+      <button v-else-if="!props.compact || runway.editingLibrary" type="submit">{{ t('apt.save') }}</button>
       <button v-if="runway.hasUnsavedChanges" type="button" @click="runway.revert()">{{ t('apt.discard') }}</button>
-      <button v-if="!runway.editingLibrary" type="button" class="secondary" @click="runway.clear()">{{ t('apt.clear') }}</button>
+      <button v-if="runway.current && !runway.editingLibrary && !runway.oppositeOf && !runway.enteringLeg && runway.canAddOpposite(runway.current.record)" type="button" class="secondary" data-testid="add-opposite" @click="addOpposite(runway.current.record)">{{ t('apt.opposite.add') }}</button>
+      <button v-if="!runway.editingLibrary && !runway.oppositeOf" type="button" class="secondary" @click="runway.clear()">{{ t('apt.clear') }}</button>
     </div>
     <p v-if="runway.notice" role="status">{{ loc(runway.notice) }}</p>
     <p v-if="runway.hasUnsavedChanges" role="status" class="unsaved">{{ t('apt.unsaved', { aerodrome: runway.saved?.runway.aerodrome ?? '', designator: runway.saved?.runway.designator ?? '' }) }}</p>
 
-    <section v-if="runway.current && !runway.editingLibrary" :aria-label="t('apt.sum.label')" class="summary">
+    <section v-if="runway.current && !runway.editingLibrary && !runway.oppositeOf" :aria-label="t('apt.sum.label')" class="summary">
       <h3>{{ runway.current.record.runway.aerodrome }}<span v-if="runway.current.record.runway.airportName && runway.current.record.runway.airportName !== runway.current.record.runway.aerodrome"> ({{ runway.current.record.runway.airportName }})</span> — {{ t('apt.sum.runway', { designator: runway.current.record.runway.designator }) }}</h3>
       <p class="provenance">{{ t('apt.sum.provenance', { time: savedAt }) }}</p>
       <dl>
@@ -582,7 +605,7 @@ if (!runway.loaded) runway.load()
         <div v-if="runway.current.record.runway.slope"><dt>{{ t('apt.sum.slope') }} <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('slope')" :disabled="!runway.canToggleFields" @click="runway.toggleField('slope')">{{ runway.isFieldVerified('slope') ? t('apt.verified') : t('apt.unverified') }}<span class="sr-only"> {{ t('apt.sum.slope') }}</span></button></dt><dd>{{ t(runway.current.record.runway.slope.direction === 'up' ? 'apt.sum.slopeUp' : 'apt.sum.slopeDown', { percent: show(runway.current.record.runway.slope.percent) }) }}</dd></div>
         <div><dt>{{ t('apt.elevation') }} <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('fieldElevation')" :disabled="!runway.canToggleFields" @click="runway.toggleField('fieldElevation')">{{ runway.isFieldVerified('fieldElevation') ? t('apt.verified') : t('apt.unverified') }}<span class="sr-only"> {{ t('apt.elevation') }}</span></button></dt><dd>{{ show(runway.current.record.runway.fieldElevation.value) }} {{ runway.current.record.runway.fieldElevation.unit }}
           <span class="normalized">({{ runway.current.record.runway.fieldElevation.unit === 'ft' ? `${show(runway.current.display.fieldElevationM)} m` : `${show(runway.current.display.fieldElevationFt)} ft` }})</span></dd></div>
-        <div><dt>{{ t('apt.sum.surface') }} <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('surface')" :disabled="!runway.canToggleFields" @click="runway.toggleField('surface')">{{ runway.isFieldVerified('surface') ? t('apt.verified') : t('apt.unverified') }}<span class="sr-only"> {{ t('apt.sum.surface') }}</span></button></dt><dd>{{ surfaceTypeLabels[runway.current.record.runway.surface.type] }} · {{ conditionLabel }}<span v-if="runway.current.record.runway.surface.snowType"> · {{ t(runway.current.record.runway.surface.snowType === 'powder' ? 'apt.sum.snowPowder' : 'apt.sum.snowNormal') }}</span><span v-if="runway.current.record.runway.surface.dampConfirmed"> · {{ t('apt.sum.damp') }}</span><span v-if="runway.current.record.runway.surface.depthCm !== undefined"> · {{ t('apt.sum.depth', { depth: show(runway.current.record.runway.surface.depthCm) }) }}</span><span v-if="runway.current.record.weatherSurface"> · {{ runway.current.record.weatherSurface.source ?? 'METAR' }}{{ runway.current.record.weatherSurface.source === 'manual METAR' ? '' : ' via wxdecoder.com' }} {{ runway.current.record.weatherSurface.station }} · {{ runway.current.record.weatherSurface.time }} <span v-if="runway.current.record.weatherSurface.source === 'TAF'"> · {{ t('apt.wx.valid', { from: runway.current.record.weatherSurface.validFrom ?? '', to: runway.current.record.weatherSurface.validTo ?? '' }) }}</span> {{ t('apt.sum.wxTail') }}</span></dd></div>
+        <div><dt>{{ t('apt.sum.surface') }} <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('surface')" :disabled="!runway.canToggleFields" @click="runway.toggleField('surface')">{{ runway.isFieldVerified('surface') ? t('apt.verified') : t('apt.unverified') }}<span class="sr-only"> {{ t('apt.sum.surface') }}</span></button></dt><dd>{{ surfaceTypeLabels[runway.current.record.runway.surface.type] }} · {{ conditionLabel }}<span v-if="runway.current.record.runway.surface.snowType"> · {{ t(runway.current.record.runway.surface.snowType === 'powder' ? 'apt.sum.snowPowder' : 'apt.sum.snowNormal') }}</span><span v-if="runway.current.record.runway.surface.dampConfirmed"> · {{ t('apt.sum.damp') }}</span><span v-if="runway.current.record.runway.surface.depthCm !== undefined"> · {{ t('apt.sum.depth', { depth: show(runway.current.record.runway.surface.depthCm) }) }}</span><span v-if="runway.current.record.weatherSurface"> · {{ wxSourceName(runway.current.record.weatherSurface.source) }}{{ runway.current.record.weatherSurface.source === 'manual METAR' ? '' : ' via wxdecoder.com' }} {{ runway.current.record.weatherSurface.station }} · {{ runway.current.record.weatherSurface.time }} <span v-if="runway.current.record.weatherSurface.source === 'TAF'"> · {{ t('apt.wx.valid', { from: runway.current.record.weatherSurface.validFrom ?? '', to: runway.current.record.weatherSurface.validTo ?? '' }) }}</span> {{ t('apt.sum.wxTail') }}</span></dd></div>
 
       </dl>
       <p role="status" data-testid="runway-verification">

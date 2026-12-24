@@ -450,7 +450,13 @@ The system shall place a Flight section first in Flight Prep with planned date a
 
 The system shall offer the saved manual runways as the only aerodrome library and shall show each selected runway's declared elevation, bearing, distances and surface.
 
-Where no destination is chosen, the system shall treat the flight as local, and a preparation saved before the Flight section shall keep its saved runway as the departure.
+When a new preparation starts, the system shall switch local flight off.
+
+While local flight is off and no destination is chosen, the system shall name the destination as missing for landing.
+
+The system shall keep the saved local-flight choice of a stored preparation.
+
+Where a device holds a saved runway but no saved local-flight choice at app start, the system shall treat that preparation as local and keep the runway as its departure.
 
 **Status:** Implemented. Tests: `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`, `frontend/src/modules/flight-plan/services/aerodrome-summary.spec.ts`, `frontend/tests/offline-production/flight-section.spec.ts`. Landing at the destination is REQ-PF-102, at the alternate REQ-PF-110.
 

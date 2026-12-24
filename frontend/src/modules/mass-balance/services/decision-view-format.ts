@@ -119,6 +119,19 @@ const MISSING_INPUTS: Readonly<Record<string, MessageKey>> = {
   'surface type': 'mbp.decision.in.rwy.surfaceType', 'surface condition': 'mbp.decision.in.rwy.surfaceCondition',
   'tailwind correction': 'mbp.decision.in.tailwindCorrection', 'wind correction': 'mbp.decision.in.windCorrection',
   'slope correction': 'mbp.decision.in.slopeCorrection', 'surface correction': 'mbp.decision.in.surfaceCorrection',
+  'alternate QNH': 'mbp.decision.in.alternateQnh',
+  'alternate temperature': 'mbp.decision.in.alternateTemperature',
+  'alternate wind and runway heading': 'mbp.decision.in.alternateWind',
+  'declared slope of the alternate runway': 'mbp.decision.in.alternateSlope',
+  'alternate conditions inside the POH table range': 'mbp.decision.in.alternateRange',
+  'takeoff conditions': 'mbp.decision.in.takeoffConditions',
+  'LDA of the alternate runway': 'mbp.decision.in.alternateLda',
+  'aircraft performance data at the alternate': 'mbp.decision.in.alternateData',
+  'verified aircraft profile': 'mbp.decision.in.verifiedProfile',
+  'POH climb table': 'mbp.decision.in.climbTable',
+  'POH climb speed': 'mbp.decision.in.climbSpeed',
+  'POH climb table covering these conditions': 'mbp.decision.in.climbTableRange',
+  'obstacle height above the aerodrome elevation (saved runway)': 'mbp.decision.in.obstacleElevation',
 }
 
 const lookup = (table: Readonly<Record<string, MessageKey>>, text: string): string => (table[text] ? translate(table[text]) : text)
@@ -197,10 +210,18 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
 function blockTitle(block: DecisionBlock): string {
   if (block.id === 'load') return translate('mbp.decision.block.load')
   if (block.id === 'fuel') return translate('mbp.decision.block.fuel')
+  const alternate = /^Alternate · landing: (.+)$/s.exec(block.title)
+  if (alternate) return translate('mbp.decision.block.alternate', { place: alternate[1]! })
   const match = /^Runway(?:: (.+?))?(?: · landing: (.+))?$/s.exec(block.title)
   if (!match) return block.title
   const named = match[1] === undefined ? translate('mbp.decision.runway') : translate('mbp.decision.runwayNamed', { name: match[1] })
   return match[2] === undefined ? named : `${named}${translate('mbp.decision.landingAt', { place: match[2] })}`
+}
+
+const CAPTION_NOTES: Readonly<Record<string, MessageKey>> = {
+  'includes pilot-entered corrections (unverified)': 'mbp.decision.cap.pilotCorrections',
+  'headwind not credited': 'mbp.decision.cap.headwindNotCredited',
+  'favourable slope not credited': 'mbp.decision.cap.slopeNotCredited',
 }
 
 const CAPTION_SEGMENTS: readonly (readonly [RegExp, MessageKey, readonly string[]])[] = [
@@ -229,7 +250,7 @@ function captionSegment(segment: string): string {
     }
     return translate(key, params)
   }
-  return segment
+  return segment.split(', ').map((note) => lookup(CAPTION_NOTES, note)).join(', ')
 }
 
 function captionLine(line: string): string {

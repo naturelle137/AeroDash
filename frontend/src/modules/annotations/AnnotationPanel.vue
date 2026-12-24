@@ -2,18 +2,14 @@
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
-import type { MessageKey } from '@/shared/i18n/catalogue'
 import { useI18n } from '@/shared/i18n/translate'
 import { useAnnotationStore } from './annotation.store'
-import { ANNOTATION_ANCHORS, AUTHOR_MAX, TEXT_MAX, warningAnchor, type AnnotationAnchor } from './annotations'
+import { ANNOTATION_ANCHORS, anchorLabel, AUTHOR_MAX, TEXT_MAX, warningAnchor, type AnnotationAnchor } from './annotations'
+import { textOf, type Localized } from '@/shared/i18n/localized'
 
 const { t } = useI18n()
 const props = withDefaults(defineProps<{ aircraftId: string; performance?: boolean; warnings?: string[]; fold?: boolean }>(), { performance: false, fold: false })
 /** Result names in the chosen language; a warning anchor carries the warning text itself. */
-function anchorLabel(anchor: AnnotationAnchor): string {
-  if (anchor.startsWith('warning:')) return t('fpx.anno.warning', { text: decodeURIComponent(anchor.split(':').slice(2).join(':')) })
-  return t(`fpx.anno.${anchor}` as MessageKey)
-}
 const uid = `annotation-${useId()}`
 const store = useAnnotationStore()
 const scope = computed(() => props.performance ? 'performance' : 'mb')
@@ -27,7 +23,7 @@ const editingId = ref<string | null>(null)
 const anchor = ref<AnnotationAnchor>(props.performance ? 'takeoffDistance' : 'takeoff')
 const author = ref('')
 const text = ref('')
-const error = ref<string | null>(null)
+const error = ref<Localized | null>(null)
 
 const formOpen = ref(false)
 const addButton = ref<HTMLButtonElement>()
@@ -84,7 +80,7 @@ function save(): void {
         <span class="annotation-panel__label"><label :for="`${uid}-note`">{{ t('fpx.anno.note') }}</label><InfoPopover term="annotationNote" /></span>
         <textarea :id="`${uid}-note`" ref="noteField" v-model="text" :maxlength="TEXT_MAX" rows="3" />
       </div>
-      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="error" role="alert">{{ textOf(error) }}</p>
       <button type="submit">{{ editingId ? t('fpx.anno.saveNote') : t('fpx.anno.addNote') }}</button>
       <button type="button" @click="close">{{ t('fpx.anno.cancel') }}</button>
     </form>

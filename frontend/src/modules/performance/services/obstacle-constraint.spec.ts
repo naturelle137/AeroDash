@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { assessObstacle, describeObstacle, describeRunwayObstacle, emptyObstacleInput, obstacleDistanceBasis, obstacleRowLabel, OBSTACLE_METHOD } from './obstacle-constraint'
+import { assessObstacle, describeObstacle, describeRunwayObstacle, emptyObstacleInput, obstacleDistanceBasis, obstacleRowLabel, obstacleMethod } from './obstacle-constraint'
 
 const input = (over: Partial<ReturnType<typeof emptyObstacleInput>>) => ({ ...emptyObstacleInput(), ...over })
 
@@ -44,8 +44,8 @@ it('describes a saved obstacle from the end of TODA, or TORA without TODA', () =
 })
 
 it('states the method once, names the estimate and what it leaves out', () => {
-  expect(OBSTACLE_METHOD).toMatch(/50 ft/)
-  expect(OBSTACLE_METHOD).toMatch(/ESTIMATE/)
-  expect(OBSTACLE_METHOD).toMatch(/no turn, acceleration, engine failure/)
-  expect(OBSTACLE_METHOD).toMatch(/headwind not credited/)
+  expect(obstacleMethod()).toMatch(/50 ft/)
+  expect(obstacleMethod()).toMatch(/ESTIMATE/)
+  expect(obstacleMethod()).toMatch(/no turn, acceleration, engine failure/)
+  expect(obstacleMethod()).toMatch(/headwind not credited/)
 })

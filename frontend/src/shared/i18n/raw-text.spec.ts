@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { findRawText } from './raw-text'
+import { findRawTsText } from './raw-ts-text'
+import { RAW_TS_ALLOWED } from './raw-ts-allowed'
 import { ENFORCED_COMPONENTS } from './i18n-enforced'
 
 const sources = import.meta.glob('/src/**/*.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
@@ -39,5 +41,42 @@ describe('every component is covered', () => {
       .map(([path, source]) => ({ file: path.replace('/src/', ''), count: findRawText(source).length }))
       .filter(({ file, count }) => !listed.has(file) && !file.includes('/__tests__/') && count > 0)
     expect(offenders).toEqual([])
+  })
+})
+
+/** Services, stores and other scripts. P1 words its refusals in English and is mapped at display. */
+const scripts = Object.fromEntries(Object.entries(import.meta.glob([
+  '/src/**/*.ts', '!/src/core/**', '!/src/**/*.spec.ts', '!/src/**/__tests__/**', '!/src/**/*.fixture.ts', '!/src/**/*.fixtures.ts',
+  // The catalogue itself, the bilingual gate and help texts, and aircraft product data.
+  '!/src/shared/i18n/messages/**', '!/src/shared/i18n/info-terms.ts', '!/src/shared/i18n/raw-ts-allowed.ts',
+  '!/src/shared/disclaimer/disclaimer-gate-text.ts', '!/src/modules/mass-balance/data/**',
+], { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map(([path, source]) => [path.replace('/src/', ''), source]))
+
+describe('raw text detector for scripts', () => {
+  it('flags sentences and shown single words', () => {
+    const found = findRawTsText(`const a: Status = 'idle'
+      throw new Error('Enter your name first.')
+      const b = { message: \`Row ${'$'}{i} is empty\`, label: 'Landing', id: 'Landing' }
+      const c = count === 0 ? 'Not entered' : translate('x.y')`)
+    expect(found.map((f) => f.text)).toEqual(['Enter your name first.', 'Row {} is empty', 'Landing', 'Not entered'])
+  })
+  it('ignores logs, lookups, imports and types', () => {
+    expect(findRawTsText(`import x from './a b'
+      type T = 'two words'
+      logger.warn('Sign-in failed', { code: 'X' }); document.querySelector('nav, p')
+      translate('some.key', { n: 1 })`)).toEqual([])
+  })
+})
+
+describe('services and stores carry no unlisted English text', () => {
+  it.each(Object.keys(scripts).map((file) => [file]))('%s', (file) => {
+    const allowed = new Set(RAW_TS_ALLOWED[file]?.texts)
+    expect(findRawTsText(scripts[file]!).filter((found) => !allowed.has(found.text))).toEqual([])
+  })
+  it('lists no exemption that is no longer in the code', () => {
+    for (const [file, { texts }] of Object.entries(RAW_TS_ALLOWED)) {
+      const present = new Set(findRawTsText(scripts[file] ?? '').map((found) => found.text))
+      expect({ file, stale: texts.filter((text) => !present.has(text)) }).toEqual({ file, stale: [] })
+    }
   })
 })

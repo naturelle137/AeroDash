@@ -1,4 +1,4 @@
-@flight-prep @decision-view @advanced-open
+@flight-prep @decision-view @advanced-open @local-flight
 Feature: Takeoff and landing roll pairs follow the aircraft profile corrections
   Synthetic corrections verify software wiring only, not operational performance.
 

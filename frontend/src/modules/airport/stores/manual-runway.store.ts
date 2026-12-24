@@ -16,6 +16,7 @@ import {
   runwayFreshness,
   type RunwayVerifyField,
   validateManualRunway,
+  type ManualRunway,
   type ManualRunwayDraft,
   type ManualRunwayField,
   MAX_RUNWAY_OBSTACLES,
@@ -23,8 +24,19 @@ import {
   type ObstacleDraft,
   type ObstacleErrors,
 } from '@/core/logic/manual-runway'
+import {
+  applySharedChanges,
+  directionKey,
+  findAerodrome,
+  findDirection,
+  isOppositeDirection,
+  isSameAerodromeIdentity,
+  oppositeDraft,
+  reciprocalDesignator,
+  type Aerodrome,
+} from '@/core/logic/aerodrome-library'
 import { clearManualRunway, loadManualRunway, saveManualRunway, verifyManualRunway } from '../services/manual-runway.repository'
-import { loadRecentAirports, removeRecentAirport, saveRecentAirport } from '../services/recent-airports.repository'
+import { loadAerodromes, loadRecentAirports, removeRecentAirport, saveRecentAirport } from '../services/recent-airports.repository'
 import { numericInputCode } from '@/core/logic/input-validation-code'
 import { useValidationNotification } from '@/shared/composables/useValidationNotification'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -38,8 +50,13 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   const editingLibrary = ref<ManualRunwayRecord | null>(null)
   /** Set while a new aerodrome for another leg is typed; the departure stays the saved runway meanwhile. */
   const enteringLeg = ref<'destination' | 'alternate' | null>(null)
+  /** Set while the opposite direction of this saved one is typed; stored only on an explicit save. */
+  const oppositeOf = ref<ManualRunwayRecord | null>(null)
+  const isEntering = () => !!(editingLibrary.value || enteringLeg.value || oppositeOf.value)
   const recent = ref<ManualRunwayRecord[]>([])
   const recentError = ref(false)
+  /** The library grouped by aerodrome; `recent` is its flat list of directions and changes with every write. */
+  const aerodromes = computed<Aerodrome[]>(() => recent.value.length ? loadAerodromes() ?? [] : [])
   const storageError = ref<string | null>(null)
   const notice = ref<string | null>(null)
   /** A failed verification write leaves the declaration usable but unverified. */
@@ -154,14 +171,14 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   })])
   const current = computed(() => {
     if (!saved.value) return null
-    if (!editingLibrary.value && !enteringLeg.value && (validation.value.status !== 'valid' || !sameManualRunway(saved.value.runway, validation.value.runway))) return null
+    if (!isEntering() && (validation.value.status !== 'valid' || !sameManualRunway(saved.value.runway, validation.value.runway))) return null
     const normalized = normalizeManualRunway(saved.value.runway)
     return normalized ? { record: saved.value, display: formatNormalizedManualRunway(normalized) } : null
   })
   const hasUnsavedChanges = computed(() => saved.value !== null && current.value === null)
   /** Verification applies to the current declaration only and ends with its declared expiry date. */
   const verification = computed(() => current.value ? runwayVerification(current.value.record, today.value) : { state: 'unverified' as const })
-  const canVerify = computed(() => !editingLibrary.value && !massBalance.isDemoActive && !storageError.value && !!current.value && canVerifyRunway(current.value.record, today.value))
+  const canVerify = computed(() => !editingLibrary.value && !oppositeOf.value && !massBalance.isDemoActive && !storageError.value && !!current.value && canVerifyRunway(current.value.record, today.value))
   const draftFields: Record<RunwayVerifyField, (keyof ManualRunwayDraft)[]> = {
     tora: ['tora', 'toraUnit'], lda: ['lda', 'ldaUnit'], toda: ['toda', 'todaUnit'], asda: ['asda', 'asdaUnit'],
     heading: ['heading', 'headingReference', 'variation', 'variationDirection'], slope: ['slope', 'slopeDirection'], fieldElevation: ['fieldElevation', 'fieldElevationUnit'],
@@ -169,7 +186,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   }
   for (const [field, keys] of Object.entries(draftFields) as [RunwayVerifyField, (keyof ManualRunwayDraft)[]][]) {
     watch(() => keys.map(key => draft[key]), () => {
-      if (filling || editingLibrary.value || enteringLeg.value || massBalance.isDemoActive || !saved.value?.verifiedFields?.[field]) return
+      if (filling || isEntering() || massBalance.isDemoActive || !saved.value?.verifiedFields?.[field]) return
       const verifiedFields = { ...saved.value.verifiedFields }
       delete verifiedFields[field]
       saved.value = { ...saved.value, verifiedFields }
@@ -179,7 +196,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   }
   for (const key of ['icao', 'noIcao', 'airportName', 'designator', 'source', 'effectiveDate', 'expiryDate'] as const) {
     watch(() => draft[key], () => {
-      if (filling || editingLibrary.value || enteringLeg.value || massBalance.isDemoActive || !saved.value?.verifiedFields) return
+      if (filling || isEntering() || massBalance.isDemoActive || !saved.value?.verifiedFields) return
       saved.value = { ...saved.value, verifiedFields: {} }
       const written = saveManualRunway(saved.value.runway, new Date(saved.value.savedAt), saved.value.weatherSurface, {})
       if (written.status === 'error') { storageError.value = written.message; verifyError.value = written.message }
@@ -225,6 +242,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   function load(): void {
     editingLibrary.value = null
     enteringLeg.value = null
+    oppositeOf.value = null
     const result = loadManualRunway()
     const history = loadRecentAirports()
     recent.value = history ?? []
@@ -241,6 +259,39 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
       fill({ ...EMPTY_MANUAL_RUNWAY_DRAFT })
     }
     notice.value = null
+  }
+
+  /**
+   * The departure keeps its own copy of the shared values. When another direction of its
+   * aerodrome was saved, carry the changes over and withdraw the verification of what changed.
+   */
+  function syncDeparture(record: ManualRunwayRecord, before: ManualRunway | undefined, aerodromes: Aerodrome[] | null): boolean {
+    const active = saved.value
+    if (!active || !before || !aerodromes || directionKey(active.runway) === directionKey(record.runway)) return true
+    const group = findAerodrome(aerodromes, record.runway)
+    if (!group || findAerodrome(aerodromes, active.runway) !== group) return true
+    const marker = (runway: ManualRunway) => ({ designator: runway.designator, opposite: group.runways.find((direction) => direction.runway.designator === runway.designator)?.opposite })
+    const next = applySharedChanges(active.runway, before, record.runway, isOppositeDirection(marker(record.runway), marker(active.runway)))
+    if (sameManualRunway(next, active.runway)) return true
+    const changed = (key: keyof ManualRunway) => JSON.stringify(next[key] ?? null) !== JSON.stringify(active.runway[key] ?? null)
+    let verifiedFields = { ...active.verifiedFields }
+    if (changed('airportName') || changed('source') || changed('effectiveDate') || changed('expiryDate')) verifiedFields = {}
+    if (changed('magneticVariation')) delete verifiedFields.heading
+    if (changed('fieldElevation')) delete verifiedFields.fieldElevation
+    if (changed('surface')) delete verifiedFields.surface
+    const written = saveManualRunway(next, new Date(active.savedAt), changed('surface') ? record.weatherSurface : active.weatherSurface, verifiedFields)
+    if (written.status === 'error') { storageError.value = written.message; return false }
+    saved.value = written.record
+    return true
+  }
+
+  /** Saves a direction to the library and keeps the departure's shared values in step. */
+  function storeInLibrary(record: ManualRunwayRecord, origin?: ManualRunway): ManualRunwayRecord[] | null {
+    const existing = loadAerodromes()
+    const before = (existing && findDirection(existing, record.runway)?.runway) ?? origin
+    const history = saveRecentAirport(record, origin)
+    if (history) syncDeparture(record, before, loadAerodromes())
+    return history
   }
 
   const DEMO_BLOCKED = 'Demo / what-if is active: the saved runway cannot be changed. Discard the demo first.'
@@ -264,13 +315,13 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
         notice.value = 'Keep the aerodrome and runway designator when editing a saved runway.'
         return false
       }
-      const history = saveRecentAirport(createManualRunwayRecord(result.runway, now))
+      const history = storeInLibrary(createManualRunwayRecord(result.runway, now))
       if (!history) { recentError.value = true; notice.value = 'The saved runway could not be updated.'; return false }
       recent.value = history
       editingLibrary.value = null
       fill(saved.value ? draftFromManualRunway(saved.value.runway) : { ...EMPTY_MANUAL_RUNWAY_DRAFT, obstacles: [] })
       showErrors.value = false
-      notice.value = 'Saved runway updated on this device; departure is unchanged.'
+      notice.value = 'Saved runway updated on this device; departure selection is unchanged.'
       return true
     }
     const previous = saved.value
@@ -285,7 +336,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     storageError.value = null
     showErrors.value = false
     fill(draftFromManualRunway(result.runway))
-    const history = saveRecentAirport(written.record!)
+    const history = storeInLibrary(written.record!)
     if (history) recent.value = history
     recentError.value = history === null
     notice.value = history ? 'Manual runway inputs saved on this device.' : 'Manual runway inputs saved, but recent airports could not be saved.'
@@ -293,7 +344,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   }
 
   function editLibrary(record: ManualRunwayRecord): boolean {
-    if (massBalance.isDemoActive || editingLibrary.value || hasUnsavedChanges.value || (!saved.value && hasManualRunwayDraftContent(draft))) {
+    if (massBalance.isDemoActive || oppositeOf.value || editingLibrary.value || hasUnsavedChanges.value || (!saved.value && hasManualRunwayDraftContent(draft))) {
       notice.value = 'Save or discard the current runway edits before editing another runway.'
       return false
     }
@@ -304,7 +355,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return true
   }
   function startEntry(leg: 'destination' | 'alternate'): boolean {
-    if (massBalance.isDemoActive || editingLibrary.value || hasUnsavedChanges.value || (!saved.value && hasManualRunwayDraftContent(draft))) {
+    if (massBalance.isDemoActive || oppositeOf.value || editingLibrary.value || hasUnsavedChanges.value || (!saved.value && hasManualRunwayDraftContent(draft))) {
       notice.value = 'Save or discard the current runway edits before entering another runway.'
       return false
     }
@@ -316,6 +367,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   }
   function restoreDeparture(): void {
     enteringLeg.value = null
+    oppositeOf.value = null
     fill(saved.value ? draftFromManualRunway(saved.value.runway) : { ...EMPTY_MANUAL_RUNWAY_DRAFT, obstacles: [] })
     showErrors.value = false
   }
@@ -325,13 +377,58 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     const result = validation.value
     if (!enteringLeg.value || massBalance.isDemoActive || result.status !== 'valid') return null
     const record = createManualRunwayRecord(result.runway, now)
-    const history = saveRecentAirport(record)
+    const history = storeInLibrary(record)
     if (!history) { recentError.value = true; notice.value = 'The runway could not be saved to the library.'; return null }
     recent.value = history
     recentError.value = false
     restoreDeparture()
     return record
   }
+  /** True when the library has no opposite direction yet, so it can be added. */
+  function canAddOpposite(record: ManualRunwayRecord): boolean {
+    const designator = reciprocalDesignator(record.runway.designator)
+    if (record.runway.needsReview) return false
+    const group = findAerodrome(aerodromes.value, record.runway)
+    return !group?.runways.some((direction) => isOppositeDirection({ designator: record.runway.designator }, { designator: direction.runway.designator, opposite: direction.opposite }))
+      && !(designator && findDirection(aerodromes.value, { aerodrome: record.runway.aerodrome, designator }))
+  }
+  function startOpposite(record: ManualRunwayRecord): boolean {
+    if (massBalance.isDemoActive || isEntering() || hasUnsavedChanges.value || (!saved.value && hasManualRunwayDraftContent(draft))) {
+      notice.value = 'Save or discard the current runway edits before adding the opposite direction.'
+      return false
+    }
+    oppositeOf.value = record
+    fill(oppositeDraft(record.runway))
+    showErrors.value = false
+    notice.value = null
+    return true
+  }
+  /** Stores the opposite direction in the library; the departure selection stays. */
+  function saveOpposite(now = new Date()): boolean {
+    const origin = oppositeOf.value
+    if (!origin || massBalance.isDemoActive) return false
+    showErrors.value = true
+    const result = validation.value
+    if (result.status !== 'valid') return false
+    if (!isSameAerodromeIdentity(origin.runway, result.runway)) {
+      notice.value = 'The opposite direction belongs to the same aerodrome. Keep the ICAO indicator, or the airport name of a strip without one.'
+      return false
+    }
+    if (findDirection(loadAerodromes() ?? [], result.runway)) {
+      notice.value = 'This runway direction is already saved. Choose another designator.'
+      return false
+    }
+    const surface = JSON.stringify(result.runway.surface) === JSON.stringify(origin.runway.surface) ? origin.weatherSurface : undefined
+    const record = { ...createManualRunwayRecord(result.runway, now), ...(surface ? { weatherSurface: surface } : {}) }
+    const history = storeInLibrary(record, origin.runway)
+    if (!history) { recentError.value = true; notice.value = 'The runway could not be saved to the library.'; return false }
+    recent.value = history
+    recentError.value = false
+    restoreDeparture()
+    notice.value = 'Opposite direction saved to the library; departure selection is unchanged.'
+    return true
+  }
+
   function cancelLibraryEdit(): void {
     editingLibrary.value = null
     fill(saved.value ? draftFromManualRunway(saved.value.runway) : { ...EMPTY_MANUAL_RUNWAY_DRAFT, obstacles: [] })
@@ -352,7 +449,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return true
   }
 
-  const canToggleFields = computed(() => !editingLibrary.value && !massBalance.isDemoActive && !storageError.value && !!current.value?.record.runway.source && runwayFreshness(current.value.record.runway, today.value) !== 'expired')
+  const canToggleFields = computed(() => !editingLibrary.value && !oppositeOf.value && !massBalance.isDemoActive && !storageError.value && !!current.value?.record.runway.source && runwayFreshness(current.value.record.runway, today.value) !== 'expired')
   function toggleField(field: RunwayVerifyField): void {
     if (!current.value || !canToggleFields.value) return
     if (!isFieldVerified(field)) { verifyCurrent(new Date(), field); return }
@@ -365,7 +462,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   }
 
   function selectRecent(record: ManualRunwayRecord): void {
-    if (editingLibrary.value) { notice.value = 'Finish or cancel the runway edit first.'; return }
+    if (editingLibrary.value || oppositeOf.value) { notice.value = 'Finish or cancel the runway edit first.'; return }
     if (massBalance.isDemoActive) {
       notice.value = DEMO_BLOCKED
       return
@@ -408,7 +505,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
   }
 
   function clear(): boolean {
-    if (editingLibrary.value) { notice.value = 'Finish or cancel the runway edit first.'; return false }
+    if (editingLibrary.value || oppositeOf.value) { notice.value = 'Finish or cancel the runway edit first.'; return false }
     if (massBalance.isDemoActive) {
       notice.value = DEMO_BLOCKED
       return false
@@ -426,5 +523,5 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return true
   }
 
-  return { enteringLeg, startEntry, cancelEntry, saveEntry, draft, saved, recent, recentError, editingLibrary, editLibrary, cancelLibraryEdit, selectRecent, removeRecent, weatherSurface, updateWeather, updateForecast, chooseSurface, storageError, notice, showErrors, loaded, assessmentDate, today, automaticDate, selectAssessmentDate, useToday, validation, errors, obstacleErrors, addObstacle, appendObstacleAndSave, removeObstacle, current, hasUnsavedChanges, verifyError, verification, canVerify, verifyCurrent, isFieldVerified, canToggleFields, toggleField, load, save, revert, clear }
+  return { enteringLeg, startEntry, cancelEntry, oppositeOf, aerodromes, canAddOpposite, startOpposite, saveOpposite, saveEntry, draft, saved, recent, recentError, editingLibrary, editLibrary, cancelLibraryEdit, selectRecent, removeRecent, weatherSurface, updateWeather, updateForecast, chooseSurface, storageError, notice, showErrors, loaded, assessmentDate, today, automaticDate, selectAssessmentDate, useToday, validation, errors, obstacleErrors, addObstacle, appendObstacleAndSave, removeObstacle, current, hasUnsavedChanges, verifyError, verification, canVerify, verifyCurrent, isFieldVerified, canToggleFields, toggleField, load, save, revert, clear }
 })

@@ -48,7 +48,7 @@
         <button type="button" class="btn btn-primary" :disabled="restoreBusy" @click="onConfirmRestore">
           {{ t('fleet.mgmt.restoreConfirm') }}
         </button>
-        <button type="button" class="btn" :disabled="restoreBusy" @click="restorePreview = []; restoreError = ''">
+        <button type="button" class="btn" :disabled="restoreBusy" @click="restorePreview = []; sayRestoreError(null)">
           {{ t('fleet.mgmt.restoreCancel') }}
         </button>
       </div>
@@ -130,6 +130,7 @@ import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import { useSigningStore } from '@/modules/sync/signing.store'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { previewFleetRestore, validateFleetImportFile, assertNoRegistrationConflicts } from '../services/fleet.import'
+import { useWorded } from '@/shared/i18n/worded'
 
 
 const { t } = useI18n()
@@ -140,7 +141,7 @@ const fleetNotices = computed(() => useNotificationsStore().forModules(['fleet',
 const activeAircraft = useActiveAircraftStore()
 const router = useRouter()
 
-const importError = ref('')
+const [importError, sayImportError] = useWorded()
 const importNotice = ref('')
 const signing = useSigningStore()
 /** With an organization trust anchor the verified flow is the default: unsigned files are refused. */
@@ -149,7 +150,7 @@ watch(() => signing.hasTrustAnchor, (has) => { requireSigned.value = has }, { im
 const fileInputRef = ref<HTMLInputElement | null>(null)
 
 const restorePreview = ref<AircraftProfile[]>([])
-const restoreError = ref('')
+const [restoreError, sayRestoreError] = useWorded()
 const restoreNotice = ref('')
 const restoreBusy = ref(false)
 
@@ -166,7 +167,7 @@ async function onRestoreFile(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   restorePreview.value = []
-  restoreError.value = ''
+  sayRestoreError(null)
   restoreNotice.value = ''
   if (!file) return
   restoreBusy.value = true
@@ -176,7 +177,7 @@ async function onRestoreFile(event: Event): Promise<void> {
     assertNoRegistrationConflicts(preview, fleetStore.profiles)
     restorePreview.value = preview
   } catch (err) {
-    restoreError.value = err instanceof Error ? fleetErrorText(err) : t('fleet.mgmt.restoreFailed')
+    sayRestoreError(() => err instanceof Error ? fleetErrorText(err) : t('fleet.mgmt.restoreFailed'))
   } finally {
     input.value = ''
     restoreBusy.value = false
@@ -186,14 +187,14 @@ async function onRestoreFile(event: Event): Promise<void> {
 async function onConfirmRestore(): Promise<void> {
   if (restoreBusy.value || !restorePreview.value.length) return
   restoreBusy.value = true
-  restoreError.value = ''
+  sayRestoreError(null)
   try {
     const count = restorePreview.value.length
     await fleetStore.restoreProfiles(restorePreview.value)
     restorePreview.value = []
     restoreNotice.value = t('fleet.mgmt.restored', { count })
   } catch (err) {
-    restoreError.value = err instanceof Error ? t('fleet.mgmt.restoreFailedDetail', { detail: fleetErrorText(err) }) : t('fleet.mgmt.restoreFailed')
+    sayRestoreError(() => err instanceof Error ? t('fleet.mgmt.restoreFailedDetail', { detail: fleetErrorText(err) }) : t('fleet.mgmt.restoreFailed'))
   } finally {
     restoreBusy.value = false
   }
@@ -214,7 +215,7 @@ function goToWizard(): void {
 // ─── Import from file ──────────────────────────────────────────────────────
 
 async function onImportFile(event: Event): Promise<void> {
-  importError.value = ''
+  sayImportError(null)
   importNotice.value = ''
   const target = event.target as HTMLInputElement
   const file = target.files?.[0]
@@ -238,11 +239,11 @@ async function onImportFile(event: Event): Promise<void> {
     } as Omit<AircraftProfile, 'id' | 'status' | 'schemaVersion'>)
   } catch (err) {
     if (err instanceof ImportError) {
-      importError.value = fleetErrorText(err)
+      sayImportError(() => fleetErrorText(err))
     } else if (err instanceof Error) {
-      importError.value = t('fleet.mgmt.importFailedDetail', { detail: fleetErrorText(err) })
+      sayImportError(() => t('fleet.mgmt.importFailedDetail', { detail: fleetErrorText(err) }))
     } else {
-      importError.value = t('fleet.mgmt.importFailedUnknown')
+      sayImportError(() => t('fleet.mgmt.importFailedUnknown'))
     }
   } finally {
     // Reset file input

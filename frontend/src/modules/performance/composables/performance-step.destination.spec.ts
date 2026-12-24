@@ -50,7 +50,8 @@ it('keeps a local flight on the departure and names no aerodrome in the titles',
   const scope = effectScope()
   scope.run(() => {
     const { step, plan } = setup()
-    expect(plan.local).toBe(true)
+    plan.local = true
+    expect(plan.destination?.runway.aerodrome).toBe('LONG')
     expect(step.destinationLeg.value).toBeNull()
     expect(step.presentation.value.groups.map(group => group.title)).toEqual(['Takeoff', 'Landing'])
     expect(step.presentation.value.conditions?.landing).toBeUndefined()

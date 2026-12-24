@@ -132,6 +132,12 @@ When an occupant station has positive mass, the system shall apply the existing 
 
 **Status:** Implemented. Tests: `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts` (invalid and capacity input), `frontend/src/modules/mass-balance/stores/occupancy.int.spec.ts`.
 
+### REQ-UQ-021: One bar on phones
+
+While the viewport is narrower than 768 px, Flight Prep shall keep at most 15 % of a 390 × 844 px viewport covered by fixed elements: the main navigation and one bar holding the step chips, the Summary action (once an aircraft is selected) and the Briefing Pack action.
+
+**Status:** Implemented. Test: `frontend/tests/e2e/features/phase-b-flight-preparation/phone-bar.feature` (English and German).
+
 ## Design References
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)

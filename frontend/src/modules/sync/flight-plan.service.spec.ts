@@ -109,7 +109,7 @@ describe('reopening recomputes from the current aircraft data', () => {
     const data = await buildPlanData(content(), profile())
     const out = await checkReopen({ data }, null)
     expect(out).toMatchObject({ kind: 'blocked', reason: 'aircraft-missing' })
-    expect((out as { message: string }).message).toContain('D-ESYN')
+    expect((out as { message: () => string }).message()).toContain('D-ESYN')
   })
 
   it.each([

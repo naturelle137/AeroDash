@@ -51,7 +51,7 @@ describe('Flight Prep extras in German', () => {
   it('renders the handover exchange, saved plans and wind limits in German', () => {
     expect(mount(HandoverExchange, { props: { notice: null } }).text()).toContain('Übergabedatei speichern')
     expect(mount(FlightPlansPanel, {
-      props: { workspaceId: 'w', workspaceName: 'Club', aircraftLabel: () => null, gate: (run: () => void) => run(), build: async () => ({ error: 'x' }), open: async () => ({ kind: 'opened' as const, message: '' }) },
+      props: { workspaceId: 'w', workspaceName: 'Club', aircraftLabel: () => null, gate: (run: () => void) => run(), build: async () => ({ error: () => 'x' }), open: async () => ({ kind: 'opened' as const, message: () => '' }) },
     }).text()).toContain('Meine Flugpläne in Club')
     const wind = mount(WindLimitsSummary, { props: { windLimits: [{ component: 'MaxCrosswind', value: 12.5, unit: 'kt', classification: 'Limit' }] } }).text()
     expect(wind).toContain('Seitenwind')

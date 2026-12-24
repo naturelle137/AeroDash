@@ -218,7 +218,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     const assessment = obstacleAssessment.value
     if (assessment.status !== 'active' || !runway.current) return false
     const saved = runway.appendObstacleAndSave({
-      description: 'Earlier per-flight obstacle', height: String(assessment.height), heightUnit: assessment.heightUnit, heightReference: 'aerodrome',
+      description: translate('perf.step.earlierObstacle'), height: String(assessment.height), heightUnit: assessment.heightUnit, heightReference: 'aerodrome',
       distance: String(assessment.distance), distanceUnit: assessment.distanceUnit, source: '',
     })
     if (saved) removeLegacyObstacle()

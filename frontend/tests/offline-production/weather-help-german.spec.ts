@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { helpToggle, msg } from '../fixtures/catalogue'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 test.use({ locale: 'de-DE' })
 

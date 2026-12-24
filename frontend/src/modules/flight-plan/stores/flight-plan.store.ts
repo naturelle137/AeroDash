@@ -6,6 +6,7 @@ import { useAlternateWeatherStore, useDestinationWeatherStore, useWeatherInputsS
 import { loadFlightPlan, saveFlightPlan, type AerodromeRefValue, type LegConditions, type StoredFlightPlan } from '../services/flight-plan.repository'
 import { libraryKey } from '../services/aerodrome-summary'
 import { translate } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 
 export type Leg = 'departure' | 'destination' | 'alternate'
 
@@ -24,7 +25,7 @@ function writeConditions(store: WeatherInputsStore, conditions: LegConditions): 
 
 /**
  * The flight's aerodromes. The departure is the active saved runway, so a preparation made before this
- * store existed keeps working as a local flight. Destination and alternate are references into the saved
+ * store existed keeps its departure. Destination and alternate are references into the saved
  * runways (the aerodrome library); conditions of every aerodrome are entered once, in its own weather inputs.
  */
 export const useFlightPlanStore = defineStore('flightPlan', () => {
@@ -35,17 +36,17 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
   const alternateWeather = useAlternateWeatherStore()
 
   const dateTime = ref('')
-  const local = ref(true)
+  const local = ref(false)
   const destinationRef = ref<AerodromeRefValue | null>(null)
   const alternateRef = ref<AerodromeRefValue | null>(null)
   const alternateMinutes = ref('')
   const alternateFuel = ref('')
   const alternateFuelUnit = ref<StoredFlightPlan['alternateFuelUnit']>(null)
   const carried = ref<StoredFlightPlan['carried']>(undefined)
-  const repositoryNotice = ref<string | null>(null)
+  const repositoryNotice = ref<MessageKey | null>(null)
   const saveFailed = ref(false)
   /** The repository's message, or the localised save failure; re-read when the language changes. */
-  const storageNotice = computed<string | null>(() => saveFailed.value ? translate('fpx.flight.saveFailed') : repositoryNotice.value)
+  const storageNotice = computed<string | null>(() => saveFailed.value ? translate('fpx.flight.saveFailed') : repositoryNotice.value ? translate(repositoryNotice.value) : null)
   const loaded = ref(false)
 
   function load(): void {
@@ -108,10 +109,10 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
     if (ok) repositoryNotice.value = null
   }, { flush: 'post' })
 
-  /** A new preparation starts local, without destination, alternate or their conditions. */
+  /** A new preparation starts as a cross-country flight, without destination, alternate or their conditions. */
   function clear(): void {
     dateTime.value = ''
-    local.value = true
+    local.value = false
     destinationRef.value = null
     alternateRef.value = null
     alternateMinutes.value = ''
