@@ -1,76 +1,75 @@
 <template>
   <details id="climb-table" class="perf-table" :open="open" data-testid="climb-table" @toggle="open = ($event.target as HTMLDetailsElement).open">
     <summary data-testid="perf-CLIMB-summary">
-      <span class="perf-title">Climb: rate of climb and climb speed</span>
+      <span class="perf-title">{{ t('tbl.climb.title') }}</span>
       <span class="perf-status" :class="`perf-status--${evaluation.blocked ? 'invalid' : evaluation.table.status}`">{{ statusText }}</span>
     </summary>
     <p class="hint">
-      Copy the POH rate-of-climb table and the climb speed it is flown at. Obstacle rows in the decision
-      view use both. {{ CLIMB_ACCEPTED_FORMS }}
+      {{ t('tbl.climb.hint') }} {{ t('tbl.climb.forms') }}
     </p>
 
     <div class="unit-grid">
       <label class="field">
-        <span>Pressure altitude unit</span>
-        <select aria-label="Climb pressure altitude unit" :value="modelValue.units.pressureAltitude" @change="setUnit('pressureAltitude', ($event.target as HTMLSelectElement).value)">
+        <span>{{ t('tbl.unit.pressureAltitude') }}</span>
+        <select :aria-label="t('tbl.climb.paUnitAria')" :value="modelValue.units.pressureAltitude" @change="setUnit('pressureAltitude', ($event.target as HTMLSelectElement).value)">
           <option value="ft">ft</option><option value="m">m</option>
         </select>
       </label>
       <label class="field">
-        <span>Temperature unit</span>
-        <select aria-label="Climb temperature unit" :value="modelValue.units.temperature" @change="setUnit('temperature', ($event.target as HTMLSelectElement).value)">
+        <span>{{ t('tbl.unit.temperature') }}</span>
+        <select :aria-label="t('tbl.climb.tempUnitAria')" :value="modelValue.units.temperature" @change="setUnit('temperature', ($event.target as HTMLSelectElement).value)">
           <option value="°C">°C</option><option value="°F">°F</option>
         </select>
       </label>
       <label class="field">
-        <span>Rate of climb unit</span>
-        <select aria-label="Climb rate unit" :value="modelValue.rateUnit" @change="patch({ rateUnit: ($event.target as HTMLSelectElement).value as ClimbRateUnit })">
-          <option value="ft/min">ft/min</option><option value="m/s">m/s</option>
+        <span>{{ t('tbl.climb.rateUnit') }}</span>
+        <select :aria-label="t('tbl.climb.rateUnitAria')" :value="modelValue.rateUnit" @change="patch({ rateUnit: ($event.target as HTMLSelectElement).value as ClimbRateUnit })">
+          <option v-for="unit in RATE_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
       </label>
       <label v-if="modelValue.withMass" class="field">
-        <span>Mass unit</span>
-        <select aria-label="Climb mass unit" :value="modelValue.units.mass" @change="setUnit('mass', ($event.target as HTMLSelectElement).value)">
+        <span>{{ t('tbl.unit.mass') }}</span>
+        <select :aria-label="t('tbl.climb.massUnitAria')" :value="modelValue.units.mass" @change="setUnit('mass', ($event.target as HTMLSelectElement).value)">
           <option value="kg">kg</option><option value="lb">lb</option>
         </select>
       </label>
     </div>
     <label class="field">
-      <span>Source reference (POH revision, section/page, conditions)</span>
-      <input type="text" maxlength="500" aria-label="Climb table source reference" :value="modelValue.sourceReference"
+      <span>{{ t('tbl.sourceReference') }}</span>
+      <input type="text" maxlength="500" :aria-label="t('tbl.climb.sourceAria')" :value="modelValue.sourceReference"
         @input="patch({ sourceReference: ($event.target as HTMLInputElement).value })" />
     </label>
     <label class="check">
-      <input type="checkbox" aria-label="Climb table has mass columns" :checked="modelValue.withMass"
+      <input type="checkbox" :aria-label="t('tbl.climb.withMassAria')" :checked="modelValue.withMass"
         @change="emit('update:modelValue', setClimbWithMass(modelValue, ($event.target as HTMLInputElement).checked))" />
-      <span>The POH table is given for several masses</span>
+      <span>{{ t('tbl.climb.withMass') }}</span>
     </label>
 
     <fieldset v-for="axis in axes" :key="axis.key" class="axis">
-      <legend>{{ axis.label }} ({{ axis.unit }})</legend>
+      <legend>{{ t(axis.label) }} ({{ axis.unit }})</legend>
       <div class="axis-values">
         <span v-for="(value, i) in modelValue[axis.key]" :key="i" class="axis-item">
-          <input type="text" inputmode="decimal" autocomplete="off" :aria-label="`Climb ${axis.name} ${i + 1}`" :value="value"
+          <input type="text" inputmode="decimal" autocomplete="off" :aria-label="t('tbl.climb.axisAria', { name: t(axis.name), n: i + 1 })" :value="value"
             @input="setAxis(axis.key, i, ($event.target as HTMLInputElement).value)" />
-          <button type="button" class="btn-small" :aria-label="`Remove climb ${axis.name} ${i + 1}`" @click="reshape(axis.key, i)">✕</button>
+          <button type="button" class="btn-small" :aria-label="t('tbl.climb.removeAxis', { name: t(axis.name), n: i + 1 })" @click="reshape(axis.key, i)">✕</button>
         </span>
-        <button type="button" class="btn-small btn-add" @click="reshape(axis.key, null)">+ Add {{ axis.name }}</button>
+        <button type="button" class="btn-small btn-add" @click="reshape(axis.key, null)">{{ t('tbl.axis.add', { name: t(axis.name) }) }}</button>
       </div>
     </fieldset>
 
-    <section v-for="(mass, mi) in massSlots" :key="mi" class="mass-block" :aria-label="`Climb rates${modelValue.withMass ? ` for mass ${mi + 1}` : ''}`">
-      <h4>Rate of climb ({{ modelValue.rateUnit }})<template v-if="modelValue.withMass"> at mass {{ mass || '…' }} {{ modelValue.units.mass }}</template></h4>
-      <div class="grid-scroll" tabindex="0" :aria-label="`Climb mass ${mi + 1} grid`">
+    <section v-for="(mass, mi) in massSlots" :key="mi" class="mass-block" :aria-label="modelValue.withMass ? t('tbl.climb.ratesMassAria', { n: mi + 1 }) : t('tbl.climb.ratesAria')">
+      <h4>{{ modelValue.withMass ? t('tbl.climb.headingMass', { rate: modelValue.rateUnit, mass: mass || '…', unit: modelValue.units.mass }) : t('tbl.climb.heading', { rate: modelValue.rateUnit }) }}</h4>
+      <div class="grid-scroll" tabindex="0" :aria-label="t('tbl.climb.gridAria', { n: mi + 1 })">
         <table>
           <thead><tr>
-            <th scope="col">PA {{ modelValue.units.pressureAltitude }} \ Temp {{ modelValue.units.temperature }}</th>
+            <th scope="col">{{ t('tbl.grid.corner', { pa: modelValue.units.pressureAltitude, temp: modelValue.units.temperature }) }}</th>
             <th v-for="(t, ti) in modelValue.temperatures" :key="ti" scope="col">{{ t || '…' }}</th>
           </tr></thead>
           <tbody><tr v-for="(a, ai) in modelValue.altitudes" :key="ai">
             <th scope="row">{{ a || '…' }}</th>
             <td v-for="(_t, ti) in modelValue.temperatures" :key="ti">
               <input type="text" inputmode="decimal" autocomplete="off"
-                :aria-label="`Climb mass ${mi + 1} rate, altitude ${ai + 1}, temperature ${ti + 1}`"
+                :aria-label="t('tbl.climb.cellAria', { n: mi + 1, a: ai + 1, t: ti + 1 })"
                 :value="modelValue.cells[mi]?.[ai]?.[ti] ?? ''"
                 @input="setCell(mi, ai, ti, ($event.target as HTMLInputElement).value)" />
             </td>
@@ -78,58 +77,58 @@
         </table>
       </div>
       <details class="paste">
-        <summary>Paste{{ modelValue.withMass ? ` mass ${mi + 1}` : '' }} grid from a spreadsheet</summary>
-        <p class="hint">First row: temperatures. First column: pressure altitudes. Tab, semicolon or comma separated.</p>
-        <textarea rows="5" :aria-label="`Climb mass ${mi + 1} paste`" v-model="pasteText[mi]" />
-        <button type="button" class="btn-small" @click="applyPaste(mi)">Apply pasted grid</button>
+        <summary>{{ modelValue.withMass ? t('tbl.paste.summaryMass', { n: mi + 1 }) : t('tbl.paste.summary') }}</summary>
+        <p class="hint">{{ t('tbl.paste.hint') }}</p>
+        <textarea rows="5" :aria-label="t('tbl.climb.pasteAria', { n: mi + 1 })" v-model="pasteText[mi]" />
+        <button type="button" class="btn-small" @click="applyPaste(mi)">{{ t('tbl.paste.apply') }}</button>
         <p v-if="pasteError[mi]" class="field-error" role="alert">{{ pasteError[mi] }}</p>
       </details>
     </section>
 
     <div v-if="evaluation.table.status === 'invalid'" class="field-error" role="alert">
-      <p>This climb table is incomplete and cannot be saved:</p>
+      <p>{{ t('tbl.climb.incomplete') }}</p>
       <ul><li v-for="e in evaluation.table.errors" :key="e">{{ e }}</li></ul>
     </div>
     <div v-if="evaluation.table.status === 'ok' && evaluation.table.warnings.length" class="perf-warning" role="status">
-      <p>Check against the POH (does not block saving):</p>
+      <p>{{ t('tbl.checkPoh') }}</p>
       <ul><li v-for="w in evaluation.table.warnings" :key="w">{{ w }}</li></ul>
     </div>
 
     <div v-if="evaluation.table.status === 'ok'" class="readback" data-testid="perf-CLIMB-readback">
-      <h4>Table as it will be saved — compare with the POH</h4>
-      <div v-for="m in readback" :key="m.mass ?? 'all'" class="grid-scroll" tabindex="0" :aria-label="`Climb readback${m.mass !== null ? ` mass ${m.mass}` : ''}`">
+      <h4>{{ t('tbl.readback.title') }}</h4>
+      <div v-for="m in readback" :key="m.mass ?? 'all'" class="grid-scroll" tabindex="0" :aria-label="m.mass !== null ? t('tbl.climb.readbackMassAria', { mass: num(m.mass) }) : t('tbl.climb.readbackAria')">
         <table>
-          <caption>{{ m.mass !== null ? `Mass ${m.mass} ${modelValue.units.mass} — ` : '' }}rate of climb in {{ modelValue.rateUnit }}</caption>
-          <thead><tr><th scope="col">PA {{ modelValue.units.pressureAltitude }}</th><th v-for="t in m.temperatures" :key="t" scope="col">{{ t }} {{ modelValue.units.temperature }}</th></tr></thead>
-          <tbody><tr v-for="row in m.rows" :key="row.altitude"><th scope="row">{{ row.altitude }}</th><td v-for="(d, i) in row.rates" :key="i">{{ d }}</td></tr></tbody>
+          <caption>{{ m.mass !== null ? t('tbl.climb.captionMass', { mass: num(m.mass), unit: modelValue.units.mass, rate: modelValue.rateUnit }) : t('tbl.climb.caption', { rate: modelValue.rateUnit }) }}</caption>
+          <thead><tr><th scope="col">{{ t('tbl.grid.cornerReadback', { pa: modelValue.units.pressureAltitude }) }}</th><th v-for="temp in m.temperatures" :key="temp" scope="col">{{ num(temp) }} {{ modelValue.units.temperature }}</th></tr></thead>
+          <tbody><tr v-for="row in m.rows" :key="row.altitude"><th scope="row">{{ num(row.altitude) }}</th><td v-for="(d, i) in row.rates" :key="i">{{ num(d) }}</td></tr></tbody>
         </table>
       </div>
     </div>
 
     <fieldset class="axis climb-speed">
-      <legend>Climb speed the table is flown at</legend>
+      <legend>{{ t('tbl.climb.speedLegend') }}</legend>
       <div class="unit-grid">
         <label class="field">
-          <span>Climb speed</span>
-          <input type="text" inputmode="decimal" autocomplete="off" aria-label="Climb speed value" :value="modelValue.speed.value"
+          <span>{{ t('tbl.climb.speed') }}</span>
+          <input type="text" inputmode="decimal" autocomplete="off" :aria-label="t('tbl.climb.speedValueAria')" :value="modelValue.speed.value"
             @input="patchSpeed({ value: ($event.target as HTMLInputElement).value })" />
         </label>
         <label class="field">
-          <span>Speed unit</span>
-          <select aria-label="Climb speed unit" :value="modelValue.speed.unit" @change="patchSpeed({ unit: ($event.target as HTMLSelectElement).value as ClimbSpeedUnit })">
+          <span>{{ t('tbl.climb.speedUnit') }}</span>
+          <select :aria-label="t('tbl.climb.speedUnitAria')" :value="modelValue.speed.unit" @change="patchSpeed({ unit: ($event.target as HTMLSelectElement).value as ClimbSpeedUnit })">
             <option value="kt">kt</option><option value="km/h">km/h</option><option value="mph">mph</option>
           </select>
         </label>
         <label class="field">
-          <span>Speed basis</span>
-          <select aria-label="Climb speed basis" :value="modelValue.speed.basis" @change="patchSpeed({ basis: ($event.target as HTMLSelectElement).value as ClimbSpeedBasis })">
+          <span>{{ t('tbl.climb.speedBasis') }}</span>
+          <select :aria-label="t('tbl.climb.speedBasisAria')" :value="modelValue.speed.basis" @change="patchSpeed({ basis: ($event.target as HTMLSelectElement).value as ClimbSpeedBasis })">
             <option value="IAS">IAS</option><option value="CAS">CAS</option>
           </select>
         </label>
       </div>
       <label class="field">
-        <span>Climb speed source (POH page or section)</span>
-        <input type="text" maxlength="200" aria-label="Climb speed source reference" :value="modelValue.speed.reference"
+        <span>{{ t('tbl.climb.speedSource') }}</span>
+        <input type="text" maxlength="200" :aria-label="t('tbl.climb.speedSourceAria')" :value="modelValue.speed.reference"
           @input="patchSpeed({ reference: ($event.target as HTMLInputElement).value })" />
       </label>
       <div v-if="evaluation.speed.status === 'invalid'" class="field-error" role="alert">
@@ -137,22 +136,27 @@
       </div>
     </fieldset>
 
-    <button v-if="!isClimbDraftEmpty(modelValue) || modelValue.speed.value !== ''" type="button" class="btn-small" @click="clear">Clear climb table and speed</button>
+    <button v-if="!isClimbDraftEmpty(modelValue) || modelValue.speed.value !== ''" type="button" class="btn-small" @click="clear">{{ t('tbl.climb.clear') }}</button>
   </details>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import {
-  CLIMB_ACCEPTED_FORMS, applyClimbPaste, emptyClimbDraft, evaluateClimbDraft, isClimbDraftEmpty, resizeClimb, setClimbWithMass,
+  applyClimbPaste, emptyClimbDraft, evaluateClimbDraft, isClimbDraftEmpty, resizeClimb, setClimbWithMass,
   type ClimbDraft, type ClimbRateUnit, type ClimbSpeedBasis, type ClimbSpeedDraft, type ClimbSpeedUnit,
 } from '../services/climb-table-entry'
 import { parsePastedGrid, type PerformanceUnits } from '../services/performance-table-entry'
+import { useI18n } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 
 const props = defineProps<{ modelValue: ClimbDraft; startOpen?: boolean }>()
 const emit = defineEmits<{ (e: 'update:modelValue', value: ClimbDraft): void }>()
 
+const RATE_UNITS: readonly ClimbRateUnit[] = ['ft/min', 'm/s']
 type AxisKey = 'masses' | 'altitudes' | 'temperatures'
+const { t, n } = useI18n()
+const num = (value: number | string): string => (typeof value === 'number' ? n(value, { maximumFractionDigits: 8 }) : value)
 const evaluation = computed(() => evaluateClimbDraft(props.modelValue))
 // Opened once for stored data or when the decision view links here; afterwards the pilot controls it.
 const open = ref(props.startOpen === true || !isClimbDraftEmpty(props.modelValue) || props.modelValue.speed.value !== '')
@@ -161,18 +165,18 @@ const pasteError = reactive<Record<number, string>>({})
 
 const axes = computed(() => {
   const u = props.modelValue.units
-  const list: { key: AxisKey; label: string; name: string; unit: string }[] = []
-  if (props.modelValue.withMass) list.push({ key: 'masses', label: 'Masses', name: 'mass', unit: u.mass })
-  list.push({ key: 'altitudes', label: 'Pressure altitudes', name: 'pressure altitude', unit: u.pressureAltitude })
-  list.push({ key: 'temperatures', label: 'Temperatures', name: 'temperature', unit: u.temperature })
+  const list: { key: AxisKey; label: MessageKey; name: MessageKey; unit: string }[] = []
+  if (props.modelValue.withMass) list.push({ key: 'masses', label: 'tbl.axis.masses', name: 'tbl.axisName.mass', unit: u.mass })
+  list.push({ key: 'altitudes', label: 'tbl.axis.pressureAltitudes', name: 'tbl.axisName.pressureAltitude', unit: u.pressureAltitude })
+  list.push({ key: 'temperatures', label: 'tbl.axis.temperatures', name: 'tbl.axisName.temperature', unit: u.temperature })
   return list
 })
 const massSlots = computed(() => props.modelValue.withMass ? props.modelValue.masses : [''])
 
 const statusText = computed(() => {
-  if (evaluation.value.table.status === 'invalid') return 'Incomplete'
-  if (evaluation.value.table.status === 'empty') return 'Not entered'
-  return `${evaluation.value.table.table.dataPoints.length} points`
+  if (evaluation.value.table.status === 'invalid') return t('tbl.status.incomplete')
+  if (evaluation.value.table.status === 'empty') return t('tbl.status.notEntered')
+  return t('tbl.status.points', { count: evaluation.value.table.table.dataPoints.length })
 })
 
 const readback = computed(() => {

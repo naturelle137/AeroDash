@@ -19,9 +19,9 @@ Then('Takeoff and landing shows the same runway pairs as the Summary', async ({ 
   const summary = page.locator('#prep-card-summary [data-testid^="decision-block-"]:not([data-testid="decision-block-load"]):not([data-testid="decision-block-fuel"])')
   const count = await summary.count()
   expect(count).toBeGreaterThan(0)
-  const step = page.locator('#prep-card-performance [data-testid^="step-decision-block-"]')
+  const step = page.locator('#prep-card-performance [data-testid^="answer-"]:not([data-testid^="answer-row-"]):not([data-testid^="answer-conditions-"]):not([data-testid="answer-load"]):not([data-testid="answer-fuel"])')
   await expect(step).toHaveCount(count)
-  const rows = (blocks: ReturnType<typeof page.locator>) => blocks.locator('[data-testid*="decision-row-"]').evaluateAll(list => list.map(el => el.textContent?.replace(/\s+/g, ' ').trim()))
+  const rows = (blocks: ReturnType<typeof page.locator>) => blocks.locator('[data-testid*="-row-"]').evaluateAll(list => list.map(el => el.textContent?.replace(/\s+/g, ' ').trim()))
   expect(await rows(step)).toEqual(await rows(summary))
 })
 

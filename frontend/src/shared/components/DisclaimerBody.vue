@@ -5,6 +5,8 @@ import { DISCLAIMER_GATE_TEXT } from '../disclaimer/disclaimer-gate-text'
 import { useDisclaimerLanguage } from '../disclaimer/useDisclaimerLanguage'
 
 const { language } = useDisclaimerLanguage()
+const brand = 'AeroDash'
+const DISCLAIMER_FILE = 'DISCLAIMER.md'
 const text = computed(() => DISCLAIMER_GATE_TEXT[language.value])
 </script>
 
@@ -26,7 +28,7 @@ const text = computed(() => DISCLAIMER_GATE_TEXT[language.value])
           >{{ item.rest }}</template
         >
         <template v-else
-          >AeroDash <strong>{{ item.strong }}</strong
+          >{{ brand }} <strong>{{ item.strong }}</strong
           >{{ item.rest }}</template
         >
       </li>
@@ -34,7 +36,7 @@ const text = computed(() => DISCLAIMER_GATE_TEXT[language.value])
 
     <p class="disclaimer-gate__legal">
       {{ text.fullText }}
-      <a href="/DISCLAIMER.md" target="_blank" rel="noopener">DISCLAIMER.md</a>
+      <a href="/DISCLAIMER.md" target="_blank" rel="noopener">{{ DISCLAIMER_FILE }}</a>
       ·
       <a href="/LICENSE.txt" target="_blank" rel="noopener">{{ text.licence }}</a>
     </p>

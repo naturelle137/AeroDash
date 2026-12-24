@@ -15,11 +15,29 @@ describe('raw text detector', () => {
   })
 })
 
+describe('the Briefing Pack and its chart are covered', () => {
+  it('lists every component in modules/export and the CG chart', () => {
+    const exported = Object.keys(sources).filter((file) => file.startsWith('/src/modules/export/')).map((file) => file.replace('/src/', ''))
+    for (const file of [...exported, 'modules/mass-balance/components/CGEnvelopeChart.vue']) expect({ file, enforced: ENFORCED_COMPONENTS.includes(file) }).toEqual({ file, enforced: true })
+  })
+})
+
 describe('migrated components carry no raw UI text', () => {
   it('lists existing files', () => {
     for (const file of ENFORCED_COMPONENTS) expect({ file, found: typeof sources[`/src/${file}`] }).toEqual({ file, found: 'string' })
   })
   it.each(ENFORCED_COMPONENTS.map((file) => [file]))('%s', (file) => {
     expect(findRawText(sources[`/src/${file}`] ?? '')).toEqual([])
+  })
+})
+
+describe('every component is covered', () => {
+  // Components with no text of their own may stay unlisted; any other .vue file must be migrated.
+  it('has no unlisted component with raw UI text', () => {
+    const listed = new Set(ENFORCED_COMPONENTS)
+    const offenders = Object.entries(sources)
+      .map(([path, source]) => ({ file: path.replace('/src/', ''), count: findRawText(source).length }))
+      .filter(({ file, count }) => !listed.has(file) && !file.includes('/__tests__/') && count > 0)
+    expect(offenders).toEqual([])
   })
 })

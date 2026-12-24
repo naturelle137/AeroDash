@@ -1,30 +1,12 @@
 <script setup lang="ts">
-import { nextTick } from 'vue'
-import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
-import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useI18n } from '@/shared/i18n/translate'
 import type { DisplayBlock } from '../services/decision-view-format'
+import DecisionRows from './DecisionRows.vue'
 
-const props = defineProps<{ blocks: readonly DisplayBlock[]; print?: boolean; step?: boolean }>()
-// The Takeoff & landing step shows the runway pairs of the Summary; its test ids and element ids stay apart from the Summary's.
-const tid = (id: string) => `${props.step ? 'step-' : ''}${id}`
+defineProps<{ blocks: readonly DisplayBlock[]; print?: boolean }>()
 
 const { t } = useI18n()
 
-/** Focuses the input a missing row names, or its section when the input has no id of its own. */
-async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> {
-  // A runway other than the current one is opened for editing first, so that its field exists.
-  if (runway) {
-    if (!useManualRunwayStore().editLibrary(runway)) return
-    await nextTick()
-  }
-  const target = document.getElementById(anchor)
-  if (!target) return
-  // The input may sit in a closed fold such as More tools.
-  for (let fold = target.closest('details'); fold; fold = fold.parentElement?.closest('details') ?? null) fold.open = true
-  target.scrollIntoView({ block: 'center' })
-  if (target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(target.tagName)) target.focus()
-}
 </script>
 
 <template>
@@ -54,50 +36,22 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
       </table>
     </section>
   </section>
-  <section v-else class="decision-view" :class="{ 'decision-view--step': step }" :aria-labelledby="step ? undefined : 'decision-view-heading'" :aria-label="step ? t('perf.pairs.label') : undefined" :data-testid="tid('decision-view')">
-    <h2 v-if="!step" id="decision-view-heading" class="decision-view__title">{{ t('mbp.decision.title') }}</h2>
-    <div class="decision-view__blocks">
+  <section v-else class="decision-view" aria-labelledby="decision-view-heading" data-testid="decision-view">
+    <h2 id="decision-view-heading" class="decision-view__title">{{ t('mbp.decision.title') }}</h2>
+    <div id="decision-view-blocks" class="decision-view__blocks">
       <section
         v-for="block in blocks"
         :key="block.id"
         class="decision-block"
-        :aria-labelledby="tid(`decision-block-${block.id}`)"
-        :data-testid="tid(`decision-block-${block.id}`)"
+        :aria-labelledby="`decision-block-${block.id}`"
+        :data-testid="`decision-block-${block.id}`"
       >
-        <h3 :id="tid(`decision-block-${block.id}`)" class="decision-block__title">{{ block.title }}</h3>
+        <h3 :id="`decision-block-${block.id}`" class="decision-block__title">{{ block.title }}</h3>
         <p v-for="line in block.caption" :key="line" class="decision-block__caption">{{ line }}</p>
-        <ul class="decision-rows">
-          <template v-for="row in block.rows" :key="row.id">
-          <li v-if="block.groupNotes?.[row.id] && !step" class="decision-group-note" :data-testid="tid(`decision-conditions-${block.id}-${row.id}`)">{{ block.groupNotes[row.id] }}</li>
-          <li
-            class="decision-row"
-            :class="`decision-row--${row.state}`"
-            :data-testid="tid(`decision-row-${block.id}-${row.id}`)"
-            :data-state="row.state"
-          >
-            <span class="decision-row__label">{{ row.label }}</span>
-            <template v-if="row.state === 'ok' || row.state === 'failing'">
-              <span class="decision-row__value">{{ row.value }}</span>
-              <span class="decision-row__limit">{{ row.limit }}</span>
-              <span class="decision-row__difference">
-                <span v-if="row.state === 'failing'" aria-hidden="true">✕ </span>{{ row.difference }}
-              </span>
-            </template>
-            <template v-else-if="row.state === 'missing'">
-              <span class="decision-row__text">
-                <RouterLink v-if="row.input.to" :to="row.input.to">{{ row.text }}</RouterLink>
-                <a v-else :href="`#${row.input.anchor}`" @click.prevent="goTo(row.input.anchor, row.input.runway)">{{ row.text }}</a>
-              </span>
-            </template>
-            <span v-else-if="row.state === 'statement-ok' || row.state === 'statement-failing'" class="decision-row__text">
-              <span v-if="row.state === 'statement-failing'" aria-hidden="true">✕ </span>{{ row.text }}
-            </span>
-          </li>
-          </template>
-        </ul>
+        <DecisionRows :block="block" />
       </section>
     </div>
-    <p v-if="!step" class="decision-view__note">
+    <p class="decision-view__note">
       {{ t('mbp.decision.note') }}
     </p>
   </section>
@@ -110,13 +64,6 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
   padding: var(--space-5) var(--space-6);
-}
-
-.decision-view--step {
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  background: none;
 }
 
 .decision-view__title {
@@ -149,95 +96,40 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
   font-size: var(--text-sm);
 }
 
-.decision-rows {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.decision-group-note {
-  margin-top: var(--space-1);
-  color: var(--color-text-secondary);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.decision-row {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0 var(--space-3);
-  padding: var(--space-2);
-  border-left: 4px solid transparent;
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  overflow-wrap: anywhere;
-}
-
-.decision-row__label {
-  font-weight: 600;
-}
-
-.decision-row__value {
-  font-variant-numeric: tabular-nums;
-}
-
-.decision-row__limit {
-  color: var(--color-text-secondary);
-}
-
-.decision-row--failing,
-.decision-row--statement-failing {
-  border-left-color: var(--color-critical);
-  background: color-mix(in srgb, var(--color-critical) 10%, transparent);
-}
-
-.decision-row--failing .decision-row__difference,
-.decision-row--statement-failing .decision-row__text {
-  color: var(--color-critical);
-  font-weight: 700;
-}
-
-.decision-row--missing .decision-row__text {
-  color: var(--color-text-secondary);
-}
-
-.decision-row--missing a {
-  display: inline-flex;
-  align-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  color: inherit;
-  text-decoration: underline;
-}
-
 .decision-view__note {
   margin: var(--space-3) 0 0;
   color: var(--color-text-secondary);
   font-size: var(--text-sm);
 }
 
-/* In the step the three numbers of a pair share one line under their label. */
-.decision-view--step .decision-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
-}
-
-.decision-view--step .decision-row__label {
-  flex-basis: 100%;
-}
-
-@media (min-width: 640px) {
-  .decision-row {
-    grid-template-columns: 1fr 1fr;
+/* Narrow screens: tight rows, the difference beside its label where it fits, and the caption below
+   the pairs, so the tightest pair of every question fits the first screen. */
+@media (max-width: 639px) {
+  .decision-view {
+    padding: var(--space-2);
   }
 
-  .decision-row__label {
-    grid-column: 1 / -1;
+  .decision-view__title {
+    margin-bottom: var(--space-2);
+  }
+
+  .decision-view__blocks {
+    gap: var(--space-2);
+  }
+
+  .decision-block {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .decision-block__title {
+    margin-bottom: 0;
+  }
+
+  .decision-block__caption {
+    order: 1;
+    margin: var(--space-1) 0 0;
   }
 }
 </style>

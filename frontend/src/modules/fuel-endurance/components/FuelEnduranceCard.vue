@@ -36,7 +36,7 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
   <div class="fuel-planner">
 
     <p v-if="fuel.ok" data-testid="fuel-summary">
-      <span data-testid="usable-fuel">{{ t('fuel.row.usableFuel') }} <InfoPopover term="usableFuel" /> {{ dec(formatFuelConservativeNonZero(fuel.usableFuelKg)) }} kg{{ dec(volumeText(fuel.usableFuelKg, 'down')) }} · {{ t('fuel.unusableExcluded', { value: dec(formatMassConservativeNonZero(fuel.excludedUnusableKg)) }) }}</span>
+      <span data-testid="usable-fuel">{{ t('fuel.row.usableFuel') }} <InfoPopover term="usableFuel" /> {{ dec(formatFuelConservativeNonZero(fuel.usableFuelKg)) }} kg{{ dec(volumeText(fuel.usableFuelKg, 'down')) }} · {{ t('fuel.unusableExcluded', { value: dec(formatMassConservativeNonZero(fuel.excludedUnusableKg)) }) }}<template v-if="store.stations.some(s => s.estimated)"> · <strong data-testid="usable-fuel-estimated">{{ t('mbp.estimate.mark') }}</strong></template></span>
       <span v-if="method && density?.ok" data-testid="fuel-density-used"> · {{ dec(String(density.densityKgPerL)) }} {{ "kg/L" }} {{ density.fuelType }}</span>
     </p>
     <p v-else role="status">{{ fuelText(fuel.reason) }}</p>
@@ -106,7 +106,6 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
           </div>
           <input id="fe-trip" v-model="trip" type="text" inputmode="decimal" />
         </div>
-        <TripTimeHelper :helper="tripHelper" id-prefix="fe-helper" :duration-label="t('fuel.flightDurationTarget')" />
         <div class="plan-field">
           <div class="help-head">
             <label for="fe-reserve">{{ t('fuel.reserveDuration') }}</label>
@@ -121,6 +120,11 @@ const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find
           </div>
           <input id="fe-alternate-time" v-model="alternateMinutes" type="text" inputmode="decimal" data-testid="fe-alternate-time" />
         </div>
+      </template>
+      <!-- The answer follows the required inputs; the optional distance helpers and the detail come after it. -->
+      <div v-if="$slots.answer" class="plan-answer"><slot name="answer" /></div>
+      <template v-if="method === 'duration'">
+        <TripTimeHelper :helper="tripHelper" id-prefix="fe-helper" :duration-label="t('fuel.flightDurationTarget')" />
         <TripTimeHelper v-if="flightPlan.alternate" :helper="alternateHelper" id-prefix="fe-alternate-helper" :duration-label="t('fuel.alternateTimeLabel')" />
       </template>
     </fieldset>
@@ -193,6 +197,7 @@ fieldset {
 .with-unit { display: grid; grid-template-columns: 1fr 7rem; gap: var(--space-2); }
 /* The heading text wraps beside its toggle instead of pushing it to the next row. */
 .help-head > :is(label, span:first-child) { max-width: calc(100% - 44px - .5rem); }
+.plan-answer { grid-column: 1 / -1; min-width: 0; }
 .plan-field {
   display: flex;
   flex-direction: column;

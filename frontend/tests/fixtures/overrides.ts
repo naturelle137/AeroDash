@@ -8,7 +8,7 @@ export async function openOverrides(page: Page): Promise<void> {
 
 /** The runway pairs of Takeoff & landing are calculated: each row names a required and an available distance, none waits for an input. */
 export async function runwayPairsComputed(page: Page, ids: readonly string[] = ['tor', 'tod', 'ld', 'lr']): Promise<string[]> {
-  const rows = page.locator('#prep-card-performance [data-testid^="step-decision-row-"]')
+  const rows = page.locator('#prep-card-performance [data-testid^="answer-row-"]')
   return rows.evaluateAll((list, wanted) => list
     .filter(el => wanted.some(id => (el.getAttribute('data-testid') ?? '').endsWith(`-${id}`)))
     .map(el => `${el.getAttribute('data-state')}: ${el.textContent?.replace(/\s+/g, ' ').trim()}`), ids as string[])

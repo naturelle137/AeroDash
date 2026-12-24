@@ -6,6 +6,7 @@ import FlightSection from '@/modules/flight-plan/FlightSection.vue'
 import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
 import { useAlternateWeatherStore, useDestinationWeatherStore } from '@/modules/weather/stores/weather-inputs.store'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
+import AnswerLine from '../components/AnswerLine.vue'
 import DecisionView from '../components/DecisionView.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
@@ -15,7 +16,7 @@ import { requiresOccupancy, resolveStationKind } from '@/core/logic/station-kind
 import { normalizeMassToKg, parseSourceUnit } from '@/core/logic/unit-normalization'
 import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { translate, useI18n } from '@/shared/i18n/translate'
+import { formatNumber, translate, useI18n } from '@/shared/i18n/translate'
 import { notificationText } from '@/shared/i18n/notification-text'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -57,7 +58,10 @@ import { decisionView } from '@/core/logic/decision-view'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { formatNumberUp } from '@/modules/performance/services/performance-presentation'
 import { buildDecisionViewInput, runwayDraftMissing, type AlternateContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
-import { describeDecisionBlocks, markEstimatedRunwayRows } from '../services/decision-view-format'
+import { describeDecisionBlocks, markEstimatedFuelRows, markEstimatedRunwayRows } from '../services/decision-view-format'
+import { useReturnFlight } from '../composables/use-return-flight'
+import ReturnFlightPanel from '../components/ReturnFlightPanel.vue'
+import CarriedConditionsNote from '../components/CarriedConditionsNote.vue'
 import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 import CorrectionSourcePanel from '@/modules/performance/components/CorrectionSourcePanel.vue'
 import { buildFlightPrepJson, downloadFlightPrepJson } from '@/modules/export/flight-prep-json'
@@ -335,6 +339,35 @@ const CARD_ORDER = computed<readonly CardMeta[]>(() => [
 /** Section links in the pilot's order; the sticky strip and the link row share it. */
 const sectionLinks = computed(() => CARD_ORDER.value.filter(card => card.id !== 'summary' || store.aircraft).map(card => ({ id: `prep-card-${card.id}`, label: card.title })))
 
+/** Scrolls so a card sits just under the pinned strip; instant, so a reload lands on it. */
+function jumpToCard(id: string, target = `prep-card-${id}`): void {
+  const el = document.getElementById(target)
+  if (!el) return
+  window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - getNavHeaderHeightPx() - STRIP_HEIGHT_PX)
+}
+
+function editFlight(): void {
+  jumpToCard('flight')
+}
+
+// A complete flight opens on the answers; an incomplete one stays on the Flight step. Only the
+// opening counts: once the pilot touches the page, later completion never moves it.
+let answerOpeningArmed = false
+let answerOpeningTimer: ReturnType<typeof setTimeout> | null = null
+const OPENING_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
+function disarmAnswerOpening(): void {
+  answerOpeningArmed = false
+  if (answerOpeningTimer !== null) clearTimeout(answerOpeningTimer)
+  answerOpeningTimer = null
+  for (const name of OPENING_EVENTS) window.removeEventListener(name, disarmAnswerOpening)
+}
+function armAnswerOpening(): void {
+  if (typeof window === 'undefined') return
+  answerOpeningArmed = true
+  for (const name of OPENING_EVENTS) window.addEventListener(name, disarmAnswerOpening, { passive: true })
+  answerOpeningTimer = setTimeout(disarmAnswerOpening, 5000)
+}
+
 /** Strip height in px — kept in sync with --prep-sticky-h (2.75rem @16px). */
 const STRIP_HEIGHT_PX = 44
 
@@ -504,6 +537,7 @@ async function runFleetLoad(): Promise<void> {
 }
 
 onMounted(async () => {
+  armAnswerOpening()
   // Only auto-load on the first mount (initial LOADING state). If a previous
   // attempt errored, let the pilot retry explicitly via the Retry button.
   if (fleetStore.fleetLoadState === 'LOADING' && fleetProfiles.value.length === 0) {
@@ -587,6 +621,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
   stickyCleanup?.()
   stickyCleanup = null
+  disarmAnswerOpening()
   clearLoadWatchdog()
 })
 
@@ -762,6 +797,7 @@ const showClearDraftConfirm = ref(false)
 async function onConfirmClearDraft(): Promise<void> {
   showClearDraftConfirm.value = false
   flightPrepDraft.clearDraft()
+  returnFlight.discard()
   sessionPersistenceStore.clearStash()
   store.resetPayload()
   massBalanceRestored.value = false
@@ -878,6 +914,8 @@ const decisionBlocks = computed(() => {
     profileId: step.aircraftId.value,
     electric: isElectric.value,
     result: store.lastResult,
+    // ERROR_CRITICAL is only reached with all mandatory fields filled; error notifications mean invalid input.
+    loadRejected: store.uiState === 'ERROR_CRITICAL' && !store.hasErrorNotification,
     takeoffSource: performanceContext.value.takeoff,
     landingSource: performanceContext.value.landing,
     tripArrival: fuelPlanning.tripArrivalPoint.value
@@ -911,28 +949,42 @@ const decisionBlocks = computed(() => {
   }
   const density = fuelPlanning.density.value
   const enteredUnit = fuelPlanning.method.value === 'direct' ? fuelPlanning.directTripFuelUnit.value : fuelPlanning.consumptionUnit.value
-  return markEstimatedRunwayRows(describeDecisionBlocks(decisionView(buildDecisionViewInput(ctx)).blocks, {
+  const blocks = markEstimatedRunwayRows(describeDecisionBlocks(decisionView(buildDecisionViewInput(ctx)).blocks, {
     mass: resultUnits.preferences.resultMass,
     arm: resultUnits.preferences.resultArm,
     runwayDistance: resultUnits.preferences.runwayDistance,
     fuel: density?.ok && (enteredUnit === 'L' || enteredUnit === 'USG') ? { unit: enteredUnit, densityKgPerL: density.densityKgPerL } : { unit: enteredUnit === 'lb' ? 'lb' : 'kg' },
   }), presentation.corrected, step.alternateLanding.value?.corrected)
+  return hasEstimatedLoad.value ? markEstimatedFuelRows(blocks) : blocks
 })
-// The runway blocks of the Summary, shown again in Takeoff & landing without the lines that restate the entered conditions.
-const runwayPairBlocks = computed(() => {
-  const entered = (['takeoff', 'landing'] as const).flatMap(op => performanceStep.assumedConditions.value[op] ?? [])
-  return decisionBlocks.value
-    .filter(block => block.id !== 'load' && block.id !== 'fuel')
-    .map((block) => {
-      const lines = block.caption.filter(line => !entered.some(text => line.includes(text)))
-      // The first line of a departure block also states the masses, which the Briefing appendix carries; the step keeps the safety factor choice.
-      const factors = (['takeoff', 'landing'] as const).map(op => performanceStep.presentation.value.corrected.find(item => item.operation === op))
-        .map(item => (item?.status === 'applied' ? item.safetyFactor.split(' ')[0] ?? null : null))
-      const safety = factors[0] || factors[1] ? t('mb.decision.safetyFactor', { takeoff: factors[0] ?? '–', landing: factors[1] ?? '–' }).replace(/^./, c => c.toUpperCase()) : null
-      const first = block.id === 'alternate-landing' ? lines : lines.slice(1)
-      return { ...block, caption: block.id === 'alternate-landing' || !lines.length ? lines : [...(safety ? [safety] : []), ...first] }
-    })
+const hasEstimatedLoad = computed(() => store.stations.some(s => s.estimated))
+const estimatedStationIndex = computed(() => store.stations.find(s => s.estimated)?.index)
+/**
+ * Each step's answer is the Summary's own block; like the Summary it needs an aircraft. An
+ * untouched step shows none: it would only repeat that every input is still missing.
+ */
+const answerBlocks = computed(() => {
+  const blocks = store.aircraft ? decisionBlocks.value : []
+  const answered = (block: (typeof blocks)[number]) => block.rows.some((row) => row.state !== 'missing')
+  const started = (entered: boolean, list: typeof blocks) => (entered || list.some(answered) ? list : [])
+  const { directTripFuel, consumption, trip, reserve } = fuelPlanning
+  return {
+    load: started(store.stations.some((station) => station.weight > 0), blocks.filter((block) => block.id === 'load')),
+    fuel: started([directTripFuel, consumption, trip, reserve].some((field) => field.value.trim() !== ''), blocks.filter((block) => block.id === 'fuel')),
+    runways: started(!!runwayStore.current, blocks.filter((block) => block.id !== 'load' && block.id !== 'fuel')),
+  }
 })
+
+/** Complete = every answer is computed or names its missing input, and none is a missing row. */
+const flightComplete = computed(() => !!store.aircraft && decisionBlocks.value.length > 0
+  && decisionBlocks.value.every(block => block.rows.every(row => row.state !== 'missing')))
+watch(flightComplete, async (complete) => {
+  if (!complete || !answerOpeningArmed) return
+  disarmAnswerOpening()
+  await nextTick()
+  jumpToCard('summary', 'decision-view-blocks')
+}, { flush: 'post' })
+
 const handoverNotice = ref<{ kind: 'error' | 'imported'; text: string } | null>(null)
 
 
@@ -982,7 +1034,7 @@ const pilotEntries = computed(() => unverifiedEntries({
 }))
 function currentExportGate() {
   return exportUnverifiedGate(mbSource.value.profile, new Date(), {
-    loading: store.stations.some(s => s.imported),
+    loading: store.stations.some(s => s.imported || s.estimated),
     runway: hasManualRunwayDraftContent(runwayStore.draft) && runwayStore.verification.state !== 'verified',
     // Same markers as the Briefing Pack, so the two gates agree on weather.
     weather: printSource.value.weather.some(row => row.value.includes('[UNVERIFIED]')),
@@ -1130,6 +1182,7 @@ const trainingStore = useTrainingStore()
 const planBlocker = computed(() => {
   if (!store.aircraft || !store.activeCategory || !mbSource.value.profile) return t('mb.error.loadAircraft')
   if (store.isDemoActive) return t('mb.error.leaveDemo')
+  if (hasEstimatedLoad.value) return t('mbp.return.estimateNote')
   if (hasManualRunwayDraftContent(runwayStore.draft) && !runwayStore.current) return t('mb.error.saveRunway')
   // A value taken straight from a retrieved METAR is not part of the entries, so no decision could cover it.
   const fromMetar = [
@@ -1215,37 +1268,64 @@ const forecastSelection = ref<{ location: string; time: number; forecast: MetarV
 const preparationRevision = ref(0)
 const newPreparation = ref<InstanceType<typeof NewPreparationAction> | null>(null)
 
-/** Clears the loaded aircraft's entries and returns the function that puts them back. */
-function startNewPreparation(): () => Promise<void> {
-  const aircraftId = store.aircraft!.id
-  const stations = store.stations.map((s) => ({ index: s.index, weight: s.weight, touched: s.touched, verified: s.verified, ...(s.imported ? { imported: true } : {}) }))
-  const restoreEntries = flightPrepDraft.capture()
-  const restoreFlightPlan = flightPlan.snapshot()
-  const wind = { ...windInput.value }
+const emptyWind = (): WindComponentInput => ({ ...JSON.parse(emptyWindPanel) as WindComponentInput, unit: resultUnits.preferences.windSpeed })
 
+/** Drops notices, acknowledgements and retrieved reports that belong to the entries being replaced. */
+function resetTransientEntries(): void {
   resetSnapshot.value = null
+  newPreparation.value?.dismiss()
   pendingExport.value = null
   handoverNotice.value = null
   dismissedWarningKey.value = null
   massBalanceRestored.value = false
-  store.resetPayload()
-  flightPrepDraft.clearDraft()
-  flightPlan.clear()
+  draftStore.restored = null
   performanceStep.manualConfiguration.value = ''
   performanceStep.extrapolationAcknowledged.value = false
   performanceStep.temperatureConfirmation.clear()
   performanceStep.pa.qnhConfirmation.clear()
   performanceStep.pa.notice.value = null
-  windInput.value = { ...JSON.parse(emptyWindPanel) as WindComponentInput, unit: resultUnits.preferences.windSpeed }
   // The saved runway declaration stays; only what retrieved weather suggested for it goes.
   runwayStore.updateForecast(null)
   runwayStore.updateWeather(null)
   weatherStation.value = ''
   forecastSelection.value = null
   preparationRevision.value++
+}
+
+const returnFlight = useReturnFlight({
+  fuelPlanning,
+  collectEntries: flightPrepDraft.collectEntries,
+  applyEntries: flightPrepDraft.applyEntries,
+  windInput,
+  emptyWind,
+  resetTransient: resetTransientEntries,
+})
+
+const replacedRoute = computed(() => {
+  const stored = returnFlight.replacing.value
+  if (!stored) return null
+  return [stored.departure, stored.plan.destination].flatMap((leg) => leg ? [`${leg.aerodrome} ${leg.designator}`] : []).join(' → ')
+})
+
+/** Clears the loaded aircraft's entries and returns the function that puts them back. */
+function startNewPreparation(): () => Promise<void> {
+  const aircraftId = store.aircraft!.id
+  const stations = store.stations.map((s) => ({ index: s.index, weight: s.weight, touched: s.touched, verified: s.verified, ...(s.imported ? { imported: true } : {}), ...(s.estimated ? { estimated: true } : {}) }))
+  const restoreEntries = flightPrepDraft.capture()
+  const restoreFlightPlan = flightPlan.snapshot()
+  const wind = { ...windInput.value }
+
+  massBalanceRestored.value = false
+  store.resetPayload()
+  flightPrepDraft.clearDraft()
+  flightPlan.clear()
+  const restoreOtherDirection = returnFlight.discard()
+  resetTransientEntries()
+  windInput.value = emptyWind()
 
   return async () => {
     if (store.aircraft?.id !== aircraftId || !store.activeCategory) return
+    restoreOtherDirection()
     flightPlan.restore(restoreFlightPlan)
     store.applyRestoredSession({ version: 1, aircraftId, activeCategory: store.activeCategory, stations, savedAt: new Date().toISOString() })
     await restoreEntries()
@@ -1270,7 +1350,7 @@ function exportFlightPreparation(): void {
     aircraft: aircraft ? { id: aircraft.id, registration: aircraft.registration, manufacturer: profile?.manufacturer ?? '', model: profile?.model ?? '' } : null,
     massBalance: {
       category: store.activeCategory,
-      stations: store.stations.map(s => ({ name: s.name, unit: aircraft?.loadPoints[s.index]?.unit || (parseSourceUnit(aircraft?.sourceUnit ?? '')?.massUnit ?? ''), weight: s.weight, touched: s.touched })),
+      stations: store.stations.map(s => ({ name: s.name, unit: aircraft?.loadPoints[s.index]?.unit || (parseSourceUnit(aircraft?.sourceUnit ?? '')?.massUnit ?? ''), weight: s.weight, touched: s.touched, ...(s.estimated ? { estimated: true } : {}) })),
     },
     entries: flightPrepDraft.snapshotEntries(),
     electric: isElectric.value ? { available: electricPlanning.available.value, power: electricPlanning.power.value, minutes: electricPlanning.minutes.value, reserveMinutes: electricPlanning.reserveMinutes.value } : null,
@@ -1296,7 +1376,7 @@ const printSource = computed(() => {
   const windResult = correction.status === 'missing-variation' || (correction.status === 'valid' && correction.bounded)
     ? { status: 'invalid' as const, errors: { variation: 'Wind reference is uncertain; check magnetic variation.' } }
     : computeWindComponents(input)
-  const windSource = fallback ? `METAR ${fallback.station} via wxdecoder.com, observed ${fallback.time}` : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? 'Manual Weather entry; time unavailable' : entered.source === 'manual' ? 'Manual Performance entry; time unavailable' : 'Unavailable'
+  const windSource = fallback ? t('bp.src.metar', { station: fallback.station, time: fallback.time }) : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? t('bp.src.manualWeather') : entered.source === 'manual' ? t('bp.src.manualPerformance') : t('bp.unavailable')
   const temperature = performanceStep.temperatureResolved.value.value.trim()
   const qnh = performanceStep.pa.effectiveDraft.value
   const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'
@@ -1304,8 +1384,8 @@ const printSource = computed(() => {
   const step = performanceStep
   const runwayDates = { selected: runwayStore.assessmentDate, device: runwayStore.today }
   const operation = (name: 'takeoff' | 'landing') => ({
-    label: name === 'takeoff' ? 'Takeoff' : 'Landing',
-    wind: step.windDescription(name) === 'Not entered' ? 'Not entered for decision' : step.windDescription(name), slope: step.corrections[name].slope,
+    label: t(name === 'takeoff' ? 'perf.op.takeoff' : 'perf.op.landing'),
+    wind: step.windDescription(name) === t('perf.common.notEntered') ? t('bp.notEnteredForDecision') : step.windDescription(name), slope: step.corrections[name].slope,
   })
   // The alternate landing uses the derived component and the declared slope of its saved runway.
   const alternateOperation = () => {
@@ -1313,8 +1393,8 @@ const printSource = computed(() => {
     const wind = leg?.wind
     const slope = leg?.record.runway.slope
     return {
-      label: 'Landing',
-      wind: wind?.status === 'valid' ? `${wind.headwind >= 0 ? 'headwind' : 'tailwind'} ${Math.abs(wind.headwind)} kt; crosswind ${wind.crosswind} kt` : 'Not entered for decision',
+      label: t('perf.op.landing'),
+      wind: wind?.status === 'valid' ? t('bp.altWind', { direction: t(wind.headwind >= 0 ? 'bp.headwind' : 'bp.tailwind'), headwind: formatNumber(Math.abs(wind.headwind), { maximumFractionDigits: 20 }), crosswind: formatNumber(wind.crosswind, { maximumFractionDigits: 20 }) }) : t('bp.notEnteredForDecision'),
       slope: slope ? `${slope.direction === 'down' && slope.percent > 0 ? '-' : ''}${slope.percent}` : '',
     }
   }
@@ -1322,28 +1402,28 @@ const printSource = computed(() => {
   if (flightPlan.departure && !runwayStore.storageError) {
     aerodromes.push(aerodromeAppendix('Departure', flightPlan.departure, {
       temperature, temperatureUnit: step.temperatureResolved.value.unit, qnh, verified: weatherInputs.verified,
-      wind, windReference: windReference === 'not-stated' ? 'reference not stated' : windReference, source: [...new Set([windSource, step.temperatureProvenance.value, step.pa.qnhProvenance.value])].join('; '),
+      wind, windReference, source: [...new Set([windSource, step.temperatureProvenance.value, step.pa.qnhProvenance.value])].join('; '),
     }, flightPlan.local ? [operation('takeoff'), operation('landing')] : [operation('takeoff')], runwayDates))
   }
   if (!flightPlan.local && flightPlan.destination && step.destinationLeg.value) {
     aerodromes.push(aerodromeAppendix('Destination', flightPlan.destination, {
       temperature: destinationWeather.temperature, temperatureUnit: destinationWeather.temperatureUnit, qnh: destinationWeather.qnh, verified: destinationWeather.verified,
-      wind: destinationWeather.wind, windReference: destinationWeather.windFieldSource('windDirection') ? 'true' : 'reference not stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? 'Weather entered by pilot'))].join('; '),
+      wind: destinationWeather.wind, windReference: destinationWeather.windFieldSource('windDirection') ? 'true' : 'not-stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? t('bp.src.pilotWeather')))].join('; '),
     }, [operation('landing')], runwayDates))
   }
   if (flightPlan.alternate) {
     aerodromes.push(aerodromeAppendix('Alternate', flightPlan.alternate, {
       temperature: alternateWeather.temperature, temperatureUnit: alternateWeather.temperatureUnit, qnh: alternateWeather.qnh, verified: alternateWeather.verified,
-      wind: alternateWeather.wind, windReference: alternateWeather.windFieldSource('windDirection') ? 'true' : 'reference not stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => alternateWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? 'Weather entered by pilot'))].join('; '),
+      wind: alternateWeather.wind, windReference: alternateWeather.windFieldSource('windDirection') ? 'true' : 'not-stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => alternateWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? t('bp.src.pilotWeather')))].join('; '),
     }, [alternateOperation()], runwayDates))
   }
-  if (!flightPlan.departure || runwayStore.storageError) aerodromes.push({ title: 'Departure: runway unavailable', rows: [
-    { label: 'Temperature', value: temperature ? `${temperature} ${step.temperatureResolved.value.unit}` : 'Not entered' },
-    { label: 'QNH', value: qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}` : 'Not entered' },
-    { label: 'Wind', value: wind.windSpeed.trim() ? `${wind.windDirection ? `${wind.windDirection}°` : Number(wind.windSpeed.replace(',', '.')) === 0 ? 'Calm' : 'Direction not entered'} ${windReference === 'not-stated' ? 'reference not stated' : windReference}, ${wind.windSpeed} ${wind.unit}` : 'Not entered' },
-  ], source: `Select a saved departure runway. ${windSource}; ${step.temperatureProvenance.value}` })
-  if (!flightPlan.local && !flightPlan.destination) aerodromes.push({ title: 'Destination: runway unavailable', rows: [], source: 'Select a saved destination runway.' })
-  if (flightPlan.alternateRef && !flightPlan.alternate) aerodromes.push({ title: 'Alternate: runway unavailable', rows: [], source: 'Select a saved alternate runway.' })
+  if (!flightPlan.departure || runwayStore.storageError) aerodromes.push({ title: t('bp.ap.runwayUnavailable', { role: t('bp.role.departure') }), rows: [
+    { id: 'temperature', label: t('wx.field.Temperature'), value: temperature ? `${temperature} ${step.temperatureResolved.value.unit}` : t('bp.notEntered') },
+    { id: 'qnh', label: t('wx.field.QNH'), value: qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}` : t('bp.notEntered') },
+    { id: 'wind', label: t('bp.ap.row.wind'), value: wind.windSpeed.trim() ? `${wind.windDirection ? `${wind.windDirection}°` : Number(wind.windSpeed.replace(',', '.')) === 0 ? t('bp.ap.calm') : t('bp.ap.directionNotEntered')} ${t(windReference === 'true' ? 'bp.ref.true' : windReference === 'magnetic' ? 'bp.ref.magnetic' : 'bp.ref.notStated')}, ${wind.windSpeed} ${wind.unit}` : t('bp.notEntered') },
+  ], source: `${t('bp.src.selectRunway', { role: t('bp.role.departureLower') })} ${windSource}; ${step.temperatureProvenance.value}` })
+  if (!flightPlan.local && !flightPlan.destination) aerodromes.push({ title: t('bp.ap.runwayUnavailable', { role: t('bp.role.destination') }), rows: [], source: t('bp.src.selectRunway', { role: t('bp.role.destinationLower') }) })
+  if (flightPlan.alternateRef && !flightPlan.alternate) aerodromes.push({ title: t('bp.ap.runwayUnavailable', { role: t('bp.role.alternate') }), rows: [], source: t('bp.src.selectRunway', { role: t('bp.role.alternateLower') }) })
   const density = fuelPlanning.density.value
   const plan = fuelPlanning.plan.value
   const arrival = fuelPlanning.arrival.value
@@ -1358,23 +1438,23 @@ const printSource = computed(() => {
     alternate, arrival: arrival?.ok ? arrival.remainingFuelKg : null,
   })
   const correctionNotes = step.presentation.value.corrected.flatMap(item => item.status === 'applied' ? [
-    `${item.title}: ${item.notes.filter(note => /not applied|not credited|withheld|ESTIMATED|extrapolat|not validated by it|not conservative|pilot-entered/i.test(note)).join(' ')} Safety factor ${item.safetyFactor.split(' ')[0]}.`,
+    `${item.title}: ${item.notes.filter(note => /not applied|not credited|withheld|ESTIMATED|extrapolat|not validated by it|not conservative|pilot-entered|nicht angewendet|nicht angerechnet|zurückgehalten|GESCHÄTZT|extrapolier|nicht durch dieses bestätigt|nicht konservativ|vom Piloten eingegeben/i.test(note)).join(' ')} ${t('bp.safetyFactorLabel')} ${item.safetyFactor.split(' ')[0]}.`,
   ] : [])
   const appendix = { aerodromes, fuel: fuelDetail.rows, fuelNote: fuelDetail.note, correctionNotes,
     obstacleMethod: [flightPlan.departure, flightPlan.destination, flightPlan.alternate].some(record => record?.runway.obstacles?.length) ? OBSTACLE_METHOD : '',
-    pressureBasis: step.pa.effectiveMethod.value === 'direct' ? `Pressure altitude used: ${step.pa.direct.value || 'Not entered'} ${step.pa.directUnit.value}.` : '',
-    fuelMethod: fuelPlanning.method.value === 'duration' ? 'Consumption is assumed constant; reserve is pilot chosen.' : fuelPlanning.method.value === 'direct' ? 'Trip fuel is entered directly; no reserve is calculated.' : 'Choose a planning method.',
-    aircraftSource: [store.aircraft?.registration ?? 'Aircraft profile', ...new Set(step.presentation.value.corrected.filter(item => item.status === 'applied').map(item => item.source))].join(' · ') }
+    pressureBasis: step.pa.effectiveMethod.value === 'direct' ? t('bp.pressureUsed', { value: step.pa.direct.value || t('bp.notEntered'), unit: step.pa.directUnit.value }) : '',
+    fuelMethod: fuelPlanning.method.value === 'duration' ? t('bp.fuel.methodDuration') : fuelPlanning.method.value === 'direct' ? t('bp.fuel.methodDirect') : t('bp.fuel.methodNone'),
+    aircraftSource: [store.aircraft?.registration ?? t('bp.aircraftProfile'), ...new Set(step.presentation.value.corrected.filter(item => item.status === 'applied').map(item => item.source))].join(' · ') }
   return { ...mbSource.value, appendix, decision: decisionBlocks.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: windResult, gustSource },
     pilotEntries: pilotEntries.value,
     reports: { metar: weatherInputs.metarReport, taf: weatherInputs.tafReport },
     weather: [
-      { label: 'Temperature', value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit}${marker(performanceStep.temperatureResolved.value.source === 'weather' && !!weatherInputs.sourceOf('temperature') && weatherInputs.verified.temperature)}` : 'Unavailable', source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('retrieved') ? '' : 'Source time unavailable.'}` : 'Unavailable' },
-      { label: 'QNH', value: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}${marker(!performanceStep.pa.draft.qnh.trim() && !!weatherInputs.sourceOf('qnh') && weatherInputs.verified.qnh)}` : 'Unavailable or not used', source: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('retrieved') ? '' : 'Source time unavailable.'}` : 'Unavailable or not used' },
-      { label: 'Wind direction', value: wind.windSpeed.trim() ? wind.windDirection ? `${wind.windDirection}°${marker(copiedWind && !!weatherInputs.windFieldSource('windDirection') && weatherInputs.verified.windDirection)}` : Number(wind.windSpeed.replace(',', '.')) === 0 ? `Calm${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : 'Direction unavailable' : 'Unavailable', source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource(wind.windDirection ? 'windDirection' : 'windSpeed')) ? windSource : 'Manual entry; time unavailable' },
-      { label: 'Wind speed', value: wind.windSpeed.trim() ? `${wind.windSpeed} ${wind.unit}${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : 'Unavailable', source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource('windSpeed')) ? windSource : 'Manual entry; time unavailable' },
-      { label: 'Gust', value: wind.gustSpeed.trim() ? `${wind.gustSpeed} ${wind.unit}${marker(copiedWind && gustSource === 'retrieved' && weatherInputs.verified.gustSpeed)}` : 'Unavailable', source: wind.gustSpeed.trim() ? (gustSource === 'retrieved' ? `${windSource} (retrieved)` : 'Manual entry; time unavailable') : 'Unavailable' },
+      { label: t('wx.field.Temperature'), value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit}${marker(performanceStep.temperatureResolved.value.source === 'weather' && !!weatherInputs.sourceOf('temperature') && weatherInputs.verified.temperature)}` : t('bp.unavailable'), source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('retrieved') ? '' : t('bp.sourceTimeUnavailable')}` : t('bp.unavailable') },
+      { label: t('wx.field.QNH'), value: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}${marker(!performanceStep.pa.draft.qnh.trim() && !!weatherInputs.sourceOf('qnh') && weatherInputs.verified.qnh)}` : t('bp.unavailableOrUnused'), source: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('retrieved') ? '' : t('bp.sourceTimeUnavailable')}` : t('bp.unavailableOrUnused') },
+      { label: t('wx.field.WindDirection'), value: wind.windSpeed.trim() ? wind.windDirection ? `${wind.windDirection}°${marker(copiedWind && !!weatherInputs.windFieldSource('windDirection') && weatherInputs.verified.windDirection)}` : Number(wind.windSpeed.replace(',', '.')) === 0 ? `${t('bp.ap.calm')}${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : t('bp.directionUnavailable') : t('bp.unavailable'), source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource(wind.windDirection ? 'windDirection' : 'windSpeed')) ? windSource : t('bp.src.manualEntry') },
+      { label: t('wx.field.WindSpeed'), value: wind.windSpeed.trim() ? `${wind.windSpeed} ${wind.unit}${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : t('bp.unavailable'), source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource('windSpeed')) ? windSource : t('bp.src.manualEntry') },
+      { label: t('fpx.wind.gust'), value: wind.gustSpeed.trim() ? `${wind.gustSpeed} ${wind.unit}${marker(copiedWind && gustSource === 'retrieved' && weatherInputs.verified.gustSpeed)}` : t('bp.unavailable'), source: wind.gustSpeed.trim() ? (gustSource === 'retrieved' ? t('bp.src.retrieved', { source: windSource }) : t('bp.src.manualEntry')) : t('bp.unavailable') },
     ] }
 })
 
@@ -1448,7 +1528,7 @@ function onCategoryChange(category: string): void {
 // captured pre-reset weights via the public updateStationWeight action.
 
 const showResetConfirm = ref(false)
-const resetSnapshot = ref<{ index: number; weight: number; imported?: boolean }[] | null>(null)
+const resetSnapshot = ref<{ index: number; weight: number; imported?: boolean; estimated?: boolean }[] | null>(null)
 
 /** Stations the pilot has actually entered a non-default weight for. */
 const resetCandidateCount = computed(
@@ -1473,7 +1553,7 @@ function onConfirmReset(): void {
   showResetConfirm.value = false
   newPreparation.value?.dismiss()
   // Snapshot before wiping so undo can restore the exact prior load.
-  resetSnapshot.value = store.stations.map((s) => ({ index: s.index, weight: s.weight, imported: s.imported }))
+  resetSnapshot.value = store.stations.map((s) => ({ index: s.index, weight: s.weight, imported: s.imported, estimated: s.estimated }))
   store.resetPayload()
 }
 
@@ -1484,6 +1564,7 @@ function onUndoReset(): void {
   for (const s of snapshot) {
     store.updateStationWeight(s.index, s.weight)
     if (s.imported) store.stations[s.index]!.imported = true
+    if (s.estimated) store.stations[s.index]!.estimated = true
   }
 }
 
@@ -1988,6 +2069,7 @@ function onStartDemo(): void {
         <!-- Two-column (desktop) / stacked (mobile) layout -->
         <div class="mb-layout">
           <!-- Left column: station inputs -->
+          <div class="mb-layout__column">
           <section class="mb-layout__inputs">
             <InputGroupCard>
               <MassStationInput
@@ -2005,31 +2087,34 @@ function onStartDemo(): void {
                 :occupant-station="isOccupantStation(station.index)"
                 :disabled="viewModel.inputsDisabled"
                 @update:weight="onStationWeightChange(station.index, $event)"
+                @confirm-estimate="store.confirmEstimatedLoad(station.index)"
               />
             </InputGroupCard>
-
-            <div class="input-actions">
-              <!--
-                Surface Reset-Payload semantics so the affordance is clear
-                before the pilot taps. The button itself remains the primary
-                control; the native `title` is the tooltip surface on pointer
-                devices, and a sibling caption restates the intent for touch /
-                screen-reader use where `title` is unreliable.
-              -->
-              <button
-                class="reset-btn"
-                :disabled="viewModel.inputsDisabled"
-                aria-describedby="reset-payload-hint"
-                :title="t('mb.reset.title')"
-                @click="onResetPayload"
-              >
-                {{ t('mb.reset.button') }}
-              </button>
-              <p id="reset-payload-hint" class="reset-hint sr-only">
-                {{ t('mb.reset.hint') }}
-              </p>
-            </div>
           </section>
+          <!-- Outside the scrolling inputs so it is never clipped, and ahead of the chart on a phone. -->
+          <AnswerLine :blocks="answerBlocks.load" />
+          <div class="input-actions">
+            <!--
+              Surface Reset-Payload semantics so the affordance is clear
+              before the pilot taps. The button itself remains the primary
+              control; the native `title` is the tooltip surface on pointer
+              devices, and a sibling caption restates the intent for touch /
+              screen-reader use where `title` is unreliable.
+            -->
+            <button
+              class="reset-btn"
+              :disabled="viewModel.inputsDisabled"
+              aria-describedby="reset-payload-hint"
+              :title="t('mb.reset.title')"
+              @click="onResetPayload"
+            >
+              {{ t('mb.reset.button') }}
+            </button>
+            <p id="reset-payload-hint" class="reset-hint sr-only">
+              {{ t('mb.reset.hint') }}
+            </p>
+          </div>
+          </div>
 
           <!-- Right column: chart + result summary -->
           <aside class="mb-layout__results">
@@ -2074,7 +2159,9 @@ function onStartDemo(): void {
         <h2 class="prep-card__title">{{ energySectionTitle }}</h2>
       </div>
       <ElectricEnergyCard v-if="isElectric" :planning="electricPlanning" />
-      <FuelEnduranceCard v-else :planning="fuelPlanning" />
+      <FuelEnduranceCard v-else :planning="fuelPlanning">
+        <template #answer><AnswerLine :blocks="answerBlocks.fuel" /></template>
+      </FuelEnduranceCard>
     </section>
 
     <section id="prep-card-weather" class="prep-card" aria-labelledby="prep-weather-title">
@@ -2085,6 +2172,7 @@ function onStartDemo(): void {
       <section v-if="flightPlan.departure && (!flightPlan.local || flightPlan.alternate)" class="leg-heading" data-testid="conditions-departure">
         <h3>{{ t('mb.weather.departure', { where: t('mb.weather.runwayOf', { aerodrome: flightPlan.departure.runway.aerodrome, designator: flightPlan.departure.runway.designator }) }) }}</h3>
       </section>
+      <CarriedConditionsNote :entered-for="flightPlan.carriedFor('departure')" data-testid="carried-departure" />
       <WeatherPanel :key="preparationRevision" :selection="forecastSelection" @station="weatherStation = $event" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
       <section v-if="!flightPlan.local" class="leg-conditions" data-testid="conditions-destination">
         <h3>{{ t('mb.weather.destination', { where: flightPlan.destination ? t('mb.weather.runwayOf', { aerodrome: flightPlan.destination.runway.aerodrome, designator: flightPlan.destination.runway.designator }) : t('mb.weather.selectDestination') }) }}</h3>
@@ -2092,6 +2180,7 @@ function onStartDemo(): void {
       </section>
       <section v-if="flightPlan.alternate" id="conditions-alternate" class="leg-conditions" data-testid="conditions-alternate">
         <h3>{{ t('mb.weather.alternate', { where: t('mb.weather.runwayOf', { aerodrome: flightPlan.alternate.runway.aerodrome, designator: flightPlan.alternate.runway.designator }) }) }}</h3>
+        <CarriedConditionsNote :entered-for="flightPlan.carriedFor('alternate')" data-testid="carried-alternate" />
         <WeatherPanel :key="`alternate-${preparationRevision}`" :store="alternateWeather" id-prefix="weather-alternate" :title="t('mb.weather.alternateInputs')" @apply="alternateWeather.copyRetrieved" />
       </section>
     </section>
@@ -2103,19 +2192,29 @@ function onStartDemo(): void {
         <h2 id="prep-performance-title" class="prep-card__title">{{ t('mb.card.performance') }}</h2>
       </div>
       <p v-if="unavailableAssessments.includes('Wind limits')" data-testid="wind-limits-unavailable">{{ t('mb.performance.windLimitsUnavailable') }}</p>
-      <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event">
-        <template #pairs>
-          <DecisionView v-if="store.aircraft && runwayPairBlocks.length" step :blocks="runwayPairBlocks" />
-        </template>
-      </FlightPrepPerformance>
+      <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event" />
+      <AnswerLine :blocks="answerBlocks.runways" />
     </section>
 
-    <section v-if="store.aircraft" id="prep-card-summary" class="prep-card" aria-labelledby="prep-summary-title">
+    <section v-if="store.aircraft" id="prep-card-summary" class="prep-card prep-card--summary" aria-labelledby="prep-summary-title">
       <div class="prep-card__header">
         <span class="prep-card__badge">07</span>
         <h2 id="prep-summary-title" class="prep-card__title">{{ t('mb.card.summary') }}</h2>
+        <button type="button" class="prep-card__action" data-testid="edit-flight" @click="editFlight">{{ t('mb.summary.editFlight') }}</button>
       </div>
+      <p v-if="hasEstimatedLoad" class="estimate-note" data-testid="estimated-fuel-note">{{ t('mbp.return.estimateNote') }} <a :href="`#station-${estimatedStationIndex}`">{{ t('mbp.return.fuelLink') }}</a></p>
       <DecisionView :blocks="decisionBlocks" />
+      <ReturnFlightPanel
+        :offered="returnFlight.offered.value"
+        :blocker="returnFlight.blocker.value"
+        :holds="returnFlight.other.value?.holds ?? null"
+        :status="returnFlight.status.value"
+        :replaces="replacedRoute"
+        @plan="returnFlight.planReturn()"
+        @replace="returnFlight.planReturn(true)"
+        @keep="returnFlight.keep()"
+        @switch="returnFlight.switchDirection()"
+      />
     </section>
 
     <!-- One closed area for trainer and rarely used tools; opens itself while a tool holds an entry or a notice. -->
@@ -2445,6 +2544,11 @@ function onStartDemo(): void {
   transition: border-color var(--transition-normal);
 }
 
+.prep-card--summary { padding-inline: var(--space-3); }
+@media (min-width: 640px) {
+  .prep-card--summary { padding-inline: var(--space-6); }
+}
+
 .prep-card--aircraft {
   border-left: 3px solid var(--color-primary);
 }
@@ -2470,6 +2574,7 @@ function onStartDemo(): void {
   flex-wrap: wrap;
 }
 
+.prep-card__action { margin-left: auto; min-height: 44px; min-width: 44px; padding: 0 var(--space-3); background: none; border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-primary); cursor: pointer; }
 .prep-nav { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 0 var(--space-4); }
 .prep-nav a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--color-primary); text-decoration: underline; }
 .leg-heading h3, .leg-conditions h3 { margin: 0 0 .5rem; }
@@ -2966,8 +3071,8 @@ function onStartDemo(): void {
   gap: var(--space-4);
 }
 
-.mb-layout__inputs {
-  flex: 1;
+.mb-layout__column {
+  min-width: 0;
 }
 
 .input-actions {
@@ -3034,8 +3139,11 @@ function onStartDemo(): void {
     align-items: flex-start;
   }
 
-  .mb-layout__inputs {
+  .mb-layout__column {
     flex: 0 0 42%;
+  }
+
+  .mb-layout__inputs {
     overflow-y: auto;
     max-height: calc(100vh - 16rem);
   }

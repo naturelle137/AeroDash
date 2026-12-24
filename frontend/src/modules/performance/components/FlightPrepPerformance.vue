@@ -28,7 +28,6 @@ const { tables, rangeAttention } = props.step
     </template>
     <section class="panel" :aria-label="t('perf.lookup.heading')">
       <PerformanceStepPanel weather-on-page :step="step" :can-compute="context.ready && !!context.profile">
-        <template #pairs><slot name="pairs" /></template>
         <template #overrides>
           <AdvancedSection :summary="t('perf.unitsAndSources')">
             <UnitPreferencesFieldset />

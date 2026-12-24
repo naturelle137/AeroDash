@@ -284,7 +284,7 @@ describe('M&B print presentation with real store calculation', () => {
     expect(result.points.map(p => p.label)).toEqual(['Takeoff', 'Zero fuel', 'All usable fuel burned'])
     expect(result.points[0]!.mass).toBe('500.0 kg [UNVERIFIED]')
     expect(result.status).toBe('draft; draft [UNVERIFIED]')
-    expect(result.notifications).toEqual(input.notifications.map(({ id, severity, message, context }) => ({ id, severity, message, context })))
+    expect(result.notifications).toEqual(input.notifications.map(({ id, severity, message, context }) => ({ id, severity, message, context, ...(id === 'WARN-AC-002' ? { messageKey: 'notif.mb.draftProfile' } : {}) })))
     expect(result.generated).toContain('(UTC)')
     expect(JSON.stringify(input)).toBe(before)
   })
@@ -882,8 +882,8 @@ describe('M&B print presentation with real store calculation', () => {
       input.profile!.status = 'verified'
       input.profile!.verification = { verifiedOn: '2026-01-01', verifiedBy: 'T', pohRevision: 'Test', sourceWeighingDate: '2026-01-01' }
       input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', correctionNotes: [], obstacleMethod: '', pressureBasis: '', aerodromes: [{
-        title: 'Destination: TEST runway 09', source: 'pilot', unverified: true, unverifiedWeather: ['Wind'],
-        rows: [{ label: 'TORA / TODA / LDA', value: '800 m / 900 m / 700 m' }, { label: 'Wind', value: '90° 6 kt' }],
+        title: 'Destination: TEST runway 09', source: 'pilot', unverified: true, unverifiedWeather: ['wind'],
+        rows: [{ id: 'runway', label: 'TORA / TODA / LDA', value: '800 m / 900 m / 700 m' }, { id: 'wind', label: 'Wind', value: '90° 6 kt' }],
       }] }
       const gate = unverifiedGate(assembleMbPrint(input, new Date('2026-01-02'))!)!
       expect(gate.parameters).toContain('airport.runway')
@@ -998,7 +998,7 @@ describe('M&B print presentation with real store calculation', () => {
       expect(open.runwayUnverified).toBe(true)
       const gate = unverifiedGate(open)!
       expect(gate.parameters).toContain('airport.runway')
-      expect(gate.items).toEqual([{ section: 'Airport runway', label: 'TORA', value: '900', unit: 'm (900 m)', source: 'Synthetic source (user-declared, unverified)' }])
+      expect(gate.items).toEqual([{ section: 'Airport runway', sectionLabel: 'Airport runway', label: 'TORA', value: '900', unit: 'm (900 m)', source: 'Synthetic source (user-declared, unverified)' }])
       const done = assembleMbPrint(withRunway('2026-11-10T08:00:00.000Z'), now)!
       expect(done.runwayUnverified).toBe(false)
       expect(unverifiedGate(done)).toBeNull()

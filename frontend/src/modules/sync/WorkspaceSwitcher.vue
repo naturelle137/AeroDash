@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useAuthStore } from './auth.store'
-import { ROLE_LABEL, useWorkspaceStore } from './workspace.store'
+import { useI18n } from '@/shared/i18n/translate'
+import { useWorkspaceStore } from './workspace.store'
 
+const { t } = useI18n()
 const auth = useAuthStore()
 const workspaces = useWorkspaceStore()
 
@@ -16,11 +18,11 @@ const model = computed({
 
 <template>
   <div v-if="visible" class="workspace-switcher">
-    <label for="workspace-select">Workspace</label>
+    <label for="workspace-select">{{ t('sync.switcher.label') }}</label>
     <select id="workspace-select" v-model="model" data-testid="workspace-switcher">
-      <option :value="PERSONAL">Personal workspace (this device)</option>
+      <option :value="PERSONAL">{{ t('sync.switcher.personal') }}</option>
       <option v-for="ws in workspaces.organizations" :key="ws.id" :value="ws.id">
-        {{ ws.name }} ({{ ROLE_LABEL[ws.role] }})
+        {{ ws.name }} ({{ t(`sync.role.${ws.role}`) }})
       </option>
     </select>
   </div>

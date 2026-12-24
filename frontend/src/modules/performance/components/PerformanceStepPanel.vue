@@ -172,7 +172,6 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
         <label class="acknowledge"><input id="performance-extrapolation-ack" v-model="extrapolationAcknowledged" type="checkbox" />
           {{ t('perf.step.acknowledge') }}</label>
       </section>
-      <slot name="pairs" />
       <template v-for="item in shownCorrected" :key="item.operation">
         <p v-if="item.status === 'unavailable'" role="status" :data-corrected="item.operation">{{ item.title }}: {{ t('perf.step.notCorrected', { reason: item.reason }) }}</p>
         <p v-if="item.status === 'applied' && item.comparison.status === 'insufficient'" class="comparison banner--critical banner--flashing" data-comparison="insufficient" role="alert">

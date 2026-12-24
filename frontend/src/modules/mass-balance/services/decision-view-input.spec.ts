@@ -247,3 +247,35 @@ describe('buildDecisionViewInput alternate landing', () => {
     expect(group({ alternate: alternate({ ldaM: null }) }).lda).toMatchObject({ status: 'missing', input: { label: 'LDA of the alternate runway' } })
   })
 })
+
+describe('buildDecisionViewInput with a loading beyond a limit', () => {
+  const blocked = { status: 'unavailable' as const, reason: 'r' }
+  const rejected = (types: MathCoreResult['violations'][number]['type'][], over: Partial<DecisionContext> = {}) =>
+    buildDecisionViewInput(context({ result: result(types.map((type) => ({ type }))), takeoffSource: blocked, landingSource: blocked, loadRejected: true, ...over }))
+  const missingLoading = { status: 'missing', input: { label: 'loading', anchor: 'station-0' } }
+
+  it.each(['MTOM_EXCEEDED', 'CG_OUT_OF_ENVELOPE', 'CG_MIGRATION_EXCEEDED'] as const)('keeps the computed masses for %s', (type) => {
+    const { load } = rejected([type])
+    expect(load.takeoff).toMatchObject({ status: 'ok', point: { massKg: 900 } })
+    expect(load.landing).toMatchObject({ status: 'ok', point: { massKg: 850 } })
+  })
+  // No Load row would fail for these, so showing the values would read as all clear.
+  it.each(['MZFM_EXCEEDED', 'STATION_LIMIT_EXCEEDED'] as const)('withholds the masses for %s alone', (type) => {
+    expect(rejected([type]).load.takeoff).toEqual(missingLoading)
+  })
+  it('withholds the masses while the loading is incomplete or invalid', () => {
+    expect(rejected(['MTOM_EXCEEDED'], { loadRejected: false }).load.takeoff).toEqual(missingLoading)
+  })
+  it('names the loading, not the trip, when a station limit withholds the arrival', () => {
+    const { load } = rejected(['MTOM_EXCEEDED', 'STATION_LIMIT_EXCEEDED'], { tripArrival: null })
+    expect(load.takeoff.status).toBe('ok')
+    expect(load.landing).toEqual(missingLoading)
+  })
+  it('names the loading for the alternate landing', () => {
+    const { runways } = rejected(['MTOM_EXCEEDED'], {
+      electric: true,
+      alternate: { place: 'X', ldaM: 500, missing: null, massMissing: true, corrected: null, caption: [] },
+    })
+    expect(runways.at(-1)!.landingDistance).toEqual(missingLoading)
+  })
+})

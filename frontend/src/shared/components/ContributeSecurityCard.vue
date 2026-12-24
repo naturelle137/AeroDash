@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from '@/shared/i18n/translate'
 import { GITHUB_SECURITY_ADVISORY_URL } from '@/core/logic/github-issue-url'
 
+const { t } = useI18n()
 const emit = defineEmits<{
   back: []
 }>()
@@ -13,20 +15,17 @@ const emit = defineEmits<{
     aria-labelledby="security-card-heading"
   >
     <h2 id="security-card-heading" class="security-card__title">
-      Security reports are handled privately
+      {{ t('pg.contrib.sec.title') }}
     </h2>
     <p>
-      Security reports go to a form on GitHub that only the maintainers can read —
-      they are not visible in the public issue list. This protects both pilots and
-      the project while we work on a fix.
+      {{ t('pg.contrib.sec.body') }}
     </p>
     <ul class="security-card__bullets">
       <li>
-        Don't post exploit details in a normal bug report — use this path instead.
+        {{ t('pg.contrib.sec.bullet1') }}
       </li>
       <li>
-        We will reach out via the GitHub advisory thread once we've reproduced the
-        issue.
+        {{ t('pg.contrib.sec.bullet2') }}
       </li>
     </ul>
     <div class="security-card__actions">
@@ -36,7 +35,7 @@ const emit = defineEmits<{
         data-testid="security-back"
         @click="emit('back')"
       >
-        ← Back
+        {{ t('pg.contrib.form.back') }}
       </button>
       <a
         class="btn btn-primary"
@@ -44,9 +43,9 @@ const emit = defineEmits<{
         :href="GITHUB_SECURITY_ADVISORY_URL"
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="Open the private security form on GitHub (opens github.com in a new tab)"
+        :aria-label="t('pg.contrib.sec.openAria')"
       >
-        Open the private security form on GitHub ↗
+        {{ t('pg.contrib.sec.open') }}
       </a>
     </div>
   </section>

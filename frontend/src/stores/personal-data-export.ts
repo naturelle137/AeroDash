@@ -6,6 +6,7 @@ import { recoverManualRunwayRecord } from '@/core/logic/manual-runway'
 import { parseSourceUnit } from '@/core/logic/unit-normalization'
 import { MANUAL_RUNWAY_STORAGE_KEY } from '@/modules/airport/services/manual-runway.repository'
 import { RECENT_AIRPORTS_KEY } from '@/modules/airport/services/recent-airports.repository'
+import { RETURN_SLOT_KEY, ReturnSlotSchema } from '@/modules/flight-plan/services/return-slot.repository'
 import { TrainingStoreSchema } from '@/core/domain/training-review.schema'
 import { TRAINING_STORAGE_KEY } from '@/modules/training/training.store'
 import { STORAGE_KEY, parseStored } from '@/modules/annotations/annotations'
@@ -93,6 +94,13 @@ export async function exportPersonalData() {
     if (parsed.success) training = parsed.data
     else omissions.push('Training record: unreadable store')
   }
+  const storedSlot = read(RETURN_SLOT_KEY)
+  let otherDirection = null
+  if (storedSlot !== undefined) {
+    const parsed = ReturnSlotSchema.safeParse(storedSlot)
+    if (parsed.success) otherDirection = parsed.data
+    else omissions.push('Stored other flight direction: unreadable')
+  }
   const units = flightPrepUnits
-  return { format: 'aerodash-personal-data', version: 1, exportedAt: fleet.envelope.exportedAt, fleet: fleet.envelope, sessions, drafts, units, manualRunway, recentRunways, notes, training, omissions, complete: omissions.length === 0 }
+  return { format: 'aerodash-personal-data', version: 1, exportedAt: fleet.envelope.exportedAt, fleet: fleet.envelope, sessions, drafts, units, manualRunway, recentRunways, notes, training, otherDirection, omissions, complete: omissions.length === 0 }
 }

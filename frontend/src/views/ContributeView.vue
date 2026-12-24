@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from '@/shared/i18n/translate'
 import ContributeCategoryGrid from '@/shared/components/ContributeCategoryGrid.vue'
 import ContributeBugForm from '@/shared/components/ContributeBugForm.vue'
 import ContributeFeatureForm from '@/shared/components/ContributeFeatureForm.vue'
@@ -14,19 +15,20 @@ import {
 
 type Screen = 'category' | 'defect' | 'feature' | 'security'
 
+const { t } = useI18n()
 const screen = ref<Screen>('category')
 const blockedUrl = ref<string | null>(null)
 const handedOff = ref(false)
 const heading = computed(() => {
   switch (screen.value) {
     case 'defect':
-      return 'Report a defect'
+      return t('pg.contrib.heading.defect')
     case 'feature':
-      return 'Request a feature'
+      return t('pg.contrib.heading.feature')
     case 'security':
-      return 'Report a security vulnerability'
+      return t('pg.contrib.heading.security')
     default:
-      return 'Help us improve AeroDash'
+      return t('pg.contrib.heading.category')
   }
 })
 
@@ -80,9 +82,7 @@ function onSubmitFeature(input: FeatureRequestInput): void {
     <header class="contribute-view__header">
       <h1 id="contribute-heading">{{ heading }}</h1>
       <p v-if="screen === 'category'" class="contribute-view__intro">
-        Found something that doesn't work? Have an idea for an improvement?
-        Noticed a security concern? Pick the closest match below — we'll guide you
-        through what to write, then hand off to GitHub for submission.
+        {{ t('pg.contrib.intro') }}
       </p>
     </header>
 
@@ -93,8 +93,7 @@ function onSubmitFeature(input: FeatureRequestInput): void {
       aria-live="polite"
       data-testid="contribute-handoff-status"
     >
-      Your report was handed to GitHub and has been cleared here. Submit it
-      there to send it.
+      {{ t('pg.contrib.handoff') }}
     </p>
 
     <ContributeCategoryGrid
@@ -130,8 +129,7 @@ function onSubmitFeature(input: FeatureRequestInput): void {
       data-testid="contribute-popup-blocked"
     >
       <p>
-        Your browser blocked the new tab. Open this link in a new tab to finish
-        submitting on GitHub:
+        {{ t('pg.contrib.popupBlocked') }}
       </p>
       <a
         :href="blockedUrl"
@@ -140,7 +138,7 @@ function onSubmitFeature(input: FeatureRequestInput): void {
         data-testid="contribute-popup-blocked-link"
         @click="discardReport"
       >
-        Open GitHub submission ↗
+        {{ t('pg.contrib.popupLink') }}
       </a>
     </div>
 

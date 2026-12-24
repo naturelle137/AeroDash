@@ -249,5 +249,10 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     apply({ aircraftId: '', savedAt: '', ...fields })
   }
 
-  return { capture, clearDraft, snapshotEntries, applyEntries }
+  /** Every drafted entry as typed now. */
+  function collectEntries(): Fields {
+    return collect(fuel, step, electric, mb.aircraft?.powertrain === 'electric')
+  }
+
+  return { capture, clearDraft, snapshotEntries, applyEntries, collectEntries }
 }

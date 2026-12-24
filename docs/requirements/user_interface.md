@@ -526,8 +526,44 @@ The Flight Preparation view shall order its sections Flight, Aircraft, Load, Fue
 
 **Status:** Implemented. Tests: `frontend/tests/offline-production/flight-prep-order.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.units-order.spec.ts`.
 
-### REQ-UI-088: Takeoff & landing shows pairs
+### REQ-UI-088: Answer line at each step
 
-The Takeoff & landing section shall show, per leg, the runway pairs of the Summary with their wording, ESTIMATED marks and missing-input links, with the derivation (table values, corrections, density altitude, method text) only in the Briefing Pack appendix.
+The Flight Preparation view shall show the decision view's Load, Fuel and runway blocks, with the same values and wording, at the Load, Fuel and Takeoff & landing inputs that change them.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/step-answers.feature`.
+
+### REQ-UI-089: Failing values of an over-limit loading
+
+If a complete and valid loading exceeds MTOM or a CG limit, then the decision view and the Load answer line shall show the computed values instead of a missing input.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/step-answers.feature`.
+
+### REQ-UI-090: Plan the return flight
+
+When the pilot plans the return flight from a two-aerodrome preparation of a combustion aircraft with a fuel arrival estimate, the Flight Preparation view shall swap departure and destination, keep the alternate, the load and the fuel entries, and take the destination conditions as departure conditions.
+
+**Status:** Implemented. Destination conditions, date and time, and the entries tied to the aerodrome left behind start empty. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/return-flight.feature`, `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`.
+
+### REQ-UI-091: Estimated fuel load of a return flight
+
+When a return flight is planned, the Flight Preparation view shall set each tank to its unusable fuel plus the usable fuel the arrival estimate leaves in it, in the tank's unit rounded down, and mark that load and the load and fuel answers as estimated until the pilot confirms or changes it.
+
+**Status:** Implemented. Several tanks empty in the order of the chosen burn sequence. Tests: `frontend/src/modules/fuel-endurance/services/return-tank-loads.spec.ts`, `frontend/src/modules/mass-balance/stores/estimated-load.spec.ts`.
+
+### REQ-UI-092: Keep the other flight direction
+
+When a return flight is planned, the Flight Preparation view shall keep the outbound preparation on the device and let the pilot switch between the two directions, also after a reload.
+
+**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/return-flight.feature`, `frontend/src/modules/mass-balance/composables/use-return-flight.spec.ts`.
+
+### REQ-UI-093: Confirm replacing a stored preparation
+
+If planning a return flight would replace a stored preparation, then the Flight Preparation view shall ask the pilot to confirm before it changes either preparation.
+
+**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/return-flight.feature`, `frontend/src/modules/mass-balance/composables/use-return-flight.spec.ts`.
+
+### REQ-UI-094: Takeoff & landing keeps one overrides section
+
+The Takeoff & landing section shall hold every override and unit input in one collapsed "Overrides and units" section, shall state the runway answer only through the answer line (REQ-UI-088), and shall show the derivation (table values, corrections, density altitude, method text) only in the Briefing Pack appendix.
 
 **Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/takeoff-landing-pairs.feature`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.

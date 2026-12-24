@@ -2,8 +2,8 @@
   <div class="profile-editor-view">
     <header class="editor-header">
       <div class="editor-title">
-        <button type="button" class="btn-back" @click="onCancel">← Back to Fleet</button>
-        <h1>Edit Aircraft</h1>
+        <button type="button" class="btn-back" @click="onCancel">{{ t('fleet.edit.back') }}</button>
+        <h1>{{ t('fleet.edit.title') }}</h1>
       </div>
       <div v-if="source" class="editor-subtitle">
         <strong>{{ source.registration }}</strong>
@@ -16,17 +16,15 @@
       {{ loadError }}
     </div>
 
-    <div v-else-if="!source || !draft" class="loading-state">Loading profile…</div>
+    <div v-else-if="!source || !draft" class="loading-state">{{ t('fleet.edit.loading') }}</div>
 
     <div v-else class="editor-body">
       <p v-if="source.status === 'verified'" class="verified-note" role="status">
-        This profile is <strong>Verified</strong>. Saving will convert it back to a
-        <strong>Draft</strong> and update the entry in place. You can Verify it again afterwards
-        to lock it.
+        {{ t('fleet.edit.verifiedNote') }}
       </p>
 
       <AccordionSection
-        title="Identity"
+        :title="t('fleet.edit.identity')"
         :summary="identitySummary"
         :section-id="`${profileId}-identity`"
         :model-value="openSections.identity"
@@ -43,7 +41,7 @@
 
       <AccordionSection
         v-if="!workspaces.orgActive"
-        title="Operating Cost"
+        :title="t('fleet.edit.operatingCost')"
         :summary="operatingCostSummary"
         :section-id="`${profileId}-operating-cost`"
         :model-value="openSections.operatingCost"
@@ -58,7 +56,7 @@
       </AccordionSection>
 
       <AccordionSection
-        title="Certification &amp; Envelope"
+        :title="t('fleet.edit.envelope')"
         :section-id="`${profileId}-envelope`"
         :model-value="openSections.envelope"
         @update:model-value="openSections.envelope = $event"
@@ -72,7 +70,7 @@
 
       <AccordionSection
         v-if="isElectric"
-        title="Battery Pack"
+        :title="t('fleet.edit.battery')"
         :summary="batteryPackSummary"
         :section-id="`${profileId}-battery`"
         :model-value="openSections.battery"
@@ -85,7 +83,7 @@
       </AccordionSection>
 
       <AccordionSection
-        title="Weighing Reports"
+        :title="t('fleet.edit.weighing')"
         :summary="weighingSummary"
         :section-id="`${profileId}-weighing`"
         :model-value="openSections.weighing"
@@ -99,7 +97,7 @@
       </AccordionSection>
 
       <AccordionSection
-        title="Load Stations"
+        :title="t('fleet.edit.loadStations')"
         :summary="loadPointsSummary"
         :section-id="`${profileId}-loadpoints`"
         :model-value="openSections.loadPoints"
@@ -114,16 +112,16 @@
         />
       </AccordionSection>
 
-      <AccordionSection v-if="!workspaces.orgActive" title="Passenger Profiles" :section-id="`${profileId}-passengers`" :model-value="openSections.passengers" @update:model-value="openSections.passengers = $event">
+      <AccordionSection v-if="!workspaces.orgActive" :title="t('fleet.edit.passengers')" :section-id="`${profileId}-passengers`" :model-value="openSections.passengers" @update:model-value="openSections.passengers = $event">
         <PassengerProfilesSection v-model="passengerProfiles" :section-id="`${profileId}-passengers`" />
       </AccordionSection>
 
-      <AccordionSection title="Checklists" :summary="checklistsSummary" :section-id="`${profileId}-checklists`" :model-value="openSections.checklists" @update:model-value="openSections.checklists = $event">
+      <AccordionSection :title="t('fleet.edit.checklists')" :summary="checklistsSummary" :section-id="`${profileId}-checklists`" :model-value="openSections.checklists" @update:model-value="openSections.checklists = $event">
         <ChecklistsSection v-model="checklists" :section-id="`${profileId}-checklists`" />
       </AccordionSection>
 
       <AccordionSection
-        title="Wind Limits"
+        :title="t('fleet.edit.windLimits')"
         :summary="windLimitsSummary"
         :section-id="`${profileId}-windlimits`"
         :model-value="openSections.windLimits"
@@ -136,7 +134,7 @@
       </AccordionSection>
 
       <AccordionSection
-        title="Performance Tables"
+        :title="t('fleet.edit.performance')"
         :summary="performanceSummary"
         :section-id="`${profileId}-performance`"
         :model-value="openSections.performance"
@@ -146,7 +144,7 @@
       </AccordionSection>
 
       <AccordionSection
-        title="POH corrections"
+        :title="t('fleet.edit.pohCorrections')"
         :summary="pohCorrectionsSummaryText"
         :section-id="`${profileId}-pohcorrections`"
         :model-value="openSections.pohCorrections"
@@ -163,12 +161,12 @@
 
     <footer class="editor-footer">
       <div class="footer-status">
-        <span v-if="isDirty" class="status-dirty">Unsaved changes</span>
-        <span v-else class="status-clean">No changes</span>
+        <span v-if="isDirty" class="status-dirty">{{ t('fleet.edit.unsaved') }}</span>
+        <span v-else class="status-clean">{{ t('fleet.edit.noChanges') }}</span>
       </div>
       <div class="footer-actions">
         <button type="button" class="btn btn-secondary" :disabled="isSaving" @click="onCancel">
-          Cancel
+          {{ t('fleet.edit.cancel') }}
         </button>
         <button
           type="button"
@@ -176,15 +174,15 @@
           :disabled="!isDirty || isSaving || !canSave"
           @click="onSave"
         >
-          {{ isSaving ? 'Saving…' : saveButtonLabel }}
+          {{ isSaving ? t('fleet.edit.saving') : saveButtonLabel }}
         </button>
       </div>
     </footer>
 
     <ActionChoiceDialog
       :open="showExitDialog"
-      title="Leave the aircraft editor?"
-      message="You have unsaved changes. Discard them, or keep editing."
+      :title="t('fleet.edit.leaveTitle')"
+      :message="t('fleet.edit.leaveMessage')"
       :actions="exitActions"
       @choose="onExitChoice"
       @dismiss="onExitDismiss"
@@ -208,6 +206,9 @@ import type {
 import { PerformanceCorrectionsSchema } from '@/core/adapters/aircraft.schema'
 import { sortEnvelopeCcw } from '@/core/logic/envelope-sort'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
+import { useI18n } from '@/shared/i18n/translate'
+import { parseDecimalText } from '@/core/logic/decimal-text'
+import { fleetErrorText } from '../services/fleet-error-text'
 import { useFleetStore } from '../stores/fleet.store'
 import {
   envelopeComplete,
@@ -240,6 +241,7 @@ import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import ActionChoiceDialog, { type DialogAction } from '@/shared/components/ActionChoiceDialog.vue'
 
 
+const { t, n } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const fleetStore = useFleetStore()
@@ -347,17 +349,34 @@ const checklists = computed<AircraftProfileChecklistScaffoldItem[]>({
 
 const checklistsSummary = computed(() => {
   const n = checklists.value.length
-  return n === 0 ? 'None' : n === 1 ? '1 checklist' : `${n} checklists`
+  return n === 0 ? t('fleet.edit.sum.none') : n === 1 ? t('fleet.edit.sum.checklist1') : t('fleet.edit.sum.checklists', { n })
 })
 
+/** Mirrors the shape check of `parseOperatingCost`, which words its errors in English. */
+const COST_FORMAT = /^\d+([.,]\d+)?$|^[.,]\d+$/
 const costText = ref('')
 const fuelCostIncluded = ref(false)
 const costParse = computed(() => parseOperatingCost(costText.value))
-const costError = computed(() => (costParse.value.ok ? '' : costParse.value.error))
+const costError = computed(() => {
+  const parsed = costParse.value
+  if (parsed.ok) return ''
+  const text = costText.value.trim()
+  if (text.startsWith('-')) return t('fleet.cost.errNegative')
+  const amb = parseDecimalText(text, true)
+  if (amb.status === 'ambiguous') {
+    return t('ui.decimal.ambiguous', {
+      text,
+      label: t('fleet.cost.ambiguousLabel'),
+      decimal: `${amb.whole}.${amb.fraction}`,
+      whole: `${amb.whole}${amb.fraction}`,
+    })
+  }
+  return COST_FORMAT.test(text) ? t('fleet.cost.errNumber') : t('fleet.cost.errFormat', { example: n(185.5, { minimumFractionDigits: 2 }) })
+})
 const operatingCostSummary = computed(() =>
   costParse.value.ok && costParse.value.value !== undefined
-    ? `${costParse.value.value} per flight hour`
-    : 'Not set',
+    ? t('fleet.edit.sum.perHour', { value: n(costParse.value.value) })
+    : t('fleet.edit.sum.notSet'),
 )
 
 const isElectric = computed(() => draft.value?.powertrain === 'electric')
@@ -417,29 +436,29 @@ const identitySummary = computed(() => {
 
 const weighingSummary = computed(() => {
   const n = draft.value?.weighingReports.length ?? 0
-  return n === 1 ? '1 report' : `${n} reports`
+  return n === 1 ? t('fleet.edit.sum.report1') : t('fleet.edit.sum.reports', { n })
 })
 
 const loadPointsSummary = computed(() => {
   const points = draft.value?.loadPoints ?? []
   const total = points.length
   const tanks = points.filter((lp) => lp.fuelTank !== null).length
-  if (total === 0) return 'No stations yet'
-  const stationLabel = total === 1 ? '1 station' : `${total} stations`
+  if (total === 0) return t('fleet.edit.sum.noStations')
+  const stationLabel = total === 1 ? t('fleet.edit.sum.station1') : t('fleet.edit.sum.stations', { n: total })
   if (tanks === 0) return stationLabel
-  return `${stationLabel} (${tanks} fuel)`
+  return t('fleet.edit.sum.stationsFuel', { stations: stationLabel, tanks })
 })
 
 const batteryPackSummary = computed(() => {
   const bp = draft.value?.batteryPack
-  if (!bp || bp.usableEnergyKwh <= 0) return 'Not configured'
-  return `${bp.usableEnergyKwh} kWh usable · ${bp.reserveFloorKwh} kWh reserve`
+  if (!bp || bp.usableEnergyKwh <= 0) return t('fleet.edit.sum.notConfigured')
+  return t('fleet.edit.sum.battery', { usable: n(bp.usableEnergyKwh), reserve: n(bp.reserveFloorKwh) })
 })
 
 const windLimitsSummary = computed(() => {
   const n = windLimits.value.length
-  if (n === 0) return 'Not set'
-  return n === 1 ? '1 limit' : `${n} limits`
+  if (n === 0) return t('fleet.edit.sum.notSet')
+  return n === 1 ? t('fleet.edit.sum.limit1') : t('fleet.edit.sum.limits', { n })
 })
 
 const performanceDrafts = ref(draftsFromProfiles(undefined))
@@ -448,8 +467,8 @@ const climbDraft = ref(emptyClimbDraft())
 const climbEvaluation = computed(() => evaluateClimbDraft(climbDraft.value))
 const performanceSummary = computed(() => {
   const n = (performanceEvaluation.value.profiles?.length ?? 0) + (climbEvaluation.value.climbPerformance ? 1 : 0)
-  if (performanceEvaluation.value.blocked || climbEvaluation.value.blocked) return 'Incomplete'
-  return n === 0 ? 'Not set' : `${n} of 5 tables`
+  if (performanceEvaluation.value.blocked || climbEvaluation.value.blocked) return t('fleet.edit.sum.incomplete')
+  return n === 0 ? t('fleet.edit.sum.notSet') : t('fleet.edit.sum.tables', { n })
 })
 
 const isDirty = computed(() => {
@@ -506,8 +525,8 @@ const canSave = computed(() => {
 })
 
 const saveButtonLabel = computed(() => {
-  if (!source.value) return 'Save'
-  return source.value.status === 'verified' ? 'Save (converts to Draft)' : 'Save Draft'
+  if (!source.value) return t('fleet.edit.save')
+  return source.value.status === 'verified' ? t('fleet.edit.saveConverts') : t('fleet.edit.saveDraft')
 })
 
 // ─── Load profile on mount ───────────────────────────────────────────────────
@@ -515,7 +534,7 @@ const saveButtonLabel = computed(() => {
 async function hydrate(): Promise<void> {
   loadError.value = null
   if (workspaces.orgActive && !workspaces.canEditFleet) {
-    loadError.value = 'Your role cannot edit organization aircraft.'
+    loadError.value = t('fleet.edit.roleCannotEdit')
     return
   }
   if (!workspaces.orgActive && (fleetStore.fleetLoadState === 'LOADING' || fleetStore.profiles.length === 0)) {
@@ -523,7 +542,7 @@ async function hydrate(): Promise<void> {
   }
   const found = (workspaces.orgActive ? workspaces.orgProfiles : fleetStore.profiles).find((p) => p.id === profileId.value)
   if (!found) {
-    loadError.value = `Profile not found: ${profileId.value}`
+    loadError.value = t('fleet.edit.notFound', { id: profileId.value })
     return
   }
   source.value = found
@@ -556,12 +575,12 @@ watch(
   () => draft.value?.registration,
   (reg) => {
     if (!reg) {
-      registrationError.value = 'Registration is required.'
+      registrationError.value = t('fleet.edit.regRequired')
       return
     }
     if (!validateIcaoRegistration(reg)) {
       registrationError.value =
-        'Invalid registration format. Use 2–7 alphanumeric characters (e.g. D-EBPN).'
+        t('fleet.edit.regInvalid')
     } else {
       registrationError.value = ''
     }
@@ -577,11 +596,11 @@ const showExitDialog = ref(false)
 const allowLeave = ref(false)
 let leaveResolver: ((allow: boolean) => void) | null = null
 
-const exitActions: DialogAction[] = [
-  { id: 'discard', label: 'Discard changes', variant: 'danger' },
+const exitActions = computed<DialogAction[]>(() => [
+  { id: 'discard', label: t('fleet.edit.discard'), variant: 'danger' },
   // Keep editing takes focus so a stray tap cannot discard the edits.
-  { id: 'keep', label: 'Keep editing', variant: 'secondary', default: true },
-]
+  { id: 'keep', label: t('fleet.edit.keepEditing'), variant: 'secondary', default: true },
+])
 
 function resolveLeave(allow: boolean): void {
   const resolve = leaveResolver
@@ -667,7 +686,7 @@ async function onSave(): Promise<void> {
     allowLeave.value = true
     router.push({ name: 'fleet' })
   } catch (err) {
-    saveError.value = err instanceof Error ? err.message : 'Failed to save profile.'
+    saveError.value = err instanceof Error ? fleetErrorText(err) : t('fleet.edit.saveFailed')
   } finally {
     isSaving.value = false
   }
