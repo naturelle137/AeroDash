@@ -1,6 +1,9 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 

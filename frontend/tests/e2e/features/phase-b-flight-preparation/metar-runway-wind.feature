@@ -1,4 +1,4 @@
-@weather @performance @advanced-open
+@weather @performance @advanced-open @local-flight
 Feature: Current METAR runway wind
   Synthetic weather proves browser wiring only.
 

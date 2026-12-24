@@ -1,4 +1,4 @@
-@cockpit-ux
+@cockpit-ux @local-flight
 Feature: Clear flight preparation guidance
   Synthetic fixtures establish software behavior only, never operational aircraft validity.
 

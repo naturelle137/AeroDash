@@ -5,7 +5,7 @@ import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.sto
 import { MANUAL_RUNWAY_STORAGE_KEY } from '@/modules/airport/services/manual-runway.repository'
 import { RECENT_AIRPORTS_KEY } from '@/modules/airport/services/recent-airports.repository'
 import { useAlternateWeatherStore, useDestinationWeatherStore, useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
-import { FLIGHT_PLAN_KEY } from '../services/flight-plan.repository'
+import { FLIGHT_PLAN_KEY, settleStoredFlightPlan } from '../services/flight-plan.repository'
 import { useFlightPlanStore } from './flight-plan.store'
 
 beforeEach(() => {
@@ -44,9 +44,23 @@ describe('flight plan store', () => {
     expect(restored.departure?.runway.aerodrome).toBe('ABCD')
     expect(restored.library.find(record => record.runway.aerodrome === 'TEST')?.runway.magneticVariation).toEqual({ degrees: 2, direction: 'E' })
   })
-  it('migrates a preparation without a flight plan: the saved runway is the departure and the flight is local', () => {
+  it('starts a fresh install as a cross-country flight with the destination open', () => {
+    settleStoredFlightPlan()
+    saveRunway('TEST', '27', '1000')
+    const plan = useFlightPlanStore()
+    expect(plan.local).toBe(false)
+    expect(plan.destination).toBeNull()
+    expect(plan.weatherOf('destination')).toBe(useDestinationWeatherStore())
+    // A runway saved afterwards does not turn the next start into a local flight.
+    settleStoredFlightPlan()
+    setActivePinia(createPinia())
+    expect(useFlightPlanStore().local).toBe(false)
+  })
+
+  it('keeps a preparation from before the default changed local, with the saved runway as departure', () => {
     saveRunway('TEST', '27', '1000')
     const before = { runway: localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY), recent: localStorage.getItem(RECENT_AIRPORTS_KEY) }
+    settleStoredFlightPlan()
     setActivePinia(createPinia())
     const plan = useFlightPlanStore()
     expect(plan.local).toBe(true)
@@ -57,7 +71,20 @@ describe('flight plan store', () => {
     expect(plan.weatherOf('destination')).toBe(useWeatherInputsStore())
     // Nothing of the earlier data was rewritten or lost.
     expect({ runway: localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY), recent: localStorage.getItem(RECENT_AIRPORTS_KEY) }).toEqual(before)
-    expect(localStorage.getItem(FLIGHT_PLAN_KEY)).toBeNull()
+  })
+
+  it.each([true, false])('keeps the stored local value %s through app start and reload', async (value) => {
+    saveRunway('TEST', '27', '1000')
+    const first = useFlightPlanStore()
+    first.local = !value
+    await nextTick()
+    first.local = value
+    await nextTick()
+    const stored = localStorage.getItem(FLIGHT_PLAN_KEY)
+    settleStoredFlightPlan()
+    expect(localStorage.getItem(FLIGHT_PLAN_KEY)).toBe(stored)
+    setActivePinia(createPinia())
+    expect(useFlightPlanStore().local).toBe(value)
   })
 
   it('keeps destination, alternate and their conditions apart from the departure and restores them', async () => {
@@ -110,10 +137,12 @@ describe('flight plan store', () => {
     expect(plan.destinationMissing).toBe(true)
   })
 
-  it('ignores an unreadable stored plan, treats the flight as local and says so', () => {
+  it('ignores an unreadable stored plan and says so', () => {
     localStorage.setItem(FLIGHT_PLAN_KEY, '{"version":2}')
+    settleStoredFlightPlan()
     const plan = useFlightPlanStore()
-    expect(plan.local).toBe(true)
+    expect(plan.local).toBe(false)
+    expect(localStorage.getItem(FLIGHT_PLAN_KEY)).toBe('{"version":2}')
     expect(plan.storageNotice).toContain('ignored')
   })
 
@@ -127,14 +156,14 @@ describe('flight plan store', () => {
     expect(useManualRunwayStore().current?.record.runway.designator).toBe('27')
   })
 
-  it('a new preparation starts local without destination, alternate or their conditions', () => {
+  it('a new preparation starts cross-country without destination, alternate or their conditions', () => {
     saveRunway('TEST', '27', '1000')
     const plan = useFlightPlanStore()
-    plan.local = false
+    plan.local = true
     plan.selectAlternate(plan.library[0]!)
     useDestinationWeatherStore().temperature = '15'
     plan.clear()
-    expect(plan.local).toBe(true)
+    expect(plan.local).toBe(false)
     expect(plan.alternate).toBeNull()
     expect(useDestinationWeatherStore().temperature).toBe('')
   })
@@ -193,6 +222,7 @@ describe('return flight', () => {
   it('does nothing for a local flight', () => {
     saveRunway('TEST', '27', '1000')
     const plan = useFlightPlanStore()
+    plan.local = true
     expect(plan.planReturn()).toBe(false)
     expect(plan.local).toBe(true)
   })
