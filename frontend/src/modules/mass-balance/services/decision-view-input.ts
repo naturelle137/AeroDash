@@ -82,10 +82,15 @@ export interface RunwayContext {
   }
 }
 
-/** The planned alternate's landing: its own conditions and the mass on arrival there. */
-export interface AlternateContext {
+/** A landing on one runway direction of the destination or the planned alternate, with its own conditions and arrival mass. */
+export interface LandingContext {
+  /** Block id, unique in the view. */
+  readonly id: string
+  readonly role: 'destination' | 'alternate'
   /** "EDDS 25". */
   readonly place: string
+  /** Wind component along the runway, negative for a tailwind; null while unknown. */
+  readonly headwindKt: number | null
   readonly ldaM: number | null
   /** Set when an alternate input is missing; the one input that would supply it. */
   readonly missing: MissingInput | null
@@ -112,8 +117,8 @@ export interface DecisionContext {
   readonly graphType: 'arm' | 'moment'
   readonly fuel: FuelContext
   readonly runways: readonly RunwayContext[]
-  /** Null without a planned alternate. */
-  readonly alternate?: AlternateContext | null
+  /** The landing groups besides the planned runway's own: further destination directions, then the alternate's. */
+  readonly landings?: readonly LandingContext[]
   /** True when the loading is complete and valid input, and only safety limits reject it. */
   readonly loadRejected?: boolean
   /** Anchor of the first incomplete station, for a loading that is not complete. */
@@ -223,12 +228,29 @@ function distances(run: RunwayContext, operation: Operation, profileId: string |
   const over50: Distance = { status: 'ok', distanceM: item.finalM.distanceOver50ft }
   const held = item.withheld
   if (held?.rollOnly) return { roll: { status: 'missing', input: pohCorrectionsLink(held.label.replace(/ \(aircraft profile\)$/, ''), profileId) }, over50 }
-  // An insufficient pair stays visible: the omitted correction cannot make the shortfall disappear.
-  if (!held || item.comparison.status === 'insufficient') return { roll, over50 }
+  if (!held) return { roll, over50 }
   // The aircraft's POH corrections supply a correction; the pilot override fields are the only source without a profile.
-  const missing = { status: 'missing' as const, input: profileId ? pohCorrectionsLink(held.label, profileId)
-    : input(held.label, held.correction === 'wind' ? `performance-${operation}-headwind` : held.correction === 'slope' ? `performance-${operation}-slope` : PERFORMANCE) }
-  return { roll: missing, over50: missing }
+  const link = profileId ? pohCorrectionsLink(held.label, profileId)
+    : input(held.label, held.correction === 'wind' ? `performance-${operation}-headwind` : held.correction === 'slope' ? `performance-${operation}-slope` : PERFORMANCE)
+  if (operation === 'landing') {
+    const ldaM = run.destination ? run.destination.ldaM : run.availableM?.lda
+    return { roll: unlessShort(item.finalM.groundRoll, ldaM, link), over50: unlessShort(item.finalM.distanceOver50ft, ldaM, link) }
+  }
+  // An insufficient takeoff pair stays visible.
+  if (item.comparison.status === 'insufficient') return { roll, over50 }
+  return { roll: { status: 'missing', input: link }, over50: { status: 'missing', input: link } }
+}
+
+/** Title part naming the wind component a landing group was calculated with. */
+export const windTitle = (headwindKt: number | null | undefined): string => headwindKt === null || headwindKt === undefined
+  ? '' : ` · ${headwindKt < 0 ? 'tailwind' : 'headwind'} ${Math.abs(headwindKt)} kt`
+
+/**
+ * A landing correction that is withheld leaves a passing distance unknown. A distance that already
+ * exceeds the runway without it stays visible: the omitted correction cannot make the shortfall disappear.
+ */
+function unlessShort(distance: number, ldaM: number | null | undefined, missing: MissingInput): Distance {
+  return ldaM !== null && ldaM !== undefined && distance > ldaM ? { status: 'ok', distanceM: distance } : { status: 'missing', input: missing }
 }
 
 /** One note for benefits left uncredited and one for pilot-entered corrections, never per value. */
@@ -273,36 +295,42 @@ function runwayInput(run: RunwayContext, profileId: string | null | undefined): 
   }
 }
 
-/** Landing pair at the alternate; every missing input is named where it is entered. */
-function alternateInput(alt: AlternateContext, ctx: DecisionContext, takeoff: Answer<{ point: Point }>): RunwayInput {
-  const lda: Distance = alt.ldaM === null ? gone('LDA of the alternate runway', 'flight-alternate') : { status: 'ok', distanceM: alt.ldaM }
+/** Landing pair on one direction of the destination or alternate; every missing input is named where it is entered. */
+function landingInput(leg: LandingContext, ctx: DecisionContext, takeoff: Answer<{ point: Point }>): RunwayInput {
+  const lda: Distance = leg.ldaM === null ? gone(`LDA of the ${leg.role} runway`, `flight-${leg.role}`) : { status: 'ok', distanceM: leg.ldaM }
   const both = (m: MissingInput): { roll: Distance; over50: Distance } => ({ roll: { status: 'missing', input: m }, over50: { status: 'missing', input: m } })
+  const massInput = (): MissingInput => {
+    if (takeoff.status !== 'ok') return takeoff.input
+    if (ctx.takeoffSource.status !== 'ready') return input('loading', ctx.stationAnchor)
+    if (!ctx.electric && ctx.landingSource.status !== 'ready') return ctx.arrivalMissing
+    if (leg.role === 'destination') return input('aircraft performance data at the destination', PERFORMANCE)
+    const fuel = alternateFuelAnswer(ctx.fuel)
+    return fuel && fuel.status !== 'ok' ? fuel.input : input('alternate fuel', 'flight-alternate')
+  }
   const answers = (): { roll: Distance; over50: Distance } => {
-    if (alt.missing) return both(alt.missing)
-    if (alt.massMissing) {
-      if (takeoff.status !== 'ok') return both(takeoff.input)
-      if (ctx.takeoffSource.status !== 'ready') return both(input('loading', ctx.stationAnchor))
-      if (!ctx.electric && ctx.landingSource.status !== 'ready') return both(ctx.arrivalMissing)
-      const fuel = alternateFuelAnswer(ctx.fuel)
-      return both(fuel && fuel.status !== 'ok' ? fuel.input : input('alternate fuel', 'flight-alternate'))
-    }
-    const item = alt.corrected
-    if (item?.status !== 'applied') return both(input('aircraft performance data at the alternate', 'prep-card-performance'))
+    if (leg.missing) return both(leg.missing)
+    if (leg.massMissing) return both(massInput())
+    const item = leg.corrected
+    if (item?.status !== 'applied') return both(input(`aircraft performance data at the ${leg.role}`, PERFORMANCE))
     const held = item.withheld
-    // A withheld correction leaves both values unknown; an insufficient pair stays visible.
-    if (held && !held.rollOnly && item.comparison.status !== 'insufficient') return both(pohCorrectionsLink(held.label, ctx.profileId))
-    return {
-      roll: held?.rollOnly ? { status: 'missing', input: pohCorrectionsLink(held.label.replace(/ \(aircraft profile\)$/, ''), ctx.profileId) } : { status: 'ok', distanceM: item.finalM.groundRoll },
-      over50: { status: 'ok', distanceM: item.finalM.distanceOver50ft },
+    const { groundRoll, distanceOver50ft } = item.finalM
+    if (held?.rollOnly) return {
+      roll: { status: 'missing', input: pohCorrectionsLink(held.label.replace(/ \(aircraft profile\)$/, ''), ctx.profileId) },
+      over50: { status: 'ok', distanceM: distanceOver50ft },
     }
+    if (held) {
+      const link = pohCorrectionsLink(held.label, ctx.profileId)
+      return { roll: unlessShort(groundRoll, leg.ldaM, link), over50: unlessShort(distanceOver50ft, leg.ldaM, link) }
+    }
+    return { roll: { status: 'ok', distanceM: groundRoll }, over50: { status: 'ok', distanceM: distanceOver50ft } }
   }
   const { roll, over50 } = answers()
-  const unavailable = { status: 'missing' as const, input: input('takeoff', 'prep-card-performance') }
+  const unavailable = { status: 'missing' as const, input: input('takeoff', PERFORMANCE) }
   return {
-    id: 'alternate-landing',
-    title: `Alternate · landing: ${alt.place}`,
-    caption: alt.caption,
-    ...(alt.conditions ? { landingConditions: alt.conditions } : {}),
+    id: leg.id,
+    title: `${leg.role === 'destination' ? 'Destination' : 'Alternate'} · landing: ${leg.place}${windTitle(leg.headwindKt)}`,
+    caption: leg.caption,
+    ...(leg.conditions ? { landingConditions: leg.conditions } : {}),
     landingOnly: true,
     takeoffRoll: unavailable, takeoffDistance: unavailable, tora: unavailable, toda: null,
     landingDistance: over50, landingRoll: roll, lda,
@@ -328,6 +356,6 @@ export function buildDecisionViewInput(ctx: DecisionContext): DecisionViewInput 
       required: requiredFuelAnswer(ctx.fuel),
       alternate: alternateFuelAnswer(ctx.fuel),
     },
-    runways: [...ctx.runways.map((run) => runwayInput(run, ctx.profileId)), ...(ctx.alternate ? [alternateInput(ctx.alternate, ctx, takeoff)] : [])],
+    runways: [...ctx.runways.map((run) => runwayInput(run, ctx.profileId)), ...(ctx.landings ?? []).map((leg) => landingInput(leg, ctx, takeoff))],
   }
 }
