@@ -192,6 +192,12 @@ export function saveDirection(aerodromes: readonly Aerodrome[], record: ManualRu
   return [{ shared: sharedOf(record.runway), runways: [saved, ...siblings] }, ...aerodromes.filter((aerodrome) => aerodrome !== group)]
 }
 
+/** The aerodrome holding this direction first, the others in their previous order. */
+export function promoteAerodrome(aerodromes: readonly Aerodrome[], runway: RunwayIdentity): Aerodrome[] {
+  const used = findAerodrome(aerodromes, runway)
+  return used ? [used, ...aerodromes.filter((aerodrome) => aerodrome !== used)] : [...aerodromes]
+}
+
 export function removeDirection(aerodromes: readonly Aerodrome[], runway: RunwayIdentity): Aerodrome[] {
   const key = directionKey(runway)
   return aerodromes
