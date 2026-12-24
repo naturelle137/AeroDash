@@ -222,7 +222,8 @@ function blockTitle(block: DecisionBlock): string {
   const other = /^(Alternate|Destination) · landing: (.+)$/s.exec(title)
   if (other) return `${translate(other[1] === 'Alternate' ? 'mbp.decision.block.alternate' : 'mbp.decision.block.destination', { place: other[2]! })}${suffix}`
   const match = /^Runway(?:: (.+?))?(?: · landing: (.+))?$/s.exec(title)
-  if (!match) return block.title
+  // The view words the planned runway's title itself; only the wind part is still the core's.
+  if (!match) return `${title}${suffix}`
   const named = match[1] === undefined ? translate('mbp.decision.runway') : translate('mbp.decision.runwayNamed', { name: match[1] })
   return match[2] === undefined ? named : `${named}${translate('mbp.decision.landingAt', { place: match[2] })}${suffix}`
 }

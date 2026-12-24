@@ -567,3 +567,13 @@ When a return flight is planned, the Flight Preparation view shall keep the outb
 If planning a return flight would replace a stored preparation, then the Flight Preparation view shall ask the pilot to confirm before it changes either preparation.
 
 **Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/return-flight.feature`, `frontend/src/modules/mass-balance/composables/use-return-flight.spec.ts`.
+
+### REQ-UI-095: Landing pair per runway direction
+
+While no runway in use is named for the destination or the alternate, the decision view and Briefing Pack shall answer landing distance and landing roll for each saved runway direction of that aerodrome, each with that direction's wind component.
+
+The Flight section shall let the pilot name one saved direction of the destination and of the alternate as the runway in use, and shall offer all directions by default.
+
+If a landing correction is withheld for a runway direction, then the decision view shall show a distance of that direction only where it already exceeds LDA, and shall otherwise name the missing correction.
+
+**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/landing-directions.feature`, `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`, `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`.

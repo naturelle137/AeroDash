@@ -1,0 +1,139 @@
+import { expect, type Locator, type Page } from '@playwright/test'
+import { createBdd } from 'playwright-bdd'
+import { testPohAircraft } from '../../fixtures/poh-aircraft'
+import { saveRunwayInputs } from '../../runway-save'
+import { importAndVerify } from './profile-import-helpers'
+
+const { Given, When, Then } = createBdd()
+
+const view = (page: Page) => page.getByTestId('decision-view')
+const rowOf = (block: Locator, id: string) => block.locator(`[data-testid^="decision-row-"][data-testid$="-${id}"]`)
+/** The block that answers landing on one direction; its title names the direction. */
+const landingBlock = (root: Locator, place: string) => root.locator('[data-testid^="decision-block-"]').filter({ has: root.page().locator('h3', { hasText: `: ${place} · ` }) })
+
+// Type and maximum mass make the accepted manual excerpt's correction rules selectable.
+Given('I import and verify a synthetic POH profile for registration {string} with the accepted manual excerpt reachable', async ({ page }, registration: string) => {
+  const base = testPohAircraft()
+  await importAndVerify(page, {
+    ...base, registration, icaoTypeDesignator: 'P208', status: 'draft',
+    certificationCategories: [{ ...base.certificationCategories[0]!, mtom: 650 }],
+    loadPoints: [
+      { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: 1, armLookup: [], operationalLimit: 1000, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: null },
+      { name: 'Synthetic tank', kind: 'fuel', arm: 1, armLookup: [], operationalLimit: 100, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } },
+    ],
+  })
+})
+
+async function enterDirections(page: Page, leg: 'destination' | 'alternate', icao: string, first: string, second: string, lda: string): Promise<void> {
+  const flight = page.locator('#prep-card-flight')
+  const form = page.getByRole('form', { name: 'Manual runway' })
+  for (const designator of [second, first]) {
+    await flight.getByTestId(`flight-new-${leg}`).click()
+    await form.locator('#manual-runway-icao').fill(icao)
+    await form.locator('#manual-runway-designator').fill(designator)
+    await form.locator('#manual-runway-bearing').fill(String(Number(designator) * 10))
+    await form.locator('#manual-runway-bearing-reference').selectOption('true')
+    await form.locator('#manual-runway-tora').fill(lda)
+    await form.locator('#manual-runway-lda').fill(lda)
+    await form.locator('#manual-runway-slope').fill('0')
+    await form.locator('#manual-runway-elevation').fill('300')
+    await form.locator('#manual-runway-surface-type').selectOption('paved')
+    await form.locator('#manual-runway-surface-condition').selectOption('dry')
+    await saveRunwayInputs(form)
+    await expect(flight.locator(`#flight-${leg} option:checked`)).toHaveText(`${icao} runway ${designator}`)
+  }
+}
+
+Given('the pilot enters destination {string} with level runways {string} and {string}, LDA {string} m each', async ({ page }, icao: string, first: string, second: string, lda: string) => {
+  await enterDirections(page, 'destination', icao, first, second, lda)
+})
+
+Given('the pilot enters alternate {string} with level runways {string} and {string}, LDA {string} m each, {string} kg alternate fuel', async ({ page }, icao: string, first: string, second: string, lda: string, fuel: string) => {
+  await enterDirections(page, 'alternate', icao, first, second, lda)
+  await page.locator('#fe-alternate-fuel').fill(fuel)
+})
+
+async function enterWeather(page: Page, leg: 'destination' | 'alternate', direction: string, speed: string, qnh: string, temperature: string): Promise<void> {
+  await page.locator(`#weather-${leg}-qnh`).fill(qnh)
+  await page.locator(`#weather-${leg}-temperature`).fill(temperature)
+  await page.locator(`#weather-${leg}-wind-direction`).fill(direction)
+  await page.locator(`#weather-${leg}-wind-speed`).fill(speed)
+  await page.locator(`#weather-${leg}-wind-reference`).selectOption('true')
+}
+
+Given('the pilot enters destination wind from {string} degrees true at {string} kt with QNH {string} and {string} °C', async ({ page }, direction: string, speed: string, qnh: string, temperature: string) => {
+  await enterWeather(page, 'destination', direction, speed, qnh, temperature)
+})
+
+Given('the pilot enters alternate wind from {string} degrees true at {string} kt with QNH {string} and {string} °C', async ({ page }, direction: string, speed: string, qnh: string, temperature: string) => {
+  await enterWeather(page, 'alternate', direction, speed, qnh, temperature)
+})
+
+When('the pilot views Flight Preparation {int} pixels wide', async ({ page }, width: number) => {
+  await page.setViewportSize({ width, height: width < 600 ? 844 : 1000 })
+})
+
+When('the pilot fixes the destination runway in use to {string}', async ({ page }, designator: string) => {
+  await page.locator('#flight-destination-in-use').selectOption({ label: `fixed ${designator}` })
+})
+
+Then('the destination runway in use is still {string}', async ({ page }, designator: string) => {
+  await expect(page.locator('#flight-destination-in-use option:checked')).toHaveText(`fixed ${designator}`)
+})
+
+async function expectPair(root: Locator, place: string, wind: string): Promise<void> {
+  const block = landingBlock(root, place)
+  await expect(block).toHaveCount(1)
+  await expect(block.locator('h3')).toContainText(`landing: ${place} · ${wind}`)
+  for (const text of ['Landing distance from 50 ft (LD)', 'Landing roll (LR)', 'LDA 600 m']) await expect(block).toContainText(text)
+}
+
+Then('the decision view answers landing on {string} with {string}', async ({ page }, place: string, wind: string) => {
+  await expectPair(view(page), place, wind)
+})
+
+Then('the briefing pack answers landing on {string} with {string}', async ({ page }, place: string, wind: string) => {
+  await expectPair(page.getByTestId('decision-view-print'), place, wind)
+})
+
+Then('the decision view has no landing answer on {string}', async ({ page }, place: string) => {
+  await expect(view(page)).not.toContainText(place)
+})
+
+Then('the decision view shows {string}', async ({ page }, text: string) => {
+  await expect(view(page)).toContainText(text)
+})
+
+Then('the landing distance on {string} is longer than on {string}', async ({ page }, longer: string, shorter: string) => {
+  const distance = async (place: string) => {
+    const text = await rowOf(landingBlock(view(page), place), 'ld').innerText()
+    return Number(/([\d,]+) m/.exec(text)![1]!.replace(/,/g, ''))
+  }
+  expect(await distance(longer)).toBeGreaterThan(await distance(shorter))
+})
+
+Then('the landing pair on {string} reads {string} with a link to the aircraft profile', async ({ page }, place: string, text: string) => {
+  const block = landingBlock(view(page), place)
+  for (const id of ['ld', 'lr']) {
+    const row = rowOf(block, id)
+    await expect(row).toHaveAttribute('data-state', 'missing')
+    await expect(row).toContainText(text)
+    await expect(row.getByRole('link')).toHaveAttribute('href', /\/fleet\/.+\/edit\?section=poh-corrections/)
+  }
+})
+
+Then('the landing directions are captured as {string}', async ({ page, $testInfo }, name: string) => {
+  const directory = process.env.LANDING_EVIDENCE_DIR
+  const path = directory ? `${directory}/${name}.png` : $testInfo.outputPath(`${name}.png`)
+  // Fixed and sticky chrome would be drawn over the middle of a tall picture.
+  await page.evaluate(() => document.querySelectorAll<HTMLElement>('body *').forEach((element) => {
+    const { position } = getComputedStyle(element)
+    if (position === 'fixed' || position === 'sticky') element.style.position = 'static'
+  }))
+  await view(page).screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach(name, { path, contentType: 'image/png' })
+})
+
+Then('the briefing pack states the appendix for {string}', async ({ page }, title: string) => {
+  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByRole('region', { name: title })).toHaveCount(1)
+})

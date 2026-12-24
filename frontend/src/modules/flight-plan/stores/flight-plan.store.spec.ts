@@ -227,3 +227,53 @@ describe('return flight', () => {
     expect(plan.local).toBe(true)
   })
 })
+
+describe('runway directions of the destination and alternate', () => {
+  const designators = (records: readonly { runway: { designator: string } }[]) => records.map(record => record.runway.designator)
+  function withTwoDirections() {
+    saveRunway('EDXB', '23', '300')
+    saveRunway('EDXB', '05', '300')
+    saveRunway('TEST', '27', '1000')
+    const plan = useFlightPlanStore()
+    const at = (designator: string) => plan.library.find(record => record.runway.designator === designator)!
+    plan.selectDestination(at('23'))
+    plan.selectAlternate(at('05'))
+    return { plan, at }
+  }
+
+  it('answers every other direction of the aerodrome until one is named as in use', () => {
+    const { plan, at } = withTwoDirections()
+    expect(designators(plan.directionsOf(plan.destination!))).toEqual(['05', '23'])
+    expect(designators(plan.destinationOthers)).toEqual(['05'])
+    expect(designators(plan.alternateOthers)).toEqual(['23'])
+    plan.setRunwayInUse('destination', at('05'))
+    expect(plan.destination?.runway.designator).toBe('05')
+    expect(plan.destinationOthers).toEqual([])
+    expect(designators(plan.alternateOthers)).toEqual(['23'])
+    plan.setRunwayInUse('destination', null)
+    expect(designators(plan.destinationOthers)).toEqual(['23'])
+  })
+  it('keeps the named runway in use across a reload and drops it on a new aerodrome choice', async () => {
+    const { plan, at } = withTwoDirections()
+    plan.setRunwayInUse('destination', at('05'))
+    plan.setRunwayInUse('alternate', at('23'))
+    await nextTick()
+    setActivePinia(createPinia())
+    const restored = useFlightPlanStore()
+    expect([restored.destinationFixed, restored.alternateFixed]).toEqual([true, true])
+    restored.selectDestination(at('23'))
+    expect(restored.destinationFixed).toBe(false)
+  })
+  it('stores no runway-in-use field while every direction is answered, so older plans read unchanged', async () => {
+    withTwoDirections()
+    await nextTick()
+    const stored = JSON.parse(localStorage.getItem(FLIGHT_PLAN_KEY)!)
+    expect(Object.keys(stored)).not.toContain('destinationFixed')
+    expect(Object.keys(stored)).not.toContain('alternateFixed')
+  })
+  it('lists no further direction for a local flight', () => {
+    const { plan } = withTwoDirections()
+    plan.local = true
+    expect(plan.destinationOthers).toEqual([])
+  })
+})
