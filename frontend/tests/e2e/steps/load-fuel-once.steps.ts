@@ -17,9 +17,9 @@ When('the pilot enters {int} minutes to the alternate', async ({ page }, minutes
 
 Then('the Fuel step shows one surplus', async ({ page }) => {
   const margin = page.getByTestId('answer-row-fuel-fuel').locator('.decision-row__difference')
-  await expect(margin).toHaveText(/to spare$/)
+  await expect(margin).toHaveText(/spare$/)
   const text = await stepText(page, 'prep-card-fuel')
-  expect(text.match(/to spare|short by|Remaining after|Fuel shortfall/g)).toEqual(['to spare'])
+  expect(text.match(/spare|short by|Remaining after|Fuel shortfall/g)).toEqual(['spare'])
   await expect(page.getByTestId('arrival-fuel')).toHaveCount(1)
 })
 

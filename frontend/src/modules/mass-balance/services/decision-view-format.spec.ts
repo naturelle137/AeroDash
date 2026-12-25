@@ -37,7 +37,7 @@ describe('decision view fuel with an alternate', () => {
   })
   it('reads usable against trip + alternate + reserve with the surplus', () => {
     expect(row(describe_(withAlternate(129)), 'fuel', 'fuel')).toMatchObject({
-      state: 'ok', value: '129.0 kg', limit: 'trip 40.0 kg + alternate 12.0 kg + reserve 36.0 kg = 88.0 kg', difference: '41.0 kg to spare',
+      state: 'ok', value: '129.0 kg', limit: 'trip 40.0 kg + alternate 12.0 kg + reserve 36.0 kg = 88.0 kg', difference: '41.0 kg spare',
     })
   })
   it('stands out as short by the shortfall', () => {
@@ -55,7 +55,7 @@ describe('decision view fuel with an alternate', () => {
 
 describe('decision view display text', () => {
   it('shows value, limit and difference for a passing mass row', () => {
-    expect(row(describe_(build()), 'load', 'tom')).toMatchObject({ state: 'ok', value: '900.0 kg', limit: 'MTOM 1,000.0 kg', difference: '100.0 kg to spare' })
+    expect(row(describe_(build()), 'load', 'tom')).toMatchObject({ state: 'ok', value: '900.0 kg', limit: 'MTOM 1,000.0 kg', difference: '100.0 kg spare' })
   })
   it('states a failing mass by its exceedance, in text and not only colour', () => {
     expect(row(describe_(build({ takeoffKg: 1058 })), 'load', 'tom')).toMatchObject({ state: 'failing', difference: 'exceeds by 58.0 kg' })
@@ -68,7 +68,7 @@ describe('decision view display text', () => {
   })
   it('rounds the available distance down and the margin down', () => {
     const blocks = describe_(build({ lda: 500.9 }))
-    expect(row(blocks, 'runway', 'ld')).toMatchObject({ limit: 'LDA 500 m', difference: '50 m to spare' })
+    expect(row(blocks, 'runway', 'ld')).toMatchObject({ limit: 'LDA 500 m', difference: '50 m spare' })
   })
   it('names an exact match as at the limit without failing it', () => {
     expect(row(describe_(build({ landingDistance: 500 })), 'runway', 'ld')).toMatchObject({ state: 'ok', difference: 'at the limit' })
@@ -83,7 +83,7 @@ describe('decision view display text', () => {
   })
   it('shows fuel in litres as entered, surplus rounded down and shortfall rounded up', () => {
     const litres: DecisionUnits = { ...units, fuel: { unit: 'L', densityKgPerL: 0.72 } }
-    expect(row(describe_(build({ usableKg: 72, requiredKg: 36 }), litres), 'fuel', 'fuel')).toMatchObject({ state: 'ok', value: '100.0 L', limit: 'trip + reserve 50.0 L', difference: '50.0 L to spare' })
+    expect(row(describe_(build({ usableKg: 72, requiredKg: 36 }), litres), 'fuel', 'fuel')).toMatchObject({ state: 'ok', value: '100.0 L', limit: 'trip + reserve 50.0 L', difference: '50.0 L spare' })
     expect(row(describe_(build({ usableKg: 36, requiredKg: 40.32 }), litres), 'fuel', 'fuel')).toMatchObject({ state: 'failing', difference: 'short by 6.0 L' })
   })
   it('shows fuel in US gallons as entered', () => {
@@ -94,7 +94,7 @@ describe('decision view display text', () => {
   })
   it('shows fuel entered in pounds', () => {
     const pounds: DecisionUnits = { ...units, fuel: { unit: 'lb' } }
-    expect(row(describe_(build({ usableKg: 45.359237, requiredKg: 22.6796185 }), pounds), 'fuel', 'fuel')).toMatchObject({ value: '100.0 lb', limit: 'trip + reserve 50.0 lb', difference: '50.0 lb to spare' })
+    expect(row(describe_(build({ usableKg: 45.359237, requiredKg: 22.6796185 }), pounds), 'fuel', 'fuel')).toMatchObject({ value: '100.0 lb', limit: 'trip + reserve 50.0 lb', difference: '50.0 lb spare' })
   })
   it('falls back to kilograms without a volume entry', () => {
     expect(row(describe_(build({ usableKg: 54, requiredKg: 60 })), 'fuel', 'fuel')).toMatchObject({ value: '54.0 kg', difference: 'short by 6.0 kg' })
@@ -120,13 +120,13 @@ describe('obstacle rows', () => {
 
   it('reads the estimate beside the obstacle with its margin, rounding the aircraft down and the obstacle up', () => {
     expect(run(est(41.9, 26.7, true))).toEqual({
-      id: 'obstacle-trees', label: 'Trees 15 m at 300 m past TODA end', state: 'statement-ok',
-      text: 'aircraft ≈ 41 m (ESTIMATED) · obstacle 15 m · +26 m',
+      id: 'obstacle-trees', label: 'Trees 15 m, TODA +300 m', state: 'statement-ok',
+      text: 'aircraft ≈ 41 m (ESTIMATED), +26 m',
     })
   })
 
   it('stands out in text and state when the estimate is not above the obstacle', () => {
-    expect(run(est(12.5, -1.7, false))).toMatchObject({ state: 'statement-failing', text: 'aircraft ≈ 12 m (ESTIMATED) · obstacle 15 m · −2 m: not above the obstacle' })
+    expect(run(est(12.5, -1.7, false))).toMatchObject({ state: 'statement-failing', text: 'aircraft ≈ 12 m (ESTIMATED), −2 m: not above' })
     expect(run(est(14.2, 0, false))).toMatchObject({ state: 'statement-failing' })
   })
 
@@ -136,12 +136,12 @@ describe('obstacle rows', () => {
 
   it('names the missing climb table with the profile link', () => {
     const input = { label: 'POH climb table (aircraft profile)', anchor: 'fleet', to: '/fleet/abc/edit' }
-    expect(run({ estimate: { status: 'missing', input } })).toMatchObject({ state: 'missing', input, text: 'missing: POH climb table (aircraft profile)', label: 'Trees 15 m at 300 m past TODA end' })
+    expect(run({ estimate: { status: 'missing', input } })).toMatchObject({ state: 'missing', input, text: 'missing: POH climb table (aircraft profile)', label: 'Trees 15 m, TODA +300 m' })
   })
 
   it('adds feet to the heights and the distance when the pilot works in feet', () => {
     const r = run(est(41.9, 26.7, true), { ...units, runwayDistance: 'ft' })
-    expect(r).toMatchObject({ label: 'Trees 15 m (47 ft) at 300 m (987 ft) past TODA end', text: 'aircraft ≈ 41 m (137 ft) (ESTIMATED) · obstacle 15 m (47 ft) · +26 m (87 ft)' })
+    expect(r).toMatchObject({ label: 'Trees 15 m (47 ft), TODA +300 m (987 ft)', text: 'aircraft ≈ 41 m (137 ft) (ESTIMATED), +26 m (87 ft)' })
   })
 })
 

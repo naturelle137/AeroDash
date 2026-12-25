@@ -154,7 +154,7 @@ describe('MassBalanceView — mass-limit differences use kg limits for imperial 
     const { store, wrapper } = await loadAndMount(imperialProfile)
     expect(store.lastResult?.takeoffCenterOfGravityPoint.mass).toBeCloseTo(948.0080533, 6)
 
-    expect(takeoffText(wrapper)).toBe('140.6 kg to spare')
+    expect(takeoffText(wrapper)).toBe('140.6 kg spare')
     // The displayed limit is in kg as labelled (1088.62 kg), never the raw 2400.
     expect(wrapper.find('[data-testid="answer-row-load-tom"] .decision-row__limit').text()).toBe('MTOM 1,088.6 kg')
     // Normal has no MZFM → no zero-fuel comparison.
@@ -201,12 +201,12 @@ describe('MassBalanceView — mass-limit differences use kg limits for imperial 
 
   it('keeps SI profiles unchanged and follows a switch from an imperial profile', async () => {
     const { store, wrapper } = await loadAndMount(imperialProfile)
-    expect(takeoffText(wrapper)).toBe('140.6 kg to spare')
+    expect(takeoffText(wrapper)).toBe('140.6 kg spare')
 
     store.loadProfile(siProfile)
     await wrapper.vm.$nextTick()
     // 433 + 150 = 583 kg vs MTOM 630 / MZFM 600 kg.
-    expect(takeoffText(wrapper)).toBe('47.0 kg to spare')
+    expect(takeoffText(wrapper)).toBe('47.0 kg spare')
     expect(zeroFuel(wrapper).text()).toBe('Below MZFM by 17.0 kg')
     expect(wrapper.find('[data-testid="answer-row-load-tom"] .decision-row__limit').text()).toBe('MTOM 630.0 kg')
   })
