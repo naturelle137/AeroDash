@@ -133,6 +133,11 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
     gap: 0;
   }
 
+  .decision-group-note {
+    font-size: var(--text-xs);
+    font-weight: 500;
+  }
+
   .decision-row {
     display: flex;
     flex-wrap: wrap;

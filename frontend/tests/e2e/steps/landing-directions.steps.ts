@@ -9,7 +9,11 @@ const { Given, When, Then } = createBdd()
 const view = (page: Page) => page.getByTestId('decision-view')
 const rowOf = (block: Locator, id: string) => block.locator(`[data-testid^="decision-row-"][data-testid$="-${id}"]`)
 /** The block that answers landing on one direction; its title names the direction. */
-const landingBlock = (root: Locator, place: string) => root.locator('[data-testid^="decision-block-"]').filter({ has: root.page().locator('h3', { hasText: `: ${place} · ` }) })
+const landingBlock = (root: Locator, place: string) => {
+  const page = root.page()
+  // A further direction is named by its title; the planned one by its condition note.
+  return root.locator('[data-testid^="decision-block-"]').filter({ has: page.locator('h3', { hasText: new RegExp(`: ${place}$`) }).or(page.locator('.decision-group-note', { hasText: place })) })
+}
 
 // Type and maximum mass make the accepted manual excerpt's correction rules selectable.
 Given('I import and verify a synthetic POH profile for registration {string} with the accepted manual excerpt reachable', async ({ page }, registration: string) => {
@@ -84,7 +88,8 @@ Then('the destination runway in use is still {string}', async ({ page }, designa
 async function expectPair(root: Locator, place: string, wind: string): Promise<void> {
   const block = landingBlock(root, place)
   await expect(block).toHaveCount(1)
-  await expect(block.locator('h3')).toContainText(`landing: ${place} · ${wind}`)
+  const [side, speed] = wind.split(' ') as [string, string]
+  await expect(block).toContainText(`${side === 'headwind' ? 'HW' : 'TW'} ${speed} kt`)
   for (const text of ['Landing distance from 50 ft (LD)', 'Landing roll (LR)', 'LDA 600 m']) await expect(block).toContainText(text)
 }
 
