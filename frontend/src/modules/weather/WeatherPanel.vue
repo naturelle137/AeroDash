@@ -207,16 +207,15 @@ async function check(): Promise<void> {
 
 <template>
   <div class="weather-panel">
-    <p>{{ t('wx.panel.notOfficial') }}</p>
     <fieldset class="inputs">
-      <legend class="help-head">{{ heading }}
+      <legend class="help-head"><span class="heading-text">{{ heading }}</span>
         <InputHelp :label="infoTerm('weatherInputs').label">{{ infoTerm('weatherInputs').explanation }} {{ infoTerm('windReference').explanation }}</InputHelp>
       </legend>
       <div class="grid">
         <div class="value-unit"><label>{{ t('wx.panel.temperature', { unit: inputs.temperatureUnit }) }}<input :id="`${idp}-temperature`" v-bind="checked(`${idp}-temperature`, errors.temperature, warnings.temperature)" ref="temperatureInput" v-model="inputs.temperature" type="text" inputmode="text" autocomplete="off" /></label>
-        <div class="unit-field"><UnitChoice :id="`${idp}-temperature-unit`" :label="t('wx.panel.temperatureUnit')" :options="['°C', '°F']" :model-value="inputs.temperatureUnit" @update:model-value="inputs.setTemperatureUnit($event as '°C' | '°F')" /></div><div :id="`${idp}-temperature-check`" class="entry-check" aria-live="polite"><p v-if="errors.temperature" class="field-error">{{ errors.temperature }}</p><p v-if="warnings.temperature" data-warning="WARN-UI-001">{{ warnings.temperature }}</p></div><WeatherVerify field="temperature" :label="t('wx.vfield.temperature')" /><InputHelp :label="infoTerm('temperature').label">{{ infoTerm('temperature').explanation }}</InputHelp></div>
-        <div><label>{{ t('wx.panel.windFrom') }}<input :id="`${idp}-wind-direction`" v-bind="checked(`${idp}-wind-direction`, errors.windDirection)" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label><div :id="`${idp}-wind-direction-check`" class="entry-check" aria-live="polite"><p v-if="errors.windDirection" class="field-error">{{ errors.windDirection }}</p></div><WeatherVerify field="windDirection" :label="t('wx.vfield.windDirection')" /><InputHelp :label="infoTerm('windDirection').label">{{ infoTerm('windDirection').explanation }}</InputHelp></div>
-        <div><label :for="`${idp}-wind-reference`">{{ t('wx.panel.windReference') }}</label>
+        <div class="unit-field"><UnitChoice :id="`${idp}-temperature-unit`" :label="t('wx.panel.temperatureUnit')" :options="['°C', '°F']" :model-value="inputs.temperatureUnit" @update:model-value="inputs.setTemperatureUnit($event as '°C' | '°F')" /></div><InputHelp :label="infoTerm('temperature').label">{{ infoTerm('temperature').explanation }}</InputHelp><div :id="`${idp}-temperature-check`" class="entry-check" aria-live="polite"><p v-if="errors.temperature" class="field-error">{{ errors.temperature }}</p><p v-if="warnings.temperature" data-warning="WARN-UI-001">{{ warnings.temperature }}</p></div><WeatherVerify field="temperature" :label="t('wx.vfield.temperature')" /></div>
+        <div class="field half"><label>{{ t('wx.panel.windFrom') }}<input :id="`${idp}-wind-direction`" v-bind="checked(`${idp}-wind-direction`, errors.windDirection)" v-model="inputs.wind.windDirection" type="text" inputmode="decimal" autocomplete="off" /></label><InputHelp :label="infoTerm('windDirection').label">{{ infoTerm('windDirection').explanation }}</InputHelp><div :id="`${idp}-wind-direction-check`" class="entry-check" aria-live="polite"><p v-if="errors.windDirection" class="field-error">{{ errors.windDirection }}</p></div><WeatherVerify field="windDirection" :label="t('wx.vfield.windDirection')" /></div>
+        <div class="half"><label :for="`${idp}-wind-reference`">{{ t('wx.panel.windReference') }}</label>
           <select :id="`${idp}-wind-reference`" :value="inputs.effectiveWindReference" :disabled="!!inputs.windFieldSource('windDirection')" @change="inputs.windReference = ($event.target as HTMLSelectElement).value as typeof inputs.windReference">
             <option value="not-stated">{{ t('perf.wind.refNotStated') }}</option><option value="true">{{ t('perf.wind.refTrue') }}</option><option value="magnetic">{{ t('perf.wind.refMagnetic') }}</option>
           </select>
@@ -225,7 +224,7 @@ async function check(): Promise<void> {
         <div class="value-unit">
           <label>{{ t('wx.panel.windSpeed') }}<input :id="`${idp}-wind-speed`" v-bind="checked(`${idp}-wind-speed`, errors.windSpeed)" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
           <div class="unit-field"><UnitChoice :id="`${idp}-wind-unit`" :label="t('wx.panel.windSpeedUnit')" :options="WIND_SPEED_UNITS" :model-value="inputs.wind.unit" @update:model-value="inputs.setWindUnit($event)" /></div>
-          <div :id="`${idp}-wind-speed-check`" class="entry-check" aria-live="polite"><p v-if="errors.windSpeed" class="field-error">{{ errors.windSpeed }}</p></div><WeatherVerify field="windSpeed" :label="t('wx.vfield.windSpeed')" /><InputHelp :label="infoTerm('windSpeed').label">{{ infoTerm('windSpeed').explanation }}</InputHelp>
+          <InputHelp :label="infoTerm('windSpeed').label">{{ infoTerm('windSpeed').explanation }}</InputHelp><div :id="`${idp}-wind-speed-check`" class="entry-check" aria-live="polite"><p v-if="errors.windSpeed" class="field-error">{{ errors.windSpeed }}</p></div><WeatherVerify field="windSpeed" :label="t('wx.vfield.windSpeed')" />
         </div>
         <AdvancedSection :summary="t('wx.panel.gustOptional')" :active="!!inputs.wind.gustSpeed || !!errors.gustSpeed">
         <div class="value-unit">
@@ -237,12 +236,12 @@ async function check(): Promise<void> {
         <div class="value-unit">
           <label>QNH<input :id="`${idp}-qnh`" v-bind="checked(`${idp}-qnh`, errors.qnh, warnings.qnh)" v-model="inputs.qnh.qnh" type="text" inputmode="decimal" autocomplete="off" /></label>
           <div class="unit-field"><UnitChoice :id="`${idp}-qnh-unit`" :label="t('wx.panel.qnhUnit')" :options="QNH_UNITS" :model-value="inputs.qnh.qnhUnit" @update:model-value="inputs.setQnhUnit($event)" /></div>
-          <div :id="`${idp}-qnh-check`" class="entry-check" aria-live="polite"><p v-if="errors.qnh" class="field-error">{{ errors.qnh }}</p><p v-if="warnings.qnh" data-warning="WARN-UI-001">{{ warnings.qnh }}</p></div><WeatherVerify field="qnh" :label="t('wx.vfield.qnh')" /><InputHelp :label="infoTerm('qnh').label">{{ infoTerm('qnh').explanation }}</InputHelp>
+          <InputHelp :label="infoTerm('qnh').label">{{ infoTerm('qnh').explanation }}</InputHelp><div :id="`${idp}-qnh-check`" class="entry-check" aria-live="polite"><p v-if="errors.qnh" class="field-error">{{ errors.qnh }}</p><p v-if="warnings.qnh" data-warning="WARN-UI-001">{{ warnings.qnh }}</p></div><WeatherVerify field="qnh" :label="t('wx.vfield.qnh')" />
         </div>
       </div>
-      <p v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
-        <template v-if="inputs.sourceOf(field)">{{ t('wx.panel.source', { field: t(`wx.src.${field}`), source: localizeWeatherSource(inputs.sourceOf(field)!) }) }}<template v-if="field === 'wind' && inputs.windFieldSource('windDirection')">{{ ' — ' + t('wx.panel.windTrue') }}</template></template>
-      </p>
+      <template v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
+        <p v-if="inputs.sourceOf(field)">{{ t('wx.panel.source', { field: t(`wx.src.${field}`), source: localizeWeatherSource(inputs.sourceOf(field)!) }) }}<template v-if="field === 'wind' && inputs.windFieldSource('windDirection')">{{ ' — ' + t('wx.panel.windTrue') }}</template></p>
+      </template>
       <button v-if="clearable" type="button" @click="clearInputs">{{ t('wx.panel.clear') }}</button>
     </fieldset>
     <AdvancedSection :summary="t('wx.panel.retrieve')" :active="!!icao || !!report || loading">
@@ -312,15 +311,20 @@ p[role="status"]:empty { position: absolute; }
 fieldset.inputs { display: grid; gap: .5rem; border: 1px solid var(--color-border); border-radius: 8px; margin: 0; min-width: 0; }
 /* A floated legend is laid out inside the border, which would otherwise cross the opened help. */
 fieldset.inputs > legend { float: left; }
+/* A long heading wraps beside its help instead of pushing it onto a row of its own. */
+.heading-text { min-width: 0; max-width: calc(100% - 44px - .5rem); }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .75rem; }
 label { display: grid; gap: .25rem; }
-.value-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
+/* Input, unit and help share one line; messages and opened help take their own. */
+.value-unit, .field { display: flex; flex-wrap: wrap; column-gap: .5rem; row-gap: .5rem; align-items: flex-end; align-content: flex-start; }
+/* A long one-word label may run on above the unit; it never widens its input into it. */
+.value-unit > label, .field > label { flex: 1 1 0; grid-template-columns: minmax(0, 1fr); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .unit-note { min-height: 44px; display: flex; align-items: center; }
 .grid input, .grid select { max-width: none; min-width: 0; width: 100%; box-sizing: border-box; text-transform: none; }
-.value-unit > * { min-width: 0; }
-.value-unit > .verify, .value-unit > .entry-check { grid-column: 1 / -1; }
-.entry-check { display: grid; gap: .25rem; min-width: 0; margin-top: .25rem; }
+.value-unit > *, .field > * { min-width: 0; }
+.value-unit > .verify, .value-unit > .entry-check, .field > .verify, .field > .entry-check { flex-basis: 100%; }
+.entry-check { display: grid; gap: .25rem; min-width: 0; }
 .entry-check:empty { position: absolute; }
 .field-error { color: var(--color-critical, #c0392b); font-weight: 600; }
 .field-error::before { content: '⚠ '; }
@@ -329,4 +333,20 @@ label { display: grid; gap: .25rem; }
 input { max-width: 8rem; text-transform: uppercase; }
 textarea { width: 100%; padding: .5rem; min-height: 44px; box-sizing: border-box; scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
 select, input, button { min-height: 44px; padding: .5rem; }
+/* Phones: one aerodrome fits one screen. Short fields pair up, the others keep the full width. */
+@media (max-width: 767px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .grid > * { grid-column: 1 / -1; }
+  .grid > .half { grid-column: auto; }
+  /* A retrieved wind direction brings its verification line, which needs the full width. */
+  .grid > .half:has(.verify), .grid > .half:has(.verify) + .half { grid-column: 1 / -1; }
+  .weather-panel { gap: .5rem; }
+  fieldset.inputs { padding-block: 0 .5rem; }
+  /* A closed fold is only its 44 px toggle. */
+  .weather-panel :deep(.advanced-section:not([open])) { padding-block: 0; }
+}
+/* Narrower than this the longest reference choice does not fit half a row. */
+@media (max-width: 359px) {
+  .grid > .half { grid-column: 1 / -1; }
+}
 </style>

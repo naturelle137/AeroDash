@@ -138,6 +138,12 @@ While the viewport is narrower than 768 px, Flight Prep shall keep at most 15 % 
 
 **Status:** Implemented. Test: `frontend/tests/e2e/features/phase-b-flight-preparation/phone-bar.feature` (English and German).
 
+### REQ-UQ-022: One aerodrome per phone screen
+
+At a 390 px viewport width, the Conditions step shall fit the closed entry of one aerodrome, from its heading to the METAR/TAF retrieval action, into 640 px of height in English and German and show the not-an-official-briefing note once for the step.
+
+**Status:** Implemented. Test: `frontend/tests/offline-production/conditions-fit.spec.ts` (with and without alternate; no horizontal scrolling at 320 px; 44 px targets with 8 px spacing).
+
 ## Design References
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)
