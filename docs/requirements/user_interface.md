@@ -492,7 +492,7 @@ The decision view shall pair the usable fuel on board with trip plus reserve and
 
 ### REQ-UI-081: Runway answers
 
-The decision view shall pair, for the saved runway, TOR with TORA, TOD with TODA (TORA without TODA), LD with LDA and LR with LDA, and name the runway, masses, pressure altitude, temperature, wind component, surface and safety factor.
+The decision view shall pair, for the saved runway, TOR with TORA, TOD with TODA (TORA without TODA), LD with LDA and LR with LDA, and name the runway, masses, temperature, wind component, surface and safety factor, and for a local flight the pressure altitude.
 
 **Status:** Implemented. Rows read missing until corrected distances exist for the aircraft. Tests: `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`.
 
