@@ -61,7 +61,7 @@ import { decisionView } from '@/core/logic/decision-view'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { formatNumberUp } from '@/modules/performance/services/performance-presentation'
 import { buildDecisionViewInput, runwayDraftMissing, windTitle, type LandingContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
-import { captionLine, describeDecisionBlocks, markEstimatedFuelRows, markEstimatedRunwayRows } from '../services/decision-view-format'
+import { captionLine, describeDecisionBlocks, markEstimatedFuelRows, markEstimatedRunwayRows, type DisplayBlock } from '../services/decision-view-format'
 import { useReturnFlight } from '../composables/use-return-flight'
 import ReturnFlightPanel from '../components/ReturnFlightPanel.vue'
 import CarriedConditionsNote from '../components/CarriedConditionsNote.vue'
@@ -867,6 +867,8 @@ const decisionBlocks = computed(() => {
   const declared = runwayStore.current?.record.runway
   const runwayLabel = presentation.runway.status === 'declared' ? presentation.runway.label : null
   const destination = step.destinationLeg.value
+  // Indicator and designator, as for the landing: the aerodrome's full name is in the appendix.
+  const runwayName = runwayLabel && declared ? `${declared.aerodrome} ${declared.designator}` : runwayLabel
   const massLine = (id: 'takeoff' | 'landing') => presentation.groups.find(g => g.id === id)?.mass?.split(' — ')[0]
   const factor = (op: 'takeoff' | 'landing') => {
     const item = presentation.corrected.find(c => c.operation === op)
@@ -928,7 +930,7 @@ const decisionBlocks = computed(() => {
   ]
   const runways: RunwayContext[] = [{
     id: 'runway',
-    title: `${runwayLabel ? t('mb.decision.runwayNamed', { label: runwayLabel }) : t('mb.decision.runway')}${destination ? `${t('mb.decision.landingAt', { place: destination.place })}${windTitle(step.landingHeadwindKt.value)}` : ''}`,
+    title: `${runwayName ? t('mb.decision.runwayNamed', { label: runwayName }) : t('mb.decision.runway')}${destination ? `${t('mb.decision.landingAt', { place: destination.place })}${windTitle(step.landingHeadwindKt.value)}` : ''}`,
     caption: runwayLabel ? [caption.join(' · '), ...assumed].filter(Boolean) : [],
     saved: !!declared && !runwayStore.storageError,
     draftMissing: declared ? null : runwayDraftMissing(runwayStore.errors),
@@ -1030,7 +1032,7 @@ const answerBlocks = computed(() => {
 /**
  * Takeoff & landing ends with the runway rows of the Summary. Its caption lines that restate the entered conditions or the masses
  * and the group notes naming the conditions per row group are left to the Briefing appendix; the step keeps the safety factor choice.
- * Every other landing direction names its own factor and what it did not credit.
+ * Every other landing direction names its own factor and what it did not credit beyond the departure's notes.
  */
 const stepRunwayBlocks = computed(() => {
   const entered = (['takeoff', 'landing'] as const).flatMap(op => performanceStep.assumedConditions.value[op] ?? [])
@@ -1040,21 +1042,24 @@ const stepRunwayBlocks = computed(() => {
     ...Object.fromEntries(otherDestinationLandings.value.map((landing, i) => [`destination-landing-${i + 2}`, landing])),
     ...Object.fromEntries(otherAlternateLandings.value.map((landing, i) => [`alternate-landing-${i + 2}`, landing])),
   }
-  const landingNotes = (id: string): string[] => {
+  /** A note the departure block already names is not repeated. */
+  const landingNotes = (id: string, named: ReadonlySet<string>): string[] => {
     const item = landings[id]?.corrected
     if (item?.status !== 'applied') return []
     const factor = t('mb.decision.alternateFactor', { value: item.safetyFactor.split(' ')[0] ?? '' }).replace(/^./, c => c.toUpperCase())
-    const { uncredited } = item.comparison
-    return [[factor, ...(uncredited.length ? [captionLine(uncredited.join(', '))] : [])].join(' · ')]
+    const uncredited = item.comparison.uncredited.map(captionLine).filter(note => !named.has(note))
+    return [[factor, ...(uncredited.length ? [uncredited.join(', ')] : [])].join(' · ')]
   }
-  return answerBlocks.value.runways.map((block) => {
-    if (block.id !== 'runway') return { ...block, groupNotes: undefined, caption: landingNotes(block.id) }
+  const departure = (block: DisplayBlock): string[] => {
     const lines = block.caption.filter(line => !entered.some(text => line.includes(text)))
     const factors = (['takeoff', 'landing'] as const).map(op => performanceStep.presentation.value.corrected.find(item => item.operation === op))
       .map(item => (item?.status === 'applied' ? item.safetyFactor.split(' ')[0] ?? null : null))
     const safety = factors[0] || factors[1] ? t('mb.decision.safetyFactor', { takeoff: factors[0] ?? '–', landing: factors[1] ?? '–' }).replace(/^./, c => c.toUpperCase()) : null
-    return { ...block, groupNotes: undefined, caption: !lines.length ? lines : [...(safety ? [safety] : []), ...lines.slice(1)] }
-  })
+    return !lines.length ? lines : [...(safety ? [safety] : []), ...lines.slice(1)]
+  }
+  const blocks = answerBlocks.value.runways.map(block => ({ ...block, groupNotes: undefined, caption: block.id === 'runway' ? departure(block) : block.caption }))
+  const named = new Set(blocks.find(block => block.id === 'runway')?.caption.flatMap(line => line.split(/, | · /)))
+  return blocks.map(block => (block.id === 'runway' ? block : { ...block, caption: landingNotes(block.id, named) }))
 })
 
 /** Complete = every answer is computed or names its missing input, and none is a missing row. */

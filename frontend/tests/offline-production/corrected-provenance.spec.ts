@@ -60,7 +60,7 @@ for (const phase of ['TakeoffRoll', 'TakeoffDistance50ft'] as const) {
     await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
     const briefing = page.getByRole('dialog', { name: 'Briefing Pack preview' })
     const decision = briefing.getByTestId('decision-block-runway')
-    const rollRow = decision.locator('tr').filter({ hasText: 'Takeoff roll (TOR)' })
+    const rollRow = decision.locator('tr').filter({ hasText: 'Takeoff roll' })
     const distanceRow = decision.locator('tr').filter({ hasText: 'Takeoff distance to 50 ft' })
     if (phase === 'TakeoffRoll') await expect(rollRow).toContainText(marker)
     else await expect(rollRow).not.toContainText(marker)

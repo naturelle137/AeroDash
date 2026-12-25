@@ -69,7 +69,7 @@ Feature: A landing pair for each runway direction of the destination and alterna
     When the pilot views Flight Preparation <width> pixels wide
     And the pilot switches the language to "Deutsch"
     Then the decision view shows "Landung: EDXB 05 · Gegenwind 7 kt"
-    And the decision view shows "Landung: EDXB 23 · Rückenwind 7 kt"
+    And the decision view shows "Zielflugplatz: EDXB 23 · Rückenwind 7 kt"
     And the decision view fits the viewport
     And the landing directions are captured as "directions-de-<width>"
 
@@ -84,8 +84,8 @@ Feature: A landing pair for each runway direction of the destination and alterna
     And the pilot enters alternate "LOWI" with level runways "08" and "26", LDA "900" m each, "5" kg alternate fuel
     And the pilot enters alternate wind from "260" degrees true at "4" kt with QNH "1009" and "12" °C
     When the pilot views Flight Preparation <width> pixels wide
-    Then the decision view shows "Alternate · landing: LOWI 08 · tailwind 4 kt"
-    And the decision view shows "Alternate · landing: LOWI 26 · headwind 4 kt"
+    Then the decision view shows "Alternate: LOWI 08 · tailwind 4 kt"
+    And the decision view shows "Alternate: LOWI 26 · headwind 4 kt"
     And the decision view fits the viewport
     And Takeoff and landing shows the same runway pairs as the Summary
     And each further landing direction in Takeoff and landing names its own safety factor

@@ -50,7 +50,7 @@ test('electric landing distances use the unchanged takeoff mass and invalidate o
     const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
     await expect(preview).toContainText('850.0 kg')
     await expect(preview).toContainText('electric energy use does not reduce mass')
-    await expect(preview.getByTestId('decision-block-runway').getByRole('row').filter({ hasText: 'Landing roll (LR)' })).toContainText('530 m')
+    await expect(preview.getByTestId('decision-block-runway').getByRole('row').filter({ hasText: 'Landing roll' })).toContainText('530 m')
     const path = info.outputPath(`electric-landing-briefing-${width}.png`)
     await page.screenshot({ path, animations: 'disabled' })
     await info.attach(`electric-landing-briefing-${width}`, { path, contentType: 'image/png' })

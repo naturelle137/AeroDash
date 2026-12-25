@@ -84,8 +84,8 @@ Then('the destination runway in use is still {string}', async ({ page }, designa
 async function expectPair(root: Locator, place: string, wind: string): Promise<void> {
   const block = landingBlock(root, place)
   await expect(block).toHaveCount(1)
-  await expect(block.locator('h3')).toContainText(`landing: ${place} · ${wind}`)
-  for (const text of ['Landing distance from 50 ft (LD)', 'Landing roll (LR)', 'LDA 600 m']) await expect(block).toContainText(text)
+  await expect(block.locator('h3')).toContainText(`: ${place} · ${wind}`)
+  for (const text of ['Landing distance from 50 ft', 'Landing roll', 'LDA 600 m']) await expect(block).toContainText(text)
 }
 
 Then('the decision view answers landing on {string} with {string}', async ({ page }, place: string, wind: string) => {

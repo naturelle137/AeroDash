@@ -91,7 +91,7 @@ describe('MassBalanceView — exact-limit cross-check', () => {
 
   it('treats 979 and 981 kg alike: same neutral state, numeric differences, no prompt', async () => {
     const { store, wrapper, load } = await setup()
-    for (const [fuel, text] of [[89, '21.0 kg to spare'], [91, '19.0 kg to spare']] as const) {
+    for (const [fuel, text] of [[89, '21.0 kg spare'], [91, '19.0 kg spare']] as const) {
       await load(390, fuel) // ZFM 890; TOM 979 / 981
       expect(store.uiState).toBe('VERIFIED_SAFE')
       expect(wrapper.get(TOM).text()).toBe(text)
@@ -104,7 +104,7 @@ describe('MassBalanceView — exact-limit cross-check', () => {
   it('shows a takeoff margin below one display step as such', async () => {
     const { wrapper, load } = await setup()
     await load(399, 100.96) // TOM 999.96
-    expect(wrapper.get(TOM).text()).toBe('<0.1 kg to spare')
+    expect(wrapper.get(TOM).text()).toBe('<0.1 kg spare')
     useLocale().setLocale('de')
     await wrapper.vm.$nextTick()
     expect(wrapper.get(TOM).text()).toBe('<0,1 kg übrig')
@@ -122,7 +122,7 @@ describe('MassBalanceView — exact-limit cross-check', () => {
     store.changeCertificationCategory('Utility')
     await wrapper.vm.$nextTick()
     expect(wrapper.find(PROMPT).exists()).toBe(false)
-    expect(wrapper.get(TOM).text()).toBe('100.0 kg to spare')
+    expect(wrapper.get(TOM).text()).toBe('100.0 kg spare')
   })
 
   it('names only the affected limit and keeps critical notices above it', async () => {
