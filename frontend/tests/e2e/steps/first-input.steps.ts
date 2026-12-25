@@ -60,7 +60,10 @@ Then('the section links are left to the bar but reachable by keyboard', async ({
   for (let i = 0; i < 8 && !await first.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Shift+Tab')
   await expect(first).toBeFocused()
   await expect(first).toBeInViewport({ ratio: 1 })
-  expect((await nav.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  for (const link of await nav.getByRole('link').all()) {
+    const box = (await link.boundingBox())!
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  }
   const last = nav.getByRole('link').last()
   await last.focus()
   await page.keyboard.press('Enter')
