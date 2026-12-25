@@ -90,7 +90,7 @@ async function shot(page: Page, info: TestInfo, name: string) {
 test('an alternate with enough LDA is judged with its own conditions and the lighter arrival mass', async ({ page }, info) => {
   await prepare(page, '1200')
   const group = page.getByTestId('decision-block-alternate-landing')
-  await expect(group).toContainText('landing: ALTN 09')
+  await expect(group).toContainText('Alternate: ALTN 09')
   await expect(group).toContainText('Mass at the alternate')
   await expect(page.getByTestId('decision-row-alternate-landing-ld')).toHaveAttribute('data-state', 'ok')
   await expect(page.getByTestId('decision-row-alternate-landing-lr')).toHaveAttribute('data-state', 'ok')
@@ -99,7 +99,7 @@ test('an alternate with enough LDA is judged with its own conditions and the lig
   await shot(page, info, 'alternate-fit')
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-  await expect(preview).toContainText('landing: ALTN 09')
+  await expect(preview).toContainText('Alternate: ALTN 09')
   const alternate = preview.getByRole('region', { name: 'Alternate: ALTN runway 09' })
   await expect(alternate).toContainText('18 °C / 1003 hPa')
   await expect(alternate).toContainText('Landing componentHeadwind 5 kt; crosswind 0 kt')

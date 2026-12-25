@@ -169,8 +169,8 @@ test('current phase notifications and runway comparisons survive cached offline 
   }
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const partialPack = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-  await expect(partialPack.getByTestId('decision-block-runway').getByRole('row').filter({ hasText: 'Takeoff roll (TOR)' })).toContainText('304 m')
-  await expect(partialPack.getByTestId('decision-block-runway').getByRole('row').filter({ hasText: 'Landing roll (LR)' })).toContainText('742 m')
+  await expect(partialPack.getByTestId('decision-block-runway').getByRole('row').filter({ hasText: 'Takeoff roll' })).toContainText('304 m')
+  await expect(partialPack.getByTestId('decision-block-runway').getByRole('row').filter({ hasText: 'Landing roll' })).toContainText('742 m')
   await expect(partialPack).toContainText('headwind not credited')
   await expect(partialPack).toContainText('Wind component 5 kt was not applied')
   await expect(partialPack).toContainText('Runway slope -1 % was not applied')
@@ -271,5 +271,5 @@ test('current phase notifications and runway comparisons survive cached offline 
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const unavailable = page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByTestId('decision-block-runway')
   await expect(unavailable).toContainText(/missing: /)
-  await expect(unavailable).not.toContainText('to spare')
+  await expect(unavailable).not.toContainText('spare')
 })

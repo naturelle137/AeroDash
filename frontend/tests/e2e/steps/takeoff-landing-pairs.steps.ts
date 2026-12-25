@@ -15,12 +15,6 @@ Then('Takeoff and landing fits {string} px and at most {int} words', async ({ pa
   expect(measured.words, measured.text).toBeLessThanOrEqual(maxWords)
 })
 
-// Height only: each obstacle adds its own answer rows, worded as in the Summary.
-Then('Takeoff and landing is at most {string} px tall', async ({ page }, maxHeight: string) => {
-  const box = await page.locator('#prep-card-performance').boundingBox()
-  expect(box!.height).toBeLessThanOrEqual(Number(maxHeight))
-})
-
 Then('Takeoff and landing shows the same runway pairs as the Summary', async ({ page }) => {
   const summary = page.locator('#prep-card-summary [data-testid^="decision-block-"]:not([data-testid="decision-block-load"]):not([data-testid="decision-block-fuel"])')
   const count = await summary.count()
@@ -57,8 +51,8 @@ Then('Takeoff and landing shows no derivation', async ({ page }) => {
 Then('Takeoff and landing evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
   const card = page.locator('#prep-card-performance')
   await card.scrollIntoViewIfNeeded()
-  mkdirSync('../docs/pr-artifacts/agent-10377-1865-takeoff-landing', { recursive: true })
-  const path = `../docs/pr-artifacts/agent-10377-1865-takeoff-landing/${name}.png`
+  mkdirSync('../docs/pr-artifacts/agent-10626-1865-takeoff-landing', { recursive: true })
+  const path = `../docs/pr-artifacts/agent-10626-1865-takeoff-landing/${name}.png`
   await card.screenshot({ path, animations: 'disabled' })
   await $testInfo.attach(name, { path, contentType: 'image/png' })
 })

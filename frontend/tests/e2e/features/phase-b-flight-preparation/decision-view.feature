@@ -93,7 +93,7 @@ Feature: The decision view answers load, fuel and runway at the top of Flight Pr
     And page one of the downloaded PDF states "Load"
     And page one of the downloaded PDF states "Fuel"
     And page one of the downloaded PDF states "Runway"
-    And page one of the downloaded PDF states "Takeoff roll (TOR)"
+    And page one of the downloaded PDF states "Takeoff roll"
     And page one of the downloaded PDF states "Pilot in Command assumes full responsibility."
     And page one of the downloaded PDF does not state "Advisory preparation status"
     And the appendix of the downloaded PDF follows the decision view

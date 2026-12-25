@@ -68,7 +68,7 @@ test('current mass-limit differences update without stale values, cached offline
   // Genuine success on the verified profile: neutral wording, never "SAFE".
   await select('D-LIMV')
   await load('300')
-  await expect(takeoff).toHaveText('200.0 kg to spare')
+  await expect(takeoff).toHaveText('200.0 kg spare')
   await expect(chart).toHaveAttribute('aria-label', /CG Envelope Chart — inside entered envelope \(calculated state only\), TOM 800\.0 kg/)
   await expect(chart).not.toHaveAttribute('aria-label', /SAFE|WARNING|CRITICAL/)
   await shot('success-neutral')
@@ -87,14 +87,14 @@ test('current mass-limit differences update without stale values, cached offline
   await expect(page.locator('.result-summary__scope')).toHaveCount(0)
   await shot('invalid-input')
   await load('300')
-  await expect(takeoff).toHaveText('200.0 kg to spare')
+  await expect(takeoff).toHaveText('200.0 kg spare')
 
   await select('D-LIMA')
   await expect(page.getByRole('button', { name: 'Briefing Pack', exact: true })).toBeVisible()
 
   // Below both limits: TOM 800 (1000), ZFM 800 (900).
   await load('300')
-  await expect(takeoff).toHaveText('200.0 kg to spare')
+  await expect(takeoff).toHaveText('200.0 kg spare')
   await expect(zeroFuel).toHaveText('Below MZFM by 100.0 kg')
   await expect(page.locator('.result-summary__scope')).toContainText('not a flight-suitability or Go/No-Go determination')
   await expect(chart).not.toHaveAttribute('aria-label', /SAFE/)
@@ -105,7 +105,7 @@ test('current mass-limit differences update without stale values, cached offline
   // ZFM exactly at MZFM (900), TOM 900.
   await load('400')
   await expect(zeroFuel).toHaveText('Exactly at MZFM')
-  await expect(takeoff).toHaveText('100.0 kg to spare')
+  await expect(takeoff).toHaveText('100.0 kg spare')
   await shot('at-mzfm')
 
   // Raw-rounding boundary: 0.05 kg below MTOM must not read as at/zero, nor as margin.
@@ -135,15 +135,15 @@ test('current mass-limit differences update without stale values, cached offline
   // Profile change must not keep a number from the previous profile.
   // The payload resets to 0 kg, so only the empty-mass comparison (900 − 500) may show.
   await select('D-LIMB')
-  await expect(takeoff).toHaveText('400.0 kg to spare')
+  await expect(takeoff).toHaveText('400.0 kg spare')
   await expect(zeroFuel).toHaveCount(0)
   await load('300')
-  await expect(takeoff).toHaveText('100.0 kg to spare')
+  await expect(takeoff).toHaveText('100.0 kg spare')
   await expect(zeroFuel).toHaveCount(0)
 
   // Pending (draft) confirmation: the previous profile's number must not stay visible.
   await load('300')
-  await expect(takeoff).toHaveText('100.0 kg to spare')
+  await expect(takeoff).toHaveText('100.0 kg spare')
   await pick('D-LIMA')
   await expect(page.getByRole('button', { name: 'Continue anyway', exact: true })).toBeVisible()
   await expect(takeoff).toHaveCount(0)
@@ -165,10 +165,10 @@ test('current mass-limit differences update without stale values, cached offline
   await expect(zeroFuel).toHaveCount(0)
   await page.locator('#category-select').selectOption('Normal')
   await load('0')
-  await expect(takeoff).toHaveText('500.0 kg to spare')
+  await expect(takeoff).toHaveText('500.0 kg spare')
   await expect(zeroFuel).toHaveText('Below MZFM by 400.0 kg')
   await load('400')
-  await expect(takeoff).toHaveText('100.0 kg to spare')
+  await expect(takeoff).toHaveText('100.0 kg spare')
   await expect(zeroFuel).toHaveText('Exactly at MZFM')
   await expect(chart).not.toHaveAttribute('aria-label', /SAFE/)
   // Mobile: results and scope text are inside the viewport width.
@@ -253,7 +253,7 @@ test('imperial lb-in profile compares mass with kg-normalized MTOM/MZFM', async 
 
   // Normal (no MZFM). 2090 lb = 948.0080533 kg → 140.6136347 kg below, floored.
   await load('590')
-  await expect(takeoff).toHaveText('140.6 kg to spare')
+  await expect(takeoff).toHaveText('140.6 kg spare')
   await expect(zeroFuel).toHaveCount(0)
   // MTOM 1088.621688 kg is floored, never shown as an inflated 1089.
   await expect(answerPart(page, 'load', 'tom', 'limit')).toHaveText('MTOM 1,088.6 kg')
@@ -273,7 +273,7 @@ test('imperial lb-in profile compares mass with kg-normalized MTOM/MZFM', async 
   await page.locator('#category-select').selectOption('Utility')
   await load('400') // ZFM 1900 lb
   await expect(zeroFuel).toHaveText('Below MZFM by 45.3 kg')
-  await expect(takeoff).toHaveText('226.7 kg to spare')
+  await expect(takeoff).toHaveText('226.7 kg spare')
   await expect(page.locator('.result-summary__limit')).toHaveText('/ MZFM 907.1 kg')
   await expectZfmInsideDrawnEnvelope(page)
   await load('500')
@@ -285,7 +285,7 @@ test('imperial lb-in profile compares mass with kg-normalized MTOM/MZFM', async 
   // Back to a category without MZFM: the zero-fuel comparison disappears.
   await page.locator('#category-select').selectOption('Normal')
   await expect(zeroFuel).toHaveCount(0)
-  await expect(takeoff).toHaveText('136.0 kg to spare')
+  await expect(takeoff).toHaveText('136.0 kg spare')
   await expectZfmInsideDrawnEnvelope(page)
 })
 
@@ -329,7 +329,7 @@ test('kg-in moment envelope and calculated points share kg·m axes', async ({ pa
   const input = page.locator('#station-0')
   await input.fill('100') // ZFM 700 kg, moment 27800 kg·in = 706.12 kg·m
   await input.blur()
-  await expect(answerPart(page, 'load', 'tom', 'difference')).toHaveText('200.0 kg to spare')
+  await expect(answerPart(page, 'load', 'tom', 'difference')).toHaveText('200.0 kg spare')
   await expect(page.getByText('CG Moment (kg·m)', { exact: true })).toBeVisible()
   await expectZfmInsideDrawnEnvelope(page)
   await expect(page.locator('.notification--critical')).toHaveCount(0)
@@ -413,7 +413,7 @@ test('lb-in moment envelope, armLookup and calculated points share kg·m axes', 
   await load(payload, '400')
   await load(baggage, '50')
   // MTOM 2400 lb − TOM 1950 lb = 450 lb = 204.1165665 kg, floored.
-  await expect(answerPart(page, 'load', 'tom', 'difference')).toHaveText('204.1 kg to spare')
+  await expect(answerPart(page, 'load', 'tom', 'difference')).toHaveText('204.1 kg spare')
   await expect(page.getByText('CG Moment (kg·m)', { exact: true })).toBeVisible()
   await expect(chart).not.toHaveAttribute('aria-label', /CRITICAL/)
   let f = await zfmFractionInEnvelope(page)
