@@ -97,6 +97,22 @@ describe('Performance in German', () => {
     expect(localizeCoreText('Some other sentence.')).toBe('Some other sentence.')
   })
 
+  // #1902: the core writes every number with a point.
+  it.each([
+    ['Crosswind exceeds Limit 4.5 kt (manual wind).', 'Seitenwind überschreitet den Grenzwert 4,5 kt (manueller Wind).'],
+    ['Crosswind exceeds Limit 15 kt (7.7 m/s) (manual wind).', 'Seitenwind überschreitet den Grenzwert 15 kt (7,7 m/s) (manueller Wind).'],
+    ['WARNING WARN-UI-001: Temperature 55.5 °C is outside the standard -40–50 °C range. Check the value.', 'WARNUNG WARN-UI-001: Die Temperatur 55,5 °C liegt außerhalb des Standardbereichs von -40–50 °C. Den Wert prüfen.'],
+    ['WARNING WARN-UI-001: QNH 27.5 inHg (931.3 hPa) is outside the standard 950–1050 hPa range. Check the value.', 'WARNUNG WARN-UI-001: QNH 27,5 inHg (931,3 hPa) liegt außerhalb des Standardbereichs von 950–1050 hPa. Den Wert prüfen.'],
+  ])('writes the decimal comma in the German sentence for "%s", also after a language switch', (english, german) => {
+    const hit = coreTextKey(english)!
+    const note = { message: english, messageKey: hit.key, params: hit.params as Record<string, string | number> }
+    expect(localizeCoreText(english)).toBe(english)
+    expect(notificationText(note)).toBe(english.replace('WARNING WARN-UI-001: ', ''))
+    setLocale('de')
+    expect(localizeCoreText(english)).toBe(german)
+    expect(notificationText(note)).toBe(german.replace('WARNUNG WARN-UI-001: ', ''))
+  })
+
   it('words mass sources in the chosen language', () => {
     const input = { hasAircraft: false, uiState: 'UNCONFIGURED', lastResult: null, hasErrorNotification: false, electric: false, arrival: null, fuelReason: null } as never
     expect(flightPrepMassSources(input).takeoff).toEqual({ status: 'unavailable', reason: 'Select an aircraft in the Aircraft section.' })

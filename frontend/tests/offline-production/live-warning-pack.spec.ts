@@ -201,7 +201,9 @@ test('live partial edits recover, warnings follow their values and inline units 
     await page.emulateMedia({ media: 'screen' })
     await info.attach('native-value-warnings', { path: pdf, contentType: 'application/pdf' })
     // Inspect the captured artifact for the condition and fuel warnings.
-    const pdfText = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
+    const pdfText = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8' })
+      // A table cell may hyphenate a word across two lines.
+      .replace(/\u2010\s+/g, '').replace(/\s+/g, ' ')
     expect(pdfText).toContain('Flight Preparation Briefing Pack')
     expect(pdfText).toContain('1962 ft, derived from QNH and field elevation (unrounded value used)')
     for (const control of ['Back to preparation', 'Print Briefing Pack', 'Select aircraft', 'Planning method']) {

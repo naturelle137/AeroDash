@@ -5,6 +5,7 @@ import { localizeNumberText as ln } from '@/shared/i18n/number-text'
 import { useLocale } from '@/shared/i18n/locale'
 import type { MessageKey } from '@/shared/i18n/catalogue'
 import { localizeCoreText } from '@/modules/performance/services/core-text'
+import { CORRECTION_LABELS, OPERATION_LABELS, SUMMARY_MESSAGES } from '@/modules/performance/services/correction-source-messages'
 import { compareWindLimits, windLimitsNotChecked } from '@/core/logic/wind-limits'
 import { windComponentsInUnit, type WindComponentInput, type WindComponentResult, type WindSpeedUnit } from '@/core/logic/wind-components'
 import { SHOWN_WITH_VALUE_IDS, type PerformancePresentation } from '@/modules/performance/services/performance-presentation'
@@ -200,17 +201,22 @@ function omitUnusedRunwayRows(runway: PerformancePresentation['runway']): Perfor
   return runway.status === 'declared' ? { ...runway, rows: runway.rows.filter(row => !row.value.includes(t('perf.common.notEntered')) && row.value !== t('perf.common.unknown')) } : runway
 }
 
-/** One line per phase instead of one entry per correction and rejected source. */
-function operationalLines(operational: PerformancePresentation['operational']): string[] {
-  const phases = new Map<string, { corrections: string[]; summaries: Set<string> }>()
-  for (const row of operational.rows) {
-    const [phase = row.label, correction = ''] = row.label.split(' — ')
-    const entry = phases.get(phase) ?? { corrections: [], summaries: new Set<string>() }
-    entry.corrections.push(correction)
-    entry.summaries.add(row.value)
-    phases.set(phase, entry)
+/**
+ * Corrections that have no applicable source, per operation. Operations with a source say what they still miss in
+ * their corrected section; the overall reason stands only when no source assessment exists.
+ */
+function operationalGaps(performance: PerformancePresentation): string[] {
+  const { sources, reason } = performance.operational
+  if (sources?.status !== 'assessed') return [reason]
+  const gaps = new Map<string, { operation: string; kinds: string[]; summary: string }>()
+  for (const row of sources.corrections) {
+    if (row.summary === 'source-identified') continue
+    const key = `${row.operation} ${row.summary}`
+    const gap = gaps.get(key) ?? { operation: OPERATION_LABELS[row.operation], kinds: [], summary: SUMMARY_MESSAGES[row.summary] }
+    gap.kinds.push(CORRECTION_LABELS[row.correction])
+    gaps.set(key, gap)
   }
-  return [...phases].map(([phase, { corrections, summaries }]) => `${phase}: ${corrections.join(', ')} — ${[...summaries].join(' ')}`)
+  return [...gaps.values()].map(({ operation, kinds, summary }) => `${operation}: ${kinds.join(', ')} — ${summary}`)
 }
 
 /** Marks the typed values, and the weather rows already marked, where Performance prints them again. */
@@ -321,7 +327,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     windLimitsNotChecked: source.wind?.result.status === 'valid' ? null : source.wind?.result.status === 'invalid' && source.wind.result.errors.variation && profile.windLimits?.length ? t('bp.wind.uncertain') : source.wind ? localizeCoreText(windLimitsNotChecked(source.wind.input, profile.windLimits)) : null,
     performance: source.performance ? {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
-      operationalLines: operationalLines(source.performance.operational),
+      operationalGaps: operationalGaps(source.performance),
       runway: omitUnusedRunwayRows(markRunway(source.performance.runway)),
       ...markPerformanceInputs(source.performance, source.pilotEntries ?? [], source.weather ?? []),
       notifications: source.performance.notifications.filter(n => !SHOWN_WITH_VALUE_IDS.includes(n.id)).map(n => ({ ...n })),
