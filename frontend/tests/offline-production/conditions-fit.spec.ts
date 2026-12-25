@@ -58,7 +58,48 @@ const touchFaults = (page: Page, prefix: string) => page.locator(`#${prefix}-tem
   return faults
 })
 
+/** Words of the verify labels that wrap inside themselves, plus how many labels were checked. */
+const verifyWords = (page: Page) => page.locator('#weather-temperature').evaluate((input) => {
+  const labels = [...input.closest('.weather-panel')!.querySelectorAll('.verify label')]
+  const broken = labels.flatMap(label => [...label.childNodes].filter(node => node.nodeType === Node.TEXT_NODE)
+    .flatMap(node => [...node.textContent!.matchAll(/\S+/g)].filter((word) => {
+      const range = document.createRange()
+      range.setStart(node, word.index)
+      range.setEnd(node, word.index + word[0].length)
+      return range.getClientRects().length > 1
+    }).map(word => word[0])))
+  return { labels: labels.length, broken }
+})
+
 for (const lang of ['en', 'de'] as const) {
+  test(`verify labels stay readable after a retrieved METAR (${lang})`, async ({ page }) => {
+    await page.route('https://wxdecoder.com/api/wx/EDXA', async (route) => {
+      const now = new Date()
+      now.setUTCSeconds(0, 0)
+      const stamp = now.toISOString().slice(8, 16).replace(/[T:]/g, '')
+      await route.fulfill({ json: { metar: { raw: `EDXA ${stamp}Z 17004KT 9999 BKN020 10/08 Q1013`, station: 'EDXA', reportTime: now.toISOString(), reportTimeKnown: true } } })
+    })
+    await page.goto('/mass-balance')
+    await page.getByTestId('disclaimer-gate-accept').click()
+    if (lang === 'de') {
+      await page.evaluate(() => localStorage.setItem('aerodash.disclaimer.lang.v1', 'de'))
+      await page.reload()
+      await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+    }
+    const panel = page.locator('.weather-panel').first()
+    await panel.locator('summary', { hasText: msg(lang, 'wx.panel.retrieve') }).click()
+    await panel.locator('#weather-icao').fill('EDXA')
+    await panel.getByRole('button', { name: msg(lang, 'wx.panel.checkMetar'), exact: true }).click()
+    const apply = panel.getByLabel(msg(lang, 'wx.panel.applyObservation')).getByRole('button')
+    await expect(apply).toHaveCount(3)
+    for (const button of await apply.all()) await button.click()
+
+    await expect(panel.locator('.verify')).toHaveCount(4)
+    expect(await verifyWords(page)).toEqual({ labels: 4, broken: [] })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (SHOTS) await panel.locator('fieldset').screenshot({ path: `${SHOTS}/${lang}-${page.viewportSize()!.width}-metar.png`, animations: 'disabled' })
+  })
+
   test(`the conditions of one aerodrome fit one phone screen (${lang})`, async ({ page }, info) => {
     const width = page.viewportSize()!.width
     await prepare(page)

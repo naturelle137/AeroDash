@@ -336,6 +336,8 @@ select, input, button { min-height: 44px; padding: .5rem; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
   .grid > * { grid-column: 1 / -1; }
   .grid > .half { grid-column: auto; }
+  /* A retrieved wind direction brings its verification line, which needs the full width. */
+  .grid > .half:has(.verify), .grid > .half:has(.verify) + .half { grid-column: 1 / -1; }
   .weather-panel { gap: .5rem; }
   fieldset.inputs { padding-block: 0 .5rem; }
   /* A closed fold is only its 44 px toggle. */
