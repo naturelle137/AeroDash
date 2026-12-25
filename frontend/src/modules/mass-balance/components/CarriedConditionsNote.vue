@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatWhen } from '@/shared/i18n/date-text'
 import { useI18n } from '@/shared/i18n/translate'
 
 /** `enteredFor`: null hides the note, '' means the flight had no date and time. */
@@ -8,7 +9,7 @@ const { t } = useI18n()
 
 <template>
   <p v-if="enteredFor !== null" class="carried">
-    {{ enteredFor ? t('mbp.return.carried', { when: enteredFor.replace('T', ' ') }) : t('mbp.return.carriedNoTime') }}
+    {{ enteredFor ? t('mbp.return.carried', { when: formatWhen(enteredFor) }) : t('mbp.return.carriedNoTime') }}
   </p>
 </template>
 

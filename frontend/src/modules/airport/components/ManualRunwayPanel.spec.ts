@@ -905,6 +905,7 @@ describe('manual source dates', () => {
       await sources(view).get('button').trigger('click')
       expect(sources(view).text()).toContain('TEST — 27')
       expect(sources(view).text()).toContain('Expired according to the declared date. Unverified.')
+      expect(sources(view).text()).toContain('2026-01-01 00:00 UTC')
       expect(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)).toBeNull()
       expect(view.get('#manual-runway-tora').element).toHaveProperty('value', '')
     })

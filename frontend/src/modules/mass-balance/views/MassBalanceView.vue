@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatWhen } from '@/shared/i18n/date-text'
+import { localizeWeatherSource } from '@/modules/weather/source-text'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { resolveWind } from '@/core/logic/weather-inputs'
 import WeatherPanel from '@/modules/weather/WeatherPanel.vue'
@@ -17,6 +19,7 @@ import { normalizeMassToKg, parseSourceUnit } from '@/core/logic/unit-normalizat
 import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatNumber, translate, useI18n } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 import { notificationText } from '@/shared/i18n/notification-text'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -93,7 +96,7 @@ import { flightPrepMassSources } from '@/modules/performance/services/flight-pre
 import { coreMessageText, errorText } from '@/shared/i18n/localized'
 
 
-const { t, n } = useI18n()
+const { t, n, locale } = useI18n()
 const resultUnits = useLoadedUnitPreferences()
 const catalogueError = ref<string | null>(null)
 
@@ -873,7 +876,8 @@ const decisionBlocks = computed(() => {
   const surfaceOf = (runway: { surface: { type: string; condition: string } } | undefined) => {
     if (!runway) return null
     const type = runway.surface.type === 'paved' ? t('mb.decision.surfacePaved') : runway.surface.type === 'grass' ? t('mb.decision.surfaceGrass') : t('mb.decision.surfaceOther')
-    return `${type}, ${runway.surface.condition}`
+    // English shows the core's condition code; German uses the runway form's wording.
+    return `${type}, ${locale.value === 'de' ? t(`apt.cond.${runway.surface.condition}` as MessageKey) : runway.surface.condition}`
   }
   const conditionsLine = (pa: string, temperature: string, surface: string | null) => [
     t('mb.decision.pressureAltitude', { value: pa }), t('mb.decision.temperature', { value: temperature }), ...(surface ? [t('mb.decision.surface', { value: surface })] : []),
@@ -1422,7 +1426,7 @@ const printSource = computed(() => {
   const windResult = correction.status === 'missing-variation' || (correction.status === 'valid' && correction.bounded)
     ? { status: 'invalid' as const, errors: { variation: 'Wind reference is uncertain; check magnetic variation.' } }
     : computeWindComponents(input)
-  const windSource = fallback ? t('bp.src.metar', { station: fallback.station, time: fallback.time }) : entered.source === 'weather' ? weatherInputs.sourceOf('wind') ?? t('bp.src.manualWeather') : entered.source === 'manual' ? t('bp.src.manualPerformance') : t('bp.unavailable')
+  const windSource = fallback ? t('bp.src.metar', { station: fallback.station, time: formatWhen(fallback.time) }) : entered.source === 'weather' ? localizeWeatherSource(weatherInputs.sourceOf('wind')) ?? t('bp.src.manualWeather') : entered.source === 'manual' ? t('bp.src.manualPerformance') : t('bp.unavailable')
   const temperature = performanceStep.temperatureResolved.value.value.trim()
   const qnh = performanceStep.pa.effectiveDraft.value
   const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'
@@ -1453,12 +1457,12 @@ const printSource = computed(() => {
   if (!flightPlan.local && flightPlan.destination && step.destinationLeg.value) {
     aerodromes.push(aerodromeAppendix('Destination', flightPlan.destination, {
       temperature: destinationWeather.temperature, temperatureUnit: destinationWeather.temperatureUnit, qnh: destinationWeather.qnh, verified: destinationWeather.verified,
-      wind: destinationWeather.wind, windReference: destinationWeather.windFieldSource('windDirection') ? 'true' : 'not-stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? t('bp.src.pilotWeather')))].join('; '),
+      wind: destinationWeather.wind, windReference: destinationWeather.windFieldSource('windDirection') ? 'true' : 'not-stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => localizeWeatherSource(destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh')) ?? t('bp.src.pilotWeather')))].join('; '),
     }, [operation('landing')], runwayDates))
   }
   const legAppendix = (role: 'Destination' | 'Alternate', weatherInput: typeof destinationWeather, record: NonNullable<typeof flightPlan.alternate>, leg: typeof step.alternateLeg.value) => aerodromeAppendix(role, record, {
     temperature: weatherInput.temperature, temperatureUnit: weatherInput.temperatureUnit, qnh: weatherInput.qnh, verified: weatherInput.verified,
-    wind: weatherInput.wind, windReference: weatherInput.windFieldSource('windDirection') ? 'true' : 'not-stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => weatherInput.sourceOf(field as 'wind' | 'temperature' | 'qnh') ?? t('bp.src.pilotWeather')))].join('; '),
+    wind: weatherInput.wind, windReference: weatherInput.windFieldSource('windDirection') ? 'true' : 'not-stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => localizeWeatherSource(weatherInput.sourceOf(field as 'wind' | 'temperature' | 'qnh')) ?? t('bp.src.pilotWeather')))].join('; '),
   }, [legOperation(leg)], runwayDates)
   if (!flightPlan.local) aerodromes.push(...step.otherDestinationLegs.value.map(leg => legAppendix('Destination', destinationWeather, leg.record, leg)))
   if (flightPlan.alternate) {
@@ -1498,8 +1502,8 @@ const printSource = computed(() => {
     pilotEntries: pilotEntries.value,
     reports: { metar: weatherInputs.metarReport, taf: weatherInputs.tafReport },
     weather: [
-      { label: t('wx.field.Temperature'), value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit}${marker(performanceStep.temperatureResolved.value.source === 'weather' && !!weatherInputs.sourceOf('temperature') && weatherInputs.verified.temperature)}` : t('bp.unavailable'), source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.includes('retrieved') ? '' : t('bp.sourceTimeUnavailable')}` : t('bp.unavailable') },
-      { label: t('wx.field.QNH'), value: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}${marker(!performanceStep.pa.draft.qnh.trim() && !!weatherInputs.sourceOf('qnh') && weatherInputs.verified.qnh)}` : t('bp.unavailableOrUnused'), source: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.includes('retrieved') ? '' : t('bp.sourceTimeUnavailable')}` : t('bp.unavailableOrUnused') },
+      { label: t('wx.field.Temperature'), value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit}${marker(performanceStep.temperatureResolved.value.source === 'weather' && !!weatherInputs.sourceOf('temperature') && weatherInputs.verified.temperature)}` : t('bp.unavailable'), source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.match(/retrieved|abgerufen/) ? '' : t('bp.sourceTimeUnavailable')}` : t('bp.unavailable') },
+      { label: t('wx.field.QNH'), value: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}${marker(!performanceStep.pa.draft.qnh.trim() && !!weatherInputs.sourceOf('qnh') && weatherInputs.verified.qnh)}` : t('bp.unavailableOrUnused'), source: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.match(/retrieved|abgerufen/) ? '' : t('bp.sourceTimeUnavailable')}` : t('bp.unavailableOrUnused') },
       { label: t('wx.field.WindDirection'), value: wind.windSpeed.trim() ? wind.windDirection ? `${wind.windDirection}°${marker(copiedWind && !!weatherInputs.windFieldSource('windDirection') && weatherInputs.verified.windDirection)}` : Number(wind.windSpeed.replace(',', '.')) === 0 ? `${t('bp.ap.calm')}${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : t('bp.directionUnavailable') : t('bp.unavailable'), source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource(wind.windDirection ? 'windDirection' : 'windSpeed')) ? windSource : t('bp.src.manualEntry') },
       { label: t('wx.field.WindSpeed'), value: wind.windSpeed.trim() ? `${wind.windSpeed} ${wind.unit}${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : t('bp.unavailable'), source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource('windSpeed')) ? windSource : t('bp.src.manualEntry') },
       { label: t('fpx.wind.gust'), value: wind.gustSpeed.trim() ? `${wind.gustSpeed} ${wind.unit}${marker(copiedWind && gustSource === 'retrieved' && weatherInputs.verified.gustSpeed)}` : t('bp.unavailable'), source: wind.gustSpeed.trim() ? (gustSource === 'retrieved' ? t('bp.src.retrieved', { source: windSource }) : t('bp.src.manualEntry')) : t('bp.unavailable') },
@@ -1818,7 +1822,7 @@ function onStartDemo(): void {
     <div v-if="showDraftBanner" class="session-drop-banner" role="status" aria-live="polite" data-testid="restored-draft-banner">
       <strong>{{ t('mb.draft.title') }}</strong>
       <span class="session-drop-banner__message">
-        {{ t('mb.draft.message', { saved: draftStore.restored ? t('mb.draft.savedAt', { when: draftStore.restored.savedAt }) : '' }) }}
+        {{ t('mb.draft.message', { saved: draftStore.restored ? t('mb.draft.savedAt', { when: formatWhen(draftStore.restored.savedAt) }) : '' }) }}
       </span>
       <button type="button" class="session-drop-banner__dismiss" @click="massBalanceRestored = false; draftStore.restored = null">{{ t('mb.action.dismiss') }}</button>
       <button v-if="!showClearDraftConfirm" type="button" class="session-drop-banner__dismiss" data-testid="clear-draft" @click="showClearDraftConfirm = true">{{ t('mb.draft.clear') }}</button>

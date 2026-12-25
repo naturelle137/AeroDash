@@ -1,4 +1,5 @@
 import { runwayFreshness, runwayVerification, SURFACE_CONDITIONS, type ManualRunwayRecord } from '@/core/logic/manual-runway'
+import { formatWhen } from '@/shared/i18n/date-text'
 import type { FuelEntryUnit } from '@/core/logic/fuel-mass'
 import { formatFuelVolume } from '@/core/logic/unit-preferences'
 import { formatFuelConservativeNonZero, formatMassConservativeNonZero } from '@/core/logic/display-rounding'
@@ -53,11 +54,11 @@ export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weat
     ...((weather.wind.windDirection.trim() && !weather.verified?.windDirection) || (weather.wind.windSpeed.trim() && !weather.verified?.windSpeed) || (weather.wind.gustSpeed.trim() && !weather.verified?.gustSpeed) ? ['wind'] : []),
   ]
   const dateLabel = (day: string) => t(({ 'within-declared-dates': 'bp.ap.date.within', 'not-yet-effective': 'bp.ap.date.notYet', expired: 'bp.ap.date.expired', unknown: 'bp.ap.date.unknown' } as const)[runwayFreshness(r, day)])
-  const dateCheck = dates ? t('bp.ap.dateCheck', { selected: dates.selected || t('bp.ap.invalid'), selectedState: dateLabel(dates.selected), device: dates.device, deviceState: dateLabel(dates.device) }) : ''
+  const dateCheck = dates ? t('bp.ap.dateCheck', { selected: dates.selected ? formatWhen(dates.selected) : t('bp.ap.invalid'), selectedState: dateLabel(dates.selected), device: formatWhen(dates.device), deviceState: dateLabel(dates.device) }) : ''
   const verification = runwayVerification(record, dates?.device ?? record.savedAt.slice(0, 10))
   const roleKey = ROLE_KEYS[role]
   return { title: t('bp.ap.title', { role: roleKey ? t(roleKey) : role, aerodrome: r.aerodrome, designator: r.designator }), rows, unverified: verification.state !== 'verified', unverifiedWeather,
-    source: [t('bp.ap.userEntered'), r.source || t('bp.ap.noSource'), r.effectiveDate ? t('bp.ap.effective', { date: r.effectiveDate }) : '', r.expiryDate ? t('bp.ap.expires', { date: r.expiryDate }) : '', dateCheck, verification.state === 'verified' ? t('bp.ap.verifiedAt', { date: verification.verifiedAt }) : t('bp.ap.unverified'), weather.source ?? ''].filter(Boolean).join(' · ') }
+    source: [t('bp.ap.userEntered'), r.source || t('bp.ap.noSource'), r.effectiveDate ? t('bp.ap.effective', { date: formatWhen(r.effectiveDate) }) : '', r.expiryDate ? t('bp.ap.expires', { date: formatWhen(r.expiryDate) }) : '', dateCheck, verification.state === 'verified' ? t('bp.ap.verifiedAt', { date: formatWhen(verification.verifiedAt) }) : t('bp.ap.unverified'), weather.source ?? ''].filter(Boolean).join(' · ') }
 }
 
 export function fuelAppendix(input: { unit: FuelEntryUnit; density: number | null; fuelType?: string; onBoard: number | null; consumption: string; trip: number | null; reserve: number | null; alternate: number | null | undefined; arrival: number | null }): { rows: AppendixRow[]; note: string } {

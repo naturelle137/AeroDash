@@ -568,6 +568,12 @@ If planning a return flight would replace a stored preparation, then the Flight 
 
 **Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/return-flight.feature`, `frontend/src/modules/mass-balance/composables/use-return-flight.spec.ts`.
 
+### REQ-UI-094: Dates and times in the chosen language
+
+The system shall display dates and times in Flight Preparation and the Briefing Pack in the format of the chosen language and name the time zone of each time it knows.
+
+**Status:** Implemented. Tests: `frontend/src/shared/i18n/date-text.spec.ts`, `frontend/tests/offline-production/german-wording.spec.ts`.
+
 ### REQ-UI-095: Landing pair per runway direction
 
 While no runway in use is named for the destination or the alternate, the decision view and Briefing Pack shall answer landing distance and landing roll for each saved runway direction of that aerodrome, each with that direction's wind component.
@@ -577,3 +583,9 @@ Where the destination or the alternate has more than one saved runway direction,
 If a landing correction is withheld for a runway direction, then the decision view shall show a distance of that direction only where it already exceeds LDA, and shall otherwise name the missing correction.
 
 **Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/landing-directions.feature`, `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`, `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`.
+
+### REQ-UI-096: German surplus wording
+
+Where the chosen language is German, the system shall name a surplus of mass, fuel or distance differently from the fuel reserve.
+
+**Status:** Implemented. Tests: `frontend/tests/offline-production/german-wording.spec.ts`.
