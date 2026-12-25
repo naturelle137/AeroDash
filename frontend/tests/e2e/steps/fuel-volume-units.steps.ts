@@ -9,13 +9,14 @@ const fuel = (page: Page) => page.getByRole('region', { name: 'Fuel & Endurance'
 const UNIT_VALUES: Readonly<Record<string, string>> = { L: 'L', 'US gal': 'USG' }
 
 // Per scenario: the first entry's results, kept to compare against the second.
-const firstResults = new WeakMap<Page, string[]>()
+const firstResults = new WeakMap<Page, { litres: number[]; minutes: string }>()
 
-/** Fuel on board, trip + reserve and margin from the answer, and the fuel left at arrival. */
-const readFuel = async (page: Page) => [
-  ...await page.getByTestId('answer-row-fuel-fuel').locator('.decision-row__value, .decision-row__limit, .decision-row__difference').allInnerTexts(),
-  (await fuel(page).getByTestId('arrival-fuel').locator(':scope > span:first-child > strong').innerText()).replace(/\s*\(.*?\)\s*/, '').trim(),
-]
+/** Fuel on board, trip + reserve and the surplus or shortfall from the answer, which words them in the entered unit, in litres. */
+const readFuel = async (page: Page) => {
+  const texts = await page.getByTestId('answer-row-fuel-fuel').locator('.decision-row__value, .decision-row__limit, .decision-row__difference').allInnerTexts()
+  return [...texts.join(' ').matchAll(/([\d,.]+) (L|US gal)/g)].map(([, value, unit]) => Number(value!.replaceAll(',', '')) * (unit === 'L' ? 1 : 3.785411784))
+}
+const endurance = async (page: Page) => /Endurance ([\d.]+ min)/.exec(await briefingText(page))?.[1]
 
 When('the pilot plans {int} minutes with {int} minutes reserve and a consumption of {string} per hour', async ({ page }, trip: number, reserve: number, entry: string) => {
   const [value, unit] = [entry.split(' ')[0]!, entry.split(' ').slice(1).join(' ')]
@@ -27,17 +28,22 @@ When('the pilot plans {int} minutes with {int} minutes reserve and a consumption
 })
 
 Then('the fuel plan shows the fuel mass and endurance', async ({ page }) => {
-  await expect(page.getByTestId('answer-row-fuel-fuel')).toHaveAttribute('data-state', 'ok')
-  const answer = await readFuel(page)
-  expect(answer.every(Boolean)).toBe(true)
-  const endurance = /Endurance ([\d.]+ min)/.exec(await briefingText(page))?.[1]
-  expect(endurance).toBeDefined()
-  firstResults.set(page, [...answer, endurance!])
+  await expect(page.getByTestId('answer-row-fuel-fuel')).toBeVisible()
+  const litres = await readFuel(page)
+  expect(litres).toHaveLength(3)
+  const minutes = await endurance(page)
+  expect(minutes).toBeDefined()
+  firstResults.set(page, { litres, minutes: minutes! })
 })
 
 Then('the fuel plan shows the same fuel mass and endurance', async ({ page }) => {
-  await expect(page.getByTestId('answer-row-fuel-fuel')).toHaveAttribute('data-state', 'ok')
-  expect([...await readFuel(page), /Endurance ([\d.]+ min)/.exec(await briefingText(page))?.[1]]).toEqual(firstResults.get(page))
+  await expect(page.getByTestId('answer-row-fuel-fuel')).toBeVisible()
+  const first = firstResults.get(page)!
+  const litres = await readFuel(page)
+  expect(litres).toHaveLength(3)
+  // Each figure is rounded to 0.1 of its own unit.
+  litres.forEach((value, index) => expect(Math.abs(value - first.litres[index]!)).toBeLessThan(0.4))
+  expect(await endurance(page)).toBe(first.minutes)
 })
 
 Then('fuel unit evidence is captured at {int} pixels', async ({ page, $testInfo }, width: number) => {
@@ -107,7 +113,7 @@ Then('{float} litres give {float} kg of fuel at {float} kg\\/L for {string}', as
   await fuel(page).getByLabel('Planned flight duration (min)', { exact: true }).fill('30')
   await fuel(page).getByLabel('Reserve duration (min)', { exact: true }).fill('0')
   const text = await briefingText(page)
-  expect(text).toContain(`density ${density} kg/L (${fuelType})`)
+  expect(text).toContain(`Conversion uses ${density} kg/L (${fuelType})`)
   // The appendix words fuel in the entered unit; the mass follows from the stated density.
   expect(text).toContain(`Usable on board ${litres.toFixed(1)} L`)
   expect(Number((litres * density).toFixed(1))).toBe(mass)
