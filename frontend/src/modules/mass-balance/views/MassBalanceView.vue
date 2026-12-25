@@ -870,7 +870,7 @@ function legNote(place: string | null, headwindKt: number | null, temperature: s
     surface = `${t(type === 'paved' ? 'mb.decision.surfacePaved' : type === 'grass' ? 'mb.decision.surfaceGrass' : 'mb.decision.surfaceOther')}, ${
       short ? t(short) : locale.value === 'de' ? t(`apt.cond.${condition}` as MessageKey) : condition}`
   }
-  return [place, wind, temperature ? localizeNumberText(temperature.replace(/[.,]0(?= )/, '')) : null, surface].filter(Boolean).join(' · ')
+  return [place, wind, temperature ? localDecimal(temperature.replace(/[.,]0(?= )/, '')) : null, surface].filter(Boolean).join(' · ')
 }
 
 const decisionBlocks = computed(() => {

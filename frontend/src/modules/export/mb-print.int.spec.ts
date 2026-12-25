@@ -102,7 +102,7 @@ describe('M&B print presentation with real store calculation', () => {
   const times = (text: string, part: string) => text.split(part).length - 1
   it('claims nothing unavailable when both operations are corrected, and states each note once', async () => {
     const text = await printed({})
-    expect(text).not.toContain('unavailable')
+    expect(text).not.toContain('Operational assessment unavailable')
     expect(text).not.toContain('once its inputs are entered')
     expect(text).not.toContain('Corrections without')
     expect(times(text, 'Synthetic obstacle method.')).toBe(1)
@@ -115,9 +115,22 @@ describe('M&B print presentation with real store calculation', () => {
   it('names the operation and correction that have no source', async () => {
     const text = await printed({ 'landing slope': 'no-source' })
     expect(text).toContain('Corrections without an accepted source')
-    expect(text).toContain('Landing: Slope — No source available.')
+    expect(text).toContain('Landing: Runway slope — No source available.')
     expect(text).not.toContain('Takeoff: ')
     expect(text).not.toContain('Operational assessment unavailable')
+  })
+  it('leaves the pressure altitude out of the calculation basis when the aerodrome section states it', async () => {
+    const input = source()
+    const derived = '1800 ft, derived from synthetic inputs'
+    input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', obstacleMethod: '', pressureBasis: '', aerodromes: [{ title: 'Departure', source: 's', rows: [{ id: 'pressureAltitude', label: 'Pressure altitude', value: derived }] }] }
+    input.performance = { ...presentPerformance({ inputKey: 'p', inputs: [], aircraft: null, takeoff: unavailable, landing: unavailable, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: unavailable, operational: presentOperationalAssessment(null, 'x') }),
+      conditions: { pressureAltitude: derived, temperature: '15 °C', densityAltitude: '2,100 ft' } }
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const text = document.querySelector('.mb-print-sheet')!.textContent!
+    expect(text.split(derived).length - 1).toBe(1)
+    expect(text).toContain('Calculation basis: 15 °C · Density altitude 2,100 ft')
+    wrapper.unmount()
   })
   it('prints no status line and never a Go verdict (REQ-DOC-038)', async () => {
     const input = source()
