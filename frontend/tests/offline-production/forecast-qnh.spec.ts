@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { formatWhen } from '../../src/shared/i18n/date-text'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
@@ -37,7 +38,7 @@ test('pilot enters forecast QNH offline with its source', async ({ page, context
   await expect(forecast.getByLabel('QNH source (optional)')).toHaveValue('')
   await expect(forecast).toContainText('QNH to apply: 1013.21 hPa. Applying replaces the current Flight Prep QNH.')
   const selectedUtc = await page.evaluate(() => new Date('2099-06-01T12:30').toISOString())
-  await expect(forecast).toContainText(`QNH selection: departure · Test airfield · 2099-06-01 12:30 device local time (${selectedUtc})`)
+  await expect(forecast).toContainText(`QNH selection: departure · Test airfield · 2099-06-01 12:30 device local time (${formatWhen(selectedUtc, 'en')})`)
   await forecast.getByText('QNH selection:', { exact: false }).scrollIntoViewIfNeeded()
   const selectionPath = info.outputPath(`forecast-qnh-selection-${info.project.name}.png`)
   await page.screenshot({ path: selectionPath, animations: 'disabled' })
@@ -55,8 +56,8 @@ test('pilot enters forecast QNH offline with its source', async ({ page, context
   await forecast.getByLabel('QNH valid until (optional, local)').fill('2099-06-01T13:00')
   await expect(forecast).toContainText('days ago; this does not establish freshness')
   const utc = await page.evaluate(() => ['2020-01-01T10:00', '2099-06-01T12:00', '2099-06-01T13:00'].map(value => new Date(value).toISOString()))
-  await expect(forecast).toContainText(`QNH source time in UTC: ${utc[0]}`)
-  await expect(forecast).toContainText(`QNH validity in UTC: ${utc[1]} to ${utc[2]}`)
+  await expect(forecast).toContainText(`QNH source time in UTC: ${formatWhen(utc[0]!, 'en')}`)
+  await expect(forecast).toContainText(`QNH validity in UTC: ${formatWhen(utc[1]!, 'en')} to ${formatWhen(utc[2]!, 'en')}`)
   await forecast.getByText('QNH validity in UTC:', { exact: false }).scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath(`forecast-qnh-utc-${info.project.name}.png`), animations: 'disabled' })
   await forecast.getByRole('button', { name: 'Apply forecast QNH' }).click()
@@ -128,7 +129,7 @@ test.describe('clock changes', () => {
     const flightConfirm = forecast.getByRole('checkbox', { name: /This flight time occurs twice/ })
     const apply = forecast.getByRole('button', { name: 'Apply forecast QNH' })
     await expect(apply).toBeDisabled()
-    await expect(forecast).toContainText('2099-10-25T00:30:00.000Z')
+    await expect(forecast).toContainText('2099-10-25 00:30 UTC')
     await flightConfirm.check()
     await expect(apply).toBeEnabled()
     await forecast.getByLabel('QNH source time (optional, local)').fill('2020-10-25T02:30')
@@ -140,7 +141,7 @@ test.describe('clock changes', () => {
     await page.screenshot({ path, animations: 'disabled' })
     await info.attach('qnh-repeated-time', { path, contentType: 'image/png' })
     await apply.click()
-    await expect(page.getByText('2099-10-25 02:30 local time (2099-10-25T00:30:00.000Z)', { exact: false })).toBeVisible()
+    await expect(page.getByText('2099-10-25 02:30 local time (2099-10-25 00:30 UTC)', { exact: false })).toBeVisible()
   })
 
   test('confirms the repeated flight time before retrieval and applying forecasts', async ({ page }, info) => {
@@ -156,7 +157,7 @@ test.describe('clock changes', () => {
     const confirm = forecast.getByRole('checkbox', { name: /This flight time occurs twice/ })
     const retrieve = forecast.getByRole('button', { name: 'Retrieve global model forecast' })
     await expect(retrieve).toBeDisabled()
-    await expect(forecast).toContainText('2099-10-25T00:00:00.000Z')
+    await expect(forecast).toContainText('2099-10-25 00:00 UTC')
     await confirm.scrollIntoViewIfNeeded()
     const path = info.outputPath(`forecast-repeated-time-${info.project.name}.png`)
     await page.screenshot({ path, animations: 'disabled' })
@@ -193,7 +194,7 @@ test.describe('UTC QNH entry', () => {
     await forecast.getByLabel('Flight date and time in UTC').fill('2099-10-25T00:30')
     await forecast.getByRole('button', { name: 'Use UTC flight time' }).click()
     await expect(forecast.getByLabel('Local date and time')).toHaveValue('2099-10-25T02:30')
-    await expect(forecast).toContainText('2099-10-25T00:30:00.000Z')
+    await expect(forecast).toContainText('2099-10-25 00:30 UTC')
     await forecast.getByLabel('Flight date and time in UTC').fill('2099-10-25T01:30')
     await forecast.getByRole('button', { name: 'Use UTC flight time' }).click()
     await expect(forecast).toContainText('second occurrence of a repeated local time')
@@ -218,7 +219,7 @@ test.describe('UTC QNH entry', () => {
     await expect(forecast.getByLabel('QNH valid from (optional, local)')).toHaveValue('2099-06-01T14:00')
     await utc.fill('2099-06-01T13:00')
     await forecast.getByRole('button', { name: 'Copy UTC to QNH valid until' }).click()
-    await expect(forecast).toContainText('2099-06-01T12:00:00.000Z to 2099-06-01T13:00:00.000Z')
+    await expect(forecast).toContainText('2099-06-01 12:00 UTC to 2099-06-01 13:00 UTC')
     await utc.fill('2099-10-25T01:30')
     await forecast.getByRole('button', { name: 'Copy UTC to QNH valid from' }).click()
     await expect(forecast).toContainText('second occurrence of a repeated local time')

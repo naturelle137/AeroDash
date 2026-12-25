@@ -93,6 +93,7 @@ export function coreTextKey(text: string): { key: MessageKey; params: MessagePar
       const key = value === undefined ? undefined : LABEL_KEYS[value]
       if (value !== undefined && key) params[name] = translate(key)
     }
+    if (params.condition) params.condition = translate(`apt.cond.${params.condition}` as MessageKey)
     if (params.direction) params.direction = translate(DIRECTIONS[params.direction]!)
     const prefixed = params.prefix !== undefined
     delete params.prefix

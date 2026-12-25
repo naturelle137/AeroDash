@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatWhen } from '@/shared/i18n/date-text'
+import { localizeWeatherSource } from './source-text'
 import { fetchWeatherJson } from '@/shared/utils/bounded-fetch'
 import { useConnectivityStore } from '@/modules/connectivity/connectivity.store'
 
@@ -108,7 +110,7 @@ function useManualMetar(): void {
   }
   const time = observed.toISOString()
   emit('observation', { station: match[1]!, time, source: 'manual METAR', liquid, heavy: metarHeavyRain(match[5]!) === true })
-  manualMessage.value = msg('wx.panel.manualAccepted', { station: match[1]!, time })
+  manualMessage.value = msg('wx.panel.manualAccepted', { station: match[1]!, time: formatWhen(time) })
   expiry = setTimeout(() => { emit('observation', null); manualMessage.value = msg('wx.panel.manualOutdated') }, 3600000 - (now - observed.getTime()) + 1)
 }
 const icao = ref('')
@@ -239,7 +241,7 @@ async function check(): Promise<void> {
         </div>
       </div>
       <p v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
-        <template v-if="inputs.sourceOf(field)">{{ t('wx.panel.source', { field: t(`wx.src.${field}`), source: inputs.sourceOf(field)! }) }}<template v-if="field === 'wind' && inputs.windFieldSource('windDirection')">{{ ' — ' + t('wx.panel.windTrue') }}</template></template>
+        <template v-if="inputs.sourceOf(field)">{{ t('wx.panel.source', { field: t(`wx.src.${field}`), source: localizeWeatherSource(inputs.sourceOf(field)!) }) }}<template v-if="field === 'wind' && inputs.windFieldSource('windDirection')">{{ ' — ' + t('wx.panel.windTrue') }}</template></template>
       </p>
       <button v-if="clearable" type="button" @click="clearInputs">{{ t('wx.panel.clear') }}</button>
     </fieldset>
@@ -258,7 +260,7 @@ async function check(): Promise<void> {
     </AdvancedSection>
     <p role="status">{{ online ? msgText(message) : t('wx.panel.offline') }}</p>
     <div v-if="report">
-      <p>{{ t('wx.panel.metarLine', { station: report.station, time: report.time, age: age(report.time) }) }}{{ report.stale ? ' · ' + t('wx.outdated') : '' }}</p>
+      <p>{{ t('wx.panel.metarLine', { station: report.station, time: formatWhen(report.time), age: age(report.time) }) }}{{ report.stale ? ' · ' + t('wx.outdated') : '' }}</p>
       <div v-if="!report.stale" class="entry" :aria-label="t('wx.panel.applyObservation')">
         <button v-if="values.wind && !(applicableTaf && report.station === applicableTaf.station)" type="button" @click="apply('wind')">{{ t('wx.panel.replaceWindMetar', { direction: values.wind.direction || t('wx.calm'), speed: values.wind.speed, unit: values.wind.unit }) }}</button>
         <button v-if="values.temperature" type="button" @click="apply('temperature')">{{ t('wx.panel.replaceTemperatureMetar', { value: values.temperature }) }}</button>
@@ -273,10 +275,10 @@ async function check(): Promise<void> {
       </AdvancedSection>
     </div>
     <div v-if="applicableTaf" class="taf-applicable" :aria-label="t('wx.panel.applyForecastWind')">
-      <p>{{ t('wx.panel.tafLine', { station: applicableTaf.station, issued: applicableTaf.issued, age: age(applicableTaf.issued), from: applicableTaf.validFrom, to: applicableTaf.validTo }) }}</p>
+      <p>{{ t('wx.panel.tafLine', { station: applicableTaf.station, issued: formatWhen(applicableTaf.issued), age: age(applicableTaf.issued), from: formatWhen(applicableTaf.validFrom), to: formatWhen(applicableTaf.validTo) }) }}</p>
       <button type="button" @click="applyTaf">{{ t('wx.panel.replaceWindTaf', { direction: applicableTaf.wind.direction || t('wx.calm'), speed: applicableTaf.wind.speed, unit: applicableTaf.wind.unit }) }}</button>
       <AdvancedSection :summary="t('wx.panel.tafWindDetails')">
-        <p class="details">{{ t('wx.panel.tafWindFor', { time: new Date(props.selection!.time).toISOString() }) }}</p>
+        <p class="details">{{ t('wx.panel.tafWindFor', { time: formatWhen(new Date(props.selection!.time).toISOString()) }) }}</p>
       </AdvancedSection>
     </div>
     <p v-if="report && taf && report.station !== taf.station" role="alert">{{ t('wx.panel.stationDiffers', { metar: report.station, taf: taf.station }) }}</p>

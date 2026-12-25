@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { formatWhen } from '@/shared/i18n/date-text'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUnitPreferencesStore } from '@/modules/performance/stores/unit-preferences.store'
@@ -118,7 +119,7 @@ it('applies a pilot-sourced QNH in inHg after conversion and retains it offline'
   await label('QNH valid until').get('input').setValue('2030-06-01T13:00')
   await apply.trigger('click')
   expect(view.emitted('apply')![0]).toEqual(['qnh', { qnh: '1013.21' }, `Pilot-entered forecast for departure, Test airfield, 2030-06-01 12:30 local time (${new Date('2030-06-01T12:30').toISOString()}); pilot-entered QNH: 29.92 inHg; pilot-declared QNH source: Pilot briefing; pilot-declared QNH source time: 2029-12-31 23:00 local time (${new Date('2029-12-31T23:00').toISOString()}); pilot-declared QNH time type: retrieval; pilot-declared QNH validity: 2030-06-01 12:00 to 2030-06-01 13:00 local time (${new Date('2030-06-01T12:00').toISOString()} to ${new Date('2030-06-01T13:00').toISOString()} UTC; end exclusive)`])
-  expect(view.text()).toContain(`QNH selection: departure · Test airfield · 2030-06-01 12:30 device local time (${new Date('2030-06-01T12:30').toISOString()})`)
+  expect(view.text()).toContain(`QNH selection: departure · Test airfield · 2030-06-01 12:30 device local time (${formatWhen(new Date('2030-06-01T12:30').toISOString(), 'en')})`)
   await view.findAll('button').find(button => button.text() === 'Clear QNH entry and source')!.trigger('click')
   expect((label('Forecast QNH').get('input').element as HTMLInputElement).value).toBe('')
   expect((label('QNH source').get('input').element as HTMLInputElement).value).toBe('')
@@ -171,8 +172,8 @@ it('keeps each QNH value with its own source and validity in both switch directi
   await timeKind.setValue('issue')
   await input('QNH valid from').setValue('2030-06-01T12:00')
   await input('QNH valid until').setValue('2030-06-01T13:00')
-  expect(view.text()).toContain(`QNH source time in UTC: ${new Date('2029-12-30T10:00').toISOString()}`)
-  expect(view.text()).toContain(`QNH validity in UTC: ${new Date('2030-06-01T12:00').toISOString()} to ${new Date('2030-06-01T13:00').toISOString()}`)
+  expect(view.text()).toContain(`QNH source time in UTC: ${formatWhen(new Date('2029-12-30T10:00').toISOString(), 'en')}`)
+  expect(view.text()).toContain(`QNH validity in UTC: ${formatWhen(new Date('2030-06-01T12:00').toISOString(), 'en')} to ${formatWhen(new Date('2030-06-01T13:00').toISOString(), 'en')}`)
   await unit.setValue('inHg')
   await input('Forecast QNH').setValue('29.92')
   await input('QNH source (').setValue('Source B')
@@ -405,7 +406,7 @@ it('shows source, validity and retrieval time and offers no forecast QNH', async
   const us = { airportIdent: 'KDFW', freshness: { forecastFetchedAt: new Date().toISOString(), stale: false }, hourly: [{ time: '2099-06-01T12:00:00Z', tempF: 68, windDir: 'N', windSpeedKt: 10 }] }
   const { view, button } = await prepare({ ok: true, body: new Response(JSON.stringify(us)).body })
   await button('Retrieve US forecast').trigger('click')
-  await vi.waitFor(() => expect(view.text()).toContain('Forecast hour: 2099-06-01T12:00:00.000Z'))
+  await vi.waitFor(() => expect(view.text()).toContain('Forecast hour: 2099-06-01 12:00 UTC'))
   expect(view.text()).toContain('NWS via')
   expect(view.text()).toContain('Source fetched:')
   expect(view.text()).toContain('Retrieved:')
@@ -696,7 +697,7 @@ describe('forecast entries and device clock changes', () => {
     await field('Forecast QNH').setValue('1013')
     await field('QNH valid from').setValue('2031-10-26T02:30')
     await field('QNH valid until').setValue('2033-01-01T00:00')
-    expect(view.text()).toContain('QNH validity in UTC: 2031-10-26T00:30:00.000Z to 2032-12-31T23:00:00.000Z')
+    expect(view.text()).toContain('QNH validity in UTC: 2031-10-26 00:30 UTC to 2032-12-31 23:00 UTC')
     expect(button('Apply forecast QNH').attributes('disabled')).toBeDefined()
     await field('Some QNH times occur twice').setValue(true)
     expect(button('Apply forecast QNH').attributes('disabled')).toBeUndefined()

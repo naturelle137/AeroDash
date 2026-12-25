@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatWhen } from '@/shared/i18n/date-text'
 import { fetchWeatherJson } from '@/shared/utils/bounded-fetch'
 import { convertTemperatureText, temperatureC } from '@/core/logic/temperature'
 import type { TemperatureUnit } from '@/core/domain/units'
@@ -216,7 +217,7 @@ function useFlightUtcTime(): void {
   const value = new Date(instant - local.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
   if (Date.parse(value) !== instant) { flightUtcMessage.value = msg('wx.fc.utcRepeated'); return }
   time.value = value
-  flightUtcMessage.value = msg('wx.fc.utcSelected', { utc: flightUtcTime.value.replace('T', ' '), local: value.replace('T', ' ') })
+  flightUtcMessage.value = msg('wx.fc.utcSelected', { utc: formatWhen(flightUtcTime.value), local: formatWhen(value) })
 }
 
 function useQnhUtcTime(field: 'sourceTime' | 'validFrom' | 'validTo'): void {
@@ -227,7 +228,7 @@ function useQnhUtcTime(field: 'sourceTime' | 'validFrom' | 'validTo'): void {
   if (Date.parse(value) !== instant) { qnhUtcMessage.value = msg('wx.fc.utcRepeated'); return }
   draft.value[field] = value
   const destination = t(`wx.fc.dest.${field}`)
-  qnhUtcMessage.value = msg('wx.fc.utcCopied', { utc: qnhUtcTime.value.replace('T', ' '), destination, local: value.replace('T', ' ') })
+  qnhUtcMessage.value = msg('wx.fc.utcCopied', { utc: formatWhen(qnhUtcTime.value), destination, local: formatWhen(value) })
 }
 
 function clearQnh(): void {
@@ -298,14 +299,14 @@ function apply(field: WeatherField): void {
         <p aria-live="polite">{{ msgText(flightUtcMessage) }}</p>
       </div>
     </AdvancedSection>
-    <label v-if="ambiguousFlightTime"><input v-model="confirmFlightTime" type="checkbox" /> {{ t('wx.fc.repeatedFlight', { utc: new Date(time).toISOString() }) }}</label>
+    <label v-if="ambiguousFlightTime"><input v-model="confirmFlightTime" type="checkbox" /> {{ t('wx.fc.repeatedFlight', { utc: formatWhen(new Date(time).toISOString()) }) }}</label>
     <p v-if="time && !validLocalTime(time)" role="alert">{{ t('wx.fc.localNotExist') }}</p>
     <p v-if="time && Number.isFinite(Date.parse(time)) && Date.parse(time) <= now">{{ t('wx.fc.selectedPassed') }}</p>
     <AdvancedSection :summary="t('wx.fc.usSummary')" :active="!!forecast" stack>
     <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieve">{{ t('wx.fc.retrieveUs') }}</button>
     <p role="status" aria-live="polite">{{ online ? msgText(forecastMessage) : t('wx.fc.browserOffline') }}</p>
     <div v-if="forecast" class="stack">
-      <p>{{ t('wx.fc.nwsPrefix') }} <a href="https://wxdecoder.com">{{ 'wxdecoder.com' }}</a> {{ t('wx.fc.nwsLine', { valid: forecast.valid, fetched: forecast.fetched, retrieved }) }}{{ stale ? ' · ' + t('wx.outdated') : '' }}</p>
+      <p>{{ t('wx.fc.nwsPrefix') }} <a href="https://wxdecoder.com">{{ 'wxdecoder.com' }}</a> {{ t('wx.fc.nwsLine', { valid: formatWhen(forecast.valid), fetched: formatWhen(forecast.fetched), retrieved: formatWhen(retrieved) }) }}{{ stale ? ' · ' + t('wx.outdated') : '' }}</p>
       <p>{{ t('wx.fc.usValues', { temperature: forecast.values.temperature ? dec(forecast.values.temperature) : na(), wind: fcWind(forecast.values.wind) }) }}</p>
       <button type="button" :disabled="!selectionValid || stale || !forecast.values.temperature" @click="applyRetrieved('temperature')">{{ t('wx.fc.replaceTempUs') }}</button>
       <button type="button" :disabled="!selectionValid || stale || !forecast.values.wind" @click="applyRetrieved('wind')">{{ t('wx.fc.replaceWindUs') }}</button>
@@ -325,7 +326,7 @@ function apply(field: WeatherField): void {
         <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieveGlobal('global')">{{ t('wx.fc.retrieveGlobal') }}</button>
         <p aria-live="polite">{{ online ? msgText(globalMessage) : t('wx.fc.browserOffline') }}</p>
         <div v-if="globalForecast" class="stack">
-          <p>{{ t('wx.fc.dataBy') }} <a href="https://open-meteo.com/">{{ 'Open-Meteo' }}</a> · <a href="https://creativecommons.org/licenses/by/4.0/">{{ 'CC BY 4.0' }}</a> · {{ t(globalSource === 'dwd' ? 'wx.fc.modelHourDwd' : 'wx.fc.modelHourGlobal', { time: new Date(time).toISOString(), retrieved: globalRetrieved }) }}{{ globalStale ? ' · ' + t('wx.outdated') : '' }}</p>
+          <p>{{ t('wx.fc.dataBy') }} <a href="https://open-meteo.com/">{{ 'Open-Meteo' }}</a> · <a href="https://creativecommons.org/licenses/by/4.0/">{{ 'CC BY 4.0' }}</a> · {{ t(globalSource === 'dwd' ? 'wx.fc.modelHourDwd' : 'wx.fc.modelHourGlobal', { time: formatWhen(new Date(time).toISOString()), retrieved: formatWhen(globalRetrieved) }) }}{{ globalStale ? ' · ' + t('wx.outdated') : '' }}</p>
           <p>{{ t('wx.fc.globalValues', { temperature: globalForecast.values.temperature ? dec(globalForecast.values.temperature) : na(), wind: fcWind(globalForecast.values.wind) }) }}</p>
           <p v-if="globalSource === 'dwd'">{{ t('wx.fc.modelQnh', { qnh: withUnit(globalForecast.modelQnh, ' hPa'), elevation: globalForecast.modelElevation === null ? na() : dec(globalForecast.modelElevation) }) }}</p>
           <p>{{ t('wx.fc.gust', { value: withUnit(globalForecast.gust, ' kt') }) }}</p>
@@ -403,10 +404,10 @@ function apply(field: WeatherField): void {
         <p v-else-if="qnhUnit === 'hPa' && looksLikeThousands(qnh)" role="alert">{{ t('wx.fc.qnhThousands') }}</p>
         <p v-else-if="qnh.trim()" role="alert">{{ t('wx.fc.qnhRange') }}</p>
         <p v-if="qnh.trim()">{{ t('wx.fc.currentQnh', { value: currentQnh?.trim() ? `${currentQnh} ${currentQnhUnit}` : t('wx.fc.notEntered') }) }}</p>
-        <p v-if="qnh.trim() && selectionValid">{{ t('wx.fc.qnhSelection', { phase, location: location.trim(), local: time.replace('T', ' '), utc: new Date(time).toISOString() }) }}</p>
+        <p v-if="qnh.trim() && selectionValid">{{ t('wx.fc.qnhSelection', { phase, location: location.trim(), local: formatWhen(time), utc: formatWhen(new Date(time).toISOString()) }) }}</p>
         <button type="button" :disabled="!Object.values(qnhDrafts).some(draft => Object.values(draft).some(Boolean))" @click="clearQnh">{{ t('wx.fc.clearQnh') }}</button>
-        <p v-if="qnhSourceTime && qnhSourceTimeValid">{{ t('wx.fc.sourceUtc', { utc: new Date(qnhSourceTime).toISOString() }) }}</p>
-        <p v-if="qnhValidFrom && qnhValidTo && qnhValidityValid">{{ t('wx.fc.validityUtc', { from: new Date(qnhValidFrom).toISOString(), to: new Date(qnhValidTo).toISOString() }) }}</p>
+        <p v-if="qnhSourceTime && qnhSourceTimeValid">{{ t('wx.fc.sourceUtc', { utc: formatWhen(new Date(qnhSourceTime).toISOString()) }) }}</p>
+        <p v-if="qnhValidFrom && qnhValidTo && qnhValidityValid">{{ t('wx.fc.validityUtc', { from: formatWhen(new Date(qnhValidFrom).toISOString()), to: formatWhen(new Date(qnhValidTo).toISOString()) }) }}</p>
         <label v-if="ambiguousQnhTimes"><input v-model="confirmQnhTimes" type="checkbox" /> {{ t('wx.fc.repeatedQnh') }}</label>
         <p v-if="qnhValidityError" role="alert">{{ msgText(qnhValidityError) }}</p>
         <p v-if="qnh.trim() && !qnhSource.trim()">{{ t('wx.fc.noSource') }}</p>

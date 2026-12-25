@@ -6,6 +6,7 @@ import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.s
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useUnitPreferencesStore } from '@/modules/performance/stores/unit-preferences.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
+import { useLocale } from '@/shared/i18n/locale'
 import ManualWindComponentPanel from './ManualWindComponentPanel.vue'
 
 async function enter(view: ReturnType<typeof mount>, heading: string, direction: string, speed: string) {
@@ -126,6 +127,25 @@ describe('ManualWindComponentPanel', () => {
     weather.currentMetarWind = { station: 'EDDF', time: '2026-11-21T17:00:00Z', wind: { direction: '92', speed: '10', unit: 'kt' } }
     await view.vm.$nextTick()
     expect(result(view)).toContain('No wind components')
+  })
+
+  it.each([['de', '21.11.2026, 17:00 UTC'], ['en', '2026-11-21 17:00 UTC']] as const)('words the METAR wind source in %s before and after it replaces the wind', async (language, when) => {
+    useLocale().setLocale(language)
+    saveRunway('09', '92')
+    const weather = useWeatherInputsStore()
+    const view = mount(ManualWindComponentPanel)
+    weather.currentMetarWind = { station: 'TEST', time: '2026-11-21T17:00:00.000Z', wind: { direction: '92', speed: '10', unit: 'kt' } }
+    await view.vm.$nextTick()
+    const note = () => view.get('.source-note').text()
+    expect(note()).toContain(when)
+    expect(note()).not.toContain('2026-11-21T')
+    weather.copyRetrieved('wind', { wind: { direction: '92', speed: '10', unit: 'kt' } }, 'METAR TEST via wxdecoder.com, observed 2026-11-21T17:00:00.000Z')
+    weather.currentMetarWind = null
+    await view.vm.$nextTick()
+    expect(note()).toContain(when)
+    expect(note()).not.toContain('2026-11-21T')
+    expect(note().includes('observed')).toBe(language === 'en')
+    useLocale().setLocale('en')
   })
 
   it('shows a non-dismissible advisory while the limits cannot be compared and clears it when they can', async () => {

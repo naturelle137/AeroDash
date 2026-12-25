@@ -118,10 +118,10 @@ describe('M&B print presentation with real store calculation', () => {
     const observed = minutes(-5)
     input.reports = { metar: metar(observed), taf: taf(minutes(60)) }
     const wrapper = await openPack(input)
-    expect(pack()).toContain(`METAR EDDF · Observed ${observed.toISOString()} (UTC)`)
+    expect(pack()).toContain(`METAR EDDF · Observed ${observed.toISOString().slice(0, 16).replace('T', ' ')} UTC`)
     expect(pack()).not.toContain('[UNVERIFIED]')
     expect(pack()).toContain('METAR EDDF 211620Z 17004KT 12/08 Q1013')
-    expect(pack()).toContain('TAF EDDF · Issued 2026-11-21T11:00:00.000Z, valid to')
+    expect(pack()).toContain('TAF EDDF · Issued 2026-11-21 11:00 UTC, valid to')
     expect(pack()).toContain('TAF EDDF 211100Z 2112/2218 21005KT 9999 SCT030')
     expect(pack()).not.toContain('STALE')
     expect(pack()).not.toContain('No METAR')
@@ -285,7 +285,7 @@ describe('M&B print presentation with real store calculation', () => {
     expect(result.points[0]!.mass).toBe('500.0 kg [UNVERIFIED]')
     expect(result.status).toBe('draft; draft [UNVERIFIED]')
     expect(result.notifications).toEqual(input.notifications.map(({ id, severity, message, context }) => ({ id, severity, message, context, ...(id === 'WARN-AC-002' ? { messageKey: 'notif.mb.draftProfile' } : {}) })))
-    expect(result.generated).toContain('(UTC)')
+    expect(result.generated).toBe('2026-11-14 12:00 UTC')
     expect(JSON.stringify(input)).toBe(before)
   })
   it('normalizes source limits and marks expired and unattributed provenance', () => {

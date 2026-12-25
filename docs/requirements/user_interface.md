@@ -568,11 +568,11 @@ If planning a return flight would replace a stored preparation, then the Flight 
 
 **Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/return-flight.feature`, `frontend/src/modules/mass-balance/composables/use-return-flight.spec.ts`.
 
-### REQ-UI-094: Takeoff & landing keeps overrides closed
+### REQ-UI-094: Dates and times in the chosen language
 
-The Takeoff & landing section shall keep override and unit inputs in collapsed sections that open only while an override is typed, shall state the runway answer only through the answer line (REQ-UI-088), and shall show the derivation (table values, corrections, density altitude, method text) only in the Briefing Pack appendix.
+The system shall display dates and times in Flight Preparation and the Briefing Pack in the format of the chosen language and name the time zone of each time it knows.
 
-**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/takeoff-landing-pairs.feature`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
+**Status:** Implemented. Tests: `frontend/src/shared/i18n/date-text.spec.ts`, `frontend/tests/offline-production/german-wording.spec.ts`.
 
 ### REQ-UI-095: Landing pair per runway direction
 
@@ -583,3 +583,15 @@ Where the destination or the alternate has more than one saved runway direction,
 If a landing correction is withheld for a runway direction, then the decision view shall show a distance of that direction only where it already exceeds LDA, and shall otherwise name the missing correction.
 
 **Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/landing-directions.feature`, `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`, `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`.
+
+### REQ-UI-096: German surplus wording
+
+Where the chosen language is German, the system shall name a surplus of mass, fuel or distance differently from the fuel reserve.
+
+**Status:** Implemented. Tests: `frontend/tests/offline-production/german-wording.spec.ts`.
+
+### REQ-UI-097: Takeoff & landing keeps overrides closed
+
+The Takeoff & landing section shall keep override and unit inputs in collapsed sections that open only while an override is typed, shall state the runway answer only through the answer line (REQ-UI-088), and shall show the derivation (table values, corrections, density altitude, method text) only in the Briefing Pack appendix.
+
+**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/takeoff-landing-pairs.feature`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.

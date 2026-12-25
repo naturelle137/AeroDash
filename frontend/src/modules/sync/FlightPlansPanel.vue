@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatWhen } from '@/shared/i18n/date-text'
 import { computed, ref, watch, shallowRef } from 'vue'
 import type { FlightPlanData, FlightPlanRecord } from './flight-plan.service'
 import { useI18n } from '@/shared/i18n/translate'
@@ -33,7 +34,7 @@ const confirmDelete = ref<string | null>(null)
 /** Answers of an earlier workspace must not fill the list of the current one. */
 let generation = 0
 
-const utc = (iso: string): string => (Number.isNaN(Date.parse(iso)) ? t('fpx.plans.unknownTime') : new Date(iso).toISOString().slice(0, 16).replace('T', ' ') + ' UTC')
+const utc = (iso: string): string => (Number.isNaN(Date.parse(iso)) ? t('fpx.plans.unknownTime') : formatWhen(new Date(iso).toISOString()))
 const sorted = computed(() => [...(plans.value ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
 
 function describe(err: unknown): string {
