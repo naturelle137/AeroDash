@@ -1,4 +1,5 @@
 import type { MessageKey, MessageParams } from '@/shared/i18n/catalogue'
+import { textOf } from '@/shared/i18n/localized'
 import { translate } from '@/shared/i18n/translate'
 import { useLocale } from '@/shared/i18n/locale'
 
@@ -79,22 +80,32 @@ const RULES: readonly Rule[] = [
   { re: /^(?<cycles>\d+) AIRAC cycles? since saved; the declaration may be superseded, re-verify against the current AIP$/, key: 'perf.core.airacOld' },
 ]
 
+/** Values that are numbers in the core's sentences; the reader's language decides their decimal sign. */
+const NUMBERS = ['value', 'converted', 'qnh', 'hpa', 'min', 'max', 'mmin', 'mmax'] as const
+
 const DIRECTIONS: Record<string, MessageKey> = { uphill: 'perf.core.label.uphill', downhill: 'perf.core.label.downhill' }
 
-/** The catalogue key and values for a recognised core sentence, or null. Values keep the core's digits. */
+/** The catalogue key and values for a recognised core sentence, or null. Words are keyed `<name>Key` and numbers `<name>Num`, so `textOf` words both at display time. */
 export function coreTextKey(text: string): { key: MessageKey; params: MessageParams; prefixed: boolean } | null {
   for (const rule of RULES) {
     const match = rule.re.exec(text)
     if (!match) continue
     const groups: Record<string, string> = { ...match.groups }
     const params: Record<string, string> = { ...groups, ...rule.derive?.(groups) }
-    for (const name of ['label', 'component', 'classification', 'provenance'] as const) {
+    for (const name of ['label', 'component', 'classification', 'provenance', 'condition', 'direction'] as const) {
       const value = params[name]
-      const key = value === undefined ? undefined : LABEL_KEYS[value]
-      if (value !== undefined && key) params[name] = translate(key)
+      if (value === undefined) continue
+      const key = name === 'condition' ? `apt.cond.${value}` : name === 'direction' ? DIRECTIONS[value] : LABEL_KEYS[value]
+      if (!key) continue
+      params[`${name}Key`] = key
+      delete params[name]
     }
-    if (params.condition) params.condition = translate(`apt.cond.${params.condition}` as MessageKey)
-    if (params.direction) params.direction = translate(DIRECTIONS[params.direction]!)
+    for (const name of NUMBERS) {
+      const value = params[name]
+      if (value === undefined) continue
+      params[`${name}Num`] = value
+      delete params[name]
+    }
     const prefixed = params.prefix !== undefined
     delete params.prefix
     return { key: rule.key, params, prefixed }
@@ -115,7 +126,7 @@ export function localizeCoreText<T extends string | null>(text: T): T {
   const names = localiseNameList(text)
   if (names !== null) return names as T
   const hit = coreTextKey(text)
-  return (hit ? (hit.prefixed ? translate('perf.core.warnPrefix') : '') + translate(hit.key, hit.params) : text) as T
+  return (hit ? (hit.prefixed ? translate('perf.core.warnPrefix') : '') + textOf(hit) : text) as T
 }
 
 /** Decimal comma in German for text a formatter already built with a point; English is unchanged. */

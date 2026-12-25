@@ -1,9 +1,11 @@
 import { CATALOGUE, type MessageKey, type MessageParams } from './catalogue'
+import { useLocale } from './locale'
 import { translate } from './translate'
 
 /**
  * A message held as key plus values, so whoever shows it words it in the language chosen at that
- * moment. A value named `<name>Key` is a catalogue key itself and fills `{<name>}`.
+ * moment. A value named `<name>Key` is a catalogue key itself and fills `{<name>}`; a value named
+ * `<name>Num` is number text written with a point and fills `{<name>}` with the language's decimal sign.
  */
 export interface Localized {
   readonly key: MessageKey
@@ -11,11 +13,13 @@ export interface Localized {
 }
 
 export function textOf({ key, params }: Localized, locale?: 'en' | 'de'): string {
+  const lang = locale ?? useLocale().locale.value
   const values: Record<string, string | number> = { ...params }
   for (const [name, value] of Object.entries(values)) {
-    if (name.endsWith('Key')) values[name.slice(0, -3)] = translate(String(value) as MessageKey, params, locale)
+    if (name.endsWith('Key')) values[name.slice(0, -3)] = translate(String(value) as MessageKey, params, lang)
+    if (name.endsWith('Num')) values[name.slice(0, -3)] = lang === 'de' ? String(value).replace(/(\d)\.(\d)/g, '$1,$2') : value
   }
-  return translate(key, values, locale)
+  return translate(key, values, lang)
 }
 
 /** A failure raised by a service or store. `message` stays English for logs; `errorText` words it for the pilot. */
