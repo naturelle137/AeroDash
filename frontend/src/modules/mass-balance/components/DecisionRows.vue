@@ -136,8 +136,6 @@ async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> 
   .decision-group-note {
     font-size: var(--text-xs);
     font-weight: 500;
-    /* One line also where the system font runs wider. */
-    letter-spacing: -0.01em;
   }
 
   .decision-row {

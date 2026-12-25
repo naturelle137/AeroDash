@@ -133,6 +133,11 @@ const { t } = useI18n()
     padding: var(--space-1) var(--space-2);
   }
 
+  /* Condition notes use the right padding too: one line also where the system font runs wider. */
+  .decision-block :deep(.decision-group-note) {
+    margin-right: calc(-1 * var(--space-2));
+  }
+
   .decision-block__title {
     margin-bottom: 0;
   }
