@@ -158,6 +158,10 @@ describe('buildDecisionViewInput', () => {
     const [block] = buildDecisionViewInput(context({ profileId: 'abc', runways: [runway({ corrected: [applied('takeoff', true, { comparison: comparison('unavailable'), withheld: { rollOnly: true, correction: null, label: 'tailwind correction for the ground roll (aircraft profile)' } }), applied('landing')] })] })).runways
     expect(block!.takeoffRoll).toMatchObject({ input: { label: 'tailwind correction for the ground roll (aircraft profile)', to: '/fleet/abc/edit?section=poh-corrections' } })
   })
+  it('appends the profile suffix once when the withheld ground roll is already worded in German', () => {
+    const [block] = buildDecisionViewInput(context({ profileId: 'abc', runways: [runway({ corrected: [applied('takeoff', true, { comparison: comparison('unavailable'), withheld: { rollOnly: true, correction: null, label: 'Korrektur Steigung für die Rollstrecke (Flugzeugprofil)' } }), applied('landing')] })] })).runways
+    expect(block!.takeoffRoll).toMatchObject({ input: { label: 'Korrektur Steigung für die Rollstrecke (aircraft profile)' } })
+  })
   it('names the missing magnetic variation instead of the wind component, and opens the destination runway for the landing', () => {
     const destinationRunway = { id: 'r' } as unknown as import('@/core/logic/manual-runway').ManualRunwayRecord
     const [block] = buildDecisionViewInput(context({ runways: [runway({

@@ -7,6 +7,7 @@ import { ARM_DISPLAY_DECIMALS, armToDisplay, massToDisplay } from '@/core/logic/
 import { formatFuelVolume, type FuelVolumeUnit, type LengthUnit } from '@/core/logic/unit-preferences'
 import { formatFeetSuffix, formatNumber } from '@/modules/performance/services/performance-presentation'
 import type { MessageKey } from '@/shared/i18n/catalogue'
+import { useLocale } from '@/shared/i18n/locale'
 import { localizeNumberText } from '@/shared/i18n/number-text'
 import { translate } from '@/shared/i18n/translate'
 
@@ -57,7 +58,7 @@ function distanceText(m: number, unit: LengthUnit, direction: Direction): string
 
 function fuelText(kg: number, display: FuelDisplay, direction: Direction): string {
   if (display.unit === 'kg' || display.unit === 'lb') return `${grouped(round(display.unit === 'lb' ? kg / LB_TO_KG : kg, 1, direction))} ${display.unit}`
-  return formatFuelVolume(kg, display.densityKgPerL, display.unit, direction)
+  return localizeNumberText(formatFuelVolume(kg, display.densityKgPerL, display.unit, direction))
 }
 
 function armText(m: number, unit: ArmUnit, direction: Direction | 'nearest'): string {
@@ -202,7 +203,10 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
       // Every addend rounds up like the total, so a rounded sum never reads lighter than the exact one.
       const parts = row.parts?.map((part) => ({ label: part.label, text: measure(part.value, 'up') }))
       // Independently rounded addends do not always add up to the rounded total.
-      const displayedNumber = (value: string) => value.startsWith('<') ? NaN : Number(value.split(' ')[0]!.replace(/,/g, ''))
+      const displayedNumber = (value: string) => {
+        const [number = ''] = value.split(' ')
+        return number.startsWith('<') ? NaN : Number(useLocale().locale.value === 'de' ? number.replace(/\./g, '').replace(',', '.') : number.replace(/,/g, ''))
+      }
       const displayedSum = parts?.reduce((sum, part) => sum + displayedNumber(part.text), 0)
       const equals = displayedSum !== undefined && Number.isFinite(displayedSum) && Math.abs(displayedSum - displayedNumber(text.limit)) < 1e-8
       const limit = parts

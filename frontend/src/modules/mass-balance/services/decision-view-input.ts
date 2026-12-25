@@ -15,6 +15,9 @@ const FUEL = 'prep-card-fuel'
 const PERFORMANCE = 'prep-card-performance'
 const AIRCRAFT = 'prep-card-aircraft'
 
+/** The withheld ground-roll label arrives in the chosen language; the link appends the core's English suffix. */
+const PROFILE_SUFFIX = / \((?:aircraft profile|Flugzeugprofil)\)$/
+
 const input = (label: string, anchor: string): MissingInput => ({ label, anchor })
 /** The aircraft editor's POH corrections, where a correction the profile lacks is entered. */
 const pohCorrectionsLink = (label: string, profileId: string | null | undefined): MissingInput => profileId
@@ -227,7 +230,7 @@ function distances(run: RunwayContext, operation: Operation, profileId: string |
   const roll: Distance = { status: 'ok', distanceM: item.finalM.groundRoll }
   const over50: Distance = { status: 'ok', distanceM: item.finalM.distanceOver50ft }
   const held = item.withheld
-  if (held?.rollOnly) return { roll: { status: 'missing', input: pohCorrectionsLink(held.label.replace(/ \(aircraft profile\)$/, ''), profileId) }, over50 }
+  if (held?.rollOnly) return { roll: { status: 'missing', input: pohCorrectionsLink(held.label.replace(PROFILE_SUFFIX, ''), profileId) }, over50 }
   if (!held) return { roll, over50 }
   // The aircraft's POH corrections supply a correction; the pilot override fields are the only source without a profile.
   const link = profileId ? pohCorrectionsLink(held.label, profileId)
@@ -315,7 +318,7 @@ function landingInput(leg: LandingContext, ctx: DecisionContext, takeoff: Answer
     const held = item.withheld
     const { groundRoll, distanceOver50ft } = item.finalM
     if (held?.rollOnly) return {
-      roll: { status: 'missing', input: pohCorrectionsLink(held.label.replace(/ \(aircraft profile\)$/, ''), ctx.profileId) },
+      roll: { status: 'missing', input: pohCorrectionsLink(held.label.replace(PROFILE_SUFFIX, ''), ctx.profileId) },
       over50: { status: 'ok', distanceM: distanceOver50ft },
     }
     if (held) {

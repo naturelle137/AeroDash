@@ -250,6 +250,18 @@ When producing a Briefing Pack, the system shall state in each aerodrome's appen
 
 **Status:** Implemented. A declared slope without override is stated, 0 % included, and a level runway is not listed as missing a slope correction. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.appendix.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`, `frontend/tests/offline-production/briefing-appendix.spec.ts`.
 
+### REQ-DOC-043: Appendix states only real gaps
+
+When producing a Briefing Pack, the system shall state in the appendix a correction as unavailable only where it has no accepted source or lacks an input, naming the operation, and shall state each method note once per operation or once per pack.
+
+**Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`.
+
+### REQ-DOC-044: German decimal comma
+
+While German is selected, the system shall write fuel, mass, wind, distance and slope numbers with a decimal comma in Flight Prep, the Summary, the Briefing Pack preview and the PDF.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/services/decision-view-format.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.poh.spec.ts`.
+
 ### REQ-DOC-037: Instructor notes in pack
 
 While instructor notes exist for the selected aircraft, the system shall list them, with anchor, self-declared author and text, in a section of the Briefing Pack separate from system notifications.

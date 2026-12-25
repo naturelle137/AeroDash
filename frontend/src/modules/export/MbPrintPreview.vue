@@ -2,7 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import CGEnvelopeChart from '@/modules/mass-balance/components/CGEnvelopeChart.vue'
-import { comparisonLine } from '@/modules/performance/services/corrected-distances'
+import { localDecimal } from '@/modules/weather/weather-text'
+import { comparisonLine, type RunwayComparison } from '@/modules/performance/services/corrected-distances'
 import { renderBriefingPdf } from './briefing-pdf'
 import { disclaimerBlocks } from './disclaimer-text'
 import { anchorLabel, type Annotation } from '@/modules/annotations/annotations'
@@ -66,6 +67,8 @@ function rawGroups(performance: NonNullable<MbPrintSnapshot['performance']>) {
 /** Page one's decision rows, with the estimate markers they carry in the chosen language. */
 const decisionBlocks = computed<readonly DisplayBlock[]>(() => page.value ? localizeDecision(page.value.decision) : [])
 const safetyFactorRow = (title: string) => t('perf.in.safetyFactor', { op: title })
+/** A benefit that an operation note explains is not named a second time on its comparison line. */
+const unexplained = (c: RunwayComparison): RunwayComparison => ({ ...c, uncredited: c.uncredited.filter(entry => !c.explained?.includes(entry)) })
 const gateItemLabel = (item: { sectionLabel: string; label: string }) => `${item.sectionLabel} · ${item.label}`
 function invalidate(): void {
   snapshot.value = null
@@ -304,9 +307,9 @@ onBeforeUnmount(() => {
             </section>
             <p v-if="page.appendix.pressureBasis">{{ page.appendix.pressureBasis }}</p>
             <p v-if="page.appendix.obstacleMethod">{{ page.appendix.obstacleMethod }}</p>
-            <p v-for="warning in [...new Set(page.performance?.inputs.flatMap(row => row.warnings ?? []) ?? [])]" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
+            <p v-for="warning in page.performance?.conditions ? [] : [...new Set(page.performance?.inputs.flatMap(row => row.warnings ?? []) ?? [])]" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
             <p v-if="page.windLimitsNotChecked" class="briefing-warning">{{ t('bp.wind.notChecked', { reason: page.windLimitsNotChecked, note: windLimitsNote }) }}</p>
-            <p v-if="page.wind?.result.reference.status === 'converted'">{{ t('bp.wind.manualConverted', { from: refName(page.wind.result.reference.from), to: refName(page.wind.result.reference.to), variation: page.wind.result.reference.variation, direction: page.wind.result.reference.direction }) }}</p>
+            <p v-if="page.wind?.result.reference.status === 'converted'">{{ t('bp.wind.manualConverted', { from: refName(page.wind.result.reference.from), to: refName(page.wind.result.reference.to), variation: localDecimal(page.wind.result.reference.variation), direction: page.wind.result.reference.direction }) }}</p>
             <p v-else-if="page.wind?.result.reference.status === 'unreconciled'" class="briefing-warning">{{ t('bp.wind.unreconciledShort') }}</p>
             <section v-if="page.wind && !page.appendix.aerodromes.some(a => a.rows.some(row => row.id === 'component' && !row.value.startsWith(t('bp.notEntered'))))" :aria-label="t('bp.wind.label')">
               <p>{{ t('bp.wind.advisory') }}</p>
@@ -316,11 +319,6 @@ onBeforeUnmount(() => {
             <section v-if="page.wind?.notifications.length" :aria-label="t('bp.wind.advisories')">
               <p v-for="(note, index) in page.wind.notifications" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ severityText(note.severity) }}: {{ noteText(note) }}</p>
             </section>
-            <p v-for="note in page.appendix.correctionNotes" :key="note">{{ markerText(note) }}</p>
-            <section v-if="page.performance?.notifications.length" :aria-label="t('bp.perf.notifications')">
-              <p v-for="note in page.performance.notifications" :key="note.id" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ severityText(note.severity) }}: {{ noteText(note) }}</p>
-            </section>
-            <p v-if="page.performance?.extrapolation" class="briefing-warning">{{ warningText(page.performance.extrapolation.warning) }}</p>
             <p v-for="(note, index) in page.notifications" :key="index" class="briefing-warning">{{ noteText(note) }}</p>
             <section v-if="annotations?.length" :aria-label="t('bp.notes.label')">
               <h2>{{ t('bp.notes.heading') }}</h2>
@@ -425,7 +423,7 @@ onBeforeUnmount(() => {
               <p v-if="page.performance.reason">{{ page.performance.reason }}</p>
               <section v-if="page.performance.notifications.length" :aria-label="t('bp.perf.notifications')">
                 <h3>{{ t('bp.perf.notifications') }}</h3>
-                <p v-for="note in page.performance.notifications" :key="note.id" class="briefing-warning"><strong>{{ severityText(note.severity) }}</strong>: {{ noteText(note) }}</p>
+                <p v-for="note in page.performance.notifications" :key="note.id" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }"><strong>{{ severityText(note.severity) }}</strong>: {{ noteText(note) }}</p>
               </section>
               <section v-if="page.performance.extrapolation" :aria-label="t('bp.perf.extrapolated')">
                 <h3>{{ t('bp.perf.extrapolated') }}</h3>
@@ -451,7 +449,7 @@ onBeforeUnmount(() => {
                   <table><tbody><tr v-for="row in item.rows" :key="row.label"><th>{{ row.label }}</th><td :class="{ 'briefing-warning': item.safetyFactorWarning || baseRow(item.operation, row.label)?.warnings?.length || baseRow(item.operation, row.label)?.note }">{{ t('bp.perf.rawCorrected', { factored: markerText(row.factored), raw: markerText(row.raw), corrected: markerText(row.corrected), marker: page.resultMarker }) }}<p v-for="warning in baseRow(item.operation, row.label)?.warnings" :key="warning">{{ warningText(warning) }}</p><p v-if="baseRow(item.operation, row.label)?.note">{{ markerText(baseRow(item.operation, row.label)?.note ?? '') }}</p><p v-if="baseRow(item.operation, row.label)?.note?.includes('EXTRAPOLATED') && page.performance.extrapolation">{{ warningText(page.performance.extrapolation.warning) }}</p><p v-if="item.safetyFactorWarning">{{ warningText(item.safetyFactorWarning) }}</p></td></tr></tbody></table>
                   <p>{{ t('bp.perf.safetyFactor') }} {{ item.safetyFactor }}</p>
                   <p v-if="item.safetyFactorWarning" class="briefing-warning">{{ warningText(item.safetyFactorWarning) }}</p>
-                  <p :class="{ 'briefing-warning': item.comparison.status === 'insufficient' }">{{ markerText(item.comparison.summary) }} {{ markerText(comparisonLine(item.comparison)) }}</p>
+                  <p :class="{ 'briefing-warning': item.comparison.status === 'insufficient' }">{{ markerText(item.comparison.summary) }} {{ markerText(comparisonLine(unexplained(item.comparison))) }}</p>
                   <template v-for="group in page.performance.groups.filter(group => group.id === item.operation)" :key="group.id">
                     <p v-for="warning in [...new Set(group.rows.flatMap(row => row.warnings ?? []))]" :key="warning" class="briefing-warning">{{ warningText(warning) }}</p>
                     <p v-if="group.rows.some(row => row.note?.includes('EXTRAPOLATED')) && page.performance.extrapolation" class="briefing-warning">{{ warningText(page.performance.extrapolation.warning) }}</p>
@@ -459,10 +457,12 @@ onBeforeUnmount(() => {
                   <p v-for="note in item.notes" :key="note">{{ markerText(note) }}</p>
                 </template>
               </section>
-              <h3>{{ t('bp.perf.operationalUnavailable') }}</h3>
-              <p>{{ page.performance.operational.reason }}</p>
-              <p v-for="line in page.performance.operationalLines" :key="line">{{ line }}</p>
-              <p v-for="scope in page.performance.scope" :key="scope">{{ scope }}</p>
+              <template v-if="page.performance.operationalGaps.length">
+                <h3>{{ t(page.performance.corrected.some(item => item.status === 'applied') ? 'bp.perf.withoutSource' : 'bp.perf.operationalUnavailable') }}</h3>
+                <p v-for="line in page.performance.operationalGaps" :key="line">{{ line }}</p>
+              </template>
+              <!-- The obstacle method already stands with the aerodromes. -->
+              <p v-for="scope in page.performance.scope.filter(scope => scope !== page?.appendix?.obstacleMethod)" :key="scope">{{ scope }}</p>
             </template>
             <p v-else>{{ t('bp.perf.unavailable') }}</p>
           </section>

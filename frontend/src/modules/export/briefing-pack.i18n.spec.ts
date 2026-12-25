@@ -22,7 +22,7 @@ function source(withAppendix: boolean): MbPrintSource {
   const record = createManualRunwayRecord({ aerodrome: 'EDXX', designator: '27', tora: { value: 1000, unit: 'm' }, toda: { value: 1100, unit: 'm' }, lda: { value: 850, unit: 'm' }, fieldElevation: { value: 500, unit: 'ft' }, surface: { type: 'grass', condition: 'dry-short-grass' }, slope: { percent: 1.5, direction: 'down' } }, new Date('2026-01-01T00:00:00Z'))
   const weather = { temperature: '12.5', temperatureUnit: '°C', qnh: { qnh: '1008', qnhUnit: 'hPa' }, wind: { windDirection: '270', windSpeed: '12', unit: 'kt', gustSpeed: '' }, windReference: 'true' }
   const fuel = fuelAppendix({ unit: 'L', density: 0.72, onBoard: 72, consumption: '20.5', trip: 14.4, reserve: 7.2, alternate: 3.6, arrival: 57.6 })
-  const appendix = { aerodromes: [aerodromeAppendix('Departure', record, weather, [{ label: 'Start', wind: '12 kt', slope: '-1.5' }])], fuel: fuel.rows, fuelNote: fuel.note, fuelMethod: 'x', aircraftSource: 'D-TEST', correctionNotes: [], obstacleMethod: '', pressureBasis: '' }
+  const appendix = { aerodromes: [aerodromeAppendix('Departure', record, weather, [{ label: 'Start', wind: '12 kt', slope: '-1.5' }])], fuel: fuel.rows, fuelNote: fuel.note, fuelMethod: 'x', aircraftSource: 'D-TEST', obstacleMethod: '', pressureBasis: '' }
   return reactive({ state: store.uiState, ready: true, profile, aircraft: store.aircraft, ...(withAppendix ? { appendix } : {}),
     category: store.activeCategoryDef, result: store.lastResult, chartEnvelope: store.activeEnvelopeSI, stations: store.availableStations,
     notifications: store.notifications }) as MbPrintSource
