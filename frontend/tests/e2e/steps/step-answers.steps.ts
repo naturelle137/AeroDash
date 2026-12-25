@@ -6,7 +6,8 @@ const { When, Then } = createBdd()
 
 const answer = (page: Page, block: string) => page.getByTestId(`answer-${block}`)
 const summary = (page: Page, block: string) => page.getByTestId('decision-view').getByTestId(`decision-block-${block}`)
-const lines = (root: ReturnType<typeof answer>) => root.locator('h3, p, li').allInnerTexts()
+// Takeoff & landing leaves the caption lines that restate its inputs to the Briefing appendix, so the runway answer is compared by its rows.
+const lines = (root: ReturnType<typeof answer>, rowsOnly = false) => root.locator(rowsOnly ? 'h3, li[data-state]' : 'h3, p, li').allInnerTexts()
   .then((texts) => texts.map((text) => text.replace(/\s+/g, ' ').trim()))
 
 /** The answer as it read before the latest change, per page and block. */
@@ -23,7 +24,8 @@ When('the pilot changes the trip duration to {int} minutes', async ({ page }, mi
 })
 
 Then('the {string} answer equals the Summary block', async ({ page }, block: string) => {
-  await expect.poll(async () => lines(answer(page, block))).toEqual(await lines(summary(page, block)))
+  const rowsOnly = block === 'runway'
+  await expect.poll(async () => lines(answer(page, block), rowsOnly)).toEqual(await lines(summary(page, block), rowsOnly))
   expect((await lines(answer(page, block))).length).toBeGreaterThan(1)
 })
 

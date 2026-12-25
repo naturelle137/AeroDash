@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
+import { onPerformancePage } from '../../fixtures/overrides'
 const { When, Then } = createBdd()
 const result = (page: Page) => page.getByRole('region', { name: 'Base performance distances', exact: true })
 const derived = (page: Page) => page.getByLabel('Derived pressure altitude', { exact: true })
@@ -22,6 +23,7 @@ When('the pilot sets mass {string} kg and temperature {string} °C for the Test 
 })
 
 Then('raw distances are refused until a pressure-altitude method is chosen', async ({ page }) => {
+  await onPerformancePage(page)
   await expect(radio(page, 'Enter pressure altitude directly')).not.toBeChecked()
   await expect(radio(page, 'Derive from QNH and field elevation')).not.toBeChecked()
 
@@ -70,6 +72,7 @@ Then('the takeoff roll is {string} using pressure altitude {string}', async ({ p
 })
 
 Then('no raw distances are shown', async ({ page }) => {
+  await onPerformancePage(page)
   await expect(result(page)).toHaveCount(0)
 })
 
@@ -184,6 +187,7 @@ Then('the pressure-altitude evidence is captured as {string}', async ({ page, $t
 })
 
 Then('the QNH edit updates raw distances live', async ({ page }) => {
+  await onPerformancePage(page)
   await expect(result(page).locator('dd').first()).not.toHaveText('228.7 m')
   await expect(result(page).locator('dd')).toHaveCount(4)
 })

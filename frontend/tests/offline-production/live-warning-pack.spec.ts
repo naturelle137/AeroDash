@@ -4,6 +4,7 @@ import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { declareObstacle, deleteAllObstacles } from '../e2e/steps/obstacle-helpers'
 import { saveRunwayInputs } from '../runway-save'
+import { expectCellCount, rawCells } from '../fixtures/overrides'
 import { startAsLocalFlight } from '../fixtures/local-flight'
 
 test.beforeEach(({ page }) => startAsLocalFlight(page))
@@ -14,6 +15,8 @@ const obstacle = { description: 'Synthetic tree line', height: '50', heightUnit:
 
 // Synthetic data establishes software wiring only, never aircraft applicability.
 test('live partial edits recover, warnings follow their values and inline units fit 320px', async ({ page, context }, info) => {
+  // Each derivation read opens and closes the Briefing Pack.
+  test.setTimeout(180_000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/fleet')
@@ -59,13 +62,10 @@ test('live partial edits recover, warnings follow their values and inline units 
   await expect(summary).toContainText('Unavailable assessments:')
   const perf = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
-  const takeoff = perf.getByRole('group', { name: 'Takeoff raw distances' })
-  const landing = perf.getByRole('group', { name: 'Landing raw distances' })
   const action = page.getByRole('button', { name: 'Briefing Pack', exact: true })
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
   for (const offline of [false, true]) {
     if (offline) { await context.setOffline(true); expect((await page.reload())?.fromServiceWorker()).toBe(true) }
-    await expect(perf.locator('.bounds')).toContainText('757.5 to 1000.0 kg')
     await expect(perf).not.toContainText('757.4992579000001')
     await expect(perf.getByRole('button', { name: /Compute|Calculate/ })).toHaveCount(0)
     const windUnassessed = /Unavailable assessments: [^.]*Wind limits/
@@ -125,7 +125,7 @@ test('live partial edits recover, warnings follow their values and inline units 
     await perf.getByLabel('QNH', { exact: true }).fill('940')
     await perf.getByLabel('Pressure-altitude field elevation', { exact: true }).fill('-100')
     await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
-    await expect(takeoff.locator('dd').first()).toContainText('WARN-UI-001')
+    await expect(summary).toContainText('WARN-UI-001')
     await expect(summary).toContainText('QNH 940 hPa is outside the standard')
     await perf.getByLabel('QNH', { exact: true }).fill('1000')
     await expect(summary).not.toContainText('WARN-UI-001')
@@ -133,26 +133,22 @@ test('live partial edits recover, warnings follow their values and inline units 
     await expect(summary).toContainText('WARN-UI-001')
     await perf.screenshot({ path: info.outputPath(`summary-qnh-${info.project.name}-${offline}.png`) })
     await expect(decision).toContainText('short by')
-    await expect(landing.locator('dd')).toHaveCount(2)
-    const old = await landing.locator('dd').first().textContent()
+    await expectCellCount(page, 'Landing', 2)
+    const old = (await rawCells(page, 'Landing'))[0]!
     await fuel.getByLabel('Planned flight duration (min)').fill('90')
-    await expect(landing.locator('dd').first()).not.toHaveText(old!)
+    await expect.poll(async () => (await rawCells(page, 'Landing'))[0]).not.toBe(old)
     await fuel.getByLabel('Planned flight duration (min)').fill('')
-    await expect(landing.locator('dd')).toHaveCount(0)
-    await expect(takeoff.locator('dd')).toHaveCount(2)
+    await expectCellCount(page, 'Landing', 0)
+    await expectCellCount(page, 'Takeoff', 2)
     await fuel.getByLabel('Planned flight duration (min)').fill('60')
-    await expect(landing.locator('dd')).toHaveCount(2)
+    await expectCellCount(page, 'Landing', 2)
     const temperature = perf.getByLabel('Temperature (°C)', { exact: true })
     for (const invalid of ['', '-', '1e', 'Infinity']) {
       await temperature.fill(invalid)
-      await expect(takeoff.locator('dd')).toHaveCount(0)
+      await expectCellCount(page, 'Takeoff', 0)
     }
     await temperature.fill('10')
-    await expect(takeoff.locator('dd')).toHaveCount(2)
-    await expect(perf.locator('details.method-limits')).not.toHaveAttribute('open')
-    await perf.getByText('Method: ICAO/WMO standard-atmosphere QNH relationship', { exact: true }).click()
-    await expect(perf.locator('details.method-limits')).toHaveAttribute('open', '')
-    await perf.getByText('Method: ICAO/WMO standard-atmosphere QNH relationship', { exact: true }).click()
+    await expectCellCount(page, 'Takeoff', 2)
     await decision.scrollIntoViewIfNeeded()
     const summaryScreenshot = info.outputPath(`notification-summary-${info.project.name}-${offline}.png`)
     await page.screenshot({ path: summaryScreenshot })
@@ -221,10 +217,12 @@ test('live partial edits recover, warnings follow their values and inline units 
     await page.keyboard.press('Escape')
     await fuel.getByLabel('Planning method').selectOption('direct')
     await fuel.getByLabel('Trip Fuel (kg)', { exact: true }).fill('20')
-    await expect(landing.locator('dd')).toHaveCount(2)
+    await expectCellCount(page, 'Landing', 2)
     await fuel.getByLabel('Trip Fuel (kg)', { exact: true }).fill('999')
-    await expect(landing.locator('dd')).toHaveCount(0)
-    await expect(takeoff.locator('dd')).toHaveCount(2)
+    await expectCellCount(page, 'Landing', 0)
+    await expectCellCount(page, 'Takeoff', 2)
+    // Reading the pack opened a fresh preview; a changed entry invalidates it again.
+    await fuel.getByLabel('Trip Fuel (kg)', { exact: true }).fill('998')
     await page.keyboard.press('Control+p')
     await page.emulateMedia({ media: 'print' })
     await expect(page.locator('.mb-print-guard')).toBeVisible()

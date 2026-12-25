@@ -393,8 +393,9 @@ describe('ManualWindComponentPanel Flight Prep fold', () => {
     const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
     expect(details(view).every(item => !item.open && !item.summary.includes('active'))).toBe(true)
     expect(view.find('details').exists()).toBe(true)
-    expect(view.get('#wind-used').text()).toContain('from 270°, 8 kt')
-    expect(view.get('#wind-runway-used').text()).toContain('360°')
+    // The wind used and its source are not repeated here; the runway pairs name the wind they assume.
+    expect(view.find('#wind-used').exists()).toBe(false)
+    expect(view.find('#wind-runway-used').exists()).toBe(false)
     expect(view.get('[aria-label="Wind components"]').text()).toContain('Crosswind')
   })
   it('opens and flags the wind override once a wind is typed', async () => {
@@ -406,16 +407,15 @@ describe('ManualWindComponentPanel Flight Prep fold', () => {
     await view.vm.$nextTick()
     expect(override.get('summary').text()).toContain('active')
     expect((override.element as HTMLDetailsElement).open).toBe(true)
-    expect(view.text()).toContain('User-entered — advisory only.')
   })
   it('flags the runway heading only when one is typed here', async () => {
     saveRunway('36', '360')
     const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
-    const references = () => view.findAll('details').find(item => item.get('summary').text().startsWith('Runway heading and references'))!
-    expect(references().get('summary').text()).not.toContain('active')
-    ;(references().element as HTMLDetailsElement).open = true
+    const fold = () => view.findAll('details').find(item => item.get('summary').text().startsWith('Wind override'))!
+    expect(fold().get('summary').text()).not.toContain('active')
+    ;(fold().element as HTMLDetailsElement).open = true
     await view.get('#wind-runway-heading').setValue('300')
-    expect(references().get('summary').text()).toContain('active')
+    expect(fold().get('summary').text()).toContain('active')
   })
   it('keeps the CRITICAL wind-limit notice outside the closed inputs', () => {
     saveRunway('36', '360')

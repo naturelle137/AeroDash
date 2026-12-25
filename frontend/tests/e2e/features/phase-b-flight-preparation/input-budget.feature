@@ -18,7 +18,7 @@ Feature: The main flow stays within its input budget
     And the pilot enters temperature "10", wind from "270" at "5" kt and QNH "1013" in Weather
     And the pilot reloads the page
     Then Takeoff and landing flags nothing as active
-    And Takeoff and landing states the declared slope as text
+    And Takeoff and landing asks for no slope input
     And the main flow shows at most 25 inputs for "<width>"
     And the input budget evidence is captured as "cross-country-<width>"
 

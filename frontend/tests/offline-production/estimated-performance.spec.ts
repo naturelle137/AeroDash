@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { saveBriefingRunway } from '../fixtures/briefing-runway'
+import { briefingRawText } from '../fixtures/overrides'
 import { startAsLocalFlight } from '../fixtures/local-flight'
 
 test.beforeEach(({ page }) => startAsLocalFlight(page))
@@ -33,7 +34,7 @@ test('estimated distances appear in the briefing online and offline', async ({ p
     await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
     await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
     await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
-    await expect(perf.getByRole('group', { name: 'Takeoff raw distances' })).toContainText('418.0 mESTIMATED (CAA SSL 07)')
+    await expect.poll(() => briefingRawText(page, 'Takeoff')).toMatch(/418\.0 m\s*ESTIMATED \(CAA SSL 07\)/)
   }
   for (const offline of [false, true]) {
     if (offline) {
@@ -81,9 +82,7 @@ test('landing estimate and its source appear in the briefing', async ({ page }, 
   await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await perf.getByLabel('Temperature (°C)', { exact: true }).fill('10')
-  const landing = perf.getByRole('group', { name: 'Landing raw distances' })
-  await expect(landing).toContainText('701.4 mESTIMATED (CAA SSL 07)')
-  await landing.scrollIntoViewIfNeeded()
+  await expect.poll(() => briefingRawText(page, 'Landing')).toMatch(/701\.4 m\s*ESTIMATED \(CAA SSL 07\)/)
   const path = info.outputPath(`landing-estimate-${info.project.name}.png`)
   await page.screenshot({ path, animations: 'disabled' })
   await info.attach('landing-estimate', { path, contentType: 'image/png' })

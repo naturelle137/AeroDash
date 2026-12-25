@@ -289,7 +289,8 @@ describe('MassBalanceView integration', () => {
     const block = (prefix: 'answer' | 'decision', id: string) => {
       const root = prefix === 'answer' ? wrapper.get(`[data-testid="answer-${id}"]`) : wrapper.get(`[data-testid="decision-view"] [data-testid="decision-block-${id}"]`)
       return {
-        texts: root.findAll('h3, p, li').map((el) => el.text()),
+        // Takeoff & landing leaves the lines that restate its inputs to the Briefing appendix: the runway answer is compared by its rows.
+        texts: root.findAll(id === 'runway' ? 'h3, li[data-state]' : 'h3, p, li').map((el) => el.text()),
         states: root.findAll('li[data-state]').map((el) => el.attributes('data-state')),
       }
     }

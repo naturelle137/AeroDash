@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { saveHandover } from './print-gate'
+import { openOverrides } from '../fixtures/overrides'
 
 async function loadSyntheticAircraft(page: Page): Promise<void> {
   await page.goto('/fleet')
@@ -35,6 +36,7 @@ test('performance entries survive an offline reload as a restored draft and can 
   await expect(fuelCard).toContainText('decimal separator or a thousands separator')
   await expect(page.getByRole('region', { name: 'Fuel planning results' })).toHaveCount(0)
   const perf = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
+  await openOverrides(page)
   await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await perf.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await perf.getByText('Temperature override (optional)').click()
@@ -97,6 +99,7 @@ test('a new preparation clears every section offline, can be undone and stays cl
   const temperature = page.locator('#weather-temperature')
   await temperature.fill('12')
   const perf = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
+  await openOverrides(page)
   await perf.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   const altitude = perf.getByLabel('Pressure altitude', { exact: true })
   await altitude.fill('1000')

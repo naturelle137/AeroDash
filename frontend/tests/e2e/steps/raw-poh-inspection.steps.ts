@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
 
+import { rawView, onPerformancePage } from '../../fixtures/overrides'
 const { Given, When, Then } = createBdd()
 const result = (page: Page) => page.getByRole('region', { name: 'Base performance distances', exact: true })
 async function importFile(page: Page, profile: unknown) {
@@ -95,6 +96,7 @@ Then('four raw Test distances are computed inside the envelope', async ({ page }
   await assertDistances(page)
 })
 Then('editing inputs immediately updates or withholds raw distances', async ({ page }) => {
+  await onPerformancePage(page)
   for (const label of ['Mass (kg)', 'Pressure altitude', 'Temperature (°C)']) {
     await page.getByLabel(label, { exact: true }).fill('901')
     if (label === 'Temperature (°C)') await expect(result(page)).toHaveCount(0)
@@ -172,6 +174,7 @@ When('I import a Test POH profile with {string}', async ({ page }, problem: stri
   await importFile(page, p)
 })
 Then('the table problem {string} blocks raw distances after explicit verification', async ({ page }, message: string) => {
+  await onPerformancePage(page)
   await verify(page)
   await openPerformanceFromFleetHelp(page)
   await selectOnlyProfile(page)
@@ -289,7 +292,7 @@ Then('the declared source reference vector computes after reload and export for 
     await page.locator('#performance-temperature').fill('12')
     await expect(result(page)).toHaveCount(0)
 
-    await expect(page.getByRole('group', { name: 'Takeoff raw distances', exact: true })).toContainText('10 % extrapolation limit')
+    await expect(rawView(page, 'Takeoff')).toContainText('10 % extrapolation limit')
     await page.reload()
     await expect(result(page)).toHaveCount(0)
   }

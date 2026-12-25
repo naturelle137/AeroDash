@@ -67,33 +67,37 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
   <form class="performance-step" novalidate :aria-label="t('perf.step.formLabel')" @submit.prevent>
     <slot name="masses" />
     <p v-for="note in validationNotifications" :key="note.id" role="alert" :data-notification="note.id"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ notificationText(note) }}</p>
-    <div class="used-value">
+    <div v-if="!weatherOnPage || missingInWeather" class="used-value">
       <div class="help-head">
         <p id="performance-temperature-used">{{ t('perf.step.temperatureUsed') }} <strong>{{ temperatureResolved.value.trim() ? `${temperatureResolved.value.trim()} ${temperatureResolved.unit}` : t('perf.common.notEntered') }}</strong><template v-if="missingInWeather"> · <WeatherLink target="weather-temperature">{{ t('perf.step.editTemperature') }}</WeatherLink></template></p>
         <InfoPopover term="temperature" />
       </div>
       <p v-if="!missingInWeather" id="performance-temperature-source" class="source-note">{{ temperatureProvenance }}</p>
-      <WeatherLink v-if="weatherOnPage && !missingInWeather" target="weather-temperature">{{ t('perf.step.editTemperature') }}</WeatherLink>
     </div>
     <div v-for="warning in temperatureWarnings" :key="warning" role="alert" data-warning="WARN-UI-001" class="range-warning">
       <p>{{ localizeCoreText(warning) }}</p>
       <p v-if="temperatureConfirmation.confirmed.value">{{ t('perf.step.temperatureConfirmed') }}</p>
       <button v-else type="button" @click="temperatureConfirmation.confirm()">{{ t('perf.step.temperatureConfirm', { value: temperatureResolved.value.trim(), unit: temperatureResolved.unit }) }}</button>
     </div>
+    <p v-for="operation in OPERATIONS.filter(op => weatherOnPage && missingVariationOf(op))" :key="`variation-${operation}`" class="used-headwind" role="alert">
+      <WeatherLink target="manual-runway-variation" :runway="operation === 'landing' ? step.destinationLeg.value?.record : undefined">{{ t('perf.step.enterVariation', { aerodrome: missingVariationOf(operation) ?? '' }) }}</WeatherLink> {{ t('perf.step.toDeriveWind', { op: operationLower(operation) }) }}
+    </p>
+    <component :is="weatherOnPage ? AdvancedSection : 'div'" v-bind="weatherOnPage ? { summary: t('perf.overrides.summary'), stack: true } : {}" class="step-inputs" :class="weatherOnPage ? 'step-inputs--folded' : 'step-inputs--plain'" :data-testid="weatherOnPage ? 'performance-overrides' : undefined" :data-reveal-active="weatherOnPage ? '' : undefined">
     <AdvancedSection :summary="t('perf.step.temperatureOverride')" :active="temperatureResolved.source === 'manual'" :start-open="!weatherOnPage">
       <label>{{ t('perf.step.temperature', { unit: temperatureUnit }) }}<input id="performance-temperature" v-model="temperature" type="text" inputmode="text" :placeholder="temperaturePlaceholder" aria-describedby="performance-temperature-source" /></label>
       <label>{{ t('perf.step.temperatureUnit') }}<select :value="temperatureUnit" @change="setTemperatureUnit(($event.target as HTMLSelectElement).value as '°C' | '°F')"><option>°C</option><option>°F</option></select></label>
     </AdvancedSection>
-    <PressureAltitudeFieldset :pa="step.pa" :alert-shown="paAlertShown" />
-    <fieldset class="fields correction-inputs" aria-labelledby="performance-wind-legend">
-      <legend class="help-head"><span id="performance-wind-legend">{{ t('perf.step.windAndSlope') }}</span>
-        <InfoPopover term="performanceCorrections" />
+    <WeatherLink v-if="weatherOnPage && !missingInWeather" target="weather-temperature">{{ t('perf.step.editTemperature') }}</WeatherLink>
+    <PressureAltitudeFieldset :pa="step.pa" :alert-shown="paAlertShown" :hide-derived="weatherOnPage" />
+    <fieldset class="fields correction-inputs" :class="{ quiet: weatherOnPage }" aria-labelledby="performance-wind-legend">
+      <legend class="help-head" :class="{ 'sr-only': weatherOnPage }"><span id="performance-wind-legend">{{ t('perf.step.windAndSlope') }}</span>
+        <InfoPopover v-if="!weatherOnPage" term="performanceCorrections" />
       </legend>
-      <p v-for="line in usedLines" :key="line.operations" class="used-headwind">
+      <p v-for="line in weatherOnPage ? [] : usedLines" :key="line.operations" class="used-headwind">
         <strong>{{ line.label }}</strong> <span :data-headwind-used="line.operations">{{ t('perf.step.headwindUsed') }} <strong>{{ line.headwind }}</strong></span>;
         {{ t('perf.step.slopeLower') }} <strong>{{ line.slope }}</strong>
       </p>
-      <p v-for="operation in OPERATIONS.filter(op => missingVariationOf(op))" :key="`variation-${operation}`" class="used-headwind" role="alert">
+      <p v-for="operation in OPERATIONS.filter(op => !weatherOnPage && missingVariationOf(op))" :key="`variation-${operation}`" class="used-headwind" role="alert">
         <WeatherLink target="manual-runway-variation" :runway="operation === 'landing' ? step.destinationLeg.value?.record : undefined">{{ t('perf.step.enterVariation', { aerodrome: missingVariationOf(operation) ?? '' }) }}</WeatherLink> {{ t('perf.step.toDeriveWind', { op: operationLower(operation) }) }}
       </p>
       <AdvancedSection :summary="t('perf.step.advancedOverride')" :active="(['takeoff', 'landing'] as const).some(op => !!corrections[op].headwind.trim() || !!corrections[op].slope.trim())">
@@ -137,7 +141,7 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
       </AdvancedSection>
     </fieldset>
     </component>
-    <AdvancedSection :summary="t('perf.step.obstacles')" :active="runwayObstacles.length > 0 || !!legacyObstacle">
+    <AdvancedSection :summary="t('perf.step.obstacles')" :active="runwayObstacles.length > 0 || !!legacyObstacle" :contained="!legacyObstacle">
     <fieldset class="fields obstacle-inputs">
       <legend>{{ t('perf.step.obstaclesLegend') }}</legend>
       <div><InfoPopover term="obstacle" /> <InfoPopover term="unverified" /></div>
@@ -155,8 +159,28 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
       </div>
     </fieldset>
     </AdvancedSection>
+    <slot name="overrides" />
+    </component>
 
-    <section class="results" :aria-label="presentation.status === 'assessed' ? t('perf.step.baseDistances') : t('perf.step.results')" :data-status="presentation.status" aria-live="polite">
+    <!-- Flight Prep: the runway pairs of the Summary; the derivation is in the Briefing appendix. -->
+    <section v-if="weatherOnPage" class="results results--pairs" :aria-label="t('perf.step.results')" :data-status="presentation.status" aria-live="polite">
+      <section v-if="listedNotifications.length" :aria-label="t('perf.step.notifications')">
+        <p v-for="note in listedNotifications" :key="note.id" role="alert" :data-notification="note.id" :class="{ 'banner--critical banner--flashing': note.severity === 'CRITICAL' }"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ notificationText(note) }}</p>
+      </section>
+      <section v-if="presentation.extrapolation" class="extrapolation" :aria-label="t('perf.step.extrapolatedData')" data-extrapolation>
+        <p role="alert"><strong>{{ t('perf.step.extrapolatedHeading') }}</strong>: {{ presentation.extrapolation.warning }}</p>
+        <label class="acknowledge"><input id="performance-extrapolation-ack" v-model="extrapolationAcknowledged" type="checkbox" />
+          {{ t('perf.step.acknowledge') }}</label>
+      </section>
+      <template v-for="item in shownCorrected" :key="item.operation">
+        <p v-if="item.status === 'unavailable'" role="status" :data-corrected="item.operation">{{ item.title }}: {{ t('perf.step.notCorrected', { reason: item.reason }) }}</p>
+        <p v-if="item.status === 'applied' && item.comparison.status === 'insufficient'" class="comparison banner--critical banner--flashing" data-comparison="insufficient" role="alert">
+          <strong>{{ t('perf.step.criticalPrefix') }}</strong> <strong>{{ t('perf.step.insufficient') }}</strong>: {{ item.title }}. {{ item.comparison.summary }} {{ comparisonLine(item.comparison) }}</p>
+        <DismissibleWarning v-if="item.status === 'applied' && item.safetyFactorWarning" :key="`${aircraftId} ${item.safetyFactorWarning}`" data-warning="WARN-PF-002"
+          :message="`${item.title}: ${item.safetyFactorWarning}`" :dismiss-label="t('perf.step.dismissSafety', { op: operationLower(item.operation) })" />
+      </template>
+    </section>
+    <section v-else class="results" :aria-label="presentation.status === 'assessed' ? t('perf.step.baseDistances') : t('perf.step.results')" :data-status="presentation.status" aria-live="polite">
       <section v-if="listedNotifications.length" :aria-label="t('perf.step.notifications')">
         <p v-for="note in listedNotifications" :key="note.id" role="alert" :data-notification="note.id" :class="{ 'banner--critical banner--flashing': note.severity === 'CRITICAL' }"><strong>{{ note.severity }} · {{ note.id }}</strong>: {{ notificationText(note) }}</p>
       </section>
@@ -234,6 +258,11 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
 </template>
 
 <style scoped>
+.results--pairs { order: -1; }
+.step-inputs--plain { display: contents; }
+.step-inputs--folded { order: 1; }
+.quiet { border: 0; padding: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .leg-note { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .performance-step { display: grid; gap: .75rem; min-width: 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }

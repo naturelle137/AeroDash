@@ -589,3 +589,9 @@ If a landing correction is withheld for a runway direction, then the decision vi
 Where the chosen language is German, the system shall name a surplus of mass, fuel or distance differently from the fuel reserve.
 
 **Status:** Implemented. Tests: `frontend/tests/offline-production/german-wording.spec.ts`.
+
+### REQ-UI-097: Takeoff & landing keeps overrides closed
+
+The Takeoff & landing section shall keep override and unit inputs in collapsed sections that open only while an override is typed, shall state the runway answer only through the answer line (REQ-UI-088), and shall show the derivation (table values, corrections, density altitude, method text) only in the Briefing Pack appendix.
+
+**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/takeoff-landing-pairs.feature`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.

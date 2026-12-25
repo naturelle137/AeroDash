@@ -418,6 +418,7 @@ onBeforeUnmount(() => {
             <p v-for="(note, index) in page.wind.notifications.filter(n => n.provenance === 'manual wind' && n.component === 'MaxCrosswind')" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ severityText(note.severity) }}: {{ noteText(note) }}</p>
             <p>{{ t('bp.wind.rounding') }}</p>
           </section>
+          </template>
           <section :aria-label="t('bp.perf.label')">
             <h2>{{ t('bp.perf.label') }}</h2>
             <template v-if="page.performance">
@@ -432,7 +433,7 @@ onBeforeUnmount(() => {
                 <p>{{ t(page.performance.extrapolation.acknowledged ? 'bp.perf.acknowledged' : 'bp.perf.notAcknowledged') }}</p>
                 <ul><li v-for="detail in page.performance.extrapolation.details" :key="detail">{{ detail }}</li></ul>
               </section>
-              <table><tbody><tr v-for="row in page.performance.inputs" :key="row.label"><th>{{ row.label }}</th><td :class="{ 'briefing-warning': row.warnings?.length || page.performance.corrected.some(item => item.status === 'applied' && row.label === safetyFactorRow(item.title) && item.safetyFactorWarning) }">{{ markerText(row.value) }}<p v-for="warning in row.warnings" :key="warning">{{ warningText(warning) }}</p><p v-for="item in page.performance.corrected.filter(item => item.status === 'applied' && row.label === safetyFactorRow(item.title) && item.safetyFactorWarning)" :key="item.operation">{{ item.status === 'applied' && item.safetyFactorWarning ? warningText(item.safetyFactorWarning) : '' }}</p></td></tr></tbody></table>
+              <table v-if="!page.appendix"><tbody><tr v-for="row in page.performance.inputs" :key="row.label"><th>{{ row.label }}</th><td :class="{ 'briefing-warning': row.warnings?.length || page.performance.corrected.some(item => item.status === 'applied' && row.label === safetyFactorRow(item.title) && item.safetyFactorWarning) }">{{ markerText(row.value) }}<p v-for="warning in row.warnings" :key="warning">{{ warningText(warning) }}</p><p v-for="item in page.performance.corrected.filter(item => item.status === 'applied' && row.label === safetyFactorRow(item.title) && item.safetyFactorWarning)" :key="item.operation">{{ item.status === 'applied' && item.safetyFactorWarning ? warningText(item.safetyFactorWarning) : '' }}</p></td></tr></tbody></table>
               <p v-if="page.performance.conditions" :class="{ 'briefing-warning': page.performance.inputs.some(row => row.warnings?.length) }">{{ t('bp.perf.basis', { pressureAltitude: page.performance.conditions.pressureAltitude, temperature: page.performance.conditions.temperature, densityAltitude: page.performance.conditions.densityAltitude }) }}<span v-for="warning in page.performance.inputs.flatMap(row => row.warnings ?? [])" :key="warning"> · {{ warningText(warning) }}</span></p>
               <p v-if="page.performance.conditions?.landing">{{ t('bp.perf.landingBasis', { place: page.performance.conditions.landing.place, pressureAltitude: page.performance.conditions.landing.pressureAltitude, temperature: page.performance.conditions.landing.temperature, densityAltitude: page.performance.conditions.landing.densityAltitude }) }}</p>
               <section v-for="group in rawGroups(page.performance)" :key="group.id">
@@ -465,6 +466,7 @@ onBeforeUnmount(() => {
             </template>
             <p v-else>{{ t('bp.perf.unavailable') }}</p>
           </section>
+          <template v-if="!page.appendix">
           <section :aria-label="t('bp.runway.label')">
             <h2>{{ t('bp.runway.heading') }}</h2>
             <template v-if="page.performance?.runway.status === 'declared'">

@@ -45,9 +45,9 @@ describe('temperature entered once in Weather', () => {
     const weather = useWeatherInputsStore()
     weather.temperature = '15'
     const { view, step, section } = render()
-    expect(view.get('#performance-temperature-used').text()).toBe('Temperature used: 15 °C')
-    expect(view.get('#performance-temperature-source').text()).toContain('From Weather (manual entry)')
-    expect(view.get('a[href="#weather-temperature"]').text()).toBe('Edit temperature in Weather')
+    // The value and its source are not repeated here: the runway pairs name the conditions and Weather holds the entry.
+    expect(view.find('#performance-temperature-used').exists()).toBe(false)
+    expect(view.find('#performance-temperature-source').exists()).toBe(false)
     const [override] = section('Temperature override')
     expect(isOpen(override!)).toBe(false)
     expect(override!.text()).not.toContain('active')
@@ -59,13 +59,11 @@ describe('temperature entered once in Weather', () => {
     weather.temperature = '15'
     const { view, step, section } = render()
     await view.get('#performance-temperature').setValue('30')
-    expect(view.get('#performance-temperature-used').text()).toBe('Temperature used: 30 °C')
-    expect(view.get('#performance-temperature-source').text()).toContain('overrides the Weather value')
     expect(section('Temperature override')[0]!.get('summary').text()).toContain('· active')
     expect(step.temperatureResolved.value).toMatchObject({ value: '30', source: 'manual' })
     expect(weather.temperature).toBe('15')
     await view.get('#performance-temperature').setValue('')
-    expect(view.get('#performance-temperature-used').text()).toBe('Temperature used: 15 °C')
+    expect(step.temperatureResolved.value).toMatchObject({ value: '15', source: 'weather' })
   })
 
   it('opens the override for a restored Performance-typed temperature and headwind', async () => {
@@ -75,8 +73,9 @@ describe('temperature entered once in Weather', () => {
     await nextTick()
     expect(isOpen(section('Temperature override')[0]!)).toBe(true)
     expect(isOpen(section('Advanced override')[0]!)).toBe(true)
-    expect(view.get('[data-headwind-used~="takeoff"]').text()).toContain('Not entered')
-    expect(view.get('[data-headwind-used~="landing"]').text()).toContain('-3 kt (pilot-entered override)')
+    // An active entry opens the parent section too, so it is never hidden.
+    expect(isOpen(section('Overrides and units')[0]!)).toBe(true)
+    expect(view.find('[data-headwind-used]').exists()).toBe(false)
   })
 
   it('shows one wind and slope group and opens for each correction', async () => {
@@ -85,21 +84,19 @@ describe('temperature entered once in Weather', () => {
     expect(group).toHaveLength(1)
     const fold = section('Advanced override')[0]!
     expect(isOpen(fold)).toBe(false)
-    expect(group[0]!.text()).toContain('Not entered')
     for (const operation of ['takeoff', 'landing'] as const) {
       for (const field of ['headwind', 'slope'] as const) {
         await view.get(`#performance-${operation}-${field}`).setValue('2')
         expect(step.corrections[operation][field]).toBe('2')
         expect(fold.get('summary').text()).toContain('active')
         expect(isOpen(fold)).toBe(true)
-        expect(group[0]!.text()).toContain(field === 'headwind' ? '2 kt (pilot-entered override)' : '2 % (override)')
         await view.get(`#performance-${operation}-${field}`).setValue('')
       }
     }
   })
 
-  it('states identical takeoff and landing wind and slope once and splits them when they differ', async () => {
-    const { view, step } = render()
+  it('states identical takeoff and landing wind and slope once and splits them when they differ (standalone page)', async () => {
+    const { view, step } = render(false)
     const lines = () => view.findAll('.used-headwind').map((line) => line.text().replace(/\s+/g, ' '))
     const none = 'Headwind used: Not entered; slope: Not entered'
     expect(lines()).toEqual([`Takeoff and landing: ${none}`])
@@ -132,15 +129,19 @@ describe('temperature entered once in Weather', () => {
     expect(warning.element.closest('details')).toBeNull()
   })
 
+  it('states no wind or slope line in Flight Prep, where the runway pairs name what they assume', () => {
+    const { view } = render()
+    expect(view.find('.used-headwind').exists()).toBe(false)
+  })
+
   it('states a declared runway slope as text and leaves the override closed and unflagged', () => {
     const runway = useManualRunwayStore(); runway.load()
     Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1.5', slopeDirection: 'down' })
     expect(runway.save()).toBe(true)
-    const { view, section } = render()
+    const { section } = render()
     const fold = section('Advanced override')[0]!
     expect(isOpen(fold)).toBe(false)
     expect(fold.get('summary').text()).not.toContain('active')
-    expect(view.get('.used-headwind').text()).toContain('-1.5 % (declared runway slope, unverified)')
   })
 
   it('keeps the advanced override folded without a Weather link when no Weather card is on the page', () => {
@@ -164,9 +165,8 @@ describe('wind entered once in Weather', () => {
   it('shows the Weather wind and its source read-only with the override collapsed', () => {
     Object.assign(useWeatherInputsStore().wind, { windDirection: '330', windSpeed: '20' })
     const view = panel()
-    expect(view.get('#wind-used').text()).toBe('Wind used: from 330°, 20 kt')
-    expect(view.text()).toContain('Wind from Weather (manual entry)')
-    expect(view.get('a[href="#weather-wind-direction"]').text()).toBe('Edit wind in Weather')
+    expect(view.find('#wind-used').exists()).toBe(false)
+    expect(view.text()).not.toContain('Wind from Weather (manual entry)')
     expect((view.findAll('details.advanced-section').find(d => d.get('summary').text().startsWith('Wind override'))!.element as HTMLDetailsElement).open).toBe(false)
   })
 
@@ -174,8 +174,6 @@ describe('wind entered once in Weather', () => {
     Object.assign(useWeatherInputsStore().wind, { windDirection: '330', windSpeed: '20' })
     const view = panel()
     await view.get('#wind-speed').setValue('8')
-    expect(view.get('#wind-used').text()).toBe('Wind used: direction not entered, 8 kt')
-    expect(view.text()).toContain('overrides the Weather wind')
     expect(view.findAll('details.advanced-section summary').find(s => s.text().startsWith('Wind override'))!.text()).toContain('· active')
   })
 
