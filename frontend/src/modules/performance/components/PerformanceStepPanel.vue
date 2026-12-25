@@ -141,7 +141,7 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
       </AdvancedSection>
     </fieldset>
     </component>
-    <AdvancedSection :summary="t('perf.step.obstacles')" :active="runwayObstacles.length > 0 || !!legacyObstacle">
+    <AdvancedSection :summary="t('perf.step.obstacles')" :active="runwayObstacles.length > 0 || !!legacyObstacle" :contained="!legacyObstacle">
     <fieldset class="fields obstacle-inputs">
       <legend>{{ t('perf.step.obstaclesLegend') }}</legend>
       <div><InfoPopover term="obstacle" /> <InfoPopover term="unverified" /></div>

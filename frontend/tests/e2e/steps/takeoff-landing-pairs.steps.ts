@@ -15,6 +15,12 @@ Then('Takeoff and landing fits {string} px and at most {int} words', async ({ pa
   expect(measured.words, measured.text).toBeLessThanOrEqual(maxWords)
 })
 
+// Height only: each obstacle adds its own answer rows, worded as in the Summary.
+Then('Takeoff and landing is at most {string} px tall', async ({ page }, maxHeight: string) => {
+  const box = await page.locator('#prep-card-performance').boundingBox()
+  expect(box!.height).toBeLessThanOrEqual(Number(maxHeight))
+})
+
 Then('Takeoff and landing shows the same runway pairs as the Summary', async ({ page }) => {
   const summary = page.locator('#prep-card-summary [data-testid^="decision-block-"]:not([data-testid="decision-block-load"]):not([data-testid="decision-block-fuel"])')
   const count = await summary.count()
@@ -35,6 +41,12 @@ Then('the wind override stays closed in Takeoff and landing', async ({ page }) =
   const card = page.locator('#prep-card-performance')
   await expect(card.locator('#wind-direction')).toBeHidden()
   await expect(card).not.toContainText('· active')
+})
+
+Then('the overrides stay closed in Takeoff and landing', async ({ page }) => {
+  const overrides = page.getByTestId('performance-overrides')
+  await expect(overrides).toBeAttached()
+  await expect(overrides).not.toHaveAttribute('open')
 })
 
 Then('Takeoff and landing shows no derivation', async ({ page }) => {

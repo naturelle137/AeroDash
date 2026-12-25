@@ -4,12 +4,14 @@ import { useI18n } from '../i18n/translate'
 
 // Collapsed by default; opens and stays open while it holds an active entry so
 // no value that changes a result is ever hidden.
-const props = defineProps<{ summary: string; active?: boolean; startOpen?: boolean; stack?: boolean; hint?: string; flat?: boolean }>()
+const props = defineProps<{ summary: string; active?: boolean; startOpen?: boolean; stack?: boolean; hint?: string; flat?: boolean; contained?: boolean }>()
 const { t } = useI18n()
 const open = ref(!!props.active || !!props.startOpen)
 const root = ref<HTMLElement | null>(null)
-// A section that holds an active entry must not sit hidden inside a closed parent section that asks for it (data-reveal-active).
+// An active entry must not sit hidden inside a closed parent section. `contained` leaves the parents alone:
+// for stored data whose effect the answer already shows outside them.
 function openAncestors() {
+  if (props.contained) return
   for (let parent = root.value?.parentElement?.closest('details') ?? null; parent; parent = parent.parentElement?.closest('details') ?? null) if (!parent.classList.contains('runway-fold')) parent.open = true
 }
 watch(() => props.active, (active) => { if (active) { open.value = true; openAncestors() } })
