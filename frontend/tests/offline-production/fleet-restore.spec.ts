@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { answerValue } from '../fixtures/answers'
 import { readFile } from 'node:fs/promises'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
@@ -183,6 +184,6 @@ test('storage abort preserves real active preparation and persistent fleet, then
   expect(await page.evaluate(() => localStorage.getItem('aerodash:session:payload'))).toEqual(prepBefore)
   await page.getByRole('link', { name: 'Flight Prep', exact: true }).click()
   await expect(pilot).toHaveValue('85')
-  await expect(page.getByRole('region', { name: 'Calculation results', exact: true })).toContainText('585.0')
+  await expect(answerValue(page, 'load', 'tom')).toHaveText('585.0 kg')
   await capture(page, info, 'preparation-preserved-after-restore-retry')
 })

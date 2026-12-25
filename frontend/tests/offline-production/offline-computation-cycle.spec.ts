@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { answerValue } from '../fixtures/answers'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { expectCells, expectRawText } from '../fixtures/overrides'
@@ -56,7 +57,7 @@ test('cached app completes aircraft selection, Mass & Balance and Performance of
 
   const results = page.getByRole('region', { name: 'Calculation results', exact: true })
   const badge = page.locator('.state-badge')
-  await expect(results).toContainText('900.0')
+  await expect(answerValue(page, 'load', 'tom')).toHaveText('900.0 kg')
   await expect(badge).toHaveText('WITHIN LIMITS')
   await results.scrollIntoViewIfNeeded()
   await capture(page, info, 'offline-cycle-mb-within')

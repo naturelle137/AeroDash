@@ -706,4 +706,8 @@ const ariaLabel = computed(() => {
   font-weight: 600;
   font-family: inherit;
 }
+
+@media screen and (max-width: 600px) {
+  .chart-help { margin-top: -0.75rem; }
+}
 </style>

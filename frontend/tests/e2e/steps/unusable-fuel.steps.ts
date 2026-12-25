@@ -1,11 +1,10 @@
+import { answerValue, briefingText } from '../../fixtures/answers'
 import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
 
 const { Given, When, Then } = createBdd()
 const fuel = (page: Page) => page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
-const value = (scope: ReturnType<Page['locator']>, label: string) =>
-  scope.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]')
 
 Given('a synthetic aircraft with a tank holding {int} kg unusable fuel is prepared at {int} pixels wide', async ({ page }, unusable: number, width: number) => {
   await page.setViewportSize({ width, height: 900 })
@@ -41,17 +40,19 @@ When('the pilot loads {int} kg in the tank and plans a consumption of {int} kg\\
 })
 
 Then('the usable fuel is {float} kg and the excluded unusable fuel is {float} kg', async ({ page }, usable: number, excluded: number) => {
-  await expect(fuel(page).getByTestId('usable-fuel')).toContainText(`${usable.toFixed(1)} kg`)
-  await expect(fuel(page).getByTestId('usable-fuel')).toContainText(`unusable ${excluded.toFixed(1)} kg excluded`)
+  const text = await briefingText(page)
+  expect(text).toContain(`Usable on board ${usable.toFixed(1)} kg`)
+  // Zero rows carry nothing and are left out.
+  if (excluded) expect(text).toContain(`Unusable (excluded) ${excluded.toFixed(1)} kg`)
+  else expect(text).not.toContain('Unusable (excluded)')
 })
 
 Then('the total endurance is {float} min', async ({ page }, minutes: number) => {
-  await expect(value(fuel(page), 'Total endurance')).toHaveText(`${minutes.toFixed(1)} min`)
+  expect(await briefingText(page)).toContain(`Endurance ${minutes.toFixed(1)} min`)
 })
 
 Then('the takeoff mass is {float} kg', async ({ page, $testInfo }, mass: number) => {
-  const results = page.getByRole('region', { name: 'Calculation results' })
-  await expect(value(results, 'Takeoff Mass')).toContainText(mass.toFixed(1))
+  await expect(answerValue(page, 'load', 'tom')).toContainText(mass.toFixed(1))
   const path = $testInfo.outputPath(`unusable-fuel-${page.viewportSize()!.width}.png`)
   await fuel(page).scrollIntoViewIfNeeded()
   await page.screenshot({ path, animations: 'disabled' })

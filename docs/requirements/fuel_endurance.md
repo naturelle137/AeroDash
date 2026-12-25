@@ -101,7 +101,7 @@ When an aircraft with a valid saved preparation draft is loaded, the system shal
 
 When displaying a trip arrival estimate, the system shall show usable fuel remaining before reserve budgeting.
 
-**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`, `frontend/src/modules/export/fuel-print.int.spec.ts`.
+**Status:** Implemented; the Fuel step states it once, below the answer. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`, `frontend/src/modules/export/fuel-print.int.spec.ts`.
 
 ### REQ-FE-017: Unavailable arrival estimate
 
@@ -283,7 +283,7 @@ If trip path assessment is unsupported or inputs are invalid, the system shall d
 
 When displaying the current fuel briefing, the system shall include the trip burn path result and its limitations.
 
-**Status:** Implemented. Tests (synthetic inputs): `frontend/src/modules/export/fuel-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`.
+**Status:** Implemented. Tests (synthetic inputs): `frontend/src/modules/export/fuel-print.int.spec.ts` (including the appendix), `frontend/src/modules/export/briefing-pdf.int.spec.ts`.
 
 ### REQ-FE-047: Pilot-added electric reserve
 

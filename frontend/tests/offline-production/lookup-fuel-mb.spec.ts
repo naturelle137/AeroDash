@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { answerValue } from '../fixtures/answers'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
 // Synthetic software vectors only, not POH/AFM data. BEM 560 kg at 2 m (1120 kg·m) includes
@@ -146,8 +147,8 @@ test('lookup fuel M&B uses total-moment differences on screen, chart, print and 
     await tank.blur()
   }
   const summary = page.getByRole('region', { name: 'Calculation results' })
-  const takeoffCg = summary.locator('.result-summary__item', { hasText: 'CG (Takeoff)' })
-  const takeoffMass = summary.locator('.result-summary__item', { hasText: 'Takeoff Mass' })
+  const takeoffCg = answerValue(page, 'load', 'cg-takeoff')
+  const takeoffMass = answerValue(page, 'load', 'tom')
   const critical = page.getByRole('alert').filter({ hasText: 'CG Out of Envelope' })
   const action = page.getByRole('button', { name: 'Briefing Pack', exact: true })
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview', exact: true })
@@ -239,9 +240,8 @@ test('lookup fuel M&B uses total-moment differences on screen, chart, print and 
   const card = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   await card.getByLabel('Planning method').selectOption('direct')
   await card.getByLabel('Trip Fuel (kg)', { exact: true }).fill('10')
-  const arrival = page.getByRole('region', { name: 'Estimated trip arrival', exact: true })
-  await expect(arrival).toContainText('570.0 kg')
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2.009 m')
+  await expect(answerValue(page, 'load', 'landing-mass')).toHaveText('570.0 kg')
+  await expect(answerValue(page, 'load', 'cg-landing')).toHaveText('2.009 m')
   await action.click()
   const section = preview.getByRole('region', {
     name: 'Fuel appendix',

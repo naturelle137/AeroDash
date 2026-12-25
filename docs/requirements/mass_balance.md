@@ -96,7 +96,7 @@ When a load station value changes, the system shall recalculate CG.
 
 When calculating mass and balance, the system shall provide geometric coordinates for the load points.
 
-**Status:** Implemented; the result exposes `loadStations` (fuel tanks at usable mass) and Mass & Balance lists them in a table. The chart plots no station arms. Tests: `frontend/src/core/logic/mass-balance.load-stations.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts`.
+**Status:** Implemented; the result exposes `loadStations` (fuel tanks at usable mass) and the Briefing Pack loading table lists mass, arm and moment per station. The chart plots no station arms. Tests: `frontend/src/core/logic/mass-balance.load-stations.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts`.
 
 ### REQ-MB-017: Tanks-empty CG
 
@@ -126,13 +126,13 @@ If ZFM exceeds the aircraft’s specified MZFM, then the system shall emit a CRI
 
 While a valid M&B result and a positive category limit exist, the system shall state in kg, from unrounded values, whether takeoff mass is below, exactly at or above MTOM, and likewise zero-fuel mass against MZFM when the category defines one.
 
-**Status:** Implemented; the relation is computed from the unrounded kg values and the limit converted to kg for imperial profiles. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.limit-units.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`, `frontend/src/modules/mass-balance/utils/__tests__/mass-limit-difference.spec.ts`.
+**Status:** Implemented; the takeoff relation is the Load answer row, the zero-fuel relation stands below the chart, both from the unrounded kg values and the limit converted to kg for imperial profiles. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.limit-units.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.exact-limit.spec.ts`, `frontend/src/modules/mass-balance/utils/__tests__/mass-limit-difference.spec.ts`.
 
 ### REQ-MB-022: Mass-limit difference rounding
 
 The system shall never display a positive margin larger than, or an excess smaller than, the unrounded difference, and shall show a non-zero sub-0.1 kg difference as such.
 
-**Status:** Implemented; margins are floored and excesses ceiled against the unrounded difference, a positive margin below 0.1 kg shows as `<0.1`, an excess shows at least 0.1 kg. Tests: `frontend/src/modules/mass-balance/utils/__tests__/mass-limit-difference.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`.
+**Status:** Implemented; margins are floored and excesses ceiled against the unrounded difference, a positive margin below 0.1 kg shows as `<0.1`, an excess shows at least 0.1 kg. Tests: `frontend/src/modules/mass-balance/utils/__tests__/mass-limit-difference.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.exact-limit.spec.ts`.
 
 ### REQ-MB-023: Mass-limit scope statement
 

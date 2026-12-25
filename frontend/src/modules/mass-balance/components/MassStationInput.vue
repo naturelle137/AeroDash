@@ -602,4 +602,11 @@ function applyPassengerProfile(event: Event): void {
     box-sizing: border-box;
   }
 }
+
+@media (max-width: 600px) {
+  .mass-station-input { gap: 0.25rem; padding: 0.125rem 0; }
+  .mass-station-input__slider-row { padding: 0; }
+  .mass-station-input__header { align-items: center; }
+  .mass-station-input__header :deep(button) { margin-block: 0; }
+}
 </style>

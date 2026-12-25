@@ -1007,12 +1007,16 @@ const decisionBlocks = computed(() => {
 })
 const hasEstimatedLoad = computed(() => store.stations.some(s => s.estimated))
 const estimatedStationIndex = computed(() => store.stations.find(s => s.estimated)?.index)
+/** Only MZFM or a station limit is exceeded: the Load answer has no rows, so the results panel states the loading. */
+const loadAnswerWithheld = computed(() => !!store.lastResult?.success && store.lastResult.violations.length > 0
+  && decisionBlocks.value.find((block) => block.id === 'load')?.rows.find((row) => row.id === 'tom')?.state === 'missing')
 /**
  * Each step's answer is the Summary's own block; like the Summary it needs an aircraft. An
  * untouched step shows none: it would only repeat that every input is still missing.
  */
 const answerBlocks = computed(() => {
-  const blocks = store.aircraft ? decisionBlocks.value : []
+  // While another profile waits for confirmation, the previous aircraft's figures are not shown as an answer.
+  const blocks = store.aircraft && !pendingSelection.value ? decisionBlocks.value : []
   const answered = (block: (typeof blocks)[number]) => block.rows.some((row) => row.state !== 'missing')
   const started = (entered: boolean, list: typeof blocks) => (entered || list.some(answered) ? list : [])
   const { directTripFuel, consumption, trip, reserve } = fuelPlanning
@@ -1518,6 +1522,7 @@ const printSource = computed(() => {
     consumption: fuelPlanning.method.value === 'duration' ? fuelPlanning.consumption.value : '',
     trip: plan?.tripFuelKg ?? fuelPlanning.directTripFuelKg.value, reserve: plan?.reserveFuelKg ?? null,
     alternate, arrival: arrival?.ok ? arrival.remainingFuelKg : null,
+    unusable: available.ok ? available.excludedUnusableKg : null, endurance: plan?.enduranceMinutes ?? null,
   })
   const correctionNotes = step.presentation.value.corrected.flatMap(item => item.status === 'applied' ? [
     `${item.title}: ${item.notes.filter(note => /not applied|not credited|withheld|ESTIMATED|extrapolat|not validated by it|not conservative|pilot-entered|nicht angewendet|nicht angerechnet|zurückgehalten|GESCHÄTZT|extrapolier|nicht durch dieses bestätigt|nicht konservativ|vom Piloten eingegeben/i.test(note)).join(' ')} ${t('bp.safetyFactorLabel')} ${item.safetyFactor.split(' ')[0]}.`,
@@ -2233,12 +2238,13 @@ function onStartDemo(): void {
               :result="lastResult"
               :limits="categoryLimits"
               :can-export="viewModel.canExport"
-              :station-name="(i: number) => store.aircraft?.loadPoints[i]?.name ?? t('mb.station.default', { n: n(i + 1) })"
               :mass-unit="resultUnits.preferences.resultMass"
               :arm-unit="resultUnits.preferences.resultArm"
               @update:mass-unit="resultUnits.set('resultMass', $event)"
               @update:arm-unit="resultUnits.set('resultArm', $event)"
               :show-limit-difference="!pendingSelection && !viewModel.isLoading"
+              :answer-withheld="loadAnswerWithheld"
+              :arrival="fuelPlanning.tripArrivalPoint.value"
               :export-requires-confirmation="viewModel.exportRequiresConfirmation"
             />
             <AnnotationPanel v-if="store.aircraft && !store.isDemoActive" :aircraft-id="store.aircraft.id" fold :warnings="notifications.filter(n => n.severity !== 'INFO').map(n => `${n.id} · ${notificationText(n)}`)" />
@@ -3254,10 +3260,9 @@ function onStartDemo(): void {
     max-height: calc(100vh - 16rem);
   }
 
+  /* Not sticky: a sticky column this short is pushed up when a help note opens in it, so the next tap misses. */
   .mb-layout__results {
     flex: 1;
-    position: sticky;
-    top: calc(var(--nav-header-height) + var(--space-4));
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -3465,4 +3470,21 @@ function onStartDemo(): void {
 
 /* Reserve space after the final preparation content for the persistent action. */
 .fp-view { padding-bottom: calc(12rem + env(safe-area-inset-bottom, 0px)); }
+
+@media (max-width: 600px) {
+  /* The dismiss button stands beside the warning instead of on a row of its own. */
+  .state-banner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-3); padding-block: var(--space-2); margin-bottom: var(--space-2); }
+  .state-banner > .notification { grid-column: 1; }
+  .state-banner__dismiss { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; padding-inline: var(--space-2); font-size: var(--text-sm); }
+  .mb-layout { gap: var(--space-2); }
+  .input-actions { padding-top: var(--space-1); }
+  .mb-layout__column :deep(.answer-line) { margin-top: var(--space-1); padding-block: var(--space-1); }
+  .mb-layout__column :deep(.answer-line__title) { margin-bottom: 0; }
+  .mb-layout__column :deep(.decision-rows--compact) { gap: 0; }
+  .mb-layout__column :deep(.decision-rows--compact .decision-row) { padding-block: 1px; }
+  .mb-layout__results { gap: var(--space-1); }
+  .mb-layout__results :deep(.advanced-section) { padding-block: 0; }
+  #prep-card-mb, #prep-card-fuel { padding-block: var(--space-2); }
+  :is(#prep-card-mb, #prep-card-fuel) .prep-card__header { margin-bottom: var(--space-2); }
+}
 </style>

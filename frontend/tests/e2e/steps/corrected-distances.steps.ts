@@ -1,3 +1,4 @@
+import { answerValue } from '../../fixtures/answers'
 import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
@@ -73,8 +74,7 @@ When('the pilot loads {string} kg payload and {string} kg fuel and plans {string
 })
 
 Then('the estimated arrival mass is {string}', async ({ page }, mass: string) => {
-  const arrival = page.getByRole('region', { name: 'Estimated trip arrival', exact: true })
-  await expect(arrival.locator('dt', { hasText: 'Estimated arrival mass' }).locator('xpath=following-sibling::dd[1]')).toHaveText(mass)
+  await expect(answerValue(page, 'load', 'landing-mass')).toContainText(mass)
 })
 
 Then('the landing runway comparison is {string} with {string}', async ({ page }, verdict: string, distances: string) => {

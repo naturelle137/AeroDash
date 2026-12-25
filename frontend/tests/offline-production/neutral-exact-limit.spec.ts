@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { answerPart, answerValue } from '../fixtures/answers'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
 // Synthetic software vectors in kg (BEM 500 kg + payload + fuel, no unusable fuel); not aircraft data.
@@ -55,13 +56,13 @@ test('neutral within-limit state and raw exact-limit cross-check, cached offline
     await fuel.fill(f)
     await fuel.blur()
   }
-  const takeoff = page.getByTestId('takeoff-limit-difference')
+  const takeoff = answerPart(page, 'load', 'tom', 'difference')
   const zeroFuel = page.getByTestId('zero-fuel-limit-difference')
   const prompt = page.getByTestId('exact-limit-cross-check')
   const chart = page.getByRole('img', { name: /CG Envelope Chart/ })
   const card = page.getByRole('region', { name: 'Mass and Balance', exact: true })
   const banner = card.locator('.state-banner')
-  const takeoffValue = page.locator('.result-summary__value').first()
+  const takeoffValue = answerValue(page, 'load', 'tom')
   async function shot(name: string) {
     await page.locator('.mb-layout__results').scrollIntoViewIfNeeded()
     await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true })
@@ -77,7 +78,7 @@ test('neutral within-limit state and raw exact-limit cross-check, cached offline
   // Neutral calculated-inside state; 979 and 981 kg render identically (no 98 % band).
   await pick('D-EXAV')
   await load('390', '89')
-  await expect(takeoff).toHaveText('Below MTOM by 21.0 kg')
+  await expect(takeoff).toHaveText('21.0 kg to spare')
   await expect(chart).toHaveAttribute('aria-label', /inside entered envelope \(calculated state only\), TOM 979\.0 kg/)
   await expect(banner).toContainText('Mass & Balance within entered limits — verify against POH/AFM')
   await expectNotSuccessGreen(page, banner)
@@ -85,16 +86,16 @@ test('neutral within-limit state and raw exact-limit cross-check, cached offline
   const at979 = { value: await takeoffValue.getAttribute('class'), banner: await banner.getAttribute('class') }
   await shot('neutral-979')
   await load('390', '91')
-  await expect(takeoff).toHaveText('Below MTOM by 19.0 kg')
+  await expect(takeoff).toHaveText('19.0 kg to spare')
   expect({ value: await takeoffValue.getAttribute('class'), banner: await banner.getAttribute('class') }).toEqual(at979)
   await expect(page.getByText(/approaching/i)).toHaveCount(0)
   await expect(prompt).toHaveCount(0)
 
   // Rounded display equals the limit but the raw mass does not: no exact prompt.
   await load('399.96', '100') // TOM 999.96, ZFM 899.96
-  await expect(takeoff).toHaveText('Below MTOM by less than 0.1 kg')
+  await expect(takeoff).toHaveText('<0.1 kg to spare')
   await expect(zeroFuel).toHaveText('Below MZFM by less than 0.1 kg')
-  await expect(takeoffValue).toHaveText('1000.0')
+  await expect(takeoffValue).toHaveText('1,000.0 kg')
   await expect(prompt).toHaveCount(0)
 
   // Raw equality: MTOM only, then both limits in one prompt.
@@ -103,7 +104,7 @@ test('neutral within-limit state and raw exact-limit cross-check, cached offline
   await load('400', '100')
   await expect(prompt).toHaveCount(1)
   await expect(prompt).toHaveText(/^\s*Exactly at MTOM and MZFM: no arithmetic mass difference remains\./)
-  await expect(takeoff).toHaveText('Exactly at MTOM')
+  await expect(takeoff).toHaveText('at the limit')
   await expect(zeroFuel).toHaveText('Exactly at MZFM')
   await expect(banner).toContainText('within entered limits')
   await noOverflow(prompt)
@@ -111,10 +112,9 @@ test('neutral within-limit state and raw exact-limit cross-check, cached offline
 
   // Above MTOM: critical notices, shape and raw exceedance; MZFM still exact.
   await load('400', '100.04')
-  await expect(takeoff).toHaveText('Above MTOM by 0.1 kg')
+  await expect(takeoff).toContainText('exceeds by 0.1 kg')
   await expect(chart).toHaveAttribute('aria-label', /CRITICAL, TOM 1000\.1 kg/)
   await expect(page.locator('.notification--critical').first()).toBeVisible()
-  await expect(page.locator('.result-summary__sr-only')).toHaveText('above limit')
   await expect(prompt).toHaveText(/^\s*Exactly at MZFM: /)
   await shot('critical-above-mtom')
 
@@ -131,7 +131,7 @@ test('neutral within-limit state and raw exact-limit cross-check, cached offline
   await expect(prompt).toHaveCount(1)
   await page.locator('#category-select').selectOption('Utility')
   await expect(prompt).toHaveCount(0)
-  await expect(takeoff).toHaveText('Below MTOM by 100.0 kg')
+  await expect(takeoff).toHaveText('100.0 kg to spare')
   await expect(zeroFuel).toHaveText('Below MZFM by 50.0 kg')
   await page.locator('#category-select').selectOption('Normal')
   await expect(prompt).toHaveText(/^\s*Exactly at MTOM and MZFM: /)
@@ -161,9 +161,9 @@ test('neutral within-limit state and raw exact-limit cross-check, cached offline
   await expect(takeoff).toHaveCount(0)
   await shot('pending-acknowledgement')
   await page.getByRole('button', { name: 'Continue anyway', exact: true }).click()
-  await expect(takeoff).toHaveText('Below MTOM by 500.0 kg')
+  await expect(takeoff).toHaveText('500.0 kg to spare')
   await load('500', '0')
-  await expect(takeoff).toHaveText('Exactly at MTOM')
+  await expect(takeoff).toHaveText('at the limit')
   await expect(zeroFuel).toHaveCount(0)
   await expect(prompt).toHaveText(/^\s*Exactly at MTOM: /)
   await expect(prompt).not.toContainText('MZFM')

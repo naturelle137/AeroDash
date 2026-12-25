@@ -75,7 +75,7 @@ describe('decision view display text', () => {
   })
   it('shows the CG with the forward and aft limit at its mass', () => {
     expect(row(describe_(build()), 'load', 'cg-takeoff')).toMatchObject({
-      label: 'CG at takeoff, 900.0 kg', state: 'ok', value: '1.000 m', limit: 'fwd 0.934 m – aft 1.200 m',
+      label: 'CG at takeoff', state: 'ok', value: '1.000 m', limit: 'fwd 0.934 m – aft 1.200 m',
     })
   })
   it('states the burn path as a statement', () => {

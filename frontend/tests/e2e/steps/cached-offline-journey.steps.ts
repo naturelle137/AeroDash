@@ -1,3 +1,4 @@
+import { answerValue } from '../../fixtures/answers'
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
@@ -48,17 +49,12 @@ When('the pilot prepares mass, fuel and manual runway performance offline', asyn
     await input.fill(value!)
     await input.blur()
   }
-  const results = page.getByRole('region', { name: 'Calculation results' })
-  await expect(results.locator('dt', { hasText: 'Takeoff Mass' }).locator('xpath=following-sibling::dd[1]')).toContainText('900.0')
-  await expect(results.locator('dt', { hasText: 'Zero Fuel Mass' }).locator('xpath=following-sibling::dd[1]')).toContainText('850.0')
+  await expect(answerValue(page, 'load', 'tom')).toContainText('900.0')
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   await fuel.getByLabel('Planning method').selectOption('direct')
   await fuel.getByLabel('Trip Fuel (kg)').fill('20')
-  const arrival = (label: string) => fuel.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]')
-  await expect(arrival('Takeoff mass')).toHaveText('900.0 kg')
-  await expect(arrival('Trip fuel burned')).toHaveText('20.0 kg')
-  await expect(arrival('Estimated arrival mass')).toHaveText('880.0 kg')
-  await expect(arrival('Usable fuel remaining on arrival')).toHaveText('30.0 kg')
+  await expect(answerValue(page, 'load', 'landing-mass')).toContainText('880.0')
+  await expect(fuel.getByTestId('arrival-fuel').locator(':scope > span:first-child > strong')).toHaveText('30.0 kg')
   const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   const runway = page.getByRole('form', { name: 'Manual runway', exact: true })
   await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')

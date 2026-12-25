@@ -3,7 +3,7 @@ import { testPohAircraft } from '../fixtures/poh-aircraft'
 
 // Synthetic profile; no operational aircraft validation.
 for (const theme of ['light', 'dark'] as const) {
-  test(`result column and unit help opens by keyboard and fits the viewport (${theme})`, async ({ page }, info) => {
+  test(`result unit help opens by keyboard and fits the viewport (${theme})`, async ({ page }, info) => {
     await page.addInitScript((value) => localStorage.setItem('aerodash-theme', value), theme)
     await page.goto('/fleet')
     await page.getByTestId('disclaimer-gate-accept').click()
@@ -23,9 +23,9 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Continue anyway', exact: true }).click()
     await page.locator('.mass-station-input').getByLabel('Front Seats', { exact: true }).fill('80')
     const results = page.getByRole('region', { name: 'Calculation results' })
-    await expect(results.getByTestId('load-station-table')).toBeVisible()
+    await expect(results.getByTestId('result-mass-unit')).toBeVisible()
 
-    for (const name of ['Result mass unit: Result units info', 'Result arm unit: Result units info', 'Mass column info', 'Arm column info', 'Moment column info']) {
+    for (const name of ['Result mass unit: Result units info', 'Result arm unit: Result units info']) {
       const button = results.getByRole('button', { name, exact: true })
       await button.focus()
       await page.keyboard.press('Enter')
@@ -37,7 +37,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.keyboard.press('Escape')
       await expect(button).toHaveAttribute('aria-expanded', 'false')
     }
-    await results.getByRole('button', { name: 'Moment column info', exact: true }).click()
+    await results.getByRole('button', { name: 'Result arm unit: Result units info', exact: true }).click()
     await results.scrollIntoViewIfNeeded()
     await results.screenshot({ path: info.outputPath(`result-help-${theme}-${info.project.name}.png`) })
   })

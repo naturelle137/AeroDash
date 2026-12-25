@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { answerValue } from '../fixtures/answers'
 import { expect, test } from '@playwright/test'
 import { printBriefingPack } from './print-gate'
 import { openAdvancedSections } from '../fixtures/advanced-open'
@@ -242,7 +243,7 @@ test('complete current fuel in cached offline native print with synchronous stal
     if (planning === 'duration') {
       await rate.fill('10'); await trip.fill('120'); await reserve.fill('30')
     } else await direct.fill('20')
-    await expect(page.getByTestId('arrival-cg')).toHaveText('1.057 m')
+    await expect(answerValue(page, 'load', 'cg-landing')).toHaveText('1.057 m')
       await action.click()
     // BEM 500 kg·m + F(50) 150; burn 20 removes F(50) − F(30) = 90: 560 / 530.
     await expect(preview.getByTestId('decision-view-print')).toContainText('530.0 kg')
