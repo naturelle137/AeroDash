@@ -56,7 +56,7 @@ describe('M&B print presentation with real store calculation', () => {
   })
   it('retains fuel and condition warnings in the compact appendix', async () => {
     const input = source()
-    input.appendix = { fuel: [{ label: 'Arrival', value: '0 kg' }], fuelNote: '', fuelMethod: '', aircraftSource: '', correctionNotes: [], obstacleMethod: '', pressureBasis: '', aerodromes: [] }
+    input.appendix = { fuel: [{ label: 'Arrival', value: '0 kg' }], fuelNote: '', fuelMethod: '', aircraftSource: '', obstacleMethod: '', pressureBasis: '', aerodromes: [] }
     input.fuel = { inputKey: 'f', reason: null, method: 'direct', sequence: '', pathAssessment: '', cgReason: null, warnings: [], rows: [{ label: 'Fuel shortfall', value: '2 kg', warnings: ['Insufficient fuel for the entered trip plus reserve.'] }] }
     input.performance = presentPerformance({ inputKey: 'p', inputs: [{ label: 'QNH', value: '940 hPa', warnings: ['WARNING WARN-UI-001: QNH advisory'] }], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x') })
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
@@ -69,13 +69,67 @@ describe('M&B print presentation with real store calculation', () => {
   })
   it('carries the performance derivation in the appendix, which the Takeoff & landing step does not show', async () => {
     const input = source()
-    input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', correctionNotes: [], obstacleMethod: '', pressureBasis: '', aerodromes: [] }
+    input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', obstacleMethod: '', pressureBasis: '', aerodromes: [] }
     input.performance = { ...presentPerformance({ inputKey: 'p', inputs: [], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'No source.') }), conditions: { pressureAltitude: '1800 ft', temperature: '15 °C', densityAltitude: '2,100 ft' } }
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     const text = document.querySelector('.mb-print-sheet')!.textContent!
     expect(text.indexOf('Current Performance')).toBeGreaterThan(text.indexOf('Appendix'))
     expect(text).toContain('Calculation basis: 1800 ft · 15 °C · Density altitude 2,100 ft')
+    wrapper.unmount()
+  })
+  const unavailable = { status: 'unavailable' as const, reason: 'x' }
+  const assessment = (summaries: Record<string, 'source-identified' | 'no-source'>) => presentOperationalAssessment({ status: 'assessed', profile: {} as never,
+    corrections: (['takeoff', 'landing'] as const).flatMap(operation => (['wind', 'slope'] as const).map(correction => ({
+      correction, operation, inputGap: null, candidates: [], status: 'x', selected: null, summary: summaries[`${operation} ${correction}`] ?? 'source-identified',
+    }))) } as never, 'x')
+  const applied = (operation: 'takeoff' | 'landing', title: string) => ({ operation, title, status: 'applied' as const, source: 'Synthetic', partial: true, pilotEntered: false, withheld: null, finalM: { groundRoll: 120, distanceOver50ft: 220 },
+    rows: [], safetyFactor: '1.25 (basis)', safetyFactorWarning: null, notes: [`${title} roll note: headwind not credited.`],
+    comparison: { status: 'sufficient' as const, summary: `${title} within declared length.`, required: '220 m', availableLabel: 'TODA', available: '800 m', margin: '580 m', difference: '580 m', uncredited: ['headwind not credited to the ground roll', 'slope not credited'], explained: ['headwind not credited to the ground roll'] } })
+  const printed = async (summaries: Record<string, 'source-identified' | 'no-source'>) => {
+    const input = source()
+    input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', obstacleMethod: 'Synthetic obstacle method.', pressureBasis: '', aerodromes: [] }
+    input.performance = { ...presentPerformance({ inputKey: 'p', inputs: [], aircraft: null, takeoff: unavailable, landing: unavailable, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: unavailable,
+      operational: assessment(summaries), corrected: [applied('takeoff', 'Takeoff'), applied('landing', 'Landing')], obstacleActive: true,
+      notifications: [{ id: 'WARN-PF-001', severity: 'WARNING', message: 'Synthetic advisory.', context: 'x', persistent: true, dismissible: false }] }),
+    scope: ['Synthetic scope.', 'Synthetic obstacle method.'] }
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const text = document.querySelector('.mb-print-sheet')!.textContent!
+    wrapper.unmount()
+    return text
+  }
+  const times = (text: string, part: string) => text.split(part).length - 1
+  it('claims nothing unavailable when both operations are corrected, and states each note once', async () => {
+    const text = await printed({})
+    expect(text).not.toContain('Operational assessment unavailable')
+    expect(text).not.toContain('once its inputs are entered')
+    expect(text).not.toContain('Corrections without')
+    expect(times(text, 'Synthetic obstacle method.')).toBe(1)
+    expect(times(text, 'Synthetic scope.')).toBe(1)
+    expect(times(text, 'Synthetic advisory.')).toBe(1)
+    expect(times(text, 'Takeoff roll note')).toBe(1)
+    expect(times(text, 'headwind not credited to the ground roll')).toBe(0)
+    expect(times(text, 'slope not credited')).toBe(2)
+  })
+  it('names the operation and correction that have no source', async () => {
+    const text = await printed({ 'landing slope': 'no-source' })
+    expect(text).toContain('Corrections without an accepted source')
+    expect(text).toContain('Landing: Runway slope — No source available.')
+    expect(text).not.toContain('Takeoff: ')
+    expect(text).not.toContain('Operational assessment unavailable')
+  })
+  it('leaves the pressure altitude out of the calculation basis when the aerodrome section states it', async () => {
+    const input = source()
+    const derived = '1800 ft, derived from synthetic inputs'
+    input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', obstacleMethod: '', pressureBasis: '', aerodromes: [{ title: 'Departure', source: 's', rows: [{ id: 'pressureAltitude', label: 'Pressure altitude', value: derived }] }] }
+    input.performance = { ...presentPerformance({ inputKey: 'p', inputs: [], aircraft: null, takeoff: unavailable, landing: unavailable, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: unavailable, operational: presentOperationalAssessment(null, 'x') }),
+      conditions: { pressureAltitude: derived, temperature: '15 °C', densityAltitude: '2,100 ft' } }
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const text = document.querySelector('.mb-print-sheet')!.textContent!
+    expect(text.split(derived).length - 1).toBe(1)
+    expect(text).toContain('Calculation basis: 15 °C · Density altitude 2,100 ft')
     wrapper.unmount()
   })
   it('prints no status line and never a Go verdict (REQ-DOC-038)', async () => {
@@ -881,7 +935,7 @@ describe('M&B print presentation with real store calculation', () => {
       const input = source()
       input.profile!.status = 'verified'
       input.profile!.verification = { verifiedOn: '2026-01-01', verifiedBy: 'T', pohRevision: 'Test', sourceWeighingDate: '2026-01-01' }
-      input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', correctionNotes: [], obstacleMethod: '', pressureBasis: '', aerodromes: [{
+      input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', obstacleMethod: '', pressureBasis: '', aerodromes: [{
         title: 'Destination: TEST runway 09', source: 'pilot', unverified: true, unverifiedWeather: ['wind'],
         rows: [{ id: 'runway', label: 'TORA / TODA / LDA', value: '800 m / 900 m / 700 m' }, { id: 'wind', label: 'Wind', value: '90° 6 kt' }],
       }] }

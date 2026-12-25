@@ -12,6 +12,7 @@ import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.sto
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { plainCopy, useDemoScratch } from '@/shared/composables/useDemoScratch'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
+import { localDecimal } from '@/modules/weather/weather-text'
 import { resolveScalar, resolveWind } from '@/core/logic/weather-inputs'
 import { correctionWindComponents, runwayWindReferences, type WindComponentInput } from '@/core/logic/wind-components'
 import { usePressureAltitudeInput } from './pressure-altitude-input'
@@ -181,7 +182,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   // A saved slope counts as entered, 0 % included; a typed value overrides it.
   const declaredSlopeOf = (operation: Operation, record = legRecord(operation)) => {
     const slope = record?.runway.slope
-    return slope ? { text: `${slope.direction === 'down' && slope.percent > 0 ? '-' : ''}${slope.percent}`, label: slope.percent === 0 ? '0 % (level)' : `${slope.percent} % ${slope.direction}` } : null
+    return slope ? { text: `${slope.direction === 'down' && slope.percent > 0 ? '-' : ''}${slope.percent}`, label: slope.percent === 0 ? translate('perf.step.slopeLevel') : `${localDecimal(slope.percent)} % ${translate(slope.direction === 'up' ? 'bp.ap.up' : 'bp.ap.down')}` } : null
   }
   const declaredSlopes = computed(() => ({ takeoff: declaredSlopeOf('takeoff'), landing: declaredSlopeOf('landing') }))
   const declaredSlope = computed(() => declaredSlopes.value.takeoff ?? declaredSlopes.value.landing)
@@ -506,7 +507,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
           const unverified = (value: string) => `${value} (${translate('perf.in.unverified')})`
           return [
             { label: translate('perf.in.headwind', { op }), value: windDescription(operation) },
-            { label: translate('perf.in.slope', { op }), value: `${effectiveSlope(operation) || notEntered()} %${!c.slope.trim() && declaredSlopes.value[operation] ? ` ${translate('perf.in.slopeDeclared')}` : c.slope.trim() ? ` ${translate('perf.in.slopeOverride')}` : ''}` },
+            { label: translate('perf.in.slope', { op }), value: `${localDecimal(effectiveSlope(operation)) || notEntered()} %${!c.slope.trim() && declaredSlopes.value[operation] ? ` ${translate('perf.in.slopeDeclared')}` : c.slope.trim() ? ` ${translate('perf.in.slopeOverride')}` : ''}` },
             { label: translate('perf.in.surfaceFactor', { op }), value: c.surfaceFactor ? unverified(`${c.surfaceFactor} · ${c.surfaceSource || translate('perf.in.noSourceSection')}`) : notEntered() },
             { label: translate('perf.in.surfaceAddend', { op }), value: c.surfaceAddend ? unverified(`${c.surfaceAddend} m · ${c.surfaceSource || translate('perf.in.noSourceSection')}`) : notEntered() },
             { label: translate('perf.in.slopeFactor', { op }), value: c.slopeFactor ? unverified(`${c.slopeFactor} · ${c.slopeSource || translate('perf.in.noSource')}`) : notEntered() },

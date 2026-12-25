@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, reactive } from 'vue'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { useLocale } from '@/shared/i18n/locale'
 import { testPohAircraft } from '../../../../tests/fixtures/poh-aircraft'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { usePerformanceStep, type PerformanceStepContext } from '../composables/performance-step'
@@ -40,6 +41,26 @@ function takeoff(step: ReturnType<typeof setup>) {
   return out
 }
 const run = (fn: () => void) => { const e = effectScope(); e.run(fn); e.stop() }
+
+describe('German decimal comma in correction notes and slope', () => {
+  afterEach(() => { useLocale().setLocale('en') })
+  it('writes the entered wind in an applied rule with a decimal comma', () => run(() => {
+    useLocale().setLocale('de')
+    const step = setup()
+    Object.assign(step.corrections.takeoff, { headwind: '10.8', slope: '0' })
+    const notes = takeoff(step).notes.join(' ')
+    expect(notes).toContain('Gegenwind 10,8 kt')
+    expect(notes).not.toContain('10.8')
+  }))
+  it('writes a declared slope with a decimal comma and in German', () => run(() => {
+    useLocale().setLocale('de')
+    const step = setup()
+    const runway = useManualRunwayStore()
+    Object.assign(runway.draft, { slope: '1.5', slopeDirection: 'up' })
+    runway.save()
+    expect(step.declaredSlopes.value.takeoff?.label).toBe('1,5 % aufwärts')
+  }))
+})
 
 describe('corrected distances from the verified profile corrections', () => {
   it('applies the profile corrections with citations and no per-flight factor', () => {

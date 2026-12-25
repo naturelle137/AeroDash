@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import MassBalanceView from '../MassBalanceView.vue'
 import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
 import type { BriefingAppendix } from '@/modules/export/briefing-appendix'
+import type { MbPrintSource } from '@/modules/export/mb-print'
+import { useLocale } from '@/shared/i18n/locale'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -92,5 +94,25 @@ describe('Briefing appendix inputs per aerodrome', () => {
     })
     for (const icao of ['HOME', 'DEST', 'ALTN']) expect(view.rows(icao).wind).toEqual(['270° true, 5 kt'])
     view.unmount()
+  })
+})
+
+describe('Flight Prep condition notes in German', () => {
+  afterEach(() => { useLocale().setLocale('en') })
+  it('keeps the decimal comma of a temperature that is already written in German', async () => {
+    useLocale().setLocale('de')
+    setup()
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: MassBalanceView }, { path: '/fleet', name: 'fleet', component: { template: '<div />' } }] })
+    const wrapper = mount(MassBalanceView, { global: { plugins: [router] } })
+    await flushPromises()
+    for (const store of [useWeatherInputsStore(), useDestinationWeatherStore(), useAlternateWeatherStore()]) {
+      enter(store, 'true')
+      store.temperature = '12.5'
+    }
+    await flushPromises()
+    const text = JSON.stringify((wrapper.findComponent(MbPrintPreview).props('source') as MbPrintSource).decision)
+    expect(text).toContain('12,5 °C')
+    expect(text).not.toContain('12.5')
+    wrapper.unmount()
   })
 })

@@ -59,6 +59,7 @@ import CGEnvelopeChart from '@/modules/mass-balance/components/CGEnvelopeChart.v
 import MbPrintPreview from '@/modules/export/MbPrintPreview.vue'
 import { aerodromeAppendix, fuelAppendix } from '@/modules/export/briefing-appendix'
 import { obstacleMethod } from '@/modules/performance/services/obstacle-constraint'
+import { localDecimal } from '@/modules/weather/weather-text'
 import { decisionView } from '@/core/logic/decision-view'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { formatNumberUp } from '@/modules/performance/services/performance-presentation'
@@ -869,7 +870,7 @@ function legNote(place: string | null, headwindKt: number | null, temperature: s
     surface = `${t(type === 'paved' ? 'mb.decision.surfacePaved' : type === 'grass' ? 'mb.decision.surfaceGrass' : 'mb.decision.surfaceOther')}, ${
       short ? t(short) : locale.value === 'de' ? t(`apt.cond.${condition}` as MessageKey) : condition}`
   }
-  return [place, wind, temperature ? localizeNumberText(temperature.replace(/[.,]0(?= )/, '')) : null, surface].filter(Boolean).join(' · ')
+  return [place, wind, temperature ? localDecimal(temperature.replace(/[.,]0(?= )/, '')) : null, surface].filter(Boolean).join(' · ')
 }
 
 const decisionBlocks = computed(() => {
@@ -1575,12 +1576,9 @@ const printSource = computed(() => {
     alternate, arrival: arrival?.ok ? arrival.remainingFuelKg : null,
     unusable: available.ok ? available.excludedUnusableKg : null, endurance: plan?.enduranceMinutes ?? null,
   })
-  const correctionNotes = step.presentation.value.corrected.flatMap(item => item.status === 'applied' ? [
-    `${item.title}: ${item.notes.filter(note => /not applied|not credited|withheld|ESTIMATED|extrapolat|not validated by it|not conservative|pilot-entered|nicht angewendet|nicht angerechnet|zurückgehalten|GESCHÄTZT|extrapolier|nicht durch dieses bestätigt|nicht konservativ|vom Piloten eingegeben/i.test(note)).join(' ')} ${t('bp.safetyFactorLabel')} ${item.safetyFactor.split(' ')[0]}.`,
-  ] : [])
-  const appendix = { aerodromes, fuel: fuelDetail.rows, fuelNote: fuelDetail.note, correctionNotes,
+  const appendix = { aerodromes, fuel: fuelDetail.rows, fuelNote: fuelDetail.note,
     obstacleMethod: [flightPlan.departure, flightPlan.destination, flightPlan.alternate].some(record => record?.runway.obstacles?.length) ? obstacleMethod() : '',
-    pressureBasis: step.pa.effectiveMethod.value === 'direct' ? t('bp.pressureUsed', { value: step.pa.direct.value || t('bp.notEntered'), unit: step.pa.directUnit.value }) : '',
+    pressureBasis: step.pa.effectiveMethod.value === 'direct' ? t('bp.pressureUsed', { value: localDecimal(step.pa.direct.value) || t('bp.notEntered'), unit: step.pa.directUnit.value }) : '',
     fuelMethod: fuelPlanning.method.value === 'duration' ? t('bp.fuel.methodDuration') : fuelPlanning.method.value === 'direct' ? t('bp.fuel.methodDirect') : t('bp.fuel.methodNone'),
     aircraftSource: [store.aircraft?.registration ?? t('bp.aircraftProfile'), ...new Set(step.presentation.value.corrected.filter(item => item.status === 'applied').map(item => item.source))].join(' · ') }
   return { ...mbSource.value, appendix, decision: decisionBlocks.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,

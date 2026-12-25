@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { useLocale } from '@/shared/i18n/locale'
 import { decisionView, type DecisionViewInput } from '@/core/logic/decision-view'
 import { describeDecisionBlocks, type DecisionUnits } from './decision-view-format'
 
@@ -50,6 +51,32 @@ describe('decision view fuel with an alternate', () => {
   it('marks the displayed sum approximate when separately rounded addends do not add to the total', () => {
     const input: DecisionViewInput = { ...withAlternate(10), fuel: { usable: ok({ usableKg: 10 }), required: ok({ requiredKg: 0.04, reserveMinutes: 1, tripKg: 0.02, reserveKg: 0.02 }), alternate: ok({ alternateKg: 0.02, minutes: 1 }) } }
     expect(row(describe_(input), 'fuel', 'fuel')).toMatchObject({ limit: 'trip 0.1 kg + alternate 0.1 kg + reserve 0.1 kg ≈ 0.1 kg' })
+  })
+})
+
+describe('decision view fuel row in both languages', () => {
+  afterEach(() => { useLocale().setLocale('en') })
+  const flight = (usableKg: number): DecisionViewInput => ({
+    ...build(),
+    fuel: { usable: ok({ usableKg }), required: ok({ requiredKg: 50.4, reserveMinutes: 30, tripKg: 28.8, reserveKg: 21.6 }), alternate: ok({ alternateKg: 7.2, minutes: 20 }) },
+  })
+  const litres: DecisionUnits['fuel'] = { unit: 'L', densityKgPerL: 0.72 }
+  const gallons: DecisionUnits['fuel'] = { unit: 'USG', densityKgPerL: 0.72 }
+  it.each([
+    ['en', litres, '129.0 L', 'trip 40.0 L + alternate 10.0 L + reserve 30.0 L = 80.0 L', '49.0 L spare'],
+    ['de', litres, '129,0 L', 'Strecke 40,0 L + Ausweichflugplatz 10,0 L + Reserve 30,0 L = 80,0 L', '49,0 L übrig'],
+    ['en', gallons, '34.0 US gal', 'trip 10.6 US gal + alternate 2.7 US gal + reserve 8.0 US gal ≈ 21.2 US gal', '12.9 US gal spare'],
+    ['de', gallons, '34,0 US gal', 'Strecke 10,6 US gal + Ausweichflugplatz 2,7 US gal + Reserve 8,0 US gal ≈ 21,2 US gal', '12,9 US gal übrig'],
+    ['en', { unit: 'kg' } as const, '92.8 kg', 'trip 28.8 kg + alternate 7.2 kg + reserve 21.6 kg = 57.6 kg', '35.2 kg spare'],
+    ['de', { unit: 'kg' } as const, '92,8 kg', 'Strecke 28,8 kg + Ausweichflugplatz 7,2 kg + Reserve 21,6 kg = 57,6 kg', '35,2 kg übrig'],
+  ] as const)('writes %s fuel numbers in its own style', (locale, fuel, value, limit, difference) => {
+    useLocale().setLocale(locale)
+    expect(row(describe_(flight(92.88), { ...units, fuel }), 'fuel', 'fuel')).toMatchObject({ value, limit, difference })
+  })
+  it('adds up German addends above a thousand kilograms without reading the separators as decimals', () => {
+    useLocale().setLocale('de')
+    const input: DecisionViewInput = { ...build(), fuel: { usable: ok({ usableKg: 2000 }), required: ok({ requiredKg: 1000.4, reserveMinutes: 30, tripKg: 1000.2, reserveKg: 0.2 }), alternate: ok({ alternateKg: 0.1, minutes: 1 }) } }
+    expect(row(describe_(input), 'fuel', 'fuel')).toMatchObject({ limit: 'Strecke 1.000,2 kg + Ausweichflugplatz 0,1 kg + Reserve 0,2 kg = 1.000,5 kg' })
   })
 })
 

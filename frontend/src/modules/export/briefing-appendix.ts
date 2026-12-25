@@ -15,7 +15,7 @@ export type AppendixRow = { id?: string; label: string; value: string }
 export type AerodromeAppendix = { title: string; rows: AppendixRow[]; source: string; unverified?: boolean; unverifiedWeather?: string[] }
 /** Rows of the declared runway that print as unverified until the runway is verified. */
 export const RUNWAY_ROW_IDS = ['runway', 'elevation', 'surface', 'slope', 'obstacles'] as const
-export type BriefingAppendix = { aerodromes: AerodromeAppendix[]; fuel: AppendixRow[]; fuelNote: string; fuelMethod: string; aircraftSource: string; correctionNotes: string[]; obstacleMethod: string; pressureBasis: string }
+export type BriefingAppendix = { aerodromes: AerodromeAppendix[]; fuel: AppendixRow[]; fuelNote: string; fuelMethod: string; aircraftSource: string; obstacleMethod: string; pressureBasis: string }
 type Weather = { temperature: string; temperatureUnit: string; qnh: { qnh: string; qnhUnit: string }; wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string }; windReference: string; source?: string; verified?: { temperature?: boolean; qnh?: boolean; windDirection?: boolean; windSpeed?: boolean; gustSpeed?: boolean } }
 
 const ROLE_KEYS: Readonly<Record<string, MessageKey>> = { Departure: 'bp.role.departure', Destination: 'bp.role.destination', Alternate: 'bp.role.alternate' }
@@ -38,7 +38,7 @@ export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weat
     : notEntered
   const rows: AppendixRow[] = [
     { id: 'runway', label: t('bp.ap.row.runway'), value: `${quantity(r.tora)} / ${quantity(r.toda)} / ${quantity(r.lda)}` },
-    { id: 'elevation', label: t('bp.ap.row.elevation'), value: `${quantity(r.fieldElevation)} / ${r.heading === undefined ? notEntered : `${r.heading}°`}` },
+    { id: 'elevation', label: t('bp.ap.row.elevation'), value: `${quantity(r.fieldElevation)} / ${r.heading === undefined ? notEntered : `${num(r.heading)}°`}` },
     { id: 'surface', label: t('bp.ap.row.surface'), value: surfaceText },
     { id: 'slope', label: t('bp.ap.row.slope'), value: r.slope ? `${num(r.slope.percent)} % ${t(r.slope.direction === 'up' ? 'bp.ap.up' : 'bp.ap.down')}` : notEntered },
     { id: 'obstacles', label: t('bp.ap.row.obstacles'), value: r.obstacles?.length ? r.obstacles.map(o => describeRunwayObstacle(o, obstacleDistanceBasis(r))).join('; ') : t('bp.ap.noObstacles') },
