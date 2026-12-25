@@ -27,7 +27,7 @@ describe('WeatherPanel', () => {
     expect(useWeatherInputsStore().currentMetarWind?.wind.speed).toBe('4')
     expect(useWeatherInputsStore().currentMetar?.station).toBe('EDDF')
     expect(useWeatherInputsStore().metarReport).toEqual({ raw: 'EDDF 211620Z AUTO 17004KT CAVOK', station: 'EDDF', time: '2026-11-21T16:20:00.000Z' })
-    expect(view.text()).toContain('2026-11-21T16:20:00.000Z')
+    expect(view.text()).toContain('2026-11-21 16:20 UTC')
     expect(view.text()).toContain('wxdecoder.com')
     expect((input.element as HTMLInputElement).value).toBe('EDDF')
     vi.advanceTimersByTime(20 * 60 * 1000 + 1)
@@ -90,7 +90,7 @@ describe('WeatherPanel', () => {
     await view.get('form').trigger('submit')
     await flushPromises()
     await view.findAll('button').find(button => button.text().includes('Replace wind: METAR'))!.trigger('click')
-    expect(view.text()).toContain('wind source: METAR EDDF via wxdecoder.com, observed 2026-11-21T16:20:00.000Z (retrieved)')
+    expect(view.text()).toContain('wind source: METAR EDDF via wxdecoder.com, observed 2026-11-21 16:20 UTC (retrieved)')
     await view.get('#weather-wind-speed').setValue('5')
     expect(view.text()).toContain('wind source:')
     expect(view.text()).toContain('wind direction is true')
@@ -195,8 +195,8 @@ describe('WeatherPanel forecast with observation fallback', () => {
 
   it('prefers the applicable TAF wind and labels METAR values for the remaining parameters as observations', async () => {
     const view = await load({ taf, metar })
-    expect(view.text()).toContain('TAF EDDF wind · issued 2026-11-21T11:00:00.000Z')
-    expect(view.text()).toContain('valid 2026-11-21T12:00:00.000Z to 2026-11-22T18:00:00.000Z')
+    expect(view.text()).toContain('TAF EDDF wind · issued 2026-11-21 11:00 UTC')
+    expect(view.text()).toContain('valid 2026-11-21 12:00 UTC to 2026-11-22 18:00 UTC')
     expect(button(view, 'Replace wind: METAR')).toBeUndefined()
     expect(view.text()).toContain('No forecast for temperature, qnh: METAR observation only.')
     expect(view.text()).toContain('An eligible forecast wind for the selected station and flight time can be copied to Flight Prep only when you choose to replace it.')
@@ -260,7 +260,7 @@ describe('WeatherPanel forecast with observation fallback', () => {
     expect(button(view, 'Replace wind: TAF')).toBeUndefined()
     expect(button(view, 'Replace wind: METAR')).toBeDefined()
     expect(view.text()).toContain('No forecast for wind, temperature, qnh: METAR observation only.')
-    expect(view.text()).toContain('METAR EDDF via wxdecoder.com · Observed: 2026-11-21T16:20:00.000Z UTC (40 min ago)')
+    expect(view.text()).toContain('METAR EDDF via wxdecoder.com · Observed: 2026-11-21 16:20 UTC (40 min ago)')
     view.unmount()
   })
 

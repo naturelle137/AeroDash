@@ -36,7 +36,7 @@ import {
   type Aerodrome,
 } from '@/core/logic/aerodrome-library'
 import { clearManualRunway, loadManualRunway, saveManualRunway, verifyManualRunway } from '../services/manual-runway.repository'
-import { loadAerodromes, loadRecentAirports, removeRecentAirport, saveRecentAirport } from '../services/recent-airports.repository'
+import { loadAerodromes, loadRecentAirports, markAerodromeUsed, removeRecentAirport, saveRecentAirport } from '../services/recent-airports.repository'
 import { numericInputCode } from '@/core/logic/input-validation-code'
 import { useValidationNotification } from '@/shared/composables/useValidationNotification'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -316,7 +316,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
         return false
       }
       const history = storeInLibrary(createManualRunwayRecord(result.runway, now))
-      if (!history) { recentError.value = true; notice.value = 'The saved runway could not be updated.'; return false }
+      if (!history) { recentError.value = true; notice.value = 'The saved runway could not be updated. Browser storage may be full; saved aerodromes are unchanged.'; return false }
       recent.value = history
       editingLibrary.value = null
       fill(saved.value ? draftFromManualRunway(saved.value.runway) : { ...EMPTY_MANUAL_RUNWAY_DRAFT, obstacles: [] })
@@ -339,7 +339,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     const history = storeInLibrary(written.record!)
     if (history) recent.value = history
     recentError.value = history === null
-    notice.value = history ? 'Manual runway inputs saved on this device.' : 'Manual runway inputs saved, but recent airports could not be saved.'
+    notice.value = history ? 'Manual runway inputs saved on this device.' : 'Manual runway inputs saved, but the aerodrome library could not be saved. Browser storage may be full; saved aerodromes are unchanged.'
     return true
   }
 
@@ -378,7 +378,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     if (!enteringLeg.value || massBalance.isDemoActive || result.status !== 'valid') return null
     const record = createManualRunwayRecord(result.runway, now)
     const history = storeInLibrary(record)
-    if (!history) { recentError.value = true; notice.value = 'The runway could not be saved to the library.'; return null }
+    if (!history) { recentError.value = true; notice.value = 'The runway could not be saved to the library. Browser storage may be full; saved aerodromes are unchanged.'; return null }
     recent.value = history
     recentError.value = false
     restoreDeparture()
@@ -421,7 +421,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     const surface = JSON.stringify(result.runway.surface) === JSON.stringify(origin.runway.surface) ? origin.weatherSurface : undefined
     const record = { ...createManualRunwayRecord(result.runway, now), ...(surface ? { weatherSurface: surface } : {}) }
     const history = storeInLibrary(record, origin.runway)
-    if (!history) { recentError.value = true; notice.value = 'The runway could not be saved to the library.'; return false }
+    if (!history) { recentError.value = true; notice.value = 'The runway could not be saved to the library. Browser storage may be full; saved aerodromes are unchanged.'; return false }
     recent.value = history
     recentError.value = false
     restoreDeparture()
@@ -470,7 +470,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     const existing = loadManualRunway()
     if (existing.status === 'error') {
       storageError.value = existing.message
-      notice.value = 'Recent runway was not selected; the saved entry was preserved.'
+      notice.value = 'Saved runway was not selected; the saved entry was preserved.'
       return
     }
     const written = saveManualRunway(record.runway, new Date(record.savedAt), record.weatherSurface)
@@ -486,7 +486,15 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     storageError.value = null
     showErrors.value = false
     fill(draftFromManualRunway(record.runway))
-    notice.value = history ? 'Saved manual runway selected. Verify its source and current conditions.' : 'Runway selected, but recent airports could not be saved. Verify its source and current conditions.'
+    notice.value = history ? 'Saved manual runway selected. Verify its source and current conditions.' : 'Runway selected, but the aerodrome library could not be saved. Verify its source and current conditions.'
+  }
+
+  /** A runway chosen for another leg counts as used, so the selects offer its aerodrome first. */
+  function markUsed(record: ManualRunwayRecord): void {
+    if (massBalance.isDemoActive) return
+    const history = markAerodromeUsed(record)
+    if (history) recent.value = history
+    recentError.value = history === null
   }
 
   function removeRecent(record: ManualRunwayRecord): void {
@@ -494,7 +502,7 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     const history = removeRecentAirport(record)
     if (history) recent.value = history
     recentError.value = history === null
-    notice.value = history ? 'Removed from recent airports. The current runway is unchanged.' : 'Could not remove the recent runway from browser storage.'
+    notice.value = history ? 'Removed from the aerodrome library. The current runway is unchanged.' : 'Could not remove the runway from browser storage.'
   }
 
   function revert(): void {
@@ -523,5 +531,5 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return true
   }
 
-  return { enteringLeg, startEntry, cancelEntry, oppositeOf, aerodromes, canAddOpposite, startOpposite, saveOpposite, saveEntry, draft, saved, recent, recentError, editingLibrary, editLibrary, cancelLibraryEdit, selectRecent, removeRecent, weatherSurface, updateWeather, updateForecast, chooseSurface, storageError, notice, showErrors, loaded, assessmentDate, today, automaticDate, selectAssessmentDate, useToday, validation, errors, obstacleErrors, addObstacle, appendObstacleAndSave, removeObstacle, current, hasUnsavedChanges, verifyError, verification, canVerify, verifyCurrent, isFieldVerified, canToggleFields, toggleField, load, save, revert, clear }
+  return { enteringLeg, startEntry, cancelEntry, oppositeOf, aerodromes, canAddOpposite, startOpposite, saveOpposite, saveEntry, draft, saved, recent, recentError, editingLibrary, editLibrary, cancelLibraryEdit, selectRecent, markUsed, removeRecent, weatherSurface, updateWeather, updateForecast, chooseSurface, storageError, notice, showErrors, loaded, assessmentDate, today, automaticDate, selectAssessmentDate, useToday, validation, errors, obstacleErrors, addObstacle, appendObstacleAndSave, removeObstacle, current, hasUnsavedChanges, verifyError, verification, canVerify, verifyCurrent, isFieldVerified, canToggleFields, toggleField, load, save, revert, clear }
 })

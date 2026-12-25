@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatWhen } from '@/shared/i18n/date-text'
 import { fetchWeatherJson } from '@/shared/utils/bounded-fetch'
 import { useConnectivityStore } from '@/modules/connectivity/connectivity.store'
 
@@ -103,7 +104,7 @@ defineExpose({ check, loading })
       </form>
       <p role="status">{{ online ? msgText(message) : t('wx.taf.offline') }}</p>
       <div v-if="report">
-        <p>{{ t('wx.taf.line', { station: report.station, issued: report.issued, from: report.from, to: report.to }) }}</p>
+        <p>{{ t('wx.taf.line', { station: report.station, issued: formatWhen(report.issued), from: formatWhen(report.from), to: formatWhen(report.to) }) }}</p>
         <p v-if="now < report.start">{{ t('wx.taf.notStarted') }}</p>
         <p v-if="now >= report.end" role="alert">{{ t('wx.taf.expired') }}</p>
         <AdvancedSection :summary="t('wx.taf.raw')">

@@ -141,7 +141,7 @@ async function downloadPdf(): Promise<void> {
     const bytes = await renderBriefingPdf(sheet, t('bp.title'), t('bp.pdf.noChart'))
     // Inputs may change while the chart is rasterized; a stale snapshot must not be saved.
     if (key !== currentKey.value || !currentSnapshot.value) { invalidate(); return }
-    const stamp = snapshot.value.generated.replace(/\D/g, '').slice(0, 12)
+    const stamp = snapshot.value.generatedAt.replace(/\D/g, '').slice(0, 12)
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }))
     const link = document.createElement('a')
     link.href = url

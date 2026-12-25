@@ -74,12 +74,12 @@ export async function exportPersonalData() {
   if (Array.isArray(recent)) {
     // Former flat list: every readable entry is exported, each unreadable one is reported.
     for (const item of recent) {
-      const record = runway(item, 'Recent runway')
+      const record = runway(item, 'Library runway')
       if (record) recentRunways.push(record)
     }
   } else if (recent !== undefined) {
     const aerodromes = recoverAerodromes(JSON.stringify(recent))
-    if (aerodromes === null) omissions.push('Recent runways: unreadable store')
+    if (aerodromes === null) omissions.push('Aerodrome library: unreadable store')
     else recentRunways.push(...aerodromeRecords(aerodromes))
   }
   const storedNotes = read(STORAGE_KEY)

@@ -1,4 +1,5 @@
 import { keyed, notificationText } from '@/shared/i18n/notification-text'
+import { formatWhen } from '@/shared/i18n/date-text'
 import { translate as t } from '@/shared/i18n/translate'
 import { localizeNumberText as ln } from '@/shared/i18n/number-text'
 import { useLocale } from '@/shared/i18n/locale'
@@ -266,11 +267,11 @@ function loadingQuantity(quantity: number, station: AircraftContext['loadPoints'
 function weatherReports(reports: MbPrintSource['reports'], now: Date) {
   const { metar, taf } = reports ?? {}
   return [
-    ...(metar ? [{ type: 'METAR' as const, station: metar.station, time: t('bp.wx.observed', { time: metar.time }), raw: metar.raw,
+    ...(metar ? [{ type: 'METAR' as const, station: metar.station, time: t('bp.wx.observed', { time: formatWhen(metar.time) }), raw: metar.raw,
       stale: now.getTime() - Date.parse(metar.time) > 60 * 60 * 1000 }] : []),
-    ...(taf ? [{ type: 'TAF' as const, station: taf.station, time: t('bp.wx.issued', { issued: taf.issued, to: taf.to }), raw: taf.raw,
+    ...(taf ? [{ type: 'TAF' as const, station: taf.station, time: t('bp.wx.issued', { issued: formatWhen(taf.issued), to: formatWhen(taf.to) }), raw: taf.raw,
       stale: now.getTime() >= Date.parse(taf.to) }] : []),
-  ].map(report => ({ ...report, heading: `${report.type} ${report.station} · ${report.time} (UTC) · ${report.stale ? `${t('bp.stale')} · ` : ''}[UNVERIFIED]` }))
+  ].map(report => ({ ...report, heading: `${report.type} ${report.station} · ${report.time} · ${report.stale ? `${t('bp.stale')} · ` : ''}[UNVERIFIED]` }))
 }
 
 /** Presentation only: retain the store's results and notification text without recalculation. */
@@ -349,7 +350,8 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
       warnings: source.fuel.warnings.map(fuelWarning),
     } : null,
     fuelReason: source.fuel?.reason ?? (!source.fuel ? t('bp.fuel.planUnavailable') : null),
-    generated: `${now.toISOString()} (UTC)`,
+    generated: formatWhen(now.toISOString()),
+    generatedAt: now.toISOString(),
     locale: useLocale().locale.value,
     identity: `${aircraft.registration} — ${aircraft.manufacturer} ${aircraft.model}`,
     category: category.category,

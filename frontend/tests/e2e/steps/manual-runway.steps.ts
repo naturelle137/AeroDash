@@ -247,11 +247,11 @@ Then('no storage problem is reported', async ({ page }) => {
 
 When('the pilot selects recent airport {string}', async ({ page }, airport: string) => {
   page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('region', { name: 'Recently used airports' }).locator('.select-recent').filter({ hasText: new RegExp(airport) }).click()
+  await page.getByRole('region', { name: 'Aerodrome library' }).locator('.select-recent').filter({ hasText: new RegExp(airport) }).click()
 })
 
 Then('the recent airport {string} is first and its manual runway is restored', async ({ page }, airport: string) => {
-  await expect(page.getByRole('region', { name: 'Recently used airports' }).getByRole('button').first()).toContainText(airport)
+  await expect(page.getByRole('region', { name: 'Aerodrome library' }).getByRole('button').first()).toContainText(airport)
   await expect(summary(page)).toContainText(`${airport} — runway 09`)
   await expect(summary(page)).toContainText('User-entered, not airport-validated')
   await expect(summary(page)).toContainText('1000 m')
