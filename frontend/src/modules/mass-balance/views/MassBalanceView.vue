@@ -3492,4 +3492,22 @@ function onStartDemo(): void {
   #prep-card-mb, #prep-card-fuel { padding-block: var(--space-2); }
   :is(#prep-card-mb, #prep-card-fuel) .prep-card__header { margin-bottom: var(--space-2); }
 }
+
+/* Phones: the first screen of an unfinished preparation belongs to the first inputs. */
+@media (max-width: 767.98px) {
+  .fp-view { gap: var(--space-3); padding: var(--space-3); }
+  .fp-page-header { padding-bottom: 0; }
+  .fp-page-title { font-size: var(--text-lg); margin: 0; }
+  .fp-page-sub { display: none; }
+  .demo-start { flex-wrap: nowrap; gap: var(--space-2); margin: 0; }
+  .demo-start > :deep(button) { flex: 1 1 0; min-width: 0; margin: 0; padding: var(--space-1) var(--space-2); font-size: var(--text-sm); line-height: 1.2; }
+  .session-drop-banner { gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); line-height: 1.3; }
+  .session-drop-banner__message { flex-basis: 100%; }
+  .session-drop-banner__dismiss { margin: 0; }
+  .prep-card { padding: var(--space-3); }
+  .prep-card__header { margin-bottom: var(--space-2); }
+  /* The bar's chips and Summary take over; the links return on keyboard focus and stay in the accessibility tree. */
+  .prep-nav:not(:focus-within) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .prep-nav { margin: 0; }
+}
 </style>

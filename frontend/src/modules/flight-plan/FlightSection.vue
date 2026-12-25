@@ -94,9 +94,6 @@ const declared = (record: ManualRunwayRecord) => {
       <input id="flight-datetime" v-model="plan.dateTime" type="datetime-local" />
     </label>
     <label class="check"><input id="flight-local" v-model="plan.local" type="checkbox" /> {{ t('fpx.flight.local') }}</label>
-    <p v-if="!plan.library.length" class="hint" data-testid="flight-library-empty">
-      {{ t('fpx.flight.libraryEmpty') }}
-    </p>
     <div class="legs">
       <section v-for="item in legs" :key="item.leg" class="leg" :aria-label="item.title" :data-testid="`flight-leg-${item.leg}`">
         <h3>{{ item.title }}</h3>
@@ -108,6 +105,7 @@ const declared = (record: ManualRunwayRecord) => {
             </optgroup>
           </select>
         </label>
+        <p v-if="item.leg === 'departure' && !plan.library.length" class="hint" data-testid="flight-library-empty">{{ t('fpx.flight.libraryEmpty') }}</p>
         <button v-if="item.leg !== 'departure'" type="button" class="secondary" :data-testid="`flight-new-${item.leg}`" @click="newRunway(item.leg)">{{ t('fpx.flight.newRunway') }}</button>
         <p v-if="item.missing" role="alert">{{ t('fpx.flight.missing') }}</p>
         <label v-if="item.directions.length > 1" class="field">{{ t('fpx.flight.runwayInUse') }}
@@ -151,4 +149,8 @@ dd { margin: 0; overflow-wrap: anywhere; }
 /* The fold already frames the form; a second border and padding would squeeze it on narrow screens. */
 .runway-fold :deep(.manual-runway) { padding: 0; border: 0; }
 [role="alert"] { padding: .75rem; border-left: 4px solid var(--color-warning, #ba7b24); }
+@media (max-width: 767.98px) {
+  .flight-section, .legs { gap: .5rem; }
+  .leg { padding: .75rem; gap: .25rem; }
+}
 </style>

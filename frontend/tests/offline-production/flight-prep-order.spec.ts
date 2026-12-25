@@ -83,7 +83,9 @@ test('Flight Prep follows the pilot order and asks each value once per aerodrome
   const links = page.getByRole('navigation', { name: 'Flight Prep sections' }).getByRole('link')
   await expect(links).toHaveText(order)
   for (const [index, name] of order.entries()) {
-    await links.nth(index).click()
+    // Phones show the links only to the keyboard.
+    if (page.viewportSize()!.width < 768) await links.nth(index).press('Enter')
+    else await links.nth(index).click()
     await expect(page.locator('main .prep-card').nth(index)).toBeInViewport()
     expect(page.url()).toContain(`#${await links.nth(index).getAttribute('href').then((href) => href!.slice(1))}`)
     await expect(page.locator('main .prep-card__title').nth(index)).toHaveText(name)

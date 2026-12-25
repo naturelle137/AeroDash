@@ -97,6 +97,9 @@ Then('the workflow targets are measured as {string}', async ({ page, $testInfo }
       const own = control.getBoundingClientRect()
       if (!control.checkVisibility({ visibilityProperty: true }) || own.width === 0 || own.height === 0) continue
       if (control.matches(':disabled') || control.closest('[aria-disabled="true"]')) continue
+      // Visually hidden until keyboard focus (phone section links): no finger can reach it.
+      const clipped = control.closest('nav.prep-nav')
+      if (clipped && getComputedStyle(clipped).clip === 'rect(0px, 0px, 0px, 0px)') continue
       const element = control.getAttribute('type') === 'radio' ? control.parentElement! : control
       element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
       await settle()
