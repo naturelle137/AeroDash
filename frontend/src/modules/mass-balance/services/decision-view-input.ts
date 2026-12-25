@@ -15,9 +15,6 @@ const FUEL = 'prep-card-fuel'
 const PERFORMANCE = 'prep-card-performance'
 const AIRCRAFT = 'prep-card-aircraft'
 
-/** The withheld ground-roll label arrives in the chosen language; the link appends the core's English suffix. */
-const PROFILE_SUFFIX = / \((?:aircraft profile|Flugzeugprofil)\)$/
-
 const input = (label: string, anchor: string): MissingInput => ({ label, anchor })
 /** The aircraft editor's POH corrections, where a correction the profile lacks is entered. */
 const pohCorrectionsLink = (label: string, profileId: string | null | undefined): MissingInput => profileId
@@ -70,7 +67,7 @@ export interface RunwayContext {
   }
   /** The aerodrome whose stored magnetic variation a wind component needs; null when none is missing. */
   readonly missingVariation?: Record<Operation, { readonly aerodrome: string; readonly runway?: ManualRunwayRecord } | null>
-  /** Pressure altitude, temperature and surface of the departure and of the landing, when they differ. */
+  /** One-line condition notes of the departure and of the landing, when they differ. */
   readonly takeoffConditions?: string
   readonly landingConditions?: string
   readonly masses: Record<Operation, MassSource>
@@ -92,8 +89,6 @@ export interface LandingContext {
   readonly role: 'destination' | 'alternate'
   /** "EDDS 25". */
   readonly place: string
-  /** Wind component along the runway, negative for a tailwind; null while unknown. */
-  readonly headwindKt: number | null
   readonly ldaM: number | null
   /** Set when an alternate input is missing; the one input that would supply it. */
   readonly missing: MissingInput | null
@@ -101,7 +96,7 @@ export interface LandingContext {
   readonly massMissing: boolean
   readonly corrected: CorrectedOperationPresentation | null
   readonly caption: readonly string[]
-  /** Pressure altitude, temperature and surface of the alternate. */
+  /** One-line condition note: wind component, temperature and surface; the title names the runway. */
   readonly conditions?: string
 }
 
@@ -230,7 +225,7 @@ function distances(run: RunwayContext, operation: Operation, profileId: string |
   const roll: Distance = { status: 'ok', distanceM: item.finalM.groundRoll }
   const over50: Distance = { status: 'ok', distanceM: item.finalM.distanceOver50ft }
   const held = item.withheld
-  if (held?.rollOnly) return { roll: { status: 'missing', input: pohCorrectionsLink(held.label.replace(PROFILE_SUFFIX, ''), profileId) }, over50 }
+  if (held?.rollOnly) return { roll: { status: 'missing', input: pohCorrectionsLink(held.label.replace(/ \((?:aircraft profile|Flugzeugprofil)\)$/, ''), profileId) }, over50 }
   if (!held) return { roll, over50 }
   // The aircraft's POH corrections supply a correction; the pilot override fields are the only source without a profile.
   const link = profileId ? pohCorrectionsLink(held.label, profileId)
@@ -243,10 +238,6 @@ function distances(run: RunwayContext, operation: Operation, profileId: string |
   if (item.comparison.status === 'insufficient') return { roll, over50 }
   return { roll: { status: 'missing', input: link }, over50: { status: 'missing', input: link } }
 }
-
-/** Title part naming the wind component a landing group was calculated with. */
-export const windTitle = (headwindKt: number | null | undefined): string => headwindKt === null || headwindKt === undefined
-  ? '' : ` · ${headwindKt < 0 ? 'tailwind' : 'headwind'} ${Math.abs(headwindKt)} kt`
 
 /**
  * A landing correction that is withheld leaves a passing distance unknown. A distance that already
@@ -318,7 +309,7 @@ function landingInput(leg: LandingContext, ctx: DecisionContext, takeoff: Answer
     const held = item.withheld
     const { groundRoll, distanceOver50ft } = item.finalM
     if (held?.rollOnly) return {
-      roll: { status: 'missing', input: pohCorrectionsLink(held.label.replace(PROFILE_SUFFIX, ''), ctx.profileId) },
+      roll: { status: 'missing', input: pohCorrectionsLink(held.label.replace(/ \((?:aircraft profile|Flugzeugprofil)\)$/, ''), ctx.profileId) },
       over50: { status: 'ok', distanceM: distanceOver50ft },
     }
     if (held) {
@@ -331,7 +322,7 @@ function landingInput(leg: LandingContext, ctx: DecisionContext, takeoff: Answer
   const unavailable = { status: 'missing' as const, input: input('takeoff', PERFORMANCE) }
   return {
     id: leg.id,
-    title: `${leg.role === 'destination' ? 'Destination' : 'Alternate'} · landing: ${leg.place}${windTitle(leg.headwindKt)}`,
+    title: `${leg.role === 'destination' ? 'Destination' : 'Alternate'} · landing: ${leg.place}`,
     caption: leg.caption,
     ...(leg.conditions ? { landingConditions: leg.conditions } : {}),
     landingOnly: true,

@@ -492,7 +492,7 @@ The decision view shall pair the usable fuel on board with trip plus reserve and
 
 ### REQ-UI-081: Runway answers
 
-The decision view shall pair, for the saved runway, TOR with TORA, TOD with TODA (TORA without TODA), LD with LDA and LR with LDA, and name the runway, masses, pressure altitude, temperature, wind component, surface and safety factor.
+The decision view shall pair, for the saved runway, TOR with TORA, TOD with TODA (TORA without TODA), LD with LDA and LR with LDA, and name the runway, masses, temperature, wind component, surface and safety factor, and for a local flight the pressure altitude.
 
 **Status:** Implemented. Rows read missing until corrected distances exist for the aircraft. Tests: `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`.
 
@@ -595,3 +595,17 @@ Where the chosen language is German, the system shall name a surplus of mass, fu
 The Takeoff & landing section shall keep override and unit inputs in collapsed sections that open only while an override is typed, shall state the runway answer only through the answer line (REQ-UI-088), and shall show the derivation (table values, corrections, density altitude, method text) only in the Briefing Pack appendix.
 
 **Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/takeoff-landing-pairs.feature`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`.
+
+### REQ-UI-098: Cross-country answers on the first screen
+
+The decision view, the step answers and Briefing Pack page one shall state for each leg of a flight with a destination one condition note naming aerodrome and runway (or following the title that names them), wind component, temperature and surface.
+
+The Briefing Pack appendix shall be the only place that states how a destination or alternate pressure altitude was derived, and shall state it for each aerodrome.
+
+If the only missing answers are landing pairs that need a correction the aircraft profile lacks, then the Flight Preparation view shall open a restored flight on its answers.
+
+Where a destination or alternate runway block holds a failing pair, the decision view shall list it before the runway blocks without one.
+
+While the viewport is 390 px wide, the decision view shall keep each condition note on one line.
+
+**Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/opening-view.feature`.

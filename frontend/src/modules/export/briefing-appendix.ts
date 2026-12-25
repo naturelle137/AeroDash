@@ -23,7 +23,7 @@ const SURFACE_TYPE_KEYS = { paved: 'bp.ap.paved', grass: 'bp.ap.grass', unpaved:
 const num = (value: number) => formatNumber(value, { maximumFractionDigits: 20 })
 
 /** A snapshot of the runway and the exact operation inputs used by the decision calculation. */
-export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weather: Weather, operations: { label: string; wind: string; slope: string }[], dates?: { selected: string; device: string }): AerodromeAppendix {
+export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weather: Weather, operations: { label: string; wind: string; slope: string }[], dates?: { selected: string; device: string }, pressureAltitude?: string): AerodromeAppendix {
   const r = record.runway
   const notEntered = t('bp.notEntered')
   const quantity = (v: { value: number; unit: string } | undefined) => v ? `${num(v.value)} ${v.unit}` : notEntered
@@ -43,6 +43,8 @@ export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weat
     { id: 'slope', label: t('bp.ap.row.slope'), value: r.slope ? `${num(r.slope.percent)} % ${t(r.slope.direction === 'up' ? 'bp.ap.up' : 'bp.ap.down')}` : notEntered },
     { id: 'obstacles', label: t('bp.ap.row.obstacles'), value: r.obstacles?.length ? r.obstacles.map(o => describeRunwayObstacle(o, obstacleDistanceBasis(r))).join('; ') : t('bp.ap.noObstacles') },
     { id: 'tempQnh', label: t('bp.ap.row.tempQnh'), value: `${weather.temperature.trim() ? `${td(weather.temperature)} ${weather.temperatureUnit}` : notEntered} / ${weather.qnh.qnh.trim() ? `${td(weather.qnh.qnh)} ${weather.qnh.qnhUnit}` : notEntered}` },
+    // The full text: how the pressure altitude was derived appears only here.
+    ...(pressureAltitude ? [{ id: 'pressureAltitude', label: t('bp.ap.row.pressureAltitude'), value: pressureAltitude }] : []),
     { id: 'wind', label: t('bp.ap.row.wind'), value: windText },
     ...operations.flatMap(op => [
       { id: 'component', label: t('bp.ap.row.component', { op: op.label }), value: op.wind },
