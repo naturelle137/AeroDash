@@ -22,6 +22,8 @@ Feature: A landing pair for each runway direction of the destination and alterna
     And the decision view answers landing on "EDXB 23" with "tailwind 7 kt"
     And the landing distance on "EDXB 23" is longer than on "EDXB 05"
     And the decision view fits the viewport
+    And Takeoff and landing shows the same runway pairs as the Summary
+    And each further landing direction in Takeoff and landing names its own safety factor
     And the landing directions are captured as "directions-en-<width>"
     When the pilot opens the briefing pack
     Then the briefing pack answers landing on "EDXB 05" with "headwind 7 kt"
@@ -85,6 +87,8 @@ Feature: A landing pair for each runway direction of the destination and alterna
     Then the decision view shows "Alternate · landing: LOWI 08 · tailwind 4 kt"
     And the decision view shows "Alternate · landing: LOWI 26 · headwind 4 kt"
     And the decision view fits the viewport
+    And Takeoff and landing shows the same runway pairs as the Summary
+    And each further landing direction in Takeoff and landing names its own safety factor
     And the landing directions are captured as "alternate-<width>"
     When the pilot opens the briefing pack
     Then the briefing pack states the appendix for "Alternate: LOWI runway 08"

@@ -2,8 +2,9 @@ import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
 
+import { correctedView, onPerformancePage } from '../../fixtures/overrides'
 const { When, Then } = createBdd()
-const takeoff = (page: Page) => page.getByRole('region', { name: 'Takeoff corrected distances', exact: true })
+const takeoff = (page: Page) => correctedView(page, 'Takeoff')
 
 When('I import a synthetic POH profile for registration {string} without corrections', async ({ page }, registration: string) => {
   await page.goto('/fleet')
@@ -55,6 +56,7 @@ Then('the profile {string} is shown as Draft', async ({ page }, registration: st
 })
 
 Then('the corrected takeoff distances cite {string} from the verified profile', async ({ page, $testInfo }, reference: string) => {
+  await onPerformancePage(page)
   const region = takeoff(page)
   await expect(region).toContainText('Aircraft profile POH corrections')
   await expect(region).toContainText(reference)
@@ -67,6 +69,7 @@ Then('the corrected takeoff distances cite {string} from the verified profile', 
 })
 
 Then('the corrected takeoff distances do not use the profile corrections', async ({ page }) => {
+  await onPerformancePage(page)
   await expect(takeoff(page)).not.toContainText('Aircraft profile POH corrections')
 })
 

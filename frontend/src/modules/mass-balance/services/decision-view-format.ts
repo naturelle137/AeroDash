@@ -267,7 +267,7 @@ function captionSegment(segment: string): string {
   return segment.split(', ').map((note) => lookup(CAPTION_NOTES, note)).join(', ')
 }
 
-function captionLine(line: string): string {
+export function captionLine(line: string): string {
   const reserve = /^Reserve: (\d+(?:\.\d+)?) min$/.exec(line)
   if (reserve) return translate('mbp.decision.reserve', { minutes: localizeNumberText(reserve[1]!) })
   const alternate = /^Time to alternate: (\d+(?:\.\d+)?) min$/.exec(line)

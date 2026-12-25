@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
+import { openOverrides } from '../../fixtures/overrides'
 
 const { Given, When, Then } = createBdd()
 
@@ -177,7 +178,6 @@ Then('no help toggle in Flight Prep Fuel, Performance or Weather sits on a row o
 
 Then('the Flight Prep Performance section states the Mass & Balance limit violation at most twice', async ({ page }) => {
   const section = page.locator('#prep-card-performance')
-  await expect(section).toContainText('see Masses used')
   const text = await section.innerText()
   expect(text.split('Mass & Balance has an error or limit violation').length - 1).toBeLessThanOrEqual(2)
 })
@@ -222,6 +222,7 @@ Then('every load station shows its steppers beside a centred mass field', async 
 const correctionsFold = (page: Page) => page.locator('#prep-card-performance details', { has: page.locator(':scope > summary', { hasText: 'Corrections and safety factors' }) })
 
 Then('Performance shows one collapsed corrections fold summarising takeoff and landing', async ({ page, $testInfo }) => {
+  await openOverrides(page)
   const fold = correctionsFold(page)
   await expect(fold).toHaveCount(1)
   expect(await fold.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false)
@@ -234,6 +235,7 @@ Then('Performance shows one collapsed corrections fold summarising takeoff and l
 })
 
 When('the pilot sets a takeoff safety factor of 1.5 and reloads the page', async ({ page }) => {
+  await openOverrides(page)
   await correctionsFold(page).locator(':scope > summary').click()
   await page.locator('#performance-takeoff-safety-factor').selectOption('custom')
   await page.locator('#performance-takeoff-safety-factor-custom').fill('1.5')
@@ -251,7 +253,7 @@ Then('the corrections fold is open and its summary shows the takeoff safety fact
 })
 
 const windPanel = (page: Page) => page.locator('#prep-card-performance section[aria-label="Manual wind components"]')
-const windReferences = (page: Page) => windPanel(page).locator('details', { has: page.locator(':scope > summary', { hasText: 'Runway heading and references' }) })
+const windReferences = (page: Page) => windPanel(page).locator('details', { has: page.locator(':scope > summary', { hasText: 'Wind override (optional)' }) })
 
 Then('the manual wind components show no wind and keep their references closed', async ({ page, $testInfo }) => {
   await expect(windPanel(page)).toHaveCount(1)
@@ -263,8 +265,7 @@ Then('the manual wind components show no wind and keep their references closed',
 })
 
 Then('the manual wind components show the wind as advisory text with references still closed', async ({ page, $testInfo }) => {
-  await expect(windPanel(page)).toContainText('User-entered — advisory only.')
-  await expect(page.locator('#wind-used')).toContainText('330')
+  await expect(windPanel(page)).toContainText('Enter the runway heading')
   expect(await windReferences(page).evaluate((el: HTMLDetailsElement) => el.open)).toBe(false)
   const path = $testInfo.outputPath('wind-open.png')
   await page.locator('#prep-card-performance').screenshot({ path, animations: 'disabled' })

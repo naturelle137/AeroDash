@@ -83,7 +83,6 @@ test('PDF backs the decision view with each aerodrome and entered fuel unit', as
     await performance.locator(`#performance-${operation}-headwind`).fill('0')
     await performance.locator(`#performance-${operation}-slope`).fill('0')
   }
-  await expect(performance.locator('[data-corrected=landing]')).toContainText('LDA 700.0 m')
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   await expect(preview.getByRole('region', { name: 'Destination: SHRT runway 09' })).toContainText('700')

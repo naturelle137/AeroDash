@@ -34,7 +34,7 @@ The system shall display numerical values with decimal places `m=3, cm=1, mm=0, 
 
 When displaying a safety-critical mass, the system shall round upward.
 
-**Status:** Implemented, including trip, reserve, required and shortfall fuel and displayed takeoff and arrival mass in Fuel & Endurance, and the Performance masses used. Test: `frontend/src/core/logic/display-rounding.spec.ts`.
+**Status:** Implemented, including trip, reserve, required and shortfall fuel and displayed takeoff and arrival mass in Fuel & Endurance. Test: `frontend/src/core/logic/display-rounding.spec.ts`.
 
 ### REQ-UQ-005: Active Unit Display
 

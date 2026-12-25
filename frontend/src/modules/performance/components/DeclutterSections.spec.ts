@@ -12,7 +12,8 @@ const isOpen = (view: VueWrapper, summary: string) =>
 
 describe('wind references section', () => {
   const panel = () => mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
-  const NAME = 'Runway heading and references'
+  // The heading and reference fields share the one wind override fold in Flight Prep.
+  const NAME = 'Wind override'
 
   it('starts closed while heading and references are blank', () => {
     expect(isOpen(panel(), NAME)).toBe(false)
@@ -20,16 +21,25 @@ describe('wind references section', () => {
 
   it('opens when a heading is entered', async () => {
     const view = panel()
+    ;(view.get('details.advanced-section').element as HTMLDetailsElement).open = true
     await view.get('#wind-runway-heading').setValue('270')
     expect(isOpen(view, NAME)).toBe(true)
+    expect(view.get('details.advanced-section summary').text()).toContain('· active')
   })
 
-  it('opens when a reference is declared', async () => {
+  it('stays closed when the wind reference is stated in Conditions, which overrides nothing', async () => {
     const view = panel()
-    ;(view.get('details.advanced-section').element as HTMLDetailsElement).open = true
     useWeatherInputsStore().windReference = 'magnetic'
     await view.vm.$nextTick()
-    expect(view.get('details.advanced-section summary').text()).toContain('· active')
+    expect(isOpen(view, NAME)).toBe(false)
+    expect(view.get('details.advanced-section summary').text()).not.toContain('active')
+  })
+
+  it('marks a declared reference active on the standalone page, where it is entered', async () => {
+    const view = mount(ManualWindComponentPanel)
+    useWeatherInputsStore().windReference = 'magnetic'
+    await view.vm.$nextTick()
+    expect(view.findAll('details.advanced-section summary').map(s => s.text()).join('|')).toContain('· active')
   })
 })
 

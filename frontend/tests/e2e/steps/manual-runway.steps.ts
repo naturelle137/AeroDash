@@ -4,6 +4,7 @@ import { createBdd } from 'playwright-bdd'
 import { atRunwayForm } from './runway-page'
 import { submitRunwayInputs } from '../../runway-save'
 
+import { openOverrides } from '../../fixtures/overrides'
 const { Given, When, Then } = createBdd()
 const STORAGE_KEY = 'aerodash.performance.manual-runway.v1'
 const summary = (page: Page) => page.getByRole('region', { name: 'Saved manual runway', exact: true })
@@ -273,5 +274,6 @@ Then('the saved runway shows airport name {string}, ASDA {string} and slope {str
 })
 
 Then('the takeoff uses runway slope {string}', async ({ page }, value: string) => {
-  await expect(page.locator('[data-headwind-used~="takeoff"]').locator('..')).toContainText(`slope: ${value}`)
+  await openOverrides(page)
+  await expect(page.locator('#prep-card-performance')).toContainText(`Counted from the saved runway: ${value.replace('-', '')}`)
 })

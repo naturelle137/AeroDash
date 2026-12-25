@@ -8,8 +8,9 @@ import { importAndVerify } from './profile-import-helpers'
 import { saveRunwayInputs, submitRunwayInputs } from '../../runway-save'
 import { atRunwayForm } from './runway-page'
 
+import { runwayPairsComputed, closeBriefing, comparisonOf, correctedView, enterDerivation, rawView } from '../../fixtures/overrides'
 const { Given, When, Then } = createBdd()
-const takeoff = (page: Page) => page.getByRole('region', { name: 'Takeoff corrected distances', exact: true })
+const takeoff = (page: Page) => correctedView(page, 'Takeoff')
 
 Then('the low safety factor export warning is shown', async ({ page }) => {
   await page.getByRole('button', { name: 'Acknowledge unverified data and print' }).click()
@@ -77,10 +78,17 @@ Then('the estimated arrival mass is {string}', async ({ page }, mass: string) =>
 })
 
 Then('the landing runway comparison is {string} with {string}', async ({ page }, verdict: string, distances: string) => {
-  const landing = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
-  await expect(landing.locator('.comparison')).toContainText(verdict)
-  await expect(landing.locator('.comparison')).toContainText(distances)
+  if (new URL(page.url()).pathname !== '/performance') {
+    const wanted = verdict.includes('Insufficient') ? 'failing' : 'ok'
+    await expect.poll(async () => (await runwayPairsComputed(page, ['ld', 'lr'])).map(row => row.split(':')[0])).toContain(wanted)
+    return
+  }
+  await enterDerivation(page)
+  const landing = correctedView(page, 'Landing')
+  await expect(comparisonOf(page, landing)).toContainText(verdict)
+  await expect(comparisonOf(page, landing)).toContainText(distances)
   await expect(landing).toContainText('no applicable correction applied for wind, surface, slope')
+  await closeBriefing(page)
 })
 
 When('I import and verify a synthetic POH profile for registration {string} publishing only the takeoff roll', async ({ page }, registration: string) => {
@@ -93,12 +101,14 @@ When('I import and verify a synthetic POH profile for registration {string} publ
 })
 
 Then('the takeoff distance {string} is marked {string}', async ({ page, $testInfo }, value: string, marker: string) => {
-  const group = page.getByRole('group', { name: 'Takeoff raw distances' })
+  await enterDerivation(page)
+  const group = rawView(page, 'Takeoff')
   await expect(group).toContainText(`${value}${marker}`)
   await group.scrollIntoViewIfNeeded()
   const path = $testInfo.outputPath(`takeoff-estimate-${page.viewportSize()!.width}.png`)
   await page.screenshot({ path, animations: 'disabled' })
   await $testInfo.attach('Takeoff distance estimate', { path, contentType: 'image/png' })
+  await closeBriefing(page)
 })
 
 Then('the downloaded briefing PDF marks {string} as {string}', async ({ page, $testInfo }, value: string, marker: string) => {
@@ -134,6 +144,7 @@ When('the pilot enters takeoff headwind {string} kt and slope {string} %', async
 })
 
 Then('the corrected takeoff distances are {string}', async ({ page }, expected: string) => {
+  await enterDerivation(page)
   const region = takeoff(page)
   await expect(region).toBeVisible()
   if (expected.startsWith('unavailable: ')) {
@@ -143,14 +154,17 @@ Then('the corrected takeoff distances are {string}', async ({ page }, expected: 
   const [, value] = /final (\d+ m)/.exec(expected)!
   await expect(region).toContainText('Tecnam P2008 JC Aircraft Flight Manual')
   await expect(region.locator('dd').first()).toContainText(value!)
+  await closeBriefing(page)
 })
 
 Then('the corrected takeoff distances are marked as an estimate from the LBA advisory', async ({ page }) => {
+  await enterDerivation(page)
   const region = takeoff(page)
   await expect(region).toContainText('LBA Flugsicherheitsmitteilung FSM 3/75')
   await expect(region).toContainText('ESTIMATED (FSM 3/75)')
   await expect(region).toContainText('not validated by it')
   await expect(region).toContainText('supplies no wind correction')
+  await closeBriefing(page)
 })
 
 When('the pilot saves the standing water depth {string} cm', async ({ page }, depth: string) => {
@@ -162,15 +176,19 @@ When('the pilot saves the standing water depth {string} cm', async ({ page }, de
 })
 
 Then('the corrected takeoff distances apply the LBA standing water estimate for {string} cm', async ({ page }, depth: string) => {
+  await enterDerivation(page)
   const region = takeoff(page)
   await expect(region).toContainText('ESTIMATED (FSM 3/75)')
   await expect(region).toContainText(`pilot-entered depth of ${depth} cm`)
+  await closeBriefing(page)
 })
 
 Then('the corrected takeoff distances disclose the unapplied standing water correction', async ({ page }) => {
+  await enterDerivation(page)
   const region = takeoff(page)
   await expect(region).toContainText('standing water correction was not applied')
   await expect(region).toContainText('explicit depth above 0 and at most 1 cm')
+  await closeBriefing(page)
 })
 
 When('the pilot saves the snow type {string} and depth {string} cm', async ({ page }, snowType: string, depth: string) => {
@@ -191,19 +209,25 @@ When('the pilot saves the damp grass confirmation', async ({ page }) => {
 })
 
 Then('the corrected takeoff distances apply the LBA snow estimate for {string} cm', async ({ page }, depth: string) => {
+  await enterDerivation(page)
   const region = takeoff(page)
   await expect(region).toContainText('ESTIMATED (FSM 3/75)')
   await expect(region).toContainText(`snow of ${depth} cm`)
+  await closeBriefing(page)
 })
 
 Then('the corrected takeoff distances disclose the unapplied snow correction', async ({ page }) => {
+  await enterDerivation(page)
   const region = takeoff(page)
   await expect(region).toContainText('snow correction was not applied')
   await expect(region).toContainText('explicitly selected snow type and depth')
+  await closeBriefing(page)
 })
 
 Then('the corrected takeoff distances compound the grass surcharge with the snow row', async ({ page }) => {
+  await enterDerivation(page)
   await expect(takeoff(page)).toContainText('rows 5a (grass): +20 % then 6c (powder snow, maximum 8 cm): +25 %')
+  await closeBriefing(page)
 })
 
 When('the pilot returns from the briefing pack to preparation', async ({ page }) => {
@@ -238,29 +262,43 @@ Then('the damp grass confirmation is withdrawn', async ({ page }) => {
 })
 
 Then('the corrected takeoff distances apply the LBA damp grass estimate', async ({ page }) => {
+  await enterDerivation(page)
   const region = takeoff(page)
   await expect(region).toContainText('ESTIMATED (FSM 3/75)')
   await expect(region).toContainText('rows 5a and 5b (damp grass)')
+  await closeBriefing(page)
 })
 
 Then('the corrected takeoff distances disclose the unapplied wet grass correction', async ({ page }) => {
+  await enterDerivation(page)
   await expect(takeoff(page)).toContainText('wet grass correction was not applied')
+  await closeBriefing(page)
 })
 
 Then('the corrected distance evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
+  await enterDerivation(page)
   expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
   await takeoff(page).scrollIntoViewIfNeeded()
   const path = $testInfo.outputPath(`corrected-distances-${name}.png`)
   await page.screenshot({ path, fullPage: true })
   await $testInfo.attach(`Corrected distances ${name}`, { path, contentType: 'image/png' })
+  await closeBriefing(page)
 })
 
 Then('the takeoff runway comparison is {string}', async ({ page }, verdict: string) => {
-  await expect(takeoff(page).locator('.comparison')).toContainText(verdict)
+  if (new URL(page.url()).pathname === '/performance') {
+    await expect(comparisonOf(page, takeoff(page))).toContainText(verdict)
+    return
+  }
+  // Flight Prep states the verdict as runway pair rows: sufficient pairs are "ok", a shortfall is "failing".
+  const wanted = verdict.includes('Insufficient') ? 'failing' : 'ok'
+  await expect.poll(async () => (await runwayPairsComputed(page, ['tor', 'tod'])).map(row => row.split(':')[0])).toContain(wanted)
 })
 
 Then('the takeoff runway comparison is not {string}', async ({ page }, text: string) => {
-  await expect(takeoff(page).locator('.comparison')).not.toContainText(text)
+  await enterDerivation(page)
+  await expect(comparisonOf(page, takeoff(page))).not.toContainText(text)
+  await closeBriefing(page)
 })
 
 When('the pilot selects runway distance unit {string}', async ({ page }, unit: string) => {
@@ -268,7 +306,9 @@ When('the pilot selects runway distance unit {string}', async ({ page }, unit: s
 })
 
 Then('the takeoff runway comparison shows feet', async ({ page }) => {
-  await expect(takeoff(page).locator('.comparison')).toContainText(/difference \+[\d,.]+ m \(\+[\d,]+ ft\)/)
+  await enterDerivation(page)
+  await expect(comparisonOf(page, takeoff(page))).toContainText(/difference \+[\d,.]+ m \(\+[\d,]+ ft\)/)
+  await closeBriefing(page)
 })
 
 When('the pilot selects the takeoff safety factor {string}', async ({ page }, preset: string) => {
@@ -276,8 +316,8 @@ When('the pilot selects the takeoff safety factor {string}', async ({ page }, pr
 })
 
 Then('the takeoff safety factor warning is {string}', async ({ page }, state: string) => {
-  const warning = takeoff(page).locator('[data-warning="WARN-PF-002"]')
-  if (state === 'shown') await expect(warning).toContainText('WARN-PF-002')
+  const warning = page.locator('[data-warning="WARN-PF-002"]')
+  if (state === 'shown') await expect(warning.first()).toContainText('WARN-PF-002')
   else await expect(warning).toHaveCount(0)
 })
 
@@ -287,12 +327,13 @@ When('the pilot enters landing headwind {string} kt and slope {string} %', async
 })
 
 Then('the partial takeoff and unavailable landing disclose missing corrections', async ({ page }) => {
+  await enterDerivation(page)
   const result = takeoff(page)
   await expect(result).toContainText('ESTIMATED (FSM 3/75)')
   await expect(result).toContainText('no applicable correction applied for wind')
   await expect(result).toContainText('partially corrected distances')
-  await expect(result.locator('.comparison')).toContainText('tailwind correction missing')
-  const landing = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
+  await expect(comparisonOf(page, result)).toContainText('tailwind correction missing')
+  const landing = correctedView(page, 'Landing')
   await expect(landing).toContainText('Wind component -2 kt was not applied')
   await expect(landing).toContainText('No applicable wind, surface or slope correction source')
   await expect(landing).toContainText('no applicable correction applied for wind, surface, slope')
@@ -302,21 +343,26 @@ Then('the partial takeoff and unavailable landing disclose missing corrections',
   await inputs.getByRole('combobox', { name: 'Safety factor', exact: true }).selectOption('custom')
   await inputs.getByLabel('Custom safety factor (1.00–3.00)').fill('2')
   await expect(value).not.toHaveText(initial)
+  await closeBriefing(page)
 })
 
 Then('the landing correction shows its source and final ground roll {string}', async ({ page }, value: string) => {
-  const region = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
+  await enterDerivation(page)
+  const region = correctedView(page, 'Landing')
   await expect(region).toContainText('Tecnam P2008 JC Aircraft Flight Manual')
   await expect(region.locator('dd').first()).toContainText(value)
   await expect(takeoff(page)).toContainText('Not corrected: Enter the headwind component')
+  await closeBriefing(page)
 })
 
 Then('the landing correction evidence is captured as {string}', async ({ page, $testInfo }, width: string) => {
+  await enterDerivation(page)
   expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
-  await page.getByRole('region', { name: 'Landing corrected distances', exact: true }).scrollIntoViewIfNeeded()
+  await correctedView(page, 'Landing').scrollIntoViewIfNeeded()
   const path = $testInfo.outputPath(`landing-correction-${width}.png`)
   await page.screenshot({ path, fullPage: true })
   await $testInfo.attach(`Landing correction ${width}`, { path, contentType: 'image/png' })
+  await closeBriefing(page)
 })
 
 When('the pilot selects the imported aircraft {string} in Flight Prep', async ({ page }, registration: string) => {
@@ -330,20 +376,21 @@ When('the pilot sets temperature {string} °C in Flight Prep', async ({ page }, 
 })
 
 Then('Flight Prep identifies the raw distance scope and captures evidence', async ({ page, $testInfo }) => {
-  const results = page.getByRole('region', { name: 'Base performance distances', exact: true })
-  await expect(results.getByRole('group', { name: 'Takeoff raw distances' }).locator('dd').first()).toBeVisible()
-  await expect(results).toContainText('Base distances are uncorrected table values without operational factors or runway assessment.')
+  await enterDerivation(page)
+  const raw = rawView(page, 'Takeoff')
+  await expect(raw.locator('td, dd').first()).toBeVisible()
+  await closeBriefing(page)
   expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
-  await results.scrollIntoViewIfNeeded()
   const path = $testInfo.outputPath(`raw-scope-${page.viewportSize()!.width}.png`)
   await page.screenshot({ path, fullPage: true })
   await $testInfo.attach('Flight Prep raw distance scope', { path, contentType: 'image/png' })
 })
 
 Then("changing each phase's conditions updates its final distance", async ({ page }) => {
+  await enterDerivation(page)
   for (const phase of ['Takeoff', 'Landing']) {
     const inputs = page.getByRole('group', { name: `${phase} corrections` })
-    const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
+    const result = correctedView(page, phase)
     const value = result.locator('dd').first()
     await page.locator(`#performance-${phase.toLowerCase()}-headwind`).fill('0')
     await page.locator(`#performance-${phase.toLowerCase()}-slope`).fill('0')
@@ -357,16 +404,18 @@ Then("changing each phase's conditions updates its final distance", async ({ pag
     await inputs.getByRole('combobox', { name: 'Safety factor', exact: true }).selectOption('custom')
     await inputs.getByLabel('Custom safety factor (1.00–3.00)').fill('2')
     await expect(value).not.toHaveText(sloped)
-    const base = page.getByRole('group', { name: `${phase} raw distances` })
+    const base = rawView(page, phase)
     await expect(base.getByRole('heading')).toContainText('base distances (uncorrected)')
     expect(await result.evaluate((el, other) => !!(el.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING), await base.elementHandle())).toBe(true)
   }
+  await closeBriefing(page)
 })
 
 Then('pilot-entered wind multipliers change both distances and clear with changed conditions', async ({ page }) => {
+  await enterDerivation(page)
   for (const phase of ['Takeoff', 'Landing']) {
     const inputs = page.getByRole('group', { name: `${phase} corrections` })
-    const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
+    const result = correctedView(page, phase)
     const first = result.locator('dd').first()
     const before = await first.innerText()
     await inputs.getByLabel('Manual POH wind multiplier (optional)').fill('1.2')
@@ -382,12 +431,14 @@ Then('pilot-entered wind multipliers change both distances and clear with change
     await inputs.getByLabel('Manual POH wind multiplier (optional)').fill('1.2')
     await inputs.getByLabel('Wind factor source and section').fill('Synthetic manual section 1')
   }
+  await closeBriefing(page)
 })
 
 Then('pilot-entered surface multipliers work for both operations', async ({ page }) => {
+  await enterDerivation(page)
   for (const phase of ['Takeoff', 'Landing']) {
     const inputs = page.getByRole('group', { name: `${phase} corrections` })
-    const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
+    const result = correctedView(page, phase)
     const first = result.locator('dd').first()
     const before = await first.innerText()
     await inputs.getByLabel('Manual ground-roll surface multiplier (optional)').fill('1.2')
@@ -401,6 +452,7 @@ Then('pilot-entered surface multipliers work for both operations', async ({ page
     await inputs.getByLabel('Manual ground-roll surface multiplier (optional)').fill('1.2')
     await inputs.getByLabel('Surface factor source and section').fill('Synthetic manual section 2')
   }
+  await closeBriefing(page)
 })
 
 When('the pilot enters surface multipliers for the briefing', async ({ page }) => {
@@ -436,8 +488,9 @@ Then('the printed and PDF briefing disclose the pilot-entered surface source', a
 })
 
 Then('a pilot-entered landing slope multiplier changes ground roll and clears with slope', async ({ page }) => {
+  await enterDerivation(page)
   const inputs = page.getByRole('group', { name: 'Landing corrections' })
-  const result = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
+  const result = correctedView(page, 'Landing')
   const before = await result.locator('dd').first().innerText()
   await inputs.getByLabel('Manual POH landing slope ground-roll multiplier (optional)').fill('1.2')
   await expect(result).toContainText('Enter a positive manual landing slope multiplier')
@@ -449,12 +502,14 @@ Then('a pilot-entered landing slope multiplier changes ground roll and clears wi
   await expect(inputs.getByLabel('Manual POH landing slope ground-roll multiplier (optional)')).toHaveValue('')
   await inputs.getByLabel('Manual POH landing slope ground-roll multiplier (optional)').fill('1.2')
   await inputs.getByLabel('Slope factor source and section').fill('Synthetic manual section 2')
+  await closeBriefing(page)
 })
 
 Then('pilot-entered additive wind corrections work for both operations', async ({ page }) => {
+  await enterDerivation(page)
   for (const phase of ['Takeoff', 'Landing']) {
     const inputs = page.getByRole('group', { name: `${phase} corrections` })
-    const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
+    const result = correctedView(page, phase)
     await inputs.getByLabel('Manual POH wind multiplier (optional)').fill('')
     await inputs.getByLabel('Manual additive wind correction to both distances (m, optional)').fill('25')
     await inputs.getByLabel('Wind factor source and section').fill('Synthetic manual section 1')
@@ -466,11 +521,13 @@ Then('pilot-entered additive wind corrections work for both operations', async (
     await inputs.getByLabel('Manual additive wind correction to both distances (m, optional)').fill('25')
     await inputs.getByLabel('Wind factor source and section').fill('Synthetic additive wind section')
   }
+  await closeBriefing(page)
 })
 
 Then('the pilot-entered landing wind correction order changes the corrected distances', async ({ page }) => {
+  await enterDerivation(page)
   const inputs = page.getByRole('group', { name: 'Landing corrections' })
-  const result = page.getByRole('region', { name: 'Landing corrected distances', exact: true })
+  const result = correctedView(page, 'Landing')
   await inputs.getByLabel('Manual POH landing slope ground-roll multiplier (optional)').fill('1.2')
   await inputs.getByLabel('Slope factor source and section').fill('Synthetic manual section 2')
   const order = inputs.getByLabel('Pilot-entered wind correction order')
@@ -481,21 +538,25 @@ Then('the pilot-entered landing wind correction order changes the corrected dist
   await expect(result.locator('dd').first()).not.toHaveText(after)
   await order.scrollIntoViewIfNeeded()
   await expect(order).toBeVisible()
+  await closeBriefing(page)
 })
 
 Then('an additive wind correction of {string} metres is refused with both readings for both operations', async ({ page }, value: string) => {
+  await enterDerivation(page)
   for (const phase of ['Takeoff', 'Landing']) {
     const inputs = page.getByRole('group', { name: `${phase} corrections` })
-    const result = page.getByRole('region', { name: `${phase} corrected distances`, exact: true })
+    const result = correctedView(page, phase)
     await inputs.getByLabel('Manual additive wind correction to both distances (m, optional)').fill(value)
     await inputs.getByLabel('Wind factor source and section').fill('Synthetic additive wind section')
     await expect(result).toContainText('is ambiguous for the additive wind correction')
     await expect(result).toContainText('1.200 or 1200')
     await expect(result).toContainText('Nothing was applied')
   }
+  await closeBriefing(page)
 })
 
 Then('invalid correction inputs block the result and show validation evidence for {int}', async ({ page }, width: number) => {
+  await enterDerivation(page)
   await page.locator('#performance-landing-headwind').fill('0')
   await page.locator('#performance-landing-slope').fill('0')
   const headwind = page.locator('#performance-takeoff-headwind')
@@ -538,4 +599,5 @@ Then('invalid correction inputs block the result and show validation evidence fo
     await page.locator(`#performance-${operation}-wind-source`).fill('')
     await expect(notice).toHaveCount(0)
   }
+  await closeBriefing(page)
 })

@@ -1,4 +1,4 @@
-@performance @offline
+@performance @offline @advanced-open
 Feature: Explicit pressure-altitude method
   Synthetic Test aircraft and runway values prove browser wiring and arithmetic, never aircraft or airport data.
 

@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { openOverrides } from '../../fixtures/overrides'
 import { createBdd } from 'playwright-bdd'
 import { declareObstacle, deleteAllObstacles, enterRunwayObstacle, trySaveRunway } from './obstacle-helpers'
 
@@ -40,14 +41,16 @@ Then('the Flight Prep lists the obstacle {string} and {string} without input', a
   await $testInfo.attach('obstacle-two-rows', { path, contentType: 'image/png' })
 })
 
-const obstacleSection = (page: Page) => page.locator('details.advanced-section', { has: page.locator('.obstacle-inputs') })
+const obstacleSection = (page: Page) => page.locator('details.advanced-section', { has: page.locator('.obstacle-inputs') }).last()
 const obstacleSummary = (page: Page) => obstacleSection(page).locator('summary').filter({ hasText: 'Climb-out obstacles' })
 
 When('the pilot expands the obstacle constraint', async ({ page }) => {
+  await openOverrides(page)
   await obstacleSummary(page).click()
 })
 
 When('the pilot tries to collapse the obstacle constraint', async ({ page }) => {
+  await openOverrides(page)
   // The toggle event is asynchronous; wait for it so a reopen has happened.
   const toggled = obstacleSection(page).evaluate((details) => new Promise<void>((resolve) => {
     details.addEventListener('toggle', () => setTimeout(resolve), { once: true })

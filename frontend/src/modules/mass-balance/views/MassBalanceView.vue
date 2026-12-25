@@ -61,7 +61,7 @@ import { decisionView } from '@/core/logic/decision-view'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { formatNumberUp } from '@/modules/performance/services/performance-presentation'
 import { buildDecisionViewInput, runwayDraftMissing, windTitle, type LandingContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
-import { describeDecisionBlocks, markEstimatedFuelRows, markEstimatedRunwayRows } from '../services/decision-view-format'
+import { captionLine, describeDecisionBlocks, markEstimatedFuelRows, markEstimatedRunwayRows } from '../services/decision-view-format'
 import { useReturnFlight } from '../composables/use-return-flight'
 import ReturnFlightPanel from '../components/ReturnFlightPanel.vue'
 import CarriedConditionsNote from '../components/CarriedConditionsNote.vue'
@@ -1025,6 +1025,36 @@ const answerBlocks = computed(() => {
     fuel: started([directTripFuel, consumption, trip, reserve].some((field) => field.value.trim() !== ''), blocks.filter((block) => block.id === 'fuel')),
     runways: started(!!runwayStore.current, blocks.filter((block) => block.id !== 'load' && block.id !== 'fuel')),
   }
+})
+
+/**
+ * Takeoff & landing ends with the runway rows of the Summary. Its caption lines that restate the entered conditions or the masses
+ * and the group notes naming the conditions per row group are left to the Briefing appendix; the step keeps the safety factor choice.
+ * Every other landing direction names its own factor and what it did not credit.
+ */
+const stepRunwayBlocks = computed(() => {
+  const entered = (['takeoff', 'landing'] as const).flatMap(op => performanceStep.assumedConditions.value[op] ?? [])
+  const { alternateLanding, otherDestinationLandings, otherAlternateLandings } = performanceStep
+  const landings: Record<string, typeof alternateLanding.value> = {
+    'alternate-landing': alternateLanding.value,
+    ...Object.fromEntries(otherDestinationLandings.value.map((landing, i) => [`destination-landing-${i + 2}`, landing])),
+    ...Object.fromEntries(otherAlternateLandings.value.map((landing, i) => [`alternate-landing-${i + 2}`, landing])),
+  }
+  const landingNotes = (id: string): string[] => {
+    const item = landings[id]?.corrected
+    if (item?.status !== 'applied') return []
+    const factor = t('mb.decision.alternateFactor', { value: item.safetyFactor.split(' ')[0] ?? '' }).replace(/^./, c => c.toUpperCase())
+    const { uncredited } = item.comparison
+    return [[factor, ...(uncredited.length ? [captionLine(uncredited.join(', '))] : [])].join(' · ')]
+  }
+  return answerBlocks.value.runways.map((block) => {
+    if (block.id !== 'runway') return { ...block, groupNotes: undefined, caption: landingNotes(block.id) }
+    const lines = block.caption.filter(line => !entered.some(text => line.includes(text)))
+    const factors = (['takeoff', 'landing'] as const).map(op => performanceStep.presentation.value.corrected.find(item => item.operation === op))
+      .map(item => (item?.status === 'applied' ? item.safetyFactor.split(' ')[0] ?? null : null))
+    const safety = factors[0] || factors[1] ? t('mb.decision.safetyFactor', { takeoff: factors[0] ?? '–', landing: factors[1] ?? '–' }).replace(/^./, c => c.toUpperCase()) : null
+    return { ...block, groupNotes: undefined, caption: !lines.length ? lines : [...(safety ? [safety] : []), ...lines.slice(1)] }
+  })
 })
 
 /** Complete = every answer is computed or names its missing input, and none is a missing row. */
@@ -2269,7 +2299,7 @@ function onStartDemo(): void {
       </div>
       <p v-if="unavailableAssessments.includes('Wind limits')" data-testid="wind-limits-unavailable">{{ t('mb.performance.windLimitsUnavailable') }}</p>
       <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event" />
-      <AnswerLine :blocks="answerBlocks.runways" />
+      <AnswerLine :blocks="stepRunwayBlocks" />
     </section>
 
     <section v-if="store.aircraft" id="prep-card-summary" class="prep-card prep-card--summary" aria-labelledby="prep-summary-title">
