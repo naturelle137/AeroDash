@@ -75,9 +75,9 @@ When('the pilot plans a flight to the saved runway {string} {string} with destin
 Then('the runway conditions of the {string} group name {string} and {string}', async ({ page }, group: string, place: string, surface: string) => {
   const note = view(page).getByTestId(`decision-conditions-runway-${group === 'takeoff' ? 'tor' : 'ld'}`)
   await expect(note).toContainText(place)
-  await expect(note).toContainText('PA')
-  await expect(note).toContainText('temperature')
+  await expect(note).toContainText('°C')
   await expect(note).toContainText(surface)
+  await expect(note).not.toContainText('PA ')
 })
 
 Then('the shared runway line names neither pressure altitude nor surface', async ({ page }) => {

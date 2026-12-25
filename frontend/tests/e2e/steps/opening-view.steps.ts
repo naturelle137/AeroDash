@@ -8,24 +8,30 @@ const { When, Then } = createBdd()
 // Visible means fully inside the viewport with nothing pinned (header, section strip, bottom bars) on
 // top: the element just inside the top and the bottom edge must belong to the block. Checked for the
 // title and the deciding rows: every load and fuel row, and the runway pair with the least to spare.
-const answersInFirstViewport = async (page: Page, blockId: string) => {
-  const probes = await page.evaluate((id) => {
-    const block = document.querySelector(`[data-testid="decision-view"] [data-testid="decision-block-${id}"]`)
+// The pairs of one leg (takeoff or landing) a block has to show: the one with the least to spare.
+type Pick = 'all' | 'runway' | 'failing'
+const answersInFirstViewport = async (page: Page, blockSelector: string, pick: Pick) => {
+  const probes = await page.evaluate(([selector, pick]) => {
+    const block = document.querySelector(`[data-testid="decision-view"] ${selector}`)
     if (!block) return []
     let rows = [...block.querySelectorAll<HTMLElement>('.decision-row')]
-    if (id === 'runway') {
-      const spare = (row: HTMLElement) => row.dataset.state === 'failing' ? -1
-        : Number.parseFloat((row.querySelector('.decision-row__difference')?.textContent ?? '').replace(/[^\d.]/g, ''))
-      rows = rows.filter(row => Number.isFinite(spare(row))).sort((a, b) => spare(a) - spare(b)).slice(0, 1)
+    // The difference reads "240 m to spare" in every language; its first number is the margin.
+    const spare = (row: HTMLElement) => row.dataset.state === 'failing' ? -1
+      : Number.parseFloat((row.querySelector('.decision-row__difference')?.textContent ?? '').replace(/[^\d]/g, ''))
+    if (pick === 'runway') {
+      rows = [['-tor', '-tod'], ['-ld', '-lr']].flatMap(leg => rows
+        .filter(row => leg.some(id => row.dataset.testid!.endsWith(id)) && Number.isFinite(spare(row)))
+        .sort((a, b) => spare(a) - spare(b)).slice(0, 1))
     }
+    if (pick === 'failing') rows = rows.filter(row => row.dataset.state === 'failing').slice(0, 1)
     return [block.querySelector('h3')!, ...rows].map((el) => {
       const box = el.getBoundingClientRect()
       const uncovered = (y: number) => block.contains(document.elementFromPoint(box.left + 8, y))
       return { name: el.textContent!.trim().replace(/\s+/g, ' '), top: box.top, bottom: box.bottom, height: window.innerHeight,
         uncovered: uncovered(box.top + 4) && uncovered(box.bottom - 4) }
     })
-  }, blockId)
-  expect(probes.length, `${blockId} renders a title and a deciding row`).toBeGreaterThan(1)
+  }, [blockSelector, pick] as const)
+  expect(probes.length, `${blockSelector} renders a title and a deciding row`).toBeGreaterThan(pick === 'runway' ? 2 : 1)
   for (const probe of probes) {
     expect(probe.top, `${probe.name} starts inside the viewport`).toBeGreaterThanOrEqual(0)
     expect(probe.bottom, `${probe.name} ends inside the viewport`).toBeLessThanOrEqual(probe.height)
@@ -33,9 +39,61 @@ const answersInFirstViewport = async (page: Page, blockId: string) => {
   }
 }
 
+const block = (id: string) => `[data-testid="decision-block-${id}"]`
+// The scroll happens once the restored flight has computed.
+const openedOnAnswers = (page: Page) => expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+
+Then('the load and fuel answers and the tightest pair of each leg are in the first viewport', async ({ page }) => {
+  await openedOnAnswers(page)
+  await expect(page.getByTestId('decision-view').locator('[data-state="missing"]').first()).toBeAttached()
+  await answersInFirstViewport(page, block('load'), 'all')
+  await answersInFirstViewport(page, block('fuel'), 'all')
+  await answersInFirstViewport(page, block('runway'), 'runway')
+})
+
+Then('a failing pair is in the first viewport', async ({ page }) => {
+  await openedOnAnswers(page)
+  await answersInFirstViewport(page, '[data-testid^="decision-block-"]:has(.decision-row--failing)', 'failing')
+})
+
+Then('every condition note is one line without the pressure altitude derivation', async ({ page }) => {
+  const view = page.getByTestId('decision-view')
+  await expect(view).not.toContainText(/derived|unrounded|abgeleitet|ungerundet/)
+  const notes = await view.locator('.decision-group-note').evaluateAll(all => all.map((note) => {
+    const range = document.createRange()
+    range.selectNodeContents(note)
+    // Spare width covers the wider fonts of other systems.
+    return { text: note.textContent!, lines: range.getClientRects().length, spare: note.clientWidth - range.getBoundingClientRect().width }
+  }))
+  expect(notes.length).toBeGreaterThan(1)
+  for (const note of notes) {
+    expect(note.text).toMatch(/°C · .+, .+/)
+    expect(note.lines, `${note.text} is one line`).toBe(1)
+    expect(note.spare, `${note.text} has spare width`).toBeGreaterThanOrEqual(12)
+  }
+})
+
+When('the pilot opens the briefing pack in {string}', async ({ page }, language: string) => {
+  await page.getByRole('button', { name: language === 'English' ? 'Briefing Pack' : 'Briefing-Paket' }).first().click()
+})
+
+Then('the briefing appendix states how each pressure altitude was derived in {string}', async ({ page }, language: string) => {
+  const derived = language === 'English' ? 'derived from' : 'abgeleitet aus'
+  const pack = page.getByRole('dialog')
+  for (const place of ['EDXB runway 05', 'LOWI runway 08']) {
+    await expect(pack.getByRole('region', { name: new RegExp(place.replace(' runway', ',? (runway|Piste)')) })).toContainText(derived)
+  }
+})
+
 When('the pilot reloads Flight Prep', async ({ page }) => {
   await page.reload()
-  await expect(page.getByLabel('Select aircraft')).toBeVisible()
+  await expect(page.locator('#aircraft-select')).toBeVisible()
+})
+
+// The switch offers only the other language.
+When('the pilot uses Flight Prep in {string}', async ({ page }, language: string) => {
+  if (language === 'English') return
+  await page.getByTestId('app-language-switch').and(page.getByRole('button', { name: new RegExp(`: ${language}$`) })).click()
 })
 
 When('the pilot chooses to edit the flight', async ({ page }) => {
@@ -43,9 +101,10 @@ When('the pilot chooses to edit the flight', async ({ page }) => {
 })
 
 Then('the load, fuel and runway answers are in the first viewport', async ({ page }) => {
-  // The scroll happens once the restored flight has computed.
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
-  for (const id of ['load', 'fuel', 'runway']) await answersInFirstViewport(page, id)
+  await openedOnAnswers(page)
+  await answersInFirstViewport(page, block('load'), 'all')
+  await answersInFirstViewport(page, block('fuel'), 'all')
+  await answersInFirstViewport(page, block('runway'), 'runway')
 })
 
 Then('the Flight step is in the first viewport', async ({ page }) => {

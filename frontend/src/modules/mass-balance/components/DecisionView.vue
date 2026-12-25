@@ -1,9 +1,17 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from '@/shared/i18n/translate'
 import type { DisplayBlock } from '../services/decision-view-format'
 import DecisionRows from './DecisionRows.vue'
 
-defineProps<{ blocks: readonly DisplayBlock[]; print?: boolean }>()
+const props = defineProps<{ blocks: readonly DisplayBlock[]; print?: boolean }>()
+
+/** On screen, runway blocks with a failing pair come before the other runway blocks, so it is on the first screen. */
+const screenBlocks = computed(() => {
+  const rank = (block: DisplayBlock) => block.id === 'load' ? 0 : block.id === 'fuel' ? 1
+    : block.rows.some((row) => row.state === 'failing' || row.state === 'statement-failing') ? 2 : 3
+  return [...props.blocks].sort((a, b) => rank(a) - rank(b))
+})
 
 const { t } = useI18n()
 
@@ -40,7 +48,7 @@ const { t } = useI18n()
     <h2 id="decision-view-heading" class="decision-view__title">{{ t('mbp.decision.title') }}</h2>
     <div id="decision-view-blocks" class="decision-view__blocks">
       <section
-        v-for="block in blocks"
+        v-for="block in screenBlocks"
         :key="block.id"
         class="decision-block"
         :aria-labelledby="`decision-block-${block.id}`"
@@ -79,6 +87,8 @@ const { t } = useI18n()
 }
 
 .decision-block {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -90,8 +100,10 @@ const { t } = useI18n()
   font-size: var(--text-base);
 }
 
+/* The caption follows the pairs, so the deciding values come first. */
 .decision-block__caption {
-  margin: 0 0 var(--space-2);
+  order: 1;
+  margin: var(--space-2) 0 0;
   color: var(--color-text-secondary);
   font-size: var(--text-sm);
 }
@@ -102,8 +114,8 @@ const { t } = useI18n()
   font-size: var(--text-sm);
 }
 
-/* Narrow screens: tight rows, the difference beside its label where it fits, and the caption below
-   the pairs, so the tightest pair of every question fits the first screen. */
+/* Narrow screens: tight rows and the difference beside its label where it fits, so the tightest pair of
+   every question fits the first screen. */
 @media (max-width: 639px) {
   .decision-view {
     padding: var(--space-2);
@@ -118,8 +130,6 @@ const { t } = useI18n()
   }
 
   .decision-block {
-    display: flex;
-    flex-direction: column;
     padding: var(--space-1) var(--space-2);
   }
 
@@ -128,8 +138,7 @@ const { t } = useI18n()
   }
 
   .decision-block__caption {
-    order: 1;
-    margin: var(--space-1) 0 0;
+    margin-top: var(--space-1);
   }
 }
 </style>

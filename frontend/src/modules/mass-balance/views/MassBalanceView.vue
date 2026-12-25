@@ -20,6 +20,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, wa
 import { useRouter } from 'vue-router'
 import { formatNumber, translate, useI18n } from '@/shared/i18n/translate'
 import type { MessageKey } from '@/shared/i18n/catalogue'
+import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
+import { localizeNumberText } from '@/shared/i18n/number-text'
 import { notificationText } from '@/shared/i18n/notification-text'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
@@ -60,8 +62,8 @@ import { obstacleMethod } from '@/modules/performance/services/obstacle-constrai
 import { decisionView } from '@/core/logic/decision-view'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { formatNumberUp } from '@/modules/performance/services/performance-presentation'
-import { buildDecisionViewInput, runwayDraftMissing, windTitle, type LandingContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
-import { captionLine, describeDecisionBlocks, markEstimatedFuelRows, markEstimatedRunwayRows, type DisplayBlock } from '../services/decision-view-format'
+import { buildDecisionViewInput, runwayDraftMissing, type LandingContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
+import { captionLine, describeDecisionBlocks, markEstimatedFuelRows, markEstimatedRunwayRows, type DisplayBlock, type DisplayRow } from '../services/decision-view-format'
 import { useReturnFlight } from '../composables/use-return-flight'
 import ReturnFlightPanel from '../components/ReturnFlightPanel.vue'
 import CarriedConditionsNote from '../components/CarriedConditionsNote.vue'
@@ -849,6 +851,27 @@ async function onConfirmClearDraft(): Promise<void> {
 
 const runwayStore = useManualRunwayStore()
 
+/** Conditions whose full label would break the one-line note. */
+const NOTE_CONDITIONS: Readonly<Record<string, MessageKey>> = {
+  'standing-water': 'mb.note.standingWater', 'dry-short-grass': 'mb.note.shortGrassDry', 'long-grass': 'mb.note.longGrass',
+  'wet-grass': 'mb.note.wet', 'soft-ground': 'mb.note.softGround', 'damaged-turf': 'mb.note.damagedTurf',
+  'snow-ice': 'mb.note.snowIce', 'wet-unpaved': 'mb.note.wet', 'wet-soft-ground': 'mb.note.wetSoft',
+}
+
+/** The one-line condition note of a leg: runway, wind component along it, temperature and surface; unknown parts are left out. */
+function legNote(place: string | null, headwindKt: number | null, temperature: string | null, runway: ManualRunwayRecord['runway'] | undefined): string {
+  const wind = headwindKt === null ? null
+    : t(headwindKt < 0 ? 'mb.note.tailwind' : 'mb.note.headwind', { kt: localizeNumberText(String(Math.abs(headwindKt))) })
+  let surface: string | null = null
+  if (runway) {
+    const { type, condition } = runway.surface
+    const short = NOTE_CONDITIONS[condition]
+    surface = `${t(type === 'paved' ? 'mb.decision.surfacePaved' : type === 'grass' ? 'mb.decision.surfaceGrass' : 'mb.decision.surfaceOther')}, ${
+      short ? t(short) : locale.value === 'de' ? t(`apt.cond.${condition}` as MessageKey) : condition}`
+  }
+  return [place, wind, temperature ? localizeNumberText(temperature.replace(/[.,]0(?= )/, '')) : null, surface].filter(Boolean).join(' · ')
+}
+
 const decisionBlocks = computed(() => {
   const step = performanceStep
   const presentation = step.presentation.value
@@ -884,9 +907,16 @@ const decisionBlocks = computed(() => {
   const conditionsLine = (pa: string, temperature: string, surface: string | null) => [
     t('mb.decision.pressureAltitude', { value: pa }), t('mb.decision.temperature', { value: temperature }), ...(surface ? [t('mb.decision.surface', { value: surface })] : []),
   ]
+  // Only the value: how the pressure altitude was derived belongs to the Briefing appendix.
+  const resolved = step.pa.resolution.value
+  const paValue = resolved.status === 'blocked' ? null : resolved.method === 'direct' ? resolved.entered : `${formatNumber(resolved.displayFt)} ft`
   // With a destination each group names its own conditions; the shared line keeps only what all rows have in common.
-  const departureLine = conditions ? conditionsLine(conditions.pressureAltitude, conditions.temperature, surfaceOf(declared)) : []
-  const landingLine = conditions?.landing ? conditionsLine(conditions.landing.pressureAltitude, conditions.landing.temperature, surfaceOf(destination?.record.runway)) : []
+  const departureLine = conditions && paValue ? conditionsLine(paValue, conditions.temperature, surfaceOf(declared)) : []
+  const temperatureNow = step.temperatureResolved.value
+  const departureNote = legNote(declared ? `${declared.aerodrome} ${declared.designator}` : null, step.takeoffHeadwindKt.value,
+    conditions?.temperature ?? (temperatureNow.value.trim() ? `${temperatureNow.value.trim()} ${temperatureNow.unit}` : null), declared)
+  const destinationNote = destination ? legNote(destination.place, step.landingHeadwindKt.value,
+    destination.temperature.status === 'ready' ? destination.temperature.text : null, destination.record.runway) : null
   const caption = [
     ...(massLine('takeoff') ? [t('mb.decision.takeoffMass', { value: massLine('takeoff') ?? '' })] : []),
     ...(massLine('landing') ? [t('mb.decision.landingMass', { value: massLine('landing') ?? '' })] : []),
@@ -905,8 +935,8 @@ const decisionBlocks = computed(() => {
     const mass = role === 'destination' ? performanceContext.value.landing : performanceContext.value.alternateLanding
     const massText = (kg: number) => `${formatNumberUp(massToDisplay(kg, resultUnits.preferences.resultMass))} ${resultUnits.preferences.resultMass}`
     const corrected = landing?.corrected
-    const conditionLine = leg && leg.pressureAltitude.status !== 'missing' && leg.temperature.status !== 'missing'
-      ? `${leg.place}: ${conditionsLine(leg.pressureAltitude.basis, leg.temperature.text, surfaceOf(leg.record.runway)).join(' · ')}` : null
+    const conditionLine = leg
+      ? legNote(null, landing?.headwindKt ?? null, leg.temperature.status === 'ready' ? leg.temperature.text : null, leg.record.runway) : null
     const lines = [
       ...(landing?.conditions ? [role === 'destination' ? t('mb.decision.assumes', { op: `${t('mb.decision.opLanding')} ${place}`, text: landing.conditions }) : t('mb.decision.alternateAssumes', { text: landing.conditions })] : []),
       ...(mass?.status === 'ready' ? [t(role === 'destination' ? 'mb.decision.landingMass' : 'mb.decision.alternateMass', role === 'destination' ? { value: massText(mass.massKg) } : { mass: massText(mass.massKg) })] : []),
@@ -914,7 +944,6 @@ const decisionBlocks = computed(() => {
     ]
     return {
       id, role, place,
-      headwindKt: landing?.headwindKt ?? null,
       ldaM: landing?.ldaM ?? null,
       missing: landing ? landing.missing : { label: 'alternate runway', anchor: 'flight-alternate' },
       massMissing: landing?.massMissing ?? false,
@@ -930,7 +959,9 @@ const decisionBlocks = computed(() => {
   ]
   const runways: RunwayContext[] = [{
     id: 'runway',
-    title: `${runwayName ? t('mb.decision.runwayNamed', { label: runwayName }) : t('mb.decision.runway')}${destination ? `${t('mb.decision.landingAt', { place: destination.place })}${windTitle(step.landingHeadwindKt.value)}` : ''}`,
+    // With a destination each group's note names its runway, so the title does not repeat them.
+    title: destination && declared ? t('mb.decision.runway')
+      : `${runwayName ? t('mb.decision.runwayNamed', { label: runwayName }) : t('mb.decision.runway')}${destination ? t('mb.decision.landingAt', { place: destination.place }) : ''}`,
     caption: runwayLabel ? [caption.join(' · '), ...assumed].filter(Boolean) : [],
     saved: !!declared && !runwayStore.storageError,
     draftMissing: declared ? null : runwayDraftMissing(runwayStore.errors),
@@ -947,10 +978,7 @@ const decisionBlocks = computed(() => {
       takeoff: step.missingVariationOf('takeoff') ? { aerodrome: step.missingVariationOf('takeoff')! } : null,
       landing: step.missingVariationOf('landing') ? { aerodrome: step.missingVariationOf('landing')!, ...(destination ? { runway: destination.record } : {}) } : null,
     },
-    ...(destination && declared ? {
-      takeoffConditions: `${declared.aerodrome}: ${departureLine.join(' · ')}`,
-      ...(landingLine.length ? { landingConditions: `${destination.place}: ${landingLine.join(' · ')}` } : {}),
-    } : {}),
+    ...(destination && declared ? { takeoffConditions: departureNote, landingConditions: destinationNote! } : {}),
     masses: { takeoff: performanceContext.value.takeoff, landing: performanceContext.value.landing },
     ...(declared?.obstacles?.length ? {
       climb: {
@@ -1030,8 +1058,9 @@ const answerBlocks = computed(() => {
 })
 
 /**
- * Takeoff & landing ends with the runway rows of the Summary. Its caption lines that restate the entered conditions or the masses
- * and the group notes naming the conditions per row group are left to the Briefing appendix; the step keeps the safety factor choice.
+ * Takeoff & landing ends with the runway rows of the Summary. Their notes name runway and wind component only: temperature and
+ * surface are entered right there. Caption lines that restate the entered conditions or the masses are left to the Briefing
+ * appendix; the step keeps the safety factor choice.
  * Every other landing direction names its own factor and what it did not credit beyond the departure's notes.
  */
 const stepRunwayBlocks = computed(() => {
@@ -1050,6 +1079,18 @@ const stepRunwayBlocks = computed(() => {
     const uncredited = item.comparison.uncredited.map(captionLine).filter(note => !named.has(note))
     return [[factor, ...(uncredited.length ? [uncredited.join(', ')] : [])].join(' · ')]
   }
+  const departureRunway = runwayStore.current?.record.runway
+  const destination = performanceStep.destinationLeg.value
+  const stepNotes = (block: DisplayBlock): DisplayBlock['groupNotes'] => {
+    if (block.id !== 'runway') {
+      const wind = legNote(null, landings[block.id]?.headwindKt ?? null, null, undefined)
+      return wind ? { ld: wind } : undefined
+    }
+    return block.groupNotes && departureRunway && destination ? {
+      tor: legNote(`${departureRunway.aerodrome} ${departureRunway.designator}`, performanceStep.takeoffHeadwindKt.value, null, undefined),
+      ld: legNote(destination.place, performanceStep.landingHeadwindKt.value, null, undefined),
+    } : undefined
+  }
   const departure = (block: DisplayBlock): string[] => {
     const lines = block.caption.filter(line => !entered.some(text => line.includes(text)))
     const factors = (['takeoff', 'landing'] as const).map(op => performanceStep.presentation.value.corrected.find(item => item.operation === op))
@@ -1057,14 +1098,18 @@ const stepRunwayBlocks = computed(() => {
     const safety = factors[0] || factors[1] ? t('mb.decision.safetyFactor', { takeoff: factors[0] ?? '–', landing: factors[1] ?? '–' }).replace(/^./, c => c.toUpperCase()) : null
     return !lines.length ? lines : [...(safety ? [safety] : []), ...lines.slice(1)]
   }
-  const blocks = answerBlocks.value.runways.map(block => ({ ...block, groupNotes: undefined, caption: block.id === 'runway' ? departure(block) : block.caption }))
+  const blocks = answerBlocks.value.runways.map(block => ({ ...block, groupNotes: stepNotes(block), caption: block.id === 'runway' ? departure(block) : block.caption }))
   const named = new Set(blocks.find(block => block.id === 'runway')?.caption.flatMap(line => line.split(/, | · /)))
   return blocks.map(block => (block.id === 'runway' ? block : { ...block, caption: landingNotes(block.id, named) }))
 })
 
-/** Complete = every answer is computed or names its missing input, and none is a missing row. */
+/** A landing pair withheld for a correction the aircraft profile lacks is no open input of this flight. */
+const lacksProfileCorrection = (row: DisplayRow): boolean =>
+  row.state === 'missing' && (row.id === 'ld' || row.id === 'lr') && row.input.label.endsWith('(aircraft profile)')
+
+/** Complete = every answer is computed, apart from landing pairs the aircraft profile cannot supply. */
 const flightComplete = computed(() => !!store.aircraft && decisionBlocks.value.length > 0
-  && decisionBlocks.value.every(block => block.rows.every(row => row.state !== 'missing')))
+  && decisionBlocks.value.every(block => block.rows.every(row => row.state !== 'missing' || lacksProfileCorrection(row))))
 watch(flightComplete, async (complete) => {
   if (!complete || !answerOpeningArmed) return
   disarmAnswerOpening()
@@ -1486,23 +1531,24 @@ const printSource = computed(() => {
       slope: slope ? `${slope.direction === 'down' && slope.percent > 0 ? '-' : ''}${slope.percent}` : '',
     }
   }
+  const basisOf = (leg: typeof step.alternateLeg.value) => (leg?.pressureAltitude.status === 'ready' ? leg.pressureAltitude.basis : undefined)
   const aerodromes = []
   if (flightPlan.departure && !runwayStore.storageError) {
     aerodromes.push(aerodromeAppendix('Departure', flightPlan.departure, {
       temperature, temperatureUnit: step.temperatureResolved.value.unit, qnh, verified: weatherInputs.verified,
       wind, windReference, source: [...new Set([windSource, step.temperatureProvenance.value, step.pa.qnhProvenance.value])].join('; '),
-    }, flightPlan.local ? [operation('takeoff'), operation('landing')] : [operation('takeoff')], runwayDates))
+    }, flightPlan.local ? [operation('takeoff'), operation('landing')] : [operation('takeoff')], runwayDates, step.presentation.value.conditions?.pressureAltitude))
   }
   if (!flightPlan.local && flightPlan.destination && step.destinationLeg.value) {
     aerodromes.push(aerodromeAppendix('Destination', flightPlan.destination, {
       temperature: destinationWeather.temperature, temperatureUnit: destinationWeather.temperatureUnit, qnh: destinationWeather.qnh, verified: destinationWeather.verified,
       wind: destinationWeather.wind, windReference: destinationWeather.effectiveWindReference, source: [...new Set(['wind', 'temperature', 'qnh'].map(field => localizeWeatherSource(destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh')) ?? t('bp.src.pilotWeather')))].join('; '),
-    }, [operation('landing')], runwayDates))
+    }, [operation('landing')], runwayDates, basisOf(step.destinationLeg.value)))
   }
   const legAppendix = (role: 'Destination' | 'Alternate', weatherInput: typeof destinationWeather, record: NonNullable<typeof flightPlan.alternate>, leg: typeof step.alternateLeg.value) => aerodromeAppendix(role, record, {
     temperature: weatherInput.temperature, temperatureUnit: weatherInput.temperatureUnit, qnh: weatherInput.qnh, verified: weatherInput.verified,
     wind: weatherInput.wind, windReference: weatherInput.effectiveWindReference, source: [...new Set(['wind', 'temperature', 'qnh'].map(field => localizeWeatherSource(weatherInput.sourceOf(field as 'wind' | 'temperature' | 'qnh')) ?? t('bp.src.pilotWeather')))].join('; '),
-  }, [legOperation(leg)], runwayDates)
+  }, [legOperation(leg)], runwayDates, basisOf(leg))
   if (!flightPlan.local) aerodromes.push(...step.otherDestinationLegs.value.map(leg => legAppendix('Destination', destinationWeather, leg.record, leg)))
   if (flightPlan.alternate) {
     aerodromes.push(legAppendix('Alternate', alternateWeather, flightPlan.alternate, step.alternateLeg.value))

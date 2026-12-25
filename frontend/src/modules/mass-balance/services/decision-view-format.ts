@@ -220,16 +220,14 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
 function blockTitle(block: DecisionBlock): string {
   if (block.id === 'load') return translate('mbp.decision.block.load')
   if (block.id === 'fuel') return translate('mbp.decision.block.fuel')
-  const wind = / · (headwind|tailwind) ([\d.]+) kt$/.exec(block.title)
-  const title = wind ? block.title.slice(0, wind.index) : block.title
-  const suffix = wind ? ` · ${translate(wind[1] === 'tailwind' ? 'mbp.decision.tailwind' : 'mbp.decision.headwind', { kt: localizeNumberText(wind[2]!) })}` : ''
+  const { title } = block
   const other = /^(Alternate|Destination) · landing: (.+)$/s.exec(title)
-  if (other) return `${translate(other[1] === 'Alternate' ? 'mbp.decision.block.alternate' : 'mbp.decision.block.destination', { place: other[2]! })}${suffix}`
+  if (other) return translate(other[1] === 'Alternate' ? 'mbp.decision.block.alternate' : 'mbp.decision.block.destination', { place: other[2]! })
   const match = /^Runway(?:: (.+?))?(?: · landing: (.+))?$/s.exec(title)
-  // The view words the planned runway's title itself; only the wind part is still the core's.
-  if (!match) return `${title}${suffix}`
+  // The view words the planned runway's title itself.
+  if (!match) return title
   const named = match[1] === undefined ? translate('mbp.decision.runway') : translate('mbp.decision.runwayNamed', { name: match[1] })
-  return match[2] === undefined ? named : `${named}${translate('mbp.decision.landingAt', { place: match[2] })}${suffix}`
+  return match[2] === undefined ? named : `${named}${translate('mbp.decision.landingAt', { place: match[2] })}`
 }
 
 const CAPTION_NOTES: Readonly<Record<string, MessageKey>> = {

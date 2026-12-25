@@ -211,7 +211,7 @@ describe('buildDecisionViewInput', () => {
 describe('buildDecisionViewInput alternate landing', () => {
   type Landing = NonNullable<DecisionContext['landings']>[number]
   const alternate = (over: Partial<Landing> = {}): Landing => ({
-    id: 'alternate-landing', role: 'alternate', place: 'ALTN 09', headwindKt: null, ldaM: 400, missing: null, massMissing: false, corrected: applied('landing'), caption: [], ...over,
+    id: 'alternate-landing', role: 'alternate', place: 'ALTN 09', ldaM: 400, missing: null, massMissing: false, corrected: applied('landing'), caption: [], ...over,
   })
   const group = (over: Partial<DecisionContext> = {}) => buildDecisionViewInput(context({ landings: [alternate()], ...over })).runways[1]!
 
@@ -275,7 +275,7 @@ describe('buildDecisionViewInput with a loading beyond a limit', () => {
   it('names the loading for the alternate landing', () => {
     const { runways } = rejected(['MTOM_EXCEEDED'], {
       electric: true,
-      landings: [{ id: 'alternate-landing', role: 'alternate', place: 'X', headwindKt: null, ldaM: 500, missing: null, massMissing: true, corrected: null, caption: [] }],
+      landings: [{ id: 'alternate-landing', role: 'alternate', place: 'X', ldaM: 500, missing: null, massMissing: true, corrected: null, caption: [] }],
     })
     expect(runways.at(-1)!.landingDistance).toEqual(missingLoading)
   })
@@ -284,7 +284,7 @@ describe('buildDecisionViewInput with a loading beyond a limit', () => {
 describe('buildDecisionViewInput landing on further runway directions', () => {
   type Landing = NonNullable<DecisionContext['landings']>[number]
   const leg = (over: Partial<Landing> = {}): Landing => ({
-    id: 'destination-landing-2', role: 'destination', place: 'EDXB 23', headwindKt: -7, ldaM: 600, missing: null, massMissing: false,
+    id: 'destination-landing-2', role: 'destination', place: 'EDXB 23', ldaM: 600, missing: null, massMissing: false,
     corrected: applied('landing'), caption: [], ...over,
   })
   const group = (over: Partial<Landing> = {}, ctx: Partial<DecisionContext> = {}) => buildDecisionViewInput(context({ landings: [leg(over)], profileId: 'p1', ...ctx })).runways[1]!
@@ -295,10 +295,8 @@ describe('buildDecisionViewInput landing on further runway directions', () => {
   const tailwind = { rollOnly: false, correction: 'wind' as const, label: 'tailwind correction' }
   const link = { status: 'missing', input: { label: 'tailwind correction (aircraft profile)', to: '/fleet/p1/edit?section=poh-corrections' } }
 
-  it('titles the group with the direction and its wind component', () => {
-    expect(group().title).toBe('Destination · landing: EDXB 23 · tailwind 7 kt')
-    expect(group({ headwindKt: 0 }).title).toBe('Destination · landing: EDXB 23 · headwind 0 kt')
-    expect(group({ headwindKt: null }).title).toBe('Destination · landing: EDXB 23')
+  it('titles the group with the direction and keeps the wind for its condition note', () => {
+    expect(group({ conditions: 'tailwind 7 kt · 12 °C' })).toMatchObject({ title: 'Destination · landing: EDXB 23', landingConditions: 'tailwind 7 kt · 12 °C' })
   })
   it('reads both distances as missing when the tailwind correction is withheld and neither exceeds the LDA', () => {
     expect(group({ corrected: short(tailwind) })).toMatchObject({ landingRoll: link, landingDistance: link })

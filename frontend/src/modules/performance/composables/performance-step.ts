@@ -438,6 +438,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   const otherDestinationLandings = computed(() => otherDestinationLegs.value.map(leg => landingAt(leg, 'destination', ctx.value.landing, extrapolationAcknowledged.value)))
   const otherAlternateLandings = computed(() => otherAlternateLegs.value.map(leg => landingAt(leg, 'alternate', ctx.value.alternateLanding, false)))
   /** The wind component the selected landing direction is calculated with, a typed one included. */
+  const takeoffHeadwindKt = computed(() => parseLookupNumber(effectiveHeadwind('takeoff')))
   const landingHeadwindKt = computed(() => parseLookupNumber(effectiveHeadwind('landing')))
   const groupOf = (operation: Operation) => {
     const assessment = current.value?.assessment
@@ -564,6 +565,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const aircraftId = computed(() => ctx.value.profile?.id ?? null)
 
-  return { aircraftId, destinationLeg, destinationUnset, alternateLeg, alternateLanding, otherDestinationLegs, otherAlternateLegs, otherDestinationLandings, otherAlternateLandings, landingHeadwindKt, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, assumedConditions, windDescription, declaredSlope, effectiveSlope, missingVariationOf, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts, takeoffClimbConditions }
+  return { aircraftId, destinationLeg, destinationUnset, alternateLeg, alternateLanding, otherDestinationLegs, otherAlternateLegs, otherDestinationLandings, otherAlternateLandings, takeoffHeadwindKt, landingHeadwindKt, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, assumedConditions, windDescription, declaredSlope, effectiveSlope, missingVariationOf, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts, takeoffClimbConditions }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>
