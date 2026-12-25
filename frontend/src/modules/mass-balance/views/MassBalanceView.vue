@@ -3448,10 +3448,13 @@ function onStartDemo(): void {
   .state-banner__dismiss { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; padding-inline: var(--space-2); font-size: var(--text-sm); }
   .mb-layout { gap: var(--space-2); }
   .input-actions { padding-top: var(--space-1); }
-  .mb-layout__column :deep(.answer-line) { margin-top: var(--space-1); }
-  .mb-layout__results { gap: var(--space-2); }
+  .mb-layout__column :deep(.answer-line) { margin-top: var(--space-1); padding-block: var(--space-1); }
+  .mb-layout__column :deep(.answer-line__title) { margin-bottom: 0; }
+  .mb-layout__column :deep(.decision-rows--compact) { gap: 0; }
+  .mb-layout__column :deep(.decision-rows--compact .decision-row) { padding-block: 1px; }
+  .mb-layout__results { gap: var(--space-1); }
   .mb-layout__results :deep(.advanced-section) { padding-block: 0; }
-  #prep-card-mb, #prep-card-fuel { padding-block: var(--space-3); }
+  #prep-card-mb, #prep-card-fuel { padding-block: var(--space-2); }
   :is(#prep-card-mb, #prep-card-fuel) .prep-card__header { margin-bottom: var(--space-2); }
 }
 </style>
