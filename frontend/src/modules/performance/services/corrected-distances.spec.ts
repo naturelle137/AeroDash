@@ -1242,3 +1242,36 @@ describe('corrected distances in the performance step', () => {
     })
   })
 })
+
+describe('level runway', () => {
+  const texts = (item: CorrectedOperationPresentation) => item.status === 'applied' ? item.notes.join(' ') : item.status === 'unavailable' ? item.reason : ''
+
+  it.each([['0', false], ['2', true]] as const)('lists a slope of %s %% as missing without a correction: %s', (slope, listed) => {
+    const effect = effectScope()
+    effect.run(() => {
+      // Grass without a selected manual: no source corrects the slope.
+      const { step } = setup('D-OTHER', 'grass')
+      step.manualConfiguration.value = ''
+      for (const operation of ['takeoff', 'landing'] as const) Object.assign(step.corrections[operation], { headwind: '0', slope })
+      for (const index of [0, 1]) {
+        const text = texts(corrected(step, index))
+        expect(text).toContain('Incomplete: no applicable correction applied for')
+        expect(/applied for [^.]*slope/.test(text)).toBe(listed)
+        expect(text.includes(`Runway slope ${slope} % was not applied.`)).toBe(listed)
+      }
+    })
+    effect.stop()
+  })
+
+  it.each([['0', false], ['2', true]] as const)('names a slope of %s %% as unapplied when no distances are available: %s', (slope, listed) => {
+    const effect = effectScope()
+    effect.run(() => {
+      const { step } = setup('D-EBPN', 'paved', false)
+      for (const operation of ['takeoff', 'landing'] as const) Object.assign(step.corrections[operation], { headwind: '0', slope })
+      const item = corrected(step, 0)
+      expect(item.status).toBe('unavailable')
+      expect(texts(item).includes(`Runway slope ${slope} % was not applied.`)).toBe(listed)
+    })
+    effect.stop()
+  })
+})
