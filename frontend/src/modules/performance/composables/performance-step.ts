@@ -395,6 +395,14 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     ? assessCorrectionSources({ ...profileFacts(ctx.value.profile, tables.value?.status === 'ready'), manualConfiguration: manualConfiguration.value }, facts) : null
   const sources = computed(() => sourcesOf(runwayFacts.value))
   const landingSources = computed(() => destinationLeg.value ? sourcesOf(landingFacts.value) : sources.value)
+  /** The first condition a landing direction still needs, whatever the loading. */
+  function openLandingInput(leg: DestinationLeg, role: 'destination' | 'alternate'): AlternateLanding['missing'] {
+    if (leg.pressureAltitude.status === 'missing') return { label: `${role} QNH`, anchor: `weather-${role}-qnh` }
+    if (leg.temperature.status === 'missing') return { label: `${role} temperature`, anchor: `weather-${role}-temperature` }
+    if (leg.wind.status === 'missing-variation') return { label: `magnetic variation of ${leg.record.runway.aerodrome}`, anchor: 'manual-runway-variation', runway: leg.record }
+    if (leg.wind.status !== 'valid') return { label: `${role} wind and runway heading`, anchor: `weather-${role}-wind-direction` }
+    return declaredSlopeOf('landing', leg.record) ? null : { label: `declared slope of the ${role} runway`, anchor: `flight-${role}` }
+  }
   /** Landing on one runway direction with its own conditions, wind component, declared slope and LDA. */
   function landingAt(leg: DestinationLeg, role: 'destination' | 'alternate', mass: MassSource | undefined, extrapolationAccepted: boolean): AlternateLanding {
     const { profile, ready } = ctx.value
@@ -404,12 +412,9 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     const missing = (label: string, anchor: string): AlternateLanding => ({ ...base, missing: { label, anchor } })
     if (!ready || !profile) return { ...base, missing: null, massMissing: true }
     if (!mass || mass.status !== 'ready') return { ...base, missing: null, massMissing: true }
-    if (leg.pressureAltitude.status === 'missing') return missing(`${role} QNH`, `weather-${role}-qnh`)
-    if (leg.temperature.status === 'missing') return missing(`${role} temperature`, `weather-${role}-temperature`)
-    if (leg.wind.status === 'missing-variation') return { ...base, missing: { label: `magnetic variation of ${leg.record.runway.aerodrome}`, anchor: 'manual-runway-variation', runway: leg.record } }
-    if (leg.wind.status !== 'valid') return missing(`${role} wind and runway heading`, `weather-${role}-wind-direction`)
-    const slope = declaredSlopeOf('landing', leg.record)
-    if (!slope) return missing(`declared slope of the ${role} runway`, `flight-${role}`)
+    const open = openLandingInput(leg, role)
+    if (open || leg.pressureAltitude.status !== 'ready' || leg.temperature.status !== 'ready' || leg.wind.status !== 'valid') return { ...base, missing: open }
+    const slope = declaredSlopeOf('landing', leg.record)!
     const assessed = assessPerformance(profile, { takeoff: { status: 'unavailable', reason: '' }, landing: mass, pressureAltitude: String(leg.pressureAltitude.ft), temperature: String(leg.temperature.c) }, new Date())
     if (assessed.status !== 'assessed') return missing('aircraft performance data', 'prep-card-performance')
     const group = assessed.landing
@@ -440,6 +445,12 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   /** The wind component the selected landing direction is calculated with, a typed one included. */
   const takeoffHeadwindKt = computed(() => parseLookupNumber(effectiveHeadwind('takeoff')))
   const landingHeadwindKt = computed(() => parseLookupNumber(effectiveHeadwind('landing')))
+  /** True while a runway, weather or slope entry of any leg is still open; masses are not looked at. */
+  const conditionsOpen = computed(() => !runway.current || !!runway.storageError || destinationUnset.value
+    || pa.resolution.value.status !== 'ready' || !temperatureResolved.value.value.trim()
+    || OPERATIONS.some(op => (op === 'takeoff' ? takeoffHeadwindKt : landingHeadwindKt).value === null || !effectiveSlope(op).trim())
+    || [destinationLeg.value, ...otherDestinationLegs.value].some(leg => !!leg && !!openLandingInput(leg, 'destination'))
+    || [alternateLeg.value, ...otherAlternateLegs.value].some(leg => !!leg && !!openLandingInput(leg, 'alternate')))
   const groupOf = (operation: Operation) => {
     const assessment = current.value?.assessment
     const group = assessment?.status === 'assessed' ? assessment[operation] : null
@@ -565,6 +576,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const aircraftId = computed(() => ctx.value.profile?.id ?? null)
 
-  return { aircraftId, destinationLeg, destinationUnset, alternateLeg, alternateLanding, otherDestinationLegs, otherAlternateLegs, otherDestinationLandings, otherAlternateLandings, takeoffHeadwindKt, landingHeadwindKt, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, assumedConditions, windDescription, declaredSlope, effectiveSlope, missingVariationOf, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts, takeoffClimbConditions }
+  return { aircraftId, destinationLeg, destinationUnset, alternateLeg, alternateLanding, otherDestinationLegs, otherAlternateLegs, otherDestinationLandings, otherAlternateLandings, takeoffHeadwindKt, landingHeadwindKt, conditionsOpen, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, assumedConditions, windDescription, declaredSlope, effectiveSlope, missingVariationOf, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts, takeoffClimbConditions }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>

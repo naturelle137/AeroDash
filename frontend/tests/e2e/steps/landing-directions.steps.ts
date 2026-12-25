@@ -16,19 +16,27 @@ const landingBlock = (root: Locator, place: string) => {
 }
 
 // Type and maximum mass make the accepted manual excerpt's correction rules selectable.
-Given('I import and verify a synthetic POH profile for registration {string} with the accepted manual excerpt reachable', async ({ page }, registration: string) => {
+async function importCrossCountryProfile(page: Page, registration: string, payloadArm: number): Promise<void> {
   const base = testPohAircraft()
   await importAndVerify(page, {
     ...base, registration, icaoTypeDesignator: 'P208', status: 'draft',
     certificationCategories: [{ ...base.certificationCategories[0]!, mtom: 650 }],
     loadPoints: [
-      { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: 1, armLookup: [], operationalLimit: 1000, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: null },
+      { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: payloadArm, armLookup: [], operationalLimit: 1000, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: null },
       { name: 'Synthetic tank', kind: 'fuel', arm: 1, armLookup: [], operationalLimit: 100, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } },
     ],
   })
+}
+
+Given('I import and verify a synthetic POH profile for registration {string} with the accepted manual excerpt reachable', async ({ page }, registration: string) => {
+  await importCrossCountryProfile(page, registration, 1)
 })
 
-async function enterDirections(page: Page, leg: 'destination' | 'alternate', icao: string, first: string, second: string, lda: string): Promise<void> {
+Given('I import and verify a synthetic POH profile for registration {string} with a payload station far aft', async ({ page }, registration: string) => {
+  await importCrossCountryProfile(page, registration, 10)
+})
+
+async function enterDirections(page: Page, leg: 'destination' | 'alternate', icao: string, first: string, second: string, lda: string, condition = 'dry'): Promise<void> {
   const flight = page.locator('#prep-card-flight')
   const form = page.getByRole('form', { name: 'Manual runway' })
   for (const designator of [second, first]) {
@@ -42,7 +50,7 @@ async function enterDirections(page: Page, leg: 'destination' | 'alternate', ica
     await form.locator('#manual-runway-slope').fill('0')
     await form.locator('#manual-runway-elevation').fill('300')
     await form.locator('#manual-runway-surface-type').selectOption('paved')
-    await form.locator('#manual-runway-surface-condition').selectOption('dry')
+    await form.locator('#manual-runway-surface-condition').selectOption(condition)
     await saveRunwayInputs(form)
     await expect(flight.locator(`#flight-${leg} option:checked`)).toHaveText(`${icao} runway ${designator}`)
   }
@@ -54,6 +62,15 @@ Given('the pilot enters destination {string} with level runways {string} and {st
 
 Given('the pilot enters alternate {string} with level runways {string} and {string}, LDA {string} m each, {string} kg alternate fuel', async ({ page }, icao: string, first: string, second: string, lda: string, fuel: string) => {
   await enterDirections(page, 'alternate', icao, first, second, lda)
+  await page.locator('#fe-alternate-fuel').fill(fuel)
+})
+
+Given('the pilot enters destination {string} with level {string} runways {string} and {string}, LDA {string} m each', async ({ page }, icao: string, condition: string, first: string, second: string, lda: string) => {
+  await enterDirections(page, 'destination', icao, first, second, lda, condition)
+})
+
+Given('the pilot enters alternate {string} with level {string} runways {string} and {string}, LDA {string} m each, {string} kg alternate fuel', async ({ page }, icao: string, condition: string, first: string, second: string, lda: string, fuel: string) => {
+  await enterDirections(page, 'alternate', icao, first, second, lda, condition)
   await page.locator('#fe-alternate-fuel').fill(fuel)
 })
 
