@@ -157,13 +157,14 @@ for (const language of ['de', 'en'] as const) {
     const when = `${day} ${iso.slice(11, 16)} UTC`
     await page.locator('#weather-icao').fill('LONG')
     await page.locator('form').filter({ has: page.locator('#weather-icao') }).getByRole('button', { name: msg(language, 'wx.panel.checkMetar'), exact: true }).click()
-    const used = page.locator('.used-wind').filter({ has: page.locator('#wind-used') })
+    // Flight Prep names the observation once, on the Conditions card; the wind panel does not repeat it.
+    const used = page.locator('#prep-card-weather p:visible').filter({ hasText: when })
     const check = async (name: string) => {
-      await expect(used.locator('.source-note')).toContainText(when)
+      await expect(used.first()).toBeVisible()
       const screen = await page.locator('main').innerText()
       expect(screen).not.toMatch(MACHINE[language])
-      if (language === 'de') expect((await used.innerText()).match(ENGLISH)?.[0] ?? null).toBeNull()
-      await used.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      if (language === 'de') for (const line of await used.allInnerTexts()) expect(line.match(ENGLISH)?.[0] ?? null).toBeNull()
+      await used.first().evaluate((element) => element.scrollIntoView({ block: 'center' }))
       await shot(page, info, `${language}-${name}`)
     }
     await check('metar-wind')
