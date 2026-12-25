@@ -436,7 +436,7 @@ it('uses current matching METAR fields independently without replacing pilot ent
     weather.currentMetar = { station: 'EDDF', time: '2026-11-21T16:20:00Z', values: { temperature: '12', qnh: '1013.21' } }
     expect(step.temperatureResolved.value.value).toBe('12')
     expect(step.pa.effectiveDraft.value).toMatchObject({ qnh: '1013.21', qnhUnit: 'hPa' })
-    expect(step.temperatureProvenance.value).toContain('EDDF via wxdecoder.com, observed 2026-11-21T16:20:00Z (retrieved, unverified)')
+    expect(step.temperatureProvenance.value).toContain('EDDF via wxdecoder.com, observed 2026-11-21 16:20 UTC (retrieved, unverified)')
     expect(step.pa.qnhProvenance.value).toContain('retrieved, unverified')
     expect(step.inputKey.value).not.toBe(emptyKey)
     expect(step.temperature.value).toBe('')

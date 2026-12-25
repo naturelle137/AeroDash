@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatWhen } from '@/shared/i18n/date-text'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
@@ -46,7 +47,7 @@ const loc = (text: string | null | undefined): string => text ? localizeAirportT
 const show = (value: number | string | undefined): string => value === undefined ? '' : typeof value === 'number' ? n(value, { maximumFractionDigits: 10 }) : locale.value === 'de' ? value.replace('.', ',') : value
 const dEffect = (target: Parameters<typeof daysToDeclaredEffect>[0], date: string) => daysToDeclaredEffect(target, date) ?? t('apt.unknown')
 const dExpiry = (target: Parameters<typeof daysToDeclaredExpiry>[0], date: string) => daysToDeclaredExpiry(target, date) ?? t('apt.unknown')
-const dateText = (date: string) => date || t('apt.invalidDate')
+const dateText = (date: string) => formatWhen(date) || t('apt.invalidDate')
 const emit = defineEmits<{ entered: [leg: 'destination' | 'alternate', record: NonNullable<ReturnType<typeof runway.saveEntry>>] }>()
 const recentStatus = ref('all')
 const recentDate = ref('selected')
@@ -136,15 +137,15 @@ const conditionLabel = computed(() => {
 const savedAt = computed(() => {
   if (!runway.saved) return ''
   const time = new Date(runway.saved.savedAt)
-  return Number.isNaN(time.getTime()) ? t('apt.unavailable') : `${time.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+  return Number.isNaN(time.getTime()) ? t('apt.unavailable') : formatWhen(time.toISOString())
 })
 const errorCount = computed(() => Object.keys(runway.errors).length + Object.values(runway.obstacleErrors).reduce((sum, row) => sum + Object.keys(row).length, 0))
 const obstacleError = (id: string, field: ObstacleField): string | undefined => runway.showErrors ? loc(runway.obstacleErrors[id]?.[field]) || undefined : undefined
 const obstacleErrorId = (id: string, field: ObstacleField) => `obstacle-${id}-${field}-error`
 
 function selectRecent(record: (typeof runway.recent)[number]): void {
-  const selected = `${runway.assessmentDate}: ${freshnessLabels.value[runwayFreshness(record.runway, runway.assessmentDate)]}`
-  const device = runway.automaticDate ? '' : t('apt.recent.confirmDevice', { today: runway.today, status: freshnessLabels.value[runwayFreshness(record.runway, runway.today)] })
+  const selected = `${formatWhen(runway.assessmentDate)}: ${freshnessLabels.value[runwayFreshness(record.runway, runway.assessmentDate)]}`
+  const device = runway.automaticDate ? '' : t('apt.recent.confirmDevice', { today: formatWhen(runway.today), status: freshnessLabels.value[runwayFreshness(record.runway, runway.today)] })
   if (window.confirm(t('apt.recent.confirm', { aerodrome: record.runway.aerodrome, designator: record.runway.designator, selected, device }))) runway.selectRecent(record)
 }
 
@@ -224,15 +225,15 @@ if (!runway.loaded) runway.load()
       <div class="field"><label for="runway-assessment-date">{{ t('apt.dateCheck.label') }}</label><input id="runway-assessment-date" :value="runway.assessmentDate" type="date" @input="runway.selectAssessmentDate(($event.target as HTMLInputElement).value)" /></div>
       <button type="button" @click="runway.useToday()">{{ t('apt.dateCheck.useToday') }}</button>
       <p class="hint">{{ dateHint }}</p>
-      <p v-if="!runway.automaticDate && runway.current">{{ t('apt.dateCheck.deviceNote', { today: runway.today, status: freshnessLabels[runwayFreshness(runway.current.record.runway, runway.today)] }) }}</p>
+      <p v-if="!runway.automaticDate && runway.current">{{ t('apt.dateCheck.deviceNote', { today: formatWhen(runway.today), status: freshnessLabels[runwayFreshness(runway.current.record.runway, runway.today)] }) }}</p>
       <p v-if="dateCheckDiffers" role="status">{{ t('apt.dateCheck.differ') }}</p>
       <p v-if="draftDateError" role="alert">{{ t('apt.dateCheck.draftUnavailable', { error: draftDateError }) }}</p>
       <p v-if="draftCheck" role="status"><strong>{{ t('apt.dateCheck.draftLabel') }}</strong> {{ freshnessLabels[draftCheck] }} {{ t('apt.dateCheck.draftTail') }}</p>
-      <p v-if="draftCheck && !runway.automaticDate">{{ t('apt.dateCheck.draftDevice', { today: runway.today, status: freshnessLabels[runwayFreshness({ effectiveDate: runway.draft.effectiveDate || undefined, expiryDate: runway.draft.expiryDate || undefined }, runway.today)] }) }}</p>
+      <p v-if="draftCheck && !runway.automaticDate">{{ t('apt.dateCheck.draftDevice', { today: formatWhen(runway.today), status: freshnessLabels[runwayFreshness({ effectiveDate: runway.draft.effectiveDate || undefined, expiryDate: runway.draft.expiryDate || undefined }, runway.today)] }) }}</p>
       <template v-if="draftCheck">
         <p>{{ t('apt.days.effectDraft', { days: dEffect(runway.draft, runway.assessmentDate) }) }}</p>
         <p>{{ t('apt.days.expiryDraft', { days: dExpiry(runway.draft, runway.assessmentDate) }) }}</p>
-        <p v-if="!runway.automaticDate">{{ t('apt.days.deviceDraft', { today: runway.today, effect: dEffect(runway.draft, runway.today), expiry: dExpiry(runway.draft, runway.today) }) }}</p>
+        <p v-if="!runway.automaticDate">{{ t('apt.days.deviceDraft', { today: formatWhen(runway.today), effect: dEffect(runway.draft, runway.today), expiry: dExpiry(runway.draft, runway.today) }) }}</p>
       </template>
     </section>
     </AdvancedSection>
@@ -246,7 +247,7 @@ if (!runway.loaded) runway.load()
         <li v-for="(record, index) in storedSources.records" :key="index">
           <template v-if="record.status === 'restored'">
             <strong>{{ record.source.aerodrome }} — {{ record.source.runway }}</strong>:
-            {{ t('apt.sources.record', { status: sourceStatusLabels[record.temporalStatus], provider: record.source.provider, dataset: record.source.dataset, version: record.source.version, retrievedAt: record.retrievedAt }) }}
+            {{ t('apt.sources.record', { status: sourceStatusLabels[record.temporalStatus], provider: record.source.provider, dataset: record.source.dataset, version: record.source.version, retrievedAt: formatWhen(record.retrievedAt) }) }}
           </template>
         </li>
       </ul>
@@ -286,12 +287,12 @@ if (!runway.loaded) runway.load()
       </select>
       <p>{{ t('apt.recent.checkFor', { date: dateText(runway.assessmentDate) }) }}</p>
       <p :aria-label="t('apt.recent.totalsLabel')">{{ t('apt.recent.totals', { total: runway.recent.length, expired: recentCounts.expired, notYet: recentCounts['not-yet-effective'], within: recentCounts['within-declared-dates'], unknown: recentCounts.unknown }) }}</p>
-      <p v-if="!runway.automaticDate" :aria-label="t('apt.recent.deviceTotalsLabel')">{{ t('apt.recent.deviceTotals', { today: runway.today, total: runway.recent.length, expired: deviceCounts.expired, notYet: deviceCounts['not-yet-effective'], within: deviceCounts['within-declared-dates'], unknown: deviceCounts.unknown }) }}</p>
+      <p v-if="!runway.automaticDate" :aria-label="t('apt.recent.deviceTotalsLabel')">{{ t('apt.recent.deviceTotals', { today: formatWhen(runway.today), total: runway.recent.length, expired: deviceCounts.expired, notYet: deviceCounts['not-yet-effective'], within: deviceCounts['within-declared-dates'], unknown: deviceCounts.unknown }) }}</p>
       <template v-if="!runway.automaticDate">
         <label for="recent-date">{{ t('apt.recent.filterDate') }}</label>
         <select id="recent-date" v-model="recentDate">
-          <option value="selected">{{ t('apt.recent.filterSelected', { date: runway.assessmentDate || t('apt.invalid') }) }}</option>
-          <option value="device">{{ t('apt.recent.filterDevice', { today: runway.today }) }}</option>
+          <option value="selected">{{ t('apt.recent.filterSelected', { date: formatWhen(runway.assessmentDate) || t('apt.invalid') }) }}</option>
+          <option value="device">{{ t('apt.recent.filterDevice', { today: formatWhen(runway.today) }) }}</option>
         </select>
       </template>
       <label for="recent-status">{{ t('apt.recent.filterStatus') }}</label>
@@ -309,12 +310,12 @@ if (!runway.loaded) runway.load()
         <button type="button" class="select-recent" @click="selectRecent(record)">{{ t('apt.recent.select', { aerodrome: record.runway.aerodrome, designator: record.runway.designator, status: freshnessLabels[runwayFreshness(record.runway, runway.assessmentDate)] }) }}</button>
         <button v-if="runway.canAddOpposite(record)" type="button" :aria-label="t('apt.opposite.addFor', { aerodrome: record.runway.aerodrome, designator: record.runway.designator })" @click="addOpposite(record)">{{ t('apt.opposite.add') }}</button>
         <button type="button" :aria-label="t('apt.recent.removeLabel', { aerodrome: record.runway.aerodrome, designator: record.runway.designator })" @click="runway.removeRecent(record)">{{ t('apt.recent.remove') }}</button>
-        <p v-if="!runway.automaticDate">{{ t('apt.recent.deviceStatus', { today: runway.today, status: freshnessLabels[runwayFreshness(record.runway, runway.today)] }) }}</p>
+        <p v-if="!runway.automaticDate">{{ t('apt.recent.deviceStatus', { today: formatWhen(runway.today), status: freshnessLabels[runwayFreshness(record.runway, runway.today)] }) }}</p>
         <p v-if="!runway.automaticDate && runwayFreshness(record.runway, runway.assessmentDate) !== runwayFreshness(record.runway, runway.today)"><strong>{{ t('apt.recent.differBold') }}</strong> {{ t('apt.recent.differTail') }}</p>
-        <p>{{ t('apt.recent.sourceLine', { source: record.runway.source || t('apt.unknown'), effective: record.runway.effectiveDate || t('apt.unknown'), expiry: record.runway.expiryDate || t('apt.unknown') }) }}</p>
+        <p>{{ t('apt.recent.sourceLine', { source: record.runway.source || t('apt.unknown'), effective: formatWhen(record.runway.effectiveDate ?? '') || t('apt.unknown'), expiry: formatWhen(record.runway.expiryDate ?? '') || t('apt.unknown') }) }}</p>
         <p>{{ t('apt.days.effect', { days: dEffect(record.runway, runway.assessmentDate) }) }}</p>
         <p>{{ t('apt.days.expiry', { days: dExpiry(record.runway, runway.assessmentDate) }) }}</p>
-        <p v-if="!runway.automaticDate">{{ t('apt.days.device', { today: runway.today, effect: dEffect(record.runway, runway.today), expiry: dExpiry(record.runway, runway.today) }) }}</p>
+        <p v-if="!runway.automaticDate">{{ t('apt.days.device', { today: formatWhen(runway.today), effect: dEffect(record.runway, runway.today), expiry: dExpiry(record.runway, runway.today) }) }}</p>
       </li></ul>
     </section>
     </AdvancedSection>
@@ -522,7 +523,7 @@ if (!runway.loaded) runway.load()
           <p class="hint">{{ t('apt.depthHint', { limit: depthLimit }) }}</p>
         </div>
       </div>
-      <p v-if="runway.weatherSurface" role="status">{{ t(wxSuggestionKey, { source: wxSourceName(runway.weatherSurface.source), station: runway.weatherSurface.station, time: runway.weatherSurface.time }) }}<span v-if="runway.weatherSurface.source === 'TAF'"> · {{ t('apt.wx.valid', { from: runway.weatherSurface.validFrom ?? '', to: runway.weatherSurface.validTo ?? '' }) }}</span>{{ t('apt.wx.tail') }}</p>
+      <p v-if="runway.weatherSurface" role="status">{{ t(wxSuggestionKey, { source: wxSourceName(runway.weatherSurface.source), station: runway.weatherSurface.station, time: formatWhen(runway.weatherSurface.time) }) }}<span v-if="runway.weatherSurface.source === 'TAF'"> · {{ t('apt.wx.valid', { from: formatWhen(runway.weatherSurface.validFrom ?? ''), to: formatWhen(runway.weatherSurface.validTo ?? '') }) }}</span>{{ t('apt.wx.tail') }}</p>
       <p v-if="error('surfaceType')" :id="describedBy('surfaceType')" class="field-error">{{ error('surfaceType') }}</p>
       <p v-if="error('surfaceCondition')" :id="describedBy('surfaceCondition')" class="field-error">{{ error('surfaceCondition') }}</p>
       <p v-if="error('snowType')" :id="describedBy('snowType')" class="field-error">{{ error('snowType') }}</p>
@@ -572,8 +573,8 @@ if (!runway.loaded) runway.load()
     <div v-if="draftCheck || draftDateError" :aria-label="t('apt.preSave.label')">
       <p v-if="draftDateError">{{ t('apt.preSave.unavailable', { error: draftDateError }) }}</p>
       <template v-else-if="draftCheck">
-        <p>{{ t('apt.preSave.selected', { date: runway.assessmentDate || t('apt.invalid'), status: freshnessLabels[draftCheck] }) }}</p>
-        <p v-if="!runway.automaticDate">{{ t('apt.recent.deviceStatus', { today: runway.today, status: freshnessLabels[runwayFreshness({ effectiveDate: runway.draft.effectiveDate || undefined, expiryDate: runway.draft.expiryDate || undefined }, runway.today)] }) }}</p>
+        <p>{{ t('apt.preSave.selected', { date: formatWhen(runway.assessmentDate) || t('apt.invalid'), status: freshnessLabels[draftCheck] }) }}</p>
+        <p v-if="!runway.automaticDate">{{ t('apt.recent.deviceStatus', { today: formatWhen(runway.today), status: freshnessLabels[runwayFreshness({ effectiveDate: runway.draft.effectiveDate || undefined, expiryDate: runway.draft.expiryDate || undefined }, runway.today)] }) }}</p>
         <p>{{ t('apt.preSave.tail') }}</p>
       </template>
     </div>
@@ -606,13 +607,13 @@ if (!runway.loaded) runway.load()
         <div v-if="runway.current.record.runway.slope"><dt>{{ t('apt.sum.slope') }} <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('slope')" :disabled="!runway.canToggleFields" @click="runway.toggleField('slope')">{{ runway.isFieldVerified('slope') ? t('apt.verified') : t('apt.unverified') }}<span class="sr-only"> {{ t('apt.sum.slope') }}</span></button></dt><dd>{{ t(runway.current.record.runway.slope.direction === 'up' ? 'apt.sum.slopeUp' : 'apt.sum.slopeDown', { percent: show(runway.current.record.runway.slope.percent) }) }}</dd></div>
         <div><dt>{{ t('apt.elevation') }} <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('fieldElevation')" :disabled="!runway.canToggleFields" @click="runway.toggleField('fieldElevation')">{{ runway.isFieldVerified('fieldElevation') ? t('apt.verified') : t('apt.unverified') }}<span class="sr-only"> {{ t('apt.elevation') }}</span></button></dt><dd>{{ show(runway.current.record.runway.fieldElevation.value) }} {{ runway.current.record.runway.fieldElevation.unit }}
           <span class="normalized">({{ runway.current.record.runway.fieldElevation.unit === 'ft' ? `${show(runway.current.display.fieldElevationM)} m` : `${show(runway.current.display.fieldElevationFt)} ft` }})</span></dd></div>
-        <div><dt>{{ t('apt.sum.surface') }} <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('surface')" :disabled="!runway.canToggleFields" @click="runway.toggleField('surface')">{{ runway.isFieldVerified('surface') ? t('apt.verified') : t('apt.unverified') }}<span class="sr-only"> {{ t('apt.sum.surface') }}</span></button></dt><dd>{{ surfaceTypeLabels[runway.current.record.runway.surface.type] }} · {{ conditionLabel }}<span v-if="runway.current.record.runway.surface.snowType"> · {{ t(runway.current.record.runway.surface.snowType === 'powder' ? 'apt.sum.snowPowder' : 'apt.sum.snowNormal') }}</span><span v-if="runway.current.record.runway.surface.dampConfirmed"> · {{ t('apt.sum.damp') }}</span><span v-if="runway.current.record.runway.surface.depthCm !== undefined"> · {{ t('apt.sum.depth', { depth: show(runway.current.record.runway.surface.depthCm) }) }}</span><span v-if="runway.current.record.weatherSurface"> · {{ wxSourceName(runway.current.record.weatherSurface.source) }}{{ runway.current.record.weatherSurface.source === 'manual METAR' ? '' : ' via wxdecoder.com' }} {{ runway.current.record.weatherSurface.station }} · {{ runway.current.record.weatherSurface.time }} <span v-if="runway.current.record.weatherSurface.source === 'TAF'"> · {{ t('apt.wx.valid', { from: runway.current.record.weatherSurface.validFrom ?? '', to: runway.current.record.weatherSurface.validTo ?? '' }) }}</span> {{ t('apt.sum.wxTail') }}</span></dd></div>
+        <div><dt>{{ t('apt.sum.surface') }} <button type="button" class="verify-field" :aria-pressed="runway.isFieldVerified('surface')" :disabled="!runway.canToggleFields" @click="runway.toggleField('surface')">{{ runway.isFieldVerified('surface') ? t('apt.verified') : t('apt.unverified') }}<span class="sr-only"> {{ t('apt.sum.surface') }}</span></button></dt><dd>{{ surfaceTypeLabels[runway.current.record.runway.surface.type] }} · {{ conditionLabel }}<span v-if="runway.current.record.runway.surface.snowType"> · {{ t(runway.current.record.runway.surface.snowType === 'powder' ? 'apt.sum.snowPowder' : 'apt.sum.snowNormal') }}</span><span v-if="runway.current.record.runway.surface.dampConfirmed"> · {{ t('apt.sum.damp') }}</span><span v-if="runway.current.record.runway.surface.depthCm !== undefined"> · {{ t('apt.sum.depth', { depth: show(runway.current.record.runway.surface.depthCm) }) }}</span><span v-if="runway.current.record.weatherSurface"> · {{ wxSourceName(runway.current.record.weatherSurface.source) }}{{ runway.current.record.weatherSurface.source === 'manual METAR' ? '' : ' via wxdecoder.com' }} {{ runway.current.record.weatherSurface.station }} · {{ formatWhen(runway.current.record.weatherSurface.time) }} <span v-if="runway.current.record.weatherSurface.source === 'TAF'"> · {{ t('apt.wx.valid', { from: formatWhen(runway.current.record.weatherSurface.validFrom ?? ''), to: formatWhen(runway.current.record.weatherSurface.validTo ?? '') }) }}</span> {{ t('apt.sum.wxTail') }}</span></dd></div>
 
       </dl>
       <p role="status" data-testid="runway-verification">
         <strong>{{ t('apt.ver.label') }}</strong>
-        <template v-if="runway.verification.state === 'verified'">{{ t('apt.ver.verified', { at: runway.verification.verifiedAt }) }}</template>
-        <template v-else-if="runway.verification.state === 'expired'">{{ t('apt.ver.expired', { at: runway.verification.verifiedAt }) }}</template>
+        <template v-if="runway.verification.state === 'verified'">{{ t('apt.ver.verified', { at: formatWhen(runway.verification.verifiedAt) }) }}</template>
+        <template v-else-if="runway.verification.state === 'expired'">{{ t('apt.ver.expired', { at: formatWhen(runway.verification.verifiedAt) }) }}</template>
         <template v-else>{{ t('apt.ver.none') }}</template>
       </p>
       <p v-if="runway.canVerify"><button type="button" @click="runway.verifyCurrent()">{{ t('apt.ver.mark') }}</button></p>
@@ -621,8 +622,8 @@ if (!runway.loaded) runway.load()
       <p role="status"><strong>{{ t('apt.sum.sourceCheck') }}</strong> {{ freshnessLabels[freshness] }}</p>
       <p>{{ t('apt.days.effect', { days: dEffect(runway.current.record.runway, runway.assessmentDate) }) }}</p>
       <p>{{ t('apt.days.expiry', { days: dExpiry(runway.current.record.runway, runway.assessmentDate) }) }}</p>
-      <p v-if="!runway.automaticDate">{{ t('apt.days.device', { today: runway.today, effect: dEffect(runway.current.record.runway, runway.today), expiry: dExpiry(runway.current.record.runway, runway.today) }) }}</p>
-      <p v-if="cycle">{{ t('apt.airac.cycle', { cycle }) }}</p>
+      <p v-if="!runway.automaticDate">{{ t('apt.days.device', { today: formatWhen(runway.today), effect: dEffect(runway.current.record.runway, runway.today), expiry: dExpiry(runway.current.record.runway, runway.today) }) }}</p>
+      <p v-if="cycle">{{ t('apt.airac.cycle', { cycle: formatWhen(cycle) }) }}</p>
       <p v-else>{{ t('apt.airac.unavailable') }}</p>
       <p>{{ t('apt.airac.age', { text: airacAge(airacCyclesSinceSave(runway.current.record.savedAt, runway.assessmentDate)) }) }}</p>
       <p class="hint">{{ t('apt.sum.cycleHint') }}</p>

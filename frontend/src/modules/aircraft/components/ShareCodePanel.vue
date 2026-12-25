@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatWhen } from '@/shared/i18n/date-text'
 import { computed, ref, watch, shallowRef } from 'vue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { useI18n } from '@/shared/i18n/translate'
@@ -47,7 +48,7 @@ const selected = computed(() => fleet.profiles.find((p) => p.id === selectedId.v
 const previewJson = computed(() => (preview.value ? JSON.stringify(preview.value, null, 2) : ''))
 
 /** Stored timestamps are shown in UTC so the same code reads the same on every device. */
-const utc = (iso: string): string => `${new Date(iso).toISOString().slice(0, 16).replace('T', ' ')} UTC`
+const utc = (iso: string): string => formatWhen(new Date(iso).toISOString())
 const SHARE_ERRORS = ['invalid_code', 'unknown_code', 'expired', 'revoked', 'invalid_payload', 'invalid_profile', 'too_many_share_codes', 'rate_limited', 'unavailable']
 /** The service words its errors in English; known codes are shown in the chosen language. */
 const shareErrorText = (err: ShareError): string =>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatWhen } from '@/shared/i18n/date-text'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
@@ -55,7 +56,7 @@ function save(): void {
     <h3>{{ t('fpx.anno.heading') }}</h3>
     <ul v-if="notes.length" class="annotation-panel__list">
       <li v-for="n in notes" :key="n.id" data-testid="annotation-item">
-        <strong>{{ t('fpx.anno.itemTitle', { anchor: anchorLabel(n.anchor) }) }}</strong> · {{ n.author }} {{ t('fpx.anno.selfDeclared') }} · {{ n.updatedAt.slice(0, 16).replace('T', ' ') }} UTC
+        <strong>{{ t('fpx.anno.itemTitle', { anchor: anchorLabel(n.anchor) }) }}</strong> · {{ n.author }} {{ t('fpx.anno.selfDeclared') }} · {{ formatWhen(n.updatedAt) }}
         <p>{{ n.text }}</p>
         <button type="button" :aria-label="t('fpx.anno.editAria', { anchor: anchorLabel(n.anchor), author: n.author })" @click="edit(n.id)">{{ t('fpx.anno.edit') }}</button>
         <button type="button" :aria-label="t('fpx.anno.deleteAria', { anchor: anchorLabel(n.anchor), author: n.author })" @click="store.remove(n.id)">{{ t('fpx.anno.delete') }}</button>

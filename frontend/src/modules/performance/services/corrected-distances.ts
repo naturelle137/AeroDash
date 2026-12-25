@@ -1,4 +1,6 @@
 import { classifyOmittedCorrection, type CorrectionKind, type Operation, type RunwayFacts, type SourceAssessment } from '@/core/logic/performance.correction-sources'
+import type { MessageKey } from '@/shared/i18n/catalogue'
+import { useLocale } from '@/shared/i18n/locale'
 import { isOsfBelowMinimum, osfThreshold, OSF_MAX, OSF_MIN, resolveOsf, safetyMargin } from '@/core/logic/performance.safety-factor'
 import type { OperationalSafetyFactorInput, OsfPreset } from '@/core/domain/performance.math-types'
 import { applyTecnamS9Corrections, TECNAM_S9_RULES, TECNAM_S9_SOURCE_IDS, type S9NotCredited } from '@/core/logic/performance.tecnam-s9-corrections'
@@ -106,6 +108,31 @@ const FSM_NOT_CREDITED: Record<FsmNotCredited, () => string> = {
 const FSM_ESTIMATE_MARKER = ' ESTIMATED (FSM 3/75)'
 const fsmDisclosure = () => translate('perf.fsm.disclosure')
 export const SLOPE_LIMIT_PERCENT = 100
+
+const RULE_NAMES: Readonly<Record<string, MessageKey>> = {
+  headwind: 'perf.rule.headwind', tailwind: 'perf.rule.tailwind', 'uphill slope': 'perf.rule.uphill', 'downhill slope': 'perf.rule.downhill',
+}
+
+/** The core's English name of an entered rule in the chosen language. */
+function ruleName(name: string): string {
+  const condition = /^surface \((.+)\)$/.exec(name)?.[1]
+  if (condition) return translate('perf.rule.surface', { condition: useLocale().locale.value === 'de' ? translate(`apt.cond.${condition}` as MessageKey) : condition })
+  const key = RULE_NAMES[name]
+  return key ? translate(key) : name
+}
+
+/** An applied rule with its entered value ("Headwind 10 kt"), in the chosen language. */
+function ruleLabel(row: { readonly name: string; readonly label: string }): string {
+  if (useLocale().locale.value === 'en') return row.label
+  return row.name.startsWith('surface') ? ruleName(row.name) : `${ruleName(row.name)}${row.label.slice(row.name.length)}`
+}
+
+/** The profile's POH correction source, worded like the core's source document. */
+function pohDocument(verification: { readonly verifiedBy: string; readonly pohRevision: string } | undefined): string {
+  return [translate('perf.source.pohTitle'),
+    verification ? translate('perf.source.verifiedBy', { name: verification.verifiedBy }) : translate('perf.source.verifiedProfile'),
+    verification ? `POH ${verification.pohRevision}` : translate('perf.source.noRevision')].join(', ')
+}
 
 /**
  * Corrected distances for one operation from the accepted aircraft-manual rules.
@@ -274,7 +301,7 @@ export function presentCorrectedOperation(
   const rollWithheldBy = poh?.rollWithheldBy ?? []
   const rollBenefitIgnored = poh?.rollBenefitIgnored ?? []
   const pohRollGap = rollWithheldBy.length > 0 && operation === 'takeoff' && available?.toda !== undefined
-  const ruleNames = (rows: readonly { readonly name: string }[]) => [...new Set(rows.map((row) => row.name))]
+  const ruleNames = (rows: readonly { readonly name: string }[]) => [...new Set(rows.map((row) => ruleName(row.name)))]
   const omissionContext = { operation, headwindKt, slopePercent, surface: runway.surface }
   const notCreditedKinds = new Set<CorrectionKind>(result.notCredited.map((item) => item === 'headwind' ? 'wind' : 'slope'))
   const outcomes = [...missing.filter((kind) => !notCreditedKinds.has(kind)).map((kind) => [kind, classifyOmittedCorrection(kind, omissionContext)] as const), ...[...notCreditedKinds].map((kind) => [kind, 'conservative-omission' as const] as const)]
@@ -287,7 +314,7 @@ export function presentCorrectedOperation(
   const withheld = blocking !== null ? BLOCKING_HINT[blocking](headwindKt) : pohRollGap ? translate('perf.hint.rollGap') : null
   const withheldDetail = blocking !== null
     ? { rollOnly: false, correction: blocking, label: blocking === 'wind' ? (headwindKt < 0 ? 'tailwind correction' : 'wind correction') : `${blocking} correction` }
-    : rollWithheldBy.length ? { rollOnly: true, correction: null, label: translate('perf.withheld.rollLabel', { names: ruleNames(rollWithheldBy).join(' and ') }) } : null
+    : rollWithheldBy.length ? { rollOnly: true, correction: null, label: translate('perf.withheld.rollLabel', { names: ruleNames(rollWithheldBy).join(` ${translate('mbp.result.and')} `) }) } : null
   const partial = pilotSurface || pilotSlope || pilotWind || omissions.length > 0 || rollWithheldBy.length > 0 || rollBenefitIgnored.length > 0
   const marker = ' ESTIMATED (CAA SSL 07)'
   const extrapolated = ' ESTIMATED — EXTRAPOLATED (+20 % penalty)'
@@ -310,7 +337,7 @@ export function presentCorrectedOperation(
   return {
     operation, title, status: 'applied', partial, pilotEntered: pilotSurface || pilotSlope || pilotWind, withheld: withheldDetail,
     finalM: { groundRoll: Math.ceil(result.groundRoll * factor), distanceOver50ft: Math.ceil(result.distanceOver50ft * factor) },
-    source: selected?.pohProfile ? `${selected.document.title}, ${selected.document.identifier}, ${selected.document.revision}; ${pohReferences(pohPhase!).join('; ')}` : selected ? `${selected.document.title}, ${selected.document.identifier}, ${selected.document.revision}; ${selected.section}${estimating && manual.length ? `; ${manual[0]!.selected!.document.title}, ${manual[0]!.selected!.document.revision}; ${manual[0]!.selected!.section}` : ''}` : translate(pilotSurface ? 'perf.source.pilotSurface' : pilotSlope ? 'perf.source.pilotSlope' : pilotWind ? 'perf.source.pilotWind' : 'perf.source.none', { operation: operationLower(operation) }),
+    source: selected?.pohProfile ? `${pohDocument(sources.profile.pohVerification)}; ${pohReferences(pohPhase!).join('; ')}` : selected ? `${selected.document.title}, ${selected.document.identifier}, ${selected.document.revision}; ${selected.section}${estimating && manual.length ? `; ${manual[0]!.selected!.document.title}, ${manual[0]!.selected!.document.revision}; ${manual[0]!.selected!.section}` : ''}` : translate(pilotSurface ? 'perf.source.pilotSurface' : pilotSlope ? 'perf.source.pilotSlope' : pilotWind ? 'perf.source.pilotWind' : 'perf.source.none', { operation: operationLower(operation) }),
     rows: [
       { label: phaseLabel(roll.phase), raw: `${formatNumberUp(roll.distance)} m${formatFeetSuffix(roll.distance, 'up', lengthUnit)}${baseRollMarker}`, corrected: up(result.groundRoll) + rollMarker, factored: up(result.groundRoll * factor) + rollMarker },
       { label: phaseLabel(over50.phase), raw: `${formatNumberUp(over50.distance)} m${formatFeetSuffix(over50.distance, 'up', lengthUnit)}${over50Marker}`, corrected: up(result.distanceOver50ft) + correctedOver50Marker, factored: up(result.distanceOver50ft * factor) + correctedOver50Marker },
@@ -326,12 +353,12 @@ export function presentCorrectedOperation(
       translate('perf.note.final', { factor: formatFactorDown(factor), manual: manualFactor === null ? '' : translate('perf.note.inService', { value: num(manualFactor) }) }),
       ...(poh ? [translate('perf.note.poh', {
         who: sources.profile.pohVerification ? translate('perf.note.pohVerifiedBy', { by: sources.profile.pohVerification.verifiedBy, revision: sources.profile.pohVerification.pohRevision }) : translate('perf.note.pohVerified'),
-        rules: poh.applied.length ? poh.applied.map((row) => translate('perf.note.pohRule', { label: row.label, factor: formatFactorDown(row.factor), target: translate(row.appliesTo === 'total' ? 'perf.note.targetTotal' : row.appliesTo === 'all' ? 'perf.note.targetAll' : 'perf.note.targetRoll'), reference: row.reference })).join('; ') : translate('perf.note.pohNoRule'),
+        rules: poh.applied.length ? poh.applied.map((row) => translate('perf.note.pohRule', { label: ruleLabel(row), factor: formatFactorDown(row.factor), target: translate(row.appliesTo === 'total' ? 'perf.note.targetTotal' : row.appliesTo === 'all' ? 'perf.note.targetAll' : 'perf.note.targetRoll'), reference: row.reference })).join('; ') : translate('perf.note.pohNoRule'),
       })] : []),
       ...(poh ? poh.notCredited.map((item) => `${translate(item === 'headwind' ? 'perf.note.pohNoHeadwind' : Number(inputs.slope) > 0 ? 'perf.note.pohNoUphill' : 'perf.note.pohNoDownhill')} ${item === 'headwind' ? translate('perf.unavail.windNotApplied', { value: inputs.headwind }) : translate('perf.unavail.slopeNotApplied', { value: inputs.slope })}`) : []),
       ...(poh ? poh.missing.map((item) => translate('perf.note.reasonNotApplied', { reason: localizeCoreText(item.reason) })) : []),
-      ...(rollWithheldBy.length ? [translate('perf.note.rollWithheld', { references: unique(rollWithheldBy.map((row) => row.reference)).join('; '), names: ruleNames(rollWithheldBy).join(' and '), gap: pohRollGap ? ` ${translate('perf.note.rollGap')}` : '' })] : []),
-      ...(rollBenefitIgnored.length ? [translate('perf.note.rollBenefitIgnored', { names: ruleNames(rollBenefitIgnored).join(' and '), references: unique(rollBenefitIgnored.map((row) => row.reference)).join('; ') })] : []),
+      ...(rollWithheldBy.length ? [translate('perf.note.rollWithheld', { references: unique(rollWithheldBy.map((row) => row.reference)).join('; '), names: ruleNames(rollWithheldBy).join(` ${translate('mbp.result.and')} `), gap: pohRollGap ? ` ${translate('perf.note.rollGap')}` : '' })] : []),
+      ...(rollBenefitIgnored.length ? [translate('perf.note.rollBenefitIgnored', { names: ruleNames(rollBenefitIgnored).join(` ${translate('mbp.result.and')} `), references: unique(rollBenefitIgnored.map((row) => row.reference)).join('; ') })] : []),
       ...(estimating ? [fsmDisclosure()] : []),
       ...(estimating && runway.surface.depthCm !== undefined && runway.surface.snowType !== undefined && fsm.some((row) => row.correction === 'surface') && isSnowCondition(runway.surface.type, runway.surface.condition)
         ? [translate(runway.surface.type === 'grass' ? (runway.surface.snowType === 'powder' ? 'perf.note.fsmSnowGrassPowder' : 'perf.note.fsmSnowGrassNormal') : (runway.surface.snowType === 'powder' ? 'perf.note.fsmSnowPavedPowder' : 'perf.note.fsmSnowPavedNormal'), { depth: num(runway.surface.depthCm) })] : []),

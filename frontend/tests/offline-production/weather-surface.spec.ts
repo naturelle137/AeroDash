@@ -115,7 +115,7 @@ test('TAF applicability, unsupported groups, saved provenance and pilot override
   await page.reload()
   const saved = page.getByRole('region', { name: 'Saved manual runway' })
   await expect(saved).toContainText('TAF via wxdecoder.com EDDF')
-  await expect(saved).toContainText('valid 2026-11-21T12:00:00.000Z to 2026-11-21T18:00:00.000Z')
+  await expect(saved).toContainText('valid 2026-11-21 12:00 UTC to 2026-11-21 18:00 UTC')
   await condition.selectOption('dry')
   await page.locator('#weather-icao').fill('EDDF')
   await check.click()
