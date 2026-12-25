@@ -144,6 +144,14 @@ At a 390 px viewport width, the Conditions step shall fit the closed entry of on
 
 **Status:** Implemented. Test: `frontend/tests/offline-production/conditions-fit.spec.ts` (with and without alternate; no horizontal scrolling at 320 px; 44 px targets with 8 px spacing).
 
+### REQ-UQ-023: First input on the first phone screen
+
+While the viewport is narrower than 768 px and a new or restored incomplete preparation is at the top of Flight Prep, a 390 × 844 px viewport shall show the planned date and time and the departure selection entirely above the bar.
+
+While the viewport is narrower than 768 px, Flight Prep shall show the section link list only while it has keyboard focus and shall keep it available to assistive technology.
+
+**Status:** Implemented. Test: `frontend/tests/e2e/features/phase-b-flight-preparation/first-input.feature` (English and German; section links shown at 1440 px).
+
 ## Design References
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)
