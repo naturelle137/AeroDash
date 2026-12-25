@@ -107,7 +107,7 @@ describe('MassBalanceView — exact-limit cross-check', () => {
     expect(wrapper.get(TOM).text()).toBe('<0.1 kg to spare')
     useLocale().setLocale('de')
     await wrapper.vm.$nextTick()
-    expect(wrapper.get(TOM).text()).toBe('<0,1 kg Reserve')
+    expect(wrapper.get(TOM).text()).toBe('<0,1 kg übrig')
     useLocale().setLocale('en')
   })
 
