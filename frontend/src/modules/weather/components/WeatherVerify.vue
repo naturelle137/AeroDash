@@ -19,7 +19,8 @@ const source = props.field === 'windDirection' || props.field === 'windSpeed' ||
 </template>
 
 <style scoped>
-.verify { min-height: 44px; display: flex; align-items: center; gap: .25rem; }
-.verify label { display: flex; align-items: center; gap: .5rem; min-height: 44px; overflow-wrap: anywhere; }
+.verify { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+/* Words stay whole: on a narrow row the help moves below before the label breaks one. */
+.verify label { flex: 1 1 0; min-width: min-content; max-width: max-content; display: flex; align-items: center; gap: .5rem; min-height: 44px; }
 .verify input { width: 24px; height: 24px; flex: none; }
 </style>
