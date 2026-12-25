@@ -300,6 +300,12 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     return ln(shown.mass === 'kg' && shown.arm === 'm' ? text
       : `${text} (${formatArm(momentToDisplay(value, shown.mass, shown.arm), 1)} ${momentUnitLabel(shown.mass, shown.arm)})`)
   }
+  // The row's quantity carries the unverified marker for its coordinates too.
+  const unmarked = (text: string) => text.replace(' [UNVERIFIED]', '')
+  const stationCoordinates = (index: number) => {
+    const point = result.success ? result.loadStations?.find(l => l.index === index) : undefined
+    return point ? { mass: unmarked(mass(point.mass)), arm: unmarked(arm(point.arm)), moment: unmarked(moment(point.moment)) } : { mass: '—', arm: '—', moment: '—' }
+  }
   const typedFuel = !!source.pilotEntries?.some(entry => entry.parameter === 'fuel.plan')
   // As in Performance, a kt selection adds nothing, whatever the entered unit.
   const windUnit = source.windSpeedUnit === 'kt' ? undefined : source.windSpeedUnit
@@ -371,7 +377,8 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
       warnings: valueWarnings(source, []).concat(source.notifications.filter(n =>
         (n.id === 'WARN-MB-005' && n.message === `Station ${s.index} limit exceeded`) ||
         (n.id === 'WARN-UQ-001' && s.weight === 0 && !!aircraft.loadPoints[s.index] && requiresOccupancy(aircraft.loadPoints[s.index]!)))),
-      name: s.name, quantity: `${loadingQuantity(s.weight, aircraft.loadPoints[s.index])} ${aircraft.loadPoints[s.index]?.unit ?? ''}${s.estimated ? ' [ESTIMATED]' : s.imported ? ' [UNVERIFIED]' : marker}`,
+      name: s.name, ...stationCoordinates(s.index),
+      quantity: `${loadingQuantity(s.weight, aircraft.loadPoints[s.index])} ${aircraft.loadPoints[s.index]?.unit ?? ''}${s.estimated ? ' [ESTIMATED]' : s.imported ? ' [UNVERIFIED]' : marker}`,
     })),
     cgTrajectoryWarnings: source.notifications.filter(n => n.severity !== 'INFO' && n.context === 'MassBalance.CG' &&
       !(n.id === 'CRIT-MB-001' && result.violations.some(v => v.type === 'CG_OUT_OF_ENVELOPE'))),

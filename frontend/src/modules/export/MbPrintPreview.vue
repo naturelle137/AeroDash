@@ -257,7 +257,9 @@ onBeforeUnmount(() => {
           <h2 class="briefing-appendix">{{ t('bp.appendix') }}</h2>
           <template v-if="page.appendix">
             <h2>{{ t('bp.loading') }}</h2>
-            <table><tbody><tr v-for="(row, index) in page.loading" :key="index"><th>{{ row.name }}</th><td>{{ markerText(row.quantity) }}<span v-for="(note, i) in row.warnings" :key="i"> · {{ severityText(note.severity) }}: {{ noteText(note) }}</span></td></tr></tbody></table>
+            <table><thead><tr><th>{{ t('bp.col.station') }}</th><th>{{ t('bp.col.quantity') }}</th><th>{{ t('bp.col.mass') }}</th><th>{{ t('bp.col.cg') }}</th><th>{{ t('bp.col.moment') }}</th></tr></thead><tbody><template v-for="(row, index) in page.loading" :key="index"><tr><th>{{ row.name }}</th><td>{{ markerText(row.quantity) }}</td><td>{{ row.mass }}</td><td>{{ row.arm }}</td><td>{{ row.moment }}</td></tr>
+              <!-- A station's warnings take the full width, so the narrow value columns never break them apart in the PDF. -->
+              <tr v-if="row.warnings.length"><td colspan="5" class="briefing-warning"><span v-for="(note, i) in row.warnings" :key="i">{{ i ? ' · ' : '' }}{{ severityText(note.severity) }}: {{ noteText(note) }}</span></td></tr></template></tbody></table>
           <h2>{{ t('bp.results') }}</h2>
           <table><thead><tr><th>{{ t('bp.col.endpoint') }}</th><th>{{ t('bp.col.mass') }}</th><th>{{ t('bp.col.cg') }}</th><th>{{ t('bp.col.limit') }}</th></tr></thead><tbody>
             <tr v-for="row in page.points" :key="row.id"><td>{{ row.label }}</td><td :class="{ 'briefing-warning': row.massWarnings.length, 'briefing-critical': row.massWarnings.some(w => w.severity === 'CRITICAL') }">{{ row.mass }}<p v-for="(note, i) in row.massWarnings" :key="i">{{ severityText(note.severity) }}: {{ noteText(note) }}</p></td><td :class="{ 'briefing-warning': row.cgWarnings.length, 'briefing-critical': row.cgWarnings.some(w => w.severity === 'CRITICAL') }">{{ row.cg }}<p v-for="(note, i) in row.cgWarnings" :key="i">{{ severityText(note.severity) }}: {{ noteText(note) }}</p></td><td>{{ row.limit }}</td></tr>
@@ -288,6 +290,7 @@ onBeforeUnmount(() => {
               <table><tbody><tr v-for="row in page.appendix.fuel" :key="row.label"><th>{{ row.label }}</th><td>{{ row.value }}</td></tr></tbody></table>
 
               <p>{{ page.appendix.fuelMethod }}</p>
+              <p v-if="page.fuel && !page.fuel.reason">{{ t('bp.fuel.pathAssessment', { assessment: fuelLine(page.fuel.pathAssessment).replace(/\.$/, '') }) }}</p>
               <p v-if="page.fuelReason">{{ fuelLine(page.fuelReason) }}</p>
               <p v-for="warning in [...new Set([...(page.fuel?.warnings ?? []), ...(page.fuel?.rows.flatMap(row => row.warnings ?? []) ?? [])])]" :key="warning" class="briefing-warning">{{ fuelLine(warning) }}</p>
               <p v-if="page.fuel?.sequence">{{ t('bp.fuel.sequence', { sequence: packFuel(page.fuel.sequence) }) }}</p>

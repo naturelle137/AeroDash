@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { startAsLocalFlight } from '../fixtures/local-flight'
+import { answerPart, answerValue } from '../fixtures/answers'
 
 test.beforeEach(({ page }) => startAsLocalFlight(page))
 
@@ -131,28 +132,29 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   const trip = card.getByLabel('Planned flight duration (min)')
   const reserve = card.getByLabel('Reserve duration (min)')
   const results = page.getByRole('region', { name: 'Fuel planning results' })
-  const arrival = page.getByRole('region', { name: 'Estimated trip arrival', exact: true })
-  await expect(card.getByTestId('usable-fuel')).toHaveText(
-    'Usable fuel 40.0 kg · unusable 10.0 kg excluded',
-    { useInnerText: true },
-  )
+  // Each number is stated once: masses and CG in the Load answer, trip and reserve in the Fuel answer.
+  const arrival = card.getByTestId('arrival-fuel')
+  const remaining = arrival.locator(':scope > span:first-child > strong')
+  const arrivalCg = answerValue(page, 'load', 'cg-landing')
+  const landingMass = answerValue(page, 'load', 'landing-mass')
+  const required = answerPart(page, 'fuel', 'fuel', 'limit')
+  async function expectArrival([takeoff, landing, left]: [string, string, string]) {
+    await expect(answerValue(page, 'load', 'tom')).toHaveText(takeoff)
+    await expect(landingMass).toHaveText(landing)
+    await expect(remaining).toHaveText(left)
+  }
+  async function expectPlan() {
+    await expect(answerValue(page, 'fuel', 'fuel')).toHaveText('40.0 kg')
+    await expect(required).toHaveText('trip + reserve 25.0 kg')
+    await expect(answerPart(page, 'fuel', 'fuel', 'difference')).toHaveText('15.0 kg to spare')
+  }
   await card.getByLabel('Planning method').selectOption('duration')
   await rate.fill('10')
   await trip.fill('120')
   await reserve.fill('30')
-  await expect(results.locator(':scope > dl > dd')).toHaveText([
-    '240.0 min',
-    '20.0 kg',
-    '5.0 kg',
-    '25.0 kg',
-    '15.0 kg',
-  ])
-  await expect(
-    page
-      .getByRole('region', { name: 'Estimated trip arrival', exact: true })
-      .locator('dd:not([data-testid="arrival-cg"])'),
-  ).toHaveText(['600.0 kg', '20.0 kg', '580.0 kg', '20.0 kg'])
-  await expect(card.getByTestId('arrival-cg')).toHaveText('1.966 m')
+  await expectPlan()
+  await expectArrival(['600.0 kg', '580.0 kg', '20.0 kg'])
+  await expect(arrivalCg).toHaveText('1.966 m')
   await arrival.evaluate((element) => element.scrollIntoView({ block: 'center' }))
   await page.screenshot({ path: info.outputPath('fuel-plan.png') })
   await info.attach('fuel-plan', {
@@ -160,25 +162,15 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
     contentType: 'image/png',
   })
   await trip.fill('0')
-  await expect(arrival.locator('dd:not([data-testid="arrival-cg"])')).toHaveText([
-    '600.0 kg',
-    '0.0 kg',
-    '600.0 kg',
-    '40.0 kg',
-  ])
-  await expect(card.getByTestId('arrival-cg')).toHaveText('1.933 m')
+  await expectArrival(['600.0 kg', '600.0 kg', '40.0 kg'])
+  await expect(arrivalCg).toHaveText('1.933 m')
   await trip.fill('240')
   await reserve.fill('0')
   await expect(results).toContainText('Zero margin')
   const fuelNotice = page.locator('.state-banner .notification').filter({ hasText: 'Insufficient fuel for the entered trip plus reserve.' })
   await expect(fuelNotice).toHaveCount(0)
-  await expect(arrival.locator('dd:not([data-testid="arrival-cg"])')).toHaveText([
-    '600.0 kg',
-    '40.0 kg',
-    '560.0 kg',
-    '0.0 kg',
-  ])
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2.000 m')
+  await expectArrival(['600.0 kg', '560.0 kg', '0.0 kg'])
+  await expect(arrivalCg).toHaveText('2.000 m')
   await reserve.fill('1')
   await expect(results).toContainText('WARN-FE-001')
   await expect(fuelNotice).toHaveCount(1)
@@ -193,22 +185,12 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   await expect(results).toContainText('Trip fuel exceeds available usable fuel')
   await trip.fill('120')
   await reserve.fill('180')
-  await expect(arrival.locator('dd:not([data-testid="arrival-cg"])')).toHaveText([
-    '600.0 kg',
-    '20.0 kg',
-    '580.0 kg',
-    '20.0 kg',
-  ])
+  await expectArrival(['600.0 kg', '580.0 kg', '20.0 kg'])
   await expect(results).toContainText('WARN-FE-001')
   await tank.fill('60')
   await tank.blur()
-  await expect(arrival.locator('dd:not([data-testid="arrival-cg"])')).toHaveText([
-    '610.0 kg',
-    '20.0 kg',
-    '590.0 kg',
-    '30.0 kg',
-  ])
-  await expect(card.getByTestId('arrival-cg')).toHaveText('1.949 m')
+  await expectArrival(['610.0 kg', '590.0 kg', '30.0 kg'])
+  await expect(arrivalCg).toHaveText('1.949 m')
   await tank.fill('50')
   await tank.blur()
   await reserve.fill('30')
@@ -233,47 +215,31 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
     await expect(card).toContainText('explicit nonnegative Trip Fuel')
   }
   await direct.fill('0')
-  await expect(arrival.locator('dd:not([data-testid="arrival-cg"])')).toHaveText([
-    '600.0 kg',
-    '0.0 kg',
-    '600.0 kg',
-    '40.0 kg',
-  ])
-  await expect(card.getByTestId('arrival-cg')).toHaveText('1.933 m')
+  await expectArrival(['600.0 kg', '600.0 kg', '40.0 kg'])
+  await expect(arrivalCg).toHaveText('1.933 m')
   await direct.fill('40')
-  await expect(arrival.locator('dd:not([data-testid="arrival-cg"])')).toHaveText([
-    '600.0 kg',
-    '40.0 kg',
-    '560.0 kg',
-    '0.0 kg',
-  ])
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2.000 m')
+  await expectArrival(['600.0 kg', '560.0 kg', '0.0 kg'])
+  await expect(arrivalCg).toHaveText('2.000 m')
   await direct.fill('40.001')
   await expect(arrival).toHaveCount(0)
   await expect(card).toContainText('Trip fuel exceeds available usable fuel')
   await direct.fill('20')
-  await expect(arrival.locator('dd:not([data-testid="arrival-cg"])')).toHaveText([
-    '600.0 kg',
-    '20.0 kg',
-    '580.0 kg',
-    '20.0 kg',
-  ])
+  await expectArrival(['600.0 kg', '580.0 kg', '20.0 kg'])
   // 20 kg of AvGas 100LL (0.72 kg/L) equals 27.7778 L and 7.3379 US gal; the typed number is never converted.
   const tripField = card.locator('#fe-direct-trip')
   const unit = card.getByLabel('Trip Fuel unit')
-  const burned = arrival.locator('dd:not([data-testid="arrival-cg"])').nth(1)
   await unit.selectOption('L')
   await expect(tripField).toHaveValue('20')
   await expect(card.getByTestId('fuel-density-used')).toContainText('0.72 kg/L')
-  await expect(burned).toHaveText('14.4 kg')
+  await expect(landingMass).toHaveText('585.6 kg')
   await tripField.fill(String(20 / 0.72))
-  await expect(burned).toHaveText('20.0 kg')
+  await expect(landingMass).toHaveText('580.0 kg')
   await unit.selectOption('USG')
   await tripField.fill(String(20 / 0.72 / 3.785411784))
-  await expect(burned).toHaveText('20.0 kg')
+  await expect(landingMass).toHaveText('580.0 kg')
   await unit.selectOption('lb')
   await tripField.fill(String(20 / 0.45359237))
-  await expect(burned).toHaveText('20.0 kg')
+  await expect(landingMass).toHaveText('580.0 kg')
   await page.screenshot({ path: info.outputPath('fuel-units.png'), fullPage: true })
   await unit.selectOption('kg')
   await tripField.fill('20')
@@ -287,13 +253,8 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
     await expect(card).not.toContainText(text)
   await tank.fill('60')
   await tank.blur()
-  await expect(arrival.locator('dd:not([data-testid="arrival-cg"])')).toHaveText([
-    '610.0 kg',
-    '20.0 kg',
-    '590.0 kg',
-    '30.0 kg',
-  ])
-  await expect(card.getByTestId('arrival-cg')).toHaveText('1.949 m')
+  await expectArrival(['610.0 kg', '590.0 kg', '30.0 kg'])
+  await expect(arrivalCg).toHaveText('1.949 m')
   await tank.fill('')
   await tank.blur()
   await expect(arrival).toHaveCount(0)
@@ -303,7 +264,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   await page.getByRole('alertdialog').getByRole('button', { name: 'Reset', exact: true }).click()
   await expect(arrival).toHaveCount(0)
   await direct.fill('0')
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2.000 m')
+  await expect(arrivalCg).toHaveText('2.000 m')
   await tank.fill('50')
   await tank.blur()
   await direct.fill('20')
@@ -312,12 +273,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   await expect(arrival).toHaveCount(0)
   await expect(card).toContainText('No fuel tanks available in this category')
   await category.selectOption('Normal')
-  await expect(arrival.locator('dd:not([data-testid="arrival-cg"])')).toHaveText([
-    '600.0 kg',
-    '20.0 kg',
-    '580.0 kg',
-    '20.0 kg',
-  ])
+  await expectArrival(['600.0 kg', '580.0 kg', '20.0 kg'])
   await arrival.evaluate((element) => element.scrollIntoView({ block: 'center' }))
   await page.screenshot({ path: info.outputPath('direct-trip-fuel.png') })
   await info.attach('direct-trip-fuel', {
@@ -359,19 +315,8 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   await rate.fill('10')
   await trip.fill('120')
   await reserve.fill('30')
-  await expect(results.locator(':scope > dl > dd')).toHaveText([
-    '240.0 min',
-    '20.0 kg',
-    '5.0 kg',
-    '25.0 kg',
-    '15.0 kg',
-  ])
-  await expect(arrival.locator('dd:not([data-testid="arrival-cg"])')).toHaveText([
-    '600.0 kg',
-    '20.0 kg',
-    '580.0 kg',
-    '20.0 kg',
-  ])
+  await expectPlan()
+  await expectArrival(['600.0 kg', '580.0 kg', '20.0 kg'])
   await expect(card.getByTestId('trip-path')).toContainText('Outside envelope')
   await card.getByTestId('trip-path').scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('fuel-offline.png') })
@@ -382,21 +327,16 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   await method.selectOption('direct')
   await expect(arrival).toHaveCount(0)
   await direct.fill('20')
-  await expect(arrival.locator('dd:not([data-testid="arrival-cg"])')).toHaveText([
-    '600.0 kg',
-    '20.0 kg',
-    '580.0 kg',
-    '20.0 kg',
-  ])
+  await expectArrival(['600.0 kg', '580.0 kg', '20.0 kg'])
   await arrival.evaluate((element) => element.scrollIntoView({ block: 'center' }))
   await page.screenshot({ path: info.outputPath('direct-offline.png') })
   await info.attach('direct-offline', {
     path: info.outputPath('direct-offline.png'),
     contentType: 'image/png',
   })
-  await expect(card.getByTestId('arrival-cg')).toHaveText('1.966 m')
+  await expect(arrivalCg).toHaveText('1.966 m')
   await page.reload()
-  await expect(card.getByTestId('arrival-cg')).toHaveCount(0)
+  await expect(arrivalCg).toHaveCount(0)
   await expect(method).toHaveValue('')
   await method.selectOption('direct')
   await expect(direct).toHaveValue('')
@@ -416,8 +356,8 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
         await trip.fill('120')
         await reserve.fill('30')
       } else await direct.fill('20')
-      await expect(arrival).toContainText('580.0 kg')
-      await expect(card.getByTestId('arrival-cg')).toHaveText('2.017 m')
+      await expect(landingMass).toHaveText('580.0 kg')
+      await expect(arrivalCg).toHaveText('2.017 m')
       await expect(card.getByTestId('trip-path')).toContainText('Outside envelope')
     }
     await card.getByTestId('trip-path').scrollIntoViewIfNeeded()
@@ -439,9 +379,9 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
       await reserve.fill('10')
     } else await direct.fill('30')
     await expect(sequence).toHaveValue('')
-    await expect(arrival).toContainText('570.0 kg')
-    await expect(arrival).toContainText('Choose an explicit named burn sequence')
-    await expect(card.getByTestId('arrival-cg')).toHaveCount(0)
+    await expect(landingMass).toHaveCount(0) // no arrival row until the sequence is chosen
+    await expect(results).toContainText('Choose an explicit named burn sequence')
+    await expect(arrivalCg).toHaveCount(0)
     if (planning === 'direct') {
       for (const [label, target] of [
         ['unselected', arrival],
@@ -458,7 +398,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
       ['B first', '1.912 m'],
     ]) {
       await sequence.selectOption(name!)
-      await expect(card.getByTestId('arrival-cg')).toHaveText(cg!)
+      await expect(arrivalCg).toHaveText(cg!)
       await arrival.evaluate((element) => element.scrollIntoView({ block: 'center' }))
       const path = info.outputPath(`multi-${planning}-${name!.charAt(0)}.png`)
       await page.screenshot({ path })
@@ -466,18 +406,18 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
     }
     await tank.fill('40')
     await tank.blur()
-    await expect(card.getByTestId('arrival-cg')).toHaveText('1.897 m')
+    await expect(arrivalCg).toHaveText('1.897 m')
     await tank.fill('30')
     await tank.blur()
-    await expect(card.getByTestId('arrival-cg')).toHaveText('1.912 m')
+    await expect(arrivalCg).toHaveText('1.912 m')
   }
   await category.selectOption('Utility')
   await expect(arrival).toHaveCount(0)
   await category.selectOption('Normal')
   await expect(sequence).toHaveValue('')
-  await expect(arrival).toContainText('570.0 kg')
+  await expect(landingMass).toHaveCount(0)
   await sequence.selectOption('A first')
-  await expect(card.getByTestId('arrival-cg')).toHaveText('1.947 m')
+  await expect(arrivalCg).toHaveText('1.947 m')
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -496,9 +436,9 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   await method.selectOption('direct')
   await expect(direct).toHaveValue('')
   await direct.fill('30')
-  await expect(card.getByTestId('arrival-cg')).toHaveCount(0)
+  await expect(arrivalCg).toHaveCount(0)
   await sequence.selectOption('B first')
-  await expect(card.getByTestId('arrival-cg')).toHaveText('1.912 m')
+  await expect(arrivalCg).toHaveText('1.912 m')
   await arrival.evaluate((element) => element.scrollIntoView({ block: 'center' }))
   await page.screenshot({ path: info.outputPath('multi-reset-offline.png') })
   await info.attach('multi-reset-offline', {
@@ -527,7 +467,6 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
     await page.screenshot({ path })
     await info.attach(name, { path, contentType: 'image/png' })
   }
-  const masses = () => arrival.locator('dd:not([data-testid="arrival-cg"])')
   await choose('D-LOOK')
   await expect(method).toHaveValue('')
   await method.selectOption('duration')
@@ -535,18 +474,18 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   await trip.fill('60')
   await reserve.fill('30')
   // (1270 − (150 − 105)) / 600 kg·m/kg
-  await expect(masses()).toHaveText(['610.0 kg', '10.0 kg', '600.0 kg', '40.0 kg'])
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2.042 m')
+  await expectArrival(['610.0 kg', '600.0 kg', '40.0 kg'])
+  await expect(arrivalCg).toHaveText('2.042 m')
   await card.getByLabel('Fuel planning help').click()
   await expect(card.locator('details.input-help')).toContainText('A lookup table must ascend from zero and cover the load.')
   await expect(page.getByRole('alert').filter({ hasText: 'CG Out of Envelope' })).toBeVisible()
   await shot('lookup-duration-partial-offline')
   await trip.fill('0')
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2.082 m')
+  await expect(arrivalCg).toHaveText('2.082 m')
   await trip.fill('300')
   await reserve.fill('0')
-  await expect(masses()).toHaveText(['610.0 kg', '50.0 kg', '560.0 kg', '0.0 kg'])
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2.000 m')
+  await expectArrival(['610.0 kg', '560.0 kg', '0.0 kg'])
+  await expect(arrivalCg).toHaveText('2.000 m')
   await expect(results).toContainText('Zero margin')
   await method.selectOption('direct')
   await expect(direct).toHaveValue('')
@@ -557,7 +496,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
     ['30', '1.991 m'],
   ]) {
     await direct.fill(burn!)
-    await expect(card.getByTestId('arrival-cg')).toHaveText(cg!)
+    await expect(arrivalCg).toHaveText(cg!)
   }
   await shot('lookup-direct-partial-offline')
   // A load beyond the table now blocks M&B itself, so no arrival mass or CG remains.
@@ -567,17 +506,17 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
     page.getByRole('alert').filter({ hasText: /Invalid input: Synthetic tank — Fuel moment table must cover/ }),
   ).toBeVisible()
   await expect(arrival).toHaveCount(0)
-  await expect(card.getByTestId('arrival-cg')).toHaveCount(0)
+  await expect(arrivalCg).toHaveCount(0)
   await expect(card).toContainText('Valid current Mass & Balance loading is required')
   await blockedShot('lookup-out-of-range-offline')
   await tank.fill('50')
   await tank.blur()
-  await expect(card.getByTestId('arrival-cg')).toHaveText('1.991 m')
+  await expect(arrivalCg).toHaveText('1.991 m')
   await category.selectOption('Utility')
   await expect(arrival).toHaveCount(0)
   await expect(card).toContainText('No fuel tanks available in this category')
   await category.selectOption('Normal')
-  await expect(card.getByTestId('arrival-cg')).toHaveText('1.991 m')
+  await expect(arrivalCg).toHaveText('1.991 m')
   // A table that does not cover u = 0 blocks M&B (no invented origin) and thus arrival.
   await choose('D-BADT')
   await expect(
@@ -588,8 +527,8 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   await expect(arrival).toHaveCount(0)
   await expect(card).toContainText('Valid current Mass & Balance loading is required')
   await blockedShot('D-BADT-lookup-blocked-offline')
-  for (const [registration, reason, mass] of [
-    ['D-LOOK2', 'explicit named burn sequence', '600.0 kg'],
+  for (const [registration, reason] of [
+    ['D-LOOK2', 'explicit named burn sequence'],
   ]) {
     await choose(registration!)
     await expect(method).toHaveValue('')
@@ -600,24 +539,24 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
         await trip.fill('60')
         await reserve.fill('30')
       } else await direct.fill('10')
-      await expect(arrival).toContainText(mass!)
-      await expect(card.getByTestId('arrival-cg')).toHaveCount(0)
-      await expect(arrival).toContainText(reason!)
+      await expect(landingMass).toHaveCount(0)
+      await expect(arrivalCg).toHaveCount(0)
+      await expect(results).toContainText(reason!)
     }
     await shot(`${registration}-lookup-unsupported-offline`)
   }
   await choose('D-VARY')
   await method.selectOption('direct')
   await direct.fill('10')
-  await expect(arrival).toContainText('590.0 kg')
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2.059 m')
+  await expect(landingMass).toHaveText('590.0 kg')
+  await expect(arrivalCg).toHaveText('2.059 m')
   await shot('lookup-unusable-offline')
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await choose('D-LOOK')
   await expect(method).toHaveValue('')
   await method.selectOption('direct')
   await direct.fill('10')
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2.042 m')
+  await expect(arrivalCg).toHaveText('2.042 m')
   await shot('lookup-reload-offline')
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(page.viewportSize()!.width)
 })

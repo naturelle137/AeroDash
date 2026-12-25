@@ -61,7 +61,7 @@ export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weat
     source: [t('bp.ap.userEntered'), r.source || t('bp.ap.noSource'), r.effectiveDate ? t('bp.ap.effective', { date: formatWhen(r.effectiveDate) }) : '', r.expiryDate ? t('bp.ap.expires', { date: formatWhen(r.expiryDate) }) : '', dateCheck, verification.state === 'verified' ? t('bp.ap.verifiedAt', { date: formatWhen(verification.verifiedAt) }) : t('bp.ap.unverified'), weather.source ?? ''].filter(Boolean).join(' · ') }
 }
 
-export function fuelAppendix(input: { unit: FuelEntryUnit; density: number | null; fuelType?: string; onBoard: number | null; consumption: string; trip: number | null; reserve: number | null; alternate: number | null | undefined; arrival: number | null }): { rows: AppendixRow[]; note: string } {
+export function fuelAppendix(input: { unit: FuelEntryUnit; density: number | null; fuelType?: string; onBoard: number | null; consumption: string; trip: number | null; reserve: number | null; alternate: number | null | undefined; arrival: number | null; unusable?: number | null; endurance?: number | null }): { rows: AppendixRow[]; note: string } {
   const format = (kg: number | null, direction: 'up' | 'down') => {
     if (kg === null || !Number.isFinite(kg)) return t('bp.unavailable')
     if (input.unit === 'L' || input.unit === 'USG') return input.density ? ln(formatFuelVolume(kg, input.density, input.unit, direction)) : t('bp.fuel.densityRequired')
@@ -70,11 +70,14 @@ export function fuelAppendix(input: { unit: FuelEntryUnit; density: number | nul
   }
   const rows = [
     { id: 'onBoard', label: t('bp.fuel.row.onBoard'), value: format(input.onBoard, 'down') },
+    // Zero rows carry nothing.
+    ...(input.unusable ? [{ id: 'unusable', label: t('bp.fuel.row.unusable'), value: format(input.unusable, 'up') }] : []),
     ...(input.consumption.trim() ? [{ id: 'consumption', label: t('bp.fuel.row.consumption'), value: `${td(input.consumption)} ${input.unit === 'USG' ? 'US gal' : input.unit}/h` }] : []),
     { id: 'trip', label: t('bp.fuel.row.trip'), value: format(input.trip, 'up') },
     { id: 'reserve', label: t('bp.fuel.row.reserve'), value: format(input.reserve, 'up') },
     ...(input.alternate !== undefined ? [{ id: 'alternate', label: t('bp.fuel.row.alternate'), value: format(input.alternate, 'up') }] : []),
     { id: 'arrival', label: t('bp.fuel.row.arrival'), value: format(input.arrival, 'down') },
+    ...(input.endurance != null ? [{ id: 'endurance', label: t('bp.fuel.row.endurance'), value: ln(`${formatFuelConservativeNonZero(input.endurance)} min`) }] : []),
   ]
   const note = input.density && (input.unit === 'L' || input.unit === 'USG') ? t('bp.fuel.convDensity', { density: num(input.density), type: input.fuelType ? ` (${input.fuelType})` : '' }) : input.unit === 'lb' ? t('bp.fuel.convLb', { factor: num(LB_TO_KG) }) : ''
   return { rows, note }

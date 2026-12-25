@@ -11,6 +11,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import MassBalanceView from '../MassBalanceView.vue'
+import { useLocale } from '@/shared/i18n/locale'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import type { AircraftContext } from '@/modules/mass-balance/stores/mass-balance.types'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
@@ -61,6 +62,9 @@ const PAYLOAD = 0
 const FUEL = 1
 const PROMPT = '[data-testid="exact-limit-cross-check"]'
 
+/** The Load answer's takeoff pair; takeoff mass is stated nowhere else in the step. */
+const TOM = '[data-testid="answer-row-load-tom"] .decision-row__difference'
+
 async function setup() {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -87,14 +91,24 @@ describe('MassBalanceView — exact-limit cross-check', () => {
 
   it('treats 979 and 981 kg alike: same neutral state, numeric differences, no prompt', async () => {
     const { store, wrapper, load } = await setup()
-    for (const [fuel, text] of [[89, 'Below MTOM by 21.0 kg'], [91, 'Below MTOM by 19.0 kg']] as const) {
+    for (const [fuel, text] of [[89, '21.0 kg to spare'], [91, '19.0 kg to spare']] as const) {
       await load(390, fuel) // ZFM 890; TOM 979 / 981
       expect(store.uiState).toBe('VERIFIED_SAFE')
-      expect(wrapper.get('[data-testid="takeoff-limit-difference"]').text()).toBe(text)
-      expect(wrapper.find('.result-summary__value--over').exists()).toBe(false)
+      expect(wrapper.get(TOM).text()).toBe(text)
+      expect(wrapper.find('[data-testid="answer-row-load-tom"]').attributes('data-state')).toBe('ok')
       expect(wrapper.find(PROMPT).exists()).toBe(false)
       expect(wrapper.text()).not.toMatch(/approaching/i)
     }
+  })
+
+  it('shows a takeoff margin below one display step as such', async () => {
+    const { wrapper, load } = await setup()
+    await load(399, 100.96) // TOM 999.96
+    expect(wrapper.get(TOM).text()).toBe('<0.1 kg to spare')
+    useLocale().setLocale('de')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get(TOM).text()).toBe('<0,1 kg übrig')
+    useLocale().setLocale('en')
   })
 
   it('prompts once for exact MTOM and MZFM, keeps the neutral state, and drops it on category change', async () => {
@@ -108,7 +122,7 @@ describe('MassBalanceView — exact-limit cross-check', () => {
     store.changeCertificationCategory('Utility')
     await wrapper.vm.$nextTick()
     expect(wrapper.find(PROMPT).exists()).toBe(false)
-    expect(wrapper.get('[data-testid="takeoff-limit-difference"]').text()).toBe('Below MTOM by 100.0 kg')
+    expect(wrapper.get(TOM).text()).toBe('100.0 kg to spare')
   })
 
   it('names only the affected limit and keeps critical notices above it', async () => {
@@ -123,8 +137,8 @@ describe('MassBalanceView — exact-limit cross-check', () => {
     expect(wrapper.find('.state-banner.banner--critical').exists()).toBe(true)
 
     await load(400, 100.04) // TOM 1000.04 above, ZFM 900 exact
-    expect(wrapper.get('[data-testid="takeoff-limit-difference"]').text()).toBe('Above MTOM by 0.1 kg')
-    expect(wrapper.findAll('.result-summary__value--over')).toHaveLength(1)
+    expect(wrapper.get(TOM).text()).toBe('✕ exceeds by 0.1 kg')
+    expect(wrapper.find('.result-summary__value--over').exists()).toBe(false)
     expect(wrapper.get(PROMPT).text()).toMatch(/^Exactly at MZFM: /)
   })
 

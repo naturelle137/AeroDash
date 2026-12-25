@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { answerValue } from '../fixtures/answers'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
 test('named mixed tank sequences recompute the trip path offline', async ({ page, context }, info) => {
@@ -42,8 +43,8 @@ test('named mixed tank sequences recompute the trip path offline', async ({ page
   await expect(card).toContainText('Choose an explicit named burn sequence')
   for (const [sequence, value] of [['A first', '1.947 m'], ['B first', '1.912 m'], ['A first', '1.947 m']]) {
     await card.getByLabel('Arrival CG burn sequence').selectOption(sequence!)
-    await expect(card.getByTestId('arrival-cg')).toHaveText(value!)
-    await expect(card.getByTestId('trip-path')).toContainText('Inside envelope')
+    await expect(answerValue(page, 'load', 'cg-landing')).toHaveText(value!)
+    await expect(card.getByTestId('trip-path')).toHaveCount(0) // stated only when the path leaves the envelope
     await expect(card.getByLabel('Trip Fuel (kg)', { exact: true })).toHaveValue('30')
   }
   await card.scrollIntoViewIfNeeded()

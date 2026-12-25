@@ -139,7 +139,7 @@ async function loadAndMount(profile: AircraftContext) {
 }
 
 function takeoffText(wrapper: ReturnType<typeof mountView>) {
-  return wrapper.find('[data-testid="takeoff-limit-difference"]').text()
+  return wrapper.find('[data-testid="answer-row-load-tom"] .decision-row__difference').text()
 }
 function zeroFuel(wrapper: ReturnType<typeof mountView>) {
   return wrapper.find('[data-testid="zero-fuel-limit-difference"]')
@@ -154,9 +154,9 @@ describe('MassBalanceView — mass-limit differences use kg limits for imperial 
     const { store, wrapper } = await loadAndMount(imperialProfile)
     expect(store.lastResult?.takeoffCenterOfGravityPoint.mass).toBeCloseTo(948.0080533, 6)
 
-    expect(takeoffText(wrapper)).toBe('Below MTOM by 140.6 kg')
+    expect(takeoffText(wrapper)).toBe('140.6 kg to spare')
     // The displayed limit is in kg as labelled (1088.62 kg), never the raw 2400.
-    expect(wrapper.find('.result-summary__limit').text()).not.toContain('2400')
+    expect(wrapper.find('[data-testid="answer-row-load-tom"] .decision-row__limit').text()).toBe('MTOM 1,088.6 kg')
     // Normal has no MZFM → no zero-fuel comparison.
     expect(zeroFuel(wrapper).exists()).toBe(false)
   })
@@ -165,7 +165,7 @@ describe('MassBalanceView — mass-limit differences use kg limits for imperial 
     const { store, wrapper } = await loadAndMount(imperialProfile)
     store.updateStationWeight(PILOT, 710) // 1500 + 710 + 190 usable = 2400 lb
     await wrapper.vm.$nextTick()
-    expect(takeoffText(wrapper)).toBe('Exactly at MTOM')
+    expect(takeoffText(wrapper)).toBe('at the limit')
   })
 
   it('shows Above MTOM by 45.4 kg at TOM 2500 lb, with the critical notification intact', async () => {
@@ -174,7 +174,7 @@ describe('MassBalanceView — mass-limit differences use kg limits for imperial 
     store.updateStationWeight(FUEL, 200) // 1500 + 810 + 190 usable = 2500 lb
     await wrapper.vm.$nextTick()
     expect(store.lastResult?.takeoffCenterOfGravityPoint.mass).toBeCloseTo(1133.980925, 6)
-    expect(takeoffText(wrapper)).toBe('Above MTOM by 45.4 kg')
+    expect(takeoffText(wrapper)).toBe('✕ exceeds by 45.4 kg')
     expect(store.uiState).toBe('ERROR_CRITICAL')
   })
 
@@ -201,13 +201,13 @@ describe('MassBalanceView — mass-limit differences use kg limits for imperial 
 
   it('keeps SI profiles unchanged and follows a switch from an imperial profile', async () => {
     const { store, wrapper } = await loadAndMount(imperialProfile)
-    expect(takeoffText(wrapper)).toBe('Below MTOM by 140.6 kg')
+    expect(takeoffText(wrapper)).toBe('140.6 kg to spare')
 
     store.loadProfile(siProfile)
     await wrapper.vm.$nextTick()
     // 433 + 150 = 583 kg vs MTOM 630 / MZFM 600 kg.
-    expect(takeoffText(wrapper)).toBe('Below MTOM by 47.0 kg')
+    expect(takeoffText(wrapper)).toBe('47.0 kg to spare')
     expect(zeroFuel(wrapper).text()).toBe('Below MZFM by 17.0 kg')
-    expect(wrapper.find('.result-summary__limit').text()).toContain('630')
+    expect(wrapper.find('[data-testid="answer-row-load-tom"] .decision-row__limit').text()).toBe('MTOM 630.0 kg')
   })
 })

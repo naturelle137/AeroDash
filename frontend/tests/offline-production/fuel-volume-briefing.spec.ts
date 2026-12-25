@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { answerPart } from '../fixtures/answers'
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
@@ -35,8 +36,9 @@ test('selected fuel volumes survive cached-offline preview, print and PDF', asyn
   await fuel.getByLabel('Planned flight duration (min)', { exact: true }).fill('120')
   await fuel.getByLabel('Reserve duration (min)', { exact: true }).fill('30')
   const results = fuel.getByRole('region', { name: 'Fuel planning results', exact: true })
-  await expect(results).toContainText('25.0 kg (9.2 US gal)')
-  await results.getByText('Trip + reserve fuel', { exact: true }).evaluate(element => element.scrollIntoView({ block: 'center' }))
+  await expect(results.getByTestId('arrival-fuel')).toContainText('US gal)')
+  await expect(answerPart(page, 'fuel', 'fuel', 'limit')).toContainText('25.0 kg')
+  await results.evaluate(element => element.scrollIntoView({ block: 'center' }))
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
   expect(await results.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
   await page.screenshot({ path: info.outputPath(`fuel-volume-card-${info.project.name}.png`), scale: 'css' })
