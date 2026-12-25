@@ -155,7 +155,7 @@ export function presentCorrectedOperation(
   const unavailable = (reason: string, rejected?: string): CorrectedOperationPresentation => {
     const omissions = [
       inputs.headwind.trim() ? [translate('perf.unavail.windNotApplied', { value: inputs.headwind })] : [],
-      inputs.slope.trim() ? [translate('perf.unavail.slopeNotApplied', { value: inputs.slope })] : [],
+      inputs.slope.trim() && parseLookupNumber(inputs.slope) !== 0 ? [translate('perf.unavail.slopeNotApplied', { value: inputs.slope })] : [],
     ].flat()
     return { operation, title, status: 'unavailable', reason: [reason, ...omissions, ...(runway ? [translate('perf.unavail.surfaceNotApplied')] : []), translate('perf.unavail.safetyNotApplied')].join(' '), ...(rejected ? { rejected } : {}) }
   }
@@ -296,7 +296,8 @@ export function presentCorrectedOperation(
   const sourceId = estimating ? 'fsm' : selected?.id ?? ''
   const missingOther = rows.filter((row) => !manual.includes(row) && !fsm.includes(row) && !pohRows.includes(row) && !(row.correction === 'wind' && pilotWind) && !(row.correction === 'surface' && pilotSurface) && !(row.correction === 'slope' && pilotSlope) && (row.correction !== 'wind' || headwindKt < 0 || !estimating)).map((row) => row.correction)
   const pohMissing = poh ? [...new Set(poh.missing.map((item) => item.kind))] : []
-  const missing = [...missingOther, ...pohMissing.filter((kind) => !missingOther.includes(kind))]
+  // A level runway needs no slope correction, so none can be missing for it.
+  const missing = [...missingOther, ...pohMissing.filter((kind) => !missingOther.includes(kind))].filter((kind) => !(kind === 'slope' && slopePercent === 0))
   // A total-distance rule leaves the ground roll uncorrected, which matters only where the roll is compared (TORA with a TODA).
   const rollWithheldBy = poh?.rollWithheldBy ?? []
   const rollBenefitIgnored = poh?.rollBenefitIgnored ?? []

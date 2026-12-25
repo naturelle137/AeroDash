@@ -1474,7 +1474,7 @@ const printSource = computed(() => {
   const runwayDates = { selected: runwayStore.assessmentDate, device: runwayStore.today }
   const operation = (name: 'takeoff' | 'landing') => ({
     label: t(name === 'takeoff' ? 'perf.op.takeoff' : 'perf.op.landing'),
-    wind: step.windDescription(name) === t('perf.common.notEntered') ? t('bp.notEnteredForDecision') : step.windDescription(name), slope: step.corrections[name].slope,
+    wind: step.windDescription(name) === t('perf.common.notEntered') ? t('bp.notEnteredForDecision') : step.windDescription(name), slope: step.effectiveSlope(name),
   })
   // Every direction but the planned one uses the derived component and the declared slope of its saved runway.
   const legOperation = (leg: typeof step.alternateLeg.value) => {
@@ -1496,12 +1496,12 @@ const printSource = computed(() => {
   if (!flightPlan.local && flightPlan.destination && step.destinationLeg.value) {
     aerodromes.push(aerodromeAppendix('Destination', flightPlan.destination, {
       temperature: destinationWeather.temperature, temperatureUnit: destinationWeather.temperatureUnit, qnh: destinationWeather.qnh, verified: destinationWeather.verified,
-      wind: destinationWeather.wind, windReference: destinationWeather.windFieldSource('windDirection') ? 'true' : 'not-stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => localizeWeatherSource(destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh')) ?? t('bp.src.pilotWeather')))].join('; '),
+      wind: destinationWeather.wind, windReference: destinationWeather.effectiveWindReference, source: [...new Set(['wind', 'temperature', 'qnh'].map(field => localizeWeatherSource(destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh')) ?? t('bp.src.pilotWeather')))].join('; '),
     }, [operation('landing')], runwayDates))
   }
   const legAppendix = (role: 'Destination' | 'Alternate', weatherInput: typeof destinationWeather, record: NonNullable<typeof flightPlan.alternate>, leg: typeof step.alternateLeg.value) => aerodromeAppendix(role, record, {
     temperature: weatherInput.temperature, temperatureUnit: weatherInput.temperatureUnit, qnh: weatherInput.qnh, verified: weatherInput.verified,
-    wind: weatherInput.wind, windReference: weatherInput.windFieldSource('windDirection') ? 'true' : 'not-stated', source: [...new Set(['wind', 'temperature', 'qnh'].map(field => localizeWeatherSource(weatherInput.sourceOf(field as 'wind' | 'temperature' | 'qnh')) ?? t('bp.src.pilotWeather')))].join('; '),
+    wind: weatherInput.wind, windReference: weatherInput.effectiveWindReference, source: [...new Set(['wind', 'temperature', 'qnh'].map(field => localizeWeatherSource(weatherInput.sourceOf(field as 'wind' | 'temperature' | 'qnh')) ?? t('bp.src.pilotWeather')))].join('; '),
   }, [legOperation(leg)], runwayDates)
   if (!flightPlan.local) aerodromes.push(...step.otherDestinationLegs.value.map(leg => legAppendix('Destination', destinationWeather, leg.record, leg)))
   if (flightPlan.alternate) {
