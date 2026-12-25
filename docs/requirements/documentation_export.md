@@ -244,6 +244,12 @@ When producing a Briefing Pack, the system shall include an appendix with loadin
 
 **Status:** Implemented. Tests: `frontend/src/modules/export/briefing-appendix.spec.ts`, `frontend/tests/offline-production/briefing-appendix.spec.ts`.
 
+### REQ-DOC-042: Appendix inputs as calculated
+
+When producing a Briefing Pack, the system shall state in each aerodrome's appendix section the wind reference and the slope used by its calculation.
+
+**Status:** Implemented. A declared slope without override is stated, 0 % included, and a level runway is not listed as missing a slope correction. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.appendix.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`, `frontend/tests/offline-production/briefing-appendix.spec.ts`.
+
 ### REQ-DOC-037: Instructor notes in pack
 
 While instructor notes exist for the selected aircraft, the system shall list them, with anchor, self-declared author and text, in a section of the Briefing Pack separate from system notifications.

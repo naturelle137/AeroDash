@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { saveRunwayInputs } from '../runway-save'
+import { msg } from '../fixtures/catalogue'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -127,3 +128,98 @@ test('PDF backs the decision view with each aerodrome and entered fuel unit', as
   expect(disclaimer).toBeLessThan(3)
   execFileSync('pdftoppm', ['-png', '-scale-to', '1400', file, `${out}/pdf-${info.project.name}`])
 })
+
+/** Synthetic runway with a declared slope; the variation makes a magnetic wind computable. */
+async function saveSlopedRunway(page: Page, icao: string, designator: string, heading: string, slope: string, direction?: 'up' | 'down') {
+  const runway = page.getByRole('form', { name: 'Manual runway' })
+  const fold = page.locator('details.runway-fold')
+  if (!(await fold.evaluate((details: HTMLDetailsElement) => details.open))) await fold.locator('> summary').click()
+  await runway.locator('details').evaluateAll((all) => all.forEach((details) => { (details as HTMLDetailsElement).open = true }))
+  await runway.locator('#manual-runway-icao').fill(icao)
+  await runway.locator('#manual-runway-designator').fill(designator)
+  await runway.locator('#manual-runway-bearing').fill(heading)
+  await runway.locator('#manual-runway-bearing-reference').selectOption('true')
+  await runway.locator('#manual-runway-variation').fill('0')
+  await runway.locator('#manual-runway-variation-direction').selectOption('E')
+  await runway.locator('#manual-runway-tora').fill('2000')
+  await runway.locator('#manual-runway-lda').fill('1800')
+  await runway.locator('#manual-runway-elevation').fill('100')
+  await runway.locator('#manual-runway-slope').fill(slope)
+  if (direction) await runway.locator('#manual-runway-slope-direction').selectOption(direction)
+  await runway.locator('#manual-runway-surface-type').selectOption('paved')
+  await runway.locator('#manual-runway-surface-condition').selectOption('dry')
+  await saveRunwayInputs(runway)
+  await expect(runway.getByText('Manual runway inputs saved on this device.')).toBeVisible()
+}
+
+for (const language of ['de', 'en'] as const) {
+  test(`the appendix states the entered wind reference and declared slope per aerodrome (${language})`, async ({ page }, info) => {
+    test.setTimeout(180_000)
+    await page.goto('/fleet')
+    await page.getByTestId('disclaimer-gate-accept').click()
+    const base = testPohAircraft()
+    const rule = (reference: string) => ({ percent: -10, perUnits: 10, appliesTo: 'total', reference })
+    const profile = {
+      ...base, registration: 'D-EBPN', icaoTypeDesignator: 'P208', status: 'draft', schemaVersion: 4,
+      weighingReports: [{ ...base.weighingReports[0]!, bem: 500 }],
+      loadPoints: [{ name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: 1, armLookup: [], operationalLimit: 1000, defaultQuantity: 100, unit: 'kg', allowableCategories: null, fuelTank: null }],
+      // Headwind rules only: no source corrects a slope.
+      performanceCorrections: { takeoff: { headwind: rule('SYNTHETIC p. 1') }, landing: { headwind: rule('SYNTHETIC p. 2') } },
+    }
+    await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({ name: 'synthetic-slope.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })) })
+    await page.getByRole('button', { name: 'Verify D-EBPN', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Verifier initials').fill('TS')
+    await dialog.getByLabel('POH revision').fill('Synthetic wiring only')
+    await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
+    await expect(dialog).toBeHidden()
+    await page.goto('/mass-balance')
+    const picker = page.getByLabel('Select aircraft', { exact: true })
+    await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-EBPN' }).first().getAttribute('value'))!)
+    await page.getByRole('textbox', { name: 'Synthetic payload', exact: true }).fill('100')
+
+    await saveSlopedRunway(page, 'HOME', '27', '270', '0')
+    await saveSlopedRunway(page, 'DEST', '09', '90', '2', 'down')
+    await saveSlopedRunway(page, 'ALTN', '18', '180', '0')
+    const flight = page.locator('#prep-card-flight')
+    await flight.locator('#flight-departure').selectOption({ label: 'HOME runway 27' })
+    await flight.locator('#flight-destination').selectOption({ label: 'DEST runway 09' })
+    await flight.locator('#flight-alternate').selectOption({ label: 'ALTN runway 18' })
+    for (const [prefix, direction, reference] of [['', '270', 'true'], ['destination-', '90', 'magnetic'], ['alternate-', '180', 'not-stated']] as const) {
+      await page.locator(`#weather-${prefix}qnh`).fill('1013')
+      await page.locator(`#weather-${prefix}temperature`).fill('15')
+      await page.locator(`#weather-${prefix}wind-direction`).fill(direction)
+      await page.locator(`#weather-${prefix}wind-speed`).fill('5')
+      await page.locator(`#weather-${prefix}wind-reference`).selectOption(reference)
+    }
+    await page.waitForTimeout(1500)
+    await page.evaluate((value) => localStorage.setItem('aerodash.disclaimer.lang.v1', value), language)
+    await page.reload()
+    await page.getByRole('button', { name: msg(language, 'bp.open'), exact: true }).click()
+
+    const section = (role: 'departure' | 'destination' | 'alternate', aerodrome: string, designator: string) =>
+      page.getByRole('region', { name: msg(language, 'bp.ap.title').replace('{role}', msg(language, `bp.role.${role}`)).replace('{aerodrome}', aerodrome).replace('{designator}', designator) })
+    const slope = (percent: string) => msg(language, 'bp.ap.slopeInput').replace('{slope}', percent)
+    const departure = section('departure', 'HOME', '27')
+    const destination = section('destination', 'DEST', '09')
+    const alternate = section('alternate', 'ALTN', '18')
+    await expect(departure).toContainText(`270° ${msg(language, 'bp.ref.true')}, 5 kt`)
+    await expect(destination).toContainText(`90° ${msg(language, 'bp.ref.magnetic')}, 5 kt`)
+    await expect(alternate).toContainText(`180° ${msg(language, 'bp.ref.notStated')}, 5 kt`)
+    await expect(departure).toContainText(slope('0'))
+    await expect(destination).toContainText(slope('-2'))
+    await expect(alternate).toContainText(slope('0'))
+
+    // The level runways miss no slope correction; the 2 % downhill landing still does.
+    const sheet = page.locator('.mb-print-sheet')
+    const unapplied = (percent: string) => msg(language, 'perf.unavail.slopeNotApplied').replace('{value}', percent)
+    await expect(sheet).toContainText(unapplied('-2'))
+    await expect(sheet).not.toContainText(unapplied('0'))
+
+    await destination.scrollIntoViewIfNeeded()
+    const path = info.outputPath(`${language}-appendix-${info.project.name}.png`)
+    await page.screenshot({ path, animations: 'disabled' })
+    await info.attach(`${language}-appendix`, { path, contentType: 'image/png' })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false)
+  })
+}
