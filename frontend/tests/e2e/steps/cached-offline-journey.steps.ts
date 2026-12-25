@@ -87,8 +87,8 @@ Then('the briefing preview contains the offline preparation', async ({ page }) =
   await expect(preview.getByRole('region', { name: 'Fuel appendix' }).getByRole('row', { name: /Trip/ })).toContainText('20.0 kg')
   await expect(preview.getByTestId('decision-view-print')).toContainText('880.0 kg')
   await expect(preview).toContainText('EDXX')
-  await expect(preview.getByTestId('decision-block-runway')).toContainText('Takeoff roll (TOR)')
-  await expect(preview.getByTestId('decision-block-runway')).toContainText('Landing roll (LR)')
+  await expect(preview.getByTestId('decision-block-runway')).toContainText('Takeoff roll')
+  await expect(preview.getByTestId('decision-block-runway')).toContainText('Landing roll')
 })
 
 Then('offline journey evidence is captured at {int} pixels', async ({ page, $testInfo }, width: number) => {

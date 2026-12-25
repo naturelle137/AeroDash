@@ -146,7 +146,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   async function expectPlan() {
     await expect(answerValue(page, 'fuel', 'fuel')).toHaveText('40.0 kg')
     await expect(required).toHaveText('trip + reserve 25.0 kg')
-    await expect(answerPart(page, 'fuel', 'fuel', 'difference')).toHaveText('15.0 kg to spare')
+    await expect(answerPart(page, 'fuel', 'fuel', 'difference')).toHaveText('15.0 kg spare')
   }
   await card.getByLabel('Planning method').selectOption('duration')
   await rate.fill('10')

@@ -90,7 +90,7 @@ async function expectPair(root: Locator, place: string, wind: string): Promise<v
   await expect(block).toHaveCount(1)
   const [side, speed] = wind.split(' ') as [string, string]
   await expect(block).toContainText(`${side === 'headwind' ? 'HW' : 'TW'} ${speed} kt`)
-  for (const text of ['Landing distance from 50 ft (LD)', 'Landing roll (LR)', 'LDA 600 m']) await expect(block).toContainText(text)
+  for (const text of ['Landing distance from 50 ft', 'Landing roll', 'LDA 600 m']) await expect(block).toContainText(text)
 }
 
 Then('the decision view answers landing on {string} with {string}', async ({ page }, place: string, wind: string) => {

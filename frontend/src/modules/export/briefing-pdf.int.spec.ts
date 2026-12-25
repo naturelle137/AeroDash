@@ -301,7 +301,7 @@ describe('Briefing Pack PDF download', () => {
   it('opens with the decision view, follows it with the appendix and stays within three pages', async () => {
     const input = source()
     input.decision = [
-      { id: 'load', title: 'Load', caption: [], rows: [{ id: 'tom', label: 'Takeoff mass', state: 'ok', value: '900.0 kg', limit: 'MTOM 1 000.0 kg', difference: '100.0 kg to spare' }] },
+      { id: 'load', title: 'Load', caption: [], rows: [{ id: 'tom', label: 'Takeoff mass', state: 'ok', value: '900.0 kg', limit: 'MTOM 1 000.0 kg', difference: '100.0 kg spare' }] },
       { id: 'fuel', title: 'Fuel', caption: [], rows: [{ id: 'usable', label: 'Usable on board', state: 'failing', value: '40.0 kg', limit: 'trip + reserve 70.0 kg', difference: 'short by 30.0 kg' }] },
       { id: 'runway', title: 'Runway', caption: ['Takeoff mass 900.0 kg'], rows: [{ id: 'roll', label: 'Ground roll', state: 'missing', input: { label: 'headwind', anchor: 'x' }, text: 'Enter the headwind component' }] },
     ] as never

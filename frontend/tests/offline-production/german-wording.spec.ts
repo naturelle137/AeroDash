@@ -82,7 +82,7 @@ async function prepare(page: Page) {
 }
 
 // English condition, wind, surface and fuel words the German answers must not contain, and machine dates.
-const ENGLISH = /\b(dry|wet|head ?wind|tail ?wind|cross ?wind|surface|paved|grass|uphill|downhill|slope|trip|to spare|observed|aircraft profile|verified by)\b/i
+const ENGLISH = /\b(dry|wet|head ?wind|tail ?wind|cross ?wind|surface|paved|grass|uphill|downhill|slope|trip|spare|observed|aircraft profile|verified by)\b/i
 // A stored timestamp as written by the machine; German shows no year-first date at all.
 const MACHINE = { de: /\d{4}-\d\d-\d\d/, en: /\d{4}-\d\d-\d\dT\d/ }
 // "Reserve" is the fuel reserve only: it never follows a quantity as the name of a surplus.
@@ -117,7 +117,7 @@ for (const language of ['de', 'en'] as const) {
     test.setTimeout(180_000)
     await reopen(page, language)
     const stamp = language === 'de' ? /\d\d\.\d\d\.\d{4}, \d\d:\d\d UTC/ : /\d{4}-\d\d-\d\d \d\d:\d\d UTC/
-    const surplus = language === 'de' ? '550,0 kg übrig' : '550.0 kg to spare'
+    const surplus = language === 'de' ? '550,0 kg übrig' : '550.0 kg spare'
     const main = page.locator('main')
     await expect(page.getByTestId('decision-view')).toContainText(surplus)
     await expect(main).toContainText(stamp)

@@ -13,7 +13,7 @@ Feature: A planned alternate counts in the fuel answer
     And the pilot loads "80" kg payload and "60" kg fuel
     And the pilot plans a duration fuel plan of 60 minutes trip and 30 minutes reserve at 20 kg/h and 30 minutes to the alternate
     Then the decision view reads the fuel as "trip 20.0 kg + alternate 10.0 kg + reserve 10.0 kg = 40.0 kg"
-    And the decision view reads the fuel as "20.0 kg to spare"
+    And the decision view reads the fuel as "20.0 kg spare"
     And the fuel row is "ok"
     And the decision view fits the viewport
     And the decision view evidence is captured as "alternate-ok-<width>"

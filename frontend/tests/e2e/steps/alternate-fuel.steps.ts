@@ -75,7 +75,7 @@ Then('the briefing pack shows the same alternate fuel answer', async ({ page }) 
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const fuel = page.getByTestId('decision-view-print').getByTestId('decision-block-fuel')
   await expect(fuel).toContainText('trip 20.0 kg + alternate 10.0 kg + reserve 10.0 kg = 40.0 kg')
-  await expect(fuel).toContainText('20.0 kg to spare')
+  await expect(fuel).toContainText('20.0 kg spare')
 })
 
 When('the pilot enters direct trip fuel {string} and alternate fuel {string}', async ({ page }, trip: string, alternate: string) => {

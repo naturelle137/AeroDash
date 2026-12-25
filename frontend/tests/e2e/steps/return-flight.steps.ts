@@ -118,7 +118,7 @@ When('the pilot enters the return destination conditions', async ({ page }) => {
 
 Then('the fuel answer reads {string} with no further typing', async ({ page }, text: string) => {
   await expect(fuelBlock(page)).toContainText(text)
-  await expect(fuelBlock(page)).toContainText('to spare')
+  await expect(fuelBlock(page)).toContainText('spare')
 })
 
 Then('the fuel answer reads {string} with no estimate mark', async ({ page }, text: string) => {

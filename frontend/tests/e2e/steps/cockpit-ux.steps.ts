@@ -253,7 +253,7 @@ Then('the corrections fold is open and its summary shows the takeoff safety fact
 })
 
 const windPanel = (page: Page) => page.locator('#prep-card-performance section[aria-label="Manual wind components"]')
-const windReferences = (page: Page) => windPanel(page).locator('details', { has: page.locator(':scope > summary', { hasText: 'Wind override (optional)' }) })
+const windReferences = (page: Page) => windPanel(page).locator('details', { has: page.locator(':scope > summary', { hasText: 'Wind override' }) })
 
 Then('the manual wind components show no wind and keep their references closed', async ({ page, $testInfo }) => {
   await expect(windPanel(page)).toHaveCount(1)

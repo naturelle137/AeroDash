@@ -28,7 +28,7 @@ export type DisplayRow =
     readonly value: string
     /** e.g. "MTOM 1 000.0 kg" or "fwd 0.940 m – aft 1.200 m". */
     readonly limit: string
-    /** e.g. "100.0 kg to spare" or "exceeds by 58 kg". */
+    /** e.g. "100.0 kg spare" or "exceeds by 58 kg". */
     readonly difference: string
   }
   | { readonly id: string; readonly label: string; readonly state: 'statement-ok' | 'statement-failing'; readonly text: string }
@@ -164,7 +164,7 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
     // The aircraft's height rounds down and the obstacle's up, so a rounded row never reads better than the exact one.
     const margin = snap(outcome.marginM)
     const shown = outcome.above ? `+${distanceText(margin, unit, 'down')}` : `−${distanceText(-margin, unit, 'up')}`
-    const text = translate('mbp.decision.obstacle.estimate', { aircraft: distanceText(outcome.aircraftHeightM, unit, 'down'), obstacle: distanceText(row.obstacleHeightM, unit, 'up'), margin: shown })
+    const text = translate('mbp.decision.obstacle.estimate', { aircraft: distanceText(outcome.aircraftHeightM, unit, 'down'), margin: shown })
     return { id: row.id, label, state: outcome.above ? 'statement-ok' : 'statement-failing', text: outcome.above ? text : translate('mbp.decision.obstacle.notAbove', { text }) }
   }
   const labelKey = ROW_LABELS[row.id]
