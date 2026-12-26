@@ -111,6 +111,8 @@ const props = defineProps<{
   registration: string
   busy?: boolean
   error?: string | null
+  /** The sign-off a restored aircraft carried: offered for review, never applied by itself. */
+  prefill?: VerificationSignoff | null
 }>()
 
 const emit = defineEmits<{
@@ -146,12 +148,14 @@ watch(
     if (isOpen) {
       // Reset the form each time the dialog opens so a prior attempt's text
       // never leaks into a different aircraft's sign-off.
-      verifiedBy.value = ''
-      pohRevision.value = ''
+      verifiedBy.value = props.prefill?.verifiedBy ?? ''
+      pohRevision.value = props.prefill?.pohRevision ?? ''
       today.value = todayIso()
-      verifiedOn.value = today.value
+      verifiedOn.value = props.prefill?.verifiedOn && isVerificationDateValid(props.prefill.verifiedOn, new Date()) ? props.prefill.verifiedOn : today.value
     }
   },
+  // A deep link opens the dialog as it is created.
+  { immediate: true },
 )
 
 function onConfirm(): void {

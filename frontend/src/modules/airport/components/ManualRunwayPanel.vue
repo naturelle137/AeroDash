@@ -4,6 +4,7 @@ import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
+import DataFileActions from '@/shared/components/DataFileActions.vue'
 import { infoTerm, type InfoTermId } from '@/shared/i18n/info-terms'
 import { useI18n } from '@/shared/i18n/translate'
 import type { MessageKey } from '@/shared/i18n/catalogue'
@@ -317,7 +318,12 @@ if (!runway.loaded) runway.load()
         <p>{{ t('apt.days.expiry', { days: dExpiry(record.runway, runway.assessmentDate) }) }}</p>
         <p v-if="!runway.automaticDate">{{ t('apt.days.device', { today: formatWhen(runway.today), effect: dEffect(record.runway, runway.today), expiry: dExpiry(record.runway, runway.today) }) }}</p>
       </li></ul>
+      <DataFileActions />
     </section>
+    </AdvancedSection>
+    <!-- A new device has no library yet and restores it from here. -->
+    <AdvancedSection v-else-if="!runway.recent.length && !runway.editingLibrary && !runway.oppositeOf" :summary="t('data.title')">
+      <DataFileActions />
     </AdvancedSection>
     <div class="fields">
       <div class="field">

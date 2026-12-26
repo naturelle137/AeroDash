@@ -138,12 +138,13 @@ these caches are not fleet/session data and are not cleared by that action.
 **User control today:** AeroDash ships a dedicated **Privacy view** at
 `/privacy` exposing two GDPR-aligned actions:
 
-1. **Bulk JSON Export (Art. 15 / Art. 20).** Downloads readable aircraft
-   profiles, saved flight preparations, runway records and instructor notes in a
-   versioned local JSON copy.
-   Unreadable records and storage failures are reported in the copy and view.
-   A separate fleet backup retains the existing restore format. Credentials and
-   caches are excluded; no data is transmitted.
+1. **Bulk JSON Export (Art. 15 / Art. 20).** _Save all my data_ downloads
+   readable aircraft profiles, the aerodrome library, flight preparations,
+   unit settings, instructor notes and the training record in one versioned
+   local JSON file (also offered on the Fleet page and in the aerodrome
+   library). Unreadable records and storage failures are reported in the file
+   and view. A separate fleet backup remains available. Credentials and caches
+   are excluded; no data is transmitted.
 2. **Delete All Data (Art. 17).** After explicit confirmation (typed
    confirmation phrase), clears the entire `aerodash-fleet` IndexedDB store
    plus the namespaced localStorage and sessionStorage keys defined above. The
@@ -208,10 +209,13 @@ who has full physical control over the data:
   one schema-versioned file, suitable for archival or migration to another
   device.
 
-- **Bulk JSON Import (Art. 20).** The Fleet view can restore a bulk export
-  through file selection, preview and explicit confirmation. It adds fresh,
-  unverified drafts without overwriting existing aircraft; registration conflicts
-  block the restore. Single-profile import remains available.
+- **Bulk JSON Import (Art. 20).** _Restore or add data_ reads such a file, a
+  fleet backup or a former data copy on this device: it lists the contents,
+  lets the user choose between differing versions and writes all of it or
+  nothing. Restored aircraft are unverified drafts; the previous sign-off
+  (initials, POH revision, date) only prefills the new verification. The
+  training record is not restored. A recovery journal holding the previous
+  values exists only while a restore runs and is erased by _Delete All Data_.
 
 ### Future Releases
 

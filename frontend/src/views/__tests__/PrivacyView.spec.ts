@@ -58,7 +58,7 @@ const cancelPendingSaveMock = vi.fn<() => void>()
 
 vi.mock('@/stores/session-persistence.store', () => {
   return {
-    useSessionPersistenceStore: () => ({ cancelPendingSave: cancelPendingSaveMock }),
+    useSessionPersistenceStore: () => ({ cancelPendingSave: cancelPendingSaveMock, flushPendingSave: () => {} }),
   }
 })
 
@@ -142,16 +142,17 @@ describe('PrivacyView — bulk export (REQ-SYS-015)', () => {
     const btn = wrapper.find('[data-testid="export-all-btn"]')
     expect((btn.element as HTMLButtonElement).disabled).toBe(false)
     await btn.trigger('click')
-    await flushPromises()
+    // The export service is loaded on first use.
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="data-saved"]').exists()).toBe(true))
 
     expect(exportMock).toHaveBeenCalledTimes(1)
     expect(serializeMock).not.toHaveBeenCalled()
 
-    const notice = wrapper.find('[data-testid="privacy-export-notice"]')
+    const notice = wrapper.find('[data-testid="data-saved"]')
     expect(notice.exists()).toBe(true)
     expect(notice.text()).toContain('Bulk JSON export generated')
     // No unreadable profiles → no incomplete-export warning.
-    expect(wrapper.find('[data-testid="privacy-export-omitted"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="data-omitted"]').exists()).toBe(false)
   })
 
   it('warns that the export is incomplete when profiles could not be included (M1)', async () => {
@@ -176,9 +177,9 @@ describe('PrivacyView — bulk export (REQ-SYS-015)', () => {
     const wrapper = mountView()
     await flushPromises()
     await wrapper.find('[data-testid="export-all-btn"]').trigger('click')
-    await flushPromises()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="data-omitted"]').exists()).toBe(true))
 
-    const warn = wrapper.find('[data-testid="privacy-export-omitted"]')
+    const warn = wrapper.find('[data-testid="data-omitted"]')
     expect(warn.exists()).toBe(true)
     expect(warn.text()).toContain('copy is incomplete')
   })
@@ -190,12 +191,12 @@ describe('PrivacyView — bulk export (REQ-SYS-015)', () => {
     const wrapper = mountView()
     await flushPromises()
     await wrapper.find('[data-testid="export-all-btn"]').trigger('click')
-    await flushPromises()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="data-error"]').exists()).toBe(true))
 
-    const err = wrapper.find('[data-testid="privacy-error"]')
+    const err = wrapper.find('[data-testid="data-error"]')
     expect(err.exists()).toBe(true)
     expect(err.text()).toContain('export blew up')
-    expect(wrapper.find('[data-testid="privacy-export-notice"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="data-saved"]').exists()).toBe(false)
   })
 
   it('allows session export when the fleet is empty', async () => {
@@ -296,8 +297,7 @@ describe('PrivacyView — delete-all (REQ-SYS-014)', () => {
 
     // First export — shows the export-success notice.
     await wrapper.find('[data-testid="export-all-btn"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('[data-testid="privacy-export-notice"]').exists()).toBe(true)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="data-saved"]').exists()).toBe(true))
 
     // Then wipe — the now-deleted data must not keep advertising an export.
     await wrapper.find('[data-testid="wipe-request-btn"]').trigger('click')
@@ -307,7 +307,7 @@ describe('PrivacyView — delete-all (REQ-SYS-014)', () => {
     await wrapper.find('[data-testid="wipe-confirm-btn"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="privacy-export-notice"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="data-saved"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="privacy-wipe-notice"]').exists()).toBe(true)
   })
 

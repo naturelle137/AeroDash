@@ -4,8 +4,8 @@ import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { msg } from '../fixtures/catalogue'
 
 for (const [locale, names] of [
-  ['en-GB', ['Profile status info', 'Restore fleet backup info', 'Supply POH performance tables info']],
-  ['de-DE', ['Profilstatus info', 'Flottensicherung wiederherstellen info', 'POH-Flugleistungstabellen bereitstellen info']],
+  ['en-GB', ['Profile status info', 'Restore or add data info', 'Supply POH performance tables info']],
+  ['de-DE', ['Profilstatus info', 'Daten wiederherstellen oder ergänzen info', 'POH-Flugleistungstabellen bereitstellen info']],
 ] as const) {
   test.describe(locale, () => {
     test.use({ locale })
@@ -47,7 +47,7 @@ for (const [locale, names] of [
           const bounds = (await note.boundingBox())!
           expect(bounds.x).toBeGreaterThanOrEqual(0)
           expect(bounds.x + bounds.width).toBeLessThanOrEqual(info.project.use.viewport!.width)
-          const next = page.locator(['.profiles-list', 'label[for="restore-file"]', '[aria-labelledby="performance-import-help"] details'][index]!)
+          const next = page.locator(['.profiles-list', '[data-testid="export-all-btn"]', '[aria-labelledby="performance-import-help"] details'][index]!)
           expect(bounds.y + bounds.height).toBeLessThanOrEqual((await next.boundingBox())!.y)
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
           await page.keyboard.press('Escape')

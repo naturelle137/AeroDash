@@ -13,6 +13,8 @@
  * @see docs/architecture/aircraft-fleet-module.md
  */
 
+import { rekeyPreparations } from '../services/rekey-preparations'
+import { removeRestoredSignoff } from '../services/restored-signoff'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { keyed } from '@/shared/i18n/notification-text'
 import type { Notification } from '@/core/domain/notification.schema'
@@ -380,6 +382,8 @@ export const useFleetStore = defineStore('fleet', () => {
     // Write the Verified snapshot first, then delete the Draft
     await fleetRepository.create(snapshot)
     await fleetRepository.deleteById(id)
+    await rekeyPreparations(id, snapshot.id)
+    removeRestoredSignoff(id)
 
     profiles.value = profiles.value.filter((p) => p.id !== id)
     profiles.value.push(snapshot)

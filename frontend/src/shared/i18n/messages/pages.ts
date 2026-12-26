@@ -128,10 +128,9 @@ export const pages = defineMessages({
 
     'pg.priv.export.title': 'Bulk JSON Export (Art. 15 / Art. 20)',
     'pg.priv.export.body':
-      'Download a local copy of aircraft profiles and saved flight preparations. The nested fleet envelope can be restored separately. Credentials and caches are excluded.',
+      'Save aircraft, aerodromes and flight preparations in one file and restore it on any device. Teaching notes are included; the training record is saved but not restored. Credentials and caches are excluded.',
     'pg.priv.export.count': 'Profiles available: {count}',
     'pg.priv.export.unavailable': 'unavailable',
-    'pg.priv.export.personal': 'Download personal data as JSON',
     'pg.priv.export.fleet': 'Download fleet backup for restore',
 
     'pg.priv.lock.title': 'App Lock (optional)',
@@ -309,10 +308,9 @@ export const pages = defineMessages({
 
     'pg.priv.export.title': 'JSON-Gesamtexport (Art. 15 / Art. 20)',
     'pg.priv.export.body':
-      'Lade eine lokale Kopie der Flugzeugprofile und gespeicherten Flugvorbereitungen herunter. Die enthaltene Flotten-Datei kann separat wiederhergestellt werden. Zugangsdaten und Zwischenspeicher sind ausgeschlossen.',
+      'Flugzeuge, Flugplätze und Flugvorbereitungen in einer Datei speichern und auf jedem Gerät wiederherstellen. Lehrnotizen sind enthalten; der Ausbildungsnachweis wird gespeichert, aber nicht wiederhergestellt. Zugangsdaten und Zwischenspeicher sind ausgeschlossen.',
     'pg.priv.export.count': 'Verfügbare Profile: {count}',
     'pg.priv.export.unavailable': 'nicht verfügbar',
-    'pg.priv.export.personal': 'Persönliche Daten als JSON herunterladen',
     'pg.priv.export.fleet': 'Flottensicherung zur Wiederherstellung herunterladen',
 
     'pg.priv.lock.title': 'App-Sperre (optional)',

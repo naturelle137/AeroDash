@@ -30,7 +30,7 @@ async function capture(page: Page, info: TestInfo, name: string) {
   await page.screenshot({ path })
   await info.attach(name, { path, contentType: 'image/png' })
 }
-const choose = (page: Page, json: string) => page.getByLabel('Fleet backup (.json, up to 5 MB / 100 profiles)').setInputFiles({
+const choose = (page: Page, json: string) => page.getByTestId('data-restore-file').setInputFiles({
   name: 'synthetic-backup.json', mimeType: 'application/json', buffer: Buffer.from(json),
 })
 
@@ -73,16 +73,16 @@ test('Privacy export restores all synthetic values as drafts through explicit of
   await context.setOffline(true)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await choose(page, backup)
-  await expect(page.getByTestId('restore-preview')).toContainText('Review 2 aircraft')
+  await expect(page.getByTestId('data-preview')).toContainText('Aircraft D-NEXT')
   expect(await rows(page)).toEqual([])
-  await page.getByTestId('restore-preview').scrollIntoViewIfNeeded()
+  await page.getByTestId('data-preview').scrollIntoViewIfNeeded()
   await capture(page, info, 'offline-restore-preview')
   await page.getByRole('button', { name: 'Cancel restore', exact: true }).click()
   expect(await rows(page)).toEqual([])
-  await expect(page.getByTestId('restore-preview')).toHaveCount(0)
+  await expect(page.getByTestId('data-preview')).toHaveCount(0)
   await choose(page, backup)
-  await page.getByRole('button', { name: 'Confirm restore', exact: true }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Restored 2 aircraft' })).toBeVisible()
+  await page.getByTestId('data-confirm').click()
+  await expect(page.getByTestId('restore-notice')).toContainText('Restored from the file')
   await expect(page.locator('.profile-item')).toHaveCount(2)
   const restored = await rows(page) as typeof exported.profiles
   for (const source of exported.profiles) {
@@ -112,17 +112,16 @@ test('Privacy export restores all synthetic values as drafts through explicit of
   const before = await rows(page)
   const storageBefore = await page.evaluate(() => ({ ...localStorage }))
   for (const invalid of [
-    backup,
     '{',
     JSON.stringify({ ...exported, exportSchemaVersion: 999 }),
     JSON.stringify({ ...exported, profileCount: 1 }),
-    JSON.stringify({ ...exported, profiles: [exported.profiles[0], { ...exported.profiles[1], registration: 'd-test' }] }),
+    JSON.stringify({ ...exported, profiles: [exported.profiles[0], { ...exported.profiles[1], registration: exported.profiles[0].registration.toLowerCase() }] }),
     JSON.stringify({ ...exported, profiles: [exported.profiles[0], { ...exported.profiles[1], schemaVersion: 999 }] }),
     JSON.stringify({ ...exported, profiles: [exported.profiles[0], { ...exported.profiles[1], weighingReports: [] }] }),
   ]) {
     await choose(page, invalid)
-    await expect(page.locator('[aria-labelledby="restore-heading"]').getByRole('alert')).toBeVisible()
-    await expect(page.getByTestId('restore-preview')).toHaveCount(0)
+    await expect(page.getByTestId('data-error')).toBeVisible()
+    await expect(page.getByTestId('data-preview')).toHaveCount(0)
     expect(await rows(page)).toEqual(before)
     expect(await page.evaluate(() => ({ ...localStorage }))).toEqual(storageBefore)
     await expect(page.getByRole('button', { name: 'D-TEST is the active aircraft', exact: true })).toBeVisible()
@@ -159,30 +158,32 @@ test('storage abort preserves real active preparation and persistent fleet, then
   expect(await rows(page)).toEqual(before)
   expect(await page.evaluate(() => localStorage.getItem('aerodash:session:payload'))).toEqual(prepBefore)
   await choose(page, backup)
-  // Abort after the second native add request succeeds: earlier writes must roll back.
+  // Abort after the second native write to the fleet succeeds: earlier writes must roll back.
   await page.evaluate(() => {
-    const original = IDBObjectStore.prototype.add
+    const original = IDBObjectStore.prototype.put
     let count = 0
-    IDBObjectStore.prototype.add = function (...args) {
+    IDBObjectStore.prototype.put = function (...args) {
       const request = original.apply(this, args)
-      if (++count === 2) {
+      if (this.name === 'aircraft_profiles' && ++count === 2) {
         request.addEventListener('success', () => this.transaction.abort())
-        IDBObjectStore.prototype.add = original
+        IDBObjectStore.prototype.put = original
       }
       return request
     }
   })
-  await page.getByRole('button', { name: 'Confirm restore', exact: true }).click()
-  await expect(page.locator('[aria-labelledby="restore-heading"]').getByRole('alert')).toContainText('aborted')
+  await page.getByTestId('data-confirm').click()
+  await expect(page.getByTestId('data-error')).toContainText('Nothing was restored')
   expect(await rows(page)).toEqual(before)
   expect(await page.evaluate(() => localStorage.getItem('aerodash:session:payload'))).toEqual(prepBefore)
   await expect(page.getByRole('button', { name: 'D-KEEP is the active aircraft', exact: true })).toBeVisible()
-  await page.getByTestId('restore-preview').scrollIntoViewIfNeeded()
+  await page.getByTestId('data-preview').scrollIntoViewIfNeeded()
   await capture(page, info, 'storage-abort-retains-preview-and-fleet')
-  await page.getByRole('button', { name: 'Confirm restore', exact: true }).click()
+  await page.getByTestId('data-confirm').click()
   await expect(page.locator('.profile-item')).toHaveCount(3)
   expect(await page.evaluate(() => localStorage.getItem('aerodash:session:payload'))).toEqual(prepBefore)
+  // The restore reloaded the app: the unverified aircraft is acknowledged again, then its entries are there.
   await page.getByRole('link', { name: 'Flight Prep', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue anyway', exact: true }).click()
   await expect(pilot).toHaveValue('85')
   await expect(answerValue(page, 'load', 'tom')).toHaveText('585.0 kg')
   await capture(page, info, 'preparation-preserved-after-restore-retry')

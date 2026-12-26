@@ -24,10 +24,10 @@ describe('fleet management in German', () => {
     const wrapper = mount(FleetManagementView, { global: { stubs: ['FleetList', 'RouterLink'] } })
     await flushPromises()
     expect(wrapper.get('h1').text()).toBe('Flottenverwaltung')
-    expect(wrapper.text()).toContain('Flottensicherung wiederherstellen')
+    expect(wrapper.text()).toContain('Daten wiederherstellen oder ergänzen')
     expect(wrapper.text()).toContain('Neues Flugzeug hinzufügen')
     expect(wrapper.text()).not.toContain('Aircraft Fleet Management')
-    expect(wrapper.text()).not.toContain('Restore fleet backup')
+    expect(wrapper.text()).not.toContain('Restore or add data')
   })
 
   it('words the status badge and its accessible name in German', () => {

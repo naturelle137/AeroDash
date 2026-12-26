@@ -41,6 +41,8 @@ import { createLogger } from './shared/utils/logger'
 import { settleStoredFlightPlan } from './modules/flight-plan/services/flight-plan.repository'
 import { registerSW } from 'virtual:pwa-register'
 import { usePwaUpdateStore } from './stores/pwa-update.store'
+import { recoverInterruptedRestore, restoreIsPending, takeRestoreNotice } from './stores/restore-journal'
+import { translate } from './shared/i18n/translate'
 
 const logger = createLogger('App')
 
@@ -131,64 +133,81 @@ export function createUpdateHandler(
 // ---------------------------------------------------------------------------
 const { wasActiveSession, sessionStorageAvailable } = captureAndMarkSession()
 
-// Before any view can save a runway.
-settleStoredFlightPlan()
+function start(): void {
+  // Before any view can save a runway.
+  settleStoredFlightPlan()
 
-const app = createApp(App)
+  const app = createApp(App)
 
-app.use(createPinia())
-app.use(router)
+  app.use(createPinia())
+  app.use(router)
 
-app.config.errorHandler = (err) => {
-  // Vue runtime error messages can interpolate template-bound pilot input
-  // (e.g. an M&B form crash echoes the entered tail number). We surface only
-  // the error constructor name (`TypeError`,
-  // `RangeError`, …), which is allow-listed and safe; the message itself is
-  // omitted so the redactor cannot leak interpolated PII through `[REDACTED]`
-  // gaps.
-  const errorName = err instanceof Error ? err.name : 'NonErrorThrowable'
-  const errorType = err === null ? 'null' : typeof err
-  logger.error('Unhandled error', { errorName, errorType })
-}
+  app.config.errorHandler = (err) => {
+    // Vue runtime error messages can interpolate template-bound pilot input
+    // (e.g. an M&B form crash echoes the entered tail number). We surface only
+    // the error constructor name (`TypeError`,
+    // `RangeError`, …), which is allow-listed and safe; the message itself is
+    // omitted so the redactor cannot leak interpolated PII through `[REDACTED]`
+    // gaps.
+    const errorName = err instanceof Error ? err.name : 'NonErrorThrowable'
+    const errorType = err === null ? 'null' : typeof err
+    logger.error('Unhandled error', { errorName, errorType })
+  }
 
-app.mount('#app')
+  app.mount('#app')
 
-// Register Service Worker after mount — must not block initial render.
-// registerType: 'prompt' is enforced in vite.config.ts (REQ-SYS-005).
-const pwaStore = usePwaUpdateStore()
+  // Register Service Worker after mount — must not block initial render.
+  // registerType: 'prompt' is enforced in vite.config.ts (REQ-SYS-005).
+  const pwaStore = usePwaUpdateStore()
 
-// when sessionStorage is unreachable, log a WARN telemetry entry and raise a
-// one-time pilot advisory. The classifier
-// already fails-safe to the in-session banner path; without this signal the
-// pilot has no way to learn that cold-start silent updates have been
-// downgraded for the remainder of the tab lifetime.
-if (!sessionStorageAvailable) {
-  logger.warn('sessionStorage unavailable; PWA update consent forced in-session', {
-    code: 'SESSION_STORAGE_UNAVAILABLE',
-    fallbackPath: 'in-session',
-    advisoryReason: 'storage-throw',
+  // when sessionStorage is unreachable, log a WARN telemetry entry and raise a
+  // one-time pilot advisory. The classifier
+  // already fails-safe to the in-session banner path; without this signal the
+  // pilot has no way to learn that cold-start silent updates have been
+  // downgraded for the remainder of the tab lifetime.
+  if (!sessionStorageAvailable) {
+    logger.warn('sessionStorage unavailable; PWA update consent forced in-session', {
+      code: 'SESSION_STORAGE_UNAVAILABLE',
+      fallbackPath: 'in-session',
+      advisoryReason: 'storage-throw',
+    })
+    pwaStore.raiseSessionStorageAdvisory()
+  }
+
+  const updateSW = registerSW({
+    onOfflineReady() {
+      pwaStore.onOfflineReady()
+      logger.info('PWA offline ready — app shell cached')
+    },
+    onNeedRefresh: createUpdateHandler(pwaStore, { wasActiveSession }),
+    onRegisteredSW(swUrl, registration) {
+      logger.info('Service Worker registered', { swUrl, scope: registration?.scope })
+    },
+    onRegisterError(error: unknown) {
+      // Surface only the constructor name; a serialized DOMException / SW error
+      // message can include the SW URL plus internal browser detail. Matches
+      // the discipline applied to the global Vue errorHandler above.
+      const errorName = error instanceof Error ? error.name : 'NonErrorThrowable'
+      const errorType = error === null ? 'null' : typeof error
+      logger.error('Service Worker registration failed', { errorName, errorType })
+    },
   })
-  pwaStore.raiseSessionStorageAdvisory()
+
+  // Expose the updateSW callback so the store can trigger reload with consent.
+  pwaStore.setUpdateSW(updateSW)
 }
 
-const updateSW = registerSW({
-  onOfflineReady() {
-    pwaStore.onOfflineReady()
-    logger.info('PWA offline ready — app shell cached')
-  },
-  onNeedRefresh: createUpdateHandler(pwaStore, { wasActiveSession }),
-  onRegisteredSW(swUrl, registration) {
-    logger.info('Service Worker registered', { swUrl, scope: registration?.scope })
-  },
-  onRegisterError(error: unknown) {
-    // Surface only the constructor name; a serialized DOMException / SW error
-    // message can include the SW URL plus internal browser detail. Matches
-    // the discipline applied to the global Vue errorHandler above.
-    const errorName = error instanceof Error ? error.name : 'NonErrorThrowable'
-    const errorType = error === null ? 'null' : typeof error
-    logger.error('Service Worker registration failed', { errorName, errorType })
-  },
-})
+/** Half-written data must not be read as the pilot's own: say so instead of starting. */
+function refuseToStart(): void {
+  const host = document.querySelector('#app')
+  if (!host) return
+  const text = document.createElement('p')
+  text.setAttribute('role', 'alert')
+  text.textContent = translate('data.err.rollback')
+  host.replaceChildren(text)
+}
 
-// Expose the updateSW callback so the store can trigger reload with consent.
-pwaStore.setUpdateSW(updateSW)
+takeRestoreNotice()
+// An interrupted restore is undone before anything reads stored data.
+if (restoreIsPending()) void recoverInterruptedRestore().then(start, refuseToStart)
+else start()

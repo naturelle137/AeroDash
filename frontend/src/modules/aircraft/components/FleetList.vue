@@ -279,6 +279,7 @@
       :registration="pendingVerify?.registration ?? ''"
       :busy="verifyBusy"
       :error="verifyError"
+      :prefill="verifyPrefill"
       @confirm="onConfirmVerify"
       @cancel="onCancelVerify"
     />
@@ -286,8 +287,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { loadRestoredSignoffs } from '../services/restored-signoff'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import {
   evaluateVerificationFreshness,
@@ -359,6 +361,8 @@ function needsVerification(profile: AircraftProfile): boolean {
 
 const pendingVerify = ref<AircraftProfile | null>(null)
 const verifyBusy = ref(false)
+/** Only a restored aircraft has one; it is gone once the pilot verified it. */
+const verifyPrefill = computed(() => (pendingVerify.value ? loadRestoredSignoffs()[pendingVerify.value.id] ?? null : null))
 const [verifyError, sayVerifyError] = useWorded()
 
 function onVerify(profile: AircraftProfile): void {

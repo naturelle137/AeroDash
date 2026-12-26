@@ -95,19 +95,37 @@ when non-empty.
   omitted from `envelope.profiles` and returned in `BulkExportResult.omitted`;
   the `/privacy` view surfaces that count.
 
-### 4.2 Personal data copy
+### 4.2 Data file and restore
 
-The Privacy download wraps the unchanged fleet backup envelope with validated active
-and per-aircraft M&B sessions, Flight Prep drafts, saved runways and instructor notes.
-Station and draft units accompany their values. It includes an
-omissions list and a complete flag. Unreadable records and storage failures are
-reported; credentials, security material, preferences and caches are excluded.
-The fleet envelope can be extracted and restored with the existing fleet importer.
-This copy describes persisted data, not unsaved in-memory edits.
+_Save all my data_ (`stores/personal-data-export.ts`, format
+`aerodash-personal-data` version 2) wraps the unchanged fleet backup envelope with
+the active and per-aircraft M&B sessions, Flight Prep drafts, flight plan,
+departure runway, aerodrome library, return flight, unit preferences, instructor
+notes, previous sign-offs of restored aircraft and the training record. An
+omissions list and a complete flag report unreadable records. A SHA-256 checksum
+detects damage and editing; it is not authentication. Credentials, security
+material and caches are excluded. The copy describes persisted data.
+
+_Restore or add data_ (`stores/data-file.ts`) also reads fleet backups and
+version 1 copies (neither has a checksum). It validates every part before the
+first write (8 MiB limit; newer versions are refused), compares it with the
+device and lists new, identical and differing items; the device's version stays
+unless the pilot picks the file's.
+
+- A replaced aircraft keeps its local id, so stored preparations stay attached.
+- Aircraft match by id, then registration; aerodromes as a whole by identifier.
+- Station loads are never applied to another station layout.
+- Stored data this build cannot read is never written over.
+
+`stores/restore-journal.ts` makes the writes to localStorage and IndexedDB all or
+nothing: previous values are journalled first, the journal is removed last, and
+a journal found at start is rolled back before anything reads stored data.
+Verifying an aircraft moves its stored preparations to the new snapshot id.
 
 ## 5. Interaction
 
-- Both actions are pilot-initiated from the `/privacy` view.
+- Erasure is pilot-initiated from the `/privacy` view; saving and restoring also
+  from the Fleet view and the aerodrome library.
 - Erasure enables its button only after the phrase `DELETE ALL DATA` is typed.
 - Export and a completed erasure show a status notice; an incomplete erasure
   (`complete: false`) shows a CRITICAL notice; a thrown error shows an alert.

@@ -42,7 +42,7 @@ develop → `release/v<version>` → `main` → tag → deploy (`CONTRIBUTING.md
 ## Local data
 
 - All pilot data stays on the device: fleet profiles in IndexedDB database `aerodash-fleet` (`frontend/src/modules/aircraft/services/fleet.repository.ts`), session and preference data in browser storage. Deployments neither read nor migrate it server-side.
-- Before an update or rollback, pilots should download a fleet backup (Privacy view, "Download fleet backup for restore", `frontend/src/views/PrivacyView.vue`). Fleet → "Restore fleet backup" accepts that JSON (up to 5 MB / 100 profiles) and imports every aircraft as an unverified draft (`frontend/src/modules/aircraft/views/FleetManagementView.vue`).
+- Before an update or rollback, pilots should use "Save all my data" (Fleet or Privacy view). "Restore or add data" reads that file, a fleet backup or a former data copy and imports aircraft as unverified drafts (`frontend/src/stores/data-file.ts`).
 - Clearing site data, uninstalling the PWA or changing the hosting origin removes local data; there is no server copy.
 
 ## Known limits
