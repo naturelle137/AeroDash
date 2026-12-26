@@ -583,6 +583,7 @@ function onDismissUndo(): void {
 
 .profile-item__provenance {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: 0.75rem;
   line-height: 1.35;
   color: var(--color-text-secondary, #6b7280);
@@ -603,9 +604,8 @@ function onDismissUndo(): void {
 .profile-item__model {
   color: var(--color-text-secondary, #6b7280);
   font-size: 0.875rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .profile-item__actions {
@@ -741,10 +741,6 @@ function onDismissUndo(): void {
     flex-direction: column;
     align-items: stretch;
     gap: 0.75rem;
-  }
-
-  .profile-item__info {
-    flex-wrap: wrap;
   }
 
   .profile-item__identity {

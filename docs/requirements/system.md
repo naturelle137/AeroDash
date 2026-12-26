@@ -373,3 +373,33 @@ If a data file is damaged, edited, too large or newer, the storage is full or a 
 When the user verifies a restored aircraft, the system shall prefill the previous initials, POH revision and date.
 
 **Status:** Implemented. Test: `frontend/src/stores/data-file.int.spec.ts`.
+
+### REQ-SYS-071: Persistent storage request
+
+When the first aircraft is saved, the system shall ask the browser once to keep the stored data, and shall work the same when the browser refuses.
+
+**Status:** Implemented. Test: `frontend/src/shared/composables/useStorageState.spec.ts`.
+
+### REQ-SYS-072: Storage and last copy
+
+The system shall show on the Fleet and Privacy pages whether the browser keeps the data, where it can tell, and when the last copy was saved or that none was.
+
+**Status:** Implemented. Test: `frontend/tests/offline-production/storage-status.spec.ts`.
+
+### REQ-SYS-073: Change since the last copy
+
+While aircraft, aerodromes or preparations differ from the last saved copy, the system shall say so beside the copy's date without a notification or dialog.
+
+**Status:** Implemented. Tests: `frontend/src/stores/data-file.int.spec.ts`, `frontend/tests/offline-production/storage-status.spec.ts`.
+
+### REQ-SYS-074: Share sheet
+
+Where a touch device offers to share files, the system shall hand the data file to the share sheet, otherwise download it, and shall not count a cancelled share as a saved copy.
+
+**Status:** Implemented. Tests: `frontend/src/shared/utils/__tests__/hand-over-file.spec.ts`, `frontend/tests/offline-production/storage-status.spec.ts`.
+
+### REQ-SYS-075: Restore losses
+
+When the restore preview would drop a return flight, stored loads or parts the file lists as left out, the system shall name them before writing.
+
+**Status:** Implemented. Tests: `frontend/src/stores/data-file.int.spec.ts`, `frontend/src/shared/components/DataFileActions.spec.ts`.

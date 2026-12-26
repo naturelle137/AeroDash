@@ -81,3 +81,20 @@ describe('fleet contextual help', () => {
     } finally { language.mockRestore() }
   })
 })
+
+describe('saving and restoring in an organization workspace', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('is offered with the storage line, and says it concerns this device', async () => {
+    localStorage.setItem('aerodash:orgFleet:v1', JSON.stringify({ org: { workspace: { id: 'org', kind: 'organization', name: 'Synthetic club', role: 'pilot' }, profiles: [], savedAt: '2026-01-01T00:00:00Z' } }))
+    localStorage.setItem('aerodash:activeWorkspace', 'org')
+    const wrapper = mount(FleetManagementView, { global: { stubs: ['FleetList', 'OrgFleetList', 'WorkspaceSwitcher', 'RouterLink'] } })
+    await flushPromises()
+    expect(wrapper.find('org-fleet-list-stub').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="export-all-btn"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="data-restore-btn"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="storage-status"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('not the organization fleet')
+    localStorage.clear()
+  })
+})
