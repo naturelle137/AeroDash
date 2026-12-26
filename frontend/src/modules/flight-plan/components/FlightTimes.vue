@@ -29,7 +29,7 @@ const early = computed(() => props.tripMinutes === null && !!plan.arrivalTime &&
 <style scoped>
 .flight-times { display: grid; gap: .5rem; min-width: 0; }
 p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
-a { display: inline-block; min-height: 24px; }
+a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 label { display: grid; gap: .25rem; }
 input { min-height: 44px; max-width: 100%; box-sizing: border-box; justify-self: start; }
 [role="alert"] { color: var(--color-warning-text); font-weight: 600; }
