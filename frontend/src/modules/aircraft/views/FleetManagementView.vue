@@ -36,7 +36,6 @@
 
     <!-- Restoring writes to the local fleet only. -->
     <section v-if="!workspaces.orgActive" class="fleet-section">
-      <div class="fleet-help-heading"><InfoPopover term="fleetBackupRestore" /></div>
       <DataFileActions />
     </section>
 

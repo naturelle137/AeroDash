@@ -42,6 +42,7 @@ import { settleStoredFlightPlan } from './modules/flight-plan/services/flight-pl
 import { registerSW } from 'virtual:pwa-register'
 import { usePwaUpdateStore } from './stores/pwa-update.store'
 import { recoverInterruptedRestore } from './stores/restore-journal'
+import { translate } from './shared/i18n/translate'
 
 const logger = createLogger('App')
 
@@ -202,7 +203,7 @@ function refuseToStart(): void {
   if (!host) return
   const text = document.createElement('p')
   text.setAttribute('role', 'alert')
-  text.textContent = 'An interrupted restore could not be undone. Close other AeroDash tabs and reload. / Eine unterbrochene Wiederherstellung konnte nicht rückgängig gemacht werden. Andere AeroDash-Tabs schließen und neu laden.'
+  text.textContent = translate('data.err.rollback')
   host.replaceChildren(text)
 }
 

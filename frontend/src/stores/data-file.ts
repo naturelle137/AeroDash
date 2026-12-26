@@ -150,11 +150,14 @@ export async function parseDataFile(text: string): Promise<IncomingData> {
   if (!aerodromes) throw invalid()
 
   const preparations = new Map<string, Preparation>()
+  // A former copy does not name the selected aircraft; it lists that one's session first.
+  let selected = typeof doc.activeAircraftId === 'string' ? doc.activeAircraftId : null
   const prep = (id: string) => preparations.get(id) ?? preparations.set(id, {}).get(id)!
   for (const value of check(Records, doc.sessions ?? [])) {
     const session = sessionOf(value)
     // The first entry of an aircraft is the active one.
     prep(session.aircraftId).session ??= session
+    if (doc.version === 1) selected ??= session.aircraftId
   }
   for (const value of check(Records, doc.drafts ?? [])) {
     const draft = check(FlightPrepDraftSchema, value)
@@ -165,7 +168,7 @@ export async function parseDataFile(text: string): Promise<IncomingData> {
     plan: doc.flightPlan ? check(FlightPlanSchema, doc.flightPlan) : null,
     runway: doc.manualRunway ? runwayOf(doc.manualRunway) : null,
     slot: doc.otherDirection ? check(ReturnSlotSchema, doc.otherDirection) : null,
-    activeAircraftId: typeof doc.activeAircraftId === 'string' ? doc.activeAircraftId : null,
+    activeAircraftId: selected,
   }
   let units: UnitPreferences | null = null
   if (doc.unitPreferences) {
@@ -326,6 +329,7 @@ export async function planRestore(incoming: IncomingData, choices: Choices = {})
 
   // Aerodromes, compared and replaced as a whole.
   let aerodromes = [...device.aerodromes]
+  const replaced = new Set<string>()
   for (const name of new Set(incoming.aerodromes.map(aerodromeName))) {
     const theirs = incoming.aerodromes.filter((a) => aerodromeName(a) === name)
     const mine = aerodromes.filter((a) => aerodromeName(a) === name)
@@ -334,6 +338,7 @@ export async function planRestore(incoming: IncomingData, choices: Choices = {})
     const rest = aerodromes.filter((a) => aerodromeName(a) !== name)
     rest.splice(at < 0 ? rest.length : at, 0, ...theirs)
     aerodromes = rest
+    replaced.add(name)
   }
   if (!same(aerodromes, device.aerodromes)) set(RECENT_AIRPORTS_KEY, serializeAerodromes(aerodromes))
 
@@ -372,6 +377,7 @@ export async function planRestore(incoming: IncomingData, choices: Choices = {})
   // The current flight: route, conditions, departure runway, return flight and the selected aircraft.
   let activeId = device.active?.aircraftId ?? null
   let flight = device.flight
+  let takesFlight = false
   if (incoming.flight) {
     const theirs = incoming.flight
     const equal = !!device.flight && same(flightData(device.flight, (id) => id), flightData(theirs, idOf))
@@ -380,8 +386,10 @@ export async function planRestore(incoming: IncomingData, choices: Choices = {})
         ? { ...theirs.slot, session: { ...theirs.slot.session, aircraftId: idOf(theirs.slot.session.aircraftId) }, entries: { ...theirs.slot.entries, aircraftId: idOf(theirs.slot.entries.aircraftId) } }
         : null
       flight = { ...theirs, slot }
+      takesFlight = true
       if (theirs.activeAircraftId) activeId = idOf(theirs.activeAircraftId)
-      set(FLIGHT_PLAN_KEY, theirs.plan ? JSON.stringify(theirs.plan) : null)
+      // A former copy holds no flight plan: the one here stays.
+      if (theirs.plan) set(FLIGHT_PLAN_KEY, JSON.stringify(theirs.plan))
       set(RETURN_SLOT_KEY, slot ? JSON.stringify(slot) : null)
     }
   }
@@ -390,9 +398,10 @@ export async function planRestore(incoming: IncomingData, choices: Choices = {})
   const selected = incoming.activeAircraftId && idOf(incoming.activeAircraftId)
   if (!activeId && selected && sessions.has(selected)) activeId = selected
 
-  // The departure shows what the resulting library says about its runway.
+  // A departure that is restored, or whose aerodrome is, shows what the resulting library says about it.
   const departure = flight?.runway
-  const inLibrary = departure && aerodromeRecords(aerodromes).find(({ runway }) => runway.aerodrome === departure.runway.aerodrome && runway.designator === departure.runway.designator)
+  const touched = !!departure && (takesFlight || replaced.has(departure.runway.aerodrome.toLowerCase()))
+  const inLibrary = touched && aerodromeRecords(aerodromes).find(({ runway }) => runway.aerodrome === departure.runway.aerodrome && runway.designator === departure.runway.designator)
   const wanted = inLibrary && !same(inLibrary.runway, departure.runway) ? inLibrary : departure
   if (!device.flight?.runway || !wanted || !same(wanted.runway, device.flight.runway.runway)) set(MANUAL_RUNWAY_STORAGE_KEY, wanted ? JSON.stringify(wanted) : null)
 

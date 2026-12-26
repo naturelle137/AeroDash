@@ -9,6 +9,7 @@ export const RAW_TS_ALLOWED: Readonly<Record<string, { readonly why: string; rea
       'IndexedDB clear failed',
       'training signing key',
       'integrity and signing keys',
+      'restore journal',
       'Storage access failed',
       'Storage key enumeration failed',
       'Storage length read failed',
@@ -530,6 +531,9 @@ export const RAW_TS_ALLOWED: Readonly<Record<string, { readonly why: string; rea
       'Notes: unreadable entries',
       'Training record: unreadable store',
       'Stored other flight direction: unreadable',
+      'active session: unreadable session',
+      'Flight plan: unreadable',
+      'Unit preferences: unreadable',
     ],
   },
 }

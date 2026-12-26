@@ -105,7 +105,7 @@ describe('personal data copy', () => {
   it('reports inaccessible storage and handles absent data', async () => {
     expect((await exportPersonalData()).complete).toBe(true)
     const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied') })
-    expect((await exportPersonalData()).omissions).toHaveLength(8)
+    expect((await exportPersonalData()).omissions).toHaveLength(10)
     spy.mockRestore()
   })
 })

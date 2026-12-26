@@ -2,15 +2,19 @@
 /** Save all data to one file, and restore or add data from one. The same on every page that offers it. */
 import { ref, shallowRef } from 'vue'
 import { useI18n } from '@/shared/i18n/translate'
+import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { useWorded } from '@/shared/i18n/worded'
 import { coreMessageText, errorText } from '@/shared/i18n/localized'
 import { fleetErrorText } from '@/modules/aircraft/services/fleet-error-text'
-import { exportPersonalData } from '@/stores/personal-data-export'
-import { MAX_DATA_FILE_BYTES, applyRestore, parseDataFile, planRestore, type Choices, type IncomingData, type RestoreItem, type RestorePlan } from '@/stores/data-file'
+import type { IncomingData, RestoreItem, RestorePlan } from '@/stores/data-file'
 import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
 import { keepRestoreNotice } from '@/stores/restore-journal'
 import { LocalizedError } from '@/shared/i18n/localized'
+
+// Loaded on use: every page that offers the two actions stays as light as before.
+const writer = () => import('@/stores/personal-data-export')
+const reader = () => import('@/stores/data-file')
 
 defineProps<{ disabled?: boolean }>()
 const emit = defineEmits<{ saved: [] }>()
@@ -54,7 +58,7 @@ async function save(): Promise<void> {
   busy.value = true
   try {
     flush()
-    const copy = await exportPersonalData()
+    const copy = await (await writer()).exportPersonalData()
     const url = URL.createObjectURL(new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
@@ -81,6 +85,7 @@ async function onFile(event: Event): Promise<void> {
   reset()
   busy.value = true
   try {
+    const { MAX_DATA_FILE_BYTES, parseDataFile, planRestore } = await reader()
     if (file.size > MAX_DATA_FILE_BYTES) throw new LocalizedError('data.err.tooLarge')
     flush()
     const data = await parseDataFile(await file.text())
@@ -99,7 +104,7 @@ async function choose(key: string, value: 'mine' | 'file'): Promise<void> {
   if (!incoming.value) return
   // What fits depends on which aircraft version is kept.
   try {
-    const next = await planRestore(incoming.value, choices.value as Choices)
+    const next = await (await reader()).planRestore(incoming.value, choices.value)
     plan.value = { ...next, basis: plan.value!.basis }
   } catch (err) {
     fail(err)
@@ -112,6 +117,7 @@ async function confirm(): Promise<void> {
   sayError(null)
   try {
     flush()
+    const { planRestore, applyRestore } = await reader()
     const next = await planRestore(incoming.value, choices.value)
     const changes = next.writes.fleet.length + Object.keys(next.writes.local).length
     await applyRestore(incoming.value, choices.value, plan.value.basis)
@@ -137,7 +143,10 @@ const label = (item: RestoreItem) => t(`data.item.${item.kind}`, { name: item.na
 
 <template>
   <section class="data-file" :aria-label="t('data.title')" :aria-busy="busy" data-testid="data-file">
-    <h2 class="data-file__title">{{ t('data.title') }}</h2>
+    <div class="data-file__heading">
+      <h2 class="data-file__title">{{ t('data.title') }}</h2>
+      <InfoPopover term="fleetBackupRestore" />
+    </div>
     <div class="data-file__actions">
       <button type="button" class="data-file__btn data-file__btn--primary" data-testid="export-all-btn" :disabled="busy || disabled" @click="save">{{ t('data.save') }}</button>
       <button type="button" class="data-file__btn" data-testid="data-restore-btn" :disabled="busy || disabled" @click="fileInput?.click()">{{ t('data.restore') }}</button>
@@ -176,6 +185,7 @@ const label = (item: RestoreItem) => t(`data.item.${item.kind}`, { name: item.na
 
 <style scoped>
 .data-file { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; overflow-wrap: anywhere; }
+.data-file__heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .data-file__title { margin: 0; font-size: 1.125rem; font-weight: 600; }
 .data-file p { margin: 0; }
 .data-file__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }

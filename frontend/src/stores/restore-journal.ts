@@ -75,7 +75,8 @@ async function rollBack(previous: Journal): Promise<void> {
   await journal('readwrite', (store) => store.delete(ID))
 }
 
-const isFull = (err: unknown) => err instanceof Error && /quota/i.test(`${err.name} ${err.message}`)
+// By name: a DOMException is not an Error everywhere.
+const isFull = (err: unknown) => /quota/i.test(String((err as { name?: unknown } | null)?.name))
 
 export interface Writes {
   local: Record<string, string | null>
