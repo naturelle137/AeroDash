@@ -11,6 +11,8 @@ export const RESTORE_DB_NAME = 'aerodash-restore'
 const STORE = 'journal'
 const ID = 'pending'
 const LOCK = 'aerodash-restore'
+/** Readable without waiting: only a start after an unfinished restore has to open the journal. */
+const PENDING_KEY = 'aerodash:restore-pending'
 
 interface Journal {
   local: Record<string, string | null>
@@ -28,7 +30,7 @@ export function keepRestoreNotice(): void {
   try { sessionStorage.setItem(DONE_KEY, '1') } catch { /* The notice is lost, the data is not. */ }
 }
 
-function takeRestoreNotice(): void {
+export function takeRestoreNotice(): void {
   try {
     if (sessionStorage.getItem(DONE_KEY)) restoreNotice.value = 'data.done'
     sessionStorage.removeItem(DONE_KEY)
@@ -72,7 +74,12 @@ async function rollBack(previous: Journal): Promise<void> {
     previous.fleet.flatMap(([, row]) => (row === null ? [] : [row])),
     previous.fleet.flatMap(([id, row]) => (row === null ? [id] : [])),
   )
+  await finish()
+}
+
+async function finish(): Promise<void> {
   await journal('readwrite', (store) => store.delete(ID))
+  localStorage.removeItem(PENDING_KEY)
 }
 
 // By name: a DOMException is not an Error everywhere.
@@ -94,13 +101,14 @@ export function writeAllOrNothing(writes: Writes): Promise<void> {
         fleet: writes.fleet.map(({ id }) => [id, rows.get(id) ?? null]),
       }
       await journal('readwrite', (store) => store.put(previous, ID))
+      localStorage.setItem(PENDING_KEY, '1')
     } catch (err) {
       throw new LocalizedError(isFull(err) ? 'data.err.full' : 'data.err.write')
     }
     try {
       writeLocal(writes.local)
       await fleetRepository.writeRawRows(writes.fleet)
-      await journal('readwrite', (store) => store.delete(ID))
+      await finish()
     } catch (err) {
       try {
         await rollBack(previous)
@@ -113,9 +121,12 @@ export function writeAllOrNothing(writes: Writes): Promise<void> {
   })
 }
 
+export function restoreIsPending(): boolean {
+  try { return localStorage.getItem(PENDING_KEY) !== null } catch { return false }
+}
+
 /** Runs before anything reads stored data. Throws when a half-written state could not be undone. */
 export async function recoverInterruptedRestore(): Promise<void> {
-  takeRestoreNotice()
   if (typeof indexedDB === 'undefined') return
   await exclusive(async () => {
     let previous: Journal | undefined
@@ -124,7 +135,7 @@ export async function recoverInterruptedRestore(): Promise<void> {
     } catch {
       return // Without the database no restore could have started.
     }
-    if (!previous) return
+    if (!previous) return localStorage.removeItem(PENDING_KEY)
     await rollBack(previous)
     restoreNotice.value = 'data.undone'
   })

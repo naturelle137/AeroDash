@@ -114,19 +114,9 @@ Both verification actions reject invalid/future `YYYY-MM-DD` dates before persis
 
 ## Offline fleet backup restore
 
-Fleet accepts the existing Privacy `exportSchemaVersion: 1` envelope separately
-from single-profile exchange. A JSON file/type guard caps reads at 5 MiB; parsing
-requires 1–100 records and an exact `profileCount` before profile migration.
-Every record passes the existing exchange migration, fresh-ID and draft rules;
-verification sign-off is removed while source references, units and data remain.
-The user reviews all registrations and confirms explicitly. Cancel writes nothing.
-
-`fleet.import.ts` validates the batch and case-insensitive registrations outside
-Vue. `restoreBatch` rechecks all raw persisted registrations inside the same
-readwrite transaction as all `add` requests, including unreadable stored rows and
-changes since preview. No overwrite, skip or rename is allowed. Request errors
-or abort roll back all additions; success resolves only at transaction completion.
-The store appends the validated snapshot only after commit and does not select an
-aircraft or mutate preparation. A storage failure retains the preview for retry.
-Single-profile exchange keeps its existing workflow. These bounds cover local
-backup recovery, not cloud sync, preferences/app lock or operational validation.
+Fleet backups (`exportSchemaVersion: 1`) are read by the shared _Restore or add
+data_ action ([data rights](data-rights.md#42-data-file-and-restore)). A backup
+requires 1–100 records, an exact `profileCount` and unique, valid registrations;
+every record passes the exchange migration and draft rules, and verification
+sign-off is removed (it only prefills the next verification). Single-profile
+exchange keeps its existing workflow.

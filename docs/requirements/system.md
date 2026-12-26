@@ -337,3 +337,33 @@ While an active-session update is waiting, the system shall keep its update noti
 While the device is offline, the system shall display the user guide, including its notification reference, in English and German.
 
 **Status:** Implemented. Test: `frontend/tests/offline-production/help.spec.ts`.
+
+### REQ-SYS-065: Data file
+
+When the user saves all data, the system shall write aircraft, aerodromes, flight preparations, return flight and unit preferences to one local file and state that the file holds personal data.
+
+**Status:** Implemented. Test: `frontend/src/stores/data-file.int.spec.ts`.
+
+### REQ-SYS-066: Restore preview
+
+When the user selects a data file, the system shall list its contents and what the device already holds before writing anything.
+
+**Status:** Implemented. Test: `frontend/src/stores/data-file.int.spec.ts`.
+
+### REQ-SYS-067: Restore conflicts
+
+If the device holds a different version of an item in the file, then the system shall keep the device version unless the user chooses the file version.
+
+**Status:** Implemented. Test: `frontend/src/stores/data-file.int.spec.ts`.
+
+### REQ-SYS-068: All-or-nothing restore
+
+If a data file is damaged, edited, too large or newer, the storage is full or a restore is interrupted, then the system shall leave the stored data unchanged and report the reason.
+
+**Status:** Implemented. Test: `frontend/src/stores/data-file.int.spec.ts`.
+
+### REQ-SYS-069: Restored verification
+
+When the user verifies a restored aircraft, the system shall prefill the previous initials, POH revision and date.
+
+**Status:** Implemented. Test: `frontend/src/stores/data-file.int.spec.ts`.

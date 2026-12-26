@@ -109,11 +109,11 @@ test('ownerless wizard creation and legacy exchange persist through cached offli
   await page.goto('/fleet')
   const gate = page.getByTestId('disclaimer-gate-accept')
   if (await gate.isVisible()) await gate.click()
-  await page.getByLabel('Fleet backup (.json, up to 5 MB / 100 profiles)').setInputFiles({
+  await page.getByTestId('data-restore-file').setInputFiles({
     name: 'synthetic-backup.json', mimeType: 'application/json', buffer: Buffer.from(backup),
   })
-  await expect(page.getByTestId('restore-preview')).toContainText('Review 2 aircraft')
-  await page.getByRole('button', { name: 'Confirm restore', exact: true }).click()
+  await expect(page.getByTestId('data-preview')).toContainText('Aircraft D-NULL')
+  await page.getByTestId('data-confirm').click()
   await expect(page.locator('.profile-item')).toHaveCount(2)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await expect(page.locator('.profile-item')).toHaveCount(2)

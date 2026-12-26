@@ -41,7 +41,7 @@ import { createLogger } from './shared/utils/logger'
 import { settleStoredFlightPlan } from './modules/flight-plan/services/flight-plan.repository'
 import { registerSW } from 'virtual:pwa-register'
 import { usePwaUpdateStore } from './stores/pwa-update.store'
-import { recoverInterruptedRestore } from './stores/restore-journal'
+import { recoverInterruptedRestore, restoreIsPending, takeRestoreNotice } from './stores/restore-journal'
 import { translate } from './shared/i18n/translate'
 
 const logger = createLogger('App')
@@ -207,5 +207,7 @@ function refuseToStart(): void {
   host.replaceChildren(text)
 }
 
+takeRestoreNotice()
 // An interrupted restore is undone before anything reads stored data.
-void recoverInterruptedRestore().then(start, refuseToStart)
+if (restoreIsPending()) void recoverInterruptedRestore().then(start, refuseToStart)
+else start()
