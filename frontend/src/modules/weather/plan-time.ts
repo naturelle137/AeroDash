@@ -7,7 +7,7 @@ import type { WeatherField, WeatherInputsStore } from './stores/weather-inputs.s
 /** An observation speaks for this long around the time it was made; beyond it only a forecast does. */
 export const OBSERVATION_SPAN_MS = 60 * 60 * 1000
 
-export interface PlanMark { kind: 'forecast' | 'observation'; time: string; /** The value was not taken for the planned time. */ offPlan: boolean }
+export interface PlanMark { kind: 'forecast' | 'observation'; time: string; /** The value was not taken for the planned time. */ offPlan: boolean; /** The TAF change group a forecast came from. */ group?: string }
 
 /**
  * What a retrieved value says about the planned time. Judged against the time planned now, so a
@@ -17,7 +17,8 @@ export function planMark(source: string, planned: number | null): PlanMark | nul
   const taf = TAF_SOURCE.exec(source)
   if (taf) {
     const time = taf.groups!.time!
-    return { kind: 'forecast', time, offPlan: planned !== null && Date.parse(time) !== planned }
+    const group = taf.groups!.group
+    return { kind: 'forecast', time, offPlan: planned !== null && Date.parse(time) !== planned, ...(group ? { group } : {}) }
   }
   const metar = METAR_SOURCE.exec(source)
   if (!metar) return null
@@ -29,7 +30,8 @@ export function planMarkText(mark: PlanMark): string {
   const key = mark.kind === 'forecast'
     ? (mark.offPlan ? 'wx.mark.forecastOffPlan' : 'wx.mark.forecast')
     : (mark.offPlan ? 'wx.mark.observationOffPlan' : 'wx.mark.observation')
-  return t(key, { time: formatWhen(mark.time) })
+  const text = t(key, { time: formatWhen(mark.time) })
+  return mark.group ? `${text} (${mark.group})` : text
 }
 
 /** The warning for an observation used unasked while its own fields are empty; empty while it covers the planned time. */

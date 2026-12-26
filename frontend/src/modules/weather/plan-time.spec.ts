@@ -35,7 +35,7 @@ describe('planned time marks', () => {
     store.copyRetrieved('wind', { wind: { direction: '270', speed: '10', unit: 'kt' } }, taf)
     store.copyRetrieved('temperature', { temperature: '12' }, metar)
     store.copyRetrieved('qnh', { qnh: '1013' }, metar)
-    expect(weatherMarkLine(store, at('14:00'))).toBe('Wind: TAF forecast for 2026-11-30 14:00 UTC · Temperature, QNH: observation from 2026-11-30 10:00 UTC, not for the planned time')
+    expect(weatherMarkLine(store, at('14:00'))).toBe('Wind: TAF forecast for 2026-11-30 14:00 UTC (PROB40 TEMPO) · Temperature, QNH: observation from 2026-11-30 10:00 UTC, not for the planned time')
   })
 
   it.each([
