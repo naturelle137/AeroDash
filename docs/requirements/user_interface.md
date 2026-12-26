@@ -604,6 +604,8 @@ The Briefing Pack appendix shall be the only place that states how a destination
 
 If the only missing answers are landing pairs that need a correction the aircraft profile lacks, then the Flight Preparation view shall open a restored flight on its answers.
 
+If a restored flight fails a load row and no runway or weather entry is open, then the Flight Preparation view shall open it on its answers.
+
 Where a destination or alternate runway block holds a failing pair, the decision view shall list it before the runway blocks without one.
 
 While the viewport is 390 px wide, the decision view shall keep each condition note on one line.
