@@ -4,7 +4,7 @@ AeroDash’s goal is an understandable, aircraft-specific flight preparation wor
 
 ## Milestones and releases
 
-The current release is v0.10.0 (Sync & Auth), published as self-hostable code: sign-in, workspaces, organizations, share codes, offline-first fleet sync and signed exchange files exist behind `VITE_SYNC_API_URL`, which public builds leave unset (no sign-in, no network calls). Operation for real users waits on a CEO decision (#285). The previous release, v0.9.0-beta, was the UX hardening milestone. Releases continue in 0.x. v1.0.0 is not planned: it needs explicit CEO validation, and calculations for the supported aircraft have not been checked against their manuals and the workflow is not yet intuitive.
+The current release is v0.11.0 (Three answers in pilot order): Flight Prep answers load, fuel and runways for a cross-country flight in English or German. v0.10.0 (Sync & Auth) is published as self-hostable code: sign-in, workspaces, organizations, share codes, offline-first fleet sync and signed exchange files exist behind `VITE_SYNC_API_URL`, which public builds leave unset (no sign-in, no network calls). Operation for real users waits on a CEO decision (#285). Releases continue in 0.x. v1.0.0 is not planned: it needs explicit CEO validation, and calculations for the supported aircraft have not been checked against their manuals and the workflow is not yet intuitive.
 
 GitHub is the source of truth: [milestones](https://github.com/naturelle137/AeroDash/milestones?state=all) show scope and state, [releases](https://github.com/naturelle137/AeroDash/releases) show what is published. A milestone without open issues is not automatically closed or released. The [changelog](../../CHANGELOG.md) records released and unreleased changes.
 

@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-26
+
+### Added
+
+- Cross-country flight: departure, destination and optional alternate with conditions entered once per aerodrome; pressure altitude, wind component and slope follow from them.
+- Landing at destination and alternate with the arrival mass against LDA, for each saved runway direction or the runway in use.
+- English/Deutsch switch for the whole app, its messages, the Briefing Pack and the CG chart, with decimal comma in German.
+- Enter POH performance tables, wind, surface and slope corrections, climb table and climb speed once per aircraft.
+- Obstacles are entered once per saved runway; the aircraft's ESTIMATED height at each obstacle is shown without a verdict.
+- The aerodrome library keeps every saved aerodrome, grouped with its runway directions; add the opposite direction in one step.
+- Load, Fuel and Takeoff & landing show their Summary answer next to the inputs.
+- Plan return flight swaps the aerodromes, keeps the load and fills the tanks with the estimated arrival fuel for you to confirm.
+- Get the METAR of every aerodrome of the flight in one tap and use it per aerodrome, with the typed values it replaces named.
+- Save all your data in one file and restore or add it on another device, with a choice per conflict.
+
+### Changed
+
+- Flight Prep follows the pilot's order and answers load, fuel and runways as value, limit and difference; the overall status card is gone and a complete flight opens on its answers.
+- The Briefing Pack opens with the same three answers on page one; loading, derivations and sources follow in an appendix.
+- Required and declared distances are shown even when headwind, downhill slope or a dry paved surface is not credited, and with pilot-entered corrections.
+- A new preparation starts as a cross-country flight; a local flight is an explicit choice.
+- Each value is shown once; derived values appear as text with overrides closed, and rarely used tools move to More tools.
+- On phones the first input is on the first screen, Summary and Briefing Pack share one bar, and one aerodrome's conditions fit one screen.
+- The point with all usable fuel burned is labelled "tanks empty" instead of landing; aircraft profiles accept an optional maximum landing mass.
+- The geometric obstacle gradient and its warning are removed; an obstacle entered per flight is offered for saving with the runway.
+
+### Fixed
+
+- An overloaded or out-of-CG flight opens on its answers and names the exceeded values instead of "missing".
+- Takeoff and landing use each aerodrome's saved runway reference, variation and level slope; a missing value is named and linked.
+- The fuel comparison includes the planned alternate fuel and no longer shows a second surplus without it.
+- A landing distance or ground roll that lacks a required correction is shown as missing instead of fitting the runway.
+- The Briefing Pack appendix states the entered wind reference and slope and no longer calls shown comparisons unavailable.
+- German words the surplus, runway conditions, wind, weather, dates and decimal numbers correctly.
+- Verifying an aircraft keeps its stored preparation.
+
+### Engineering
+
+- Update dependencies and GitHub Actions.
+
 ## [0.10.0] - 2026-12-16
 
 ### Added
