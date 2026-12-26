@@ -1,6 +1,6 @@
 import { temperatureC, convertTemperatureText } from '@/core/logic/temperature'
 import { formatWhen } from '@/shared/i18n/date-text'
-import { describeSource } from '@/modules/weather/plan-time'
+import { describeSource, observationMisfit } from '@/modules/weather/plan-time'
 import type { TemperatureUnit } from '@/core/domain/units'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
@@ -108,7 +108,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   const temperatureProvenance = computed(() => {
     const { source } = temperatureResolved.value
     if (source === 'manual') return translate('perf.prov.manual')
-    if (source === 'metar' && temperatureResolved.value.source === 'metar') return translate('perf.prov.metar', { station: temperatureResolved.value.station, time: formatWhen(temperatureResolved.value.time) })
+    if (source === 'metar' && temperatureResolved.value.source === 'metar') return translate('perf.prov.metar', { station: temperatureResolved.value.station, time: formatWhen(temperatureResolved.value.time) }) + observationMisfit(temperatureResolved.value.time, useFlightPlanStore().departureTime)
     if (source === 'none') return translate('perf.prov.noneTemperature')
     return translate('perf.prov.weather', { source: describeSource(weather.sourceOf('temperature'), useFlightPlanStore().departureTime) ?? translate('perf.prov.manualEntry'), state: weather.sourceOf('temperature') ? translate(weather.verified.temperature ? 'perf.prov.verified' : 'perf.prov.unverified') : '' })
   })

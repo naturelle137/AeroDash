@@ -89,7 +89,7 @@ import WindLimitsSummary from '@/modules/aircraft/components/WindLimitsSummary.v
 import ForecastSelection from '@/modules/weather/components/ForecastSelection.vue'
 import FlightTimes from '@/modules/flight-plan/components/FlightTimes.vue'
 import { plannedTimes } from '@/modules/flight-plan/services/planned-times'
-import { describeSource, weatherMarkLine } from '@/modules/weather/plan-time'
+import { describeSource, observationMisfit, weatherMarkLine } from '@/modules/weather/plan-time'
 import { parseDecimalNumber } from '@/core/logic/decimal-text'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import UndoToast from '@/shared/components/UndoToast.vue'
@@ -818,6 +818,14 @@ const performanceContext = computed<PerformanceStepContext>(() => ({
   }),
 }))
 const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
+const componentWind = computed(() => {
+  const runway = runwayStore.current?.record.runway
+  const entered = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
+  const metar = weatherInputs.currentMetarWind
+  const fallback = entered.source === 'none' && metar && runway?.icao === metar.station ? metar : null
+  const retrieved = fallback !== null || (entered.source === 'weather' && weatherInputs.windFieldSource('windDirection') !== null)
+  return { runway, entered, metar, fallback, windReference: retrieved ? 'true' as const : weatherInputs.windReference }
+})
 const performanceStep = usePerformanceStep(() => performanceContext.value, undefined, () => windInput.value, { destinationLeg: true })
 // Reported by the forecast tool, which lives inside the closed area but keeps its own entries.
 const forecastToolActive = ref(false)
@@ -947,12 +955,21 @@ const decisionBlocks = computed(() => {
     ...(factor('takeoff') || factor('landing') ? [t('mb.decision.safetyFactor', { takeoff: factor('takeoff') ?? '–', landing: factor('landing') ?? '–' })] : []),
   ]
   /** Says per aerodrome which retrieved values are forecast and which only observed. */
-  const markLines = (place: string | null | undefined, weather: typeof destinationWeather, time: number | null) => {
-    const marks = place ? weatherMarkLine(weather, time) : null
+  const markLines = (place: string | null | undefined, weather: typeof destinationWeather, time: number | null, fallback?: Parameters<typeof weatherMarkLine>[2]) => {
+    const marks = place ? weatherMarkLine(weather, time, fallback) : null
     return marks ? [t('mb.decision.weatherMarks', { place: place!, marks })] : []
   }
+  // What Performance takes from the current METAR while nothing is entered is an observation too.
+  const oat = step.temperatureResolved.value
+  const altimeter = step.pa.qnhResolved.value
+  const windFallback = componentWind.value.fallback
+  const departureFallback = {
+    ...(oat.source === 'metar' ? { temperature: oat.time } : {}),
+    ...(altimeter.source === 'metar' ? { qnh: altimeter.time } : {}),
+    ...(windFallback ? { wind: windFallback.time } : {}),
+  }
   const weatherLines = [
-    ...markLines(declared?.aerodrome, weatherInputs, flightTimes.value.departure),
+    ...markLines(declared?.aerodrome, weatherInputs, flightTimes.value.departure, departureFallback),
     ...(destination && !flightPlan.local ? markLines(flightPlan.destination?.runway.aerodrome, destinationWeather, flightTimes.value.arrival) : []),
   ]
   const assumed = (['takeoff', 'landing'] as const).flatMap((op) => {
@@ -1180,14 +1197,6 @@ const handoverNotice = computed(() => handoverState.value && { kind: handoverSta
 
 
 /** Wind that feeds the components: entered or shared wind, else the matching METAR. */
-const componentWind = computed(() => {
-  const runway = runwayStore.current?.record.runway
-  const entered = resolveWind({ ...windInput.value, gustSpeed: windInput.value.gustSpeed ?? '' }, weatherInputs.wind)
-  const metar = weatherInputs.currentMetarWind
-  const fallback = entered.source === 'none' && metar && runway?.icao === metar.station ? metar : null
-  const retrieved = fallback !== null || (entered.source === 'weather' && weatherInputs.windFieldSource('windDirection') !== null)
-  return { runway, entered, metar, fallback, windReference: retrieved ? 'true' as const : weatherInputs.windReference }
-})
 // Save and Export proceed only after the pilot acknowledges CRIT-UI-001 for unverified data.
 const pendingExport = ref<{ run: () => void; label: string } | null>(null)
 const pilotEntries = computed(() => unverifiedEntries({
@@ -1581,7 +1590,7 @@ const printSource = computed(() => {
   const windResult = correction.status === 'missing-variation' || (correction.status === 'valid' && correction.bounded)
     ? { status: 'invalid' as const, errors: { variation: 'Wind reference is uncertain; check magnetic variation.' } }
     : computeWindComponents(input)
-  const windSource = fallback ? t('bp.src.metar', { station: fallback.station, time: formatWhen(fallback.time) }) : entered.source === 'weather' ? describeSource(weatherInputs.sourceOf('wind'), flightTimes.value.departure) ?? t('bp.src.manualWeather') : entered.source === 'manual' ? t('bp.src.manualPerformance') : t('bp.unavailable')
+  const windSource = fallback ? t('bp.src.metar', { station: fallback.station, time: formatWhen(fallback.time) }) + observationMisfit(fallback.time, flightTimes.value.departure) : entered.source === 'weather' ? describeSource(weatherInputs.sourceOf('wind'), flightTimes.value.departure) ?? t('bp.src.manualWeather') : entered.source === 'manual' ? t('bp.src.manualPerformance') : t('bp.unavailable')
   const temperature = performanceStep.temperatureResolved.value.value.trim()
   const qnh = performanceStep.pa.effectiveDraft.value
   const marker = (verified: boolean | undefined) => verified ? '' : ' [UNVERIFIED]'

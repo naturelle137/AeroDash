@@ -32,6 +32,11 @@ export function planMarkText(mark: PlanMark): string {
   return t(key, { time: formatWhen(mark.time) })
 }
 
+/** The warning for an observation used unasked while its own fields are empty; empty while it covers the planned time. */
+export function observationMisfit(observed: string, planned: number | null): string {
+  return planned !== null && Math.abs(planned - Date.parse(observed)) > OBSERVATION_SPAN_MS ? ` — ${t('wx.mark.notPlanned')}` : ''
+}
+
 /** The stored source in the chosen language, followed by the warning that it does not fit the planned time. */
 export function describeSource(source: string, planned: number | null): string
 export function describeSource(source: string | null, planned: number | null): string | null
@@ -51,12 +56,18 @@ export function fieldList(fields: readonly WeatherField[]): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-/** One line naming which of an aerodrome's values are forecast and which observed; null without retrieved values. */
-export function weatherMarkLine(store: WeatherInputsStore, planned: number | null): string | null {
+/**
+ * One line naming which of an aerodrome's values are forecast and which observed; null without retrieved values.
+ * `fallback` names the observation time of values taken from the current METAR because nothing was entered.
+ */
+export function weatherMarkLine(store: WeatherInputsStore, planned: number | null, fallback: Partial<Record<WeatherField, string>> = {}): string | null {
   const byMark = new Map<string, WeatherField[]>()
   for (const field of FIELDS) {
     const source = store.sourceOf(field)
-    const mark = source ? planMark(source, planned) : null
+    const observed = fallback[field]
+    const mark: PlanMark | null = observed
+      ? { kind: 'observation', time: observed, offPlan: observationMisfit(observed, planned) !== '' }
+      : source ? planMark(source, planned) : null
     if (!mark) continue
     const text = planMarkText(mark)
     byMark.set(text, [...(byMark.get(text) ?? []), field])

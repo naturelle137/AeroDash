@@ -86,14 +86,14 @@ for (const lang of ['en', 'de'] as const) {
     for (let index = 0; index < 3; index++) await uses.nth(index).click()
     expect(await values(page, 'weather')).toEqual(['270', '15', '28', '12', '1013'])
     expect(await values(page, 'weather-destination')).toEqual(['170', '4', '', '12', '1013'])
-    await expect(card(page)).toContainText(msg(lang, 'wx.mark.observationOffPlan').split('{time}')[1]!)
+    await expect(card(page)).toContainText(msg(lang, 'wx.mark.notPlanned'))
 
     // Sources and marks of every aerodrome survive a reload; the report itself is not stored.
     await page.waitForTimeout(800)
     await page.reload()
     await expect(page.locator('#weather-destination-temperature')).toHaveValue('12')
     await expect(page.getByTestId('conditions-destination')).toContainText('METAR EDXB')
-    await expect(page.getByTestId('conditions-destination')).toContainText(msg(lang, 'wx.mark.observationOffPlan').split('{time}')[1]!)
+    await expect(page.getByTestId('conditions-destination')).toContainText(msg(lang, 'wx.mark.notPlanned'))
 
     // Another destination: what was taken from the former one goes, the typed value stays.
     await page.locator('#weather-destination-qnh').fill('1001')

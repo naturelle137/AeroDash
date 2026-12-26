@@ -199,7 +199,8 @@ let expiry: ReturnType<typeof setTimeout> | undefined
 let request = 0
 function offline(): void {
   clearReport()
-  clearTaf()
+  // The TAF view drops its own report and says that it is offline.
+  tafAbsent.value = ''
   loading.value = false
   message.value = msg('wx.panel.offline')
 }
@@ -251,7 +252,8 @@ function fetchStation(): void {
 defineExpose({ fetchStation })
 // Another aerodrome on this leg: the report fetched for the former one must not stay on offer.
 watch(() => props.station, (station) => {
-  if (!fromFlight.value && (!report.value || report.value.station === station)) return
+  const former = (other: string | undefined) => !!other && other !== station
+  if (!fromFlight.value && !former(report.value?.station) && !former(taf.value?.station)) return
   fromFlight.value = false
   clearReport()
   clearTaf()
