@@ -216,6 +216,56 @@ describe('flight preparation draft', () => {
     expect(unavailable.api.fuel.sequence.value).toBe('')
   })
 
+  async function reopened() {
+    setActivePinia(createPinia())
+    load('plane-a')
+    const restored = harness()
+    await nextTick()
+    return restored
+  }
+
+  it('restores a reserve time and an extra of a direct plan with their kinds and units', async () => {
+    load('plane-a')
+    const first = harness()
+    await nextTick()
+    first.api.fuel.method.value = 'direct'
+    first.api.fuel.directTripFuel.value = '12'
+    first.api.fuel.reserveKind.value = 'time'
+    first.api.fuel.reserve.value = '45'
+    first.api.fuel.consumption.value = '10'
+    first.api.fuel.extra.value = '3'
+    first.api.fuel.extraUnit.value = 'lb'
+    await nextTick()
+    vi.advanceTimersByTime(400)
+    first.wrapper.unmount()
+
+    const { api } = await reopened()
+    expect([api.fuel.reserveKind.value, api.fuel.reserve.value, api.fuel.extraKind.value, api.fuel.extra.value, api.fuel.extraUnit.value])
+      .toEqual(['time', '45', 'fuel', '3', 'lb'])
+    expect(api.fuel.need.value?.reserveKg).toBeCloseTo(7.5)
+  })
+
+  it('opens a direct draft saved without reserve or extra unchanged, and asks for the reserve', async () => {
+    load('plane-a')
+    const first = harness()
+    await nextTick()
+    first.api.fuel.method.value = 'direct'
+    first.api.fuel.directTripFuel.value = '12'
+    await nextTick()
+    vi.advanceTimersByTime(400)
+    first.wrapper.unmount()
+    const stored = JSON.parse(localStorage.getItem(KEY)!)
+    const fuelEntries = stored.drafts['plane-a'].fuel
+    expect(Object.keys(fuelEntries).filter((key) => /^(extra|reserve(Kind|Unit))/.test(key))).toEqual([])
+
+    const { api } = await reopened()
+    expect(api.fuel.directTripFuel.value).toBe('12')
+    expect(api.fuel.reserve.value).toBe('')
+    expect(api.fuel.extra.value).toBe('')
+    expect(api.fuel.reserveAddend.value.status).toBe('none')
+    expect(api.fuel.need.value).toBeNull()
+  })
+
   it('saves and restores the trip time helper, and hands it over only once applied', async () => {
     load('plane-a')
     const { api, wrapper } = harness()

@@ -1151,8 +1151,8 @@ describe('Briefing Pack fuel volumes', () => {
       'Usable fuel': `40.0 kg (${usable}) [UNVERIFIED]`,
       'Trip fuel': `20.0 kg (${trip}) [UNVERIFIED]`,
       'Required reserve fuel': `5.0 kg (${reserve}) [UNVERIFIED]`,
-      'Trip + reserve fuel': `25.0 kg (${required}) [UNVERIFIED]`,
-      'Remaining after trip + reserve': `15.0 kg (${remaining}) [UNVERIFIED]`,
+      'Required fuel': `25.0 kg (${required}) [UNVERIFIED]`,
+      'Remaining after required fuel': `15.0 kg (${remaining}) [UNVERIFIED]`,
       'Usable fuel remaining on arrival': `20.0 kg (${arrival}) [UNVERIFIED]` }
     expect(values(source.value)).toEqual(expected)
     planning.reserve.value = '300'
@@ -1168,7 +1168,7 @@ describe('Briefing Pack fuel volumes', () => {
     planning.directTripFuel.value = '2'
     // 2 US gal = 7.5708 L, 5.4510 kg burned from 40 kg usable.
     expect(values(source.value)).toMatchObject({ 'Trip fuel entered': '2 US gal [UNVERIFIED]',
-      'Trip fuel burned': '5.5 kg (7.6 L) [UNVERIFIED]', 'Usable fuel remaining on arrival': '34.5 kg (47.9 L) [UNVERIFIED]' })
+      'Trip fuel': '5.5 kg (7.6 L) [UNVERIFIED]', 'Usable fuel remaining on arrival': '34.5 kg (47.9 L) [UNVERIFIED]' })
     scope.stop()
   })
 
@@ -1179,7 +1179,7 @@ describe('Briefing Pack fuel volumes', () => {
     const { source, scope } = fuelSource([...types])
     if (unit) useLoadedUnitPreferences().set('fuelVolume', unit)
     expect(values(source.value)).toMatchObject({ 'Usable fuel': '40.0 kg [UNVERIFIED]', 'Trip fuel': '20.0 kg [UNVERIFIED]',
-      'Required reserve fuel': '5.0 kg [UNVERIFIED]', 'Remaining after trip + reserve': '15.0 kg [UNVERIFIED]',
+      'Required reserve fuel': '5.0 kg [UNVERIFIED]', 'Remaining after required fuel': '15.0 kg [UNVERIFIED]',
       'Usable fuel remaining on arrival': '20.0 kg [UNVERIFIED]' })
     scope.stop()
   })

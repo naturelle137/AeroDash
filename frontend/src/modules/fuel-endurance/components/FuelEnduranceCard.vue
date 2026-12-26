@@ -3,6 +3,7 @@ import { ambiguousCommaMessage } from '../services/planning-decimal'
 import TripTimeHelper from './TripTimeHelper.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 import { useI18n } from '@/shared/i18n/translate'
 import { computed } from 'vue'
@@ -27,12 +28,12 @@ const flightPlan = useFlightPlanStore()
 const { alternateMinutes, alternateFuel } = storeToRefs(flightPlan)
 const alternateHelper = useTripTimeHelper(alternateMinutes)
 const props = defineProps<{ planning?: FuelPlanning }>()
-const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, volumeText, presentation } = props.planning ?? useFuelPlanning()
+const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, reserveKind, reserveUnit, extra, extraKind, extraUnit, needsConsumption, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, volumeText, presentation } = props.planning ?? useFuelPlanning()
 // A different aircraft or shortfall is a changed warning, so it reappears after dismissal.
 const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find(row => row.label === 'Fuel shortfall')?.value}`
+const warnings = computed(() => presentation.value.warnings)
 const hasResults = computed(() => fuel.value.ok && (!!plan.value || (method.value === 'direct' && !!arrival.value?.ok)))
-// The zero-margin note compares trip + reserve only; with an alternate the answer above states the margin.
-const warnings = computed(() => presentation.value.warnings.filter(w => !(flightPlan.alternate && w.startsWith('Zero margin'))))
+const volumeBlocked = (unit: string) => (unit === 'L' || unit === 'USG') && !density.value?.ok
 </script>
 
 <template>
@@ -86,19 +87,39 @@ const warnings = computed(() => presentation.value.warnings.filter(w => !(flight
         </div>
         <input id="fe-alternate-fuel" v-model="alternateFuel" type="text" inputmode="decimal" @input="flightPlan.alternateFuelUnit = directTripFuelUnit" />
       </div>
-      <template v-if="method === 'duration'">
-        <div class="plan-field">
-          <div class="help-head">
-            <label for="fe-consumption">{{ t('fuel.consumptionLabel', { unit: `${FUEL_UNIT_LABELS[consumptionUnit]}/h` }) }}</label>
-            <InfoPopover term="consumption" />
-          </div>
-          <div class="with-unit">
-            <input id="fe-consumption" v-model="consumption" type="text" inputmode="decimal" />
-            <select v-model="consumptionUnit" :aria-label="t('fuel.consumptionUnit')">
-              <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="(unit === 'L' || unit === 'USG') && !density?.ok">{{ `${label}/h` }}</option>
-            </select>
-          </div>
+      <div v-if="method === 'direct'" class="plan-field">
+        <label for="fe-reserve-kind">{{ t('fuel.reserveKind') }}</label>
+        <select id="fe-reserve-kind" v-model="reserveKind">
+          <option value="fuel">{{ t('fuel.amount.fuel') }}</option>
+          <option value="time">{{ t('fuel.amount.time') }}</option>
+        </select>
+      </div>
+      <div v-if="method === 'direct'" class="plan-field">
+        <div class="help-head">
+          <label for="fe-reserve">{{ reserveKind === 'time' ? t('fuel.reserveDuration') : t('fuel.reserveFuel', { unit: FUEL_UNIT_LABELS[reserveUnit] }) }}</label>
+          <InfoPopover :term="reserveKind === 'time' ? 'reserveDuration' : 'reserveFuel'" />
         </div>
+        <input v-if="reserveKind === 'time'" id="fe-reserve" v-model="reserve" type="text" inputmode="decimal" />
+        <div v-else class="with-unit">
+          <input id="fe-reserve" v-model="reserve" type="text" inputmode="decimal" />
+          <select v-model="reserveUnit" :aria-label="t('fuel.reserveUnit')">
+            <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="volumeBlocked(unit)">{{ label }}</option>
+          </select>
+        </div>
+      </div>
+      <div v-if="needsConsumption" class="plan-field">
+        <div class="help-head">
+          <label for="fe-consumption">{{ t('fuel.consumptionLabel', { unit: `${FUEL_UNIT_LABELS[consumptionUnit]}/h` }) }}</label>
+          <InfoPopover term="consumption" />
+        </div>
+        <div class="with-unit">
+          <input id="fe-consumption" v-model="consumption" type="text" inputmode="decimal" />
+          <select v-model="consumptionUnit" :aria-label="t('fuel.consumptionUnit')">
+            <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="volumeBlocked(unit)">{{ `${label}/h` }}</option>
+          </select>
+        </div>
+      </div>
+      <template v-if="method === 'duration'">
         <div class="plan-field">
           <div class="help-head">
             <label for="fe-trip">{{ t('fuel.flightDuration') }}</label>
@@ -148,6 +169,28 @@ const warnings = computed(() => presentation.value.warnings.filter(w => !(flight
         <TripTimeHelper :helper="tripHelper" id-prefix="fe-helper" :duration-label="t('fuel.flightDurationTarget')" />
         <TripTimeHelper v-if="flightPlan.alternate" :helper="alternateHelper" id-prefix="fe-alternate-helper" :duration-label="t('fuel.alternateTimeLabel')" />
       </template>
+      <AdvancedSection v-if="method" :summary="t('fuel.extra.summary')" :active="!!extra" contained>
+        <div class="plan-field">
+          <label for="fe-extra-kind">{{ t('fuel.extraKind') }}</label>
+          <select id="fe-extra-kind" v-model="extraKind">
+            <option value="fuel">{{ t('fuel.amount.fuel') }}</option>
+            <option value="time">{{ t('fuel.amount.time') }}</option>
+          </select>
+        </div>
+        <div class="plan-field">
+          <div class="help-head">
+            <label for="fe-extra">{{ extraKind === 'time' ? t('fuel.extraTime') : t('fuel.extraFuel', { unit: FUEL_UNIT_LABELS[extraUnit] }) }}</label>
+            <InfoPopover term="extraFuel" />
+          </div>
+          <input v-if="extraKind === 'time'" id="fe-extra" v-model="extra" type="text" inputmode="decimal" />
+          <div v-else class="with-unit">
+            <input id="fe-extra" v-model="extra" type="text" inputmode="decimal" />
+            <select v-model="extraUnit" :aria-label="t('fuel.extraUnit')">
+              <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="volumeBlocked(unit)">{{ label }}</option>
+            </select>
+          </div>
+        </div>
+      </AdvancedSection>
     </fieldset>
     <p v-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ fuelText(volumeUnavailableReason) }}</p>
     <template v-if="!hasResults">
