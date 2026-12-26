@@ -90,9 +90,7 @@ for (const lang of ['en', 'de'] as const) {
     await panel.locator('summary', { hasText: msg(lang, 'wx.panel.retrieve') }).click()
     await panel.locator('#weather-icao').fill('EDXA')
     await panel.getByRole('button', { name: msg(lang, 'wx.panel.checkMetar'), exact: true }).click()
-    const apply = panel.getByLabel(msg(lang, 'wx.panel.applyObservation')).getByRole('button')
-    await expect(apply).toHaveCount(3)
-    for (const button of await apply.all()) await button.click()
+    await panel.getByRole('button', { name: msg(lang, 'wx.panel.use'), exact: true }).click()
 
     await expect(panel.locator('.verify')).toHaveCount(4)
     expect(await verifyWords(page)).toEqual({ labels: 4, broken: [] })

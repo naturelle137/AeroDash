@@ -139,8 +139,7 @@ test('complete current briefing pack with chart, persistent action and native st
   }, { stamp, time: observed.toISOString(), taf })
   await page.locator('#weather-icao').fill('EDDF')
   await page.getByRole('button', { name: 'Check METAR' }).click()
-  await page.getByRole('button', { name: 'Replace temperature: METAR' }).click()
-  await page.getByRole('button', { name: 'Replace wind: METAR' }).click()
+  await page.getByRole('button', { name: 'Use', exact: true }).click()
   await page.getByLabel('Verify temperature', { exact: true }).check()
   await page.getByLabel('Verify wind speed', { exact: true }).check()
   await page.locator('fieldset.inputs').evaluate(element => element.scrollIntoView({ block: 'center' }))
@@ -176,7 +175,7 @@ test('complete current briefing pack with chart, persistent action and native st
   await expect(weather).toContainText('170°')
   await expect(weather).not.toContainText('[UNVERIFIED]')
   await expect(weather).toContainText(`METAR EDDF via wxdecoder.com, observed ${observed.toISOString().slice(0, 16).replace('T', ' ')} UTC`)
-  await expect(weather).toContainText('Not entered')
+  await expect(weather).toContainText('1013 hPa')
   // Reports are never stored, so a reload leaves none.
   await expect(preview).not.toContainText(taf.raw)
   await weather.scrollIntoViewIfNeeded()
