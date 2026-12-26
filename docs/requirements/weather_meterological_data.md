@@ -511,6 +511,8 @@ The system shall offer each aerodrome's wind, temperature and QNH with station, 
 
 The proposal shall name every value the pilot typed that "Use" would replace and every value the report does not supply.
 
+If the report contains a wind, temperature or QNH group that is not taken over, then the system shall show that group, ask for manual entry and not state that the value is missing from the report.
+
 The system shall offer no "Use" action for a report older than 60 minutes.
 
 If no report can be shown for an aerodrome, then the system shall state the reason at that aerodrome and leave manual entry and the other aerodromes unchanged.

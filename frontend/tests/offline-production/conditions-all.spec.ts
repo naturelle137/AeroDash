@@ -119,3 +119,24 @@ for (const lang of ['en', 'de'] as const) {
     await expect(card(page).getByText(msg(lang, 'wx.panel.offline'))).toHaveCount(3)
   })
 }
+
+for (const lang of ['en', 'de'] as const) {
+  test(`variable wind is shown as not taken over, never as missing (${lang})`, async ({ page }) => {
+    await serve(page, { EDXA: '21004KT 160V250 CAVOK 12/08 Q1013', EDXB: 'VRB02KT CAVOK 14/07 Q1015', EDXC: 'CAVOK 11/06 Q1014' })
+    await prepare(page, lang)
+    await card(page).getByRole('button', { name: msg(lang, 'wx.all.button'), exact: true }).click()
+    await expect(card(page).getByRole('button', { name: msg(lang, 'wx.panel.use'), exact: true })).toHaveCount(3)
+    const wind = msg(lang, 'wx.src.wind')
+    // One proposal per aerodrome, in flight order.
+    const proposals = card(page).locator('.proposal')
+    const notTaken = (group: string) => msg(lang, 'wx.panel.notTaken').replace('{fields}', `${wind} (${group})`)
+    const absent = msg(lang, 'wx.panel.leftOpen')
+    for (const [index, group] of ['21004KT 160V250', 'VRB02KT'].entries()) {
+      await expect(proposals.nth(index)).toContainText(notTaken(group))
+      await expect(proposals.nth(index)).not.toContainText(absent.split(':')[0]!)
+    }
+    await expect(proposals.nth(2)).toContainText(absent.replace('{fields}', wind))
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (SHOTS) await card(page).screenshot({ path: `${SHOTS}/${lang}-${page.viewportSize()!.width}-variable-wind.png`, animations: 'disabled' })
+  })
+}

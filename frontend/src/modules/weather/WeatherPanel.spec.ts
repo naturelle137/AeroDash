@@ -107,7 +107,7 @@ describe('WeatherPanel', () => {
     await flushPromises()
     expect(view.text()).toContain('18010KT 140V220')
     expect(view.get('[data-testid=weather-proposal] strong').text()).toBe('12 °C · QNH 1013 hPa ·')
-    expect(view.text()).toContain('Not in this report, left as it is: wind.')
+    expect(view.text()).toContain('In this report but not taken over: wind (18010KT 140V220).')
     expect(useWeatherInputsStore().currentMetarWind).toBeNull()
     expect(view.emitted('apply')).toBeUndefined()
     view.unmount()
@@ -625,6 +625,37 @@ describe('WeatherPanel one-tap retrieval', () => {
     await use(view)!.trigger('click')
     expect([store.temperature, store.qnh.qnh]).toEqual(['12', '1009'])
     expect(store.sourceOf('qnh')).toBeNull()
+    view.unmount()
+  })
+
+  it.each([
+    ['en', 'VRB02KT', 'In this report but not taken over: wind (VRB02KT). Enter by hand; nothing is changed.'],
+    ['en', '21004KT 160V250', 'In this report but not taken over: wind (21004KT 160V250). Enter by hand; nothing is changed.'],
+    ['de', 'VRB02KT', 'Im Bericht, aber nicht übernommen: Wind (VRB02KT). Von Hand eintragen; nichts wird geändert.'],
+    ['de', '17005KT 130V230', 'Im Bericht, aber nicht übernommen: Wind (17005KT 130V230). Von Hand eintragen; nichts wird geändert.'],
+  ] as const)('shows the wind group it does not take over instead of calling it absent (%s, %s)', async (lang, wind, text) => {
+    useLocale().setLocale(lang)
+    const { view } = await fetched(`EDDF 211620Z ${wind} 12/08 Q1013`)
+    expect(view.text()).toContain(text)
+    expect(view.text()).not.toMatch(/Not in this report|Nicht in diesem Bericht/)
+    view.unmount()
+  })
+
+  it.each([
+    ['en', 'Not in this report, left as it is: wind, temperature.', 'In this report but not taken over: QNH (Q1013 A3000).'],
+    ['de', 'Nicht in diesem Bericht, bleibt unverändert: Wind, Temperatur.', 'Im Bericht, aber nicht übernommen: QNH (Q1013 A3000).'],
+  ] as const)('separates a missing group from a discarded one (%s)', async (lang, absent, unused) => {
+    useLocale().setLocale(lang)
+    const { view } = await fetched('EDDF 211620Z CAVOK Q1013 A3000')
+    expect(view.text()).toContain(absent)
+    expect(view.text()).toContain(unused)
+    view.unmount()
+  })
+
+  it('shows a discarded temperature group', async () => {
+    const { view } = await fetched('EDDF 211620Z 17004KT ///08 Q1013')
+    expect(view.text()).toContain('In this report but not taken over: temperature (///08).')
+    expect(view.text()).not.toContain('Not in this report')
     view.unmount()
   })
 

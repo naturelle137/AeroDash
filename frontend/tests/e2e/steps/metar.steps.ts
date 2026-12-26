@@ -41,7 +41,7 @@ Then('the synthetic METAR is displayed at {string}', async ({ page, $testInfo },
   await page.route('https://wxdecoder.com/api/wx/EDDF', route => route.fulfill({ json: { metar: { station: 'EDDF', raw: `EDDF ${stamp} 18010KT 140V220 12/08 Q1013`, reportTime: time.toISOString(), reportTimeKnown: true } }, headers: { 'access-control-allow-origin': '*' } }))
   await panel.getByRole('button', { name: 'Check METAR' }).click()
   await expect(panel).toContainText('18010KT 140V220')
-  await expect(panel).toContainText('Not in this report, left as it is: wind.')
+  await expect(panel).toContainText('In this report but not taken over: wind (18010KT 140V220). Enter by hand; nothing is changed.')
   await panel.getByRole('button', { name: 'Use', exact: true }).click()
   await expect(page.locator('#weather-wind-direction')).toHaveValue('170')
   await expect(page.locator('#weather-wind-speed')).toHaveValue('4')

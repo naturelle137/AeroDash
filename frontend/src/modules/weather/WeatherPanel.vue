@@ -20,7 +20,7 @@ import { metarLiquid, metarHeavyRain } from './metar-surface'
 import { useWeatherInputsStore, type WeatherField, type WeatherInputsStore } from './stores/weather-inputs.store'
 import { WIND_SPEED_UNITS } from '@/core/logic/wind-components'
 import { QNH_UNITS } from '@/core/logic/pressure-altitude'
-import { metarValues, type MetarValues } from './metar-values'
+import { metarGroups, metarValues, type MetarValues } from './metar-values'
 import { numberEntryError, qnhWarning, temperatureWarning } from '@/core/logic/entry-checks'
 import { windEntryErrors } from '@/core/logic/wind-components'
 import { parseDecimalNumber } from '@/core/logic/decimal-text'
@@ -91,7 +91,16 @@ const FIELDS = ['wind', 'temperature', 'qnh'] as const
 // A forecast for the selected flight time takes the place of the observed wind.
 const tafCoversWind = computed(() => !!applicableTaf.value && report.value?.station === applicableTaf.value.station)
 const offered = computed(() => FIELDS.filter((field) => values.value[field] && !(field === 'wind' && tafCoversWind.value)))
-const leftOpen = computed(() => FIELDS.filter((field) => !values.value[field] && !(field === 'wind' && tafCoversWind.value)))
+const fieldName = (field: (typeof FIELDS)[number]) => t(field === 'qnh' ? 'wx.vfield.qnh' : `wx.src.${field}`)
+// A field without a value is either absent from the report or in it but not taken over (variable wind, disagreeing groups).
+const leftOpen = computed(() => {
+  const groups = report.value ? metarGroups(report.value.raw) : {}
+  const open = FIELDS.filter((field) => !values.value[field] && !(field === 'wind' && tafCoversWind.value))
+  return {
+    absent: open.filter((field) => !groups[field]).map(fieldName),
+    unused: open.filter((field) => groups[field]).map((field) => `${fieldName(field)} (${groups[field]})`),
+  }
+})
 const proposed = computed(() => offered.value.map((field) => {
   if (field === 'temperature') return `${values.value.temperature} °C`
   if (field === 'qnh') return `QNH ${localDecimal(values.value.qnh!)} hPa`
@@ -320,7 +329,8 @@ async function check(): Promise<void> {
       <p v-if="report.stale">{{ t('wx.panel.metarLine', { station: report.station, time: formatWhen(report.time), age: age(report.time) }) }}{{ ' · ' + t('wx.outdated') }}</p>
       <div v-else class="proposal" role="group" :aria-label="t('wx.panel.applyObservation')">
         <p :id="`${idp}-proposal`" data-testid="weather-proposal"><strong v-if="proposed.length">{{ proposed.join(' · ') }} · </strong>{{ t('wx.panel.metarLine', { station: report.station, time: formatWhen(report.time), age: age(report.time) }) }}</p>
-        <p v-if="leftOpen.length">{{ t('wx.panel.leftOpen', { fields: leftOpen.map(field => t(field === 'qnh' ? 'wx.vfield.qnh' : `wx.src.${field}`)).join(', ') }) }}</p>
+        <p v-if="leftOpen.unused.length">{{ t('wx.panel.notTaken', { fields: leftOpen.unused.join(', ') }) }}</p>
+        <p v-if="leftOpen.absent.length">{{ t('wx.panel.leftOpen', { fields: leftOpen.absent.join(', ') }) }}</p>
         <p v-if="values.wind && tafCoversWind">{{ t('wx.panel.windFromTaf') }}</p>
         <p v-if="typed.length" class="typed">{{ t('wx.panel.replacesTyped', { values: typed.join(', ') }) }}</p>
         <button v-if="offered.length" type="button" :aria-describedby="`${idp}-proposal`" @click="useReport">{{ t('wx.panel.use') }}</button>
