@@ -366,6 +366,7 @@ p[role="status"]:empty { position: absolute; }
 .station-row input { margin: 0; flex: 1 1 4.5rem; min-width: 4.5rem; max-width: 8rem; }
 .station-row button { margin: 0; flex: 0 0 auto; padding-inline: .6rem; white-space: nowrap; }
 .proposal { display: grid; gap: .5rem; justify-items: start; }
+.proposal button { min-width: 6rem; margin: 0; }
 .proposal .typed { color: var(--color-warning-text); font-weight: 600; }
 .taf-applicable { display: grid; gap: .5rem; justify-items: start; }
 .taf-applicable > .advanced-section { justify-self: stretch; }

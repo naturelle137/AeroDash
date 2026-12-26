@@ -92,7 +92,8 @@ for (const lang of ['en', 'de'] as const) {
     await shot('proposed')
 
     for (let index = 0; index < 3; index++) {
-      expect((await uses.nth(index).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      const use = (await uses.nth(index).boundingBox())!
+      expect(Math.min(use.width, use.height)).toBeGreaterThanOrEqual(44)
       await uses.nth(index).click() // taps 2 to 4
     }
     expect(await values(page, 'weather')).toEqual(['260', '8', '12', '1013'])
