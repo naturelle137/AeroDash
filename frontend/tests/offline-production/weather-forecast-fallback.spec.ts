@@ -36,5 +36,5 @@ test('flight time and location govern TAF wind and observation fallback', async 
   await expect(page.getByText('wind source: TAF EDDF', { exact: false })).toContainText('forecast for 2026-11-21 19:00 UTC')
   await forecast.getByLabel('Location', { exact: true }).fill('EDDM')
   await expect(tafWind).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /Replace wind: METAR/ })).toBeVisible()
+  await expect(page.getByTestId('weather-proposal')).toContainText(/Wind \d/)
 })

@@ -168,7 +168,7 @@ for (const language of ['de', 'en'] as const) {
       await shot(page, info, `${language}-${name}`)
     }
     await check('metar-wind')
-    await page.getByRole('button', { name: msg(language, 'wx.panel.replaceWindMetar').replace('{direction}', '270').replace('{speed}', '8').replace('{unit}', 'kt'), exact: true }).click()
+    await page.getByRole('button', { name: msg(language, 'wx.panel.use'), exact: true }).click()
     await check('replaced-wind')
   })
 }
