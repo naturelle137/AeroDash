@@ -1,6 +1,6 @@
 {
   "name": "@aerodash/backend",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "AeroDash sync/auth backend (foundation)",
   "private": true,
   "type": "module",
