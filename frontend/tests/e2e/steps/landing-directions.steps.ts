@@ -16,17 +16,19 @@ const landingBlock = (root: Locator, place: string) => {
 }
 
 // Type and maximum mass make the accepted manual excerpt's correction rules selectable.
-async function importCrossCountryProfile(page: Page, registration: string, payloadArm: number): Promise<void> {
+async function importCrossCountryProfile(page: Page, registration: string, payloadArm: number, limits: { station?: number; mzfm?: number; mlm?: number } = {}): Promise<void> {
   const base = testPohAircraft()
   await importAndVerify(page, {
     ...base, registration, icaoTypeDesignator: 'P208', status: 'draft',
     // The envelope tops out at MTOM, so a heavier loading has no CG answer.
     certificationCategories: [{
       ...base.certificationCategories[0]!, mtom: 650,
+      ...(limits.mzfm === undefined ? {} : { maxZeroFuelMass: limits.mzfm }),
+      ...(limits.mlm === undefined ? {} : { maxLandingMass: limits.mlm }),
       envelope: base.certificationCategories[0]!.envelope.map(point => ({ ...point, mass: Math.min(point.mass, 650) })),
     }],
     loadPoints: [
-      { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: payloadArm, armLookup: [], operationalLimit: 1000, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: null },
+      { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: payloadArm, armLookup: [], operationalLimit: limits.station ?? 1000, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: null },
       { name: 'Synthetic tank', kind: 'fuel', arm: 1, armLookup: [], operationalLimit: 100, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } },
     ],
   })
@@ -34,6 +36,12 @@ async function importCrossCountryProfile(page: Page, registration: string, paylo
 
 Given('I import and verify a synthetic POH profile for registration {string} with the accepted manual excerpt reachable', async ({ page }, registration: string) => {
   await importCrossCountryProfile(page, registration, 1)
+})
+
+const LIMITS = { 'station': 'station', 'zero fuel mass': 'mzfm', 'landing mass': 'mlm' } as const
+
+Given('I import and verify a synthetic POH profile for registration {string} with a {string} limit of {int} kg', async ({ page }, registration: string, limit: keyof typeof LIMITS, kg: number) => {
+  await importCrossCountryProfile(page, registration, 1, { [LIMITS[limit]]: kg })
 })
 
 Given('I import and verify a synthetic POH profile for registration {string} with a payload station far aft', async ({ page }, registration: string) => {

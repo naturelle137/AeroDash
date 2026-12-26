@@ -194,3 +194,20 @@ describe('estimated runway answers', () => {
     expect(marked[0]!.rows.map((r) => (r as { value: string }).value)).toEqual(['300 m ESTIMATED (CAA SSL 07)', '150 m'])
   })
 })
+
+describe('decision view exceeded station limit and zero fuel mass', () => {
+  afterEach(() => { useLocale().setLocale('en') })
+  const input = (): DecisionViewInput => {
+    const base = build()
+    return { ...base, load: { ...base.load, zeroFuel: { massKg: 812.25, mzfmKg: 800 }, stations: [{ index: 2, name: 'Baggage', value: 60, limit: 54, unit: 'kg' }] } }
+  }
+  it.each([
+    ['en', 'Zero fuel mass', 'MZFM 800.0 kg', 'exceeds by 12.3 kg', 'max. 54.0 kg', 'exceeds by 6.0 kg'],
+    ['de', 'Masse ohne Kraftstoff', 'MZFM 800,0 kg', 'überschritten um 12,3 kg', 'max. 54,0 kg', 'überschritten um 6,0 kg'],
+  ] as const)('names value and limit in %s', (locale, label, mzfm, mzfmBy, stationLimit, stationBy) => {
+    useLocale().setLocale(locale)
+    const blocks = describe_(input())
+    expect(row(blocks, 'load', 'mzfm')).toMatchObject({ state: 'failing', label, limit: mzfm, difference: mzfmBy })
+    expect(row(blocks, 'load', 'station-limit-2')).toMatchObject({ state: 'failing', label: 'Baggage', limit: stationLimit, difference: stationBy })
+  })
+})

@@ -1,7 +1,7 @@
 import type { EnvelopePoint } from '@/core/domain/aircraft.types'
 import type { MathCoreResult } from '@/core/domain/mass-balance.math-types'
 import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
-import type { Answer, DecisionViewInput, FuelInput, MissingInput, RunwayInput } from '@/core/logic/decision-view'
+import type { Answer, DecisionViewInput, FuelInput, MissingInput, RunwayInput, StationOverload } from '@/core/logic/decision-view'
 import { envelopeLimitsAtMass } from '@/core/logic/mb.envelope'
 import { obstacleClimbInputs, type ObstacleClimbContext, type TakeoffClimbConditions } from '@/modules/performance/services/obstacle-climb'
 import type { CorrectedOperationPresentation } from '@/modules/performance/services/corrected-distances'
@@ -110,7 +110,11 @@ export interface DecisionContext {
   readonly landingSource: MassSource
   readonly tripArrival: Point | null
   readonly arrivalMissing: MissingInput
-  readonly limits: { readonly mtomKg: number; readonly mlmKg: number | null } | null
+  readonly limits: { readonly mtomKg: number; readonly mlmKg: number | null; readonly mzfmKg?: number | null } | null
+  /** Stations loaded beyond their limit. */
+  readonly stationOverloads?: readonly StationOverload[]
+  /** False while a mandatory station is still empty. */
+  readonly loadingComplete?: boolean
   readonly envelope: EnvelopePoint[]
   readonly graphType: 'arm' | 'moment'
   readonly fuel: FuelContext
@@ -123,17 +127,51 @@ export interface DecisionContext {
   readonly stationAnchor: string
 }
 
-/** Violations a Load row shows as failing. MZFM and station limits have no row, so alone they keep the loading withheld. */
+/** Name of the input that a complete loading beyond a limit still needs. */
+export const WITHIN_LIMITS = 'loading within limits'
+
+/** Violations a Load row shows as failing whatever else the context supplies. */
 const LOAD_ROW_VIOLATIONS: ReadonlySet<string> = new Set(['MTOM_EXCEEDED', 'CG_OUT_OF_ENVELOPE', 'CG_MIGRATION_EXCEEDED'])
+
+const zeroFuelOverload = (ctx: DecisionContext): { massKg: number; mzfmKg: number } | null => {
+  const mzfmKg = ctx.limits?.mzfmKg ?? null
+  return mzfmKg !== null && ctx.result?.violations.some((v) => v.type === 'MZFM_EXCEEDED')
+    ? { massKg: ctx.result.zeroFuelCenterOfGravityPoint.mass, mzfmKg } : null
+}
 
 /** A loading beyond a limit is unfit for performance, but its failing values must still be shown. */
 const failsLoadRow = (ctx: DecisionContext): boolean =>
-  !!ctx.loadRejected && !!ctx.result?.violations.some((v) => LOAD_ROW_VIOLATIONS.has(v.type))
+  (ctx.loadingComplete !== false && !!ctx.stationOverloads?.length)
+  || (!!ctx.loadRejected && (!!zeroFuelOverload(ctx) || !!ctx.result?.violations.some((v) => LOAD_ROW_VIOLATIONS.has(v.type))))
+
+/** Where to correct a complete loading that is beyond a limit; null when none is. */
+function withinLimits(ctx: DecisionContext): MissingInput | null {
+  const station = ctx.loadingComplete === false ? undefined : ctx.stationOverloads?.[0]
+  if (station) return input(WITHIN_LIMITS, `station-${station.index}`)
+  const rejected = !!ctx.loadRejected && !!ctx.result?.violations.some((v) => v.type !== 'INVALID_INPUT')
+  return rejected ? input(WITHIN_LIMITS, MB) : null
+}
+
+/** True while the pilot has not entered the trip the arrival mass comes from. */
+function tripEmpty({ fuel }: DecisionContext): boolean {
+  const { directTrip, consumption, trip } = fuel.entries
+  if (!fuel.method) return true
+  return fuel.method === 'direct' ? !directTrip.trim() : !consumption.trim() || !trip.trim()
+}
+
+/** Why a mass is withheld although its own entry is filled; null leaves the runway to name that entry. */
+function withheldMass(ctx: DecisionContext, operation: Operation): MissingInput | null {
+  if (operation === 'landing' && !ctx.electric && tripEmpty(ctx)) return null
+  return withinLimits(ctx) ?? (operation === 'landing' && ctx.takeoffSource.status !== 'ready' ? input('loading', ctx.stationAnchor) : null)
+}
 
 function takeoffAnswer(ctx: DecisionContext): Answer<{ point: Point }> {
   if (!ctx.hasAircraft) return gone('aircraft', 'prep-card-aircraft')
   if (!ctx.limits) return gone('certification category', 'category-select')
-  if ((ctx.takeoffSource.status !== 'ready' && !failsLoadRow(ctx)) || !ctx.result) return gone('loading', ctx.stationAnchor)
+  if ((ctx.takeoffSource.status !== 'ready' && !failsLoadRow(ctx)) || !ctx.result) {
+    const within = withinLimits(ctx)
+    return within ? { status: 'missing', input: within } : gone('loading', ctx.stationAnchor)
+  }
   const point = ctx.result.takeoffCenterOfGravityPoint
   return { status: 'ok', point: { massKg: point.mass, armM: point.arm, momentKgM: point.moment } }
 }
@@ -143,7 +181,9 @@ function landingAnswer(ctx: DecisionContext, takeoff: Answer<{ point: Point }>):
   // Battery use does not change the mass or the CG.
   if (ctx.electric) return takeoff
   // A station limit withholds the trip arrival, so the trip entries are not what is missing.
-  if (!ctx.tripArrival && ctx.result?.violations.some((v) => v.type === 'STATION_LIMIT_EXCEEDED')) return gone('loading', ctx.stationAnchor)
+  if (!ctx.tripArrival && ctx.result?.violations.some((v) => v.type === 'STATION_LIMIT_EXCEEDED') && !tripEmpty(ctx)) {
+    return { status: 'missing', input: withinLimits(ctx) ?? input('loading', ctx.stationAnchor) }
+  }
   return ctx.tripArrival ? { status: 'ok', point: ctx.tripArrival } : { status: 'missing', input: ctx.arrivalMissing }
 }
 
@@ -199,12 +239,12 @@ export function runwayDraftMissing(errors: Readonly<Record<string, string | unde
 /** Where a runway that is not stored is entered: its missing value if known, else the first field. */
 const runwayEntry = (run: RunwayContext): MissingInput => run.draftMissing ?? input('runway', 'manual-runway-icao')
 
-function operationMissing(run: RunwayContext, operation: Operation): MissingInput {
+function operationMissing(run: RunwayContext, operation: Operation, withheld: MissingInput | null): MissingInput {
   const name = operation === 'takeoff' ? 'takeoff' : 'landing'
   if (!run.saved) return runwayEntry(run)
   if (operation === 'landing' && run.destination?.unset) return input('destination aerodrome', 'flight-destination')
   const mass = run.masses[operation]
-  if (mass.status !== 'ready') return input(operation === 'takeoff' ? 'loading' : 'trip fuel', operation === 'takeoff' ? MB : FUEL)
+  if (mass.status !== 'ready') return withheld ?? input(operation === 'takeoff' ? 'loading' : 'trip fuel', operation === 'takeoff' ? MB : FUEL)
   if (!run.entries.pressureAltitudeReady) return input('pressure altitude', PERFORMANCE)
   if (!run.entries.temperature.trim()) return input('temperature', PERFORMANCE)
   const variation = run.missingVariation?.[operation]
@@ -216,10 +256,11 @@ function operationMissing(run: RunwayContext, operation: Operation): MissingInpu
 
 type Distance = Answer<{ distanceM: number }>
 
-function distances(run: RunwayContext, operation: Operation, profileId: string | null | undefined): { roll: Distance; over50: Distance } {
+function distances(run: RunwayContext, operation: Operation, ctx: DecisionContext): { roll: Distance; over50: Distance } {
+  const { profileId } = ctx
   const item = run.corrected.find((c) => c.operation === operation)
   if (item?.status !== 'applied') {
-    const missing = { status: 'missing' as const, input: operationMissing(run, operation) }
+    const missing = { status: 'missing' as const, input: operationMissing(run, operation, withheldMass(ctx, operation)) }
     return { roll: missing, over50: missing }
   }
   const roll: Distance = { status: 'ok', distanceM: item.finalM.groundRoll }
@@ -257,9 +298,9 @@ function runwayNotes(run: RunwayContext): string[] {
   ]
 }
 
-function runwayInput(run: RunwayContext, profileId: string | null | undefined): RunwayInput {
-  const takeoff = distances(run, 'takeoff', profileId)
-  const landing = distances(run, 'landing', profileId)
+function runwayInput(run: RunwayContext, ctx: DecisionContext): RunwayInput {
+  const takeoff = distances(run, 'takeoff', ctx)
+  const landing = distances(run, 'landing', ctx)
   const available = (key: 'tora' | 'lda'): Answer<{ distanceM: number }> =>
     run.availableM ? { status: 'ok', distanceM: run.availableM[key] } : { status: 'missing', input: run.saved ? input(key === 'tora' ? 'TORA of the saved runway' : 'LDA of the saved runway', PERFORMANCE) : runwayEntry(run) }
   const lda = (): Answer<{ distanceM: number }> => !run.destination ? available('lda')
@@ -295,7 +336,7 @@ function landingInput(leg: LandingContext, ctx: DecisionContext, takeoff: Answer
   const both = (m: MissingInput): { roll: Distance; over50: Distance } => ({ roll: { status: 'missing', input: m }, over50: { status: 'missing', input: m } })
   const massInput = (): MissingInput => {
     if (takeoff.status !== 'ok') return takeoff.input
-    if (ctx.takeoffSource.status !== 'ready') return input('loading', ctx.stationAnchor)
+    if (ctx.takeoffSource.status !== 'ready') return withheldMass(ctx, 'landing') ?? ctx.arrivalMissing
     if (!ctx.electric && ctx.landingSource.status !== 'ready') return ctx.arrivalMissing
     if (leg.role === 'destination') return input('aircraft performance data at the destination', PERFORMANCE)
     const fuel = alternateFuelAnswer(ctx.fuel)
@@ -343,13 +384,15 @@ export function buildDecisionViewInput(ctx: DecisionContext): DecisionViewInput 
       mlmKg: ctx.limits?.mlmKg ?? null,
       envelope: ctx.envelope,
       graphType: ctx.graphType,
+      zeroFuel: zeroFuelOverload(ctx),
+      stations: ctx.stationOverloads ?? [],
       burnPathInside: burn,
     },
     fuel: ctx.electric ? null : {
-      usable: ctx.fuel.usableKg === null ? gone('fuel on board', ctx.stationAnchor) : { status: 'ok', usableKg: ctx.fuel.usableKg },
+      usable: ctx.fuel.usableKg === null ? { status: 'missing', input: withinLimits(ctx) ?? input('fuel on board', ctx.stationAnchor) } : { status: 'ok', usableKg: ctx.fuel.usableKg },
       required: requiredFuelAnswer(ctx.fuel),
       alternate: alternateFuelAnswer(ctx.fuel),
     },
-    runways: [...ctx.runways.map((run) => runwayInput(run, ctx.profileId)), ...(ctx.landings ?? []).map((leg) => landingInput(leg, ctx, takeoff))],
+    runways: [...ctx.runways.map((run) => runwayInput(run, ctx)), ...(ctx.landings ?? []).map((leg) => landingInput(leg, ctx, takeoff))],
   }
 }

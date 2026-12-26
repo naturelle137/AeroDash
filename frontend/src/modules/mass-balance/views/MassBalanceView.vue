@@ -63,7 +63,7 @@ import { localDecimal } from '@/modules/weather/weather-text'
 import { decisionView } from '@/core/logic/decision-view'
 import { massToDisplay } from '@/core/logic/mb-display-units'
 import { formatNumberUp } from '@/modules/performance/services/performance-presentation'
-import { buildDecisionViewInput, runwayDraftMissing, type LandingContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
+import { buildDecisionViewInput, runwayDraftMissing, WITHIN_LIMITS, type LandingContext, type DecisionContext, type RunwayContext } from '../services/decision-view-input'
 import { captionLine, describeDecisionBlocks, markEstimatedFuelRows, markEstimatedRunwayRows, type DisplayBlock, type DisplayRow } from '../services/decision-view-format'
 import { useReturnFlight } from '../composables/use-return-flight'
 import ReturnFlightPanel from '../components/ReturnFlightPanel.vue'
@@ -873,6 +873,14 @@ function legNote(place: string | null, headwindKt: number | null, temperature: s
   return [place, wind, temperature ? localDecimal(temperature.replace(/[.,]0(?= )/, '')) : null, surface].filter(Boolean).join(' · ')
 }
 
+/** The same station limit the store warns about, in the unit the station is entered in. */
+const stationOverloads = computed(() => store.availableStations.flatMap((station) => {
+  const point = store.aircraft?.loadPoints[station.index]
+  return point?.operationalLimit != null && station.weight > point.operationalLimit
+    ? [{ index: station.index, name: station.name, value: station.weight, limit: point.operationalLimit, unit: point.unit || parseSourceUnit(store.aircraft?.sourceUnit ?? '')?.massUnit || '' }]
+    : []
+}))
+
 const decisionBlocks = computed(() => {
   const step = performanceStep
   const presentation = step.presentation.value
@@ -1005,7 +1013,9 @@ const decisionBlocks = computed(() => {
       : arrival && !arrival.ok || !arrival
         ? { label: fuelPlanning.method.value === 'direct' ? t('mb.decision.missingTripFuel') : t('mb.decision.missingTripDuration'), anchor: fuelPlanning.method.value === 'direct' ? 'fe-direct-trip' : 'fe-trip' }
         : { label: t('mb.decision.missingSequence'), anchor: 'fe-sequence' },
-    limits: limits ? { mtomKg: limits.maxTakeoffMass, mlmKg: limits.maxLandingMass } : null,
+    limits: limits ? { mtomKg: limits.maxTakeoffMass, mlmKg: limits.maxLandingMass, mzfmKg: limits.maxZeroFuelMass } : null,
+    stationOverloads: stationOverloads.value,
+    loadingComplete: store.uiState !== 'UNCONFIGURED',
     envelope: envelope.value,
     graphType: category?.graphType ?? 'arm',
     fuel: {
@@ -1038,7 +1048,7 @@ const decisionBlocks = computed(() => {
 })
 const hasEstimatedLoad = computed(() => store.stations.some(s => s.estimated))
 const estimatedStationIndex = computed(() => store.stations.find(s => s.estimated)?.index)
-/** Only MZFM or a station limit is exceeded: the Load answer has no rows, so the results panel states the loading. */
+/** A limit is exceeded but the Load answer shows no takeoff mass, so the results panel states the loading. */
 const loadAnswerWithheld = computed(() => !!store.lastResult?.success && store.lastResult.violations.length > 0
   && decisionBlocks.value.find((block) => block.id === 'load')?.rows.find((row) => row.id === 'tom')?.state === 'missing')
 /**
@@ -1104,12 +1114,16 @@ const stepRunwayBlocks = computed(() => {
   return blocks.map(block => (block.id === 'runway' ? block : { ...block, caption: landingNotes(block.id, named) }))
 })
 
-/** A landing pair withheld for a correction the aircraft profile lacks is no open input of this flight. */
-const lacksProfileCorrection = (row: DisplayRow): boolean =>
-  row.state === 'missing' && (row.id === 'ld' || row.id === 'lr') && row.input.label.endsWith('(aircraft profile)')
+/** A pair withheld for a correction the aircraft profile lacks is no open input of this flight. */
+const lacksProfileCorrection = (block: DisplayBlock, row: DisplayRow): boolean => {
+  if (row.state !== 'missing' || !/correction.*\(aircraft profile\)$/.test(row.input.label)) return false
+  // An obstacle row waiting for the takeoff distance names the same correction.
+  return ['tor', 'tod', 'ld', 'lr'].includes(row.id)
+    || block.rows.some((other) => other.id === 'tod' && other.state === 'missing' && other.input.label === row.input.label)
+}
 
 /**
- * Complete = every answer is computed, apart from landing pairs the aircraft profile cannot supply and, for a loading
+ * Complete = every answer is computed, apart from pairs the aircraft profile cannot supply and, for a loading
  * that fails a Load row, what that loading withholds while no runway or weather entry is open.
  */
 const flightComplete = computed(() => {
@@ -1120,9 +1134,9 @@ const flightComplete = computed(() => {
   const cgWithheldByMass = (row: DisplayRow) => row.state === 'missing' && (row.id === 'cg-takeoff' || row.id === 'cg-landing')
     && row.input.label === 'mass within the envelope range'
   const withheldByLoad = (block: DisplayBlock, row: DisplayRow) =>
-    overLimit && (row.id === 'burn-path' || cgWithheldByMass(row) || (block.id !== 'load' && block.id !== 'fuel'))
+    overLimit && (row.id === 'burn-path' || cgWithheldByMass(row) || (row.state === 'missing' && row.input.label === WITHIN_LIMITS) || (block.id !== 'load' && block.id !== 'fuel'))
   return !!store.aircraft && blocks.length > 0 && blocks.every(block => block.rows.every(row =>
-    row.state !== 'missing' || lacksProfileCorrection(row) || withheldByLoad(block, row)))
+    row.state !== 'missing' || lacksProfileCorrection(block, row) || withheldByLoad(block, row)))
 })
 watch(flightComplete, async (complete) => {
   if (!complete || !answerOpeningArmed) return

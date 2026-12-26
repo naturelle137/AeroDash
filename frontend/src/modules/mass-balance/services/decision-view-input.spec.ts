@@ -258,6 +258,10 @@ describe('buildDecisionViewInput with a loading beyond a limit', () => {
   const rejected = (types: MathCoreResult['violations'][number]['type'][], over: Partial<DecisionContext> = {}) =>
     buildDecisionViewInput(context({ result: result(types.map((type) => ({ type }))), takeoffSource: blocked, landingSource: blocked, loadRejected: true, ...over }))
   const missingLoading = { status: 'missing', input: { label: 'loading', anchor: 'station-0' } }
+  const beyond = { status: 'missing', input: { label: 'loading within limits', anchor: 'prep-card-mb' } }
+  const overload = { index: 2, name: 'Baggage', value: 60, limit: 54, unit: 'kg' }
+  const noMasses = { takeoff: { status: 'unavailable' as const, reason: 'r' }, landing: { status: 'unavailable' as const, reason: 'r' } }
+  const emptyRunway = [runway({ corrected: [], masses: noMasses })]
 
   it.each(['MTOM_EXCEEDED', 'CG_OUT_OF_ENVELOPE', 'CG_MIGRATION_EXCEEDED'] as const)('keeps the computed masses for %s', (type) => {
     const { load } = rejected([type])
@@ -265,8 +269,35 @@ describe('buildDecisionViewInput with a loading beyond a limit', () => {
     expect(load.landing).toMatchObject({ status: 'ok', point: { massKg: 850 } })
   })
   // No Load row would fail for these, so showing the values would read as all clear.
-  it.each(['MZFM_EXCEEDED', 'STATION_LIMIT_EXCEEDED'] as const)('withholds the masses for %s alone', (type) => {
-    expect(rejected([type]).load.takeoff).toEqual(missingLoading)
+  it.each(['MZFM_EXCEEDED', 'STATION_LIMIT_EXCEEDED'] as const)('withholds the masses for %s without the limit to show it against', (type) => {
+    expect(rejected([type]).load.takeoff).toEqual(beyond)
+  })
+  it('shows the masses beside the exceeded zero fuel mass', () => {
+    const { load } = rejected(['MZFM_EXCEEDED'], { limits: { mtomKg: 1000, mlmKg: null, mzfmKg: 750 } })
+    expect(load.takeoff.status).toBe('ok')
+    expect(load.zeroFuel).toEqual({ massKg: 800, mzfmKg: 750 })
+  })
+  // The store only warns for a station limit, so the loading is not "rejected".
+  it('shows the masses beside an exceeded station and names the arrival as withheld', () => {
+    const { load } = rejected(['STATION_LIMIT_EXCEEDED'], { loadRejected: false, stationOverloads: [overload], tripArrival: null })
+    expect(load.takeoff.status).toBe('ok')
+    expect(load.stations).toEqual([overload])
+    expect(load.landing).toEqual({ status: 'missing', input: { label: 'loading within limits', anchor: 'station-2' } })
+  })
+  it('names the loading limits, not a missing entry, on the runway rows', () => {
+    const [run] = rejected(['MTOM_EXCEEDED'], { runways: emptyRunway }).runways
+    for (const row of [run!.takeoffRoll, run!.takeoffDistance, run!.landingDistance, run!.landingRoll]) expect(row).toEqual(beyond)
+  })
+  it('still names a trip that was never entered', () => {
+    const { runways } = rejected(['MTOM_EXCEEDED'], { runways: emptyRunway, fuel: fuel({ entries: { directTrip: '', consumption: '20', trip: '', reserve: '30' } }) })
+    expect(runways[0]!.takeoffRoll).toEqual(beyond)
+    expect(runways[0]!.landingRoll).toMatchObject({ status: 'missing', input: { label: 'trip fuel' } })
+  })
+  it('names the loading, not the entered trip, while a station is still empty', () => {
+    const { load, ...rest } = rejected([], { loadRejected: false, loadingComplete: false, stationOverloads: [overload], runways: emptyRunway })
+    expect(load.takeoff).toEqual(missingLoading)
+    expect(rest.runways[0]!.takeoffRoll).toMatchObject({ input: { label: 'loading' } })
+    expect(rest.runways[0]!.landingRoll).toMatchObject({ input: { label: 'loading' } })
   })
   it('withholds the masses while the loading is incomplete or invalid', () => {
     expect(rejected(['MTOM_EXCEEDED'], { loadRejected: false }).load.takeoff).toEqual(missingLoading)
@@ -274,14 +305,14 @@ describe('buildDecisionViewInput with a loading beyond a limit', () => {
   it('names the loading, not the trip, when a station limit withholds the arrival', () => {
     const { load } = rejected(['MTOM_EXCEEDED', 'STATION_LIMIT_EXCEEDED'], { tripArrival: null })
     expect(load.takeoff.status).toBe('ok')
-    expect(load.landing).toEqual(missingLoading)
+    expect(load.landing).toEqual(beyond)
   })
-  it('names the loading for the alternate landing', () => {
+  it('names the loading limits for the alternate landing', () => {
     const { runways } = rejected(['MTOM_EXCEEDED'], {
       electric: true,
       landings: [{ id: 'alternate-landing', role: 'alternate', place: 'X', ldaM: 500, missing: null, massMissing: true, corrected: null, caption: [] }],
     })
-    expect(runways.at(-1)!.landingDistance).toEqual(missingLoading)
+    expect(runways.at(-1)!.landingDistance).toEqual(beyond)
   })
 })
 

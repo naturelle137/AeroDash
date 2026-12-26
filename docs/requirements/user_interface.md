@@ -606,6 +606,14 @@ If the only missing answers are landing pairs that need a correction the aircraf
 
 If a restored flight fails a load row and no runway or weather entry is open, then the Flight Preparation view shall open it on its answers.
 
+If a station is loaded beyond its limit or the zero fuel mass exceeds its maximum, then the decision view shall name the value and the limit in a failing load row.
+
+While a completely entered loading exceeds a limit, the decision view shall name each answer withheld for that reason as missing a loading within limits and link it to the load entries.
+
+While a completely entered loading exceeds a limit, the decision view shall name a mass or distance as missing its entry only while that entry is empty.
+
+If the only missing takeoff answers need a correction the aircraft profile lacks, then the Flight Preparation view shall open a restored flight on its answers.
+
 Where a destination or alternate runway block holds a failing pair, the decision view shall list it before the runway blocks without one.
 
 While the viewport is 390 px wide, the decision view shall keep each condition note on one line.
