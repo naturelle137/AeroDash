@@ -169,6 +169,57 @@ describe('flight plan store', () => {
   })
 })
 
+describe('retrieved values and the aerodrome of their leg', () => {
+  // Synthetic sources.
+  const metar = (station: string) => `METAR ${station} via wxdecoder.com, observed 2026-11-30T10:00:00.000Z`
+  function cross() {
+    saveRunway('EDXB', '05', '200')
+    saveRunway('EDXD', '30', '300')
+    saveRunway('EDXA', '27', '1000')
+    const plan = useFlightPlanStore()
+    const find = (icao: string) => plan.library.find((record) => record.runway.aerodrome === icao)!
+    plan.selectDestination(find('EDXB'))
+    const weather = useDestinationWeatherStore()
+    weather.copyRetrieved('wind', { wind: { direction: '270', speed: '10', unit: 'kt', gust: '20' } }, metar('EDXB'))
+    weather.copyRetrieved('temperature', { temperature: '12' }, metar('EDXB'))
+    weather.qnh.qnh = '1001'
+    return { plan, weather, find }
+  }
+
+  it('removes and names what came from the former aerodrome, keeping typed values', () => {
+    const { plan, weather, find } = cross()
+    plan.selectDestination(find('EDXD'))
+    expect([weather.wind.windDirection, weather.wind.windSpeed, weather.wind.gustSpeed, weather.temperature, weather.qnh.qnh]).toEqual(['', '', '', '', '1001'])
+    expect(weather.removed).toEqual({ station: 'EDXB', fields: ['wind', 'temperature'] })
+    expect(weather.effectiveWindReference).toBe('not-stated')
+  })
+
+  it('keeps a typed direction and gust beside a retrieved speed that goes', () => {
+    const { plan, weather, find } = cross()
+    weather.wind.windDirection = '180'
+    weather.wind.gustSpeed = '25'
+    plan.selectDestination(find('EDXD'))
+    expect([weather.wind.windDirection, weather.wind.windSpeed, weather.wind.gustSpeed]).toEqual(['180', '', '25'])
+  })
+
+  it('keeps the values while the aerodrome stays, also through a deselection', () => {
+    const { plan, weather, find } = cross()
+    plan.selectDestination(null)
+    plan.selectDestination(find('EDXB'))
+    expect([weather.temperature, weather.wind.windSpeed]).toEqual(['12', '10'])
+  })
+
+  it('restores the sources with the values, so a reload keeps their marks', async () => {
+    cross()
+    await nextTick()
+    setActivePinia(createPinia())
+    useFlightPlanStore()
+    const restored = useDestinationWeatherStore()
+    expect([restored.sourceOf('wind'), restored.sourceOf('temperature'), restored.sourceOf('qnh')]).toEqual([metar('EDXB'), metar('EDXB'), null])
+    expect(restored.wind.gustSpeed).toBe('20')
+  })
+})
+
 describe('return flight', () => {
   function outbound() {
     saveRunway('ALTN', '09', '100')

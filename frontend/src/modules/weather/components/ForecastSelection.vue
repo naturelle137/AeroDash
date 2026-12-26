@@ -17,12 +17,19 @@ import type { WeatherField } from '../stores/weather-inputs.store'
 import { looksLikeThousands, normalizeDecimal, parseForecast, parseGlobalForecast } from '../forecast'
 
 const { t } = useI18n()
-defineProps<{ currentQnh?: string; currentQnhUnit?: string; station?: string }>()
-const emit = defineEmits<{ apply: [field: WeatherField, values: MetarValues, source: string]; selection: [value: { location: string; time: number; forecast: MetarValues } | null]; active: [value: boolean] }>()
+const props = defineProps<{
+  currentQnh?: string; currentQnhUnit?: string; station?: string
+  /** What the flight already has for each phase: it is not asked for again. */
+  flight?: { departure: { station?: string; time: number | null }; arrival: { station?: string; time: number | null } }
+}>()
+const emit = defineEmits<{ apply: [field: WeatherField, values: MetarValues, source: string, phase: string]; active: [value: boolean] }>()
 const phase = ref('departure')
 const location = ref('')
 const time = ref('')
 const flightUtcTime = ref('')
+const flightStation = computed(() => props.flight?.[phase.value as 'departure' | 'arrival'].station || null)
+const flightInstant = computed(() => props.flight?.[phase.value as 'departure' | 'arrival'].time ?? null)
+const localValue = (instant: number) => new Date(instant - new Date(instant).getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 const flightUtcMessage = ref<Msg | null>(null)
 const temperature = ref('')
 const temperatureUnit = ref<TemperatureUnit>('°C')
@@ -90,6 +97,10 @@ watch([phase, location, time], () => {
   globalForecast.value = null; globalMessage.value = msg('wx.fc.selectionChanged')
 }, { flush: 'sync' })
 watch(flightUtcTime, () => { flightUtcMessage.value = null })
+watch(flightStation, (station, former) => { if (station) location.value = station; else if (former) location.value = '' }, { immediate: true })
+watch(flightInstant, (instant, former) => { if (instant !== null) time.value = localValue(instant); else if (former != null) time.value = '' }, { immediate: true })
+/** The hour a forecast service is asked for: a time from the flight takes the nearest full hour. */
+const forecastHour = computed(() => flightInstant.value === null ? Date.parse(time.value) : Math.round(flightInstant.value / 3600000) * 3600000)
 watch([latitude, longitude], () => { globalRequest++; globalForecast.value = null; globalMessage.value = msg('wx.fc.coordinatesChanged') }, { flush: 'sync' })
 const latitudeValue = computed(() => normalizeDecimal(latitude.value))
 const longitudeValue = computed(() => normalizeDecimal(longitude.value))
@@ -153,7 +164,7 @@ const values = computed<MetarValues>(() => {
 })
 async function retrieve(): Promise<void> {
   const station = location.value.trim().toUpperCase()
-  const selected = Date.parse(time.value)
+  const selected = forecastHour.value
   const problem: Msg | null = !online.value ? msg('wx.fc.offlineNeeds') : !/^[A-Z]{4}$/.test(station) ? msg('wx.fc.icaoStation') : selectionProblem() ?? (selected % 3600000 !== 0 ? msg('wx.fc.usHoursOnly') : null)
   if (problem) { forecastMessage.value = problem; return }
   const current = ++forecastRequest
@@ -172,7 +183,7 @@ async function retrieve(): Promise<void> {
   }
 }
 async function retrieveGlobal(source: 'global' | 'dwd'): Promise<void> {
-  const selected = Date.parse(time.value)
+  const selected = forecastHour.value
   const problem: Msg | null = !online.value ? msg('wx.fc.offlineNeeds') : selectionProblem() ?? (selected % 3600000 !== 0 ? msg('wx.fc.modelHoursOnly') : !numberIn(latitudeValue.value, -90, 90) ? msg('wx.fc.latitude') : !numberIn(longitudeValue.value, -180, 180) ? msg('wx.fc.longitude') : null)
   if (problem) { globalMessage.value = problem; return }
   const current = ++globalRequest
@@ -193,21 +204,15 @@ async function retrieveGlobal(source: 'global' | 'dwd'): Promise<void> {
   }
 }
 const globalStale = computed(() => !!globalForecast.value && (Date.parse(time.value) <= now.value || now.value - Date.parse(globalRetrieved.value) > 4 * 60 * 60 * 1000))
-watch([selectionValid, location, time, forecast, stale, globalForecast, globalStale, globalRetrieved, online], () => {
-  emit('selection', selectionValid.value && online.value ? {
-    location: location.value.trim().toUpperCase(), time: Date.parse(time.value),
-    forecast: { ...(!stale.value ? forecast.value?.values : {}), ...(!globalStale.value ? globalForecast.value?.values : {}) },
-  } : null)
-}, { immediate: true, flush: 'sync' })
 function applyGlobal(field: 'temperature' | 'wind' | 'qnh'): void {
   if (!online.value || !selectionValid.value || !globalForecast.value || !(field === 'qnh' ? globalForecast.value.modelQnh !== null : globalForecast.value.values[field]) || globalStale.value || Date.parse(time.value) <= Date.now() || Date.now() - Date.parse(globalRetrieved.value) > 4 * 60 * 60 * 1000) return
-  emit('apply', field, field === 'qnh' ? { qnh: String(globalForecast.value.modelQnh) } : globalForecast.value.values, `Open-Meteo ${globalSource.value === 'dwd' ? 'DWD ICON forecast' : 'model forecast'} for ${location.value.trim()} (requested ${latitudeValue.value}, ${longitudeValue.value}; model grid ${globalForecast.value.latitude}, ${globalForecast.value.longitude}), valid ${new Date(time.value).toISOString()}, retrieved ${globalRetrieved.value}; model issue time unavailable${field === 'qnh' ? `; ISA-derived model estimate from surface pressure at grid elevation ${globalForecast.value.modelElevation} m, not official QNH` : ''}`)
+  emit('apply', field, field === 'qnh' ? { qnh: String(globalForecast.value.modelQnh) } : globalForecast.value.values, `Open-Meteo ${globalSource.value === 'dwd' ? 'DWD ICON forecast' : 'model forecast'} for ${location.value.trim()} (requested ${latitudeValue.value}, ${longitudeValue.value}; model grid ${globalForecast.value.latitude}, ${globalForecast.value.longitude}), valid ${new Date(forecastHour.value).toISOString()}, retrieved ${globalRetrieved.value}; model issue time unavailable${field === 'qnh' ? `; ISA-derived model estimate from surface pressure at grid elevation ${globalForecast.value.modelElevation} m, not official QNH` : ''}`, phase.value)
 }
 
 function applyRetrieved(field: 'temperature' | 'wind'): void {
   const current = forecast.value
   if (!online.value || !selectionValid.value || !current || current.stale || Date.parse(current.valid) <= Date.now() || Date.now() - Date.parse(current.fetched) > 4 * 60 * 60 * 1000 || !current.values[field]) return
-  emit('apply', field, current.values, `NWS forecast via wxdecoder.com for ${location.value.trim().toUpperCase()}, valid ${current.valid}, source fetched ${current.fetched}, retrieved ${retrieved.value}; source fetch time is not forecast issue time`)
+  emit('apply', field, current.values, `NWS forecast via wxdecoder.com for ${location.value.trim().toUpperCase()}, valid ${current.valid}, source fetched ${current.fetched}, retrieved ${retrieved.value}; source fetch time is not forecast issue time`, phase.value)
 }
 
 function useFlightUtcTime(): void {
@@ -250,7 +255,7 @@ const fcWind = (wind: { direction: string; speed: string } | undefined) => wind 
 const pilotEntryActive = computed(() => [temperature.value, direction.value, speed.value].some(Boolean) || Object.values(qnhDrafts).some(draft => Object.values(draft).some(Boolean)))
 const qnhRecordActive = computed(() => !!qnhUtcTime.value || Object.values(qnhDrafts).some(d => [d.source, d.sourceTime, d.timeKind, d.validFrom, d.validTo].some(Boolean)))
 // Open whenever any inner fold holds an entry, so closing it cannot hide one.
-const forecastActive = computed(() => [location.value, time.value, flightUtcTime.value, latitude.value, longitude.value, forecast.value, globalForecast.value, pilotEntryActive.value, qnhRecordActive.value].some(Boolean))
+const forecastActive = computed(() => [flightStation.value ? '' : location.value, flightInstant.value === null ? time.value : '', flightUtcTime.value, latitude.value, longitude.value, forecast.value, globalForecast.value, pilotEntryActive.value, qnhRecordActive.value].some(Boolean))
 // Lets the closed More tools area open itself while any forecast entry exists.
 watch(forecastActive, active => emit('active', active), { immediate: true })
 function focusQnh(): void {
@@ -266,7 +271,7 @@ function apply(field: WeatherField): void {
   const timeKind = field === 'qnh' && qnhSourceTime.value && qnhTimeKind.value ? `; pilot-declared QNH time type: ${qnhTimeKind.value}` : ''
   const validity = field === 'qnh' && qnhValidFrom.value && qnhValidTo.value ? `; pilot-declared QNH validity: ${qnhValidFrom.value.replace('T', ' ')} to ${qnhValidTo.value.replace('T', ' ')} local time (${new Date(qnhValidFrom.value).toISOString()} to ${new Date(qnhValidTo.value).toISOString()} UTC; end exclusive)` : ''
   const original = field === 'qnh' ? `; pilot-entered QNH: ${qnh.value.trim()} ${qnhUnit.value}` : ''
-  emit('apply', field, values.value, `Pilot-entered forecast for ${phase.value}, ${location.value.trim()}, ${time.value.replace('T', ' ')} local time (${new Date(time.value).toISOString()})${original}${source}${sourceTime}${timeKind}${validity}`)
+  emit('apply', field, values.value, `Pilot-entered forecast for ${phase.value}, ${location.value.trim()}, ${time.value.replace('T', ' ')} local time (${new Date(time.value).toISOString()})${original}${source}${sourceTime}${timeKind}${validity}`, phase.value)
 }
 </script>
 
@@ -278,21 +283,23 @@ function apply(field: WeatherField): void {
       <label>{{ t('wx.fc.phase') }}
         <select v-model="phase"><option value="departure">{{ t('wx.fc.departure') }}</option><option value="arrival">{{ t('wx.fc.arrival') }}</option></select>
       </label>
-      <div>
+      <p v-if="flightStation">{{ t('wx.fc.flightStation', { station: flightStation }) }}</p>
+      <div v-else>
         <label>{{ t('wx.fc.location') }}
           <input v-model="location" type="text" autocomplete="off" :placeholder="t('wx.fc.locationPlaceholder')" />
         </label>
         <button v-if="station && /^[A-Z]{4}$/.test(station)" type="button" @click="location = station">{{ t('wx.fc.useStation', { station }) }}</button>
         <InputHelp :label="infoTerm('forecastLocation').label">{{ infoTerm('forecastLocation').explanation }}</InputHelp>
       </div>
-      <div>
+      <p v-if="flightInstant !== null">{{ t('wx.fc.flightTime', { time: formatWhen(time) }) }}<template v-if="forecastHour !== flightInstant"><br />{{ t('wx.fc.flightHour', { time: formatWhen(localValue(forecastHour)) }) }}</template></p>
+      <div v-else>
         <label>{{ t('wx.fc.localTime') }}
           <input v-model="time" type="datetime-local" />
         </label>
         <InputHelp :label="infoTerm('forecastTime').label">{{ infoTerm('forecastTime').explanation }}</InputHelp>
       </div>
     </div>
-    <AdvancedSection :summary="t('wx.fc.utcSummary')" :active="!!flightUtcTime">
+    <AdvancedSection v-if="flightInstant === null" :summary="t('wx.fc.utcSummary')" :active="!!flightUtcTime">
       <div class="stack">
         <label>{{ t('wx.fc.utcLabel') }}<input v-model="flightUtcTime" type="datetime-local" /></label>
         <button type="button" @click="useFlightUtcTime">{{ t('wx.fc.utcUse') }}</button>
@@ -326,7 +333,7 @@ function apply(field: WeatherField): void {
         <button type="button" :disabled="!online || (ambiguousFlightTime && !confirmFlightTime)" @click="retrieveGlobal('global')">{{ t('wx.fc.retrieveGlobal') }}</button>
         <p aria-live="polite">{{ online ? msgText(globalMessage) : t('wx.fc.browserOffline') }}</p>
         <div v-if="globalForecast" class="stack">
-          <p>{{ t('wx.fc.dataBy') }} <a href="https://open-meteo.com/">{{ 'Open-Meteo' }}</a> · <a href="https://creativecommons.org/licenses/by/4.0/">{{ 'CC BY 4.0' }}</a> · {{ t(globalSource === 'dwd' ? 'wx.fc.modelHourDwd' : 'wx.fc.modelHourGlobal', { time: formatWhen(new Date(time).toISOString()), retrieved: formatWhen(globalRetrieved) }) }}{{ globalStale ? ' · ' + t('wx.outdated') : '' }}</p>
+          <p>{{ t('wx.fc.dataBy') }} <a href="https://open-meteo.com/">{{ 'Open-Meteo' }}</a> · <a href="https://creativecommons.org/licenses/by/4.0/">{{ 'CC BY 4.0' }}</a> · {{ t(globalSource === 'dwd' ? 'wx.fc.modelHourDwd' : 'wx.fc.modelHourGlobal', { time: formatWhen(new Date(forecastHour).toISOString()), retrieved: formatWhen(globalRetrieved) }) }}{{ globalStale ? ' · ' + t('wx.outdated') : '' }}</p>
           <p>{{ t('wx.fc.globalValues', { temperature: globalForecast.values.temperature ? dec(globalForecast.values.temperature) : na(), wind: fcWind(globalForecast.values.wind) }) }}</p>
           <p v-if="globalSource === 'dwd'">{{ t('wx.fc.modelQnh', { qnh: withUnit(globalForecast.modelQnh, ' hPa'), elevation: globalForecast.modelElevation === null ? na() : dec(globalForecast.modelElevation) }) }}</p>
           <p>{{ t('wx.fc.gust', { value: withUnit(globalForecast.gust, ' kt') }) }}</p>

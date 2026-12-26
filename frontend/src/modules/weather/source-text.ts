@@ -1,14 +1,18 @@
 import { formatWhen } from '@/shared/i18n/date-text'
 import { translate as t } from '@/shared/i18n/translate'
 import type { MessageKey } from '@/shared/i18n/catalogue'
+import { METAR_SOURCE, TAF_SOURCE } from './source-patterns'
 
 const when = (value: string) => formatWhen(value)
 
+/** A TAF change group keeps its code; only the main forecast has a word of its own. */
+export const tafGroupName = (group: string): string => group === 'base' ? t('wx.taf.prevailing') : group
+
 type Groups = Record<string, string>
 const HEADS: readonly (readonly [RegExp, (groups: Groups) => string])[] = [
-  [/^METAR (?<station>\S+) via wxdecoder\.com, observed (?<time>\S+)$/, g => t('bp.src.metar', { station: g.station!, time: when(g.time!) })],
-  [/^TAF (?<station>\S+) via wxdecoder\.com, issued (?<issued>\S+), valid (?<from>\S+) to (?<to>\S+), forecast for (?<time>\S+)$/,
-    g => t('wx.source.taf', { station: g.station!, issued: when(g.issued!), from: when(g.from!), to: when(g.to!), time: when(g.time!) })],
+  [METAR_SOURCE, g => t('bp.src.metar', { station: g.station!, time: when(g.time!) })],
+  [TAF_SOURCE, g => [t('wx.source.taf', { station: g.station!, issued: when(g.issued!), from: when(g.from!), to: when(g.to!), time: when(g.time!) }),
+    ...(g.group ? [t('wx.source.tafGroup', { group: tafGroupName(g.group) })] : [])].join(', ')],
   [/^NWS forecast via wxdecoder\.com for (?<location>.+?), valid (?<valid>\S+), source fetched (?<fetched>\S+), retrieved (?<retrieved>[^;\s]+); source fetch time is not forecast issue time$/,
     g => t('wx.source.nws', { location: g.location!, valid: when(g.valid!), fetched: when(g.fetched!), retrieved: when(g.retrieved!) })],
   [/^Open-Meteo (?<model>DWD ICON forecast|model forecast) for (?<location>.+?) \(requested (?<latitude>[^,]+), (?<longitude>[^;]+); model grid (?<gridLatitude>[^,]+), (?<gridLongitude>[^)]+)\), valid (?<valid>\S+), retrieved (?<retrieved>[^;\s]+); model issue time unavailable(?:; ISA-derived model estimate from surface pressure at grid elevation (?<elevation>\S+) m, not official QNH)?$/,

@@ -7,7 +7,8 @@ import DismissibleWarning from '@/shared/components/DismissibleWarning.vue'
 import { computed, onScopeDispose, reactive, watch } from 'vue'
 import { useI18n } from '@/shared/i18n/translate'
 import { formatWhen } from '@/shared/i18n/date-text'
-import { localizeWeatherSource } from '@/modules/weather/source-text'
+import { describeSource } from '@/modules/weather/plan-time'
+import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
 import { coreTextKey, localiseDecimal, localizeCoreText } from '../services/core-text'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import type { Notification } from '@/core/domain/notification.schema'
@@ -75,7 +76,7 @@ const provenance = computed(() => {
   if (wind.value.source === 'manual') return t('perf.wind.provManual')
   if (wind.value.source === 'metar') return t('perf.prov.metar', { station: weather.currentMetarWind!.station, time: formatWhen(weather.currentMetarWind!.time) })
   if (wind.value.source === 'none') return t('perf.wind.provNone')
-  const note = localizeWeatherSource(weather.sourceOf('wind'))
+  const note = describeSource(weather.sourceOf('wind'), useFlightPlanStore().departureTime)
   return t('perf.wind.provWeather', { source: note ?? t('perf.prov.manualEntry'), state: note ? t(weather.verified.windDirection && weather.verified.windSpeed ? 'perf.prov.verified' : 'perf.prov.unverified') : '' })
 })
 const missingInWeather = computed(() => props.weatherOnPage && wind.value.source === 'none')

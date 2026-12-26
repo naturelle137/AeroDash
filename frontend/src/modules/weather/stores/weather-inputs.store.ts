@@ -5,6 +5,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { convertQnhText } from '@/core/logic/pressure-altitude'
 import { convertWindSpeedText, type WindReference } from '@/core/logic/wind-components'
 import type { MetarValues } from '../metar-values'
+import { retrievedStation } from '../source-patterns'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 
 export type WeatherField = Exclude<keyof MetarValues, 'temperatureUnit'>
@@ -92,7 +93,37 @@ function defineWeatherInputsStore(id: string) {
       else delete verified.value[field]
       sources.value[field] = { source, value: fieldValue(field) }
     }
+    /** Values dropped because the report belonged to a former aerodrome of this leg; never stored. */
+    const removed = ref<{ station: string; fields: WeatherField[] } | null>(null)
+    /** Removes every value retrieved for another station than `station`. Values the pilot typed stay. */
+    function dropForeignValues(station: string | undefined): void {
+      const fields: WeatherField[] = []
+      let former = ''
+      const foreign = (source: string | null) => {
+        const from = source === null ? null : retrievedStation(source)
+        if (from === null || from === station?.toUpperCase()) return false
+        former = from
+        return true
+      }
+      if (foreign(sourceOf('wind') ?? windFieldSource('gustSpeed'))) {
+        const retrieved = { direction: !!windFieldSource('windDirection'), speed: !!windFieldSource('windSpeed'), gust: !!windFieldSource('gustSpeed') }
+        const typedGust = retrieved.gust ? '' : wind.gustSpeed
+        // A retrieved direction was true; one typed afterwards has no declared reference yet.
+        if (retrieved.direction) { wind.windDirection = ''; windReference.value = 'not-stated' }
+        if (retrieved.speed) wind.windSpeed = ''
+        wind.gustSpeed = typedGust
+        delete sources.value.wind
+        delete verified.value.windDirection
+        delete verified.value.windSpeed
+        fields.push('wind')
+      }
+      // Emptying the field drops its source and verification through the watcher above.
+      if (foreign(sourceOf('temperature'))) { temperature.value = ''; fields.push('temperature') }
+      if (foreign(sourceOf('qnh'))) { qnh.qnh = ''; fields.push('qnh') }
+      removed.value = fields.length ? { station: former, fields } : null
+    }
     function clear(): void {
+      removed.value = null
       temperature.value = ''
       temperatureUnit.value = '°C'
       Object.assign(wind, { windDirection: '', windSpeed: '', unit: units.preferences.windSpeed, gustSpeed: '' })
@@ -121,7 +152,7 @@ function defineWeatherInputsStore(id: string) {
     /** METAR, TAF and model wind directions are true; a typed one has the reference the pilot chose. */
     const effectiveWindReference = computed<WindReference>(() => windFieldSource('windDirection') !== null ? 'true' : windReference.value)
 
-    return { temperature, temperatureUnit, setTemperatureUnit, wind, windReference, effectiveWindReference, qnh, sources, verified, currentMetar, currentMetarWind, metarReport, tafReport, copyRetrieved, clear, sourceOf, windFieldSource, setWindUnit, setQnhUnit }
+    return { temperature, temperatureUnit, setTemperatureUnit, wind, windReference, effectiveWindReference, qnh, sources, verified, currentMetar, currentMetarWind, metarReport, tafReport, copyRetrieved, clear, removed, dropForeignValues, sourceOf, windFieldSource, setWindUnit, setQnhUnit }
   })
 }
 
