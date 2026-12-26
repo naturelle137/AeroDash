@@ -18,6 +18,8 @@ export interface MissingInput {
   readonly to?: string
   /** A saved runway other than the current one (such as the destination's) that holds the input; it is opened for editing first. */
   readonly runway?: ManualRunwayRecord
+  /** Set when the input is a correction the aircraft profile lacks, so nothing about this flight is left to enter. */
+  readonly profileCorrection?: true
 }
 
 /** An answer that is either available or missing for exactly one named input. */
@@ -44,6 +46,8 @@ export interface PairRow {
   readonly failing: boolean
   /** The limit's addends, in order, when it is a sum the pilot should see; their sum is `limit`. */
   readonly parts?: readonly { readonly label: string; readonly value: number }[]
+  /** Set when value and limit are a station's entered quantity in this unit, not SI. */
+  readonly unit?: string
 }
 
 /** A CG between its forward and aft envelope limit at the mass in question. */
@@ -109,6 +113,15 @@ export interface CgPointInput {
   readonly momentKgM: number
 }
 
+/** A station loaded beyond its limit, in the unit it is entered in. */
+export interface StationOverload {
+  readonly index: number
+  readonly name: string
+  readonly value: number
+  readonly limit: number
+  readonly unit: string
+}
+
 export interface LoadInput {
   readonly takeoff: Answer<{ readonly point: CgPointInput }>
   /** Trip-arrival point; never the all-usable-fuel-burned point. */
@@ -118,6 +131,9 @@ export interface LoadInput {
   readonly mlmKg: number | null
   readonly envelope: EnvelopePoint[]
   readonly graphType: 'arm' | 'moment'
+  /** Only the exceeded limits that have no row of their own otherwise. */
+  readonly zeroFuel?: { readonly massKg: number; readonly mzfmKg: number } | null
+  readonly stations?: readonly StationOverload[]
   /** Whether the CG stays inside the envelope on the way to empty tanks; null without fuel to burn. */
   readonly burnPathInside: Answer<{ readonly inside: boolean }> | null
 }
@@ -215,6 +231,10 @@ function loadBlock(load: LoadInput): DecisionBlock {
     rows.push(burn.status === 'ok'
       ? { kind: 'burn-path', id: 'burn-path', label: 'Burn path to empty tanks', inside: burn.inside, failing: !burn.inside }
       : missing('burn-path', 'Burn path to empty tanks', burn.input))
+  }
+  if (load.zeroFuel) rows.push(pair('mzfm', 'Zero fuel mass', 'MZFM', 'max', load.zeroFuel.massKg, load.zeroFuel.mzfmKg))
+  for (const s of load.stations ?? []) {
+    rows.push({ ...pair(`station-limit-${s.index}`, s.name, 'station limit', 'max', s.value, s.limit), unit: s.unit })
   }
   return { id: 'load', title: 'Load', caption: [], rows }
 }

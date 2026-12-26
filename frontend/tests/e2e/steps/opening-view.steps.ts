@@ -2,8 +2,16 @@ import { writeFile } from 'node:fs/promises'
 import process from 'node:process'
 import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
+import { saveRunwayInputs } from '../../runway-save'
 
 const { When, Then } = createBdd()
+
+// A clearway makes TORA and TODA differ, which is when the ground roll has its own comparison.
+When('the pilot states a TODA of {string} m for that runway', async ({ page }, toda: string) => {
+  const form = page.getByRole('form', { name: 'Manual runway' })
+  await form.locator('#manual-runway-toda').fill(toda)
+  await saveRunwayInputs(form)
+})
 
 // Visible means fully inside the viewport with nothing pinned (header, section strip, bottom bars) on
 // top: the element just inside the top and the bottom edge must belong to the block. Checked for the
@@ -54,6 +62,31 @@ Then('the load and fuel answers and the tightest pair of each leg are in the fir
 Then('a failing pair is in the first viewport', async ({ page }) => {
   await openedOnAnswers(page)
   await answersInFirstViewport(page, '[data-testid^="decision-block-"]:has(.decision-row--failing)', 'failing')
+})
+
+const WITHHELD = { en: 'missing: loading within limits', de: 'fehlt: Beladung innerhalb der Grenzen' }
+
+Then('the runway answers in {string} wait for a loading within limits', async ({ page }, language: string) => {
+  const view = page.getByTestId('decision-view')
+  const text = WITHHELD[language === 'English' ? 'en' : 'de']
+  const rows = view.getByTestId(/^decision-row-.*-(tor|tod|ld|lr)$/)
+  expect(await rows.count()).toBeGreaterThan(3)
+  for (const row of await rows.all()) await expect(row).toContainText(text)
+  await expect(view).not.toContainText(/missing: (loading(?! within)|trip fuel)|fehlt: (Beladung(?! innerhalb)|Streckenkraftstoff)/)
+  await rows.first().getByRole('link').click()
+  await expect(page.locator('#prep-card-mb, [id^="station-"]').first()).toBeInViewport()
+})
+
+Then('the load answer names {string} against {string}', async ({ page }, name: string, limit: string) => {
+  const row = page.getByTestId('decision-view').getByTestId(/^decision-row-load-(mzfm|station-limit-\d+)$/)
+  await expect(row).toHaveAttribute('data-state', 'failing')
+  await expect(row).toContainText(name)
+  await expect(row).toContainText(limit)
+})
+
+Then('briefing pack page one in {string} repeats that wording', async ({ page }, language: string) => {
+  await page.getByRole('button', { name: language === 'English' ? 'Briefing Pack' : 'Briefing-Paket' }).first().click()
+  await expect(page.getByTestId('decision-view-print')).toContainText(WITHHELD[language === 'English' ? 'en' : 'de'])
 })
 
 Then('the centre of gravity answers are withheld for the mass', async ({ page }) => {

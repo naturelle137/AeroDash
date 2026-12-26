@@ -88,17 +88,17 @@ function pairTexts(
 const ROW_LABELS: Readonly<Record<string, MessageKey>> = {
   tom: 'mbp.decision.row.tom', 'landing-mass': 'mbp.decision.row.landingMass', 'cg-takeoff': 'mbp.decision.row.cgTakeoff',
   'cg-landing': 'mbp.decision.row.cgLanding', 'burn-path': 'mbp.decision.row.burnPath', fuel: 'mbp.decision.row.fuel',
-  tod: 'mbp.decision.row.tod', ld: 'mbp.decision.row.ld', tor: 'mbp.decision.row.tor', lr: 'mbp.decision.row.lr',
+  mzfm: 'mbp.decision.row.zeroFuel', tod: 'mbp.decision.row.tod', ld: 'mbp.decision.row.ld', tor: 'mbp.decision.row.tor', lr: 'mbp.decision.row.lr',
 }
 
 const LIMIT_LABELS: Readonly<Record<string, MessageKey>> = {
   trip: 'mbp.decision.limit.trip', 'trip + reserve': 'mbp.decision.limit.tripReserve',
-  alternate: 'mbp.decision.limit.alternate', reserve: 'mbp.decision.limit.reserve',
+  alternate: 'mbp.decision.limit.alternate', reserve: 'mbp.decision.limit.reserve', 'station limit': 'mbp.decision.limit.station',
 }
 
 const MISSING_INPUTS: Readonly<Record<string, MessageKey>> = {
   'mass within the envelope range': 'mbp.decision.in.envelopeRange', aircraft: 'mbp.decision.in.aircraft',
-  'certification category': 'mbp.decision.in.category', loading: 'mbp.decision.in.loading',
+  'certification category': 'mbp.decision.in.category', loading: 'mbp.decision.in.loading', 'loading within limits': 'mbp.decision.in.withinLimits',
   'takeoff inside the envelope': 'mbp.decision.in.takeoffInside', 'fuel planning method': 'mbp.decision.in.fuelMethod',
   'trip fuel': 'mbp.decision.in.tripFuel', 'average consumption': 'mbp.decision.in.consumption',
   'trip duration': 'mbp.decision.in.tripDuration', 'reserve duration': 'mbp.decision.in.reserveDuration',
@@ -192,8 +192,9 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
       return { id: row.id, label, state: row.failing ? 'failing' : 'ok', ...text, difference: margin }
     }
     case 'pair': {
-      const quantity = row.id === 'fuel' ? 'fuel' : row.id === 'tom' || row.id === 'landing-mass' ? 'mass' : 'distance'
-      const measure: Measure = quantity === 'fuel' ? (n, d) => fuelText(n, units.fuel, d)
+      const quantity = row.unit ? 'station' : row.id === 'fuel' ? 'fuel' : row.id === 'tom' || row.id === 'landing-mass' || row.id === 'mzfm' ? 'mass' : 'distance'
+      const measure: Measure = quantity === 'station' ? (n, d) => `${grouped(round(n, 1, d))} ${row.unit}`
+        : quantity === 'fuel' ? (n, d) => fuelText(n, units.fuel, d)
         : quantity === 'mass' ? (n, d) => massText(n, units.mass, d) : (n, d) => distanceText(n, units.runwayDistance, d)
       const text = pairTexts(row.value, row.limit, snap(row.margin), row.direction, measure)
       const nothingToSpare = !row.failing && row.margin === 0
