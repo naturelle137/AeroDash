@@ -11,6 +11,7 @@ Feature: Plan the return flight in one step
   Scenario Outline: A completed outbound flight becomes the return flight
     Given the raw POH workflow viewport is <width> by <height>
     When the pilot completes an outbound flight from "TEST" "27" to "DEST" "05" with alternate "ALTN" "09"
+    And the pilot adds "3" kg extra fuel
     And the pilot plans the return flight
     Then the flight runs from "DEST" to "TEST" with alternate "ALTN"
     And the load is kept and the tank holds the estimated "62.2" litres
@@ -19,6 +20,7 @@ Feature: Plan the return flight in one step
     And the return flight evidence is captured as "return-planned-<width>"
     When the pilot enters the return destination conditions
     Then the fuel answer reads "41.9 kg ESTIMATED" with no further typing
+    And the fuel answer counts "trip 20.0 kg + alternate 5.0 kg + reserve 10.0 kg + extra 3.0 kg = 38.0 kg"
     And the return flight evidence is captured as "return-answered-<width>"
     When the pilot reloads the page
     Then the load is kept and the tank holds the estimated "62.2" litres

@@ -187,6 +187,14 @@ describe('decisionView fuel block', () => {
       expect(decisionView(input({ fuel: { ...base, alternate: null } })).blocks[1]!.rows[0]).not.toHaveProperty('parts')
     })
   })
+  it('names an entered extra as a part of the need, with its minutes (REQ-FE-059)', () => {
+    const fuel = { usable: ok({ usableKg: 80 }), required: ok({ requiredKg: 66, reserveMinutes: null, tripKg: 40, reserveKg: 20, extraKg: 6, extraMinutes: 18 }) }
+    const block = decisionView(input({ fuel })).blocks[1]!
+    expect(block.rows[0]).toMatchObject({ limit: 66, margin: 14, limitLabel: 'trip + reserve + extra' })
+    expect(block.caption).toEqual(['Extra: 18 min'])
+    const alternate = ok({ alternateKg: 10, minutes: null })
+    expect(decisionView(input({ fuel: { ...fuel, alternate } })).blocks[1]!.rows[0]).toMatchObject({ limit: 76, limitLabel: 'trip + alternate + reserve + extra' })
+  })
   it('names the one missing input', () => {
     const fuel = { usable: ok({ usableKg: 54 }), required: gone('trip time', 'fuel-trip') }
     expect(decisionView(input({ fuel })).blocks[1]!.rows[0]).toMatchObject({ kind: 'missing', input: { anchor: 'fuel-trip' } })

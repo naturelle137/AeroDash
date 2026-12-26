@@ -95,7 +95,7 @@ export const INFO_TERMS = {
     en: { label: 'Fuel planning', explanation: [
       'Consumption is assumed constant. Choose your own reserve; no regulatory minimum is supplied.',
       'Inputs are saved locally per aircraft.',
-      'Endurance = usable kg ÷ kg/h × 60. Required fuel = (trip min + reserve min) ÷ 60 × kg/h. Margin = usable − required kg.',
+      'Endurance = usable kg ÷ kg/h × 60. Required fuel = trip + reserve + extra + alternate. Margin = usable − required kg.',
       'Arrival mass = takeoff mass − trip fuel; reserve stays on board. Separate from the M&B all-usable-burned landing point.',
       'Arrival CG supports fixed-arm and lookup tanks. Multiple tanks need a complete named burn sequence. A lookup table must ascend from zero and cover the load.',
       'Does not determine operational or landing suitability.',
@@ -103,7 +103,7 @@ export const INFO_TERMS = {
     de: { label: 'Kraftstoffplanung', explanation: [
       'Der Verbrauch wird als konstant angenommen. Die Reserve selbst wählen; ein vorgeschriebenes Minimum wird nicht vorgegeben.',
       'Eingaben werden je Flugzeug lokal gespeichert.',
-      'Höchstflugdauer = ausfliegbare kg ÷ kg/h × 60. Erforderlicher Kraftstoff = (Flugzeit in min + Reserve in min) ÷ 60 × kg/h. Spielraum = ausfliegbare − erforderliche kg.',
+      'Höchstflugdauer = ausfliegbare kg ÷ kg/h × 60. Erforderlicher Kraftstoff = Strecke + Reserve + Extra + Ausweichflugplatz. Spielraum = ausfliegbare − erforderliche kg.',
       'Ankunftsmasse = Startmasse − Streckenkraftstoff; die Reserve bleibt an Bord. Getrennt vom Landepunkt der M&B-Rechnung, bei dem der gesamte ausfliegbare Kraftstoff verbraucht ist.',
       'Der Schwerpunkt bei Ankunft wird für Tanks mit festem Hebelarm und mit Wertetabelle unterstützt. Mehrere Tanks erfordern eine vollständige, benannte Verbrauchsreihenfolge. Eine Wertetabelle muss bei null beginnen, aufsteigen und die Beladung abdecken.',
       'Die Eignung für Betrieb oder Landung wird nicht beurteilt.',
@@ -111,14 +111,16 @@ export const INFO_TERMS = {
   },
   fuelPlanningDirect: {
     en: { label: 'Fuel planning', explanation: [
-      'Trip fuel is the mass you expect to burn; no duration, consumption or reserve is calculated.',
+      'Trip fuel is the mass you expect to burn. Choose your own reserve as fuel or time; no regulatory minimum is supplied.',
+      'A time counts at the planned average consumption. Required fuel = trip + reserve + extra + alternate.',
       'Inputs are saved locally per aircraft.',
       'Arrival mass = takeoff mass − trip fuel; reserve stays on board. Separate from the M&B all-usable-burned landing point.',
       'Arrival CG supports fixed-arm and lookup tanks. Multiple tanks need a complete named burn sequence. A lookup table must ascend from zero and cover the load.',
       'Does not determine operational or landing suitability.',
     ].join('\n') },
     de: { label: 'Kraftstoffplanung', explanation: [
-      'Der Streckenkraftstoff ist die Masse, deren Verbrauch erwartet wird; Flugdauer, Verbrauch und Reserve werden nicht berechnet.',
+      'Der Streckenkraftstoff ist die Masse, deren Verbrauch erwartet wird. Die Reserve selbst als Menge oder Zeit wählen; ein vorgeschriebenes Minimum wird nicht vorgegeben.',
+      'Eine Zeit zählt mit dem geplanten Durchschnittsverbrauch. Erforderlicher Kraftstoff = Strecke + Reserve + Extra + Ausweichflugplatz.',
       'Eingaben werden je Flugzeug lokal gespeichert.',
       'Ankunftsmasse = Startmasse − Streckenkraftstoff; die Reserve bleibt an Bord. Getrennt vom Landepunkt der M&B-Rechnung, bei dem der gesamte ausfliegbare Kraftstoff verbraucht ist.',
       'Der Schwerpunkt bei Ankunft wird für Tanks mit festem Hebelarm und mit Wertetabelle unterstützt. Mehrere Tanks erfordern eine vollständige, benannte Verbrauchsreihenfolge. Eine Wertetabelle muss bei null beginnen, aufsteigen und die Beladung abdecken.',
@@ -280,6 +282,14 @@ export const INFO_TERMS = {
   reserveDuration: {
     en: { label: 'Reserve duration', explanation: 'Additional time selected by the pilot to calculate a reserve budget; no regulatory minimum is supplied.' },
     de: { label: 'Reservedauer', explanation: 'Zusätzliche, vom Piloten gewählte Zeit zur Berechnung einer Reserve; ein vorgeschriebenes Minimum wird nicht vorgegeben.' },
+  },
+  reserveFuel: {
+    en: { label: 'Reserve fuel', explanation: 'Fuel the pilot keeps in reserve; no regulatory minimum is supplied.' },
+    de: { label: 'Reservekraftstoff', explanation: 'Kraftstoff, den der Pilot als Reserve vorsieht; ein vorgeschriebenes Minimum wird nicht vorgegeben.' },
+  },
+  extraFuel: {
+    en: { label: 'Extra fuel', explanation: 'Optional fuel or flight time for climb, detour or holding. It counts on top of trip, reserve and alternate and stays on board in the landing mass.' },
+    de: { label: 'Extra-Kraftstoff', explanation: 'Optionaler Kraftstoff oder Flugzeit für Steigflug, Umweg oder Warteschleife. Er zählt zusätzlich zu Strecke, Reserve und Ausweichflugplatz und bleibt in der Landemasse an Bord.' },
   },
   alternateTime: {
     en: { label: 'Time to alternate', explanation: 'Flight time from the destination to the planned alternate, entered by the pilot. Its fuel is added to the trip and reserve fuel at the planned consumption.' },

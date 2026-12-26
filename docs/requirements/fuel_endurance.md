@@ -21,7 +21,7 @@ The system shall calculate maximum flight time (Endurance) based on usable fuel 
 
 ### REQ-FE-003: Endurance Exceedance Warning
 
-If the planned flight time (including reserves) exceeds the calculated maximum flight time (Endurance), then the system shall emit a WARNING notification (`WARN-FE-001`) alerting the pilot about insufficient fuel for the planned mission.
+If the fuel needed for the plan (trip, alternate, reserve and extra) exceeds the usable fuel, then the system shall emit a WARNING notification (`WARN-FE-001`) alerting the pilot about insufficient fuel for the planned mission.
 
 **Status:** Implemented. `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts` covers the notification, equality, reserve-only shortfall and clearing; `frontend/tests/offline-production/fuel-endurance.spec.ts` exercises the browser flow with synthetic data.
 
@@ -129,15 +129,15 @@ When the planning method changes, the system shall clear manual inputs and inval
 
 ### REQ-FE-021: Direct output scope
 
-While direct Trip Fuel mode is selected, the system shall omit duration-based endurance, reserve budgets and WARN-FE-001.
+While direct Trip Fuel mode is selected, the system shall require a pilot-entered reserve, as fuel or as time at the planned average consumption, before stating required fuel or a surplus.
 
-**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
+**Status:** Implemented. Duration-based endurance is omitted; no reserve value is suggested. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`, `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/reserve-extra-fuel.feature`.
 
 ### REQ-FE-022: Invalid direct fuel
 
 If direct Trip Fuel is blank, negative, malformed or nonfinite, then the system shall block the arrival estimate with a visible reason.
 
-Current scope: REQ-FE-002 and manual arithmetic are available in Flight Preparation; REQ-FE-003 emits a notification for a duration-based shortfall. Consumption is assumed constant; reserve is user chosen without a regulatory default. Zero margin is arithmetic equality, not a safety verdict. REQ-FE-005 estimated trip arrival mass retains reserve and does not assess landing or operational suitability. REQ-FE-009 direct Trip Fuel entry is available without duration, consumption or reserve inputs. Reserve remains aboard and unusable fuel is not subtracted again. Fixed-arm trip arrival CG supports one tank or an explicitly selected complete named multi-tank sequence, including empty available tanks. Variable-arm trip CG supports one lookup tank using total-load moment differences (REQ-MB-031 and REQ-FE-034) and explicit sequences mixing fixed-arm and lookup tanks, including nonzero unusable fuel that is never burned (REQ-FE-037). Supported fixed-arm and lookup-tank trip burn paths are assessed against the current envelope through tank switches and lookup knots. Electric endurance uses explicit available energy and average power; the existing M&B zero-fuel landing output is separate.
+Current scope: REQ-FE-002 and manual arithmetic are available in Flight Preparation; REQ-FE-003 emits a notification for a duration-based shortfall. Consumption is assumed constant; reserve is user chosen without a regulatory default. Zero margin is arithmetic equality, not a safety verdict. REQ-FE-005 estimated trip arrival mass retains reserve and does not assess landing or operational suitability. REQ-FE-009 direct Trip Fuel arrival is available without duration, consumption or reserve inputs. Reserve remains aboard and unusable fuel is not subtracted again. Fixed-arm trip arrival CG supports one tank or an explicitly selected complete named multi-tank sequence, including empty available tanks. Variable-arm trip CG supports one lookup tank using total-load moment differences (REQ-MB-031 and REQ-FE-034) and explicit sequences mixing fixed-arm and lookup tanks, including nonzero unusable fuel that is never burned (REQ-FE-037). Supported fixed-arm and lookup-tank trip burn paths are assessed against the current envelope through tank switches and lookup knots. Electric endurance uses explicit available energy and average power; the existing M&B zero-fuel landing output is separate.
 
 **Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
 
@@ -356,3 +356,21 @@ When a current trip arrival CG is available, the system shall display its estima
 When a flight has a planned alternate, the system shall include its entered fuel in the usable fuel comparison in Flight Preparation and the Briefing Pack.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/decision-view.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/alternate-fuel.feature`.
+
+### REQ-FE-059: Required fuel
+
+When planning fuel with either method, the system shall compare usable fuel with the sum of trip, alternate, reserve and entered extra fuel.
+
+**Status:** Implemented in the Fuel step, Summary, Briefing Pack and handover file. Tests: `frontend/src/core/logic/fuel-endurance.spec.ts`, `frontend/src/core/logic/decision-view.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/reserve-extra-fuel.feature`.
+
+### REQ-FE-060: Extra fuel
+
+The system shall accept an optional extra fuel entry, as fuel or as time at the planned average consumption.
+
+**Status:** Implemented; reserve and extra fuel stay on board in the landing mass. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
+
+### REQ-FE-061: Unusable reserve or extra entry
+
+If an entered reserve or extra cannot be converted to fuel, then the system shall withhold the required fuel and surplus and name the input that supplies it.
+
+**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`, `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`.
