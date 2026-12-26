@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An overloaded or out-of-CG flight opens on its answers and names the exceeded values instead of "missing".
 - Takeoff and landing use each aerodrome's saved runway reference, variation and level slope; a missing value is named and linked.
 - The fuel comparison includes the planned alternate fuel and no longer shows a second surplus without it.
+- Direct trip fuel asks for a reserve before any fuel surplus; reserve and optional extra fuel count in both planning methods and in every fuel answer.
 - A landing distance or ground roll that lacks a required correction is shown as missing instead of fitting the runway.
 - The Briefing Pack appendix states the entered wind reference and slope and no longer calls shown comparisons unavailable.
 - German words the surplus, runway conditions, wind, weather, dates and decimal numbers correctly.
