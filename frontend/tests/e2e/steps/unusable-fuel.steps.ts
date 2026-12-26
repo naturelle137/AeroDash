@@ -66,11 +66,11 @@ When('the pilot plans {int} minutes with {int} minutes reserve at {int} kg\\/h',
 })
 
 Then('the fuel shortfall warning is displayed', async ({ page, $testInfo }) => {
-  await expect(fuel(page).getByText('WARN-FE-001 — Insufficient fuel for the entered trip plus reserve.').first()).toBeVisible()
-  await fuel(page).getByText('WARN-FE-001 — Insufficient fuel for the entered trip plus reserve.').first().scrollIntoViewIfNeeded()
+  await expect(fuel(page).getByText('WARN-FE-001 — Insufficient fuel for the entered fuel plan.').first()).toBeVisible()
+  await fuel(page).getByText('WARN-FE-001 — Insufficient fuel for the entered fuel plan.').first().scrollIntoViewIfNeeded()
   await page.screenshot({ path: $testInfo.outputPath(`fuel-shortfall-${page.viewportSize()!.width}.png`), animations: 'disabled' })
 })
 
 Then('the fuel shortfall warning is cleared', async ({ page }) => {
-  await expect(fuel(page).getByText('WARN-FE-001 — Insufficient fuel for the entered trip plus reserve.')).toHaveCount(0)
+  await expect(fuel(page).getByText('WARN-FE-001 — Insufficient fuel for the entered fuel plan.')).toHaveCount(0)
 })

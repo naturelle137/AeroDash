@@ -95,7 +95,7 @@ test('complete current fuel in cached offline native print with synchronous stal
   await expect(section).toContainText('20.0 kg')
   await expect(preview).not.toContainText('[UNVERIFIED]')
   await expect(section).not.toContainText('WARN-FE-001')
-  await expect(section).toContainText('Insufficient fuel for the entered trip plus reserve.')
+  await expect(section).toContainText('Insufficient fuel for the entered fuel plan.')
   await expect(section).toContainText('insufficient even for the reserve alone')
   await expect(preview.getByTestId('decision-view-print')).toContainText('short by 30.0 kg')
   await expect(preview.getByTestId('decision-view-print')).toContainText('1.000 m')
@@ -172,7 +172,7 @@ test('complete current fuel in cached offline native print with synchronous stal
   await direct.fill('20')
   await action.click()
   await expect(section).toContainText('Trip fuel is entered directly')
-  await expect(section).not.toContainText('Insufficient fuel for the entered trip plus reserve.')
+  await expect(section).not.toContainText('Insufficient fuel for the entered fuel plan.')
   await expect(section.getByRole('cell', { name: 'Total endurance', exact: true })).toHaveCount(0)
   await capture('offline-direct')
   // Dispatch input and invoke REAL native print in the same JavaScript turn.

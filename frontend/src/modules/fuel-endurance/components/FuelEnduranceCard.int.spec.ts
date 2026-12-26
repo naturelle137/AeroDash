@@ -850,6 +850,15 @@ describe('reserve and extra fuel in both planning methods (REQ-FE-059..061)', ()
     expect(value('Remaining after required fuel')).toBe('5.0 kg')
   })
 
+  it.each(['#fe-reserve', '#fe-extra'])('explains an ambiguous %s although the arrival estimate stands (REQ-FE-056)', async (field) => {
+    const { wrapper, planning, hasArrival } = await direct()
+    await wrapper.get('#fe-reserve').setValue('5')
+    await wrapper.get(field).setValue('1,500')
+    expect(hasArrival()).toBe(true)
+    expect(planning.need.value).toBeNull()
+    expect(wrapper.text()).toContain('ambiguous')
+  })
+
   it('warns of a shortfall in the direct method too', async () => {
     const { store, wrapper, value } = await direct()
     const warned = () => store.notifications.some((n) => n.id === 'WARN-FE-001')

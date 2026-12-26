@@ -193,9 +193,10 @@ const volumeBlocked = (unit: string) => (unit === 'L' || unit === 'USG') && !den
       </AdvancedSection>
     </fieldset>
     <p v-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ fuelText(volumeUnavailableReason) }}</p>
-    <template v-if="!hasResults">
+    <!-- A reserve or extra can be ambiguous while the arrival estimate stands, so this is not tied to the results. -->
     <p v-if="fuel.ok && presentation.reason === ambiguousCommaMessage" role="status">{{ fuelText(presentation.reason) }}</p>
-    <p v-else-if="fuel.ok && arrival && !arrival.ok" role="status">
+    <template v-else-if="!hasResults">
+    <p v-if="fuel.ok && arrival && !arrival.ok" role="status">
       {{ t('fuel.arrivalUnavailable', { reason: fuelText(arrival.reason) }) }}
     </p>
     <p v-else-if="fuel.ok && !method" role="status">

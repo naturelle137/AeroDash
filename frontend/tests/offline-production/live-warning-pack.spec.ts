@@ -186,7 +186,7 @@ test('live partial edits recover, warnings follow their values and inline units 
     await expect(decisionPage).toContainText('Runway')
     await decisionPage.scrollIntoViewIfNeeded()
     await page.screenshot({ path: info.outputPath(`briefing-decision-${originalViewport.width}-${offline}.png`) })
-    await expect(preview.locator('.briefing-warning').filter({ hasText: 'Insufficient fuel for the entered trip plus reserve.' }).first()).toBeVisible()
+    await expect(preview.locator('.briefing-warning').filter({ hasText: 'Insufficient fuel for the entered fuel plan.' }).first()).toBeVisible()
     await expect(preview.locator('.briefing-warning').filter({ hasText: 'QNH 940 hPa is outside the standard 950–1100 hPa range' }).first()).toBeVisible()
     await expect(preview).not.toContainText('WARN-UI-001')
     await preview.getByText('QNH 940 hPa is outside the standard 950–1100 hPa range', { exact: false }).first().scrollIntoViewIfNeeded()
@@ -214,7 +214,7 @@ test('live partial edits recover, warnings follow their values and inline units 
     expect(pdfText).toContain(qnhWarning)
     expect(pdfText).not.toContain('Overall status')
     expect(pdfText).not.toContain('Advisory preparation status')
-    const fuelWarning = 'Insufficient fuel for the entered trip plus reserve.'
+    const fuelWarning = 'Insufficient fuel for the entered fuel plan.'
     expect(pdfText).toContain(fuelWarning)
     await page.keyboard.press('Escape')
     await fuel.getByLabel('Planning method').selectOption('direct')
