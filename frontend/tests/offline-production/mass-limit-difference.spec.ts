@@ -51,7 +51,7 @@ test('current mass-limit differences update without stale values, cached offline
     if (registration !== 'D-LIMV') await page.getByRole('button', { name: 'Continue anyway', exact: true }).click()
   }
   const input = page.locator('#station-0')
-  // The takeoff pair is in the Load answer; the results panel states it only while the answer has no rows (MZFM exceeded alone).
+  // The takeoff pair is in the Load answer, also while only MZFM is exceeded; the results panel never repeats it.
   const takeoff = answerPart(page, 'load', 'tom', 'difference')
   const withheld = page.getByTestId('takeoff-limit-difference')
   const zeroFuel = page.getByTestId('zero-fuel-limit-difference')
@@ -74,7 +74,7 @@ test('current mass-limit differences update without stale values, cached offline
   await shot('success-neutral')
   // Raw-conservative boundaries: 0.09999999 kg margin is not "0.1"; 0.10000001 kg excess is not "0.1".
   await load('499.90000001')
-  await expect(withheld).toHaveText('Below MTOM by less than 0.1 kg')
+  await expect(takeoff).toHaveText('<0.1 kg spare')
   await shot('raw-below-boundary')
   await load('500.10000001')
   await expect(takeoff).toContainText('exceeds by 0.2 kg')
@@ -110,11 +110,11 @@ test('current mass-limit differences update without stale values, cached offline
 
   // Raw-rounding boundary: 0.05 kg below MTOM must not read as at/zero, nor as margin.
   await load('499.95')
-  await expect(withheld).toHaveText('Below MTOM by less than 0.1 kg')
+  await expect(takeoff).toHaveText('<0.1 kg spare')
   await expect(zeroFuel).toHaveText('Above MZFM by 100.0 kg')
   // Exactly at MTOM.
   await load('500')
-  await expect(withheld).toHaveText('Exactly at MTOM')
+  await expect(takeoff).toHaveText('at the limit')
   // 0.05 kg above must not be rounded down to zero.
   await load('500.05')
   await expect(takeoff).toContainText('exceeds by 0.1 kg')
@@ -123,7 +123,7 @@ test('current mass-limit differences update without stale values, cached offline
 
   // Correction removes the exceedance without a stale value.
   await load('450')
-  await expect(withheld).toHaveText('Below MTOM by 50.0 kg')
+  await expect(takeoff).toHaveText('50.0 kg spare')
   await expect(zeroFuel).toHaveText('Above MZFM by 50.0 kg')
 
   // Category without MZFM: only the MTOM comparison remains (900 − 950 = 50.0 above).
