@@ -64,7 +64,7 @@ These notification IDs define the intended message contract. See the roadmap for
 | :------------- | :--------------------------------- | :--------: | :-------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `WARN-AC-001`  | Registration Duplicate             | `WARNING`  | [REQ-AC-003](../requirements/aircraft_management.md#req-ac-003-duplicate-registration-warning)            | If an aircraft registration already exists.                                                                                                                                                       |
 | `WARN-AC-002`  | Draft Profile Active               | `WARNING`  | [REQ-AC-005](../requirements/aircraft_management.md#req-ac-005-profile-verification-status)               | Mass & Balance (and future modules) when active aircraft context has fleet status `draft`.                                                                                                        |
-| `WARN-FE-001`  | Insufficient Fuel                  | `WARNING`  | [REQ-FE-003](../requirements/fuel_endurance.md#req-fe-003-endurance-exceedance-warning)                   | If the planned flight time (including reserves) exceeds the calculated maximum flight time (Endurance).                                                                                           |
+| `WARN-FE-001`  | Insufficient Fuel                  | `WARNING`  | [REQ-FE-003](../requirements/fuel_endurance.md#req-fe-003-endurance-exceedance-warning)                   | If the entered trip, alternate, reserve and extra fuel exceed the usable fuel, in either planning method.                                                                                           |
 | `WARN-FE-002`  | Fuel Density Fallback              | `WARNING`  | [REQ-FE-001](../requirements/fuel_endurance.md#req-fe-001-fuel-density-calculation)                       | M&B uses fallback density for unknown fuel; the endurance planner blocks it.                                                                                                                      |
 | `WARN-FE-003`  | Electric Reserve Floor             | `WARNING`  | [REQ-FE-039](../requirements/fuel_endurance.md#req-fe-039-electric-reserve-warning)                       | If estimated remaining energy after the entered trip is below the profile reserve floor.                                                                                                          |
 | `WARN-FE-004`  | Electric Added Reserve             | `WARNING`  | [REQ-FE-051](../requirements/fuel_endurance.md#req-fe-051-added-electric-reserve-warning)                 | If estimated remaining energy after the trip and the pilot-added reserve is below the profile reserve floor.                                                                                      |
@@ -124,8 +124,8 @@ This section defines the complete JSON payload for each notification. These payl
 {
   "id": "WARN-FE-001",
   "severity": "WARNING",
-  "message": "Insufficient fuel for the entered trip plus reserve.",
-  "context": "FuelEndurance.Duration"
+  "message": "Insufficient fuel for the entered fuel plan.",
+  "context": "FuelEndurance.Plan"
 }
 ```
 

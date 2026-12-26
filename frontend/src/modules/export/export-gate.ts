@@ -32,7 +32,7 @@ export function unverifiedEntries(input: {
   /** Combustion fuel plan; distance and speed only when they produced the duration. */
   fuel: {
     method: string; directTripFuel: string; directTripFuelUnit: string; consumption: string; consumptionUnit: string
-    trip: string; reserve: string; distance: string; distanceUnit: string; speed: string; speedUnit: string
+    trip: string; reserve: string; reserveUnit: string; extra: string; extraUnit: string; needsConsumption: boolean; distance: string; distanceUnit: string; speed: string; speedUnit: string
   } | null
 }): UnverifiedEntry[] {
   const entries: UnverifiedEntry[] = []
@@ -52,7 +52,11 @@ export function unverifiedEntries(input: {
     if (factor.preset === 'custom') add('performance.corrections', `${title} custom safety factor`, factor.custom, '', translate('perf.in.safetyFactor', { op: title }))
   }
   const fuel = input.fuel
-  if (fuel?.method === 'direct') add('fuel.plan', 'Direct trip fuel', fuel.directTripFuel, fuel.directTripFuelUnit)
+  if (fuel?.method === 'direct') {
+    add('fuel.plan', 'Direct trip fuel', fuel.directTripFuel, fuel.directTripFuelUnit)
+    add('fuel.plan', fuel.reserveUnit === 'min' ? 'Reserve duration' : 'Reserve fuel', fuel.reserve, fuel.reserveUnit)
+    if (fuel.needsConsumption) add('fuel.plan', 'Fuel consumption', fuel.consumption, `${fuel.consumptionUnit}/h`)
+  }
   if (fuel?.method === 'duration') {
     add('fuel.plan', 'Fuel consumption', fuel.consumption, `${fuel.consumptionUnit}/h`)
     add('fuel.plan', 'Trip duration', fuel.trip, 'min')
@@ -60,6 +64,7 @@ export function unverifiedEntries(input: {
     add('fuel.plan', 'Trip distance', fuel.distance, fuel.distanceUnit)
     add('fuel.plan', 'Ground speed', fuel.speed, fuel.speedUnit)
   }
+  if (fuel?.method) add('fuel.plan', fuel.extraUnit === 'min' ? 'Extra duration' : 'Extra fuel', fuel.extra, fuel.extraUnit)
   const pa = input.pressureAltitude
   if (pa.method === 'direct') add('performance.entries', 'Pressure altitude', pa.direct, pa.directUnit, translate('perf.in.enteredPa'))
   if (pa.method === 'qnh-elevation' && !pa.elevationVerified) add('performance.entries', 'Field elevation', pa.elevation, pa.elevationUnit, translate('perf.in.elevation'))

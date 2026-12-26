@@ -486,7 +486,7 @@ The decision view shall state whether the burn path to empty tanks stays inside 
 
 ### REQ-UI-080: Fuel answer
 
-The decision view shall pair the usable fuel on board with trip plus reserve and name the reserve minutes and the surplus or shortfall in the unit the pilot entered.
+The decision view shall pair the usable fuel on board with trip, alternate, reserve and extra fuel, name each entered part, any entered minutes and the surplus or shortfall in the unit the pilot entered.
 
 **Status:** Implemented for combustion aircraft; electric aircraft keep the energy plan in its section. Tests: `frontend/src/modules/mass-balance/services/decision-view-format.spec.ts`.
 

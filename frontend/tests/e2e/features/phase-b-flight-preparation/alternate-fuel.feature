@@ -90,5 +90,6 @@ Feature: A planned alternate counts in the fuel answer
     And the pilot selects the saved runway "ALTN" "09" as alternate
     And the pilot loads "80" kg payload and "60" kg fuel
     And the pilot enters direct trip fuel "20" and alternate fuel "10"
-    Then the decision view reads the fuel as "trip 20.0 kg + alternate 10.0 kg = 30.0 kg"
+    And the pilot enters a reserve of "5" kg
+    Then the decision view reads the fuel as "trip 20.0 kg + alternate 10.0 kg + reserve 5.0 kg = 35.0 kg"
     And changing the direct fuel unit requires the alternate fuel to be entered again

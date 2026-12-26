@@ -16,6 +16,9 @@ import { TRIP_DISTANCE_UNITS, TRIP_SPEED_UNITS } from '../logic/trip-time'
 export const CURRENT_FLIGHTPREP_DRAFT_VERSION = 1 as const
 
 const text = z.string().max(40)
+/** Whether a reserve or extra entry is an amount of fuel or a flight time at the planned consumption. */
+export const FUEL_AMOUNT_KINDS = ['fuel', 'time'] as const
+export type FuelAmountKind = (typeof FUEL_AMOUNT_KINDS)[number]
 const tripHelper = z.object({ distance: text, distanceUnit: z.enum(TRIP_DISTANCE_UNITS), speed: text, speedUnit: z.enum(TRIP_SPEED_UNITS) }).strict().optional()
 const operation = <T extends z.ZodRawShape>(shape: T) => z.object({ takeoff: z.object(shape), landing: z.object(shape) })
 
@@ -32,6 +35,12 @@ export const FlightPrepDraftSchema = z.object({
     trip: text,
     tripHelper,
     reserve: text,
+    // Absent in drafts saved before these entries existed. The reserve kind applies to direct trip fuel only.
+    reserveKind: z.enum(FUEL_AMOUNT_KINDS).optional(),
+    reserveUnit: z.enum(FUEL_ENTRY_UNITS).optional(),
+    extra: text.optional(),
+    extraKind: z.enum(FUEL_AMOUNT_KINDS).optional(),
+    extraUnit: z.enum(FUEL_ENTRY_UNITS).optional(),
   }),
   electric: z.object({ available: text, power: text, minutes: text, tripHelper, reserveMinutes: text }).strict().optional(),
   weather: z.object({ temperature: text, temperatureUnit: z.enum(TEMPERATURE_UNITS).optional(), source: z.string().max(1000).optional() }).strict().optional(),
