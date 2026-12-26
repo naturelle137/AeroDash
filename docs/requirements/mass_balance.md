@@ -227,3 +227,9 @@ While a tank load is below its unusable fuel quantity, the system shall retain t
 When a station load exceeds its operational limit, the system shall emit a WARNING (`WARN-MB-005`) identifying the station.
 
 **Status:** Implemented. Tests: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts` (runs under `pnpm test:integration`).
+
+### REQ-MB-038: Fuel above tank capacity
+
+While a tank load is above its operational limit, the system shall retain the entered quantity, show it against the limit as a failing value naming the tank, and withhold the fuel and trip arrival values that need a load within limits.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/incomplete-loading-reload.feature`.

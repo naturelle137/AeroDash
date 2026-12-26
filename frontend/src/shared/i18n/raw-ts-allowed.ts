@@ -264,6 +264,7 @@ export const RAW_TS_ALLOWED: Readonly<Record<string, { readonly why: string; rea
     why: 'Names of missing inputs, mapped by decision-view-format.',
     texts: [
       '{} (aircraft profile)',
+      'load of {}',
       'loading within limits',
       'certification category',
       'takeoff inside the envelope',

@@ -147,6 +147,8 @@ const lookup = (table: Readonly<Record<string, MessageKey>>, text: string): stri
 function missingInput(label: string): string {
   const rule = /^(.+) correction for the ground roll \(aircraft profile\)$/.exec(label)
   if (rule) return translate('perf.withheld.rollLabel', { names: rule[1]! })
+  const station = /^load of (.+)$/s.exec(label)
+  if (station) return translate('mbp.decision.in.stationLoad', { name: station[1]! })
   const variation = /^magnetic variation of (.+)$/s.exec(label)
   if (variation) return translate('mbp.decision.in.variation', { aerodrome: variation[1]! })
   const profile = /^(.+) \(aircraft profile\)$/s.exec(label)
