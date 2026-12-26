@@ -15,7 +15,7 @@ The examples use synthetic aircraft and values for software verification, not PO
 | Phase | User action | Observable system reaction |
 | :--- | :--- | :--- |
 | **Fuel plan** | Loads 50 kg of fuel, including 10 kg unusable, and enters a consumption of 20 kg/h. | The system shows 40 kg usable fuel and 120 minutes of endurance. |
-| **Flight time entry** | Plans 110 minutes with a 30-minute reserve. | The system warns that fuel is insufficient for the trip plus reserve. |
+| **Flight time entry** | Plans 110 minutes with a 30-minute reserve. | The system warns that fuel is insufficient for the fuel plan. |
 | **Adjustment** | Shortens the trip to 60 minutes while retaining the reserve. | The shortfall warning clears. |
 
 **Outcome:** The pilot sees and resolves the planned fuel shortfall.

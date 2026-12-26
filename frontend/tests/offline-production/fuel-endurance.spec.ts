@@ -167,7 +167,7 @@ test('persisted fleet tank inputs feed the session-only fuel plan online and cac
   await trip.fill('240')
   await reserve.fill('0')
   await expect(results).toContainText('Zero margin')
-  const fuelNotice = page.locator('.state-banner .notification').filter({ hasText: 'Insufficient fuel for the entered trip plus reserve.' })
+  const fuelNotice = page.locator('.state-banner .notification').filter({ hasText: 'Insufficient fuel for the entered fuel plan.' })
   await expect(fuelNotice).toHaveCount(0)
   await expectArrival(['600.0 kg', '560.0 kg', '0.0 kg'])
   await expect(arrivalCg).toHaveText('2.000 m')

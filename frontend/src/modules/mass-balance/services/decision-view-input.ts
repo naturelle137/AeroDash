@@ -25,15 +25,22 @@ const pohCorrectionsLink = (label: string, profileId: string | null | undefined)
 })
 const gone = (label: string, anchor: string) => ({ status: 'missing' as const, input: input(label, anchor) })
 
+export type FuelEntryStatus = 'none' | 'needs-consumption' | 'invalid' | 'ok'
+
 export interface FuelContext {
   /** Usable fuel on board; null when the loading gives none. */
   readonly usableKg: number | null
   readonly method: '' | 'direct' | 'duration' | string
   readonly requiredKg: number | null
-  /** Addends of `requiredKg`; the reserve is null without one (direct trip fuel). */
+  /** Addends of `requiredKg`; the extra is null without an entry. */
   readonly tripKg?: number | null
   readonly reserveKg?: number | null
   readonly reserveMinutes: number | null
+  readonly extraKg?: number | null
+  readonly extraMinutes?: number | null
+  /** How the entered reserve and extra resolved; `needs-consumption` for a time without one. */
+  readonly reserve: FuelEntryStatus
+  readonly extra: FuelEntryStatus
   /** Null without a planned alternate. */
   readonly alternate?: {
     readonly missingRunway?: boolean
@@ -209,15 +216,25 @@ function burnPathAnswer(ctx: DecisionContext, takeoff: Answer<{ point: Point }>)
 
 /** The single entry that still blocks the fuel comparison, in entry order. */
 function requiredFuelAnswer(fuel: FuelContext): FuelInput['required'] {
-  if (fuel.requiredKg !== null) return { status: 'ok', requiredKg: fuel.requiredKg, reserveMinutes: fuel.reserveMinutes, tripKg: fuel.tripKg ?? fuel.requiredKg, reserveKg: fuel.reserveKg ?? null }
+  if (fuel.requiredKg !== null) return {
+    status: 'ok', requiredKg: fuel.requiredKg, reserveMinutes: fuel.reserveMinutes, tripKg: fuel.tripKg ?? fuel.requiredKg, reserveKg: fuel.reserveKg ?? null,
+    extraKg: fuel.extraKg ?? null, extraMinutes: fuel.extraMinutes ?? null,
+  }
   if (!fuel.method) return gone('fuel planning method', 'fe-method')
-  const empty = fuel.method === 'direct'
-    ? [[fuel.entries.directTrip, 'trip fuel', 'fe-direct-trip']]
-    : [[fuel.entries.consumption, 'average consumption', 'fe-consumption'], [fuel.entries.trip, 'trip duration', 'fe-trip'], [fuel.entries.reserve, 'reserve duration', 'fe-reserve']]
+  const direct = fuel.method === 'direct'
+  const { entries } = fuel
+  const consumption = () => gone('average consumption', 'fe-consumption')
+  const empty = direct
+    ? [[entries.directTrip, 'trip fuel', 'fe-direct-trip'], [entries.reserve, 'reserve', 'fe-reserve']]
+    : [[entries.consumption, 'average consumption', 'fe-consumption'], [entries.trip, 'trip duration', 'fe-trip'], [entries.reserve, 'reserve', 'fe-reserve']]
   const first = empty.find(([raw]) => !raw!.trim())
   if (first) return gone(first[1]!, first[2]!)
   // Entered but rejected, for example a trip beyond the usable fuel.
-  return gone(fuel.method === 'direct' ? 'trip fuel' : 'trip duration', fuel.method === 'direct' ? 'fe-direct-trip' : 'fe-trip')
+  if (direct && fuel.reserve === 'needs-consumption') return consumption()
+  if (direct && fuel.reserve === 'invalid') return gone('reserve', 'fe-reserve')
+  if (fuel.extra === 'needs-consumption') return consumption()
+  if (fuel.extra === 'invalid') return gone('extra fuel', 'fe-extra')
+  return gone(direct ? 'trip fuel' : 'trip duration', direct ? 'fe-direct-trip' : 'fe-trip')
 }
 
 /** The alternate's fuel; its one input is named at the input when it is empty or rejected. */

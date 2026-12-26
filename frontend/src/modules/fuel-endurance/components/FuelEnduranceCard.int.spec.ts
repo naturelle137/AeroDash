@@ -42,7 +42,7 @@ describe('fuel plan with live M&B store', () => {
     await wrapper.get('#fe-trip').setValue('120')
     await wrapper.get('#fe-reserve').setValue('30')
     expect(value('Total endurance')).toBe('240.0 min')
-    expect(value('Remaining after trip + reserve')).toBe('15.0 kg')
+    expect(value('Remaining after required fuel')).toBe('15.0 kg')
     store.updateStationWeight(0, 20)
     await nextTick()
     expect(results().text()).toContain('WARN-FE-001')
@@ -77,7 +77,7 @@ describe('fuel plan with live M&B store', () => {
     await wrapper.get('#fe-reserve').setValue('30')
     expect(enduranceWarning()).toBeUndefined()
     await wrapper.get('#fe-trip').setValue('211')
-    expect(enduranceWarning()).toMatchObject({ id: 'WARN-FE-001', severity: 'WARNING', context: 'FuelEndurance.Duration' })
+    expect(enduranceWarning()).toMatchObject({ id: 'WARN-FE-001', severity: 'WARNING', context: 'FuelEndurance.Plan' })
     expect(store.notifications).toContainEqual(densityWarning)
     store.enterDemo()
     expect(store.isDemoActive).toBe(true)
@@ -324,7 +324,7 @@ describe('fuel plan with live M&B store', () => {
     await wrapper.get('#fe-reserve').setValue('30')
     const text = wrapper.get('[aria-label="Fuel planning results"]').text()
     expect(text.split('WARN-FE-001')).toHaveLength(2)
-    expect(row('Trip + reserve fuel')!.warnings).toContainEqual(expect.stringContaining('WARN-FE-001'))
+    expect(row('Required fuel')!.warnings).toContainEqual(expect.stringContaining('WARN-FE-001'))
     expect(row('Fuel shortfall')!.warnings).toContainEqual(expect.stringContaining('WARN-FE-001'))
     expect(store.notifications.filter(n => n.id === 'WARN-FE-001')).toHaveLength(1)
     wrapper.unmount()
@@ -771,6 +771,105 @@ describe('fuel plan with live M&B store', () => {
   })
 })
 
+describe('reserve and extra fuel in both planning methods (REQ-FE-059..061)', () => {
+  beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
+  // 40 kg usable fuel on board.
+  async function direct(trip = '29') {
+    const store = useMassBalanceStore()
+    store.loadProfile(AircraftContextSchema.parse(syntheticFuelContext()))
+    const mounted = mountPlanned()
+    await mounted.wrapper.get('#fe-method').setValue('direct')
+    await mounted.wrapper.get('#fe-direct-trip').setValue(trip)
+    return { store, ...mounted }
+  }
+
+  it('states no required fuel and no surplus until a reserve is entered, and takes 0', async () => {
+    const { wrapper, value, planning } = await direct()
+    expect(planning.need.value).toBeNull()
+    expect(value('Required fuel')).toBeUndefined()
+    expect(value('Remaining after required fuel')).toBeUndefined()
+    await wrapper.get('#fe-reserve').setValue('0')
+    expect(value('Required fuel')).toBe('29.0 kg')
+    expect(value('Remaining after required fuel')).toBe('11.0 kg')
+  })
+
+  it('asks for the consumption only for a time, and counts the time at that consumption', async () => {
+    const { wrapper, value, planning } = await direct('20')
+    expect(wrapper.find('#fe-consumption').exists()).toBe(false)
+    await wrapper.get('#fe-reserve-kind').setValue('time')
+    await wrapper.get('#fe-reserve').setValue('45')
+    expect(planning.reserveAddend.value.status).toBe('needs-consumption')
+    expect(planning.need.value).toBeNull()
+    await wrapper.get('#fe-consumption').setValue('12')
+    expect(value('Required reserve fuel')).toBe('9.0 kg')
+    expect(value('Reserve duration')).toBe('45 min')
+    expect(value('Required fuel')).toBe('29.0 kg')
+  })
+
+  it('never reads a fuel quantity as minutes when the kind changes', async () => {
+    const { wrapper, planning } = await direct()
+    await wrapper.get('#fe-reserve').setValue('10')
+    await wrapper.get('#fe-reserve-kind').setValue('time')
+    expect(planning.reserve.value).toBe('')
+    await wrapper.get('#fe-extra').setValue('5')
+    await wrapper.get('#fe-extra-kind').setValue('time')
+    expect(planning.extra.value).toBe('')
+  })
+
+  it('adds the extra to the need and leaves the arrival mass and takeoff mass unchanged', async () => {
+    const { store, wrapper, value, values } = await direct('20')
+    await wrapper.get('#fe-reserve').setValue('10')
+    const before = values()
+    const takeoff = store.lastResult!.takeoffCenterOfGravityPoint.mass
+    await wrapper.get('#fe-extra').setValue('4')
+    expect(value('Extra fuel')).toBe('4.0 kg')
+    expect(value('Required fuel')).toBe('34.0 kg')
+    expect(value('Remaining after required fuel')).toBe('6.0 kg')
+    expect(values()).toEqual(before)
+    expect(store.lastResult!.takeoffCenterOfGravityPoint.mass).toBe(takeoff)
+  })
+
+  it('withholds the need for an unusable extra instead of leaving it out', async () => {
+    const { wrapper, value, planning } = await direct()
+    await wrapper.get('#fe-reserve').setValue('5')
+    await wrapper.get('#fe-extra').setValue('abc')
+    expect(planning.need.value).toBeNull()
+    expect(value('Remaining after required fuel')).toBeUndefined()
+  })
+
+  it('counts the extra in a duration plan, as time at the planned consumption', async () => {
+    const { wrapper, value } = await direct()
+    await wrapper.get('#fe-method').setValue('duration')
+    await wrapper.get('#fe-consumption').setValue('10')
+    await wrapper.get('#fe-trip').setValue('120')
+    await wrapper.get('#fe-reserve').setValue('30')
+    await wrapper.get('#fe-extra-kind').setValue('time')
+    await wrapper.get('#fe-extra').setValue('60')
+    expect(value('Extra duration')).toBe('60 min')
+    expect(value('Required fuel')).toBe('35.0 kg')
+    expect(value('Remaining after required fuel')).toBe('5.0 kg')
+  })
+
+  it.each(['#fe-reserve', '#fe-extra'])('explains an ambiguous %s although the arrival estimate stands (REQ-FE-056)', async (field) => {
+    const { wrapper, planning, hasArrival } = await direct()
+    await wrapper.get('#fe-reserve').setValue('5')
+    await wrapper.get(field).setValue('1,500')
+    expect(hasArrival()).toBe(true)
+    expect(planning.need.value).toBeNull()
+    expect(wrapper.text()).toContain('ambiguous')
+  })
+
+  it('warns of a shortfall in the direct method too', async () => {
+    const { store, wrapper, value } = await direct()
+    const warned = () => store.notifications.some((n) => n.id === 'WARN-FE-001')
+    await wrapper.get('#fe-reserve').setValue('11')
+    expect(warned()).toBe(false)
+    await wrapper.get('#fe-extra').setValue('1')
+    expect(warned()).toBe(true)
+    expect(value('Fuel shortfall')).toBe('1.0 kg')
+  })
+})
+
 describe('fuel help fold', () => {
   it('renders one Fuel planning help with the suitability disclaimer', async () => {
     setActivePinia(createPinia())
@@ -788,8 +887,8 @@ describe('fuel help fold', () => {
     const wrapper = mount(FuelEnduranceCard)
     const help = () => wrapper.get('details.input-help')
     expect(help().get('summary').attributes('aria-label')).toBe('Kraftstoffplanung help')
-    expect(help().findAll('li')).toHaveLength(5)
-    expect(help().text()).toContain('Flugdauer, Verbrauch und Reserve werden nicht berechnet.')
+    expect(help().findAll('li')).toHaveLength(6)
+    expect(help().text()).toContain('ein vorgeschriebenes Minimum wird nicht vorgegeben.')
     await wrapper.get('#fe-method').setValue('duration')
     expect(help().findAll('li')).toHaveLength(6)
     expect(help().text()).toContain('Die Eignung für Betrieb oder Landung wird nicht beurteilt.')
@@ -812,8 +911,8 @@ describe('conservative fuel display rounding', () => {
     expect(rows['Total endurance']).toBe('342.8 min')
     expect(rows['Trip fuel']).toBe('1.6 kg')
     expect(rows['Required reserve fuel']).toContain('0.9 kg')
-    expect(rows['Trip + reserve fuel']).toBe('2.4 kg')
-    expect(rows['Remaining after trip + reserve']).toBe('37.6 kg')
+    expect(rows['Required fuel']).toBe('2.4 kg')
+    expect(rows['Remaining after required fuel']).toBe('37.6 kg')
     expect(value('Usable fuel')).toBe('40.0 kg')
   })
   it('shows a positive shortfall below 0.1 kg as <0.1 kg', async () => {

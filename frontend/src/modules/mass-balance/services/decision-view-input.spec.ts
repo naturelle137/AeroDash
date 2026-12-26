@@ -18,7 +18,7 @@ const applied = (operation: 'takeoff' | 'landing', partial = false, over: Record
   ...over,
 } as CorrectedOperationPresentation)
 const fuel = (over: Partial<FuelContext> = {}): FuelContext => ({
-  usableKg: 80, method: 'duration', requiredKg: 60, reserveMinutes: 30,
+  usableKg: 80, method: 'duration', requiredKg: 60, reserveMinutes: 30, reserve: 'ok', extra: 'none',
   entries: { directTrip: '', consumption: '20', trip: '60', reserve: '30' }, arrivalOk: true, arrivalCgReason: null, ...over,
 })
 const runway = (over: Partial<RunwayContext> = {}): RunwayContext => ({
@@ -90,8 +90,18 @@ describe('buildDecisionViewInput', () => {
     const missing = (entries: Partial<FuelContext['entries']>) => buildDecisionViewInput(context({ fuel: fuel({ requiredKg: null, entries: { ...fuel().entries, ...entries } }) })).fuel!.required
     expect(missing({ consumption: '' })).toMatchObject({ input: { label: 'average consumption', anchor: 'fe-consumption' } })
     expect(missing({ trip: ' ' })).toMatchObject({ input: { label: 'trip duration', anchor: 'fe-trip' } })
-    expect(missing({ reserve: '' })).toMatchObject({ input: { label: 'reserve duration', anchor: 'fe-reserve' } })
+    expect(missing({ reserve: '' })).toMatchObject({ input: { label: 'reserve', anchor: 'fe-reserve' } })
     expect(buildDecisionViewInput(context({ fuel: fuel({ requiredKg: null, method: '' }) })).fuel!.required).toMatchObject({ input: { anchor: 'fe-method' } })
+  })
+  it('asks a direct plan for its reserve, then for the consumption a time needs, then for a usable extra', () => {
+    const entries = { directTrip: '29', consumption: '', trip: '', reserve: '' }
+    const missing = (over: Partial<FuelContext>) => buildDecisionViewInput(context({ fuel: fuel({ method: 'direct', requiredKg: null, entries, reserve: 'none', ...over }) })).fuel!.required
+    expect(missing({})).toMatchObject({ input: { label: 'reserve', anchor: 'fe-reserve' } })
+    const timed = { entries: { ...entries, reserve: '45' }, reserve: 'needs-consumption' as const }
+    expect(missing(timed)).toMatchObject({ input: { label: 'average consumption', anchor: 'fe-consumption' } })
+    const entered = { entries: { ...entries, reserve: '12' }, reserve: 'ok' as const }
+    expect(missing({ ...entered, extra: 'needs-consumption' })).toMatchObject({ input: { label: 'average consumption' } })
+    expect(missing({ ...entered, extra: 'invalid' })).toMatchObject({ input: { label: 'extra fuel', anchor: 'fe-extra' } })
   })
   it('takes the four runway distances from the final corrected values', () => {
     const [block] = buildDecisionViewInput(context()).runways

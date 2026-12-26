@@ -71,6 +71,8 @@ When('the pilot loads {string} kg payload and {string} kg fuel and plans {string
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   await fuel.getByLabel('Planning method').selectOption('direct')
   await fuel.getByLabel('Trip Fuel (kg)').fill(trip)
+  // A zero reserve keeps the scenario's figures; without one the fuel answer is not complete.
+  await fuel.locator('#fe-reserve').fill('0')
 })
 
 Then('the estimated arrival mass is {string}', async ({ page }, mass: string) => {

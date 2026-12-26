@@ -893,11 +893,9 @@ const decisionBlocks = computed(() => {
     directTrip: fuelPlanning.directTripFuel.value, consumption: fuelPlanning.consumption.value,
     trip: fuelPlanning.trip.value, reserve: fuelPlanning.reserve.value,
   }
-  const plan = fuelPlanning.plan.value
   const arrival = fuelPlanning.arrival.value
   const fuelOk = fuelPlanning.fuel.value
-  const direct = fuelPlanning.directTripFuelKg.value
-  const reserveMinutes = Number.parseFloat(fuelPlanning.reserve.value.replace(',', '.'))
+  const need = fuelPlanning.need.value
   const alternateFuel = fuelPlanning.alternateFuel({ minutes: flightPlan.alternateMinutes, fuel: flightPlan.alternateFuel, unit: flightPlan.alternateFuelUnit })
   const declared = runwayStore.current?.record.runway
   const runwayLabel = presentation.runway.status === 'declared' ? presentation.runway.label : null
@@ -1025,10 +1023,14 @@ const decisionBlocks = computed(() => {
     fuel: {
       usableKg: fuelOk.ok ? fuelOk.usableFuelKg : null,
       method: fuelPlanning.method.value ?? '',
-      requiredKg: plan ? plan.requiredFuelKg : direct,
-      tripKg: plan ? plan.tripFuelKg : direct,
-      reserveKg: plan ? plan.reserveFuelKg : null,
-      reserveMinutes: plan && Number.isFinite(reserveMinutes) ? reserveMinutes : null,
+      requiredKg: need?.requiredKg ?? null,
+      tripKg: need?.tripKg ?? null,
+      reserveKg: need?.reserveKg ?? null,
+      reserveMinutes: need?.reserveMinutes ?? null,
+      extraKg: need?.extraKg ?? null,
+      extraMinutes: need?.extraMinutes ?? null,
+      reserve: fuelPlanning.reserveAddend.value.status,
+      extra: fuelPlanning.extraAddend.value.status,
       alternate: flightPlan.alternateRef
         ? { ...(alternateFuel ? { kg: alternateFuel.kg, minutes: alternateFuel.minutes } : { kg: null, minutes: null }), missingRunway: flightPlan.alternateMissing, entry: fuelPlanning.method.value === 'direct' ? flightPlan.alternateFuel : flightPlan.alternateMinutes }
         : null,
@@ -1064,10 +1066,10 @@ const answerBlocks = computed(() => {
   const blocks = store.aircraft && !pendingSelection.value ? decisionBlocks.value : []
   const answered = (block: (typeof blocks)[number]) => block.rows.some((row) => row.state !== 'missing')
   const started = (entered: boolean, list: typeof blocks) => (entered || list.some(answered) ? list : [])
-  const { directTripFuel, consumption, trip, reserve } = fuelPlanning
+  const { directTripFuel, consumption, trip, reserve, extra } = fuelPlanning
   return {
     load: started(store.stations.some((station) => station.weight > 0), blocks.filter((block) => block.id === 'load')),
-    fuel: started([directTripFuel, consumption, trip, reserve].some((field) => field.value.trim() !== ''), blocks.filter((block) => block.id === 'fuel')),
+    fuel: started([directTripFuel, consumption, trip, reserve, extra].some((field) => field.value.trim() !== ''), blocks.filter((block) => block.id === 'fuel')),
     runways: started(!!runwayStore.current, blocks.filter((block) => block.id !== 'load' && block.id !== 'fuel')),
   }
 })
@@ -1192,6 +1194,10 @@ const pilotEntries = computed(() => unverifiedEntries({
     consumptionUnit: FUEL_UNIT_LABELS[fuelPlanning.consumptionUnit.value],
     trip: fuelPlanning.trip.value,
     reserve: fuelPlanning.reserve.value,
+    reserveUnit: fuelPlanning.method.value === 'duration' || fuelPlanning.reserveKind.value === 'time' ? 'min' : FUEL_UNIT_LABELS[fuelPlanning.reserveUnit.value],
+    extra: fuelPlanning.extra.value,
+    extraUnit: fuelPlanning.extraKind.value === 'time' ? 'min' : FUEL_UNIT_LABELS[fuelPlanning.extraUnit.value],
+    needsConsumption: fuelPlanning.needsConsumption.value,
     distance: fuelPlanning.tripHelper.applied.value ? fuelPlanning.tripHelper.distance.value : '',
     distanceUnit: fuelPlanning.tripHelper.distanceUnit.value,
     speed: fuelPlanning.tripHelper.applied.value ? fuelPlanning.tripHelper.speed.value : '',
@@ -1609,12 +1615,15 @@ const printSource = computed(() => {
   const arrival = fuelPlanning.arrival.value
   const available = fuelPlanning.fuel.value
   const alternate = flightPlan.alternateRef ? fuelPlanning.alternateFuel({ minutes: flightPlan.alternateMinutes, fuel: flightPlan.alternateFuel, unit: flightPlan.alternateFuelUnit })?.kg ?? null : undefined
+  const reserveAdded = fuelPlanning.reserveAddend.value
+  const extraAdded = fuelPlanning.extraAddend.value
   const fuelDetail = fuelAppendix({
     unit: fuelPlanning.method.value === 'direct' ? fuelPlanning.directTripFuelUnit.value : fuelPlanning.consumptionUnit.value,
     density: density?.ok ? density.densityKgPerL : null, ...(density?.ok ? { fuelType: density.fuelType } : {}),
     onBoard: available.ok ? available.usableFuelKg : null,
-    consumption: fuelPlanning.method.value === 'duration' ? fuelPlanning.consumption.value : '',
-    trip: plan?.tripFuelKg ?? fuelPlanning.directTripFuelKg.value, reserve: plan?.reserveFuelKg ?? null,
+    consumption: fuelPlanning.needsConsumption.value ? fuelPlanning.consumption.value : '',
+    trip: plan?.tripFuelKg ?? fuelPlanning.directTripFuelKg.value, reserve: reserveAdded.status === 'ok' ? reserveAdded.kg : null,
+    ...(extraAdded.status === 'none' ? {} : { extra: extraAdded.status === 'ok' ? extraAdded.kg : null }),
     alternate, arrival: arrival?.ok ? arrival.remainingFuelKg : null,
     unusable: available.ok ? available.excludedUnusableKg : null, endurance: plan?.enduranceMinutes ?? null,
   })

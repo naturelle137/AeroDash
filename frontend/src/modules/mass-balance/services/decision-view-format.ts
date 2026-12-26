@@ -93,7 +93,7 @@ const ROW_LABELS: Readonly<Record<string, MessageKey>> = {
 
 const LIMIT_LABELS: Readonly<Record<string, MessageKey>> = {
   trip: 'mbp.decision.limit.trip', 'trip + reserve': 'mbp.decision.limit.tripReserve',
-  alternate: 'mbp.decision.limit.alternate', reserve: 'mbp.decision.limit.reserve', 'station limit': 'mbp.decision.limit.station',
+  alternate: 'mbp.decision.limit.alternate', reserve: 'mbp.decision.limit.reserve', extra: 'mbp.decision.limit.extra', 'station limit': 'mbp.decision.limit.station',
 }
 
 const MISSING_INPUTS: Readonly<Record<string, MessageKey>> = {
@@ -101,7 +101,7 @@ const MISSING_INPUTS: Readonly<Record<string, MessageKey>> = {
   'certification category': 'mbp.decision.in.category', loading: 'mbp.decision.in.loading', 'loading within limits': 'mbp.decision.in.withinLimits',
   'takeoff inside the envelope': 'mbp.decision.in.takeoffInside', 'fuel planning method': 'mbp.decision.in.fuelMethod',
   'trip fuel': 'mbp.decision.in.tripFuel', 'average consumption': 'mbp.decision.in.consumption',
-  'trip duration': 'mbp.decision.in.tripDuration', 'reserve duration': 'mbp.decision.in.reserveDuration',
+  'trip duration': 'mbp.decision.in.tripDuration', reserve: 'mbp.decision.in.reserve', 'extra fuel': 'mbp.decision.in.extraFuel',
   'saved runway': 'mbp.decision.in.savedRunway', 'destination aerodrome': 'mbp.decision.in.destination',
   'pressure altitude': 'mbp.decision.in.pressureAltitude', temperature: 'mbp.decision.in.temperature',
   'takeoff wind component': 'mbp.decision.in.takeoffWind', 'landing wind component': 'mbp.decision.in.landingWind',
@@ -275,6 +275,8 @@ function captionSegment(segment: string): string {
 export function captionLine(line: string): string {
   const reserve = /^Reserve: (\d+(?:\.\d+)?) min$/.exec(line)
   if (reserve) return translate('mbp.decision.reserve', { minutes: localizeNumberText(reserve[1]!) })
+  const extra = /^Extra: (\d+(?:\.\d+)?) min$/.exec(line)
+  if (extra) return translate('mbp.decision.extra', { minutes: localizeNumberText(extra[1]!) })
   const alternate = /^Time to alternate: (\d+(?:\.\d+)?) min$/.exec(line)
   if (alternate) return translate('mbp.decision.alternateTime', { minutes: localizeNumberText(alternate[1]!) })
   return line.split(' · ').map(captionSegment).join(' · ')

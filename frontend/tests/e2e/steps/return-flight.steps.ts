@@ -121,6 +121,10 @@ Then('the fuel answer reads {string} with no further typing', async ({ page }, t
   await expect(fuelBlock(page)).toContainText('spare')
 })
 
+Then('the fuel answer counts {string}', async ({ page }, parts: string) => {
+  await expect(fuelBlock(page)).toContainText(parts)
+})
+
 Then('the fuel answer reads {string} with no estimate mark', async ({ page }, text: string) => {
   await expect(fuelBlock(page)).toContainText(text)
   await expect(fuelBlock(page)).not.toContainText('ESTIMATED')
