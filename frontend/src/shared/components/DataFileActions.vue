@@ -11,12 +11,17 @@ import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
 import { keepRestoreNotice } from '@/stores/restore-journal'
 import { LocalizedError } from '@/shared/i18n/localized'
+import StorageStatus from '@/shared/components/StorageStatus.vue'
+import { handOverFile } from '@/shared/utils/hand-over-file'
+import { formatWhen } from '@/shared/i18n/date-text'
+import { keepLastCopy } from '@/stores/last-copy'
 
 // Loaded on use: every page that offers the two actions stays as light as before.
 const writer = () => import('@/stores/personal-data-export')
 const reader = () => import('@/stores/data-file')
 
-defineProps<{ disabled?: boolean }>()
+/** `status` adds the line about storage and the last copy. */
+defineProps<{ disabled?: boolean; status?: boolean }>()
 const emit = defineEmits<{ saved: [] }>()
 
 const { t } = useI18n()
@@ -24,6 +29,7 @@ const sessionStore = useSessionPersistenceStore()
 const draftStore = useFlightPrepDraftStore()
 
 const busy = ref(false)
+const revision = ref(0)
 const [error, sayError] = useWorded()
 const savedAt = ref<string | null>(null)
 const omissions = ref<string[]>([]) // English as written to the file; worded on display
@@ -58,16 +64,13 @@ async function save(): Promise<void> {
   busy.value = true
   try {
     flush()
+    // Taken before the file is written: a change in between counts as not yet copied.
+    const digest = await (await reader()).deviceDigest().catch(() => '')
     const copy = await (await writer()).exportPersonalData()
-    const url = URL.createObjectURL(new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `aerodash-data-${copy.exportedAt.replace(/[:.]/g, '-')}.json`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    // Deferred: some browsers drop the download when the URL is revoked in the same tick.
-    setTimeout(() => URL.revokeObjectURL(url), 0)
+    const name = `aerodash-data-${copy.exportedAt.replace(/[:.]/g, '-')}.json`
+    if (!(await handOverFile(name, JSON.stringify(copy, null, 2)))) return
+    keepLastCopy({ at: copy.exportedAt, digest, complete: copy.complete })
+    revision.value += 1
     savedAt.value = copy.exportedAt
     omissions.value = copy.omissions
     emit('saved')
@@ -147,19 +150,21 @@ const label = (item: RestoreItem) => t(`data.item.${item.kind}`, { name: item.na
       <h2 class="data-file__title">{{ t('data.title') }}</h2>
       <InfoPopover term="fleetBackupRestore" />
     </div>
+    <StorageStatus v-if="status" :revision="revision" />
     <div class="data-file__actions">
       <button type="button" class="data-file__btn data-file__btn--primary" data-testid="export-all-btn" :disabled="busy || disabled" @click="save">{{ t('data.save') }}</button>
       <button type="button" class="data-file__btn" data-testid="data-restore-btn" :disabled="busy || disabled" @click="fileInput?.click()">{{ t('data.restore') }}</button>
-      <input ref="fileInput" type="file" accept=".json" hidden data-testid="data-restore-file" :aria-label="t('data.fileLabel')" @change="onFile" />
+      <input ref="fileInput" type="file" accept=".json,.txt" hidden data-testid="data-restore-file" :aria-label="t('data.fileLabel')" @change="onFile" />
     </div>
     <p class="data-file__note">{{ t('data.personal') }}</p>
     <p v-if="error" class="data-file__error" role="alert" data-testid="data-error">{{ error }}</p>
-    <p v-if="savedAt" role="status" data-testid="data-saved">{{ t('pg.priv.exportNotice', { at: savedAt }) }}</p>
+    <p v-if="savedAt" role="status" data-testid="data-saved">{{ t('pg.priv.exportNotice', { at: formatWhen(savedAt) }) }}</p>
     <p v-if="omissions.length" role="alert" data-testid="data-omitted">{{ t('pg.priv.exportOmitted', { details: omissions.map(coreMessageText).join('; ') }) }}</p>
     <p v-if="unchanged" role="status">{{ t('data.nothing') }}</p>
 
     <div v-if="plan" class="data-file__preview" data-testid="data-preview">
       <h3>{{ t('data.review') }}</h3>
+      <p v-if="incoming?.omissions.length" class="data-file__misfit" data-testid="data-left-out">{{ t('data.leftOut', { details: incoming.omissions.map(coreMessageText).join('; ') }) }}</p>
       <ul>
         <li v-for="item in plan.items" :key="item.key" :data-testid="`data-item-${item.kind}`">
           <template v-if="item.orphan">{{ t('data.orphan') }}</template>
@@ -172,6 +177,8 @@ const label = (item: RestoreItem) => t(`data.item.${item.kind}`, { name: item.na
               <label><input type="radio" :name="item.key" :checked="choices[item.key] === 'file'" :disabled="busy" @change="choose(item.key, 'file')" />{{ t('data.useFile') }}</label>
             </fieldset>
             <span v-if="item.misfit" class="data-file__misfit">{{ t('data.misfit') }}</span>
+            <span v-if="item.returnDropped" class="data-file__misfit">{{ t('data.returnDropped') }}</span>
+            <span v-if="item.loadsDropped" class="data-file__misfit">{{ t('data.loadsDropped') }}</span>
           </template>
         </li>
       </ul>

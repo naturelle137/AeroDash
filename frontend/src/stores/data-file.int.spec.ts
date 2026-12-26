@@ -11,7 +11,7 @@ import { groupRunwayRecords, recoverAerodromes, serializeAerodromes, aerodromeRe
 import { emptyFlightPlan } from '@/modules/flight-plan/services/flight-plan.repository'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { dataDigest, exportPersonalData } from './personal-data-export'
-import { applyRestore, parseDataFile, planRestore, type Choices } from './data-file'
+import { applyRestore, deviceDigest, parseDataFile, planRestore, type Choices } from './data-file'
 import { RESTORE_DB_NAME, recoverInterruptedRestore, restoreNotice, writeAllOrNothing } from './restore-journal'
 
 const LIBRARY = 'aerodash.performance.recent-airports.v1'
@@ -282,5 +282,63 @@ describe('one file saves and restores everything', () => {
     expect(stored(SLOT).session.aircraftId).toBe(verified.id)
     expect(stored(STASH)).toBeNull()
     expect(loadRestoredSignoffs()).toEqual({})
+  })
+})
+
+describe('change since the last copy', () => {
+  it('ignores save times, the selection and untouched loads, and sees every real change', async () => {
+    await deviceA()
+    const before = await deviceDigest()
+    localStorage.setItem(SESSION, JSON.stringify({ ...session(82), savedAt: '2026-04-01T00:00:00Z' }))
+    localStorage.setItem(DRAFT, JSON.stringify({ version: 1, drafts: { [ID]: { ...draft('60'), savedAt: '2026-04-01T00:00:00Z' } } }))
+    localStorage.setItem(STASH, JSON.stringify({ [LOCAL_ID]: { ...session(0, LOCAL_ID), stations: [{ index: 0, weight: 0, touched: false, verified: false }] } }))
+    expect(await deviceDigest()).toBe(before)
+
+    const changes: (() => unknown)[] = [
+      () => localStorage.setItem(SESSION, JSON.stringify(session(83))),
+      () => localStorage.setItem(DRAFT, JSON.stringify({ version: 1, drafts: { [ID]: draft('61') } })),
+      () => localStorage.setItem(PLAN, JSON.stringify({ ...plan(), alternateMinutes: '25' })),
+      () => localStorage.setItem(LIBRARY, serializeAerodromes(groupRunwayRecords([runway('EDAA', '09', 950)]))),
+      () => fleetRepository.update(aircraft({ model: 'Other' })),
+    ]
+    let last = before
+    for (const change of changes) {
+      await change()
+      const next = await deviceDigest()
+      expect(next).not.toBe(last)
+      last = next
+    }
+  })
+})
+
+describe('the preview names what the restore drops', () => {
+  const stations = [{ ...aircraft().loadPoints[0]!, name: 'Other seat' }]
+
+  it('a return flight that no longer fits a kept aircraft, and loads of a replaced one', async () => {
+    await deviceA()
+    const file = await save()
+    await fleetRepository.update(aircraft({ loadPoints: stations }))
+    localStorage.removeItem(RUNWAY)
+    localStorage.removeItem(SLOT)
+    const incoming = await parseDataFile(file)
+    const item = async (choices: Choices, kind: string) => (await planRestore(incoming, choices)).items.find((entry) => entry.kind === kind)!
+    expect((await item({ 'flight:current': 'file' }, 'flight')).returnDropped).toBe(true)
+    expect((await item({}, 'flight')).returnDropped).toBeUndefined()
+    // The file's aircraft fits the return flight again.
+    expect((await item({ 'flight:current': 'file', [`aircraft:${ID}`]: 'file' }, 'flight')).returnDropped).toBeUndefined()
+
+    localStorage.removeItem(DRAFT)
+    localStorage.setItem(SESSION, JSON.stringify(session(90)))
+    // Without the file's preparation for this aircraft, replacing it removes the loads here.
+    const bare = await parseDataFile(await altered(file, (body) => { body.sessions = []; body.drafts = [] }))
+    const replaced = await planRestore(bare, { [`aircraft:${ID}`]: 'file' })
+    expect(replaced.items.find((entry) => entry.kind === 'aircraft')!.loadsDropped).toBe(true)
+    expect((await planRestore(bare)).items.find((entry) => entry.kind === 'aircraft')!.loadsDropped).toBeUndefined()
+  })
+
+  it('the parts the file lists as left out', async () => {
+    await deviceA()
+    const file = await altered(await save(), (body) => { body.omissions = ['Unreadable aircraft profile'] })
+    expect((await parseDataFile(file)).omissions).toEqual(['Unreadable aircraft profile'])
   })
 })

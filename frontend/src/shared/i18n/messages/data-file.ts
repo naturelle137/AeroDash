@@ -2,6 +2,16 @@ import { defineMessages } from '../define-messages'
 
 export const dataFile = defineMessages({
   en: {
+    'data.storage.kept': 'Storage kept',
+    'data.storage.notKept': 'Storage not guaranteed',
+    'data.copy.at': 'Last copy: {at}',
+    'data.copy.incomplete': 'Last copy: {at} (incomplete)',
+    'data.copy.never': 'Last copy: never',
+    'data.copy.changed': 'Changed since then',
+    'data.thisDevice': 'Saves and restores the data on this device, not the organization fleet.',
+    'data.returnDropped': 'The return flight does not fit the kept aircraft and is removed.',
+    'data.loadsDropped': 'The loads entered here do not fit the file\'s load stations and are removed.',
+    'data.leftOut': 'Missing in this file: {details}',
     'data.title': 'Your data',
     'data.save': 'Save all my data',
     'data.restore': 'Restore or add data',
@@ -40,6 +50,16 @@ export const dataFile = defineMessages({
     'data.err.noCrypto': 'This browser cannot check the file: open the app over HTTPS.',
   },
   de: {
+    'data.storage.kept': 'Speicher bleibt erhalten',
+    'data.storage.notKept': 'Speicher nicht garantiert',
+    'data.copy.at': 'Letzte Kopie: {at}',
+    'data.copy.incomplete': 'Letzte Kopie: {at} (unvollständig)',
+    'data.copy.never': 'Letzte Kopie: nie',
+    'data.copy.changed': 'Seither geändert',
+    'data.thisDevice': 'Sichert und lädt die Daten dieses Geräts, nicht die Flotte der Organisation.',
+    'data.returnDropped': 'Der Rückflug passt nicht zum behaltenen Flugzeug und wird entfernt.',
+    'data.loadsDropped': 'Die hier eingegebenen Beladungen passen nicht zu den Stationen aus der Datei und werden entfernt.',
+    'data.leftOut': 'Fehlt in dieser Datei: {details}',
     'data.title': 'Ihre Daten',
     'data.save': 'Alle meine Daten speichern',
     'data.restore': 'Daten wiederherstellen oder ergänzen',

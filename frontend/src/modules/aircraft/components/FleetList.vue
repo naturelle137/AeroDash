@@ -289,6 +289,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { formatWhen } from '@/shared/i18n/date-text'
 import { loadRestoredSignoffs } from '../services/restored-signoff'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import {
@@ -339,10 +340,10 @@ function provenanceLine(profile: AircraftProfile): string | null {
     return t('fleet.list.prov.sourceChanged')
   }
   if (f.state === 'expired-aged' && f.provenance) {
-    return t('fleet.list.prov.aged', { date: f.provenance.verifiedOn, by: f.provenance.verifiedBy })
+    return t('fleet.list.prov.aged', { date: formatWhen(f.provenance.verifiedOn), by: f.provenance.verifiedBy })
   }
   if (f.state === 'fresh' && f.provenance) {
-    return t('fleet.list.prov.fresh', { by: f.provenance.verifiedBy, date: f.provenance.verifiedOn, rev: f.provenance.pohRevision })
+    return t('fleet.list.prov.fresh', { by: f.provenance.verifiedBy, date: formatWhen(f.provenance.verifiedOn), rev: f.provenance.pohRevision })
   }
   if (f.state === 'verified-unattributed') {
     return t('fleet.list.prov.unattributed')

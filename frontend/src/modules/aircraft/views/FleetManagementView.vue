@@ -34,9 +34,9 @@
       <FleetList />
     </section>
 
-    <!-- Restoring writes to the local fleet only. -->
-    <section v-if="!workspaces.orgActive" class="fleet-section">
-      <DataFileActions />
+    <section class="fleet-section">
+      <p v-if="workspaces.orgActive" class="data-scope">{{ t('data.thisDevice') }}</p>
+      <DataFileActions status />
     </section>
 
     <ShareCodePanel v-if="auth.enabled && !workspaces.orgActive" />
@@ -231,6 +231,7 @@ h2 {
   color: var(--color-text, #212121);
 }
 
+.data-scope { margin: 0 0 0.75rem; }
 .fleet-help-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .fleet-help-heading h2 { margin: 0; }
 [aria-labelledby="performance-import-help"] { overflow-wrap: anywhere; }

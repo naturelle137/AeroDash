@@ -15,6 +15,7 @@ import { usePerformanceStep } from '../composables/performance-step'
 import { massSourceFromText } from '../services/poh-inspection'
 import { numericInputCode } from '@/core/logic/input-validation-code'
 import { useI18n } from '@/shared/i18n/translate'
+import { formatWhen } from '@/shared/i18n/date-text'
 
 const { t } = useI18n()
 const fleet = useFleetStore()
@@ -70,7 +71,7 @@ onMounted(() => fleet.loadAll())
       <div v-if="profile" class="source-info">
         <p>{{ profile.manufacturer }} {{ profile.model }} · {{ profile.registration }} · {{ statusText(profile.status) }}</p>
         <p>{{ t('perf.view.snapshotId') }} <code>{{ profile.id }}</code> · {{ t('perf.view.schemaVersion', { version: profile.schemaVersion }) }}</p>
-        <p v-if="profile.verification">{{ t('perf.view.userReview', { by: profile.verification.verifiedBy, on: profile.verification.verifiedOn, revision: profile.verification.pohRevision }) }}</p>
+        <p v-if="profile.verification">{{ t('perf.view.userReview', { by: profile.verification.verifiedBy, on: formatWhen(profile.verification.verifiedOn), revision: profile.verification.pohRevision }) }}</p>
         <p v-else>{{ t('perf.view.noSignoff') }}</p>
         <p>{{ t('perf.view.verifiedNote') }}</p>
       </div>

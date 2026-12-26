@@ -25,13 +25,14 @@ import {
   weighingSelectionReason,
 } from '@/core/logic/weighing-report-selection'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 import { AircraftProfileSchema, StoredAircraftProfileSchema } from '@/core/adapters/aircraft.schema'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { fleetRepository, type MigrationDiagnostic } from '../services/fleet.repository'
 import { validateIcaoRegistration, hasDuplicateRegistration } from '../services/profile.validator'
 import { useActiveAircraftStore } from './active-aircraft.store'
+import { requestPersistenceOnce } from '@/shared/composables/useStorageState'
 import { LocalizedError, errorText } from '@/shared/i18n/localized'
 
 
@@ -109,6 +110,8 @@ export const useFleetStore = defineStore('fleet', () => {
   // ─── State ────────────────────────────────────────────────────────────────
 
   const profiles = ref<AircraftProfile[]>([])
+  // Once an aircraft is saved there is something to lose, however it got here.
+  watch(() => profiles.value.length > 0, (saved) => { if (saved) void requestPersistenceOnce() }, { immediate: true })
   /**
    * Count of stored rows the last `loadAll()` could **not** read (future
    * `schemaVersion` / corrupt). These rows still occupy IndexedDB and are
