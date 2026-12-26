@@ -1116,7 +1116,7 @@ const stepRunwayBlocks = computed(() => {
 
 /** A pair withheld for a correction the aircraft profile lacks is no open input of this flight. */
 const lacksProfileCorrection = (block: DisplayBlock, row: DisplayRow): boolean => {
-  if (row.state !== 'missing' || !/correction.*\(aircraft profile\)$/.test(row.input.label)) return false
+  if (row.state !== 'missing' || !row.input.profileCorrection) return false
   // An obstacle row waiting for the takeoff distance names the same correction.
   return ['tor', 'tod', 'ld', 'lr'].includes(row.id)
     || block.rows.some((other) => other.id === 'tod' && other.state === 'missing' && other.input.label === row.input.label)

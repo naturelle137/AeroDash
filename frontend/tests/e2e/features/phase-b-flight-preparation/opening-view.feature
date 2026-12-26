@@ -341,15 +341,43 @@ Feature: Flight Prep opens on the answers once the flight is complete
     And the pilot enters takeoff headwind "0" kt and slope "1" %
     And the pilot enters landing headwind "0" kt and slope "0" %
     And the pilot loads "80" kg payload and "40" kg fuel and plans "5" kg trip fuel
+    And the pilot views Flight Preparation <width> pixels wide
+    And the pilot uses Flight Prep in "<language>"
     And the pilot reloads Flight Prep
-    Then the decision view reads the takeoff roll as "ground roll (aircraft profile)"
+    Then the decision view reads the takeoff roll as "<roll>"
     And the load and fuel answers and the tightest pair of each leg are in the first viewport
-    And the opening view evidence is captured as "uphill-roll-<width>"
+    And the opening view evidence is captured as "uphill-roll-<code>-<width>"
 
     Examples:
-      | width | height |
-      | 1440  | 1000   |
-      | 390   | 844    |
+      | width | height | language | code | roll                           |
+      | 1440  | 1000   | English  | en   | ground roll (aircraft profile) |
+      | 390   | 844    | English  | en   | ground roll (aircraft profile) |
+      | 1440  | 1000   | Deutsch  | de   | Rollstrecke (Flugzeugprofil)   |
+      | 390   | 844    | Deutsch  | de   | Rollstrecke (Flugzeugprofil)   |
+
+  @e2e @REQ-UI-098 @local-flight
+  Scenario Outline: A landing roll withheld for a correction the profile lacks does not keep the flight from its answers
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-EBPN" with a payload station, a fuel tank and a "tailwind on the total distance" correction
+    And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot states a TODA of "2100" m for that runway
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
+    And the pilot enters landing headwind "-3" kt and slope "0" %
+    And the pilot loads "80" kg payload and "40" kg fuel and plans "5" kg trip fuel
+    And the pilot views Flight Preparation <width> pixels wide
+    And the pilot uses Flight Prep in "<language>"
+    And the pilot reloads Flight Prep
+    Then the decision view reads the landing roll as missing "<roll>"
+    And the load and fuel answers and the tightest pair of each leg are in the first viewport
+    And the opening view evidence is captured as "landing-roll-<code>-<width>"
+
+    Examples:
+      | width | height | language | code | roll                           |
+      | 1440  | 1000   | English  | en   | ground roll (aircraft profile) |
+      | 390   | 844    | Deutsch  | de   | Rollstrecke (Flugzeugprofil)   |
 
   @e2e @REQ-UI-098
   Scenario Outline: A cross-country flight with an alternate and a landing mass above its maximum reloads onto its answers

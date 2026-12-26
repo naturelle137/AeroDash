@@ -17,9 +17,12 @@ const AIRCRAFT = 'prep-card-aircraft'
 
 const input = (label: string, anchor: string): MissingInput => ({ label, anchor })
 /** The aircraft editor's POH corrections, where a correction the profile lacks is entered. */
-const pohCorrectionsLink = (label: string, profileId: string | null | undefined): MissingInput => profileId
-  ? { label: `${label} (aircraft profile)`, anchor: 'fleet', to: `/fleet/${profileId}/edit?section=poh-corrections` }
-  : input(`${label} (aircraft profile)`, AIRCRAFT)
+const pohCorrectionsLink = (label: string, profileId: string | null | undefined): MissingInput => ({
+  ...(profileId
+    ? { label: `${label} (aircraft profile)`, anchor: 'fleet', to: `/fleet/${profileId}/edit?section=poh-corrections` }
+    : input(`${label} (aircraft profile)`, AIRCRAFT)),
+  profileCorrection: true,
+})
 const gone = (label: string, anchor: string) => ({ status: 'missing' as const, input: input(label, anchor) })
 
 export interface FuelContext {

@@ -18,6 +18,8 @@ export interface MissingInput {
   readonly to?: string
   /** A saved runway other than the current one (such as the destination's) that holds the input; it is opened for editing first. */
   readonly runway?: ManualRunwayRecord
+  /** Set when the input is a correction the aircraft profile lacks, so nothing about this flight is left to enter. */
+  readonly profileCorrection?: true
 }
 
 /** An answer that is either available or missing for exactly one named input. */
