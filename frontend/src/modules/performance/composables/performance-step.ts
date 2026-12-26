@@ -129,7 +129,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (!record) return null
     const store = flightPlan.weatherOf('destination')
     return resolveDestinationLeg(record, {
-      qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference,
+      qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference, otherWinds: store.otherWinds,
     })
   })
   /** The planned alternate with its own saved runway, QNH, temperature and wind; null without one. */
@@ -139,7 +139,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (!record) return null
     const store = flightPlan.weatherOf('alternate')
     return resolveDestinationLeg(record, {
-      qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference,
+      qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference, otherWinds: store.otherWinds,
     }, 'alternate')
   })
   /** Set when the flight is not local but no destination is chosen: landing must not silently use the departure. */
@@ -156,7 +156,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     const fallback = entered.source === 'none' && metar && saved?.icao === metar.station ? metar : null
     const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: input.gustSpeed?.trim() || fallback.wind.gust || '' } : entered.value
     const retrieved = !!fallback || (entered.source === 'weather' && !!weather.windFieldSource('windDirection'))
-    return correctionWindComponents({ ...wind, runwayHeading: input.runwayHeading.trim() || (saved?.heading === undefined ? '' : String(saved.heading)), ...(saved ? runwayWindReferences(saved) : {}), ...(input.runwayHeading.trim() ? { runwayReference: 'not-stated' as const } : {}), windReference: retrieved ? 'true' : weather.windReference })
+    return correctionWindComponents({ ...wind, runwayHeading: input.runwayHeading.trim() || (saved?.heading === undefined ? '' : String(saved.heading)), ...(saved ? runwayWindReferences(saved) : {}), ...(input.runwayHeading.trim() ? { runwayReference: 'not-stated' as const } : {}), windReference: retrieved ? 'true' : weather.windReference, ...(entered.source === 'weather' ? { otherWinds: weather.otherWinds } : {}) })
   })
   const legWind = (operation: Operation) => operation === 'landing' && destinationLeg.value ? destinationLeg.value.wind : derivedWind.value
   const effectiveHeadwind = (operation: Operation) => {
@@ -434,7 +434,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   const otherLegs = (role: 'destination' | 'alternate') => {
     if (!flightPlan || runway.storageError) return []
     const store = flightPlan.weatherOf(role)
-    const weatherOfLeg = { qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference }
+    const weatherOfLeg = { qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference, otherWinds: store.otherWinds }
     return (role === 'destination' ? flightPlan.destinationOthers : flightPlan.alternateOthers).map(record => resolveDestinationLeg(record, weatherOfLeg, role))
   }
   /** The destination's other runway directions; the selected one is the Performance step's own landing. */

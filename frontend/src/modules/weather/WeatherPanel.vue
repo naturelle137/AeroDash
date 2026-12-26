@@ -163,7 +163,8 @@ function useReport(): void {
     if (field === 'wind' && wind && reading) {
       if (planned.value! <= Date.now()) continue
       const group = wind.group === 'base' ? '' : `, group ${wind.group}`
-      emit('apply', 'wind', { wind: wind.value! }, `TAF ${reading.station} via wxdecoder.com, issued ${reading.issued}, valid ${reading.from} to ${reading.to}, forecast for ${new Date(planned.value!).toISOString()}${group}`)
+      const applicable = forecast.value?.status === 'ok' && forecast.value.winds.length > 1 ? `; applicable winds ${forecast.value.winds.map((item) => item.raw).join(' ')}` : ''
+      emit('apply', 'wind', { wind: wind.value! }, `TAF ${reading.station} via wxdecoder.com, issued ${reading.issued}, valid ${reading.from} to ${reading.to}, forecast for ${new Date(planned.value!).toISOString()}${group}${applicable}`)
     } else if (fresh) emit('apply', field, values.value, `METAR ${fresh.station} via wxdecoder.com, observed ${fresh.time}`)
   }
 }
@@ -392,6 +393,7 @@ async function check(): Promise<void> {
       </div>
       <p v-if="unusable" class="typed">{{ t('wx.panel.tafUnusable', { wind: windEntry(unusable) }) }}</p>
       <p v-if="otherWinds.length">{{ t('wx.panel.alsoForecast', { winds: otherWinds.join('; ') }) }}</p>
+      <p v-if="taken && otherWinds.length" class="typed">{{ t('wx.panel.leastFavourable') }}</p>
       <p v-if="noForecast" class="typed">{{ noForecast }}</p>
       <p v-if="offPlanObservation" class="typed">{{ t('wx.panel.observedNotPlanned', { fields: fieldList(observedFields), time: formatWhen(new Date(planned!).toISOString()) }) }}</p>
       <template v-if="report && !report.stale">

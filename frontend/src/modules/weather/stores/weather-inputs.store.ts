@@ -3,9 +3,10 @@ import type { TemperatureUnit } from '@/core/domain/units'
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
 import { convertQnhText } from '@/core/logic/pressure-altitude'
-import { convertWindSpeedText, type WindReference } from '@/core/logic/wind-components'
+import { convertWindSpeedText, type OtherWind, type WindReference } from '@/core/logic/wind-components'
 import type { MetarValues } from '../metar-values'
-import { retrievedStation } from '../source-patterns'
+import { forecastWind } from '../taf-forecast'
+import { retrievedStation, TAF_SOURCE } from '../source-patterns'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 
 export type WeatherField = Exclude<keyof MetarValues, 'temperatureUnit'>
@@ -149,10 +150,16 @@ function defineWeatherInputsStore(id: string) {
       return note && note.value === fieldValue(field) ? note.source : null
     }
 
+    /** Every forecast wind behind a TAF wind still in the fields; the runway calculation takes the least favourable. */
+    const otherWinds = computed<OtherWind[]>(() => {
+      const winds = TAF_SOURCE.exec(sourceOf('wind') ?? '')?.groups?.winds
+      return (winds?.split(' ') ?? []).flatMap((raw) => forecastWind(raw) ?? [])
+    })
+
     /** METAR, TAF and model wind directions are true; a typed one has the reference the pilot chose. */
     const effectiveWindReference = computed<WindReference>(() => windFieldSource('windDirection') !== null ? 'true' : windReference.value)
 
-    return { temperature, temperatureUnit, setTemperatureUnit, wind, windReference, effectiveWindReference, qnh, sources, verified, currentMetar, currentMetarWind, metarReport, tafReport, copyRetrieved, clear, removed, dropForeignValues, sourceOf, windFieldSource, setWindUnit, setQnhUnit }
+    return { temperature, temperatureUnit, setTemperatureUnit, wind, windReference, effectiveWindReference, otherWinds, qnh, sources, verified, currentMetar, currentMetarWind, metarReport, tafReport, copyRetrieved, clear, removed, dropForeignValues, sourceOf, windFieldSource, setWindUnit, setQnhUnit }
   })
 }
 

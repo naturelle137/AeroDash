@@ -6,13 +6,17 @@ import { saveRunwayInputs } from '../runway-save'
 const SHOTS = process.env.PLANNED_WEATHER_SHOTS
 const AERODROMES = [['EDXA', '26'], ['EDXB', '05'], ['EDXC', '12'], ['EDXD', '30']] as const
 
-async function saveRunway(page: Page, icao: string, designator: string) {
+async function saveRunway(page: Page, icao: string, designator: string, trueHeading?: string) {
   const fold = page.locator('details.runway-fold')
   if (!(await fold.evaluate((details: HTMLDetailsElement) => details.open))) await fold.locator('> summary').click()
   const runway = page.locator('form[aria-labelledby="manual-runway-heading"]')
   await runway.locator('details').evaluateAll((all) => all.forEach((details) => { (details as HTMLDetailsElement).open = true }))
   await runway.locator('#manual-runway-icao').fill(icao)
   await runway.locator('#manual-runway-designator').fill(designator)
+  if (trueHeading) {
+    await runway.locator('#manual-runway-bearing').fill(trueHeading)
+    await runway.locator('#manual-runway-bearing-reference').selectOption('true')
+  }
   await runway.locator('#manual-runway-tora').fill('800')
   await runway.locator('#manual-runway-lda').fill('700')
   await runway.locator('#manual-runway-elevation').fill('100')
@@ -49,7 +53,7 @@ for (const lang of ['en', 'de'] as const) {
     await page.route('https://wxdecoder.com/api/wx/*', (route) => route.fulfill({ json: REPORTS[route.request().url().split('/').pop()!], headers: { 'access-control-allow-origin': '*' } }))
     await page.goto('/mass-balance')
     await page.getByTestId('disclaimer-gate-accept').click()
-    for (const [icao, designator] of AERODROMES) await saveRunway(page, icao, designator)
+    for (const [icao, designator] of AERODROMES) await saveRunway(page, icao, designator, icao === 'EDXA' ? '260' : undefined)
     await page.locator('#flight-departure').selectOption({ label: 'EDXA runway 26' })
     await page.locator('#flight-destination').selectOption({ label: 'EDXB runway 05' })
     const alternate = page.locator('#flight-alternate')
@@ -81,12 +85,16 @@ for (const lang of ['en', 'de'] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     const width = page.viewportSize()!.width
     const shot = async (name: string) => { if (SHOTS) await card(page).screenshot({ path: `${SHOTS}/${lang}-${width}-${name}.png`, animations: 'disabled' }) }
+    await expect(proposals.nth(0)).toContainText(msg(lang, 'wx.panel.leastFavourable'))
     await shot('proposed')
 
     for (let index = 0; index < 3; index++) await uses.nth(index).click()
     expect(await values(page, 'weather')).toEqual(['270', '15', '28', '12', '1013'])
     expect(await values(page, 'weather-destination')).toEqual(['170', '4', '', '12', '1013'])
     await expect(card(page)).toContainText(msg(lang, 'wx.mark.notPlanned'))
+    // The stronger wind is in the fields; runway 260° is calculated with the weaker headwind and the larger crosswind.
+    const components = msg(lang, 'fpx.sum.windComponents').replace('{headwind}', lang === 'de' ? '3,2' : '3.2').replace('{crosswind}', lang === 'de' ? '4,9' : '4.9')
+    await expect(page.locator('main')).toContainText(components)
 
     // Sources and marks of every aerodrome survive a reload; the report itself is not stored.
     await page.waitForTimeout(800)

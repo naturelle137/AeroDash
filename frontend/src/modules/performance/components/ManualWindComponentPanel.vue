@@ -20,7 +20,7 @@ import { resolveWind } from '@/core/logic/weather-inputs'
 import { numericInputCode, type InputValidationCode } from '@/core/logic/input-validation-code'
 import { useValidationNotification, type RejectedField } from '@/shared/composables/useValidationNotification'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
-import { computeWindComponents, correctionWindComponents, convertWindSpeedText, runwayWindReferences, windComponentsInUnit, WIND_SPEED_UNITS, type WindReference, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
+import { computeWindComponents, correctionWindComponents, gustWindInput, convertWindSpeedText, runwayWindReferences, windComponentsInUnit, WIND_SPEED_UNITS, type WindReference, type WindComponentField, type WindComponentInput } from '@/core/logic/wind-components'
 
 const { t, n } = useI18n()
 const units = useLoadedUnitPreferences()
@@ -57,6 +57,7 @@ const effective = computed<WindComponentInput>(() => ({
   windReference: windReference.value,
   variation: stored.value.variation,
   variationDirection: stored.value.variationDirection,
+  ...(wind.value.source === 'weather' && weather.otherWinds.length ? { otherWinds: weather.otherWinds } : {}),
 }))
 // Needed unless both references are stated and equal.
 const needsVariation = computed(() => runwayReference.value === 'not-stated' || windReference.value === 'not-stated' || runwayReference.value !== windReference.value)
@@ -113,7 +114,7 @@ onScopeDispose(() => shared.clear('wind'))
 watch(() => runwayStore.current?.record.runway && [runwayStore.current.record.runway.aerodrome, runwayStore.current.record.runway.designator, runwayStore.current.record.runway.heading], () => { input.value.runwayHeading = '' }, { flush: 'sync' })
 watch(() => [input.value.windDirection, input.value.windSpeed, input.value.unit], () => { input.value.gustSpeed = '' }, { flush: 'sync' })
 watch([() => wind.value.source, () => wind.value.value.windDirection, () => wind.value.value.windSpeed, () => wind.value.value.unit], () => { input.value.gustSpeed = '' }, { flush: 'sync' })
-const gustResult = computed(() => effective.value.gustSpeed?.trim() ? computeWindComponents({ ...effective.value, windSpeed: effective.value.gustSpeed ?? '' }) : null)
+const gustResult = computed(() => { const gust = gustWindInput(effective.value); return gust ? computeWindComponents(gust) : null })
 // Computed, so results recompute or clear synchronously with every edit.
 const result = computed(() => computeWindComponents(effective.value))
 // Reported from the comparison inputs themselves: input errors can be suppressed or never raised.
@@ -231,6 +232,7 @@ const abs = (value: number) => localiseDecimal(Math.abs(value).toFixed(1))
         <p v-else-if="conservative.status === 'valid'">{{ t('perf.wind.conservative', { kind: conservative.headwind >= 0 ? t('perf.wind.headwindLower') : t('perf.wind.tailwindWord'), head: plain(Math.abs(conservative.headwind)), cross: plain(conservative.crosswind) }) }}</p>
       </template>
       <template v-else-if="result.status === 'valid'">
+        <p v-if="effective.otherWinds?.length">{{ t('wx.panel.leastFavourable') }}</p>
         <p v-if="Number(effective.windSpeed.replace(',', '.')) === 0">{{ t('perf.wind.calm', { unit: result.unit }) }}</p>
         <InfoPopover v-if="shown && !folded" term="windComponentResult" />
         <dl v-if="shown">

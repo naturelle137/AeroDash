@@ -1585,7 +1585,7 @@ const printSource = computed(() => {
   // A pilot-typed gust always wins; otherwise a gust is retrieved exactly when its wind is.
   const gustSource: 'pilot' | 'retrieved' = !windInput.value.gustSpeed?.trim() && (fallback !== null || (entered.source === 'weather' && !!weatherInputs.windFieldSource('gustSpeed'))) ? 'retrieved' : 'pilot'
   const input: WindComponentInput = { ...wind, runwayHeading: windInput.value.runwayHeading.trim() || (runway?.heading === undefined ? '' : String(runway.heading)),
-    ...runwayWindReferences(runway ?? {}), runwayReference: windInput.value.runwayHeading.trim() ? 'not-stated' : runwayWindReferences(runway ?? {}).runwayReference, windReference }
+    ...runwayWindReferences(runway ?? {}), runwayReference: windInput.value.runwayHeading.trim() ? 'not-stated' : runwayWindReferences(runway ?? {}).runwayReference, windReference, ...(entered.source === 'weather' ? { otherWinds: weatherInputs.otherWinds } : {}) }
   const correction = correctionWindComponents(input)
   const windResult = correction.status === 'missing-variation' || (correction.status === 'valid' && correction.bounded)
     ? { status: 'invalid' as const, errors: { variation: 'Wind reference is uncertain; check magnetic variation.' } }

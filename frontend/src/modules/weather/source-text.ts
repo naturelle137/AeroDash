@@ -12,7 +12,8 @@ type Groups = Record<string, string>
 const HEADS: readonly (readonly [RegExp, (groups: Groups) => string])[] = [
   [METAR_SOURCE, g => t('bp.src.metar', { station: g.station!, time: when(g.time!) })],
   [TAF_SOURCE, g => [t('wx.source.taf', { station: g.station!, issued: when(g.issued!), from: when(g.from!), to: when(g.to!), time: when(g.time!) }),
-    ...(g.group ? [t('wx.source.tafGroup', { group: tafGroupName(g.group) })] : [])].join(', ')],
+    ...(g.group ? [t('wx.source.tafGroup', { group: tafGroupName(g.group) })] : []),
+    ...(g.winds ? [t('wx.source.applicableWinds', { winds: g.winds })] : [])].join(', ')],
   [/^NWS forecast via wxdecoder\.com for (?<location>.+?), valid (?<valid>\S+), source fetched (?<fetched>\S+), retrieved (?<retrieved>[^;\s]+); source fetch time is not forecast issue time$/,
     g => t('wx.source.nws', { location: g.location!, valid: when(g.valid!), fetched: when(g.fetched!), retrieved: when(g.retrieved!) })],
   [/^Open-Meteo (?<model>DWD ICON forecast|model forecast) for (?<location>.+?) \(requested (?<latitude>[^,]+), (?<longitude>[^;]+); model grid (?<gridLatitude>[^,]+), (?<gridLongitude>[^)]+)\), valid (?<valid>\S+), retrieved (?<retrieved>[^;\s]+); model issue time unavailable(?:; ISA-derived model estimate from surface pressure at grid elevation (?<elevation>\S+) m, not official QNH)?$/,

@@ -23,7 +23,11 @@ export interface WindComponentInput { runwayHeading: string; windDirection: stri
   windReference?: WindReference
   /** Pilot-entered magnetic variation in degrees, unverified. */
   variation?: string
-  variationDirection?: VariationDirection }
+  variationDirection?: VariationDirection
+  /** Further winds that apply at the same time (forecast change groups). The components are then the least favourable of all. */
+  otherWinds?: readonly OtherWind[] }
+/** A retrieved wind: its direction is true, and empty when it is variable. */
+export interface OtherWind { windDirection: string; windSpeed: string; gustSpeed: string; unit: WindSpeedUnit }
 export type WindComponentResult =
   | { status: 'incomplete' }
   | { status: 'invalid'; errors: Partial<Record<WindComponentField, string>> }
@@ -111,7 +115,51 @@ export function windEntryErrors(entry: { windDirection: string; windSpeed: strin
   return { ...(direction && { windDirection: direction }), ...(speed.error && { windSpeed: speed.error }), ...(gustError && { gustSpeed: gustError }) }
 }
 
+/** One of the further winds as an input of the same runway, in the unit of the entry. */
+function otherInput(input: WindComponentInput, other: OtherWind, speed: string): WindComponentInput {
+  const factor = knotsPerUnit(other.unit) / knotsPerUnit(input.unit as WindSpeedUnit)
+  const convert = (text: string) => text ? String(Number(text) * factor) : ''
+  return { ...input, windDirection: other.windDirection, windSpeed: convert(speed), gustSpeed: convert(other.gustSpeed), unit: input.unit, windReference: 'true', otherWinds: undefined }
+}
+
+/** The gust as a wind of its own: every applicable wind then counts with its gust. */
+export function gustWindInput(input: WindComponentInput): WindComponentInput | null {
+  const gust = input.gustSpeed?.trim()
+  if (!gust && !input.otherWinds?.some((other) => other.gustSpeed)) return null
+  return { ...input, windSpeed: gust || input.windSpeed, otherWinds: input.otherWinds?.map((other) => ({ ...other, windSpeed: other.gustSpeed || other.windSpeed })) }
+}
+
+/** The entered wind and every further one that applies, each as an input of its own; a variable one keeps an empty direction. */
+export function applicableWindInputs(input: WindComponentInput): WindComponentInput[] {
+  return [{ ...input, otherWinds: undefined }, ...(input.otherWinds ?? []).map((other) => otherInput(input, other, other.windSpeed))]
+}
+
+/** A variable wind may come from behind and from abeam at its full speed. */
+const isVariable = (input: WindComponentInput): boolean => !input.windDirection.trim() && Number(input.windSpeed.replace(',', '.')) > 0
+
+/**
+ * Steady components of the entered wind. Where further winds apply: the lowest headwind (or highest
+ * tailwind) and the largest crosswind of all of them, which may come from different winds.
+ */
 export function computeWindComponents(input: WindComponentInput): WindComponentResult {
+  const entered = singleWindComponents(input)
+  if (entered.status !== 'valid' || !input.otherWinds?.length) return entered
+  let { headwind, crosswind } = entered.exact
+  for (const other of applicableWindInputs(input).slice(1)) {
+    let exact: { headwind: number; crosswind: number }
+    if (isVariable(other)) exact = { headwind: -Number(other.windSpeed), crosswind: Number(other.windSpeed) }
+    else {
+      const result = singleWindComponents(other)
+      if (result.status !== 'valid') return result
+      exact = result.exact
+    }
+    headwind = Math.min(headwind, exact.headwind)
+    if (Math.abs(exact.crosswind) > Math.abs(crosswind)) crosswind = exact.crosswind
+  }
+  return { ...entered, headwind: floorTenth(headwind), crosswind: ceilTenth(crosswind), exact: { headwind, crosswind } }
+}
+
+function singleWindComponents(input: WindComponentInput): WindComponentResult {
   const errors: Partial<Record<WindComponentField, string>> = {}
   // Entered text only: a missing or non-text field is rejected, never read as a number.
   const untyped: unknown = input
@@ -173,8 +221,23 @@ export type CorrectionWind =
   | { status: 'valid'; headwind: number; crosswind: number; bounded: boolean; bound: number; converted?: { from: 'true' | 'magnetic'; to: 'true' | 'magnetic'; variation: number; direction: VariationDirection } }
 
 export function correctionWindComponents(input: WindComponentInput): CorrectionWind {
+  let worst = singleCorrectionWind(input)
+  if (worst.status !== 'valid' || !input.otherWinds?.length) return worst
+  for (const other of applicableWindInputs(input).slice(1)) {
+    let next: CorrectionWind
+    if (isVariable(other)) {
+      const strongest = Number(other.gustSpeed || other.windSpeed) * knotsPerUnit(other.unit as WindSpeedUnit)
+      next = { status: 'valid', headwind: floorTenth(-strongest), crosswind: ceilTenth(strongest), bounded: false, bound: 0 }
+    } else next = singleCorrectionWind(other)
+    if (next.status !== 'valid') return next
+    worst = { ...worst, headwind: Math.min(worst.headwind, next.headwind), crosswind: Math.max(worst.crosswind, next.crosswind), bounded: worst.bounded || next.bounded, bound: Math.max(worst.bound, next.bound) }
+  }
+  return worst
+}
+
+function singleCorrectionWind(input: WindComponentInput): CorrectionWind {
   if (!input || (input.gustSpeed !== undefined && typeof input.gustSpeed !== 'string')) return { status: 'unavailable' }
-  const mean = computeWindComponents(input)
+  const mean = singleWindComponents(input)
   if (mean.status !== 'valid') return { status: 'unavailable' }
   const entries = windEntryErrors({ windDirection: input.windDirection, windSpeed: input.windSpeed, gustSpeed: input.gustSpeed ?? '' })
   if (Object.keys(entries).length) return { status: 'unavailable' }

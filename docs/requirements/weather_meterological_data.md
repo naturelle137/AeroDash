@@ -394,9 +394,11 @@ While the planned time of an aerodrome lies more than 60 minutes after its METAR
 
 Where BECMG, TEMPO, INTER or PROB groups cover the planned time, the system shall propose the strongest applicable wind, judged by the higher of mean and gust, name its group and list the other applicable winds.
 
+While a TAF wind proposed from several applicable winds is in the inputs, the system shall calculate each runway direction with the lowest headwind or highest tailwind and the largest crosswind of those winds, shall judge the wind limits on each of them, and shall count a variable wind as tailwind and as crosswind.
+
 If the strongest applicable wind cannot be taken as an input, then the system shall propose no wind and shall show that wind with its group.
 
-**Status:** Implemented. Tests: `frontend/src/modules/weather/taf-forecast.spec.ts`, `frontend/src/modules/weather/WeatherPanel.spec.ts`, `frontend/tests/offline-production/planned-weather.spec.ts`.
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast-worst-wind.spec.ts`, `frontend/src/modules/weather/taf-forecast.spec.ts`, `frontend/src/modules/weather/WeatherPanel.spec.ts`, `frontend/tests/offline-production/planned-weather.spec.ts`.
 
 ### REQ-WX-054: Observation mark
 

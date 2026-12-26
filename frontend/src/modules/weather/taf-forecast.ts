@@ -1,3 +1,4 @@
+import type { OtherWind } from '@/core/logic/wind-components'
 import type { MetarValues } from './metar-values'
 
 export type TafWindValue = NonNullable<MetarValues['wind']>
@@ -49,6 +50,20 @@ function readWind(token: string): Pick<TafGroupWind, 'raw' | 'value' | 'strength
   return {
     ...strength,
     value: usable ? { direction: speed === 0 ? '' : String(direction), speed: String(speed), unit: unit === 'KT' ? 'kt' : 'm/s', ...(gust === undefined ? {} : { gust: String(gust) }) } : null,
+  }
+}
+
+/** A forecast wind group as a wind of the runway calculation; variable and unknown directions stay empty. */
+export function forecastWind(raw: string): OtherWind | null {
+  const match = WIND.exec(raw)
+  if (!match) return null
+  const [, bearing, mean, gust, unit] = match
+  if (mean === '//' || mean!.startsWith('P') || gust?.startsWith('P')) return null
+  const direction = Number(bearing)
+  return {
+    windDirection: direction >= 1 && direction <= 360 ? String(direction) : '',
+    windSpeed: String(Number(mean)), gustSpeed: gust === undefined ? '' : String(Number(gust)),
+    unit: unit === 'KT' ? 'kt' : unit === 'MPS' ? 'm/s' : 'km/h',
   }
 }
 
