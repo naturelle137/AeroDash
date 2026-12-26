@@ -182,6 +182,12 @@ If the saved session is absent or fails schema validation, then the system shall
 
 **Status:** Implemented. Test: `frontend/src/stores/__tests__/session-persistence.store.spec.ts`.
 
+### REQ-SYS-070: Incomplete station entry
+
+If a saved session holds an empty or rejected station entry, then the system shall restore the other entries and leave that station empty.
+
+**Status:** Implemented; the entry is stored as `null` in the active session, the per-aircraft stash, the return-flight slot and the data file. Tests: `frontend/src/stores/__tests__/session-persistence.store.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/incomplete-loading-reload.feature`.
+
 ### REQ-SYS-030: Aircraft switch
 
 When a different aircraft profile is selected, the system shall clear the previous session payload.

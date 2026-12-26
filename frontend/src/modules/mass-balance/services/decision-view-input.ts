@@ -116,6 +116,8 @@ export interface DecisionContext {
   readonly limits: { readonly mtomKg: number; readonly mlmKg: number | null; readonly mzfmKg?: number | null } | null
   /** Stations loaded beyond their limit. */
   readonly stationOverloads?: readonly StationOverload[]
+  /** A station whose entry is empty or was rejected: the one input the loading lacks. */
+  readonly emptyStation?: { readonly index: number; readonly name: string }
   /** False while a mandatory station is still empty. */
   readonly loadingComplete?: boolean
   readonly envelope: EnvelopePoint[]
@@ -155,6 +157,12 @@ function withinLimits(ctx: DecisionContext): MissingInput | null {
   return rejected ? input(WITHIN_LIMITS, MB) : null
 }
 
+/** The empty or rejected station by name; null when every station holds a quantity. */
+const emptyStationEntry = ({ emptyStation }: DecisionContext): MissingInput | null =>
+  emptyStation ? input(`load of ${emptyStation.name}`, `station-${emptyStation.index}`) : null
+
+const loadingEntry = (ctx: DecisionContext): MissingInput => emptyStationEntry(ctx) ?? input('loading', ctx.stationAnchor)
+
 /** True while the pilot has not entered the trip the arrival mass comes from. */
 function tripEmpty({ fuel }: DecisionContext): boolean {
   const { directTrip, consumption, trip } = fuel.entries
@@ -165,15 +173,14 @@ function tripEmpty({ fuel }: DecisionContext): boolean {
 /** Why a mass is withheld although its own entry is filled; null leaves the runway to name that entry. */
 function withheldMass(ctx: DecisionContext, operation: Operation): MissingInput | null {
   if (operation === 'landing' && !ctx.electric && tripEmpty(ctx)) return null
-  return withinLimits(ctx) ?? (operation === 'landing' && ctx.takeoffSource.status !== 'ready' ? input('loading', ctx.stationAnchor) : null)
+  return emptyStationEntry(ctx) ?? withinLimits(ctx) ?? (operation === 'landing' && ctx.takeoffSource.status !== 'ready' ? loadingEntry(ctx) : null)
 }
 
 function takeoffAnswer(ctx: DecisionContext): Answer<{ point: Point }> {
   if (!ctx.hasAircraft) return gone('aircraft', 'prep-card-aircraft')
   if (!ctx.limits) return gone('certification category', 'category-select')
   if ((ctx.takeoffSource.status !== 'ready' && !failsLoadRow(ctx)) || !ctx.result) {
-    const within = withinLimits(ctx)
-    return within ? { status: 'missing', input: within } : gone('loading', ctx.stationAnchor)
+    return { status: 'missing', input: emptyStationEntry(ctx) ?? withinLimits(ctx) ?? loadingEntry(ctx) }
   }
   const point = ctx.result.takeoffCenterOfGravityPoint
   return { status: 'ok', point: { massKg: point.mass, armM: point.arm, momentKgM: point.moment } }
@@ -185,7 +192,7 @@ function landingAnswer(ctx: DecisionContext, takeoff: Answer<{ point: Point }>):
   if (ctx.electric) return takeoff
   // A station limit withholds the trip arrival, so the trip entries are not what is missing.
   if (!ctx.tripArrival && ctx.result?.violations.some((v) => v.type === 'STATION_LIMIT_EXCEEDED') && !tripEmpty(ctx)) {
-    return { status: 'missing', input: withinLimits(ctx) ?? input('loading', ctx.stationAnchor) }
+    return { status: 'missing', input: withinLimits(ctx) ?? loadingEntry(ctx) }
   }
   return ctx.tripArrival ? { status: 'ok', point: ctx.tripArrival } : { status: 'missing', input: ctx.arrivalMissing }
 }
@@ -392,7 +399,7 @@ export function buildDecisionViewInput(ctx: DecisionContext): DecisionViewInput 
       burnPathInside: burn,
     },
     fuel: ctx.electric ? null : {
-      usable: ctx.fuel.usableKg === null ? { status: 'missing', input: withinLimits(ctx) ?? input('fuel on board', ctx.stationAnchor) } : { status: 'ok', usableKg: ctx.fuel.usableKg },
+      usable: ctx.fuel.usableKg === null ? { status: 'missing', input: emptyStationEntry(ctx) ?? withinLimits(ctx) ?? input('fuel on board', ctx.stationAnchor) } : { status: 'ok', usableKg: ctx.fuel.usableKg },
       required: requiredFuelAnswer(ctx.fuel),
       alternate: alternateFuelAnswer(ctx.fuel),
     },

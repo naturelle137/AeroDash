@@ -402,17 +402,31 @@ describe('MassStationInput — "e"/out-of-range rejection feedback', () => {
     expect(wrapper.find('.mass-station-input--rejected').exists()).toBe(true)
   })
 
-  it('rejects a value above the station capacity with a "Maximum is …" hint and no emit', async () => {
+  it('keeps a quantity above the tank capacity and names the maximum while it stays there', async () => {
     const wrapper = mount(MassStationInput, {
       props: { station: makeStation({ weight: 50 }), unit: 'kg', maxCapacity: 100 },
     })
 
     await field(wrapper).setValue('150')
+    expect(weightEmissions(wrapper).slice(-1)[0]).toBe(150)
+    await wrapper.setProps({ station: makeStation({ weight: 150 }) })
 
-    const hint = wrapper.find('.mass-station-input__reject-hint')
-    expect(hint.exists()).toBe(true)
-    expect(hint.text()).toContain('Maximum is 100 kg')
-    expect(weightEmissions(wrapper)).not.toContain(150)
+    expect(wrapper.get('.mass-station-input__reject-hint').text()).toContain('Maximum is 100 kg')
+    expect((field(wrapper).element as HTMLInputElement).value).toBe('150')
+    expect(field(wrapper).attributes('aria-invalid')).toBe('true')
+    await wrapper.setProps({ station: makeStation({ weight: 100 }) })
+    expect(wrapper.find('.mass-station-input__reject-hint').exists()).toBe(false)
+  })
+
+  it('never steps a quantity above the capacity further up or jumps it down to the maximum', async () => {
+    const wrapper = mount(MassStationInput, {
+      props: { station: makeStation({ weight: 150 }), unit: 'kg', maxCapacity: 100 },
+    })
+
+    await wrapper.get('[aria-label="Increase"]').trigger('click')
+    expect(weightEmissions(wrapper).slice(-1)[0]).toBe(150)
+    await wrapper.get('[aria-label="Decrease"]').trigger('click')
+    expect(weightEmissions(wrapper).slice(-1)[0]).toBe(149)
   })
 
   it('retains typed fuel below unusable for store validation and shows its minimum hint', async () => {

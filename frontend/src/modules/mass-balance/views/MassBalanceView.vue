@@ -24,7 +24,7 @@ import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
 import { localizeNumberText } from '@/shared/i18n/number-text'
 import { notificationText } from '@/shared/i18n/notification-text'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
-import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
+import { stationPayload, useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { AircraftContextSchema } from '@/modules/mass-balance/data/aircraft-context.schema'
 import {
   OCCUPANT_PRESET_MASSES_KG,
@@ -881,6 +881,9 @@ const stationOverloads = computed(() => store.availableStations.flatMap((station
     : []
 }))
 
+/** The first station whose entry is empty or was rejected; the decision view names it. */
+const emptyStation = computed(() => store.availableStations.find((station) => !Number.isFinite(station.weight)))
+
 const decisionBlocks = computed(() => {
   const step = performanceStep
   const presentation = step.presentation.value
@@ -1015,6 +1018,7 @@ const decisionBlocks = computed(() => {
         : { label: t('mb.decision.missingSequence'), anchor: 'fe-sequence' },
     limits: limits ? { mtomKg: limits.maxTakeoffMass, mlmKg: limits.maxLandingMass, mzfmKg: limits.maxZeroFuelMass } : null,
     stationOverloads: stationOverloads.value,
+    ...(emptyStation.value ? { emptyStation: emptyStation.value } : {}),
     loadingComplete: store.uiState !== 'UNCONFIGURED',
     envelope: envelope.value,
     graphType: category?.graphType ?? 'arm',
@@ -1483,7 +1487,7 @@ const replacedRoute = computed(() => {
 /** Clears the loaded aircraft's entries and returns the function that puts them back. */
 function startNewPreparation(): () => Promise<void> {
   const aircraftId = store.aircraft!.id
-  const stations = store.stations.map((s) => ({ index: s.index, weight: s.weight, touched: s.touched, verified: s.verified, ...(s.imported ? { imported: true } : {}), ...(s.estimated ? { estimated: true } : {}) }))
+  const stations = store.stations.map(stationPayload)
   const restoreEntries = flightPrepDraft.capture()
   const restoreFlightPlan = flightPlan.snapshot()
   const wind = { ...windInput.value }

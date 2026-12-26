@@ -253,6 +253,23 @@ describe('buildDecisionViewInput alternate landing', () => {
   })
 })
 
+describe('buildDecisionViewInput with an empty or rejected station', () => {
+  const named = { status: 'missing', input: { label: 'load of Main tank', anchor: 'station-3' } }
+  const blocked = { status: 'unavailable' as const, reason: 'r' }
+
+  it('names that station as the one missing input of every answer that needs the loading', () => {
+    const built = buildDecisionViewInput(context({
+      result: null, takeoffSource: blocked, landingSource: blocked, emptyStation: { index: 3, name: 'Main tank' }, fuel: fuel({ usableKg: null }),
+      runways: [runway({ corrected: [], masses: { takeoff: blocked, landing: blocked } })],
+    }))
+    expect(built.load.takeoff).toEqual(named)
+    expect(built.load.landing).toEqual(named)
+    expect(built.fuel!.usable).toEqual(named)
+    const [run] = built.runways
+    for (const row of [run!.takeoffRoll, run!.takeoffDistance, run!.landingDistance, run!.landingRoll]) expect(row).toEqual(named)
+  })
+})
+
 describe('buildDecisionViewInput with a loading beyond a limit', () => {
   const blocked = { status: 'unavailable' as const, reason: 'r' }
   const rejected = (types: MathCoreResult['violations'][number]['type'][], over: Partial<DecisionContext> = {}) =>

@@ -8,7 +8,7 @@ import { libraryKey } from '@/modules/flight-plan/services/aerodrome-summary'
 import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useDestinationWeatherStore, useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
-import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
+import { stationPayload, useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { emptyCorrectionInputs } from '@/modules/performance/services/corrected-distances'
 import { emptyObstacleInput } from '@/modules/performance/services/obstacle-constraint'
 
@@ -74,7 +74,7 @@ export function useReturnFlight(deps: ReturnFlightDeps) {
       plan: flightPlan.snapshot(),
       session: {
         version: 1, aircraftId: mb.aircraft.id, activeCategory: mb.activeCategory, savedAt,
-        stations: mb.stations.map((s) => ({ index: s.index, weight: s.weight, touched: s.touched, verified: s.verified, ...(s.imported ? { imported: true } : {}), ...(s.estimated ? { estimated: true } : {}) })),
+        stations: mb.stations.map(stationPayload),
       },
       entries: { aircraftId: mb.aircraft.id, savedAt, ...deps.collectEntries() },
       wind: { ...deps.windInput.value },

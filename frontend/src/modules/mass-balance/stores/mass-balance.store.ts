@@ -45,7 +45,7 @@ import {
   lookupFuelViolationMessage,
 } from '@/modules/mass-balance/services/lookup-fuel-input'
 import type { MassUnit } from '@/core/domain/units'
-import type { SessionPayload } from '@/core/domain/session.schema'
+import type { SessionPayload, StationPayload } from '@/core/domain/session.schema'
 import type {
   MassBalanceState,
   AircraftContext,
@@ -106,6 +106,18 @@ function stationLimitNotification(stationIndex: number | undefined): Notificatio
 function deriveMandatory(lp: LoadPointDefinition, weight: number): boolean {
   const kind = resolveStationKind(lp)
   return kind !== 'fuel' && !(kind === 'occupant' && !requiresOccupancy(lp) && weight === 0)
+}
+
+/** A station as it is persisted: an empty or rejected entry (NaN) is stored as null, never as a number. */
+export function stationPayload(s: StationInput): StationPayload {
+  return {
+    index: s.index,
+    weight: Number.isFinite(s.weight) ? s.weight : null,
+    touched: s.touched,
+    verified: s.verified,
+    ...(s.imported ? { imported: true } : {}),
+    ...(s.estimated ? { estimated: true } : {}),
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -402,7 +414,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
       for (const sp of payload.stations) {
         const station = this.stations[sp.index]
         if (!station) continue
-        station.weight = sp.weight
+        station.weight = sp.weight ?? Number.NaN
         station.touched = sp.touched
         station.verified = sp.verified
         if (sp.imported) station.imported = true

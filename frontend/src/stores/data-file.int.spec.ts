@@ -98,6 +98,18 @@ describe('one file saves and restores everything', () => {
     expect(again.writes).toEqual({ local: {}, fleet: [] })
   })
 
+  it('carries an empty station entry through the active loading and the return flight', async () => {
+    await deviceA()
+    const incomplete = (weight: number | null) => ({ ...session(1), stations: [{ index: 0, weight, touched: true, verified: true }] })
+    localStorage.setItem(SESSION, JSON.stringify(incomplete(null)))
+    localStorage.setItem(SLOT, JSON.stringify({ ...stored(SLOT), session: incomplete(null) }))
+    const file = await save()
+    await emptyDevice()
+    await restore(file)
+    expect(stored(SESSION).stations[0].weight).toBeNull()
+    expect(stored(SLOT).session.stations[0].weight).toBeNull()
+  })
+
   it('keeps what is here unless the pilot picks the file, item by item', async () => {
     await deviceA()
     const file = await save()

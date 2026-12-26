@@ -34,8 +34,8 @@ export const CURRENT_SESSION_PAYLOAD_VERSION = 1 as const
 export const StationPayloadSchema = z.object({
   /** Index into the AircraftContext.loadPoints array. */
   index: z.number().int().nonnegative(),
-  /** Last weight value entered by the pilot (source unit, not normalised). */
-  weight: z.number().nonnegative(),
+  /** Last quantity entered by the pilot (source unit, not normalised); null while the entry is empty or rejected. */
+  weight: z.number().nonnegative().nullable(),
   /** Whether the pilot has interacted with this field. */
   touched: z.boolean(),
   /** Whether the pilot has explicitly verified this field. */
