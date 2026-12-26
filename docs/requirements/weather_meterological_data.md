@@ -502,3 +502,17 @@ Where a departure runway is saved and no source is chosen, the system shall deri
 
 **Status:** Implemented for entry, derived values and the takeoff pressure altitude; landing calculation at the destination is not yet part of Performance. Tests: `frontend/src/modules/flight-plan/services/aerodrome-summary.spec.ts`, `frontend/src/modules/performance/composables/pressure-altitude-input.int.spec.ts`, `frontend/tests/offline-production/flight-section.spec.ts`.
 
+
+### REQ-WX-100: One-tap conditions
+
+When the pilot chooses "Get weather for all aerodromes", the system shall retrieve the current METAR of every aerodrome of the flight that has an ICAO indicator, without a typed station code and not before that choice.
+
+The system shall offer each aerodrome's wind, temperature and QNH with station, observation time and age in one proposal that a single "Use" action applies, and shall change no weather input before that action.
+
+The proposal shall name every value the pilot typed that "Use" would replace and every value the report does not supply.
+
+The system shall offer no "Use" action for a report older than 60 minutes.
+
+If no report can be shown for an aerodrome, then the system shall state the reason at that aerodrome and leave manual entry and the other aerodromes unchanged.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/WeatherPanel.spec.ts`, `frontend/tests/offline-production/conditions-all.spec.ts`.

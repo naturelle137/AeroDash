@@ -1423,6 +1423,17 @@ watch(() => store.aircraft?.id, () => {
 }, { immediate: true, flush: 'post' })
 
 const weatherStation = ref('')
+type ConditionsPanel = InstanceType<typeof WeatherPanel> | null
+const departurePanel = ref<ConditionsPanel>(null)
+const destinationPanel = ref<ConditionsPanel>(null)
+const alternatePanel = ref<ConditionsPanel>(null)
+/** Whether any aerodrome of the flight can be looked up without typing a code. */
+const flightStations = computed(() => [flightPlan.departure, flightPlan.local ? null : flightPlan.destination, flightPlan.alternate].some(record => record?.runway.icao))
+function fetchAllWeather(): void {
+  if (flightPlan.departure) departurePanel.value?.fetchStation()
+  if (!flightPlan.local && flightPlan.destination) destinationPanel.value?.fetchStation()
+  if (flightPlan.alternate) alternatePanel.value?.fetchStation()
+}
 const forecastSelection = ref<{ location: string; time: number; forecast: MetarValues } | null>(null)
 
 // ─── New preparation ───────────────────────────────────────────────────────
@@ -2351,19 +2362,21 @@ function onStartDemo(): void {
         <h2 id="prep-weather-title" class="prep-card__title">{{ t('mb.card.weather') }}</h2>
       </div>
       <p class="conditions-note" data-testid="conditions-note">{{ t('wx.panel.notOfficial') }}</p>
+      <button v-if="flightStations" type="button" class="weather-all" :disabled="!online" @click="fetchAllWeather">{{ t('wx.all.button') }}</button>
+      <p v-else-if="flightPlan.departure" class="conditions-note">{{ t('wx.all.noStation') }}</p>
       <section v-if="flightPlan.departure && (!flightPlan.local || flightPlan.alternate)" class="leg-heading" data-testid="conditions-departure">
         <h3>{{ t('mb.weather.departure', { where: t('mb.weather.runwayOf', { aerodrome: flightPlan.departure.runway.aerodrome, designator: flightPlan.departure.runway.designator }) }) }}</h3>
       </section>
       <CarriedConditionsNote :entered-for="flightPlan.carriedFor('departure')" data-testid="carried-departure" />
-      <WeatherPanel :key="preparationRevision" :selection="forecastSelection" @station="weatherStation = $event" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
+      <WeatherPanel ref="departurePanel" :key="preparationRevision" :station="flightPlan.departure?.runway.icao" :selection="forecastSelection" @station="weatherStation = $event" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
       <section v-if="!flightPlan.local" class="leg-conditions" data-testid="conditions-destination">
         <h3>{{ t('mb.weather.destination', { where: flightPlan.destination ? t('mb.weather.runwayOf', { aerodrome: flightPlan.destination.runway.aerodrome, designator: flightPlan.destination.runway.designator }) : t('mb.weather.selectDestination') }) }}</h3>
-        <WeatherPanel :key="`destination-${preparationRevision}`" :store="destinationWeather" id-prefix="weather-destination" :title="t('mb.weather.destinationInputs')" @apply="destinationWeather.copyRetrieved" />
+        <WeatherPanel ref="destinationPanel" :key="`destination-${preparationRevision}`" :station="flightPlan.destination?.runway.icao" :store="destinationWeather" id-prefix="weather-destination" :title="t('mb.weather.destinationInputs')" @apply="destinationWeather.copyRetrieved" />
       </section>
       <section v-if="flightPlan.alternate" id="conditions-alternate" class="leg-conditions" data-testid="conditions-alternate">
         <h3>{{ t('mb.weather.alternate', { where: t('mb.weather.runwayOf', { aerodrome: flightPlan.alternate.runway.aerodrome, designator: flightPlan.alternate.runway.designator }) }) }}</h3>
         <CarriedConditionsNote :entered-for="flightPlan.carriedFor('alternate')" data-testid="carried-alternate" />
-        <WeatherPanel :key="`alternate-${preparationRevision}`" :store="alternateWeather" id-prefix="weather-alternate" :title="t('mb.weather.alternateInputs')" @apply="alternateWeather.copyRetrieved" />
+        <WeatherPanel ref="alternatePanel" :key="`alternate-${preparationRevision}`" :station="flightPlan.alternate?.runway.icao" :store="alternateWeather" id-prefix="weather-alternate" :title="t('mb.weather.alternateInputs')" @apply="alternateWeather.copyRetrieved" />
       </section>
     </section>
 
@@ -2766,6 +2779,7 @@ function onStartDemo(): void {
 .prep-nav a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--color-primary); text-decoration: underline; }
 .leg-heading h3, .leg-conditions h3 { margin: 0 0 .5rem; }
 .conditions-note { margin: 0 0 .75rem; line-height: 1.5; }
+.weather-all { min-height: 44px; margin: 0 0 .75rem; padding: .5rem 1rem; font-weight: 700; }
 .leg-conditions { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--color-border); display: grid; gap: .75rem; }
 .prep-card__badge {
   display: inline-flex;

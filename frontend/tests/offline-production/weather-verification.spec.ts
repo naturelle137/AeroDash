@@ -35,7 +35,7 @@ test('wind verification survives gust edits and calm is marked in briefing outpu
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
   await page.locator('#weather-icao').fill('EDDF')
   await page.getByRole('button', { name: 'Check METAR' }).click()
-  await page.getByRole('button', { name: 'Replace wind: METAR' }).click()
+  await page.getByRole('button', { name: 'Use', exact: true }).click()
   await page.getByLabel('Verify wind direction', { exact: true }).check()
   await page.getByLabel('Verify wind speed', { exact: true }).check()
   await page.locator('#weather-wind-gust').fill('10')
@@ -68,7 +68,7 @@ test('wind verification survives gust edits and calm is marked in briefing outpu
   raw = 'EDDF 211620Z 00000KT 12/08 Q1013'
   await page.locator('#weather-icao').fill('EDDF')
   await page.getByRole('button', { name: 'Check METAR' }).click()
-  await page.getByRole('button', { name: 'Replace wind: METAR' }).click()
+  await page.getByRole('button', { name: 'Use', exact: true }).click()
   await page.getByLabel('Verify wind speed', { exact: true }).check()
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   await expect(weather).toContainText('Calm')
