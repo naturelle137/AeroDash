@@ -1116,8 +1116,11 @@ const flightComplete = computed(() => {
   const blocks = decisionBlocks.value
   const overLimit = blocks.some(block => block.id === 'load' && block.rows.some(row => row.state === 'failing'))
     && !performanceStep.conditionsOpen.value
+  // A mass above or below the envelope has no CG limits; a CG row missing a pilot input names that input instead.
+  const cgWithheldByMass = (row: DisplayRow) => row.state === 'missing' && (row.id === 'cg-takeoff' || row.id === 'cg-landing')
+    && row.input.label === 'mass within the envelope range'
   const withheldByLoad = (block: DisplayBlock, row: DisplayRow) =>
-    overLimit && (row.id === 'burn-path' || (block.id !== 'load' && block.id !== 'fuel'))
+    overLimit && (row.id === 'burn-path' || cgWithheldByMass(row) || (block.id !== 'load' && block.id !== 'fuel'))
   return !!store.aircraft && blocks.length > 0 && blocks.every(block => block.rows.every(row =>
     row.state !== 'missing' || lacksProfileCorrection(row) || withheldByLoad(block, row)))
 })

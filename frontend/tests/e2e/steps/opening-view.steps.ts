@@ -56,6 +56,12 @@ Then('a failing pair is in the first viewport', async ({ page }) => {
   await answersInFirstViewport(page, '[data-testid^="decision-block-"]:has(.decision-row--failing)', 'failing')
 })
 
+Then('the centre of gravity answers are withheld for the mass', async ({ page }) => {
+  const rows = page.getByTestId('decision-view').getByTestId(/^decision-row-.*-cg-(takeoff|landing)$/)
+  await expect(rows).toHaveCount(2)
+  for (const row of await rows.all()) await expect(row).toHaveAttribute('data-state', 'missing')
+})
+
 Then('every condition note is one line without the pressure altitude derivation', async ({ page }) => {
   const view = page.getByTestId('decision-view')
   await expect(view).not.toContainText(/derived|unrounded|abgeleitet|ungerundet/)
@@ -86,6 +92,11 @@ Then('the briefing appendix states how each pressure altitude was derived in {st
 })
 
 When('the pilot reloads Flight Prep', async ({ page }) => {
+  // A restored scroll position would read as the app scrolling to the answers.
+  await page.evaluate(() => {
+    history.scrollRestoration = 'manual'
+    window.scrollTo(0, 0)
+  })
   await page.reload()
   await expect(page.locator('#aircraft-select')).toBeVisible()
 })

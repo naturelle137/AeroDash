@@ -20,7 +20,11 @@ async function importCrossCountryProfile(page: Page, registration: string, paylo
   const base = testPohAircraft()
   await importAndVerify(page, {
     ...base, registration, icaoTypeDesignator: 'P208', status: 'draft',
-    certificationCategories: [{ ...base.certificationCategories[0]!, mtom: 650 }],
+    // The envelope tops out at MTOM, so a heavier loading has no CG answer.
+    certificationCategories: [{
+      ...base.certificationCategories[0]!, mtom: 650,
+      envelope: base.certificationCategories[0]!.envelope.map(point => ({ ...point, mass: Math.min(point.mass, 650) })),
+    }],
     loadPoints: [
       { name: 'Synthetic payload', kind: 'occupant', occupancy: 'required', arm: payloadArm, armLookup: [], operationalLimit: 1000, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: null },
       { name: 'Synthetic tank', kind: 'fuel', arm: 1, armLookup: [], operationalLimit: 100, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } },
