@@ -7,6 +7,7 @@ export const FLIGHT_PLAN_KEY = 'aerodash.flight-plan.v1'
 
 const text = z.string().max(64)
 export const AerodromeRef = z.object({ aerodrome: text, designator: text }).strict()
+const Source = z.object({ source: z.string().max(1000), value: z.string().max(1000) }).strict()
 const Conditions = z.object({
   temperature: text,
   temperatureUnit: z.enum(['°C', '°F']),
@@ -14,11 +15,15 @@ const Conditions = z.object({
   /** Absent in plans saved before the choice existed: not stated. */
   windReference: z.enum(WIND_REFERENCES).optional(),
   qnh: z.object({ qnh: text, qnhUnit: text }).strict(),
+  /** Where retrieved values came from; absent when every value was typed. */
+  sources: z.object({ wind: Source.optional(), temperature: Source.optional(), qnh: Source.optional() }).strict().optional(),
 }).strict()
 
 export const FlightPlanSchema = z.object({
   version: z.literal(1),
   dateTime: z.string().max(32),
+  /** Planned arrival as typed; used only while no trip time is entered. */
+  arrivalTime: z.string().max(32).optional(),
   local: z.boolean(),
   destination: AerodromeRef.nullable(),
   alternate: AerodromeRef.nullable(),

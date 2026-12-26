@@ -410,6 +410,7 @@ onBeforeUnmount(() => {
             <p>{{ t('bp.wind.inputs', { heading: page.wind.input.runwayHeading, headingMark: page.wind.markers.heading, direction: page.wind.input.windDirection || t('bp.calmLower'), directionMark: page.wind.markers.direction, speed: page.wind.input.windSpeed, unit: page.wind.result.unit, speedMark: page.wind.markers.speed }) }}</p>
             <p v-for="(note, index) in page.wind.notifications.filter(n => n.provenance === 'manual wind' && n.component === 'MaxTotalWind')" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ severityText(note.severity) }}: {{ noteText(note) }}</p>
             <p v-if="page.wind.input.gustSpeed">{{ t(page.wind.gustSource === 'retrieved' ? 'bp.wind.gustRetrieved' : 'bp.wind.gustPilot') }} {{ page.wind.input.gustSpeed }} {{ page.wind.result.unit }}{{ page.wind.markers.gust }}.</p>
+            <p v-if="page.wind.input.otherWinds?.length">{{ t('wx.panel.leastFavourable') }}</p>
             <p v-for="(note, index) in page.wind.notifications.filter(n => n.provenance.endsWith(' gust'))" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ severityText(note.severity) }}: {{ noteText(note) }}</p>
             <p v-if="Number(page.wind.input.windSpeed.replace(',', '.')) === 0">{{ t('bp.wind.calm') }}</p>
             <p>{{ t(page.wind.result.headwind >= 0 ? 'bp.headwind' : 'bp.tailwind') }}: {{ packNumber(page.wind.result.headwind) }} {{ page.wind.result.unit }}{{ page.wind.also.headwind }}.</p>

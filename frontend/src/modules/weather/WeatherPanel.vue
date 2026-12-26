@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { formatWhen } from '@/shared/i18n/date-text'
-import { localizeWeatherSource } from './source-text'
 import { fetchWeatherJson } from '@/shared/utils/bounded-fetch'
 import { useConnectivityStore } from '@/modules/connectivity/connectivity.store'
 
@@ -13,7 +12,9 @@ import UnitChoice from '@/shared/components/UnitChoice.vue'
 import { infoTerm } from '@/shared/i18n/info-terms'
 import { translate, useI18n } from '@/shared/i18n/translate'
 import { entryCheckText, localDecimal, msg, msgText, type Msg } from './weather-text'
-import type { TafWind } from './taf-surface'
+import { tafForecast, type TafGroupWind, type TafReading, type TafWindValue } from './taf-forecast'
+import { describeSource, fieldList, OBSERVATION_SPAN_MS, planMark } from './plan-time'
+import { tafGroupName } from './source-text'
 import type { MessageKey } from '@/shared/i18n/catalogue'
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { metarLiquid, metarHeavyRain } from './metar-surface'
@@ -54,7 +55,7 @@ const warnings = computed(() => {
 // Ties a field to its message for assistive technology.
 const checked = (id: string, error: string | null | undefined, warning?: string | null) =>
   ({ 'aria-invalid': !!error, 'aria-describedby': error || warning ? `${id}-check` : undefined })
-const props = withDefaults(defineProps<{ selection?: { location: string; time: number; forecast: MetarValues } | null; /** ICAO indicator of the flight's aerodrome these inputs belong to. */ station?: string; store?: WeatherInputsStore; idPrefix?: string; title?: string }>(), { idPrefix: 'weather', title: 'Weather inputs for Flight Prep' })
+const props = withDefaults(defineProps<{ /** When this aerodrome is used, as planned for the flight. */ plannedTime?: number | null; /** A local flight lands here again at this time. */ returnTime?: number | null; /** ICAO indicator of the flight's aerodrome these inputs belong to. */ station?: string; store?: WeatherInputsStore; idPrefix?: string; title?: string }>(), { idPrefix: 'weather', title: 'Weather inputs for Flight Prep' })
 // Callers hand over the English heading; the known ones are shown in the chosen language.
 const TITLES: Record<string, MessageKey> = { 'Weather inputs for Flight Prep': 'wx.panel.title', 'Destination weather inputs': 'wx.panel.titleDestination', 'Alternate weather inputs': 'wx.panel.titleAlternate' }
 const heading = computed(() => (TITLES[props.title] ? t(TITLES[props.title]!) : props.title))
@@ -63,9 +64,9 @@ provide('weatherInputs', inputs)
 const idp = props.idPrefix
 const metarId = idp === 'weather' ? 'manual-metar' : `${idp}-manual-metar`
 const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; observation: [value: { station: string; time: string; source?: 'manual METAR'; liquid: boolean; heavy?: boolean } | null]; apply: [field: WeatherField, values: MetarValues, source: string]; station: [value: string] }>()
-type TafSource = { station: string; issued: string; validFrom: string; validTo: string; wind: TafWind }
-const taf = ref<TafSource | null>(null)
-const applicableTaf = computed(() => taf.value && props.selection && taf.value.station === props.selection.location ? taf.value : null)
+const taf = ref<TafReading | null>(null)
+/** The station the service reported no TAF for. */
+const tafAbsent = ref('')
 const now = ref(Date.now())
 const age = (time: string): string => {
   const minutes = Math.ceil((now.value - Date.parse(time)) / 60000)
@@ -74,40 +75,71 @@ const age = (time: string): string => {
 let ageTimer: ReturnType<typeof setInterval> | undefined
 const refreshAge = (): void => { now.value = Date.now() }
 function refreshWhenVisible(): void { if (document.visibilityState === 'visible') refreshAge() }
-function applyTaf(): void {
-  const current = applicableTaf.value
-  const selected = props.selection?.time
-  if (!current || !selected || selected <= Date.now() || selected < Date.parse(current.validFrom) || selected >= Date.parse(current.validTo)) return
-  emit('apply', 'wind', { wind: current.wind }, `TAF ${current.station} via wxdecoder.com, issued ${current.issued}, valid ${current.validFrom} to ${current.validTo}, forecast for ${new Date(selected).toISOString()}`)
-}
-// METAR values shown only as observations: no applicable TAF or model forecast covers them.
-const observationOnly = computed(() => {
-  const current = report.value
-  if (!current || current.stale) return []
-  return (['wind', 'temperature', 'qnh'] as const).filter((field) => values.value[field] && !((field === 'wind' && applicableTaf.value && current.station === applicableTaf.value.station) || (props.selection?.location === current.station && props.selection.forecast[field])))
-})
 const values = computed(() => report.value && !report.value.stale ? metarValues(report.value.raw) : {})
 const FIELDS = ['wind', 'temperature', 'qnh'] as const
-// A forecast for the selected flight time takes the place of the observed wind.
-const tafCoversWind = computed(() => !!applicableTaf.value && report.value?.station === applicableTaf.value.station)
-const offered = computed(() => FIELDS.filter((field) => values.value[field] && !(field === 'wind' && tafCoversWind.value)))
+const planned = computed(() => props.plannedTime ?? null)
+/** The TAF of the aerodrome on show; one of another station than the METAR is never mixed in. */
+const stationTaf = computed(() => taf.value && taf.value.station === icao.value.trim().toUpperCase() && (!report.value || report.value.station === taf.value.station) ? taf.value : null)
+/** The planned time lies beyond what an observation can speak for. */
+const beyond = computed(() => planned.value !== null && planned.value > (report.value ? Date.parse(report.value.time) : now.value) + OBSERVATION_SPAN_MS)
+const forecastAt = (time: number) => stationTaf.value ? tafForecast(stationTaf.value.body, stationTaf.value.start, stationTaf.value.end, time) : null
+const forecast = computed(() => beyond.value ? forecastAt(planned.value!) : null)
+const taken = computed(() => forecast.value?.status === 'ok' ? forecast.value.take : null)
+/** The TAF forecasts a stronger wind than any that could be filled in: no weaker one is offered instead. */
+const unusable = computed(() => forecast.value?.status === 'ok' && !forecast.value.take ? forecast.value.strongest : null)
+const forecastCovers = computed(() => !!taken.value || !!unusable.value)
+const offered = computed(() => FIELDS.filter((field) => field === 'wind' ? !!taken.value || (!unusable.value && !!values.value.wind) : !!values.value[field]))
 const fieldName = (field: (typeof FIELDS)[number]) => t(field === 'qnh' ? 'wx.vfield.qnh' : `wx.src.${field}`)
 // A field without a value is either absent from the report or in it but not taken over (variable wind, disagreeing groups).
 const leftOpen = computed(() => {
   const groups = report.value ? metarGroups(report.value.raw) : {}
-  const open = FIELDS.filter((field) => !values.value[field] && !(field === 'wind' && tafCoversWind.value))
+  const open = FIELDS.filter((field) => !values.value[field] && !(field === 'wind' && forecastCovers.value))
   return {
     absent: open.filter((field) => !groups[field]).map(fieldName),
     unused: open.filter((field) => groups[field]).map((field) => `${fieldName(field)} (${groups[field]})`),
   }
 })
-const proposed = computed(() => offered.value.map((field) => {
-  if (field === 'temperature') return `${values.value.temperature} °C`
-  if (field === 'qnh') return `QNH ${localDecimal(values.value.qnh!)} hPa`
-  const { direction, speed, unit, gust } = values.value.wind!
+function windText({ direction, speed, unit, gust }: TafWindValue): string {
   const mean = direction ? t('wx.panel.proposedWind', { direction, speed, unit }) : t('wx.panel.proposedCalm')
   return gust ? `${mean}, ${t('wx.panel.proposedGust', { gust, unit })}` : mean
+}
+const groupText = (wind: TafGroupWind) => wind.group === 'base' ? tafGroupName(wind.group)
+  : t('wx.panel.tafGroup', { group: tafGroupName(wind.group), from: formatWhen(new Date(wind.from).toISOString()), to: formatWhen(new Date(wind.to).toISOString()) })
+const windEntry = (wind: TafGroupWind) => `${wind.value ? windText(wind.value) : wind.raw} (${groupText(wind)})`
+const otherWinds = computed(() => forecast.value?.status === 'ok' ? forecast.value.winds.filter((wind) => wind !== taken.value && wind !== unusable.value).map(windEntry) : [])
+/** Why the planned time has no forecast wind; null while it has one or needs none. */
+const noForecast = computed(() => {
+  if (!beyond.value || forecastCovers.value || !(report.value || taf.value || tafAbsent.value)) return null
+  const station = report.value?.station ?? taf.value?.station ?? tafAbsent.value
+  const time = formatWhen(new Date(planned.value!).toISOString())
+  if (forecast.value?.status === 'outside') return t('wx.panel.tafOutside', { station, time, from: formatWhen(stationTaf.value!.from), to: formatWhen(stationTaf.value!.to) })
+  if (forecast.value) return t('wx.panel.tafUnreadable', { station, time })
+  return t(tafAbsent.value === station ? 'wx.panel.tafNone' : 'wx.panel.tafNotRetrieved', { station, time })
+})
+/** A local flight uses one set of conditions for landing too: name the wind forecast for the return. */
+const returnWind = computed(() => {
+  const time = props.returnTime
+  if (!time || !stationTaf.value) return null
+  const at = formatWhen(new Date(time).toISOString())
+  const result = forecastAt(time)!
+  return result.status === 'ok' ? t('wx.panel.returnWind', { time: at, wind: windEntry(result.strongest) }) : t('wx.panel.returnUncovered', { time: at })
+})
+const observedFields = computed(() => offered.value.filter((field) => !(field === 'wind' && taken.value)))
+const offPlanObservation = computed(() => !!report.value && planned.value !== null && Math.abs(planned.value - Date.parse(report.value.time)) > OBSERVATION_SPAN_MS && observedFields.value.length > 0)
+const proposed = computed(() => observedFields.value.map((field) => {
+  if (field === 'temperature') return `${values.value.temperature} °C`
+  if (field === 'qnh') return `QNH ${localDecimal(values.value.qnh!)} hPa`
+  return windText(values.value.wind!)
 }))
+const showProposal = computed(() => (!!report.value && !report.value.stale) || forecastCovers.value || !!noForecast.value)
+const missing = computed(() => {
+  const gone = inputs.removed
+  if (!gone) return null
+  const empty = { wind: !inputs.wind.windSpeed.trim(), temperature: !inputs.temperature.trim(), qnh: !inputs.qnh.qnh.trim() }
+  const fields = gone.fields.filter((field) => empty[field])
+  return fields.length ? t('wx.panel.removed', { fields: fieldList(fields), former: gone.station, station: props.station ?? t('wx.panel.thisAerodrome') }) : null
+})
+const offPlan = (source: string) => !!planMark(source, planned.value)?.offPlan
 /** Values the pilot typed that "Use" would overwrite, a typed gust included: the report's wind replaces it. */
 const typed = computed(() => {
   const entries: string[] = []
@@ -124,9 +156,17 @@ const typed = computed(() => {
 })
 function useReport(): void {
   const current = report.value
-  if (!current || current.stale || Date.now() - Date.parse(current.time) > 60 * 60 * 1000) return
-  const source = `METAR ${current.station} via wxdecoder.com, observed ${current.time}`
-  for (const field of offered.value) emit('apply', field, values.value, source)
+  const reading = stationTaf.value
+  const wind = taken.value
+  const fresh = current && !current.stale && Date.now() - Date.parse(current.time) <= OBSERVATION_SPAN_MS ? current : null
+  for (const field of offered.value) {
+    if (field === 'wind' && wind && reading) {
+      if (planned.value! <= Date.now()) continue
+      const group = wind.group === 'base' ? '' : `, group ${wind.group}`
+      const applicable = forecast.value?.status === 'ok' && forecast.value.winds.length > 1 ? `; applicable winds ${forecast.value.winds.map((item) => item.raw).join(' ')}` : ''
+      emit('apply', 'wind', { wind: wind.value! }, `TAF ${reading.station} via wxdecoder.com, issued ${reading.issued}, valid ${reading.from} to ${reading.to}, forecast for ${new Date(planned.value!).toISOString()}${group}${applicable}`)
+    } else if (fresh) emit('apply', field, values.value, `METAR ${fresh.station} via wxdecoder.com, observed ${fresh.time}`)
+  }
 }
 const manualMetar = ref('')
 const manualMessage = ref<Msg | null>(null)
@@ -160,6 +200,8 @@ let expiry: ReturnType<typeof setTimeout> | undefined
 let request = 0
 function offline(): void {
   clearReport()
+  // The TAF view drops its own report and says that it is offline.
+  tafAbsent.value = ''
   loading.value = false
   message.value = msg('wx.panel.offline')
 }
@@ -185,15 +227,21 @@ function clearReport(): void {
   emit('observation', null)
 }
 
+function clearTaf(): void {
+  tafView.value?.clear()
+  tafAbsent.value = ''
+}
 function typeStation(): void {
   fromFlight.value = false
   clearReport()
+  clearTaf()
   emit('station', icao.value.trim().toUpperCase())
 }
 function fetchStation(): void {
   fromFlight.value = true
   if (!props.station) {
     clearReport()
+    clearTaf()
     icao.value = ''
     message.value = msg('wx.panel.noIndicator')
     return
@@ -204,10 +252,12 @@ function fetchStation(): void {
 }
 defineExpose({ fetchStation })
 // Another aerodrome on this leg: the report fetched for the former one must not stay on offer.
-watch(() => props.station, () => {
-  if (!fromFlight.value) return
+watch(() => props.station, (station) => {
+  const former = (other: string | undefined) => !!other && other !== station
+  if (!fromFlight.value && !former(report.value?.station) && !former(taf.value?.station)) return
   fromFlight.value = false
   clearReport()
+  clearTaf()
   icao.value = ''
   message.value = null
   loading.value = false
@@ -216,6 +266,7 @@ watch(() => props.station, () => {
 
 async function check(): Promise<void> {
   clearReport()
+  clearTaf()
   const currentRequest = request
   const station = icao.value.trim().toUpperCase()
   if (!/^[A-Z]{4}$/.test(station)) {
@@ -232,6 +283,11 @@ async function check(): Promise<void> {
     const data = await fetchWeatherJson(`https://wxdecoder.com/api/wx/${station}`, { credentials: 'omit' })
     if (currentRequest !== request || !navigator.onLine) return
     if (!data || typeof data !== 'object' || !('metar' in data)) throw new Error('malformed')
+    // One response carries both reports: the forecast for the planned time needs no second tap.
+    if ('taf' in data) {
+      if (data.taf === null) tafAbsent.value = station
+      tafView.value?.load(data.taf, station)
+    }
     const metar: unknown = data.metar
     if (metar === null) {
       message.value = msg('wx.panel.none')
@@ -307,8 +363,9 @@ async function check(): Promise<void> {
         </div>
       </div>
       <template v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
-        <p v-if="inputs.sourceOf(field)">{{ t('wx.panel.source', { field: t(`wx.src.${field}`), source: localizeWeatherSource(inputs.sourceOf(field)!) }) }}<template v-if="field === 'wind' && inputs.windFieldSource('windDirection')">{{ ' — ' + t('wx.panel.windTrue') }}</template></p>
+        <p v-if="inputs.sourceOf(field)" :class="{ 'off-plan': offPlan(inputs.sourceOf(field)!) }">{{ t('wx.panel.source', { field: t(`wx.src.${field}`), source: describeSource(inputs.sourceOf(field)!, planned) }) }}<template v-if="field === 'wind' && inputs.windFieldSource('windDirection')">{{ ' — ' + t('wx.panel.windTrue') }}</template></p>
       </template>
+      <p v-if="missing" class="off-plan" role="alert">{{ missing }}</p>
       <button v-if="clearable" type="button" @click="clearInputs">{{ t('wx.panel.clear') }}</button>
     </fieldset>
     <AdvancedSection :summary="t('wx.panel.retrieve')" :active="!fromFlight && (!!icao || !!report || loading)">
@@ -325,33 +382,36 @@ async function check(): Promise<void> {
       </form>
     </AdvancedSection>
     <p role="status">{{ online ? msgText(message) : t('wx.panel.offline') }}</p>
-    <div v-if="report">
-      <p v-if="report.stale">{{ t('wx.panel.metarLine', { station: report.station, time: formatWhen(report.time), age: age(report.time) }) }}{{ ' · ' + t('wx.outdated') }}</p>
-      <div v-else class="proposal" role="group" :aria-label="t('wx.panel.applyObservation')">
-        <p :id="`${idp}-proposal`" data-testid="weather-proposal"><strong v-if="proposed.length">{{ proposed.join(' · ') }} · </strong>{{ t('wx.panel.metarLine', { station: report.station, time: formatWhen(report.time), age: age(report.time) }) }}</p>
+    <p v-if="report?.stale">{{ t('wx.panel.metarLine', { station: report.station, time: formatWhen(report.time), age: age(report.time) }) }}{{ ' · ' + t('wx.outdated') }}</p>
+    <div v-if="showProposal" class="proposal" role="group" :aria-label="t('wx.panel.applyObservation')">
+      <div :id="`${idp}-proposal`" class="proposed" data-testid="weather-proposal">
+        <template v-if="taken && stationTaf">
+          <p><strong>{{ t('wx.panel.forecastWind', { time: formatWhen(new Date(planned!).toISOString()), wind: windEntry(taken) }) }}</strong></p>
+          <p>{{ t('wx.panel.tafLine', { station: stationTaf.station, issued: formatWhen(stationTaf.issued), age: age(stationTaf.issued), from: formatWhen(stationTaf.from), to: formatWhen(stationTaf.to) }) }}</p>
+        </template>
+        <p v-if="report && !report.stale"><strong v-if="proposed.length">{{ proposed.join(' · ') }} · </strong>{{ t('wx.panel.metarLine', { station: report.station, time: formatWhen(report.time), age: age(report.time) }) }}</p>
+      </div>
+      <p v-if="unusable" class="typed">{{ t('wx.panel.tafUnusable', { wind: windEntry(unusable) }) }}</p>
+      <p v-if="otherWinds.length">{{ t('wx.panel.alsoForecast', { winds: otherWinds.join('; ') }) }}</p>
+      <p v-if="taken && otherWinds.length" class="typed">{{ t('wx.panel.leastFavourable') }}</p>
+      <p v-if="noForecast" class="typed">{{ noForecast }}</p>
+      <p v-if="offPlanObservation" class="typed">{{ t('wx.panel.observedNotPlanned', { fields: fieldList(observedFields), time: formatWhen(new Date(planned!).toISOString()) }) }}</p>
+      <template v-if="report && !report.stale">
         <p v-if="leftOpen.unused.length">{{ t('wx.panel.notTaken', { fields: leftOpen.unused.join(', ') }) }}</p>
         <p v-if="leftOpen.absent.length">{{ t('wx.panel.leftOpen', { fields: leftOpen.absent.join(', ') }) }}</p>
-        <p v-if="values.wind && tafCoversWind">{{ t('wx.panel.windFromTaf') }}</p>
-        <p v-if="typed.length" class="typed">{{ t('wx.panel.replacesTyped', { values: typed.join(', ') }) }}</p>
-        <button v-if="offered.length" type="button" :aria-describedby="`${idp}-proposal`" @click="useReport">{{ t('wx.panel.use') }}</button>
+      </template>
+      <p v-if="typed.length" class="typed">{{ t('wx.panel.replacesTyped', { values: typed.join(', ') }) }}</p>
+      <button v-if="offered.length" type="button" :aria-describedby="`${idp}-proposal`" @click="useReport">{{ t('wx.panel.use') }}</button>
+    </div>
+    <p v-if="stationTaf && planned === null">{{ t('wx.panel.needTime') }}</p>
+    <p v-if="returnWind">{{ returnWind }}</p>
+    <AdvancedSection v-if="report" :summary="t('wx.panel.rawMetar')">
+      <div class="details">
+        <p>{{ report.raw }}</p>
+        <p>{{ t('wx.dataVia') }} <a href="https://wxdecoder.com">{{ 'wxdecoder.com' }}</a>. {{ t('wx.dataSources') }}</p>
       </div>
-      <p v-if="observationOnly.length">{{ t('wx.panel.observationOnly', { fields: observationOnly.map(field => t(`wx.src.${field}`)).join(', ') }) }}</p>
-      <AdvancedSection :summary="t('wx.panel.rawMetar')">
-        <div class="details">
-          <p>{{ report.raw }}</p>
-          <p>{{ t('wx.dataVia') }} <a href="https://wxdecoder.com">{{ 'wxdecoder.com' }}</a>. {{ t('wx.dataSources') }}</p>
-        </div>
-      </AdvancedSection>
-    </div>
-    <div v-if="applicableTaf" class="taf-applicable" :aria-label="t('wx.panel.applyForecastWind')">
-      <p>{{ t('wx.panel.tafLine', { station: applicableTaf.station, issued: formatWhen(applicableTaf.issued), age: age(applicableTaf.issued), from: formatWhen(applicableTaf.validFrom), to: formatWhen(applicableTaf.validTo) }) }}</p>
-      <button type="button" @click="applyTaf">{{ t('wx.panel.replaceWindTaf', { direction: applicableTaf.wind.direction || t('wx.calm'), speed: applicableTaf.wind.speed, unit: applicableTaf.wind.unit }) }}</button>
-      <AdvancedSection :summary="t('wx.panel.tafWindDetails')">
-        <p class="details">{{ t('wx.panel.tafWindFor', { time: formatWhen(new Date(props.selection!.time).toISOString()) }) }}</p>
-      </AdvancedSection>
-    </div>
-    <p v-if="report && taf && report.station !== taf.station" role="alert">{{ t('wx.panel.stationDiffers', { metar: report.station, taf: taf.station }) }}</p>
-    <TafView ref="tafView" embedded :station="icao" :flight-time="props.selection?.time" @forecast="emit('forecast', $event)" @wind="taf = $event" @report="inputs.tafReport = $event" />
+    </AdvancedSection>
+    <TafView ref="tafView" embedded :station="icao"  @forecast="emit('forecast', $event)" @parsed="taf = $event" @report="inputs.tafReport = $event" />
     <AdvancedSection :summary="t('wx.panel.pasted')" :active="!!manualMetar || !!manualMessage">
       <form class="details" @submit.prevent="useManualMetar">
         <label :for="metarId">{{ t('wx.panel.pasteLabel') }}</label>
@@ -377,9 +437,8 @@ p[role="status"]:empty { position: absolute; }
 .station-row button { margin: 0; flex: 0 0 auto; padding-inline: .6rem; white-space: nowrap; }
 .proposal { display: grid; gap: .5rem; justify-items: start; }
 .proposal button { min-width: 6rem; margin: 0; }
-.proposal .typed { color: var(--color-warning-text); font-weight: 600; }
-.taf-applicable { display: grid; gap: .5rem; justify-items: start; }
-.taf-applicable > .advanced-section { justify-self: stretch; }
+.proposal .typed, .off-plan { color: var(--color-warning-text); font-weight: 600; }
+.proposed { display: grid; gap: .5rem; }
 .details { grid-column: 1 / -1; display: grid; gap: .5rem; min-width: 0; }
 fieldset.inputs { display: grid; gap: .5rem; border: 1px solid var(--color-border); border-radius: 8px; margin: 0; min-width: 0; }
 /* A floated legend is laid out inside the border, which would otherwise cross the opened help. */

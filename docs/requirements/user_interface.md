@@ -446,7 +446,7 @@ The system shall offer access to the English and German user guide from the Abou
 
 ### REQ-UI-075: Flight section
 
-The system shall place a Flight section first in Flight Prep with planned date and time, a departure aerodrome with runway, a destination aerodrome with runway, an optional alternate and a local-flight toggle that sets the destination to the departure.
+The system shall place a Flight section first in Flight Prep with the planned departure time, a departure aerodrome with runway, a destination aerodrome with runway, an optional alternate and a local-flight toggle that sets the destination to the departure.
 
 The system shall offer the saved manual runways as the only aerodrome library and shall show each selected runway's declared elevation, bearing, distances and surface.
 

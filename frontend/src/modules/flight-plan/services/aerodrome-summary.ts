@@ -1,11 +1,12 @@
 import { derivePressureAltitude } from '@/core/logic/pressure-altitude'
-import { correctionWindComponents, runwayWindReferences, type WindReference } from '@/core/logic/wind-components'
+import { correctionWindComponents, runwayWindReferences, type OtherWind, type WindReference } from '@/core/logic/wind-components'
 import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
 import { formatNumber, translate } from '@/shared/i18n/translate'
 
 export type LegConditionInput = {
   qnh: { qnh: string; qnhUnit: string }
   wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string }
+  otherWinds?: readonly OtherWind[]
 }
 
 /** The aerodrome and runway a result line belongs to. */
@@ -42,7 +43,7 @@ export function summarizeAerodrome(record: ManualRunwayRecord, conditions: LegCo
   else if (heading === undefined) wind = { status: 'missing', text: translate('fpx.sum.windHeading', { designator: runway.designator }) }
   else {
     // METAR, TAF and model wind are true; a typed wind has the reference the pilot chose for this aerodrome.
-    const result = correctionWindComponents({ ...conditions.wind, runwayHeading: String(heading), ...runwayWindReferences(runway), windReference: options.windReference ?? 'not-stated' })
+    const result = correctionWindComponents({ ...conditions.wind, runwayHeading: String(heading), ...runwayWindReferences(runway), windReference: options.windReference ?? 'not-stated', otherWinds: conditions.otherWinds })
     wind = result.status === 'valid'
       ? { status: 'ready', text: translate(result.headwind >= 0 ? 'fpx.sum.windComponents' : 'fpx.sum.windComponentsTail', { headwind: formatNumber(Math.abs(result.headwind) + 0), crosswind: formatNumber(result.crosswind + 0) }) + (result.bounded ? translate('fpx.sum.windWorstCase', { bound: formatNumber(result.bound) }) : '') }
       : result.status === 'missing-variation'

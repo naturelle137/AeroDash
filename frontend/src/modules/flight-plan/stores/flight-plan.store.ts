@@ -6,13 +6,15 @@ import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.sto
 import { useAlternateWeatherStore, useDestinationWeatherStore, useWeatherInputsStore, type WeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { loadFlightPlan, saveFlightPlan, type AerodromeRefValue, type LegConditions, type StoredFlightPlan } from '../services/flight-plan.repository'
 import { libraryKey } from '../services/aerodrome-summary'
+import { plannedTimes } from '../services/planned-times'
 import { translate } from '@/shared/i18n/translate'
 import type { MessageKey } from '@/shared/i18n/catalogue'
 
 export type Leg = 'departure' | 'destination' | 'alternate'
 
 function readConditions(store: WeatherInputsStore): LegConditions {
-  return { temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: { ...store.wind }, windReference: store.effectiveWindReference, qnh: { ...store.qnh } }
+  const sources = Object.fromEntries((['wind', 'temperature', 'qnh'] as const).flatMap((field) => store.sourceOf(field) ? [[field, { ...store.sources[field]! }]] : []))
+  return { temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: { ...store.wind }, windReference: store.effectiveWindReference, qnh: { ...store.qnh }, ...(Object.keys(sources).length ? { sources } : {}) }
 }
 function writeConditions(store: WeatherInputsStore, conditions: LegConditions): void {
   store.clear()
@@ -22,6 +24,8 @@ function writeConditions(store: WeatherInputsStore, conditions: LegConditions): 
   Object.assign(store.qnh, conditions.qnh)
   Object.assign(store.wind, conditions.wind)
   store.windReference = conditions.windReference ?? 'not-stated'
+  // Last: a later edit of a value drops its source. Copied, so a stored snapshot is never changed through the store.
+  Object.assign(store.sources, Object.fromEntries(Object.entries(conditions.sources ?? {}).map(([field, note]) => [field, { ...note }])))
 }
 
 /**
@@ -37,6 +41,7 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
   const alternateWeather = useAlternateWeatherStore()
 
   const dateTime = ref('')
+  const arrivalTime = ref('')
   const local = ref(false)
   const destinationRef = ref<AerodromeRefValue | null>(null)
   const alternateRef = ref<AerodromeRefValue | null>(null)
@@ -75,6 +80,8 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
   const find = (ref: AerodromeRefValue | null) => ref ? library.value.find(record => libraryKey(record.runway) === libraryKey(ref)) ?? null : null
 
   const departure = computed(() => runways.current?.record ?? null)
+  /** The planned departure as an instant; null while none is entered. */
+  const departureTime = computed(() => plannedTimes(dateTime.value, '', null, null).departure)
   const destination = computed(() => local.value ? departure.value : find(destinationRef.value))
   const alternate = computed(() => find(alternateRef.value))
   const destinationMissing = computed(() => !local.value && destinationRef.value !== null && destination.value === null)
@@ -108,10 +115,11 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
   }
 
   function snapshot(): StoredFlightPlan {
-    return { version: 1, dateTime: dateTime.value, local: local.value, destination: destinationRef.value, alternate: alternateRef.value, alternateMinutes: alternateMinutes.value, alternateFuel: alternateFuel.value, alternateFuelUnit: alternateFuelUnit.value, ...(destinationFixed.value ? { destinationFixed: true } : {}), ...(alternateFixed.value ? { alternateFixed: true } : {}), destinationConditions: readConditions(destinationWeather), alternateConditions: readConditions(alternateWeather), ...(carried.value ? { carried: carried.value } : {}) }
+    return { version: 1, dateTime: dateTime.value, ...(arrivalTime.value ? { arrivalTime: arrivalTime.value } : {}), local: local.value, destination: destinationRef.value, alternate: alternateRef.value, alternateMinutes: alternateMinutes.value, alternateFuel: alternateFuel.value, alternateFuelUnit: alternateFuelUnit.value, ...(destinationFixed.value ? { destinationFixed: true } : {}), ...(alternateFixed.value ? { alternateFixed: true } : {}), destinationConditions: readConditions(destinationWeather), alternateConditions: readConditions(alternateWeather), ...(carried.value ? { carried: carried.value } : {}) }
   }
   function restore(plan: StoredFlightPlan): void {
     dateTime.value = plan.dateTime
+    arrivalTime.value = plan.arrivalTime ?? ''
     local.value = plan.local
     destinationRef.value = plan.destination
     alternateRef.value = plan.alternate
@@ -125,6 +133,22 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
     writeConditions(alternateWeather, plan.alternateConditions)
   }
 
+  // Another aerodrome on a leg: what was retrieved for the former one must not carry over to it.
+  const legs = [
+    [departure, departureWeather],
+    [computed(() => find(destinationRef.value)), destinationWeather],
+    [alternate, alternateWeather],
+  ] as const
+  for (const [record, weather] of legs) {
+    let aerodrome = record.value?.runway.aerodrome.toLowerCase()
+    // Sync: a restore selects the aerodrome first and writes its conditions afterwards.
+    watch(() => record.value?.runway.aerodrome.toLowerCase(), (next) => {
+      if (next === undefined || next === aerodrome) return
+      aerodrome = next
+      weather.dropForeignValues(record.value!.runway.icao)
+    }, { flush: 'sync' })
+  }
+
   watch(() => JSON.stringify(snapshot()), () => {
     if (!loaded.value) return
     const ok = saveFlightPlan(snapshot())
@@ -135,6 +159,7 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
   /** A new preparation starts as a cross-country flight, without destination, alternate or their conditions. */
   function clear(): void {
     dateTime.value = ''
+    arrivalTime.value = ''
     local.value = false
     destinationRef.value = null
     alternateRef.value = null
@@ -167,6 +192,7 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
     writeConditions(departureWeather, arrivalConditions)
     carried.value = { enteredFor, departure: arrivalConditions, alternate: alternateConditions }
     dateTime.value = ''
+    arrivalTime.value = ''
     return true
   }
 
@@ -180,5 +206,5 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
     return values(from).some((value, i) => value !== '' && value === current[i]) ? carried.value!.enteredFor : null
   }
 
-  return { destinationFixed, alternateFixed, directionsOf, destinationOthers, alternateOthers, setRunwayInUse, planReturn, carriedFor, dateTime, local, destinationRef, alternateRef, alternateMinutes, alternateFuel, alternateFuelUnit, storageNotice, library, departure, destination, alternate, destinationMissing, alternateMissing, weatherOf, selectDeparture, selectDestination, selectAlternate, clear, load, snapshot, restore }
+  return { destinationFixed, alternateFixed, directionsOf, destinationOthers, alternateOthers, setRunwayInUse, planReturn, carriedFor, dateTime, departureTime, arrivalTime, local, destinationRef, alternateRef, alternateMinutes, alternateFuel, alternateFuelUnit, storageNotice, library, departure, destination, alternate, destinationMissing, alternateMissing, weatherOf, selectDeparture, selectDestination, selectAlternate, clear, load, snapshot, restore }
 })
