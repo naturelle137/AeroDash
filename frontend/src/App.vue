@@ -17,6 +17,7 @@ import { useAuthStore } from '@/modules/sync/auth.store'
 import { useSyncStore } from '@/modules/sync/sync.store'
 import { useAppLockStore } from '@/stores/app-lock.store'
 import { usePwaUpdateStore } from '@/stores/pwa-update.store'
+import { restoreNotice } from '@/stores/restore-journal'
 import { useAppVersionStore, attachConnectivityRefresh } from '@/stores/app-version.store'
 import { useDisclaimerAcknowledgementStore } from '@/stores/disclaimer-acknowledgement.store'
 
@@ -369,6 +370,13 @@ const themeLabel = computed(() =>
         :aria-label="t('shell.sessionStorage.dismissAria')"
         @click="pwaStore.dismissSessionStorageAdvisory()"
       >
+        {{ t('notif.dismiss') }}
+      </button>
+    </div>
+
+    <div v-if="restoreNotice" class="session-storage-advisory" role="status" data-testid="restore-notice">
+      <span>{{ t(restoreNotice) }}</span>
+      <button class="session-storage-advisory__btn" type="button" :aria-label="t('data.undoneDismiss')" @click="restoreNotice = null">
         {{ t('notif.dismiss') }}
       </button>
     </div>

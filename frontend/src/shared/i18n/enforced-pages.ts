@@ -1,4 +1,5 @@
 export const ENFORCED_PAGES = [
+  'shared/components/DataFileActions.vue',
   'views/PrivacyView.vue',
   'views/SettingsView.vue',
   'views/AboutView.vue',

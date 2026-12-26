@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from '@/shared/i18n/translate'
-import { exportPersonalData } from '@/stores/personal-data-export'
+import DataFileActions from '@/shared/components/DataFileActions.vue'
 import { RouterLink } from 'vue-router'
 import {
   exportAllProfiles,
@@ -88,6 +88,8 @@ const [lastError, sayLastError] = useWorded()
 const lastWipe = ref<WipeReport | null>(null)
 const lastExportAt = ref<string | null>(null)
 const lastExportOmitted = ref(0)
+/** Renewed after a wipe, so nothing about the erased data stays on screen. */
+const dataFileKey = ref(0)
 const exportDetails = ref<string[]>([]) // English as written to the file; worded on display
 
 const profileCount = computed(() => fleetStore.profiles.length)
@@ -132,29 +134,17 @@ async function refreshFleet(): Promise<void> {
 }
 
 // ─── Bulk export ─────────────────────────────────────────────────────────
-async function onExportAll(): Promise<void> {
+/** One notice at a time: the fleet backup's gives way to the data file's. */
+function onSaved(): void {
   clearError()
   lastWipe.value = null
   lastExportAt.value = null
   lastExportOmitted.value = 0
-  busy.value = true
-  try {
-    const copy = await exportPersonalData()
-    const json = JSON.stringify(copy, null, 2)
-    const downloaded = triggerJsonDownload(json, copy.exportedAt)
-    if (!downloaded) return
-    lastExportAt.value = copy.exportedAt
-    exportDetails.value = copy.omissions
-    lastExportOmitted.value = copy.omissions.length
-  } catch (err) {
-    sayLastError(() => errorText(err, 'pg.priv.exportFailedUnknown'))
-  } finally {
-    busy.value = false
-  }
 }
 
 async function onFleetBackup(): Promise<void> {
   clearError()
+  dataFileKey.value += 1
   busy.value = true
   try {
     const { envelope, omitted } = await exportAllProfiles()
@@ -211,6 +201,7 @@ async function onConfirmWipe(): Promise<void> {
     const report = await wipeAllLocalData()
     dialog.value = 'none'
     wipeConfirmText.value = ''
+    dataFileKey.value += 1
     await refreshFleet()
     if (report.complete) {
       lastWipe.value = report
@@ -319,15 +310,7 @@ function onCancelWipe(): void {
       <p class="card__meta" data-testid="profile-count">
         {{ t('pg.priv.export.count', { count: fleetLoadFailed ? t('pg.priv.export.unavailable') : n(profileCount) }) }}
       </p>
-      <button
-        type="button"
-        class="btn btn-primary"
-        data-testid="export-all-btn"
-        :disabled="busy || fleetLoadFailed"
-        @click="onExportAll"
-      >
-        {{ t('pg.priv.export.personal') }}
-      </button>
+      <DataFileActions :key="dataFileKey" :disabled="busy || fleetLoadFailed" @saved="onSaved" />
       <button type="button" class="btn" data-testid="fleet-backup-btn" :disabled="busy || fleetLoadFailed" @click="onFleetBackup">
         {{ t('pg.priv.export.fleet') }}
       </button>

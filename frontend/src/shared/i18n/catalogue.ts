@@ -15,9 +15,10 @@ import { briefingPack } from './messages/briefing-pack'
 import { pages } from './messages/pages'
 import { syncArea } from './messages/sync'
 import { services } from './messages/services'
+import { dataFile } from './messages/data-file'
 
 /** Every area's messages; keys are namespaced `area.name` and unique across areas. */
-export const AREAS = { shell, home, massBalance, massBalanceParts, performance, fuel, weather, airport, notifications, flightPrepExtras, aircraftWizard, aircraftTables, aircraftFleet, briefingPack, pages, syncArea, services } as const
+export const AREAS = { shell, home, massBalance, massBalanceParts, performance, fuel, weather, airport, notifications, flightPrepExtras, aircraftWizard, aircraftTables, aircraftFleet, briefingPack, pages, syncArea, services, dataFile } as const
 
 type AreaKeys<A> = A extends { en: infer E } ? keyof E & string : never
 

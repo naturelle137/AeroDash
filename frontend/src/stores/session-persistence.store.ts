@@ -437,6 +437,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
     takeStashed,
     clearStash,
     cancelPendingSave,
+    flushPendingSave,
     clearSession,
     restoreSession,
     consumeDropNotification,

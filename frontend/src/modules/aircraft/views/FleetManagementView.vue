@@ -34,25 +34,10 @@
       <FleetList />
     </section>
 
-    <!-- Import and restore write to the local fleet only. -->
-    <section v-if="!workspaces.orgActive" class="fleet-section" aria-labelledby="restore-heading" :aria-busy="restoreBusy">
-      <div class="fleet-help-heading"><h2 id="restore-heading">{{ t('fleet.mgmt.restoreTitle') }}</h2><InfoPopover term="fleetBackupRestore" /></div>
-      <p>{{ t('fleet.mgmt.restoreIntro') }}</p>
-      <label for="restore-file">{{ t('fleet.mgmt.restoreFile') }}</label>
-      <input id="restore-file" type="file" accept=".json" class="import-file-input"
-        :disabled="restoreBusy" @change="onRestoreFile" />
-      <p v-if="restoreError" role="alert">{{ restoreError }}</p>
-      <div v-if="restorePreview.length" data-testid="restore-preview">
-        <p>{{ t('fleet.mgmt.restoreReview', { count: restorePreview.length }) }}</p>
-        <ul><li v-for="profile in restorePreview" :key="profile.id">{{ profile.registration }}</li></ul>
-        <button type="button" class="btn btn-primary" :disabled="restoreBusy" @click="onConfirmRestore">
-          {{ t('fleet.mgmt.restoreConfirm') }}
-        </button>
-        <button type="button" class="btn" :disabled="restoreBusy" @click="restorePreview = []; sayRestoreError(null)">
-          {{ t('fleet.mgmt.restoreCancel') }}
-        </button>
-      </div>
-      <p v-if="restoreNotice" role="status">{{ restoreNotice }}</p>
+    <!-- Restoring writes to the local fleet only. -->
+    <section v-if="!workspaces.orgActive" class="fleet-section">
+      <div class="fleet-help-heading"><InfoPopover term="fleetBackupRestore" /></div>
+      <DataFileActions />
     </section>
 
     <ShareCodePanel v-if="auth.enabled && !workspaces.orgActive" />
@@ -129,7 +114,7 @@ import WorkspaceSwitcher from '@/modules/sync/WorkspaceSwitcher.vue'
 import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import { useSigningStore } from '@/modules/sync/signing.store'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
-import { previewFleetRestore, validateFleetImportFile, assertNoRegistrationConflicts } from '../services/fleet.import'
+import DataFileActions from '@/shared/components/DataFileActions.vue'
 import { useWorded } from '@/shared/i18n/worded'
 
 
@@ -149,11 +134,6 @@ const requireSigned = ref(false)
 watch(() => signing.hasTrustAnchor, (has) => { requireSigned.value = has }, { immediate: true })
 const fileInputRef = ref<HTMLInputElement | null>(null)
 
-const restorePreview = ref<AircraftProfile[]>([])
-const [restoreError, sayRestoreError] = useWorded()
-const restoreNotice = ref('')
-const restoreBusy = ref(false)
-
 // Registration, not id: verifying or editing a profile mints a new id.
 const needsTableHelp = computed(() => {
   const { profiles } = fleetStore
@@ -162,43 +142,6 @@ const needsTableHelp = computed(() => {
     : profiles.find((p) => p.registration === activeAircraft.activeProfile?.registration)
   return subject !== undefined && !subject.performanceProfiles?.length
 })
-
-async function onRestoreFile(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  restorePreview.value = []
-  sayRestoreError(null)
-  restoreNotice.value = ''
-  if (!file) return
-  restoreBusy.value = true
-  try {
-    validateFleetImportFile(file)
-    const preview = previewFleetRestore(await file.text())
-    assertNoRegistrationConflicts(preview, fleetStore.profiles)
-    restorePreview.value = preview
-  } catch (err) {
-    sayRestoreError(() => err instanceof Error ? fleetErrorText(err) : t('fleet.mgmt.restoreFailed'))
-  } finally {
-    input.value = ''
-    restoreBusy.value = false
-  }
-}
-
-async function onConfirmRestore(): Promise<void> {
-  if (restoreBusy.value || !restorePreview.value.length) return
-  restoreBusy.value = true
-  sayRestoreError(null)
-  try {
-    const count = restorePreview.value.length
-    await fleetStore.restoreProfiles(restorePreview.value)
-    restorePreview.value = []
-    restoreNotice.value = t('fleet.mgmt.restored', { count })
-  } catch (err) {
-    sayRestoreError(() => err instanceof Error ? t('fleet.mgmt.restoreFailedDetail', { detail: fleetErrorText(err) }) : t('fleet.mgmt.restoreFailed'))
-  } finally {
-    restoreBusy.value = false
-  }
-}
 
 // ─── Lifecycle ─────────────────────────────────────────────────────────────
 

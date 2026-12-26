@@ -282,6 +282,30 @@ export async function restoreBatch(profiles: readonly AircraftProfile[]): Promis
   })
 }
 
+/** Stored rows exactly as written, including ones this build cannot read. */
+export function readRawRows(): Promise<Record<string, unknown>[]> {
+  return withStore<Record<string, unknown>[]>('readonly', (store) => store.getAll())
+}
+
+/** Writes and deletes rows as given, in one transaction: all of them or none. */
+export async function writeRawRows(puts: readonly unknown[], deletes: readonly string[] = []): Promise<void> {
+  if (puts.length === 0 && deletes.length === 0) return
+  const db = await openDB()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite')
+    const store = tx.objectStore(STORE_NAME)
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(new LocalizedError('svc.fleet.restoreAborted', { name: tx.error?.name ?? 'AbortError' }))
+    try {
+      for (const id of deletes) store.delete(id)
+      for (const row of puts) store.put(row)
+    } catch (err) {
+      tx.abort()
+      reject(err as Error)
+    }
+  })
+}
+
 /**
  * Retrieve a single AircraftProfile by id alongside any migration diagnostic.
  *
@@ -393,6 +417,8 @@ export function deleteAll(): Promise<void> {
 export const fleetRepository = {
   openDB,
   restoreBatch,
+  readRawRows,
+  writeRawRows,
   create,
   findById,
   findByIdWithDiagnostics,
