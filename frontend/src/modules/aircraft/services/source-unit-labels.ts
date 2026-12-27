@@ -49,6 +49,7 @@ export function hasSourceUnitValues(
       (c) =>
         Number.isFinite(c.mtom) ||
         Number.isFinite(c.maxZeroFuelMass) ||
+        Number.isFinite(c.maxRampMass) ||
         c.envelope.some((p) => Number.isFinite(p.armOrMoment) || Number.isFinite(p.mass)),
     )
   )

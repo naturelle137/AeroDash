@@ -33,12 +33,15 @@ export interface FuelContext {
   readonly method: '' | 'direct' | 'duration' | string
   readonly requiredKg: number | null
   /** Addends of `requiredKg`; the extra is null without an entry. */
+  /** Null without an entered taxi fuel. */
+  readonly taxiKg?: number | null
   readonly tripKg?: number | null
   readonly reserveKg?: number | null
   readonly reserveMinutes: number | null
   readonly extraKg?: number | null
   readonly extraMinutes?: number | null
   /** How the entered reserve and extra resolved; `needs-consumption` for a time without one. */
+  readonly taxi?: FuelEntryStatus
   readonly reserve: FuelEntryStatus
   readonly extra: FuelEntryStatus
   /** Null without a planned alternate. */
@@ -116,6 +119,10 @@ export interface DecisionContext {
   readonly profileId?: string | null
   readonly electric: boolean
   readonly result: MathCoreResult | null
+  /** The loaded mass before taxi against the ramp limit; null when no row is needed. */
+  readonly ramp?: { readonly massKg: number; readonly limitKg: number; readonly basis: 'ramp' | 'mtom' } | null
+  /** Set when the planned taxi fuel cannot be taken from the tanks, so no takeoff value exists. */
+  readonly taxiBlocker?: MissingInput | null
   readonly takeoffSource: MassSource
   readonly landingSource: MassSource
   readonly tripArrival: Point | null
@@ -143,7 +150,7 @@ export interface DecisionContext {
 export const WITHIN_LIMITS = 'loading within limits'
 
 /** Violations a Load row shows as failing whatever else the context supplies. */
-const LOAD_ROW_VIOLATIONS: ReadonlySet<string> = new Set(['MTOM_EXCEEDED', 'CG_OUT_OF_ENVELOPE', 'CG_MIGRATION_EXCEEDED'])
+const LOAD_ROW_VIOLATIONS: ReadonlySet<string> = new Set(['MTOM_EXCEEDED', 'RAMP_MASS_EXCEEDED', 'CG_OUT_OF_ENVELOPE', 'CG_MIGRATION_EXCEEDED'])
 
 const zeroFuelOverload = (ctx: DecisionContext): { massKg: number; mzfmKg: number } | null => {
   const mzfmKg = ctx.limits?.mzfmKg ?? null
@@ -180,14 +187,14 @@ function tripEmpty({ fuel }: DecisionContext): boolean {
 /** Why a mass is withheld although its own entry is filled; null leaves the runway to name that entry. */
 function withheldMass(ctx: DecisionContext, operation: Operation): MissingInput | null {
   if (operation === 'landing' && !ctx.electric && tripEmpty(ctx)) return null
-  return emptyStationEntry(ctx) ?? withinLimits(ctx) ?? (operation === 'landing' && ctx.takeoffSource.status !== 'ready' ? loadingEntry(ctx) : null)
+  return emptyStationEntry(ctx) ?? withinLimits(ctx) ?? ctx.taxiBlocker ?? (operation === 'landing' && ctx.takeoffSource.status !== 'ready' ? loadingEntry(ctx) : null)
 }
 
 function takeoffAnswer(ctx: DecisionContext): Answer<{ point: Point }> {
   if (!ctx.hasAircraft) return gone('aircraft', 'prep-card-aircraft')
   if (!ctx.limits) return gone('certification category', 'category-select')
   if ((ctx.takeoffSource.status !== 'ready' && !failsLoadRow(ctx)) || !ctx.result) {
-    return { status: 'missing', input: emptyStationEntry(ctx) ?? withinLimits(ctx) ?? loadingEntry(ctx) }
+    return { status: 'missing', input: emptyStationEntry(ctx) ?? withinLimits(ctx) ?? ctx.taxiBlocker ?? loadingEntry(ctx) }
   }
   const point = ctx.result.takeoffCenterOfGravityPoint
   return { status: 'ok', point: { massKg: point.mass, armM: point.arm, momentKgM: point.moment } }
@@ -217,7 +224,7 @@ function burnPathAnswer(ctx: DecisionContext, takeoff: Answer<{ point: Point }>)
 /** The single entry that still blocks the fuel comparison, in entry order. */
 function requiredFuelAnswer(fuel: FuelContext): FuelInput['required'] {
   if (fuel.requiredKg !== null) return {
-    status: 'ok', requiredKg: fuel.requiredKg, reserveMinutes: fuel.reserveMinutes, tripKg: fuel.tripKg ?? fuel.requiredKg, reserveKg: fuel.reserveKg ?? null,
+    status: 'ok', requiredKg: fuel.requiredKg, reserveMinutes: fuel.reserveMinutes, taxiKg: fuel.taxiKg ?? null, tripKg: fuel.tripKg ?? fuel.requiredKg, reserveKg: fuel.reserveKg ?? null,
     extraKg: fuel.extraKg ?? null, extraMinutes: fuel.extraMinutes ?? null,
   }
   if (!fuel.method) return gone('fuel planning method', 'fe-method')
@@ -230,6 +237,7 @@ function requiredFuelAnswer(fuel: FuelContext): FuelInput['required'] {
   const first = empty.find(([raw]) => !raw!.trim())
   if (first) return gone(first[1]!, first[2]!)
   // Entered but rejected, for example a trip beyond the usable fuel.
+  if (fuel.taxi === 'invalid') return gone('taxi fuel', 'fe-taxi')
   if (direct && fuel.reserve === 'needs-consumption') return consumption()
   if (direct && fuel.reserve === 'invalid') return gone('reserve', 'fe-reserve')
   if (fuel.extra === 'needs-consumption') return consumption()
@@ -408,6 +416,7 @@ export function buildDecisionViewInput(ctx: DecisionContext): DecisionViewInput 
       takeoff,
       landing: landingAnswer(ctx, takeoff),
       mtomKg: ctx.limits?.mtomKg ?? Number.NaN,
+      ramp: ctx.ramp ?? null,
       mlmKg: ctx.limits?.mlmKg ?? null,
       envelope: ctx.envelope,
       graphType: ctx.graphType,

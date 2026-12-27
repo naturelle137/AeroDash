@@ -905,6 +905,12 @@ const stationOverloads = computed(() => store.availableStations.flatMap((station
 /** The first station whose entry is empty or was rejected; the decision view names it. */
 const emptyStation = computed(() => store.availableStations.find((station) => !Number.isFinite(station.weight)))
 
+/** Where the input that keeps taxi fuel from being assigned to the tanks is entered. */
+const taxiBlocker = computed(() => store.taxiBlocker === null ? null
+  : store.taxiBlocker === 'burn sequence' ? { label: 'burn sequence', anchor: 'fe-sequence' }
+  : store.taxiBlocker === 'taxi fuel' ? { label: 'taxi fuel', anchor: 'fe-taxi' }
+  : { label: 'fuel on board', anchor: firstIncompleteStation.value ? `station-${firstIncompleteStation.value.index}` : 'prep-card-mb' })
+
 const decisionBlocks = computed(() => {
   const step = performanceStep
   const presentation = step.presentation.value
@@ -1056,6 +1062,8 @@ const decisionBlocks = computed(() => {
         : { label: t('mb.decision.missingSequence'), anchor: 'fe-sequence' },
     limits: limits ? { mtomKg: limits.maxTakeoffMass, mlmKg: limits.maxLandingMass, mzfmKg: limits.maxZeroFuelMass } : null,
     stationOverloads: stationOverloads.value,
+    ramp: store.rampCheck,
+    taxiBlocker: taxiBlocker.value,
     ...(emptyStation.value ? { emptyStation: emptyStation.value } : {}),
     loadingComplete: store.uiState !== 'UNCONFIGURED',
     envelope: envelope.value,
@@ -1064,6 +1072,8 @@ const decisionBlocks = computed(() => {
       usableKg: fuelOk.ok ? fuelOk.usableFuelKg : null,
       method: fuelPlanning.method.value ?? '',
       requiredKg: need?.requiredKg ?? null,
+      taxiKg: need?.taxiKg ?? null,
+      taxi: fuelPlanning.taxiAddend.value.status,
       tripKg: need?.tripKg ?? null,
       reserveKg: need?.reserveKg ?? null,
       reserveMinutes: need?.reserveMinutes ?? null,
@@ -1106,10 +1116,10 @@ const answerBlocks = computed(() => {
   const blocks = store.aircraft && !pendingSelection.value ? decisionBlocks.value : []
   const answered = (block: (typeof blocks)[number]) => block.rows.some((row) => row.state !== 'missing')
   const started = (entered: boolean, list: typeof blocks) => (entered || list.some(answered) ? list : [])
-  const { directTripFuel, consumption, trip, reserve, extra } = fuelPlanning
+  const { directTripFuel, consumption, trip, reserve, extra, taxi } = fuelPlanning
   return {
     load: started(store.stations.some((station) => station.weight > 0), blocks.filter((block) => block.id === 'load')),
-    fuel: started([directTripFuel, consumption, trip, reserve, extra].some((field) => field.value.trim() !== ''), blocks.filter((block) => block.id === 'fuel')),
+    fuel: started([directTripFuel, consumption, trip, reserve, extra, taxi].some((field) => field.value.trim() !== ''), blocks.filter((block) => block.id === 'fuel')),
     runways: started(!!runwayStore.current, blocks.filter((block) => block.id !== 'load' && block.id !== 'fuel')),
   }
 })
@@ -1224,6 +1234,8 @@ const pilotEntries = computed(() => unverifiedEntries({
     trip: fuelPlanning.trip.value,
     reserve: fuelPlanning.reserve.value,
     reserveUnit: fuelPlanning.method.value === 'duration' || fuelPlanning.reserveKind.value === 'time' ? 'min' : FUEL_UNIT_LABELS[fuelPlanning.reserveUnit.value],
+    taxi: fuelPlanning.taxi.value,
+    taxiUnit: FUEL_UNIT_LABELS[fuelPlanning.taxiUnit.value],
     extra: fuelPlanning.extra.value,
     extraUnit: fuelPlanning.extraKind.value === 'time' ? 'min' : FUEL_UNIT_LABELS[fuelPlanning.extraUnit.value],
     needsConsumption: fuelPlanning.needsConsumption.value,
@@ -1654,6 +1666,7 @@ const printSource = computed(() => {
     onBoard: available.ok ? available.usableFuelKg : null,
     consumption: fuelPlanning.needsConsumption.value ? fuelPlanning.consumption.value : '',
     trip: plan?.tripFuelKg ?? fuelPlanning.directTripFuelKg.value, reserve: reserveAdded.status === 'ok' ? reserveAdded.kg : null,
+    ...(fuelPlanning.taxiAddend.value.status === 'none' ? {} : { taxi: fuelPlanning.taxiKg.value }),
     ...(extraAdded.status === 'none' ? {} : { extra: extraAdded.status === 'ok' ? extraAdded.kg : null }),
     alternate, arrival: arrival?.ok ? arrival.remainingFuelKg : null,
     unusable: available.ok ? available.excludedUnusableKg : null, endurance: plan?.enduranceMinutes ?? null,

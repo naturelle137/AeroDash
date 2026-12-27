@@ -32,7 +32,8 @@ import {
   parseSourceUnit,
   sourceUnitProblem,
 } from '@/core/logic/unit-normalization'
-import { normalizeFuelQuantityToKg, isFuelQuantityUnit, hasMixedFuelDensity } from '@/core/logic/fuel-mass'
+import { normalizeFuelQuantityToKg, fuelKgToTankQuantity, isFuelQuantityUnit, hasMixedFuelDensity } from '@/core/logic/fuel-mass'
+import { burnTaxiFuel, checkRampMass, type RampMassCheck } from '@/core/logic/taxi-fuel'
 import { isKnownFuelType } from '@/core/logic/fuel-density'
 import { keyed } from '@/shared/i18n/notification-text'
 import { fuelInvalidInput } from '@/modules/mass-balance/stores/mass-balance-notices'
@@ -108,6 +109,13 @@ function deriveMandatory(lp: LoadPointDefinition, weight: number): boolean {
   return kind !== 'fuel' && !(kind === 'occupant' && !requiresOccupancy(lp) && weight === 0)
 }
 
+/** The planned taxi and run-up fuel, as Fuel & Endurance resolves the pilot's entry. */
+export type TaxiFuel = { readonly status: 'none' | 'invalid' } | { readonly status: 'ok'; readonly kg: number }
+/** The one input that keeps the planned taxi fuel from being taken out of the tanks. */
+export type TaxiBlocker = 'taxi fuel' | 'burn sequence' | 'fuel tank data'
+
+const NO_TAXI: TaxiFuel = { status: 'none' }
+
 /** A station as it is persisted: an empty or rejected entry (NaN) is stored as null, never as a number. */
 export function stationPayload(s: StationInput): StationPayload {
   return {
@@ -130,6 +138,16 @@ interface DemoOriginal {
   notifications: Notification[]
   lastResult: MathCoreResult | null
   uiState: MassBalanceState
+  taxiBurn: TankAfterTaxi[]
+  taxiBlocker: TaxiBlocker | null
+  rampCheck: RampMassCheck | null
+}
+
+/** A tank's load after taxi, in the tank's own unit, and the mass and moment taxi took out of it. */
+interface TankAfterTaxi {
+  index: number
+  quantity: number
+  burnedKg: number
 }
 
 export const useMassBalanceStore = defineStore('massBalance', {
@@ -155,6 +173,16 @@ export const useMassBalanceStore = defineStore('massBalance', {
 
     /** Last computed math result (null before first calculation). */
     lastResult: null as MathCoreResult | null,
+
+    /** Taxi fuel as last reported by Fuel & Endurance, and the burn sequence that supplies it. */
+    taxiFuel: NO_TAXI as TaxiFuel,
+    burnSequence: '',
+
+    /** Written by the calculation only: what taxi took from each tank. */
+    taxiBurn: [] as TankAfterTaxi[],
+    taxiBlocker: null as TaxiBlocker | null,
+    /** The loaded mass before taxi against the ramp limit; null when no row is needed. */
+    rampCheck: null as RampMassCheck | null,
 
     /**
      * In-memory copy of the saved plan while a demo is active (null otherwise).
@@ -202,6 +230,15 @@ export const useMassBalanceStore = defineStore('massBalance', {
             ? normalizeArmToM(p.armOrMoment, armUnit)
             : normalizeMomentToSI(p.armOrMoment, massUnit, armUnit),
       }))
+    },
+
+    /** The stations as loaded at takeoff: fuel tanks after taxi. Entries themselves stay as typed. */
+    takeoffStations(): StationInput[] {
+      if (this.taxiBurn.length === 0) return this.stations
+      return this.stations.map((station) => {
+        const tank = this.taxiBurn.find((t) => t.index === station.index)
+        return tank ? { ...station, weight: tank.quantity } : station
+      })
     },
 
     /** Stations filtered by the active category's allowable load points. */
@@ -263,6 +300,11 @@ export const useMassBalanceStore = defineStore('massBalance', {
     loadProfile(profile: AircraftContext): void {
       // A saved-plan copy of another profile must not be restored onto this one.
       this.demoOriginal = null
+      // Another aircraft never inherits the taxi fuel; the planner reports its own entry again.
+      if (this.aircraft?.id !== profile.id) {
+        this.taxiFuel = NO_TAXI
+        this.burnSequence = ''
+      }
       this.uiState = 'LOADING'
 
       try {
@@ -326,6 +368,21 @@ export const useMassBalanceStore = defineStore('massBalance', {
       station.touched = true
       delete station.imported
       delete station.estimated
+      this._runCalculation()
+      this.evaluateState()
+    },
+
+    setTaxiFuel(taxi: TaxiFuel, burnSequence: string): void {
+      const before = this.taxiFuel
+      const kg = (t: TaxiFuel) => (t.status === 'ok' ? t.kg : 0)
+      const unused = (t: TaxiFuel) => t.status === 'none' || (t.status === 'ok' && t.kg === 0)
+      // Without taxi fuel the burn sequence changes nothing here.
+      const same = (unused(before) && unused(taxi)) ||
+        (before.status === taxi.status && kg(before) === kg(taxi) && this.burnSequence === burnSequence)
+      this.taxiFuel = taxi
+      this.burnSequence = burnSequence
+      // While a profile loads, its own calculation follows.
+      if (same || !this.aircraft || this.uiState === 'LOADING') return
       this._runCalculation()
       this.evaluateState()
     },
@@ -441,6 +498,9 @@ export const useMassBalanceStore = defineStore('massBalance', {
         notifications: structuredClone(toRaw(this.notifications)),
         lastResult: structuredClone(toRaw(this.lastResult)),
         uiState: this.uiState,
+        taxiBurn: structuredClone(toRaw(this.taxiBurn)),
+        taxiBlocker: this.taxiBlocker,
+        rampCheck: structuredClone(toRaw(this.rampCheck)),
       }
     },
 
@@ -453,6 +513,9 @@ export const useMassBalanceStore = defineStore('massBalance', {
       this.notifications = original.notifications
       this.lastResult = original.lastResult
       this.uiState = original.uiState
+      this.taxiBurn = original.taxiBurn
+      this.taxiBlocker = original.taxiBlocker
+      this.rampCheck = original.rampCheck
       this.demoOriginal = null
     },
 
@@ -472,6 +535,11 @@ export const useMassBalanceStore = defineStore('massBalance', {
       this.stations = []
       this.notifications = []
       this.lastResult = null
+      this.taxiFuel = NO_TAXI
+      this.burnSequence = ''
+      this.taxiBurn = []
+      this.taxiBlocker = null
+      this.rampCheck = null
       this.uiState = 'INITIAL'
     },
 
@@ -529,6 +597,9 @@ export const useMassBalanceStore = defineStore('massBalance', {
         if (lp) station.mandatory = deriveMandatory(lp, station.weight)
       }
       const catDef = this.activeCategoryDef
+      this.taxiBurn = []
+      this.taxiBlocker = null
+      this.rampCheck = null
       if (!this.aircraft || !catDef) {
         this.notifications = []
         this.lastResult = null
@@ -805,7 +876,31 @@ export const useMassBalanceStore = defineStore('massBalance', {
         return
       }
 
-      result.violations.push(...stationLimitViolations)
+      // The result so far is the loading at engine start. With taxi fuel the takeoff values come
+      // from a second run on the tanks as they are after taxi.
+      const taxiKg = this.aircraft.powertrain === 'electric' ? 0 : this.taxiFuel.status === 'ok' ? this.taxiFuel.kg : 0
+      const loadedMassKg = result.takeoffCenterOfGravityPoint.mass
+      let blocker: TaxiBlocker | null = this.aircraft.powertrain !== 'electric' && this.taxiFuel.status === 'invalid' ? 'taxi fuel' : null
+      if (!blocker && taxiKg > 0) {
+        const taken = this._takeTaxiFuel(taxiKg, input)
+        if (typeof taken === 'string') blocker = taken
+        else result = taken
+      }
+      this.taxiBlocker = blocker
+      const maxRampMassKg = catDef.maxRampMass != null ? normalizeMassToKg(catDef.maxRampMass, profileMassUnit) : null
+      const ramp = checkRampMass({
+        loadedMassKg,
+        taxiFuelKg: taxiKg,
+        maxRampMassKg,
+        maxTakeoffMassKg: input.maxTakeoffMass,
+        takeoffMassUnknown: blocker !== null,
+      })
+      this.rampCheck = ramp
+
+      // Below the ramp limit, MTOM is checked on the takeoff mass of the run above.
+      result.violations.push(...(ramp?.exceeded ? [{ type: 'RAMP_MASS_EXCEEDED' as const }] : []), ...stationLimitViolations)
+      // Without a takeoff loading only the limits that taxi fuel does not move remain stated.
+      if (blocker) result.violations = result.violations.filter((v) => v.type === 'RAMP_MASS_EXCEEDED' || v.type === 'MZFM_EXCEEDED' || v.type === 'STATION_LIMIT_EXCEEDED' || v.type === 'INVALID_INPUT')
 
       // Map raw violations to UI notifications
       const violationNotes: Notification[] = result.violations.map((v): Notification => {
@@ -815,6 +910,15 @@ export const useMassBalanceStore = defineStore('massBalance', {
               id: 'CRIT-MB-002',
               severity: 'CRITICAL',
               ...keyed('notif.mb.mtom'),
+              context: 'MassBalance.TotalMass',
+              persistent: false,
+              dismissible: true,
+            }
+          case 'RAMP_MASS_EXCEEDED':
+            return {
+              id: 'CRIT-MB-005',
+              severity: 'CRITICAL',
+              ...keyed(ramp?.basis === 'ramp' ? 'notif.mb.rampMass' : maxRampMassKg === null ? 'notif.mb.rampMtom' : 'notif.mb.rampMtomLoaded'),
               context: 'MassBalance.TotalMass',
               persistent: false,
               dismissible: true,
@@ -886,14 +990,68 @@ export const useMassBalanceStore = defineStore('massBalance', {
         ...fuelFallbackNotes,
         ...this._collectPlausibilityWarnings(),
         ...violationNotes,
+        ...(blocker ? [{
+          id: 'WARN-FE-005',
+          severity: 'WARNING' as const,
+          ...keyed(blocker === 'burn sequence' ? 'notif.mb.taxiSequence' : blocker === 'taxi fuel' ? 'notif.mb.taxiAmount' : 'notif.mb.taxiTank'),
+          context: 'FuelEndurance.Taxi',
+          persistent: false,
+          dismissible: true,
+        }] : []),
       ]
 
-      this.lastResult = result
+      this.lastResult = blocker ? null : result
 
       // Update per-station error flags from INVALID_INPUT violations so the UI
       // can highlight the affected input fields as described in the validation
       // error message.
       this._updateStationErrorFlags(result.violations)
+    },
+
+    /**
+     * The calculation with the taxi fuel taken out of the tanks that supply it, or the input that
+     * keeps that from being possible. It works on the tanks as calculated, so a tank above its
+     * limit still shows its takeoff values.
+     */
+    _takeTaxiFuel(taxiKg: number, input: MathCoreInput): MathCoreResult | TaxiBlocker {
+      const points = this.aircraft!.loadPoints
+      const burn = burnTaxiFuel({
+        taxiFuelKg: taxiKg,
+        sequenceName: this.burnSequence,
+        tanks: input.fuelStations.map((tank) => ({ usableFuelKg: tank.mass - tank.unusableFuel, burnSequences: tank.burnSequences })),
+      })
+      if (!burn.ok) return burn.reason === 'SEQUENCE_REQUIRED' ? 'burn sequence' : burn.reason === 'EXCEEDS_USABLE_FUEL' ? 'taxi fuel' : 'fuel tank data'
+      // A sequence that also names a tank of another category does not describe this burn.
+      const counted = new Set(input.fuelStations.map((tank) => tank.index))
+      if (input.fuelStations.length > 1 && points.some((point, index) => !counted.has(index) && point.fuelTank?.burnSequences.some((entry) => entry.sequenceName === this.burnSequence)))
+        return 'burn sequence'
+      const tanks: TankAfterTaxi[] = []
+      for (const [i, station] of input.fuelStations.entries()) {
+        const { unit, fuelTank } = points[station.index]!
+        const burnedKg = burn.burnedKg[i]!
+        if (burnedKg === 0) continue
+        if (!isFuelQuantityUnit(unit)) return 'fuel tank data'
+        const quantity = fuelKgToTankQuantity(Math.max(station.unusableFuel, station.mass - burnedKg), unit, fuelTank!.permissibleFuelTypes)
+        tanks.push({ index: station.index, quantity, burnedKg })
+      }
+      const after = calculateMassBalance({
+        ...input,
+        fuelStations: input.fuelStations.map((station) => {
+          const tank = tanks.find((t) => t.index === station.index)
+          return tank ? { ...station, mass: Math.max(station.unusableFuel, station.mass - tank.burnedKg) } : station
+        }),
+      })
+      if (!after.success) return 'fuel tank data'
+      this.taxiBurn = tanks
+      const loaded = calculateMassBalance(input)
+      return {
+        ...after,
+        loadStations: loaded.loadStations!,
+        taxiFuel: {
+          mass: loaded.takeoffCenterOfGravityPoint.mass - after.takeoffCenterOfGravityPoint.mass,
+          moment: loaded.takeoffCenterOfGravityPoint.moment - after.takeoffCenterOfGravityPoint.moment,
+        },
+      }
     },
 
     /**

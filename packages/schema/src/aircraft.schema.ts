@@ -110,9 +110,13 @@ const CertificationCategorySchema = z.object({
   maxZeroFuelMass: finiteMass().positive().nullable(),
   // Absent or null = the profile states no landing limit; never defaulted.
   maxLandingMass: finiteMass().positive().nullable().optional(),
+  // Absent or null = the loading before taxi is compared with MTOM; never defaulted.
+  maxRampMass: finiteMass().positive().nullable().optional(),
+  /** Where the pilot took the ramp mass from; required with it. */
+  maxRampMassSource: z.string().max(200).optional(),
   graphType: z.enum(['arm', 'moment']),
   envelope: z.array(EnvelopePointSchema).min(4).max(20),
-})
+}).refine((c) => c.maxRampMass == null || !!c.maxRampMassSource?.trim(), { message: 'REQUIRED', path: ['maxRampMassSource'] })
 
 const WeighingReportSchema = z.object({
   bem: finiteMass().positive(),

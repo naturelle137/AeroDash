@@ -63,7 +63,7 @@ export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weat
     source: [t('bp.ap.userEntered'), r.source || t('bp.ap.noSource'), r.effectiveDate ? t('bp.ap.effective', { date: formatWhen(r.effectiveDate) }) : '', r.expiryDate ? t('bp.ap.expires', { date: formatWhen(r.expiryDate) }) : '', dateCheck, verification.state === 'verified' ? t('bp.ap.verifiedAt', { date: formatWhen(verification.verifiedAt) }) : t('bp.ap.unverified'), weather.source ?? ''].filter(Boolean).join(' · ') }
 }
 
-export function fuelAppendix(input: { unit: FuelEntryUnit; density: number | null; fuelType?: string; onBoard: number | null; consumption: string; trip: number | null; reserve: number | null; extra?: number | null; alternate: number | null | undefined; arrival: number | null; unusable?: number | null; endurance?: number | null }): { rows: AppendixRow[]; note: string } {
+export function fuelAppendix(input: { unit: FuelEntryUnit; density: number | null; fuelType?: string; onBoard: number | null; consumption: string; trip: number | null; reserve: number | null; taxi?: number | null; extra?: number | null; alternate: number | null | undefined; arrival: number | null; unusable?: number | null; endurance?: number | null }): { rows: AppendixRow[]; note: string } {
   const format = (kg: number | null, direction: 'up' | 'down') => {
     if (kg === null || !Number.isFinite(kg)) return t('bp.unavailable')
     if (input.unit === 'L' || input.unit === 'USG') return input.density ? ln(formatFuelVolume(kg, input.density, input.unit, direction)) : t('bp.fuel.densityRequired')
@@ -75,6 +75,7 @@ export function fuelAppendix(input: { unit: FuelEntryUnit; density: number | nul
     // Zero rows carry nothing.
     ...(input.unusable ? [{ id: 'unusable', label: t('bp.fuel.row.unusable'), value: format(input.unusable, 'up') }] : []),
     ...(input.consumption.trim() ? [{ id: 'consumption', label: t('bp.fuel.row.consumption'), value: `${td(input.consumption)} ${input.unit === 'USG' ? 'US gal' : input.unit}/h` }] : []),
+    ...(input.taxi !== undefined ? [{ id: 'taxi', label: t('bp.fuel.row.taxi'), value: format(input.taxi, 'up') }] : []),
     { id: 'trip', label: t('bp.fuel.row.trip'), value: format(input.trip, 'up') },
     { id: 'reserve', label: t('bp.fuel.row.reserve'), value: format(input.reserve, 'up') },
     ...(input.alternate !== undefined ? [{ id: 'alternate', label: t('bp.fuel.row.alternate'), value: format(input.alternate, 'up') }] : []),

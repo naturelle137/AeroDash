@@ -88,12 +88,13 @@ function pairTexts(
 const ROW_LABELS: Readonly<Record<string, MessageKey>> = {
   tom: 'mbp.decision.row.tom', 'landing-mass': 'mbp.decision.row.landingMass', 'cg-takeoff': 'mbp.decision.row.cgTakeoff',
   'cg-landing': 'mbp.decision.row.cgLanding', 'burn-path': 'mbp.decision.row.burnPath', fuel: 'mbp.decision.row.fuel',
-  mzfm: 'mbp.decision.row.zeroFuel', tod: 'mbp.decision.row.tod', ld: 'mbp.decision.row.ld', tor: 'mbp.decision.row.tor', lr: 'mbp.decision.row.lr',
+  'ramp-mass': 'mbp.decision.row.rampMass', mzfm: 'mbp.decision.row.zeroFuel', tod: 'mbp.decision.row.tod', ld: 'mbp.decision.row.ld', tor: 'mbp.decision.row.tor', lr: 'mbp.decision.row.lr',
 }
 
 const LIMIT_LABELS: Readonly<Record<string, MessageKey>> = {
   trip: 'mbp.decision.limit.trip', 'trip + reserve': 'mbp.decision.limit.tripReserve',
   alternate: 'mbp.decision.limit.alternate', reserve: 'mbp.decision.limit.reserve', extra: 'mbp.decision.limit.extra', 'station limit': 'mbp.decision.limit.station',
+  taxi: 'mbp.decision.limit.taxi', 'maximum ramp mass': 'mbp.decision.limit.ramp',
 }
 
 const MISSING_INPUTS: Readonly<Record<string, MessageKey>> = {
@@ -101,7 +102,7 @@ const MISSING_INPUTS: Readonly<Record<string, MessageKey>> = {
   'certification category': 'mbp.decision.in.category', loading: 'mbp.decision.in.loading', 'loading within limits': 'mbp.decision.in.withinLimits',
   'takeoff inside the envelope': 'mbp.decision.in.takeoffInside', 'fuel planning method': 'mbp.decision.in.fuelMethod',
   'trip fuel': 'mbp.decision.in.tripFuel', 'average consumption': 'mbp.decision.in.consumption',
-  'trip duration': 'mbp.decision.in.tripDuration', reserve: 'mbp.decision.in.reserve', 'extra fuel': 'mbp.decision.in.extraFuel',
+  'trip duration': 'mbp.decision.in.tripDuration', reserve: 'mbp.decision.in.reserve', 'extra fuel': 'mbp.decision.in.extraFuel', 'taxi fuel': 'mbp.decision.in.taxiFuel',
   'saved runway': 'mbp.decision.in.savedRunway', 'destination aerodrome': 'mbp.decision.in.destination',
   'pressure altitude': 'mbp.decision.in.pressureAltitude', temperature: 'mbp.decision.in.temperature',
   'takeoff wind component': 'mbp.decision.in.takeoffWind', 'landing wind component': 'mbp.decision.in.landingWind',
@@ -194,7 +195,7 @@ function describeRow(row: DecisionRow, units: DecisionUnits): DisplayRow {
       return { id: row.id, label, state: row.failing ? 'failing' : 'ok', ...text, difference: margin }
     }
     case 'pair': {
-      const quantity = row.unit ? 'station' : row.id === 'fuel' ? 'fuel' : row.id === 'tom' || row.id === 'landing-mass' || row.id === 'mzfm' ? 'mass' : 'distance'
+      const quantity = row.unit ? 'station' : row.id === 'fuel' ? 'fuel' : row.id === 'tom' || row.id === 'ramp-mass' || row.id === 'landing-mass' || row.id === 'mzfm' ? 'mass' : 'distance'
       const measure: Measure = quantity === 'station' ? (n, d) => `${grouped(round(n, 1, d))} ${row.unit}`
         : quantity === 'fuel' ? (n, d) => fuelText(n, units.fuel, d)
         : quantity === 'mass' ? (n, d) => massText(n, units.mass, d) : (n, d) => distanceText(n, units.runwayDistance, d)

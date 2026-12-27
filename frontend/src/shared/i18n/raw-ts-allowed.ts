@@ -61,6 +61,7 @@ export const RAW_TS_ALLOWED: Readonly<Record<string, { readonly why: string; rea
   'modules/export/export-gate.ts': {
     why: 'Stable labels of typed entries, shown through pilotEntryLabel; the action label carries a labelKey.',
     texts: [
+      'Taxi fuel',
       'Wind panel runway heading',
       'headwind component',
       'runway slope',
@@ -220,6 +221,10 @@ export const RAW_TS_ALLOWED: Readonly<Record<string, { readonly why: string; rea
   'modules/fuel-endurance/services/use-fuel-planning.ts': {
     why: 'Shown through fuelText.',
     texts: [
+      'Choose an explicit named burn sequence for all category-available tanks.',
+      'Enter a taxi fuel amount of at most the usable fuel on board.',
+      'Taxi fuel',
+      'Taxi fuel entered',
       'US gal',
       'Litres and US gallons are unavailable: {}; no fallback density is used.',
       'Enter explicit nonnegative Trip Fuel. Blank fields are unconfigured.',
@@ -264,6 +269,7 @@ export const RAW_TS_ALLOWED: Readonly<Record<string, { readonly why: string; rea
   'modules/mass-balance/services/decision-view-input.ts': {
     why: 'Names of missing inputs, mapped by decision-view-format.',
     texts: [
+      'taxi fuel',
       '{} (aircraft profile)',
       'load of {}',
       'loading within limits',

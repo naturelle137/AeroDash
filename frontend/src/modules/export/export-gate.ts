@@ -32,7 +32,7 @@ export function unverifiedEntries(input: {
   /** Combustion fuel plan; distance and speed only when they produced the duration. */
   fuel: {
     method: string; directTripFuel: string; directTripFuelUnit: string; consumption: string; consumptionUnit: string
-    trip: string; reserve: string; reserveUnit: string; extra: string; extraUnit: string; needsConsumption: boolean; distance: string; distanceUnit: string; speed: string; speedUnit: string
+    trip: string; reserve: string; reserveUnit: string; taxi: string; taxiUnit: string; extra: string; extraUnit: string; needsConsumption: boolean; distance: string; distanceUnit: string; speed: string; speedUnit: string
   } | null
 }): UnverifiedEntry[] {
   const entries: UnverifiedEntry[] = []
@@ -64,6 +64,7 @@ export function unverifiedEntries(input: {
     add('fuel.plan', 'Trip distance', fuel.distance, fuel.distanceUnit)
     add('fuel.plan', 'Ground speed', fuel.speed, fuel.speedUnit)
   }
+  if (fuel?.method) add('fuel.plan', 'Taxi fuel', fuel.taxi, fuel.taxiUnit)
   if (fuel?.method) add('fuel.plan', fuel.extraUnit === 'min' ? 'Extra duration' : 'Extra fuel', fuel.extra, fuel.extraUnit)
   const pa = input.pressureAltitude
   if (pa.method === 'direct') add('performance.entries', 'Pressure altitude', pa.direct, pa.directUnit, translate('perf.in.enteredPa'))

@@ -1,7 +1,7 @@
 import { ambiguousComma, ambiguousCommaMessage, planningDecimal as decimal } from './planning-decimal'
 import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vue'
 import { plainCopy, useDemoScratch } from '@/shared/composables/useDemoScratch'
-import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
+import { useMassBalanceStore, type TaxiBlocker } from '@/modules/mass-balance/stores/mass-balance.store'
 import { assessTripEnvelope } from './trip-envelope'
 import { arrivalCgForPlanning, arrivalSequenceChoices } from './arrival-cg'
 import { usableFuelForPlanning } from './usable-fuel'
@@ -21,6 +21,12 @@ import { keyed } from '@/shared/i18n/notification-text'
 
 export const FUEL_UNIT_LABELS: Record<FuelEntryUnit, string> = { kg: 'kg', lb: 'lb', L: 'L', USG: 'US gal' }
 const unitLabel = (unit: FuelEntryUnit) => FUEL_UNIT_LABELS[unit]
+
+const TAXI_BLOCKER_REASONS: Record<TaxiBlocker, string> = {
+  'burn sequence': 'Choose an explicit named burn sequence for all category-available tanks.',
+  'taxi fuel': 'Enter a taxi fuel amount of at most the usable fuel on board.',
+  'fuel tank data': 'Valid current Mass & Balance loading is required.',
+}
 
 /** A reserve or extra entry: absent, waiting for the consumption, unusable, or an amount. */
 export type FuelAddend =
@@ -51,6 +57,10 @@ export function useFuelPlanning() {
   const trip = ref('')
   const reserve = ref('')
   const tripHelper = useTripTimeHelper(trip)
+  const taxi = ref('')
+  const taxiUnitChoice = ref<FuelEntryUnit | null>(null)
+  const taxiUnit = computed<FuelEntryUnit>({ get: () => taxiUnitChoice.value ?? emptyEntryUnit(), set: (unit) => { taxiUnitChoice.value = unit } })
+  watch(taxi, (text) => { if (text.trim() && taxiUnitChoice.value === null) taxiUnitChoice.value = taxiUnit.value }, { flush: 'sync' })
   const reserveKind = ref<FuelAmountKind>('fuel')
   const reserveUnitChoice = ref<FuelEntryUnit | null>(null)
   const reserveUnit = computed<FuelEntryUnit>({ get: () => reserveUnitChoice.value ?? emptyEntryUnit(), set: (unit) => { reserveUnitChoice.value = unit } })
@@ -84,6 +94,8 @@ export function useFuelPlanning() {
       trip.value = ''
       tripHelper.restore()
       clearAddends()
+      taxi.value = ''
+      taxiUnitChoice.value = null
     },
     { flush: 'sync' },
   )
@@ -107,9 +119,10 @@ export function useFuelPlanning() {
     consumptionUnitChoice.value = null
     reserveUnitChoice.value = null
     extraUnitChoice.value = null
+    taxiUnitChoice.value = null
   }
   useDemoScratch(
-    () => plainCopy({ method: method.value, directTripFuel: directTripFuel.value, directTripFuelUnit: directTripFuelUnit.value, consumption: consumption.value, consumptionUnit: consumptionUnit.value, trip: trip.value, tripHelper: tripHelper.entries(), reserve: reserve.value, reserveKind: reserveKind.value, reserveUnit: reserveUnit.value, extra: extra.value, extraKind: extraKind.value, extraUnit: extraUnit.value, sequence: sequence.value }),
+    () => plainCopy({ method: method.value, directTripFuel: directTripFuel.value, directTripFuelUnit: directTripFuelUnit.value, consumption: consumption.value, consumptionUnit: consumptionUnit.value, trip: trip.value, tripHelper: tripHelper.entries(), reserve: reserve.value, reserveKind: reserveKind.value, reserveUnit: reserveUnit.value, extra: extra.value, extraKind: extraKind.value, extraUnit: extraUnit.value, taxi: taxi.value, taxiUnit: taxiUnit.value, sequence: sequence.value }),
     (saved) => {
       // Method first: changing it clears the dependent fields, which are then restored.
       method.value = saved.method
@@ -126,6 +139,8 @@ export function useFuelPlanning() {
       extraKind.value = saved.extraKind
       extra.value = saved.extra
       extraUnitChoice.value = saved.extraUnit
+      taxi.value = saved.taxi
+      taxiUnitChoice.value = saved.taxiUnit
       sequence.value = saved.sequence
     },
   )
@@ -166,6 +181,26 @@ export function useFuelPlanning() {
   }
   /** The duration method always takes its reserve as time. */
   const reserveEntryKind = computed<FuelAmountKind>(() => (method.value === 'duration' ? 'time' : reserveKind.value))
+  // The density comes from the aircraft's tanks, not from their loads: an unfinished or excessive tank
+  // entry must not turn a volume taxi entry into an unusable one and hide the loading.
+  const taxiDensityKgPerL = computed(() => {
+    const types = (store.aircraft?.loadPoints ?? [])
+      .filter((point) => point.fuelTank && (point.allowableCategories === null || point.allowableCategories.some((c) => c === store.activeCategory)))
+      .flatMap((point) => point.fuelTank!.permissibleFuelTypes)
+    const uniform = types.length ? uniformFuelEntryDensity([...new Set(types)]) : null
+    return uniform?.ok ? uniform.densityKgPerL : undefined
+  })
+  const taxiAddend = computed<FuelAddend>(() => {
+    if (!taxi.value.trim()) return { status: 'none' }
+    const kg = fuelEntryToKg(decimal(taxi.value), taxiUnit.value, taxiDensityKgPerL.value)
+    return Number.isFinite(kg) && kg >= 0 ? { status: 'ok', kg, minutes: null } : { status: 'invalid' }
+  })
+  // Mass & Balance subtracts the taxi fuel, so every takeoff value is the one after taxi.
+  watch(
+    () => [taxiAddend.value.status, taxiAddend.value.status === 'ok' ? taxiAddend.value.kg : 0, sequence.value] as const,
+    ([status, kg, name]) => store.setTaxiFuel(status === 'ok' ? { status, kg } : { status: status === 'none' ? 'none' : 'invalid' }, name),
+    { immediate: true, flush: 'sync' },
+  )
   const reserveAddend = computed(() => addend(reserve.value, reserveEntryKind.value, reserveUnit.value))
   const extraAddend = computed(() => addend(extra.value, extraKind.value, extraUnit.value))
   /** Whether an entry needs the planned consumption, so the direct method asks for it too. */
@@ -192,16 +227,18 @@ export function useFuelPlanning() {
     const kg = toKg(directTripFuel.value, directTripFuelUnit.value)
     return Number.isFinite(kg) && kg >= 0 ? kg : null
   })
-  /** Trip, reserve and extra; null until each of them that applies is usable. An unusable extra is never left out. */
+  /** Entered taxi fuel in kg; null without an entry or for one that is not a valid amount. */
+  const taxiKg = computed(() => (taxiAddend.value.status === 'ok' ? taxiAddend.value.kg : null))
+  /** Taxi, trip, reserve and extra; null until each of them that applies is usable. An unusable extra is never left out. */
   const need = computed(() => {
     const tripKg = method.value === 'direct' ? directTripFuelKg.value : plan.value?.tripFuelKg ?? null
     const reserved = reserveAddend.value
     const added = extraAddend.value
-    if (tripKg === null || reserved.status !== 'ok' || (added.status !== 'ok' && added.status !== 'none')) return null
+    if (tripKg === null || taxiAddend.value.status === 'invalid' || reserved.status !== 'ok' || (added.status !== 'ok' && added.status !== 'none')) return null
     const extraKg = added.status === 'ok' ? added.kg : null
-    const requiredKg = calculateFuelNeed({ tripFuelKg: tripKg, reserveFuelKg: reserved.kg, extraFuelKg: extraKg })
+    const requiredKg = calculateFuelNeed({ taxiFuelKg: taxiKg.value, tripFuelKg: tripKg, reserveFuelKg: reserved.kg, extraFuelKg: extraKg })
     return requiredKg === null ? null : {
-      requiredKg, tripKg, reserveKg: reserved.kg, reserveMinutes: reserved.minutes,
+      requiredKg, taxiKg: taxiKg.value, tripKg, reserveKg: reserved.kg, reserveMinutes: reserved.minutes,
       extraKg, extraMinutes: added.status === 'ok' ? added.minutes : null,
     }
   })
@@ -217,7 +254,7 @@ export function useFuelPlanning() {
     const tripKg = method.value === 'direct' ? directTripFuelKg.value : plan.value?.tripFuelKg ?? null
     const reserved = reserveAddend.value
     const added = extraAddend.value
-    const knownKg = (tripKg ?? 0) + (reserved.status === 'ok' ? reserved.kg : 0) + (added.status === 'ok' ? added.kg : 0) + (plannedAlternateKg.value ?? 0)
+    const knownKg = (taxiKg.value ?? 0) + (tripKg ?? 0) + (reserved.status === 'ok' ? reserved.kg : 0) + (added.status === 'ok' ? added.kg : 0) + (plannedAlternateKg.value ?? 0)
     const requiredKg = need.value && plannedAlternateKg.value !== null ? need.value.requiredKg + (plannedAlternateKg.value ?? 0) : null
     return {
       requiredKg,
@@ -252,6 +289,7 @@ export function useFuelPlanning() {
           ...(method.value === 'direct' ? [{ path: 'fuelEndurance.directTripFuel', raw: directTripFuel.value, isValid: (v: number) => v >= 0, unitUnavailable: volumeUnit(directTripFuelUnit.value) }] : []),
           ...(needsConsumption.value ? [{ path: 'fuelEndurance.consumption', raw: consumption.value, isValid: (v: number) => v > 0, unitUnavailable: volumeUnit(consumptionUnit.value) }] : []),
           ...(method.value === 'duration' ? [...tripTimeHelperChecks('fuelEndurance', tripHelper), { path: 'fuelEndurance.trip', raw: trip.value, isValid: (v: number) => v >= 0 }] : []),
+          { path: 'fuelEndurance.taxi', raw: taxi.value, isValid: (v: number) => v >= 0, unitUnavailable: volumeUnit(taxiUnit.value) },
           { path: 'fuelEndurance.reserve', raw: reserve.value, isValid: v => v >= 0, unitUnavailable: reserveEntryKind.value === 'fuel' && volumeUnit(reserveUnit.value) },
           { path: 'fuelEndurance.extra', raw: extra.value, isValid: v => v >= 0, unitUnavailable: extraKind.value === 'fuel' && volumeUnit(extraUnit.value) },
         ],
@@ -269,8 +307,11 @@ export function useFuelPlanning() {
           : 'Enter explicit nonnegative Trip Fuel. Blank fields are unconfigured.',
       }
     }
+    if (store.taxiBlocker) return { ok: false as const, reason: TAXI_BLOCKER_REASONS[store.taxiBlocker] }
+    const takeoffFuel = usableFuelForPlanning(store.aircraft, store.activeCategory, store.takeoffStations)
     const mb = store.lastResult
     if (
+      !takeoffFuel.ok ||
       !mb?.success ||
       store.hasErrorNotification ||
       mb.violations.some((v) => v.type === 'STATION_LIMIT_EXCEEDED')
@@ -279,7 +320,7 @@ export function useFuelPlanning() {
     }
     const result = calculateTripArrival({
       takeoffMassKg: mb.takeoffCenterOfGravityPoint.mass,
-      usableFuelKg: fuel.value.usableFuelKg,
+      usableFuelKg: takeoffFuel.usableFuelKg,
       tripFuelKg,
     })
     if (result.ok) return result
@@ -296,7 +337,7 @@ export function useFuelPlanning() {
     return arrivalCgForPlanning(
       store.aircraft,
       store.activeCategory,
-      store.stations,
+      store.takeoffStations,
       store.lastResult,
       arrival.value.tripFuelKg,
       sequence.value,
@@ -306,7 +347,7 @@ export function useFuelPlanning() {
     ? { mass: arrival.value.arrivalMassKg, arm: arrivalCg.value.arrivalCgM, moment: arrivalCg.value.arrivalMomentKgM }
     : null)
   const pathAssessment = computed(() => arrival.value?.ok
-    ? assessTripEnvelope(store.aircraft, store.activeCategory, store.stations, store.lastResult, arrival.value.tripFuelKg, sequence.value, store.activeEnvelopeSI, store.activeCategoryDef?.graphType)
+    ? assessTripEnvelope(store.aircraft, store.activeCategory, store.takeoffStations, store.lastResult, arrival.value.tripFuelKg, sequence.value, store.activeEnvelopeSI, store.activeCategoryDef?.graphType)
     : `Unavailable: ${arrival.value && !arrival.value.ok ? arrival.value.reason : !fuel.value.ok ? fuel.value.reason : 'Configure a valid fuel plan.'}`)
   /** Arrival CG in metres, plus the saved result arm unit when it differs; converted from the unrounded SI arm. */
   const armUnit = computed(() => unitPreferences.preferences.resultArm)
@@ -336,12 +377,14 @@ export function useFuelPlanning() {
       extra.value,
       extraKind.value,
       extraUnit.value,
+      taxi.value,
+      taxiUnit.value,
       flightPlan.alternateRef ? [flightPlan.alternateMinutes, flightPlan.alternateFuel, flightPlan.alternateFuelUnit] : null,
       sequence.value,
     ])
     const ambiguous = [
       ...(method.value === 'direct' ? [directTripFuel.value] : method.value === 'duration' ? [trip.value, tripHelper.distance.value, tripHelper.speed.value] : []),
-      ...(method.value ? [reserve.value, extra.value] : []),
+      ...(method.value ? [taxi.value, reserve.value, extra.value] : []),
       ...(needsConsumption.value ? [consumption.value] : []),
     ].some(ambiguousComma)
     const reason = ambiguous ? ambiguousCommaMessage : !fuel.value.ok
@@ -381,11 +424,13 @@ export function useFuelPlanning() {
     // The duration method states its parts only once the trip itself is complete.
     if (plan.value || method.value === 'direct') {
       const tripKg = plan.value?.tripFuelKg ?? directTripFuelKg.value
+      if (taxiKg.value !== null && taxiUnit.value !== 'kg') row('Taxi fuel entered', entered(taxi.value), unitLabel(taxiUnit.value))
       if (reserved.status === 'ok' && reserved.minutes !== null) row('Reserve duration', entered(reserve.value), 'min')
       if (reserved.status === 'ok' && reserved.minutes === null && reserveUnit.value !== 'kg') row('Reserve fuel entered', entered(reserve.value), unitLabel(reserveUnit.value))
       if (added.status === 'ok' && added.minutes !== null) row('Extra duration', entered(extra.value), 'min')
       if (added.status === 'ok' && added.minutes === null && extraUnit.value !== 'kg') row('Extra fuel entered', entered(extra.value), unitLabel(extraUnit.value))
       if (plan.value) row('Total endurance', down(plan.value.enduranceMinutes), 'min')
+      if (taxiKg.value !== null) amount('Taxi fuel', taxiKg.value, 'up')
       if (tripKg !== null) amount('Trip fuel', tripKg, 'up')
       if (plannedAlternateKg.value != null) amount('Alternate fuel', plannedAlternateKg.value, 'up')
       if (reserved.status === 'ok') amount('Required reserve fuel', reserved.kg, 'up')
@@ -406,7 +451,7 @@ export function useFuelPlanning() {
     if (method.value === 'direct' && directTripFuelUnit.value !== 'kg' && arrival.value?.ok)
       row('Trip fuel entered', entered(directTripFuel.value), unitLabel(directTripFuelUnit.value))
     if (density.value?.ok && [
-      ...(method.value === 'direct' ? [directTripFuelUnit.value] : []), ...(needsConsumption.value ? [consumptionUnit.value] : []),
+      ...(method.value === 'direct' ? [directTripFuelUnit.value] : []), ...(needsConsumption.value ? [consumptionUnit.value] : []), ...(taxi.value.trim() ? [taxiUnit.value] : []),
       ...(reserve.value.trim() && reserveEntryKind.value === 'fuel' ? [reserveUnit.value] : []), ...(extra.value.trim() && extraKind.value === 'fuel' ? [extraUnit.value] : []),
     ].some((unit) => unit === 'L' || unit === 'USG'))
       row('Fuel density used', `${density.value.densityKgPerL} (${density.value.fuelType})`, 'kg/L')
@@ -451,6 +496,10 @@ export function useFuelPlanning() {
     extraKind,
     extraUnit,
     extraAddend,
+    taxi,
+    taxiUnit,
+    taxiAddend,
+    taxiKg,
     needsConsumption,
     need,
     comparison,

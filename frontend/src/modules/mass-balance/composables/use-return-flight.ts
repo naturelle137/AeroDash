@@ -37,7 +37,7 @@ export function useReturnFlight(deps: ReturnFlightDeps) {
 
   const loads = computed(() => {
     const arrival = deps.fuelPlanning.arrival.value
-    return arrival?.ok ? returnTankLoads(mb.aircraft, mb.activeCategory, mb.stations, arrival.tripFuelKg, deps.fuelPlanning.sequence.value) : null
+    return arrival?.ok ? returnTankLoads(mb.aircraft, mb.activeCategory, mb.takeoffStations, arrival.tripFuelKg, deps.fuelPlanning.sequence.value) : null
   })
   /** The route on screen already is the stored outbound flight reversed: planning again would replace the outbound. */
   function flyingBack(): boolean {

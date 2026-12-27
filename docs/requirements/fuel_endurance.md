@@ -359,7 +359,7 @@ When a flight has a planned alternate, the system shall include its entered fuel
 
 ### REQ-FE-059: Required fuel
 
-When planning fuel with either method, the system shall compare usable fuel with the sum of trip, alternate, reserve and entered extra fuel.
+When planning fuel with either method, the system shall compare usable fuel with the sum of entered taxi fuel, trip, alternate, reserve and entered extra fuel.
 
 **Status:** Implemented in the Fuel step, Summary, Briefing Pack and handover file. Tests: `frontend/src/core/logic/fuel-endurance.spec.ts`, `frontend/src/core/logic/decision-view.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/reserve-extra-fuel.feature`.
 
@@ -374,3 +374,21 @@ The system shall accept an optional extra fuel entry, as fuel or as time at the 
 If an entered reserve or extra cannot be converted to fuel, then the system shall withhold the required fuel and surplus and name the input that supplies it.
 
 **Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`, `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`.
+
+### REQ-FE-062: Taxi fuel
+
+The system shall accept one optional taxi and run-up fuel amount in both planning methods and count an empty entry as none.
+
+**Status:** Implemented; drafts, return flight, handover file and Briefing Pack carry it. Tests: `frontend/src/modules/fuel-endurance/components/TaxiFuel.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/taxi-fuel.feature`.
+
+### REQ-FE-063: Masses after taxi
+
+When taxi fuel is entered, the system shall take it from the tanks in the order of the burn sequence that supplies the trip and calculate takeoff and landing mass, CG, burn path and runway distances from the remaining load.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/taxi-fuel.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/taxi-fuel.store.spec.ts`.
+
+### REQ-FE-064: Taxi fuel that cannot be taken out
+
+If entered taxi fuel cannot be taken out of the tanks, then the system shall withhold the takeoff values and name the input that supplies it (`WARN-FE-005`).
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/stores/__tests__/taxi-fuel.store.spec.ts`.
