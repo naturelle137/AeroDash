@@ -69,6 +69,8 @@ export interface CategoryDefinition {
   maxZeroFuelMass: number | null
   /** Optional MLM in the profile's source mass unit; absent when the profile states none. */
   maxLandingMass?: number | null
+  /** Optional maximum ramp mass in the profile's source mass unit; MTOM limits the loading without it. */
+  maxRampMass?: number | null
   graphType: 'arm' | 'moment'
   envelope: EnvelopePoint[]
 }

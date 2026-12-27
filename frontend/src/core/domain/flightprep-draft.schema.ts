@@ -41,6 +41,8 @@ export const FlightPrepDraftSchema = z.object({
     extra: text.optional(),
     extraKind: z.enum(FUEL_AMOUNT_KINDS).optional(),
     extraUnit: z.enum(FUEL_ENTRY_UNITS).optional(),
+    taxi: text.optional(),
+    taxiUnit: z.enum(FUEL_ENTRY_UNITS).optional(),
   }),
   electric: z.object({ available: text, power: text, minutes: text, tripHelper, reserveMinutes: text }).strict().optional(),
   weather: z.object({ temperature: text, temperatureUnit: z.enum(TEMPERATURE_UNITS).optional(), source: z.string().max(1000).optional() }).strict().optional(),

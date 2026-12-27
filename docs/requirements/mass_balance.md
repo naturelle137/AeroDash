@@ -233,3 +233,15 @@ When a station load exceeds its operational limit, the system shall emit a WARNI
 While a tank load is above its operational limit, the system shall retain the entered quantity, show it against the limit as a failing value naming the tank, and withhold the fuel and trip arrival values that need a load within limits.
 
 **Status:** Implemented. Tests: `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/incomplete-loading-reload.feature`.
+
+### REQ-MB-039: Mass before taxi
+
+If the loaded mass before taxi exceeds the profile's maximum ramp mass, or MTOM when the profile states no ramp mass, then the system shall show it as a failing Load value and emit a CRITICAL notification (`CRIT-MB-005`).
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/taxi-fuel.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/taxi-fuel.store.spec.ts`.
+
+### REQ-MB-040: Maximum ramp mass entry
+
+The system shall accept an optional maximum ramp mass per certification category and require its source with it.
+
+**Status:** Implemented in the aircraft editor and exchange files. Tests: `frontend/src/modules/mass-balance/stores/__tests__/taxi-fuel.store.spec.ts`.

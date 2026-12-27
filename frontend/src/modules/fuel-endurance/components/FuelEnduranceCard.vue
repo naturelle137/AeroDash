@@ -28,7 +28,7 @@ const flightPlan = useFlightPlanStore()
 const { alternateMinutes, alternateFuel } = storeToRefs(flightPlan)
 const alternateHelper = useTripTimeHelper(alternateMinutes)
 const props = defineProps<{ planning?: FuelPlanning }>()
-const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, reserveKind, reserveUnit, extra, extraKind, extraUnit, needsConsumption, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, volumeText, presentation } = props.planning ?? useFuelPlanning()
+const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, reserveKind, reserveUnit, extra, extraKind, extraUnit, taxi, taxiUnit, needsConsumption, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, volumeText, presentation } = props.planning ?? useFuelPlanning()
 // A different aircraft or shortfall is a changed warning, so it reappears after dismissal.
 const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find(row => row.label === 'Fuel shortfall')?.value}`
 const warnings = computed(() => presentation.value.warnings)
@@ -67,6 +67,18 @@ const volumeBlocked = (unit: string) => (unit === 'L' || unit === 'USG') && !den
           <option value="" disabled>{{ t('fuel.sequence.choose') }}</option>
           <option v-for="name in sequences" :key="name" :value="name">{{ name }}</option>
         </select>
+      </div>
+      <div v-if="method" class="plan-field">
+        <div class="help-head">
+          <label for="fe-taxi">{{ t('fuel.taxiFuel', { unit: FUEL_UNIT_LABELS[taxiUnit] }) }}</label>
+          <InfoPopover term="taxiFuel" />
+        </div>
+        <div class="with-unit">
+          <input id="fe-taxi" v-model="taxi" type="text" inputmode="decimal" />
+          <select v-model="taxiUnit" :aria-label="t('fuel.taxiUnit')">
+            <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="volumeBlocked(unit)">{{ label }}</option>
+          </select>
+        </div>
       </div>
       <div v-if="method === 'direct'" class="plan-field">
         <div class="help-head">

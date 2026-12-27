@@ -57,6 +57,7 @@ const computedExceedances: Readonly<Record<string, string>> = {
   'CRIT-MB-002': 'MTOM_EXCEEDED',
   'CRIT-MB-003': 'CG_MIGRATION_EXCEEDED',
   'CRIT-MB-004': 'MZFM_EXCEEDED',
+  'CRIT-MB-005': 'RAMP_MASS_EXCEEDED',
 }
 
 export function canPrintMb(source: MbPrintSource): boolean {
@@ -312,6 +313,12 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     const point = result.success ? result.loadStations?.find(l => l.index === index) : undefined
     return point ? { mass: unmarked(mass(point.mass)), arm: unmarked(arm(point.arm)), moment: unmarked(moment(point.moment)) } : { mass: '—', arm: '—', moment: '—' }
   }
+  // Taxi fuel leaves the tanks before takeoff, so the loading rows still add up to the takeoff point.
+  const taxiRow = (taxi: { mass: number; moment: number }) => ({
+    warnings: [] as ReturnType<typeof valueWarnings>,
+    name: t('bp.load.taxiFuel'), mass: `−${unmarked(mass(taxi.mass))}`, arm: unmarked(arm(taxi.moment / taxi.mass)), moment: `−${unmarked(moment(taxi.moment))}`,
+    quantity: `−${mass(taxi.mass)}`,
+  })
   const typedFuel = !!source.pilotEntries?.some(entry => entry.parameter === 'fuel.plan')
   // As in Performance, a kt selection adds nothing, whatever the entered unit.
   const windUnit = source.windSpeedUnit === 'kt' ? undefined : source.windSpeedUnit
@@ -379,13 +386,13 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     })),
     sourceUnit: profile.sourceUnit,
     datum: profile.referenceDatumDescription,
-    loading: source.stations.map(s => ({
+    loading: [...source.stations.map(s => ({
       warnings: valueWarnings(source, []).concat(source.notifications.filter(n =>
         (n.id === 'WARN-MB-005' && n.message === `Station ${s.index} limit exceeded`) ||
         (n.id === 'WARN-UQ-001' && s.weight === 0 && !!aircraft.loadPoints[s.index] && requiresOccupancy(aircraft.loadPoints[s.index]!)))),
       name: s.name, ...stationCoordinates(s.index),
       quantity: `${loadingQuantity(s.weight, aircraft.loadPoints[s.index])} ${aircraft.loadPoints[s.index]?.unit ?? ''}${s.estimated ? ' [ESTIMATED]' : s.imported ? ' [UNVERIFIED]' : marker}`,
-    })),
+    })), ...(result.taxiFuel ? [taxiRow(result.taxiFuel)] : [])],
     cgTrajectoryWarnings: source.notifications.filter(n => n.severity !== 'INFO' && n.context === 'MassBalance.CG' &&
       !(n.id === 'CRIT-MB-001' && result.violations.some(v => v.type === 'CG_OUT_OF_ENVELOPE'))),
     points: [

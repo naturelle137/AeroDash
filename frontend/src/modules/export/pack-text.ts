@@ -65,6 +65,7 @@ const ENTRY_LABELS: Readonly<Record<string, MessageKey>> = {
   'Trip duration': 'bp.entry.tripDuration',
   'Reserve duration': 'bp.entry.reserveDuration',
   'Reserve fuel': 'bp.entry.reserveFuel',
+  'Taxi fuel': 'bp.entry.taxiFuel',
   'Extra fuel': 'bp.entry.extraFuel',
   'Extra duration': 'bp.entry.extraDuration',
   'Trip distance': 'bp.entry.tripDistance',

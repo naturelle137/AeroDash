@@ -32,6 +32,7 @@ function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPl
       tripHelper: fuel.tripHelper.entries(),
       reserve: fuel.reserve.value,
       // Written only when used, so a file without them stays readable by earlier versions.
+      ...(fuel.taxi.value ? { taxi: fuel.taxi.value, taxiUnit: fuel.taxiUnit.value } : {}),
       ...(fuel.method.value === 'direct' && (fuel.reserve.value || fuel.reserveKind.value === 'time')
         ? { reserveKind: fuel.reserveKind.value, reserveUnit: fuel.reserveUnit.value } : {}),
       ...(fuel.extra.value ? { extra: fuel.extra.value, extraKind: fuel.extraKind.value, extraUnit: fuel.extraUnit.value } : {}),
@@ -66,7 +67,7 @@ function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPl
 function isBlank(f: Fields): boolean {
   const { fuel, electric, weather, weatherDetails, performance: p } = f
   const blank = (...values: string[]) => values.every((v) => v === '')
-  return (!weather || blank(weather.temperature)) && (!weatherDetails || blank(weatherDetails.wind.windDirection, weatherDetails.wind.windSpeed, weatherDetails.wind.gustSpeed, weatherDetails.qnh.qnh)) && (!electric || blank(electric.available, electric.power, electric.minutes, electric.tripHelper?.distance ?? '', electric.tripHelper?.speed ?? '', electric.reserveMinutes)) && blank(fuel.method, fuel.sequence, fuel.directTripFuel, fuel.consumption, fuel.trip, fuel.tripHelper?.distance ?? '', fuel.tripHelper?.speed ?? '', fuel.reserve, fuel.extra ?? '',
+  return (!weather || blank(weather.temperature)) && (!weatherDetails || blank(weatherDetails.wind.windDirection, weatherDetails.wind.windSpeed, weatherDetails.wind.gustSpeed, weatherDetails.qnh.qnh)) && (!electric || blank(electric.available, electric.power, electric.minutes, electric.tripHelper?.distance ?? '', electric.tripHelper?.speed ?? '', electric.reserveMinutes)) && blank(fuel.method, fuel.sequence, fuel.directTripFuel, fuel.consumption, fuel.trip, fuel.tripHelper?.distance ?? '', fuel.tripHelper?.speed ?? '', fuel.reserve, fuel.extra ?? '', fuel.taxi ?? '',
       p.temperature, p.pressureAltitude.method, p.pressureAltitude.direct, p.pressureAltitude.qnh, p.pressureAltitude.elevation,
       p.obstacle.height, p.obstacle.distance)
     && OPERATIONS.every((op) => blank(p.corrections[op].headwind, p.corrections[op].slope, p.safetyFactors[op].custom)
@@ -108,6 +109,8 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     fuel.consumptionUnit.value = isElectric ? 'kg' : f.consumptionUnit ?? 'kg'
     fuel.trip.value = isElectric ? '' : f.trip
     fuel.tripHelper.restore(isElectric ? undefined : f.tripHelper)
+    fuel.taxi.value = isElectric ? '' : f.taxi ?? ''
+    fuel.taxiUnit.value = isElectric ? 'kg' : f.taxiUnit ?? 'kg'
     // Kind before value: changing the kind clears the entry.
     fuel.reserveKind.value = isElectric ? 'fuel' : f.reserveKind ?? 'fuel'
     fuel.reserve.value = isElectric ? '' : f.reserve
