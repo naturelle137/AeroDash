@@ -337,3 +337,45 @@ describe('landing-only runway group', () => {
     expect(view.blocks.find((b) => b.id === 'alt')!.groupNotes).toEqual({ ld: 'ALTN: paved' })
   })
 })
+
+describe('departure direction that is not the planned one', () => {
+  const block = (over: Partial<RunwayInput> = {}) =>
+    decisionView(input({ runways: [runway({ takeoffAlternative: '06', ...over })] })).blocks[2]!
+  const tightest = (over: Partial<RunwayInput> = {}) => block(over).alternative!.tightestRowId
+  const tree = (above: boolean) => ({
+    id: 'tree', description: 'Trees', basis: 'TODA' as const, pastEndM: 300, obstacleHeightM: 15,
+    estimate: ok({ outcome: { kind: 'estimated' as const, aircraftHeightM: above ? 41 : 10, marginM: above ? 26 : -5, above } }),
+  })
+  const noCorrection = { status: 'missing' as const, input: { label: 'grass correction', anchor: 'fleet', profileCorrection: true as const } }
+
+  it('builds only the takeoff rows and names the direction', () => {
+    const result = block()
+    expect(result.rows.map((r) => r.id)).toEqual(['tor', 'tod'])
+    expect(result.alternative!.name).toBe('06')
+  })
+  it('gives the planned direction no summary row', () => {
+    expect(decisionView(input()).blocks[2]!.alternative).toBeUndefined()
+  })
+  it('picks the smallest spare share of the runway, not the smallest spare distance', () => {
+    // TOR: 90 m of 600 m spare (15 %). TOD: 91 m of 1000 m spare (9.1 %).
+    expect(tightest({ takeoffRoll: ok({ distanceM: 510 }), takeoffDistance: ok({ distanceM: 909 }), toda: { distanceM: 1000 } })).toBe('tod')
+  })
+  it('puts an exceeded distance before a failing obstacle and a missing input', () => {
+    expect(tightest({ takeoffDistance: ok({ distanceM: 700 }), obstacles: [tree(false)] })).toBe('tod')
+    expect(tightest({ takeoffRoll: gone('wind'), takeoffDistance: ok({ distanceM: 700 }) })).toBe('tod')
+  })
+  it('puts a failing obstacle before a missing input and the distances within limits', () => {
+    expect(tightest({ takeoffRoll: gone('wind'), obstacles: [tree(false)] })).toBe('obstacle-tree')
+    expect(tightest({ obstacles: [tree(true)] })).toBe('tod')
+  })
+  it('puts a missing input before the distances within limits', () => {
+    expect(tightest({ takeoffDistance: gone('wind') })).toBe('tod')
+    expect(tightest({ takeoffRoll: gone('wind') })).toBe('tor')
+  })
+  it('prefers a computed pair over a value the aircraft profile lacks a correction for', () => {
+    expect(tightest({ takeoffRoll: noCorrection })).toBe('tod')
+  })
+  it('falls back to the first row when no pair can be computed', () => {
+    expect(tightest({ takeoffRoll: noCorrection, takeoffDistance: noCorrection })).toBe('tor')
+  })
+})
