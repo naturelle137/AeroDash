@@ -46,7 +46,7 @@ When('the pilot plans fuel by duration with consumption {string} kg, duration {s
     await fuel(page).locator('#fe-consumption').fill(consumption)
     await fuel(page).locator('#fe-trip').fill(minutes)
     await fuel(page).locator('#fe-reserve').fill(reserve)
-    if (!(await fuel(page).locator('#fe-taxi').isVisible())) await fuel(page).getByText('Taxi and extra fuel (optional)').click()
+    if (!(await fuel(page).locator('#fe-taxi').isVisible())) await fuel(page).getByText('Taxi, extra, usual values (optional)').click()
     await fuel(page).locator('#fe-taxi').fill(taxi)
   })
 

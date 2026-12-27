@@ -10,7 +10,7 @@ const noted = new WeakMap<Page, { tom: number; landing: number }>()
 When('the pilot enters {string} kg of taxi fuel', async ({ page }, kg: string) => {
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   // The entry is folded until it holds a value.
-  if (!(await fuel.locator('#fe-taxi').isVisible())) await fuel.getByText('Taxi and extra fuel (optional)').click()
+  if (!(await fuel.locator('#fe-taxi').isVisible())) await fuel.getByText('Taxi, extra, usual values (optional)').click()
   await fuel.getByLabel('Taxi fuel unit').selectOption('kg')
   await fuel.getByLabel('Taxi and run-up fuel (kg)', { exact: true }).fill(kg)
 })

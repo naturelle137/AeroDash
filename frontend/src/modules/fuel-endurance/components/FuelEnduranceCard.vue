@@ -210,8 +210,8 @@ const volumeBlocked = (unit: string) => (unit === 'L' || unit === 'USG') && !den
             </select>
           </div>
         </div>
+        <SaveUsualFuel :planning="planning" />
       </AdvancedSection>
-      <SaveUsualFuel :planning="planning" />
     </fieldset>
     <p v-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ fuelText(volumeUnavailableReason) }}</p>
     <!-- A reserve or extra can be ambiguous while the arrival estimate stands, so this is not tied to the results. -->
