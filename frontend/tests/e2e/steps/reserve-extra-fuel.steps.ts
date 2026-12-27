@@ -31,7 +31,7 @@ When('the pilot enters a consumption of {string} kg per hour', async ({ page }, 
 When('the pilot adds {string} kg extra fuel', async ({ page }, kg: string) => {
   const input = fuel(page).locator('#fe-extra')
   // The entry is folded until it holds a value.
-  if (!(await input.isVisible())) await fuel(page).getByText('Extra fuel (optional)').click()
+  if (!(await input.isVisible())) await fuel(page).getByText('Taxi and extra fuel (optional)').click()
   await fuel(page).getByLabel('Extra fuel unit').selectOption('kg')
   await input.fill(kg)
 })
