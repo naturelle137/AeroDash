@@ -44,7 +44,7 @@ import { AircraftProfileSchema, StoredAircraftProfileSchema, type AircraftProfil
  * up-function below MUST raise this constant by exactly one so the migration
  * walker has a target to converge on.
  */
-export const CURRENT_PROFILE_SCHEMA_VERSION = 5 as const
+export const CURRENT_PROFILE_SCHEMA_VERSION = 6 as const
 
 /** Up-function: transform a document from version `fromVersion` to `fromVersion + 1`. */
 export type ProfileMigration = (doc: Record<string, unknown>) => Record<string, unknown>
@@ -57,7 +57,7 @@ export type ProfileMigration = (doc: Record<string, unknown>) => Record<string, 
  *   2. Registering `n` here with the pure transform.
  *   3. Updating `AircraftProfileSchema.schemaVersion` default to `n + 1`.
  *
- * The registry stamps legacy documents through v1 to v5 without changing source
+ * The registry stamps legacy documents through v1 to v6 without changing source
  * points. Missing performance unit declarations retain their explicit legacy
  * kg/ft/°C/m contract.
  */
@@ -65,6 +65,8 @@ const migrations: ReadonlyMap<number, ProfileMigration> = new Map<number, Profil
   // The optional maximum landing mass stays absent (no landing limit is ever inferred);
   // performance corrections are optional; an older profile states none and stays unchanged.
   // The climb table and climb speed are optional; an older profile states none and stays unchanged.
+  // The usual fuel figures are optional; an older profile states none and stays unchanged.
+  [5, (doc) => ({ ...doc, schemaVersion: 6 })],
   [4, (doc) => ({ ...doc, schemaVersion: 5 })],
   [3, (doc) => ({ ...doc, schemaVersion: 4 })],
   // An omitted local owner becomes null; supplied strings remain opaque source data.

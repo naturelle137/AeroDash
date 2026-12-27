@@ -47,7 +47,7 @@ function setup() {
   mb.updateStationWeight(0, 50)
   const applied = vi.fn<ReturnFlightDeps['applyEntries']>()
   const flight = useReturnFlight({
-    fuelPlanning: { arrival: ref({ ok: true, tripFuelKg: 10 }), sequence: ref('') } as unknown as FuelPlanning,
+    fuelPlanning: { arrival: ref({ ok: true, tripFuelKg: 10 }), sequence: ref(''), applyUsual: vi.fn<() => void>() } as unknown as FuelPlanning,
     collectEntries: entries,
     applyEntries: applied,
     windInput: ref(wind()),

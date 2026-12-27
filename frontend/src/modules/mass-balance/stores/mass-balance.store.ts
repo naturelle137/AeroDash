@@ -143,6 +143,11 @@ interface DemoOriginal {
   rampCheck: RampMassCheck | null
 }
 
+/** What a reset leaves at a station: the profile default, in a fuel tank at least the unusable fuel. */
+export function resetQuantity(loadPoint: AircraftContext['loadPoints'][number] | undefined): number {
+  return Math.max(loadPoint?.defaultQuantity ?? 0, loadPoint?.fuelTank?.unusableFuel ?? 0)
+}
+
 /** A tank's load after taxi, in the tank's own unit, and the mass and moment taxi took out of it. */
 interface TankAfterTaxi {
   index: number
@@ -372,6 +377,14 @@ export const useMassBalanceStore = defineStore('massBalance', {
       this.evaluateState()
     },
 
+    /** The loaded profile was changed in the fleet and is a draft now; the loading stays. */
+    markProfileDraft(): void {
+      if (!this.aircraft) return
+      this.aircraft = { ...this.aircraft, status: 'draft' }
+      this._runCalculation()
+      this.evaluateState()
+    },
+
     setTaxiFuel(taxi: TaxiFuel, burnSequence: string): void {
       const before = this.taxiFuel
       const kg = (t: TaxiFuel) => (t.status === 'ok' ? t.kg : 0)
@@ -559,10 +572,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
       //      return to the profile-declared baseline, not to an empty tank.
       const lps = this.aircraft?.loadPoints ?? []
       for (const station of this.stations) {
-        const lp = lps[station.index]
-        const defaultQty = lp?.defaultQuantity ?? 0
-        const unusable = lp?.fuelTank?.unusableFuel ?? 0
-        station.weight = Math.max(defaultQty, unusable)
+        station.weight = resetQuantity(lps[station.index])
         station.verified = false
         station.touched = true
         station.hasError = false

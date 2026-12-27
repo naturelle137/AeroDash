@@ -18,6 +18,10 @@ import { formatArmInUnit, armToDisplay } from '@/core/logic/mb-display-units'
 import { tripTimeHelperChecks, useTripTimeHelper } from './use-trip-time-helper'
 import { NotificationSchema } from '@/core/domain/notification.schema'
 import { keyed } from '@/shared/i18n/notification-text'
+import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
+import { useWorkspaceStore } from '@/modules/sync/workspace.store'
+import { usualText, type UsualFuel } from '@/modules/aircraft/services/usual-fuel-form'
+import { useI18n } from '@/shared/i18n/translate'
 
 export const FUEL_UNIT_LABELS: Record<FuelEntryUnit, string> = { kg: 'kg', lb: 'lb', L: 'L', USG: 'US gal' }
 const unitLabel = (unit: FuelEntryUnit) => FUEL_UNIT_LABELS[unit]
@@ -110,9 +114,82 @@ export function useFuelPlanning() {
       trip.value = ''
       tripHelper.restore()
       clearAddends()
+      applyUsualAmounts()
     },
     { flush: 'sync' },
   )
+  const fleet = useFleetStore()
+  const workspaces = useWorkspaceStore()
+  const { locale } = useI18n()
+  /** The loaded aircraft's own usual figures, read from its profile as it is now. */
+  const usual = computed<UsualFuel | undefined>(() => {
+    const id = store.aircraft?.id
+    if (!id || store.aircraft?.powertrain === 'electric') return undefined
+    return (workspaces.orgActive ? workspaces.orgProfiles : fleet.profiles).find((profile) => profile.id === id)?.usualFuel
+  })
+  /** Consumption and reserve from the aircraft, for the method now chosen; nothing the profile does not state. */
+  function applyUsualAmounts(): void {
+    const figures = usual.value
+    if (!figures || !method.value) return
+    if (figures.consumption) {
+      consumptionUnitChoice.value = figures.consumption.unit
+      consumption.value = usualText(figures.consumption.value, locale.value)
+    }
+    const reserved = figures.reserve
+    // The duration method takes its reserve as time; a reserve amount of fuel is never converted.
+    if (!reserved || (method.value === 'duration' && reserved.kind !== 'time')) return
+    if (method.value === 'direct') reserveKind.value = reserved.kind
+    if (reserved.kind === 'fuel') reserveUnitChoice.value = reserved.unit
+    reserve.value = usualText(reserved.value, locale.value)
+  }
+  /** Start the fuel entries from the aircraft's usual figures; other entries stay. */
+  function applyUsual(): void {
+    const figures = usual.value
+    if (!figures) return
+    if (figures.method && method.value !== figures.method.value) {
+      const kept = { extraKind: extraKind.value, extra: extra.value, extraUnit: extraUnitChoice.value, sequence: sequence.value }
+      // Changing the method clears the entries of the other one and fills in the aircraft's.
+      method.value = figures.method.value
+      extraKind.value = kept.extraKind
+      extraUnitChoice.value = kept.extraUnit
+      extra.value = kept.extra
+      sequence.value = kept.sequence
+    } else applyUsualAmounts()
+    if (figures.taxi) {
+      taxiUnitChoice.value = figures.taxi.unit
+      taxi.value = usualText(figures.taxi.value, locale.value)
+    }
+  }
+  /** The profile became a draft; the chosen burn sequence stays with the unchanged loading. */
+  function markProfileDraft(): void {
+    const chosen = sequence.value
+    store.markProfileDraft()
+    sequence.value = chosen
+  }
+  /** The source of each entry that currently is the aircraft's usual figure; absent otherwise. */
+  const fromAircraft = computed(() => {
+    const figures = usual.value
+    const same = (raw: string, value: number) => decimal(raw) === value
+    const taxiFigure = figures?.taxi
+    const consumptionFigure = figures?.consumption
+    const reserved = figures?.reserve
+    return {
+      method: figures?.method && method.value === figures.method.value ? figures.method.source : undefined,
+      taxi: taxiFigure && taxiUnit.value === taxiFigure.unit && same(taxi.value, taxiFigure.value) ? taxiFigure.source : undefined,
+      consumption: method.value && consumptionFigure && consumptionUnit.value === consumptionFigure.unit && same(consumption.value, consumptionFigure.value) ? consumptionFigure.source : undefined,
+      reserve: method.value && reserved && reserveEntryKind.value === reserved.kind
+        && (reserved.kind === 'time' || reserveUnit.value === reserved.unit) && same(reserve.value, reserved.value) ? reserved.source : undefined,
+    }
+  })
+  /** True when an entry no longer is the usual figure it would have started with. */
+  function differsFromUsual(): boolean {
+    const figures = usual.value
+    if (!figures) return false
+    const marked = fromAircraft.value
+    return (!!figures.method && !marked.method) || (!!figures.taxi && !marked.taxi)
+      || (!!method.value && !!figures.consumption && !marked.consumption)
+      || (!!method.value && !!figures.reserve && !(method.value === 'duration' && figures.reserve.kind !== 'time') && !marked.reserve)
+  }
   /** Empty entries follow the volume-unit preference again. */
   function resetUnits(): void {
     directUnitChoice.value = null
@@ -484,6 +561,11 @@ export function useFuelPlanning() {
     consumption,
     consumptionUnit,
     resetUnits,
+    usual,
+    applyUsual,
+    markProfileDraft,
+    fromAircraft,
+    differsFromUsual,
     density,
     volumeUnavailableReason,
     trip,

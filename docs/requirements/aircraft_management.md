@@ -212,6 +212,24 @@ When the user explicitly selects a supported fuel quantity unit and saves the pr
 
 **Status:** Implemented. Tests: `frontend/src/modules/aircraft/components/__tests__/LoadPointsSection.spec.ts`, `frontend/tests/offline-production/legacy-fuel-unit-recovery.spec.ts`.
 
+### REQ-AC-037: Usual fuel figures
+
+The system shall let the pilot store a preferred planning method, taxi fuel, planned consumption per hour and usual reserve in an aircraft profile, each optional.
+
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/usual-fuel-form.spec.ts`.
+
+### REQ-AC-038: Usual fuel figure source
+
+The system shall require a source for each stored usual fuel figure.
+
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/usual-fuel-form.spec.ts`.
+
+### REQ-AC-039: Saving usual figures on a verified profile
+
+When the pilot saves usual fuel figures from the Fuel step to a verified profile, the system shall ask for confirmation that the profile returns to draft.
+
+**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/UsualFuel.int.spec.ts`.
+
 ## Design References
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)

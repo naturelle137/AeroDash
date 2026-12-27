@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ambiguousCommaMessage } from '../services/planning-decimal'
 import TripTimeHelper from './TripTimeHelper.vue'
+import UsualFuelNote from './UsualFuelNote.vue'
+import SaveUsualFuel from './SaveUsualFuel.vue'
 import InputHelp from '@/modules/performance/components/InputHelp.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
@@ -28,7 +30,8 @@ const flightPlan = useFlightPlanStore()
 const { alternateMinutes, alternateFuel } = storeToRefs(flightPlan)
 const alternateHelper = useTripTimeHelper(alternateMinutes)
 const props = defineProps<{ planning?: FuelPlanning }>()
-const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, reserveKind, reserveUnit, extra, extraKind, extraUnit, taxi, taxiUnit, needsConsumption, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, volumeText, presentation } = props.planning ?? useFuelPlanning()
+const planning = props.planning ?? useFuelPlanning()
+const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, reserveKind, reserveUnit, extra, extraKind, extraUnit, taxi, taxiUnit, needsConsumption, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, volumeText, presentation, fromAircraft } = planning
 // A different aircraft or shortfall is a changed warning, so it reappears after dismissal.
 const shortfallKey = () => `${store.aircraft?.id} ${presentation.value.rows.find(row => row.label === 'Fuel shortfall')?.value}`
 const warnings = computed(() => presentation.value.warnings)
@@ -58,6 +61,7 @@ const volumeBlocked = (unit: string) => (unit === 'L' || unit === 'USG') && !den
           <option value="duration">{{ t('fuel.method.duration') }}</option>
           <option value="direct">{{ t('fuel.method.direct') }}</option>
         </select>
+        <UsualFuelNote :source="fromAircraft.method" />
       </div>
       <!-- The conversion behind every mass-to-volume figure on this step, stated beside the inputs it applies to. -->
       <p v-if="fuel.ok && method && density?.ok" class="density-used" data-testid="fuel-density-used">{{ t('fuel.densityUsed') }} {{ dec(String(density.densityKgPerL)) }} {{ "kg/L" }} {{ density.fuelType }}</p>
@@ -106,6 +110,7 @@ const volumeBlocked = (unit: string) => (unit === 'L' || unit === 'USG') && !den
             <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="volumeBlocked(unit)">{{ label }}</option>
           </select>
         </div>
+        <UsualFuelNote :source="fromAircraft.reserve" />
       </div>
       <div v-if="needsConsumption" class="plan-field">
         <div class="help-head">
@@ -118,6 +123,7 @@ const volumeBlocked = (unit: string) => (unit === 'L' || unit === 'USG') && !den
             <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="volumeBlocked(unit)">{{ `${label}/h` }}</option>
           </select>
         </div>
+        <UsualFuelNote :source="fromAircraft.consumption" />
       </div>
       <template v-if="method === 'duration'">
         <div class="plan-field">
@@ -133,6 +139,7 @@ const volumeBlocked = (unit: string) => (unit === 'L' || unit === 'USG') && !den
             <InfoPopover term="reserveDuration" />
           </div>
           <input id="fe-reserve" v-model="reserve" type="text" inputmode="decimal" />
+          <UsualFuelNote :source="fromAircraft.reserve" />
         </div>
         <div v-if="flightPlan.alternate" class="plan-field">
           <div class="help-head">
@@ -181,6 +188,7 @@ const volumeBlocked = (unit: string) => (unit === 'L' || unit === 'USG') && !den
               <option v-for="[unit, label] in units" :key="unit" :value="unit" :disabled="volumeBlocked(unit)">{{ label }}</option>
             </select>
           </div>
+          <UsualFuelNote :source="fromAircraft.taxi" />
         </div>
         <div class="plan-field">
           <label for="fe-extra-kind">{{ t('fuel.extraKind') }}</label>
@@ -202,6 +210,7 @@ const volumeBlocked = (unit: string) => (unit === 'L' || unit === 'USG') && !den
             </select>
           </div>
         </div>
+        <SaveUsualFuel :planning="planning" />
       </AdvancedSection>
     </fieldset>
     <p v-if="fuel.ok && method && volumeUnavailableReason" role="status" data-testid="fuel-volume-unavailable">{{ fuelText(volumeUnavailableReason) }}</p>
