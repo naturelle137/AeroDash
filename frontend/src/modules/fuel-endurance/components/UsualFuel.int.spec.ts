@@ -141,7 +141,9 @@ describe('usual fuel figures of the aircraft', () => {
     const app = await start(profile(undefined))
     await app.settle()
     expect(app.input('#fe-method')).toBe('')
-    expect(app.input('#fe-taxi')).toBe('')
+    // Without a method the taxi entry is not offered, so nothing was filled into it.
+    expect(app.wrapper.find('#fe-taxi').exists()).toBe(false)
+    expect(app.planning.taxi.value).toBe('')
     expect(app.marks()).toBe(0)
     await app.wrapper.get('#fe-method').setValue('duration')
     expect(app.input('#fe-consumption')).toBe('')
