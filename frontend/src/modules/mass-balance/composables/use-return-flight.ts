@@ -135,6 +135,8 @@ export function useReturnFlight(deps: ReturnFlightDeps) {
         obstacle: emptyObstacleInput(),
       },
     })
+    // The flight back starts with the aircraft's usual figures again, where its profile states them.
+    deps.fuelPlanning.applyUsual()
     await setWind(deps.emptyWind())
     mb.setEstimatedLoads(tankLoads.loads)
     status.value = 'mbp.return.done'

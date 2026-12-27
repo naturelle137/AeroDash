@@ -89,7 +89,27 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     // Never called with demo inputs: nothing is scheduled while a demo runs and starting one flushes first.
     if (!mb.aircraft) return null
     const fields = collect(fuel, step, electric, mb.aircraft?.powertrain === 'electric')
-    return isBlank(fields) ? null : { aircraftId: mb.aircraft.id, savedAt: new Date().toISOString(), ...fields }
+    return untouched(fields) ? null : { aircraftId: mb.aircraft.id, savedAt: new Date().toISOString(), ...fields }
+  }
+
+  /** True when a load differs from the profile's default, so a preparation has begun. */
+  const loadsChanged = () => mb.stations.some((station) => station.weight !== mb.aircraft?.loadPoints[station.index]?.defaultQuantity)
+
+  /**
+   * Nothing to keep. The aircraft's usual figures alone are no entry of the pilot; once a load or
+   * any other entry is made they are kept with it, so a later profile change leaves them as they are.
+   */
+  function untouched(fields: Fields): boolean {
+    const marked = fuel.fromAircraft.value
+    if (!Object.values(marked).some(Boolean)) return isBlank(fields)
+    const own = {
+      ...fields.fuel,
+      ...(marked.method ? { method: '' as const } : {}),
+      ...(marked.taxi ? { taxi: '' } : {}),
+      ...(marked.consumption ? { consumption: '' } : {}),
+      ...(marked.reserve ? { reserve: '' } : {}),
+    }
+    return isBlank({ ...fields, fuel: own }) && !fuel.differsFromUsual() && !loadsChanged()
   }
 
   function apply(draft: FlightPrepDraft): void {
@@ -172,6 +192,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
       },
     })
     fuel.resetUnits()
+    fuel.applyUsual()
     for (const op of OPERATIONS) Object.assign(step.corrections[op], { windAddend: '', surfaceFactor: '', surfaceAddend: '', surfaceSource: '', slopeFactor: '', slopeAddend: '', slopeSource: '' })
   }
 
@@ -196,7 +217,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
   // Keep what was typed before the demo copy replaces the inputs; nothing is scheduled while it runs.
   watch(() => mb.isDemoActive, (active) => { if (active) drafts.flushPendingSave() }, { flush: 'sync' })
 
-  watch(() => JSON.stringify([mb.aircraft?.id, collect(fuel, step, electric, mb.aircraft?.powertrain === 'electric')]), () => {
+  watch(() => JSON.stringify([mb.aircraft?.id, loadsChanged(), collect(fuel, step, electric, mb.aircraft?.powertrain === 'electric')]), () => {
     const id = mb.aircraft?.id
     if (id && !mb.isDemoActive) drafts.scheduleSave(id, current())
   })

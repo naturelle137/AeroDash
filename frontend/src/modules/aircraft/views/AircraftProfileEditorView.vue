@@ -69,6 +69,16 @@
       </AccordionSection>
 
       <AccordionSection
+        v-if="!isElectric"
+        :title="t('fleet.edit.usualFuel')"
+        :section-id="`${profileId}-usualfuel`"
+        :model-value="openSections.usualFuel"
+        @update:model-value="openSections.usualFuel = $event"
+      >
+        <UsualFuelSection v-model="usualForm" :section-id="`${profileId}-usualfuel`" />
+      </AccordionSection>
+
+      <AccordionSection
         v-if="isElectric"
         :title="t('fleet.edit.battery')"
         :summary="batteryPackSummary"
@@ -218,6 +228,8 @@ import {
 import AccordionSection from '../components/AccordionSection.vue'
 import IdentitySection, { type IdentityFields } from '../components/IdentitySection.vue'
 import OperatingCostSection from '../components/OperatingCostSection.vue'
+import UsualFuelSection from '../components/UsualFuelSection.vue'
+import { evaluateUsualFuel, usualFuelForm } from '../services/usual-fuel-form'
 import { parseOperatingCost, formatOperatingCost } from '../services/operating-cost'
 import { provideDecimalValidity } from '@/shared/composables/useDecimalValidity'
 import EnvelopeSection from '../components/EnvelopeSection.vue'
@@ -242,7 +254,7 @@ import ActionChoiceDialog, { type DialogAction } from '@/shared/components/Actio
 import { useWorded } from '@/shared/i18n/worded'
 
 
-const { t, n } = useI18n()
+const { t, n, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const fleetStore = useFleetStore()
@@ -271,6 +283,7 @@ const openSections = reactive({
   operatingCost: false,
   passengers: false,
   checklists: false,
+  usualFuel: false,
 })
 
 const identityFields = computed<IdentityFields>({
@@ -382,6 +395,11 @@ const operatingCostSummary = computed(() =>
 
 const isElectric = computed(() => draft.value?.powertrain === 'electric')
 
+const usualForm = ref(usualFuelForm(undefined, locale.value))
+/** The form as it was loaded; only a changed form replaces the stored figures. */
+const usualLoaded = ref(JSON.stringify(usualForm.value))
+const usualDirty = computed(() => JSON.stringify(usualForm.value) !== usualLoaded.value)
+
 // Reflect an expired/source-changed sign-off in the header badge so the pilot
 // sees that the loaded Verified profile is no longer a live verification.
 const sourceVerificationExpired = computed(
@@ -476,6 +494,7 @@ const isDirty = computed(() => {
   if (!source.value || !draft.value) return false
   if (Object.values(performanceDrafts.value).some((d) => d.dirty)) return true
   if (isClimbDirty(climbDraft.value)) return true
+  if (usualDirty.value) return true
   if (costText.value !== formatOperatingCost(source.value.costPerHour)) return true
   if (fuelCostIncluded.value !== (source.value.fuelCostIncluded ?? false)) return true
   return JSON.stringify(source.value) !== JSON.stringify(draft.value)
@@ -489,6 +508,7 @@ const canSave = computed(() => {
   if (hasInvalidNumber.value) return false
   if (performanceEvaluation.value.blocked || climbEvaluation.value.blocked) return false
   if (!costParse.value.ok) return false
+  if (Object.keys(evaluateUsualFuel(usualForm.value).errors).length > 0) return false
   if (!d.passengerProfiles.every(validPassengerProfile)) return false
   if (!validChecklists(d.checklistScaffold ?? [])) return false
   if (!PerformanceCorrectionsSchema.safeParse(d.performanceCorrections ?? {}).success) return false
@@ -556,6 +576,8 @@ async function hydrate(): Promise<void> {
     void nextTick(() => document.getElementById(`${profileId.value}-pohcorrections`)?.scrollIntoView({ block: 'start' }))
   }
   costText.value = formatOperatingCost(found.costPerHour)
+  usualForm.value = usualFuelForm(found.usualFuel, locale.value)
+  usualLoaded.value = JSON.stringify(usualForm.value)
   fuelCostIncluded.value = found.fuelCostIncluded ?? false
 }
 
@@ -642,6 +664,7 @@ async function onSave(): Promise<void> {
     // it; the fuel qualifier is meaningless without an amount.
     if (!costParse.value.ok) return
     changes.costPerHour = costParse.value.value
+    if (usualDirty.value) changes.usualFuel = evaluateUsualFuel(usualForm.value).usualFuel
     changes.performanceProfiles = performanceEvaluation.value.profiles
     changes.climbPerformance = climbEvaluation.value.climbPerformance
     changes.climbSpeed = climbEvaluation.value.climbSpeed

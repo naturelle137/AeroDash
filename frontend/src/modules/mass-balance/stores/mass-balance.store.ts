@@ -372,6 +372,14 @@ export const useMassBalanceStore = defineStore('massBalance', {
       this.evaluateState()
     },
 
+    /** The loaded profile was changed in the fleet and is a draft now; the loading stays. */
+    markProfileDraft(): void {
+      if (!this.aircraft) return
+      this.aircraft = { ...this.aircraft, status: 'draft' }
+      this._runCalculation()
+      this.evaluateState()
+    },
+
     setTaxiFuel(taxi: TaxiFuel, burnSequence: string): void {
       const before = this.taxiFuel
       const kg = (t: TaxiFuel) => (t.status === 'ok' ? t.kg : 0)

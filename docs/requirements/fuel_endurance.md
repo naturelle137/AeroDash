@@ -392,3 +392,21 @@ When taxi fuel is entered, the system shall take it from the tanks in the order 
 If entered taxi fuel cannot be taken out of the tanks, then the system shall withhold the takeoff values and name the input that supplies it (`WARN-FE-005`).
 
 **Status:** Implemented. Tests: `frontend/src/modules/mass-balance/stores/__tests__/taxi-fuel.store.spec.ts`.
+
+### REQ-FE-065: Starting from the aircraft's figures
+
+When a preparation starts without stored entries, after a new preparation, or as a planned return flight, the system shall fill the fuel entries from the aircraft's usual fuel figures and name each figure's source.
+
+**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/UsualFuel.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/usual-fuel.feature`.
+
+### REQ-FE-066: Existing preparation entries
+
+While a preparation holds entries or a changed load, the system shall keep its fuel entries when the aircraft profile changes.
+
+**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/UsualFuel.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/usual-fuel.feature`.
+
+### REQ-FE-067: Saving usual figures from the Fuel step
+
+When the pilot saves the fuel entries as the aircraft's usual values, the system shall store them in the profile and keep the source of each unchanged figure.
+
+**Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/UsualFuel.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/usual-fuel.feature`.

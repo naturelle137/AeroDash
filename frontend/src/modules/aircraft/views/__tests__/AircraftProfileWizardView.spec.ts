@@ -211,6 +211,23 @@ describe('AircraftProfileWizardView — post-save chooser & exit modal', () => {
     }
   })
 
+  it('saves the usual fuel figures and blocks a figure without its source (REQ-AC-037, REQ-AC-038)', async () => {
+    const fleet = useFleetStore()
+    const create = vi.spyOn(fleet, 'createProfile').mockResolvedValue(newDraft())
+    const { wrapper } = await mountWizard()
+    const next = () => wrapper.findAll('button').find((b) => b.text().includes('Continue'))!
+    for (let i = 0; i < 3; i++) { await next().trigger('click'); await flushPromises() }
+    await wrapper.get('#wizard-usualfuel-consumption').setValue('30')
+    expect(next().attributes('disabled')).toBeDefined()
+    await wrapper.get('#wizard-usualfuel-consumption-source').setValue('Synthetic source')
+    for (let i = 0; i < 3; i++) { await next().trigger('click'); await flushPromises() }
+    expect(wrapper.text()).toContain('Consumption: 30 kg/h (Synthetic source)')
+    await wrapper.findAll('button').find((b) => b.text().includes('Save as Draft'))!.trigger('click')
+    await flushPromises()
+    expect(create.mock.calls[0]![0].usualFuel).toEqual({ consumption: { value: 30, unit: 'kg', source: 'Synthetic source' } })
+    wrapper.unmount()
+  })
+
   it('opens the post-save chooser instead of routing straight back to the fleet', async () => {
     const fleet = useFleetStore()
     vi.spyOn(fleet, 'createProfile').mockResolvedValue(newDraft())

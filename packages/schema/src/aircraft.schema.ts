@@ -196,6 +196,28 @@ const SafetyFactorsSchema = z.object({
   landing: finiteNum().positive(),
 })
 
+/** The fuel entry units; a core spec keeps this list identical to the planner's. */
+export const USUAL_FUEL_UNITS = ['kg', 'lb', 'L', 'USG'] as const
+
+/** Where the pilot took a usual figure from; required with every figure. */
+const usualSource = z.string().trim().min(1).max(200)
+const usualAmount = finiteNum().nonnegative().max(MAX_MASS_SRC)
+
+/**
+ * The aircraft's usual fuel figures, entered once and used as the start of each new preparation.
+ * An absent entry states nothing; no value is ever defaulted. Consumption is per hour.
+ */
+export const UsualFuelSchema = z.strictObject({
+  method: z.strictObject({ value: z.enum(['duration', 'direct']), source: usualSource }).optional(),
+  taxi: z.strictObject({ value: usualAmount, unit: z.enum(USUAL_FUEL_UNITS), source: usualSource }).optional(),
+  consumption: z.strictObject({ value: usualAmount.positive(), unit: z.enum(USUAL_FUEL_UNITS), source: usualSource }).optional(),
+  reserve: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('fuel'), value: usualAmount, unit: z.enum(USUAL_FUEL_UNITS), source: usualSource }),
+    // Flight time in minutes at the planned consumption.
+    z.strictObject({ kind: z.literal('time'), value: usualAmount, source: usualSource }),
+  ]).optional(),
+})
+
 export const PassengerProfileSchema = z.object({
   name: z.string().min(1),
   standardWeight: finiteMass().positive(),
@@ -336,7 +358,7 @@ export const StoredAircraftProfileSchema = z
       ])
       .default('draft'),
     // M3: Schema version for structured migration safety
-    schemaVersion: z.number().int().positive().finite().default(5),
+    schemaVersion: z.number().int().positive().finite().default(6),
     // v0.4: Verification provenance (REQ-AC-007, H-011). Present only on a
     // Verified snapshot recorded via the sign-off flow; legacy/imported Verified
     // profiles and all Drafts omit it. Optional so pre-provenance Verified
@@ -363,6 +385,8 @@ export const StoredAircraftProfileSchema = z
     // The POH climb table and the speed it is flown at; both are needed for an obstacle height estimate.
     climbPerformance: ClimbPerformanceSchema.optional(),
     climbSpeed: ClimbSpeedSchema.optional(),
+    // Usual fuel figures of this aircraft; they only prefill the pilot's entries.
+    usualFuel: UsualFuelSchema.optional(),
     // M3.5: Powertrain discriminator (REQ-AD-020). Legacy combustion-only
     // profiles omit this field and default to 'combustion' on parse, so
     // IndexedDB records persisted before electric support remain valid
@@ -481,6 +505,7 @@ export type AircraftProfileSurfaceCondition = z.infer<typeof SurfaceConditionSch
 export type AircraftProfileSafetyFactors = z.infer<typeof SafetyFactorsSchema>
 // M3 types
 export type AircraftProfileStatus = z.infer<typeof AircraftProfileSchema>['status']
+export type AircraftProfileUsualFuel = z.infer<typeof UsualFuelSchema>
 export type AircraftProfilePassengerProfile = z.infer<typeof PassengerProfileSchema>
 export type AircraftProfileChecklistScaffoldItem = z.infer<typeof ChecklistScaffoldItemSchema>
 // M4 types
