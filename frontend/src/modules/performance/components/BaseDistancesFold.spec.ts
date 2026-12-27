@@ -24,18 +24,14 @@ const open = (view: ReturnType<typeof render>['view']) =>
   (view.findAll('details').find(d => d.find('summary').text() === 'Uncorrected table distances')!.element as HTMLDetailsElement).open
 
 describe('uncorrected table distances fold', () => {
-  it('is closed in Flight Prep until distances exist, then open and stays open', async () => {
+  it('is absent in Flight Prep, where the Briefing appendix carries the uncorrected distances', async () => {
     const { view } = render(true)
-    expect(open(view)).toBe(false)
     await view.get('input[value="direct"]').setValue(true)
     await view.get('#pa-direct').setValue('1000')
     await view.get('#performance-temperature').setValue('10')
     await nextTick()
-    expect(view.text()).toContain('220.0 m')
-    expect(open(view)).toBe(true)
-    await view.get('#performance-temperature').setValue('')
+    expect(view.findAll('details').some(d => d.find('summary').text() === 'Uncorrected table distances')).toBe(false)
     expect(view.text()).not.toContain('220.0 m')
-    expect(open(view)).toBe(true)
   })
 
   it('stays open on the standalone Performance page without distances', () => {

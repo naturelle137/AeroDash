@@ -1,5 +1,7 @@
+import { answerPart, answerValue } from '../../fixtures/answers'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
+import { chooseUnit } from '../../fixtures/unit-choice'
 import { createBdd } from 'playwright-bdd'
 import { AIRCRAFT_CATALOGUE } from '../../../src/modules/mass-balance/data/aircraft-catalogue'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
@@ -14,14 +16,12 @@ function resultsRegion(page: Page) {
   return page.getByRole('region', { name: 'Calculation results' })
 }
 
-function takeoffMassItem(page: Page) {
-  return resultsRegion(page).locator('.result-summary__item', { hasText: 'Takeoff Mass' })
-}
-
 async function readTakeoffMass(page: Page): Promise<number> {
-  const text = await takeoffMassItem(page).locator('.result-summary__value').innerText()
+  const text = await answerValue(page, 'load', 'tom').innerText()
   return Number(text.replace(/[^\d.]/g, ''))
 }
+
+const limitText = (kg: number) => `MTOM ${kg.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`
 
 // ─── When steps — Certification category switch (UJ-A-003) ─────────────────
 
@@ -53,10 +53,8 @@ Then('the takeoff mass limit reflects the selected category', async ({ page }) =
   const aircraft = AIRCRAFT_CATALOGUE.find((a) => registration.includes(a.registration))
   const limit = aircraft?.certificationCategories.find((c) => c.category === category)
   expect(limit, `${registration} has no "${category}" category in the catalogue`).toBeDefined()
-  await expect(takeoffMassItem(page).locator('.result-summary__limit')).toHaveText(
-    // Catalogue limits are kg; the label floors to 0.1 kg.
-    `/ MTOM ${limit!.maxTakeoffMass.toFixed(1)} kg`,
-  )
+  // Catalogue limits are kg; the answer floors to 0.1 kg.
+  await expect(answerPart(page, 'load', 'tom', 'limit')).toHaveText(limitText(limit!.maxTakeoffMass))
 })
 
 Then('the rear seat station is available for loading', async ({ page }) => {
@@ -105,8 +103,7 @@ Then('the envelope points are labelled in {string} and {string}', async ({ page 
 })
 
 Then('the preparation warns that a Draft profile is active', async ({ page }) => {
-  const summary = page.getByRole('region', { name: 'Active preparation notifications' })
-  await expect(summary).toContainText('WARNING · WARN-AC-002 — Draft Profile Active')
+  await expect(page.getByTestId('state-banner')).toContainText('Draft Profile Active')
 })
 
 When('the pilot signs off {string} against the POH', async ({ page }, registration: string) => {
@@ -176,19 +173,21 @@ Then('station {string} is entered in {string}', async ({ page }, station: string
 })
 
 Then('every mass and balance result is labelled {string} or {string}', async ({ page }, mass: string, arm: string) => {
-  const units = resultsRegion(page).locator('.result-summary__unit')
-  await expect(units.first()).toBeVisible()
-  for (const text of await units.allInnerTexts()) expect([mass, arm]).toContain(text.trim())
-  await expect(units).toHaveCount(await resultsRegion(page).locator('.result-summary__value').count())
+  const answer = page.getByTestId('answer-load')
+  await expect(answer.locator('.decision-row__value').first()).toBeVisible()
+  const texts = await answer.locator('.decision-row__value, .decision-row__limit').allInnerTexts()
+  expect(texts.length).toBeGreaterThan(3)
+  for (const text of texts) expect(text.trim()).toMatch(new RegExp(` (?:${mass}|${arm})$`))
 })
 
 When('the pilot chooses result units {string} and {string}', async ({ page }, mass: string, arm: string) => {
-  await page.getByLabel('Result mass unit', { exact: true }).selectOption(mass)
-  await page.getByLabel('Result arm unit', { exact: true }).selectOption(arm)
+  await chooseUnit(page, 'Result mass unit', mass)
+  await chooseUnit(page, 'Result arm unit', arm)
 })
 
 Then('the takeoff mass limit reads {string}', async ({ page }, limit: string) => {
-  await expect(takeoffMassItem(page).locator('.result-summary__limit')).toHaveText(`/ MTOM ${limit}`)
+  const [value, unit] = limit.split(' ')
+  await expect(answerPart(page, 'load', 'tom', 'limit')).toHaveText(`MTOM ${Number(value).toLocaleString('en-US', { minimumFractionDigits: 1 })} ${unit}`)
 })
 
 Then('the CG envelope chart is labelled in {string} and {string}', async ({ page }, mass: string, arm: string) => {

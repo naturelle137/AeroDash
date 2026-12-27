@@ -509,6 +509,38 @@
         "file": "frontend/src/core/logic/performance.estimation.ts",
         "symbol": "LANDING_DISTANCE_PER_ROLL"
       }
+    },
+    {
+      "id": "climb-isa-density-lapse",
+      "category": "density-altitude",
+      "description": "Density-ratio lapse per ft of density altitude for the climb true airspeed.",
+      "value": 6.8755856e-06,
+      "unit": "per ft",
+      "source": "U.S. Standard Atmosphere 1976 (NOAA/NASA/USAF, NASA-TM-X-74335), troposphere density ratio sigma = (1 - 6.8755856e-6 * h_ft)^4.2558797, applied by REQ-PF-008 to convert the POH climb speed to true airspeed. Compressibility is neglected.",
+      "effectiveDate": "2026-12-22",
+      "reviewBy": "2028-12-22",
+      "requirement": "REQ-PF-008",
+      "hazard": "H-017",
+      "code": {
+        "file": "frontend/src/core/logic/performance.climb-clearance.ts",
+        "symbol": "ISA_DENSITY_LAPSE_PER_FT"
+      }
+    },
+    {
+      "id": "climb-isa-density-exponent",
+      "category": "density-altitude",
+      "description": "Density-ratio exponent for the climb true airspeed.",
+      "value": 4.2558797,
+      "unit": "dimensionless",
+      "source": "U.S. Standard Atmosphere 1976 (NOAA/NASA/USAF, NASA-TM-X-74335), troposphere density ratio sigma = (1 - 6.8755856e-6 * h_ft)^4.2558797, applied by REQ-PF-008 to convert the POH climb speed to true airspeed. Compressibility is neglected.",
+      "effectiveDate": "2026-12-22",
+      "reviewBy": "2028-12-22",
+      "requirement": "REQ-PF-008",
+      "hazard": "H-017",
+      "code": {
+        "file": "frontend/src/core/logic/performance.climb-clearance.ts",
+        "symbol": "ISA_DENSITY_EXPONENT"
+      }
     }
   ]
 }

@@ -1,10 +1,16 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { answerValue } from '../fixtures/answers'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
 const connectivity = (page: Page) => page.getByRole('banner').getByRole('status')
+// Flight Prep on phones scrolls the header away; its bar carries the offline state instead.
+const offlineInView = (page: Page) => page.viewportSize()!.width < 768 && new URL(page.url()).pathname === '/mass-balance'
+  ? page.getByTestId('prep-bar-offline')
+  : connectivity(page)
 const distances = (page: Page) => page.getByRole('region', { name: 'Base performance distances', exact: true })
 async function capture(page: Page, info: TestInfo, name: string) {
   const path = info.outputPath(`${name}.png`)
@@ -59,7 +65,7 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await dialog.getByLabel('POH revision').fill('Synthetic wiring only - no real POH')
   await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
   await expect(dialog).toBeHidden()
-  await page.goto('/performance')
+  await page.goto('/mass-balance')
   const runway = page.locator('form[aria-labelledby="manual-runway-heading"]')
   await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
   await runway.getByLabel('Runway designator', { exact: true }).fill('09')
@@ -73,7 +79,7 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await runway.getByLabel('Surface condition', { exact: true }).selectOption({ label: 'Dry' })
   await runway.getByLabel('Effective date', { exact: true }).fill('2026-01-01')
   await runway.getByLabel('Expiry date', { exact: true }).fill('2026-12-31')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   await expect(page.getByRole('region', { name: 'Saved manual runway', exact: true })).toContainText('EDXX')
 
   // Exercise recovery of an older declaration carrying its source reference.
@@ -88,12 +94,12 @@ test('cached preparation reopens offline with persisted synthetic data and live 
 
   await context.setOffline(true)
   await expect(connectivity(page)).toHaveText('Browser offline')
-  await expect(connectivity(page)).toBeInViewport()
+  await expect(offlineInView(page)).toBeInViewport()
   const reopened = await page.reload()
   expect(reopened?.fromServiceWorker()).toBe(true)
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
   await expect(connectivity(page)).toHaveText('Browser offline')
-  await expect(connectivity(page)).toBeInViewport()
+  await expect(offlineInView(page)).toBeInViewport()
   const saved = page.getByRole('region', { name: 'Saved manual runway', exact: true })
   const dateCheck = page.getByRole('region', { name: 'Runway date check', exact: true })
   await expect(saved).toContainText('EDXX')
@@ -120,6 +126,8 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await expect(saved).toContainText('AIRAC cycle starting 2026-11-26')
   await expect(saved).toContainText('source currency remains unverified')
   await capture(page, info, 'offline-airac-supported')
+  // The runway form is in Flight Prep, the lookup in Performance.
+  await page.goto('/performance')
   await selectProfile(page)
   await rawLookup(page)
   await page.getByRole('button', { name: 'Assess correction sources', exact: true }).click()
@@ -130,9 +138,11 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await capture(page, info, 'offline-raw-distances')
   await page.getByLabel('Mass (kg)', { exact: true }).fill('901')
   await expect(distances(page).locator('dd')).toHaveText(['221.0 m', '321.0 m', '421.0 m', '521.0 m'])
-  await runway.getByLabel('LDA — landing distance available', { exact: true }).fill('850')
+  await page.goto('/mass-balance')
+  // An incomplete edit stays an unsaved draft; a complete one would be stored by itself.
+  await runway.getByLabel('LDA — landing distance available', { exact: true }).fill('')
   await expect(saved).toHaveCount(0)
-  await expect(runway).toContainText('Manual runway declaration')
+  await expect(runway).toContainText('Unsaved changes')
   await page.reload()
   await expect(saved).toContainText('900')
   await saved.scrollIntoViewIfNeeded()
@@ -140,10 +150,10 @@ test('cached preparation reopens offline with persisted synthetic data and live 
 
   await runway.getByLabel('Runway designator', { exact: true }).fill('27')
   await runway.getByLabel('Expiry date', { exact: true }).fill('2026-06-30')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   await page.reload()
   await dateCheck.getByLabel('Check date').fill('2026-11-26')
-  const recent = page.getByRole('region', { name: 'Recently used airports', exact: true })
+  const recent = page.getByRole('region', { name: 'Aerodrome library', exact: true })
   await expect(recent.getByRole('button', { name: /27: Expired/ })).toBeVisible()
   await expect(recent.getByRole('button', { name: /09: Within the declared dates/ })).toBeVisible()
   await expect(recent).toContainText('Days to declared effect: -329')
@@ -177,20 +187,20 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await recent.getByLabel('Filter by declared date check').selectOption('all')
   await recent.scrollIntoViewIfNeeded()
   await capture(page, info, 'offline-recent-runways')
-  await recent.getByRole('button', { name: 'Remove EDXX runway 09 from recent airports' }).click()
+  await recent.getByRole('button', { name: 'Remove EDXX runway 09 from the aerodrome library' }).click()
   await expect(recent.getByRole('button', { name: /09: Within/ })).toHaveCount(0)
   await expect(saved).toContainText('runway 27')
   await recent.scrollIntoViewIfNeeded()
   await capture(page, info, 'offline-recent-removed')
   await page.reload()
-  await expect(page.getByRole('region', { name: 'Recently used airports' }).getByRole('button', { name: /09: Within/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Aerodrome library' }).getByRole('button', { name: /09: Within/ })).toHaveCount(0)
   await expect(saved).toContainText('runway 27')
 
   // Real navigations while disconnected also exercise cached lazy route chunks.
   expect((await page.goto('/fleet'))?.fromServiceWorker()).toBe(true)
   await expect(page.locator('.profile-item')).toContainText('D-TEST')
   await expect(connectivity(page)).toHaveText('Browser offline')
-  await expect(connectivity(page)).toBeInViewport()
+  await expect(offlineInView(page)).toBeInViewport()
   await capture(page, info, 'offline-fleet')
   expect((await page.goto('/mass-balance'))?.fromServiceWorker()).toBe(true)
   const picker = page.getByLabel('Select aircraft', { exact: true })
@@ -198,18 +208,18 @@ test('cached preparation reopens offline with persisted synthetic data and live 
   await picker.selectOption((await option.getAttribute('value'))!)
   const pilot = page.getByRole('textbox', { name: 'Synthetic pilot', exact: true })
   await pilot.fill('85')
-  await expect(page.getByRole('region', { name: 'Calculation results', exact: true })).toContainText('585.0')
+  await expect(answerValue(page, 'load', 'tom')).toHaveText('585.0 kg')
   // Session persistence is debounced; wait for the actual stored payload before reload.
   await expect.poll(() => page.evaluate(() => localStorage.getItem('aerodash:session:payload')?.includes('85') ?? false)).toBe(true)
   await page.reload()
   await expect(pilot).toHaveValue('85')
-  await expect(page.getByRole('region', { name: 'Calculation results', exact: true })).toContainText('585.0')
+  await expect(answerValue(page, 'load', 'tom')).toHaveText('585.0 kg')
   await page.getByRole('region', { name: 'Calculation results', exact: true }).scrollIntoViewIfNeeded()
   await capture(page, info, 'offline-mass-balance')
   await pilot.fill('')
   await expect(page.getByText('WITHIN LIMITS', { exact: true })).toHaveCount(0)
   await expect(connectivity(page)).toHaveText('Browser offline')
-  await expect(connectivity(page)).toBeInViewport()
+  await expect(offlineInView(page)).toBeInViewport()
   await context.setOffline(false)
   await expect(connectivity(page)).toHaveText('Browser online')
   await capture(page, info, 'reconnected')

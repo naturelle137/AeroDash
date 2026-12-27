@@ -3,11 +3,30 @@ import { QNH_SUPPORTED_HPA } from '@/core/logic/pressure-altitude'
 
 export type MetarValues = { wind?: { direction: string; speed: string; unit: WindSpeedUnit; gust?: string }; temperature?: string; temperatureUnit?: '°C' | '°F'; qnh?: string }
 
-export function metarValues(raw: string): MetarValues {
+function observedGroups(raw: string): string[] {
   // Only the observation counts: a trend (TEMPO, BECMG) or NOSIG forecasts, it does not report.
   const parts = raw.split(/\s+RMK(?:\s|$)/, 1)[0]!.split(/\s+/)
   const trend = parts.findIndex(part => /^(?:TEMPO|BECMG|NOSIG)$/.test(part))
   if (trend >= 0) parts.length = trend
+  return parts.map(part => part.replace(/=$/, ''))
+}
+
+/**
+ * The observed wind, temperature and pressure groups as written, readable or not.
+ * A value that is not taken over must never be called absent while its group is in the report.
+ */
+export function metarGroups(raw: string): { wind?: string; temperature?: string; qnh?: string } {
+  const parts = observedGroups(raw)
+  const found = (pattern: RegExp) => parts.filter(part => pattern.test(part)).join(' ') || undefined
+  return {
+    wind: found(/^(?:[\dGPVRB/]*(?:KT|MPS|KMH)|\d{3}V\d{3})$/),
+    temperature: found(/^(?:M?\d{2}|\/\/|XX)\/(?:M?\d{2}|\/\/|XX)?$/),
+    qnh: found(/^[QA](?:\d{3,4}|\/{3,4})$/),
+  }
+}
+
+export function metarValues(raw: string): MetarValues {
+  const parts = observedGroups(raw)
   const values: MetarValues = {}
   const winds = parts.filter(part => /^(?:\d{3}|VRB)\d{2,3}(?:G\d{2,3})?(?:KT|MPS)$/.test(part))
   if (winds.length === 1 && !parts.some(part => /^\d{3}V\d{3}$/.test(part))) {

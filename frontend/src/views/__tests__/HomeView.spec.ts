@@ -1,6 +1,8 @@
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { nextTick } from 'vue'
 import { expect, it } from 'vitest'
+import { useLocale } from '@/shared/i18n/locale'
 import HomeView from '../HomeView.vue'
 
 async function mountHome() {
@@ -30,12 +32,29 @@ it('links Performance to its standalone route with the same icon treatment as Ma
   expect(performance.classes()).toEqual(massBalance.classes())
 })
 
-it('links both user guides from the help area', async () => {
+it('links only the guides of the chosen language from the help area', async () => {
   const view = await mountHome()
-  expect(view.findAll('[data-testid="home-help"] a').map((a) => a.attributes('href'))).toEqual([
-    '/help',
-    '/help#section-11',
-    '/help?lang=de',
-    '/help?lang=de#section-11',
+  const links = () => view.findAll('[data-testid="home-help"] a').map((a) => [a.attributes('href'), a.text()])
+  expect(links()).toEqual([
+    ['/help', 'User guide'],
+    ['/help#section-11', 'Notification reference'],
   ])
+  const { setLocale } = useLocale()
+  setLocale('de')
+  await nextTick()
+  expect(links()).toEqual([
+    ['/help?lang=de', 'Benutzerhandbuch'],
+    ['/help?lang=de#section-11', 'Benachrichtigungsreferenz'],
+  ])
+  setLocale('en')
+})
+
+it('renders the home page in German after the language switch', async () => {
+  const view = await mountHome()
+  const { setLocale } = useLocale()
+  setLocale('de')
+  await nextTick()
+  expect(view.get('#active-heading').text()).toBe('Flugvorbereitung')
+  expect(view.get('.hero__headline').text()).toBe('Bereit zum Abflug?')
+  setLocale('en')
 })

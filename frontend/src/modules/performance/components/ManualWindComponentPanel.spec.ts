@@ -6,9 +6,11 @@ import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.s
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import { useUnitPreferencesStore } from '@/modules/performance/stores/unit-preferences.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
+import { useLocale } from '@/shared/i18n/locale'
 import ManualWindComponentPanel from './ManualWindComponentPanel.vue'
 
 async function enter(view: ReturnType<typeof mount>, heading: string, direction: string, speed: string) {
+  if (!useManualRunwayStore().saved) saveRunway('09', heading)
   await view.get('#wind-runway-heading').setValue(heading)
   await view.get('#wind-direction').setValue(direction)
   await view.get('#wind-speed').setValue(speed)
@@ -17,10 +19,12 @@ const result = (view: ReturnType<typeof mount>) => view.get('[aria-label="Wind c
 
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 
-function saveRunway(designator: string, heading: string) {
+function saveRunway(designator: string, heading: string, extra: Record<string, string> = {}) {
   const store = useManualRunwayStore()
   store.load()
-  Object.assign(store.draft, { icao: 'TEST', designator, heading, tora: '800', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
+  Object.assign(store.draft, { icao: 'TEST', designator, heading, headingReference: 'true', variation: '0', variationDirection: 'E', tora: '800', toraUnit: 'm', lda: '800', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', ...extra })
+  if (!store.draft.heading) store.draft.headingReference = ''
+  if (!store.draft.variation) store.draft.variationDirection = ''
   expect(store.save()).toBe(true)
 }
 
@@ -72,7 +76,7 @@ describe('ManualWindComponentPanel', () => {
     await view.get('#wind-direction').setValue('92')
     await view.get('#wind-speed').setValue('10')
     expect(result(view)).toContain('Headwind10.0 kt')
-    expect(view.text()).toContain('from saved runway TEST 09 (pilot-entered)')
+    expect(view.text()).toContain('(saved runway TEST 09, pilot-entered)')
     await view.get('#wind-runway-heading').setValue('272')
     expect(result(view)).toContain('Tailwind10.0 kt')
     saveRunway('27', '92')
@@ -90,6 +94,7 @@ describe('ManualWindComponentPanel', () => {
   })
 
   it('uses the shared Weather wind until a wind is entered here', async () => {
+    saveRunway('27', '270')
     const weather = useWeatherInputsStore()
     weather.copyRetrieved('wind', { wind: { direction: '330', speed: '20', unit: 'kt' } }, 'METAR EDDF')
     const view = mount(ManualWindComponentPanel)
@@ -124,6 +129,25 @@ describe('ManualWindComponentPanel', () => {
     expect(result(view)).toContain('No wind components')
   })
 
+  it.each([['de', '21.11.2026, 17:00 UTC'], ['en', '2026-11-21 17:00 UTC']] as const)('words the METAR wind source in %s before and after it replaces the wind', async (language, when) => {
+    useLocale().setLocale(language)
+    saveRunway('09', '92')
+    const weather = useWeatherInputsStore()
+    const view = mount(ManualWindComponentPanel)
+    weather.currentMetarWind = { station: 'TEST', time: '2026-11-21T17:00:00.000Z', wind: { direction: '92', speed: '10', unit: 'kt' } }
+    await view.vm.$nextTick()
+    const note = () => view.get('.source-note').text()
+    expect(note()).toContain(when)
+    expect(note()).not.toContain('2026-11-21T')
+    weather.copyRetrieved('wind', { wind: { direction: '92', speed: '10', unit: 'kt' } }, 'METAR TEST via wxdecoder.com, observed 2026-11-21T17:00:00.000Z')
+    weather.currentMetarWind = null
+    await view.vm.$nextTick()
+    expect(note()).toContain(when)
+    expect(note()).not.toContain('2026-11-21T')
+    expect(note().includes('observed')).toBe(language === 'en')
+    useLocale().setLocale('en')
+  })
+
   it('shows a non-dismissible advisory while the limits cannot be compared and clears it when they can', async () => {
     const view = mount(ManualWindComponentPanel, { props: { windLimits: [{ component: 'MaxCrosswind', value: 10, classification: 'Limit' }] } })
     const advisory = () => view.find('[data-advisory="wind-limits-not-checked"]')
@@ -151,16 +175,15 @@ describe('ManualWindComponentPanel', () => {
     await enter(view, '90', '180', '10')
     expect(view.findAll('.banner--flashing')).toHaveLength(0)
     await view.get('#wind-gust').setValue('25')
-    await view.get('#wind-runway-reference').setValue('true')
     await view.get('#wind-reference').setValue('true')
     const alert = view.get('.banner--flashing')
     expect(alert.classes()).toContain('banner--critical')
     expect(alert.attributes('role')).toBe('alert')
     expect(alert.text()).toMatch(/^CRITICAL CRIT-WX-001: /)
     expect(alert.find('button').exists()).toBe(false)
-    const hint = view.get('.result .hint')
+    const hint = view.get('.result .warning')
     expect(alert.element.compareDocumentPosition(hint.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(view.get('details.input-help').text()).toContain('Computed from your entries; headwind rounds down')
+    expect(view.get('details.input-help').text()).toContain('The advisory comparison below rounds headwind down')
     expect(view.findAll('.hint').every(h => !h.text().includes('Computed from your entries'))).toBe(true)
     expect(view.findAll('[data-warning="WARN-WX-001"]').every(p => !p.classes().includes('banner--flashing'))).toBe(true)
   })
@@ -334,17 +357,22 @@ describe('ManualWindComponentPanel', () => {
     expect(view.text()).toContain('runway heading')
   })
 
-  it('marks unreconciled references, converts only with a variation and labels retrieved wind true', async () => {
+  it('marks unreconciled references, converts with the variation saved with the runway and labels retrieved wind true', async () => {
+    saveRunway('27', '270', { headingReference: 'magnetic', variation: '' })
     const view = mount(ManualWindComponentPanel)
-    await enter(view, '270', '300', '10')
-    expect(result(view)).toContain('unreconciled references')
-    await view.get('#wind-runway-reference').setValue('magnetic')
+    await view.get('#wind-direction').setValue('300')
+    await view.get('#wind-speed').setValue('10')
+    expect(result(view)).toContain('missing: magnetic variation of TEST')
+    expect(view.get('#wind-variation-missing').text()).toBe('missing: magnetic variation of TEST')
     await view.get('#wind-reference').setValue('true')
-    expect(result(view)).toContain('unreconciled references')
-    await view.get('#wind-variation').setValue('30')
-    await view.get('#wind-variation-direction').setValue('E')
+    expect(useWeatherInputsStore().windReference).toBe('true')
+    expect(result(view)).toContain('missing: magnetic variation of TEST')
+    expect(view.find('#wind-variation').exists()).toBe(false)
+    saveRunway('27', '270', { headingReference: 'magnetic', variation: '30', variationDirection: 'E' })
+    await view.vm.$nextTick()
+    expect(view.find('#wind-variation-missing').exists()).toBe(false)
     expect(result(view)).toContain('Headwind10.0 kt')
-    expect(result(view)).toContain('pilot-entered variation 30°E (unverified)')
+    expect(result(view)).toContain('variation saved with the runway, 30°E (unverified)')
     const weather = useWeatherInputsStore()
     weather.copyRetrieved('wind', { wind: { direction: '330', speed: '20', unit: 'kt' } }, 'METAR EDDF')
     await view.get('#wind-direction').setValue('')
@@ -356,46 +384,55 @@ describe('ManualWindComponentPanel', () => {
 })
 
 describe('ManualWindComponentPanel Flight Prep fold', () => {
-  const fold = (view: ReturnType<typeof mount>) => view.get('details')
-  const open = (view: ReturnType<typeof mount>) => (fold(view).element as HTMLDetailsElement).open
+  const details = (view: ReturnType<typeof mount>) => view.findAll('details.advanced-section').map(item => ({ summary: item.get('summary').text(), open: (item.element as HTMLDetailsElement).open }))
   const limits = [{ component: 'MaxCrosswind', value: 10, unit: 'kt', classification: 'Limit' }] as never
 
-  it('is collapsed while no wind exists and keeps the standalone page unfolded', () => {
-    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
-    expect(fold(view).get('summary').text()).toContain('Manual wind components')
-    expect(open(view)).toBe(false)
-    expect(mount(ManualWindComponentPanel).find('details > summary').exists()).toBe(true)
-    expect(mount(ManualWindComponentPanel).find('h3').text()).toBe('Manual wind components')
-  })
-  it('opens once a wind is entered and shows the advisory label', async () => {
-    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
-    await view.get('#wind-direction').setValue('180')
-    await view.vm.$nextTick()
-    expect(open(view)).toBe(true)
-    expect(view.text()).toContain('User-entered — advisory only.')
-  })
-  it('opens for a Weather wind', () => {
-    useWeatherInputsStore().wind = { windDirection: '270', windSpeed: '8', unit: 'kt' } as never
-    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
-    expect(open(view)).toBe(true)
-  })
-  it('opens when a draft restores the Weather wind after mounting', async () => {
-    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
+  it('keeps every input closed and unflagged for a Weather wind, derived values stay text', () => {
+    saveRunway('36', '360')
     Object.assign(useWeatherInputsStore().wind, { windDirection: '270', windSpeed: '8' })
-    await view.vm.$nextTick()
-    expect(open(view)).toBe(true)
+    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
+    expect(details(view).every(item => !item.open && !item.summary.includes('active'))).toBe(true)
+    expect(view.find('details').exists()).toBe(true)
+    // The wind used and its source are not repeated here; the runway pairs name the wind they assume.
+    expect(view.find('#wind-used').exists()).toBe(false)
+    expect(view.find('#wind-runway-used').exists()).toBe(false)
+    expect(view.get('[aria-label="Wind components"]').text()).toContain('Crosswind')
   })
-  it('opens with a CRITICAL wind-limit notice inside the fold', () => {
+  it('opens and flags the wind override once a wind is typed', async () => {
+    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
+    const override = view.findAll('details').find(item => item.get('summary').text().startsWith('Wind override'))!
+    expect(override.get('summary').text()).not.toContain('active')
+    ;(override.element as HTMLDetailsElement).open = true
+    await override.get('#wind-direction').setValue('180')
+    await view.vm.$nextTick()
+    expect(override.get('summary').text()).toContain('active')
+    expect((override.element as HTMLDetailsElement).open).toBe(true)
+  })
+  it('flags the runway heading only when one is typed here', async () => {
+    saveRunway('36', '360')
+    const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true } })
+    const fold = () => view.findAll('details').find(item => item.get('summary').text().startsWith('Wind override'))!
+    expect(fold().get('summary').text()).not.toContain('active')
+    ;(fold().element as HTMLDetailsElement).open = true
+    await view.get('#wind-runway-heading').setValue('300')
+    expect(fold().get('summary').text()).toContain('active')
+  })
+  it('keeps the CRITICAL wind-limit notice outside the closed inputs', () => {
     saveRunway('36', '360')
     Object.assign(useWeatherInputsStore().wind, { windDirection: '270', windSpeed: '30' })
     const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true, windLimits: [{ component: 'MaxTotalWind', value: 10, unit: 'kt', classification: 'Limit' }] as never } })
-    expect(open(view)).toBe(true)
-    expect(fold(view).get('[role="alert"].critical').text()).toContain('CRIT-WX')
+    const alert = view.get('[role="alert"].critical')
+    expect(alert.text()).toContain('CRIT-WX')
+    expect(alert.element.closest('details')).toBeNull()
   })
-  it('keeps the not-checked advisory above the collapsed fold', () => {
+  it('keeps the not-checked advisory outside any fold', () => {
     const view = mount(ManualWindComponentPanel, { props: { weatherOnPage: true, windLimits: limits } })
-    expect(open(view)).toBe(false)
     expect(view.get('[data-advisory="wind-limits-not-checked"]').element.closest('details')).toBeNull()
+  })
+  it('keeps the standalone page unfolded', () => {
+    const view = mount(ManualWindComponentPanel)
+    expect(view.find('h3').text()).toBe('Manual wind components')
+    expect(details(view).filter(item => item.summary).every(item => item.open)).toBe(true)
   })
 })
 
@@ -415,16 +452,12 @@ describe('ManualWindComponentPanel result help', () => {
 
 describe('ManualWindComponentPanel input help', () => {
   const FIELDS = [
-    ['wind-runway-reference', 'Runway heading reference', 'windReference'],
     ['wind-reference', 'Wind direction reference', 'windReference'],
-    ['wind-variation', 'Magnetic variation (°, pilot-entered, unverified)', 'magneticVariation'],
-    ['wind-variation-direction', 'Variation direction', 'variationDirection'],
     ['wind-gust', 'Gust speed (optional, same unit)', 'windGust'],
   ] as const
 
   async function open() {
     const view = mount(ManualWindComponentPanel, { attachTo: document.body })
-    await view.get('#wind-runway-reference').setValue('magnetic')
     await view.get('#wind-reference').setValue('true')
     return view
   }

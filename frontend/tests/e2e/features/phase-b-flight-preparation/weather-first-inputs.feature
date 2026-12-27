@@ -1,4 +1,4 @@
-@weather @performance
+@weather @performance @local-flight
 Feature: Weather-first inputs
   Synthetic entries prove browser wiring only, never weather or operational validity.
 

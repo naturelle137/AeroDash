@@ -20,7 +20,7 @@ function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPl
   const weather = useWeatherInputsStore()
   return {
     weather: { temperature: weather.temperature, temperatureUnit: weather.temperatureUnit, ...(weather.sourceOf('temperature') ? { source: weather.sourceOf('temperature')! } : {}) },
-    weatherDetails: { wind: { ...weather.wind }, qnh: { ...weather.qnh }, sources: { ...(weather.sourceOf('wind') ? { wind: weather.sources.wind } : {}), ...(weather.sourceOf('qnh') ? { qnh: weather.sources.qnh } : {}) }, verified: { ...weather.verified } },
+    weatherDetails: { wind: { ...weather.wind }, windReference: weather.windReference, qnh: { ...weather.qnh }, sources: { ...(weather.sourceOf('wind') ? { wind: weather.sources.wind } : {}), ...(weather.sourceOf('qnh') ? { qnh: weather.sources.qnh } : {}) }, verified: { ...weather.verified } },
     fuel: isElectric ? { method: '', sequence: '', directTripFuel: '', consumption: '', trip: '', reserve: '' } : {
       method: fuel.method.value as Fields['fuel']['method'],
       sequence: fuel.sequence.value,
@@ -31,6 +31,11 @@ function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPl
       trip: fuel.trip.value,
       tripHelper: fuel.tripHelper.entries(),
       reserve: fuel.reserve.value,
+      // Written only when used, so a file without them stays readable by earlier versions.
+      ...(fuel.taxi.value ? { taxi: fuel.taxi.value, taxiUnit: fuel.taxiUnit.value } : {}),
+      ...(fuel.method.value === 'direct' && (fuel.reserve.value || fuel.reserveKind.value === 'time')
+        ? { reserveKind: fuel.reserveKind.value, reserveUnit: fuel.reserveUnit.value } : {}),
+      ...(fuel.extra.value ? { extra: fuel.extra.value, extraKind: fuel.extraKind.value, extraUnit: fuel.extraUnit.value } : {}),
     },
     ...(isElectric ? { electric: { available: electric.available.value, power: electric.power.value, minutes: electric.minutes.value, tripHelper: electric.tripHelper.entries(), reserveMinutes: electric.reserveMinutes.value } } : {}),
     performance: {
@@ -62,7 +67,7 @@ function collect(fuel: FuelPlanning, step: PerformanceStep, electric: ElectricPl
 function isBlank(f: Fields): boolean {
   const { fuel, electric, weather, weatherDetails, performance: p } = f
   const blank = (...values: string[]) => values.every((v) => v === '')
-  return (!weather || blank(weather.temperature)) && (!weatherDetails || blank(weatherDetails.wind.windDirection, weatherDetails.wind.windSpeed, weatherDetails.wind.gustSpeed, weatherDetails.qnh.qnh)) && (!electric || blank(electric.available, electric.power, electric.minutes, electric.tripHelper?.distance ?? '', electric.tripHelper?.speed ?? '', electric.reserveMinutes)) && blank(fuel.method, fuel.sequence, fuel.directTripFuel, fuel.consumption, fuel.trip, fuel.tripHelper?.distance ?? '', fuel.tripHelper?.speed ?? '', fuel.reserve,
+  return (!weather || blank(weather.temperature)) && (!weatherDetails || blank(weatherDetails.wind.windDirection, weatherDetails.wind.windSpeed, weatherDetails.wind.gustSpeed, weatherDetails.qnh.qnh)) && (!electric || blank(electric.available, electric.power, electric.minutes, electric.tripHelper?.distance ?? '', electric.tripHelper?.speed ?? '', electric.reserveMinutes)) && blank(fuel.method, fuel.sequence, fuel.directTripFuel, fuel.consumption, fuel.trip, fuel.tripHelper?.distance ?? '', fuel.tripHelper?.speed ?? '', fuel.reserve, fuel.extra ?? '', fuel.taxi ?? '',
       p.temperature, p.pressureAltitude.method, p.pressureAltitude.direct, p.pressureAltitude.qnh, p.pressureAltitude.elevation,
       p.obstacle.height, p.obstacle.distance)
     && OPERATIONS.every((op) => blank(p.corrections[op].headwind, p.corrections[op].slope, p.safetyFactors[op].custom)
@@ -104,7 +109,15 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     fuel.consumptionUnit.value = isElectric ? 'kg' : f.consumptionUnit ?? 'kg'
     fuel.trip.value = isElectric ? '' : f.trip
     fuel.tripHelper.restore(isElectric ? undefined : f.tripHelper)
+    fuel.taxi.value = isElectric ? '' : f.taxi ?? ''
+    fuel.taxiUnit.value = isElectric ? 'kg' : f.taxiUnit ?? 'kg'
+    // Kind before value: changing the kind clears the entry.
+    fuel.reserveKind.value = isElectric ? 'fuel' : f.reserveKind ?? 'fuel'
     fuel.reserve.value = isElectric ? '' : f.reserve
+    fuel.reserveUnit.value = isElectric ? 'kg' : f.reserveUnit ?? 'kg'
+    fuel.extraKind.value = isElectric ? 'fuel' : f.extraKind ?? 'fuel'
+    fuel.extra.value = isElectric ? '' : f.extra ?? ''
+    fuel.extraUnit.value = isElectric ? 'kg' : f.extraUnit ?? 'kg'
     const weather = useWeatherInputsStore()
     weather.clear()
     if (draft.weather) {
@@ -115,6 +128,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     }
     if (draft.weatherDetails) {
       Object.assign(weather.wind, draft.weatherDetails.wind)
+      weather.windReference = draft.weatherDetails.windReference ?? 'not-stated'
       Object.assign(weather.qnh, draft.weatherDetails.qnh)
       Object.assign(weather.sources, draft.weatherDetails.sources)
       for (const field of ['temperature', 'qnh', 'windDirection', 'windSpeed', 'gustSpeed'] as const) {
@@ -196,7 +210,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     const weather = useWeatherInputsStore()
     const saved = plainCopy({
       fields: collect(fuel, step, electric, mb.aircraft?.powertrain === 'electric'),
-      weather: { temperature: weather.temperature, temperatureUnit: weather.temperatureUnit, wind: weather.wind, qnh: weather.qnh, sources: weather.sources, verified: weather.verified },
+      weather: { temperature: weather.temperature, temperatureUnit: weather.temperatureUnit, wind: weather.wind, windReference: weather.windReference, qnh: weather.qnh, sources: weather.sources, verified: weather.verified },
       configuration: step.manualConfiguration.value,
       corrections: step.corrections,
     })
@@ -208,6 +222,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
       weather.temperatureUnit = saved.weather.temperatureUnit
       weather.temperature = saved.weather.temperature
       Object.assign(weather.wind, saved.weather.wind)
+      weather.windReference = saved.weather.windReference
       Object.assign(weather.qnh, saved.weather.qnh)
       weather.sources = saved.weather.sources
       weather.verified = saved.weather.verified
@@ -247,5 +262,10 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     apply({ aircraftId: '', savedAt: '', ...fields })
   }
 
-  return { capture, clearDraft, snapshotEntries, applyEntries }
+  /** Every drafted entry as typed now. */
+  function collectEntries(): Fields {
+    return collect(fuel, step, electric, mb.aircraft?.powertrain === 'electric')
+  }
+
+  return { capture, clearDraft, snapshotEntries, applyEntries, collectEntries }
 }

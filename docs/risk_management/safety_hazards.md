@@ -135,8 +135,9 @@ These hazards guide calculation and UX checks; listing a requirement does not pr
 
 **Hazard:** Collision with off-airport obstacles due to manual input errors.
 **Severity:** S1
-**Cause:** Pilot misjudges Google Maps distances/heights.
-**Relevant requirements:** REQ-PF-009
+**Cause:** Pilot misjudges Google Maps distances/heights, or the climb-out is overestimated.
+**Mitigation:** The decision view shows the estimated aircraft height beside the obstacle height, derived from the aircraft's own POH climb table with the 50 ft point at the factored takeoff distance, no headwind credit and the full tailwind; the row is marked ESTIMATED, stands out when the estimate is not above the obstacle, forms no verdict and states what it does not model (turns, acceleration, engine failure).
+**Relevant requirements:** REQ-PF-008, REQ-PF-009, REQ-PF-104
 
 ### H-018: Night vision loss
 

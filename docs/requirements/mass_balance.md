@@ -96,13 +96,13 @@ When a load station value changes, the system shall recalculate CG.
 
 When calculating mass and balance, the system shall provide geometric coordinates for the load points.
 
-**Status:** Implemented; the result exposes `loadStations` (fuel tanks at usable mass) and Mass & Balance lists them in a table. The chart plots no station arms. Tests: `frontend/src/core/logic/mass-balance.load-stations.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts`.
+**Status:** Implemented; the result exposes `loadStations` (fuel tanks at usable mass) and the Briefing Pack loading table lists mass, arm and moment per station. The chart plots no station arms. Tests: `frontend/src/core/logic/mass-balance.load-stations.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/CGEnvelopeChart.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.chart-units.spec.ts`.
 
-### REQ-MB-017: Landing CG
+### REQ-MB-017: Tanks-empty CG
 
-When valid loading values are entered, the system shall calculate landing CG.
+When valid loading values are entered, the system shall calculate the CG with all usable fuel burned and label it "tanks empty", never "landing".
 
-**Status:** Implemented; landing mass and CG equal the zero-fuel point (all usable fuel burned); no landing reserve is retained. Tests: `frontend/src/core/logic/mass-balance.logic.spec.ts`.
+**Status:** Implemented; its mass and CG equal the zero-fuel point (all usable fuel burned). The landing is judged at the trip-arrival point in the decision view. Tests: `frontend/src/core/logic/mass-balance.logic.spec.ts`.
 
 ### REQ-MB-018: Tank-transition CG
 
@@ -126,13 +126,13 @@ If ZFM exceeds the aircraft’s specified MZFM, then the system shall emit a CRI
 
 While a valid M&B result and a positive category limit exist, the system shall state in kg, from unrounded values, whether takeoff mass is below, exactly at or above MTOM, and likewise zero-fuel mass against MZFM when the category defines one.
 
-**Status:** Implemented; the relation is computed from the unrounded kg values and the limit converted to kg for imperial profiles. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.limit-units.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`, `frontend/src/modules/mass-balance/utils/__tests__/mass-limit-difference.spec.ts`.
+**Status:** Implemented; the takeoff relation is the Load answer row, the zero-fuel relation stands below the chart, both from the unrounded kg values and the limit converted to kg for imperial profiles. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.limit-units.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.exact-limit.spec.ts`, `frontend/src/modules/mass-balance/utils/__tests__/mass-limit-difference.spec.ts`.
 
 ### REQ-MB-022: Mass-limit difference rounding
 
 The system shall never display a positive margin larger than, or an excess smaller than, the unrounded difference, and shall show a non-zero sub-0.1 kg difference as such.
 
-**Status:** Implemented; margins are floored and excesses ceiled against the unrounded difference, a positive margin below 0.1 kg shows as `<0.1`, an excess shows at least 0.1 kg. Tests: `frontend/src/modules/mass-balance/utils/__tests__/mass-limit-difference.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`.
+**Status:** Implemented; margins are floored and excesses ceiled against the unrounded difference, a positive margin below 0.1 kg shows as `<0.1`, an excess shows at least 0.1 kg. Tests: `frontend/src/modules/mass-balance/utils/__tests__/mass-limit-difference.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.exact-limit.spec.ts`.
 
 ### REQ-MB-023: Mass-limit scope statement
 
@@ -227,3 +227,23 @@ While a tank load is below its unusable fuel quantity, the system shall retain t
 When a station load exceeds its operational limit, the system shall emit a WARNING (`WARN-MB-005`) identifying the station.
 
 **Status:** Implemented. Tests: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts` (runs under `pnpm test:integration`).
+
+### REQ-MB-038: Fuel above tank capacity
+
+While a tank load is above its operational limit, the system shall retain the entered quantity, show it against the limit as a failing value naming the tank, and withhold the fuel and trip arrival values that need a load within limits.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/incomplete-loading-reload.feature`.
+
+### REQ-MB-039: Mass before taxi
+
+If the loaded mass before taxi exceeds the profile's maximum ramp mass, or MTOM when the profile states no ramp mass, then the system shall show it as a failing Load value and emit a CRITICAL notification (`CRIT-MB-005`).
+
+While no takeoff mass can be computed, if the loaded mass exceeds MTOM but not the maximum ramp mass, then the system shall show it as a failing Load value against MTOM and emit `CRIT-MB-005`.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/taxi-fuel.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/taxi-fuel.store.spec.ts`.
+
+### REQ-MB-040: Maximum ramp mass entry
+
+The system shall accept an optional maximum ramp mass per certification category and require its source with it.
+
+**Status:** Implemented in the aircraft editor and exchange files. Tests: `frontend/src/modules/mass-balance/stores/__tests__/taxi-fuel.store.spec.ts`.

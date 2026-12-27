@@ -182,6 +182,12 @@ If the saved session is absent or fails schema validation, then the system shall
 
 **Status:** Implemented. Test: `frontend/src/stores/__tests__/session-persistence.store.spec.ts`.
 
+### REQ-SYS-070: Incomplete station entry
+
+If a saved session holds an empty or rejected station entry, then the system shall restore the other entries and leave that station empty.
+
+**Status:** Implemented; the entry is stored as `null` in the active session, the per-aircraft stash, the return-flight slot and the data file. Tests: `frontend/src/stores/__tests__/session-persistence.store.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/incomplete-loading-reload.feature`.
+
 ### REQ-SYS-030: Aircraft switch
 
 When a different aircraft profile is selected, the system shall clear the previous session payload.
@@ -252,7 +258,7 @@ The system shall preserve aircraft values expressed in these supported units: vo
 
 The system shall display physical values in the user’s selected supported unit.
 
-**Status:** Partial. The user selects QNH (hPa/inHg/mmHg), field elevation, declared runway distance and pressure altitude (m/ft), and Performance temperature (°C/°F), in `frontend/src/modules/performance/components/UnitPreferencesFieldset.vue`, temperature also at the Weather and Performance entries, and the mass (kg/lb) and arm (m/in/ft) display unit, with the derived moment unit, for M&B results, the load-station table and the CG envelope chart labels (axes, ticks, accessible name; geometry unchanged), and the fuel card's estimated arrival CG; the Briefing Pack preview, print and PDF show a differing selection in brackets next to the kg and m value, also for the fuel section's arrival CG (masses rounded up and limits down separately in each unit from the unrounded value; verdict, chart geometry and gate unchanged), the Performance and Briefing Pack calculation basis shows temperature in the selected temperature unit and density altitude (approximation, rounded up from the unrounded value) with its advisory text in the pressure-altitude unit, and the per-phase performance mass adds a selected lb value in brackets, rounded up (lookup, 5000 ft advisory threshold and results unchanged; a unit change invalidates an open preview); the Flight Prep Performance masses used and the fuel card trip-arrival masses (takeoff, trip fuel, arrival, remaining fuel) show the selected mass unit with its unit, masses rounded up and remaining fuel down from the unrounded value; entries, calculation and table lookup stay in their units, and other M&B displays keep their current units. With runway distance ft selected, the calculated base and corrected take-off and landing distances, the declared available distance and the runway margin also show feet beside the metres in Performance, Flight Prep and the Briefing Pack (required rounded up, available and margin down, a shortfall never 0 ft). The Performance obstacle height starts in the saved field-elevation unit and its distance in the saved runway-distance unit. Saved preferences set only the unit of an empty entry; typed text converts only through the existing unit selector, and printed and exported briefings state the unit with each value. The wind-speed unit (kt, km/h, mph, m/s; default kt) sets the unit of an empty Performance manual wind, Weather wind and Weather forecast wind entry, and the Wind Limits summary adds the stored limit converted to it from its stored unit, rounded down to 0.1, next to the stored value and unit when they differ; a non-kt selection also shows the Performance manual wind and gust headwind, tailwind and crosswind and the limit named in a wind-limit warning in that unit, headwind rounded down and tailwind and crosswind up to 0.1 from the unrounded value, while kt keeps the entered unit (stored limits, entries and comparison unchanged); the Briefing Pack preview, print and PDF keep the printed headwind, tailwind, crosswind and wind-limit warning values and add a differing non-kt selection in brackets with the same rounding (limits down), and a changed selection invalidates an open preview (entered wind and gust speeds unchanged; gust components are not printed). The user selects the fuel volume unit (L/US gal; a saved preference without one reads as L) in the unit preferences; until chosen, fuel entries start in kg and no volume is shown. A chosen unit sets the unit of an empty Fuel & Endurance trip fuel and consumption entry when a uniform fuel density is known (typed and restored entries keep their unit and convert only through the unit selector), and adds usable, trip, reserve, trip-plus-reserve, shortfall and remaining fuel volumes in brackets beside the fuel mass values from the unrounded value (usable and remaining down, trip, reserve, trip plus reserve and shortage up), and the same bracketed volumes beside the fuel masses in the Briefing Pack preview, print and PDF with the unit stated (a changed selection invalidates an open preview); calculation, density, profile storage and verdicts are unchanged. Other volume follows the entry or profile unit. The trip distance unit (km, mi, nm; default nm) and ground-speed unit (kt, km/h, mph, m/s; default kt) set the unit of an empty trip time helper entry in combustion and electric planning; a restored per-aircraft draft keeps its saved units and the trip time calculation and explicit apply are unchanged. Tests: `frontend/src/core/logic/unit-preferences.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`, `frontend/src/modules/performance/services/obstacle-constraint.spec.ts`, `frontend/src/core/logic/temperature.spec.ts`, `frontend/src/core/logic/mb-display-units.spec.ts`, `frontend/src/modules/performance/services/performance-presentation.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/tests/offline-production/fuel-volume-briefing.spec.ts`, `frontend/src/core/logic/unit-equivalence.spec.ts`, `frontend/src/modules/aircraft/components/__tests__/WindLimitsSummary.spec.ts`, `frontend/src/modules/performance/components/ManualWindComponentPanel.spec.ts`, `frontend/src/core/logic/wind-components.spec.ts`, `frontend/src/core/logic/wind-limits.spec.ts`, `frontend/src/modules/performance/components/FlightPrepPerformance.units.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`, `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts`.
+**Status:** Partial. The user selects QNH (hPa/inHg/mmHg), field elevation, declared runway distance and pressure altitude (m/ft), and Performance temperature (°C/°F), in `frontend/src/modules/performance/components/UnitPreferencesFieldset.vue`, temperature also at the Weather and Performance entries, and the mass (kg/lb) and arm (m/in/ft) display unit, with the derived moment unit, for M&B results, the load-station table and the CG envelope chart labels (axes, ticks, accessible name; geometry unchanged), and the fuel card's estimated arrival CG; the Briefing Pack preview, print and PDF show a differing selection in brackets next to the kg and m value, also for the fuel section's arrival CG (masses rounded up and limits down separately in each unit from the unrounded value; verdict, chart geometry and gate unchanged), the Performance and Briefing Pack calculation basis shows temperature in the selected temperature unit and density altitude (approximation, rounded up from the unrounded value) with its advisory text in the pressure-altitude unit, and the per-phase performance mass adds a selected lb value in brackets, rounded up (lookup, 5000 ft advisory threshold and results unchanged; a unit change invalidates an open preview); the fuel card trip-arrival masses (takeoff, trip fuel, arrival, remaining fuel) show the selected mass unit with its unit, masses rounded up and remaining fuel down from the unrounded value; entries, calculation and table lookup stay in their units, and other M&B displays keep their current units. With runway distance ft selected, the calculated base and corrected take-off and landing distances, the declared available distance and the runway margin also show feet beside the metres in Performance, Flight Prep and the Briefing Pack (required rounded up, available and margin down, a shortfall never 0 ft). The Performance obstacle height starts in the saved field-elevation unit and its distance in the saved runway-distance unit. Saved preferences set only the unit of an empty entry; typed text converts only through the existing unit selector, and printed and exported briefings state the unit with each value. The wind-speed unit (kt, km/h, mph, m/s; default kt) sets the unit of an empty Performance manual wind, Weather wind and Weather forecast wind entry, and the Wind Limits summary adds the stored limit converted to it from its stored unit, rounded down to 0.1, next to the stored value and unit when they differ; a non-kt selection also shows the Performance manual wind and gust headwind, tailwind and crosswind and the limit named in a wind-limit warning in that unit, headwind rounded down and tailwind and crosswind up to 0.1 from the unrounded value, while kt keeps the entered unit (stored limits, entries and comparison unchanged); the Briefing Pack preview, print and PDF keep the printed headwind, tailwind, crosswind and wind-limit warning values and add a differing non-kt selection in brackets with the same rounding (limits down), and a changed selection invalidates an open preview (entered wind and gust speeds unchanged; gust components are not printed). The user selects the fuel volume unit (L/US gal; a saved preference without one reads as L) in the unit preferences; until chosen, fuel entries start in kg and no volume is shown. A chosen unit sets the unit of an empty Fuel & Endurance trip fuel and consumption entry when a uniform fuel density is known (typed and restored entries keep their unit and convert only through the unit selector), and adds usable, trip, reserve, trip-plus-reserve, shortfall and remaining fuel volumes in brackets beside the fuel mass values from the unrounded value (usable and remaining down, trip, reserve, trip plus reserve and shortage up), and the same bracketed volumes beside the fuel masses in the Briefing Pack preview, print and PDF with the unit stated (a changed selection invalidates an open preview); calculation, density, profile storage and verdicts are unchanged. Other volume follows the entry or profile unit. The trip distance unit (km, mi, nm; default nm) and ground-speed unit (kt, km/h, mph, m/s; default kt) set the unit of an empty trip time helper entry in combustion and electric planning; a restored per-aircraft draft keeps its saved units and the trip time calculation and explicit apply are unchanged. Tests: `frontend/src/core/logic/unit-preferences.spec.ts`, `frontend/src/modules/performance/composables/performance-step.int.spec.ts`, `frontend/src/modules/performance/services/obstacle-constraint.spec.ts`, `frontend/src/core/logic/temperature.spec.ts`, `frontend/src/core/logic/mb-display-units.spec.ts`, `frontend/src/modules/performance/services/performance-presentation.spec.ts`, `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`, `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/tests/offline-production/fuel-volume-briefing.spec.ts`, `frontend/src/core/logic/unit-equivalence.spec.ts`, `frontend/src/modules/aircraft/components/__tests__/WindLimitsSummary.spec.ts`, `frontend/src/modules/performance/components/ManualWindComponentPanel.spec.ts`, `frontend/src/core/logic/wind-components.spec.ts`, `frontend/src/core/logic/wind-limits.spec.ts`, `frontend/src/modules/performance/components/FlightPrepPerformance.units.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`, `frontend/src/shared/composables/__tests__/useFlightPrepDraft.spec.ts`.
 
 ### REQ-SYS-052: Cold-start update
 
@@ -337,3 +343,63 @@ While an active-session update is waiting, the system shall keep its update noti
 While the device is offline, the system shall display the user guide, including its notification reference, in English and German.
 
 **Status:** Implemented. Test: `frontend/tests/offline-production/help.spec.ts`.
+
+### REQ-SYS-065: Data file
+
+When the user saves all data, the system shall write aircraft, aerodromes, flight preparations, return flight and unit preferences to one local file and state that the file holds personal data.
+
+**Status:** Implemented. Test: `frontend/src/stores/data-file.int.spec.ts`.
+
+### REQ-SYS-066: Restore preview
+
+When the user selects a data file, the system shall list its contents and what the device already holds before writing anything.
+
+**Status:** Implemented. Test: `frontend/src/stores/data-file.int.spec.ts`.
+
+### REQ-SYS-067: Restore conflicts
+
+If the device holds a different version of an item in the file, then the system shall keep the device version unless the user chooses the file version.
+
+**Status:** Implemented. Test: `frontend/src/stores/data-file.int.spec.ts`.
+
+### REQ-SYS-068: All-or-nothing restore
+
+If a data file is damaged, edited, too large or newer, the storage is full or a restore is interrupted, then the system shall leave the stored data unchanged and report the reason.
+
+**Status:** Implemented. Test: `frontend/src/stores/data-file.int.spec.ts`.
+
+### REQ-SYS-069: Restored verification
+
+When the user verifies a restored aircraft, the system shall prefill the previous initials, POH revision and date.
+
+**Status:** Implemented. Test: `frontend/src/stores/data-file.int.spec.ts`.
+
+### REQ-SYS-071: Persistent storage request
+
+When the first aircraft is saved, the system shall ask the browser once to keep the stored data, and shall work the same when the browser refuses.
+
+**Status:** Implemented. Test: `frontend/src/shared/composables/useStorageState.spec.ts`.
+
+### REQ-SYS-072: Storage and last copy
+
+The system shall show on the Fleet and Privacy pages whether the browser keeps the data, where it can tell, and when the last copy was saved or that none was.
+
+**Status:** Implemented. Test: `frontend/tests/offline-production/storage-status.spec.ts`.
+
+### REQ-SYS-073: Change since the last copy
+
+While aircraft, aerodromes or preparations differ from the last saved copy, the system shall say so beside the copy's date without a notification or dialog. A preparation whose loads and category are those the app sets itself does not count.
+
+**Status:** Implemented. Tests: `frontend/src/stores/data-file.int.spec.ts`, `frontend/tests/offline-production/storage-status.spec.ts`.
+
+### REQ-SYS-074: Share sheet
+
+Where a touch device offers to share files, the system shall hand the data file to the share sheet, otherwise download it, and shall not count a cancelled share as a saved copy.
+
+**Status:** Implemented. Tests: `frontend/src/shared/utils/__tests__/hand-over-file.spec.ts`, `frontend/tests/offline-production/storage-status.spec.ts`.
+
+### REQ-SYS-075: Restore losses
+
+When the restore preview would drop a return flight, stored loads or parts the file lists as left out, the system shall name them before writing.
+
+**Status:** Implemented. Tests: `frontend/src/stores/data-file.int.spec.ts`, `frontend/src/shared/components/DataFileActions.spec.ts`.

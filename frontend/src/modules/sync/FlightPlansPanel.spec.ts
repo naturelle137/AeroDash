@@ -23,7 +23,7 @@ function setup(initial = [rec('p1', 'Alpha')]) {
     return { status: 204, data: null }
   })
   auth.apiCall = call
-  const open = vi.fn<(record: unknown) => Promise<{ kind: 'opened' | 'changed' | 'blocked'; message: string }>>(async () => ({ kind: 'opened', message: 'Opened.' }))
+  const open = vi.fn<(record: unknown) => Promise<{ kind: 'opened' | 'changed' | 'blocked'; message: () => string }>>(async () => ({ kind: 'opened', message: () => 'Opened.' }))
   const wrapper = mount(FlightPlansPanel, {
     props: {
       workspaceId: WS,
@@ -65,7 +65,7 @@ describe('FlightPlansPanel', () => {
 
   it('opens a plan and shows a warning when the aircraft data changed', async () => {
     const { wrapper, open } = setup()
-    open.mockResolvedValueOnce({ kind: 'changed', message: 'The aircraft data changed.' })
+    open.mockResolvedValueOnce({ kind: 'changed', message: () => 'The aircraft data changed.' })
     await flushPromises()
     await wrapper.get('[data-testid="plan-open"]').trigger('click')
     await flushPromises()
@@ -75,7 +75,7 @@ describe('FlightPlansPanel', () => {
 
   it('does not mark a blocked plan as the open one', async () => {
     const { wrapper, open } = setup()
-    open.mockResolvedValueOnce({ kind: 'blocked', message: 'Aircraft missing.' })
+    open.mockResolvedValueOnce({ kind: 'blocked', message: () => 'Aircraft missing.' })
     await flushPromises()
     await wrapper.get('[data-testid="plan-open"]').trigger('click')
     await flushPromises()

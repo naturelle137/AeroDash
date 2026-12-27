@@ -1,4 +1,4 @@
-@cockpit-ux
+@cockpit-ux @local-flight
 Feature: Clear flight preparation guidance
   Synthetic fixtures establish software behavior only, never operational aircraft validity.
 
@@ -95,17 +95,17 @@ Feature: Clear flight preparation guidance
       | 390   |
       | 1440  |
 
-  Scenario Outline: Manual wind components stay folded until a wind exists
+  Scenario Outline: Manual wind components show the used wind as text and keep references closed
     Given the cockpit viewport width is <width>
     And the fleet holds the synthetic Mass & Balance test aircraft
     And the pilot starts a new flight preparation
     When the pilot selects aircraft "D-ECSM"
-    Then the manual wind components fold is collapsed
+    Then the manual wind components show no wind and keep their references closed
     When the pilot enters temperature "15", wind from "330" at "20" kt and QNH "1013" in Weather
-    Then the manual wind components fold is open and labelled advisory only
+    Then the manual wind components show the wind as advisory text with references still closed
     When the pilot starts a new flight preparation
     And the pilot selects aircraft "D-ECSM"
-    Then the manual wind components fold is open and labelled advisory only
+    Then the manual wind components show the wind as advisory text with references still closed
     Examples:
       | width |
       | 390   |
@@ -130,10 +130,10 @@ Feature: Clear flight preparation guidance
     Given the cockpit viewport width is <width>
     And the pilot opens Performance
     When the pilot expands the obstacle constraint
-    And the pilot enters an obstacle height "50" "ft" at distance "600" "m"
+    And the pilot declares an obstacle height "50" "ft" at distance "600" "m" with the runway
     And the pilot tries to collapse the obstacle constraint
-    Then the obstacle constraint stays expanded with its unverified warning
-    When the pilot clears the obstacle
+    Then the obstacle constraint stays expanded with its saved obstacle
+    When the pilot deletes the runway obstacles
     And the pilot tries to collapse the obstacle constraint
     Then the obstacle constraint is collapsed
     Examples:

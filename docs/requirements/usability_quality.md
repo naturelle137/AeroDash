@@ -20,9 +20,9 @@ The system shall display numerical values with decimal places `m=3, cm=1, mm=0, 
 
 **Status:** Implemented for Mass & Balance, Fleet editor and wizard, Briefing Pack, Fuel & Endurance, and Performance mass displays including table bounds, lookup messages and correction-source messages, and Weather and Airport runway displays. Runway and performance distances and elevations in metres keep 0.1 resolution (see below). Other units (kt, hPa, kWh, ft, °C) are outside this requirement.
 
-- Mass & Balance results, load-station table, limits and chart description show kg/lb with one decimal and m/in with 3/2 decimals (ft arms: 3). Chart tick labels are axis scales, not values; their decimals follow the tick step. Test: `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`.
+- Mass & Balance answer rows, zero-fuel mass, limits and chart description show kg/lb with one decimal and m/in with 3/2 decimals (ft arms: 3). Chart tick labels are axis scales, not values; their decimals follow the tick step. Tests: `frontend/src/modules/mass-balance/components/__tests__/ResultSummary.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.limit-units.spec.ts`.
 - Briefing Pack preview and PDF show loading quantities (kg/lb/L/gal), results, limits, weighing reports and envelope points at these decimals; fuel tanks loaded by volume round down. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`.
-- Estimated arrival CG shows metres with three decimals on screen and in the Briefing Pack. Test: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
+- Estimated arrival CG shows three decimals in metres in the Load answer and the Briefing Pack. Test: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
 - An Empty CG derived from a moment in the Fleet editor and wizard shows at the arm precision. Tests: `frontend/src/modules/aircraft/components/__tests__/WeighingMoment.spec.ts`, `frontend/src/modules/aircraft/views/__tests__/AircraftProfileWizardView.spec.ts`.
 - Fuel & Endurance results show kg with one decimal; a positive value below 0.1 shows as `<0.1`. Test: `frontend/src/modules/fuel-endurance/components/FuelEnduranceCard.int.spec.ts`.
 - Performance lookup and correction-source messages show kg with one decimal; a mass above a limit rounds up and the limit down. Tests: `frontend/src/modules/performance/services/poh-inspection.spec.ts`.
@@ -34,7 +34,7 @@ The system shall display numerical values with decimal places `m=3, cm=1, mm=0, 
 
 When displaying a safety-critical mass, the system shall round upward.
 
-**Status:** Implemented, including trip, reserve, required and shortfall fuel and displayed takeoff and arrival mass in Fuel & Endurance, and the Performance masses used. Test: `frontend/src/core/logic/display-rounding.spec.ts`.
+**Status:** Implemented, including trip, reserve, required and shortfall fuel and displayed takeoff and arrival mass in Fuel & Endurance. Test: `frontend/src/core/logic/display-rounding.spec.ts`.
 
 ### REQ-UQ-005: Active Unit Display
 
@@ -131,6 +131,26 @@ While a station has no kind, the system shall apply occupant-station plausibilit
 When an occupant station has positive mass, the system shall apply the existing positive-mass input safeguards regardless of occupancy.
 
 **Status:** Implemented. Tests: `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts` (invalid and capacity input), `frontend/src/modules/mass-balance/stores/occupancy.int.spec.ts`.
+
+### REQ-UQ-021: One bar on phones
+
+While the viewport is narrower than 768 px, Flight Prep shall keep at most 15 % of a 390 × 844 px viewport covered by fixed elements: the main navigation and one bar holding the step chips, the Summary action (once an aircraft is selected) and the Briefing Pack action.
+
+**Status:** Implemented. Test: `frontend/tests/e2e/features/phase-b-flight-preparation/phone-bar.feature` (English and German).
+
+### REQ-UQ-022: One aerodrome per phone screen
+
+At a 390 px viewport width, the Conditions step shall fit the closed entry of one aerodrome, from its heading to the METAR/TAF retrieval action, into 640 px of height in English and German and show the not-an-official-briefing note once for the step.
+
+**Status:** Implemented. Test: `frontend/tests/offline-production/conditions-fit.spec.ts` (with and without alternate; no horizontal scrolling at 320 px; 44 px targets with 8 px spacing).
+
+### REQ-UQ-023: First input on the first phone screen
+
+While the viewport is narrower than 768 px and a new or restored incomplete preparation is at the top of Flight Prep, a 390 × 844 px viewport shall show the planned date and time and the departure selection entirely above the bar.
+
+While the viewport is narrower than 768 px, Flight Prep shall show the section link list only while it has keyboard focus and shall keep it available to assistive technology.
+
+**Status:** Implemented. Test: `frontend/tests/e2e/features/phase-b-flight-preparation/first-input.feature` (English and German; section links shown at 1440 px).
 
 ## Design References
 

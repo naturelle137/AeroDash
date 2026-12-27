@@ -19,6 +19,7 @@ export default defineConfig({
       name: 'chromium-320',
       // One spec per line, sorted, so parallel PRs add entries without conflicts.
       testMatch: [
+        'conditions-fit.spec.ts',
         'fleet-contextual-help.spec.ts',
         'flight-prep-json.spec.ts',
         'handover-help.spec.ts',

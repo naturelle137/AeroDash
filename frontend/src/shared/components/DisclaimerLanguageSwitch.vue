@@ -1,19 +1,24 @@
 <script setup lang="ts">
+import { useI18n } from '../i18n/translate'
+import { computed } from 'vue'
 import { DISCLAIMER_GATE_TEXT } from '../disclaimer/disclaimer-gate-text'
 import { useDisclaimerLanguage } from '../disclaimer/useDisclaimerLanguage'
 
+const { t } = useI18n()
 const { language, setLanguage } = useDisclaimerLanguage()
 const options = [
   { code: 'en', label: 'English', short: 'EN' },
   { code: 'de', label: 'Deutsch', short: 'DE' },
 ] as const
+// The group label is bilingual on purpose: the switch must be findable in either language.
+const groupLabel = computed(() => DISCLAIMER_GATE_TEXT[language.value].switchLabel + t('pg.disclaimer.languageSuffix'))
 </script>
 
 <template>
   <div
     class="disclaimer-lang"
     role="group"
-    :aria-label="DISCLAIMER_GATE_TEXT[language].switchLabel + ' / Language'"
+    :aria-label="groupLabel"
     data-testid="disclaimer-language-switch"
   >
     <button

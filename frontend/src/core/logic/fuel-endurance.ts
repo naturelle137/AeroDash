@@ -47,3 +47,21 @@ export function calculateFuelEndurance(input: unknown): FuelPlanResult {
     },
   }
 }
+
+const NeedSchema = z.object({
+  /** Null or absent without an entered taxi fuel. */
+  taxiFuelKg: z.number().nonnegative().nullable().optional(),
+  tripFuelKg: z.number().nonnegative(),
+  reserveFuelKg: z.number().nonnegative(),
+  /** Null without an entered extra. */
+  extraFuelKg: z.number().nonnegative().nullable(),
+})
+
+/** Fuel the plan itself needs, for either planning method; an alternate is added on top by the fuel comparison. */
+export function calculateFuelNeed(input: unknown): number | null {
+  const parsed = NeedSchema.safeParse(input)
+  if (!parsed.success) return null
+  const { taxiFuelKg, tripFuelKg, reserveFuelKg, extraFuelKg } = parsed.data
+  const requiredKg = (taxiFuelKg ?? 0) + tripFuelKg + reserveFuelKg + (extraFuelKg ?? 0)
+  return Number.isFinite(requiredKg) ? requiredKg : null
+}

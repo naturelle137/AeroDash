@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from '@/shared/i18n/translate'
 import { formatMassConservative, formatMassLimitConservative, formatArm, getDecimalPrecision } from '@/core/logic/display-rounding'
-import { PHASES, PHASE_INFO, type Phase, type InspectionFailure, type TableInspection } from '../services/poh-inspection'
+import { PHASES, phaseLabel, type Phase, type InspectionFailure, type TableInspection } from '../services/poh-inspection'
 
 const props = defineProps<{ tables: TableInspection | InspectionFailure | null }>()
+const { t, n } = useI18n()
 // The merged rows carry the unit in each value.
-const ROWS = ['Mass', 'Pressure altitude', 'Temperature']
-const COLUMNS = ['Mass (kg)', 'Pressure altitude (ft)', 'Temperature (°C)']
+const ROWS = computed(() => [t('perf.bounds.mass'), t('perf.bounds.pressureAltitude'), t('perf.bounds.temperature')])
+const COLUMNS = computed(() => [t('perf.bounds.massKg'), t('perf.bounds.pressureAltitudeFt'), t('perf.bounds.temperatureC')])
+const decimal = (text: string) => (Number.isFinite(Number(text)) ? n(Number(text), { minimumFractionDigits: (text.split('.')[1] ?? '').length, maximumFractionDigits: (text.split('.')[1] ?? '').length }) : text)
 const axis = ({ min, max }: { min: number; max: number }, unit: 'ft' | '°C') =>
-  `${formatArm(min, getDecimalPrecision(unit))} to ${formatArm(max, getDecimalPrecision(unit))} ${unit}`
+  t('perf.bounds.range', { min: decimal(formatArm(min, getDecimalPrecision(unit))), max: decimal(formatArm(max, getDecimalPrecision(unit))), unit })
 function ranges(phase: Phase) {
   const { mass, pressureAltitude, temperature } = (props.tables as TableInspection).bounds[phase]
   return [
-    `${formatMassConservative(mass.min)} to ${formatMassLimitConservative(mass.max)} kg`,
+    t('perf.bounds.range', { min: decimal(formatMassConservative(mass.min)), max: decimal(formatMassLimitConservative(mass.max)), unit: 'kg' }),
     axis(pressureAltitude, 'ft'),
     axis(temperature, '°C'),
   ]
@@ -30,7 +33,7 @@ const shared = computed(() => {
   <div v-else-if="tables?.status === 'ready'" class="bounds">
     <div class="table-scroll">
       <table v-if="shared" class="shared">
-        <caption>All four tables</caption>
+        <caption>{{ t('perf.bounds.allTables') }}</caption>
         <tbody>
           <tr v-for="(value, index) in ranges(PHASES[0])" :key="index">
             <th scope="row">{{ ROWS[index] }}</th>
@@ -39,11 +42,11 @@ const shared = computed(() => {
         </tbody>
       </table>
       <table v-else class="per-table">
-        <thead><tr><th scope="col">Table</th><th v-for="column in COLUMNS" :key="column" scope="col">{{ column }}</th></tr></thead>
+        <thead><tr><th scope="col">{{ t('perf.bounds.table') }}</th><th v-for="column in COLUMNS" :key="column" scope="col">{{ column }}</th></tr></thead>
         <tbody>
           <tr v-for="phase in PHASES" :key="phase">
-            <th scope="row">{{ PHASE_INFO[phase].label }}</th>
-            <td v-for="(value, index) in ranges(phase)" :key="index">{{ value }}</td>
+            <th scope="row">{{ phaseLabel(phase) }}</th>
+            <td v-for="(value, index) in ranges(phase)" :key="index" :data-label="`${ROWS[index]}: `">{{ value }}</td>
           </tr>
         </tbody>
       </table>
@@ -61,9 +64,7 @@ th, td { border: 1px solid var(--color-border); padding: .4rem .6rem; text-align
   .per-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .per-table :is(tr, th, td) { display: block; }
   .per-table td::before { font-weight: bold; }
-  .per-table td:nth-child(2)::before { content: 'Mass: '; }
-  .per-table td:nth-child(3)::before { content: 'Pressure altitude: '; }
-  .per-table td:nth-child(4)::before { content: 'Temperature: '; }
+  .per-table td::before { content: attr(data-label); }
 }
 p { margin: 0; line-height: 1.6; }
 [role="alert"] { padding: .75rem; border-left: 4px solid var(--color-warning, #ba7b24); }

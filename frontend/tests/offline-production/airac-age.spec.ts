@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -18,7 +19,7 @@ test(`shows AIRAC age of the saved declaration offline`, async ({ page, context 
   await runway.locator('#manual-runway-elevation').fill('100')
   await runway.locator('#manual-runway-surface-type').selectOption('paved')
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   await context.setOffline(true)
   await page.reload()
   await runway.locator('#runway-assessment-date').fill('2026-12-09')

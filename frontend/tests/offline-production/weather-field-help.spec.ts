@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 // Layout and keyboard check of the per-field weather help; no aircraft data involved.
 test('weather and forecast field help opens by keyboard, stays inside the viewport and does not overlap its inputs', async ({ page }, info) => {

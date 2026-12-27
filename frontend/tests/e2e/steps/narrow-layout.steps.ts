@@ -23,7 +23,7 @@ async function reachable(page: Page, target: Locator, touch = false) {
 }
 
 Then('the narrow preparation layout is reachable', async ({ page, $testInfo }) => {
-  await reachable(page, page.locator('[data-notification="WARN-PF-001"]'))
+  await reachable(page, page.locator('[data-obstacle-row]').first())
   await reachable(page, page.getByRole('button', { name: 'Briefing Pack', exact: true }), true)
   await $testInfo.attach(`preparation-${page.viewportSize()!.width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
@@ -44,7 +44,7 @@ Then('the envelope chart and results are fully visible without horizontal scroll
 
 Then('the narrow briefing layout is reachable', async ({ page, $testInfo }) => {
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-  await reachable(page, preview.getByText('WARNING: Unverified obstacle data in use', { exact: false }).first())
+  await reachable(page, preview.getByText('above aerodrome elevation', { exact: false }).first())
   for (const name of ['Back to preparation', 'Print Briefing Pack']) {
     await reachable(page, preview.getByRole('button', { name }), true)
   }
@@ -101,22 +101,8 @@ Then('the {string} layout is fully visible', async ({ page, $testInfo }, screen:
       expect(escaped).toEqual([])
     }
   }
-  if (screen === 'fuel' && page.viewportSize()!.width <= 480) {
-    const rows = page.getByTestId('load-station-table').locator('tbody tr')
-    expect(await rows.count()).toBeGreaterThan(0)
-    for (const row of await rows.all()) {
-      const boxes = await row.locator('th, td').evaluateAll((cells) => cells.map((cell) => {
-        const rect = cell.getBoundingClientRect()
-        return { top: rect.top, bottom: rect.bottom }
-      }))
-      for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.top).toBeGreaterThanOrEqual(boxes[i - 1]!.bottom)
-    }
-  }
   await root.scrollIntoViewIfNeeded()
   await $testInfo.attach(`${screen}-${page.viewportSize()!.width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-  if (screen === 'fuel') {
-    await $testInfo.attach(`station-table-${page.viewportSize()!.width}`, { body: await page.getByTestId('load-station-table').screenshot(), contentType: 'image/png' })
-  }
 })
 
 Then('visible text is not clipped', async ({ page }) => {
@@ -128,6 +114,8 @@ Then('visible text is not clipped', async ({ page }) => {
       const style = getComputedStyle(element)
       const rect = element.getBoundingClientRect()
       if (!rect.width || !rect.height || style.visibility !== 'visible' || style.clip !== 'auto' || element.closest('.sr-only, [aria-hidden="true"]')) return false
+      // The phone bar's step chips are a sideways swipe list; phone-bar.feature checks that no chip is cut.
+      if (element.matches('.prep-bar .prep-sticky-stack')) return false
       return (style.overflowX !== 'visible' && element.scrollWidth > element.clientWidth + 1) ||
         (['hidden', 'clip'].includes(style.overflowY) && element.scrollHeight > element.clientHeight + 1)
     }).map((element) => `${element.tagName}.${element.className}: ${element.textContent?.trim().slice(0, 120)}`)))

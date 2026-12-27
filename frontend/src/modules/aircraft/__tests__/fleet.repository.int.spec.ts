@@ -6,6 +6,7 @@
  */
 
 
+import { CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
 import { evaluateVerificationFreshness } from '@/core/logic/profile-verification'
 import { importProfileFromJson } from '../services/profile.import'
 import { describe, it, expect, beforeEach } from 'vitest'
@@ -303,7 +304,7 @@ describe('fleetRepository — schemaVersion persistence', () => {
 
     const found = await findById(profile.id)
     expect(found).toBeDefined()
-    expect(found!.schemaVersion).toBe(3)
+    expect(found!.schemaVersion).toBe(CURRENT_PROFILE_SCHEMA_VERSION)
   })
 
   it('schemaVersion is preserved across update operations at the current version', async () => {
@@ -323,7 +324,7 @@ describe('fleetRepository — schemaVersion persistence', () => {
 
     const found = await findById(profile.id)
     expect(found).toBeDefined()
-    expect(found!.schemaVersion).toBe(3)
+    expect(found!.schemaVersion).toBe(CURRENT_PROFILE_SCHEMA_VERSION)
     expect(found!.registration).toBe('G-UPDT')
   })
 

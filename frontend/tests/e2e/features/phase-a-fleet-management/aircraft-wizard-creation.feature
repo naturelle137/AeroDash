@@ -38,7 +38,11 @@ Feature: Aircraft creation wizard
     And the "Continue" button is enabled
 
     When the pilot clicks "Continue"
-    Then the wizard is on Step 6 — Review and Save
+    Then the wizard is on Step 6 — Performance Tables
+    And the "Continue" button is enabled
+
+    When the pilot clicks "Continue"
+    Then the wizard is on Step 7 — Review and Save
 
     When the pilot clicks "Save as Draft"
     Then the saved-draft chooser offers "Start flight prep", "Verify now" and "Back to Fleet"
@@ -85,6 +89,7 @@ Feature: Aircraft creation wizard
     And the pilot sets BEM to "1700" and Empty CG to "40"
     And the pilot clicks "Continue"
     And the pilot adds a seat station named "Seats" with arm "40"
+    And the pilot clicks "Continue"
     And the pilot clicks "Continue"
     And the pilot clicks "Continue"
     And the pilot clicks "Save as Draft"

@@ -1,4 +1,4 @@
-@performance @offline @advanced-open
+@performance @offline @advanced-open @local-flight
 Feature: Offline manual runway entry
   Synthetic runway values prove browser wiring and storage, never airport data or a runway assessment.
 
@@ -9,9 +9,8 @@ Feature: Offline manual runway entry
     Then the saved runway shows TORA "2000 ft (609.6 m)", LDA "550 m (550.0 m)" and elevation "-12 ft (-3.7 m)"
     And the runway is labelled as a user-entered declaration
     When the pilot changes the LDA to "1800" "ft"
-    Then the saved runway is no longer shown as current
-    When the pilot saves the runway inputs
-    And the pilot reloads the app
+    Then the saved runway shows TORA "2000 ft (609.6 m)", LDA "1800 ft (548.6 m)" and elevation "-12 ft (-3.7 m)"
+    When the pilot reloads the app
     Then the runway form still holds LDA "1800" in "ft" and TORA "2000" in "ft"
     And the saved runway shows TORA "2000 ft (609.6 m)", LDA "1800 ft (548.6 m)" and elevation "-12 ft (-3.7 m)"
     And the field elevation is not used as pressure altitude
@@ -91,19 +90,17 @@ Feature: Offline manual runway entry
       | 800      | NaN | m       | Enter LDA as a decimal number.     |
       | 800      | 700 |         | Select the LDA unit (m or ft).            |
 
-  Scenario Outline: Declare airport name, ASDA and slope and copy the slope only on request
+  Scenario Outline: Declare airport name, ASDA and use the saved slope automatically
     Given the manual runway viewport is <width> by <height>
     And the pilot opens Performance
     When the pilot enters runway "TEST" "09" with TORA "1000" "m", LDA "900" "m", elevation "0" "m" and surface "Paved" "Dry"
     And the pilot declares airport name "Testfield", ASDA "950" "m" and slope "1.5" "Down"
     And the pilot saves the runway inputs
     Then the saved runway shows airport name "Testfield", ASDA "950 m" and slope "1.5 % down (pilot-declared)"
-    And the takeoff runway slope is empty
-    When the pilot uses the declared slope for takeoff
-    Then the takeoff runway slope is "-1.5"
+    And the takeoff uses runway slope "-1.5 %"
     And the manual runway evidence is captured as "declared-<width>"
     When the pilot changes the LDA to "800" "m"
-    Then the takeoff runway slope is empty
+    Then the takeoff uses runway slope "-1.5 %"
 
     Examples:
       | width | height |
@@ -123,7 +120,7 @@ Feature: Offline manual runway entry
     Examples:
       | stored  | message                                     |
       | damaged | damaged or invalid                          |
-      | newer   | newer format version 8                      |
+      | newer   | newer format version 9                      |
 
   Scenario Outline: Recall recent manual airports without connectivity
     Given the manual runway viewport is <width> by <height>
@@ -152,17 +149,16 @@ Feature: Offline manual runway entry
     And the pilot enters takeoff headwind "0" kt and slope "0" %
     And the pilot enters landing headwind "0" kt and slope "0" %
     Then the runway is labelled as a user-entered declaration
-    And the takeoff runway comparison is "Fits declared runway"
+    And the takeoff runway comparison is "Required vs declared distance"
     And the landing runway comparison is "Insufficient runway" with "Required 644 m · LDA 550.0 m"
     And the landing correction evidence is captured as "unlisted-strip-<width>"
-    When the pilot enters an obstacle height "50" "ft" at distance "600" "m"
-    Then the unverified obstacle warning is shown
+    When the pilot declares an obstacle height "50" "ft" at distance "600" "m" with the runway
+    Then the saved obstacle is listed with the runway
     And the obstacle evidence is captured as "unlisted-strip-<width>"
     When the pilot opens the briefing pack
     Then the briefing pack states "Test family strip"
     And the briefing pack states "User-entered, not airport-validated"
-    And the briefing pack states "WARNING: Unverified obstacle data in use"
-    And the briefing pack states "clearance cannot be determined"
+    And the briefing pack states "missing: POH climb table (aircraft profile)"
     And the briefing pack states "the final distance over 50 ft exceeds the declared LDA"
     And the briefing pack evidence is captured as "unlisted-strip-<width>"
 

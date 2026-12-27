@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { answerValue } from '../fixtures/answers'
 import { expect, test } from '@playwright/test'
 import { printBriefingPack } from './print-gate'
 import { openAdvancedSections } from '../fixtures/advanced-open'
@@ -73,7 +74,7 @@ test('complete current fuel in cached offline native print with synchronous stal
   await select('D-FUEL')
   const action = page.getByRole('button', { name: 'Briefing Pack', exact: true })
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview', exact: true })
-  const section = preview.getByRole('region', { name: 'Current fuel plan and estimated trip arrival' })
+  const section = preview.getByRole('region', { name: 'Fuel appendix' })
   const method = page.getByLabel('Planning method')
   const rate = page.getByLabel('Planned average consumption (kg/h)')
   const trip = page.getByLabel('Planned flight duration (min)')
@@ -90,13 +91,14 @@ test('complete current fuel in cached offline native print with synchronous stal
   await method.selectOption('duration')
   await rate.fill('10'); await trip.fill('120'); await reserve.fill('300')
   await action.click()
-  await expect(section).toContainText('520.0 kg [UNVERIFIED]')
+  await expect(section).toContainText('Arrival')
+  await expect(section).toContainText('20.0 kg')
+  await expect(preview).not.toContainText('[UNVERIFIED]')
   await expect(section).not.toContainText('WARN-FE-001')
-  await expect(section.locator('td.briefing-warning').filter({ hasText: '30.0 kg [UNVERIFIED]' })).toContainText('Insufficient fuel for the entered trip plus reserve.')
+  await expect(section).toContainText('Insufficient fuel for the entered fuel plan.')
   await expect(section).toContainText('insufficient even for the reserve alone')
-  await expect(section).toContainText('Fuel shortfall')
-  await expect(section).toContainText('30.0 kg [UNVERIFIED]')
-  await expect(section).toContainText('1.000 m [UNVERIFIED]')
+  await expect(preview.getByTestId('decision-view-print')).toContainText('short by 30.0 kg')
+  await expect(preview.getByTestId('decision-view-print')).toContainText('1.000 m')
   await page.evaluate(() => {
     document.documentElement.dataset.printEvents = '0'
     window.addEventListener('beforeprint', () => {
@@ -126,8 +128,8 @@ test('complete current fuel in cached offline native print with synchronous stal
   const volumeUnit = page.getByRole('group', { name: 'Unit preferences' }).getByLabel('Fuel volume unit', { exact: true })
   await volumeUnit.selectOption('L')
   await action.click()
-  await expect(section).toContainText('40.0 kg (55.5 L) [UNVERIFIED]')
-  await expect(section).toContainText('30.0 kg (41.7 L) [UNVERIFIED]')
+  await expect(section).toContainText('40.0 kg')
+  await expect(preview.getByTestId('decision-view-print')).toContainText('30.0 kg')
   await section.evaluate(element => element.scrollIntoView({ block: 'start' }))
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(page.viewportSize()!.width)
   await page.screenshot({ path: info.outputPath('fuel-volume-briefing.png') })
@@ -137,15 +139,15 @@ test('complete current fuel in cached offline native print with synchronous stal
   const volumePdf = info.outputPath('fuel-volume.pdf')
   await (await download).saveAs(volumePdf)
   const volumeText = execFileSync('pdftotext', ['-layout', volumePdf, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
-  expect(volumeText).toContain('(55.5 L)')
-  expect(volumeText).toContain('(41.7 L)')
+  expect(volumeText).toContain('40.0 kg')
+  expect(volumeText).toContain('30.0 kg')
   await volumeUnit.evaluate((input: HTMLSelectElement) => {
     input.value = 'USG'; input.dispatchEvent(new Event('change', { bubbles: true }))
   })
   await expect(preview).toContainText('Preview invalidated')
   await back.click()
   await action.click()
-  await expect(section).toContainText('40.0 kg (14.6 US gal) [UNVERIFIED]')
+  await expect(section).toContainText('40.0 kg')
   await back.click()
   await expect(reserve).toHaveValue('300')
   await reserve.fill('0'); await trip.fill('240')
@@ -163,14 +165,14 @@ test('complete current fuel in cached offline native print with synchronous stal
   for (const raw of ['', '-1', 'NaN', '1e2', '40.001']) {
     await direct.fill(raw)
     await action.click()
-    await expect(section).toContainText('unavailable')
+    await expect(section).toContainText(/unavailable/i)
     await expect(section).not.toContainText('Estimated arrival mass')
     await back.click()
   }
   await direct.fill('20')
   await action.click()
-  await expect(section).toContainText('Direct Trip Fuel')
-  await expect(section).not.toContainText('Insufficient fuel for the entered trip plus reserve.')
+  await expect(section).toContainText('Trip fuel is entered directly')
+  await expect(section).not.toContainText('Insufficient fuel for the entered fuel plan.')
   await expect(section.getByRole('cell', { name: 'Total endurance', exact: true })).toHaveCount(0)
   await capture('offline-direct')
   // Dispatch input and invoke REAL native print in the same JavaScript turn.
@@ -194,7 +196,7 @@ test('complete current fuel in cached offline native print with synchronous stal
   await expect(preview).toContainText('Preview invalidated')
   await back.click()
   await action.click()
-  await expect(section).toContainText('unavailable')
+  await expect(section).toContainText(/unavailable/i)
   await back.click()
   for (const registration of ['D-VARY', 'D-MULTI']) {
     await select(registration)
@@ -205,8 +207,9 @@ test('complete current fuel in cached offline native print with synchronous stal
         await rate.fill('10'); await trip.fill('120'); await reserve.fill('30')
       } else await direct.fill('20')
       await action.click()
-      await expect(section).toContainText('Estimated arrival mass')
-      await expect(section).toContainText(registration === 'D-VARY' ? '1.000 m [UNVERIFIED]' : 'Choose an explicit named burn sequence')
+      await expect(section).toContainText('Arrival')
+      if (registration === 'D-VARY') await expect(preview.getByTestId('decision-view-print')).toContainText('1.000 m')
+      else await expect(section).toContainText('Choose an explicit named burn sequence')
       await capture(`${registration}-${planning}-arrival`)
       await back.click()
     }
@@ -220,7 +223,7 @@ test('complete current fuel in cached offline native print with synchronous stal
   await sequence.selectOption('A first')
   await action.click()
   await expect(section).toContainText('Selected arrival CG burn sequence: A first')
-  await expect(section).toContainText('Estimated arrival CG')
+  await expect(preview.getByTestId('decision-view-print')).toContainText('CG at landing')
   await sequence.evaluate((input: HTMLSelectElement) => {
     input.value = 'B first'; input.dispatchEvent(new Event('change', { bubbles: true })); window.print()
   })
@@ -240,13 +243,13 @@ test('complete current fuel in cached offline native print with synchronous stal
     if (planning === 'duration') {
       await rate.fill('10'); await trip.fill('120'); await reserve.fill('30')
     } else await direct.fill('20')
-    await expect(page.getByTestId('arrival-cg')).toHaveText('1.057 m')
+    await expect(answerValue(page, 'load', 'cg-landing')).toHaveText('1.057 m')
       await action.click()
     // BEM 500 kg·m + F(50) 150; burn 20 removes F(50) − F(30) = 90: 560 / 530.
-    await expect(section).toContainText('530.0 kg [UNVERIFIED]')
-    await expect(section).toContainText('1.057 m [UNVERIFIED]')
+    await expect(preview.getByTestId('decision-view-print')).toContainText('530.0 kg')
+    await expect(preview.getByTestId('decision-view-print')).toContainText('1.057 m')
     await expect(section).not.toContainText('Estimated arrival CG unavailable')
-    await expect(preview).toContainText('UNVERIFIED')
+    await expect(preview).toContainText('Pilot in Command assumes full responsibility')
     await capture(`D-LOOK-${planning}-supported`)
     await back.click()
   }
@@ -259,7 +262,7 @@ test('complete current fuel in cached offline native print with synchronous stal
   await page.getByRole('textbox', { name: 'Synthetic tank', exact: true }).fill('50')
   await page.getByRole('textbox', { name: 'Synthetic tank', exact: true }).blur()
   await action.click()
-  await expect(section).toContainText('1.057 m [UNVERIFIED]')
+  await expect(preview.getByTestId('decision-view-print')).toContainText('1.057 m')
   await back.click()
   await page.reload()
   await select('D-MULTI')

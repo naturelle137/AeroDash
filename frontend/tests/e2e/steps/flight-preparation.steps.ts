@@ -1,5 +1,7 @@
+import { briefingText } from '../../fixtures/answers'
 import { execFileSync } from 'node:child_process'
 import { expect } from '@playwright/test'
+import { chooseUnit } from '../../fixtures/unit-choice'
 import { createBdd } from 'playwright-bdd'
 
 const { Given, When, Then } = createBdd()
@@ -100,7 +102,7 @@ Then('the loading chart shades a burn-down region that does not decide limits', 
 })
 
 Then('the aircraft masses are within limits', async ({ page }) => {
-  await expect(page.getByRole('region', { name: 'Calculation results' })).toBeVisible()
+  await expect(page.getByTestId('answer-row-load-tom')).toHaveAttribute('data-state', 'ok')
 })
 
 Then('the center of gravity remains within the envelope during the flight', async ({ page }) => {
@@ -157,8 +159,10 @@ When('the pilot loads the solo configuration', async ({ page }) => {
 Then('only the draft notice remains for solo loading', async ({ page, $testInfo }) => {
   await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')).toHaveCount(1)
   await expect(page.getByRole('region', { name: 'Mass and Balance' }).locator('.notification--warning')).toHaveText('Draft Profile Active')
-  await expect(page.getByRole('region', { name: 'Calculation results' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Mass and Balance', exact: true }).getByText(/missing.*mass|complete.*mandatory/i)).toHaveCount(0)
+  // The Load answer may still name what a later step supplies (trip fuel); the loading itself asks for nothing.
+  const loading = page.getByRole('region', { name: 'Mass and Balance', exact: true }).locator('.state-banner, .status-hint, .mb-layout__inputs, .mb-layout__results')
+  await expect(loading.getByText(/missing.*mass|complete.*mandatory/i)).toHaveCount(0)
+  for (const id of ['tom', 'cg-takeoff']) await expect(page.getByTestId(`answer-row-load-${id}`)).toHaveAttribute('data-state', 'ok')
   await $testInfo.attach('solo-loading', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
@@ -288,10 +292,14 @@ When('the pilot acknowledges the unverified data', async ({ page }) => {
   await page.getByRole('button', { name: 'Acknowledge unverified data and print' }).click()
 })
 
-Then('the briefing pack is sent to print with unverified values marked', async ({ page }) => {
+Then('the briefing pack is sent to print with the unverified-data line on page one', async ({ page }) => {
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   expect(await page.evaluate(() => (window as unknown as { __printCalls: number }).__printCalls)).toBe(1)
-  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('[UNVERIFIED]')
+  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).toContainText('Calculation based on unverified external data. Pilot in Command assumes full responsibility.')
+})
+
+Then('the briefing pack carries no per-value unverified tags', async ({ page }) => {
+  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' })).not.toContainText('[UNVERIFIED]')
 })
 
 When('the pilot requests the PDF download of the briefing pack', async ({ page }) => {
@@ -305,12 +313,14 @@ Then('the PDF download is blocked pending acknowledgment of unverified data', as
 })
 
 let downloadedPdfText = ''
+let downloadedPdfPath = ''
 When('the pilot acknowledges the unverified data for the PDF download', async ({ page, $testInfo }) => {
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Acknowledge unverified data and download PDF' }).click()
   const file = await download
   const path = $testInfo.outputPath(file.suggestedFilename())
   await file.saveAs(path)
+  downloadedPdfPath = path
   await $testInfo.attach('Briefing pack PDF', { path, contentType: 'application/pdf' })
   downloadedPdfText = execFileSync('pdftotext', ['-layout', path, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
 })
@@ -323,6 +333,28 @@ When('the pilot downloads the briefing pack PDF without any warning', async ({ p
   const path = $testInfo.outputPath(file.suggestedFilename())
   await file.saveAs(path)
   downloadedPdfText = execFileSync('pdftotext', ['-layout', path, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
+})
+
+Then('the downloaded PDF has at most {int} pages', async ({ page: _page }, limit: number) => {
+  const pages = Number(/^Pages:\s+(\d+)/m.exec(execFileSync('pdfinfo', [downloadedPdfPath], { encoding: 'utf8' }))?.[1])
+  expect(pages).toBeGreaterThan(1)
+  expect(pages).toBeLessThanOrEqual(limit)
+})
+
+const pdfPageText = (n: number) => execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-layout', downloadedPdfPath, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
+
+Then('page one of the downloaded PDF states {string}', async ({ page: _page }, text: string) => {
+  expect(pdfPageText(1)).toContain(text)
+})
+
+Then('page one of the downloaded PDF does not state {string}', async ({ page: _page }, text: string) => {
+  expect(pdfPageText(1)).not.toContain(text)
+})
+
+Then('the appendix of the downloaded PDF follows the decision view', async ({ page: _page }) => {
+  const text = [1, 2, 3].map(pdfPageText).join(' ')
+  expect(text.indexOf('Appendix')).toBeGreaterThan(text.indexOf('Runway'))
+  expect(text.indexOf('Loading', text.indexOf('Appendix'))).toBeGreaterThan(text.indexOf('Appendix'))
 })
 
 Then('the downloaded PDF does not state {string}', async ({ page: _page }, text: string) => {
@@ -360,27 +392,22 @@ Then('{string} still shows {string} with its error', async ({ page }, label: str
 })
 
 Then(
-  'the load station table lists {string} and {string} but not {string}',
+  'the Briefing Pack lists mass, arm and moment for {string} and {string} but none for {string}',
   async ({ page }, listed: string, alsoListed: string, absent: string) => {
-    const table = page.getByTestId('load-station-table')
-    await expect(table.getByRole('columnheader')).toHaveText([
-      'Station', 'Mass (kg)', 'Arm (m)', 'Moment (kg·m)',
-    ])
-    await expect(table.getByRole('rowheader', { name: listed, exact: true })).toBeVisible()
-    await expect(table.getByRole('rowheader', { name: alsoListed, exact: true })).toBeVisible()
-    await expect(table.getByRole('rowheader', { name: absent, exact: true })).toHaveCount(0)
+    const text = await briefingText(page)
+    expect(text).toContain('Station Quantity Mass CG arm Moment')
+    for (const name of [listed, alsoListed]) expect(text).toMatch(new RegExp(`${name} [\\d.]+ kg [\\d.]+ kg [\\d.]+ m [\\d.]+ kg·m`))
+    expect(text).toMatch(new RegExp(`${absent} 0\\.0 kg — — —`))
   },
 )
 
 When('the pilot shows the results in pounds and inches', async ({ page }) => {
-  await page.getByLabel('Result mass unit', { exact: true }).selectOption('lb')
-  await page.getByLabel('Result arm unit', { exact: true }).selectOption('in')
+  await chooseUnit(page, 'Result mass unit', 'lb')
+  await chooseUnit(page, 'Result arm unit', 'in')
 })
 
-Then('the load station table is headed in pounds, inches and inch-pounds', async ({ page }) => {
-  await expect(page.getByTestId('load-station-table').getByRole('columnheader')).toHaveText([
-    'Station', 'Mass (lb)', 'Arm (in)', 'Moment (in-lb)',
-  ])
+Then('the Briefing Pack lists the station coordinates also in pounds, inches and inch-pounds', async ({ page }) => {
+  expect(await briefingText(page)).toMatch(/kg \([\d.]+ lb\) [\d.]+ m \([\d.]+ in\) [\d.]+ kg·m \([\d.]+ in-lb\)/)
 })
 
 Given('the pilot has saved the runway {string} {string} with source {string}', async ({ page }, aerodrome: string, designator: string, source: string) => {
@@ -412,8 +439,9 @@ When('the pilot opens the briefing pack again', async ({ page }) => {
 
 Then('the saved runway is printed as verified and the aircraft profile stays unverified', async ({ page }) => {
   const sheet = page.getByRole('dialog', { name: 'Briefing Pack preview' })
-  await expect(sheet.getByRole('region', { name: 'Current manual runway' })).toContainText('Verified against the entered source')
-  await expect(sheet.getByRole('region', { name: 'Current manual runway' })).not.toContainText('[UNVERIFIED]')
+  const runway = sheet.locator('section[aria-label^="Departure:"]')
+  await expect(runway).toContainText('verified')
+  await expect(runway).not.toContainText(' · unverified')
   await expect(sheet).toContainText('Calculation based on unverified external data')
 })
 

@@ -1,3 +1,11 @@
+import { keyed, notificationText } from '@/shared/i18n/notification-text'
+import { formatWhen } from '@/shared/i18n/date-text'
+import { translate as t } from '@/shared/i18n/translate'
+import { localizeNumberText as ln } from '@/shared/i18n/number-text'
+import { useLocale } from '@/shared/i18n/locale'
+import type { MessageKey } from '@/shared/i18n/catalogue'
+import { localizeCoreText } from '@/modules/performance/services/core-text'
+import { CORRECTION_LABELS, OPERATION_LABELS, SUMMARY_MESSAGES } from '@/modules/performance/services/correction-source-messages'
 import { compareWindLimits, windLimitsNotChecked } from '@/core/logic/wind-limits'
 import { windComponentsInUnit, type WindComponentInput, type WindComponentResult, type WindSpeedUnit } from '@/core/logic/wind-components'
 import { SHOWN_WITH_VALUE_IDS, type PerformancePresentation } from '@/modules/performance/services/performance-presentation'
@@ -5,6 +13,7 @@ import type { ElectricPresentation } from '@/modules/fuel-endurance/services/use
 import type { FuelPresentation } from '@/modules/fuel-endurance/services/use-fuel-planning'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { WIND_HEADING_ENTRY, type UnverifiedEntry } from './export-gate'
+import { pilotEntryLabel } from './pack-text'
 import { normalizeMassToKg, normalizeArmToM, normalizeMomentToSI, parseSourceUnit } from '@/core/logic/unit-normalization'
 import { requiresOccupancy } from '@/core/logic/station-kind'
 import type { RetrievedMetar, RetrievedTaf } from '@/modules/weather/stores/weather-inputs.store'
@@ -12,16 +21,14 @@ import { evaluateVerificationFreshness } from '@/core/logic/profile-verification
 import { massToDisplay, armToDisplay, momentToDisplay, momentUnitLabel, ARM_DISPLAY_DECIMALS } from '@/core/logic/mb-display-units'
 import type { ArmUnit, MassUnit } from '@/core/domain/units'
 import { formatArm, formatFuelConservativeNonZero, formatMassConservative, formatMassLimitConservative, getDecimalPrecision } from '@/core/logic/display-rounding'
+import { RUNWAY_ROW_IDS, type BriefingAppendix } from './briefing-appendix'
+import type { DisplayBlock } from '@/modules/mass-balance/services/decision-view-format'
 import type { AircraftContext, CategoryDefinition, EnvelopePoint, MathCoreResult, MassBalanceState, Notification, StationInput } from '@/modules/mass-balance/stores/mass-balance.types'
 
-/** Overall advisory status of the preparation summary; never a favourable verdict. */
-export interface PreparationAdvisory {
-  status: { verdict: 'No-Go' | 'Caution'; severity: 'CRITICAL' | 'WARNING' } | null
-  unavailable: readonly string[]
-}
-
 export interface MbPrintSource {
-  advisory?: PreparationAdvisory
+  /** The Flight Prep decision view; page one of the pack. The pack states no overall flight status. */
+  appendix?: BriefingAppendix
+  decision?: readonly DisplayBlock[]
   performance?: PerformancePresentation
   weather?: { label: string; value: string; source: string }[]
   reports?: { metar: RetrievedMetar | null; taf: RetrievedTaf | null }
@@ -50,6 +57,7 @@ const computedExceedances: Readonly<Record<string, string>> = {
   'CRIT-MB-002': 'MTOM_EXCEEDED',
   'CRIT-MB-003': 'CG_MIGRATION_EXCEEDED',
   'CRIT-MB-004': 'MZFM_EXCEEDED',
+  'CRIT-MB-005': 'RAMP_MASS_EXCEEDED',
 }
 
 export function canPrintMb(source: MbPrintSource): boolean {
@@ -78,54 +86,66 @@ export function unverifiedGate(snapshot: MbPrintSnapshot) {
   const parameters = [...new Set([...(snapshot.unverified ? ['aircraft.profile.status', 'massBalance.loading', 'massBalance.results', 'massBalance.envelope'] : []),
     ...(items.some(item => item.section === 'M&B results') ? ['massBalance.results'] : []),
     ...(items.some(item => item.section === 'Loading') ? ['massBalance.loading'] : []),
-    ...(snapshot.runwayUnverified ? ['airport.runway'] : []),
-    ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) ? ['weather.inputs'] : []),
+    ...(snapshot.runwayUnverified || snapshot.appendix?.aerodromes.some(leg => leg.unverified) ? ['airport.runway'] : []),
+    ...(snapshot.weather.some(row => row.value.includes('[UNVERIFIED]')) || snapshot.appendix?.aerodromes.some(leg => leg.unverifiedWeather?.length) ? ['weather.inputs'] : []),
     ...(snapshot.reports.length ? ['weather.reports'] : []),
     ...(snapshot.unverified && snapshot.fuel?.rows.length ? ['fuel.plan'] : []),
     ...(snapshot.energy?.rows.length ? ['energy.plan'] : []),
     ...((snapshot.unverified && snapshot.performance?.groups.length) || items.some(item => item.section === 'Performance') ? ['performance.results'] : []),
     ...snapshot.pilotEntries.map(entry => entry.parameter)])]
-  const notification: Notification = { id: 'CRIT-UI-001', severity: 'CRITICAL', message: 'Unverified Data Present',
+  const notification: Notification = { id: 'CRIT-UI-001', severity: 'CRITICAL', ...keyed('notif.export.unverified'),
     context: 'UI.Validation', persistent: true, dismissible: false,
-    action: { label: 'Review', event: 'ui.review_unverified', payload: { parameters, canForceSave: true } } }
+    action: { label: 'Review', labelKey: 'notif.export.review', event: 'ui.review_unverified', payload: { parameters, canForceSave: true } } }
   return { notification, parameters, status: snapshot.status, items }
 }
 
-export interface UnverifiedItem { section: string; label: string; value: string; unit: string; source: string }
+/** `section` is a stable identifier for logic; `sectionLabel` is what the pack shows in the chosen language. */
+export interface UnverifiedItem { section: string; sectionLabel: string; label: string; value: string; unit: string; source: string }
+
+const SECTION_KEYS = { 'Loading': 'bp.sec.loading', 'M&B results': 'bp.sec.results', 'Weighing reports': 'bp.sec.weighing', 'Envelope': 'bp.sec.envelope', 'Fuel plan': 'bp.sec.fuel', 'Energy plan': 'bp.sec.energy', 'Airport runway': 'bp.sec.runway', 'Weather': 'bp.sec.weather', 'Pilot entries': 'bp.sec.entries', 'Performance': 'bp.sec.performance' } as const satisfies Record<string, MessageKey>
+type Section = keyof typeof SECTION_KEYS
 
 /** Every snapshot value that prints with an [UNVERIFIED] marker, so the review list cannot drift from the printout. */
 export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
-  const profile = `Aircraft profile (${snapshot.status.replace(/ \[UNVERIFIED\]$/, '')})`
+  const profile = t('bp.item.profile', { status: snapshot.status.replace(/ \[UNVERIFIED\]$/, '') })
   const items: UnverifiedItem[] = []
+  const labelled = (section: Section) => t(SECTION_KEYS[section])
   // Results are only marked on a verified profile when they derive from imported loading.
-  const derived = snapshot.unverified ? profile : 'Imported handover file'
-  const add = (section: string, label: string, text: string, source: string) => {
+  const derived = snapshot.unverified ? profile : t('bp.item.imported')
+  const add = (section: Section, label: string, text: string, source: string) => {
     if (!text.includes('[UNVERIFIED')) return
     const clean = text.replace(/\s*\[UNVERIFIED[^\]]*\]/g, '').trim()
     const match = /^([-+]?\d[\d.,]*)\s*(.*)$/.exec(clean)
-    items.push({ section, label, value: match?.[1] ?? clean, unit: match?.[2] ?? '', source })
+    items.push({ section, sectionLabel: labelled(section), label, value: match?.[1] ?? clean, unit: match?.[2] ?? '', source })
   }
   for (const row of snapshot.loading) add('Loading', row.name, row.quantity, derived)
   for (const row of snapshot.points) {
-    add('M&B results', `${row.label} mass`, row.mass, derived)
-    add('M&B results', `${row.label} CG`, row.cg, derived)
-    add('M&B results', `${row.label} limit`, row.limit.replace(/^[A-Z]+: /, ''), profile)
+    add('M&B results', t('bp.item.mass', { label: row.label }), row.mass, derived)
+    add('M&B results', t('bp.item.cg', { label: row.label }), row.cg, derived)
+    add('M&B results', t('bp.item.limit', { label: row.label }), row.limit.replace(/^[A-Z]+: /, ''), profile)
   }
   for (const row of snapshot.weighingReports) {
-    add('Weighing reports', `Weighing ${row.date} mass`, row.mass, profile)
-    add('Weighing reports', `Weighing ${row.date} CG`, row.cg, profile)
+    add('Weighing reports', t('bp.item.weighingMass', { date: row.date }), row.mass, profile)
+    add('Weighing reports', t('bp.item.weighingCg', { date: row.date }), row.cg, profile)
   }
-  for (const row of snapshot.envelope) add('Envelope', `Envelope point at ${row.mass.replace(/ \[UNVERIFIED\]/, '')}`, row.horizontal, profile)
-  for (const row of snapshot.fuel?.rows ?? []) add('Fuel plan', row.label, row.value, snapshot.unverified ? profile : row.typed ? 'Pilot-entered fuel plan' : derived)
-  for (const row of snapshot.energy?.rows ?? []) add('Energy plan', row.label, row.value, 'Pilot-entered consumption (manual estimate)')
+  for (const row of snapshot.envelope) add('Envelope', t('bp.item.envelopePoint', { mass: row.mass.replace(/ \[UNVERIFIED\]/, '') }), row.horizontal, profile)
+  for (const row of snapshot.fuel?.rows ?? []) add('Fuel plan', row.label, row.value, snapshot.unverified ? profile : row.typed ? t('bp.item.typedFuel') : derived)
+  for (const row of snapshot.energy?.rows ?? []) add('Energy plan', row.label, row.value, t('bp.item.typedEnergy'))
   if (snapshot.runwayUnverified && snapshot.performance?.runway.status === 'declared') {
-    const source = snapshot.performance.runway.rows.find(row => row.label === 'Source reference')?.value ?? 'Unknown'
+    const source = snapshot.performance.runway.rows.find(row => row.label === t('perf.rwy.sourceRef'))?.value ?? t('perf.common.unknown')
     for (const row of snapshot.performance.runway.rows) add('Airport runway', row.label, row.value, source)
+  }
+  for (const aerodrome of snapshot.appendix?.aerodromes ?? []) {
+    for (const row of aerodrome.rows) {
+      if ((aerodrome.unverified && row.id && (RUNWAY_ROW_IDS as readonly string[]).includes(row.id)) || (row.id && aerodrome.unverifiedWeather?.includes(row.id))) {
+        items.push({ section: aerodrome.title, sectionLabel: aerodrome.title, label: row.label, value: row.value, unit: '', source: aerodrome.source })
+      }
+    }
   }
   for (const row of snapshot.weather) add('Weather', row.label, row.value, row.source)
   // Raw text is listed whole; its leading digits are not a value with a unit.
-  for (const report of snapshot.reports) items.push({ section: 'Weather', label: `${report.type} ${report.station}${report.stale ? ' (stale)' : ''}`, value: report.raw, unit: '', source: `wxdecoder.com, ${report.time}` })
-  for (const { label, value, unit } of snapshot.pilotEntries) items.push({ section: 'Pilot entries', label, value, unit, source: 'Pilot entry' })
+  for (const report of snapshot.reports) items.push({ section: 'Weather', sectionLabel: labelled('Weather'), label: `${report.type} ${report.station}${report.stale ? ` (${t('bp.stale').toLowerCase()})` : ''}`, value: report.raw, unit: '', source: `wxdecoder.com, ${report.time}` })
+  for (const { label, value, unit } of snapshot.pilotEntries) items.push({ section: 'Pilot entries', sectionLabel: labelled('Pilot entries'), label: pilotEntryLabel(label), value, unit, source: t('bp.item.pilotEntry') })
   for (const group of snapshot.performance?.groups ?? []) {
     for (const row of group.rows) add('Performance', `${group.title} ${row.label}`, `${row.value}${snapshot.resultMarker}`, derived)
   }
@@ -136,6 +156,16 @@ export function unverifiedItems(snapshot: MbPrintSnapshot): UnverifiedItem[] {
   return items
 }
 
+const UNVERIFIED_TAG = /(?:\s*·)?\s*\[UNVERIFIED\]/g
+
+/** Copy of the snapshot without per-value [UNVERIFIED] tags; the pack states unverified data once on page one. */
+export function omitUnverifiedTags<T>(value: T): T {
+  if (typeof value === 'string') return value.replace(UNVERIFIED_TAG, '') as T
+  if (Array.isArray(value)) return value.map(omitUnverifiedTags) as T
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, omitUnverifiedTags(v)])) as T
+  return value
+}
+
 /** Associate exact source notifications with the values they qualify. */
 function valueWarnings(source: MbPrintSource, contexts: readonly string[]): Notification[] {
   return source.notifications.filter(n => n.severity !== 'INFO' &&
@@ -143,12 +173,19 @@ function valueWarnings(source: MbPrintSource, contexts: readonly string[]): Noti
       n.context === 'MassBalance.Validation'))
 }
 
-const briefingWarning = (warning: string) => warning.replace(/^WARNING WARN-UI-001: /, 'WARNING: ')
+const unusedValue = (value: string) => value.startsWith(t('bp.notEntered'))
+/** Mass and CG rows the Load block already shows. */
+const FUEL_ROWS_IN_LOAD = ['Takeoff mass', 'Estimated arrival mass', 'Estimated arrival CG']
+/** Repeats "Trip fuel" when the plan has one. */
+const TRIP_FUEL_REPEAT = 'Trip fuel burned'
+
+const briefingWarning = (warning: string) => warning.replace(/^WARNING WARN-UI-001: /, 'WARNING: ').replace(/^WARNUNG WARN-UI-001: /, 'WARNUNG: ')
 
 /** Fuel rows that come from the loading and profile alone, not from the typed plan. */
 const PROFILE_FUEL_ROWS = ['Usable fuel', 'Excluded unusable fuel', 'Takeoff mass', 'Fuel density used']
 
-const MARKED_RUNWAY_ROWS = ['TORA', 'LDA', 'TODA', 'ASDA (as declared)', 'Declared slope', 'Field elevation', 'Heading', 'Surface']
+/** TORA, LDA and TODA are language-neutral acronyms; the producer prints them literally (the apt.label.* keys are lowercase sentence fragments in English). */
+const markedRunwayRows = () => ['TORA', 'LDA', 'TODA', ...(['perf.rwy.asda', 'perf.rwy.slope', 'perf.rwy.elevation', 'perf.rwy.heading', 'perf.rwy.surface'] as const).map(key => t(key as MessageKey))]
 
 function runwayIsUnverified(runway: PerformancePresentation['runway'] | undefined): boolean {
   return runway?.status === 'declared' && !runway.verifiedAt
@@ -158,26 +195,48 @@ function runwayIsUnverified(runway: PerformancePresentation['runway'] | undefine
 function markRunway(runway: PerformancePresentation['runway']): PerformancePresentation['runway'] {
   const copy = JSON.parse(JSON.stringify(runway)) as PerformancePresentation['runway']
   if (copy.status !== 'declared' || copy.verifiedAt) return copy
-  return { ...copy, rows: copy.rows.map(row => MARKED_RUNWAY_ROWS.includes(row.label) && !row.verified ? { ...row, value: `${row.value} [UNVERIFIED]` } : row) }
+  return { ...copy, rows: copy.rows.map(row => markedRunwayRows().includes(row.label) && !row.verified ? { ...row, value: `${row.value} [UNVERIFIED]` } : row) }
+}
+
+function omitUnusedRunwayRows(runway: PerformancePresentation['runway']): PerformancePresentation['runway'] {
+  return runway.status === 'declared' ? { ...runway, rows: runway.rows.filter(row => !row.value.includes(t('perf.common.notEntered')) && row.value !== t('perf.common.unknown')) } : runway
+}
+
+/**
+ * Corrections that have no applicable source, per operation. Operations with a source say what they still miss in
+ * their corrected section; the overall reason stands only when no source assessment exists.
+ */
+function operationalGaps(performance: PerformancePresentation): string[] {
+  const { sources, reason } = performance.operational
+  if (sources?.status !== 'assessed') return [reason]
+  const gaps = new Map<string, { operation: string; kinds: string[]; summary: string }>()
+  for (const row of sources.corrections) {
+    if (row.summary === 'source-identified') continue
+    const key = `${row.operation} ${row.summary}`
+    const gap = gaps.get(key) ?? { operation: OPERATION_LABELS[row.operation], kinds: [], summary: SUMMARY_MESSAGES[row.summary] }
+    gap.kinds.push(CORRECTION_LABELS[row.correction])
+    gaps.set(key, gap)
+  }
+  return [...gaps.values()].map(({ operation, kinds, summary }) => `${operation}: ${kinds.join(', ')} — ${summary}`)
 }
 
 /** Marks the typed values, and the weather rows already marked, where Performance prints them again. */
 function markPerformanceInputs(performance: PerformancePresentation, entries: readonly UnverifiedEntry[], weather: NonNullable<MbPrintSource['weather']>) {
   const marked = new Set(entries.flatMap(entry => entry.row ? [entry.row] : []))
-  for (const [source, row] of [['Temperature', 'Outside air temperature'], ['QNH', 'QNH']] as const) {
-    if (weather.some(item => item.label === source && item.value.includes('[UNVERIFIED]'))) marked.add(row)
+  for (const [source, row] of [['wx.field.Temperature', 'perf.in.oat'], ['wx.field.QNH', 'perf.pa.nameQnh']] as const) {
+    if (weather.some(item => item.label === t(source) && item.value.includes('[UNVERIFIED]'))) marked.add(t(row))
   }
-  // The gradient is computed from the typed obstacle.
-  if (marked.has('Unverified obstacle constraint')) marked.add('Required geometric gradient')
   const mark = (value: string, ...rows: string[]) => rows.some(row => marked.has(row)) ? `${value} [UNVERIFIED]` : value
-  const altitude = ['Entered pressure altitude', 'Field elevation', 'QNH']
+  const altitude = [t('perf.in.enteredPa'), t('perf.in.elevation'), t('perf.pa.nameQnh')]
+  const oat = t('perf.in.oat')
   const conditions = performance.conditions
   return {
-    inputs: performance.inputs.map(row => ({ ...row, value: mark(row.value, row.label), warnings: row.warnings?.map(briefingWarning) })),
+    inputs: performance.inputs.filter(row => !row.value.includes(t('perf.common.notEntered'))).map(row => ({ ...row, value: mark(row.value, row.label), warnings: row.warnings?.map(briefingWarning) })),
     conditions: conditions ? {
+      ...(conditions.landing ? { landing: conditions.landing } : {}),
       pressureAltitude: mark(conditions.pressureAltitude, ...altitude),
-      temperature: mark(conditions.temperature, 'Outside air temperature'),
-      densityAltitude: mark(conditions.densityAltitude, ...altitude, 'Outside air temperature'),
+      temperature: mark(conditions.temperature, oat),
+      densityAltitude: mark(conditions.densityAltitude, ...altitude, oat),
     } : null,
   }
 }
@@ -190,8 +249,8 @@ function windMarkers(source: MbPrintSource) {
   return {
     // A blank heading entry means the value comes from the saved runway.
     heading: marker(!!source.pilotEntries?.some(entry => entry.label === WIND_HEADING_ENTRY) ||
-      (runway?.status === 'declared' && runway.rows.some(row => row.label === 'Heading' && row.value.includes('[UNVERIFIED]')))),
-    direction: weather('Wind direction'), speed: weather('Wind speed'), gust: weather('Gust'),
+      (runway?.status === 'declared' && runway.rows.some(row => row.label === t('perf.rwy.heading') && row.value.includes('[UNVERIFIED]')))),
+    direction: weather(t('wx.field.WindDirection')), speed: weather(t('wx.field.WindSpeed')), gust: weather(t('fpx.wind.gust')),
   }
 }
 
@@ -199,27 +258,27 @@ function windMarkers(source: MbPrintSource) {
 function alsoWind(result: Extract<WindComponentResult, { status: 'valid' }>, unit: WindSpeedUnit | undefined) {
   if (!unit || unit === result.unit) return { headwind: '', crosswind: '' }
   const shown = windComponentsInUnit(result, unit)
-  const text = (value: number) => ` (${Math.abs(value).toFixed(1)} ${unit})`
+  const text = (value: number) => ` (${ln(Math.abs(value).toFixed(1))} ${unit})`
   return { headwind: text(shown.headwind), crosswind: text(shown.crosswind) }
 }
 
 /** Masses round up; a fuel tank loaded by volume rounds down so fuel on board is never overstated. */
 function loadingQuantity(quantity: number, station: AircraftContext['loadPoints'][number] | undefined): string {
   const unit = station?.unit ?? ''
-  return station?.fuelTank && ['L', 'gal', 'USG', 'IMPgal'].includes(unit)
+  return ln(station?.fuelTank && ['L', 'gal', 'USG', 'IMPgal'].includes(unit)
     ? formatFuelConservativeNonZero(quantity, getDecimalPrecision(unit))
-    : formatMassConservative(quantity, getDecimalPrecision(unit))
+    : formatMassConservative(quantity, getDecimalPrecision(unit)))
 }
 
 /** Retrieved report text as held by the Weather panel; staleness is judged when the pack is built. */
 function weatherReports(reports: MbPrintSource['reports'], now: Date) {
   const { metar, taf } = reports ?? {}
   return [
-    ...(metar ? [{ type: 'METAR' as const, station: metar.station, time: `Observed ${metar.time}`, raw: metar.raw,
+    ...(metar ? [{ type: 'METAR' as const, station: metar.station, time: t('bp.wx.observed', { time: formatWhen(metar.time) }), raw: metar.raw,
       stale: now.getTime() - Date.parse(metar.time) > 60 * 60 * 1000 }] : []),
-    ...(taf ? [{ type: 'TAF' as const, station: taf.station, time: `Issued ${taf.issued}, valid to ${taf.to}`, raw: taf.raw,
+    ...(taf ? [{ type: 'TAF' as const, station: taf.station, time: t('bp.wx.issued', { issued: formatWhen(taf.issued), to: formatWhen(taf.to) }), raw: taf.raw,
       stale: now.getTime() >= Date.parse(taf.to) }] : []),
-  ].map(report => ({ ...report, heading: `${report.type} ${report.station} · ${report.time} (UTC) · ${report.stale ? 'STALE · ' : ''}[UNVERIFIED]` }))
+  ].map(report => ({ ...report, heading: `${report.type} ${report.station} · ${report.time} · ${report.stale ? `${t('bp.stale')} · ` : ''}[UNVERIFIED]` }))
 }
 
 /** Presentation only: retain the store's results and notification text without recalculation. */
@@ -233,40 +292,55 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
   const unverified = freshness.state !== 'fresh'
   const marker = unverified ? ' [UNVERIFIED]' : ''
   // Results computed from imported loading are unverified even with a verified profile.
-  const importedLoading = source.stations.some(s => s.imported)
+  const importedLoading = source.stations.some(s => s.imported || s.estimated)
   const resultMarker = unverified || importedLoading ? ' [UNVERIFIED]' : ''
   const importedOnly = unverified ? '' : resultMarker
   const shown = source.resultUnits ?? { mass: 'kg' as const, arm: 'm' as const }
   // The selected unit is added next to kg / m, rounded from the unrounded SI value; kg and m stay as before.
   const alsoMass = (value: number, round: (v: number, d: number) => string) =>
     shown.mass === 'kg' ? '' : ` (${round(massToDisplay(value, shown.mass), 1)} ${shown.mass})`
-  const mass = (value: number) => `${formatMassConservative(value, 1)} kg${alsoMass(value, formatMassConservative)}${marker}`
-  const massLimit = (value: number) => `${formatMassLimitConservative(value, 1)} kg${alsoMass(value, formatMassLimitConservative)}${marker}`
-  const arm = (value: number) => `${formatArm(value, 3)} m${shown.arm === 'm' ? '' : ` (${formatArm(armToDisplay(value, shown.arm), ARM_DISPLAY_DECIMALS[shown.arm])} ${shown.arm})`}${marker}`
+  const mass = (value: number) => ln(`${formatMassConservative(value, 1)} kg${alsoMass(value, formatMassConservative)}`) + marker
+  const massLimit = (value: number) => ln(`${formatMassLimitConservative(value, 1)} kg${alsoMass(value, formatMassLimitConservative)}`) + marker
+  const arm = (value: number) => ln(`${formatArm(value, 3)} m${shown.arm === 'm' ? '' : ` (${formatArm(armToDisplay(value, shown.arm), ARM_DISPLAY_DECIMALS[shown.arm])} ${shown.arm})`}`) + marker
   const moment = (value: number) => {
     const text = `${formatArm(value, 3)} kg·m`
-    return shown.mass === 'kg' && shown.arm === 'm' ? text
-      : `${text} (${formatArm(momentToDisplay(value, shown.mass, shown.arm), 1)} ${momentUnitLabel(shown.mass, shown.arm)})`
+    return ln(shown.mass === 'kg' && shown.arm === 'm' ? text
+      : `${text} (${formatArm(momentToDisplay(value, shown.mass, shown.arm), 1)} ${momentUnitLabel(shown.mass, shown.arm)})`)
   }
+  // The row's quantity carries the unverified marker for its coordinates too.
+  const unmarked = (text: string) => text.replace(' [UNVERIFIED]', '')
+  const stationCoordinates = (index: number) => {
+    const point = result.success ? result.loadStations?.find(l => l.index === index) : undefined
+    return point ? { mass: unmarked(mass(point.mass)), arm: unmarked(arm(point.arm)), moment: unmarked(moment(point.moment)) } : { mass: '—', arm: '—', moment: '—' }
+  }
+  // Taxi fuel leaves the tanks before takeoff, so the loading rows still add up to the takeoff point.
+  const taxiRow = (taxi: { mass: number; moment: number }) => ({
+    warnings: [] as ReturnType<typeof valueWarnings>,
+    name: t('bp.load.taxiFuel'), mass: `−${unmarked(mass(taxi.mass))}`, arm: unmarked(arm(taxi.moment / taxi.mass)), moment: `−${unmarked(moment(taxi.moment))}`,
+    quantity: `−${mass(taxi.mass)}`,
+  })
   const typedFuel = !!source.pilotEntries?.some(entry => entry.parameter === 'fuel.plan')
   // As in Performance, a kt selection adds nothing, whatever the entered unit.
   const windUnit = source.windSpeedUnit === 'kt' ? undefined : source.windSpeedUnit
   const fuelWarning = (warning: string) => warning.replace(/^WARN-FE-001 — /, '')
   return {
-    advisory: source.advisory ? { status: source.advisory.status ? { ...source.advisory.status } : null, unavailable: [...source.advisory.unavailable] } : null,
-    weather: source.weather?.map(row => ({ ...row })) ?? [],
+    appendix: source.appendix ? JSON.parse(JSON.stringify(source.appendix)) as BriefingAppendix : null,
+    decision: JSON.parse(JSON.stringify(source.decision ?? [])) as DisplayBlock[],
+    // Unused inputs and unavailable values carry no information; the decision view names what is missing.
+    weather: source.weather?.filter(row => !unusedValue(row.value)).map(row => ({ ...row })) ?? [],
     reports: weatherReports(source.reports, now),
     pilotEntries: source.pilotEntries?.map(entry => ({ ...entry })) ?? [],
     wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', also: alsoWind(source.wind.result, windUnit), notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource, windUnit), markers: windMarkers(source) } : null,
-    windLimitsNotChecked: source.wind?.result.status === 'valid' ? null : source.wind ? windLimitsNotChecked(source.wind.input, profile.windLimits) : null,
+    windLimitsNotChecked: source.wind?.result.status === 'valid' ? null : source.wind?.result.status === 'invalid' && source.wind.result.errors.variation && profile.windLimits?.length ? t('bp.wind.uncertain') : source.wind ? localizeCoreText(windLimitsNotChecked(source.wind.input, profile.windLimits)) : null,
     performance: source.performance ? {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
-      runway: markRunway(source.performance.runway),
+      operationalGaps: operationalGaps(source.performance),
+      runway: omitUnusedRunwayRows(markRunway(source.performance.runway)),
       ...markPerformanceInputs(source.performance, source.pilotEntries ?? [], source.weather ?? []),
       notifications: source.performance.notifications.filter(n => !SHOWN_WITH_VALUE_IDS.includes(n.id)).map(n => ({ ...n })),
       groups: source.performance.groups.map(group => ({ ...group, rows: group.rows.map(row => ({ ...row,
         warnings: [...(row.warnings ?? []).map(briefingWarning), ...(group.mass
-          ? source.notifications.filter(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO').map(n => n.message) : [])],
+          ? source.notifications.filter(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO').map(notificationText) : [])],
       })) })),
     } : null,
     chart: {
@@ -279,17 +353,19 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     energy: source.energy ? { ...source.energy, rows: source.energy.rows.map(row => ({ ...row, value: `${row.value} [UNVERIFIED]` })) } : null,
     fuel: source.fuel ? {
       ...source.fuel,
-      rows: source.fuel.rows.filter(row => !source.fuel?.reason || ['Usable fuel', 'Excluded unusable fuel'].includes(row.label)).map(row => {
+      rows: source.fuel.rows.filter(row => !FUEL_ROWS_IN_LOAD.includes(row.label) && !(row.label === TRIP_FUEL_REPEAT && source.fuel?.rows.some(other => other.label === 'Trip fuel')) && (!source.fuel?.reason || ['Usable fuel', 'Excluded unusable fuel'].includes(row.label))).map(row => {
         const typed = typedFuel && !PROFILE_FUEL_ROWS.includes(row.label)
         const imported = importedLoading && !['Excluded unusable fuel', 'Fuel density used'].includes(row.label)
         return { ...row, typed, value: `${row.value}${row.volume ?? ''}${typed || imported ? ' [UNVERIFIED]' : marker}`,
-        warnings: [...(row.warnings ?? []).map(fuelWarning), ...(['Usable fuel', 'Excluded unusable fuel', 'Total endurance', 'Fuel shortfall', 'Remaining after trip + reserve', 'Takeoff mass', 'Estimated arrival mass', 'Usable fuel remaining on arrival', 'Estimated arrival CG'].includes(row.label)
-          ? source.notifications.filter(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO').map(n => n.message) : []),
-        ...(row.label === 'Takeoff mass' ? source.notifications.filter(n => n.context === 'MassBalance.TotalMass' && n.severity !== 'INFO').map(n => n.message) : [])] } }),
+        warnings: [...(row.warnings ?? []).map(fuelWarning), ...(['Usable fuel', 'Excluded unusable fuel', 'Total endurance', 'Fuel shortfall', 'Remaining after required fuel', 'Takeoff mass', 'Estimated arrival mass', 'Usable fuel remaining on arrival', 'Estimated arrival CG'].includes(row.label)
+          ? source.notifications.filter(n => n.context === 'FuelEndurance.Density' && n.severity !== 'INFO').map(notificationText) : []),
+        ...(row.label === 'Takeoff mass' ? source.notifications.filter(n => n.context === 'MassBalance.TotalMass' && n.severity !== 'INFO').map(notificationText) : [])] } }),
       warnings: source.fuel.warnings.map(fuelWarning),
     } : null,
-    fuelReason: source.fuel?.reason ?? (!source.fuel ? 'Current fuel plan is unavailable.' : null),
-    generated: `${now.toISOString()} (UTC)`,
+    fuelReason: source.fuel?.reason ?? (!source.fuel ? t('bp.fuel.planUnavailable') : null),
+    generated: formatWhen(now.toISOString()),
+    generatedAt: now.toISOString(),
+    locale: useLocale().locale.value,
     identity: `${aircraft.registration} — ${aircraft.manufacturer} ${aircraft.model}`,
     category: category.category,
     marker,
@@ -297,7 +373,7 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     unverified,
     runwayUnverified: runwayIsUnverified(source.performance?.runway),
     lowSafetyMargin: !!source.performance?.corrected.some(item => item.status === 'applied' && item.safetyFactorWarning),
-    status: `${profile.status}; ${freshness.state}${marker}`,
+    status: `${t(`bp.profile.${profile.status}` as MessageKey)}; ${t(`bp.fresh.${freshness.state}` as MessageKey)}${marker}`,
     provenance: freshness.provenance ? {
       revision: freshness.provenance.pohRevision,
       verifiedOn: freshness.provenance.verifiedOn,
@@ -310,31 +386,32 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     })),
     sourceUnit: profile.sourceUnit,
     datum: profile.referenceDatumDescription,
-    loading: source.stations.map(s => ({
+    loading: [...source.stations.map(s => ({
       warnings: valueWarnings(source, []).concat(source.notifications.filter(n =>
         (n.id === 'WARN-MB-005' && n.message === `Station ${s.index} limit exceeded`) ||
         (n.id === 'WARN-UQ-001' && s.weight === 0 && !!aircraft.loadPoints[s.index] && requiresOccupancy(aircraft.loadPoints[s.index]!)))),
-      name: s.name, quantity: `${loadingQuantity(s.weight, aircraft.loadPoints[s.index])} ${aircraft.loadPoints[s.index]?.unit ?? ''}${s.imported ? ' [UNVERIFIED]' : marker}`,
-    })),
+      name: s.name, ...stationCoordinates(s.index),
+      quantity: `${loadingQuantity(s.weight, aircraft.loadPoints[s.index])} ${aircraft.loadPoints[s.index]?.unit ?? ''}${s.estimated ? ' [ESTIMATED]' : s.imported ? ' [UNVERIFIED]' : marker}`,
+    })), ...(result.taxiFuel ? [taxiRow(result.taxiFuel)] : [])],
     cgTrajectoryWarnings: source.notifications.filter(n => n.severity !== 'INFO' && n.context === 'MassBalance.CG' &&
       !(n.id === 'CRIT-MB-001' && result.violations.some(v => v.type === 'CG_OUT_OF_ENVELOPE'))),
     points: [
-      { label: 'Takeoff', point: result.takeoffCenterOfGravityPoint },
-      { label: 'Zero fuel', point: result.zeroFuelCenterOfGravityPoint },
-      { label: 'All usable fuel burned', point: result.landingCenterOfGravityPoint },
-    ].map(({ label, point }) => ({ label, mass: `${mass(point.mass)}${importedOnly}`, cg: `${arm(point.arm)}${importedOnly}`,
-      massWarnings: valueWarnings(source, label === 'Takeoff' ? ['MassBalance.TotalMass', 'FuelEndurance.Density'] : label === 'Zero fuel' ? ['MassBalance.ZFM'] : []),
-      cgWarnings: valueWarnings(source, label === 'Takeoff' ? ['FuelEndurance.Density'] : []).concat(label === 'Takeoff' && result.violations.some(v => v.type === 'CG_OUT_OF_ENVELOPE')
+      { id: 'takeoff', label: t('bp.pt.takeoff'), point: result.takeoffCenterOfGravityPoint },
+      { id: 'zeroFuel', label: t('bp.pt.zeroFuel'), point: result.zeroFuelCenterOfGravityPoint },
+      { id: 'burned', label: t('bp.pt.burned'), point: result.landingCenterOfGravityPoint },
+    ].map(({ id, label, point }) => ({ id, label, mass: `${mass(point.mass)}${importedOnly}`, cg: `${arm(point.arm)}${importedOnly}`,
+      massWarnings: valueWarnings(source, id === 'takeoff' ? ['MassBalance.TotalMass', 'FuelEndurance.Density'] : id === 'zeroFuel' ? ['MassBalance.ZFM'] : []),
+      cgWarnings: valueWarnings(source, id === 'takeoff' ? ['FuelEndurance.Density'] : []).concat(id === 'takeoff' && result.violations.some(v => v.type === 'CG_OUT_OF_ENVELOPE')
         ? source.notifications.filter(n => n.context === 'MassBalance.CG' && n.id === 'CRIT-MB-001' && n.severity !== 'INFO') : []),
-      limit: label === 'Takeoff' ? `MTOM: ${massLimit(normalizeMassToKg(category.maxTakeoffMass, massUnit))}` : label === 'Zero fuel' && category.maxZeroFuelMass !== null ? `MZFM: ${massLimit(normalizeMassToKg(category.maxZeroFuelMass, massUnit))}` : 'Not specified' })),
+      limit: id === 'takeoff' ? `MTOM: ${massLimit(normalizeMassToKg(category.maxTakeoffMass, massUnit))}` : id === 'zeroFuel' && category.maxZeroFuelMass !== null ? `MZFM: ${massLimit(normalizeMassToKg(category.maxZeroFuelMass, massUnit))}` : t('bp.notSpecified') })),
     mtom: massLimit(normalizeMassToKg(category.maxTakeoffMass, massUnit)),
-    mzfm: category.maxZeroFuelMass === null ? 'Not specified' : massLimit(normalizeMassToKg(category.maxZeroFuelMass, massUnit)),
+    mzfm: category.maxZeroFuelMass === null ? t('bp.notSpecified') : massLimit(normalizeMassToKg(category.maxZeroFuelMass, massUnit)),
     graphType: category.graphType,
     envelope: category.envelope.map(p => ({
       mass: mass(normalizeMassToKg(p.mass, massUnit)),
       horizontal: category.graphType === 'arm' ? arm(normalizeArmToM(p.armOrMoment, armUnit)) : `${moment(normalizeMomentToSI(p.armOrMoment, massUnit, armUnit))}${marker}`,
     })),
-    notifications: source.notifications.map(n => ({ id: n.id, severity: n.severity, message: n.message, context: n.context })),
+    notifications: source.notifications.map(n => ({ id: n.id, severity: n.severity, message: n.message, context: n.context, ...(n.messageKey ? { messageKey: n.messageKey } : {}), ...(n.params ? { params: n.params } : {}) })),
   }
 }
 export type MbPrintSnapshot = NonNullable<ReturnType<typeof assembleMbPrint>>

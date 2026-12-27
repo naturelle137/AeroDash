@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -26,12 +27,12 @@ test('Airport navigation saves and edits a manual runway offline', async ({ page
   await runway.locator('#manual-runway-elevation').fill('100')
   await runway.locator('#manual-runway-surface-type').selectOption('paved')
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   const saved = page.getByRole('region', { name: 'Saved manual runway' })
   await expect(saved).toContainText('User-entered, not airport-validated')
   await runway.locator('#manual-runway-lda').fill('850')
   await expect(saved).toHaveCount(0)
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   const response = await page.reload()
   expect(response?.fromServiceWorker()).toBe(true)
   await expect(runway.locator('#manual-runway-lda')).toHaveValue('850')

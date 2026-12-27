@@ -1,12 +1,15 @@
+import type { Localized } from '@/shared/i18n/localized'
+import { translate } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 // Instructor-authored teaching notes anchored to result endpoints. They are advisory human
 // content stored on this device only; nothing here reads, clears or alters system notifications.
 
 export const ANNOTATION_ANCHORS = [
-  { id: 'takeoff', label: 'Takeoff' },
-  { id: 'zeroFuel', label: 'Zero fuel' },
-  { id: 'fuelBurned', label: 'All usable fuel burned' },
-  { id: 'takeoffDistance', label: 'Takeoff distance' },
-  { id: 'landingDistance', label: 'Landing distance' },
+  { id: 'takeoff' },
+  { id: 'zeroFuel' },
+  { id: 'fuelBurned' },
+  { id: 'takeoffDistance' },
+  { id: 'landingDistance' },
 ] as const
 
 export type AnnotationAnchor = (typeof ANNOTATION_ANCHORS)[number]['id'] | `warning:${'mb' | 'performance'}:${string}`
@@ -30,13 +33,15 @@ export const TEXT_MAX = 500
 export const STORAGE_KEY = 'aerodash:annotations:v1'
 
 export const anchorLabel = (anchor: AnnotationAnchor): string =>
-  ANNOTATION_ANCHORS.find(a => a.id === anchor)?.label ?? (anchor.startsWith('warning:') ? `Warning: ${decodeURIComponent(anchor.split(':').slice(2).join(':'))}` : anchor)
+  anchor.startsWith('warning:')
+    ? translate('fpx.anno.warning', { text: decodeURIComponent(anchor.split(':').slice(2).join(':')) })
+    : translate(`fpx.anno.${anchor}` as MessageKey)
 
-export function validateDraft(author: string, text: string): string | null {
-  if (!author.trim()) return 'Enter the author name.'
-  if (author.trim().length > AUTHOR_MAX) return `Author name is limited to ${AUTHOR_MAX} characters.`
-  if (!text.trim()) return 'Enter the note text.'
-  if (text.trim().length > TEXT_MAX) return `Note text is limited to ${TEXT_MAX} characters.`
+export function validateDraft(author: string, text: string): Localized | null {
+  if (!author.trim()) return { key: 'svc.note.authorRequired' }
+  if (author.trim().length > AUTHOR_MAX) return { key: 'svc.note.authorTooLong', params: { max: AUTHOR_MAX } }
+  if (!text.trim()) return { key: 'svc.note.textRequired' }
+  if (text.trim().length > TEXT_MAX) return { key: 'svc.note.textTooLong', params: { max: TEXT_MAX } }
   return null
 }
 

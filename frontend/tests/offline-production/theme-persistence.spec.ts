@@ -46,7 +46,7 @@ for (const theme of ['dark', 'light'] as const) {
         expect(await reopened.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(reopened.viewportSize()!.width)
         if (route === '/mass-balance') {
           await expect(reopened.getByRole('region', { name: 'Fuel & Endurance' })).toBeVisible()
-          await expect(reopened.getByRole('region', { name: 'Performance', exact: true })).toBeVisible()
+          await expect(reopened.getByRole('region', { name: 'Takeoff & landing', exact: true })).toBeVisible()
           await expect(reopened.locator('svg[aria-label*="CG"]').first()).toBeVisible()
           await reopened.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
           const preview = reopened.getByRole('dialog', { name: 'Briefing Pack preview' })

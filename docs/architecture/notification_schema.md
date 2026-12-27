@@ -33,7 +33,7 @@ Every notification within the AeroDash system shall map to the following JSON st
 
 | Field             | Type      | Description                                                                                                                       |
 | :---------------- | :-------- | :-------------------------------------------------------------------------------------------------------------------------------- |
-| **`id`**          | `String`  | Unique identifier (e.g., `WARN-PF-001`) used for deduplication and telemetry keying.                                              |
+| **`id`**          | `String`  | Unique identifier (e.g., `WARN-PF-002`) used for deduplication and telemetry keying.                                              |
 | **`severity`**    | `Enum`    | Determines the urgency and interruptive behavior. See Section 3.                                                                  |
 | **`message`**     | `String`  | Localized, human-readable text to be displayed to the pilot.                                                                      |
 | **`context`**     | `String`  | Reference to the source input field or module (e.g., `Performance.RunwayAvailable`). Used by the UI to highlight specific fields. |
@@ -64,15 +64,16 @@ These notification IDs define the intended message contract. See the roadmap for
 | :------------- | :--------------------------------- | :--------: | :-------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `WARN-AC-001`  | Registration Duplicate             | `WARNING`  | [REQ-AC-003](../requirements/aircraft_management.md#req-ac-003-duplicate-registration-warning)            | If an aircraft registration already exists.                                                                                                                                                       |
 | `WARN-AC-002`  | Draft Profile Active               | `WARNING`  | [REQ-AC-005](../requirements/aircraft_management.md#req-ac-005-profile-verification-status)               | Mass & Balance (and future modules) when active aircraft context has fleet status `draft`.                                                                                                        |
-| `WARN-FE-001`  | Insufficient Fuel                  | `WARNING`  | [REQ-FE-003](../requirements/fuel_endurance.md#req-fe-003-endurance-exceedance-warning)                   | If the planned flight time (including reserves) exceeds the calculated maximum flight time (Endurance).                                                                                           |
+| `WARN-FE-001`  | Insufficient Fuel                  | `WARNING`  | [REQ-FE-003](../requirements/fuel_endurance.md#req-fe-003-endurance-exceedance-warning)                   | If the entered trip, alternate, reserve and extra fuel exceed the usable fuel, in either planning method.                                                                                           |
 | `WARN-FE-002`  | Fuel Density Fallback              | `WARNING`  | [REQ-FE-001](../requirements/fuel_endurance.md#req-fe-001-fuel-density-calculation)                       | M&B uses fallback density for unknown fuel; the endurance planner blocks it.                                                                                                                      |
 | `WARN-FE-003`  | Electric Reserve Floor             | `WARNING`  | [REQ-FE-039](../requirements/fuel_endurance.md#req-fe-039-electric-reserve-warning)                       | If estimated remaining energy after the entered trip is below the profile reserve floor.                                                                                                          |
 | `WARN-FE-004`  | Electric Added Reserve             | `WARNING`  | [REQ-FE-051](../requirements/fuel_endurance.md#req-fe-051-added-electric-reserve-warning)                 | If estimated remaining energy after the trip and the pilot-added reserve is below the profile reserve floor.                                                                                      |
+| `WARN-FE-005`  | Takeoff Mass Unavailable After Taxi | `WARNING`  | [REQ-FE-064](../requirements/fuel_endurance.md#req-fe-064-taxi-fuel-that-cannot-be-taken-out) | If planned taxi fuel cannot be taken out of the tanks. |
 | `CRIT-MB-001`  | CG Out of Envelope                 | `CRITICAL` | [REQ-MB-004](../requirements/mass_balance.md#req-mb-004-out-of-envelope-notification)                     | If the calculated CG is outside the defined aircraft envelope.                                                                                                                                    |
 | `CRIT-MB-002`  | MTOM Exceeded                      | `CRITICAL` | [REQ-MB-005](../requirements/mass_balance.md#req-mb-005-mtom-exceedance-notification)                     | If the total mass exceeds MTOM.                                                                                                                                                                   |
 | `CRIT-MB-003`  | CG Migration Limit Exceeded        | `CRITICAL` | [REQ-MB-011](../requirements/mass_balance.md#req-mb-011-cg-migration-exceedance)                          | If the CG migration vector exits the envelope at any point.                                                                                                                                       |
 | `CRIT-MB-004`  | MZFM Exceeded                      | `CRITICAL` | [REQ-MB-009](../requirements/mass_balance.md#req-mb-009-mzfm-validation)                                  | If the Zero Fuel Mass exceeds the aircraft's Maximum Zero Fuel Mass.                                                                                                                              |
-| `WARN-PF-001`  | Unverified Obstacle Data           | `WARNING`  | [REQ-PF-009](../requirements/performance.md#req-pf-009-unverified-obstacle-notification)                  | While a pilot-defined obstacle is active.                                                                                                                                                         |
+| `CRIT-MB-005`  | Mass Before Taxi Exceeded          | `CRITICAL` | [REQ-MB-039](../requirements/mass_balance.md#req-mb-039-mass-before-taxi) | If the loaded mass before taxi exceeds the maximum ramp mass, or MTOM without one or without a computable takeoff mass. |
 | `WARN-WX-001`  | Wind Limit Exceeded (Demonstrated) | `WARNING`  | [REQ-WX-009](../requirements/weather_meterological_data.md#req-wx-009-wind-limit-exceedance-notification) | If any wind or gust component exceeds a `Demonstrated` limit of the aircraft.                                                                                                                     |
 | `CRIT-WX-001`  | Wind Limit Exceeded                | `CRITICAL` | [REQ-WX-009](../requirements/weather_meterological_data.md#req-wx-009-wind-limit-exceedance-notification) | If any wind or gust component exceeds a hard `Limit` of the aircraft.                                                                                                                             |
 | `CRIT-PF-002`  | Runway Insufficient                | `CRITICAL` | [REQ-PF-015](../requirements/performance.md#req-pf-015-runway-insufficient-notification)                  | If the Operational Required Distance exceeds the published Available Distance (TORA/LDA).                                                                                                         |
@@ -125,8 +126,8 @@ This section defines the complete JSON payload for each notification. These payl
 {
   "id": "WARN-FE-001",
   "severity": "WARNING",
-  "message": "Insufficient fuel for the entered trip plus reserve.",
-  "context": "FuelEndurance.Duration"
+  "message": "Insufficient fuel for the entered fuel plan.",
+  "context": "FuelEndurance.Plan"
 }
 ```
 
@@ -187,18 +188,6 @@ Raised when any named burn sequence's own path (takeoff, tank transitions, landi
 ```
 
 ### 6.4 Performance (PF)
-
-#### WARN-PF-001 — Unverified Obstacle Data
-
-```json
-{
-  "id": "WARN-PF-001",
-  "severity": "WARNING",
-  "message": "Unverified Obstacle Data",
-  "context": "Performance.Obstacles",
-  "persistent": true
-}
-```
 
 #### CRIT-PF-002 — Runway Insufficient
 

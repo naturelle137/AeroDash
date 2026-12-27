@@ -18,7 +18,8 @@ This document serves as the Single Source of Truth (SSOT) for all terminology, a
 | **ICAO** | **I**nternational **C**ivil **A**viation **O**rganization |
 | **LDA** | **L**anding **D**istance **A**vailable. |
 | **LL** | **L**ow **L**eaded (in context of aviation fuel). |
-| **LM** | **L**anding **M**ass. |
+| **MLM** | **M**aximum **L**anding **M**ass. |
+| **TE** | **T**anks **E**mpty: the CG point with all usable fuel burned; not the landing. |
 | **METAR** | **MET**eorological **A**erodrome **R**eport |
 | **MoGas** | **Mo**tor **Gas**oline. |
 | **MTOM** | **M**aximum **T**akeoff **M**ass. |

@@ -38,4 +38,10 @@ defineProps<{
   flex-direction: column;
   gap: 0.25rem;
 }
+
+/* Phones: the step card already frames the inputs; the freed width keeps each stepper on one row. */
+@media (max-width: 600px) {
+  .input-group-card { border: 0; padding: 0; margin-bottom: 0; }
+  .input-group-card__content { gap: 0; }
+}
 </style>

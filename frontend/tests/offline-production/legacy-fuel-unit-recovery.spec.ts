@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { answerValue } from '../fixtures/answers'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
 // Synthetic arithmetic only: BEM 560 kg / 1120 kg·m includes unusable fuel.
@@ -138,8 +139,8 @@ for (const offline of [false, true]) {
     await shot('corrected-unit-reloaded')
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
     await preparation()
-    await expect(results.locator('.result-summary__item', { hasText: 'Takeoff Mass' })).toContainText('580.0')
-    await expect(results.locator('.result-summary__item', { hasText: 'CG (Takeoff)' })).toContainText('2.017')
+    await expect(answerValue(page, 'load', 'tom')).toContainText('580.0')
+    await expect(answerValue(page, 'load', 'cg-takeoff')).toContainText('2.017')
     await expect(page.getByTestId('cg-point-label-tom')).toBeVisible()
     await shot('corrected-calculation')
     expect(await storedTank()).toEqual({ ...original.loadPoints[0], unit: 'kg' })

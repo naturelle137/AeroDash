@@ -1,38 +1,65 @@
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
+import { saveRunwayInputs } from '../../runway-save'
 
+import { openOverrides, runwayPairsComputed } from '../../fixtures/overrides'
 const { When, Then } = createBdd()
+
+When('a synthetic METAR wind of 240 degrees and 12 knots is retrieved', async ({ page }) => {
+  const form = page.locator('form[aria-labelledby="manual-runway-heading"]')
+  await form.locator('#manual-runway-bearing').fill('210')
+  await form.locator('#manual-runway-bearing-reference').selectOption('true')
+  await form.getByLabel('Runway designator').fill('21')
+  await saveRunwayInputs(form)
+  const time = new Date(); time.setUTCSeconds(0, 0)
+  const stamp = `${String(time.getUTCDate()).padStart(2, '0')}${String(time.getUTCHours()).padStart(2, '0')}${String(time.getUTCMinutes()).padStart(2, '0')}Z`
+  await page.route('https://wxdecoder.com/api/wx/EDDF', route => route.fulfill({ json: { metar: { station: 'EDDF', raw: `EDDF ${stamp} 24012KT CAVOK 10/08 Q1013`, reportTime: time.toISOString(), reportTimeKnown: true } }, headers: { 'access-control-allow-origin': '*' } }))
+  await page.locator('#weather-icao').fill('EDDF')
+  await page.getByRole('button', { name: 'Check METAR' }).click()
+  await expect(page.locator('#prep-card-weather')).toContainText('24012KT')
+})
+
+Then('the METAR wind feeds conservative performance corrections at {string}', async ({ page }, width: string) => {
+  await openOverrides(page)
+  for (const phase of ['takeoff', 'landing']) await page.locator(`#performance-${phase}-slope`).fill('0')
+  const tor = async () => (await runwayPairsComputed(page, ['tor'])).join('|')
+  await expect.poll(async () => (await runwayPairsComputed(page, ['tor', 'tod'])).join('|')).toMatch(/^(ok|failing):.*\|(ok|failing):/)
+  const metar = await tor()
+  expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(Number(width))
+  await page.locator('#performance-takeoff-headwind').fill('-2')
+  await expect.poll(tor).not.toBe(metar)
+  await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
+  const briefing = page.getByRole('dialog', { name: 'Briefing Pack preview' })
+  await expect(briefing).toContainText('-2 kt (pilot-entered override)')
+  await page.getByRole('button', { name: 'Back to preparation' }).click()
+  await page.locator('#performance-takeoff-headwind').fill('')
+  await expect.poll(tor).toBe(metar)
+})
 
 When('the pilot saves a synthetic runway with a heading', async ({ page }) => {
   const form = page.locator('form[aria-labelledby="manual-runway-heading"]')
   await form.getByLabel('ICAO location indicator', { exact: true }).fill('EDDF')
   await form.getByLabel('Runway designator').fill('17')
   await form.locator('#manual-runway-bearing').fill('170')
+  await form.locator('#manual-runway-bearing-reference').selectOption('true')
   await form.getByLabel('TORA — takeoff run available').fill('1000')
   await form.getByLabel('LDA — landing distance available').fill('1000')
   await form.getByLabel('Field elevation', { exact: true }).fill('0')
   await form.getByLabel('Surface type').selectOption('paved')
   await form.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-  await form.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(form)
   await expect(form.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
 })
 
 Then('current METAR wind is used for the runway at {string}', async ({ page, $testInfo }, width: string) => {
   const panel = page.locator('#prep-card-performance')
   await expect(panel.locator('[aria-label="Wind components"]')).toContainText('Headwind4.0 kt')
-  await expect(panel).toContainText('retrieved, unverified')
   await expect(page.locator('#weather-wind-speed')).toHaveValue('')
-  await page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
-  await expect(page.locator('#performance-temperature-used')).toHaveText('Temperature used: 12 °C')
-  await expect(page.locator('#performance-temperature-source')).toContainText('METAR EDDF via wxdecoder.com')
-  await expect(page.locator('#pa-qnh-source')).toContainText('QNH used: 1013 hPa')
-  await expect(page.locator('#pa-qnh-source')).toContainText('retrieved, unverified')
   await expect(page.locator('#weather-qnh')).toHaveValue('')
-  await page.locator('#performance-temperature-source').evaluate(element => element.scrollIntoView({ block: 'center' }))
+  await panel.locator('[aria-label="Wind components"]').evaluate(element => element.scrollIntoView({ block: 'center' }))
   const path = $testInfo.outputPath(`metar-runway-${width}.png`)
   await page.screenshot({ path })
   await $testInfo.attach(`METAR runway ${width}`, { path, contentType: 'image/png' })
-  await page.locator('#pa-qnh-source').evaluate(element => element.scrollIntoView({ block: 'center' }))
   const qnhPath = $testInfo.outputPath(`metar-qnh-${width}.png`)
   await page.screenshot({ path: qnhPath })
   await $testInfo.attach(`METAR QNH ${width}`, { path: qnhPath, contentType: 'image/png' })
@@ -72,6 +99,7 @@ When('the METAR reports a gust at {string}', async ({ page, $testInfo }, width: 
 })
 
 When('the pilot overrides and clears the runway wind', async ({ page }) => {
+  await page.locator('#weather-wind-reference').selectOption('true')
   await page.locator('#wind-direction').fill('170')
   await page.locator('#wind-speed').fill('10')
   await expect(page.locator('[aria-label="Wind components"]')).toContainText('Headwind10.0 kt')

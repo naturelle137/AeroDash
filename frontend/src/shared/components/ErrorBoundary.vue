@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onErrorCaptured, ref } from 'vue'
+import { useI18n } from '@/shared/i18n/translate'
 
+const { t } = useI18n()
 const failed = ref(false)
 
 // Dev builds describe the source in words, production builds by Vue error code (5, 6).
@@ -19,10 +21,10 @@ function restart(): void {
 
 <template>
   <section v-if="failed" class="app-error banner--critical" role="alert" data-testid="app-error">
-    <h1 class="app-error__title">Application Error</h1>
-    <p><strong>No results are shown.</strong> Do not rely on any earlier result.</p>
-    <p>Your saved data is kept on this device. Entries that were not saved may be lost.</p>
-    <button type="button" class="cta-btn app-error__restart" @click="restart">Restart Application</button>
+    <h1 class="app-error__title">{{ t('shell.error.title') }}</h1>
+    <p><strong>{{ t('shell.error.noResults') }}</strong> {{ t('shell.error.noRely') }}</p>
+    <p>{{ t('shell.error.kept') }}</p>
+    <button type="button" class="cta-btn app-error__restart" @click="restart">{{ t('shell.error.restart') }}</button>
   </section>
   <slot v-else />
 </template>

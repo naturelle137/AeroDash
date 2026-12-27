@@ -18,13 +18,13 @@ Feature: Complete a textbook flight preparation within all limits
     And the only warning is the unverified draft-profile notice
 
   @e2e @flight-prep @briefing-pack
-  Scenario Outline: UJ-B-005 The briefing pack marks unverified data and carries the disclaimers
+  Scenario Outline: UJ-B-005 The briefing pack states unverified data once and carries the disclaimers
     When the viewport for occupancy is <width> pixels wide
     And the pilot selects aircraft "D-EBPN"
     And loads two passengers and light baggage
     And adds sufficient fuel for the trip
     And the pilot opens the briefing pack
-    Then the briefing pack states "[UNVERIFIED]"
+    Then the briefing pack carries no per-value unverified tags
     And the briefing pack states "Calculation based on unverified external data. Pilot in Command assumes full responsibility."
     And the briefing pack states "NO CERTIFIED AVIATION DEVICE"
     When the pilot requests printing of the briefing pack
@@ -34,7 +34,7 @@ Feature: Complete a textbook flight preparation within all limits
     And printing is blocked pending acknowledgment of unverified data
     And the briefing pack evidence is captured as "<width>"
     When the pilot acknowledges the unverified data
-    Then the briefing pack is sent to print with unverified values marked
+    Then the briefing pack is sent to print with the unverified-data line on page one
 
     Examples:
       | width |
@@ -124,7 +124,7 @@ Feature: Complete a textbook flight preparation within all limits
     Then the PDF download is blocked pending acknowledgment of unverified data
     And the briefing pack evidence is captured as "pdf-<width>"
     When the pilot acknowledges the unverified data for the PDF download
-    Then the downloaded PDF states "[UNVERIFIED]"
+    Then the downloaded PDF does not state "[UNVERIFIED]"
     And the downloaded PDF states "Calculation based on unverified external data. Pilot in Command assumes full responsibility."
     And the downloaded PDF states "NO CERTIFIED AVIATION DEVICE"
 

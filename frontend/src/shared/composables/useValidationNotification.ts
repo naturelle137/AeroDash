@@ -3,6 +3,7 @@ import { useNotificationsStore, type NotificationModule } from '@/stores/notific
 import { useActiveAircraftStore } from '@/modules/aircraft/stores/active-aircraft.store'
 import type { InputValidationCode } from '@/core/logic/input-validation-code'
 import type { Notification } from '@/core/domain/notification.schema'
+import { keyed } from '@/shared/i18n/notification-text'
 
 export interface RejectedField { field: string; code: InputValidationCode }
 
@@ -25,7 +26,7 @@ export function useValidationNotification(module: NotificationModule, context: s
     shared.replace(module, [...others(), {
       id: 'ERR-SYS-001',
       severity: 'ERROR',
-      message: `Invalid input: ${list.map(r => `${r.field} (${r.code})`).join(', ')}`,
+      ...keyed('notif.validation.invalidInput', { list: list.map(r => `${r.field} (${r.code})`).join(', ') }),
       context,
       persistent: false,
       dismissible: true,

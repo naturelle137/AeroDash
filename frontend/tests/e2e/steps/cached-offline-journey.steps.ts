@@ -1,6 +1,9 @@
+import { answerValue } from '../../fixtures/answers'
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
+import { saveRunwayInputs } from '../../runway-save'
+import { runwayPairsComputed } from '../../fixtures/overrides'
 
 const { Given, When, Then } = createBdd()
 
@@ -46,46 +49,46 @@ When('the pilot prepares mass, fuel and manual runway performance offline', asyn
     await input.fill(value!)
     await input.blur()
   }
-  const results = page.getByRole('region', { name: 'Calculation results' })
-  await expect(results.locator('dt', { hasText: 'Takeoff Mass' }).locator('xpath=following-sibling::dd[1]')).toContainText('900.0')
-  await expect(results.locator('dt', { hasText: 'Zero Fuel Mass' }).locator('xpath=following-sibling::dd[1]')).toContainText('850.0')
+  await expect(answerValue(page, 'load', 'tom')).toContainText('900.0')
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   await fuel.getByLabel('Planning method').selectOption('direct')
   await fuel.getByLabel('Trip Fuel (kg)').fill('20')
-  const arrival = (label: string) => fuel.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]')
-  await expect(arrival('Takeoff mass')).toHaveText('900.0 kg')
-  await expect(arrival('Trip fuel burned')).toHaveText('20.0 kg')
-  await expect(arrival('Estimated arrival mass')).toHaveText('880.0 kg')
-  await expect(arrival('Usable fuel remaining on arrival')).toHaveText('30.0 kg')
-  const performance = page.getByRole('region', { name: 'Performance', exact: true })
-  const runway = performance.getByRole('form', { name: 'Manual runway', exact: true })
+  await expect(answerValue(page, 'load', 'landing-mass')).toContainText('880.0')
+  await expect(fuel.getByTestId('arrival-fuel').locator(':scope > span:first-child > strong')).toHaveText('30.0 kg')
+  const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
+  const runway = page.getByRole('form', { name: 'Manual runway', exact: true })
   await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
   await runway.getByLabel('Runway designator', { exact: true }).fill('18')
+  await runway.locator('#manual-runway-variation').fill('0')
+  await runway.locator('#manual-runway-variation-direction').selectOption('E')
   await runway.getByLabel('TORA — takeoff run available', { exact: true }).fill('1000')
   await runway.getByLabel('LDA — landing distance available', { exact: true }).fill('900')
   await runway.getByLabel('Field elevation', { exact: true }).fill('1000')
   await runway.getByLabel('Surface type', { exact: true }).selectOption('paved')
   await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(runway)
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
-  await expect(performance.getByRole('group', { name: 'Takeoff raw distances' }).locator('dd')).toHaveText(['220.0 m', '320.0 m'])
-  await expect(performance.getByRole('group', { name: 'Landing raw distances' }).locator('dd')).toHaveText(['400.0 m', '500.0 m'])
+  // The pairs no longer wait for pressure altitude or temperature; the uncorrected table values are in the Briefing Pack appendix.
+  await expect.poll(async () => {
+    const rows = await runwayPairsComputed(page)
+    return rows.length === 4 && rows.every(row => !/missing: (pressure altitude|temperature|loading|runway)/.test(row))
+  }).toBe(true)
 })
 
 Then('the briefing preview contains the offline preparation', async ({ page }) => {
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
   await expect(preview.getByRole('heading', { name: 'M&B results' })).toBeVisible()
-  await expect(preview.getByRole('heading', { name: 'Current fuel plan and estimated trip arrival' })).toBeVisible()
+  await expect(preview.getByRole('region', { name: 'Fuel appendix' })).toBeVisible()
   await expect(preview.getByRole('row', { name: 'Takeoff 900.0 kg 1.000 m MTOM' })).toBeVisible()
   await expect(preview.getByRole('row', { name: 'Zero fuel 850.0 kg' })).toBeVisible()
-  await expect(preview.locator('tr', { hasText: 'Trip fuel burned' })).toContainText('20.0 kg')
-  await expect(preview.locator('tr', { hasText: 'Estimated arrival mass' })).toContainText('880.0 kg')
+  await expect(preview.getByRole('region', { name: 'Fuel appendix' }).getByRole('row', { name: /Trip/ })).toContainText('20.0 kg')
+  await expect(preview.getByTestId('decision-view-print')).toContainText('880.0 kg')
   await expect(preview).toContainText('EDXX')
-  await expect(preview).toContainText('220.0 m')
-  await expect(preview).toContainText('400.0 m')
+  await expect(preview.getByTestId('decision-block-runway')).toContainText('Takeoff roll')
+  await expect(preview.getByTestId('decision-block-runway')).toContainText('Landing roll')
 })
 
 Then('offline journey evidence is captured at {int} pixels', async ({ page, $testInfo }, width: number) => {

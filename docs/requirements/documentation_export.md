@@ -10,15 +10,15 @@ When the user requests an eligible Briefing Pack preview in Flight Preparation, 
 
 ### REQ-DOC-002: Unverified Data Marker
 
-The system shall append the text marker `[UNVERIFIED]` to any parameter value in the generated output (PDF/Print) that has the status `Unverified`.
+The system shall state unverified data once, on page one of the generated output (PDF/Print), and shall not tag individual values or rows with `[UNVERIFIED]`.
 
-**Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`.
+**Status:** Implemented; the unverified-data review lists every unverified value with unit and source before acknowledgment. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`.
 
 ### REQ-DOC-003: Unverified Data Disclaimer
 
 If the calculation contains `Unverified` data, then the system shall include a disclaimer section in the export stating: "Calculation based on unverified external data. Pilot in Command assumes full responsibility."
 
-**Status:** Implemented for every value marked `[UNVERIFIED]` in the pack. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`.
+**Status:** Implemented as the single page-one line whenever the pack contains unverified values. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`.
 
 ### REQ-DOC-004: Low Safety Margin Disclaimer
 
@@ -226,14 +226,50 @@ If the loading envelope chart cannot be rendered into the PDF, the system shall 
 
 - **<a name="notificationScheme"></a>Notification Scheme:** [`docs/architecture/notification_schema.md`](../architecture/notification_schema.md)
 
-### REQ-DOC-038: Advisory status in pack
+### REQ-DOC-038: No overall status in pack
 
-The Briefing Pack preview, print and PDF shall carry the overall advisory status, the unavailable assessments and the advisory not-flight-approval text of the current preparation.
+The Briefing Pack preview, print and PDF shall state no overall flight status and no "Advisory preparation status" section.
 
 **Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.spec.ts`, `frontend/tests/offline-production/live-warning-pack.spec.ts`.
+
+### REQ-DOC-039: Briefing page one is the decision view
+
+The Briefing Pack shall put the aircraft, the date, the Load, Fuel and Runway blocks of the decision view and one line on unverified data and Pilot in Command responsibility on page one, and continue with the appendix, so that a synthetic walk with one runway and a duration-and-consumption fuel plan takes at most three pages.
+
+**Status:** Implemented. Tests: `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/decision-view.feature`.
+
+### REQ-DOC-040: Briefing appendix
+
+When producing a Briefing Pack, the system shall include an appendix with loading and envelope details, fuel in the entered unit, and a section for each planned aerodrome in flight order with its runway, conditions, correction inputs and source.
+
+**Status:** Implemented. Tests: `frontend/src/modules/export/briefing-appendix.spec.ts`, `frontend/tests/offline-production/briefing-appendix.spec.ts`.
+
+### REQ-DOC-042: Appendix inputs as calculated
+
+When producing a Briefing Pack, the system shall state in each aerodrome's appendix section the wind reference and the slope used by its calculation.
+
+**Status:** Implemented. A declared slope without override is stated, 0 % included, and a level runway is not listed as missing a slope correction. Tests: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.appendix.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.spec.ts`, `frontend/tests/offline-production/briefing-appendix.spec.ts`.
+
+### REQ-DOC-043: Appendix states only real gaps
+
+When producing a Briefing Pack, the system shall state in the appendix a correction as unavailable only where it has no accepted source or lacks an input, naming the operation, and shall state each method note once per operation or once per pack.
+
+**Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`.
+
+### REQ-DOC-044: German decimal comma
+
+While German is selected, the system shall write fuel, mass, wind, distance and slope numbers with a decimal comma in Flight Prep, the Summary, the Briefing Pack preview and the PDF.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/services/decision-view-format.spec.ts`, `frontend/src/modules/performance/services/corrected-distances.poh.spec.ts`.
 
 ### REQ-DOC-037: Instructor notes in pack
 
 While instructor notes exist for the selected aircraft, the system shall list them, with anchor, self-declared author and text, in a section of the Briefing Pack separate from system notifications.
 
 **Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`.
+
+### REQ-DOC-041: Aerodrome appendix verification
+
+When a Briefing Pack includes unverified aerodrome or weather inputs, the system shall list them in the unverified-data review before export.
+
+**Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/tests/offline-production/briefing-appendix.spec.ts`.

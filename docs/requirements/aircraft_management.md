@@ -130,7 +130,7 @@ While a legacy verified profile has no provenance, the system shall retain its `
 
 ### REQ-AC-022: Backup preview
 
-When the user selects a valid Privacy fleet backup, the system shall display every registration and the total count before explicit restore confirmation.
+When the user selects a valid fleet backup, the system shall display every registration before explicit restore confirmation.
 
 **Status:** Implemented. Test: `frontend/tests/offline-production/fleet-restore.spec.ts` (synthetic profiles).
 

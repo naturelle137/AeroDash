@@ -476,6 +476,24 @@ If the selected date precedes the saved runway's UTC save date, then the system 
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/src/modules/export/flight-prep-json.spec.ts`.
 
+### REQ-AP-076: Obstacles saved with the runway
+
+The system shall store up to 20 pilot-entered take-off obstacles with the saved runway, each with description, height with its reference (above aerodrome elevation or AMSL), distance from the end of TODA (TORA when no TODA is declared) and an optional source reference.
+
+**Status:** Implemented. Obstacles stay unverified; AeroDash supplies no obstacle data. Tests: `frontend/src/core/logic/manual-runway-obstacles.spec.ts`, `frontend/src/modules/airport/components/ManualRunwayPanel.obstacles.spec.ts`.
+
+### REQ-AP-077: Obstacle entry validation
+
+If an obstacle description is blank, or its height or distance is blank, non-numeric, non-finite or not above zero, or a unit or height reference is not selected, then the system shall reject the runway save and mark the field.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway-obstacles.spec.ts`, `frontend/src/modules/airport/components/ManualRunwayPanel.obstacles.spec.ts`.
+
+### REQ-AP-078: Obstacle record migration
+
+When a saved runway record from an earlier version is loaded, the system shall keep it without loss and without obstacles.
+
+**Status:** Implemented (record version 8). Export files carry the record, so obstacles round-trip. Test: `frontend/src/core/logic/manual-runway-obstacles.spec.ts`.
+
 ### REQ-AP-153: Airport source replacement
 
 When an import would replace stored airport source records, the system shall require explicit confirmation before replacement.
@@ -509,3 +527,47 @@ If such an input holds more than one separator, or both a comma and a point, the
 If a TORA, LDA, TODA or field elevation input holds a comma followed by exactly three digits, then the system shall reject it with an error naming both readings and shall not store it.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/manual-runway.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-runway-entry.feature`.
+
+### REQ-AP-159: Aerodrome runway directions
+
+The system shall store saved runways as aerodromes with one or more runway directions, holding identifier, field elevation and magnetic variation once per aerodrome.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/aerodrome-library.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/aerodrome-directions.feature`.
+
+### REQ-AP-160: Opposite runway direction
+
+When the pilot adds the opposite direction of a saved runway, the system shall pre-fill the shared values, reciprocal designator and reciprocal bearing as editable inputs and leave declared distances, slope direction and obstacles empty.
+
+**Status:** Implemented. Tests: `frontend/src/modules/airport/stores/manual-runway.opposite.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/aerodrome-directions.feature`.
+
+### REQ-AP-163: Opposite direction identity
+
+If the ICAO indicator, or without one the airport name, of an opposite direction differs from its origin, then the system shall refuse to save it.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/aerodrome-library.spec.ts`, `frontend/src/modules/airport/stores/manual-runway.opposite.spec.ts`.
+
+### REQ-AP-161: Library migration
+
+When the system reads separately saved runway directions, it shall group them into one aerodrome only if ICAO indicator, field elevation and magnetic variation are identical, without changing a stored value.
+
+**Status:** Implemented. Test: `frontend/src/core/logic/aerodrome-library.spec.ts`.
+
+### REQ-AP-162: Changed shared values
+
+When a saved direction changes name, field elevation or magnetic variation, the system shall apply the change to the other directions of the aerodrome, and a surface or source change to the opposite direction.
+
+If such a change reaches the departure runway, then the system shall withdraw the verification of the changed values.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/aerodrome-library.spec.ts`, `frontend/src/modules/airport/stores/manual-runway.opposite.spec.ts`.
+
+### REQ-AP-164: Aerodrome library retention
+
+The system shall keep every saved aerodrome in the library until the pilot removes it.
+
+**Status:** Implemented. Tests: `frontend/src/modules/airport/services/recent-airports.repository.spec.ts`, `frontend/tests/offline-production/aerodrome-library.spec.ts`.
+
+### REQ-AP-165: Aerodrome library write failure
+
+If the browser cannot store a change to the aerodrome library, then the system shall tell the pilot and leave the stored library unchanged.
+
+**Status:** Implemented. Tests: `frontend/src/modules/airport/services/recent-airports.repository.spec.ts`, `frontend/tests/offline-production/aerodrome-library.spec.ts`.

@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { flushFleetSeed, stageFleetSeed } from '../e2e/fixtures/fleet-seed'
+import { saveRunwayInputs } from '../runway-save'
 
 const OUT = process.env.THEME_AUDIT_DIR ?? 'test-results-theme/theme-audit'
 const STORAGE_KEY = 'aerodash.disclaimer.ack.v1'
@@ -186,8 +187,8 @@ for (const theme of ['light', 'dark'] as const) {
       await fuel.screenshot({ path: `${OUT}/fuel-${theme}-${tag}.png`, scale: 'css' })
       if (theme === 'dark') await assertContrast(page, 'fuel')
 
-      const performance = page.getByRole('region', { name: 'Performance', exact: true })
-      const runway = performance.getByRole('form', { name: 'Manual runway', exact: true })
+      const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
+      const runway = page.getByRole('form', { name: 'Manual runway', exact: true })
       await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
       await runway.getByLabel('Runway designator', { exact: true }).fill('18')
       await runway.getByLabel('TORA — takeoff run available', { exact: true }).fill('1000')
@@ -195,7 +196,7 @@ for (const theme of ['light', 'dark'] as const) {
       await runway.getByLabel('Field elevation', { exact: true }).fill('1000')
       await runway.getByLabel('Surface type', { exact: true }).selectOption('paved')
       await runway.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-      await runway.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+      await saveRunwayInputs(runway)
       await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
       await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
       await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
@@ -235,7 +236,8 @@ for (const theme of ['light', 'dark'] as const) {
         await payload.fill('600')
         await payload.blur()
         await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
-        await expect(preview.getByText('Overall status: No-Go')).toBeVisible()
+        await expect(preview.getByText('Overall status')).toHaveCount(0)
+        await expect(preview.getByText('CRIT-MB-002').or(preview.getByText('CRITICAL').first()).first()).toBeVisible()
         await preview.screenshot({ path: `${OUT}/briefing-pack-no-go-${theme}-${tag}.png`, scale: 'css' })
         await assertContrast(page, 'briefing pack No-Go status')
         await page.keyboard.press('Escape')

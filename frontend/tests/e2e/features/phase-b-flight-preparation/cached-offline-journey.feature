@@ -1,4 +1,4 @@
-@offline @flight-prep @advanced-open
+@offline @flight-prep @advanced-open @local-flight
 Feature: Cached offline Flight Prep journey
   Synthetic data verifies software wiring only, not operational performance.
 

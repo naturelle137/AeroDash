@@ -13,7 +13,10 @@
  * @see docs/architecture/aircraft-fleet-module.md
  */
 
+import { rekeyPreparations } from '../services/rekey-preparations'
+import { removeRestoredSignoff } from '../services/restored-signoff'
 import { useNotificationsStore } from '@/stores/notifications.store'
+import { keyed } from '@/shared/i18n/notification-text'
 import type { Notification } from '@/core/domain/notification.schema'
 import { CURRENT_PROFILE_SCHEMA_VERSION } from '@/core/logic/profile-migrations'
 import { isVerificationDateValid } from '@/core/logic/profile-verification'
@@ -22,41 +25,37 @@ import {
   weighingSelectionReason,
 } from '@/core/logic/weighing-report-selection'
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 import { AircraftProfileSchema, StoredAircraftProfileSchema } from '@/core/adapters/aircraft.schema'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { fleetRepository, type MigrationDiagnostic } from '../services/fleet.repository'
 import { validateIcaoRegistration, hasDuplicateRegistration } from '../services/profile.validator'
 import { useActiveAircraftStore } from './active-aircraft.store'
+import { requestPersistenceOnce } from '@/shared/composables/useStorageState'
+import { LocalizedError, errorText } from '@/shared/i18n/localized'
 
 
 /** Thrown when attempting to mutate a Verified profile in-place. */
-export class VerifiedMutationError extends Error {
+export class VerifiedMutationError extends LocalizedError {
   constructor(id: string) {
-    super(
-      `[SAFETY] Direct in-place mutation of Verified profile "${id}" is forbidden. ` +
-        'Use editVerifiedProfile() to create a new Draft copy.',
-    )
+    super('fleet.err.verifiedMutation', { id })
     this.name = 'VerifiedMutationError'
   }
 }
 
 /** Thrown when ICAO registration validation fails. */
-export class InvalidRegistrationError extends Error {
+export class InvalidRegistrationError extends LocalizedError {
   constructor(registration: string) {
-    super(
-      `Invalid ICAO registration: "${registration}". ` +
-        'Must be 2–7 alphanumeric characters with optional hyphens.',
-    )
+    super('fleet.err.invalidRegistration', { registration })
     this.name = 'InvalidRegistrationError'
   }
 }
 
 /** Thrown when a verification sign-off is missing its mandatory provenance. */
-export class IncompleteSignoffError extends Error {
+export class IncompleteSignoffError extends LocalizedError {
   constructor() {
-    super('Verification requires verifier initials and the POH revision verified against.')
+    super('fleet.err.incompleteSignoff')
     this.name = 'IncompleteSignoffError'
   }
 }
@@ -72,9 +71,9 @@ export interface VerificationSignoff {
   verifiedOn?: string
 }
 
-export class InvalidVerificationDateError extends Error {
+export class InvalidVerificationDateError extends LocalizedError {
   constructor() {
-    super('Verification date must be a real calendar date on or before today (UTC).')
+    super('fleet.err.invalidVerificationDate')
     this.name = 'InvalidVerificationDateError'
   }
 }
@@ -87,9 +86,9 @@ function resolveVerificationDate(date: string | undefined): string {
 }
 
 /** Thrown when no weighing report is valid today, so there is no source to sign off against. */
-export class NoActiveWeighingReportError extends Error {
+export class NoActiveWeighingReportError extends LocalizedError {
   constructor(reason: string) {
-    super(`No weighing report is valid today (UTC): ${reason}`)
+    super('fleet.err.noWeighingReport', { reason })
     this.name = 'NoActiveWeighingReportError'
   }
 }
@@ -111,6 +110,8 @@ export const useFleetStore = defineStore('fleet', () => {
   // ─── State ────────────────────────────────────────────────────────────────
 
   const profiles = ref<AircraftProfile[]>([])
+  // Once an aircraft is saved there is something to lose, however it got here.
+  watch(() => profiles.value.length > 0, (saved) => { if (saved) void requestPersistenceOnce() }, { immediate: true })
   /**
    * Count of stored rows the last `loadAll()` could **not** read (future
    * `schemaVersion` / corrupt). These rows still occupy IndexedDB and are
@@ -120,7 +121,11 @@ export const useFleetStore = defineStore('fleet', () => {
   const unreadableProfileCount = ref(0)
   /** Start LOADING so fleet UI never shows an empty list before the first `loadAll()`. */
   const fleetLoadState = ref<FleetLoadState>('LOADING')
-  const fleetLoadError = ref<string | null>(null)
+  const loadFailure = shallowRef<{ error: unknown } | null>(null)
+  const fleetLoadError = computed({
+    get: () => loadFailure.value ? errorText(loadFailure.value.error, 'fleet.list.loadError') : null,
+    set: (message: string | null) => { loadFailure.value = message === null ? null : { error: new Error(message) } },
+  })
   const notificationsStore = useNotificationsStore()
 
   /** @deprecated Prefer `fleetLoadState === 'LOADING'` for new code. */
@@ -141,7 +146,7 @@ export const useFleetStore = defineStore('fleet', () => {
       {
         id: `WARN-AC-002:${profile.id}`,
         severity: 'WARNING',
-        message: `Draft Profile Active — "${profile.registration}" is unverified; verify data before safety-critical use.`,
+        ...keyed('notif.fleet.draftActive', { registration: profile.registration }),
         persistent: false,
         dismissible: true,
       },
@@ -153,7 +158,7 @@ export const useFleetStore = defineStore('fleet', () => {
       {
         id: `WARN-AC-001:${registration}`,
         severity: 'WARNING',
-        message: `Registration "${registration}" already exists in your fleet. Check for duplicate entries.`,
+        ...keyed('notif.fleet.duplicate', { registration }),
         persistent: false,
         dismissible: true,
       },
@@ -175,7 +180,9 @@ export const useFleetStore = defineStore('fleet', () => {
       diagnostics.map((d, i) => ({
         id: `INFO-AC-001:${d.id ?? `row-${i}`}`,
         severity: 'INFO' as const,
-        message: d.id ? `${d.detail} (id: ${d.id})` : d.detail,
+        ...(d.text
+          ? keyed(d.text.key, { ...d.text.params, suffix: d.id ? ` (id: ${d.id})` : '' })
+          : { message: d.id ? `${d.detail} (id: ${d.id})` : d.detail }),
         persistent: false,
         dismissible: true,
       })),
@@ -191,7 +198,7 @@ export const useFleetStore = defineStore('fleet', () => {
         return {
           id: `WARN-AC-INTEGRITY:${id}`,
           severity: 'WARNING' as const,
-          message: `${registration}: stored data does not match its integrity seal and was reset to Draft. Review every value, then verify the profile again.`,
+          ...keyed('notif.fleet.integrity', { registration }),
           persistent: true,
           dismissible: true,
         }
@@ -223,8 +230,7 @@ export const useFleetStore = defineStore('fleet', () => {
       // leave a stale "N unreadable profiles" warning rendering next to the
       // load-error banner (e.g. a failing reload after a wipe).
       unreadableProfileCount.value = 0
-      fleetLoadError.value =
-        err instanceof Error ? err.message : 'Failed to load aircraft fleet from storage.'
+      loadFailure.value = { error: err }
     }
   }
 
@@ -275,7 +281,7 @@ export const useFleetStore = defineStore('fleet', () => {
   ): Promise<AircraftProfile> {
     const existing = profiles.value.find((p) => p.id === id)
     if (!existing) {
-      throw new Error(`Profile not found: ${id}`)
+      throw new LocalizedError('svc.fleet.profileNotFound', { id })
     }
 
     if (existing.status === 'verified') {
@@ -351,10 +357,10 @@ export const useFleetStore = defineStore('fleet', () => {
   async function verifyProfile(id: string, signoff: VerificationSignoff): Promise<AircraftProfile> {
     const draft = profiles.value.find((p) => p.id === id)
     if (!draft) {
-      throw new Error(`Profile not found: ${id}`)
+      throw new LocalizedError('svc.fleet.profileNotFound', { id })
     }
     if (draft.status === 'verified') {
-      throw new Error(`Profile "${id}" is already verified.`)
+      throw new LocalizedError('svc.fleet.alreadyVerified', { id })
     }
 
     const verifiedOn = resolveVerificationDate(signoff.verifiedOn)
@@ -379,6 +385,8 @@ export const useFleetStore = defineStore('fleet', () => {
     // Write the Verified snapshot first, then delete the Draft
     await fleetRepository.create(snapshot)
     await fleetRepository.deleteById(id)
+    await rekeyPreparations(id, snapshot.id)
+    removeRestoredSignoff(id)
 
     profiles.value = profiles.value.filter((p) => p.id !== id)
     profiles.value.push(snapshot)
@@ -408,10 +416,10 @@ export const useFleetStore = defineStore('fleet', () => {
   ): Promise<AircraftProfile> {
     const existing = profiles.value.find((p) => p.id === id)
     if (!existing) {
-      throw new Error(`Profile not found: ${id}`)
+      throw new LocalizedError('svc.fleet.profileNotFound', { id })
     }
     if (existing.status !== 'verified') {
-      throw new Error(`Profile "${id}" is not verified — use verifyProfile() for draft profiles.`)
+      throw new LocalizedError('svc.fleet.notVerifiedUseVerify', { id })
     }
 
     const verifiedOn = resolveVerificationDate(signoff.verifiedOn)
@@ -466,10 +474,10 @@ export const useFleetStore = defineStore('fleet', () => {
   ): Promise<AircraftProfile> {
     const verified = profiles.value.find((p) => p.id === id)
     if (!verified) {
-      throw new Error(`Profile not found: ${id}`)
+      throw new LocalizedError('svc.fleet.profileNotFound', { id })
     }
     if (verified.status !== 'verified') {
-      throw new Error(`Profile "${id}" is not verified — use updateProfile() for draft profiles.`)
+      throw new LocalizedError('svc.fleet.notVerifiedUseUpdate', { id })
     }
 
     const draftCopy: AircraftProfile = AircraftProfileSchema.parse({

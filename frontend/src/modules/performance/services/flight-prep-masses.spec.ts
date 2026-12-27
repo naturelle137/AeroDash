@@ -41,3 +41,24 @@ describe('current Flight Prep phase masses', () => {
     expect(flightPrepMassSources({ ...input(), hasAircraft: false }).takeoff.status).toBe('unavailable')
   })
 })
+
+describe('mass on arrival at the alternate', () => {
+  it('is takeoff minus trip minus alternate fuel, lighter than the destination arrival that the MLM row uses', () => {
+    const sources = flightPrepMassSources({ ...input(), alternate: { fuelKg: 12.5 } })
+    expect(sources.landing).toMatchObject({ status: 'ready', massKg: 880 })
+    expect(sources.alternateLanding).toMatchObject({ status: 'ready', massKg: 867.5 })
+  })
+  it('is absent without a planned alternate', () => {
+    expect(flightPrepMassSources(input())).not.toHaveProperty('alternateLanding')
+  })
+  it.each([null, 880, 900])('is unavailable when the alternate fuel is %s', (fuelKg) => {
+    expect(flightPrepMassSources({ ...input(), alternate: { fuelKg } }).alternateLanding).toMatchObject({ status: 'unavailable' })
+  })
+  it('is unavailable without the trip arrival and without a valid takeoff mass', () => {
+    expect(flightPrepMassSources({ ...input(), arrival: null, alternate: { fuelKg: 5 } }).alternateLanding).toMatchObject({ status: 'unavailable' })
+    expect(flightPrepMassSources({ ...input(), uiState: 'UNCONFIGURED', alternate: { fuelKg: 5 } }).alternateLanding).toMatchObject({ status: 'unavailable' })
+  })
+  it('keeps the unchanged takeoff mass for an electric aircraft', () => {
+    expect(flightPrepMassSources({ ...input(), electric: true, arrival: null, alternate: { fuelKg: null } }).alternateLanding).toMatchObject({ status: 'ready', massKg: 900 })
+  })
+})

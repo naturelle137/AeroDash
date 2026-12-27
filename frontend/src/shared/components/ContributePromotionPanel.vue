@@ -1,21 +1,21 @@
 <script setup lang="ts">
+import { useI18n } from '@/shared/i18n/translate'
 import { GITHUB_ISSUES_URL, GITHUB_REPO_URL } from '@/core/logic/github-issue-url'
+
+const { t } = useI18n()
 </script>
 
 <template>
   <section class="promotion-panel" aria-labelledby="promotion-heading" data-testid="promotion-panel">
-    <h2 id="promotion-heading" class="promotion-panel__title">How else can you help?</h2>
+    <h2 id="promotion-heading" class="promotion-panel__title">{{ t('pg.contrib.promo.title') }}</h2>
     <p class="promotion-panel__body">
-      AeroDash is built in the open. Contribution isn't only writing code —
-      telling us what didn't work, suggesting what could work better, improving
-      the wording in the manual, or sharing a real-world flight-prep edge case
-      all directly improve the next version.
+      {{ t('pg.contrib.promo.body') }}
     </p>
     <ul class="promotion-panel__list">
-      <li>Report a defect you noticed.</li>
-      <li>Suggest a feature.</li>
-      <li>Improve the documentation.</li>
-      <li>Share a real-world edge case in a discussion.</li>
+      <li>{{ t('pg.contrib.promo.item1') }}</li>
+      <li>{{ t('pg.contrib.promo.item2') }}</li>
+      <li>{{ t('pg.contrib.promo.item3') }}</li>
+      <li>{{ t('pg.contrib.promo.item4') }}</li>
     </ul>
     <div class="promotion-panel__links">
       <a
@@ -24,7 +24,7 @@ import { GITHUB_ISSUES_URL, GITHUB_REPO_URL } from '@/core/logic/github-issue-ur
         rel="noopener noreferrer"
         data-testid="promotion-issues-link"
       >
-        Browse open issues ↗
+        {{ t('pg.contrib.promo.issues') }}
       </a>
       <a
         :href="GITHUB_REPO_URL"
@@ -32,7 +32,7 @@ import { GITHUB_ISSUES_URL, GITHUB_REPO_URL } from '@/core/logic/github-issue-ur
         rel="noopener noreferrer"
         data-testid="promotion-repo-link"
       >
-        Open the GitHub repository ↗
+        {{ t('pg.contrib.promo.repo') }}
       </a>
     </div>
   </section>

@@ -10,6 +10,8 @@ import { validateIcaoRegistration } from '@/modules/aircraft/services/profile.va
 import { emptySyncState, runSync, syncView, type LocalFleet, type PushChange, type PushResult, type WorkspaceSyncState } from './sync-engine'
 import { apiTransport } from './sync-transport'
 import { clearOrgWriteFailure, publishOrgWriteFailure, publishSyncOutcome } from './sync-notices'
+import { LocalizedError } from '@/shared/i18n/localized'
+import type { MessageKey, MessageParams } from '@/shared/i18n/catalogue'
 
 const logger = createLogger('Workspace')
 
@@ -32,12 +34,13 @@ export const ROLE_LABEL: Record<WorkspaceRole, string> = {
 /** Why an organization edit did not reach the server; the local copy is unchanged in every case. */
 export type OrgWriteFailure = 'forbidden' | 'offline' | 'stale' | 'invalid' | 'in_use' | 'failed'
 
-export class OrgWriteError extends Error {
+export class OrgWriteError extends LocalizedError {
   constructor(
     readonly failure: OrgWriteFailure,
-    message: string,
+    key: MessageKey,
+    params?: MessageParams,
   ) {
-    super(message)
+    super(key, params)
     this.name = 'OrgWriteError'
   }
 }
@@ -188,7 +191,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
    */
   async function writeOrg(id: string, label: string, make: (ws: WorkspaceSummary, known: AircraftProfile | undefined, version: number) => { change: PushChange; saved: AircraftProfile | null }): Promise<AircraftProfile | null> {
     const ws = active.value
-    if (!ws || !canEditFleet.value) throw fail(id, label, new OrgWriteError('forbidden', 'Your role cannot change organization aircraft.'))
+    if (!ws || !canEditFleet.value) throw fail(id, label, new OrgWriteError('forbidden', 'svc.sync.roleCannotEdit'))
     const entry = cache.value[ws.id]
     const known = entry ? parseProfiles(entry.profiles).profiles.find((p) => p.id === id) : undefined
     const version = entry?.sync?.records[id]?.version ?? 0
@@ -197,7 +200,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     try {
       ;({ change, saved } = make(ws, known, version))
     } catch (err) {
-      throw fail(id, label, new OrgWriteError('invalid', err instanceof Error ? err.message : 'The aircraft is not valid.'))
+      throw fail(id, label, err instanceof LocalizedError
+        ? new OrgWriteError('invalid', err.key, err.params)
+        : new OrgWriteError('invalid', 'svc.sync.aircraftInvalid'))
     }
     let result: PushResult | undefined
     try {
@@ -209,14 +214,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
         id,
         label,
         code === '403' || code === '404'
-          ? new OrgWriteError('forbidden', 'The server refused the change: your role cannot change organization aircraft.')
-          : new OrgWriteError('offline', 'The change could not be sent. Check the connection; nothing was changed.'),
+          ? new OrgWriteError('forbidden', 'svc.sync.refused')
+          : new OrgWriteError('offline', 'svc.sync.notSent'),
       )
     }
-    if (!result) throw fail(id, label, new OrgWriteError('failed', 'The server gave no answer for this change; nothing was changed.'))
+    if (!result) throw fail(id, label, new OrgWriteError('failed', 'svc.sync.noAnswer'))
     if (result.status === 'conflict') {
       void refresh()
-      throw fail(id, label, new OrgWriteError('stale', 'Someone changed this aircraft in the organization first. Your change was not applied; the current version is loaded.'))
+      throw fail(id, label, new OrgWriteError('stale', 'svc.sync.stale'))
     }
     if (result.status === 'rejected') {
       const inUse = result.reason === 'aircraft_in_use'
@@ -225,7 +230,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
         label,
         new OrgWriteError(
           inUse ? 'in_use' : result.reason === 'invalid_profile' ? 'invalid' : 'failed',
-          inUse ? 'Flight plans still use this aircraft, so it cannot be deleted.' : `The server rejected the change (${result.reason}); nothing was changed.`,
+          inUse ? 'svc.sync.inUse' : 'svc.sync.rejected',
+          { code: result.reason ?? '' },
         ),
       )
     }
@@ -249,7 +255,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   function fail(id: string, label: string, err: OrgWriteError): OrgWriteError {
-    publishOrgWriteFailure(id, label, err.message)
+    publishOrgWriteFailure(id, label, err)
     return err
   }
 
@@ -262,7 +268,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   async function createOrgAircraft(data: Omit<AircraftProfile, 'id' | 'status' | 'schemaVersion' | 'ownerId'>): Promise<AircraftProfile> {
     const id = uuidv4()
     const saved = await writeOrg(id, data.registration, (ws) => {
-      if (!validateIcaoRegistration(data.registration)) throw new Error(`Invalid ICAO registration: "${data.registration}".`)
+      if (!validateIcaoRegistration(data.registration)) throw new LocalizedError('fleet.err.invalidRegistration', { registration: data.registration })
       const profile = orgShape({ ...data, id, status: 'draft', schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION, ownerId: ws.id } as AircraftProfile, ws.id)
       return { change: { id, baseVersion: 0, profile: syncView(profile, 'organization', NO_PREFS) }, saved: profile }
     })
@@ -272,8 +278,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   /** Same rules as a personal edit: saving a Verified aircraft makes it a Draft again. */
   async function updateOrgAircraft(id: string, changes: Partial<AircraftProfile>): Promise<AircraftProfile> {
     const saved = await writeOrg(id, changes.registration ?? orgProfiles.value.find((p) => p.id === id)?.registration ?? id, (ws, known, version) => {
-      if (!known || version === 0) throw new Error('This aircraft is not on the device; reload the organization fleet.')
-      if (changes.registration && !validateIcaoRegistration(changes.registration)) throw new Error(`Invalid ICAO registration: "${changes.registration}".`)
+      if (!known || version === 0) throw new LocalizedError('svc.sync.notOnDevice')
+      if (changes.registration && !validateIcaoRegistration(changes.registration)) throw new LocalizedError('fleet.err.invalidRegistration', { registration: changes.registration })
       const profile = orgShape({ ...known, ...changes, id, status: 'draft', verification: undefined, ownerId: ws.id } as AircraftProfile, ws.id)
       return { change: { id, baseVersion: version, profile: syncView(profile, 'organization', NO_PREFS) }, saved: profile }
     })
@@ -282,7 +288,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   async function deleteOrgAircraft(id: string): Promise<void> {
     await writeOrg(id, orgProfiles.value.find((p) => p.id === id)?.registration ?? id, (_ws, known, version) => {
-      if (!known || version === 0) throw new Error('This aircraft is not on the device; reload the organization fleet.')
+      if (!known || version === 0) throw new LocalizedError('svc.sync.notOnDevice')
       return { change: { id, baseVersion: version, deleted: true }, saved: null }
     })
   }

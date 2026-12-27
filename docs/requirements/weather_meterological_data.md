@@ -74,7 +74,7 @@ The system shall label retrieved METAR, TAF and model wind directions as true wi
 
 ### REQ-WX-007e: Reference conversion
 
-Where the wind direction and runway heading have different declared references, the system shall convert the wind direction only with a pilot-entered variation in degrees east or west, labelled pilot-entered and unverified, and shall apply no built-in or default variation.
+Where the wind direction and runway heading have different declared references, the advisory comparison shall convert the wind direction only with a pilot-entered variation in degrees east or west, labelled pilot-entered and unverified.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/wind-components.spec.ts`.
 
@@ -98,7 +98,7 @@ If a wind or gust component exceeds a stored Demonstrated limit, then the system
 
 While the selected profile has a Limit or Demonstrated wind limit and the wind comparison is not valid, the system shall show a non-dismissible "Wind limits not checked" advisory in the Wind panel and state "Wind limits: not checked" in the briefing pack, each naming the missing or invalid runway heading, wind direction or wind speed.
 
-Manual steady wind is compared with stored total-wind, tailwind and crosswind values in knots. Pilot-entered gusts are also compared with stored maximum-gust values. Equality is not an exceedance. A METAR gust that is not below the mean wind and within the supported range is kept with the METAR wind, labelled retrieved and unverified, and compared the same way; a pilot-entered gust takes precedence; variable, calm or invalid groups offer no gust; gusts never enter performance corrections. Missing or invalid inputs do not imply safety, and the advisory clears when the comparison is valid; it has no new notification code and no export gate; pilot-entered gusts use the same direction and unit and are cleared when the effective steady wind direction, speed, unit or source changes.
+Manual steady wind is compared with stored total-wind, tailwind and crosswind values in knots. Pilot-entered gusts are also compared with stored maximum-gust values. Equality is not an exceedance. A METAR gust that is not below the mean wind and within the supported range is kept with the METAR wind, labelled retrieved and unverified, and compared the same way; a pilot-entered gust takes precedence; variable, calm or invalid groups offer no gust; gusts contribute to conservative tailwind and crosswind components used for performance corrections. Missing or invalid inputs do not imply safety, and the advisory clears when the comparison is valid; it has no new notification code and no export gate; pilot-entered gusts use the same direction and unit and are cleared when the effective steady wind direction, speed, unit or source changes.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/wind-limits.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature` (synthetic aircraft and inputs).
 
@@ -390,15 +390,25 @@ When the pilot requests DWD model weather for valid coordinates and a future for
 
 ### REQ-WX-053: TAF wind
 
-While a retrieved TAF for the entered station is within its validity and defines a prevailing numeric wind, the system shall offer that wind for Flight Prep with the TAF station, issue time and validity interval.
+While the planned time of an aerodrome lies more than 60 minutes after its METAR observation, or after the present where no METAR is shown, and its TAF is valid at that time, the system shall propose the TAF wind for that time, gust included, marked as forecast with station, issue time and validity.
 
-**Status:** Implemented. Test: `frontend/src/modules/weather/WeatherPanel.spec.ts`.
+Where BECMG, TEMPO, INTER or PROB groups cover the planned time, the system shall propose the strongest applicable wind, judged by the higher of mean and gust, name its group and list the other applicable winds.
 
-### REQ-WX-054: Observation fallback label
+While a TAF wind proposed from several applicable winds is in the inputs, the system shall calculate each runway direction with the lowest headwind or highest tailwind and the largest crosswind of those winds, shall judge the wind limits on each of them, and shall count a variable wind as tailwind and as crosswind.
 
-While a METAR value is offered and no applicable forecast value exists for that parameter, the system shall label it as a METAR observation without a forecast with its station and observation time.
+If the strongest applicable wind cannot be taken as an input, then the system shall propose no wind and shall show that wind with its group.
 
-**Status:** Implemented. Test: `frontend/src/modules/weather/WeatherPanel.spec.ts`.
+**Status:** Implemented. Tests: `frontend/src/modules/weather/forecast-worst-wind.spec.ts`, `frontend/src/modules/weather/taf-forecast.spec.ts`, `frontend/src/modules/weather/WeatherPanel.spec.ts`, `frontend/tests/offline-production/planned-weather.spec.ts`.
+
+### REQ-WX-054: Observation mark
+
+While the planned time of an aerodrome differs by more than 60 minutes from its METAR observation, the system shall mark every value proposed or used from that METAR as an observation that is not for the planned time.
+
+If no TAF wind exists for the planned time because the TAF is missing, unreadable or not valid then, then the system shall state the reason and propose the METAR wind as an observation.
+
+The system shall judge each used value against the currently planned time and carry the mark to the Summary and the Briefing Pack.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/plan-time.spec.ts`, `frontend/src/modules/weather/WeatherPanel.spec.ts`, `frontend/tests/offline-production/planned-weather.spec.ts`.
 
 ### REQ-WX-062: Derived model altimeter estimate
 
@@ -464,7 +474,7 @@ When the system reports a Weather entry error or range warning, the system shall
 
 ### REQ-WX-094: Briefing report text
 
-While the Weather panel shows a retrieved METAR or TAF, the system shall include in the Briefing Pack its raw text, station and observation or issue time, marked `[UNVERIFIED]`.
+While the Weather panel shows a retrieved METAR or TAF, the system shall include in the Briefing Pack its raw text, station and observation or issue time; the pack states unverified data once on page one.
 
 **Status:** Implemented. Tests: `frontend/src/modules/export/mb-print.int.spec.ts`, `frontend/src/modules/export/briefing-pdf.int.spec.ts`, `frontend/src/modules/weather/WeatherPanel.spec.ts`.
 
@@ -491,3 +501,50 @@ When an included report is replaced, discarded or becomes stale, the system shal
 The system shall keep retrieved METAR and TAF text out of the saved flight preparation draft and the JSON export.
 
 **Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.handover.spec.ts`.
+
+### REQ-WX-099: Conditions once per aerodrome
+
+The system shall take temperature, QNH and wind once for each aerodrome of the flight (departure, destination and optional alternate), by METAR or TAF for its ICAO station or by manual entry.
+
+The system shall derive each aerodrome's pressure altitude from its own QNH and the elevation of its saved runway and its wind components from its own wind and runway bearing, using the conservative derivation of Performance.
+
+Where a departure runway is saved and no source is chosen, the system shall derive the takeoff pressure altitude from the departure QNH and elevation, and a QNH or elevation typed in Performance shall override them.
+
+**Status:** Implemented for entry, derived values and the takeoff pressure altitude; landing calculation at the destination is not yet part of Performance. Tests: `frontend/src/modules/flight-plan/services/aerodrome-summary.spec.ts`, `frontend/src/modules/performance/composables/pressure-altitude-input.int.spec.ts`, `frontend/tests/offline-production/flight-section.spec.ts`.
+
+
+### REQ-WX-100: One-tap conditions
+
+When the pilot chooses "Get weather for all aerodromes", the system shall retrieve the current METAR and TAF of every aerodrome of the flight that has an ICAO indicator, without a typed station code and not before that choice.
+
+The system shall offer each aerodrome's wind, temperature and QNH with their station, report time and age in one proposal that a single "Use" action applies, and shall change no weather input before that action.
+
+The proposal shall name every value the pilot typed that "Use" would replace and every value the report does not supply.
+
+If the report contains a wind, temperature or QNH group that is not taken over, then the system shall show that group, ask for manual entry and not state that the value is missing from the report.
+
+The system shall use no value of a METAR older than 60 minutes.
+
+If no report can be shown for an aerodrome, then the system shall state the reason at that aerodrome and leave manual entry and the other aerodromes unchanged.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/WeatherPanel.spec.ts`, `frontend/tests/offline-production/conditions-all.spec.ts`.
+
+### REQ-WX-101: Planned times of a flight
+
+The system shall take one planned departure time for the flight. Where a trip time is entered, the system shall derive the arrival time from it; otherwise the system shall take the arrival time from the pilot. The alternate time is the arrival plus the entered flight time to the alternate.
+
+While a local flight has an arrival time, the system shall name the strongest wind forecast for the return.
+
+**Status:** Implemented. Tests: `frontend/src/modules/flight-plan/services/planned-times.spec.ts`, `frontend/tests/offline-production/planned-weather.spec.ts`.
+
+### REQ-WX-102: Values of a former aerodrome
+
+When another aerodrome is chosen for a leg, the system shall remove the values retrieved for another station and name them as missing there. The system shall keep values the pilot typed.
+
+**Status:** Implemented. Tests: `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`, `frontend/tests/offline-production/planned-weather.spec.ts`.
+
+### REQ-WX-103: No repeated station or time
+
+The time-specific forecast tool shall take station and time of the selected flight phase from the flight where the flight has them and shall not ask for them. For a forecast service, the system shall use the nearest full hour and state it.
+
+**Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts`.

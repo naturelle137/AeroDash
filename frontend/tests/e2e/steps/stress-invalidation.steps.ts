@@ -1,11 +1,12 @@
 import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { testPohAircraft } from '../../fixtures/poh-aircraft'
+import { saveRunwayInputs } from '../../runway-save'
 
+import { briefingRawValues } from '../../fixtures/overrides'
 const { Given, When, Then } = createBdd()
-const performance = (page: Page) => page.getByRole('region', { name: 'Performance', exact: true })
-const takeoff = (page: Page) => performance(page).getByRole('group', { name: 'Takeoff raw distances' })
-const runway = (page: Page) => performance(page).getByRole('form', { name: 'Manual runway', exact: true })
+const performance = (page: Page) => page.getByRole('region', { name: 'Takeoff & landing', exact: true })
+const runway = (page: Page) => page.getByRole('form', { name: 'Manual runway', exact: true })
 const preview = (page: Page) => page.getByRole('dialog', { name: 'Briefing Pack preview' })
 
 Given('a synthetic preparation at {int} pixels wide', async ({ page }, width: number) => {
@@ -33,7 +34,7 @@ Given('a synthetic preparation at {int} pixels wide', async ({ page }, width: nu
   await performance(page).getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await performance(page).getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await performance(page).getByLabel('Temperature (°C)', { exact: true }).fill('10')
-  await expect(takeoff(page).locator('dd')).toHaveText(['220.0 m', '320.0 m'])
+  await expect.poll(() => briefingRawValues(page, 'Takeoff')).toMatch(/220\.0 m.*320\.0 m/)
 })
 
 When('the pilot rapidly alternates aircraft, runway and wind inputs', async ({ page }) => {
@@ -44,12 +45,12 @@ When('the pilot rapidly alternates aircraft, runway and wind inputs', async ({ p
     if (registration === 'D-NEXT') await page.getByRole('button', { name: 'Continue anyway' }).click()
     await runway(page).getByLabel('Runway designator', { exact: true }).fill(designator!)
     await wind.getByLabel('Wind from (°, 1–360)', { exact: true }).fill(direction!)
-    if (registration === 'D-NEXT') await expect(takeoff(page).locator('dd')).toHaveCount(0)
+    if (registration === 'D-NEXT') await expect.poll(() => briefingRawValues(page, 'Takeoff')).toBe('')
   }
 })
 
 Then('only results for the current preparation are visible', async ({ page, $testInfo }) => {
-  await expect(takeoff(page).locator('dd')).toHaveCount(0)
+  await expect.poll(() => briefingRawValues(page, 'Takeoff')).toBe('')
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
   await expect(preview(page)).not.toContainText('220.0 m')
   const path = $testInfo.outputPath(`stress-${page.viewportSize()!.width}.png`)
@@ -59,7 +60,7 @@ Then('only results for the current preparation are visible', async ({ page, $tes
 
 When('an input changes with the briefing open', async ({ page }) => {
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
-  await expect(preview(page)).toContainText('220.0 m')
+  await expect(preview(page).getByRole('region', { name: 'Departure: runway unavailable' })).toContainText('10 °C')
   const guarded = await performance(page).getByLabel('Temperature (°C)', { exact: true }).evaluate((input: HTMLInputElement) => {
     input.value = '11'
     input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -70,12 +71,12 @@ When('an input changes with the briefing open', async ({ page }) => {
 })
 
 Then('the stale briefing cannot be printed or downloaded', async ({ page }) => {
-  await expect(preview(page)).not.toContainText('220.0 m')
+  await expect(preview(page)).not.toContainText('10 °C')
   await expect(preview(page).getByRole('button', { name: 'Print Briefing Pack' })).toBeDisabled()
   await expect(preview(page).getByRole('button', { name: 'Download PDF' })).toBeDisabled()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Briefing Pack', exact: true }).click()
-  await expect(preview(page)).toContainText('221.0 m')
+  await expect(preview(page).getByRole('region', { name: 'Departure: runway unavailable' })).toContainText('11 °C')
 })
 
 When('the pilot reloads during preparation', async ({ page }) => {
@@ -87,13 +88,13 @@ When('the pilot reloads during preparation', async ({ page }) => {
   await form.getByLabel('Field elevation', { exact: true }).fill('1000')
   await form.getByLabel('Surface type', { exact: true }).selectOption('paved')
   await form.getByLabel('Surface condition', { exact: true }).selectOption('dry')
-  await form.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(form)
   await form.getByLabel('Runway designator', { exact: true }).fill('27')
   const payload = page.getByRole('textbox', { name: 'Synthetic payload', exact: true })
   await payload.fill('120')
   await payload.blur()
   await performance(page).getByLabel('Temperature (°C)', { exact: true }).fill('11')
-  await expect(takeoff(page).locator('dd').first()).toHaveText('241.0 m')
+  await expect.poll(() => briefingRawValues(page, 'Takeoff')).toContain('241.0 m')
   // No settling wait: the autosave debounce is still pending when the page is left.
   await page.reload()
 })
@@ -104,7 +105,7 @@ Then('the saved runway and the latest preparation entries return', async ({ page
   await expect(runway(page).getByLabel('Runway designator', { exact: true })).toHaveValue('18')
   await expect(performance(page).getByLabel('Temperature (°C)', { exact: true })).toHaveValue('11')
   await expect(page.getByRole('textbox', { name: 'Synthetic payload', exact: true })).toHaveValue('120')
-  await expect(takeoff(page).locator('dd').first()).toHaveText('241.0 m')
+  await expect.poll(() => briefingRawValues(page, 'Takeoff')).toContain('241.0 m')
   await expect(preview(page)).toHaveCount(0)
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })

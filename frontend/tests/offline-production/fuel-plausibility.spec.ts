@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 // Synthetic fixture only; no operational aircraft data or source edits.
 for (const lookup of [true, false]) {

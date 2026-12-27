@@ -22,13 +22,15 @@
 
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref, watch } from 'vue'
-import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
+import { stationPayload, useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import {
   CURRENT_SESSION_PAYLOAD_VERSION,
   type SessionPayload,
 } from '@/core/domain/session.schema'
 import { migrateSessionPayload } from '@/core/logic/session-migrations'
 import { useNotificationsStore } from '@/stores/notifications.store'
+import { keyed } from '@/shared/i18n/notification-text'
+import type { MessageKey, MessageParams } from '@/shared/i18n/catalogue'
 import { INTEGRITY_FIELD, inspect, seal } from '@/shared/storage/at-rest-integrity'
 
 
@@ -54,6 +56,8 @@ export interface SessionDropNotification {
   readonly code: 'INFO-SYS-001'
   readonly reason: SessionDropReason
   readonly message: string
+  readonly messageKey: MessageKey
+  readonly params?: MessageParams
   readonly storedVersion: number
 }
 
@@ -61,14 +65,13 @@ function buildDropNotification(
   reason: SessionDropReason,
   storedVersion: number,
 ): SessionDropNotification {
-  const message =
+  const text =
     reason === 'unsupported-future-version'
-      ? `Saved preflight data was created by a newer app build (v${storedVersion}). ` +
-        `Update the app to restore it; this build (v${CURRENT_SESSION_PAYLOAD_VERSION}) cannot read it safely.`
+      ? keyed('notif.session.futureVersion', { stored: storedVersion, current: CURRENT_SESSION_PAYLOAD_VERSION })
       : reason === 'tampered'
-        ? `Saved preflight data did not match its integrity seal and was not restored — it was changed outside the app. A fresh session was started.`
-        : `Saved preflight data could not be restored — the stored payload was corrupt. A fresh session was started.`
-  return { severity: 'INFO', code: 'INFO-SYS-001', reason, message, storedVersion }
+        ? keyed('notif.session.tampered')
+        : keyed('notif.session.corrupt')
+  return { severity: 'INFO', code: 'INFO-SYS-001', reason, ...text, storedVersion }
 }
 
 function sameContent(stored: string, next: SessionPayload): boolean {
@@ -95,7 +98,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
     const shared = useNotificationsStore()
     if (!n) return shared.clear('session')
     shared.replace('session', [
-      { id: n.code, severity: 'INFO', message: n.message, context: n.reason, persistent: false, dismissible: true },
+      { id: n.code, severity: 'INFO', message: n.message, messageKey: n.messageKey, ...(n.params ? { params: n.params } : {}), context: n.reason, persistent: false, dismissible: true },
     ])
   }
 
@@ -114,13 +117,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
       version: CURRENT_SESSION_PAYLOAD_VERSION,
       aircraftId: mbStore.aircraft.id,
       activeCategory: mbStore.activeCategory,
-      stations: mbStore.stations.map((s) => ({
-        index: s.index,
-        weight: s.weight,
-        touched: s.touched,
-        verified: s.verified,
-        ...(s.imported ? { imported: true } : {}),
-      })),
+      stations: mbStore.stations.map(stationPayload),
       savedAt: new Date().toISOString(),
     }
   }
@@ -416,7 +413,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
     // Re-profile if the station count grows (>20) or fields are added to the payload.
     watch(
       () => ({
-        stations: mbStore.stations.map((s) => ({ index: s.index, weight: s.weight, touched: s.touched, verified: s.verified, imported: s.imported })),
+        stations: mbStore.stations.map((s) => ({ index: s.index, weight: s.weight, touched: s.touched, verified: s.verified, imported: s.imported, estimated: s.estimated })),
         activeCategory: mbStore.activeCategory,
       }),
       () => {
@@ -433,6 +430,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
     takeStashed,
     clearStash,
     cancelPendingSave,
+    flushPendingSave,
     clearSession,
     restoreSession,
     consumeDropNotification,

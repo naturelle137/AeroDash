@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import * as densityAltitude from '@/core/logic/density-altitude'
+import * as climbClearance from '@/core/logic/performance.climb-clearance'
 import * as estimation from '@/core/logic/performance.estimation'
 import * as extrapolation from '@/core/logic/performance.extrapolation'
 import * as fsm from '@/core/logic/performance.fsm-estimates'
@@ -88,6 +89,8 @@ const PERFORMANCE_CONSTANTS: [string, unknown][] = [
   ['density-altitude-isa-lapse', densityAltitude.ISA_LAPSE_C_PER_1000FT],
   ['density-altitude-ft-per-c', densityAltitude.DA_FT_PER_C],
   ['density-altitude-high-threshold', densityAltitude.HIGH_DENSITY_ALTITUDE_FT],
+  ['climb-isa-density-lapse', climbClearance.ISA_DENSITY_LAPSE_PER_FT],
+  ['climb-isa-density-exponent', climbClearance.ISA_DENSITY_EXPONENT],
   ['estimation-takeoff-distance-per-roll', estimation.TAKEOFF_DISTANCE_PER_ROLL],
   ['estimation-landing-distance-per-roll', estimation.LANDING_DISTANCE_PER_ROLL],
 ]

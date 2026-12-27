@@ -9,6 +9,7 @@ import { OCCUPANT_PRESET_MASSES_KG, OCCUPANT_PRESET_MASSES_LB } from '@/modules/
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
+import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import type {
   AircraftContext,
   MathCoreResult,
@@ -33,6 +34,7 @@ vi.mock('@/modules/aircraft/services/fleet.repository', () => ({
 }))
 
 import { calculateMassBalance } from '@/core/adapters/mass-balance.adapter'
+import HandoverExchange from '@/modules/export/HandoverExchange.vue'
 
 const mockedCalculate = vi.mocked(calculateMassBalance)
 
@@ -190,6 +192,9 @@ function mountView() {
 
 describe('MassBalanceView integration', () => {
   beforeEach(() => {
+    // A session saved by an earlier test would restore asynchronously over this test's selection.
+    localStorage.clear()
+    sessionStorage.clear()
     setActivePinia(createPinia())
     vi.clearAllMocks()
     mockedCalculate.mockReturnValue(buildSuccessResult())
@@ -247,79 +252,115 @@ describe('MassBalanceView integration', () => {
     expect(wrapper.find('input[type="number"]').exists()).toBe(false)
   })
 
-  it('shows the notification summary as advisory, and with unavailable assessments', () => {
+  it('replaces the notification summary with the decision view and shows no overall status', async () => {
+    const store = useMassBalanceStore()
+    store.loadProfile(mockProfile)
     const wrapper = mountView()
-    const summary = wrapper.get('section[aria-labelledby="active-notifications-heading"]')
-    expect(summary.text()).toContain('Advisory only. This summary is not flight approval or a flight-suitability verdict.')
-    expect(summary.text()).toContain('Unavailable assessments:')
-  })
-
-  it('shows no overall status and never a Go verdict without active warnings, keeping unavailable assessments', () => {
-    const wrapper = mountView()
-    const summary = wrapper.get('section[aria-labelledby="active-notifications-heading"]')
-    expect(summary.find('[data-testid="overall-status"]').exists()).toBe(false)
-    expect(summary.text()).not.toMatch(/(?<!No-)\bGo\b/)
-    expect(summary.text()).toContain('Unavailable assessments:')
+    await wrapper.vm.$nextTick()
+    const view = wrapper.get('[data-testid="decision-view"]')
+    expect(view.findAll('[data-testid^="decision-block-"]').filter((el) => /^decision-block-(load|fuel|runway)$/.test(el.attributes('data-testid')!)).map((el) => el.attributes('data-testid'))).toEqual(['decision-block-load', 'decision-block-fuel', 'decision-block-runway'])
+    expect(wrapper.text()).not.toContain('Overall status')
+    expect(wrapper.text()).not.toContain('Active preparation notifications')
+    expect(wrapper.find('[data-testid="overall-status"]').exists()).toBe(false)
+    expect(view.text()).not.toMatch(/\bGo\b|No-Go|Caution/)
+    expect(view.text()).toContain('Unverified data')
     wrapper.unmount()
   })
 
-  it('shows the highest active severity as overall status and follows resolution', async () => {
+  it('ends the main flow with the Summary section holding the decision view, above More tools', async () => {
+    const store = useMassBalanceStore()
+    store.loadProfile(mockProfile)
+    const wrapper = mountView()
+    await wrapper.vm.$nextTick()
+    const html = wrapper.html()
+    expect(html.indexOf('data-testid="decision-view"')).toBeGreaterThan(html.indexOf('id="prep-card-performance"'))
+    expect(wrapper.get('#prep-card-summary').find('[data-testid="decision-view"]').exists()).toBe(true)
+    expect(html.indexOf('data-testid="decision-view"')).toBeLessThan(html.indexOf('More tools'))
+    wrapper.unmount()
+  })
+
+  it('ends Load, Fuel and Takeoff & landing with the Summary blocks, value for value', async () => {
+    mockedCalculate.mockReturnValue(buildSuccessResult({ takeoffCenterOfGravityPoint: { arm: 1.91, mass: 700, moment: 1337 } }))
+    const store = useMassBalanceStore()
+    store.loadProfile(mockProfile)
+    const wrapper = mountView()
+    await wrapper.vm.$nextTick()
+
+    const block = (prefix: 'answer' | 'decision', id: string) => {
+      const root = prefix === 'answer' ? wrapper.get(`[data-testid="answer-${id}"]`) : wrapper.get(`[data-testid="decision-view"] [data-testid="decision-block-${id}"]`)
+      return {
+        // Takeoff & landing leaves the lines that restate its inputs to the Briefing appendix: the runway answer is compared by its rows.
+        texts: root.findAll(id === 'runway' ? 'h3, li[data-state]' : 'h3, p, li').map((el) => el.text()),
+        states: root.findAll('li[data-state]').map((el) => el.attributes('data-state')),
+      }
+    }
+    const expectEqual = () => {
+      for (const id of ['load', 'fuel', 'runway']) expect(block('answer', id)).toEqual(block('decision', id))
+    }
+    const card = (anchor: string, id: string) => wrapper.get(anchor).find(`[data-testid="answer-${id}"]`).exists()
+    // An untouched step would only list what is missing.
+    expect(card('#prep-card-fuel', 'fuel')).toBe(false)
+    expect(card('#prep-card-performance', 'runway')).toBe(false)
+
+    store.updateStationWeight(0, 90)
+    const runway = useManualRunwayStore()
+    Object.assign(runway.draft, { icao: 'TEST', designator: '27', heading: '270', headingReference: 'true', variation: '0', variationDirection: 'E', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
+    expect(runway.save()).toBe(true)
+    await wrapper.get('#fe-method').setValue('duration')
+    await wrapper.get('#fe-consumption').setValue('30')
+    await flushPromises()
+    // Entered but not yet computable: the line names the next input.
+    expect(card('#prep-card-fuel', 'fuel')).toBe(true)
+    expect(block('answer', 'fuel').states).toEqual(['missing'])
+    expect(card('#prep-card-mb', 'load')).toBe(true)
+    expect(card('#prep-card-performance', 'runway')).toBe(true)
+    expectEqual()
+
+    await wrapper.get('#fe-trip').setValue('60')
+    await wrapper.get('#fe-reserve').setValue('45')
+    await flushPromises()
+    expect(block('answer', 'fuel').states).not.toContain('missing')
+    expect(block('answer', 'load').states).toContain('failing')
+    expectEqual()
+    wrapper.unmount()
+  })
+
+  it('shows no answer line without an aircraft', () => {
+    const wrapper = mountView()
+    expect(wrapper.find('[data-testid^="answer-"]').exists()).toBe(false)
+  })
+
+  it('keeps trainer and rare tools in one closed More tools area after the main sections', async () => {
+    const store = useMassBalanceStore()
+    store.loadProfile(mockProfile)
+    const wrapper = mountView()
+    await wrapper.vm.$nextTick()
+    const area = wrapper.get('[data-testid="more-tools"]')
+    expect((area.element as HTMLDetailsElement).open).toBe(false)
+    expect(area.find('[data-testid="flight-prep-export"]').exists()).toBe(true)
+    expect(area.find('[data-testid="handover-exchange"]').exists()).toBe(true)
+    expect(area.find('section[aria-label="Time-specific forecast"]').exists()).toBe(true)
+    for (const id of ['prep-card-weather', 'prep-card-performance']) expect(wrapper.get(`#${id}`).find('section[aria-label="Time-specific forecast"]').exists()).toBe(false)
+    const html = wrapper.html()
+    expect(html.indexOf('id="prep-card-performance"')).toBeLessThan(html.indexOf('data-testid="more-tools"'))
+    wrapper.unmount()
+  })
+
+  it('shows no overall status when notifications are active and gives the pack no status', async () => {
     const wrapper = mountView()
     const shared = useNotificationsStore()
-    const summary = wrapper.get('section[aria-labelledby="active-notifications-heading"]')
-    const status = () => summary.find('[data-testid="overall-status"]')
     const note = (id: string, severity: 'WARNING' | 'CRITICAL') => ({ id, severity, message: 'Synthetic', persistent: false, dismissible: true })
-
-    shared.replace('performance', [note('WARN-PF-001', 'WARNING')])
-    await wrapper.vm.$nextTick()
-    expect(status().text()).toBe('Overall status: Caution — highest active severity WARNING.')
-    expect(summary.text()).toContain('Unavailable assessments:')
-
+    shared.replace('performance', [note('WARN-PF-002', 'WARNING')])
     shared.replace('wind', [note('CRIT-WX-001', 'CRITICAL')])
     await wrapper.vm.$nextTick()
-    expect(status().text()).toBe('Overall status: No-Go — highest active severity CRITICAL.')
-    expect(summary.text()).toContain('CRIT-WX-001')
-    expect(summary.text()).toContain('Unavailable assessments:')
-    expect(summary.text()).toContain('not flight approval')
-    // The Briefing Pack receives the same status and assessments the page shows.
-    const advisory = () => wrapper.findComponent(MbPrintPreview).props('source').advisory!
-    expect(advisory().status).toEqual({ verdict: 'No-Go', severity: 'CRITICAL' })
-    expect(summary.text()).toContain(`Unavailable assessments: ${advisory().unavailable.join(', ')}.`)
-
-    shared.clear('wind')
-    await wrapper.vm.$nextTick()
-    expect(status().text()).toContain('Caution')
-
-    shared.clear('performance')
-    await wrapper.vm.$nextTick()
-    expect(status().exists()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it('explains the summary in German for a German browser', () => {
-    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
-    const wrapper = mountView()
-    const help = wrapper.get('section[aria-labelledby="active-notifications-heading"] details')
-    expect(help.get('summary').attributes('aria-label')).toBe('Hinweisübersicht help')
-    for (const term of ['keine Flugfreigabe', 'No-Go', 'Caution', 'ein günstiges Urteil wird nie angezeigt', 'Nicht verfügbare Bewertungen']) expect(help.text()).toContain(term)
-    vi.restoreAllMocks()
-    wrapper.unmount()
-  })
-
-  it('lists a Performance out-of-range warning while the entry is out of range (REQ-UI-058)', async () => {
-    const wrapper = mountView()
-    const summary = wrapper.get('section[aria-labelledby="active-notifications-heading"]')
-    await wrapper.get('#performance-temperature').setValue('55')
-    expect(summary.text()).toContain('WARNING · WARN-UI-001 — Temperature 55 °C is outside the standard')
-    expect(summary.text()).toContain('Overall status: Caution')
-    await wrapper.get('#performance-temperature').setValue('15')
-    expect(summary.text()).not.toContain('WARN-UI-001')
+    expect(wrapper.text()).not.toContain('Overall status')
+    expect(wrapper.findComponent(MbPrintPreview).props('source')).not.toHaveProperty('advisory')
     wrapper.unmount()
   })
 
   describe('wind limit availability', () => {
     const hardLimit = { component: 'MaxTotalWind' as const, value: 15, classification: 'Limit' as const }
-    const summaryOf = (w: ReturnType<typeof mountView>) => w.get('section[aria-labelledby="active-notifications-heading"]')
+    const summaryOf = (w: ReturnType<typeof mountView>) => w.get('#prep-card-performance')
     const unavailable = /Unavailable assessments: [^.]*Wind limits/
     function limitedView() {
       seedFleet([
@@ -329,13 +370,19 @@ describe('MassBalanceView integration', () => {
       return mountView()
     }
     async function select(w: ReturnType<typeof mountView>, id: string) {
+      // The fleet loads asynchronously; choose the option only once it exists and wait until it is applied.
+      await vi.waitFor(() => expect(w.find(`select#aircraft-select option[value="${id}"]`).exists()).toBe(true))
       await w.get('select#aircraft-select').setValue(id)
       const confirm = w.findAll('button').find(b => b.text() === 'Switch aircraft')
       if (confirm) await confirm.trigger('click')
       await flushPromises()
+      await vi.waitFor(() => expect(useMassBalanceStore().aircraft?.id).toBe(id))
+      await w.vm.$nextTick()
     }
     async function enter(w: ReturnType<typeof mountView>, values: Record<string, string>) {
       for (const [id, value] of Object.entries(values)) await w.get(`#wind-${id}`).setValue(value)
+      await flushPromises()
+      await w.vm.$nextTick()
     }
 
     it('lists wind limits without any wind entry, also after an aircraft change', async () => {
@@ -362,17 +409,22 @@ describe('MassBalanceView integration', () => {
       wrapper.unmount()
     })
 
-    it('drops the listing for a complete wind, shows No-Go on exceedance and lists a rejected gust', async () => {
+    it('drops the listing for a complete wind, lists CRIT-WX-001 on exceedance and a rejected gust', async () => {
       const wrapper = limitedView()
       await select(wrapper, mockProfile.id)
+      const runway = useManualRunwayStore()
+      Object.assign(runway.draft, { icao: 'TEST', designator: '27', heading: '270', headingReference: 'true', variation: '0', variationDirection: 'E', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
+      expect(runway.save()).toBe(true)
       await enter(wrapper, { 'runway-heading': '270', direction: '270', speed: '10' })
       expect(summaryOf(wrapper).text()).not.toMatch(unavailable)
       await enter(wrapper, { speed: '40' })
+      // The assessment settles asynchronously; wait for the observable state instead of one tick (flaky under CI load).
+      await vi.waitFor(() => expect(summaryOf(wrapper).text()).toContain('CRIT-WX-001'))
       expect(summaryOf(wrapper).text()).not.toMatch(unavailable)
-      expect(summaryOf(wrapper).text()).toContain('Overall status: No-Go')
+      expect(wrapper.text()).not.toContain('Overall status')
       expect(summaryOf(wrapper).text()).toContain('CRIT-WX-001')
       await enter(wrapper, { gust: 'x' })
-      expect(summaryOf(wrapper).text()).toMatch(unavailable)
+      await vi.waitFor(() => expect(summaryOf(wrapper).text()).toMatch(unavailable))
       wrapper.unmount()
     })
 
@@ -454,7 +506,7 @@ describe('MassBalanceView integration', () => {
       return { store, wrapper }
     }
 
-    it('dismisses only the WARNING banner, keeping state and notification list', async () => {
+    it('dismisses only the WARNING banner, keeping state and stored notifications', async () => {
       const { store, wrapper } = await warningView()
       const before = store.notifications.map(n => `${n.id}${n.message}`)
       expect(banner(wrapper).text()).toContain('WARNING')
@@ -462,14 +514,14 @@ describe('MassBalanceView integration', () => {
       expect(banner(wrapper).exists()).toBe(false)
       expect(store.uiState).toBe('WARNING')
       expect(store.notifications.map(n => `${n.id}${n.message}`)).toEqual(before)
-      expect(wrapper.find('#active-notifications-heading').exists()).toBe(true)
-      expect(wrapper.text()).toContain('Station 0 limit exceeded')
     })
 
     it('shows a changed WARNING again', async () => {
       const { store, wrapper } = await warningView()
       await wrapper.find('.state-banner__dismiss').trigger('click')
-      store.notifications = [{ ...store.notifications[0]!, message: 'Different warning text' }]
+      // A notification without a catalogue key renders its own text.
+      const { messageKey: _key, params: _params, ...source } = store.notifications[0]!
+      store.notifications = [{ ...source, message: 'Different warning text' }]
       await wrapper.vm.$nextTick()
       expect(banner(wrapper).exists()).toBe(true)
       expect(banner(wrapper).text()).toContain('Different warning text')
@@ -692,7 +744,7 @@ describe('MassBalanceView — demo isolation', () => {
     const offered = () => ({
       briefingPack: wrapper.findAll('button').some((b) => b.text() === 'Briefing Pack'),
       preview: document.querySelector('.mb-print-root') !== null,
-      exportSection: wrapper.findAll('summary').some((s) => s.text() === 'Export and hand over'),
+      exportSection: wrapper.findComponent(HandoverExchange).exists(),
       jsonExport: wrapper.find('[data-testid="flight-prep-export"]').exists(),
     })
     const all = (value: boolean) => ({ briefingPack: value, preview: value, exportSection: value, jsonExport: value })

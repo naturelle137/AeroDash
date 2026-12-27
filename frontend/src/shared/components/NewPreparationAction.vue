@@ -1,20 +1,20 @@
 <template>
   <button type="button" class="new-preparation" data-testid="new-preparation" @click="confirming = true">
-    New preparation
+    {{ t('ui.newPrep.button') }}
   </button>
   <ConfirmDialog
     :open="confirming"
-    title="Start a new preparation?"
-    :message="`Clear loads (back to POH defaults), fuel or energy, weather, performance and wind entries and acknowledgements for ${registration}? Aircraft, saved runway and unit preferences are kept. You can undo for a few seconds; retrieved reports, the forecast lookup and acknowledgements do not come back.`"
-    confirm-label="Clear and start new"
-    cancel-label="Keep entries"
+    :title="t('ui.newPrep.title')"
+    :message="t('ui.newPrep.message', { registration })"
+    :confirm-label="t('ui.newPrep.confirm')"
+    :cancel-label="t('ui.newPrep.cancel')"
     variant="danger"
     @confirm="onConfirm"
     @cancel="confirming = false"
   />
   <UndoToast
     :open="undo !== null"
-    message="New preparation started"
+    :message="t('ui.newPrep.toast')"
     :duration="10000"
     @undo="onUndo"
     @dismiss="dismiss"
@@ -23,6 +23,7 @@
 
 <script setup lang="ts">
 import { ref, shallowRef } from 'vue'
+import { useI18n } from '../i18n/translate'
 import ConfirmDialog from './ConfirmDialog.vue'
 import UndoToast from './UndoToast.vue'
 
@@ -32,6 +33,7 @@ const props = defineProps<{
   clear: () => () => void | Promise<void>
 }>()
 
+const { t } = useI18n()
 const confirming = ref(false)
 const undo = shallowRef<(() => void | Promise<void>) | null>(null)
 

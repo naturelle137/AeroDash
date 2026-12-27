@@ -327,7 +327,7 @@ describe('MassBalanceView — chart envelope and points share SI coordinates', (
     expect(wrapper.find('[data-testid="zero-fuel-limit-difference"]').text()).toBe(
       'Below MZFM by 45.3 kg',
     )
-    expect(wrapper.find('.result-summary__limit').text()).toBe('/ MTOM 1088.6 kg')
+    expect(wrapper.find('[data-testid="answer-row-load-tom"] .decision-row__limit').text()).toBe('MTOM 1,088.6 kg')
   })
 
   it('draws an over-MTOM takeoff point above the polygon, with the critical state kept', async () => {
@@ -338,8 +338,8 @@ describe('MassBalanceView — chart envelope and points share SI coordinates', (
 
     expect(store.lastResult!.takeoffCenterOfGravityPoint.mass).toBeCloseTo(1133.980925, 6)
     expect(store.uiState).toBe('ERROR_CRITICAL')
-    expect(wrapper.find('[data-testid="takeoff-limit-difference"]').text()).toBe(
-      'Above MTOM by 45.4 kg',
+    expect(wrapper.find('[data-testid="answer-row-load-tom"] .decision-row__difference').text()).toBe(
+      '✕ exceeds by 45.4 kg',
     )
     // TOM label sits 10 or 24 px above its marker; either way the marker is
     // above the polygon's top edge (smaller SVG y).
@@ -422,7 +422,7 @@ describe('MassBalanceView — chart envelope and points share SI coordinates', (
     await wrapper.vm.$nextTick()
 
     expectEnvelope(wrapper, siProfile.certificationCategories[0]!.envelope)
-    expect(wrapper.find('.result-summary__limit').text()).toBe('/ MTOM 630.0 kg')
+    expect(wrapper.find('[data-testid="answer-row-load-tom"] .decision-row__limit').text()).toBe('MTOM 630.0 kg')
   })
 
   it('replaces a lb-in moment envelope when switching to a kg-in moment profile', async () => {

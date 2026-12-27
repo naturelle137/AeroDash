@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateFuelEndurance } from './fuel-endurance'
+import { calculateFuelEndurance, calculateFuelNeed } from './fuel-endurance'
 
 // Synthetic arithmetic only; these are not aircraft or POH values.
 const input = { usableFuelKg: 40, consumptionKgPerHour: 10, tripMinutes: 120, reserveMinutes: 30 }
@@ -69,5 +69,17 @@ describe('fuel endurance arithmetic', () => {
       ok: false,
       reason: 'NUMERIC_OVERFLOW',
     })
+  })
+})
+
+describe('calculateFuelNeed (REQ-FE-059)', () => {
+  it('adds trip, reserve and an entered extra; a zero reserve is a value', () => {
+    expect(calculateFuelNeed({ tripFuelKg: 29, reserveFuelKg: 9, extraFuelKg: 4 })).toBe(42)
+    expect(calculateFuelNeed({ tripFuelKg: 29, reserveFuelKg: 0, extraFuelKg: null })).toBe(29)
+  })
+  it.each([
+    { reserveFuelKg: undefined }, { reserveFuelKg: -1 }, { extraFuelKg: Number.NaN }, { tripFuelKg: Number.MAX_VALUE, reserveFuelKg: Number.MAX_VALUE },
+  ])('states no requirement for %s', (patch) => {
+    expect(calculateFuelNeed({ tripFuelKg: 29, reserveFuelKg: 9, extraFuelKg: null, ...patch })).toBeNull()
   })
 })

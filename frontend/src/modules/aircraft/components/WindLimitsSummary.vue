@@ -1,9 +1,9 @@
 <template>
-  <section class="wind-limits-summary" aria-label="Aircraft wind limits">
+  <section class="wind-limits-summary" :aria-label="t('fpx.wind.aria')">
     <div class="wind-limits-summary__header">
       <h3 class="wind-limits-summary__title">
-        Wind limits
-        <span class="wind-limits-summary__tag">manual check</span>
+        {{ t('fpx.wind.title') }}
+        <span class="wind-limits-summary__tag">{{ t('fpx.wind.tag') }}</span>
       </h3>
       <InfoPopover term="windLimitsSummary" />
     </div>
@@ -16,32 +16,35 @@
         :class="`wind-limits-summary__item--${wl.classification.toLowerCase()}`"
       >
         <span class="wind-limits-summary__component">{{ componentLabel(wl.component) }}</span>
-        <span class="wind-limits-summary__value">{{ wl.value }} {{ windLimitUnit(wl) }}<span v-if="preferred !== windLimitUnit(wl)" class="wind-limits-summary__converted"> ({{ converted(wl) }} {{ preferred }})</span></span>
+        <span class="wind-limits-summary__value">{{ n(wl.value) }} {{ windLimitUnit(wl) }}<span v-if="preferred !== windLimitUnit(wl)" class="wind-limits-summary__converted"> ({{ converted(wl) }} {{ preferred }})</span></span>
         <span class="wind-limits-summary__classification">{{ classificationLabel(wl.classification) }}</span>
       </li>
     </ul>
 
     <p v-else class="wind-limits-summary__empty">
-      No wind limits stored. Add demonstrated crosswind in aircraft editor.
+      {{ t('fpx.wind.empty') }}
     </p>
 
     <p class="wind-limits-summary__note">
-      Check by hand against reported wind; gusts not assessed.
+      {{ t('fpx.wind.note') }}
     </p>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from '@/shared/i18n/translate'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { windLimitToDisplay } from '@/core/logic/unit-preferences'
 import { windLimitKnots, windLimitUnit } from '@/core/logic/wind-limits'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 
+const { t, n } = useI18n()
 const units = useLoadedUnitPreferences()
 const preferred = computed(() => units.preferences.windSpeed)
-const converted = (limit: AircraftProfileWindLimit) => windLimitToDisplay(windLimitKnots(limit), preferred.value).toFixed(1)
+const converted = (limit: AircraftProfileWindLimit) => n(windLimitToDisplay(windLimitKnots(limit), preferred.value), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 
 type Component = AircraftProfileWindLimit['component']
@@ -51,11 +54,11 @@ const props = defineProps<{
   windLimits?: AircraftProfileWindLimit[]
 }>()
 
-const COMPONENT_LABELS: Record<Component, string> = {
-  MaxCrosswind: 'Crosswind',
-  MaxTailwind: 'Tailwind',
-  MaxTotalWind: 'Total wind',
-  MaxGust: 'Gust',
+const COMPONENT_LABELS: Record<Component, MessageKey> = {
+  MaxCrosswind: 'fpx.wind.crosswind',
+  MaxTailwind: 'fpx.wind.tailwind',
+  MaxTotalWind: 'fpx.wind.totalWind',
+  MaxGust: 'fpx.wind.gust',
 }
 
 // Crosswind is the value pilots check most often, so pin it first; the rest
@@ -74,11 +77,11 @@ const sortedLimits = computed<AircraftProfileWindLimit[]>(() =>
 )
 
 function componentLabel(component: Component): string {
-  return COMPONENT_LABELS[component]
+  return t(COMPONENT_LABELS[component])
 }
 
 function classificationLabel(classification: Classification): string {
-  return classification === 'Limit' ? 'Limit (hard)' : 'Demonstrated (advisory)'
+  return t(classification === 'Limit' ? 'fpx.wind.limit' : 'fpx.wind.demonstrated')
 }
 </script>
 

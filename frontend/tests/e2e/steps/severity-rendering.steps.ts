@@ -26,10 +26,6 @@ Then('the Mass & Balance banner offers no dismiss control', async ({ page }) => 
   await expect(page.getByTestId('state-banner').getByRole('button')).toHaveCount(0)
 })
 
-Then('the active preparation notifications still list {string}', async ({ page }, message: string) => {
-  await expect(page.getByRole('region', { name: 'Active preparation notifications' })).toContainText(message)
-})
-
 Then('the critical banner is {word}', async ({ page }, rendering: string) => {
   const animation = await page.getByTestId('state-banner').evaluate(el => getComputedStyle(el).animationName)
   // Vue scopes keyframe names with a hash suffix.
@@ -67,14 +63,6 @@ When('the pilot dismisses the {string} warning', async ({ page }, subject: strin
 
 Then('the warning {string} is not displayed', async ({ page }, subject: string) => {
   await expect(dismissControl(page, subject)).toHaveCount(0)
-})
-
-Then('the unverified obstacle warning stays at the obstacle entry without a dismiss control', async ({ page, $testInfo }) => {
-  const indicator = page.getByRole('group', { name: 'Obstacle constraint (optional, unverified)' }).locator('[data-notification="WARN-PF-001"]')
-  await expect(indicator).toContainText('WARNING · WARN-PF-001')
-  await expect(indicator.getByRole('button')).toHaveCount(0)
-  await expect(page.locator('#performance-obstacle-height')).toHaveAccessibleDescription(/Unverified obstacle data in use/)
-  await capture(page, $testInfo, indicator, 'WARN-PF-001')
 })
 
 async function capture(page: Page, testInfo: TestInfo, target: Locator, code: string) {

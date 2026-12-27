@@ -1,3 +1,4 @@
+import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { mount, RouterLinkStub } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -21,15 +22,16 @@ it('shows "unknown" when the release date is unavailable', () => {
   expect(mount(AboutView, { global: { stubs: { RouterLink: RouterLinkStub } } }).text()).toContain('unknown')
 })
 
-it('links both user guides and their notification references', () => {
+it('links the guide and notification reference of the chosen language', async () => {
   vi.stubGlobal('__RELEASE_DATE__', null)
   const view = mount(AboutView, { global: { stubs: { RouterLink: RouterLinkStub } } })
-  expect(view.findAllComponents(RouterLinkStub).map((link) => link.props('to'))).toEqual([
-    '/help',
-    '/help#section-11',
-    '/help?lang=de',
-    '/help?lang=de#section-11',
-  ])
+  const links = () => view.findAllComponents(RouterLinkStub).map((link) => link.props('to'))
+  useDisclaimerLanguage().setLanguage('en')
+  await nextTick()
+  expect(links()).toEqual(['/help', '/help#section-11'])
+  useDisclaimerLanguage().setLanguage('de')
+  await nextTick()
+  expect(links()).toEqual(['/help?lang=de', '/help?lang=de#section-11'])
 })
 
 it('shows the disclaimer in English and switches to German', async () => {

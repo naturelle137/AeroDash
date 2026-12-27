@@ -11,6 +11,26 @@ import { usePerformanceStep, type PerformanceStepContext } from './performance-s
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 afterEach(() => { vi.restoreAllMocks() })
 
+it('uses saved runway and Weather wind for both corrections and marks an override', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    Object.assign(runway.draft, { icao: 'TEST', designator: '21', heading: '210', headingReference: 'true', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
+    expect(runway.save()).toBe(true)
+    const wind = reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'true' as const, windReference: 'true' as const })
+    Object.assign(useWeatherInputsStore().wind, { windDirection: '240', windSpeed: '12', gustSpeed: '20' })
+    useWeatherInputsStore().windReference = 'true'
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 900, origin: 'M&B' } }), undefined, () => wind)
+    expect(step.derivedWind.value).toMatchObject({ status: 'valid', headwind: 10.3, crosswind: 10 })
+    for (const phase of ['takeoff', 'landing'] as const) expect(step.windDescription(phase)).toContain('10.3 kt')
+    step.corrections.takeoff.headwind = '-5'
+    expect(step.windDescription('takeoff')).toContain('-5 kt (pilot-entered override)')
+    expect(step.presentation.value.inputs.find(row => row.label === 'Takeoff headwind component')?.value).toContain('-5 kt (pilot-entered override); derived crosswind 10 kt')
+    expect(step.windDescription('landing')).toContain('10.3 kt')
+  })
+  scope.stop()
+})
+
 it('includes unknown dates for an unsaved identified runway in the briefing presentation', () => {
   const scope = effectScope()
   scope.run(() => {
@@ -374,7 +394,7 @@ it('blocks upper excursions when the source prohibits extrapolation', () => {
   scope.stop()
 })
 
-it('records an unverified obstacle, shows its geometric gradient, invalidates on edit and drops it when cleared (REQ-PF-008, REQ-PF-009)', () => {
+it('records an unverified obstacle, invalidates on edit and drops it when cleared, without a gradient or warning', () => {
   const scope = effectScope()
   scope.run(() => {
     const context = reactive<PerformanceStepContext>({
@@ -387,11 +407,11 @@ it('records an unverified obstacle, shows its geometric gradient, invalidates on
     expect(ids()).not.toContain('WARN-PF-001')
     const keyBefore = step.presentation.value.inputKey
     step.obstacle.height = '50'; step.obstacle.distance = '600'; step.obstacle.distanceUnit = 'ft'
-    expect(ids()).toContain('WARN-PF-001')
+    expect(ids()).not.toContain('WARN-PF-001')
     expect(step.presentation.value.inputKey).not.toBe(keyBefore)
     expect(step.presentation.value.inputs).toContainEqual({ label: 'Unverified obstacle constraint', value: '50 ft above the runway at 600 ft from the runway' })
-    expect(step.presentation.value.inputs).toContainEqual({ label: 'Required geometric gradient', value: 'Approximately 8.334%' })
-    expect(step.presentation.value.scope.join(' ')).toContain('clearance cannot be determined')
+    expect(step.presentation.value.inputs.map((row) => row.label)).not.toContain('Required geometric gradient')
+    expect(step.presentation.value.scope.join(' ')).toContain('ESTIMATE')
     step.obstacle.distance = '-1'
     expect(ids()).not.toContain('WARN-PF-001')
     step.obstacle.height = ''; step.obstacle.distance = ''
@@ -416,7 +436,7 @@ it('uses current matching METAR fields independently without replacing pilot ent
     weather.currentMetar = { station: 'EDDF', time: '2026-11-21T16:20:00Z', values: { temperature: '12', qnh: '1013.21' } }
     expect(step.temperatureResolved.value.value).toBe('12')
     expect(step.pa.effectiveDraft.value).toMatchObject({ qnh: '1013.21', qnhUnit: 'hPa' })
-    expect(step.temperatureProvenance.value).toContain('EDDF via wxdecoder.com, observed 2026-11-21T16:20:00Z (retrieved, unverified)')
+    expect(step.temperatureProvenance.value).toContain('EDDF via wxdecoder.com, observed 2026-11-21 16:20 UTC (retrieved, unverified)')
     expect(step.pa.qnhProvenance.value).toContain('retrieved, unverified')
     expect(step.inputKey.value).not.toBe(emptyKey)
     expect(step.temperature.value).toBe('')
@@ -536,7 +556,7 @@ it('shows the calculation basis and masses in the selected units without changin
   scope.stop()
 })
 
-it('copies the declared slope only on request and withdraws it when the runway changes', () => {
+it('uses the declared slope automatically and withdraws it when the runway changes', () => {
   const scope = effectScope()
   scope.run(() => {
     const runway = useManualRunwayStore(); runway.load()
@@ -547,10 +567,9 @@ it('copies the declared slope only on request and withdraws it when the runway c
     expect(step.corrections.takeoff.slope).toBe('')
     expect(step.corrections.landing.slope).toBe('')
     expect(step.presentation.value.runway).toMatchObject({ rows: expect.arrayContaining([expect.objectContaining({ label: 'ASDA (as declared)', value: '950 m' }), expect.objectContaining({ label: 'Declared slope' })]) })
-    step.applyDeclaredSlope('takeoff')
-    expect(step.corrections.takeoff.slope).toBe('-1.5')
+    expect(step.effectiveSlope('takeoff')).toBe('-1.5')
     expect(step.corrections.landing.slope).toBe('')
-    expect(step.presentation.value.inputs.find((row) => row.label === 'Takeoff runway slope')!.value).toContain('copied from the declared runway slope')
+    expect(step.presentation.value.inputs.find((row) => row.label === 'Takeoff runway slope')!.value).toContain('declared runway slope')
     runway.draft.designator = '36'
     expect(step.corrections.takeoff.slope).toBe('')
     expect(step.declaredSlope.value).toBeNull()
@@ -565,7 +584,6 @@ it('keeps a slope the pilot typed when the runway changes', () => {
     Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry', slope: '1', slopeDirection: 'up' })
     runway.save()
     const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: null, category: null, takeoff: { status: 'unavailable', reason: '' }, landing: { status: 'unavailable', reason: '' } }))
-    step.applyDeclaredSlope('landing')
     step.corrections.landing.slope = '2'
     runway.draft.designator = '36'
     expect(step.corrections.landing.slope).toBe('2')
@@ -590,8 +608,7 @@ it('yields no distances for invalid Fahrenheit, slope or ASDA entries and recove
     }
     step.temperature.value = '59'
     expect(step.presentation.value.status).toBe('assessed')
-    step.applyDeclaredSlope('takeoff')
-    expect(step.corrections.takeoff.slope).toBe('1')
+    expect(step.effectiveSlope('takeoff')).toBe('1')
     for (const bad of [{ slope: '1e999' }, { slope: '-1' }, { slope: '1,200' }, { slope: 'NaN' }, { slopeDirection: '' }, { asda: '1,200' }, { asda: '0' }, { asda: 'NaN' }, { asdaUnit: '' }]) {
       Object.assign(runway.draft, valid, bad)
       expect([bad, runway.save()]).toEqual([bad, false])
@@ -650,6 +667,61 @@ it('asks for the supported ranges only while a lookup is blocked or extrapolated
       expect(step.rangeAttention.value).toBe(true)
     }
     expect(usePerformanceStep(() => context).rangeAttention.value).toBe(false)
+  })
+  scope.stop()
+})
+
+it('lists the saved runway obstacles on every flight from it without per-flight entry, and moves an earlier per-flight entry onto the runway', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    const runway = useManualRunwayStore(); runway.load()
+    const context = reactive<PerformanceStepContext>({
+      ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', revision: '',
+      takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 850, origin: 'M&B' },
+    })
+    const step = usePerformanceStep(() => context)
+    const ids = () => step.presentation.value.notifications.map((n) => n.id)
+    Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', fieldElevation: '100', fieldElevationUnit: 'ft', surfaceType: 'paved', surfaceCondition: 'dry' })
+    runway.addObstacle(); runway.addObstacle()
+    Object.assign(runway.draft.obstacles[0]!, { description: 'Tree line', height: '50', heightUnit: 'ft', heightReference: 'aerodrome', distance: '600', distanceUnit: 'm' })
+    Object.assign(runway.draft.obstacles[1]!, { description: 'Mast', height: '400', heightUnit: 'ft', heightReference: 'amsl', distance: '1200', distanceUnit: 'm' })
+    // Unsaved obstacles are not used, like every other unsaved runway value.
+    expect(step.runwayObstacles.value).toEqual([])
+    expect(runway.save()).toBe(true)
+    expect(step.runwayObstacles.value.map(item => item.description)).toEqual(['Tree line', 'Mast'])
+    const inputs = step.presentation.value.inputs
+    expect(inputs.find(row => row.label === 'Unverified obstacle 1')!.value).toBe('Tree line: 50 ft above aerodrome elevation, 600 m beyond the end of TORA')
+    expect(inputs.find(row => row.label === 'Unverified obstacle 2')!.value).toContain('400 ft AMSL')
+    expect(inputs.some(row => /gradient/i.test(row.label))).toBe(false)
+    expect(inputs.some(row => row.label === 'Unverified obstacle constraint')).toBe(false)
+    expect(ids()).not.toContain('WARN-PF-001')
+    expect(step.presentation.value.scope.join(' ')).toContain('no turn, acceleration, engine failure')
+
+    // A new preparation (empty per-flight state) on the same runway still lists them.
+    step.removeLegacyObstacle()
+    expect(step.runwayObstacles.value).toHaveLength(2)
+
+    // Earlier per-flight entry: one legacy row until saved to the runway.
+    Object.assign(step.obstacle, { height: '30', heightUnit: 'ft', distance: '300', distanceUnit: 'm' })
+    expect(step.legacyObstacle.value).not.toBeNull()
+    expect(step.saveLegacyObstacleToRunway()).toBe(true)
+    expect(step.legacyObstacle.value).toBeNull()
+    expect(step.runwayObstacles.value).toHaveLength(3)
+    expect(runway.current?.record.runway.obstacles?.[2]).toMatchObject({ height: { value: 30, unit: 'ft', reference: 'aerodrome' }, distance: { value: 300, unit: 'm' } })
+  })
+  scope.stop()
+})
+
+it('keeps an earlier per-flight obstacle until the runway can take it', () => {
+  const scope = effectScope()
+  scope.run(() => {
+    useManualRunwayStore().load()
+    const step = usePerformanceStep(() => ({ ready: true, notReadyReason: '', profile: testPohAircraft(), category: 'Normal', revision: '', takeoff: { status: 'ready', massKg: 900, origin: 'M&B' }, landing: { status: 'ready', massKg: 850, origin: 'M&B' } }))
+    Object.assign(step.obstacle, { height: '30', distance: '300' })
+    expect(step.saveLegacyObstacleToRunway()).toBe(false)
+    expect(step.legacyObstacle.value).not.toBeNull()
+    step.removeLegacyObstacle()
+    expect(step.legacyObstacle.value).toBeNull()
   })
   scope.stop()
 })

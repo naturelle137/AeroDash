@@ -20,10 +20,10 @@ Feature: Corrected takeoff and landing distances
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "<registration>" declaring type "<type>" and maximum mass <mass> kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot selects manual configuration "<configuration>"
-    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     Then the corrected takeoff distances are <state>
     When the pilot enters takeoff headwind "-2,0" kt and slope "1,0" %
     Then the corrected takeoff distances are <outcome>
@@ -40,10 +40,10 @@ Feature: Corrected takeoff and landing distances
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "P208" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot selects manual configuration "s4"
-    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot enters takeoff headwind "0" kt and slope "0" %
     Then invalid correction inputs block the result and show validation evidence for <width>
 
@@ -56,9 +56,9 @@ Feature: Corrected takeoff and landing distances
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Grass" "Dry (short grass ≤3 cm)"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
-    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Grass" "Dry (short grass ≤3 cm)"
     And the pilot enters takeoff headwind "0" kt and slope "2" %
     Then the corrected takeoff distances are marked as an estimate from the LBA advisory
     And the corrected distance evidence is captured as "fsm-<width>"
@@ -73,10 +73,10 @@ Feature: Corrected takeoff and landing distances
     And the production app is cached for offline performance
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Standing water"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot goes offline
-    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Standing water"
     And the pilot enters takeoff headwind "0" kt and slope "0" %
     Then the corrected takeoff distances disclose the unapplied standing water correction
     When the pilot saves the standing water depth "1" cm
@@ -95,10 +95,10 @@ Feature: Corrected takeoff and landing distances
     And the production app is cached for offline performance
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Snow"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot goes offline
-    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Snow"
     And the pilot enters takeoff headwind "0" kt and slope "0" %
     Then the corrected takeoff distances disclose the unapplied snow correction
     When the pilot saves the snow type "Powder" and depth "8" cm
@@ -144,10 +144,10 @@ Feature: Corrected takeoff and landing distances
     And the production app is cached for offline performance
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Grass" "Wet"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot goes offline
-    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Grass" "Wet"
     And the pilot enters takeoff headwind "0" kt and slope "0" %
     Then the corrected takeoff distances disclose the unapplied wet grass correction
     When the pilot saves the damp grass confirmation
@@ -167,9 +167,9 @@ Feature: Corrected takeoff and landing distances
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
-    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot enters takeoff headwind "-2" kt and slope "1" %
     And the pilot enters landing headwind "-2" kt and slope "-1" %
     Then the partial takeoff and unavailable landing disclose missing corrections
@@ -184,10 +184,10 @@ Feature: Corrected takeoff and landing distances
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "2000" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot selects manual configuration "s9"
-    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "2000" "m", elevation "300" "ft" and surface "Paved" "Dry"
     Then changing each phase's conditions updates its final distance
     And the corrected distance evidence is captured as "live-<width>"
 
@@ -200,10 +200,10 @@ Feature: Corrected takeoff and landing distances
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "900" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot selects manual configuration "s9"
-    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "900" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot enters landing headwind "-2" kt and slope "-1" %
     Then the landing correction shows its source and final ground roll "694 m"
     And the landing correction evidence is captured as "<width>"
@@ -217,16 +217,16 @@ Feature: Corrected takeoff and landing distances
     Given the raw POH workflow viewport is 1440 by 1000
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "<tora>" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot selects manual configuration "s9"
-    And the pilot saves runway "TEST" "27" with TORA "<tora>" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot enters takeoff headwind "0" kt and slope "0" %
     Then the takeoff runway comparison is "<verdict>"
 
     Examples:
       | tora | verdict             |
-      | 2000 | Fits declared runway |
+      | 2000 | Required vs declared distance |
       | 100  | Insufficient runway  |
 
   @REQ-UI-031
@@ -253,11 +253,11 @@ Feature: Corrected takeoff and landing distances
     Given the raw POH workflow viewport is 1440 by 1000
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "2000" "ft", LDA "550" "ft", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot selects manual configuration "s9"
     And the pilot selects runway distance unit "ft"
-    And the pilot saves runway "TEST" "27" with TORA "2000" "ft", LDA "550" "ft", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot enters takeoff headwind "0" kt and slope "0" %
     Then the takeoff runway comparison shows feet
 
@@ -265,10 +265,10 @@ Feature: Corrected takeoff and landing distances
     Given the raw POH workflow viewport is 1440 by 1000
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot selects manual configuration "s9"
-    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot enters takeoff headwind "0" kt and slope "0" %
     And the pilot selects the takeoff safety factor "<preset>"
     Then the takeoff safety factor warning is "<warning>"
@@ -339,13 +339,13 @@ Feature: Corrected takeoff and landing distances
     And the production app is cached for offline performance
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot selects manual configuration "s9"
     And the pilot goes offline
-    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot enters takeoff headwind "0" kt and slope "0" %
-    Then the takeoff runway comparison is "Fits declared runway"
+    Then the takeoff runway comparison is "Required vs declared distance"
     And the takeoff safety factor warning is "shown"
     When the pilot saves runway "TEST" "27" with TORA "100" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     Then the takeoff runway comparison is "Insufficient runway"
@@ -365,10 +365,10 @@ Feature: Corrected takeoff and landing distances
     And the production app is cached for offline performance
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "2000" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot goes offline
-    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "2000" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot enters takeoff headwind "-2" kt and slope "1" %
     And the pilot enters landing headwind "-2" kt and slope "-1" %
     Then pilot-entered wind multipliers change both distances and clear with changed conditions
@@ -386,9 +386,9 @@ Feature: Corrected takeoff and landing distances
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "2000" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
-    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "2000" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot enters takeoff headwind "-2" kt and slope "1" %
     And the pilot enters landing headwind "-2" kt and slope "-1" %
     Then an additive wind correction of "1,200" metres is refused with both readings for both operations
@@ -403,10 +403,10 @@ Feature: Corrected takeoff and landing distances
     And the production app is cached for offline performance
     When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "2000" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot goes offline
-    And the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "2000" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot enters takeoff headwind "0" kt and slope "0" %
     And the pilot enters landing headwind "0" kt and slope "0" %
     Then pilot-entered surface multipliers work for both operations
@@ -447,11 +447,69 @@ Feature: Corrected takeoff and landing distances
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot sets temperature "10" °C in Flight Prep
     Then the takeoff distance "418.0 m" is marked "ESTIMATED (CAA SSL 07)"
+    When the pilot saves runway "TEST" "27" with TORA "2000" "m", LDA "2000" "m", elevation "100" "ft" and surface "Paved" "Dry"
+    And the pilot enters takeoff headwind "0" kt and slope "0" %
     When the pilot opens the briefing pack
-    Then the briefing pack states "418.0 m"
+    Then the briefing pack states "523 m"
     And the briefing pack states "ESTIMATED (CAA SSL 07)"
     And the briefing pack evidence is captured as "estimate-<width>"
-    And the downloaded briefing PDF marks "418.0 m" as "ESTIMATED (CAA SSL 07)"
+    And the downloaded briefing PDF marks "523 m" as "ESTIMATED (CAA SSL 07)"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
+  Scenario Outline: The pilot sees required against declared distance when a benefit is not credited
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
+    And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "900" "m", LDA "900" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot enters takeoff headwind "<headwind>" kt and slope "<slope>" %
+    Then the takeoff runway comparison is "<shown>"
+    And the takeoff runway comparison is not "<hidden>"
+    And the corrected distance evidence is captured as "required-vs-declared-<name>-<width>"
+
+    Examples:
+      | width | height | headwind | slope | shown                              | hidden                 | name     |
+      | 1440  | 1000   | 11       | 0     | headwind not credited              | Comparison withheld    | headwind |
+      | 390   | 844    | 11       | 0     | headwind not credited              | Comparison withheld    | headwind |
+      | 1440  | 1000   | 0        | 0     | Required vs declared distance      | Comparison withheld    | level    |
+      | 390   | 844    | 0        | 0     | Required vs declared distance      | Comparison withheld    | level    |
+      | 1440  | 1000   | 0        | 2     | ESTIMATED (FSM 3/75)               | Comparison withheld    | uphill   |
+      | 390   | 844    | 0        | 2     | ESTIMATED (FSM 3/75)               | Comparison withheld    | uphill   |
+      | 1440  | 1000   | -5       | 0     | tailwind correction missing        | Required vs declared   | tailwind |
+      | 390   | 844    | -5       | 0     | tailwind correction missing        | Required vs declared   | tailwind |
+
+  Scenario Outline: The briefing pack shows required against declared distance with the uncredited headwind
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
+    And the pilot selects the imported aircraft "D-TEST" in Flight Prep
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot sets temperature "10" °C in Flight Prep
+    And the pilot saves runway "TEST" "27" with TORA "900" "m", LDA "900" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot enters takeoff headwind "11" kt and slope "0" %
+    And the pilot opens the briefing pack
+    Then the briefing pack states "headwind not credited"
+    And the briefing pack evidence is captured as "required-vs-declared-<width>"
+
+    Examples:
+      | width | height |
+      | 1440  | 1000   |
+      | 390   | 844    |
+
+  Scenario Outline: An insufficient runway stays critical when a benefit is not credited
+    Given the raw POH workflow viewport is <width> by <height>
+    When I import and verify a synthetic POH profile for registration "D-TEST" declaring type "C172" and maximum mass 650 kg
+    And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "100" "m", LDA "100" "m", elevation "300" "ft" and surface "Paved" "Dry"
+    And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
+    And the pilot enters pressure altitude "1000" ft directly
+    And the pilot enters takeoff headwind "11" kt and slope "0" %
+    Then the takeoff runway comparison is "CRIT-PF-002"
+    And the corrected distance evidence is captured as "required-vs-declared-insufficient-<width>"
 
     Examples:
       | width | height |

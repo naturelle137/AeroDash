@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { STORAGE_KEY, parseStored, validateDraft, type Annotation, type AnnotationAnchor } from './annotations'
+import type { Localized } from '@/shared/i18n/localized'
 
 function load(): Annotation[] {
   try { return parseStored(localStorage.getItem(STORAGE_KEY)) } catch { return [] }
@@ -22,7 +23,7 @@ export const useAnnotationStore = defineStore('annotations', () => {
     aircraftId ? items.value.filter(a => a.aircraftId === aircraftId) : []
 
   /** Returns an error message, or null on success. */
-  function add(aircraftId: string, anchor: AnnotationAnchor, author: string, text: string): string | null {
+  function add(aircraftId: string, anchor: AnnotationAnchor, author: string, text: string): Localized | null {
     const error = validateDraft(author, text)
     if (error) return error
     const now = new Date().toISOString()
@@ -30,11 +31,11 @@ export const useAnnotationStore = defineStore('annotations', () => {
     persist()
     return null
   }
-  function update(id: string, author: string, text: string): string | null {
+  function update(id: string, author: string, text: string): Localized | null {
     const error = validateDraft(author, text)
     if (error) return error
     const item = items.value.find(a => a.id === id)
-    if (!item) return 'Note no longer exists.'
+    if (!item) return { key: 'svc.note.gone' }
     item.author = author.trim()
     item.text = text.trim()
     item.updatedAt = new Date().toISOString()

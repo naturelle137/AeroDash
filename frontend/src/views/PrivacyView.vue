@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { exportPersonalData } from '@/stores/personal-data-export'
+import { useI18n } from '@/shared/i18n/translate'
+import DataFileActions from '@/shared/components/DataFileActions.vue'
 import { RouterLink } from 'vue-router'
 import {
   exportAllProfiles,
@@ -15,9 +16,12 @@ import { useSessionPersistenceStore } from '@/stores/session-persistence.store'
 import { useFlightPrepDraftStore } from '@/stores/flightprep-draft.store'
 import { useModalFocus } from '@/shared/composables/useModalFocus'
 import { MIN_PASSCODE_LENGTH, useAppLockStore } from '@/stores/app-lock.store'
+import { useWorded } from '@/shared/i18n/worded'
+import { coreMessageText, errorText } from '@/shared/i18n/localized'
 
 type Dialog = 'none' | 'wipe'
 
+const { t, n } = useI18n()
 const fleetStore = useFleetStore()
 const sessionStore = useSessionPersistenceStore()
 const draftStore = useFlightPrepDraftStore()
@@ -32,7 +36,7 @@ const lockMessage = ref<{ kind: 'ok' | 'error'; text: string } | null>(null)
 async function onEnableLock(): Promise<void> {
   lockMessage.value = null
   if (lockPasscode.value !== lockConfirm.value) {
-    lockMessage.value = { kind: 'error', text: 'The two passcodes do not match.' }
+    lockMessage.value = { kind: 'error', text: t('pg.priv.lock.mismatch') }
     return
   }
   busy.value = true
@@ -40,15 +44,15 @@ async function onEnableLock(): Promise<void> {
     const result = await lockStore.enable(lockPasscode.value)
     lockMessage.value =
       result === 'ok'
-        ? { kind: 'ok', text: 'App lock enabled. Other open tabs are not locked until you lock them.' }
+        ? { kind: 'ok', text: t('pg.priv.lock.enabled') }
         : {
             kind: 'error',
             text:
               result === 'invalid-length'
-                ? `Use a passcode of at least ${MIN_PASSCODE_LENGTH} characters.`
+                ? t('pg.priv.lock.tooShort', { min: MIN_PASSCODE_LENGTH })
                 : result === 'unsupported'
-                  ? 'This browser cannot create the passcode check, so no lock was set.'
-                  : 'The browser refused to save the lock; no lock was set.',
+                  ? t('pg.priv.lock.unsupported')
+                  : t('pg.priv.lock.refused'),
           }
     if (result === 'ok') {
       lockPasscode.value = ''
@@ -65,12 +69,12 @@ async function onDisableLock(): Promise<void> {
   try {
     const result = await lockStore.disable(lockPasscode.value)
     if (result === 'ok') {
-      lockMessage.value = { kind: 'ok', text: 'App lock removed.' }
+      lockMessage.value = { kind: 'ok', text: t('pg.priv.lock.removed') }
       lockPasscode.value = ''
     } else {
       lockMessage.value = {
         kind: 'error',
-        text: result === 'wrong' ? 'Wrong passcode.' : 'The lock could not be removed in this browser.',
+        text: result === 'wrong' ? t('pg.priv.lock.wrong') : t('pg.priv.lock.removeFailed'),
       }
     }
   } finally {
@@ -80,11 +84,13 @@ async function onDisableLock(): Promise<void> {
 
 const dialog = ref<Dialog>('none')
 const busy = ref(false)
-const lastError = ref<string | null>(null)
+const [lastError, sayLastError] = useWorded()
 const lastWipe = ref<WipeReport | null>(null)
 const lastExportAt = ref<string | null>(null)
 const lastExportOmitted = ref(0)
-const exportDetails = ref<string[]>([])
+/** Renewed after a wipe, so nothing about the erased data stays on screen. */
+const dataFileKey = ref(0)
+const exportDetails = ref<string[]>([]) // English as written to the file; worded on display
 
 const profileCount = computed(() => fleetStore.profiles.length)
 // A failed fleet load leaves `profiles` empty, which would otherwise read as
@@ -100,11 +106,11 @@ const unreadableCount = computed(() => fleetStore.unreadableProfileCount)
 const wipeNotice = computed(() => {
   const r = lastWipe.value
   if (r === null) return ''
-  if (r.profilesDeleted === null) {
-    return `Local data cleared at ${r.clearedAt} (profiles removed: count unavailable).`
-  }
-  const n = r.profilesDeleted
-  return `Local data cleared at ${r.clearedAt} — ${n} aircraft profile${n === 1 ? '' : 's'} removed.`
+  if (r.profilesDeleted === null) return t('pg.priv.wipe.noticeUnknown', { at: r.clearedAt })
+  const count = r.profilesDeleted
+  return count === 1
+    ? t('pg.priv.wipe.noticeOne', { at: r.clearedAt })
+    : t('pg.priv.wipe.noticeMany', { at: r.clearedAt, count })
 })
 
 const wipeConfirmText = ref('')
@@ -120,7 +126,7 @@ onMounted(() => {
 })
 
 function clearError(): void {
-  lastError.value = null
+  sayLastError(null)
 }
 
 async function refreshFleet(): Promise<void> {
@@ -128,29 +134,17 @@ async function refreshFleet(): Promise<void> {
 }
 
 // ─── Bulk export ─────────────────────────────────────────────────────────
-async function onExportAll(): Promise<void> {
+/** One notice at a time: the fleet backup's gives way to the data file's. */
+function onSaved(): void {
   clearError()
   lastWipe.value = null
   lastExportAt.value = null
   lastExportOmitted.value = 0
-  busy.value = true
-  try {
-    const copy = await exportPersonalData()
-    const json = JSON.stringify(copy, null, 2)
-    const downloaded = triggerJsonDownload(json, copy.exportedAt)
-    if (!downloaded) return
-    lastExportAt.value = copy.exportedAt
-    exportDetails.value = copy.omissions
-    lastExportOmitted.value = copy.omissions.length
-  } catch (err) {
-    lastError.value = err instanceof Error ? err.message : 'Export failed: unknown error'
-  } finally {
-    busy.value = false
-  }
 }
 
 async function onFleetBackup(): Promise<void> {
   clearError()
+  dataFileKey.value += 1
   busy.value = true
   try {
     const { envelope, omitted } = await exportAllProfiles()
@@ -159,7 +153,7 @@ async function onFleetBackup(): Promise<void> {
     exportDetails.value = omitted.map(() => 'Unreadable aircraft profile')
     lastExportOmitted.value = omitted.length
   } catch (err) {
-    lastError.value = err instanceof Error ? err.message : 'Export failed'
+    sayLastError(() => errorText(err, 'pg.priv.exportFailed'))
   } finally {
     busy.value = false
   }
@@ -207,6 +201,7 @@ async function onConfirmWipe(): Promise<void> {
     const report = await wipeAllLocalData()
     dialog.value = 'none'
     wipeConfirmText.value = ''
+    dataFileKey.value += 1
     await refreshFleet()
     if (report.complete) {
       lastWipe.value = report
@@ -214,10 +209,10 @@ async function onConfirmWipe(): Promise<void> {
       // REQ-SYS-014: report the failure; never signal a complete erasure while
       // any data remains. Show the CRITICAL banner, not the success notice.
       lastWipe.value = null
-      lastError.value = formatIncompleteWipe(report)
+      sayLastError(() => formatIncompleteWipe(report))
     }
   } catch (err) {
-    lastError.value = err instanceof Error ? err.message : 'Delete-All-Data failed: unknown error'
+    sayLastError(() => errorText(err, 'pg.priv.wipeFailedUnknown'))
   } finally {
     // The live Pinia runway (saved record, draft, `loaded`) outlives the wipe in
     // this tab; re-read it from storage so Performance never shows an erased
@@ -231,12 +226,8 @@ async function onConfirmWipe(): Promise<void> {
 }
 
 function formatIncompleteWipe(report: WipeReport): string {
-  const n = report.failures.length
-  return (
-    `Erasure incomplete — ${n} item${n === 1 ? '' : 's'} could not be deleted and ` +
-    `may remain on this device. Retry the deletion, then use your browser's ` +
-    `“Clear site data” for this site if it still fails.`
-  )
+  const count = report.failures.length
+  return count === 1 ? t('pg.priv.wipe.incompleteOne') : t('pg.priv.wipe.incompleteMany', { count })
 }
 
 function onCancelWipe(): void {
@@ -248,11 +239,9 @@ function onCancelWipe(): void {
 <template>
   <section class="privacy-view" aria-labelledby="privacy-heading">
     <header class="privacy-view__header">
-      <h1 id="privacy-heading">Privacy &amp; Local Data</h1>
+      <h1 id="privacy-heading">{{ t('pg.priv.title') }}</h1>
       <p class="privacy-view__intro">
-        AeroDash stores your aircraft fleet and saved session entirely on this device.
-        Use the actions below to exercise your data-subject rights — export or full
-        deletion — without leaving the app.
+        {{ t('pg.priv.intro') }}
       </p>
     </header>
 
@@ -271,9 +260,7 @@ function onCancelWipe(): void {
       role="alert"
       data-testid="privacy-fleet-load-error"
     >
-      Your saved fleet could not be read from this device's storage, so the
-      profile count below is unavailable — it does not mean your data is gone.
-      Reload AeroDash and try again before exporting or deleting.
+      {{ t('pg.priv.fleetLoadFailed') }}
     </p>
 
     <p
@@ -282,10 +269,7 @@ function onCancelWipe(): void {
       role="alert"
       data-testid="privacy-unreadable-warning"
     >
-      Warning: {{ unreadableCount }} profile{{ unreadableCount === 1 ? '' : 's' }} saved on this
-      device cannot be read by this version of AeroDash and will NOT be included in an export.
-      Update AeroDash to recover {{ unreadableCount === 1 ? 'it' : 'them' }} before deleting all
-      data — a wipe erases {{ unreadableCount === 1 ? 'it' : 'them' }} permanently.
+      {{ unreadableCount === 1 ? t('pg.priv.unreadable.one') : t('pg.priv.unreadable.many', { count: unreadableCount }) }}
     </p>
 
     <p
@@ -305,7 +289,7 @@ function onCancelWipe(): void {
       aria-live="polite"
       data-testid="privacy-export-notice"
     >
-      Bulk JSON export generated at {{ lastExportAt }}.
+      {{ t('pg.priv.exportNotice', { at: lastExportAt }) }}
     </p>
 
     <p
@@ -314,47 +298,35 @@ function onCancelWipe(): void {
       role="alert"
       data-testid="privacy-export-omitted"
     >
-      The copy is incomplete: {{ exportDetails.join('; ') }}. Recover the unavailable data before deleting it.
+      {{ t('pg.priv.exportOmitted', { details: exportDetails.map(coreMessageText).join('; ') }) }}
     </p>
 
     <!-- ─── Export-all card ─────────────────────────────────────────── -->
     <section class="card" aria-labelledby="export-heading">
-      <h2 id="export-heading">Bulk JSON Export (Art. 15 / Art. 20)</h2>
+      <h2 id="export-heading">{{ t('pg.priv.export.title') }}</h2>
       <p>
-        Download a local copy of aircraft profiles and saved flight preparations. The nested fleet envelope can be restored separately. Credentials and caches are excluded.
+        {{ t('pg.priv.export.body') }}
       </p>
       <p class="card__meta" data-testid="profile-count">
-        Profiles available: {{ fleetLoadFailed ? 'unavailable' : profileCount }}
+        {{ t('pg.priv.export.count', { count: fleetLoadFailed ? t('pg.priv.export.unavailable') : n(profileCount) }) }}
       </p>
-      <button
-        type="button"
-        class="btn btn-primary"
-        data-testid="export-all-btn"
-        :disabled="busy || fleetLoadFailed"
-        @click="onExportAll"
-      >
-        Download personal data as JSON
-      </button>
+      <DataFileActions :key="dataFileKey" status :disabled="busy || fleetLoadFailed" @saved="onSaved" />
       <button type="button" class="btn" data-testid="fleet-backup-btn" :disabled="busy || fleetLoadFailed" @click="onFleetBackup">
-        Download fleet backup for restore
+        {{ t('pg.priv.export.fleet') }}
       </button>
     </section>
 
     <!-- ─── Optional app lock ───────────────────────────────────────── -->
     <section class="card" aria-labelledby="lock-heading">
-      <h2 id="lock-heading">App Lock (optional)</h2>
+      <h2 id="lock-heading">{{ t('pg.priv.lock.title') }}</h2>
       <p>
-        Hides AeroDash behind a passcode on this device, also offline. It is
-        <strong>not encryption</strong>: profiles stay readable in browser storage and in
-        exports, and anyone with browser developer tools or copied browser files can read
-        them. Use your device's own lock and disk encryption for real protection.
+        {{ t('pg.priv.lock.body1') }}<strong>{{ t('pg.priv.lock.notEncryption') }}</strong>{{ t('pg.priv.lock.body2') }}
       </p>
       <ul class="privacy-view__limits">
-        <li>Every new tab or reload asks for the passcode; “Lock AeroDash” locks all open tabs.</li>
-        <li>Export and restore need an unlocked app. Export before locking if you may need a copy.</li>
+        <li>{{ t('pg.priv.lock.limit1') }}</li>
+        <li>{{ t('pg.priv.lock.limit2') }}</li>
         <li>
-          A forgotten passcode cannot be recovered: there is no account or backup copy. The only
-          way back is deleting all local data from the lock screen.
+          {{ t('pg.priv.lock.limit3') }}
         </li>
       </ul>
       <p v-if="lockMessage" :class="['privacy-view__notice', lockMessage.kind === 'ok' ? 'privacy-view__notice--ok' : 'privacy-view__notice--warn']" role="status" data-testid="app-lock-message">
@@ -362,30 +334,27 @@ function onCancelWipe(): void {
       </p>
       <form class="privacy-view__lock-form" @submit.prevent="lockStore.enabled ? onDisableLock() : onEnableLock()">
         <label>
-          <span>{{ lockStore.enabled ? 'Current passcode' : 'New passcode' }}</span>
+          <span>{{ lockStore.enabled ? t('pg.priv.lock.current') : t('pg.priv.lock.new') }}</span>
           <input v-model="lockPasscode" type="password" autocomplete="off" data-testid="lock-passcode" />
         </label>
         <label v-if="!lockStore.enabled">
-          <span>Repeat passcode</span>
+          <span>{{ t('pg.priv.lock.repeat') }}</span>
           <input v-model="lockConfirm" type="password" autocomplete="off" data-testid="lock-passcode-confirm" />
         </label>
         <button type="submit" class="btn btn-primary" :disabled="busy || lockPasscode === ''" data-testid="lock-submit">
-          {{ lockStore.enabled ? 'Remove app lock' : 'Enable app lock' }}
+          {{ lockStore.enabled ? t('pg.priv.lock.remove') : t('pg.priv.lock.enable') }}
         </button>
         <button v-if="lockStore.enabled" type="button" class="btn" data-testid="lock-now-btn" @click="lockStore.lock()">
-          Lock now
+          {{ t('pg.priv.lock.now') }}
         </button>
       </form>
     </section>
 
     <!-- ─── Delete-All-Data card ────────────────────────────────────── -->
     <section class="card card--danger" aria-labelledby="wipe-heading">
-      <h2 id="wipe-heading">Delete All Local Data (Art. 17)</h2>
+      <h2 id="wipe-heading">{{ t('pg.priv.wipe.title') }}</h2>
       <p>
-        Permanently clear every aircraft profile, the saved Mass &amp; Balance
-        session payload, and all AeroDash storage keys (IndexedDB, localStorage,
-        sessionStorage). This action cannot be undone — export first if you may
-        still need the data.
+        {{ t('pg.priv.wipe.body') }}
       </p>
       <button
         type="button"
@@ -394,14 +363,14 @@ function onCancelWipe(): void {
         :disabled="busy"
         @click="onRequestWipe"
       >
-        Delete all local data…
+        {{ t('pg.priv.wipe.request') }}
       </button>
     </section>
 
     <!-- ─── Contribution link (REQ-SYS-017) ────────────────────────── -->
     <p class="privacy-view__contribute" data-testid="privacy-contribute-link">
       <RouterLink to="/contribute">
-        Report a problem or suggest an improvement →
+        {{ t('pg.priv.contribute') }}
       </RouterLink>
     </p>
 
@@ -416,10 +385,9 @@ function onCancelWipe(): void {
       data-testid="wipe-dialog"
     >
       <div class="dialog">
-        <h2 id="wipe-dialog-heading">Confirm: delete all local data</h2>
+        <h2 id="wipe-dialog-heading">{{ t('pg.priv.dialog.title') }}</h2>
         <p>
-          You are about to delete every aircraft profile and clear all AeroDash
-          storage on this device. This action cannot be undone.
+          {{ t('pg.priv.dialog.body') }}
         </p>
         <p
           v-if="fleetLoadFailed"
@@ -427,10 +395,7 @@ function onCancelWipe(): void {
           role="alert"
           data-testid="wipe-load-error-warning"
         >
-          Your saved fleet could not be read from this device's storage, so it could not be
-          exported and its contents are unknown here. Deleting now still erases whatever
-          remains — permanently and with no backup. Reload AeroDash and export first if you
-          may still need the data.
+          {{ t('pg.priv.dialog.loadFailed') }}
         </p>
         <p
           v-if="unreadableCount > 0"
@@ -438,25 +403,21 @@ function onCancelWipe(): void {
           role="alert"
           data-testid="wipe-unreadable-warning"
         >
-          {{ unreadableCount }} profile{{ unreadableCount === 1 ? '' : 's' }} on this device
-          cannot be read by this version and {{ unreadableCount === 1 ? 'is' : 'are' }} not
-          included in any export. Deleting now destroys
-          {{ unreadableCount === 1 ? 'it' : 'them' }} permanently — update AeroDash first to
-          recover {{ unreadableCount === 1 ? 'it' : 'them' }}.
+          {{ unreadableCount === 1 ? t('pg.priv.dialog.unreadableOne') : t('pg.priv.dialog.unreadableMany', { count: unreadableCount }) }}
         </p>
         <p>
-          To confirm, type
-          <code>{{ WIPE_CONFIRM_PHRASE }}</code> exactly into the field below.
+          {{ t('pg.priv.dialog.confirmPre') }}
+          <code>{{ WIPE_CONFIRM_PHRASE }}</code> {{ t('pg.priv.dialog.confirmPost') }}
         </p>
         <label class="dialog__field">
-          <span>Confirmation phrase</span>
+          <span>{{ t('pg.priv.dialog.phraseLabel') }}</span>
           <input
             v-model="wipeConfirmText"
             type="text"
             data-testid="wipe-confirm-input"
             autocomplete="off"
             spellcheck="false"
-            aria-label="Type the confirmation phrase to enable the delete button"
+            :aria-label="t('pg.priv.dialog.phraseAria')"
           />
         </label>
         <div class="dialog__actions">
@@ -468,7 +429,7 @@ function onCancelWipe(): void {
             :disabled="busy"
             @click="onCancelWipe"
           >
-            Cancel
+            {{ t('pg.priv.dialog.cancel') }}
           </button>
           <button
             type="button"
@@ -477,7 +438,7 @@ function onCancelWipe(): void {
             :disabled="busy || !wipeConfirmReady"
             @click="onConfirmWipe"
           >
-            Delete everything
+            {{ t('pg.priv.dialog.confirm') }}
           </button>
         </div>
       </div>

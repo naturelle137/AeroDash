@@ -27,7 +27,7 @@ Feature: Night preparation without connectivity
     And the pilot requests the PDF download of the briefing pack
     Then the PDF download is blocked pending acknowledgment of unverified data
     When the pilot acknowledges the unverified data for the PDF download
-    Then the downloaded PDF states "[UNVERIFIED]"
+    Then the downloaded PDF does not state "[UNVERIFIED]"
     And the downloaded PDF states "Calculation based on unverified external data. Pilot in Command assumes full responsibility."
     And the downloaded PDF states "WARNING: QNH 940"
     And the downloaded PDF states "WARNING: Draft Profile Active"

@@ -6,7 +6,9 @@ import { WIND_SPEED_UNITS, type WindSpeedUnit } from '@/core/logic/wind-componen
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
+import { useI18n } from '@/shared/i18n/translate'
 
+const { t } = useI18n()
 const units = useLoadedUnitPreferences()
 const massBalance = useMassBalanceStore()
 
@@ -36,67 +38,67 @@ function choose(field: 'fieldElevation' | 'runwayDistance' | 'pressureAltitude',
 
 <template>
   <fieldset class="unit-preferences" aria-describedby="unit-preferences-origin">
-    <legend>Unit preferences</legend>
+    <legend>{{ t('perf.units.legend') }}</legend>
     <div><InfoPopover term="unitPreferences" /></div>
     <dl>
       <div><dt>QNH</dt><dd>hPa</dd></div>
     </dl>
     <div class="fields">
       <div class="field">
-        <label for="unit-pref-temperature">Temperature unit</label>
+        <label for="unit-pref-temperature">{{ t('perf.units.temperature') }}</label>
         <select id="unit-pref-temperature" :value="units.preferences.temperature" @change="chooseTemperature($event)">
           <option v-for="unit in TEMPERATURE_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
       </div>
       <div class="field">
-        <label for="unit-pref-wind-speed">Wind unit</label>
+        <label for="unit-pref-wind-speed">{{ t('perf.units.wind') }}</label>
         <select id="unit-pref-wind-speed" :value="units.preferences.windSpeed" @change="chooseWindSpeed($event)">
           <option v-for="unit in WIND_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
       </div>
       <div class="field">
-        <label for="unit-pref-fuel-volume">Fuel volume unit</label>
+        <label for="unit-pref-fuel-volume">{{ t('perf.units.fuel') }}</label>
         <select id="unit-pref-fuel-volume" :value="units.preferences.fuelVolume" @change="chooseFuelVolume($event)">
           <option v-for="unit in FUEL_VOLUME_UNITS" :key="unit" :value="unit">{{ FUEL_VOLUME_LABELS[unit] }}</option>
         </select>
       </div>
       <div class="field">
-        <label for="unit-pref-trip-distance">Distance unit</label>
+        <label for="unit-pref-trip-distance">{{ t('perf.units.distance') }}</label>
         <select id="unit-pref-trip-distance" :value="units.preferences.tripDistance" @change="chooseTrip('tripDistance', $event)">
           <option v-for="unit in TRIP_DISTANCE_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
       </div>
       <div class="field">
-        <label for="unit-pref-trip-speed">Ground speed unit</label>
+        <label for="unit-pref-trip-speed">{{ t('perf.units.groundSpeed') }}</label>
         <select id="unit-pref-trip-speed" :value="units.preferences.tripSpeed" @change="chooseTrip('tripSpeed', $event)">
           <option v-for="unit in TRIP_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
       </div>
       <div class="field">
-        <label for="unit-pref-pressure-altitude">Pressure alt. unit</label>
+        <label for="unit-pref-pressure-altitude">{{ t('perf.units.pressureAltitude') }}</label>
         <select id="unit-pref-pressure-altitude" :value="units.preferences.pressureAltitude" @change="choose('pressureAltitude', $event)">
           <option v-for="unit in LENGTH_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
       </div>
       <div class="field">
-        <label for="unit-pref-elevation">Field elevation</label>
+        <label for="unit-pref-elevation">{{ t('perf.units.elevation') }}</label>
         <select id="unit-pref-elevation" :value="units.preferences.fieldElevation" @change="choose('fieldElevation', $event)">
           <option v-for="unit in LENGTH_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
       </div>
       <div class="field">
-        <label for="unit-pref-runway">Declared runway distances</label>
+        <label for="unit-pref-runway">{{ t('perf.units.runway') }}</label>
         <select id="unit-pref-runway" :value="units.preferences.runwayDistance" @change="choose('runwayDistance', $event)">
           <option v-for="unit in LENGTH_UNITS" :key="unit" :value="unit">{{ unit }}</option>
         </select>
       </div>
     </div>
     <p id="unit-preferences-origin">{{ massBalance.isDemoActive
-      ? 'Demo unit choices are temporary.'
+      ? t('perf.units.demo')
       : units.origin === 'saved'
-      ? 'Saved here; typed values keep their units. QNH and pressure altitude are never saved.'
-      : 'Defaults; AeroDash reads no locale or region. QNH and pressure altitude are never saved.' }}</p>
-    <p v-if="units.notice" role="alert">{{ units.notice }}</p>
+      ? t('perf.units.saved')
+      : t('perf.units.default') }}</p>
+    <p v-if="units.notice" role="alert">{{ t(units.notice) }}</p>
   </fieldset>
 </template>
 

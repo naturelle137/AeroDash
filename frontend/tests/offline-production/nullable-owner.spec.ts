@@ -65,10 +65,11 @@ test('ownerless wizard creation and legacy exchange persist through cached offli
   await page.getByRole('button', { name: 'Continue →', exact: true }).click()
   await page.getByRole('button', { name: 'Continue →', exact: true }).click()
   await page.getByRole('button', { name: 'Continue →', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue →', exact: true }).click()
   await page.getByRole('button', { name: 'Save as Draft', exact: true }).click()
   await page.getByRole('dialog', { name: 'Aircraft saved as draft' }).getByRole('button', { name: 'Back to Fleet', exact: true }).click()
   await expect(page.locator('.profile-item')).toContainText('D-NULL')
-  expect(await rows()).toMatchObject([{ ownerId: null, schemaVersion: 3, status: 'draft' }])
+  expect(await rows()).toMatchObject([{ ownerId: null, schemaVersion: 5, status: 'draft' }])
   await shot('offline-ownerless-created')
 
   const source = testPohAircraft()
@@ -84,7 +85,7 @@ test('ownerless wizard creation and legacy exchange persist through cached offli
   await expect(page.locator('.profile-item')).toHaveCount(2)
   const before = await rows()
   const legacy = before.find((profile) => profile.registration === 'D-TEST')!
-  expect(legacy).toMatchObject({ ownerId: source.ownerId, schemaVersion: 3, status: 'draft', performanceProfiles: source.performanceProfiles })
+  expect(legacy).toMatchObject({ ownerId: source.ownerId, schemaVersion: 5, status: 'draft', performanceProfiles: source.performanceProfiles })
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await expect(page.locator('.profile-item')).toHaveCount(2)
   expect(await rows()).toEqual(before)
@@ -108,11 +109,11 @@ test('ownerless wizard creation and legacy exchange persist through cached offli
   await page.goto('/fleet')
   const gate = page.getByTestId('disclaimer-gate-accept')
   if (await gate.isVisible()) await gate.click()
-  await page.getByLabel('Fleet backup (.json, up to 5 MB / 100 profiles)').setInputFiles({
+  await page.getByTestId('data-restore-file').setInputFiles({
     name: 'synthetic-backup.json', mimeType: 'application/json', buffer: Buffer.from(backup),
   })
-  await expect(page.getByTestId('restore-preview')).toContainText('Review 2 aircraft')
-  await page.getByRole('button', { name: 'Confirm restore', exact: true }).click()
+  await expect(page.getByTestId('data-preview')).toContainText('Aircraft D-NULL')
+  await page.getByTestId('data-confirm').click()
   await expect(page.locator('.profile-item')).toHaveCount(2)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await expect(page.locator('.profile-item')).toHaveCount(2)

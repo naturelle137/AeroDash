@@ -24,6 +24,8 @@ import { v4 as uuidv4 } from 'uuid'
 import { migrateProfileDocument, CURRENT_PROFILE_SCHEMA_VERSION, type ProfileMigrationOptions } from '@/core/logic/profile-migrations'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { checkExchangeSignature, signExchange, type SignatureCheck, type TrustedSigningKey } from '@/modules/sync/signed-exchange'
+import { LocalizedError } from '@/shared/i18n/localized'
+import type { MessageKey, MessageParams } from '@/shared/i18n/catalogue'
 
 
 /**
@@ -73,12 +75,13 @@ const ACCEPTED_MIME_TYPES = new Set(['application/json', 'text/json'])
  * Error thrown when an import operation fails.
  * The fleet is guaranteed to be unmodified when this error is thrown.
  */
-export class ImportError extends Error {
+export class ImportError extends LocalizedError {
   constructor(
-    message: string,
+    key: MessageKey,
+    params?: MessageParams,
     public readonly cause?: unknown,
   ) {
-    super(message)
+    super(key, params)
     this.name = 'ImportError'
   }
 }
@@ -99,14 +102,12 @@ export class ImportError extends Error {
  */
 export function validateImportFile(file: File, maxBytes = MAX_IMPORT_FILE_BYTES): void {
   if (!Number.isFinite(file.size) || file.size <= 0) {
-    throw new ImportError('Import failed: file is empty')
+    throw new ImportError('fleet.err.import.empty')
   }
 
   if (file.size > maxBytes) {
     const limitKb = Math.round(maxBytes / 1024)
-    throw new ImportError(
-      `Import failed: file is too large (max ${limitKb} KB).`,
-    )
+    throw new ImportError('fleet.err.import.tooLarge', { kb: limitKb })
   }
 
   const type = file.type.toLowerCase()
@@ -116,11 +117,11 @@ export function validateImportFile(file: File, maxBytes = MAX_IMPORT_FILE_BYTES)
   // Accept when the MIME type is JSON, or when the browser reported no type but
   // the extension is `.json`. Reject any explicitly non-JSON MIME type.
   if (!hasJsonMime && !(type === '' && hasJsonExtension)) {
-    throw new ImportError('Import failed: only .json exchange files are accepted')
+    throw new ImportError('fleet.err.import.onlyJson')
   }
 
   if (!hasJsonExtension) {
-    throw new ImportError('Import failed: only .json exchange files are accepted')
+    throw new ImportError('fleet.err.import.onlyJson')
   }
 }
 
@@ -168,16 +169,13 @@ export function importProfileFromJson(
   try {
     parsed = JSON.parse(jsonText)
   } catch (err) {
-    throw new ImportError('Invalid JSON: could not parse exchange file', err)
+    throw new ImportError('fleet.err.import.invalidJson', undefined, err)
   }
 
   let profileDoc: unknown
   if (isExchangeEnvelope(parsed)) {
     if (parsed.version > EXCHANGE_VERSION) {
-      throw new ImportError(
-        `Import failed: exchange file format version ${parsed.version} is newer than ` +
-          `this build can read (max v${EXCHANGE_VERSION}). Update the app to import this profile.`,
-      )
+      throw new ImportError('svc.import.formatVersion', { version: parsed.version, max: EXCHANGE_VERSION })
     }
     profileDoc = parsed.profile
   } else {
@@ -187,10 +185,10 @@ export function importProfileFromJson(
 
   const result = migrateProfileDocument(profileDoc, options)
   if (result.kind === 'unsupported-future-version') {
-    throw new ImportError('Import failed: profile version is newer than this build. Update the app.')
+    throw new ImportError('svc.import.profileNewer')
   }
   if (result.kind === 'corrupt') {
-    throw new ImportError(`Profile validation failed: ${result.reason}`)
+    throw new ImportError('svc.import.validationFailed', { detail: result.reason })
   }
   // Imported source changes always need a new explicit review.
   return {
@@ -325,17 +323,17 @@ export async function importVerifiedProfileFromJson(
   try {
     parsed = JSON.parse(jsonText)
   } catch (err) {
-    throw new ImportError('Invalid JSON: could not parse exchange file', err)
+    throw new ImportError('fleet.err.import.invalidJson', undefined, err)
   }
   const signature = await checkExchangeSignature(parsed, trusted)
   if (signature.status === 'invalid') {
-    throw new ImportError(`Import refused: the signature is invalid (${signature.reason}).`)
+    throw new ImportError('fleet.err.import.badSignature', { reasonKey: signature.reasonKey })
   }
   if (signature.status === 'untrusted') {
-    throw new ImportError('Import refused: the file is signed by a key none of your organizations trusts.')
+    throw new ImportError('fleet.err.import.untrusted')
   }
   if (signature.status === 'unsigned' && requireSigned) {
-    throw new ImportError('Import refused: the file is not signed by a trusted organization signer.')
+    throw new ImportError('fleet.err.import.unsigned')
   }
   return { profile: importProfileFromJson(jsonText, options), signature }
 }

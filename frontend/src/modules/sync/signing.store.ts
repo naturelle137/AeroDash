@@ -4,6 +4,7 @@ import { createLogger } from '@/shared/utils/logger'
 import { useAuthStore } from './auth.store'
 import { exportPublicKey, generateSigningKeyPair, isSigningSupported, type TrustedSigningKey } from './signed-exchange'
 import { useWorkspaceStore } from './workspace.store'
+import { LocalizedError } from '@/shared/i18n/localized'
 
 const logger = createLogger('Signing')
 
@@ -48,7 +49,7 @@ function openKeyDb(): Promise<IDBDatabase> {
     const req = indexedDB.open(KEY_DB, 1)
     req.onupgradeneeded = () => req.result.createObjectStore(KEY_STORE)
     req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error ?? new Error('signing key store unavailable'))
+    req.onerror = () => reject(req.error ?? new LocalizedError('svc.sign.storeUnavailable'))
   })
 }
 
@@ -58,7 +59,7 @@ async function dbRun<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDB
     return await new Promise<T>((resolve, reject) => {
       const req = fn(db.transaction(KEY_STORE, mode).objectStore(KEY_STORE))
       req.onsuccess = () => resolve(req.result)
-      req.onerror = () => reject(req.error ?? new Error('signing key store failed'))
+      req.onerror = () => reject(req.error ?? new LocalizedError('svc.sign.storeFailed'))
     })
   } finally {
     db.close()
@@ -126,11 +127,11 @@ export const useSigningStore = defineStore('signing', () => {
 
   /** The signer for this device, registered with every organization where the user may sign. */
   async function ensureSigner(): Promise<StoredSigner> {
-    if (!canSign.value) throw new Error('Signing needs a sign-in as admin or fleet admin of an organization.')
+    if (!canSign.value) throw new LocalizedError('svc.sign.needsRole')
     const signer = await loadOrCreateSigner()
     for (const org of signerOrganizations.value) {
       const status = await auth.apiSend('POST', `/workspaces/${org.id}/signing-keys`, { publicKey: signer.publicKey })
-      if (status !== 201 && status !== 409) throw new Error(`Signing key was not accepted (${status}).`)
+      if (status !== 201 && status !== 409) throw new LocalizedError('svc.sign.keyRejected', { status })
     }
     await refresh()
     return signer

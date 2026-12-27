@@ -1,61 +1,53 @@
-import { recoverManualRunwayRecord, type ManualRunwayRecord } from '@/core/logic/manual-runway'
+import type { ManualRunway, ManualRunwayRecord } from '@/core/logic/manual-runway'
+import {
+  aerodromeRecords,
+  recoverAerodromes,
+  promoteAerodrome,
+  removeDirection,
+  saveDirection,
+  serializeAerodromes,
+  type Aerodrome,
+} from '@/core/logic/aerodrome-library'
 
+/** The aerodrome library, last used first; only the pilot removes entries. The key is kept from the former flat list, which is migrated on read. */
 export const RECENT_AIRPORTS_KEY = 'aerodash.performance.recent-airports.v1'
 
-function sameRunway(a: ManualRunwayRecord, b: ManualRunwayRecord): boolean {
-  return a.runway.aerodrome.toLowerCase() === b.runway.aerodrome.toLowerCase()
-    && a.runway.designator.toLowerCase() === b.runway.designator.toLowerCase()
-}
-
-const MAX_RECENT_AIRPORTS = 5
-
-// The cap counts distinct aerodromes; every runway direction saved for a kept aerodrome stays.
-function limitToRecentAirports(records: ManualRunwayRecord[]): ManualRunwayRecord[] {
-  const kept = new Set<string>()
-  return records.filter((record) => {
-    const aerodrome = record.runway.aerodrome.toLowerCase()
-    if (!kept.has(aerodrome) && kept.size >= MAX_RECENT_AIRPORTS) return false
-    kept.add(aerodrome)
-    return true
-  })
-}
-
-function readRecentAirports(): ManualRunwayRecord[] | null {
+export function loadAerodromes(): Aerodrome[] | null {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(RECENT_AIRPORTS_KEY) ?? '[]')
-    if (!Array.isArray(value)) return null
-    const records: ManualRunwayRecord[] = []
-    for (const item of value) {
-      const result = recoverManualRunwayRecord(JSON.stringify(item))
-      if (result.status !== 'loaded') return null
-      if (!records.some((record) => sameRunway(record, result.record))) records.push(result.record)
-    }
-    return limitToRecentAirports(records)
+    return recoverAerodromes(localStorage.getItem(RECENT_AIRPORTS_KEY))
   } catch { return null }
 }
 
 export function loadRecentAirports(): ManualRunwayRecord[] | null {
-  return readRecentAirports()
+  const aerodromes = loadAerodromes()
+  return aerodromes && aerodromeRecords(aerodromes)
 }
 
-export function saveRecentAirport(record: ManualRunwayRecord): ManualRunwayRecord[] | null {
-  const existing = readRecentAirports()
-  if (!existing) return null
-  // Verification belongs to the active saved record; a recalled recent entry starts unverified.
-  const { verification: _verification, verifiedFields: _verifiedFields, ...plain } = record
-  const records = limitToRecentAirports([plain, ...existing.filter((item) => !sameRunway(item, record))])
+function write(aerodromes: Aerodrome[]): ManualRunwayRecord[] | null {
   try {
-    localStorage.setItem(RECENT_AIRPORTS_KEY, JSON.stringify(records))
-    return records
+    localStorage.setItem(RECENT_AIRPORTS_KEY, serializeAerodromes(aerodromes))
+    return aerodromeRecords(aerodromes)
   } catch { return null }
+}
+
+/** `origin` is the direction this one was entered as the opposite of. */
+export function saveRecentAirport(record: ManualRunwayRecord, origin?: ManualRunway): ManualRunwayRecord[] | null {
+  const existing = loadAerodromes()
+  if (!existing) return null
+  // Verification belongs to the active saved record; a recalled library entry starts unverified.
+  const { verification: _verification, verifiedFields: _verifiedFields, ...plain } = record
+  return write(saveDirection(existing, plain, origin))
+}
+
+/** Moves the aerodrome of this runway to the front of the library; no stored value changes. */
+export function markAerodromeUsed(record: ManualRunwayRecord): ManualRunwayRecord[] | null {
+  const existing = loadAerodromes()
+  if (!existing) return null
+  return write(promoteAerodrome(existing, record.runway))
 }
 
 export function removeRecentAirport(record: ManualRunwayRecord): ManualRunwayRecord[] | null {
-  const existing = readRecentAirports()
+  const existing = loadAerodromes()
   if (!existing) return null
-  const records = existing.filter((item) => !sameRunway(item, record))
-  try {
-    localStorage.setItem(RECENT_AIRPORTS_KEY, JSON.stringify(records))
-    return records
-  } catch { return null }
+  return write(removeDirection(existing, record.runway))
 }

@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
+import { chooseUnit } from '../fixtures/unit-choice'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { expectCells } from '../fixtures/overrides'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -32,26 +34,23 @@ test('selected temperature, altitude and mass units reach Performance and the Br
   const fuel = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   await fuel.getByLabel('Planning method').selectOption('direct')
   await fuel.getByLabel('Trip Fuel (kg)').fill('20')
-  const performance = page.getByRole('region', { name: 'Performance', exact: true })
+  const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
   await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
-  const takeoff = performance.getByRole('group', { name: 'Takeoff raw distances' })
-  await expect(takeoff.locator('dd')).toHaveText(['220.0 m', '320.0 m'])
-  await expect(performance).toContainText('Density altitude: 642 ft')
+  await expectCells(page, 'Takeoff', ['220.0 m', '320.0 m'])
 
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview' })
   const pack = page.getByRole('button', { name: 'Briefing Pack', exact: true })
   const preferences = performance.getByRole('group', { name: 'Unit preferences' })
   await preferences.getByLabel('Temperature unit', { exact: true }).selectOption('°F')
   await preferences.getByLabel('Pressure alt. unit', { exact: true }).selectOption('m')
-  await page.getByLabel('Result mass unit', { exact: true }).selectOption('lb')
+  await chooseUnit(page, 'Result mass unit', 'lb')
 
   // The entries keep their own units; only the calculation basis follows the preferences.
-  await expect(takeoff.locator('dd')).toHaveText(['220.0 m', '320.0 m'])
-  const basis = performance.getByText(/Temperature: 50\.0 °F/)
+  await expectCells(page, 'Takeoff', ['220.0 m', '320.0 m'])
+  const basis = performance.getByLabel('Temperature (°C)', { exact: true })
   await expect(basis).toBeVisible()
-  await expect(performance.getByText('Density altitude: 196 m (approximation, not a POH value)', { exact: true })).toBeVisible()
   async function shot(name: string) {
     const path = info.outputPath(`${name}-${info.project.name}.png`)
     await page.screenshot({ path, animations: 'disabled' })
@@ -61,9 +60,10 @@ test('selected temperature, altitude and mass units reach Performance and the Br
   await shot('performance')
 
   await pack.click()
-  const expected = ['50.0 °F [UNVERIFIED] · Density altitude 196 m (approximation, not a POH value)', '900.0 kg (1,984.2 lb) — ', '880.0 kg (1,940.1 lb) — ']
-  for (const text of expected) await expect(preview).toContainText(text)
-  await preview.getByText(/Calculation basis:/).evaluate(node => node.scrollIntoView({ block: 'start' }))
+  await expect(preview).toContainText('10 °C')
+  await expect(preview).toContainText('Pressure altitude used: 1000 ft')
+  await expect(preview).toContainText('1,984.2 lb')
+  await preview.getByText('Pressure altitude used: 1000 ft.').evaluate(node => node.scrollIntoView({ block: 'start' }))
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
   expect(await preview.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0)
   await shot('briefing')
@@ -74,7 +74,7 @@ test('selected temperature, altitude and mass units reach Performance and the Br
   const file = info.outputPath('units.pdf')
   await (await download).saveAs(file)
   const pdf = execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
-  expect(pdf).toContain('50.0 °F')
-  expect(pdf).toContain('196 m (approximation')
+  expect(pdf).toContain('10 °C')
+  expect(pdf).toContain('Pressure altitude used: 1000 ft')
   expect(pdf).toContain('1,984.2 lb')
 })

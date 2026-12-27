@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -7,7 +8,7 @@ test.beforeEach(({ page }) => openAdvancedSections(page))
 test('keeps stored airport source records on the Airport page and every recent-list control in Flight Prep', async ({ page }, info) => {
   await page.goto('/mass-balance')
   await page.getByTestId('disclaimer-gate-accept').click()
-  const runway = page.locator('#prep-card-performance').getByRole('form', { name: 'Manual runway' })
+  const runway = page.getByRole('form', { name: 'Manual runway' })
   await runway.locator('#manual-runway-icao').fill('TEST')
   await runway.locator('#manual-runway-designator').fill('27')
   await runway.locator('#manual-runway-tora').fill('1000')
@@ -15,11 +16,11 @@ test('keeps stored airport source records on the Airport page and every recent-l
   await runway.locator('#manual-runway-elevation').fill('100')
   await runway.locator('#manual-runway-surface-type').selectOption('paved')
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
-  await expect(runway.getByRole('region', { name: 'Recently used airports' }).locator('.select-recent')).toHaveCount(1)
+  await saveRunwayInputs(runway)
+  await expect(runway.getByRole('region', { name: 'Aerodrome library' }).locator('.select-recent')).toHaveCount(1)
   await expect(runway.getByRole('region', { name: 'Stored airport source records' })).toHaveCount(0)
   await expect(runway.locator('#incomplete-source-only')).toBeAttached()
-  await expect(runway.getByLabel('Recent declaration date check totals')).toBeAttached()
+  await expect(runway.getByLabel('Saved declaration date check totals')).toBeAttached()
   await expect(runway.getByText('Days to declared expiry').first()).toBeAttached()
   await expect(runway.getByText('User-entered — not validated against airport data.').first()).toBeAttached()
   await runway.scrollIntoViewIfNeeded()

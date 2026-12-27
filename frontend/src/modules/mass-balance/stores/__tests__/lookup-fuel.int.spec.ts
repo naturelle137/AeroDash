@@ -91,6 +91,8 @@ const stationWarning = {
   id: 'WARN-MB-005',
   severity: 'WARNING',
   message: 'Station 2 limit exceeded',
+  messageKey: 'notif.mb.stationLimit',
+  params: { index: 2 },
   context: 'MassBalance.Stations',
   persistent: false,
   dismissible: true,

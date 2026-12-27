@@ -9,6 +9,8 @@
 
 import type { MassUnit } from '@/core/domain/units'
 import { massToDisplay } from '@/core/logic/mb-display-units'
+import { localizeNumberText } from '@/shared/i18n/number-text'
+import { translate } from '@/shared/i18n/translate'
 
 export type MassLimitRelation = 'below' | 'at' | 'above'
 
@@ -67,9 +69,9 @@ export function massLimitDifferenceText(
   limitName: string,
   unit: MassUnit = 'kg',
 ): string {
-  if (diff.relation === 'at') return `Exactly at ${limitName}`
-  const direction = diff.relation === 'below' ? 'Below' : 'Above'
-  return diff.magnitude === '<0.1'
-    ? `${direction} ${limitName} by less than 0.1 ${unit}`
-    : `${direction} ${limitName} by ${diff.magnitude} ${unit}`
+  if (diff.relation === 'at') return translate('mbp.diff.exactly', { limit: limitName })
+  if (diff.magnitude === '<0.1') return translate('mbp.diff.belowLess', { limit: limitName, unit })
+  return translate(diff.relation === 'below' ? 'mbp.diff.below' : 'mbp.diff.above', {
+    limit: limitName, amount: localizeNumberText(diff.magnitude), unit,
+  })
 }

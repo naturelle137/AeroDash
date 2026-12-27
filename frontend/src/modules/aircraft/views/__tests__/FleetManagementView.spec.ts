@@ -57,7 +57,7 @@ describe('performance table help fold', () => {
   ])('is open only when needed: %s', async (_case, profiles, selected, open) => {
     const fold = await mountFleet(profiles, selected)
     expect((fold.element as HTMLDetailsElement).open).toBe(open)
-    expect(fold.find('summary').text()).toContain('add sourced performanceProfiles, import as Draft.')
+    expect(fold.find('summary').text()).toContain('Performance step')
   })
 })
 
@@ -75,9 +75,26 @@ describe('fleet contextual help', () => {
         await wrapper.get(`button[aria-label="${term.label} info"]`).trigger('click')
         expect(wrapper.text()).toContain(term.explanation)
       }
-      expect(wrapper.get('label[for="restore-file"]').text()).toBe('Fleet backup (.json, up to 5 MB / 100 profiles)')
-      expect(wrapper.get('#restore-heading').text()).toBe('Restore fleet backup')
+      expect(wrapper.get('[data-testid="export-all-btn"]').text()).toBe('Save all my data')
+      expect(wrapper.get('[data-testid="data-restore-btn"]').text()).toBe('Restore or add data')
       expect(wrapper.get('#performance-import-help').text()).toBe('Supply POH performance tables')
     } finally { language.mockRestore() }
+  })
+})
+
+describe('saving and restoring in an organization workspace', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('is offered with the storage line, and says it concerns this device', async () => {
+    localStorage.setItem('aerodash:orgFleet:v1', JSON.stringify({ org: { workspace: { id: 'org', kind: 'organization', name: 'Synthetic club', role: 'pilot' }, profiles: [], savedAt: '2026-01-01T00:00:00Z' } }))
+    localStorage.setItem('aerodash:activeWorkspace', 'org')
+    const wrapper = mount(FleetManagementView, { global: { stubs: ['FleetList', 'OrgFleetList', 'WorkspaceSwitcher', 'RouterLink'] } })
+    await flushPromises()
+    expect(wrapper.find('org-fleet-list-stub').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="export-all-btn"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="data-restore-btn"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="storage-status"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('not the organization fleet')
+    localStorage.clear()
   })
 })

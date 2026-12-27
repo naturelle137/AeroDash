@@ -4,12 +4,13 @@ import { calculateElectricAddedReserve, calculateElectricEndurance, calculateEle
 import { planningValidationNotifications } from './planning-validation'
 import { tripTimeHelperChecks, useTripTimeHelper } from './use-trip-time-helper'
 import { NotificationSchema } from '@/core/domain/notification.schema'
+import { keyed } from '@/shared/i18n/notification-text'
 import { useDemoScratch } from '@/shared/composables/useDemoScratch'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 
 const ELECTRIC_WARNINGS = [
-  { id: 'WARN-FE-003', context: 'FuelEndurance.ElectricReserve', message: 'Estimated remaining energy is below the reserve floor.' },
-  { id: 'WARN-FE-004', context: 'FuelEndurance.ElectricAddedReserve', message: 'Estimated remaining energy after trip and added reserve is below the reserve floor.' },
+  { id: 'WARN-FE-003', context: 'FuelEndurance.ElectricReserve', ...keyed('fuel.notice.electricReserve') },
+  { id: 'WARN-FE-004', context: 'FuelEndurance.ElectricAddedReserve', ...keyed('fuel.notice.electricAddedReserve') },
 ] as const
 const ELECTRIC_WARNING_IDS: readonly string[] = ELECTRIC_WARNINGS.map(w => w.id)
 /** Ids of every notification the fuel and electric planners raise into the Mass & Balance list. */
@@ -92,7 +93,7 @@ export function useElectricPlanning() {
       if (ELECTRIC_WARNINGS.every((w, i) => wanted[i] === present.includes(w.id)) && present.length === wanted.filter(Boolean).length) return
       store.notifications = [
         ...toRaw(store.notifications).filter(n => !ELECTRIC_WARNING_IDS.includes(n.id)),
-        ...ELECTRIC_WARNINGS.filter((_, i) => wanted[i]).map(w => NotificationSchema.parse({ id: w.id, severity: 'WARNING', message: w.message, context: w.context })),
+        ...ELECTRIC_WARNINGS.filter((_, i) => wanted[i]).map(w => NotificationSchema.parse({ id: w.id, severity: 'WARNING', message: w.message, messageKey: w.messageKey, context: w.context })),
       ]
     },
     { immediate: true, flush: 'sync' },

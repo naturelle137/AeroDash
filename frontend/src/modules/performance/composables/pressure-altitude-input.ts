@@ -1,4 +1,7 @@
 import { computed, reactive, ref, watch } from 'vue'
+import { formatWhen } from '@/shared/i18n/date-text'
+import { describeSource, observationMisfit } from '@/modules/weather/plan-time'
+import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
 import { qnhWarning } from '@/core/logic/entry-checks'
 import { convertQnhText, derivePressureAltitude, type PressureAltitudeDraft } from '@/core/logic/pressure-altitude'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
@@ -10,6 +13,8 @@ import { useRangeConfirmation } from './range-confirmation'
 import { convertLengthText, isLengthUnit, type LengthUnit } from '@/core/logic/unit-preferences'
 import { parseDecimalNumber } from '@/core/logic/decimal-text'
 import { FT_TO_M } from '@/core/logic/unit-conversion-constants'
+import { translate } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 
 export type PressureAltitudeMethod = '' | 'direct' | 'qnh-elevation'
 export type PressureAltitudeResolution =
@@ -40,7 +45,8 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
     qnh: '', qnhUnit: units.preferences.qnh, elevation: '', elevationUnit: units.preferences.fieldElevation,
   })
   const runwayCopy = ref<RunwayCopy | null>(null)
-  const notice = ref<string | null>(null)
+  /** Catalogue key of the notice, rendered by the component so it follows the language. */
+  const notice = ref<MessageKey | null>(null)
   let copying = false
 
   // The QNH field is an override; blank means the shared Weather value is used, unit included.
@@ -50,20 +56,34 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
     if (entered.source !== 'none' || !metar?.values.qnh || runway.current?.record.runway.icao !== metar.station) return entered
     return { value: { qnh: metar.values.qnh, qnhUnit: 'hPa' }, source: 'metar' as const, station: metar.station, time: metar.time }
   })
-  const effectiveDraft = computed<PressureAltitudeDraft>(() => ({ ...draft, ...qnhResolved.value.value }))
+  // The departure's saved runway supplies the elevation; a typed elevation is an override.
+  const departureElevation = computed(() => {
+    const record = runway.current?.record
+    return record ? { text: String(record.runway.fieldElevation.value), unit: record.runway.fieldElevation.unit as string, label: `${record.runway.aerodrome} ${record.runway.designator}` } : null
+  })
+  const fromDeparture = computed(() => !draft.elevation.trim() && departureElevation.value !== null)
+  // With a departure and no explicit choice, pressure altitude derives from its QNH and elevation without any second input.
+  const effectiveMethod = computed<PressureAltitudeMethod>(() => method.value || (departureElevation.value ? 'qnh-elevation' : ''))
+  const effectiveDraft = computed<PressureAltitudeDraft>(() => ({
+    ...draft,
+    ...(fromDeparture.value ? { elevation: departureElevation.value!.text, elevationUnit: departureElevation.value!.unit } : {}),
+    ...qnhResolved.value.value,
+  }))
   const qnhProvenance = computed(() => {
     const { source } = qnhResolved.value
-    if (source === 'manual') return 'Manual entry here overrides the Weather value.'
-    if (source === 'metar' && qnhResolved.value.source === 'metar') return `METAR ${qnhResolved.value.station} via wxdecoder.com, observed ${qnhResolved.value.time} (retrieved, unverified).`
-    if (source === 'none') return 'Not entered. Enter QNH here or in Weather.'
-    return `From Weather (${weather.sourceOf('qnh') ?? 'manual entry'}${weather.sourceOf('qnh') ? weather.verified.qnh ? '; retrieved, verified by pilot' : '; retrieved, unverified' : ''}).`
+    if (source === 'manual') return translate('perf.prov.manual')
+    if (source === 'metar' && qnhResolved.value.source === 'metar') return translate('perf.prov.metar', { station: qnhResolved.value.station, time: formatWhen(qnhResolved.value.time) }) + observationMisfit(qnhResolved.value.time, useFlightPlanStore().departureTime)
+    if (source === 'none') return translate('perf.prov.noneQnh')
+    return translate('perf.prov.weather', { source: describeSource(weather.sourceOf('qnh'), useFlightPlanStore().departureTime) ?? translate('perf.prov.manualEntry'), state: weather.sourceOf('qnh') ? translate(weather.verified.qnh ? 'perf.prov.verified' : 'perf.prov.unverified') : '' })
   })
   const derivation = computed(() => derivePressureAltitude(effectiveDraft.value))
   const copiedFromRunway = computed(() => runwayCopy.value !== null
     && draft.elevation === runwayCopy.value.text && draft.elevationUnit === runwayCopy.value.unit)
-  const elevationProvenance = computed(() => copiedFromRunway.value
-    ? `Copied by you from the saved manual runway ${runwayCopy.value!.label} (user-entered, not airport-validated).`
-    : 'Entered by you.')
+  const elevationProvenance = computed(() => fromDeparture.value
+    ? translate('perf.prov.elevDeparture', { label: departureElevation.value!.label })
+    : copiedFromRunway.value
+    ? translate('perf.prov.elevCopied', { label: runwayCopy.value!.label })
+    : translate('perf.prov.elevEntered'))
   const savedRunway = computed(() => runway.current?.record ?? null)
 
   function useRunwayElevation(): boolean {
@@ -119,13 +139,13 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
     if (copiedFromRunway.value) {
       draft.elevation = ''
       draft.elevationUnit = units.preferences.fieldElevation
-      notice.value = 'The saved manual runway was edited or cleared, so the copied field elevation was removed. Enter or copy it again.'
+      notice.value = 'perf.pa.noticeEdited'
     }
     runwayCopy.value = null
   }, { flush: 'sync' })
 
   const resolution = computed<PressureAltitudeResolution>(() => {
-    if (method.value === 'direct') {
+    if (effectiveMethod.value === 'direct') {
       const entered = direct.value.trim()
       // Unparseable or ambiguous text is passed on unchanged so the lookup rejects it with its own message.
       const entry = parseDecimalNumber(entered, true)
@@ -134,30 +154,30 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
       const ft = entry / FT_TO_M
       return { status: 'ready', method: 'direct', value: String(ft), entered: `${entered} m`, displayFt: Math.ceil(ft) }
     }
-    if (method.value !== 'qnh-elevation') {
-      return { status: 'blocked', message: 'Choose a pressure altitude source.' }
+    if (effectiveMethod.value !== 'qnh-elevation') {
+      return { status: 'blocked', message: translate('perf.pa.chooseSource') }
     }
     const result = derivation.value
     if (result.status !== 'valid') {
-      return { status: 'blocked', message: 'Derived pressure altitude is unavailable. Correct the QNH and field elevation inputs.' }
+      return { status: 'blocked', message: translate('perf.pa.derivedUnavailable') }
     }
     return { status: 'ready', method: 'qnh-elevation', value: result.pressureAltitudeFt, displayFt: result.displayPressureAltitudeFt }
   })
 
   const warnings = computed(() => {
     const result = derivation.value
-    const warning = method.value === 'qnh-elevation' && result.status === 'valid' ? qnhWarning(result.qnh.value, result.qnh.unit) : null
+    const warning = effectiveMethod.value === 'qnh-elevation' && result.status === 'valid' ? qnhWarning(result.qnh.value, result.qnh.unit) : null
     return warning ? [warning] : []
   })
 
   const qnhConfirmation = useRangeConfirmation(() => {
     const result = derivation.value
-    return method.value === 'qnh-elevation' && result.status === 'valid' && result.warnings.qnhOutsideAdvisoryRange
+    return effectiveMethod.value === 'qnh-elevation' && result.status === 'valid' && result.warnings.qnhOutsideAdvisoryRange
       ? JSON.stringify([aircraftId(), qnhResolved.value]) : null
   })
 
   /** Any change of method, source text, unit or provenance makes prior results stale. */
-  const revision = computed(() => JSON.stringify([method.value, direct.value, directUnit.value, effectiveDraft.value, qnhResolved.value, copiedFromRunway.value]))
+  const revision = computed(() => JSON.stringify([effectiveMethod.value, direct.value, directUnit.value, effectiveDraft.value, qnhResolved.value, copiedFromRunway.value, fromDeparture.value]))
 
   /** Plain copy of every pilot-entered field, for demo scratch restore. */
   function snapshot() {
@@ -179,11 +199,12 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
         draft.elevationUnit = units.preferences.fieldElevation
       }
       runwayCopy.value = stale ? null : saved.runwayCopy
-      notice.value = stale ? 'The saved manual runway changed, so the copied field elevation was removed. Enter or copy it again.' : saved.notice
+      notice.value = stale ? 'perf.pa.noticeChanged' : (saved.notice as MessageKey | null)
     } finally {
       copying = false
     }
   }
 
-  return { warnings, qnhConfirmation, method, direct, directUnit, draft, effectiveDraft, qnhResolved, qnhProvenance, notice, derivation, savedRunway, copiedFromRunway, elevationProvenance, resolution, revision, useRunwayElevation, snapshot, restore }
+  return {
+    qnhResolved, warnings, qnhConfirmation, method, effectiveMethod, fromDeparture, departureElevation, direct, directUnit, draft, effectiveDraft, qnhProvenance, notice, derivation, savedRunway, copiedFromRunway, elevationProvenance, resolution, revision, useRunwayElevation, snapshot, restore }
 }

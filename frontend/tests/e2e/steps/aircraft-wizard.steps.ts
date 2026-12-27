@@ -204,6 +204,10 @@ Then('the wizard is on Step {int} — Wind Limits', async ({ page }, step: numbe
   await expect(page.getByRole('heading', { name: `Step ${step}: Wind Limits` })).toBeVisible()
 })
 
+Then('the wizard is on Step {int} — Performance Tables', async ({ page }, step: number) => {
+  await expect(page.getByRole('heading', { name: `Step ${step}: Performance Tables` })).toBeVisible()
+})
+
 // ─── Review & Save ─────────────────────────────────────────────────
 
 Then('the wizard is on Step {int} — Review and Save', async ({ page }, step: number) => {
@@ -323,7 +327,9 @@ When(
     await page.getByRole('button', { name: 'Continue', exact: false }).click()
     await expect(page.getByRole('heading', { name: /Step 5.*Wind Limits/i })).toBeVisible()
     await page.getByRole('button', { name: 'Continue', exact: false }).click()
-    await expect(page.getByRole('heading', { name: /Step 6.*Review/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Step 6.*Performance/i })).toBeVisible()
+    await page.getByRole('button', { name: 'Continue', exact: false }).click()
+    await expect(page.getByRole('heading', { name: /Step 7.*Review/i })).toBeVisible()
     await page.getByRole('button', { name: 'Save as Draft' }).click()
     await savedDraftChooser(page).getByRole('button', { name: 'Back to Fleet', exact: true }).click()
     await expect(page).toHaveURL(/\/fleet$/)
@@ -431,8 +437,12 @@ export async function completeWizardFlow(
   await expect(page.getByRole('heading', { name: /Step 5.*Wind Limits/i })).toBeVisible()
   await page.getByRole('button', { name: 'Continue →' }).click()
 
-  // Step 6: Review & Save
-  await expect(page.getByRole('heading', { name: /Step 6.*Review/i })).toBeVisible()
+  // Step 6: Performance tables (optional)
+  await expect(page.getByRole('heading', { name: /Step 6.*Performance/i })).toBeVisible()
+  await page.getByRole('button', { name: 'Continue →' }).click()
+
+  // Step 7: Review & Save
+  await expect(page.getByRole('heading', { name: /Step 7.*Review/i })).toBeVisible()
   await page.getByRole('button', { name: 'Save as Draft' }).click()
 
   // Saving keeps the pilot on /fleet/new behind an explicit destination chooser.

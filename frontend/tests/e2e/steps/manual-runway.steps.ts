@@ -1,7 +1,10 @@
 import { expect, type Page } from '@playwright/test'
 import process from 'node:process'
 import { createBdd } from 'playwright-bdd'
+import { atRunwayForm } from './runway-page'
+import { submitRunwayInputs } from '../../runway-save'
 
+import { openOverrides } from '../../fixtures/overrides'
 const { Given, When, Then } = createBdd()
 const STORAGE_KEY = 'aerodash.performance.manual-runway.v1'
 const summary = (page: Page) => page.getByRole('region', { name: 'Saved manual runway', exact: true })
@@ -27,12 +30,20 @@ async function enter(page: Page, entry: Entry) {
   if (entry.condition) await form.getByLabel('Surface condition', { exact: true }).selectOption({ label: entry.condition })
 }
 async function save(page: Page) {
-  await panel(page).getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await submitRunwayInputs(panel(page))
 }
+When('the pilot saves zero magnetic variation for the runway', async ({ page }) => {
+  await atRunwayForm(page, async () => {
+    await panel(page).locator('#manual-runway-variation').fill('0')
+    await panel(page).locator('#manual-runway-variation-direction').selectOption('E')
+    await save(page)
+  })
+})
 async function openPerformance(page: Page) {
   // Client-side navigation keeps working without network once the shell is loaded.
   await page.locator('nav a[href="/"]:visible').first().click()
-  await page.getByRole('main').getByRole('link', { name: /^Performance/ }).click()
+  // The runway is entered in Flight Preparation, next to its Takeoff & landing section; there is no separate runway form in Performance.
+  await page.getByRole('main').getByRole('link', { name: /^Mass & Balance/ }).click()
   await expect(page.getByRole('heading', { name: 'Manual runway', exact: true })).toBeVisible()
 }
 
@@ -69,7 +80,7 @@ Given('the pilot opens Performance', async ({ page }) => {
 Given('the browser holds {word} manual runway data', async ({ page }, kind: string) => {
   const raw = kind === 'damaged'
     ? '{"schemaVersion":1,"runway":'
-    : JSON.stringify({ schemaVersion: 8, savedAt: '2026-11-12T10:00:00.000Z', runway: { aerodrome: 'TEST' } })
+    : JSON.stringify({ schemaVersion: 9, savedAt: '2026-11-12T10:00:00.000Z', runway: { aerodrome: 'TEST' } })
   await page.goto('/')
   await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, raw])
 })
@@ -77,9 +88,12 @@ Given('the browser holds {word} manual runway data', async ({ page }, kind: stri
 When('the pilot saves runway {string} {string} with TORA {string} {string}, LDA {string} {string}, elevation {string} {string} and surface {string} {string}',
   async ({ page }, aerodrome: string, designator: string, tora: string, toraUnit: string, lda: string, ldaUnit: string,
     elevation: string, elevationUnit: string, surfaceType: string, condition: string) => {
-    await enter(page, { aerodrome, designator, tora, toraUnit, lda, ldaUnit, elevation, elevationUnit, surfaceType, condition })
-    await save(page)
-    await expect(panel(page).getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+    // The runway form is in Flight Preparation; from Performance, go there and come back with the entries kept.
+    await atRunwayForm(page, async () => {
+      await enter(page, { aerodrome, designator, tora, toraUnit, lda, ldaUnit, elevation, elevationUnit, surfaceType, condition })
+      await save(page)
+      await expect(panel(page).getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
+    })
   })
 
 When('the pilot enters runway {string} {string} with TORA {string} {string}, LDA {string} {string}, elevation {string} {string} and surface {string} {string}',
@@ -114,13 +128,19 @@ When('the pilot saves an unlisted grass strip {string} runway {string} heading {
 When('the pilot saves the runway inputs', async ({ page }) => { await save(page) })
 
 When('the pilot changes the LDA to {string} {string}', async ({ page }, value: string, unit: string) => {
-  await panel(page).getByLabel('LDA unit', { exact: true }).selectOption(unit)
-  await panel(page).getByLabel('LDA — landing distance available', { exact: true }).fill(value)
+  await atRunwayForm(page, async () => {
+    await panel(page).getByLabel('LDA unit', { exact: true }).selectOption(unit)
+    await panel(page).getByLabel('LDA — landing distance available', { exact: true }).fill(value)
+    // An entry that stays valid is stored on its own after a pause; let it settle before leaving Flight Prep.
+    await submitRunwayInputs(panel(page))
+  })
 })
 
 When('the pilot reloads the app', async ({ page }) => {
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Manual runway', exact: true })).toBeVisible()
+  // The runway form is only on the Flight Prep page.
+  if (new URL(page.url()).pathname === '/mass-balance') await expect(page.getByRole('heading', { name: 'Manual runway', exact: true })).toBeVisible()
+  else await expect(page.locator('#main-content')).toBeVisible()
 })
 
 When('the pilot deletes all local data from Privacy', async ({ page }) => {
@@ -141,14 +161,19 @@ When('the pilot returns to Performance without reloading', async ({ page }) => {
 })
 
 When('the pilot clears the runway inputs', async ({ page }) => {
-  await panel(page).getByRole('button', { name: 'Clear runway inputs', exact: true }).click()
-  await expect(panel(page).getByRole('status').filter({ hasText: 'cleared from this device' })).toBeVisible()
+  await atRunwayForm(page, async () => {
+    await panel(page).getByRole('button', { name: 'Clear runway inputs', exact: true }).click()
+    await expect(panel(page).getByRole('status').filter({ hasText: 'cleared from this device' })).toBeVisible()
+  })
 })
 
 Then('the saved runway shows TORA {string}, LDA {string} and elevation {string}', async ({ page }, tora: string, lda: string, elevation: string) => {
-  for (const [label, value] of [['TORA', tora], ['LDA', lda], ['Field elevation', elevation]]) {
-    await expect(summary(page).locator('div').filter({ has: page.getByText(label!, { exact: true }) }).locator('dd')).toHaveText(value!)
-  }
+  // The saved runway is shown in Flight Preparation.
+  await atRunwayForm(page, async () => {
+    for (const [label, value] of [['TORA', tora], ['LDA', lda], ['Field elevation', elevation]]) {
+      await expect(summary(page).locator('div').filter({ has: page.getByText(label!, { exact: true }) }).locator('dd')).toHaveText(value!)
+    }
+  })
 })
 
 Then('the runway is labelled as a user-entered declaration', async ({ page }) => {
@@ -157,24 +182,24 @@ Then('the runway is labelled as a user-entered declaration', async ({ page }) =>
   await expect(page.getByText(/\bGo\b result available|runway sufficient/i)).toHaveCount(0)
 })
 
-Then('the saved runway is no longer shown as current', async ({ page }) => {
-  await expect(summary(page)).toHaveCount(0)
-  await expect(panel(page)).toContainText('Unsaved changes')
-})
-
 Then('the runway form still holds LDA {string} in {string} and TORA {string} in {string}', async ({ page }, lda: string, ldaUnit: string, tora: string, toraUnit: string) => {
-  const form = panel(page)
-  await expect(form.getByLabel('LDA — landing distance available', { exact: true })).toHaveValue(lda)
-  await expect(form.getByLabel('LDA unit', { exact: true })).toHaveValue(ldaUnit)
-  await expect(form.getByLabel('TORA — takeoff run available', { exact: true })).toHaveValue(tora)
-  await expect(form.getByLabel('TORA unit', { exact: true })).toHaveValue(toraUnit)
+  await atRunwayForm(page, async () => {
+    const form = panel(page)
+    await expect(form.getByLabel('LDA — landing distance available', { exact: true })).toHaveValue(lda)
+    await expect(form.getByLabel('LDA unit', { exact: true })).toHaveValue(ldaUnit)
+    await expect(form.getByLabel('TORA — takeoff run available', { exact: true })).toHaveValue(tora)
+    await expect(form.getByLabel('TORA unit', { exact: true })).toHaveValue(toraUnit)
+  })
 })
 
 Then('the field elevation is not used as pressure altitude', async ({ page }) => {
-  await expect(page.getByText('No method selected.')).toBeVisible()
+  // The saved runway supplies only the elevation; without QNH nothing is derived and no method is chosen for the pilot.
+  await expect(page.getByTestId('pa-automatic')).toContainText('Enter QNH for the departure in Weather')
+  await expect(page.getByLabel('Derived pressure altitude', { exact: true })).toHaveCount(0)
   await page.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await expect(page.getByLabel('Pressure altitude', { exact: true })).toHaveValue('')
   await page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
+  // Nothing was typed or copied into the elevation field; the departure runway fills it only as a placeholder.
   await expect(page.getByLabel('Pressure-altitude field elevation', { exact: true })).toHaveValue('')
 })
 
@@ -201,7 +226,7 @@ Then('the runway form is empty', async ({ page }) => {
 })
 
 Then('saving is refused because {string}', async ({ page, $testInfo }, message: string) => {
-  await expect(panel(page).getByRole('alert').filter({ hasText: 'Runway inputs not saved' })).toBeVisible()
+  await expect(panel(page).getByRole('alert').filter({ hasText: /Runway inputs (not saved|incomplete)/ })).toBeVisible()
   await expect(panel(page).locator('.field-error').filter({ hasText: message })).toBeVisible()
   expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBeNull()
   const path = $testInfo.outputPath(`manual-runway-refused-${page.viewportSize()!.width}.png`)
@@ -223,11 +248,11 @@ Then('no storage problem is reported', async ({ page }) => {
 
 When('the pilot selects recent airport {string}', async ({ page }, airport: string) => {
   page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('region', { name: 'Recently used airports' }).locator('.select-recent').filter({ hasText: new RegExp(airport) }).click()
+  await page.getByRole('region', { name: 'Aerodrome library' }).locator('.select-recent').filter({ hasText: new RegExp(airport) }).click()
 })
 
 Then('the recent airport {string} is first and its manual runway is restored', async ({ page }, airport: string) => {
-  await expect(page.getByRole('region', { name: 'Recently used airports' }).getByRole('button').first()).toContainText(airport)
+  await expect(page.getByRole('region', { name: 'Aerodrome library' }).getByRole('button').first()).toContainText(airport)
   await expect(summary(page)).toContainText(`${airport} — runway 09`)
   await expect(summary(page)).toContainText('User-entered, not airport-validated')
   await expect(summary(page)).toContainText('1000 m')
@@ -238,8 +263,8 @@ When('the pilot declares airport name {string}, ASDA {string} {string} and slope
   await form.getByLabel('Airport name (optional)', { exact: true }).fill(name)
   await form.getByLabel('ASDA unit', { exact: true }).selectOption(unit)
   await form.getByLabel('ASDA — accelerate-stop distance available (optional)', { exact: true }).fill(asda)
-  await form.getByLabel('Declared runway slope (optional, %)', { exact: true }).fill(slope)
-  await form.getByLabel('Slope direction in the direction of this runway', { exact: true }).selectOption({ label: direction === 'Down' ? 'Down (downhill)' : 'Up (uphill)' })
+  await form.getByLabel('Declared runway slope (optional, %; 0 = level)', { exact: true }).fill(slope)
+  await form.getByLabel('Slope direction in the direction of this runway (not needed at 0 %)', { exact: true }).selectOption({ label: direction === 'Down' ? 'Down (downhill)' : 'Up (uphill)' })
 })
 
 Then('the saved runway shows airport name {string}, ASDA {string} and slope {string}', async ({ page }, name: string, asda: string, slope: string) => {
@@ -248,14 +273,7 @@ Then('the saved runway shows airport name {string}, ASDA {string} and slope {str
   await expect(summary(page).locator('div').filter({ has: page.getByText('Declared slope', { exact: true }) }).locator('dd')).toHaveText(slope)
 })
 
-When('the pilot uses the declared slope for takeoff', async ({ page }) => {
-  await page.getByRole('button', { name: /Use declared slope .* for takeoff/ }).click()
-})
-
-Then('the takeoff runway slope is empty', async ({ page }) => {
-  await expect(page.locator('#performance-takeoff-slope')).toHaveValue('')
-})
-
-Then('the takeoff runway slope is {string}', async ({ page }, value: string) => {
-  await expect(page.locator('#performance-takeoff-slope')).toHaveValue(value)
+Then('the takeoff uses runway slope {string}', async ({ page }, value: string) => {
+  await openOverrides(page)
+  await expect(page.locator('#prep-card-performance')).toContainText(`Counted from the saved runway: ${value.replace('-', '')}`)
 })

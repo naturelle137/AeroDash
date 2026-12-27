@@ -90,6 +90,9 @@ export interface PerformanceViolation {
   context?: 'Performance.Validation'
   /** INVALID_INPUT only: plain-language message naming the field, never the value. */
   message?: string
+  /** INVALID_INPUT only: catalogue key and values of `message`, which stays the English source text. */
+  messageKey?: string
+  params?: Readonly<Record<string, string | number>>
 }
 
 /** Per-operation operational required distances and safety margin (REQ-PF-007). */

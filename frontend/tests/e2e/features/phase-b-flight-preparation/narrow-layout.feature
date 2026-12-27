@@ -1,4 +1,4 @@
-@performance @offline @narrow-layout @advanced-open
+@performance @offline @narrow-layout @advanced-open @local-flight
 Feature: Flight preparation fits a narrow viewport
   Synthetic aircraft and obstacle entries test layout only.
 
@@ -8,14 +8,13 @@ Feature: Flight preparation fits a narrow viewport
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
     And the browser goes offline for forecast planning
-    And the pilot reloads the obstacle entry
-    And the pilot enters an obstacle height "50" "ft" at distance "600" "m"
-    Then the unverified obstacle warning is shown
+    And the pilot declares an obstacle height "50" "ft" at distance "600" "m" with the runway
+    Then the saved obstacle is listed with the runway
     And the narrow preparation layout is reachable
     And the envelope chart and results are fully visible without horizontal scrolling
     And visible text is not clipped
     When the pilot opens the briefing pack
-    Then the briefing pack states "WARNING: Unverified obstacle data in use"
+    Then the briefing pack states "50 ft above aerodrome elevation, 600 m beyond the end of TORA"
     And the narrow briefing layout is reachable
     And visible text is not clipped
 
@@ -32,10 +31,10 @@ Feature: Flight preparation fits a narrow viewport
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot selects manual configuration "s9"
-    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Paved" "Dry"
     And the pilot enters takeoff headwind "-2" kt and slope "1" %
     Then the corrected takeoff distances are "final 267 m for the ground roll"
     And the "performance" layout is fully visible
@@ -138,10 +137,11 @@ Feature: Flight preparation fits a narrow viewport
     Given the raw POH workflow viewport is <width> by <height>
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Grass" "Dry (short grass ≤3 cm)"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     And the pilot selects manual configuration "s4"
-    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Grass" "Dry (short grass ≤3 cm)"
+    And the pilot saves zero magnetic variation for the runway
     And the pilot assesses correction sources
     Then the "assessment" layout is fully visible
     When the pilot enters runway heading "270", wind from "330" and speed "20" "kt"

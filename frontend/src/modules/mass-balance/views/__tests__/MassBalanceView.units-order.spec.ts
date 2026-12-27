@@ -84,15 +84,17 @@ function mountView(electric = false) {
 beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
 
 describe('Flight Preparation card order', () => {
-  it('places Fuel/Endurance before Performance in DOM and sticky navigation order', async () => {
+  it('follows the pilot order in the DOM, the link row and the sticky strip', async () => {
+    const order = ['flight', 'aircraft', 'mb', 'fuel', 'weather', 'performance'].map(id => `prep-card-${id}`)
     const view = mountView()
     await flushPromises()
     const cards = [...view.element.querySelectorAll('section[id^="prep-card-"]')].map(card => card.id)
-    expect(cards.indexOf('prep-card-fuel')).toBeGreaterThan(-1)
-    expect(cards.indexOf('prep-card-fuel')).toBeLessThan(cards.indexOf('prep-card-performance'))
-    const strips = [...view.element.querySelectorAll('.prep-sticky-strip__title')].map(title => title.textContent?.trim())
-    expect(strips.indexOf('Fuel & Endurance')).toBeGreaterThan(-1)
-    expect(strips.indexOf('Fuel & Endurance')).toBeLessThan(strips.indexOf('Performance'))
+    expect(cards.filter(id => order.includes(id))).toEqual(order)
+    const links = [...view.element.querySelectorAll('nav.prep-nav a')].map(link => link.getAttribute('href'))
+    expect(links.slice(0, order.length)).toEqual(order.map(id => `#${id}`))
+    expect([...view.element.querySelectorAll('nav.prep-nav a')].slice(0, order.length).map(link => link.textContent)).toEqual(['Flight', 'Aircraft', 'Load', 'Fuel & Endurance', 'Conditions', 'Takeoff & landing'])
+    const titles = [...view.element.querySelectorAll('.prep-card__title')].map(title => title.textContent?.trim())
+    expect(titles.slice(0, 6)).toEqual(['Flight', 'Aircraft', 'Load', 'Fuel & Endurance', 'Conditions', 'Takeoff & landing'])
     view.unmount()
   })
 })
@@ -137,7 +139,7 @@ describe('Flight Preparation units', () => {
     await view.vm.$nextTick()
     await chooseMethod(view, 'duration')
     const ids = quantityFields(view.element).map(input => input.id)
-    for (const id of ['station-0', 'station-1', 'fe-consumption', 'fe-trip', 'fe-reserve', 'manual-runway-tora', 'manual-runway-elevation', 'wind-speed', 'performance-temperature', 'performance-obstacle-height', 'weather-qnh']) {
+    for (const id of ['station-0', 'station-1', 'fe-consumption', 'fe-trip', 'fe-reserve', 'manual-runway-tora', 'manual-runway-elevation', 'wind-speed', 'performance-temperature', 'weather-qnh']) {
       expect(ids).toContain(id)
     }
     view.unmount()
@@ -169,10 +171,10 @@ describe('Flight Preparation units', () => {
     await view.get('#fe-consumption').setValue('20')
     await view.get('#fe-trip').setValue('60')
     await view.get('#fe-reserve').setValue('30')
-    const loading = [...view.element.querySelectorAll('.result-summary dd')]
+    const loading = [...view.element.querySelectorAll('[data-testid="answer-load"] :is(.decision-row__value, .decision-row__limit)')]
     expect(loading.length).toBeGreaterThan(0)
     for (const dd of loading) expect(textOf(dd)).toMatch(/(?:kg|m)(?:\s|$)/)
-    const fuel = [...view.element.querySelectorAll('[aria-label="Fuel planning results"] dd')]
+    const fuel = [...view.element.querySelectorAll('[data-testid="arrival-fuel"] > span:first-child > strong, [data-testid="answer-fuel"] :is(.decision-row__value, .decision-row__limit)')]
     expect(fuel.length).toBeGreaterThan(0)
     for (const dd of fuel) expect(textOf(dd)).toMatch(/ (?:kg|min|m|h)(?:\s|$)/)
     view.unmount()
@@ -207,13 +209,15 @@ describe('Flight Preparation units', () => {
   it('shows a unit at every Wind and Runway result', async () => {
     const view = mountView()
     await view.vm.$nextTick()
+    const runway = useManualRunwayStore()
+    Object.assign(runway.draft, { icao: 'TEST', designator: '18', heading: '270', headingReference: 'true', variation: '0', variationDirection: 'E', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
+    expect(runway.save()).toBe(true)
     await view.get('#wind-speed').setValue('12')
     await view.get('#wind-direction').setValue('250')
     await view.get('#wind-runway-heading').setValue('270')
     const wind = [...view.element.querySelectorAll('.manual-wind dl dd, [aria-label="Wind components"] dd')]
     expect(wind.length).toBeGreaterThan(1)
     for (const dd of wind) expect(textOf(dd)).toMatch(/\d (?:kt|km\/h|mph|m\/s)(?:\s|$)/)
-    const runway = useManualRunwayStore()
     Object.assign(runway.draft, { icao: 'TEST', designator: '18', tora: '1000', toraUnit: 'm', lda: '900', ldaUnit: 'm', toda: '1100', todaUnit: 'm', asda: '950', asdaUnit: 'm', slope: '1', slopeDirection: 'up', fieldElevation: '0', fieldElevationUnit: 'm', surfaceType: 'paved', surfaceCondition: 'dry' })
     expect(runway.save()).toBe(true)
     await view.vm.$nextTick()
@@ -233,9 +237,8 @@ describe('Flight Preparation units', () => {
     await panel.get('#weather-icao').setValue('EDDF')
     await panel.get('form').trigger('submit')
     await flushPromises()
-    const offered = panel.findAll('button').map(button => button.text()).filter(text => text.startsWith('Replace '))
-    expect(offered).toHaveLength(3)
-    for (const text of offered) expect(text).toMatch(/\d (?:kt|m\/s|°C|hPa)$/)
+    const offered = panel.get('[data-testid=weather-proposal] strong').text().split(' · ').filter(Boolean)
+    expect(offered).toEqual(['Wind 170° / 4 kt', '12 °C', 'QNH 1013 hPa ·'])
     panel.unmount()
     vi.unstubAllGlobals()
   })

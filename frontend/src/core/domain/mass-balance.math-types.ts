@@ -9,6 +9,7 @@ import type { EnvelopePoint, ArmLookupEntry, BurnSequenceEntry } from './aircraf
 export interface Violation {
   type:
     | 'MTOM_EXCEEDED'
+    | 'RAMP_MASS_EXCEEDED'
     | 'MZFM_EXCEEDED'
     | 'CG_OUT_OF_ENVELOPE'
     | 'CG_MIGRATION_EXCEEDED'
@@ -112,6 +113,8 @@ export interface MathCoreResult {
   burnDownRegion?: { x: number; mass: number }[]
   /** Every station with a load, in input order; absent in results stored before it existed. */
   loadStations?: LoadStationPoint[]
+  /** Taxi fuel taken out before takeoff: `loadStations` is the loading at engine start, the takeoff point is after it. */
+  taxiFuel?: { mass: number; moment: number }
   violations: Violation[]
   success: boolean
 }

@@ -5,100 +5,102 @@ import { useWorkspaceStore } from '@/modules/sync/workspace.store'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AnnotationPanel from '@/modules/annotations/AnnotationPanel.vue'
-import ManualRunwayPanel from '@/modules/airport/components/ManualRunwayPanel.vue'
 import CorrectionSourcePanel from '../components/CorrectionSourcePanel.vue'
 import ManualWindComponentPanel from '../components/ManualWindComponentPanel.vue'
+import type { WindComponentInput } from '@/core/logic/wind-components'
 import PerformanceStepPanel from '../components/PerformanceStepPanel.vue'
 import UnitPreferencesFieldset from '../components/UnitPreferencesFieldset.vue'
 import PerformanceTableBounds from '../components/PerformanceTableBounds.vue'
 import { usePerformanceStep } from '../composables/performance-step'
 import { massSourceFromText } from '../services/poh-inspection'
 import { numericInputCode } from '@/core/logic/input-validation-code'
+import { useI18n } from '@/shared/i18n/translate'
+import { formatWhen } from '@/shared/i18n/date-text'
 
+const { t } = useI18n()
 const fleet = useFleetStore()
 const workspaces = useWorkspaceStore()
 /** The selected organization's fleet, else the local fleet. */
 const profiles = computed(() => (workspaces.orgActive ? workspaces.orgProfiles : fleet.profiles))
 const selectedId = ref('')
 const mass = ref('')
+const windInput = ref<WindComponentInput>({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', gustSpeed: '', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' })
+const statusText = (status: string) => (status === 'draft' || status === 'verified' ? t(status === 'draft' ? 'perf.status.draft' : 'perf.status.verified') : status)
 const profile = computed(() => profiles.value.find((item) => item.id === selectedId.value) ?? null)
 // The standalone lookup applies one entered mass to both groups; Flight Prep uses current masses.
 const step = usePerformanceStep(() => {
-  const source = massSourceFromText(mass.value, 'entered lookup mass')
+  const source = massSourceFromText(mass.value, t('perf.view.enteredMass'))
   return {
     ready: fleet.fleetLoadState === 'READY',
-    notReadyReason: 'Load the fleet successfully before computing.',
+    notReadyReason: t('perf.view.loadFleet'),
     profile: profile.value,
     category: null,
     takeoff: source,
     landing: source,
   }
 }, () => mass.value.trim() && massSourceFromText(mass.value, '').status === 'unavailable'
-  ? [{ field: 'performance.mass', code: numericInputCode(mass.value, true) }] : [])
+  ? [{ field: 'performance.mass', code: numericInputCode(mass.value, true) }] : [], () => windInput.value)
 onMounted(() => fleet.loadAll())
 </script>
 
 <template>
   <main class="performance-view">
     <header>
-      <h1>Performance</h1>
-      <p class="eyebrow">RAW POH TABLE DISTANCES</p>
-      <p>Uncorrected table distances from your aircraft tables, with no flight approval.</p>
+      <h1>{{ t('perf.view.title') }}</h1>
+      <p class="eyebrow">{{ t('perf.view.eyebrow') }}</p>
+      <p>{{ t('perf.view.intro') }}</p>
     </header>
     <section class="panel" aria-labelledby="aircraft-heading">
-      <h2 id="aircraft-heading">Aircraft and source</h2>
-      <p v-if="fleet.fleetLoadState === 'LOADING'" role="status">Loading fleet…</p>
+      <h2 id="aircraft-heading">{{ t('perf.view.aircraftSource') }}</h2>
+      <p v-if="fleet.fleetLoadState === 'LOADING'" role="status">{{ t('perf.view.loadingFleet') }}</p>
       <div v-else-if="fleet.fleetLoadState === 'ERROR'" role="alert">
-        Could not load fleet. {{ fleet.fleetLoadError }}
-        <button type="button" @click="fleet.loadAll()">Retry</button>
+        {{ t('perf.view.fleetError', { error: fleet.fleetLoadError ?? '' }) }}
+        <button type="button" @click="fleet.loadAll()">{{ t('perf.view.retry') }}</button>
       </div>
       <template v-else>
-        <div class="help-row"><label for="performance-aircraft">Aircraft profile</label><InfoPopover term="performanceProfile" /></div>
+        <div class="help-row"><label for="performance-aircraft">{{ t('perf.view.profile') }}</label><InfoPopover term="performanceProfile" /></div>
         <select id="performance-aircraft" v-model="selectedId">
-          <option value="">Select a profile</option>
+          <option value="">{{ t('perf.view.selectProfile') }}</option>
           <option v-for="item in profiles" :key="item.id" :value="item.id">
-            {{ item.registration }} — {{ item.model }} ({{ item.status }})
+            {{ item.registration }} — {{ item.model }} ({{ statusText(item.status) }})
           </option>
         </select>
-        <p v-if="!profiles.length">No aircraft profiles. Import your own sourced data in Fleet.</p>
+        <p v-if="!profiles.length">{{ t('perf.view.noProfiles') }}</p>
       </template>
-      <p><RouterLink to="/fleet">Import, review or verify profiles in Fleet.</RouterLink></p>
+      <p><RouterLink to="/fleet">{{ t('perf.view.fleetLink') }}</RouterLink></p>
       <div v-if="profile" class="source-info">
-        <p>{{ profile.manufacturer }} {{ profile.model }} · {{ profile.registration }} · {{ profile.status }}</p>
-        <p>Snapshot ID: <code>{{ profile.id }}</code> · Schema version {{ profile.schemaVersion }}</p>
-        <p v-if="profile.verification">User review: {{ profile.verification.verifiedBy }} on
-          {{ profile.verification.verifiedOn }} · POH/AFM {{ profile.verification.pohRevision }}</p>
-        <p v-else>No POH/AFM revision sign-off recorded.</p>
-        <p>Verified records user review, not aviation certification or operational validation; check results
-          against the aircraft's official POH/AFM.</p>
+        <p>{{ profile.manufacturer }} {{ profile.model }} · {{ profile.registration }} · {{ statusText(profile.status) }}</p>
+        <p>{{ t('perf.view.snapshotId') }} <code>{{ profile.id }}</code> · {{ t('perf.view.schemaVersion', { version: profile.schemaVersion }) }}</p>
+        <p v-if="profile.verification">{{ t('perf.view.userReview', { by: profile.verification.verifiedBy, on: formatWhen(profile.verification.verifiedOn), revision: profile.verification.pohRevision }) }}</p>
+        <p v-else>{{ t('perf.view.noSignoff') }}</p>
+        <p>{{ t('perf.view.verifiedNote') }}</p>
       </div>
       <template v-if="profile">
-        <div class="help-row"><span>Range limits</span><InfoPopover term="tableRanges" /></div>
+        <div class="help-row"><span>{{ t('perf.view.rangeLimits') }}</span><InfoPopover term="tableRanges" /></div>
         <PerformanceTableBounds v-if="step.tables.value?.status === 'blocked'" :tables="step.tables.value" />
-        <AdvancedSection v-else summary="Supported table ranges" :active="step.rangeAttention.value" stack>
+        <AdvancedSection v-else :summary="t('perf.ranges.summary')" :active="step.rangeAttention.value" stack>
           <PerformanceTableBounds :tables="step.tables.value" />
         </AdvancedSection>
       </template>
-      <p v-if="profile?.status === 'draft'" role="status">Draft: explicitly review and verify in Fleet before computation.</p>
+      <p v-if="profile?.status === 'draft'" role="status">{{ t('perf.view.draftNote') }}</p>
     </section>
     <section class="panel" aria-labelledby="lookup-heading">
-      <h2 id="lookup-heading">Table lookup conditions</h2>
+      <h2 id="lookup-heading">{{ t('perf.view.lookupHeading') }}</h2>
       <PerformanceStepPanel :step="step" :can-compute="!!profile && fleet.fleetLoadState === 'READY'">
         <template #masses>
           <div class="fields">
             <div class="help-field">
-              <label>Mass (kg)<input id="performance-mass" v-model="mass" type="text" inputmode="decimal" /></label>
+              <label>{{ t('perf.view.mass') }}<input id="performance-mass" v-model="mass" type="text" inputmode="decimal" /></label>
               <InfoPopover term="lookupMass" />
             </div>
           </div>
-          <p>The entered mass is used for both takeoff and landing tables.</p>
+          <p>{{ t('perf.view.massNote') }}</p>
         </template>
       </PerformanceStepPanel>
       <AnnotationPanel v-if="profile && fleet.fleetLoadState === 'READY'" :key="profile.id" :aircraft-id="profile.id" :warnings="step.annotationWarnings.value" performance />
     </section>
     <UnitPreferencesFieldset />
-    <ManualRunwayPanel />
-    <ManualWindComponentPanel />
+    <ManualWindComponentPanel v-model="windInput" />
     <CorrectionSourcePanel v-model:configuration="step.manualConfiguration.value" :profile="profile ?? undefined" :tables-complete="step.tables.value?.status === 'ready'"
       :ready="fleet.fleetLoadState === 'READY'" :inputs-revision="step.inputKey.value" />
   </main>

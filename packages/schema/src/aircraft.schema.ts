@@ -108,9 +108,15 @@ const CertificationCategorySchema = z.object({
   category: z.enum(['Normal', 'Utility', 'Aerobatic']),
   mtom: finiteMass().positive(),
   maxZeroFuelMass: finiteMass().positive().nullable(),
+  // Absent or null = the profile states no landing limit; never defaulted.
+  maxLandingMass: finiteMass().positive().nullable().optional(),
+  // Absent or null = the loading before taxi is compared with MTOM; never defaulted.
+  maxRampMass: finiteMass().positive().nullable().optional(),
+  /** Where the pilot took the ramp mass from; required with it. */
+  maxRampMassSource: z.string().max(200).optional(),
   graphType: z.enum(['arm', 'moment']),
   envelope: z.array(EnvelopePointSchema).min(4).max(20),
-})
+}).refine((c) => c.maxRampMass == null || !!c.maxRampMassSource?.trim(), { message: 'REQUIRED', path: ['maxRampMassSource'] })
 
 const WeighingReportSchema = z.object({
   bem: finiteMass().positive(),
@@ -131,6 +137,58 @@ const SurfaceConditionSchema = z.object({
   name: z.string().min(1),
   takeoffFactor: finiteNum().positive(),
   landingFactor: finiteNum().positive(),
+})
+
+/**
+ * Runway conditions a POH surface correction may name. Mirrors the runway condition model
+ * (`SURFACE_CONDITIONS` in core/logic/manual-runway.ts); a core spec keeps both lists identical.
+ */
+export const POH_SURFACE_CONDITIONS = [
+  'dry', 'wet', 'standing-water', 'slush', 'snow', 'ice',
+  'dry-short-grass', 'long-grass', 'wet-grass', 'soft-ground', 'damaged-turf', 'snow-ice',
+  'wet-unpaved', 'wet-soft-ground',
+] as const
+
+/**
+ * One correction as the POH states it: `percent` of the distance per `perUnits` of the condition
+ * (kt of wind, percent of slope, one step of surface), acting on the ground roll, the total
+ * distance or all distances (ground roll and total). The reference (page or section) is mandatory. Forms outside this shape, such as
+ * additive metres per knot, are not representable.
+ */
+const CorrectionRuleShape = {
+  percent: finiteNum().min(-99).max(1000),
+  perUnits: finiteNum().positive().max(1000),
+  appliesTo: z.enum(['ground-roll', 'total', 'all']),
+  reference: z.string().trim().min(1).max(200),
+}
+const CorrectionRuleSchema = z.strictObject(CorrectionRuleShape)
+const HeadwindRuleSchema = z.strictObject({ ...CorrectionRuleShape, percent: CorrectionRuleShape.percent.max(0) })
+const TailwindRuleSchema = z.strictObject({ ...CorrectionRuleShape, percent: CorrectionRuleShape.percent.min(0) })
+const SurfaceCorrectionSchema = z.strictObject({
+  condition: z.enum(POH_SURFACE_CONDITIONS),
+  ...CorrectionRuleShape,
+  // A surface step is one unit; the field stays for a uniform rule shape.
+  perUnits: z.literal(1),
+})
+
+/** Only entered conditions exist: an absent key states nothing, never "no correction". */
+const PhaseCorrectionsSchema = z.strictObject({
+  headwind: HeadwindRuleSchema.optional(),
+  tailwind: TailwindRuleSchema.optional(),
+  surfaces: z.array(SurfaceCorrectionSchema).max(POH_SURFACE_CONDITIONS.length).optional(),
+  uphill: CorrectionRuleSchema.optional(),
+  downhill: CorrectionRuleSchema.optional(),
+}).superRefine((data, ctx) => {
+  const seen = new Set<string>()
+  data.surfaces?.forEach((row, i) => {
+    if (seen.has(row.condition)) ctx.addIssue({ code: 'custom', message: 'DUPLICATE_SURFACE_CONDITION', path: ['surfaces', i, 'condition'] })
+    seen.add(row.condition)
+  })
+})
+
+export const PerformanceCorrectionsSchema = z.strictObject({
+  takeoff: PhaseCorrectionsSchema.optional(),
+  landing: PhaseCorrectionsSchema.optional(),
 })
 
 const SafetyFactorsSchema = z.object({
@@ -174,6 +232,45 @@ export const PerformanceProfileSchema = z.strictObject({
     'LandingDistance50ft',
   ]),
   dataPoints: z.array(PerformanceDataPointSchema).max(1000),
+})
+
+/**
+ * The POH climb table: rate of climb by pressure altitude and temperature, optionally by mass. A
+ * table either states a mass on every row or on none; a regular grid is checked where it is used.
+ * Kept apart from the distance phases because its value is a rate, not a distance.
+ */
+export const CLIMB_RATE_UNITS = ['ft/min', 'm/s'] as const
+export const ClimbPerformanceSchema = z.strictObject({
+  sourceUnits: z.strictObject({
+    mass: z.enum(['kg', 'lb']).optional(),
+    pressureAltitude: z.enum(['ft', 'm']),
+    temperature: z.enum(['°C', '°F']),
+    rateOfClimb: z.enum(CLIMB_RATE_UNITS),
+  }),
+  /** Page or section of the manual the table was copied from. */
+  sourceReference: z.string().trim().min(1).max(500),
+  dataPoints: z.array(z.strictObject({
+    rateOfClimb: finiteNum().positive().max(10_000),
+    pressureAltitude: finiteNum(),
+    temperature: finiteNum(),
+    mass: finiteMass().positive().optional(),
+  })).min(1).max(1000),
+}).superRefine((data, ctx) => {
+  const withMass = data.dataPoints.filter((p) => p.mass !== undefined).length
+  if (withMass !== 0 && withMass !== data.dataPoints.length) ctx.addIssue({ code: 'custom', message: 'CLIMB_MASS_ON_SOME_ROWS', path: ['dataPoints'] })
+  if ((withMass > 0) !== (data.sourceUnits.mass !== undefined)) ctx.addIssue({ code: 'custom', message: 'CLIMB_MASS_UNIT_MISMATCH', path: ['sourceUnits', 'mass'] })
+  const axis = (pick: (p: (typeof data.dataPoints)[number]) => number | undefined) => new Set(data.dataPoints.map(pick)).size
+  const cells = axis((p) => p.pressureAltitude) * axis((p) => p.temperature) * axis((p) => p.mass ?? 0)
+  const distinct = new Set(data.dataPoints.map((p) => `${p.pressureAltitude}|${p.temperature}|${p.mass ?? 0}`)).size
+  if (cells !== data.dataPoints.length || distinct !== data.dataPoints.length) ctx.addIssue({ code: 'custom', message: 'CLIMB_NOT_A_REGULAR_GRID', path: ['dataPoints'] })
+})
+
+/** The speed the POH climb table is flown at; indicated or calibrated, never true airspeed. */
+export const ClimbSpeedSchema = z.strictObject({
+  value: finiteNum().positive().max(1000),
+  unit: z.enum(['kt', 'km/h', 'mph']),
+  basis: z.enum(['IAS', 'CAS']),
+  reference: z.string().trim().min(1).max(200),
 })
 
 // Verification provenance — the human sign-off recorded when a Draft profile is
@@ -239,7 +336,7 @@ export const StoredAircraftProfileSchema = z
       ])
       .default('draft'),
     // M3: Schema version for structured migration safety
-    schemaVersion: z.number().int().positive().finite().default(3),
+    schemaVersion: z.number().int().positive().finite().default(5),
     // v0.4: Verification provenance (REQ-AC-007, H-011). Present only on a
     // Verified snapshot recorded via the sign-off flow; legacy/imported Verified
     // profiles and all Drafts omit it. Optional so pre-provenance Verified
@@ -255,12 +352,17 @@ export const StoredAircraftProfileSchema = z
     windLimits: z.array(WindLimitSchema).optional(),
     surfaceConditions: z.array(SurfaceConditionSchema).optional(),
     safetyFactors: SafetyFactorsSchema.optional(),
+    // The aircraft manual's own wind, surface and slope corrections, entered once per aircraft.
+    performanceCorrections: PerformanceCorrectionsSchema.optional(),
     // M3: Supplementary fields (REQ-AD-006, REQ-AD-007)
     costPerHour: finiteNum().nonnegative().optional(),
     fuelCostIncluded: z.boolean().optional(),
     checklistScaffold: z.array(ChecklistScaffoldItemSchema).optional(),
     // M4: Performance profiles fully typed (REQ-AD-008, REQ-AD-009)
     performanceProfiles: z.array(PerformanceProfileSchema).optional(),
+    // The POH climb table and the speed it is flown at; both are needed for an obstacle height estimate.
+    climbPerformance: ClimbPerformanceSchema.optional(),
+    climbSpeed: ClimbSpeedSchema.optional(),
     // M3.5: Powertrain discriminator (REQ-AD-020). Legacy combustion-only
     // profiles omit this field and default to 'combustion' on parse, so
     // IndexedDB records persisted before electric support remain valid
@@ -383,9 +485,15 @@ export type AircraftProfilePassengerProfile = z.infer<typeof PassengerProfileSch
 export type AircraftProfileChecklistScaffoldItem = z.infer<typeof ChecklistScaffoldItemSchema>
 // M4 types
 export type AircraftProfilePerformanceProfile = z.infer<typeof PerformanceProfileSchema>
+export type AircraftProfileClimbPerformance = z.infer<typeof ClimbPerformanceSchema>
+export type AircraftProfileClimbSpeed = z.infer<typeof ClimbSpeedSchema>
 export type AircraftProfilePerformanceDataPoint = z.infer<typeof PerformanceDataPointSchema>
 // M3.5 types — powertrain discriminator + battery pack
 export type AircraftProfilePowertrain = z.infer<typeof AircraftProfileSchema>['powertrain']
 export type AircraftProfileBatteryPack = z.infer<typeof BatteryPackSchema>
 // v0.4 type — verification provenance (REQ-AC-007)
 export type AircraftProfileVerification = z.infer<typeof VerificationProvenanceSchema>
+export type AircraftProfilePerformanceCorrections = z.infer<typeof PerformanceCorrectionsSchema>
+export type AircraftProfilePhaseCorrections = z.infer<typeof PhaseCorrectionsSchema>
+export type AircraftProfileCorrectionRule = z.infer<typeof CorrectionRuleSchema>
+export type AircraftProfileSurfaceCorrection = z.infer<typeof SurfaceCorrectionSchema>

@@ -2,7 +2,7 @@
   <div class="operating-cost-section">
     <div class="field-group">
       <span class="label-row">
-        <label :for="`${sectionId}-cost`">Operating cost per flight hour</label>
+        <label :for="`${sectionId}-cost`">{{ t('fleet.cost.label') }}</label>
         <InfoPopover term="operatingCost" />
       </span>
       <input
@@ -16,7 +16,7 @@
         @input="emit('update:costText', ($event.target as HTMLInputElement).value)"
       />
       <span :id="`${sectionId}-cost-hint`" class="field-hint">
-        Optional, in your own currency.
+        {{ t('fleet.cost.hint') }}
       </span>
       <span v-if="error" class="field-error" role="alert">{{ error }}</span>
     </div>
@@ -27,7 +27,7 @@
           :checked="fuelCostIncluded"
           @change="emit('update:fuelCostIncluded', ($event.target as HTMLInputElement).checked)"
         />
-        <span>Fuel included</span>
+        <span>{{ t('fleet.cost.fuel') }}</span>
       </label>
       <InfoPopover term="operatingCostFuel" />
     </div>
@@ -35,7 +35,10 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from '@/shared/i18n/translate'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
+
+const { t } = useI18n()
 
 defineProps<{
   sectionId: string

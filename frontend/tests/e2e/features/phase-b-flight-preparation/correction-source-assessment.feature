@@ -8,10 +8,10 @@ Feature: Correction source assessment
     When I import a synthetic Test POH exchange file declaring type "P208", maximum mass 650 kg and stored surface factors
     And I explicitly verify the Test POH profile in Fleet
     And the pilot opens Performance
+    And the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Grass" "Dry (short grass ≤3 cm)"
     And the pilot sets mass "900" kg and temperature "10" °C for the Test profile
     And the pilot enters pressure altitude "1000" ft directly
     Then the takeoff roll is "220.0 m" using pressure altitude "1000 ft, entered directly"
-    When the pilot saves runway "TEST" "27" with TORA "600" "m", LDA "550" "m", elevation "300" "ft" and surface "Grass" "Dry (short grass ≤3 cm)"
     And the pilot assesses correction sources
     Then no correction source is available
     When the pilot selects manual configuration "s4"
@@ -37,7 +37,7 @@ Feature: Correction source assessment
     Then the correction source assessment has been cleared
     When the pilot selects the Test profile and assesses correction sources
     And the pilot deletes all local data from Privacy
-    And the pilot returns to Performance without reloading
+    And the pilot returns to the Performance page without reloading
     Then the correction source assessment has been cleared
     And no aircraft profile can be assessed
 

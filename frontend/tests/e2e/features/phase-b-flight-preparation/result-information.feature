@@ -16,13 +16,13 @@ Feature: Explain flight preparation results
       | 320   |
 
   @e2e @module-mb @REQ-MB-016
-  Scenario Outline: Every loaded station lists its mass, arm and moment
+  Scenario Outline: The Briefing Pack lists mass, arm and moment for every loaded station
     Given the fleet holds the synthetic Mass & Balance test aircraft
     And the pilot starts a new flight preparation
     When the viewport for occupancy is <width> pixels wide
     And the pilot selects aircraft "D-ECSM"
     And loads four heavy adults with reduced baggage
-    Then the load station table lists "Front Seats" and "Baggage Area 1" but not "Baggage Area 2"
+    Then the Briefing Pack lists mass, arm and moment for "Front Seats" and "Baggage Area 1" but none for "Baggage Area 2"
 
     Examples:
       | width |
@@ -37,7 +37,7 @@ Feature: Explain flight preparation results
     And the pilot selects aircraft "D-ECSM"
     And loads four heavy adults with reduced baggage
     And the pilot shows the results in pounds and inches
-    Then the load station table is headed in pounds, inches and inch-pounds
+    Then the Briefing Pack lists the station coordinates also in pounds, inches and inch-pounds
     And the envelope chart is labelled in pounds and inches
 
     Examples:

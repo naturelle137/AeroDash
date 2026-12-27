@@ -18,4 +18,18 @@ describe('AdvancedSection', () => {
     await close()
     expect(details.element.open).toBe(false)
   })
+
+  it.each([[false, true], [true, false]])('contained=%s opens the parent section: %s', async (contained, parentOpens) => {
+    const Host = {
+      components: { AdvancedSection },
+      props: { active: Boolean },
+      template: `<details><summary>Parent</summary><AdvancedSection summary="Obstacle" :active="active" :contained="${contained}"><input /></AdvancedSection></details>`,
+    }
+    const host = mount(Host, { props: { active: false }, attachTo: document.body })
+    await host.setProps({ active: true })
+
+    expect((host.element as HTMLDetailsElement).open).toBe(parentOpens)
+    expect(host.get<HTMLDetailsElement>('.advanced-section').element.open).toBe(true)
+    host.unmount()
+  })
 })

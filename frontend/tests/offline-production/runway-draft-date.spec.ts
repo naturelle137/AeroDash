@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -60,9 +64,9 @@ test('checks an unsaved runway declaration after a cached offline reload', async
   await expect(check).toContainText('The selected and device date checks differ')
   await expect(check).toContainText('Unsaved declaration on device date 2026-08-01: Expired')
   await expect(check).toContainText('Unsaved declaration from device date 2026-08-01: days to declared effect: -31 · days to inclusive expiry: -1. Source remains unverified.')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
-  await expect(runway.getByRole('region', { name: 'Recently used airports' })).toContainText('Device date 2026-08-01: Expired')
-  const recent = runway.getByRole('region', { name: 'Recently used airports' })
+  await saveRunwayInputs(runway)
+  await expect(runway.getByRole('region', { name: 'Aerodrome library' })).toContainText('Device date 2026-08-01: Expired')
+  const recent = runway.getByRole('region', { name: 'Aerodrome library' })
   await recent.locator('#incomplete-source-only').check()
   await recent.locator('#missing-source-field').selectOption('source')
   await expect(recent.locator('li')).toHaveCount(1)

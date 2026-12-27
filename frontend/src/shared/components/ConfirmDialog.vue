@@ -34,7 +34,7 @@
             class="confirm-dialog__btn confirm-dialog__btn--cancel"
             @click="onCancel"
           >
-            {{ cancelLabel }}
+            {{ cancelLabel ?? t('ui.confirm.cancel') }}
           </button>
           <button
             type="button"
@@ -46,7 +46,7 @@
             "
             @click="onConfirm"
           >
-            {{ confirmLabel }}
+            {{ confirmLabel ?? t('ui.confirm.confirm') }}
           </button>
         </div>
       </div>
@@ -56,6 +56,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from '../i18n/translate'
 import { useModalFocus } from '../composables/useModalFocus'
 
 let uid = 0
@@ -74,11 +75,11 @@ withDefaults(
     variant?: 'danger' | 'primary'
   }>(),
   {
-    confirmLabel: 'Confirm',
-    cancelLabel: 'Cancel',
     variant: 'danger',
   },
 )
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   confirm: []

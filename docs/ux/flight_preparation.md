@@ -13,18 +13,22 @@ record.
 ## 1. Concept: Numbered Section Progression
 
 The Flight Preparation page presents a pilot's pre-flight workflow as a series of
-numbered sections (01–05). Each section corresponds to a domain module:
+numbered sections (01–07). Each section corresponds to a domain module:
 
 | Step | Label | Module |
 | --- | --- | --- |
-| 01 | Aircraft | Aircraft Management |
-| 02 | Mass & Balance | Mass & Balance |
-| 03 | Fuel & Endurance (electric aircraft: Energy & Endurance) | Fuel & Endurance |
-| 04 | Weather | Weather |
-| 05 | Performance | Performance |
+| 01 | Flight | Flight plan: date, departure, destination, optional alternate, saved runways |
+| 02 | Aircraft | Aircraft Management |
+| 03 | Load | Mass & Balance |
+| 04 | Fuel & Endurance (electric aircraft: Energy & Endurance) | Fuel & Endurance |
+| 05 | Conditions | Weather per aerodrome |
+| 06 | Takeoff & landing | Performance |
+| 07 | Summary | Decision view |
+
+A link row at the top reaches every section.
 
 The numbering is a **suggested order**, not a strict wizard. A pilot who only needs
-Mass & Balance can use section 02 without any obligation to visit sections 03–05.
+Mass & Balance can use section 03 without any obligation to visit the others.
 
 This pattern was introduced because the previous design had a single, standalone M&B
 view with no context for how additional modules would integrate. The numbered sections
@@ -41,7 +45,7 @@ give pilots an immediate mental model of the complete pre-flight workflow.
    aircraft from the persisted fleet dropdown.
 3. `onAircraftSelected` is called: the selected profile is validated against
    `AircraftContextSchema` (Zod). If validation fails, an inline `ERROR_CRITICAL`
-   alert is shown inside section 01. If it passes, `store.loadProfile(profile)` is
+   alert is shown inside the Aircraft section. If it passes, `store.loadProfile(profile)` is
    called.
 4. The store transitions `INITIAL → LOADING → UNCONFIGURED`.
 5. `viewModel.mbLocked` becomes `false` (it is `true` while state is `INITIAL` or
@@ -54,7 +58,7 @@ give pilots an immediate mental model of the complete pre-flight workflow.
 | Step | Section 02 appearance |
 | --- | --- |
 | No aircraft selected (`INITIAL`) | `border-left: 3px solid --color-border`, `opacity: 0.7`, padlock icon overlay |
-| Loading profile | Padlock overlay still shown; loading spinner inside section 01 |
+| Loading profile | Padlock overlay still shown; loading spinner inside the Aircraft section |
 | Aircraft loaded (`UNCONFIGURED`) | `border-left: 3px solid --color-primary`, full M&B UI mounts |
 
 The border-color transition uses `transition: border-color var(--transition-normal)` —
@@ -63,7 +67,7 @@ a 200 ms ease-out — to animate the colour change without layout shift.
 ### 2.3 Error Handling
 
 If the selected aircraft profile fails Zod validation, an inline `role="alert"` error
-banner appears inside section 01. The store state remains `INITIAL`; section 02 stays
+banner appears inside the Aircraft section. The store state remains `INITIAL`; the Load section stays
 locked. The pilot can select a different aircraft to retry.
 
 ---
@@ -75,7 +79,7 @@ Always visible. Contains:
 - **Aircraft select dropdown:** Lists persisted fleet profiles, grouped by verification status.
 - **Category dropdown:** Shown only when the selected aircraft has more than one
   certification category. Disabled while `viewModel.inputsDisabled` is true.
-- **Selected aircraft label:** Displayed in the section 01 header once an aircraft is
+- **Selected aircraft label:** Displayed in the the Aircraft section header once an aircraft is
   loaded (`registration — manufacturer model`), styled with `--color-primary`.
 - **Loading spinner:** `aria-busy="true"` row shown during profile load.
 
@@ -126,15 +130,18 @@ bottom above the mobile tab bar.
 
 ---
 
-## 5. Sections 03–05
+## 5. Sections 04–07
 
-- **03 Fuel & Endurance:** usable fuel summary, burn path, manual fuel plan and its
+- **04 Fuel & Endurance:** usable fuel summary, burn path, manual fuel plan and its
   results. For electric aircraft the section is titled **Energy & Endurance** and shows
   a manual energy budget instead.
-- **04 Weather:** shared temperature, wind and QNH inputs, METAR/TAF retrieval and
-  pilot-entered time-specific forecasts. Manual inputs work offline.
-- **05 Performance:** takeoff and landing lookup from the loaded aircraft's tables,
-  corrections, manual runway, manual wind components, units and correction sources.
+- **05 Conditions:** temperature, wind and QNH once per aerodrome, METAR/TAF retrieval.
+  Manual inputs work offline.
+- **06 Takeoff & landing:** takeoff and landing lookup from the loaded aircraft's tables,
+  corrections, runway wind components and units. Elevation, heading and distances come
+  from the saved runway; the wind override and the references stay in folds.
+- **07 Summary:** the decision view, with no overall status. The manual runway form sits
+  in **01 Flight**, closed while the saved runways are selectable.
 
 ### 5.1 Optional Folds
 

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WeatherPanel from './WeatherPanel.vue'
 import { useWeatherInputsStore } from './stores/weather-inputs.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
+import { useLocale } from '@/shared/i18n/locale'
 
 beforeEach(() => setActivePinia(createPinia()))
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
@@ -27,7 +28,7 @@ describe('WeatherPanel', () => {
     expect(useWeatherInputsStore().currentMetarWind?.wind.speed).toBe('4')
     expect(useWeatherInputsStore().currentMetar?.station).toBe('EDDF')
     expect(useWeatherInputsStore().metarReport).toEqual({ raw: 'EDDF 211620Z AUTO 17004KT CAVOK', station: 'EDDF', time: '2026-11-21T16:20:00.000Z' })
-    expect(view.text()).toContain('2026-11-21T16:20:00.000Z')
+    expect(view.text()).toContain('2026-11-21 16:20 UTC')
     expect(view.text()).toContain('wxdecoder.com')
     expect((input.element as HTMLInputElement).value).toBe('EDDF')
     vi.advanceTimersByTime(20 * 60 * 1000 + 1)
@@ -41,7 +42,7 @@ describe('WeatherPanel', () => {
     await view.get('#weather-icao').setValue('EDD')
     expect(useWeatherInputsStore().metarReport).toBeNull()
     await view.get('#weather-icao').setValue('EDDF')
-    expect(view.findAll('button').some(button => button.text().includes('Replace'))).toBe(false)
+    expect(view.findAll('button').some(button => button.text() === 'Use')).toBe(false)
     view.unmount()
     vi.useRealTimers()
   })
@@ -54,12 +55,9 @@ describe('WeatherPanel', () => {
     await view.get('form').trigger('submit')
     await flushPromises()
     expect(view.emitted('apply')).toBeUndefined()
-    await view.findAll('button').find(button => button.text().includes('Replace temperature'))!.trigger('click')
-    expect(view.emitted('apply')?.[0]?.[0]).toBe('temperature')
-    expect(view.emitted('apply')?.[0]?.[1]).toMatchObject({ temperature: '12' })
-    await view.findAll('button').find(button => button.text().includes('Replace QNH'))!.trigger('click')
-    expect(view.emitted('apply')?.[1]?.[0]).toBe('qnh')
-    expect(view.emitted('apply')?.[1]?.[1]).toMatchObject({ qnh: '1013' })
+    await view.findAll('button').find(button => button.text() === 'Use')!.trigger('click')
+    expect(view.emitted('apply')?.map(call => (call as unknown[])[0])).toEqual(['wind', 'temperature', 'qnh'])
+    expect(view.emitted('apply')?.[0]?.[1]).toMatchObject({ temperature: '12', qnh: '1013' })
     view.unmount()
     vi.useRealTimers()
   })
@@ -89,8 +87,8 @@ describe('WeatherPanel', () => {
     await view.get('#weather-icao').setValue('EDDF')
     await view.get('form').trigger('submit')
     await flushPromises()
-    await view.findAll('button').find(button => button.text().includes('Replace wind: METAR'))!.trigger('click')
-    expect(view.text()).toContain('wind source: METAR EDDF via wxdecoder.com, observed 2026-11-21T16:20:00.000Z (retrieved)')
+    await view.findAll('button').find(button => button.text() === 'Use')!.trigger('click')
+    expect(view.text()).toContain('wind source: METAR EDDF via wxdecoder.com, observed 2026-11-21 16:20 UTC (retrieved)')
     await view.get('#weather-wind-speed').setValue('5')
     expect(view.text()).toContain('wind source:')
     expect(view.text()).toContain('wind direction is true')
@@ -108,10 +106,9 @@ describe('WeatherPanel', () => {
     await view.get('form').trigger('submit')
     await flushPromises()
     expect(view.text()).toContain('18010KT 140V220')
-    expect(view.text()).not.toContain('Replace wind: METAR')
+    expect(view.get('[data-testid=weather-proposal] strong').text()).toBe('12 °C · QNH 1013 hPa ·')
+    expect(view.text()).toContain('In this report but not taken over: wind (18010KT 140V220).')
     expect(useWeatherInputsStore().currentMetarWind).toBeNull()
-    expect(view.text()).toContain('Replace temperature: METAR')
-    expect(view.text()).toContain('Replace QNH: METAR')
     expect(view.emitted('apply')).toBeUndefined()
     view.unmount()
     vi.useRealTimers()
@@ -169,43 +166,23 @@ it('emits only fresh, structurally plausible present liquid precipitation', asyn
   vi.useRealTimers()
 })
 
-describe('WeatherPanel forecast with observation fallback', () => {
+describe('WeatherPanel forecast for the planned time', () => {
   const taf = { raw: 'TAF EDDF 211100Z 2112/2218 21005KT 9999 BKN020', station: 'EDDF', issueTime: '2026-11-21T11:00:00.000Z', validFrom: '2026-11-21T12:00:00.000Z', validTo: '2026-11-22T18:00:00.000Z' }
   const metar = { raw: 'EDDF 211620Z 17004KT 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true }
-  async function load(data: { taf?: unknown; metar?: unknown }, tafStation = 'EDDF') {
+  const at = (time: string) => Date.parse(`2026-11-21T${time}:00Z`)
+  const withGroups = (groups: string) => ({ ...taf, raw: `${taf.raw} ${groups}` })
+  async function load(data: { taf?: unknown; metar?: unknown }, props: { plannedTime?: number | null; returnTime?: number; station?: string } = { plannedTime: at('20:00') }) {
     vi.useFakeTimers().setSystemTime(new Date('2026-11-21T17:00:00Z'))
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, body: new Response(JSON.stringify(data)).body })))
-    const view = mount(WeatherPanel, { props: { selection: { location: 'EDDF', time: Date.parse('2026-11-21T17:30:00Z'), forecast: {} } } })
-    const forms = view.findAll('form')
-    if (tafStation !== 'EDDF') {
-      await view.get('#weather-icao').setValue(tafStation)
-      await view.findAll('button').find(b => b.text() === 'Check TAF')!.trigger('click')
-      await flushPromises()
-    }
+    const view = mount(WeatherPanel, { props })
     await view.get('#weather-icao').setValue('EDDF')
-    await forms[0]!.trigger('submit')
+    await view.get('form').trigger('submit')
     await flushPromises()
-    if (tafStation === 'EDDF') {
-      await view.findAll('button').find(b => b.text() === 'Check TAF')!.trigger('click')
-      await flushPromises()
-    }
     return view
   }
-  const button = (view: ReturnType<typeof mount>, text: string) => view.findAll('button').find(b => b.text().includes(text))
-
-  it('prefers the applicable TAF wind and labels METAR values for the remaining parameters as observations', async () => {
-    const view = await load({ taf, metar })
-    expect(view.text()).toContain('TAF EDDF wind · issued 2026-11-21T11:00:00.000Z')
-    expect(view.text()).toContain('valid 2026-11-21T12:00:00.000Z to 2026-11-22T18:00:00.000Z')
-    expect(button(view, 'Replace wind: METAR')).toBeUndefined()
-    expect(view.text()).toContain('No forecast for temperature, qnh: METAR observation only.')
-    expect(view.text()).toContain('An eligible forecast wind for the selected station and flight time can be copied to Flight Prep only when you choose to replace it.')
-    expect(view.text()).toContain('Temperature and QNH are not taken from the TAF.')
-    expect(view.emitted('apply')).toBeUndefined()
-    await button(view, 'Replace wind: TAF 210 / 5 kt')!.trigger('click')
-    expect(view.emitted('apply')?.[0]).toEqual(['wind', { wind: { direction: '210', speed: '5', unit: 'kt' } }, expect.stringContaining('TAF EDDF via wxdecoder.com, issued 2026-11-21T11:00:00.000Z, valid 2026-11-21T12:00:00.000Z to 2026-11-22T18:00:00.000Z')])
-    view.unmount()
-  })
+  const proposal = (view: ReturnType<typeof mount>) => view.get('.proposal').text()
+  const use = (view: ReturnType<typeof mount>) => view.findAll('button').find(b => b.text() === 'Use')!.trigger('click')
+  const applied = (view: ReturnType<typeof mount>) => (view.emitted('apply') ?? []) as [string, { wind?: unknown }, string][]
 
   it('holds the shown METAR and TAF for the Briefing Pack until the panel goes away', async () => {
     const view = await load({ taf, metar })
@@ -255,60 +232,102 @@ describe('WeatherPanel forecast with observation fallback', () => {
     view.unmount()
   })
 
-  it('falls back to the METAR wind with an explicit label when the TAF is missing', async () => {
-    const view = await load({ taf: null, metar })
-    expect(button(view, 'Replace wind: TAF')).toBeUndefined()
-    expect(button(view, 'Replace wind: METAR')).toBeDefined()
-    expect(view.text()).toContain('No forecast for wind, temperature, qnh: METAR observation only.')
-    expect(view.text()).toContain('METAR EDDF via wxdecoder.com · Observed: 2026-11-21T16:20:00.000Z UTC (40 min ago)')
+  it('takes the wind from the TAF of the same retrieval and marks temperature and QNH as observed now', async () => {
+    const view = await load({ taf, metar })
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1)
+    expect(proposal(view)).toContain('Forecast wind for 2026-11-21 20:00 UTC: Wind 210° / 5 kt (prevailing)')
+    expect(proposal(view)).toContain('issued 2026-11-21 11:00 UTC')
+    expect(proposal(view)).toContain('valid 2026-11-21 12:00 UTC to 2026-11-22 18:00 UTC')
+    expect(proposal(view)).toContain('Temperature, QNH: observation from now, not for the planned 2026-11-21 20:00 UTC.')
+    expect(view.text()).toContain(taf.raw)
+    expect(view.emitted('apply')).toBeUndefined()
+    await use(view)
+    expect(applied(view).map(call => [call[0], call[2]])).toEqual([
+      ['wind', 'TAF EDDF via wxdecoder.com, issued 2026-11-21T11:00:00.000Z, valid 2026-11-21T12:00:00.000Z to 2026-11-22T18:00:00.000Z, forecast for 2026-11-21T20:00:00.000Z'],
+      ['temperature', 'METAR EDDF via wxdecoder.com, observed 2026-11-21T16:20:00.000Z'],
+      ['qnh', 'METAR EDDF via wxdecoder.com, observed 2026-11-21T16:20:00.000Z'],
+    ])
     view.unmount()
   })
 
-  it('falls back to the METAR wind when the TAF wind is variable, and offers nothing without either source', async () => {
-    const variable = await load({ taf: { ...taf, raw: taf.raw.replace('21005KT', 'VRB05KT') }, metar })
-    expect(button(variable, 'Replace wind: TAF')).toBeUndefined()
-    expect(button(variable, 'Replace wind: METAR')).toBeDefined()
-    variable.unmount()
-    const none = await load({ taf: null, metar: null })
-    expect(none.findAll('button').filter(b => b.text().includes('Replace'))).toHaveLength(0)
-    expect(none.text()).not.toContain('No forecast for')
-    none.unmount()
-  })
-
-
-  it('selects FM wind at flight time and restores fallback on station or time changes', async () => {
-    const view = await load({ taf: { ...taf, raw: taf.raw + ' FM211800 30012KT 9999 BKN020' }, metar })
-    expect(button(view, 'Replace wind: TAF 210 / 5 kt')).toBeDefined()
-    await view.setProps({ selection: { location: 'EDDF', time: Date.parse('2026-11-21T19:00:00Z'), forecast: {} } })
-    expect(button(view, 'Replace wind: TAF 300 / 12 kt')).toBeDefined()
-    await view.setProps({ selection: { location: 'EDDM', time: Date.parse('2026-11-21T19:00:00Z'), forecast: {} } })
-    expect(button(view, 'Replace wind: TAF')).toBeUndefined()
-    expect(button(view, 'Replace wind: METAR')).toBeDefined()
+  it('takes the stronger TEMPO wind with its gust, names the group and keeps the prevailing wind in view', async () => {
+    const view = await load({ taf: withGroups('TEMPO 2118/2122 28018G30KT'), metar })
+    expect(proposal(view)).toContain('Wind 280° / 18 kt, gusts 30 kt (TEMPO 2026-11-21 18:00 UTC to 2026-11-21 22:00 UTC)')
+    expect(proposal(view)).toContain('Also forecast for that time: Wind 210° / 5 kt (prevailing)')
+    await use(view)
+    expect(applied(view)[0]![1].wind).toEqual({ direction: '280', speed: '18', unit: 'kt', gust: '30' })
+    expect(applied(view)[0]![2]).toContain(', group TEMPO')
     view.unmount()
   })
 
-  it('labels observation fallback per applicable model parameter', async () => {
-    const view = await load({ taf: null, metar })
-    for (const forecast of [{ temperature: '12', wind: { direction: '180', speed: '10', unit: 'kt' as const } }, { temperature: '12' }, {}]) {
-      await view.setProps({ selection: { location: 'EDDF', time: Date.parse('2026-11-21T19:00:00Z'), forecast } })
-      expect(/No forecast for [^:]*temperature/.test(view.text())).toBe(!forecast.temperature)
-      expect(/No forecast for [^:]*wind/.test(view.text())).toBe(!forecast.wind)
-    }
+  it('fills no wind while a stronger one cannot be taken over', async () => {
+    const view = await load({ taf: withGroups('PROB30 TEMPO 2118/2122 VRB25G40KT'), metar })
+    expect(proposal(view)).toContain('The strongest forecast wind, VRB25G40KT (PROB30 TEMPO')
+    await use(view)
+    expect(applied(view).map(call => call[0])).toEqual(['temperature', 'qnh'])
     view.unmount()
   })
 
-  it('warns when the TAF and METAR stations differ', async () => {
-    const view = await load({ taf: { ...taf, station: 'EDDM', raw: taf.raw.replace('EDDF', 'EDDM') }, metar }, 'EDDM')
-    expect(view.text()).toContain('The METAR station EDDF differs from the TAF station EDDM.')
+  it.each([
+    ['there is none', { taf: null, metar }, 'No TAF for EDDF: no forecast for the planned 2026-11-21 20:00 UTC.'],
+    ['the time is outside it', { taf: { ...taf, validTo: '2026-11-21T19:00:00.000Z', raw: taf.raw.replace('2218', '2119') }, metar }, 'TAF EDDF is valid 2026-11-21 12:00 UTC to 2026-11-21 19:00 UTC: no forecast for the planned 2026-11-21 20:00 UTC.'],
+    ['it cannot be read', { taf: withGroups('BECMG 27010KT'), metar }, 'TAF EDDF cannot be read for the planned 2026-11-21 20:00 UTC.'],
+  ])('offers the METAR wind as an observation when %s', async (_name, data, line) => {
+    const view = await load(data)
+    expect(proposal(view)).toContain(line)
+    expect(proposal(view)).toContain('Wind, temperature, QNH: observation from now, not for the planned')
+    await use(view)
+    expect(applied(view).map(call => call[0])).toEqual(['wind', 'temperature', 'qnh'])
+    expect(applied(view).every(call => call[2].startsWith('METAR EDDF'))).toBe(true)
     view.unmount()
   })
 
-  it('withdraws the TAF wind when its validity ends', async () => {
-    const ended = await load({ taf: { ...taf, validTo: '2026-11-21T18:00:00.000Z', raw: taf.raw.replace('2218', '2118') }, metar })
-    expect(button(ended, 'Replace wind: TAF')).toBeDefined()
-    await ended.setProps({ selection: { location: 'EDDF', time: Date.parse('2026-11-21T18:00:00Z'), forecast: {} } })
-    expect(button(ended, 'Replace wind: TAF')).toBeUndefined()
-    ended.unmount()
+  it('offers the METAR values unmarked while the observation still covers the planned time', async () => {
+    const view = await load({ taf, metar }, { plannedTime: at('17:20') })
+    expect(proposal(view)).toContain('Wind 170° / 4 kt · 12 °C · QNH 1013 hPa')
+    expect(proposal(view)).not.toContain('Forecast wind')
+    expect(proposal(view)).not.toContain('not for the planned')
+    view.unmount()
+  })
+
+  it('asks for the planned time before it offers a forecast', async () => {
+    const view = await load({ taf, metar }, {})
+    expect(view.text()).toContain('Without a planned time no forecast wind is offered.')
+    expect(proposal(view)).toContain('Wind 170° / 4 kt')
+    view.unmount()
+  })
+
+  it('offers the forecast wind where the service has no METAR', async () => {
+    const view = await load({ taf, metar: null })
+    await use(view)
+    expect(applied(view).map(call => call[0])).toEqual(['wind'])
+    view.unmount()
+  })
+
+  it('names the wind forecast for the return of a local flight', async () => {
+    const view = await load({ taf: withGroups('FM211900 30022KT 9999 BKN020'), metar }, { plannedTime: at('18:00'), returnTime: at('19:30') })
+    expect(proposal(view)).toContain('Wind 210° / 5 kt')
+    expect(view.text()).toContain('Planned return 2026-11-21 19:30 UTC: strongest forecast wind Wind 300° / 22 kt (FM')
+    view.unmount()
+  })
+
+  it('follows a changed planned time and marks an applied forecast that no longer fits', async () => {
+    const view = await load({ taf: withGroups('FM211800 30012KT 9999 BKN020'), metar })
+    useWeatherInputsStore().copyRetrieved('wind', { wind: { direction: '300', speed: '12', unit: 'kt' } }, 'TAF EDDF via wxdecoder.com, issued 2026-11-21T11:00:00.000Z, valid 2026-11-21T12:00:00.000Z to 2026-11-22T18:00:00.000Z, forecast for 2026-11-21T20:00:00.000Z, group FM')
+    await view.vm.$nextTick()
+    expect(view.text()).not.toContain('not for the planned time')
+    await view.setProps({ plannedTime: at('17:15') })
+    expect(view.text()).not.toContain('Forecast wind for')
+    expect(view.text()).toContain('group FM — not for the planned time')
+    view.unmount()
+  })
+
+  it('drops the reports of the former aerodrome when the leg changes', async () => {
+    const view = await load({ taf, metar }, { plannedTime: at('20:00'), station: 'EDDF' })
+    await view.setProps({ station: 'EDDM' })
+    expect(view.find('.proposal').exists()).toBe(false)
+    expect(view.text()).not.toContain(taf.raw)
+    view.unmount()
   })
 })
 
@@ -427,15 +446,16 @@ it('keeps raw reports and pasted METAR collapsed while observation time, source 
   await view.get('#weather-icao').setValue('EDDF')
   await view.get('form').trigger('submit')
   await flushPromises()
-  const sections = view.findAll('details.advanced-section')
+  // The retrieval fold holds the station entry and so stays open; every fold below the report is closed.
+  const sections = view.findAll('details.advanced-section').filter(item => !item.text().startsWith('Retrieve METAR and TAF'))
   expect(sections.every(item => !(item.element as HTMLDetailsElement).open)).toBe(true)
   const hidden = sections.map(item => item.text()).join(' ')
   expect(hidden).toContain('EDDF 211620Z 17004KT 12/08 Q1013')
   expect(hidden).not.toContain('Observed: 2026-11-21T16:20:00.000Z')
-  expect(view.text()).not.toContain('gusts never change performance')
+  expect(view.text()).not.toContain('Gusts are used for tailwind and crosswind')
   await view.get('#weather-wind-gust').setValue('12')
-  expect(view.text()).toContain('gusts never change performance')
-  expect(view.findAll('details').every(item => !item.text().includes('gusts never change performance'))).toBe(true)
+  expect(view.text()).toContain('Gusts are used for tailwind and crosswind')
+  expect(view.findAll('details').every(item => !item.text().includes('Gusts are used for tailwind and crosswind'))).toBe(true)
   await view.get('#manual-metar').setValue('EDDF 211650Z 17004KT')
   expect((view.get('#manual-metar').element.closest('details') as HTMLDetailsElement).open).toBe(true)
   view.unmount()
@@ -479,13 +499,25 @@ it('shows no station hint or TAF card before any request', async () => {
 })
 
 describe('Weather QNH unit placement', () => {
-  it('keeps the QNH unit label screen-reader-only in the QNH row', () => {
+  it('shows each unit as text with a one-tap change and no picker until used', async () => {
     setActivePinia(createPinia())
     const view = mount(WeatherPanel)
+    expect(view.find('#weather-qnh-unit').exists()).toBe(false)
+    expect(view.find('#weather-wind-unit').exists()).toBe(false)
+    expect(view.find('#weather-temperature-unit').exists()).toBe(false)
+    expect(view.get('button[aria-label^="QNH unit"]').text()).toContain('hPa')
+    await view.get('button[aria-label^="QNH unit"]').trigger('click')
+    expect((view.get('#weather-qnh-unit').element as HTMLSelectElement).value).toBe('hPa')
+    view.unmount()
+  })
+  it('keeps the QNH unit label screen-reader-only in the QNH row', async () => {
+    setActivePinia(createPinia())
+    const view = mount(WeatherPanel)
+    await view.get('button[aria-label^="QNH unit"]').trigger('click')
     const labels = view.findAll('label').filter(item => item.text() === 'QNH unit')
     expect(labels).toHaveLength(1)
     const label = labels[0]!
-    expect(label.classes()).toContain('sr-only')
+    expect(label.classes()).toContain('unit-choice__label')
     const select = view.get('#weather-qnh-unit').element
     expect(label.attributes('for')).toBe('weather-qnh-unit')
     const row = select.closest('.value-unit')!
@@ -556,4 +588,129 @@ it.each([
   expect(view.text()).toContain(text)
   expect(view.get('#weather-temperature').element.closest('label')!.textContent).not.toContain('help')
   view.unmount()
+})
+
+describe('WeatherPanel one-tap retrieval', () => {
+  const report = (raw: string, station = 'EDDF') => ({ ok: true, body: new Response(JSON.stringify({ metar: { raw, station, reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } })).body })
+  const use = (view: ReturnType<typeof mount>) => view.findAll('button').find(b => b.text() === 'Use')
+  beforeEach(() => vi.useFakeTimers().setSystemTime(new Date('2026-11-21T17:00:00Z')))
+  afterEach(() => { vi.useRealTimers(); useLocale().setLocale('en') })
+
+  async function fetched(raw: string, before?: (store: ReturnType<typeof useWeatherInputsStore>) => void, station: string | undefined = 'EDDF') {
+    const fetchMock = vi.fn<(url: string) => Promise<unknown>>().mockImplementation(async () => report(raw))
+    vi.stubGlobal('fetch', fetchMock)
+    const store = useWeatherInputsStore()
+    before?.(store)
+    const view = mount(WeatherPanel, { props: { station }, attrs: { onApply: store.copyRetrieved } })
+    expect(fetchMock).not.toHaveBeenCalled()
+    ;(view.vm as unknown as { fetchStation: () => void }).fetchStation()
+    await flushPromises()
+    return { view, store, fetchMock }
+  }
+
+  it('asks for the aerodrome\'s own station and offers one line with one action for all three values', async () => {
+    const { view, store, fetchMock } = await fetched('EDDF 211620Z 17004G15KT 12/08 Q1013')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://wxdecoder.com/api/wx/EDDF')
+    expect(view.get('[data-testid=weather-proposal]').text()).toBe('Wind 170° / 4 kt, gusts 15 kt · 12 °C · QNH 1013 hPa · METAR EDDF via wxdecoder.com · Observed: 2026-11-21 16:20 UTC (40 min ago)')
+    // Nothing is filled before the pilot chooses it, and the manual lookup stays folded.
+    expect(store.temperature).toBe('')
+    expect(view.text()).not.toContain('Use replaces')
+    expect((view.findAll('details').find(d => d.find('#weather-icao').exists())!.element as HTMLDetailsElement).open).toBe(false)
+    await use(view)!.trigger('click')
+    expect(store.wind).toMatchObject({ windDirection: '170', windSpeed: '4', gustSpeed: '15', unit: 'kt' })
+    expect([store.temperature, store.qnh.qnh]).toEqual(['12', '1013'])
+    for (const field of ['wind', 'temperature', 'qnh'] as const) expect(store.sourceOf(field)).toBe('METAR EDDF via wxdecoder.com, observed 2026-11-21T16:20:00.000Z')
+    expect(store.verified).toEqual({})
+    view.unmount()
+  })
+
+  it('names every typed value before replacing it, a typed gust included', async () => {
+    const { view, store } = await fetched('EDDF 211620Z 17004KT 12/08 Q1013', (inputs) => {
+      inputs.temperature = '8'
+      inputs.qnh.qnh = '1009'
+      Object.assign(inputs.wind, { windDirection: '200', windSpeed: '7' })
+      inputs.wind.gustSpeed = '18'
+    })
+    expect(view.text()).toContain('Use replaces your typed wind direction 200°, wind speed 7 kt, gust speed 18 kt, temperature 8 °C, QNH 1009 hPa.')
+    expect(store.temperature).toBe('8')
+    await use(view)!.trigger('click')
+    expect(store.wind.gustSpeed).toBe('')
+    expect(view.text()).not.toContain('Use replaces')
+    view.unmount()
+  })
+
+  it('fills the values a report has and names the one left open', async () => {
+    const { view, store } = await fetched('EDDF 211620Z 17004KT 12/08', (inputs) => { inputs.qnh.qnh = '1009' })
+    expect(view.text()).toContain('Not in this report, left as it is: QNH.')
+    expect(view.text()).not.toContain('Use replaces')
+    await use(view)!.trigger('click')
+    expect([store.temperature, store.qnh.qnh]).toEqual(['12', '1009'])
+    expect(store.sourceOf('qnh')).toBeNull()
+    view.unmount()
+  })
+
+  it.each([
+    ['en', 'VRB02KT', 'In this report but not taken over: wind (VRB02KT). Enter by hand; nothing is changed.'],
+    ['en', '21004KT 160V250', 'In this report but not taken over: wind (21004KT 160V250). Enter by hand; nothing is changed.'],
+    ['de', 'VRB02KT', 'Im Bericht, aber nicht übernommen: Wind (VRB02KT). Von Hand eintragen; nichts wird geändert.'],
+    ['de', '17005KT 130V230', 'Im Bericht, aber nicht übernommen: Wind (17005KT 130V230). Von Hand eintragen; nichts wird geändert.'],
+  ] as const)('shows the wind group it does not take over instead of calling it absent (%s, %s)', async (lang, wind, text) => {
+    useLocale().setLocale(lang)
+    const { view } = await fetched(`EDDF 211620Z ${wind} 12/08 Q1013`)
+    expect(view.text()).toContain(text)
+    expect(view.text()).not.toMatch(/Not in this report|Nicht in diesem Bericht/)
+    view.unmount()
+  })
+
+  it.each([
+    ['en', 'Not in this report, left as it is: wind, temperature.', 'In this report but not taken over: QNH (Q1013 A3000).'],
+    ['de', 'Nicht in diesem Bericht, bleibt unverändert: Wind, Temperatur.', 'Im Bericht, aber nicht übernommen: QNH (Q1013 A3000).'],
+  ] as const)('separates a missing group from a discarded one (%s)', async (lang, absent, unused) => {
+    useLocale().setLocale(lang)
+    const { view } = await fetched('EDDF 211620Z CAVOK Q1013 A3000')
+    expect(view.text()).toContain(absent)
+    expect(view.text()).toContain(unused)
+    view.unmount()
+  })
+
+  it('shows a discarded temperature group', async () => {
+    const { view } = await fetched('EDDF 211620Z 17004KT ///08 Q1013')
+    expect(view.text()).toContain('In this report but not taken over: temperature (///08).')
+    expect(view.text()).not.toContain('Not in this report')
+    view.unmount()
+  })
+
+  it('words the proposal in German with a decimal comma', async () => {
+    useLocale().setLocale('de')
+    const { view } = await fetched('EDDF 211620Z 00000KT M02/M04 A2992')
+    expect(view.get('[data-testid=weather-proposal] strong').text()).toBe('Windstille · -2 °C · QNH 1013,21 hPa ·')
+    expect(view.findAll('button').some(b => b.text() === 'Übernehmen')).toBe(true)
+    view.unmount()
+  })
+
+  it('cannot use a report older than 60 minutes', async () => {
+    const { view } = await fetched('EDDF 211620Z 17004KT 12/08 Q1013')
+    vi.advanceTimersByTime(20 * 60 * 1000 + 1)
+    await view.vm.$nextTick()
+    expect(use(view)).toBeUndefined()
+    expect(view.get('[role=status]').text()).toContain('Outdated')
+    view.unmount()
+  })
+
+  it('says so for an aerodrome without an ICAO indicator and sends nothing', async () => {
+    const { view, fetchMock } = await fetched('', undefined, '')
+    expect(view.get('[role=status]').text()).toBe('No ICAO indicator for this aerodrome: no report fetched.')
+    expect(fetchMock).not.toHaveBeenCalled()
+    view.unmount()
+  })
+
+  it('drops the offer when the flight\'s aerodrome changes', async () => {
+    const { view } = await fetched('EDDF 211620Z 17004KT 12/08 Q1013')
+    await view.setProps({ station: 'EDDM' })
+    expect(use(view)).toBeUndefined()
+    expect(view.find('[data-testid=weather-proposal]').exists()).toBe(false)
+    expect((view.get('#weather-icao').element as HTMLInputElement).value).toBe('')
+    expect(useWeatherInputsStore().currentMetar).toBeNull()
+    view.unmount()
+  })
 })

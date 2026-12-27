@@ -6,6 +6,7 @@ import { effectScope, ref } from 'vue'
 import type { TrainingPlan } from '@/core/domain/training-review.schema'
 import { useReviewStatus } from './use-review-status'
 import { useTrainingStore } from './training.store'
+import { useLocale } from '@/shared/i18n/locale'
 
 const plan = (weight: number) => ({
   aircraft: { registration: 'D-TEST' },
@@ -27,6 +28,7 @@ const plan = (weight: number) => ({
 }) as TrainingPlan
 
 beforeEach(() => {
+  useLocale().setLocale('en')
   const values = new Map<string, string>()
   vi.stubGlobal('localStorage', { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => { values.set(k, v) }, removeItem: (k: string) => { values.delete(k) } })
   vi.stubGlobal('__APP_VERSION__', '0.0.0-test')

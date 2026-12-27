@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
+import { helpToggle, msg } from '../fixtures/catalogue'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 test('performance help opens and closes with the keyboard online and offline', async ({ page, context }, info) => {
   await openAdvancedSections(page)
@@ -88,29 +92,32 @@ test('weather and runway help opens with the keyboard offline, keeps values and 
 
 for (const [locale, helps] of [
   ['en-GB', [['Pressure altitude info', 'standard atmosphere'], ['Density altitude info', 'never used for table lookups'], ['Density altitude info', 'not an aircraft limit'], ['Takeoff: Base distances info', 'before any correction']]],
-  ['de-DE', [['Druckhöhe info', 'Standardatmosphäre'], ['Dichtehöhe info', 'nie zum Ablesen der Tabellen'], ['Dichtehöhe info', 'keine Betriebsgrenze'], ['Takeoff: Basisstrecken info', 'vor Korrekturen']]],
+  ['de-DE', [['Druckhöhe info', 'Standardatmosphäre'], ['Dichtehöhe info', 'nie zum Ablesen der Tabellen'], ['Dichtehöhe info', 'keine Betriebsgrenze'], ['Start: Basisstrecken info', 'vor Korrekturen']]],
 ] as const) {
   test.describe(locale, () => {
     test.use({ locale })
     test('calculation basis help is operable by keyboard offline without changing the result', async ({ page, context }, info) => {
+      const lang = locale.startsWith('de') ? 'de' : 'en'
       await openAdvancedSections(page)
       await page.goto('/fleet')
       await page.getByTestId('disclaimer-gate-accept').click()
       const profile = testPohAircraft()
       profile.registration = 'D-HELPD'
-      await importVerified(page, profile)
+      await importVerified(page, profile, lang)
       await page.evaluate(async () => { await navigator.serviceWorker.ready })
       await page.reload()
       await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
       await context.setOffline(true)
-      expect((await page.goto('/mass-balance'))?.fromServiceWorker()).toBe(true)
-      const picker = page.getByLabel('Select aircraft', { exact: true })
-      await picker.selectOption((await picker.locator('option').filter({ hasText: profile.registration }).first().getAttribute('value'))!)
-      const performance = page.getByRole('region', { name: 'Performance', exact: true })
-      await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
-      await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
-      await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
-      const basis = performance.locator('p').filter({ hasText: /^(Pressure altitude used|Density altitude):/ })
+      // The calculation basis and its help live on the Performance page, not in the Flight Prep step.
+      expect((await page.goto('/performance'))?.fromServiceWorker()).toBe(true)
+      const performance = page.locator('main.performance-view')
+      const select = performance.getByLabel(msg(lang, 'perf.view.profile'), { exact: true })
+      await select.selectOption((await select.locator('option').filter({ hasText: profile.registration }).first().getAttribute('value'))!)
+      await performance.getByLabel(msg(lang, 'perf.view.mass'), { exact: true }).fill('600')
+      await performance.getByRole('radio', { name: msg(lang, 'perf.pa.methodDirect'), exact: true }).check()
+      await performance.getByLabel(msg(lang, 'perf.pa.label'), { exact: true }).fill('1000')
+      await performance.getByLabel(msg(lang, 'perf.bounds.temperatureC'), { exact: true }).fill('10')
+      const basis = performance.locator('p').filter({ hasText: new RegExp(`^(${msg(lang, 'perf.step.paUsed').split(':')[0]}|${msg(lang, 'perf.step.densityAltitude').split(':')[0]}):`) })
       await expect(basis).toHaveCount(2)
       const before = await basis.allInnerTexts()
       for (const [name, content] of helps) await expectInfo(page, name, content)
@@ -126,13 +133,13 @@ for (const [locale, helps] of [
 }
 
 // Synthetic arithmetic profiles only, never POH/AFM data.
-async function importVerified(page: Page, profile: ReturnType<typeof testPohAircraft>) {
-  await page.getByLabel('Or import from Exchange File (.json)').setInputFiles({ name: 'synthetic-help.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })) })
-  await page.getByRole('button', { name: `Verify ${profile.registration}`, exact: true }).click()
+async function importVerified(page: Page, profile: ReturnType<typeof testPohAircraft>, lang: 'en' | 'de' = 'en') {
+  await page.getByLabel(msg(lang, 'fleet.mgmt.importLabel'), { exact: true }).setInputFiles({ name: 'synthetic-help.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'aerodash-aircraft', version: 1, profile })) })
+  await page.getByRole('button', { name: msg(lang, 'fleet.list.verifyAria').replace('{reg}', profile.registration), exact: true }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Verifier initials').fill('TS')
-  await dialog.getByLabel('POH revision').fill('Synthetic arithmetic only')
-  await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
+  await dialog.getByLabel(msg(lang, 'fleet.verify.initials')).fill('TS')
+  await dialog.getByLabel(msg(lang, 'fleet.verify.revisionAria')).fill('Synthetic arithmetic only')
+  await dialog.getByRole('button', { name: msg(lang, 'fleet.verify.confirm'), exact: true }).click()
   await expect(dialog).toBeHidden()
 }
 
@@ -188,14 +195,11 @@ test('mass-balance, fuel and energy help is operable on touch and keyboard offli
   await card.getByLabel('Arrival CG burn sequence').selectOption('A first')
   const before = await page.locator('main').innerText()
   await expectInfo(page, 'Synthetic tank 1 1: Loading station info', 'moment is mass times that arm')
-  await expectInfo(page, 'Zero Fuel Mass info', 'unusable fuel remains included')
-  await expectInfo(page, 'Center of gravity info', 'distance from the reference datum')
-  await expectInfo(page, 'Usable and unusable fuel info', 'aircraft profile and the POH/AFM')
   await expectInfo(page, 'Burn sequence info', 'defined in the aircraft profile')
-  await expectInfo(page, 'Loading envelope chart info', 'it is not trip arrival')
+  await expectInfo(page, 'Loading envelope chart info', 'not trip arrival')
   await expectInfo(page, 'Burn-down region info', 'never decides CRIT-MB-003')
   // A tap on the second button must not get lost while the first explanation closes.
-  for (const [name, content] of [['Loading envelope chart info', 'it is not trip arrival'], ['Burn-down region info', 'drawing aid only'], ['Loading envelope chart info', 'it is not trip arrival']]) {
+  for (const [name, content] of [['Loading envelope chart info', 'not trip arrival'], ['Burn-down region info', 'drawing aid only'], ['Loading envelope chart info', 'not trip arrival']]) {
     await page.getByRole('button', { name, exact: true }).click()
     await expect(page.getByRole('note').filter({ hasText: content })).toBeVisible()
   }
@@ -299,25 +303,25 @@ test.describe('German help', () => {
     await page.goto('/fleet')
     await page.getByTestId('disclaimer-gate-accept').click()
     const aircraft = testPohAircraft()
-    await importVerified(page, aircraft)
+    await importVerified(page, aircraft, 'de')
     await page.goto('/mass-balance')
-    const picker = page.getByLabel('Select aircraft', { exact: true })
+    const picker = page.getByLabel(msg('de', 'mb.aircraft.fieldSelect'), { exact: true })
     await picker.selectOption((await picker.locator('option').filter({ hasText: aircraft.registration }).first().getAttribute('value'))!)
 
     async function check(shot: string, helps: [string, string][]) {
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 })
         for (const [name, content] of helps) {
-          const summary = page.getByLabel(`${name} help`, { exact: true })
+          const summary = helpToggle(page, 'de', name)
           await summary.click()
           await expect(summary.locator('..')).toContainText(content)
         }
-        await page.getByLabel(`${helps[0]![0]} help`, { exact: true }).scrollIntoViewIfNeeded()
+        await helpToggle(page, 'de', helps[0]![0]).scrollIntoViewIfNeeded()
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
         const path = info.outputPath(`${shot}-${width}.png`)
         await page.screenshot({ path, animations: 'disabled' })
         await info.attach(`${shot}-${width}`, { path, contentType: 'image/png' })
-        for (const [name] of helps) await page.getByLabel(`${name} help`, { exact: true }).click()
+        for (const [name] of helps) await helpToggle(page, 'de', name).click()
       }
     }
 

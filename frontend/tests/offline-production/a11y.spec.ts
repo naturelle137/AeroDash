@@ -84,12 +84,11 @@ for (const theme of ['light', 'dark'] as const) {
     await fuel.getByLabel('Planning method').selectOption('direct')
     await fuel.getByLabel('Trip Fuel (kg)').fill('20')
     await page.locator('#weather-icao').fill('EDDF')
-    await page.getByRole('button', { name: 'Check METAR' }).click()
-    const performance = page.getByRole('region', { name: 'Performance', exact: true })
+    await page.getByRole('button', { name: 'Check METAR' }).first().click()
+    const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
     await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
     await performance.getByLabel('Pressure altitude', { exact: true }).fill('1000')
     await performance.getByLabel('Temperature (°C)', { exact: true }).fill('10')
-    await expect(performance.getByRole('group', { name: 'Takeoff raw distances' }).locator('dd').first()).toContainText(' m')
     await scan(page, info, 'flight-prep')
 
     // Pinned headers only exist after scrolling past their cards.

@@ -29,8 +29,8 @@ import { FT_TO_M } from './unit-conversion-constants'
 
 // Synthetic runway; not a real aerodrome or published declaration.
 const draft = (patch: Partial<ManualRunwayDraft> = {}): ManualRunwayDraft => ({
-  icao: 'TEST', noIcao: false, airportName: '', designator: '09L', heading: '', tora: '1000', toraUnit: 'ft', lda: '600', ldaUnit: 'm', toda: '', todaUnit: '', asda: '', asdaUnit: '', slope: '', slopeDirection: '',
-  fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '', ...patch,
+  icao: 'TEST', noIcao: false, airportName: '', designator: '09L', heading: '', headingReference: '', variation: '', variationDirection: '', tora: '1000', toraUnit: 'ft', lda: '600', ldaUnit: 'm', toda: '', todaUnit: '', asda: '', asdaUnit: '', slope: '', slopeDirection: '',
+  fieldElevation: '-30.48', fieldElevationUnit: 'm', surfaceType: 'unpaved', surfaceCondition: 'long-grass', surfaceDepthCm: '', snowType: '', surfaceDampConfirmed: false, source: '', effectiveDate: '', expiryDate: '', obstacles: [], ...patch,
 })
 function valid(input: ManualRunwayDraft): ManualRunway {
   const result = validateManualRunway(input)
@@ -318,7 +318,7 @@ describe('storage record recovery', () => {
     expect(recoverManualRunwayRecord(null)).toEqual({ status: 'empty' })
     expect(recoverManualRunwayRecord('{not json')).toEqual({ status: 'corrupt' })
     expect(recoverManualRunwayRecord('null')).toEqual({ status: 'corrupt' })
-    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 8 }))).toEqual({ status: 'unsupported-version', schemaVersion: 8 })
+    expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 9 }))).toEqual({ status: 'unsupported-version', schemaVersion: 9 })
     expect(recoverManualRunwayRecord(JSON.stringify({ ...record, schemaVersion: 0 }))).toEqual({ status: 'corrupt' })
   })
 
@@ -464,8 +464,36 @@ describe('optional airport name, ASDA and slope', () => {
     expect(runway.slope).toEqual({ percent: 1.5, direction: 'down' })
     expect(draftFromManualRunway(runway)).toMatchObject({ airportName: 'Testfield', asda: '3000', asdaUnit: 'ft', slope: '1.5', slopeDirection: 'down' })
   })
-  it.each([['0'], ['-1'], ['20.01'], ['abc'], ['Infinity'], ['1,000.5']])('rejects slope %s', (slope) => {
+  it.each([['-1'], ['20.01'], ['abc'], ['Infinity'], ['1,000.5']])('rejects slope %s', (slope) => {
     expect(validateManualRunway({ ...base, slope, slopeDirection: 'up' })).toMatchObject({ status: 'invalid', errors: { slope: expect.any(String) } })
+  })
+  it('stores a level runway as 0 % without a direction and keeps it through the draft', () => {
+    const runway = valid({ ...base, slope: '0' })
+    expect(runway.slope).toMatchObject({ percent: 0 })
+    expect(draftFromManualRunway(runway)).toMatchObject({ slope: '0' })
+    expect(sameManualRunway(runway, valid({ ...base, slope: '0', slopeDirection: 'down' }))).toBe(true)
+    expect(valid({ ...base, slope: '0', slopeDirection: 'up' }).slope).toEqual({ percent: 0, direction: 'up' })
+  })
+  it('stores bearing reference and magnetic variation with the runway and round-trips them', () => {
+    const runway = valid({ ...base, heading: '257', headingReference: 'magnetic', variation: '3,5', variationDirection: 'E' })
+    expect(runway).toMatchObject({ heading: 257, headingReference: 'magnetic', magneticVariation: { degrees: 3.5, direction: 'E' } })
+    expect(draftFromManualRunway(runway)).toMatchObject({ headingReference: 'magnetic', variation: '3.5', variationDirection: 'E' })
+    expect(sameManualRunway(runway, valid({ ...base, heading: '257', headingReference: 'true', variation: '3,5', variationDirection: 'E' }))).toBe(false)
+    expect(sameManualRunway(runway, valid({ ...base, heading: '257', headingReference: 'magnetic', variation: '3,5', variationDirection: 'W' }))).toBe(false)
+  })
+  it('keeps an unstated reference and variation absent so they behave as missing', () => {
+    const runway = valid({ ...base, heading: '257' })
+    expect(runway).not.toHaveProperty('headingReference')
+    expect(runway).not.toHaveProperty('magneticVariation')
+  })
+  it('accepts a zero variation without a direction and rejects unusable ones', () => {
+    expect(valid({ ...base, variation: '0' }).magneticVariation).toEqual({ degrees: 0, direction: 'E' })
+    expect(validateManualRunway({ ...base, variation: '3' })).toMatchObject({ status: 'invalid', errors: { variationDirection: expect.any(String) } })
+    expect(validateManualRunway({ ...base, variation: '91', variationDirection: 'E' })).toMatchObject({ status: 'invalid', errors: { variation: expect.any(String) } })
+    expect(validateManualRunway({ ...base, variation: '-2', variationDirection: 'E' })).toMatchObject({ status: 'invalid', errors: { variation: expect.any(String) } })
+    expect(validateManualRunway({ ...base, variationDirection: 'W' })).toMatchObject({ status: 'invalid', errors: { variation: expect.any(String) } })
+    expect(validateManualRunway({ ...base, headingReference: 'magnetic' })).toMatchObject({ status: 'invalid', errors: { headingReference: expect.any(String) } })
+    expect(validateManualRunway({ ...base, heading: '90', headingReference: 'grid' })).toMatchObject({ status: 'invalid', errors: { headingReference: expect.any(String) } })
   })
   it('accepts the slope bounds 20 and a small positive value', () => {
     expect(validateManualRunway({ ...base, slope: '20', slopeDirection: 'up' })).toMatchObject({ status: 'valid' })
@@ -492,7 +520,7 @@ describe('optional airport name, ASDA and slope', () => {
     const record = createManualRunwayRecord(valid(base), new Date('2026-01-01T00:00:00Z'))
     for (const schemaVersion of [1, 2, 3, 4]) {
       const recovered = recoverManualRunwayRecord(JSON.stringify(asLegacy(record, schemaVersion)))
-      expect(recovered).toMatchObject({ status: 'loaded', record: { schemaVersion: 7 } })
+      expect(recovered).toMatchObject({ status: 'loaded', record: { schemaVersion: 8 } })
       expect(JSON.stringify(recovered)).not.toMatch(/slope|asda|airportName/)
     }
   })

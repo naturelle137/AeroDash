@@ -21,6 +21,7 @@ Feature: Declared POH mass and arm units
     Then the station arm is labelled in "in"
     When the pilot clicks "Continue"
     And the pilot clicks "Continue"
+    And the pilot clicks "Continue"
     Then the review states the POH units "lb" and "in"
     When the pilot clicks "Save as Draft"
     And the pilot chooses "Back to Fleet" in the saved-draft chooser

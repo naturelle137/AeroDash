@@ -32,15 +32,15 @@ describe('M&B print presentation with real store calculation', () => {
     expect(points.map(p => p.massWarnings.some(n => n.message === 'Verify fuel mass'))).toEqual([true, false, false])
     expect(points.map(p => p.cgWarnings.some(n => n.message === 'Verify fuel mass'))).toEqual([true, false, false])
   })
-  it('retains the takeoff limit exceedance on the repeated fuel-plan mass', () => {
+  it('keeps the takeoff limit exceedance on the Load result and omits the repeated fuel-plan mass rows', () => {
     const input = source()
     input.state = 'ERROR_CRITICAL'
     input.result!.violations.push({ type: 'MTOM_EXCEEDED' })
     input.notifications.push({ id: 'CRIT-MB-002', severity: 'CRITICAL', message: 'MTOM Exceeded', context: 'MassBalance.TotalMass', persistent: false, dismissible: true })
     input.fuel = { inputKey: 'synthetic', reason: null, method: 'direct', sequence: '', pathAssessment: 'Inside envelope', cgReason: null, warnings: [], rows: [{ label: 'Takeoff mass', value: '900 kg' }, { label: 'Estimated arrival mass', value: '850 kg' }] }
-    const rows = assembleMbPrint(input, new Date())!.fuel!.rows
-    expect(rows[0]!.warnings).toContain('MTOM Exceeded')
-    expect(rows[1]!.warnings).not.toContain('MTOM Exceeded')
+    const snapshot = assembleMbPrint(input, new Date())!
+    expect(snapshot.points[0]!.massWarnings.map(n => n.message)).toContain('MTOM Exceeded')
+    expect(snapshot.fuel!.rows.map(row => row.label)).toEqual([])
   })
   it('carries density warnings to distances using current fuel-dependent masses', () => {
     const input = source()
@@ -54,31 +54,94 @@ describe('M&B print presentation with real store calculation', () => {
     expect(snapshot.performance!.groups.map(g => g.rows[0]!.warnings)).toEqual([['Verify fuel mass'], ['Verify fuel mass']])
     expect(input.performance.groups[0]!.rows[0]!.warnings).toBeUndefined()
   })
-  it('prints the advisory status, unavailable assessments and advisory text, and invalidates on a status change (REQ-DOC-038)', async () => {
+  it('retains fuel and condition warnings in the compact appendix', async () => {
     const input = source()
-    input.advisory = { status: { verdict: 'No-Go', severity: 'CRITICAL' }, unavailable: ['Mass & Balance', 'Wind limits'] }
+    input.appendix = { fuel: [{ label: 'Arrival', value: '0 kg' }], fuelNote: '', fuelMethod: '', aircraftSource: '', obstacleMethod: '', pressureBasis: '', aerodromes: [] }
+    input.fuel = { inputKey: 'f', reason: null, method: 'direct', sequence: '', pathAssessment: '', cgReason: null, warnings: [], rows: [{ label: 'Fuel shortfall', value: '2 kg', warnings: ['Insufficient fuel for the entered trip plus reserve.'] }] }
+    input.performance = presentPerformance({ inputKey: 'p', inputs: [{ label: 'QNH', value: '940 hPa', warnings: ['WARNING WARN-UI-001: QNH advisory'] }], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x') })
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
-    const section = () => document.querySelector('[aria-label="Advisory preparation status"]')
-    expect(section()!.textContent).toContain('Overall status: No-Go — highest active severity CRITICAL.')
-    expect(section()!.textContent).toContain('Unavailable assessments: Mass & Balance, Wind limits.')
-    expect(section()!.textContent).toContain('not flight approval')
-    input.advisory.status = { verdict: 'Caution', severity: 'WARNING' }
-    await nextTick()
-    expect(section()).toBeNull()
-    expect(document.body.textContent).toContain('Preview invalidated')
+    const text = document.querySelector('.mb-print-sheet')!.textContent!
+    expect(text).toContain('Insufficient fuel for the entered trip plus reserve.')
+    expect(text).toContain('QNH advisory')
+    expect(text).not.toContain('WARN-UI-001')
     wrapper.unmount()
   })
-  it('prints no status line without notifications and never a Go verdict (REQ-DOC-038)', async () => {
+  it('carries the performance derivation in the appendix, which the Takeoff & landing step does not show', async () => {
     const input = source()
-    input.advisory = { status: null, unavailable: [] }
+    input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', obstacleMethod: '', pressureBasis: '', aerodromes: [] }
+    input.performance = { ...presentPerformance({ inputKey: 'p', inputs: [], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'No source.') }), conditions: { pressureAltitude: '1800 ft', temperature: '15 °C', densityAltitude: '2,100 ft' } }
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
-    const text = document.querySelector('[aria-label="Advisory preparation status"]')!.textContent!
+    const text = document.querySelector('.mb-print-sheet')!.textContent!
+    expect(text.indexOf('Current Performance')).toBeGreaterThan(text.indexOf('Appendix'))
+    expect(text).toContain('Calculation basis: 1800 ft · 15 °C · Density altitude 2,100 ft')
+    wrapper.unmount()
+  })
+  const unavailable = { status: 'unavailable' as const, reason: 'x' }
+  const assessment = (summaries: Record<string, 'source-identified' | 'no-source'>) => presentOperationalAssessment({ status: 'assessed', profile: {} as never,
+    corrections: (['takeoff', 'landing'] as const).flatMap(operation => (['wind', 'slope'] as const).map(correction => ({
+      correction, operation, inputGap: null, candidates: [], status: 'x', selected: null, summary: summaries[`${operation} ${correction}`] ?? 'source-identified',
+    }))) } as never, 'x')
+  const applied = (operation: 'takeoff' | 'landing', title: string) => ({ operation, title, status: 'applied' as const, source: 'Synthetic', partial: true, pilotEntered: false, withheld: null, finalM: { groundRoll: 120, distanceOver50ft: 220 },
+    rows: [], safetyFactor: '1.25 (basis)', safetyFactorWarning: null, notes: [`${title} roll note: headwind not credited.`],
+    comparison: { status: 'sufficient' as const, summary: `${title} within declared length.`, required: '220 m', availableLabel: 'TODA', available: '800 m', margin: '580 m', difference: '580 m', uncredited: ['headwind not credited to the ground roll', 'slope not credited'], explained: ['headwind not credited to the ground roll'] } })
+  const printed = async (summaries: Record<string, 'source-identified' | 'no-source'>) => {
+    const input = source()
+    input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', obstacleMethod: 'Synthetic obstacle method.', pressureBasis: '', aerodromes: [] }
+    input.performance = { ...presentPerformance({ inputKey: 'p', inputs: [], aircraft: null, takeoff: unavailable, landing: unavailable, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: unavailable,
+      operational: assessment(summaries), corrected: [applied('takeoff', 'Takeoff'), applied('landing', 'Landing')], obstacleActive: true,
+      notifications: [{ id: 'WARN-PF-001', severity: 'WARNING', message: 'Synthetic advisory.', context: 'x', persistent: true, dismissible: false }] }),
+    scope: ['Synthetic scope.', 'Synthetic obstacle method.'] }
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const text = document.querySelector('.mb-print-sheet')!.textContent!
+    wrapper.unmount()
+    return text
+  }
+  const times = (text: string, part: string) => text.split(part).length - 1
+  it('claims nothing unavailable when both operations are corrected, and states each note once', async () => {
+    const text = await printed({})
+    expect(text).not.toContain('Operational assessment unavailable')
+    expect(text).not.toContain('once its inputs are entered')
+    expect(text).not.toContain('Corrections without')
+    expect(times(text, 'Synthetic obstacle method.')).toBe(1)
+    expect(times(text, 'Synthetic scope.')).toBe(1)
+    expect(times(text, 'Synthetic advisory.')).toBe(1)
+    expect(times(text, 'Takeoff roll note')).toBe(1)
+    expect(times(text, 'headwind not credited to the ground roll')).toBe(0)
+    expect(times(text, 'slope not credited')).toBe(2)
+  })
+  it('names the operation and correction that have no source', async () => {
+    const text = await printed({ 'landing slope': 'no-source' })
+    expect(text).toContain('Corrections without an accepted source')
+    expect(text).toContain('Landing: Runway slope — No source available.')
+    expect(text).not.toContain('Takeoff: ')
+    expect(text).not.toContain('Operational assessment unavailable')
+  })
+  it('leaves the pressure altitude out of the calculation basis when the aerodrome section states it', async () => {
+    const input = source()
+    const derived = '1800 ft, derived from synthetic inputs'
+    input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', obstacleMethod: '', pressureBasis: '', aerodromes: [{ title: 'Departure', source: 's', rows: [{ id: 'pressureAltitude', label: 'Pressure altitude', value: derived }] }] }
+    input.performance = { ...presentPerformance({ inputKey: 'p', inputs: [], aircraft: null, takeoff: unavailable, landing: unavailable, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: unavailable, operational: presentOperationalAssessment(null, 'x') }),
+      conditions: { pressureAltitude: derived, temperature: '15 °C', densityAltitude: '2,100 ft' } }
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const text = document.querySelector('.mb-print-sheet')!.textContent!
+    expect(text.split(derived).length - 1).toBe(1)
+    expect(text).toContain('Calculation basis: 15 °C · Density altitude 2,100 ft')
+    wrapper.unmount()
+  })
+  it('prints no status line and never a Go verdict (REQ-DOC-038)', async () => {
+    const input = source()
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    const text = document.querySelector('.mb-print-sheet')!.textContent!
     expect(text).not.toContain('Overall status')
+    expect(text).not.toContain('Advisory preparation status')
     expect(text).not.toContain('Unavailable assessments')
     expect(text).not.toMatch(/\bGo\b/)
-    expect(text).toContain('not flight approval')
+    expect(text).toContain('Pilot in Command')
     wrapper.unmount()
   })
   it('copies weather provenance and invalidates the preview on source changes', async () => {
@@ -109,9 +172,10 @@ describe('M&B print presentation with real store calculation', () => {
     const observed = minutes(-5)
     input.reports = { metar: metar(observed), taf: taf(minutes(60)) }
     const wrapper = await openPack(input)
-    expect(pack()).toContain(`METAR EDDF · Observed ${observed.toISOString()} (UTC) · [UNVERIFIED]`)
+    expect(pack()).toContain(`METAR EDDF · Observed ${observed.toISOString().slice(0, 16).replace('T', ' ')} UTC`)
+    expect(pack()).not.toContain('[UNVERIFIED]')
     expect(pack()).toContain('METAR EDDF 211620Z 17004KT 12/08 Q1013')
-    expect(pack()).toContain('TAF EDDF · Issued 2026-11-21T11:00:00.000Z, valid to')
+    expect(pack()).toContain('TAF EDDF · Issued 2026-11-21 11:00 UTC, valid to')
     expect(pack()).toContain('TAF EDDF 211100Z 2112/2218 21005KT 9999 SCT030')
     expect(pack()).not.toContain('STALE')
     expect(pack()).not.toContain('No METAR')
@@ -124,7 +188,7 @@ describe('M&B print presentation with real store calculation', () => {
     const input = source()
     input.reports = { metar: metar(minutes(-61)), taf: taf(minutes(-1)) }
     const wrapper = await openPack(input)
-    expect(pack().match(/STALE · \[UNVERIFIED\]/g)).toHaveLength(2)
+    expect(pack().match(/STALE/g)).toHaveLength(2)
     wrapper.unmount()
   })
   it('states the missing report', async () => {
@@ -274,8 +338,8 @@ describe('M&B print presentation with real store calculation', () => {
     expect(result.points.map(p => p.label)).toEqual(['Takeoff', 'Zero fuel', 'All usable fuel burned'])
     expect(result.points[0]!.mass).toBe('500.0 kg [UNVERIFIED]')
     expect(result.status).toBe('draft; draft [UNVERIFIED]')
-    expect(result.notifications).toEqual(input.notifications.map(({ id, severity, message, context }) => ({ id, severity, message, context })))
-    expect(result.generated).toContain('(UTC)')
+    expect(result.notifications).toEqual(input.notifications.map(({ id, severity, message, context }) => ({ id, severity, message, context, ...(id === 'WARN-AC-002' ? { messageKey: 'notif.mb.draftProfile' } : {}) })))
+    expect(result.generated).toBe('2026-11-14 12:00 UTC')
     expect(JSON.stringify(input)).toBe(before)
   })
   it('normalizes source limits and marks expired and unattributed provenance', () => {
@@ -648,7 +712,7 @@ describe('M&B print presentation with real store calculation', () => {
     wrapper.unmount()
     vi.useRealTimers()
   })
-  it.each([['draft', ' [UNVERIFIED]'], ['verified', '']] as const)('marks corrected distances for %s profiles', async (status, marker) => {
+  it.each(['draft', 'verified'] as const)('prints corrected distances for %s profiles without per-row tags', async status => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-01-02'))
     const input = source()
@@ -661,7 +725,8 @@ describe('M&B print presentation with real store calculation', () => {
       safetyFactor: '1.20', safetyFactorWarning: 'Warning', comparison: { status: 'unavailable', reason: 'No runway' }, notes: ['Estimate source'] }] } as never
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
-    expect(document.body.textContent).toContain(`300 m ESTIMATED${marker} (raw 200 m${marker}, corrected 250 m ESTIMATED${marker})`)
+    expect(document.body.textContent).toContain('300 m ESTIMATED (raw 200 m, corrected 250 m ESTIMATED)')
+    expect(document.body.textContent).not.toContain('[UNVERIFIED]')
     expect(document.body.textContent).toContain('Estimate source')
     expect(document.body.textContent).toContain('Warning')
     wrapper.unmount()
@@ -693,7 +758,7 @@ describe('M&B print presentation with real store calculation', () => {
     input.performance = { ...base, groups: [
       { id: 'takeoff', title: 'Takeoff', mass: null, status: 'success', reason: null, rows: [{ label: 'Ground roll', value: '100 m', note: 'ESTIMATED — EXTRAPOLATED (+20 % penalty)', warnings: ['QNH advisory', 'Temperature advisory'] }, { label: 'Over 50 ft', value: '200 m', note: null }] },
       { id: 'landing', title: 'Landing', mass: null, status: 'blocked', reason: 'Unavailable', rows: [] },
-    ], extrapolation: { acknowledged: true, details: ['Takeoff Ground roll'], warning: 'Extrapolation advisory' }, corrected: [{ operation: 'takeoff', title: 'Takeoff', status: 'applied', source: 'Synthetic', partial: false, rows: [{ label: 'Ground roll', raw: '100 m', corrected: '110 m', factored: '120 m' }, { label: 'Over 50 ft', raw: '200 m', corrected: '210 m', factored: '220 m' }], safetyFactor: '1.10', safetyFactorWarning: 'WARN-PF-002: Low factor', comparison: { status: 'unavailable', summary: '', required: '', availableLabel: '', available: '', margin: '' }, notes: [] }] }
+    ], extrapolation: { acknowledged: true, details: ['Takeoff Ground roll'], warning: 'Extrapolation advisory' }, corrected: [{ operation: 'takeoff', title: 'Takeoff', status: 'applied', source: 'Synthetic', partial: false, pilotEntered: false, withheld: null, finalM: { groundRoll: 120, distanceOver50ft: 220 }, rows: [{ label: 'Ground roll', raw: '100 m', corrected: '110 m', factored: '120 m' }, { label: 'Over 50 ft', raw: '200 m', corrected: '210 m', factored: '220 m' }], safetyFactor: '1.10', safetyFactorWarning: 'WARN-PF-002: Low factor', comparison: { status: 'unavailable', summary: '', required: '', availableLabel: '', available: '', margin: '', difference: '', uncredited: [] }, notes: [] }] }
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     const section = [...document.querySelectorAll('section')].find(s => s.querySelector('h3')?.textContent === 'Takeoff corrected distances')!
@@ -737,20 +802,21 @@ describe('M&B print presentation with real store calculation', () => {
     expect(document.querySelector('.mb-print-sheet')!.textContent).not.toContain('Calculation basis:')
     wrapper.unmount()
   })
-  it('attaches obstacle warnings only to the affected available inputs and invalidates the snapshot', async () => {
+  it('prints each runway obstacle as an input row, without a gradient, and the climb-estimate method once', async () => {
     const input = source()
-    const base = presentPerformance({ inputKey: 'obstacle', inputs: [{ label: 'Unverified obstacle constraint', value: '50 ft at 1000 ft' }, { label: 'Required geometric gradient', value: 'Approximately 5%' }, { label: 'Temperature', value: '20 °C' }], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x'), notifications: [{ id: 'WARN-PF-001', severity: 'WARNING', context: 'Performance.Obstacles', message: 'Obstacle clearance is not verified.', persistent: true, dismissible: false }] })
-    input.performance = base
+    input.performance = presentPerformance({ inputKey: 'obstacles', obstacleActive: true, inputs: [
+      { label: 'Unverified obstacle 1', value: 'Tree line: 50 ft above aerodrome elevation, 600 m beyond the end of TORA' },
+      { label: 'Unverified obstacle 2', value: 'Mast: 400 ft AMSL, 1200 m beyond the end of TORA' },
+      { label: 'Temperature', value: '20 °C' }], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x') })
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     const rows = [...document.querySelectorAll('tr')]
-    for (const label of ['Unverified obstacle constraint', 'Required geometric gradient']) {
-      expect(rows.find(row => row.querySelector('th')?.textContent === label)?.querySelector('td')?.textContent).toContain('Obstacle clearance is not verified.')
+    for (const label of ['Unverified obstacle 1', 'Unverified obstacle 2']) {
+      expect(rows.some(row => row.querySelector('th')?.textContent === label)).toBe(true)
     }
-    expect(rows.find(row => row.querySelector('th')?.textContent === 'Temperature')?.querySelector('td')?.textContent).not.toContain('Obstacle clearance')
-    input.performance = { ...base, inputKey: 'changed', notifications: [] }
-    window.dispatchEvent(new Event('beforeprint'))
-    expect(document.querySelector('.mb-print-root')?.hasAttribute('data-print-invalid')).toBe(true)
+    const text = document.body.textContent ?? ''
+    expect(text).not.toMatch(/geometric gradient|Obstacle clearance is not verified/)
+    expect(text.match(/Obstacle heights: the aircraft is 50 ft above the runway/g)).toHaveLength(1)
     wrapper.unmount()
   })
   it('invalidates the briefing when the added reserve changes', async () => {
@@ -758,7 +824,8 @@ describe('M&B print presentation with real store calculation', () => {
     input.energy = { inputKey: 'reserve-0', reason: null, reserveReason: null, reserveWarning: null, enduranceReason: null, warning: null, rows: [{ label: 'Pilot-added reserve duration', value: '0 min' }] }
     const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
-    expect(document.body.textContent).toContain('0 min [UNVERIFIED]')
+    expect(document.body.textContent).toContain('Pilot-added reserve duration0 min')
+    expect(document.body.textContent).not.toContain('[UNVERIFIED]')
     input.energy = { ...input.energy, inputKey: 'reserve-15' }
     window.dispatchEvent(new Event('beforeprint'))
     expect(document.querySelector('.mb-print-root')?.getAttribute('data-print-invalid')).toBe('true')
@@ -810,7 +877,8 @@ describe('M&B print presentation with real store calculation', () => {
       await nextTick()
       expect(print).toHaveBeenCalledOnce()
       expect(document.querySelector('[role="alertdialog"]')).toBeNull()
-      expect(document.body.textContent).toContain('500.0 kg [UNVERIFIED]')
+      expect(document.body.textContent).toContain('500.0 kg')
+      expect(document.body.textContent).not.toContain('[UNVERIFIED]')
       wrapper.unmount()
     })
     it('lists every unverified value with unit and source without acknowledging', async () => {
@@ -857,11 +925,27 @@ describe('M&B print presentation with real store calculation', () => {
       input.profile!.status = 'verified'
       input.profile!.verification = { verifiedOn: '2026-01-01', verifiedBy: 'T', pohRevision: 'Test', sourceWeighingDate: '2026-01-01' }
       input.fuel = { inputKey: 'f', reason: null, method: 'direct', sequence: '', warnings: [], pathAssessment: '', cgReason: null,
-        rows: [{ label: 'Usable fuel', value: '40.0 kg' }, { label: 'Estimated arrival mass', value: '520.0 kg' }] }
+        rows: [{ label: 'Usable fuel', value: '40.0 kg' }, { label: 'Trip fuel burned', value: '20.0 kg' }, { label: 'Estimated arrival mass', value: '520.0 kg' }] }
       input.pilotEntries = [{ parameter: 'fuel.plan', label: 'Direct trip fuel', value: '20', unit: 'kg' }]
       const snapshot = assembleMbPrint(input, new Date('2026-01-02'))!
-      expect(snapshot.fuel!.rows.map(row => row.value)).toEqual(['40.0 kg', '520.0 kg [UNVERIFIED]'])
+      expect(snapshot.fuel!.rows.map(row => row.value)).toEqual(['40.0 kg', '20.0 kg [UNVERIFIED]'])
       expect(unverifiedGate(snapshot)!.parameters).toEqual(['fuel.plan'])
+    })
+    it('lists unverified destination runway and weather even when the aircraft is verified', () => {
+      const input = source()
+      input.profile!.status = 'verified'
+      input.profile!.verification = { verifiedOn: '2026-01-01', verifiedBy: 'T', pohRevision: 'Test', sourceWeighingDate: '2026-01-01' }
+      input.appendix = { fuel: [], fuelNote: '', fuelMethod: '', aircraftSource: '', obstacleMethod: '', pressureBasis: '', aerodromes: [{
+        title: 'Destination: TEST runway 09', source: 'pilot', unverified: true, unverifiedWeather: ['wind'],
+        rows: [{ id: 'runway', label: 'TORA / TODA / LDA', value: '800 m / 900 m / 700 m' }, { id: 'wind', label: 'Wind', value: '90° 6 kt' }],
+      }] }
+      const gate = unverifiedGate(assembleMbPrint(input, new Date('2026-01-02'))!)!
+      expect(gate.parameters).toContain('airport.runway')
+      expect(gate.parameters).toContain('weather.inputs')
+      expect(gate.items).toEqual(expect.arrayContaining([
+        expect.objectContaining({ section: 'Destination: TEST runway 09', label: 'TORA / TODA / LDA', value: '800 m / 900 m / 700 m' }),
+        expect.objectContaining({ section: 'Destination: TEST runway 09', label: 'Wind', value: '90° 6 kt' }),
+      ]))
     })
     it('passes without a gate when nothing is unverified', async () => {
       vi.useFakeTimers()
@@ -915,7 +999,7 @@ describe('M&B print presentation with real store calculation', () => {
       input.stations.push({ index: 0, name: 'Synthetic load', weight: 10, mandatory: false, touched: true, verified: false, hasError: false, imported: true })
       const base = presentPerformance({ inputKey: 'k', inputs: [], aircraft: null, takeoff: { status: 'unavailable', reason: 'x' }, landing: { status: 'unavailable', reason: 'x' }, assessment: null, pressureAltitudeBasis: '', pendingReason: 'x', runway: { status: 'unavailable', reason: 'x' }, operational: presentOperationalAssessment(null, 'x') })
       input.performance = { ...base, groups: [{ id: 'takeoff', title: 'Takeoff', mass: '900 kg — M&B', status: 'success', reason: null, rows: [{ label: 'Ground roll', value: '100 m', note: null }] }] }
-      input.fuel = { inputKey: 'f', reason: null, method: 'direct', sequence: '', warnings: [], pathAssessment: '', cgReason: null, rows: [{ label: 'Takeoff mass', value: '900 kg' }, { label: 'Fuel density used', value: '0.72 kg/L' }] }
+      input.fuel = { inputKey: 'f', reason: null, method: 'direct', sequence: '', warnings: [], pathAssessment: '', cgReason: null, rows: [{ label: 'Trip fuel burned', value: '900 kg' }, { label: 'Fuel density used', value: '0.72 kg/L' }] }
       const snapshot = assembleMbPrint(input, new Date())!
       expect(snapshot.points.every(point => point.mass.endsWith('[UNVERIFIED]') && point.cg.endsWith('[UNVERIFIED]'))).toBe(true)
       expect(snapshot.points.some(point => point.limit.includes('[UNVERIFIED]'))).toBe(false)
@@ -926,10 +1010,10 @@ describe('M&B print presentation with real store calculation', () => {
       expect(gate.items.filter(item => item.section !== 'Loading').every(item => item.source === 'Imported handover file')).toBe(true)
       const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
       await wrapper.get('button').trigger('click')
-      expect(document.querySelector('[aria-label="Current Performance"]')?.textContent ?? document.body.textContent).toContain('100 m [UNVERIFIED]')
+      expect(document.querySelector('[aria-label="Current Performance"]')?.textContent ?? document.body.textContent).toContain('100 m')
       wrapper.unmount()
     })
-    it('marks wind-component inputs and repeated weather values inline', async () => {
+    it('prints wind-component inputs and repeated weather values without per-value tags', async () => {
       const input = verified()
       input.weather = [{ label: 'Temperature', value: '12 °C [UNVERIFIED]', source: 'Manual' }, { label: 'Wind speed', value: '20 kt [UNVERIFIED]', source: 'Manual' }]
       input.pilotEntries = [{ parameter: 'performance.entries', label: 'Wind panel runway heading', value: '270', unit: '°' }]
@@ -938,8 +1022,9 @@ describe('M&B print presentation with real store calculation', () => {
       const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
       await wrapper.get('button').trigger('click')
       const text = document.querySelector('[aria-label="Manual wind components"]')!.textContent!
-      expect(text).toContain('Runway heading: 270° [UNVERIFIED]; wind from: 330; speed: 20 kt [UNVERIFIED].')
-      expect(text).toContain('variation 3° E [UNVERIFIED]')
+      expect(text).toContain('Runway heading: 270°; wind from: 330; speed: 20 kt.')
+      expect(text).toContain('variation 3° E')
+      expect(text).not.toContain('[UNVERIFIED]')
       wrapper.unmount()
     })
 
@@ -967,7 +1052,7 @@ describe('M&B print presentation with real store calculation', () => {
       expect(open.runwayUnverified).toBe(true)
       const gate = unverifiedGate(open)!
       expect(gate.parameters).toContain('airport.runway')
-      expect(gate.items).toEqual([{ section: 'Airport runway', label: 'TORA', value: '900', unit: 'm (900 m)', source: 'Synthetic source (user-declared, unverified)' }])
+      expect(gate.items).toEqual([{ section: 'Airport runway', sectionLabel: 'Airport runway', label: 'TORA', value: '900', unit: 'm (900 m)', source: 'Synthetic source (user-declared, unverified)' }])
       const done = assembleMbPrint(withRunway('2026-11-10T08:00:00.000Z'), now)!
       expect(done.runwayUnverified).toBe(false)
       expect(unverifiedGate(done)).toBeNull()
@@ -1065,10 +1150,9 @@ describe('Briefing Pack fuel volumes', () => {
     const expected: Record<string, string> = { ...massOnly,
       'Usable fuel': `40.0 kg (${usable}) [UNVERIFIED]`,
       'Trip fuel': `20.0 kg (${trip}) [UNVERIFIED]`,
-      'Trip fuel burned': `20.0 kg (${trip}) [UNVERIFIED]`,
       'Required reserve fuel': `5.0 kg (${reserve}) [UNVERIFIED]`,
-      'Trip + reserve fuel': `25.0 kg (${required}) [UNVERIFIED]`,
-      'Remaining after trip + reserve': `15.0 kg (${remaining}) [UNVERIFIED]`,
+      'Required fuel': `25.0 kg (${required}) [UNVERIFIED]`,
+      'Remaining after required fuel': `15.0 kg (${remaining}) [UNVERIFIED]`,
       'Usable fuel remaining on arrival': `20.0 kg (${arrival}) [UNVERIFIED]` }
     expect(values(source.value)).toEqual(expected)
     planning.reserve.value = '300'
@@ -1084,7 +1168,7 @@ describe('Briefing Pack fuel volumes', () => {
     planning.directTripFuel.value = '2'
     // 2 US gal = 7.5708 L, 5.4510 kg burned from 40 kg usable.
     expect(values(source.value)).toMatchObject({ 'Trip fuel entered': '2 US gal [UNVERIFIED]',
-      'Trip fuel burned': '5.5 kg (7.6 L) [UNVERIFIED]', 'Usable fuel remaining on arrival': '34.5 kg (47.9 L) [UNVERIFIED]' })
+      'Trip fuel': '5.5 kg (7.6 L) [UNVERIFIED]', 'Usable fuel remaining on arrival': '34.5 kg (47.9 L) [UNVERIFIED]' })
     scope.stop()
   })
 
@@ -1095,7 +1179,7 @@ describe('Briefing Pack fuel volumes', () => {
     const { source, scope } = fuelSource([...types])
     if (unit) useLoadedUnitPreferences().set('fuelVolume', unit)
     expect(values(source.value)).toMatchObject({ 'Usable fuel': '40.0 kg [UNVERIFIED]', 'Trip fuel': '20.0 kg [UNVERIFIED]',
-      'Required reserve fuel': '5.0 kg [UNVERIFIED]', 'Remaining after trip + reserve': '15.0 kg [UNVERIFIED]',
+      'Required reserve fuel': '5.0 kg [UNVERIFIED]', 'Remaining after required fuel': '15.0 kg [UNVERIFIED]',
       'Usable fuel remaining on arrival': '20.0 kg [UNVERIFIED]' })
     scope.stop()
   })
@@ -1110,7 +1194,7 @@ describe('Briefing Pack fuel volumes', () => {
     await wrapper.setProps({ source: source.value })
     expect(document.querySelector('.mb-print-root')!.getAttribute('data-print-invalid')).toBe('true')
     await wrapper.get('button').trigger('click')
-    expect(document.body.textContent).toContain('40.0 kg (55.5 L) [UNVERIFIED]')
+    expect(document.body.textContent).toContain('40.0 kg (55.5 L)')
     const after = assembleMbPrint(source.value, new Date())!
     expect(after.fuel!.warnings).toEqual(before.fuel!.warnings)
     expect(unverifiedGate(after)!.parameters).toEqual(unverifiedGate(before)!.parameters)

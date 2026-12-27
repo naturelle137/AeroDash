@@ -37,6 +37,7 @@ test('both user guides open offline from Home and About with resolving links', a
 
   await page.goto('/about')
   await page.screenshot({ path: info.outputPath('about-help.png') })
+  await page.getByRole('button', { name: 'Deutsch', exact: true }).click()
   await page.getByRole('link', { name: 'Benachrichtigungsreferenz' }).click()
   const reference = page.getByRole('heading', { name: '11. Benachrichtigungsreferenz' })
   await expect(reference).toBeInViewport()

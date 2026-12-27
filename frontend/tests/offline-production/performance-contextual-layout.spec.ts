@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 const shot = (name: string, width: number) => `../docs/pr-artifacts/issue-1647/${name}-${width}.png`
 
@@ -81,7 +84,7 @@ test('Performance and weather verification help works offline at 320, 390 and 14
   }, { stamp, time: observed.toISOString() })
   await page.locator('#weather-icao').fill('EDDF')
   await page.getByRole('button', { name: 'Check METAR' }).click()
-  await page.getByRole('button', { name: 'Replace temperature: METAR' }).click()
+  await page.getByRole('button', { name: 'Use', exact: true }).click()
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await openHelp(page, 'Verify temperature: Weather verification info', 'your own check')

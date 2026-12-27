@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { answerValue } from '../fixtures/answers'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 
 // Synthetic software vectors only, not POH/AFM data. BEM 560 kg at 2 m (1120 kg·m) includes
@@ -146,8 +147,8 @@ test('lookup fuel M&B uses total-moment differences on screen, chart, print and 
     await tank.blur()
   }
   const summary = page.getByRole('region', { name: 'Calculation results' })
-  const takeoffCg = summary.locator('.result-summary__item', { hasText: 'CG (Takeoff)' })
-  const takeoffMass = summary.locator('.result-summary__item', { hasText: 'Takeoff Mass' })
+  const takeoffCg = answerValue(page, 'load', 'cg-takeoff')
+  const takeoffMass = answerValue(page, 'load', 'tom')
   const critical = page.getByRole('alert').filter({ hasText: 'CG Out of Envelope' })
   const action = page.getByRole('button', { name: 'Briefing Pack', exact: true })
   const preview = page.getByRole('dialog', { name: 'Briefing Pack preview', exact: true })
@@ -160,7 +161,7 @@ test('lookup fuel M&B uses total-moment differences on screen, chart, print and 
   await expect(critical).toBeVisible()
   await expect(action).toBeEnabled()
   await action.click()
-  await expect(preview).toContainText('2.100 m [UNVERIFIED]')
+  await expect(preview).toContainText('2.100 m')
   await expect(preview.locator('td.briefing-critical').first()).toContainText('CG Out of Envelope')
   await page.keyboard.press('Escape')
   await shot('lookup-q50-arm-critical')
@@ -175,10 +176,10 @@ test('lookup fuel M&B uses total-moment differences on screen, chart, print and 
   await shot('lookup-q30-arm-chart')
 
   await action.click()
-  await expect(preview).toContainText('580.0 kg [UNVERIFIED]')
-  await expect(preview).toContainText('2.017 m [UNVERIFIED]')
-  await expect(preview).toContainText('560.0 kg [UNVERIFIED]')
-  await expect(preview).toContainText('2.000 m [UNVERIFIED]')
+  await expect(preview).toContainText('580.0 kg')
+  await expect(preview).toContainText('2.017 m')
+  await expect(preview).toContainText('560.0 kg')
+  await expect(preview).toContainText('2.000 m')
   await shot('lookup-q30-print')
   // Changing the tank load while the preview is open invalidates the snapshot.
   await tank.evaluate((element: HTMLInputElement) => {
@@ -239,16 +240,15 @@ test('lookup fuel M&B uses total-moment differences on screen, chart, print and 
   const card = page.getByRole('region', { name: 'Fuel & Endurance', exact: true })
   await card.getByLabel('Planning method').selectOption('direct')
   await card.getByLabel('Trip Fuel (kg)', { exact: true }).fill('10')
-  const arrival = page.getByRole('region', { name: 'Estimated trip arrival', exact: true })
-  await expect(arrival).toContainText('570.0 kg')
-  await expect(card.getByTestId('arrival-cg')).toHaveText('2.009 m')
+  await expect(answerValue(page, 'load', 'landing-mass')).toHaveText('570.0 kg')
+  await expect(answerValue(page, 'load', 'cg-landing')).toHaveText('2.009 m')
   await action.click()
   const section = preview.getByRole('region', {
-    name: 'Current fuel plan and estimated trip arrival',
+    name: 'Fuel appendix',
   })
-  await expect(section).toContainText('Estimated arrival mass')
-  await expect(section).toContainText('2.009 m [UNVERIFIED]')
-  await expect(preview).toContainText('2.017 m [UNVERIFIED]')
+  await expect(section).toContainText('Arrival')
+  await expect(preview.getByTestId('decision-view-print')).toContainText('2.009 m')
+  await expect(preview).toContainText('2.017 m')
   await shot('lookup-print-fuel-section')
   await preview.getByRole('button', { name: 'Back to preparation' }).click()
 
@@ -299,7 +299,7 @@ test('lookup fuel M&B uses total-moment differences on screen, chart, print and 
   await load('30')
   await expect(takeoffCg).toContainText('2.017')
   await action.click()
-  await expect(preview).toContainText('2.017 m [UNVERIFIED]')
+  await expect(preview).toContainText('2.017 m')
   await shot('lookup-offline-print')
   await page.keyboard.press('Escape')
   await context.setOffline(false)

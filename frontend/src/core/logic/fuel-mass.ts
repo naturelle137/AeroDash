@@ -111,3 +111,13 @@ export function fuelEntryToKg(value: number, unit: FuelEntryUnit, densityKgPerL?
   if (densityKgPerL === undefined) return NaN
   return value * (unit === 'L' ? 1 : US_GAL_TO_L) * densityKgPerL
 }
+
+/**
+ * Inverse of {@link normalizeFuelQuantityToKg}: a fuel mass expressed in a tank's unit, unrounded.
+ * NaN where the forward conversion has none (mixed densities for a volume unit) and for negative input.
+ */
+export function fuelKgToTankQuantity(kg: number, unit: FuelQuantityUnit, permissibleFuelTypes: readonly string[]): number {
+  if (!Number.isFinite(kg) || kg < 0) return NaN
+  const kgPerUnit = normalizeFuelQuantityToKg(1, unit, permissibleFuelTypes)
+  return Number.isFinite(kgPerUnit) && kgPerUnit > 0 ? kg / kgPerUnit : NaN
+}

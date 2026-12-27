@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -17,14 +18,14 @@ test('preserves an unreadable current declaration when selecting history offline
   await runway.locator('#manual-runway-elevation').fill('100')
   await runway.locator('#manual-runway-surface-type').selectOption('paved')
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   await page.evaluate(() => localStorage.setItem('aerodash.performance.manual-runway.v1', '{broken'))
   await context.setOffline(true)
   await page.reload()
   page.once('dialog', dialog => dialog.accept())
   await runway.locator('.select-recent').first().click()
-  await expect(runway).toContainText('Recent runway was not selected; the saved entry was preserved.')
+  await expect(runway).toContainText('Saved runway was not selected; the saved entry was preserved.')
   expect(await page.evaluate(() => localStorage.getItem('aerodash.performance.manual-runway.v1'))).toBe('{broken')
-  await runway.getByText('Recent runway was not selected; the saved entry was preserved.').scrollIntoViewIfNeeded()
+  await runway.getByText('Saved runway was not selected; the saved entry was preserved.').scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('current-corrupt.png'), animations: 'disabled' })
 })

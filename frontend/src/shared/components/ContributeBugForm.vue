@@ -1,16 +1,28 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from '@/shared/i18n/translate'
 import {
   BUG_SEVERITY_VALUES,
   type BugReportInput,
   type BugSeverity,
 } from '@/core/logic/github-issue-url'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 import {
   buildContributionEnvironment,
   detectEnvironmentSources,
 } from '@/shared/utils/contribution-environment'
 
 const TITLE_MAX = 200
+const { t } = useI18n()
+
+// The submitted value stays the English template option GitHub expects; only the label is translated.
+const SEVERITY_LABELS: Record<BugSeverity, MessageKey> = {
+  'Minor: Cosmetic or minor workaround available': 'pg.contrib.bug.sev.minor',
+  'Major: Core functionality impaired, no workaround': 'pg.contrib.bug.sev.major',
+  'CRITICAL: Incorrect calculations/data (Safety Hazard!)': 'pg.contrib.bug.sev.critical',
+  'Blocker: App does not start / Crash': 'pg.contrib.bug.sev.blocker',
+}
+const severityLabel = (value: BugSeverity): string => t(SEVERITY_LABELS[value])
 
 const emit = defineEmits<{
   back: []
@@ -99,13 +111,12 @@ function onSubmit(): void {
 <template>
   <form class="contribute-form" data-testid="bug-form" @submit.prevent="onSubmit">
     <p class="contribute-form__intro">
-      Tell us what happened. We'll move you to GitHub in the next step — you
-      can edit anything before submitting there.
+      {{ t('pg.contrib.bug.intro') }}
     </p>
 
     <label class="field">
-      <span class="field__label">Title</span>
-      <span class="field__help">A short summary — what went wrong, in one line.</span>
+      <span class="field__label">{{ t('pg.contrib.form.title') }}</span>
+      <span class="field__help">{{ t('pg.contrib.bug.titleHelp') }}</span>
       <input
         v-model="title"
         type="text"
@@ -115,51 +126,51 @@ function onSubmit(): void {
         :maxlength="TITLE_MAX + 50"
       />
       <span v-if="titleTooLong" class="field__error" role="alert">
-        Title must be {{ TITLE_MAX }} characters or fewer.
+        {{ t('pg.contrib.form.titleTooLong', { max: TITLE_MAX }) }}
       </span>
     </label>
 
     <label class="field">
-      <span class="field__label">Bug description</span>
-      <span class="field__help">What happened? Be as detailed as you can.</span>
+      <span class="field__label">{{ t('pg.contrib.bug.description') }}</span>
+      <span class="field__help">{{ t('pg.contrib.bug.descriptionHelp') }}</span>
       <textarea
         v-model="description"
         data-testid="bug-description"
         rows="4"
         :aria-required="true"
-        placeholder="When calculating x, the moment arm was y."
+        :placeholder="t('pg.contrib.bug.descriptionPlaceholder')"
       />
     </label>
 
     <label class="field">
-      <span class="field__label">Steps to reproduce</span>
-      <span class="field__help">How can someone else make the same thing happen?</span>
+      <span class="field__label">{{ t('pg.contrib.bug.reproduction') }}</span>
+      <span class="field__help">{{ t('pg.contrib.bug.reproductionHelp') }}</span>
       <textarea
         v-model="reproduction"
         data-testid="bug-reproduction"
         rows="5"
         :aria-required="true"
-        :placeholder="'1. Go to page ...\n2. Enter ...\n3. Select ...\n4. Click on ...'"
+        :placeholder="t('pg.contrib.bug.reproductionPlaceholder')"
       />
     </label>
 
     <label class="field">
-      <span class="field__label">Severity &amp; safety relevance</span>
-      <span class="field__help">How badly did this affect you?</span>
+      <span class="field__label">{{ t('pg.contrib.bug.severity') }}</span>
+      <span class="field__help">{{ t('pg.contrib.bug.severityHelp') }}</span>
       <select
         v-model="severity"
         data-testid="bug-severity"
         :aria-required="true"
       >
-        <option value="" disabled>Choose…</option>
-        <option v-for="s in BUG_SEVERITY_VALUES" :key="s" :value="s">{{ s }}</option>
+        <option value="" disabled>{{ t('pg.contrib.bug.choose') }}</option>
+        <option v-for="s in BUG_SEVERITY_VALUES" :key="s" :value="s">{{ severityLabel(s) }}</option>
       </select>
     </label>
 
     <label class="field">
-      <span class="field__label">Environment</span>
+      <span class="field__label">{{ t('pg.contrib.bug.environment') }}</span>
       <span class="field__help">
-        Browser, OS, device. We auto-fill what we can detect; please add anything missing.
+        {{ t('pg.contrib.bug.environmentHelp') }}
       </span>
       <textarea
         v-model="environment"
@@ -170,10 +181,10 @@ function onSubmit(): void {
     </label>
 
     <details class="field-disclosure" :open="showAdvanced" @toggle="(e) => (showAdvanced = (e.target as HTMLDetailsElement).open)">
-      <summary>Advanced (optional)</summary>
+      <summary>{{ t('pg.contrib.form.advanced') }}</summary>
       <label class="field">
-        <span class="field__label">Safety hazard reference</span>
-        <span class="field__help">Skip if unsure — leave blank. Format: H-XXX.</span>
+        <span class="field__label">{{ t('pg.contrib.bug.hazard') }}</span>
+        <span class="field__help">{{ t('pg.contrib.bug.hazardHelp') }}</span>
         <input
           v-model="hazardRef"
           type="text"
@@ -189,7 +200,7 @@ function onSubmit(): void {
       role="status"
       data-testid="bug-offline-note"
     >
-      You need a connection to open GitHub — try again when online.
+      {{ t('pg.contrib.form.offline') }}
     </p>
 
     <div class="contribute-form__actions">
@@ -199,16 +210,16 @@ function onSubmit(): void {
         data-testid="bug-back"
         @click="emit('back')"
       >
-        ← Back
+        {{ t('pg.contrib.form.back') }}
       </button>
       <button
         type="submit"
         class="btn btn-primary"
         data-testid="bug-submit"
         :disabled="!canSubmit"
-        :aria-label="canSubmit ? 'Open GitHub to submit (opens github.com in a new tab)' : 'Fill all required fields to enable submission'"
+        :aria-label="canSubmit ? t('pg.contrib.form.submitAria') : t('pg.contrib.form.submitDisabledAria')"
       >
-        Open GitHub to submit ↗
+        {{ t('pg.contrib.form.submit') }}
       </button>
     </div>
   </form>

@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
+import { startAsLocalFlight } from '../fixtures/local-flight'
+
+test.beforeEach(({ page }) => startAsLocalFlight(page))
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -19,7 +23,7 @@ test('checks dates before restoring a recent declaration offline', async ({ page
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
   await runway.locator('#runway-effective').fill('2020-01-01')
   await runway.locator('#runway-expiry').fill('2020-12-31')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  await saveRunwayInputs(runway)
   await context.setOffline(true)
   await page.reload()
   await runway.locator('#runway-assessment-date').fill('2020-06-01')
@@ -32,7 +36,7 @@ test('checks dates before restoring a recent declaration offline', async ({ page
   const savePath = info.outputPath('save-date-check.png')
   await page.screenshot({ path: savePath, animations: 'disabled' })
   await info.attach('save-date-check', { path: savePath, contentType: 'image/png' })
-  await runway.getByRole('region', { name: 'Recently used airports' }).scrollIntoViewIfNeeded()
+  await runway.getByRole('region', { name: 'Aerodrome library' }).scrollIntoViewIfNeeded()
   const path = info.outputPath('recent-selection.png')
   await page.screenshot({ path, animations: 'disabled' })
   await info.attach('recent-selection', { path, contentType: 'image/png' })

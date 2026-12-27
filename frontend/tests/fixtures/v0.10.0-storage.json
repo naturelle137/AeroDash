@@ -1,0 +1,825 @@
+{
+ "note": "Synthetic data written by the v0.10.0 build; integrity seals removed because their key stays on the device.",
+ "localStorage": {
+  "aerodash:flightprep:draft": {
+   "version": 1,
+   "drafts": {
+    "237a869c-5e51-4d32-9ce1-ca5e318903e0": {
+     "aircraftId": "237a869c-5e51-4d32-9ce1-ca5e318903e0",
+     "savedAt": "2026-12-26T15:26:50.054Z",
+     "weather": {
+      "temperature": "12",
+      "temperatureUnit": "°C"
+     },
+     "weatherDetails": {
+      "wind": {
+       "windDirection": "230",
+       "windSpeed": "12",
+       "unit": "kt",
+       "gustSpeed": ""
+      },
+      "qnh": {
+       "qnh": "1008",
+       "qnhUnit": "hPa"
+      },
+      "sources": {},
+      "verified": {}
+     },
+     "fuel": {
+      "method": "duration",
+      "sequence": "",
+      "directTripFuel": "",
+      "directTripFuelUnit": "kg",
+      "consumption": "32",
+      "consumptionUnit": "L",
+      "trip": "75",
+      "tripHelper": {
+       "distance": "",
+       "distanceUnit": "nm",
+       "speed": "",
+       "speedUnit": "kt"
+      },
+      "reserve": "45"
+     },
+     "performance": {
+      "temperature": "",
+      "temperatureUnit": "°C",
+      "pressureAltitude": {
+       "method": "",
+       "direct": "",
+       "directUnit": "ft",
+       "qnh": "",
+       "qnhUnit": "hPa",
+       "elevation": "",
+       "elevationUnit": "ft"
+      },
+      "corrections": {
+       "takeoff": {
+        "headwind": "",
+        "slope": ""
+       },
+       "landing": {
+        "headwind": "",
+        "slope": ""
+       }
+      },
+      "safetyFactors": {
+       "takeoff": {
+        "preset": "poh-afm",
+        "custom": ""
+       },
+       "landing": {
+        "preset": "poh-afm",
+        "custom": ""
+       }
+      },
+      "obstacle": {
+       "height": "15",
+       "heightUnit": "ft",
+       "distance": "400",
+       "distanceUnit": "m"
+      }
+     }
+    }
+   }
+  },
+  "aerodash:session:payload": {
+   "version": 1,
+   "aircraftId": "237a869c-5e51-4d32-9ce1-ca5e318903e0",
+   "activeCategory": "Normal",
+   "stations": [
+    {
+     "index": 0,
+     "weight": 160,
+     "touched": true,
+     "verified": false
+    },
+    {
+     "index": 1,
+     "weight": 70,
+     "touched": true,
+     "verified": false
+    },
+    {
+     "index": 2,
+     "weight": 20,
+     "touched": true,
+     "verified": false
+    },
+    {
+     "index": 3,
+     "weight": 140,
+     "touched": true,
+     "verified": false
+    }
+   ],
+   "savedAt": "2026-12-26T15:26:37.845Z"
+  },
+  "aerodash.performance.manual-runway.v1": {
+   "schemaVersion": 7,
+   "savedAt": "2026-12-26T15:26:44.951Z",
+   "runway": {
+    "aerodrome": "EDXA",
+    "airportName": "Synthetic Field A",
+    "designator": "26",
+    "heading": 257,
+    "tora": {
+     "value": 720,
+     "unit": "m"
+    },
+    "lda": {
+     "value": 650,
+     "unit": "m"
+    },
+    "toda": {
+     "value": 800,
+     "unit": "m"
+    },
+    "slope": {
+     "percent": 1,
+     "direction": "up"
+    },
+    "fieldElevation": {
+     "value": 1250,
+     "unit": "ft"
+    },
+    "source": "SYNTHETIC review aerodrome",
+    "surface": {
+     "type": "grass",
+     "condition": "dry-short-grass"
+    },
+    "icao": "EDXA"
+   }
+  },
+  "aerodash.performance.recent-airports.v1": [
+   {
+    "schemaVersion": 7,
+    "savedAt": "2026-12-26T15:26:44.951Z",
+    "runway": {
+     "aerodrome": "EDXA",
+     "airportName": "Synthetic Field A",
+     "designator": "26",
+     "heading": 257,
+     "tora": {
+      "value": 720,
+      "unit": "m"
+     },
+     "lda": {
+      "value": 650,
+      "unit": "m"
+     },
+     "toda": {
+      "value": 800,
+      "unit": "m"
+     },
+     "slope": {
+      "percent": 1,
+      "direction": "up"
+     },
+     "fieldElevation": {
+      "value": 1250,
+      "unit": "ft"
+     },
+     "source": "SYNTHETIC review aerodrome",
+     "surface": {
+      "type": "grass",
+      "condition": "dry-short-grass"
+     },
+     "icao": "EDXA"
+    }
+   },
+   {
+    "schemaVersion": 7,
+    "savedAt": "2026-12-26T15:26:41.356Z",
+    "runway": {
+     "aerodrome": "EDXB",
+     "airportName": "Synthetic Field B",
+     "designator": "05",
+     "heading": 48,
+     "tora": {
+      "value": 900,
+      "unit": "m"
+     },
+     "lda": {
+      "value": 850,
+      "unit": "m"
+     },
+     "toda": {
+      "value": 900,
+      "unit": "m"
+     },
+     "slope": {
+      "percent": 1,
+      "direction": "down"
+     },
+     "fieldElevation": {
+      "value": 420,
+      "unit": "ft"
+     },
+     "source": "SYNTHETIC review aerodrome",
+     "surface": {
+      "type": "paved",
+      "condition": "dry"
+     },
+     "icao": "EDXB"
+    }
+   }
+  ]
+ },
+ "aircraft": {
+  "id": "237a869c-5e51-4d32-9ce1-ca5e318903e0",
+  "ownerId": "review",
+  "registration": "D-ESYN",
+  "manufacturer": "Synthetic",
+  "model": "Review Four-Seater (SYNTHETIC, not a real type)",
+  "icaoTypeDesignator": "SYN4",
+  "sourceUnit": "kg",
+  "referenceDatumDescription": "Synthetic datum",
+  "referenceDatumLocation": "Firewall",
+  "shareCode": null,
+  "status": "verified",
+  "schemaVersion": 3,
+  "verification": {
+   "verifiedOn": "2026-12-26",
+   "verifiedBy": "RV",
+   "pohRevision": "SYNTHETIC review data",
+   "sourceWeighingDate": "2026-06-01"
+  },
+  "passengerProfiles": [],
+  "weighingReports": [
+   {
+    "bem": 720,
+    "emptyCg": 0.98,
+    "weighingDate": "2026-06-01",
+    "validFrom": "2026-06-01"
+   }
+  ],
+  "loadPoints": [
+   {
+    "name": "Front seats",
+    "kind": "occupant",
+    "occupancy": "required",
+    "arm": 0.94,
+    "armLookup": [],
+    "operationalLimit": 250,
+    "defaultQuantity": 0,
+    "unit": "kg",
+    "allowableCategories": null,
+    "fuelTank": null
+   },
+   {
+    "name": "Rear seats",
+    "kind": "occupant",
+    "occupancy": "optional",
+    "arm": 1.85,
+    "armLookup": [],
+    "operationalLimit": 200,
+    "defaultQuantity": 0,
+    "unit": "kg",
+    "allowableCategories": null,
+    "fuelTank": null
+   },
+   {
+    "name": "Baggage",
+    "kind": "baggage",
+    "arm": 2.41,
+    "armLookup": [],
+    "operationalLimit": 54,
+    "defaultQuantity": 0,
+    "unit": "kg",
+    "allowableCategories": null,
+    "fuelTank": null
+   },
+   {
+    "name": "Main tank",
+    "kind": "fuel",
+    "arm": 1.22,
+    "armLookup": [],
+    "operationalLimit": 200,
+    "defaultQuantity": 0,
+    "unit": "L",
+    "allowableCategories": null,
+    "fuelTank": {
+     "unusableFuel": 11,
+     "permissibleFuelTypes": [
+      "AvGas 100LL"
+     ],
+     "burnSequences": []
+    }
+   }
+  ],
+  "certificationCategories": [
+   {
+    "category": "Normal",
+    "mtom": 1090,
+    "maxZeroFuelMass": null,
+    "graphType": "arm",
+    "envelope": [
+     {
+      "armOrMoment": 0.89,
+      "mass": 700
+     },
+     {
+      "armOrMoment": 0.89,
+      "mass": 885
+     },
+     {
+      "armOrMoment": 0.98,
+      "mass": 1090
+     },
+     {
+      "armOrMoment": 1.2,
+      "mass": 1090
+     },
+     {
+      "armOrMoment": 1.2,
+      "mass": 700
+     }
+    ]
+   }
+  ],
+  "performanceProfiles": [
+   {
+    "sourceUnits": {
+     "mass": "kg",
+     "pressureAltitude": "ft",
+     "temperature": "°C",
+     "distance": "m"
+    },
+    "sourceReference": "SYNTHETIC review table, not POH data",
+    "flightPhase": "TakeoffRoll",
+    "dataPoints": [
+     {
+      "distance": 186,
+      "mass": 900,
+      "pressureAltitude": 0,
+      "temperature": 0
+     },
+     {
+      "distance": 211,
+      "mass": 900,
+      "pressureAltitude": 0,
+      "temperature": 20
+     },
+     {
+      "distance": 236,
+      "mass": 900,
+      "pressureAltitude": 0,
+      "temperature": 40
+     },
+     {
+      "distance": 224,
+      "mass": 900,
+      "pressureAltitude": 2000,
+      "temperature": 0
+     },
+     {
+      "distance": 253,
+      "mass": 900,
+      "pressureAltitude": 2000,
+      "temperature": 20
+     },
+     {
+      "distance": 283,
+      "mass": 900,
+      "pressureAltitude": 2000,
+      "temperature": 40
+     },
+     {
+      "distance": 261,
+      "mass": 900,
+      "pressureAltitude": 4000,
+      "temperature": 0
+     },
+     {
+      "distance": 296,
+      "mass": 900,
+      "pressureAltitude": 4000,
+      "temperature": 20
+     },
+     {
+      "distance": 330,
+      "mass": 900,
+      "pressureAltitude": 4000,
+      "temperature": 40
+     },
+     {
+      "distance": 273,
+      "mass": 1090,
+      "pressureAltitude": 0,
+      "temperature": 0
+     },
+     {
+      "distance": 310,
+      "mass": 1090,
+      "pressureAltitude": 0,
+      "temperature": 20
+     },
+     {
+      "distance": 346,
+      "mass": 1090,
+      "pressureAltitude": 0,
+      "temperature": 40
+     },
+     {
+      "distance": 328,
+      "mass": 1090,
+      "pressureAltitude": 2000,
+      "temperature": 0
+     },
+     {
+      "distance": 372,
+      "mass": 1090,
+      "pressureAltitude": 2000,
+      "temperature": 20
+     },
+     {
+      "distance": 415,
+      "mass": 1090,
+      "pressureAltitude": 2000,
+      "temperature": 40
+     },
+     {
+      "distance": 383,
+      "mass": 1090,
+      "pressureAltitude": 4000,
+      "temperature": 0
+     },
+     {
+      "distance": 434,
+      "mass": 1090,
+      "pressureAltitude": 4000,
+      "temperature": 20
+     },
+     {
+      "distance": 485,
+      "mass": 1090,
+      "pressureAltitude": 4000,
+      "temperature": 40
+     }
+    ]
+   },
+   {
+    "sourceUnits": {
+     "mass": "kg",
+     "pressureAltitude": "ft",
+     "temperature": "°C",
+     "distance": "m"
+    },
+    "sourceReference": "SYNTHETIC review table, not POH data",
+    "flightPhase": "TakeoffDistance50ft",
+    "dataPoints": [
+     {
+      "distance": 348,
+      "mass": 900,
+      "pressureAltitude": 0,
+      "temperature": 0
+     },
+     {
+      "distance": 398,
+      "mass": 900,
+      "pressureAltitude": 0,
+      "temperature": 20
+     },
+     {
+      "distance": 448,
+      "mass": 900,
+      "pressureAltitude": 0,
+      "temperature": 40
+     },
+     {
+      "distance": 426,
+      "mass": 900,
+      "pressureAltitude": 2000,
+      "temperature": 0
+     },
+     {
+      "distance": 487,
+      "mass": 900,
+      "pressureAltitude": 2000,
+      "temperature": 20
+     },
+     {
+      "distance": 547,
+      "mass": 900,
+      "pressureAltitude": 2000,
+      "temperature": 40
+     },
+     {
+      "distance": 503,
+      "mass": 900,
+      "pressureAltitude": 4000,
+      "temperature": 0
+     },
+     {
+      "distance": 575,
+      "mass": 900,
+      "pressureAltitude": 4000,
+      "temperature": 20
+     },
+     {
+      "distance": 647,
+      "mass": 900,
+      "pressureAltitude": 4000,
+      "temperature": 40
+     },
+     {
+      "distance": 511,
+      "mass": 1090,
+      "pressureAltitude": 0,
+      "temperature": 0
+     },
+     {
+      "distance": 584,
+      "mass": 1090,
+      "pressureAltitude": 0,
+      "temperature": 20
+     },
+     {
+      "distance": 657,
+      "mass": 1090,
+      "pressureAltitude": 0,
+      "temperature": 40
+     },
+     {
+      "distance": 624,
+      "mass": 1090,
+      "pressureAltitude": 2000,
+      "temperature": 0
+     },
+     {
+      "distance": 714,
+      "mass": 1090,
+      "pressureAltitude": 2000,
+      "temperature": 20
+     },
+     {
+      "distance": 803,
+      "mass": 1090,
+      "pressureAltitude": 2000,
+      "temperature": 40
+     },
+     {
+      "distance": 738,
+      "mass": 1090,
+      "pressureAltitude": 4000,
+      "temperature": 0
+     },
+     {
+      "distance": 843,
+      "mass": 1090,
+      "pressureAltitude": 4000,
+      "temperature": 20
+     },
+     {
+      "distance": 949,
+      "mass": 1090,
+      "pressureAltitude": 4000,
+      "temperature": 40
+     }
+    ]
+   },
+   {
+    "sourceUnits": {
+     "mass": "kg",
+     "pressureAltitude": "ft",
+     "temperature": "°C",
+     "distance": "m"
+    },
+    "sourceReference": "SYNTHETIC review table, not POH data",
+    "flightPhase": "LandingRoll",
+    "dataPoints": [
+     {
+      "distance": 180,
+      "mass": 900,
+      "pressureAltitude": 0,
+      "temperature": 0
+     },
+     {
+      "distance": 192,
+      "mass": 900,
+      "pressureAltitude": 0,
+      "temperature": 20
+     },
+     {
+      "distance": 204,
+      "mass": 900,
+      "pressureAltitude": 0,
+      "temperature": 40
+     },
+     {
+      "distance": 194,
+      "mass": 900,
+      "pressureAltitude": 2000,
+      "temperature": 0
+     },
+     {
+      "distance": 207,
+      "mass": 900,
+      "pressureAltitude": 2000,
+      "temperature": 20
+     },
+     {
+      "distance": 220,
+      "mass": 900,
+      "pressureAltitude": 2000,
+      "temperature": 40
+     },
+     {
+      "distance": 209,
+      "mass": 900,
+      "pressureAltitude": 4000,
+      "temperature": 0
+     },
+     {
+      "distance": 223,
+      "mass": 900,
+      "pressureAltitude": 4000,
+      "temperature": 20
+     },
+     {
+      "distance": 237,
+      "mass": 900,
+      "pressureAltitude": 4000,
+      "temperature": 40
+     },
+     {
+      "distance": 218,
+      "mass": 1090,
+      "pressureAltitude": 0,
+      "temperature": 0
+     },
+     {
+      "distance": 233,
+      "mass": 1090,
+      "pressureAltitude": 0,
+      "temperature": 20
+     },
+     {
+      "distance": 247,
+      "mass": 1090,
+      "pressureAltitude": 0,
+      "temperature": 40
+     },
+     {
+      "distance": 235,
+      "mass": 1090,
+      "pressureAltitude": 2000,
+      "temperature": 0
+     },
+     {
+      "distance": 251,
+      "mass": 1090,
+      "pressureAltitude": 2000,
+      "temperature": 20
+     },
+     {
+      "distance": 267,
+      "mass": 1090,
+      "pressureAltitude": 2000,
+      "temperature": 40
+     },
+     {
+      "distance": 253,
+      "mass": 1090,
+      "pressureAltitude": 4000,
+      "temperature": 0
+     },
+     {
+      "distance": 270,
+      "mass": 1090,
+      "pressureAltitude": 4000,
+      "temperature": 20
+     },
+     {
+      "distance": 287,
+      "mass": 1090,
+      "pressureAltitude": 4000,
+      "temperature": 40
+     }
+    ]
+   },
+   {
+    "sourceUnits": {
+     "mass": "kg",
+     "pressureAltitude": "ft",
+     "temperature": "°C",
+     "distance": "m"
+    },
+    "sourceReference": "SYNTHETIC review table, not POH data",
+    "flightPhase": "LandingDistance50ft",
+    "dataPoints": [
+     {
+      "distance": 378,
+      "mass": 900,
+      "pressureAltitude": 0,
+      "temperature": 0
+     },
+     {
+      "distance": 403,
+      "mass": 900,
+      "pressureAltitude": 0,
+      "temperature": 20
+     },
+     {
+      "distance": 428,
+      "mass": 900,
+      "pressureAltitude": 0,
+      "temperature": 40
+     },
+     {
+      "distance": 408,
+      "mass": 900,
+      "pressureAltitude": 2000,
+      "temperature": 0
+     },
+     {
+      "distance": 435,
+      "mass": 900,
+      "pressureAltitude": 2000,
+      "temperature": 20
+     },
+     {
+      "distance": 463,
+      "mass": 900,
+      "pressureAltitude": 2000,
+      "temperature": 40
+     },
+     {
+      "distance": 438,
+      "mass": 900,
+      "pressureAltitude": 4000,
+      "temperature": 0
+     },
+     {
+      "distance": 468,
+      "mass": 900,
+      "pressureAltitude": 4000,
+      "temperature": 20
+     },
+     {
+      "distance": 497,
+      "mass": 900,
+      "pressureAltitude": 4000,
+      "temperature": 40
+     },
+     {
+      "distance": 458,
+      "mass": 1090,
+      "pressureAltitude": 0,
+      "temperature": 0
+     },
+     {
+      "distance": 488,
+      "mass": 1090,
+      "pressureAltitude": 0,
+      "temperature": 20
+     },
+     {
+      "distance": 519,
+      "mass": 1090,
+      "pressureAltitude": 0,
+      "temperature": 40
+     },
+     {
+      "distance": 494,
+      "mass": 1090,
+      "pressureAltitude": 2000,
+      "temperature": 0
+     },
+     {
+      "distance": 527,
+      "mass": 1090,
+      "pressureAltitude": 2000,
+      "temperature": 20
+     },
+     {
+      "distance": 560,
+      "mass": 1090,
+      "pressureAltitude": 2000,
+      "temperature": 40
+     },
+     {
+      "distance": 531,
+      "mass": 1090,
+      "pressureAltitude": 4000,
+      "temperature": 0
+     },
+     {
+      "distance": 566,
+      "mass": 1090,
+      "pressureAltitude": 4000,
+      "temperature": 20
+     },
+     {
+      "distance": 602,
+      "mass": 1090,
+      "pressureAltitude": 4000,
+      "temperature": 40
+     }
+    ]
+   }
+  ],
+  "powertrain": "combustion"
+ }
+}

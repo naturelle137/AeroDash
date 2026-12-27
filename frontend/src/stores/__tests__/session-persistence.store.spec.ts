@@ -566,3 +566,45 @@ describe('useSessionPersistenceStore — per-aircraft stash', () => {
     expect(useSessionPersistenceStore().takeStashed('aircraft-uuid-A')).toBeNull()
   })
 })
+
+describe('useSessionPersistenceStore — an empty or rejected station entry', () => {
+  const TWO: AircraftContext = {
+    ...MOCK_PROFILE_A,
+    loadPoints: [MOCK_PROFILE_A.loadPoints[0]!, { ...MOCK_PROFILE_A.loadPoints[0]!, name: 'Passenger' }],
+  }
+
+  function enter(): void {
+    loadProfile(TWO)
+    const mbStore = useMassBalanceStore()
+    mbStore.updateStationWeight(0, Number.NaN)
+    mbStore.updateStationWeight(1, 82)
+    mbStore.markFieldVerified(1)
+  }
+
+  it('restores the other stations, category and marks after a reload and never fills the entry with a number', async () => {
+    enter()
+    useSessionPersistenceStore().saveSession()
+    await vi.waitFor(() => expect(localStorage.getItem('aerodash:session:payload')).toContain('integrity'))
+
+    setActivePinia(createPinia())
+    const persistence = useSessionPersistenceStore()
+    const payload = await persistence.restoreSession()
+    expect(persistence.consumeDropNotification()).toBeNull()
+    loadProfile(TWO)
+    const mbStore = useMassBalanceStore()
+    mbStore.applyRestoredSession(payload!)
+
+    expect(mbStore.stations[0]!.weight).toBeNaN()
+    expect(mbStore.stations[0]!.touched).toBe(true)
+    expect(mbStore.stations[1]).toMatchObject({ weight: 82, verified: true })
+    expect(mbStore.activeCategory).toBe('Normal')
+  })
+
+  it('keeps the entries across an aircraft switch and back', () => {
+    enter()
+    const persistence = useSessionPersistenceStore()
+    persistence.stashCurrent()
+    const stashed = persistence.takeStashed(TWO.id)
+    expect(stashed!.stations.map((s) => s.weight)).toEqual([null, 82])
+  })
+})

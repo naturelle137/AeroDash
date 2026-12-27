@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
+import { onPerformancePage } from '../../fixtures/overrides'
 const { When, Then } = createBdd()
 const result = (page: Page) => page.getByRole('region', { name: 'Base performance distances', exact: true })
 const derived = (page: Page) => page.getByLabel('Derived pressure altitude', { exact: true })
@@ -9,6 +10,11 @@ const radio = (page: Page, name: string) => page.getByRole('radio', { name, exac
 
 
 When('the pilot sets mass {string} kg and temperature {string} °C for the Test profile', async ({ page }, mass: string, temperature: string) => {
+  // The runway was entered in Flight Preparation; the profile and tables are on the Performance page.
+  if (new URL(page.url()).pathname !== '/performance') {
+    await page.locator('nav a[href="/"]:visible').first().click()
+    await page.getByRole('main').getByRole('link', { name: /^Performance/ }).click()
+  }
   const select = page.getByLabel('Aircraft profile', { exact: true })
   const id = await select.locator('option').nth(1).getAttribute('value')
   await select.selectOption(id!)
@@ -17,6 +23,7 @@ When('the pilot sets mass {string} kg and temperature {string} °C for the Test 
 })
 
 Then('raw distances are refused until a pressure-altitude method is chosen', async ({ page }) => {
+  await onPerformancePage(page)
   await expect(radio(page, 'Enter pressure altitude directly')).not.toBeChecked()
   await expect(radio(page, 'Derive from QNH and field elevation')).not.toBeChecked()
 
@@ -65,6 +72,7 @@ Then('the takeoff roll is {string} using pressure altitude {string}', async ({ p
 })
 
 Then('no raw distances are shown', async ({ page }) => {
+  await onPerformancePage(page)
   await expect(result(page)).toHaveCount(0)
 })
 
@@ -73,6 +81,13 @@ Then('the derived pressure altitude is {string} from field elevation {string} en
   await expect(qnhSection(page).getByLabel('Pressure-altitude field elevation', { exact: true })).toHaveValue(elevation.split(' ')[0]!)
   await expect(qnhSection(page)).toContainText('Field elevation source: Entered by you.')
   await expect(qnhSection(page)).toContainText('not the 30 ft/hPa rule of thumb')
+})
+
+Then('the derived pressure altitude is {string} from the departure runway {string}', async ({ page }, pa: string, runway: string) => {
+  await expect(derived(page)).toContainText(`Derived pressure altitude: ${pa}`)
+  // The elevation is typed once, in the saved runway; the field stays an empty override.
+  await expect(qnhSection(page).getByLabel('Pressure-altitude field elevation', { exact: true })).toHaveValue('')
+  await expect(qnhSection(page)).toContainText(`From the departure runway ${runway}`)
 })
 
 Then('the derived pressure altitude is {string} from field elevation {string} copied from runway {string}', async ({ page }, pa: string, elevation: string, runway: string) => {
@@ -172,6 +187,7 @@ Then('the pressure-altitude evidence is captured as {string}', async ({ page, $t
 })
 
 Then('the QNH edit updates raw distances live', async ({ page }) => {
+  await onPerformancePage(page)
   await expect(result(page).locator('dd').first()).not.toHaveText('228.7 m')
   await expect(result(page).locator('dd')).toHaveCount(4)
 })

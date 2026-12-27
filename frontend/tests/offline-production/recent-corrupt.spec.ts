@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { saveRunwayInputs } from '../runway-save'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -13,7 +14,7 @@ test('preserves unreadable recent declarations when saving offline', async ({ pa
   await context.setOffline(true)
   await page.reload()
   const runway = page.getByRole('form', { name: 'Manual runway' })
-  await expect(runway.getByRole('alert')).toContainText('Recent runway declarations could not be read or saved')
+  await expect(runway.getByRole('alert')).toContainText('The aerodrome library could not be read or saved')
   await runway.getByRole('alert').scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('recent-unreadable.png'), animations: 'disabled' })
   await runway.locator('#manual-runway-icao').fill('TEST')
@@ -23,9 +24,9 @@ test('preserves unreadable recent declarations when saving offline', async ({ pa
   await runway.locator('#manual-runway-elevation').fill('100')
   await runway.locator('#manual-runway-surface-type').selectOption('paved')
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
-  await expect(runway).toContainText('Manual runway inputs saved, but recent airports could not be saved.')
+  await saveRunwayInputs(runway)
+  await expect(runway).toContainText('Manual runway inputs saved, but the aerodrome library could not be saved.')
   expect(await page.evaluate(() => localStorage.getItem('aerodash.performance.recent-airports.v1'))).toBe('[null]')
-  await runway.getByText('Manual runway inputs saved, but recent airports could not be saved.').scrollIntoViewIfNeeded()
+  await runway.getByText('Manual runway inputs saved, but the aerodrome library could not be saved.').scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('recent-corrupt.png'), animations: 'disabled' })
 })

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { testPohAircraft } from '../fixtures/poh-aircraft'
 import { readFile } from 'node:fs/promises'
 import { openAdvancedSections } from '../fixtures/advanced-open'
+import { msg } from '../fixtures/catalogue'
 
 test.beforeEach(({ page }) => openAdvancedSections(page))
 
@@ -21,11 +22,13 @@ test('exports current inputs locally online and cached offline', async ({ page, 
   await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
   const ack = page.getByRole('button', { name: /continue/i })
   if (await ack.isVisible()) await ack.click()
-  const performance = page.getByRole('region', { name: 'Performance', exact: true })
+  const performance = page.getByRole('region', { name: 'Takeoff & landing', exact: true })
   await performance.getByRole('radio', { name: 'Enter pressure altitude directly', exact: true }).check()
   await performance.getByLabel('Pressure altitude', { exact: true }).fill('1234')
   await performance.getByLabel('Temperature (°C)', { exact: true }).fill('12')
-  const runway = performance.getByRole('form', { name: 'Manual runway', exact: true })
+  const runwayIn = (locale: 'en' | 'de') => page.getByRole('form', { name: msg(locale, 'apt.title'), exact: true })
+  let runway = runwayIn('en')
+  let lang: 'en' | 'de' = 'en'
   await runway.getByLabel('ICAO location indicator', { exact: true }).fill('EDXX')
   await runway.locator('#manual-runway-designator').fill('09')
   await runway.locator('#manual-runway-tora').fill('1000')
@@ -36,24 +39,28 @@ test('exports current inputs locally online and cached offline', async ({ page, 
   await runway.locator('#runway-effective').fill('2026-07-01')
   await runway.locator('#runway-expiry').fill('2026-07-31')
   await runway.locator('#runway-assessment-date').fill('2026-07-01')
-  await runway.getByRole('button', { name: 'Save runway inputs' }).click()
+  const save = runway.getByRole('button', { name: msg(lang, 'apt.save'), exact: true })
+  if (await save.count()) await save.click()
+  else await expect(runway.getByLabel(msg(lang, 'apt.sum.label'))).toBeVisible({ timeout: 10_000 })
   for (const offline of [false, true]) {
     await context.setOffline(offline)
     if (offline) {
       await page.addInitScript(() => Object.defineProperty(navigator, 'language', { get: () => 'de-DE' }))
       await page.reload()
+      lang = 'de'
+      runway = runwayIn(lang)
       await runway.locator('#runway-assessment-date').fill('2026-07-01')
     }
-    await runway.locator('#manual-runway-designator').fill('27')
+    await runway.locator('#manual-runway-lda').fill('')
     const button = page.getByTestId('flight-prep-export')
-    await runway.getByRole('region', { name: 'Runway date check' }).scrollIntoViewIfNeeded()
+    await runway.getByRole('region', { name: msg(lang, 'apt.dateCheck.title') }).scrollIntoViewIfNeeded()
     const path = info.outputPath(`flight-prep-json-${offline ? 'offline' : 'online'}.png`)
     await page.screenshot({ path, animations: 'disabled' })
     await info.attach(`flight-prep-json-${offline ? 'offline' : 'online'}`, { path, contentType: 'image/png' })
     await button.click()
     const gate = page.getByTestId('export-gate')
     const help = gate.getByRole('button', { name: offline ? 'Nicht verifizierte Daten info' : 'Unverified data info' })
-    await expect(gate.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+    await expect(gate.getByRole('button', { name: msg(lang, 'notif.export.gateCancel'), exact: true })).toBeFocused()
     await help.click()
     await expect(gate.getByRole('note')).toContainText(offline ? 'die Einträge bleiben unverifiziert' : 'entries stay unverified')
     const box = await help.boundingBox()
@@ -83,9 +90,9 @@ test('exports current inputs locally online and cached offline', async ({ page, 
     await page.keyboard.press('Escape')
     await expect(gate.getByRole('note')).toBeHidden()
     await expect(gate).toBeVisible()
-    const [download] = await Promise.all([page.waitForEvent('download'), gate.getByRole('button', { name: 'Acknowledge unverified data and continue' }).click()])
+    const [download] = await Promise.all([page.waitForEvent('download'), gate.getByRole('button', { name: msg(lang, 'notif.export.gateAcknowledge') }).click()])
     const data = JSON.parse(await readFile((await download.path())!, 'utf8'))
-    expect(data).toMatchObject({ format: 'aerodash-flight-preparation', version: 1, runway: { draft: { icao: 'EDXX', designator: '27', toda: '' }, saved: null, assessmentDate: '2026-07-01', deviceDate: '2026-08-01', automaticDate: false, dateCheck: { selected: 'unknown', device: 'unknown', draft: { selected: 'within-declared-dates', device: 'expired' } } }, units: { pressureAltitudeDirect: 'ft unless entries.performance.pressureAltitude.directUnit is m' } })
+    expect(data).toMatchObject({ format: 'aerodash-flight-preparation', version: 1, runway: { draft: { icao: 'EDXX', designator: '09', lda: '', toda: '' }, saved: null, assessmentDate: '2026-07-01', deviceDate: '2026-08-01', automaticDate: false, dateCheck: { selected: 'unknown', device: 'unknown', draft: { selected: 'within-declared-dates', device: 'expired' } } }, units: { pressureAltitudeDirect: 'ft unless entries.performance.pressureAltitude.directUnit is m' } })
     expect(data.runway.dateCheck.intervals).toEqual({ selected: { effect: null, expiry: null }, device: { effect: null, expiry: null }, draft: { selected: { effect: 0, expiry: 30 }, device: { effect: -31, expiry: -1 } } })
     if (!offline) expect(data).toMatchObject({ aircraft: { registration: 'D-TEST' }, entries: { performance: { temperature: '12', pressureAltitude: { direct: '1234' } } } })
     expect(data.notice).toContain('Unverified')

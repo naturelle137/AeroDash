@@ -163,7 +163,8 @@ describe('flight preparation draft', () => {
     expect(api.step.corrections.takeoff.headwind).toBe('5')
     expect(api.step.safetyFactors.landing.custom).toBe('1.5')
     expect(api.step.obstacle).toEqual({ height: '50', heightUnit: 'm', distance: '600', distanceUnit: 'ft' })
-    expect(api.step.presentation.value.notifications.map(n => n.id)).toContain('WARN-PF-001')
+    expect(api.step.presentation.value.notifications.map(n => n.id)).not.toContain('WARN-PF-001')
+    expect(api.step.presentation.value.inputs).toContainEqual({ label: 'Unverified obstacle constraint', value: '50 m above the runway at 600 ft from the runway' })
     expect(api.step.manualConfiguration.value).toBe('')
     expect(api.step.extrapolationAcknowledged.value).toBe(false)
     expect(useFlightPrepDraftStore().restored?.aircraftId).toBe('plane-a')
@@ -213,6 +214,71 @@ describe('flight preparation draft', () => {
     expect(unavailable.api.fuel.method.value).toBe('direct')
     expect(unavailable.api.fuel.directTripFuel.value).toBe('12')
     expect(unavailable.api.fuel.sequence.value).toBe('')
+  })
+
+  async function reopened() {
+    setActivePinia(createPinia())
+    load('plane-a')
+    const restored = harness()
+    await nextTick()
+    return restored
+  }
+
+  it('restores a reserve time and an extra of a direct plan with their kinds and units', async () => {
+    load('plane-a')
+    const first = harness()
+    await nextTick()
+    first.api.fuel.method.value = 'direct'
+    first.api.fuel.directTripFuel.value = '12'
+    first.api.fuel.reserveKind.value = 'time'
+    first.api.fuel.reserve.value = '45'
+    first.api.fuel.consumption.value = '10'
+    first.api.fuel.extra.value = '3'
+    first.api.fuel.extraUnit.value = 'lb'
+    await nextTick()
+    vi.advanceTimersByTime(400)
+    first.wrapper.unmount()
+
+    const { api } = await reopened()
+    expect([api.fuel.reserveKind.value, api.fuel.reserve.value, api.fuel.extraKind.value, api.fuel.extra.value, api.fuel.extraUnit.value])
+      .toEqual(['time', '45', 'fuel', '3', 'lb'])
+    expect(api.fuel.need.value?.reserveKg).toBeCloseTo(7.5)
+  })
+
+  it('restores the taxi fuel with its unit', async () => {
+    load('plane-a')
+    const first = harness()
+    await nextTick()
+    first.api.fuel.method.value = 'direct'
+    first.api.fuel.taxi.value = '4'
+    first.api.fuel.taxiUnit.value = 'lb'
+    await nextTick()
+    vi.advanceTimersByTime(400)
+    first.wrapper.unmount()
+
+    const { api } = await reopened()
+    expect([api.fuel.taxi.value, api.fuel.taxiUnit.value]).toEqual(['4', 'lb'])
+  })
+
+  it('opens a direct draft saved without reserve or extra unchanged, and asks for the reserve', async () => {
+    load('plane-a')
+    const first = harness()
+    await nextTick()
+    first.api.fuel.method.value = 'direct'
+    first.api.fuel.directTripFuel.value = '12'
+    await nextTick()
+    vi.advanceTimersByTime(400)
+    first.wrapper.unmount()
+    const stored = JSON.parse(localStorage.getItem(KEY)!)
+    const fuelEntries = stored.drafts['plane-a'].fuel
+    expect(Object.keys(fuelEntries).filter((key) => /^(taxi|extra|reserve(Kind|Unit))/.test(key))).toEqual([])
+
+    const { api } = await reopened()
+    expect(api.fuel.directTripFuel.value).toBe('12')
+    expect(api.fuel.reserve.value).toBe('')
+    expect(api.fuel.extra.value).toBe('')
+    expect(api.fuel.reserveAddend.value.status).toBe('none')
+    expect(api.fuel.need.value).toBeNull()
   })
 
   it('saves and restores the trip time helper, and hands it over only once applied', async () => {

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   normalizeFuelQuantityToKg,
+  fuelKgToTankQuantity,
   isFuelQuantityUnit,
   fuelEntryToKg,
   uniformFuelEntryDensity,
@@ -129,5 +130,18 @@ describe('fuel entry conversion', () => {
     expect(uniformFuelEntryDensity(['AvGas 100LL', 'Jet A-1']).ok).toBe(false)
     expect(uniformFuelEntryDensity(['Unobtanium']).ok).toBe(false)
     expect(uniformFuelEntryDensity([]).ok).toBe(false)
+  })
+})
+
+describe('fuelKgToTankQuantity', () => {
+  it.each(['kg', 'lb', 'L', 'USG', 'IMPgal', 'gal'] as const)('inverts the tank conversion for %s', (unit) => {
+    const kg = normalizeFuelQuantityToKg(57, unit, ['AvGas 100LL'])
+    expect(fuelKgToTankQuantity(kg, unit, ['AvGas 100LL'])).toBeCloseTo(57, 9)
+  })
+  it('has no value for mixed densities in a volume unit, negative or non-finite mass', () => {
+    expect(fuelKgToTankQuantity(10, 'L', ['AvGas 100LL', 'Jet A-1'])).toBeNaN()
+    expect(fuelKgToTankQuantity(10, 'kg', ['AvGas 100LL', 'Jet A-1'])).toBe(10)
+    expect(fuelKgToTankQuantity(-1, 'L', ['AvGas 100LL'])).toBeNaN()
+    expect(fuelKgToTankQuantity(Number.NaN, 'kg', ['AvGas 100LL'])).toBeNaN()
   })
 })

@@ -1,45 +1,42 @@
 <template>
   <div class="wind-limits-section">
     <p class="section-intro">
-      Wind limits come from the POH/AFM. A <strong>Demonstrated</strong> value is advisory — the
-      highest wind shown during certification flight testing. A <strong>Limit</strong> value is a
-      hard POH limitation that should not be exceeded. Until automated wind classification arrives,
-      these values are surfaced during flight preparation so you can check the reported wind by hand.
+      {{ t('tbl.wind.intro1') }} <strong>{{ t('tbl.wind.demonstrated') }}</strong> {{ t('tbl.wind.intro2') }}
+      <strong>{{ t('tbl.wind.limit') }}</strong> {{ t('tbl.wind.intro3') }}
     </p>
 
     <div v-if="modelValue.length === 0" class="empty-state">
-      No wind limits yet. Add the demonstrated crosswind from the POH so it can be checked against
-      the reported wind during flight preparation.
+      {{ t('tbl.wind.empty') }}
     </div>
 
     <div v-for="(wl, idx) in modelValue" :key="idx" class="wind-limit-row">
       <div class="field-group">
-        <label :for="`${sectionId}-component-${idx}`">Component</label>
+        <label :for="`${sectionId}-component-${idx}`">{{ t('tbl.wind.component') }}</label>
         <select
           :id="`${sectionId}-component-${idx}`"
           :value="wl.component"
           @change="patchRow(idx, { component: ($event.target as HTMLSelectElement).value as Component })"
         >
           <option v-for="opt in COMPONENT_OPTIONS" :key="opt.value" :value="opt.value">
-            {{ opt.label }}
+            {{ t(opt.label) }}
           </option>
         </select>
       </div>
 
       <div class="field-group">
-        <label :for="`${sectionId}-value-${idx}`">Value</label>
+        <label :for="`${sectionId}-value-${idx}`">{{ t('tbl.wind.value') }}</label>
         <DecimalInput
           :id="`${sectionId}-value-${idx}`"
           :model-value="wl.value"
           :min="0"
           required
-          placeholder="e.g. 15"
+          :placeholder="t('tbl.wind.valuePlaceholder')"
           @update:model-value="(v) => patchRow(idx, { value: v ?? Number.NaN })"
         />
       </div>
 
       <div class="field-group">
-        <label :for="`${sectionId}-unit-${idx}`">Unit</label>
+        <label :for="`${sectionId}-unit-${idx}`">{{ t('tbl.wind.unit') }}</label>
         <select
           :id="`${sectionId}-unit-${idx}`"
           :value="windLimitUnit(wl)"
@@ -51,23 +48,23 @@
 
       <div class="field-group">
         <span class="label-row">
-          <label :for="`${sectionId}-classification-${idx}`">Classification</label>
-          <InfoPopover term="windClassification" :context="`Wind limit ${idx + 1}`" />
+          <label :for="`${sectionId}-classification-${idx}`">{{ t('tbl.wind.classification') }}</label>
+          <InfoPopover term="windClassification" :context="t('tbl.wind.context', { n: idx + 1 })" />
         </span>
         <select
           :id="`${sectionId}-classification-${idx}`"
           :value="wl.classification"
           @change="patchRow(idx, { classification: ($event.target as HTMLSelectElement).value as Classification })"
         >
-          <option value="Demonstrated">Demonstrated (advisory)</option>
-          <option value="Limit">Limit (hard)</option>
+          <option value="Demonstrated">{{ t('tbl.wind.optDemonstrated') }}</option>
+          <option value="Limit">{{ t('tbl.wind.optLimit') }}</option>
         </select>
       </div>
 
       <button
         type="button"
         class="btn-remove-row"
-        title="Remove wind limit"
+        :title="t('tbl.wind.removeTitle')"
         @click="removeRow(idx)"
       >
         ✕
@@ -75,10 +72,10 @@
     </div>
 
     <span v-if="hasDuplicatePair" class="field-error" role="alert">
-      The same component + classification combination appears more than once — remove the duplicate.
+      {{ t('tbl.wind.duplicate') }}
     </span>
 
-    <button type="button" class="btn-add-row" @click="addRow">+ Add Wind Limit</button>
+    <button type="button" class="btn-add-row" @click="addRow">{{ t('tbl.wind.add') }}</button>
   </div>
 </template>
 
@@ -89,17 +86,21 @@ import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { WIND_SPEED_UNITS, type WindSpeedUnit } from '@/core/logic/wind-components'
 import { convertWindLimitValue, windLimitUnit } from '@/core/logic/wind-limits'
 import DecimalInput from '@/shared/components/DecimalInput.vue'
+import { useI18n } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 
 
 type Component = AircraftProfileWindLimit['component']
 type Classification = AircraftProfileWindLimit['classification']
 
-const COMPONENT_OPTIONS: readonly { value: Component; label: string }[] = [
-  { value: 'MaxCrosswind', label: 'Crosswind' },
-  { value: 'MaxTailwind', label: 'Tailwind' },
-  { value: 'MaxTotalWind', label: 'Total wind' },
-  { value: 'MaxGust', label: 'Gust' },
+const COMPONENT_OPTIONS: readonly { value: Component; label: MessageKey }[] = [
+  { value: 'MaxCrosswind', label: 'tbl.wind.component.MaxCrosswind' },
+  { value: 'MaxTailwind', label: 'tbl.wind.component.MaxTailwind' },
+  { value: 'MaxTotalWind', label: 'tbl.wind.component.MaxTotalWind' },
+  { value: 'MaxGust', label: 'tbl.wind.component.MaxGust' },
 ] as const
+
+const { t } = useI18n()
 
 const props = defineProps<{
   modelValue: AircraftProfileWindLimit[]

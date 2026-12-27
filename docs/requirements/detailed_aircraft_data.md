@@ -56,6 +56,24 @@ The system shall allow the definition of a maximum of 1000 performance data poin
 
 **Status:** Implemented. Tests: `frontend/src/core/adapters/aircraft.schema.spec.ts` (1000-point boundary), `frontend/src/core/logic/profile-migrations.spec.ts`.
 
+### REQ-AD-031: In-app performance table entry
+
+When a pilot enters a performance table in the aircraft wizard or editor, the system shall require declared units and a complete mass × pressure altitude × temperature grid, name each missing cell, and warn without blocking when distance does not rise with mass, pressure altitude or temperature.
+
+**Status:** Implemented. Tests: `frontend/src/modules/aircraft/__tests__/performance-table-entry.spec.ts`, `frontend/src/modules/aircraft/components/PerformanceTablesSection.spec.ts`, `frontend/tests/e2e/features/phase-a-fleet-management/performance-table-entry.feature` (synthetic values).
+
+### REQ-AD-033: In-app climb table and climb speed entry
+
+When a pilot enters the POH climb table in the aircraft wizard or editor, the system shall require declared units, a source reference and a complete pressure altitude × temperature (× mass) grid of rates of climb, accept only a rate of climb at a stated climb speed, and warn without blocking when the rate rises with mass, pressure altitude or temperature.
+
+**Status:** Implemented; the climb speed (value, unit, IAS/CAS, source) is entered beside it and a profile without either stays valid. The obstacle-row link opens the climb section. Tests: `frontend/src/modules/aircraft/services/climb-table-entry.spec.ts`, `frontend/src/modules/aircraft/components/PerformanceTablesSection.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/obstacle-climb.feature` (synthetic values).
+
+### REQ-AD-032: Spreadsheet paste of performance grids
+
+When a pilot pastes a tab-, semicolon- or comma-separated grid for one mass, the system shall reject non-numeric, thousands-grouped or surplus cells and refuse axes that differ from the masses already entered.
+
+**Status:** Implemented. Test: `frontend/src/modules/aircraft/__tests__/performance-table-entry.spec.ts`.
+
 ### REQ-AD-010: Checklist Storage
 
 The system shall store checklists associated with each aircraft.

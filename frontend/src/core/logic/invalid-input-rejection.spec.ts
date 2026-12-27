@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { calculateElectricAddedReserve, calculateElectricEndurance, calculateElectricEnergy } from './electric-energy'
 import { calculateFuelEndurance } from './fuel-endurance'
-import { obstacleGradient } from './obstacle-gradient'
 import { computePohDistances, trilinearInterpolate } from './performance.poh-distance'
 import { bilinearInterpolate } from './performance.bilinear-interpolation'
 import { applyTecnamS9Corrections } from './performance.tecnam-s9-corrections'
@@ -28,7 +27,6 @@ const ENTRIES: Entry[] = [
   { name: 'calculateElectricEndurance', valid: [10, 1, 8, 4], call: a => (calculateElectricEndurance as (...x: unknown[]) => unknown)(...a), ranges: [[0, 0], [1, -1], [1, 10], [2, -1], [2, 11], [3, 0]] },
   { name: 'calculateElectricEnergy', valid: [10, 1, 8, 4, 30], call: a => (calculateElectricEnergy as (...x: unknown[]) => unknown)(...a), ranges: [[0, 0], [1, -1], [2, 11], [3, 0], [4, -1]] },
   { name: 'calculateElectricAddedReserve', valid: [4, 30, 6, 1], call: a => (calculateElectricAddedReserve as (...x: unknown[]) => unknown)(...a), ranges: [[0, 0], [1, -1], [3, -1]] },
-  { name: 'obstacleGradient', valid: [50, 'ft', 1000, 'm'], call: a => (obstacleGradient as (...x: unknown[]) => unknown)(...a), ranges: [[0, 0], [0, -5], [2, 0], [1, 'km'], [3, 'nm'], [1, undefined]] },
 ]
 const OBJECT_ENTRIES: Array<{ name: string; valid: Record<string, unknown>; call: (i: unknown) => unknown; ranges: Array<[string, unknown]> }> = [
   { name: 'calculateFuelEndurance', valid: fuel, call: calculateFuelEndurance, ranges: [['usableFuelKg', -1], ['consumptionKgPerHour', 0], ['tripMinutes', -1], ['reserveMinutes', -1]] },

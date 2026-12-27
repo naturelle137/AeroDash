@@ -3,7 +3,7 @@
     <!-- Manufacturer selection -->
     <div class="field-group">
       <div class="field-label-row">
-        <label for="manufacturer-select">Manufacturer</label>
+        <label for="manufacturer-select">{{ t('fleet.model.manufacturer') }}</label>
         <InfoPopover term="modelManufacturer" />
       </div>
       <select
@@ -11,15 +11,15 @@
         :value="manufacturer"
         @change="onManufacturerChange(($event.target as HTMLSelectElement).value)"
       >
-        <option value="">-- Select Manufacturer --</option>
-        <option v-for="mfr in manufacturers" :key="mfr" :value="mfr">{{ mfr }}</option>
+        <option value="">{{ t('fleet.model.selectManufacturer') }}</option>
+        <option v-for="mfr in manufacturers" :key="mfr" :value="mfr">{{ mfr === 'Other' ? t('fleet.model.other') : mfr }}</option>
       </select>
     </div>
 
     <!-- Model selection — dropdown or free text depending on manufacturer (REQ-UI-002) -->
     <div class="field-group">
       <div class="field-label-row">
-        <label for="model-input">Model</label>
+        <label for="model-input">{{ t('fleet.model.model') }}</label>
         <InfoPopover term="modelName" />
       </div>
       <template v-if="isOtherManufacturer">
@@ -28,7 +28,7 @@
           id="model-input"
           type="text"
           :value="model"
-          placeholder="Enter model name"
+          :placeholder="t('fleet.model.enterModel')"
           @input="onModelInput(($event.target as HTMLInputElement).value)"
         />
       </template>
@@ -40,7 +40,7 @@
           :disabled="!manufacturer"
           @change="onModelChange(($event.target as HTMLSelectElement).value)"
         >
-          <option value="">-- Select Model --</option>
+          <option value="">{{ t('fleet.model.selectModel') }}</option>
           <option v-for="entry in availableModels" :key="entry.id" :value="entry.model">
             {{ entry.model }}
           </option>
@@ -51,14 +51,14 @@
     <!-- ICAO type designator — auto-filled or manual (REQ-UI-003, REQ-UI-004) -->
     <div class="field-group">
       <div class="field-label-row">
-        <label for="icao-designator-input">ICAO Type Designator</label>
+        <label for="icao-designator-input">{{ t('fleet.model.icao') }}</label>
         <InfoPopover term="icaoTypeDesignator" />
       </div>
       <input
         id="icao-designator-input"
         type="text"
         :value="icaoTypeDesignator"
-        placeholder="e.g. C172"
+        :placeholder="t('fleet.model.icaoPh')"
         maxlength="4"
         autocapitalize="characters"
         autocorrect="off"
@@ -84,6 +84,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from '@/shared/i18n/translate'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import {
   AIRCRAFT_MODEL_CATALOGUE,
@@ -95,6 +96,7 @@ import {
   type CataloguePowertrainHint,
 } from '../data/aircraft-model-catalogue'
 
+const { t } = useI18n()
 
 interface Props {
   manufacturer?: string

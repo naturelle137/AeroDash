@@ -24,3 +24,16 @@ export function testPohAircraft({ temperatures = [0, 20], altitudes = [0, 2000] 
       })),
   })
 }
+
+/** Synthetic climb table and speed for wiring tests: rate of climb falls with altitude and temperature; never POH data. */
+export const syntheticClimb = {
+  climbPerformance: {
+    sourceUnits: { pressureAltitude: 'ft', temperature: '°C', rateOfClimb: 'ft/min' },
+    sourceReference: 'Synthetic climb table, wiring test only',
+    dataPoints: [
+      { pressureAltitude: 0, temperature: 0, rateOfClimb: 800 }, { pressureAltitude: 0, temperature: 20, rateOfClimb: 700 },
+      { pressureAltitude: 2000, temperature: 0, rateOfClimb: 600 }, { pressureAltitude: 2000, temperature: 20, rateOfClimb: 500 },
+    ],
+  },
+  climbSpeed: { value: 70, unit: 'kt', basis: 'IAS', reference: 'Synthetic climb speed, wiring test only' },
+} as const

@@ -1,3 +1,6 @@
+import { detectDisclaimerLanguage } from '../disclaimer/useDisclaimerLanguage'
+import { useLocale } from './locale'
+
 export type Locale = 'en' | 'de'
 
 export interface InfoTerm {
@@ -71,10 +74,6 @@ export const INFO_TERMS = {
     en: { label: 'Lookup unavailable', explanation: 'The source units or values could not be normalized, so this table cannot be used for lookup. Check the imported table and units against the POH/AFM and correct the source file before importing again.' },
     de: { label: 'Abfrage nicht verfügbar', explanation: 'Die Quelleinheiten oder Werte konnten nicht normalisiert werden; diese Tabelle kann daher nicht abgefragt werden. Die importierte Tabelle und Einheiten mit dem POH/AFM vergleichen und die Quelldatei vor einem erneuten Import korrigieren.' },
   },
-  overallStatus: {
-    en: { label: 'Notification summary', explanation: 'Advisory only. This summary is not flight approval or a flight-suitability verdict. The overall status is No-Go while a CRITICAL notification is active and Caution while only WARNING notifications are active; it never shows a favourable verdict, and no status does not mean the flight is safe. Unavailable assessments are checks that could not be made. Wind limits are compared only for an entered wind and stored aircraft limits. Other limitations may be shown in each section.' },
-    de: { label: 'Hinweisübersicht', explanation: 'Nur zur Information. Diese Übersicht ist keine Flugfreigabe und kein Urteil über die Flugtauglichkeit. Der Gesamtstatus ist „No-Go“, solange ein CRITICAL-Hinweis aktiv ist, und „Caution“ (Vorsicht), solange nur WARNING-Hinweise aktiv sind; ein günstiges Urteil wird nie angezeigt, und ein fehlender Status bedeutet nicht, dass der Flug sicher ist. Nicht verfügbare Bewertungen (unavailable) sind Prüfungen, die nicht durchgeführt werden konnten. Windgrenzen werden nur für einen eingegebenen Wind und im Flugzeugprofil gespeicherte Grenzen verglichen. Weitere Einschränkungen können in den einzelnen Abschnitten stehen.' },
-  },
   asda: {
     en: { label: 'ASDA', explanation: 'Accelerate-stop distance available is the declared distance for accelerating and stopping after an abandoned takeoff. AeroDash stores the declared value but does not calculate or compare accelerate-stop distance.' },
     de: { label: 'ASDA', explanation: 'Die verfügbare Startabbruchstrecke ist die veröffentlichte Strecke zum Beschleunigen und Anhalten nach einem Startabbruch. AeroDash speichert den eingegebenen Wert, berechnet oder vergleicht aber keine Startabbruchstrecke.' },
@@ -96,7 +95,7 @@ export const INFO_TERMS = {
     en: { label: 'Fuel planning', explanation: [
       'Consumption is assumed constant. Choose your own reserve; no regulatory minimum is supplied.',
       'Inputs are saved locally per aircraft.',
-      'Endurance = usable kg ÷ kg/h × 60. Required fuel = (trip min + reserve min) ÷ 60 × kg/h. Margin = usable − required kg.',
+      'Endurance = usable kg ÷ kg/h × 60. Required fuel = trip + reserve + extra + alternate. Margin = usable − required kg.',
       'Arrival mass = takeoff mass − trip fuel; reserve stays on board. Separate from the M&B all-usable-burned landing point.',
       'Arrival CG supports fixed-arm and lookup tanks. Multiple tanks need a complete named burn sequence. A lookup table must ascend from zero and cover the load.',
       'Does not determine operational or landing suitability.',
@@ -104,7 +103,7 @@ export const INFO_TERMS = {
     de: { label: 'Kraftstoffplanung', explanation: [
       'Der Verbrauch wird als konstant angenommen. Die Reserve selbst wählen; ein vorgeschriebenes Minimum wird nicht vorgegeben.',
       'Eingaben werden je Flugzeug lokal gespeichert.',
-      'Höchstflugdauer = ausfliegbare kg ÷ kg/h × 60. Erforderlicher Kraftstoff = (Flugzeit in min + Reserve in min) ÷ 60 × kg/h. Spielraum = ausfliegbare − erforderliche kg.',
+      'Höchstflugdauer = ausfliegbare kg ÷ kg/h × 60. Erforderlicher Kraftstoff = Strecke + Reserve + Extra + Ausweichflugplatz. Spielraum = ausfliegbare − erforderliche kg.',
       'Ankunftsmasse = Startmasse − Streckenkraftstoff; die Reserve bleibt an Bord. Getrennt vom Landepunkt der M&B-Rechnung, bei dem der gesamte ausfliegbare Kraftstoff verbraucht ist.',
       'Der Schwerpunkt bei Ankunft wird für Tanks mit festem Hebelarm und mit Wertetabelle unterstützt. Mehrere Tanks erfordern eine vollständige, benannte Verbrauchsreihenfolge. Eine Wertetabelle muss bei null beginnen, aufsteigen und die Beladung abdecken.',
       'Die Eignung für Betrieb oder Landung wird nicht beurteilt.',
@@ -112,14 +111,16 @@ export const INFO_TERMS = {
   },
   fuelPlanningDirect: {
     en: { label: 'Fuel planning', explanation: [
-      'Trip fuel is the mass you expect to burn; no duration, consumption or reserve is calculated.',
+      'Trip fuel is the mass you expect to burn. Choose your own reserve as fuel or time; no regulatory minimum is supplied.',
+      'A time counts at the planned average consumption. Required fuel = trip + reserve + extra + alternate.',
       'Inputs are saved locally per aircraft.',
       'Arrival mass = takeoff mass − trip fuel; reserve stays on board. Separate from the M&B all-usable-burned landing point.',
       'Arrival CG supports fixed-arm and lookup tanks. Multiple tanks need a complete named burn sequence. A lookup table must ascend from zero and cover the load.',
       'Does not determine operational or landing suitability.',
     ].join('\n') },
     de: { label: 'Kraftstoffplanung', explanation: [
-      'Der Streckenkraftstoff ist die Masse, deren Verbrauch erwartet wird; Flugdauer, Verbrauch und Reserve werden nicht berechnet.',
+      'Der Streckenkraftstoff ist die Masse, deren Verbrauch erwartet wird. Die Reserve selbst als Menge oder Zeit wählen; ein vorgeschriebenes Minimum wird nicht vorgegeben.',
+      'Eine Zeit zählt mit dem geplanten Durchschnittsverbrauch. Erforderlicher Kraftstoff = Strecke + Reserve + Extra + Ausweichflugplatz.',
       'Eingaben werden je Flugzeug lokal gespeichert.',
       'Ankunftsmasse = Startmasse − Streckenkraftstoff; die Reserve bleibt an Bord. Getrennt vom Landepunkt der M&B-Rechnung, bei dem der gesamte ausfliegbare Kraftstoff verbraucht ist.',
       'Der Schwerpunkt bei Ankunft wird für Tanks mit festem Hebelarm und mit Wertetabelle unterstützt. Mehrere Tanks erfordern eine vollständige, benannte Verbrauchsreihenfolge. Eine Wertetabelle muss bei null beginnen, aufsteigen und die Beladung abdecken.',
@@ -186,18 +187,6 @@ export const INFO_TERMS = {
     en: { label: 'Certification category', explanation: 'The category selects the POH envelope and the mass and CG limits of that certification category, for example Normal or Utility. Choose the category the flight is operated in, according to the POH.' },
     de: { label: 'Zulassungskategorie', explanation: 'Die Kategorie wählt die Envelope und die Masse- und Schwerpunktgrenzen dieser Zulassungskategorie aus dem POH, zum Beispiel Normal oder Utility. Die Kategorie wählen, in der der Flug laut POH durchgeführt wird.' },
   },
-  resultMass: {
-    en: { label: 'Mass column', explanation: 'The mass of each load station as used in the calculation, shown in the selected result mass unit. Fuel counts usable fuel only.' },
-    de: { label: 'Spalte Masse', explanation: 'Die Masse jeder Beladestation, wie sie in der Berechnung verwendet wird, in der gewählten Ergebnis-Masseeinheit. Beim Kraftstoff zählt nur die ausfliegbare Menge.' },
-  },
-  resultArm: {
-    en: { label: 'Arm column', explanation: 'The distance of each load station from the reference datum, shown in the selected result arm unit.' },
-    de: { label: 'Spalte Hebelarm', explanation: 'Der Abstand jeder Beladestation von der Bezugsebene, in der gewählten Ergebnis-Hebelarmeinheit.' },
-  },
-  resultMoment: {
-    en: { label: 'Moment column', explanation: 'The moment of each load station is its mass multiplied by its arm, in the displayed units. The centre of gravity is the total moment divided by the total mass.' },
-    de: { label: 'Spalte Moment', explanation: 'Das Moment jeder Beladestation ist ihre Masse multipliziert mit ihrem Hebelarm, in den angezeigten Einheiten. Der Schwerpunkt ist das Gesamtmoment geteilt durch die Gesamtmasse.' },
-  },
   resultUnits: {
     en: { label: 'Result units', explanation: 'Changes only how the results are displayed. The calculation itself is not affected and your entries and the aircraft profile keep their own units.' },
     de: { label: 'Ergebniseinheiten', explanation: 'Ändert nur die Darstellung der Ergebnisse. Die Berechnung selbst bleibt unberührt, Ihre Eingaben und das Flugzeugprofil behalten ihre eigenen Einheiten.' },
@@ -222,25 +211,9 @@ export const INFO_TERMS = {
     en: { label: 'Unverified', explanation: 'The value or its source has not been checked and confirmed by the pilot. It is shown as entered and is not validated data.' },
     de: { label: 'Ungeprüft', explanation: 'Der Wert oder seine Quelle wurde vom Piloten nicht geprüft und bestätigt. Er wird wie eingegeben angezeigt und ist kein validierter Datensatz.' },
   },
-  usableFuel: {
-    en: { label: 'Usable and unusable fuel', explanation: 'Usable fuel is the fuel available for the engine under specified conditions. Unusable fuel is the quantity that cannot be used reliably and is excluded from the usable amount. Tank capacity and unusable quantity come from the aircraft profile and the POH/AFM.' },
-    de: { label: 'Ausfliegbarer und nicht ausfliegbarer Kraftstoff', explanation: 'Ausfliegbarer Kraftstoff steht dem Triebwerk unter festgelegten Bedingungen zur Verfügung. Nicht ausfliegbarer Kraftstoff kann nicht zuverlässig genutzt werden und ist nicht in der ausfliegbaren Menge enthalten. Tankinhalt und nicht ausfliegbare Menge stehen im Flugzeugprofil und im Flughandbuch (POH/AFM).' },
-  },
-  reserveFuel: {
-    en: { label: 'Reserve fuel', explanation: 'Reserve fuel is fuel planned to remain available beyond the trip fuel. The pilot must choose an appropriate reserve; enter it as reserve duration in the fuel plan.' },
-    de: { label: 'Reservekraftstoff', explanation: 'Reservekraftstoff ist Kraftstoff, der über den Streckenverbrauch hinaus verfügbar bleiben soll. Die Pilotin oder der Pilot muss eine geeignete Reserve wählen und sie als Reservedauer im Kraftstoffplan eingeben.' },
-  },
-  takeoffMass: {
-    en: { label: 'Takeoff Mass', explanation: 'Takeoff mass is the aircraft mass at takeoff. Ramp mass is the mass before taxi and other ground fuel use.' },
-    de: { label: 'Startmasse', explanation: 'Die Startmasse ist die Masse beim Start. Die Rollmasse ist die Masse vor dem Rollen und sonstigem Kraftstoffverbrauch am Boden.' },
-  },
   zeroFuelMass: {
     en: { label: 'Zero Fuel Mass', explanation: 'Zero fuel mass (ZFM) is the aircraft mass excluding usable fuel; unusable fuel remains included. It is calculated from the loading entered above; the aircraft profile supplies the maximum.' },
     de: { label: 'Nullkraftstoffmasse', explanation: 'Die Nullkraftstoffmasse (ZFM) ist die Flugzeugmasse ohne ausfliegbaren Kraftstoff; nicht ausfliegbarer Kraftstoff bleibt enthalten. Sie ergibt sich aus der oben eingegebenen Beladung; das Flugzeugprofil liefert den Höchstwert.' },
-  },
-  centerOfGravity: {
-    en: { label: 'Center of gravity', explanation: 'The center of gravity (CG) is the balance point. Its arm is the distance from the reference datum; moment is mass multiplied by arm. Mean aerodynamic chord (MAC) is a reference wing chord sometimes used to express CG as a percentage. Station arms and the datum are in the aircraft profile and the POH/AFM weight and balance section.' },
-    de: { label: 'Schwerpunkt', explanation: 'Der Schwerpunkt (CG) ist der Gleichgewichtspunkt. Sein Hebelarm ist der Abstand von der Bezugsebene (Datum); das Moment ist Masse mal Hebelarm. Die mittlere aerodynamische Flügeltiefe (MAC) ist eine Bezugsflügeltiefe, auf die sich eine Schwerpunktangabe in Prozent beziehen kann. Hebelarme der Stationen und das Datum stehen im Flugzeugprofil und im Abschnitt Masse und Schwerpunkt des Flughandbuchs (POH/AFM).' },
   },
   fuelPlan: {
     en: { label: 'Fuel planning', explanation: 'Choose a direct trip fuel mass or calculate it from the entered average consumption and flight time. The reserve is chosen separately.' },
@@ -249,10 +222,6 @@ export const INFO_TERMS = {
   burnSequence: {
     en: { label: 'Burn sequence', explanation: 'The selected sequence specifies the order in which tanks are depleted for the arrival center-of-gravity estimate. Choose one of the sequences defined in the aircraft profile.' },
     de: { label: 'Verbrauchsreihenfolge', explanation: 'Die gewählte Reihenfolge bestimmt für die Schwerpunktabschätzung bei Ankunft, in welcher Folge Tanks geleert werden. Eine der im Flugzeugprofil definierten Reihenfolgen wählen.' },
-  },
-  fuelBudget: {
-    en: { label: 'Fuel budget', explanation: 'Endurance is usable fuel divided by the entered consumption. Trip and reserve fuel use their entered durations; the margin subtracts both from usable fuel. A negative margin is shown as a shortfall.' },
-    de: { label: 'Kraftstoffbilanz', explanation: 'Die Flugdauer ergibt sich aus ausfliegbarem Kraftstoff geteilt durch den eingegebenen Verbrauch. Strecken- und Reservekraftstoff verwenden die eingegebenen Zeiten; der Rest zieht beide vom ausfliegbaren Kraftstoff ab. Ein negativer Rest erscheint als Fehlmenge.' },
   },
   arrivalEstimate: {
     en: { label: 'Arrival estimate', explanation: 'Arrival mass and fuel subtract trip fuel from the takeoff state. Arrival CG also depends on tank geometry and the selected burn sequence.' },
@@ -269,10 +238,6 @@ export const INFO_TERMS = {
   loadingStation: {
     en: { label: 'Loading station', explanation: 'Enter the load at this station in the displayed unit, including any unusable fuel for a fuel tank. The aircraft profile supplies its position (arm) and limits; the moment is mass times that arm.' },
     de: { label: 'Beladungsstation', explanation: 'Die Beladung dieser Station in der angezeigten Einheit eingeben; bei Tanks einschließlich nicht ausfliegbarem Kraftstoff. Das Flugzeugprofil liefert Position (Hebelarm) und Grenzen; das Moment ist Masse mal dieser Hebelarm.' },
-  },
-  landingCg: {
-    en: { label: 'Landing center of gravity', explanation: 'This mass-and-balance landing point assumes all usable fuel is burned. It is distinct from the estimated trip arrival CG.' },
-    de: { label: 'Landeschwerpunkt', explanation: 'Dieser Landepunkt der Massen- und Schwerpunktberechnung setzt voraus, dass der gesamte ausfliegbare Kraftstoff verbraucht wird. Er unterscheidet sich vom geschätzten Schwerpunkt bei Ankunft.' },
   },
   windComponents: {
     en: { label: 'Wind components', explanation: 'Headwind and tailwind act along the runway; crosswind acts across it. Wind direction and runway heading each need a declared reference (true or magnetic); differing references are converted only with the variation you enter.' },
@@ -303,8 +268,8 @@ export const INFO_TERMS = {
     de: { label: 'Leistungskorrekturen', explanation: 'Ein Multiplikator skaliert eine Strecke; eine additive Korrektur verändert sie um die eingegebenen Meter. Anwendbare Wind-, Oberflächen- und Neigungskorrekturen sowie deren Reihenfolge dem Flughandbuch entnehmen. Eingegebene Quelle und Anwendbarkeit werden nicht geprüft.' },
   },
   obstacle: {
-    en: { label: 'Obstacle geometry', explanation: 'Enter obstacle height above the runway and horizontal distance. The geometric gradient does not check obstacle clearance.' },
-    de: { label: 'Hindernisgeometrie', explanation: 'Hindernishöhe über der Bahn und horizontalen Abstand eingeben. Die geometrische Steigung prüft keine Hindernisfreiheit.' },
+    en: { label: 'Obstacle geometry', explanation: 'Obstacles are saved with the runway: height above the runway or sea level and distance beyond the end of TODA. The decision view estimates the aircraft\'s height at each from the aircraft profile\'s POH climb table; the estimate is not a clearance check.' },
+    de: { label: 'Hindernisgeometrie', explanation: 'Hindernisse werden mit der Bahn gespeichert: Höhe über Bahn oder Meer und Abstand hinter dem Ende der TODA. Die Entscheidungsansicht schätzt die Flughöhe an jedem Hindernis aus der POH-Steigflugtabelle des Flugzeugprofils; die Schätzung ist keine Freigabeprüfung.' },
   },
   consumption: {
     en: { label: 'Average consumption', explanation: 'The planned fuel used per hour in kg, lb, L or US gal. Litres and US gallons use the fuel density and are unavailable if it is unknown or differs between tanks. The calculation assumes this rate remains constant throughout the trip.' },
@@ -317,6 +282,26 @@ export const INFO_TERMS = {
   reserveDuration: {
     en: { label: 'Reserve duration', explanation: 'Additional time selected by the pilot to calculate a reserve budget; no regulatory minimum is supplied.' },
     de: { label: 'Reservedauer', explanation: 'Zusätzliche, vom Piloten gewählte Zeit zur Berechnung einer Reserve; ein vorgeschriebenes Minimum wird nicht vorgegeben.' },
+  },
+  reserveFuel: {
+    en: { label: 'Reserve fuel', explanation: 'Fuel the pilot keeps in reserve; no regulatory minimum is supplied.' },
+    de: { label: 'Reservekraftstoff', explanation: 'Kraftstoff, den der Pilot als Reserve vorsieht; ein vorgeschriebenes Minimum wird nicht vorgegeben.' },
+  },
+  taxiFuel: {
+    en: { label: 'Taxi fuel', explanation: 'Fuel for start, taxi and run-up. It counts in the fuel need and is gone at takeoff, so takeoff and landing mass are lower by it. Empty counts as none.' },
+    de: { label: 'Rollkraftstoff', explanation: 'Kraftstoff für Anlassen, Rollen und Abbremsprobe. Er zählt zum Kraftstoffbedarf und fehlt beim Abflug, daher sind Abflug- und Landemasse um ihn kleiner. Leer zählt als keiner.' },
+  },
+  extraFuel: {
+    en: { label: 'Extra fuel', explanation: 'Optional fuel or flight time for climb, detour or holding. It counts on top of trip, reserve and alternate and stays on board in the landing mass.' },
+    de: { label: 'Extra-Kraftstoff', explanation: 'Optionaler Kraftstoff oder Flugzeit für Steigflug, Umweg oder Warteschleife. Er zählt zusätzlich zu Strecke, Reserve und Ausweichflugplatz und bleibt in der Landemasse an Bord.' },
+  },
+  alternateTime: {
+    en: { label: 'Time to alternate', explanation: 'Flight time from the destination to the planned alternate, entered by the pilot. Its fuel is added to the trip and reserve fuel at the planned consumption.' },
+    de: { label: 'Zeit zum Ausweichflugplatz', explanation: 'Flugzeit vom Zielflugplatz zum geplanten Ausweichflugplatz, vom Piloten eingegeben. Der Kraftstoff dafür wird mit dem geplanten Verbrauch zu Strecken- und Reservekraftstoff addiert.' },
+  },
+  alternateFuel: {
+    en: { label: 'Alternate fuel', explanation: 'Fuel for the flight from the destination to the planned alternate, entered by the pilot. It is added to the trip fuel; no reserve is added.' },
+    de: { label: 'Kraftstoff zum Ausweichflugplatz', explanation: 'Kraftstoff für den Flug vom Zielflugplatz zum geplanten Ausweichflugplatz, vom Piloten eingegeben. Er wird zum Streckenkraftstoff addiert; keine Reserve wird ergänzt.' },
   },
   availableEnergy: {
     en: { label: 'Available energy', explanation: 'Current energy available for the calculation, entered by the pilot in kilowatt-hours.' },
@@ -483,8 +468,8 @@ export const INFO_TERMS = {
     de: { label: 'Selbst eingegebene Vorhersagewerte', explanation: 'Das Flug-QNH aus einer zugelassenen Quelle beziehen und hier eingeben; nicht durch den Modell-Luftdruck auf Meereshöhe ersetzen. Die Windrichtung ist rechtweisend; Böen werden nicht berücksichtigt. Die Werte erfordern einen Zeitpunkt in der Zukunft und werden nur auf Auswahl übernommen. QNH-Eingaben und ihre Quellenangaben werden je Einheit getrennt gehalten; ein Einheitenwechsel rechnet die Eingabe nicht um. Optionale QNH-Gültigkeit: beide Ortszeiten eingeben; die gewählte Flugzeit muss innerhalb des Zeitraums liegen (Ende ausgeschlossen). Der Pilot erklärt und prüft diesen Zeitraum.' },
   },
   envelopeChart: {
-    en: { label: 'Loading envelope chart', explanation: 'The outlined area is the center-of-gravity envelope stored in the aircraft profile for the selected category. TOM is the takeoff point of the entered loading. ZFM is the zero-fuel point: no usable fuel, unusable fuel remains included. LM is the endpoint with all usable fuel burned, so it has the same position as ZFM; it is not trip arrival. The separate Estimated trip arrival marker appears only while a trip arrival estimate is available. Lines show calculated fuel-burn paths. The chart is advisory, not flight approval.' },
-    de: { label: 'Beladungs- und Schwerpunktdiagramm', explanation: 'Die umrandete Fläche ist der im Flugzeugprofil für die gewählte Kategorie gespeicherte Schwerpunktbereich. TOM ist der Startpunkt der eingegebenen Beladung. ZFM ist der Nullkraftstoffpunkt: ohne ausfliegbaren Kraftstoff, nicht ausfliegbarer Kraftstoff bleibt enthalten. LM ist der Endpunkt, an dem der gesamte ausfliegbare Kraftstoff verbraucht ist; er liegt daher an derselben Stelle wie ZFM und ist nicht die Ankunft am Ziel. Die eigene Markierung „Estimated trip arrival“ (geschätzte Ankunft) erscheint nur, solange eine Ankunftsschätzung vorliegt. Linien zeigen berechnete Verbrauchsverläufe. Das Diagramm dient nur zur Information und ist keine Flugfreigabe.' },
+    en: { label: 'Loading envelope chart', explanation: 'The outlined area is the center-of-gravity envelope stored in the aircraft profile for the selected category. TOM is the takeoff point of the entered loading. ZFM is the zero-fuel point: no usable fuel, unusable fuel remains included. TE is the tanks-empty endpoint with all usable fuel burned, so it has the same position as ZFM; it is not the landing and not trip arrival. The separate Estimated trip arrival marker appears only while a trip arrival estimate is available. Lines show calculated fuel-burn paths. The chart is advisory, not flight approval.' },
+    de: { label: 'Beladungs- und Schwerpunktdiagramm', explanation: 'Die umrandete Fläche ist der im Flugzeugprofil für die gewählte Kategorie gespeicherte Schwerpunktbereich. TOM ist der Startpunkt der eingegebenen Beladung. ZFM ist der Nullkraftstoffpunkt: ohne ausfliegbaren Kraftstoff, nicht ausfliegbarer Kraftstoff bleibt enthalten. TE ist der Endpunkt mit leeren Tanks, an dem der gesamte ausfliegbare Kraftstoff verbraucht ist; er liegt daher an derselben Stelle wie ZFM und ist weder die Landung noch die Ankunft am Ziel. Die eigene Markierung „Estimated trip arrival“ (geschätzte Ankunft) erscheint nur, solange eine Ankunftsschätzung vorliegt. Linien zeigen berechnete Verbrauchsverläufe. Das Diagramm dient nur zur Information und ist keine Flugfreigabe.' },
   },
   burnDownRegion: {
     en: { label: 'Burn-down region', explanation: 'The hatched area encloses the paths of all burn sequences. It is a drawing aid only and may cover positions that no sequence reaches. It never decides CRIT-MB-003 (center of gravity leaves the envelope during fuel burn); that check uses each calculated sequence path.' },
@@ -571,12 +556,12 @@ export const INFO_TERMS = {
     de: { label: 'Profilstatus', explanation: 'Entwürfe wurden vom Nutzer noch nicht verifiziert. Verifizierte Profile haben eine dokumentierte Bestätigung; diese kann ablaufen und erfordert dann eine erneute Verifizierung. Die Auswahl eines Entwurfs oder abgelaufenen Profils in Masse und Schwerpunkt verlangt vor dem Laden eine Bestätigung; Berechnungen mit einem Entwurf zeigen eine Entwurfswarnung. Die Abfrage CRIT-UI-001 sperrt Speichern, Export und Drucken des Briefing Packs, bis nicht verifizierte Daten bestätigt sind.' },
   },
   fleetBackupRestore: {
-    en: { label: 'Restore fleet backup', explanation: 'Choose a bulk fleet JSON backup exported from Privacy. Restore adds aircraft as unverified drafts after review; existing aircraft and preparation are not replaced. The file is read locally on this device.' },
-    de: { label: 'Flottensicherung wiederherstellen', explanation: 'Eine unter Datenschutz exportierte JSON-Flottensicherung auswählen. Nach der Prüfung fügt die Wiederherstellung Flugzeuge als nicht verifizierte Entwürfe hinzu; bestehende Flugzeuge und Vorbereitungen werden nicht ersetzt. Die Datei wird lokal auf diesem Gerät gelesen.' },
+    en: { label: 'Restore or add data', explanation: 'Choose a file saved with “Save all my data”, a fleet backup or a personal data copy. The app lists its contents first; where this device holds something different, you choose one. Restored aircraft are unverified until you verify each once. The file is read on this device.' },
+    de: { label: 'Daten wiederherstellen oder ergänzen', explanation: 'Eine mit „Alle meine Daten speichern“ gespeicherte Datei, eine Flottensicherung oder eine Datenkopie wählen. Die App listet zuerst den Inhalt auf; wo dieses Gerät etwas anderes enthält, wählen Sie eines aus. Wiederhergestellte Flugzeuge sind unverifiziert, bis Sie jedes einmal verifizieren. Die Datei wird auf diesem Gerät gelesen.' },
   },
   fleetTableImport: {
-    en: { label: 'Supply POH performance tables', explanation: 'Enter the performance tables from your aircraft’s POH/AFM into an aircraft exchange JSON and import it as a draft. AeroDash supplies no performance values. Review the points, units and source before verification.' },
-    de: { label: 'POH-Flugleistungstabellen bereitstellen', explanation: 'Die Flugleistungstabellen aus dem POH/AFM Ihres Flugzeugs in eine Flugzeug-Austauschdatei im JSON-Format eintragen und als Entwurf importieren. AeroDash liefert keine Flugleistungswerte. Punkte, Einheiten und Quelle vor der Verifizierung prüfen.' },
+    en: { label: 'Supply POH performance tables', explanation: 'Enter the performance tables from your aircraft’s POH/AFM in the aircraft wizard or editor, or in an exchange JSON imported as a draft. AeroDash supplies no performance values. Review the points, units and source before verification.' },
+    de: { label: 'POH-Flugleistungstabellen bereitstellen', explanation: 'Die Flugleistungstabellen aus dem POH/AFM Ihres Flugzeugs im Flugzeug-Assistenten oder -Editor eintragen, oder in einer als Entwurf importierten Austauschdatei im JSON-Format. AeroDash liefert keine Flugleistungswerte. Punkte, Einheiten und Quelle vor der Verifizierung prüfen.' },
   },
   annotationResult: {
     en: { label: 'Note result', explanation: 'The result or warning this note belongs to. The note is shown next to it. It is advisory and never clears or changes the result or a warning.' },
@@ -603,12 +588,12 @@ export const INFO_TERMS = {
 export type InfoTermId = keyof typeof INFO_TERMS
 
 /**
- * Browser language wins: index.html ships a static lang="en" that is not a user choice.
- * The document language is only a fallback when the browser reports none.
+ * The app language: the stored choice, else the browser language. Reading the shared locale ref
+ * makes a render that calls this re-run when the pilot switches language.
  */
 export function currentLocale(): Locale {
-  const lang = (typeof navigator !== 'undefined' ? navigator.language : '') || (typeof document !== 'undefined' ? document.documentElement.lang : '')
-  return lang.toLowerCase().startsWith('de') ? 'de' : 'en'
+  void useLocale().locale.value
+  return detectDisclaimerLanguage()
 }
 
 export function infoTerm(id: InfoTermId, locale: Locale = currentLocale()): InfoTerm {

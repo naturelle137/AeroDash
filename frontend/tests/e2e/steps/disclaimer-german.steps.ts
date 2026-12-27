@@ -67,7 +67,7 @@ Then('AeroDash is usable', async () => {
 
 Then('the About page shows the disclaimer in German', async () => {
   const page = gatePage()
-  await page.getByRole('link', { name: 'About', exact: true }).click()
+  await page.getByRole('link', { name: 'Info', exact: true }).click()
   await expect(page.getByTestId('about-disclaimer').getByText('KEIN ZERTIFIZIERTES LUFTFAHRTGERÄT')).toBeVisible()
 })
 

@@ -1,5 +1,6 @@
 import { ambiguousComma, planningDecimal } from './planning-decimal'
 import type { Notification } from '@/core/domain/notification.schema'
+import { keyed } from '@/shared/i18n/notification-text'
 
 export type PlanningFailureCode = 'AMBIGUOUS_DECIMAL' | 'NOT_A_NUMBER' | 'OUT_OF_RANGE' | 'VOLUME_UNIT_UNAVAILABLE'
 export interface PlanningFieldCheck {
@@ -33,7 +34,7 @@ export function planningValidationNotifications(checks: readonly PlanningFieldCh
   return [{
     id: 'ERR-SYS-001',
     severity: 'ERROR',
-    message: `Invalid input: ${failures.join(', ')}`,
+    ...keyed('fuel.notice.invalidInput', { fields: failures.join(', ') }),
     context: 'FuelEndurance.Validation',
     persistent: false,
     dismissible: true,

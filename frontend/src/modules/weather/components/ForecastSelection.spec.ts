@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { formatWhen } from '@/shared/i18n/date-text'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUnitPreferencesStore } from '@/modules/performance/stores/unit-preferences.store'
@@ -67,7 +68,7 @@ it('applies only valid pilot entries associated with a future selection', async 
   await field('Forecast wind direction').setValue('180')
   await windUnitSelect(view).setValue('m/s')
   await button('Apply forecast wind').trigger('click')
-  expect(view.emitted('apply')![0]).toEqual(['wind', { temperature: '12', qnh: '1013', wind: { direction: '180', speed: '10', unit: 'm/s' } }, `Pilot-entered forecast for departure, Test airfield, 2030-06-01 12:30 local time (${new Date('2030-06-01T12:30').toISOString()})`])
+  expect(view.emitted('apply')![0]).toEqual(['wind', { temperature: '12', qnh: '1013', wind: { direction: '180', speed: '10', unit: 'm/s' } }, `Pilot-entered forecast for departure, Test airfield, 2030-06-01 12:30 local time (${new Date('2030-06-01T12:30').toISOString()})`, 'departure'])
   await field('Location').setValue('Another airfield')
   expect((field('Forecast temperature').element as HTMLInputElement).value).toBe('')
   await field('Forecast temperature').setValue('12')
@@ -117,8 +118,8 @@ it('applies a pilot-sourced QNH in inHg after conversion and retains it offline'
   expect(view.text()).toContain('The selected flight time is at or after the QNH validity end')
   await label('QNH valid until').get('input').setValue('2030-06-01T13:00')
   await apply.trigger('click')
-  expect(view.emitted('apply')![0]).toEqual(['qnh', { qnh: '1013.21' }, `Pilot-entered forecast for departure, Test airfield, 2030-06-01 12:30 local time (${new Date('2030-06-01T12:30').toISOString()}); pilot-entered QNH: 29.92 inHg; pilot-declared QNH source: Pilot briefing; pilot-declared QNH source time: 2029-12-31 23:00 local time (${new Date('2029-12-31T23:00').toISOString()}); pilot-declared QNH time type: retrieval; pilot-declared QNH validity: 2030-06-01 12:00 to 2030-06-01 13:00 local time (${new Date('2030-06-01T12:00').toISOString()} to ${new Date('2030-06-01T13:00').toISOString()} UTC; end exclusive)`])
-  expect(view.text()).toContain(`QNH selection: departure · Test airfield · 2030-06-01 12:30 device local time (${new Date('2030-06-01T12:30').toISOString()})`)
+  expect(view.emitted('apply')![0]).toEqual(['qnh', { qnh: '1013.21' }, `Pilot-entered forecast for departure, Test airfield, 2030-06-01 12:30 local time (${new Date('2030-06-01T12:30').toISOString()}); pilot-entered QNH: 29.92 inHg; pilot-declared QNH source: Pilot briefing; pilot-declared QNH source time: 2029-12-31 23:00 local time (${new Date('2029-12-31T23:00').toISOString()}); pilot-declared QNH time type: retrieval; pilot-declared QNH validity: 2030-06-01 12:00 to 2030-06-01 13:00 local time (${new Date('2030-06-01T12:00').toISOString()} to ${new Date('2030-06-01T13:00').toISOString()} UTC; end exclusive)`, 'departure'])
+  expect(view.text()).toContain(`QNH selection: departure · Test airfield · 2030-06-01 12:30 device local time (${formatWhen(new Date('2030-06-01T12:30').toISOString(), 'en')})`)
   await view.findAll('button').find(button => button.text() === 'Clear QNH entry and source')!.trigger('click')
   expect((label('Forecast QNH').get('input').element as HTMLInputElement).value).toBe('')
   expect((label('QNH source').get('input').element as HTMLInputElement).value).toBe('')
@@ -171,8 +172,8 @@ it('keeps each QNH value with its own source and validity in both switch directi
   await timeKind.setValue('issue')
   await input('QNH valid from').setValue('2030-06-01T12:00')
   await input('QNH valid until').setValue('2030-06-01T13:00')
-  expect(view.text()).toContain(`QNH source time in UTC: ${new Date('2029-12-30T10:00').toISOString()}`)
-  expect(view.text()).toContain(`QNH validity in UTC: ${new Date('2030-06-01T12:00').toISOString()} to ${new Date('2030-06-01T13:00').toISOString()}`)
+  expect(view.text()).toContain(`QNH source time in UTC: ${formatWhen(new Date('2029-12-30T10:00').toISOString(), 'en')}`)
+  expect(view.text()).toContain(`QNH validity in UTC: ${formatWhen(new Date('2030-06-01T12:00').toISOString(), 'en')} to ${formatWhen(new Date('2030-06-01T13:00').toISOString(), 'en')}`)
   await unit.setValue('inHg')
   await input('Forecast QNH').setValue('29.92')
   await input('QNH source (').setValue('Source B')
@@ -187,13 +188,13 @@ it('keeps each QNH value with its own source and validity in both switch directi
   expect(apply.attributes('disabled')).toBeUndefined()
   expect((timeKind.element as HTMLSelectElement).value).toBe('issue')
   await apply.trigger('click')
-  expect(view.emitted('apply')![0]).toEqual(['qnh', { qnh: '1013' }, expect.stringContaining('source: Source A; pilot-declared QNH source time: 2029-12-30 10:00 local time')])
+  expect(view.emitted('apply')![0]).toEqual(['qnh', { qnh: '1013' }, expect.stringContaining('source: Source A; pilot-declared QNH source time: 2029-12-30 10:00 local time'), 'departure'])
   expect(view.emitted('apply')![0]![2]).toContain('pilot-entered QNH: 1013 hPa')
   await unit.setValue('inHg')
   expect(apply.attributes('disabled')).toBeDefined()
   await input('QNH valid from').setValue('2030-06-01T12:00')
   await apply.trigger('click')
-  expect(view.emitted('apply')![1]).toEqual(['qnh', { qnh: '1013.21' }, expect.stringContaining('source: Source B; pilot-declared QNH source time: 2029-12-31 10:00 local time')])
+  expect(view.emitted('apply')![1]).toEqual(['qnh', { qnh: '1013.21' }, expect.stringContaining('source: Source B; pilot-declared QNH source time: 2029-12-31 10:00 local time'), 'departure'])
   expect(view.emitted('apply')![1]![2]).toContain('pilot-declared QNH time type: retrieval')
   expect(view.text()).toContain('QNH drafts: hPa present · inHg present')
   await view.findAll('button').find(item => item.text() === 'Clear current inHg QNH draft')!.trigger('click')
@@ -252,8 +253,7 @@ it('retrieves DWD ICON separately and preserves missing values', async () => {
   expect(view.text()).toContain('Wind: unavailable')
   expect(view.emitted('apply')).toBeUndefined()
   await view.findAll('button').find(button => button.text() === 'Replace QNH: derived model estimate')!.trigger('click')
-  expect(view.emitted('apply')?.[0]).toMatchObject(['qnh', { qnh: expect.stringMatching(/^1013/) }, expect.stringContaining('not official QNH')])
-  expect(view.emitted('selection')?.at(-1)?.[0]).toMatchObject({ location: 'EDDF', forecast: { temperature: '12' } })
+  expect(view.emitted('apply')?.[0]).toMatchObject(['qnh', { qnh: expect.stringMatching(/^1013/) }, expect.stringContaining('not official QNH'), 'departure'])
   await view.findAll('button').find(button => button.text() === 'Replace temperature: DWD ICON forecast')!.trigger('click')
   expect(view.emitted('apply')?.[1]?.[2]).toContain('DWD ICON forecast')
   expect(view.emitted('apply')?.[1]?.[2]).toMatch(/retrieved 2030-01-01T00:00:00\.\d{3}Z/)
@@ -405,7 +405,7 @@ it('shows source, validity and retrieval time and offers no forecast QNH', async
   const us = { airportIdent: 'KDFW', freshness: { forecastFetchedAt: new Date().toISOString(), stale: false }, hourly: [{ time: '2099-06-01T12:00:00Z', tempF: 68, windDir: 'N', windSpeedKt: 10 }] }
   const { view, button } = await prepare({ ok: true, body: new Response(JSON.stringify(us)).body })
   await button('Retrieve US forecast').trigger('click')
-  await vi.waitFor(() => expect(view.text()).toContain('Forecast hour: 2099-06-01T12:00:00.000Z'))
+  await vi.waitFor(() => expect(view.text()).toContain('Forecast hour: 2099-06-01 12:00 UTC'))
   expect(view.text()).toContain('NWS via')
   expect(view.text()).toContain('Source fetched:')
   expect(view.text()).toContain('Retrieved:')
@@ -696,7 +696,7 @@ describe('forecast entries and device clock changes', () => {
     await field('Forecast QNH').setValue('1013')
     await field('QNH valid from').setValue('2031-10-26T02:30')
     await field('QNH valid until').setValue('2033-01-01T00:00')
-    expect(view.text()).toContain('QNH validity in UTC: 2031-10-26T00:30:00.000Z to 2032-12-31T23:00:00.000Z')
+    expect(view.text()).toContain('QNH validity in UTC: 2031-10-26 00:30 UTC to 2032-12-31 23:00 UTC')
     expect(button('Apply forecast QNH').attributes('disabled')).toBeDefined()
     await field('Some QNH times occur twice').setValue(true)
     expect(button('Apply forecast QNH').attributes('disabled')).toBeUndefined()
@@ -855,33 +855,33 @@ describe('forecast QNH unit placement', () => {
   })
 })
 
-describe('flight time fold', () => {
-  const fold = (view: ReturnType<typeof mount>) => view.get('details.advanced-section').element as HTMLDetailsElement
-  it('is collapsed by default', () => {
+describe('forecast tool activity', () => {
+  const lastActive = (view: ReturnType<typeof mount>) => view.emitted<[boolean]>('active')!.at(-1)![0]
+  it('reports idle while it holds no entry', () => {
     const view = mount(ForecastSelection, { attachTo: document.body })
-    expect(fold(view).querySelector('summary')!.textContent).toContain('Forecast for flight time (optional)')
-    expect(fold(view).open).toBe(false)
+    expect(lastActive(view)).toBe(false)
+    expect([...view.element.querySelectorAll('details')].every(item => !item.open)).toBe(true)
     view.unmount()
   })
-  it('opens for an existing selection', async () => {
+  it('reports active for an existing selection', async () => {
     const view = mount(ForecastSelection, { attachTo: document.body })
     await view.get('input[type="text"]').setValue('Test airfield')
-    expect(fold(view).open).toBe(true)
+    expect(lastActive(view)).toBe(true)
     view.unmount()
   })
-  it('opens for an existing pilot entry', async () => {
+  it('reports active for an existing pilot entry and opens its fold', async () => {
     const view = mount(ForecastSelection, { attachTo: document.body })
     await view.findAll('label').find(item => item.text().includes('Forecast temperature ('))!.get('input').setValue('12')
-    expect(fold(view).open).toBe(true)
+    expect(lastActive(view)).toBe(true)
+    const entry = [...view.element.querySelectorAll('details')].find(item => item.querySelector('summary')!.textContent!.includes('Pilot-entered forecast values'))!
+    expect(entry.open).toBe(true)
     view.unmount()
   })
-  it.each(['Latitude', 'Longitude', 'Flight date and time in UTC', 'QNH source or validity time in UTC'])('stays open while %s holds an entry', async (name) => {
+  it.each(['Latitude', 'Longitude', 'Flight date and time in UTC', 'QNH source or validity time in UTC'])('reports active while %s holds an entry', async (name) => {
     const view = mount(ForecastSelection, { attachTo: document.body })
     const input = view.findAll('label').find(item => item.text().startsWith(name))!.get('input')
     await input.setValue(input.attributes('type') === 'datetime-local' ? '2030-01-01T12:00' : '50')
-    fold(view).open = false
-    await view.get('details.advanced-section').trigger('toggle')
-    expect(fold(view).open).toBe(true)
+    expect(lastActive(view)).toBe(true)
     view.unmount()
   })
 })
@@ -928,4 +928,30 @@ it.each([
   expect(help(labels[2]!).element.parentElement!.textContent).toContain(model)
   expect(help(labels[3]!).element.parentElement!.textContent).toContain(model)
   view.unmount()
+})
+
+it('asks neither station nor time the flight has, and asks the forecast for the nearest full hour', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2030-01-01T00:00:00Z'))
+  const fetchMock = vi.fn<() => Promise<unknown>>(() => Promise.resolve({ ok: true, body: new Response('{}').body }))
+  vi.stubGlobal('fetch', fetchMock)
+  const departure = Date.parse('2030-01-01T02:00:00Z'), arrival = Date.parse('2030-01-01T04:40:00Z')
+  const view = mount(ForecastSelection, { props: { flight: { departure: { station: 'EDXA', time: departure }, arrival: { station: 'EDXB', time: arrival } } } })
+  const labels = () => view.findAll('label').map(item => item.text())
+  expect(view.text()).toContain('Station from the flight: EDXA')
+  expect(view.text()).toContain(`Time from the flight:`)
+  expect(labels().some(text => text.startsWith('Location') || text.startsWith('Local date and time') || text.startsWith('Flight date and time in UTC'))).toBe(false)
+  await view.findAll('select')[0]!.setValue('arrival')
+  expect(view.text()).toContain('Station from the flight: EDXB')
+  expect(view.text()).toContain(`Forecast hour used: `)
+  // 04:40 is asked for as 05:00, without a message that only full hours are accepted.
+  await view.findAll('button').find(button => button.text() === 'Retrieve US forecast')!.trigger('click')
+  await flushPromises()
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  await view.setProps({ flight: { departure: { time: null }, arrival: { time: null } } })
+  expect(labels().some(text => text.startsWith('Location'))).toBe(true)
+  expect(labels().some(text => text.startsWith('Local date and time'))).toBe(true)
+  view.unmount()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
 })

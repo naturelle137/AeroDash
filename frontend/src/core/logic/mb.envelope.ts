@@ -123,3 +123,60 @@ export function doesBurnCurveCrossEnvelope(
   }
   return false
 }
+
+export interface EnvelopeLimitsAtMass {
+  /** Forward limit as an arm (the moment limit divided by the mass for a moment envelope). */
+  readonly forwardArm: number
+  /** Aft limit as an arm. */
+  readonly aftArm: number
+  /** True when the CG lies between the two limits of one envelope interval at this mass. */
+  readonly inside: boolean
+}
+
+/**
+ * Forward and aft envelope limit at a given mass.
+ *
+ * The envelope is cut by the horizontal line at `mass`; the crossings pair up into the intervals
+ * in which a CG is permitted. With a non-convex envelope there can be several intervals: the
+ * interval holding the CG supplies the limits, and a CG outside all of them gets the outermost
+ * limits. Returns null when the mass lies outside the envelope's mass range or the envelope is
+ * degenerate. Arm graphs hold arms, moment graphs hold moments; both return arm limits.
+ */
+export function envelopeLimitsAtMass(
+  envelope: EnvelopePoint[],
+  graphType: 'arm' | 'moment',
+  mass: number,
+  cg: { arm: number; moment: number },
+): EnvelopeLimitsAtMass | null {
+  if (envelope.length < 3 || !Number.isFinite(mass) || mass <= 0) return null
+  const masses = envelope.map((p) => p.mass)
+  const top = Math.max(...masses)
+  const bottom = Math.min(...masses)
+  const tolerance = 1e-9 * top
+  if (mass < bottom - tolerance || mass > top + tolerance) return null
+  // The crossing rule is half-open at the top edge; step just inside it, like the takeoff check.
+  const cut = Math.min(mass, top * (1 - 1e-9))
+  const crossings: number[] = []
+  for (let i = 0, j = envelope.length - 1; i < envelope.length; j = i++) {
+    const a = envelope[j]!
+    const b = envelope[i]!
+    if (a.mass > cut === b.mass > cut) continue
+    crossings.push(a.armOrMoment + ((cut - a.mass) * (b.armOrMoment - a.armOrMoment)) / (b.mass - a.mass))
+  }
+  if (crossings.length < 2 || crossings.length % 2 !== 0) return null
+  crossings.sort((x, y) => x - y)
+  const x = graphType === 'arm' ? cg.arm : cg.moment
+  let lower = crossings[0]!
+  let upper = crossings[crossings.length - 1]!
+  let inside = false
+  for (let k = 0; k < crossings.length; k += 2) {
+    if (x >= crossings[k]! && x <= crossings[k + 1]!) {
+      lower = crossings[k]!
+      upper = crossings[k + 1]!
+      inside = true
+      break
+    }
+  }
+  const toArm = (value: number) => (graphType === 'arm' ? value : value / mass)
+  return { forwardArm: toArm(lower), aftArm: toArm(upper), inside }
+}

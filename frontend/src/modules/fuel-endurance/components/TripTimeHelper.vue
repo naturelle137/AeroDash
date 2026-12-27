@@ -3,38 +3,40 @@ import InfoPopover from '@/shared/components/InfoPopover.vue'
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
 import { TRIP_DISTANCE_UNITS, TRIP_SPEED_UNITS } from '@/core/logic/trip-time'
 import type { TripTimeHelper } from '../services/use-trip-time-helper'
+import { useI18n } from '@/shared/i18n/translate'
 
+const { t } = useI18n()
 const props = defineProps<{ helper: TripTimeHelper; idPrefix: string; durationLabel: string }>()
 const { distance, distanceUnit, speed, speedUnit, minutes, apply } = props.helper
 </script>
 
 <template>
-  <AdvancedSection summary="Trip time from distance (optional)" :active="!!(distance || speed)">
-    <div class="trip-time-helper" role="group" aria-label="Trip time from distance and ground speed">
+  <AdvancedSection :summary="t('fuel.trip.summary')" :active="!!(distance || speed)">
+    <div class="trip-time-helper" role="group" :aria-label="t('fuel.trip.group')">
       <div class="helper-field">
-        <div class="label-row"><label :for="`${idPrefix}-distance`">Trip distance ({{ distanceUnit }})</label><InfoPopover term="tripDistance" /></div>
+        <div class="label-row"><label :for="`${idPrefix}-distance`">{{ t('fuel.trip.distance', { unit: distanceUnit }) }}</label><InfoPopover term="tripDistance" /></div>
         <div class="with-unit">
           <input :id="`${idPrefix}-distance`" v-model="distance" type="text" inputmode="decimal" />
-          <select v-model="distanceUnit" aria-label="Trip distance unit">
+          <select v-model="distanceUnit" :aria-label="t('fuel.trip.distanceUnit')">
             <option v-for="unit in TRIP_DISTANCE_UNITS" :key="unit" :value="unit">{{ unit }}</option>
           </select>
         </div>
       </div>
       <div class="helper-field">
-        <div class="label-row"><label :for="`${idPrefix}-speed`">Planned ground speed ({{ speedUnit }})</label><InfoPopover term="tripGroundSpeed" /></div>
+        <div class="label-row"><label :for="`${idPrefix}-speed`">{{ t('fuel.trip.speed', { unit: speedUnit }) }}</label><InfoPopover term="tripGroundSpeed" /></div>
         <div class="with-unit">
           <input :id="`${idPrefix}-speed`" v-model="speed" type="text" inputmode="decimal" />
-          <select v-model="speedUnit" aria-label="Planned ground speed unit">
+          <select v-model="speedUnit" :aria-label="t('fuel.trip.speedUnit')">
             <option v-for="unit in TRIP_SPEED_UNITS" :key="unit" :value="unit">{{ unit }}</option>
           </select>
         </div>
       </div>
       <p role="status" data-testid="trip-time-result">
-        <template v-if="minutes !== null">Trip time: {{ minutes }} min (rounded up)</template>
-        <template v-else>Enter distance and ground speed.</template>
+        <template v-if="minutes !== null">{{ t('fuel.trip.result', { minutes }) }}</template>
+        <template v-else>{{ t('fuel.trip.enter') }}</template>
       </p>
       <div class="apply-row">
-        <button type="button" data-testid="trip-time-apply" :disabled="minutes === null" @click="apply">Apply trip time to {{ durationLabel }}</button>
+        <button type="button" data-testid="trip-time-apply" :disabled="minutes === null" @click="apply">{{ t('fuel.trip.apply', { target: durationLabel }) }}</button>
         <InfoPopover term="tripTimeApply" />
       </div>
     </div>

@@ -3,68 +3,34 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppLogo from '@/shared/components/AppLogo.vue'
 import HelpLinks from '@/shared/components/HelpLinks.vue'
+import { useI18n } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
+
+const { t } = useI18n()
 
 const greeting = computed(() => {
   const h = new Date().getHours()
-  if (h < 12) return 'Good morning'
-  if (h < 17) return 'Good afternoon'
-  return 'Good evening'
+  if (h < 12) return t('home.greeting.morning')
+  if (h < 17) return t('home.greeting.afternoon')
+  return t('home.greeting.evening')
 })
 
 interface Module {
   id: string
-  label: string
-  description: string
+  labelKey: MessageKey
+  descriptionKey: MessageKey
   path: string
   icon: string
   active?: boolean
 }
 
 const modules: Module[] = [
-  {
-    id: 'mass-balance',
-    label: 'Mass & Balance',
-    description: 'Load stations, CG envelope, migration check',
-    path: '/mass-balance',
-    active: true,
-    icon: 'mb',
-  },
-  {
-    id: 'fuel',
-    label: 'Fuel & Endurance',
-    description: 'Plan fuel and reserves in Flight Preparation',
-    path: '/mass-balance',
-    icon: 'fe',
-  },
-  {
-    id: 'performance',
-    label: 'Performance',
-    description: 'Inspect four raw POH table distances within supported bounds',
-    path: '/performance',
-    icon: 'pf',
-  },
-  {
-    id: 'weather',
-    label: 'Weather',
-    description: 'TAF forecast availability',
-    path: '/weather',
-    icon: 'wx',
-  },
-  {
-    id: 'fleet',
-    label: 'Fleet Management',
-    description: 'Aircraft profiles, envelopes, weighing reports',
-    path: '/fleet',
-    active: true,
-    icon: 'fleet',
-  },
-  {
-    id: 'airport',
-    label: 'Airport',
-    description: 'Enter and save unverified runway information offline',
-    path: '/airport',
-    icon: 'ap',
-  },
+  { id: 'mass-balance', labelKey: 'home.module.mb.label', descriptionKey: 'home.module.mb.desc', path: '/mass-balance', active: true, icon: 'mb' },
+  { id: 'fuel', labelKey: 'home.module.fuel.label', descriptionKey: 'home.module.fuel.desc', path: '/mass-balance', icon: 'fe' },
+  { id: 'performance', labelKey: 'home.module.performance.label', descriptionKey: 'home.module.performance.desc', path: '/performance', icon: 'pf' },
+  { id: 'weather', labelKey: 'home.module.weather.label', descriptionKey: 'home.module.weather.desc', path: '/weather', icon: 'wx' },
+  { id: 'fleet', labelKey: 'home.module.fleet.label', descriptionKey: 'home.module.fleet.desc', path: '/fleet', active: true, icon: 'fleet' },
+  { id: 'airport', labelKey: 'home.module.airport.label', descriptionKey: 'home.module.airport.desc', path: '/airport', icon: 'ap' },
 ]
 </script>
 
@@ -78,32 +44,32 @@ const modules: Module[] = [
           <AppLogo :icon-only="true" :size="56" />
         </div>
         <div class="hero__copy">
-          <p class="hero__greeting">{{ greeting }}, Pilot</p>
-          <h1 id="hero-heading" class="hero__headline">Ready for departure?</h1>
+          <p class="hero__greeting">{{ greeting }}</p>
+          <h1 id="hero-heading" class="hero__headline">{{ t('home.headline') }}</h1>
           <p class="hero__sub">
-            Flight-grade precision for every command decision.
+            {{ t('home.sub') }}
           </p>
         </div>
       </div>
 
       <!-- Primary CTA: start flight prep -->
-      <RouterLink to="/mass-balance" class="cta-btn" aria-label="Start flight preparation">
+      <RouterLink to="/mass-balance" class="cta-btn" :aria-label="t('home.cta.aria')">
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <path d="M17 4.5L3 9.5l5 2 2 5 5-14z" stroke="currentColor" stroke-width="1.5"
             stroke-linejoin="round" stroke-linecap="round" />
           <path d="M8.5 11.5L12 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
         </svg>
-        Start Flight Preparation
+        {{ t('home.cta') }}
       </RouterLink>
 
       <p class="hero__disclaimer" role="note">
-        Advisory only — verify all results against the official POH/AFM before flight.
+        {{ t('home.disclaimer') }}
       </p>
     </section>
 
     <!-- ─── Active modules ────────────────────────────────────────────────── -->
     <section class="modules-section" aria-labelledby="active-heading">
-      <h2 id="active-heading" class="section-title">Flight Preparation</h2>
+      <h2 id="active-heading" class="section-title">{{ t('home.section.prep') }}</h2>
       <div class="modules-grid">
         <RouterLink
           v-for="mod in modules"
@@ -138,8 +104,8 @@ const modules: Module[] = [
             </svg>
           </div>
           <div class="module-card__body">
-            <h3 class="module-card__title">{{ mod.label }}</h3>
-            <p class="module-card__desc">{{ mod.description }}</p>
+            <h3 class="module-card__title">{{ t(mod.labelKey) }}</h3>
+            <p class="module-card__desc">{{ t(mod.descriptionKey) }}</p>
           </div>
           <div class="module-card__arrow" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -151,7 +117,7 @@ const modules: Module[] = [
     </section>
 
     <section aria-labelledby="help-heading" data-testid="home-help">
-      <h2 id="help-heading" class="section-title">Help</h2>
+      <h2 id="help-heading" class="section-title">{{ t('home.help.heading') }}</h2>
       <HelpLinks />
     </section>
 
@@ -163,15 +129,14 @@ const modules: Module[] = [
     >
       <div class="contribution-entry__body">
         <h2 id="contribute-entry-heading" class="contribution-entry__title">
-          Help improve AeroDash
+          {{ t('home.contribute.title') }}
         </h2>
         <p class="contribution-entry__sub">
-          Defect, idea, or security concern? The contribution hub guides you
-          through reporting — no GitHub knowledge required.
+          {{ t('home.contribute.sub') }}
         </p>
       </div>
       <RouterLink to="/contribute" class="contribution-entry__cta">
-        Open contribution hub →
+        {{ t('home.contribute.cta') }}
       </RouterLink>
     </section>
 

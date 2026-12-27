@@ -3,6 +3,7 @@ import type { TrainingPlan } from '@/core/domain/training-review.schema'
 import { canonicalJson, reviewStatus, type ReviewStatus } from '@/core/logic/training-review'
 import { keyFingerprint, sha256Hex, verifyDecision } from './signing'
 import { useTrainingStore } from './training.store'
+import { translate } from '@/shared/i18n/translate'
 
 /**
  * Review state of the plan on screen. The plan comparison is synchronous, so an
@@ -51,14 +52,14 @@ export function useReviewStatus(plan: () => TrainingPlan | null, registration: (
     const entry = record.value
     const body = entry?.decision?.body
     switch (status.value) {
-      case 'unreviewed': return 'UNREVIEWED: not submitted to an instructor. Not approved.'
-      case 'submitted': return `SUBMITTED by ${entry!.student} on ${utc(entry!.submittedAt)}, awaiting instructor review. Not approved.`
-      case 'returned': return `RETURNED FOR CHANGES by ${body!.instructor} on ${utc(body!.decidedAt)}. Not approved.`
-      case 'approved': return `COUNTER-SIGNED by ${body!.instructor} for ${entry!.student} on ${utc(body!.decidedAt)} (key ${verified.value!.fingerprint}).`
-      case 'untrusted': return `NOT APPROVED: signed with a key this device does not trust (${verified.value!.fingerprint}).`
-      case 'own-signature': return `SIGNED ON THIS DEVICE by ${body!.instructor} for ${entry!.student} on ${utc(body!.decidedAt)} (key ${verified.value!.fingerprint}). Counts only on the student's device; not counter-signed here.`
-      case 'invalid': return 'NOT APPROVED: the stored signature does not match the stored plan.'
-      case 'changed': return 'NOT APPROVED: the plan differs from the one submitted.'
+      case 'unreviewed': return translate('svc.review.unreviewed')
+      case 'submitted': return translate('svc.review.submitted', { student: entry!.student, when: utc(entry!.submittedAt) })
+      case 'returned': return translate('svc.review.returned', { instructor: body!.instructor, when: utc(body!.decidedAt) })
+      case 'approved': return translate('svc.review.approved', { instructor: body!.instructor, student: entry!.student, when: utc(body!.decidedAt), key: verified.value!.fingerprint })
+      case 'untrusted': return translate('svc.review.untrusted', { key: verified.value!.fingerprint })
+      case 'own-signature': return translate('svc.review.ownSignature', { instructor: body!.instructor, student: entry!.student, when: utc(body!.decidedAt), key: verified.value!.fingerprint })
+      case 'invalid': return translate('svc.review.invalid')
+      case 'changed': return translate('svc.review.changed')
     }
   })
 

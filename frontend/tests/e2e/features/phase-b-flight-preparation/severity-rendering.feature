@@ -18,7 +18,6 @@ Feature: Warnings can be dismissed or stay at their field and critical notificat
       Then the Mass & Balance banner is labelled "WARNING"
       When the pilot dismisses the warning banner
       Then the Mass & Balance banner is not displayed
-      And the active preparation notifications still list "Draft Profile Active"
 
       Examples:
         | width |
@@ -58,27 +57,12 @@ Feature: Warnings can be dismissed or stay at their field and critical notificat
       Then the warning "takeoff safety factor" is a labelled dismissible alert
       When the pilot dismisses the "takeoff safety factor" warning
       Then the takeoff safety factor warning is "absent"
-      And the active preparation notifications still list "safety factor"
       When the pilot opens the briefing pack
       Then the briefing pack states "safety factor"
       When the pilot returns from the briefing pack
       And the pilot selects the takeoff safety factor "EASA standard (1.25 take-off, 1.43 landing)"
       And the pilot selects the takeoff safety factor "Manual (in-service factor)"
       Then the takeoff safety factor warning is "shown"
-
-      Examples:
-        | width | height |
-        | 1440  | 1000   |
-        | 390   | 844    |
-
-    @e2e @module-pf @REQ-UI-030
-    Scenario Outline: The unverified obstacle warning stays at the obstacle entry
-      Given the raw POH workflow viewport is <width> by <height>
-      When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
-      And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
-      And the pilot enters an obstacle height "50" "ft" at distance "600" "m"
-      Then the unverified obstacle warning stays at the obstacle entry without a dismiss control
-      And the active preparation notifications still list "Unverified obstacle data in use"
 
       Examples:
         | width | height |

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
+import PerformanceStepPanel from '@/modules/performance/components/PerformanceStepPanel.vue'
 import MassBalanceView from '../MassBalanceView.vue'
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
@@ -139,7 +140,9 @@ async function fillPreparation(wrapper: Mounted): Promise<void> {
   await wrapper.find('#performance-takeoff-headwind').setValue('5')
   await wrapper.find('#performance-takeoff-surface-factor').setValue('1.2')
   await wrapper.find('#performance-landing-safety-factor').setValue('short-field')
-  await wrapper.find('#performance-obstacle-height').setValue('15')
+  // Only an earlier preparation can carry a per-flight obstacle; it has no input any more.
+  Object.assign(wrapper.findComponent(PerformanceStepPanel).props('step').obstacle, { height: '15', distance: '500' })
+  await wrapper.vm.$nextTick()
   await wrapper.find('#wind-runway-heading').setValue('170')
   await wrapper.find('#wind-direction').setValue('200')
   await wrapper.find('#wind-speed').setValue('8')
@@ -175,9 +178,10 @@ describe('MassBalanceView — new preparation', () => {
     expect(weather.temperature).toBe('')
     expect(weather.wind.windSpeed).toBe('')
     expect(weather.sources).toEqual({})
-    for (const selector of ['#performance-temperature', '#performance-takeoff-headwind', '#performance-takeoff-surface-factor', '#performance-obstacle-height', '#wind-runway-heading', '#wind-direction', '#wind-speed', '#wind-gust']) {
+    for (const selector of ['#performance-temperature', '#performance-takeoff-headwind', '#performance-takeoff-surface-factor', '#wind-runway-heading', '#wind-direction', '#wind-speed', '#wind-gust']) {
       expect(value(wrapper, selector)).toBe('')
     }
+    expect(wrapper.find('[data-obstacle-legacy]').exists()).toBe(false)
     expect(wrapper.find('#pa-direct').exists()).toBe(false)
     expect(value(wrapper, '#performance-landing-safety-factor')).toBe('poh-afm')
     expect(runway.current?.record.runway.designator).toBe('18')
@@ -198,7 +202,7 @@ describe('MassBalanceView — new preparation', () => {
     expect(value(wrapper, '#performance-takeoff-headwind')).toBe('5')
     expect(value(wrapper, '#performance-takeoff-surface-factor')).toBe('1.2')
     expect(value(wrapper, '#performance-landing-safety-factor')).toBe('short-field')
-    expect(value(wrapper, '#performance-obstacle-height')).toBe('15')
+    expect(wrapper.get('[data-obstacle-legacy]').text()).toContain('15 ft')
     expect(value(wrapper, '#wind-runway-heading')).toBe('170')
     expect([value(wrapper, '#wind-direction'), value(wrapper, '#wind-speed'), value(wrapper, '#wind-gust')]).toEqual(['200', '8', '12'])
   })

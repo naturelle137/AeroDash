@@ -1,24 +1,36 @@
 import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
+import { saveRunwayInputs } from '../../runway-save'
 
 const { When, Then } = createBdd()
 const panel = (page: Page) => page.getByRole('region', { name: 'Manual wind components', exact: true })
 const result = (page: Page) => panel(page).getByRole('status', { name: 'Wind components', exact: true })
 
-When('the pilot enters runway heading {string}, wind from {string} and speed {string} {string}',
-  async ({ page }, heading: string, direction: string, speed: string, unit: string) => {
+async function enterWind(page: Page, heading: string, direction: string, speed: string, unit: string) {
     await panel(page).getByLabel('Runway heading (°, 1–360)', { exact: true }).fill(heading)
     await panel(page).getByLabel('Wind from (°, 1–360)', { exact: true }).fill(direction)
     // Unit first: changing the unit converts any speed already entered.
     await panel(page).getByLabel('Wind speed unit', { exact: true }).selectOption(unit)
     await panel(page).getByLabel('Wind speed', { exact: true }).fill(speed)
+}
+When('the pilot enters runway heading {string}, wind from {string} and speed {string} {string}',
+  async ({ page }, heading: string, direction: string, speed: string, unit: string) => {
+    if (!await page.evaluate(() => localStorage.getItem('aerodash.performance.manual-runway.v1'))) await saveSyntheticRunway(page, '27', '270')
+    await enterWind(page, heading, direction, speed, unit)
   })
+When('the pilot enters unreferenced heading {string}, wind from {string} and speed {string} {string}',
+  async ({ page }, heading: string, direction: string, speed: string, unit: string) => enterWind(page, heading, direction, speed, unit))
 
-When('the pilot saves runway {string} with bearing {string}', async ({ page }, designator: string, bearing: string) => {
+export async function saveSyntheticRunway(page: Page, designator: string, bearing: string) {
   const form = page.locator('form[aria-labelledby="manual-runway-heading"]')
+  await form.evaluate(element => { for (let parent = element.closest('details'); parent; parent = parent.parentElement?.closest('details') ?? null) parent.open = true })
+  await form.locator('details').evaluateAll(all => all.forEach(element => { (element as HTMLDetailsElement).open = true }))
   await form.getByLabel('ICAO location indicator', { exact: true }).fill('TEST')
   await form.getByLabel('Runway designator', { exact: true }).fill(designator)
   await form.getByLabel('Bearing of this runway (optional, °, 1–360)', { exact: true }).fill(bearing)
+  await form.locator('#manual-runway-bearing-reference').selectOption('true')
+  await form.locator('#manual-runway-variation').fill('0')
+  await form.locator('#manual-runway-variation-direction').selectOption('E')
   await form.getByLabel('TORA unit', { exact: true }).selectOption('m')
   await form.getByLabel('TORA — takeoff run available', { exact: true }).fill('800')
   await form.getByLabel('LDA unit', { exact: true }).selectOption('m')
@@ -27,9 +39,10 @@ When('the pilot saves runway {string} with bearing {string}', async ({ page }, d
   await form.getByLabel('Field elevation', { exact: true }).fill('0')
   await form.getByLabel('Surface type', { exact: true }).selectOption({ label: 'Paved' })
   await form.getByLabel('Surface condition', { exact: true }).selectOption({ label: 'Dry' })
-  await form.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(form)
   await expect(form.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible()
-})
+}
+When('the pilot saves runway {string} with bearing {string}', async ({ page }, designator: string, bearing: string) => saveSyntheticRunway(page, designator, bearing))
 
 When('the pilot enters wind from {string} and speed {string} {string} without a runway heading',
   async ({ page }, direction: string, speed: string, unit: string) => {
@@ -78,7 +91,7 @@ Then('the Flight Prep wind controls are reachable by keyboard at {string}', asyn
     await expect(control).toBeFocused()
     const box = await control.boundingBox()
     const nav = await page.locator('.app-bottom-nav').boundingBox()
-    const action = await page.locator('.briefing-action').boundingBox()
+    const action = await page.locator(width === '1440' ? '.briefing-action' : '.prep-bar').boundingBox()
     expect(box).not.toBeNull()
     const overlapsAction = action && box!.x < action.x + action.width && box!.x + box!.width > action.x
     const bottom = Math.min(nav?.y ?? Infinity, overlapsAction ? action.y : Infinity, page.viewportSize()!.height)
@@ -96,7 +109,7 @@ When('the pilot returns from the briefing pack', async ({ page }) => {
 })
 
 Then('the briefing wind section evidence is captured as {string}', async ({ page, $testInfo }, name: string) => {
-  const section = page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByRole('region', { name: 'Manual wind components' })
+  const section = page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByRole('region', { name: /^Departure: / })
   await section.evaluate(el => el.scrollIntoView({ block: 'start' }))
   const path = $testInfo.outputPath(`briefing-${name}.png`)
   await section.screenshot({ path })
@@ -104,7 +117,9 @@ Then('the briefing wind section evidence is captured as {string}', async ({ page
 })
 
 Then('the briefing pack does not contain manual wind components', async ({ page }) => {
-  await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByRole('region', { name: 'Manual wind components' })).toHaveCount(0)
+  const pack = page.getByRole('dialog', { name: 'Briefing Pack preview' })
+  await expect(pack.getByRole('region', { name: 'Manual wind components' })).toHaveCount(0)
+  await expect(pack.getByRole('region', { name: /^Departure: / })).not.toContainText('crosswind')
 })
 
 When('the pilot imports a synthetic aircraft with wind limits', async ({ page }) => {
@@ -164,15 +179,19 @@ Then('the gust is cleared', async ({ page }) => {
   await expect(panel(page)).not.toContainText('(manual gust)')
 })
 
-Then('the wind components are marked as calculated with unreconciled references', async ({ page }) => {
-  await expect(result(page)).toContainText('Calculated with unreconciled references')
+Then('the wind components name the missing variation', async ({ page }) => {
+  await expect(result(page)).toContainText('missing: magnetic variation')
 })
 
 When('the pilot declares a magnetic runway heading and a true wind with variation {string} {string}', async ({ page }, variation: string, direction: string) => {
-  await panel(page).getByLabel('Runway heading reference', { exact: true }).selectOption('magnetic')
+  await saveSyntheticRunway(page, '27', '270')
+  const form = page.locator('form[aria-labelledby="manual-runway-heading"]')
+  await form.locator('#manual-runway-bearing-reference').selectOption('magnetic')
+  await form.locator('#manual-runway-variation').fill(variation)
+  await form.locator('#manual-runway-variation-direction').selectOption(direction)
+  await saveRunwayInputs(form)
+  await panel(page).getByLabel('Runway heading (°, 1–360)', { exact: true }).fill('')
   await panel(page).getByLabel('Wind direction reference', { exact: true }).selectOption('true')
-  await panel(page).getByLabel('Magnetic variation (°, pilot-entered, unverified)', { exact: true }).fill(variation)
-  await panel(page).getByLabel('Variation direction', { exact: true }).selectOption(direction)
 })
 
 When('the pilot declares the wind reference {string}', async ({ page }, label: string) => {
@@ -208,8 +227,10 @@ Then('every Flight Prep input stays clear of the fixed strips when focused by ke
         const header = document.querySelector('header')?.getBoundingClientRect()
         const nav = document.querySelector('.app-bottom-nav')?.getBoundingClientRect()
         const action = document.querySelector('.briefing-action')?.getBoundingClientRect()
-        const top = Math.max(stack?.height ? stack.bottom : 0, header?.bottom ?? 0)
-        const bottom = Math.min(nav?.top ?? innerHeight, action?.top ?? innerHeight, innerHeight)
+        // On phones the strip and the action sit in one bar at the bottom.
+        const bar = document.querySelector('.prep-bar')?.getBoundingClientRect()
+        const top = Math.max(!bar?.height && stack?.height ? stack.bottom : 0, header?.bottom ?? 0)
+        const bottom = Math.min(nav?.top ?? innerHeight, bar?.height ? bar.top : action?.top ?? innerHeight, innerHeight)
         return rect.top >= top && rect.bottom <= bottom ? 'clear' : `${el.id || el.tagName} ${rect.top}-${rect.bottom} outside ${top}-${bottom}`
       })).toBe('clear')
       seen.push(`${section} ${names[i] ?? i}`)

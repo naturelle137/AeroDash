@@ -1,6 +1,7 @@
 import { expect, type Page, type TestInfo } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { readFile } from 'node:fs/promises'
+import { saveRunwayInputs } from '../../runway-save'
 
 const { Given, When, Then } = createBdd()
 
@@ -54,7 +55,7 @@ When('the pilot saves runway {string} {string} with source {string}', async ({ p
   await form.getByLabel('Surface type', { exact: true }).selectOption('paved')
   await form.getByLabel('Surface condition', { exact: true }).selectOption('dry')
   await form.getByLabel('Source reference', { exact: true }).fill(source)
-  await form.getByRole('button', { name: 'Save runway inputs', exact: true }).click()
+  await saveRunwayInputs(form)
 })
 
 When('the pilot verifies the runway field {string}', async ({ page }, field: string) => {
@@ -70,7 +71,7 @@ Then(/^the runway fields "([^"]*)" are (verified|unverified)$/, async ({ page },
 })
 
 Then('the briefing runway carries no unverified marker', async ({ page }) => {
-  const runway = preview(page).getByRole('region', { name: 'Current manual runway' })
+  const runway = preview(page).getByRole('region', { name: /Departure: TEST runway/ })
   await expect(runway).toContainText('TEST')
   await expect(runway).not.toContainText('[UNVERIFIED]')
   await runway.evaluate((el) => el.scrollIntoView())
@@ -186,9 +187,9 @@ Then('Privacy reports successful erasure', async ({ page }) => {
 })
 
 async function chooseBackup(page: Page): Promise<void> {
-  await page.getByLabel('Fleet backup (.json, up to 5 MB / 100 profiles)')
+  await page.getByTestId('data-restore-file')
     .setInputFiles({ name: 'synthetic-backup.json', mimeType: 'application/json', buffer: Buffer.from(backup) })
-  await expect(page.getByTestId('restore-preview')).toContainText('Review 1 aircraft. All will be imported as Draft.')
+  await expect(page.getByTestId('data-preview')).toContainText('Aircraft D-TEST')
 }
 
 When('the pilot previews the saved backup in Fleet and cancels', async ({ page }) => {
@@ -198,13 +199,13 @@ When('the pilot previews the saved backup in Fleet and cancels', async ({ page }
 })
 
 Then('no aircraft was restored', async ({ page }) => {
-  await expect(page.getByTestId('restore-preview')).toHaveCount(0)
+  await expect(page.getByTestId('data-preview')).toHaveCount(0)
   await expect(page.locator('.profile-item')).toHaveCount(0)
 })
 
 When('the pilot restores the saved backup', async ({ page }) => {
   await chooseBackup(page)
-  await page.getByRole('button', { name: 'Confirm restore', exact: true }).click()
+  await page.getByTestId('data-confirm').click()
 })
 
 Then('the restored aircraft {string} is an unverified Draft', async ({ page }, registration: string) => {

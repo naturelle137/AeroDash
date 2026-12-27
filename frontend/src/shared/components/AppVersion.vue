@@ -5,7 +5,7 @@ const { currentVersion, buildDate } = useAppVersionStore()
 </script>
 
 <template>
-  <span class="app-version">v{{ currentVersion }} ({{ buildDate }})</span>
+  <span class="app-version">{{ `v${currentVersion} (${buildDate})` }}</span>
 </template>
 
 <style scoped>

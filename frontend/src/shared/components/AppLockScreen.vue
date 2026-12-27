@@ -3,24 +3,27 @@ import { computed, ref, useId, watch } from 'vue'
 import { useModalFocus } from '@/shared/composables/useModalFocus'
 
 import { useAppLockStore } from '@/stores/app-lock.store'
+import { useI18n } from '@/shared/i18n/translate'
+import type { MessageKey } from '@/shared/i18n/catalogue'
 
 const props = defineProps<{
   open: boolean
   erasing: boolean
-  eraseError: string | null
+  eraseError: MessageKey | null
 }>()
 
 const emit = defineEmits<{
   erase: []
 }>()
 
+const { t } = useI18n()
 const lockStore = useAppLockStore()
 const localId = useId() ?? 'app-lock'
 const titleId = `${localId}-title`
 
 const ERASE_PHRASE = 'DELETE ALL DATA'
 const passcode = ref('')
-const message = ref<string | null>(null)
+const message = ref<MessageKey | null>(null)
 const busy = ref(false)
 const showForgot = ref(false)
 const eraseText = ref('')
@@ -49,9 +52,9 @@ async function onUnlock(): Promise<void> {
   message.value = null
   try {
     const result = await lockStore.unlock(passcode.value)
-    if (result === 'wrong') message.value = 'Wrong passcode.'
+    if (result === 'wrong') message.value = 'shell.lock.wrong'
     else if (result === 'unsupported') {
-      message.value = 'This browser cannot verify the passcode here. Use the forgotten-passcode option below.'
+      message.value = 'shell.lock.unsupported'
     }
     passcode.value = ''
   } finally {
@@ -64,16 +67,15 @@ async function onUnlock(): Promise<void> {
   <Teleport to="body">
     <div v-if="open" class="app-lock__backdrop" data-testid="app-lock-screen">
       <div ref="dialogEl" class="app-lock" role="alertdialog" aria-modal="true" :aria-labelledby="titleId">
-        <h2 :id="titleId" class="app-lock__title">AeroDash is locked</h2>
+        <h2 :id="titleId" class="app-lock__title">{{ t('shell.lock.title') }}</h2>
 
         <p v-if="lockStore.recordCorrupt" class="app-lock__warn" role="alert" data-testid="app-lock-corrupt">
-          The saved lock settings are unreadable, so the passcode cannot be checked. Only
-          deleting all local data on this device removes the lock.
+          {{ t('shell.lock.corrupt') }}
         </p>
 
         <form v-else class="app-lock__form" @submit.prevent="onUnlock">
           <label class="app-lock__field">
-            <span>Passcode</span>
+            <span>{{ t('shell.lock.passcode') }}</span>
             <input
               ref="input"
               v-model="passcode"
@@ -83,15 +85,15 @@ async function onUnlock(): Promise<void> {
             />
           </label>
           <p v-if="message" class="app-lock__warn" role="alert" data-testid="app-lock-error">
-            {{ message }}
+            {{ t(message) }}
           </p>
           <button type="submit" class="app-lock__btn" :disabled="busy || passcode === ''" data-testid="app-lock-unlock">
-            Unlock
+            {{ t('shell.lock.unlock') }}
           </button>
         </form>
 
         <p class="app-lock__note">
-          This lock only hides the app. It does not encrypt the data stored in this browser.
+          {{ t('shell.lock.note') }}
         </p>
 
         <div class="app-lock__forgot">
@@ -102,21 +104,18 @@ async function onUnlock(): Promise<void> {
             data-testid="app-lock-forgot"
             @click="showForgot = !showForgot"
           >
-            Forgot the passcode?
+            {{ t('shell.lock.forgot') }}
           </button>
           <div v-if="showForgot" data-testid="app-lock-forgot-panel">
             <p>
-              A forgotten passcode cannot be recovered and there is no account or backup copy of
-              it. Fleet profiles and saved preparation cannot be exported while locked. Deleting
-              all local data removes the lock and every aircraft profile on this device;
-              downloaded backups are not affected.
+              {{ t('shell.lock.forgotText') }}
             </p>
             <label class="app-lock__field">
-              <span>Type <code>{{ ERASE_PHRASE }}</code> to confirm</span>
+              <span>{{ t('shell.lock.typeBefore') }} <code>{{ ERASE_PHRASE }}</code> {{ t('shell.lock.typeAfter') }}</span>
               <input v-model="eraseText" type="text" autocomplete="off" spellcheck="false" data-testid="app-lock-erase-input" />
             </label>
             <p v-if="eraseError" class="app-lock__warn" role="alert" data-testid="app-lock-erase-error">
-              {{ eraseError }}
+              {{ t(eraseError) }}
             </p>
             <button
               type="button"
@@ -125,7 +124,7 @@ async function onUnlock(): Promise<void> {
               data-testid="app-lock-erase"
               @click="emit('erase')"
             >
-              Delete all local data
+              {{ t('shell.lock.erase') }}
             </button>
           </div>
         </div>
